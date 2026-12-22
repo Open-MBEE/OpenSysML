@@ -308,6 +308,9 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 		path := w.pinnedRoute(edge)
 		nominalWidth, nominalHeight := dotTextExtent([]string{label.text}, w.edgePts(edge))
 		groups := labelCandidateGroups(path, nominalWidth, nominalHeight, label.end)
+		baseline := legacy
+		baseline.placed = slices.Clip(legacy.placed)
+		original := baseline.choose(groups, nominalWidth, nominalHeight)
 		width, height := label.width+labelGap, label.height+labelGap
 		clear := func(at Point) bool {
 			area, lines := w.labelCoverage(labelBox(at, label.width, label.height), nodeBox{}, true)
@@ -316,7 +319,7 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 				return box.overlap(other) > 0
 			})
 		}
-		groups = fallbackLabelCandidates(groups, path, w.edgeLabelBounds(edge), width, height, w.edgeStroke(edge), clear)
+		groups = fallbackLabelCandidates(groups, path, w.edgeLabelBounds(edge), width, height, w.edgeStroke(edge), original, clear)
 		at := legacy.choose(groups, width, height)
 		box := legacy.placed[len(legacy.placed)-1]
 		if canvas := w.canvasLabelBounds(); canvas == (nodeBox{}) || canvas.encloses(box) {
@@ -328,7 +331,7 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 	}
 }
 
-func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, width, height, stroke float64, clear func(Point) bool) [][]Point {
+func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, width, height, stroke float64, baseline Point, clear func(Point) bool) [][]Point {
 	clamp := func(at Point) Point {
 		if bounds.high.X-bounds.low.X >= width {
 			at.X = max(bounds.low.X+width/2, min(at.X, bounds.high.X-width/2))
@@ -347,9 +350,9 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 		}
 		return true
 	}
-	var clearClamped, clearOriginal, clamped, unobstructedClamped, unobstructedOriginal [][]Point
+	var clearClamped, clearOriginal, clamped, unobstructedClamped [][]Point
 	for _, group := range groups {
-		var projected, original, all, open, escape []Point
+		var projected, original, all, open []Point
 		for _, at := range group {
 			point := clamp(at)
 			all = append(all, point)
@@ -361,9 +364,6 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 			}
 			if clearsRoute(at) {
 				original = append(original, at)
-				if point != at && clear(at) {
-					escape = append(escape, at)
-				}
 			}
 		}
 		if len(projected) != 0 {
@@ -375,16 +375,13 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 		if len(open) != 0 {
 			unobstructedClamped = append(unobstructedClamped, open)
 		}
-		if len(escape) != 0 {
-			unobstructedOriginal = append(unobstructedOriginal, escape)
-		}
 		clamped = append(clamped, all)
 	}
 	if len(unobstructedClamped) != 0 {
 		return unobstructedClamped
 	}
-	if len(unobstructedOriginal) != 0 {
-		return unobstructedOriginal
+	if clamp(baseline) != baseline && clear(baseline) {
+		return [][]Point{{baseline}}
 	}
 	if len(clearClamped) != 0 {
 		return clearClamped
