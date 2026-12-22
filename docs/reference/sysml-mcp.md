@@ -827,6 +827,7 @@ token, and client scopes named after the server's scopes with *Include in token 
 | `-strict` | off | Strict conformance from the start: notation no pinned SysML v2 production admits is an error |
 | `-no-record-cache` | off | Parse every document and hold it loaded, reading and writing no interface record, and analyze every model the runtime tools parse, reading and writing no model record (also `OPENSYSML_RECORD_CACHE=0`) |
 | `-cache-size N` | `100` | Parsed models the runtime tools hold, at least 1 |
+| `-user-library-path DIR` | `OPENSYSML_USER_LIBRARY_PATH`, if set | Directory of shared SysML and KerML definitions for the runtime tools |
 | `-log-level LEVEL` | `warn` | Lowest level logged to stderr: `debug`, `info`, `warn` or `error` |
 | `-stdio` | — | Serve over stdin/stdout; the default transport, accepted for hosts that name it; not with `-http` |
 | `-http ADDR` | — | Serve over Streamable HTTP at `/mcp` of `host:port`, or of loopback for a port alone; every client shares the workspace, runtime cache and REPL sessions of its principal; an address other machines reach needs `-token-file`, `-token` or `-api-keys` |
@@ -845,6 +846,7 @@ token, and client scopes named after the server's scopes with *Include in token 
 | `-oidc-scope-claim NAME` | `scope`, then `scp` | The claim a token's scopes are read from |
 | `-oidc-introspect URL`, `-oidc-client-file FILE` | — | Ask this RFC 7662 endpoint, as the client whose `client_id` and `client_secret` the JSON file holds, about bearer tokens that are not JWTs; both or neither |
 | `-print-config [HOST]` | — | Write a host's configuration block to stdout and exit; alone, list the hosts |
+| `-print-config-npx` | off | In the stdio configuration from `-print-config`, start the server with `npx -y @openmbee/sysml-mcp` instead of naming the local binary |
 | `-print-config-command CMD` | the binary's path | The command the block names; with `-http ADDR` (and `-tls-cert` for `https`) the block names the server's URL instead, with the `Authorization` header when a token is given |
 | `-version`, `-help`, `-man` | — | The build, this table, the manual page |
 
