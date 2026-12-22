@@ -1,9 +1,82 @@
 package view
 
 import (
+	"math"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+func TestDOTCrowdedSideKeepsAuthoredPinsAndNearbyLabels(t *testing.T) {
+	r := &Rendering{Kind: KindInterconnection,
+		Canvas: &Canvas{Width: 500, Height: 300, HasSize: true},
+		Roots: []*Node{
+			{ID: "n0", Name: "sender", Geometry: &Geometry{X: 60, Y: 120, Width: 100, Height: 60, HasSize: true},
+				Ports: []Port{{ID: "n0.0", Name: "output", Direction: PortOut}}},
+			{ID: "n1", Name: "receiver", Geometry: &Geometry{X: 320, Y: 120, Width: 100, Height: 36, HasSize: true},
+				Ports: []Port{
+					{ID: "n1.0", Name: "placedPort", Direction: PortIn, Geometry: &Geometry{X: 314, Y: 128}},
+					{ID: "n1.1", Name: "wiredPort", Direction: PortIn},
+					{ID: "n1.2", Name: "freePort", Direction: PortIn},
+				}},
+		},
+		Edges: []Edge{{From: "n0", To: "n1", FromPort: "n0.0", ToPort: "n1.1",
+			Kind: EdgeConnection, Route: []Point{{X: 160, Y: 148}, {X: 320, Y: 148}}}},
+	}
+	got, err := r.DOTWith(Options{Direction: DirectionLeftRight, Lines: LinesOrtho, Ports: PortsFull})
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := pinnedBoxes(t, got)
+	for id, want := range map[string]Point{"n1.0": {X: 314, Y: -172}, "n1.1": {X: 314, Y: -152}} {
+		if at := boxes[id].centre(); at != want {
+			t.Errorf("%s moved from %v to %v", id, want, at)
+		}
+		if boxes[id].overlaps(boxes["n1.2"]) {
+			t.Errorf("%s overlaps the inferred free pin", id)
+		}
+	}
+	edge := dotRoutedEdge.FindStringSubmatch(got)
+	if edge == nil || edge[3] != "160,152 160,152 320,152 320,152" {
+		t.Errorf("authored route changed: %v", edge)
+	}
+	xlp := regexp.MustCompile(`xlp="([^,]+),([^"]+)"`)
+	labels := map[string]nodeBox{}
+	for _, node := range dotPinnedNode.FindAllStringSubmatch(got, -1) {
+		id, attrs := node[1], node[2]
+		if !strings.HasPrefix(id, "n1.") {
+			continue
+		}
+		pos := xlp.FindStringSubmatch(attrs)
+		if pos == nil {
+			t.Errorf("no explicit label position for %s", id)
+			continue
+		}
+		at := Point{X: dotNumber(t, pos[1]), Y: -dotNumber(t, pos[2])}
+		pin := boxes[id]
+		_, name, _ := strings.Cut(attrs, `xlabel="`)
+		name, _, _ = strings.Cut(name, `"`)
+		width, height := dotTextExtent([]string{name}, dotPinPts)
+		if gap := math.Abs(at.Y - pin.centre().Y); gap-(dotPinSize/2+height/2+labelGap) > 1e-6 {
+			t.Errorf("%s is %.1f points from its pin vertically", name, gap)
+		}
+		bounds := labelBox(at, width, height)
+		for prior, label := range labels {
+			if bounds.overlaps(label) {
+				t.Errorf("%s overlaps %s", name, prior)
+			}
+		}
+		for other, box := range boxes {
+			if bounds.overlaps(box) {
+				t.Errorf("%s overlaps node or pin %s", name, other)
+			}
+		}
+		labels[name] = bounds
+	}
+	if len(labels) != 3 {
+		t.Errorf("expected three labeled pins on the crowded side, got %v", labels)
+	}
+}
 
 func TestDOTAuthoredRouteKeepsItsPinsWhenFreePinsCoincide(t *testing.T) {
 	place := func(x float64) *Geometry {
