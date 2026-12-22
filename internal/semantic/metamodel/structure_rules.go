@@ -4034,12 +4034,7 @@ func (e *Evaluator) computeStructureEffectiveFeatures(element Element) (Value, b
 			})
 			return Value{}, true, false
 		}
-		values := uniqueOwnedStructureValues(append(slicesClone(owned.Values), inherited.Values...), e.options.Structure)
-		if len(owned.Values) == 0 && len(values) == len(inherited.Values) && inherited.Kind == SequenceValue && inherited.Success {
-			// A type owning no feature has its inherited ones, in the list they are memoized in.
-			return inherited, true, true
-		}
-		return sequence(values...), true, true
+		return sequence(e.mergeMembershipProjections(owned.Values, inherited.Values, nil)...), true, true
 	}
 	if !e.completeMembers(element.Symbol) {
 		e.recordMemberCompletenessFailure(element, "Type", "feature", element.Symbol)
@@ -4819,8 +4814,7 @@ func (e *Evaluator) structureEffectiveFeatureMemberships(element Element) (Value
 			})
 			return Value{}, true, false
 		}
-		values := append(slicesClone(owned.Values), inherited...)
-		return sequence(uniqueOwnedStructureValues(values, e.options.Structure)...), true, true
+		return sequence(e.mergeMembershipProjections(owned.Values, inherited, nil)...), true, true
 	}
 	if !e.completeMembers(element.Symbol) {
 		e.recordMemberCompletenessFailure(element, "Type", "featureMembership", element.Symbol)
@@ -5877,6 +5871,8 @@ type membershipProjectionKey struct {
 	property string
 }
 
+const namespaceMemberProjection = "namespaceMember"
+
 // structureSharedMembershipsProperty is structureMembershipsProperty of a memoized list,
 // projected once for every type the list is shared by.
 func (e *Evaluator) structureSharedMembershipsProperty(memberships []Value, property string) ([]Value, bool) {
@@ -5919,15 +5915,17 @@ func (e *Evaluator) structureMembershipsProperty(memberships []Value, property s
 			return nil, false
 		}
 		membership := Element{Membership: membershipValue.Membership, IsMembership: true}
-		isFeature, known := membershipValue.Membership.Feature, true
-		if e.structureKnows(membership) {
-			isFeature, known = e.isMetaclass(membership, "FeatureMembership")
-		}
-		if !known {
-			return nil, false
-		}
-		if !isFeature {
-			continue
+		if property != namespaceMemberProjection {
+			isFeature, known := membershipValue.Membership.Feature, true
+			if e.structureKnows(membership) {
+				isFeature, known = e.isMetaclass(membership, "FeatureMembership")
+			}
+			if !known {
+				return nil, false
+			}
+			if !isFeature {
+				continue
+			}
 		}
 		if property == "featureMembership" {
 			values = append(values, membershipValue)
@@ -7839,7 +7837,6 @@ func (e *Evaluator) structureImportedMemberships(element Element) (Value, bool, 
 // structureGraphNamespaceMemberships derives Namespace::membership for a graph namespace
 // (KerML 8.3.2.4.5): owned, then a type's inherited (8.3.3.1.10), then imported memberships.
 func (e *Evaluator) structureGraphNamespaceMemberships(element Element, owned Value) (Value, bool, bool) {
-	values := slicesClone(owned.Values)
 	isType, known := e.isMetaclass(element, "Type")
 	if !known {
 		e.recordUnsupportedReason(element, "Namespace", "membership", Reason{
@@ -7848,8 +7845,10 @@ func (e *Evaluator) structureGraphNamespaceMemberships(element Element, owned Va
 		})
 		return Value{}, true, false
 	}
+	var inherited []Value
 	if isType {
-		inherited, ok := e.structureInheritedValues(element, "membership")
+		var ok bool
+		inherited, ok = e.structureInheritedValues(element, "membership")
 		if !ok {
 			e.recordUnsupportedReason(element, "Namespace", "membership", Reason{
 				Category: ReasonUnresolvedReference,
@@ -7857,7 +7856,6 @@ func (e *Evaluator) structureGraphNamespaceMemberships(element Element, owned Va
 			})
 			return Value{}, true, false
 		}
-		values = append(values, inherited...)
 	}
 	imported, handled, ok := e.structureImportedMemberships(element)
 	if !handled || !ok {
@@ -7867,8 +7865,18 @@ func (e *Evaluator) structureGraphNamespaceMemberships(element Element, owned Va
 		})
 		return Value{}, true, false
 	}
-	values = append(values, imported.Values...)
-	return sequence(uniqueOwnedStructureValues(values, e.options.Structure)...), true, true
+	return sequence(e.mergeMembershipProjections(owned.Values, inherited, imported.Values)...), true, true
+}
+
+func (e *Evaluator) mergeMembershipProjections(owned, inherited, imported []Value) []Value {
+	if len(owned) == 0 && len(imported) == 0 {
+		return inherited
+	}
+	values := make([]Value, 0, len(owned)+len(inherited)+len(imported))
+	values = append(values, owned...)
+	values = append(values, inherited...)
+	values = append(values, imported...)
+	return uniqueOwnedStructureValues(values, e.options.Structure)
 }
 
 func (e *Evaluator) structureNamespaceMembers(element Element) (Value, bool, bool) {
@@ -7880,22 +7888,15 @@ func (e *Evaluator) structureNamespaceMembers(element Element) (Value, bool, boo
 		})
 		return Value{}, true, false
 	}
-	var values []Value
-	for _, membership := range memberships.Values {
-		handle := Element{Membership: membership.Membership, IsMembership: true}
-		members, ok := e.structureMembershipMemberElements(handle)
-		if !ok {
-			e.recordUnsupportedReason(element, "Namespace", "member", Reason{
-				Category: ReasonUnrepresentedEndpoint,
-				Detail:   "Namespace::member has an unrepresented membership memberElement endpoint",
-			})
-			return Value{}, true, false
-		}
-		for _, member := range members {
-			values = append(values, elementValue(member))
-		}
+	values, ok := e.structureSharedMembershipsProperty(memberships.Values, namespaceMemberProjection)
+	if !ok {
+		e.recordUnsupportedReason(element, "Namespace", "member", Reason{
+			Category: ReasonUnrepresentedEndpoint,
+			Detail:   "Namespace::member has an unrepresented membership memberElement endpoint",
+		})
+		return Value{}, true, false
 	}
-	return sequence(uniqueOwnedStructureValues(values, e.options.Structure)...), true, true
+	return sequence(values...), true, true
 }
 
 func (e *Evaluator) structureFilteredOwnedFeatures(element Element, property, _ string) (Value, bool, bool) {

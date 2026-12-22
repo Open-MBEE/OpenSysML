@@ -221,12 +221,13 @@ func (idx *Index) SetNamespaceFilters(fqn, doc string, filters []ElementFilter) 
 		return
 	}
 	writableMap(idx.nsFilters, fqn)[doc] = filters
+	writableMap(idx.filterDocs, doc)[fqn] = true
 	idx.refilter(fqn)
 }
 
 // dropNamespaceFilters forgets the filters doc declared, for every namespace.
 func (idx *Index) dropNamespaceFilters(doc string) {
-	for _, fqn := range idx.nsFilters.keys() {
+	for fqn := range idx.filterDocs.at(doc) {
 		idx.forgetNamespaceFilters(fqn, doc)
 	}
 }
@@ -241,6 +242,11 @@ func (idx *Index) forgetNamespaceFilters(fqn, doc string) {
 	delete(byDoc, doc)
 	if len(byDoc) == 0 {
 		idx.nsFilters.del(fqn)
+	}
+	namespaces := writableMap(idx.filterDocs, doc)
+	delete(namespaces, fqn)
+	if len(namespaces) == 0 {
+		idx.filterDocs.del(doc)
 	}
 	idx.refilter(fqn)
 }
