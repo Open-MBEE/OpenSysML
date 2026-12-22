@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,6 +51,13 @@ class WasmConnectionTest {
   void rejectsAnExplicitServiceAlongsideTheEngine() {
     assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
         .service("localhost", 1).inProcess(Path.of("engine.wasm")).build());
+  }
+
+  @Test
+  void rejectsAnExplicitServiceOriginAlongsideTheEngine() {
+    var failure = assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
+        .inProcess().service(URI.create("https://sysml.example.com")).build());
+    assertEquals("inProcess cannot be combined with service options", failure.getMessage());
   }
 
   @Test

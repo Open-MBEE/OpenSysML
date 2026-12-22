@@ -588,7 +588,7 @@ public final class ConnectionOptions {
      * @return immutable options
      */
     public ConnectionOptions build() {
-      if (inProcess && (host != null || token != null || binaryPath != null
+      if (inProcess && (host != null || serviceUri != null || token != null || binaryPath != null
           || expectedBinarySha256 != null || downloadVersion != null || githubRepo != null
           || allowUnpinnedDownload || isolatedService || httpClient != null
           || allowInsecureTokenTransport)) {
