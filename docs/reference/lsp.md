@@ -24,9 +24,11 @@ the document-rendering ones, `openSysmlStdlibContent` the request that serves
 the bundled standard library's text, `openSysmlApplyModelEdit` the request
 that turns model operations into text edits, `openSysmlDebug` the
 [`opensysml/debug/*`](#opensysmldebug-requests) requests that run a drawn
-behavior and report where it stands, and `openSysmlRenderPalette` that a
-`palette` named in an `opensysml/render` request colours the result's nodes
-(`fill`, `border`) as well as its Mermaid, DOT, PlantUML or D2 artifact. `openSysmlRenderForms` lists
+behavior and report where it stands, and `openSysmlRenderPalette` that
+`opensysml/render` accepts a named `palette` for supported graph artifacts and
+can return palette-derived node colours (`fill`, `border`). Blueprint and
+Editorial DOT use title accents instead and do not populate those fields.
+`openSysmlRenderForms` lists
 the forms `opensysml/render` writes and `openSysmlRenderStyles` the drawing styles its `style`
 draws the DOT or Mermaid form in, the first the default (`openSysmlRenderPorts` lists likewise the port
 displays its `ports` draws an interconnection or mixed rendering's parts with, a server without
