@@ -4,7 +4,7 @@ The form `internal/ir/bir` writes and reads: one lowered action or state machine
 which every reference is an index into a table of the same document. It is the artifact the
 [embedded target](embedded-target.md#the-closed-behavior-ir) calls `<model>.ir.json` and the
 canonical form the [execution-owned IR](../execution-ir-design.md#canonical-form) takes its
-`GraphID` from. This page states version 1. The field-by-field statement of it is the JSON
+`GraphID` from. This page states artifact version 1 and whole-model version 2. The field-by-field statement is the JSON
 Schema [`behavior-ir.schema.json`](../../reference/behavior-ir.schema.json), which says what
 every record and member is; a member that schema does not state is not in the form.
 
@@ -40,7 +40,7 @@ order the Go types declare them. A member whose value is absent, `false`, `0`, `
 list is left out, except the tables named below, which are always written. `<`, `>` and `&` are
 not escaped.
 
-`version` is `1`. A reader refuses any other version (`bir.VersionError`), a member it does not
+`version` is `1` for an artifact and `2` for a model. Each decoder refuses any other version (`bir.VersionError`), a member it does not
 know, one spelled in another case or stated twice, text after the document (`bir.ErrMalformed`)
 and a reference that names no record
 (`bir.RefError`, which gives the reference's path in the document).
@@ -65,8 +65,9 @@ admits the document.
 
 ## References
 
-Every reference is the 1-based position of a record in a table; `0`, or an absent member, names
-no record.
+References are 1-based positions; `0`, or an absent member, names no record. In a model
+only, bit 31 of an element reference selects `library.elements` instead of the local
+`elements` table; the remaining 31 bits are the position.
 
 | Reference | Indexes |
 |---|---|
@@ -119,7 +120,19 @@ An origin is the record's path, kind word and name, with its element id when it 
 ## The model document
 
 `<model>.ir.json` is a `model` (`$defs/model` of the schema): the tables of an artifact, shared
-by every behavior of the model, and six more.
+by every behavior of the model, and six more, plus an optional library table.
+
+- **`library`**: `snapshot` identifies the immutable library whose records the model uses.
+  `elements` names its declarations by stable identity, in first-reference order. An
+  identity uses the declaration's source content and span, with an ordinal to separate
+  multiple declarations of the same kind at one span, not its qualified name or
+  position in a library table. `bir.DecodeModel` takes the matching library closure and
+  refuses a missing or mismatched snapshot (`bir.SnapshotMismatchError`) or an identity
+  it does not know (`bir.UnknownLibraryElementError`). The reader answers transitively
+  from that closure; references returned by reader queries can name records reached
+  inside it that were not explicitly named on the wire. These reader references are not
+  additional wire indices. Library elements affected by the model, and library elements
+  whose records depend on them, are closed against the model and written locally.
 
 - **`behaviors`**: the model's actions and state machines, an element's members in declaration
   order before those a branch or a loop of it declares (every one a
@@ -138,14 +151,14 @@ by every behavior of the model, and six more.
   states or inherits with the feature the value was written on, the scope it resolves in and
   the `default` and the `:=` of its operator, and whether it holds a set, holds
   unique values and yields to a holder's binding. There is a shape for every element a record
-  of the model names and for every element a shape names in turn, the library types they reach
-  included, so the list is closed: a feature's type is an element whose shape is in it.
+  of the model names and for every element a shape names in turn. For external library
+  elements, the shape is in the resolved snapshot rather than the document's tables.
 - **`relations`**: how a type or a feature stands to the others, one record for each the
   tables name and each a record names in turn. It names the type or feature that declares it
   as `owner`, its direct generals as `specializes` (declaration order, the implied ones
   included), the feature it reference-subsets as `references`, and the features it redefines
-  itself as `redefines` (by clause, then by position). Three questions are answered from the
-  records alone, and `bir.Reader` answers them:
+  itself as `redefines` (by clause, then by position). `bir.Reader` answers three questions
+  from the local records and the resolved library:
   - *All it specializes* is the closure of `specializes`, breadth first, each general once,
     the element itself left out.
   - *All it redefines* is the closure of `redefines`, depth first, each feature once.
@@ -155,6 +168,8 @@ by every behavior of the model, and six more.
     element declares, a feature that takes the name of the one it redefines, a name two
     generals disagree on, and, with no element, a name it does not inherit though a general
     has a member under it (a feature redefined under another name).
+    A cycle of member sources writes `completeMembers` and states every successful
+    answer instead. An omitted name in a complete table has no member.
 
   A package has no relations record: a name a package resolves is resolved when the model is
   lowered, or is carried as written.

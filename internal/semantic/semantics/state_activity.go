@@ -70,6 +70,24 @@ func (m *Model) StandaloneFeaturingType(featuring *symbols.Symbol) *symbols.Symb
 	return typ
 }
 
+// WorkspaceFeaturedSymbols gives the targets of non-library standalone featurings.
+func (m *Model) WorkspaceFeaturedSymbols() []*symbols.Symbol {
+	var out []*symbols.Symbol
+	gathers := m.gathers()
+	for _, doc := range m.gatheredDocs() {
+		if gathers[doc].library {
+			continue
+		}
+		for _, rel := range gathers[doc].featuring {
+			featured, featuring := m.relationshipMemberEnds(rel)
+			if featured != nil && featuring != nil {
+				out = append(out, featured)
+			}
+		}
+	}
+	return out
+}
+
 // StandaloneTypeFeaturings returns the `featuring sym by T;` declarations that feature sym,
 // the TypeFeaturing relationships sym does not own, in document then declaration order.
 func (m *Model) StandaloneTypeFeaturings(sym *symbols.Symbol) []*symbols.Symbol {

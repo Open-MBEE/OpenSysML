@@ -196,8 +196,8 @@ func TestSessionOutputSurvivesTheCollectedExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer close(s.drained)
-	if err := s.write(enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: []byte("1"), Method: enginewire.MethodDescribe},
-		enginewire.DescribeParams{Protocols: ProtocolVersions}); err != nil {
+	if err := s.write(context.Background(), enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: []byte("1"), Method: enginewire.MethodDescribe},
+		enginewire.DescribeParams{Protocols: ProtocolVersions}, nil); err != nil {
 		t.Fatal(err)
 	}
 	select {

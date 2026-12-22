@@ -3,6 +3,7 @@ package docpdf
 import (
 	"bytes"
 	"compress/zlib"
+	"context"
 	"errors"
 	"io"
 	"math"
@@ -21,6 +22,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/testbudget"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // toolchainRequiredEnv is set in CI after the toolchain script has run, so an
@@ -31,7 +33,7 @@ const toolchainRequiredEnv = "OPENSYSML_REQUIRE_PDF_TOOLCHAIN"
 // the toolchain is declared mandatory, when it fails.
 func skipWithout(t *testing.T, what string, err error) {
 	t.Helper()
-	if required := os.Getenv(toolchainRequiredEnv); required != "" {
+	if required := testgate.Value(toolchainRequiredEnv); required != "" {
 		t.Fatalf("%s=%s but %s not installed: %v", toolchainRequiredEnv, required, what, err)
 	}
 	t.Skipf("%s not installed: %v", what, err)
@@ -301,7 +303,7 @@ func TestRenderFormulasWithInstalledKatex(t *testing.T) {
 	}
 	document := mathDocument(t)
 	dir := t.TempDir()
-	typeset, err := renderFormulas(dir, docrender.Formulas(document))
+	typeset, err := renderFormulas(context.Background(), dir, docrender.Formulas(document))
 	if err != nil {
 		t.Fatalf("renderFormulas: %v", err)
 	}
@@ -465,7 +467,7 @@ func TestRenderDiagramsWithInstalledGraphviz(t *testing.T) {
 		t.Fatal(err)
 	}
 	positioned := docrender.Diagram{Name: "placed", Form: view.FormDot, Source: "// kind: interconnection\n// layout: neato -n\ngraph G {\n  node [shape=box];\n  Pump [pos=\"0,0\"];\n  Tank [pos=\"200,100\"];\n  Pump -- Tank [label=\"supply\"];\n}"}
-	images, err := drawDiagrams(dir, append(diagrams, positioned))
+	images, err := drawDiagrams(context.Background(), dir, append(diagrams, positioned))
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -529,7 +531,7 @@ func TestRenderCameoDiagramWithInstalledGraphviz(t *testing.T) {
 		t.Fatalf("cameo diagram is not pinned with neato -n2:\n%+v", diagrams)
 	}
 	dir := t.TempDir()
-	images, err := drawDiagrams(dir, diagrams)
+	images, err := drawDiagrams(context.Background(), dir, diagrams)
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -675,7 +677,7 @@ func TestRenderDiagramsWithInstalledPlantUML(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	images, err := drawDiagrams(dir, diagrams)
+	images, err := drawDiagrams(context.Background(), dir, diagrams)
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -689,7 +691,7 @@ func TestRenderDiagramsWithInstalledPlantUML(t *testing.T) {
 
 	// A diagram the jar rejects is the typed failure, with what it said.
 	rejected := []docrender.Diagram{{Name: "bad", Form: view.FormPlantUML, Source: "@startuml\nclass A\nA --> \n@enduml"}}
-	_, err = drawDiagrams(t.TempDir(), rejected)
+	_, err = drawDiagrams(context.Background(), t.TempDir(), rejected)
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || !strings.Contains(docErr.Detail, "Syntax Error") {
 		t.Fatalf("rejected diagram: got %v, want ErrorToolFailed with the jar's message", err)
@@ -716,7 +718,7 @@ func TestRenderDiagramsWithInstalledD2(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	images, err := drawDiagrams(dir, diagrams)
+	images, err := drawDiagrams(context.Background(), dir, diagrams)
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -737,7 +739,7 @@ func TestRenderDiagramsWithInstalledD2(t *testing.T) {
 	}
 
 	rejected := []docrender.Diagram{{Name: "bad", Form: view.FormD2, Source: "a -> \n{"}}
-	_, err = drawDiagrams(t.TempDir(), rejected)
+	_, err = drawDiagrams(context.Background(), t.TempDir(), rejected)
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != "d2" || docErr.Detail == "" {
 		t.Fatalf("rejected diagram: got %v, want ErrorToolFailed with d2's message", err)

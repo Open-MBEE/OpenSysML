@@ -38,6 +38,7 @@ var runtimeTypedModelBuilders = map[string]string{
 // see through the field or parameter it arrives in.
 var runtimeModelForwarders = map[string][]string{
 	"NewDeclaredReader": {"internal/doc/queryexec/derived.go"},
+	"closedLibrary":     nil,
 }
 
 // TestRuntimeModelsCarryArgumentTyping pins that every production site that

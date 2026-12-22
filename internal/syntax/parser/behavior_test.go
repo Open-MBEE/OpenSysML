@@ -980,3 +980,22 @@ func TestParseResultMember_RecordsKindKeyword(t *testing.T) {
 		})
 	}
 }
+
+// A transition read in a state body keeps the comment written ahead of it, and may
+// be named by a word only KerML reserves.
+func TestParseStateBodyTransitionHead(t *testing.T) {
+	nodes := parseStateBodyTest(t, "{\n// leaves a\ntransition behavior first a then b;\n}")
+	if len(nodes) != 1 {
+		t.Fatalf("got %d state members, want 1", len(nodes))
+	}
+	transition, ok := nodes[0].(*ast.TransitionMember)
+	if !ok {
+		t.Fatalf("got %T, want *ast.TransitionMember", nodes[0])
+	}
+	if transition.Name != "behavior" {
+		t.Errorf("Name = %q, want behavior", transition.Name)
+	}
+	if len(transition.LeadingTrivia()) != 1 {
+		t.Errorf("leading trivia = %v, want the comment", transition.LeadingTrivia())
+	}
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // structuralRoundTrip strips the source text from a graph and requires the
@@ -292,11 +293,7 @@ func pilotCorpusModel(t *testing.T, rel string) (string, []byte) {
 	path := filepath.Join("..", "..", "examples", "pilot-corpora", filepath.FromSlash(rel))
 	src, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		hint := "pilot corpora not downloaded (run ./scripts/download-pilot-corpora.sh)"
-		if env := os.Getenv("OPENSYSML_REQUIRE_PILOT_CORPORA"); env != "" {
-			t.Fatalf("OPENSYSML_REQUIRE_PILOT_CORPORA=%s but %s is missing: %s", env, path, hint)
-		}
-		t.Skip(hint)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PILOT_CORPORA", fmt.Sprintf("%s is missing (run ./scripts/download-pilot-corpora.sh)", path))
 	}
 	if err != nil {
 		t.Fatal(err)

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	liberrata "github.com/Open-MBEE/OpenSysML/internal/workspace/libs/errata"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const repoRoot = "../../.."
@@ -55,7 +56,7 @@ func TestAsPublishedMatchesTheCorpus(t *testing.T) {
 	if len(missing) == 0 {
 		return
 	}
-	if os.Getenv(requireEnv) != "" {
+	if testgate.Required(requireEnv) {
 		t.Fatalf("%s is set and these entries' files are absent: %s", requireEnv, strings.Join(missing, ", "))
 	}
 	t.Skipf("pilot corpora not downloaded (run ./scripts/download-pilot-corpora.sh); unchecked: %s", strings.Join(missing, ", "))
@@ -105,7 +106,7 @@ func TestMaterializeLeavesThePublishedCorpusByteIdentical(t *testing.T) {
 	const dir = "examples/pilot-corpora/sysml-examples"
 	root := filepath.Join(repoRoot, filepath.FromSlash(dir))
 	if _, err := os.Stat(root); err != nil {
-		if os.Getenv(requireEnv) != "" {
+		if testgate.Required(requireEnv) {
 			t.Fatalf("%s is set and %s is absent", requireEnv, dir)
 		}
 		t.Skip("pilot corpora not downloaded (run ./scripts/download-pilot-corpora.sh)")

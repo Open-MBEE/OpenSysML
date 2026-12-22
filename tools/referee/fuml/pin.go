@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // PinPath is the script every fetch of the suite sources its pin from.
@@ -48,7 +50,7 @@ func Locate(root string) (string, error) {
 }
 
 // Required reports whether the environment demands the suite be present.
-func Required() bool { return os.Getenv(RequireEnv) != "" }
+func Required() bool { return testgate.Required(RequireEnv) }
 
 // Pin is the suite's identity as scripts/fuml-pin.sh records it.
 type Pin struct {

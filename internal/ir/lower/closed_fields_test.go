@@ -42,6 +42,7 @@ var closedFields = map[string]fieldDisposition{
 	"ActionGraph.incoming":              fieldDerived,
 	"ActionGraph.incomingOnce":          fieldDerived,
 	"ActionGraph.hosts":                 fieldDerived,
+	"ActionGraph.inPlace":               fieldDerived,
 	"ActionGraph.Bindings":              fieldClosed,
 	"ActionGraph.OwnBindings":           fieldClosed,
 	"ActionGraph.ValueBindings":         fieldClosed,
