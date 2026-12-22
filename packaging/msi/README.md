@@ -31,8 +31,9 @@ over the remembered folder.
 
 The wizard is authored in `wizard.wxs` from the standard Windows Installer
 dialog controls only (see *Licensing* for why the stock `WixUI_*` sets are
-not used). There are no banner or dialog bitmaps and no icons, which keeps
-the `Binary` table empty.
+not used). There are no banner or dialog bitmaps, which keeps the `Binary`
+table empty. The OpenMBEE icon for Apps & Features and Add/Remove Programs
+is stored separately in the `Icon` table.
 
 The usual command-line surface is unchanged: choose features from an
 elevated prompt with the standard `ADDLOCAL`/`REMOVE` properties, and the
