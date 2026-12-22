@@ -377,6 +377,16 @@ class TestLoadingAModule:
         with pytest.raises(ConnectionError, match="not a wasip1 build"):
             connect_wasm(js_build)
 
+    @pytest.mark.parametrize("wat", [
+        '(module (import "wasi_snapshot_preview1" "proc_exit" (func (param i32))))',
+        '(module (memory (export "_start") 1))',
+    ])
+    def test_a_module_without_a_wasi_start_function_is_refused(self, wat):
+        wasmtime = require_wasmtime()
+        without_start = wasmtime.wat2wasm(wat)
+        with pytest.raises(ConnectionError, match="_start"):
+            connect_wasm(without_start)
+
 
 @pytest.fixture(scope="module")
 def engine():

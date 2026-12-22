@@ -448,6 +448,15 @@ def _compile(wasmtime, source) -> Any:
                 f"build: build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
                 f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
             )
+        if not any(
+            item.name == "_start" and isinstance(item.type, wasmtime.FuncType)
+            for item in module.exports
+        ):
+            raise ConnectionError(
+                f"{module_label(source)} does not export a WASI _start function: "
+                f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
+                f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
+            )
         _compiled.clear()
         _compiled.update(key=key, engine=engine, module=module)
         return engine, module
@@ -481,7 +490,14 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
         except (wasmtime.WasmtimeError, wasmtime.Trap) as exc:
             store.close()
             raise ConnectionError(f"{module_label(source)} could not be started: {exc}") from exc
-        start = instance.exports(store)["_start"]
+        start = instance.exports(store).get("_start")
+        if not isinstance(start, wasmtime.Func):
+            store.close()
+            raise ConnectionError(
+                f"{module_label(source)} does not export a WASI _start function: "
+                f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
+                f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
+            )
     finally:
         # Wasmtime holds descriptors of its own on both pipes now.
         _close_fd(stdin_fd)

@@ -2007,9 +2007,8 @@ jobs:
           sys.exit("sysml-grpc never listened on 50051")
           PY
 
-      # OPENSYSML_REQUIRE_SERVICE turns "no service, so skip" into a failure: a
-      # service is provided here, so its absence is the bug, not a pass.
-      # The in-process engine tests run the module built above; OPENSYSML_REQUIRE_WASM fails them without it.
+      # OPENSYSML_REQUIRE_SERVICE fails rather than skips if the service is absent;
+      # OPENSYSML_WASM_WASIP1 points the in-process engine tests at the module built above.
       - name: Run Python client tests
         env:
           OPENSYSML_REQUIRE_SERVICE: 1
