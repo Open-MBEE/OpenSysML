@@ -1321,7 +1321,7 @@ func (inst *Instance) storeFeatureValue(ctx *Context, fv *FeatureValue, name str
 		ctx.adoptOccurrenceWrite(inst, fv)
 		ctx.adoptBodyCellValue(fv)
 		ctx.releaseStandIns(held)
-		if ctx.probes == 0 {
+		if ctx.probes == 0 && ctx.trackingWrites > 0 {
 			ctx.writtenFeatures = append(ctx.writtenFeatures, featureMarkKey{inst: inst, fv: fv})
 		}
 		return nil

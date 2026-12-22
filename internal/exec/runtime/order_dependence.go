@@ -294,11 +294,30 @@ func (ctx *Context) OrderDependentFeature(inst *Instance, fv *FeatureValue) int 
 	}
 	selves := ctx.performerSelves()
 	return ctx.run.marks.standingOnFor(live, func(p lower.Place, s int64, owner *Instance) bool {
-		if ctx.objectMarkedPlace(s, p) {
+		if ctx.run.marks.hasWrittenPlace(s, p) {
 			return false
 		}
 		return ctx.placeOnFeature(p, owner, inst, fv.Feature, selves)
 	})
+}
+
+func (ctx *Context) seedObjectMarks(c ChoicePoint, owner *Instance) {
+	if c.Independent || c.serial == 0 || len(c.touched) == 0 || len(ctx.run.marks.objects) == 0 {
+		return
+	}
+	selves := ctx.performerSelves()
+	by := []int64{c.serial}
+	for key, existing := range ctx.run.marks.objects {
+		if key.inst == nil || key.fv == nil || key.fv.Feature == nil {
+			continue
+		}
+		for _, p := range c.touched {
+			if ctx.placeOnFeature(p, owner, key.inst, key.fv.Feature, selves) {
+				ctx.run.marks.objects[key] = unionSerials(existing, by)
+				break
+			}
+		}
+	}
 }
 
 func (ctx *Context) featureMatchesPlace(feat *EffectiveFeature, p lower.Place) bool {
@@ -311,23 +330,22 @@ func (ctx *Context) featureMatchesPlace(feat *EffectiveFeature, p lower.Place) b
 	return p.Name == feat.Name || lastSegment(p.Name) == feat.Name
 }
 
-func (ctx *Context) objectMarkedPlace(serial int64, p lower.Place) bool {
-	for key, by := range ctx.run.marks.objects {
-		if key.fv == nil || key.fv.Feature == nil || !slices.Contains(by, serial) {
-			continue
-		}
-		if ctx.featureMatchesPlace(key.fv.Feature, p) {
-			return true
-		}
-	}
-	return false
-}
-
 func (ctx *Context) placeOnFeature(p lower.Place, owner, inst *Instance, feat *EffectiveFeature, selves []*Instance) bool {
 	if !ctx.featureMatchesPlace(feat, p) {
 		return false
 	}
 	if p.Via != nil {
+		if owner != nil {
+			if ctx.reachableFrom(owner, inst) {
+				if objs, ok := ctx.liveOccurrences(p.Via); ok {
+					return slices.Contains(objs, inst)
+				}
+				return true
+			}
+			if ctx.ownerDeclaresFeature(owner, p.Via) {
+				return false
+			}
+		}
 		if objs, ok := ctx.liveOccurrences(p.Via); ok {
 			return slices.Contains(objs, inst)
 		}
@@ -394,4 +412,98 @@ func (ctx *Context) partNamedHolds(via *symbols.Symbol, name string) bool {
 		return true
 	}
 	return ctx.partsShareObject(via, sibling)
+}
+
+func (ctx *Context) reachableFrom(owner, target *Instance) bool {
+	if owner == nil || target == nil {
+		return false
+	}
+	if owner == target {
+		return true
+	}
+	seen := map[int64]bool{owner.ID: true}
+	queue := []*Instance{owner}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, fv := range cur.FeatureValues {
+			if fv == nil || !fv.Materialized {
+				continue
+			}
+			for _, id := range materializedObjectIDs(fv) {
+				if id == target.ID {
+					return true
+				}
+				if seen[id] {
+					continue
+				}
+				if child, ok := ctx.instances[id]; ok {
+					seen[id] = true
+					queue = append(queue, child)
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (ctx *Context) ownerDeclaresFeature(owner *Instance, sym *symbols.Symbol) bool {
+	if owner == nil || sym == nil {
+		return false
+	}
+	seen := map[int64]bool{owner.ID: true}
+	queue := []*Instance{owner}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, fv := range cur.FeatureValues {
+			if fv == nil {
+				continue
+			}
+			if fv.Feature != nil && fv.Feature.Symbol == sym {
+				return true
+			}
+			if !fv.Materialized {
+				continue
+			}
+			for _, id := range materializedObjectIDs(fv) {
+				if seen[id] {
+					continue
+				}
+				if child, ok := ctx.instances[id]; ok {
+					seen[id] = true
+					queue = append(queue, child)
+				}
+			}
+		}
+	}
+	return false
+}
+
+// materializedObjectIDs reads only already-materialized members without
+// expanding lazy sequence tails.
+func materializedObjectIDs(fv *FeatureValue) []int64 {
+	var ids []int64
+	if id, ok := fv.Value.Object(); ok {
+		ids = append(ids, id)
+	}
+	switch fv.Values.Kind {
+	case ValSequence:
+		if seq := fv.Values.Sequence(); seq != nil {
+			for _, elem := range seq.elements {
+				if id, ok := elem.Object(); ok {
+					ids = append(ids, id)
+				}
+			}
+		}
+	case ValSet:
+		if set := fv.Values.Set(); set != nil {
+			for _, elem := range set.order {
+				if id, ok := elem.Object(); ok {
+					ids = append(ids, id)
+				}
+			}
+		}
+	}
+	return ids
 }

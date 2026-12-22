@@ -856,3 +856,435 @@ package Test {
 		t.Errorf("untouched secondTarget x order_dependent = %d, want 0", got)
 	}
 }
+
+func TestInstanceGraphToProto_OrderDependentEarlierAssignThenUntakenChoice(t *testing.T) {
+	t.Parallel()
+	content := `
+package Test {
+  private import ScalarValues::*;
+  attribute def Step1;
+  attribute def Step2;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute y : Integer = 0;
+    exhibit state machine {
+      entry; then s0;
+      state s0;
+      state s1;
+      junction split;
+      state left;
+      state right;
+      transition first s0 accept Step1 do assign x := 10 then s1;
+      transition first s1 accept Step2 then split;
+      transition first split do assign y := 1 then left;
+      transition first split do assign x := 20 then right;
+    }
+  }
+}
+`
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: content},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	ss, err := srv.OpenSession(parsed.ModelHash)
+	if err != nil {
+		t.Fatalf("OpenSession failed: %v", err)
+	}
+	id1, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host1 failed: %v", err)
+	}
+	id2, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host2 failed: %v", err)
+	}
+	if acc, err := ss.Send(id1, "Test::Step1", nil); err != nil || !acc.Accepted {
+		t.Fatalf("Send Step1 failed: acc=%+v err=%v", acc, err)
+	}
+	if _, err := ss.Advance(0); err != nil {
+		t.Fatalf("Advance after Step1 failed: %v", err)
+	}
+	if acc, err := ss.Send(id1, "Test::Step2", nil); err != nil || !acc.Accepted {
+		t.Fatalf("Send Step2 failed: acc=%+v err=%v", acc, err)
+	}
+	if _, err := ss.Advance(0); err != nil {
+		t.Fatalf("Advance after Step2 failed: %v", err)
+	}
+	inst1, err := ss.object(id1)
+	if err != nil {
+		t.Fatalf("object host1 failed: %v", err)
+	}
+	inst2, err := ss.object(id2)
+	if err != nil {
+		t.Fatalf("object host2 failed: %v", err)
+	}
+	root1 := srv.instanceGraphToProto(ss.rt, inst1, ss.cached).Root
+	if got := root1.FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1 x after earlier assign + later untaken choice = %d, want 1", got)
+	}
+	if got := root1.FeatureValues["y"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1 y = %d, want 1", got)
+	}
+	root2 := srv.instanceGraphToProto(ss.rt, inst2, ss.cached).Root
+	if got := root2.FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2 x = %d, want 0", got)
+	}
+}
+
+func TestInstanceGraphToProto_OrderDependentCompetingDistinctTargets(t *testing.T) {
+	t.Parallel()
+	content := `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  part def Target {
+    attribute x : Integer = 0;
+  }
+  part def Host {
+    part a : Target;
+    part b : Target;
+    exhibit state machine {
+      entry; then idle;
+      state idle;
+      junction split;
+      state left;
+      state right;
+      transition first idle accept Go then split;
+      transition first split do assign a.x := 1 then left;
+      transition first split do assign b.x := 2 then right;
+    }
+  }
+}
+`
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: content},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	ss, err := srv.OpenSession(parsed.ModelHash)
+	if err != nil {
+		t.Fatalf("OpenSession failed: %v", err)
+	}
+	id1, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host1 failed: %v", err)
+	}
+	id2, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host2 failed: %v", err)
+	}
+	if acc, err := ss.Send(id1, "Test::Go", nil); err != nil || !acc.Accepted {
+		t.Fatalf("Send Go failed: acc=%+v err=%v", acc, err)
+	}
+	if _, err := ss.Advance(0); err != nil {
+		t.Fatalf("Advance failed: %v", err)
+	}
+	inst1, err := ss.object(id1)
+	if err != nil {
+		t.Fatalf("object host1 failed: %v", err)
+	}
+	inst2, err := ss.object(id2)
+	if err != nil {
+		t.Fatalf("object host2 failed: %v", err)
+	}
+
+	g1 := srv.instanceGraphToProto(ss.rt, inst1, ss.cached)
+	byID1 := make(map[int64]*pb.Instance, len(g1.All))
+	for _, c := range g1.All {
+		byID1[c.Id] = c
+	}
+	a1 := g1.Root.FeatureValues["a"].GetValue().GetInstanceId()
+	b1 := g1.Root.FeatureValues["b"].GetValue().GetInstanceId()
+	if got := byID1[a1].FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1.a.x order_dependent = %d, want 1", got)
+	}
+	if got := byID1[b1].FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1.b.x order_dependent = %d, want 1", got)
+	}
+
+	g2 := srv.instanceGraphToProto(ss.rt, inst2, ss.cached)
+	byID2 := make(map[int64]*pb.Instance, len(g2.All))
+	for _, c := range g2.All {
+		byID2[c.Id] = c
+	}
+	a2 := g2.Root.FeatureValues["a"].GetValue().GetInstanceId()
+	b2 := g2.Root.FeatureValues["b"].GetValue().GetInstanceId()
+	if got := byID2[a2].FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.a.x order_dependent = %d, want 0", got)
+	}
+	if got := byID2[b2].FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.b.x order_dependent = %d, want 0", got)
+	}
+}
+
+func TestInstanceGraphToProto_OrderDependentNestedOwner(t *testing.T) {
+	t.Parallel()
+	const content = `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  part def Cell {
+    attribute x : Integer = 0;
+  }
+  part def Inner {
+    part cellA : Cell;
+    part cellB : Cell;
+    exhibit state machine {
+      entry; then idle;
+      state idle;
+      junction split;
+      state left;
+      state right;
+      transition first idle accept Go then split;
+      transition first split do assign cellA.x := 1 then left;
+      transition first split do assign cellB.x := 2 then right;
+    }
+  }
+  part def Host {
+    part inner1 : Inner;
+    part inner2 : Inner;
+  }
+}
+`
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: content},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	ss, err := srv.OpenSession(parsed.ModelHash)
+	if err != nil {
+		t.Fatalf("OpenSession failed: %v", err)
+	}
+	hostID, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate Host failed: %v", err)
+	}
+	hostInst, err := ss.object(hostID)
+	if err != nil {
+		t.Fatalf("object Host failed: %v", err)
+	}
+	// Materialize both sibling Inner parts before triggering only inner1.
+	gBefore := srv.instanceGraphToProto(ss.rt, hostInst, ss.cached)
+	inner1ID := gBefore.Root.FeatureValues["inner1"].GetValue().GetInstanceId()
+	inner2ID := gBefore.Root.FeatureValues["inner2"].GetValue().GetInstanceId()
+	if inner1ID == 0 || inner2ID == 0 {
+		t.Fatalf("expected inner1 and inner2 instance IDs, got %d and %d", inner1ID, inner2ID)
+	}
+	if acc, err := ss.Send(inner1ID, "Test::Go", nil); err != nil || !acc.Accepted {
+		t.Fatalf("Send Go to inner1 failed: acc=%+v err=%v", acc, err)
+	}
+	if _, err := ss.Advance(0); err != nil {
+		t.Fatalf("Advance failed: %v", err)
+	}
+	gAfter := srv.instanceGraphToProto(ss.rt, hostInst, ss.cached)
+	byID := make(map[int64]*pb.Instance, len(gAfter.All))
+	for _, c := range gAfter.All {
+		byID[c.Id] = c
+	}
+	cellA1 := byID[inner1ID].FeatureValues["cellA"].GetValue().GetInstanceId()
+	cellB1 := byID[inner1ID].FeatureValues["cellB"].GetValue().GetInstanceId()
+	cellA2 := byID[inner2ID].FeatureValues["cellA"].GetValue().GetInstanceId()
+	cellB2 := byID[inner2ID].FeatureValues["cellB"].GetValue().GetInstanceId()
+	if got := byID[cellA1].FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("inner1.cellA.x order_dependent = %d, want 1", got)
+	}
+	if got := byID[cellB1].FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("inner1.cellB.x order_dependent = %d, want 1", got)
+	}
+	if got := byID[cellA2].FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched inner2.cellA.x order_dependent = %d, want 0", got)
+	}
+	if got := byID[cellB2].FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched inner2.cellB.x order_dependent = %d, want 0", got)
+	}
+}
+
+func TestInstanceGraphToProto_OrderDependentCalcAndParams(t *testing.T) {
+	t.Parallel()
+	const content = `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  calc def Double {
+    in v : Integer;
+    return : Integer = v * 2;
+  }
+  part def Host {
+    attribute x : Integer = 0;
+    attribute doubled : Integer = Double(x);
+    attribute derived : Integer = x + 10;
+    attribute fixed : Integer = Double(5);
+    exhibit state machine {
+      entry; then idle;
+      state idle;
+      junction split;
+      state left;
+      state right;
+      transition first idle accept Go then split;
+      transition first split do assign x := 1 then left;
+      transition first split do assign x := 2 then right;
+    }
+  }
+}
+`
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: content},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	ss, err := srv.OpenSession(parsed.ModelHash)
+	if err != nil {
+		t.Fatalf("OpenSession failed: %v", err)
+	}
+	id1, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host1 failed: %v", err)
+	}
+	id2, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host2 failed: %v", err)
+	}
+	if acc, err := ss.Send(id1, "Test::Go", nil); err != nil || !acc.Accepted {
+		t.Fatalf("Send Go failed: acc=%+v err=%v", acc, err)
+	}
+	if _, err := ss.Advance(0); err != nil {
+		t.Fatalf("Advance failed: %v", err)
+	}
+	inst1, err := ss.object(id1)
+	if err != nil {
+		t.Fatalf("object host1 failed: %v", err)
+	}
+	inst2, err := ss.object(id2)
+	if err != nil {
+		t.Fatalf("object host2 failed: %v", err)
+	}
+	g1 := srv.instanceGraphToProto(ss.rt, inst1, ss.cached)
+	if got := g1.Root.FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1.x order_dependent = %d, want 1", got)
+	}
+	if got := g1.Root.FeatureValues["doubled"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1.doubled order_dependent = %d, want 1", got)
+	}
+	if got := g1.Root.FeatureValues["derived"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1.derived order_dependent = %d, want 1", got)
+	}
+	g2 := srv.instanceGraphToProto(ss.rt, inst2, ss.cached)
+	if got := g2.Root.FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.x order_dependent = %d, want 0", got)
+	}
+	if got := g2.Root.FeatureValues["doubled"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.doubled order_dependent = %d, want 0", got)
+	}
+	if got := g2.Root.FeatureValues["derived"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.derived order_dependent = %d, want 0", got)
+	}
+	if got := g2.Root.FeatureValues["fixed"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.fixed order_dependent = %d, want 0", got)
+	}
+}
+
+func TestInstanceGraphToProto_OrderDependentIndexedCollection(t *testing.T) {
+	t.Parallel()
+	const content = `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  part def Cell {
+    attribute x : Integer = 0;
+  }
+  part def Host {
+    part cells : Cell[2];
+    ref part firstCell : Cell = cells#(1);
+    attribute firstX : Integer = cells#(1).x;
+    exhibit state machine {
+      entry; then idle;
+      state idle;
+      junction split;
+      state left;
+      state right;
+      transition first idle accept Go then split;
+      transition first split do assign firstCell.x := 1 then left;
+      transition first split do assign firstCell.x := 2 then right;
+    }
+  }
+}
+`
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: content},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	ss, err := srv.OpenSession(parsed.ModelHash)
+	if err != nil {
+		t.Fatalf("OpenSession failed: %v", err)
+	}
+	id1, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host1 failed: %v", err)
+	}
+	id2, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate host2 failed: %v", err)
+	}
+	if acc, err := ss.Send(id1, "Test::Go", nil); err != nil || !acc.Accepted {
+		t.Fatalf("Send Go failed: acc=%+v err=%v", acc, err)
+	}
+	if _, err := ss.Advance(0); err != nil {
+		t.Fatalf("Advance failed: %v", err)
+	}
+	inst1, err := ss.object(id1)
+	if err != nil {
+		t.Fatalf("object host1 failed: %v", err)
+	}
+	inst2, err := ss.object(id2)
+	if err != nil {
+		t.Fatalf("object host2 failed: %v", err)
+	}
+	g1 := srv.instanceGraphToProto(ss.rt, inst1, ss.cached)
+	byID1 := make(map[int64]*pb.Instance, len(g1.All))
+	for _, c := range g1.All {
+		byID1[c.Id] = c
+	}
+	cells1 := g1.Root.FeatureValues["cells"].GetValues()
+	if len(cells1) != 2 {
+		t.Fatalf("host1.cells len = %d, want 2", len(cells1))
+	}
+	if got := byID1[cells1[0].GetInstanceId()].FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1.cells#(1).x order_dependent = %d, want 1", got)
+	}
+	if got := byID1[cells1[1].GetInstanceId()].FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host1.cells#(2).x order_dependent = %d, want 0", got)
+	}
+	if got := g1.Root.FeatureValues["firstX"].GetOrderDependent(); got != 1 {
+		t.Errorf("host1.firstX order_dependent = %d, want 1", got)
+	}
+	g2 := srv.instanceGraphToProto(ss.rt, inst2, ss.cached)
+	byID2 := make(map[int64]*pb.Instance, len(g2.All))
+	for _, c := range g2.All {
+		byID2[c.Id] = c
+	}
+	cells2 := g2.Root.FeatureValues["cells"].GetValues()
+	if len(cells2) != 2 {
+		t.Fatalf("host2.cells len = %d, want 2", len(cells2))
+	}
+	if got := byID2[cells2[0].GetInstanceId()].FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.cells#(1).x order_dependent = %d, want 0", got)
+	}
+	if got := byID2[cells2[1].GetInstanceId()].FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.cells#(2).x order_dependent = %d, want 0", got)
+	}
+	if got := g2.Root.FeatureValues["firstX"].GetOrderDependent(); got != 0 {
+		t.Errorf("untouched host2.firstX order_dependent = %d, want 0", got)
+	}
+}

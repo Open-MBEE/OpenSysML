@@ -68,3 +68,34 @@ func TestChoiceSerialsContinueAboveAMaterializedImage(t *testing.T) {
 		t.Fatalf("the materialized context drew serials %v, want the last to be %d", got, want)
 	}
 }
+
+// Materializing signal payloads outside statement execution must not accumulate
+// entries in writtenFeatures across repeated deliveries.
+func TestWrittenFeaturesNotAccumulatedBySignalMaterialization(t *testing.T) {
+	const model = `
+package test {
+  private import ScalarValues::*;
+  attribute def Sig {
+    attribute a : Integer;
+  }
+}
+`
+	ctx, idx := libraryShapeContext(t, model)
+	matches := idx.LookupQualified("test::Sig")
+	if len(matches) != 1 {
+		t.Fatalf("LookupQualified(test::Sig) returned %d matches, want 1", len(matches))
+	}
+	msg := Message{
+		SignalType: "test::Sig",
+		Signal:     matches[0],
+		Payload:    map[string]Value{"a": integerValue(4)},
+	}
+	for i := 0; i < 200; i++ {
+		if _, err := ctx.materializeMessage(msg); err != nil {
+			t.Fatalf("materializeMessage #%d failed: %v", i, err)
+		}
+	}
+	if len(ctx.writtenFeatures) != 0 {
+		t.Fatalf("writtenFeatures retained %d entries after signal materialization, want 0", len(ctx.writtenFeatures))
+	}
+}

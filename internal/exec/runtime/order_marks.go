@@ -73,11 +73,26 @@ type featureMarkKey struct {
 	fv   *FeatureValue
 }
 
+type writtenPlaceKey struct {
+	serial int64
+	sym    *symbols.Symbol
+	via    *symbols.Symbol
+	name   string
+}
+
+func makeWrittenPlaceKey(serial int64, p lower.Place) writtenPlaceKey {
+	if p.Sym != nil {
+		return writtenPlaceKey{serial: serial, sym: p.Sym, via: p.Via}
+	}
+	return writtenPlaceKey{serial: serial, via: p.Via, name: p.Name}
+}
+
 // orderMarks is what the run's values stand on, by place written.
 type orderMarks struct {
-	entries []orderMark
-	seeds   map[int64]markSeed
-	objects map[featureMarkKey][]int64
+	entries       []orderMark
+	seeds         map[int64]markSeed
+	objects       map[featureMarkKey][]int64
+	writtenPlaces map[writtenPlaceKey]bool
 }
 
 // clone is the marks by value, for a capture to restore; the sets are shared,
@@ -93,6 +108,9 @@ func (m orderMarks) clone() orderMarks {
 	if m.objects != nil {
 		out.objects = maps.Clone(m.objects)
 	}
+	if m.writtenPlaces != nil {
+		out.writtenPlaces = maps.Clone(m.writtenPlaces)
+	}
 	return out
 }
 
@@ -101,6 +119,17 @@ func (m *orderMarks) setObject(key featureMarkKey, by []int64) {
 		m.objects = make(map[featureMarkKey][]int64)
 	}
 	m.objects[key] = by
+}
+
+func (m *orderMarks) recordWrittenPlace(serial int64, p lower.Place) {
+	if m.writtenPlaces == nil {
+		m.writtenPlaces = make(map[writtenPlaceKey]bool)
+	}
+	m.writtenPlaces[makeWrittenPlaceKey(serial, p)] = true
+}
+
+func (m *orderMarks) hasWrittenPlace(serial int64, p lower.Place) bool {
+	return m.writtenPlaces[makeWrittenPlaceKey(serial, p)]
 }
 
 // clockedChoice reports whether the kind's alternatives are moves of the shared
@@ -221,6 +250,9 @@ func (m *orderMarks) performed(node string) bool {
 // merely conflict (Place.Conflicts) is read conservatively, never rewritten.
 func samePlace(p, q lower.Place) bool {
 	if p.Node != nil && q.Node != nil && p.Node != q.Node {
+		return false
+	}
+	if p.Via != q.Via {
 		return false
 	}
 	if p.State != nil || q.State != nil {
@@ -411,6 +443,13 @@ func (ctx *Context) standingOf(fp lower.Footprint, dynamicAll bool) []int64 {
 	return ctx.readStanding(ctx.controlling(), fp, dynamicAll, nil)
 }
 
+func (ctx *Context) readPlace(r lower.Place, via *symbols.Symbol) lower.Place {
+	if via != nil && r.Via == nil && r.Node == nil && !r.Local {
+		r.Via = via
+	}
+	return ctx.placeOf(r)
+}
+
 // readStanding unions onto deps the marks of every place the footprint reads,
 // every mark where the declarations do not decide the places and dynamicAll holds.
 func (ctx *Context) readStanding(deps []int64, fp lower.Footprint, dynamicAll bool, via *symbols.Symbol) []int64 {
@@ -419,10 +458,59 @@ func (ctx *Context) readStanding(deps []int64, fp lower.Footprint, dynamicAll bo
 		return unionSerials(deps, marks.all())
 	}
 	for _, r := range fp.Reads {
-		if via != nil && r.Via == nil && r.Node == nil && !r.Local {
-			r.Via = via
+		deps = unionSerials(deps, marks.of(ctx.readPlace(r, via), ctx.heldAlike))
+	}
+	return deps
+}
+
+func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footprint, dynamicAll bool, via *symbols.Symbol) []int64 {
+	if inst == nil {
+		return ctx.readStanding(deps, fp, dynamicAll, via)
+	}
+	marks := &ctx.run.marks
+	if fp.Dynamic && dynamicAll {
+		for _, e := range marks.entries {
+			for _, s := range e.by {
+				owner := marks.seeds[s].owner
+				if owner == nil || owner == inst || ctx.reachableFrom(inst, owner) || ctx.reachableFrom(owner, inst) {
+					deps = unionSerials(deps, []int64{s})
+				}
+			}
 		}
-		deps = unionSerials(deps, marks.of(ctx.placeOf(r), ctx.heldAlike))
+		return deps
+	}
+	for _, r := range fp.Reads {
+		p := ctx.readPlace(r, via)
+		matchedObj := false
+		for key, by := range marks.objects {
+			if key.inst == nil || key.fv == nil || key.fv.Feature == nil {
+				continue
+			}
+			if !ctx.featureMatchesPlace(key.fv.Feature, p) {
+				continue
+			}
+			if key.inst == inst || ctx.reachableFrom(inst, key.inst) || ctx.reachableFrom(key.inst, inst) {
+				deps = unionSerials(deps, by)
+				matchedObj = true
+			}
+		}
+		if matchedObj {
+			continue
+		}
+		for _, e := range marks.entries {
+			if !e.place.Conflicts(p) || !ctx.heldAlike(e.place, p) {
+				continue
+			}
+			for _, s := range e.by {
+				if marks.hasWrittenPlace(s, e.place) {
+					continue
+				}
+				owner := marks.seeds[s].owner
+				if owner == nil || owner == inst || ctx.reachableFrom(inst, owner) || ctx.reachableFrom(owner, inst) {
+					deps = unionSerials(deps, []int64{s})
+				}
+			}
+		}
 	}
 	return deps
 }
@@ -439,7 +527,7 @@ func (ctx *Context) deriveMarks(inst *Instance, fv *FeatureValue, place lower.Pl
 		return
 	}
 	fp := ctx.model.expressionFootprint(scope, value)
-	by := ctx.readStanding(nil, fp, true, place.Via)
+	by := ctx.readStandingFor(inst, nil, fp, true, place.Via)
 	if inst != nil && fv != nil {
 		ctx.writeMarksFor([]lower.Place{place}, by, []featureMarkKey{{inst: inst, fv: fv}})
 		return
@@ -472,7 +560,18 @@ func (ctx *Context) propagateMarks(fp lower.Footprint, dynamicAll bool) {
 }
 
 func (ctx *Context) propagateMarksFor(fp lower.Footprint, dynamicAll bool, written []featureMarkKey) {
-	if ctx.probes > 0 || len(fp.Writes) == 0 {
+	if ctx.probes > 0 {
+		return
+	}
+	if len(fp.Writes) == 0 {
+		if fp.Dynamic && len(written) > 0 {
+			by := ctx.standingOf(fp, dynamicAll)
+			for _, key := range written {
+				if key.fv != nil && key.fv.Feature != nil {
+					ctx.run.marks.setObject(key, by)
+				}
+			}
+		}
 		return
 	}
 	ctx.writeMarksFor(fp.Writes, ctx.standingOf(fp, dynamicAll), written)
@@ -493,6 +592,9 @@ func (ctx *Context) writeMarksFor(places []lower.Place, by []int64, written []fe
 		for _, key := range written {
 			if key.fv != nil && key.fv.Feature != nil && ctx.featureMatchesPlace(key.fv.Feature, p) {
 				ctx.run.marks.setObject(key, kept)
+				for _, s := range kept {
+					ctx.run.marks.recordWrittenPlace(s, p)
+				}
 			}
 		}
 	}

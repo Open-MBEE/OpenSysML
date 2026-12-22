@@ -224,6 +224,7 @@ type Context struct {
 	// writtenFeatures records (inst, fv) pairs stored by the statement under way
 	// so order marks can attach to the exact written feature values.
 	writtenFeatures []featureMarkKey
+	trackingWrites  int
 
 	// actionDepth is the number of action invocations currently on the stack,
 	// bounding recursion across nested action executors.

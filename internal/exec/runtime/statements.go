@@ -966,7 +966,11 @@ func (e *stmtEngine) statement(stmts []lower.Statement, i int, f *stmtListFrame,
 		f.run, f.elements = e.ctx.run, e.ctx.run.elements
 	}
 	writtenBase := len(e.ctx.writtenFeatures)
-	defer func() { e.ctx.writtenFeatures = e.ctx.writtenFeatures[:writtenBase] }()
+	e.ctx.trackingWrites++
+	defer func() {
+		e.ctx.trackingWrites--
+		e.ctx.writtenFeatures = e.ctx.writtenFeatures[:writtenBase]
+	}()
 	flow, err := e.execute(stmt)
 	if paused(err) {
 		return flow, err
