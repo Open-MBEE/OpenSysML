@@ -66,6 +66,18 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	if r.Kind == KindTree || len(r.Edges) == 0 || placeRendering(r).positioned() {
 		return r, nil, nil
 	}
+	a, notices := r.orthoLayout(options, direction)
+	edges, err := a.routeEdges(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	if a.unrouted {
+		return r, []string{"lines ortho routed by Graphviz, which ignores port positions: this build has no router"}, nil
+	}
+	return a.positionedRendering(r, edges), notices, nil
+}
+
+func (r *Rendering) orthoLayout(options Options, direction Direction) (arranger, []string) {
 	skin := skinOf(options.Style)
 	labels := labelsOf(r.Roots, skin.cameo, nil, r.Shown)
 	labels.skin = skin
@@ -96,13 +108,10 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	}
 	a.positions = positions
 	a.layout(r)
-	edges, err := a.routeEdges(r)
-	if err != nil {
-		return nil, nil, err
-	}
-	if a.unrouted {
-		return r, []string{"lines ortho routed by Graphviz, which ignores port positions: this build has no router"}, nil
-	}
+	return a, notices
+}
+
+func (a *arranger) positionedRendering(r *Rendering, edges []Edge) *Rendering {
 	out := r.Clone()
 	out.Edges = edges
 	var place func(nodes []*Node)
@@ -122,7 +131,7 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 		}
 	}
 	place(out.Roots)
-	return out, notices, nil
+	return out
 }
 
 // dotPortSide is the border a port sits on in the DOT form, as portSide ranks

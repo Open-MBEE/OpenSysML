@@ -87,6 +87,9 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		}
 	}
 	w := newDOTWriter(arranged, options, arranged != r)
+	if w.skin.modern() && options.Lines == LinesOrtho {
+		w.statedLaneDetails = w.pilotSwimlaneDetails(r, options, direction, arranged != r)
+	}
 	w.notices = append(w.notices, notices...)
 	r = arranged
 	edges := w.settleEdges(r, options.Unplaced)
@@ -822,6 +825,7 @@ type dotWriter struct {
 	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
 
 	fullArrangedLabels bool
+	statedLaneDetails  map[string]bool
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -2649,9 +2653,12 @@ var dotInvisibleAttributes = []string{"shape=point", "style=invis", "width=0", "
 // element's), and its box as `bb` when it has an extent.
 func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	label := w.labels.dotLabel(node)
+	detail, authoredLane := w.statedLaneDetails[node.ID]
 	switch g := node.Geometry; {
 	case node.ID == w.frameRoot:
 		label = w.labels.dotFramedLabel(node)
+	case authoredLane && w.placement.placed[node.ID]:
+		label = w.labels.dotSwimlaneLabel(node, g.Width, w.swimlaneHeadroom(node)-dotClusterMargin/2, detail)
 	case g != nil && g.HasSize && w.placement.placed[node.ID] && !w.fullArrangedLabels:
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))

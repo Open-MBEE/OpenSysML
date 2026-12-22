@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -147,6 +148,7 @@ func TestModernDOTOrthoFitsStatedSwimlaneTitle(t *testing.T) {
 					Name  string
 					Width string `json:"lwidth"`
 					BB    string
+					Label []struct{ Text string } `json:"_ldraw_"`
 				}
 			}
 			if err := json.Unmarshal(out, &graph); err != nil {
@@ -167,11 +169,125 @@ func TestModernDOTOrthoFitsStatedSwimlaneTitle(t *testing.T) {
 				if width*72 > lane.Geometry.Width+1 {
 					t.Errorf("title is %.1f pt wide, outside its %.1f pt lane", width*72, lane.Geometry.Width)
 				}
+				if !slices.ContainsFunc(cluster.Label, func(op struct{ Text string }) bool { return op.Text == "«performer»" }) {
+					t.Errorf("no performer keyword in %+v", cluster.Label)
+				}
 				return
 			}
 			t.Fatal("Graphviz did not draw the swimlane")
 		})
 	}
+}
+
+func TestModernDOTOrthoKeepsDistinctSwimlaneNames(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-headings.sysml", "SpacedLanes::sizedView")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			objects := dotOrthoHeadingObjects(t, dot, drawing, style)
+			for action, title := range map[string]string{"load": "line.'assembly arm'", "weld": "line.'assembly  arm'"} {
+				lane := laneOf(t, drawing, action)
+				if text := objects[dotClusterName(lane.ID)].text(); !slices.Contains(text, title) {
+					t.Errorf("lane for %s has %q, want title %q", action, text, title)
+				}
+			}
+		})
+	}
+}
+
+func TestModernDOTOrthoMatchesPilotCompactSwimlane(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-headings.sysml", "LaneGrowthReview::growthView")
+	robot, bench := laneOf(t, drawing, "load"), laneOf(t, drawing, "inspect")
+	inspect := findNode(t, drawing.Roots, "inspect")
+	for _, style := range []DrawingStyle{StylePilot, StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			objects := dotOrthoHeadingObjects(t, dot, drawing, style)
+			small, large := objects[dotClusterName(robot.ID)], objects[dotClusterName(bench.ID)]
+			if title := strings.Join(small.text(), ""); title != "«performer»robot" {
+				t.Errorf("compact lane heading = %q, want keyword and title without details", title)
+			}
+			if style != StylePilot && !slices.Equal(small.text(), []string{"«performer»", "robot"}) {
+				t.Errorf("compact lane keyword and title did not fit in two lines: %q", small.text())
+			}
+			if text := large.text(); !slices.Contains(text, "perform actions") {
+				t.Errorf("roomy lane lost its details: %q", text)
+			}
+			if small.labelBounds(t).overlap(objects[inspect.ID].bounds(t)) > 0 {
+				t.Error("compact heading overlaps inspect")
+			}
+			if style != StylePilot && large.labelBounds(t).overlap(objects[inspect.ID].bounds(t)) > 0 {
+				t.Error("roomy heading overlaps inspect")
+			}
+		})
+	}
+}
+
+type dotOrthoHeadingObject struct {
+	Name, Pos, Width, Height string
+	LP                       string                  `json:"lp"`
+	LWidth                   string                  `json:"lwidth"`
+	LHeight                  string                  `json:"lheight"`
+	Label                    []struct{ Text string } `json:"_ldraw_"`
+}
+
+func (o dotOrthoHeadingObject) text() []string {
+	var lines []string
+	for _, op := range o.Label {
+		if op.Text != "" {
+			lines = append(lines, op.Text)
+		}
+	}
+	return lines
+}
+
+func (o dotOrthoHeadingObject) bounds(t *testing.T) nodeBox {
+	t.Helper()
+	return dotOrthoHeadingBox(t, o.Pos, o.Width, o.Height)
+}
+
+func (o dotOrthoHeadingObject) labelBounds(t *testing.T) nodeBox {
+	t.Helper()
+	return dotOrthoHeadingBox(t, o.LP, o.LWidth, o.LHeight)
+}
+
+func dotOrthoHeadingBox(t *testing.T, pos, width, height string) nodeBox {
+	t.Helper()
+	parse := func(s string) float64 {
+		value, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	x, y, _ := strings.Cut(pos, ",")
+	cx, cy, dx, dy := parse(x), parse(y), 36*parse(width), 36*parse(height)
+	return nodeBox{low: Point{X: cx - dx, Y: cy - dy}, high: Point{X: cx + dx, Y: cy + dy}}
+}
+
+func dotOrthoHeadingObjects(t *testing.T, dot string, drawing *Rendering, style DrawingStyle) map[string]dotOrthoHeadingObject {
+	t.Helper()
+	source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(dot, "-Kneato", "-n2", "-Tjson")
+	cmd.Stdin = strings.NewReader(source)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var graph struct{ Objects []dotOrthoHeadingObject }
+	if err := json.Unmarshal(out, &graph); err != nil {
+		t.Fatal(err)
+	}
+	objects := make(map[string]dotOrthoHeadingObject, len(graph.Objects))
+	for _, object := range graph.Objects {
+		objects[object.Name] = object
+	}
+	return objects
 }
 
 func TestModernDOTOrthoLanderPortsWithInstalledDot(t *testing.T) {
