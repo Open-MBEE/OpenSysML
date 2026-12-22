@@ -5,7 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // TestRuntimeRobustnessBindingEndNames covers how a name at a binding end of a
@@ -13,6 +19,8 @@ import (
 func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("parameter_masks_the_performers_feature", testBindingEndParameterMasksFeature)
 	t.Run("pin_valued_by_itself_reads_what_it_masks", testBindingEndPinReadsWhatItMasks)
+	t.Run("initial_pin_value_reads_what_it_masks", testBindingEndInitialPinReadsWhatItMasks)
+	t.Run("inherited_pin_initializer_keeps_enclosing_feature_identity", testBindingEndInheritedPinInitializer)
 	t.Run("name_resolving_to_nothing_is_refused", testBindingEndUnresolvedName)
 	t.Run("required_pin_given_none_is_refused", testBindingEndRequiredPinGivenNone)
 	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
@@ -23,6 +31,601 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("reference_subset_feature_needs_a_performer", testBindingEndReferenceSubset)
 	t.Run("port_features_need_a_performer", testBindingEndPort)
 	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
+	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
+	t.Run("featured_write_follows_a_renamed_redefinition", testBindingEndRenamedFeaturedWrite)
+	t.Run("qualified_write_reaches_a_runtime_only_slot", testBindingEndRuntimeSlot)
+	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
+	t.Run("subsetting_keeps_explicit_featuring_types", testBindingEndSubsetFeaturing)
+	t.Run("subsetting_keeps_standalone_and_inherited_featuring", testBindingEndStandaloneFeaturing)
+	t.Run("a_featuring_object_need_not_also_be_its_host", testBindingEndFeaturedPerformer)
+	t.Run("featuring_can_name_a_type_declared_in_the_feature", func(t *testing.T) {
+		testBindingEndLocalFeaturingType(t, false)
+	})
+	t.Run("local_featuring_type_shadows_an_outer_type", func(t *testing.T) {
+		testBindingEndLocalFeaturingType(t, true)
+	})
+	t.Run("multiple_featuring_types_require_one_performer_of_all", testBindingEndMultipleFeaturing)
+	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
+	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
+}
+
+func testBindingEndInheritedPinInitializer(t *testing.T) {
+	for _, op := range []string{":=", "default :=", "default =", "default"} {
+		t.Run(op, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				action def Base {
+					attribute n : Integer default 7;
+					first start;
+					then action fill {
+						inout n : Integer ` + op + ` n;
+						out seen : Integer;
+						assign seen := n;
+					}
+					then done;
+				}
+				action def Shadowed :> Base { attribute n : Integer default 9; }
+				action def Redefined :> Base { attribute redefines n : Integer default 11; }
+				part def Tank;
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct{ action, want string }{
+				{"Shadowed", "[7]"},
+				{"Redefined", "[11]"},
+			} {
+				action := oneSymbol(t, idx, "Demo::"+tc.action)
+				check := func(results map[string]Value, err error) {
+					t.Helper()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if got := FormatValue(results["fill.seen"]); got != tc.want {
+						t.Errorf("%s fill.seen = %s, want %s", tc.action, got, tc.want)
+					}
+				}
+				check(ctx.ExecuteAction(action))
+				check(ctx.ExecuteActionPerformedBy(action, tank, nil))
+			}
+		})
+	}
+}
+
+func testBindingEndFeaturedPinInitialValue(t *testing.T) {
+	for _, op := range []string{":=", "default :=", "default =", "default"} {
+		t.Run(op, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Tank { attribute level : Integer default 2; }
+				part tank : Tank;
+				part probe featured by Tank {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer ` + op + ` probe::level;
+							assign result := result + 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			check := func(results map[string]Value, err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := FormatValue(results["fill.result"]); got != "[7]" {
+					t.Errorf("fill.result = %v, want [7]", got)
+				}
+			}
+			check(ctx.ExecuteAction(action))
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(ctx.ExecuteActionPerformedBy(action, tank, nil))
+			if got := readInt(t, ctx, tank, "level"); got != 2 {
+				t.Errorf("tank.level = %d, want 2", got)
+			}
+		})
+	}
+}
+
+func testBindingEndFeaturedPort(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		port def P { attribute x : Integer default 0; }
+		part rack { port p : P; }
+		part probe featured by P {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::x;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+		!strings.Contains(err.Error(), "probe::x: needs an object of Demo::P") {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject for P", err)
+	}
+	rack, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::rack"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := readInstance(t, ctx, rack, "p")
+	if _, err := ctx.ExecuteActionPerformedBy(action, port, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := readInt(t, ctx, port, "x"); got != 5 {
+		t.Errorf("rack.p.x = %d, want 5", got)
+	}
+}
+
+func testBindingEndMultipleFeaturing(t *testing.T) {
+	for _, order := range []string{"Left, Right", "Right, Left"} {
+		t.Run(order, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Base { attribute level : Integer default 0; }
+				part def Left :> Base;
+				part def Right :> Base;
+				part def Both :> Left, Right;
+				part def Other :> Base;
+				part left : Left;
+				part right : Right;
+				part both : Both;
+				part host {
+					part leftFirst : Left, Right;
+					part rightFirst : Right, Left;
+					part inner {
+						part three : Other, Left, Right;
+						part missingRight : Other, Left;
+					}
+				}
+				part probe featured by ` + order + ` {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer = probe::level;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), "needs an object of Demo::Left and Demo::Right") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for Left and Right", err)
+			}
+			for _, tc := range []struct {
+				name string
+				want int64
+			}{{"left", 0}, {"right", 0}, {"both", 5}} {
+				object, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+tc.name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.ExecuteActionPerformedBy(action, object, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, object, "level"); got != tc.want {
+					t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
+				}
+			}
+			host, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::host"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"leftFirst", "rightFirst"} {
+				object := readInstance(t, ctx, host, name)
+				if _, err := ctx.ExecuteActionPerformedBy(action, object, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, object, "level"); got != 5 {
+					t.Errorf("host.%s.level = %d, want 5", name, got)
+				}
+			}
+			inner := readInstance(t, ctx, host, "inner")
+			for _, tc := range []struct {
+				name string
+				want int64
+			}{{"three", 5}, {"missingRight", 0}} {
+				object := readInstance(t, ctx, inner, tc.name)
+				if _, err := ctx.ExecuteActionPerformedBy(action, object, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, object, "level"); got != tc.want {
+					t.Errorf("host.inner.%s.level = %d, want %d", tc.name, got, tc.want)
+				}
+			}
+		})
+	}
+}
+
+func testBindingEndRenamedFeaturedWrite(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Tank { attribute level : Integer default 1; }
+		part def Derived :> Tank {
+			attribute renamed :>> level default 11;
+			attribute level : Integer default 99;
+		}
+		part target : Derived;
+		part probe featured by Tank {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					out seen : Integer;
+					assign seen := result;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject", err)
+	}
+	performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::target"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, err := ctx.ExecuteActionPerformedBy(action, performer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := FormatValue(results["fill.seen"]); got != "[11]" {
+		t.Errorf("fill.seen = %s, want [11]", got)
+	}
+	if got := readInt(t, ctx, performer, "renamed"); got != 5 {
+		t.Errorf("target.renamed = %d, want 5", got)
+	}
+	if got := readInt(t, ctx, performer, "level"); got != 99 {
+		t.Errorf("target.level = %d, want 99", got)
+	}
+}
+
+func testBindingEndRuntimeSlot(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Holder;
+		part target : Holder;
+		part donor {
+			attribute level : Integer default 7;
+			attribute different : Integer default 3;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	target, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::target"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	donor, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::donor"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readInt(t, ctx, donor, "level"); got != 7 {
+		t.Fatalf("donor.level = %d, want 7", got)
+	}
+	slot := *donor.FeatureValues["level"]
+	target.FeatureValues["level"] = &slot
+	end := boundEnd{PinBinding: lower.PinBinding{
+		OtherOwner: oneSymbol(t, idx, "Demo::Holder"), OtherFeature: "level",
+		OtherFeatureSym: slot.Feature.Symbol, FromValue: true,
+	}, on: target}
+	if _, ok := ctx.featureDenoting(target, end.OtherFeatureSym); ok {
+		t.Fatal("test slot must not exist in the target's static shape")
+	}
+	e := &performances{ctx: ctx}
+	if err := e.writeQualifiedEnd(end, integerValue(5)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readInt(t, ctx, target, "level"); got != 5 {
+		t.Errorf("target.level = %d, want 5", got)
+	}
+	end.OtherFeatureSym = oneSymbol(t, idx, "Demo::donor::different")
+	if err := e.writeQualifiedEnd(end, integerValue(9)); !errors.Is(err, ErrNoSuchFeature) {
+		t.Errorf("write to a namesake: error = %v, want ErrNoSuchFeature", err)
+	}
+	if got := readInt(t, ctx, target, "level"); got != 5 {
+		t.Errorf("target.level after a namesake write = %d, want 5", got)
+	}
+}
+
+func testBindingEndInheritedFeaturing(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Base { attribute level : Integer default 0; }
+		part def Tank :> Base;
+		part base : Base;
+		part tank : Tank;
+		part probe featured by Tank {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+		!strings.Contains(err.Error(), "probe::level: needs an object of Demo::Tank") {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject for Tank", err)
+	}
+	for _, tc := range []struct {
+		name string
+		want int64
+	}{{"base", 0}, {"tank", 5}} {
+		t.Run(tc.name, func(t *testing.T) {
+			performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+tc.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ctx.ExecuteActionPerformedBy(action, performer, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := readInt(t, ctx, performer, "level"); got != tc.want {
+				t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
+			}
+		})
+	}
+}
+
+func testBindingEndSubsetFeaturing(t *testing.T) {
+	for _, tc := range []struct {
+		relation, featuring, required string
+		narrow, both                  int64
+	}{
+		{"subsets", "Narrow", "Demo::Narrow", 5, 5},
+		{"::>", "Narrow", "Demo::Narrow", 5, 5},
+		{"subsets", "Narrow, Other", "Demo::Narrow and Demo::Other", 0, 5},
+	} {
+		t.Run(tc.relation+" "+tc.featuring, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Base { attribute level : Integer default 0; }
+				part def Narrow :> Base;
+				part def Other :> Base;
+				part def Both :> Narrow, Other;
+				part base : Base;
+				part narrow : Narrow;
+				part other : Other;
+				part both : Both;
+				part broad featured by Base;
+				part probe ` + tc.relation + ` broad featured by ` + tc.featuring + ` {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer = probe::level;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), "needs an object of "+tc.required+":") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for %s", err, tc.required)
+			}
+			for _, run := range []struct {
+				name string
+				want int64
+			}{{"base", 0}, {"narrow", tc.narrow}, {"other", 0}, {"both", tc.both}} {
+				performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+run.name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.ExecuteActionPerformedBy(action, performer, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, performer, "level"); got != run.want {
+					t.Errorf("%s.level = %d, want %d", run.name, got, run.want)
+				}
+			}
+		})
+	}
+}
+
+func testBindingEndFeaturedPerformer(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Host;
+		part def P { attribute level : Integer default 7; }
+		part p : P featured by Host;
+		part target subsets p featured by Host;
+		part probe featured by p {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					out seen : Integer;
+					assign seen := result;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+		!strings.Contains(err.Error(), "needs an object of Demo::p:") {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject for p", err)
+	}
+	for _, name := range []string{"p", "target"} {
+		performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		results, err := ctx.ExecuteActionPerformedBy(action, performer, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FormatValue(results["fill.seen"]); got != "[7]" {
+			t.Errorf("%s: fill.seen = %s, want [7]", name, got)
+		}
+		if got := readInt(t, ctx, performer, "level"); got != 5 {
+			t.Errorf("%s.level = %d, want 5", name, got)
+		}
+	}
+}
+
+func testBindingEndLocalFeaturingType(t *testing.T, shadow bool) {
+	t.Helper()
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part probe featured by P {
+			part def P { attribute level : Integer default 7; }
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					out seen : Integer;
+					assign seen := result;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+		part target : probe::P;
+	}`
+	if shadow {
+		src = strings.TrimSuffix(src, "}") + `
+			part def P { attribute level : Integer default 99; }
+			part outer : Demo::P;
+		}`
+	}
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+		!strings.Contains(err.Error(), "needs an object of Demo::probe::P:") {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject for probe::P", err)
+	}
+	performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::target"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, err := ctx.ExecuteActionPerformedBy(action, performer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := FormatValue(results["fill.seen"]); got != "[7]" {
+		t.Errorf("fill.seen = %s, want [7]", got)
+	}
+	if got := readInt(t, ctx, performer, "level"); got != 5 {
+		t.Errorf("target.level = %d, want 5", got)
+	}
+	if shadow {
+		outer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::outer"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		results, err := ctx.ExecuteActionPerformedBy(action, outer, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FormatValue(results["fill.seen"]); got != "[7]" {
+			t.Errorf("outer performer: fill.seen = %s, want [7]", got)
+		}
+		if got := readInt(t, ctx, outer, "level"); got != 99 {
+			t.Errorf("outer.level = %d, want 99", got)
+		}
+	}
+}
+
+func testBindingEndStandaloneFeaturing(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Base { attribute level : Integer default 7; }
+		part def Narrow :> Base;
+		part def Other :> Base;
+		part def Both :> Narrow, Other;
+		part base : Base;
+		part narrow : Narrow;
+		part other : Other;
+		part both : Both;
+		part broad featured by Narrow;
+		part probe subsets broad featured by Base {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	for _, tc := range []struct {
+		name, standalone, required string
+		narrow                     int64
+	}{
+		{"standalone_narrow", "Narrow", "Demo::Narrow", 5},
+		{"standalone_other_and_inherited_narrow", "Other", "Demo::Narrow and Demo::Other", 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := libs.NewModelIndex()
+			idx.AddDocument("demo.sysml", parser.New(source.New("demo.sysml", []byte(src))).ParseFile())
+			rel := "featuring Demo::probe by Demo::" + tc.standalone + ";"
+			idx.AddDocument("featuring.kerml", parser.New(source.New("featuring.kerml", []byte(rel))).ParseFile())
+			idx.ExpandWildcardImports()
+			resolver := resolve.New(idx)
+			ctx := NewContext(parsingModel(semantics.NewModel(resolver), resolver), 10000)
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), "needs an object of "+tc.required+":") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for %s", err, tc.required)
+			}
+			for _, run := range []struct {
+				name string
+				want int64
+			}{{"base", 7}, {"narrow", tc.narrow}, {"other", 7}, {"both", 5}} {
+				performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+run.name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.ExecuteActionPerformedBy(action, performer, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, performer, "level"); got != run.want {
+					t.Errorf("%s.level = %d, want %d", run.name, got, run.want)
+				}
+			}
+		})
+	}
 }
 
 func TestRuntimeRobustnessPinInitialValue(t *testing.T) {
@@ -63,6 +666,52 @@ func TestRuntimeRobustnessPinInitialValue(t *testing.T) {
 			check(ctx.ExecuteActionPerformedBy(action, tank, nil))
 			if got := readInt(t, ctx, tank, "level"); got != 2 {
 				t.Errorf("tank.level = %d, want 2", got)
+			}
+		})
+	}
+}
+
+func testBindingEndInitialPinReadsWhatItMasks(t *testing.T) {
+	for _, op := range []string{":=", "default :=", "default =", "default"} {
+		t.Run(op, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Tank {
+					attribute n : Integer default 8;
+					action run {
+						inout n : Integer = 7;
+						first start;
+						then action fill {
+							inout n : Integer ` + op + ` n;
+							out seen : Integer;
+							assign seen := n;
+							assign n := 5;
+						}
+						then done;
+					}
+				}
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::Tank::run")
+			check := func(results map[string]Value, err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := FormatValue(results["fill.seen"]); got != "[7]" {
+					t.Errorf("fill.seen = %s, want [7]", got)
+				}
+			}
+			check(ctx.ExecuteAction(action))
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(ctx.ExecuteActionPerformedBy(action, tank, nil))
+			if got := readInt(t, ctx, tank, "n"); got != 8 {
+				t.Errorf("tank.n = %d, want 8", got)
 			}
 		})
 	}
@@ -146,6 +795,47 @@ func testBindingEndLibraryObject(t *testing.T) {
 			action := oneSymbol(t, idx, "Demo::Coupler::fill")
 			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), "Coupler::x") {
 				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming Coupler::x", err)
+			}
+		})
+	}
+}
+
+func testBindingEndFeaturedBy(t *testing.T) {
+	for _, target := range []string{"probe::level", "Tank::level"} {
+		t.Run(target, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Tank { attribute level : Integer default 0; }
+				part def Other;
+				part host { part tank : Other, Tank; }
+				part probe featured by Tank {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer = ` + target + `;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), target+": needs an object of Demo::Tank") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for Tank via %s", err, target)
+			}
+			host, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::host"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			tank := readInstance(t, ctx, host, "tank")
+			if _, err := ctx.ExecuteActionPerformedBy(action, tank, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := readInt(t, ctx, tank, "level"); got != 5 {
+				t.Errorf("host.tank.level = %d, want 5", got)
 			}
 		})
 	}

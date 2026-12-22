@@ -17,11 +17,12 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 
 	fsyntax "github.com/Open-MBEE/OpenSysML/internal/frontend/syntax"
 )
 
-// I64 is a proto3 int64/uint64 under protojson: on the wire a decimal string.
+// I64 is a proto3 int64 under protojson: on the wire a decimal string.
 // Input accepts the string or, as protojson does, the bare number.
 type I64 int64
 
@@ -49,6 +50,62 @@ func (v *I64) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// U64 is a proto3 uint64, written as a decimal string.
+type U64 uint64
+
+func (v U64) MarshalJSON() ([]byte, error) {
+	return []byte(strconv.Quote(strconv.FormatUint(uint64(v), 10))), nil
+}
+
+func (v *U64) UnmarshalJSON(data []byte) error {
+	var number json.Number
+	if err := json.Unmarshal(data, &number); err != nil {
+		return err
+	}
+	if number == "" {
+		return fmt.Errorf("invalid uint64 %s", data)
+	}
+	n, ok := parseUint64Number(number.String())
+	if !ok {
+		return fmt.Errorf("invalid uint64 %q", number)
+	}
+	*v = U64(n)
+	return nil
+}
+
+// parseUint64Number normalizes a validated JSON number without rounding through float64.
+func parseUint64Number(number string) (uint64, bool) {
+	mantissa, negative := strings.CutPrefix(number, "-")
+	exponent := ""
+	if i := strings.IndexAny(mantissa, "eE"); i >= 0 {
+		mantissa, exponent = mantissa[:i], mantissa[i+1:]
+	}
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	if digits == "" {
+		return 0, true
+	}
+	if negative {
+		return 0, false
+	}
+	scale := -int64(len(fraction))
+	if exponent != "" {
+		exp, err := strconv.ParseInt(exponent, 10, 32)
+		if err != nil {
+			return 0, false
+		}
+		scale += exp
+	}
+	significant := strings.TrimRight(digits, "0")
+	scale += int64(len(digits) - len(significant))
+	const maxDigits = 20
+	if scale < 0 || len(significant) > maxDigits || scale > int64(maxDigits-len(significant)) {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(significant+strings.Repeat("0", int(scale)), 10, 64)
+	return n, err == nil
+}
+
 // F64 is a proto3 double under protojson: a number, or the strings "NaN",
 // "Infinity" and "-Infinity" that protojson uses where JSON has no spelling.
 type F64 float64
@@ -67,24 +124,28 @@ func (v F64) MarshalJSON() ([]byte, error) {
 	}
 }
 
-// UnmarshalJSON reads the number, or one of the protojson non-finite spellings.
+// UnmarshalJSON reads a bare or quoted number, including the protojson non-finite strings.
 func (v *F64) UnmarshalJSON(data []byte) error {
 	var s string
 	if err := json.Unmarshal(data, &s); err == nil {
 		switch s {
 		case "NaN":
 			*v = F64(math.NaN())
+			return nil
 		case "Infinity":
 			*v = F64(math.Inf(1))
+			return nil
 		case "-Infinity":
 			*v = F64(math.Inf(-1))
-		default:
-			return fmt.Errorf("invalid double %q", s)
+			return nil
 		}
-		return nil
 	}
-	var f float64
-	if err := json.Unmarshal(data, &f); err != nil {
+	var number json.Number
+	if err := json.Unmarshal(data, &number); err != nil {
+		return fmt.Errorf("invalid double %s", data)
+	}
+	f, err := number.Float64()
+	if err != nil {
 		return fmt.Errorf("invalid double %s", data)
 	}
 	*v = F64(f)
@@ -440,6 +501,7 @@ type JRenderNode struct {
 	Style           *JRenderStyle    `json:"style,omitempty"`
 	Inherited       bool             `json:"inherited,omitempty"`
 	Arrow           string           `json:"arrow,omitempty"`
+	Parallel        bool             `json:"parallel,omitempty"`
 	Shape           string           `json:"shape,omitempty"`
 }
 
@@ -550,7 +612,10 @@ type JExecuteActionRequest struct {
 	Trace             bool               `json:"trace,omitempty"`
 	Events            []string           `json:"events,omitempty"`
 	// Advance is the simulated time, in seconds, to run for; nil runs to completion.
-	Advance *float64 `json:"advance,omitempty"`
+	Advance   *float64 `json:"advance,omitempty"`
+	Seed      *U64     `json:"seed,omitempty"`
+	Draws     string   `json:"draws,omitempty"`
+	ClockStep *F64     `json:"clockStep,omitempty"`
 }
 
 type JExecuteActionResponse struct {
@@ -571,7 +636,10 @@ type JExecuteStateRequest struct {
 	PerformerSymbolId    string   `json:"performerSymbolId,omitempty"`
 	Trace                bool     `json:"trace,omitempty"`
 	// Advance is the simulated time, in seconds, to run for after the events; nil runs to quiescence.
-	Advance *float64 `json:"advance,omitempty"`
+	Advance   *float64 `json:"advance,omitempty"`
+	Seed      *U64     `json:"seed,omitempty"`
+	Draws     string   `json:"draws,omitempty"`
+	ClockStep *F64     `json:"clockStep,omitempty"`
 }
 
 type JExecuteStateResponse struct {

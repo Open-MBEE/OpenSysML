@@ -320,6 +320,13 @@ func (w *markdownWriter) diagramFigure(name, caption string, rendering *view.Ren
 		blocks = append(blocks, delimited("*", fallback))
 	}
 	if w.diagrams < len(w.svg) && w.svg[w.diagrams] != "" {
+		notices, err := drawnDiagramNotices(name, rendering, options, form)
+		if err != nil {
+			return nil, err
+		}
+		for _, notice := range notices {
+			blocks = append(blocks, delimited("*", "Not represented: "+notice))
+		}
 		blocks = append(blocks, "<figure class=\"sysml-diagram\">\n"+svgBlock(w.svg[w.diagrams])+"\n</figure>")
 	} else {
 		source, err := diagramSource(name, rendering, options, form)
@@ -361,17 +368,29 @@ func renderableForm(name string, rendering *view.Rendering, form view.Form) erro
 // without its trailing newline. A Mermaid chart past the size a chart is drawn
 // under is refused, not written.
 func diagramSource(name string, rendering *view.Rendering, options view.Options, form view.Form) (string, error) {
+	source, err := diagramCommentedSource(name, rendering, options, form)
+	if err == nil && form == view.FormMermaid && !view.MermaidFits(source) {
+		textSize, edges := view.MermaidSize(source)
+		return "", &Error{Kind: ErrorOversizedDiagram, Content: name, DiagramForm: form, TextSize: textSize, Edges: edges}
+	}
+	return source, err
+}
+
+func drawnDiagramNotices(name string, rendering *view.Rendering, options view.Options, form view.Form) ([]string, error) {
+	source, err := diagramCommentedSource(name, rendering, options, form)
+	if err != nil {
+		return nil, err
+	}
+	return (Diagram{Form: form, Source: source}).Notices(), nil
+}
+
+func diagramCommentedSource(name string, rendering *view.Rendering, options view.Options, form view.Form) (string, error) {
 	if err := renderableForm(name, rendering, form); err != nil {
 		return "", err
 	}
 	switch form {
 	case view.FormMermaid:
-		source := strings.TrimRight(rendering.MermaidWith(options), "\n")
-		if !view.MermaidFits(source) {
-			textSize, edges := view.MermaidSize(source)
-			return "", &Error{Kind: ErrorOversizedDiagram, Content: name, DiagramForm: form, TextSize: textSize, Edges: edges}
-		}
-		return source, nil
+		return strings.TrimRight(rendering.MermaidWith(options), "\n"), nil
 	case view.FormDot:
 		dot, err := rendering.DOTWith(options)
 		if err != nil {
@@ -605,6 +624,9 @@ func (w *markdownWriter) runText(run docir.TextRun) string {
 	case docir.RunMath:
 		return mathSpan(run.Text())
 	case docir.RunLink:
+		if _, ok := navigableURL(run.Target()); !ok {
+			return inline(run.Text())
+		}
 		return "[" + inline(run.Text()) + "](<" + destination(run.Target()) + ">)"
 	case docir.RunRef:
 		// An element outside every document has no destination; its name stands.
@@ -747,6 +769,7 @@ var inlineEscaper = strings.NewReplacer(
 	`\`, `\\`,
 	"`", "\\`",
 	"*", `\*`,
+	"~", `\~`,
 	"_", `\_`,
 	"[", `\[`,
 	"]", `\]`,

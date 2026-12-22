@@ -185,7 +185,7 @@ func (c *scalarCheck) held(v scalar, what func() string) (scalar, error) {
 		}
 		return scalar{}, err
 	}
-	return realScalar(realValue.Real), nil
+	return scalar{realValue.Pack()}, nil
 }
 
 // refuse is the evaluator's verdict on a value accepts declined, so a refusal

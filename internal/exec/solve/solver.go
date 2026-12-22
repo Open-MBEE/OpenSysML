@@ -283,9 +283,10 @@ func (s *Solver) Solve(ctx context.Context, q *Query) (*Result, error) {
 	// replayed: its own verdict is the only answer read of it, and an error or
 	// a non-unsat leaves the unsat unproved rather than being an error itself.
 	if result.Status == StatusUnsat && q.Rounded() {
-		sound := q.RoundingSound()
-		if recheck, err := s.solve(ctx, sound, func(sess *session) (*Result, error) { return sess.run(sound) }); err == nil && recheck.Status == StatusUnsat {
-			result.RoundingProved = true
+		if sound := q.RoundingSound(); sound != nil {
+			if recheck, err := s.solve(ctx, sound, func(sess *session) (*Result, error) { return sess.run(sound) }); err == nil && recheck.Status == StatusUnsat {
+				result.RoundingProved = true
+			}
 		}
 	}
 	return result, nil

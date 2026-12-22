@@ -113,7 +113,25 @@ package Compiled {
 		in x : Real;
 		return : Boolean = 0.1 + 0.2 == 0.3 and 1 / 3 * 3 == 1 and a / 3 >= 2 and a * 1.0 + a == 2 * a and x < 0.1;
 	}
-	// A Real meets a Rational literal at Real precision, the literal rounded once.
+	// A Real binding carries its source through negation and division.
+	calc def BoundNegative {
+		in x : Real;
+		return : Boolean = -x == -0.1 and -(-x) == x;
+	}
+	calc def BoundQuotient {
+		in a : Integer;
+		in b : Integer;
+		attribute x : Real = a / b;
+		attribute y : Real = 1/3;
+		return : Boolean = x == y and -x == -1/3 and x == 1/3;
+	}
+	// Distinct decimal inputs can occupy the same binary64 bucket.
+	calc def BoundNumbers {
+		in x : Real;
+		in y : Real;
+		return : Boolean = x < y and x != y and y < 1 / 3;
+	}
+	// A decimal argument retains its exact value against a Rational literal.
 	calc def RealAgainstNearest {
 		in x : Real;
 		attribute r : Integer = 0;
@@ -329,6 +347,10 @@ package Compiled {
 		calc def RealExt { in a : Real; in b : Real; return : Real = RealFunctions::max(a, b) - RealFunctions::min(a, b) + RealFunctions::abs(a); }
 		calc def IntExt { in a : Integer; in b : Integer; return : Integer = NumericalFunctions::max(a, b) - NumericalFunctions::min(a, b) + NumericalFunctions::abs(a); }
 		calc def MixedExt { in a : Integer; in b : Real; return : Real = NumericalFunctions::max(a, b) + RationalFunctions::min(a, b); }
+		calc def RationalAbs { in x : Real; return : Boolean = RationalFunctions::abs(x) == 0.5; }
+		calc def RationalLocalAbs { attribute x : Real = 0.1; return : Boolean = RationalFunctions::abs(x) == 0.1; }
+		calc def RationalMin { in x : Real; in y : Real; return : Boolean = RationalFunctions::min(x, y) == 0.5; }
+		calc def RationalMax { in x : Real; in y : Real; return : Boolean = RationalFunctions::max(x, y) == 0.5; }
 		calc def IntAbs { in a : Integer; return : Integer = IntegerFunctions::abs(a); }
 		calc def NatMax { in a : Integer; in b : Integer; return : Integer = NaturalFunctions::max(a, b) + NaturalFunctions::min(b, a); }
 		calc def Zero { in a : Real; return : Boolean = NumericalFunctions::isZero(a) or NumericalFunctions::isUnit(a); }

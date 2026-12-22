@@ -79,6 +79,11 @@ public sealed partial class Connection
             capabilities.Require(OpenSysML.Capabilities.ConvertCheckDiagnostics);
         }
 
+        if (options.Projection is { IsEmpty: false })
+        {
+            capabilities.Require(OpenSysML.Capabilities.ConvertProjection);
+        }
+
         var request = new Wire.ConvertRequest
         {
             FromFormat = options.FromFormat ?? string.Empty,
@@ -98,6 +103,15 @@ public sealed partial class Connection
             IncludeLibraryStubs = options.IncludeLibraryStubs,
             InheritedMembers = options.InheritedMembers,
         };
+        if (options.Projection is { } projection)
+        {
+            request.Projection = new Wire.ConvertProjection
+            {
+                QualifiedNames = { projection.QualifiedNames },
+                Metaclasses = { projection.Metaclasses },
+                AnnotationTypes = { projection.AnnotationTypes },
+            };
+        }
         Wire.ConvertResponse response;
         if (source.FilePath is { } file)
         {

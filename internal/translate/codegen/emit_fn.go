@@ -281,7 +281,7 @@ static sysml_fn sysml_parse_fn(const char *s, const char *name) { fprintf(stderr
 
 // cKeepNumbers keeps the Integer a record feature or a closure holds.
 const cKeepNumbers = `
-static inline sysml_num sysml_keep_num(sysml_num n) { n.i = sysml_keep_int(n.i); return n; }
+static inline sysml_num sysml_keep_num(sysml_num n) { n.i = sysml_keep_int(n.i); n.den = sysml_keep_int(n.den); return n; }
 static inline sysml_opt_i sysml_keep_opt_int(sysml_opt_i o) { o.v = sysml_keep_int(o.v); return o; }
 static inline sysml_opt_n sysml_keep_opt_num(sysml_opt_n o) { o.v = sysml_keep_num(o.v); return o; }
 `

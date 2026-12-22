@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // coupledDynamics is a ramp and an integrator of it, each performed by a part of site;
@@ -349,7 +350,7 @@ func TestOMGStateSpaceExamplesLeaveTheProtocolAbstract(t *testing.T) {
 		path := filepath.Join(dir, file)
 		data, err := os.ReadFile(path)
 		if err != nil {
-			if os.Getenv("OPENSYSML_REQUIRE_PILOT_CORPORA") != "" {
+			if testgate.Required("OPENSYSML_REQUIRE_PILOT_CORPORA") {
 				t.Fatalf("pilot corpora required but absent: %v", err)
 			}
 			t.Skipf("pilot corpora absent; run ./scripts/download-pilot-corpora.sh: %v", err)

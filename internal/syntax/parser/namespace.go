@@ -13,7 +13,12 @@ import (
 // inside the grammar declaring it, and the two grammars share only
 // KerMLExpressions.xtext (`part chains : T;` is a SysML part named `chains`).
 func (p *Parser) atName() bool {
-	t := p.peek()
+	return p.isName(p.peek())
+}
+
+// isName reports whether t can be a name: an identifier, an unrestricted name, or a
+// keyword this file's language does not reserve.
+func (p *Parser) isName(t lexer.Token) bool {
 	switch t.Kind {
 	case lexer.Identifier, lexer.UnrestrictedName:
 		return true
@@ -290,6 +295,24 @@ func (p *Parser) parseVisibility() ast.Visibility {
 	default:
 		return ast.VisibilityDefault
 	}
+}
+
+// isVisibilityKeyword reports whether kw is a visibility indicator.
+func isVisibilityKeyword(kw string) bool {
+	return kw == "public" || kw == "private" || kw == "protected"
+}
+
+// visibilityOf is the visibility the indicator keyword kw states.
+func visibilityOf(kw string) ast.Visibility {
+	switch kw {
+	case "public":
+		return ast.VisibilityPublic
+	case "private":
+		return ast.VisibilityPrivate
+	case "protected":
+		return ast.VisibilityProtected
+	}
+	return ast.VisibilityDefault
 }
 
 // parseMember parses one namespace member: an optional visibility prefix

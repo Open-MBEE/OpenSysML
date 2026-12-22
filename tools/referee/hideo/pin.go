@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/subprocess"
 )
 
@@ -63,7 +64,7 @@ func ReadPin(repo string) (Pin, error) {
 
 // Required reports whether an absent checkout must fail rather than skip.
 func Required() bool {
-	return os.Getenv(RequireEnv) != ""
+	return testgate.Required(RequireEnv)
 }
 
 // provisioned are the untracked entries a checkout is expected to hold: the two that
