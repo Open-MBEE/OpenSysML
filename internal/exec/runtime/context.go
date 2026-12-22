@@ -949,9 +949,8 @@ func (ctx *Context) leaveRun() {
 	ctx.runDepth--
 }
 
-// PreserveRun brackets inspection calls so lazy materialization gets a fresh
-// step/element budget while keeping the previous run's order marks, notes, and
-// performers visible.
+// PreserveRun brackets inspection calls with a fresh budget while keeping the
+// run's order marks, notes, and performers across lazy materialization.
 func (ctx *Context) PreserveRun() func() {
 	if ctx.run == nil {
 		return ctx.beginRun()

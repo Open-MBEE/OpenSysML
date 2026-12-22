@@ -122,13 +122,23 @@ pub struct Connection {
     pub(crate) inner: Arc<ConnectionInner>,
 }
 
-#[derive(Debug)]
 pub(crate) struct ConnectionInner {
     base_url: String,
     info: ServerInfo,
     private: Option<Arc<PrivateService>>,
     token: Option<String>,
     agent: std::panic::AssertUnwindSafe<Option<ureq::Agent>>,
+}
+
+impl std::fmt::Debug for ConnectionInner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectionInner")
+            .field("base_url", &self.base_url)
+            .field("info", &self.info)
+            .field("private", &self.private)
+            .field("authenticated", &self.token.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 /// Names the bearer token every call carries when none is given to the connection.
@@ -1941,7 +1951,13 @@ mod tests {
         .expect("write secret library");
 
         let conn = Connection::private_with_user_library(&lib_dir).expect("authenticated conn");
-        assert!(conn.inner.token.is_some());
+        let token = conn.inner.token.as_deref().expect("private library token");
+        let debug = format!("{conn:?}");
+        assert!(
+            !debug.contains(token),
+            "Connection Debug must not expose bearer token"
+        );
+        assert!(debug.contains("authenticated: true"));
         assert!(conn.user_library_diagnostics(false).is_ok());
 
         let unauthenticated =
@@ -1963,6 +1979,23 @@ mod tests {
         ));
 
         let _ = std::fs::remove_dir_all(&lib_dir);
+    }
+
+    #[test]
+    fn connection_debug_redacts_bearer_token() {
+        let secret = "super-secret-bearer-token-value";
+        let conn = Connection {
+            inner: Arc::new(ConnectionInner {
+                base_url: "http://127.0.0.1:50051".to_owned(),
+                info: ServerInfo::from_wire(wire::ServerInfoResponse::default()),
+                private: None,
+                token: Some(secret.to_owned()),
+                agent: std::panic::AssertUnwindSafe(None),
+            }),
+        };
+        let debug = format!("{conn:?}");
+        assert!(!debug.contains(secret));
+        assert!(debug.contains("authenticated: true"));
     }
 
     #[cfg(unix)]
