@@ -73,6 +73,18 @@ test("a definition runs on the subject named", async () => {
   assert.deepEqual(result.outputs.get("total"), { kind: "real", value: 37.0 });
 });
 
+test("a named analysis subject cannot be used as a held instance", async () => {
+  await using connection = await connect();
+  const model = await connection.loads(MODEL);
+  const held = await model.instantiate("An::ship");
+  const result = await model.runAnalysis("An::CostAnalysis", { subject: "An::barge" });
+  const subject = result.instances[0];
+  assert.ok(subject);
+  assert.equal(subject.id, held.root.id);
+  await assert.rejects(model.getInstance(subject), RangeError);
+  await assert.rejects(model.instancePaths(subject), RangeError);
+});
+
 test("arguments bind the inputs", async () => {
   await using connection = await connect();
   const model = await connection.loads(MODEL);

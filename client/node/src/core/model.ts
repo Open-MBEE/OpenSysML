@@ -511,8 +511,8 @@ export class Model {
   /**
    * Every root-relative path that reaches one object of this model's
    * population, aliases through connector ends and reference usages included:
-   * what `Instance.reachedBy` gives one of. The object is an `Instance` the
-   * model instantiated, its id, or a path — the qualified name it was
+   * what `Instance.reachedBy` gives one of. Pass an `Instance` from this
+   * model's `instantiate` or `getInstance` graph, a held id, or a path — the qualified name it was
    * instantiated as (`Garage::car`), its id (`#2`), or a path through feature
    * values from either (`Garage::car.wheels[2]`; indexes count from 1).
    * Refused before asking a service without `instance_paths`.
@@ -521,7 +521,7 @@ export class Model {
     return this.connection.instancePaths(this.hash, instanceRef(object, this.connection, this.hash));
   }
 
-  /** Fetches a held object by instance, id or path, with its reachable graph. */
+  /** Fetches a held object and its graph. Accepts the same references as `instancePaths`. */
   async getInstance(object: Instance | bigint | string): Promise<InstanceTree> {
     const ref = instanceRef(object, this.connection, this.hash);
     requireCapability(this.connection.info, CAPABILITY_INSTANCE_FETCH, upgradeRemedy(CAPABILITY_INSTANCE_FETCH));
@@ -1453,12 +1453,6 @@ function annotationOf({ id, body, locale, language }: Annotation): Annotation {
 
 const instanceOrigins = new WeakMap<Instance, { connection: Connection; modelHash: string }>();
 
-export function decodeHeldInstance(pb: PbInstance, connection: Connection, modelHash: string): Instance {
-  const instance = new Instance(pb);
-  instanceOrigins.set(instance, { connection, modelHash });
-  return instance;
-}
-
 function instanceRef(
   object: Instance | bigint | string,
   connection: Connection,
@@ -1497,9 +1491,17 @@ function instanceTreeOf(
   if (response.instance === undefined) {
     throw new EvaluationError(missing, "unspecified", diagnostics);
   }
+  const origin = { connection, modelHash };
+  const root = new Instance(response.instance);
+  instanceOrigins.set(root, origin);
+  const all = response.instances.map((instance) => {
+    const owned = new Instance(instance);
+    instanceOrigins.set(owned, origin);
+    return owned;
+  });
   return new InstanceTree(
-    decodeHeldInstance(response.instance, connection, modelHash),
-    response.instances.map((instance) => decodeHeldInstance(instance, connection, modelHash)),
+    root,
+    all,
     diagnostics,
     connection.info.has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
   );

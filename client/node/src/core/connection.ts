@@ -134,8 +134,7 @@ import { callRpc, fromHandshakeError, fromRpcError } from "./status.js";
 import { requireString } from "./arguments.js";
 import {
   decodeDiagnostic,
-  decodeHeldInstance,
-  type Instance,
+  Instance,
   Model,
   type ParseOptions,
   type ParseSourcesOptions,
@@ -1512,7 +1511,7 @@ export class Connection {
         ...argumentCapabilities(options),
       ]),
     );
-    return this.verdictOf(modelHash, response);
+    return this.verdictOf(response);
   }
 
   /** Asks whether a requirement is satisfied. */
@@ -1552,7 +1551,7 @@ export class Connection {
         ...argumentCapabilities(options),
       ]),
     );
-    return this.verdictOf(modelHash, response);
+    return this.verdictOf(response);
   }
 
   /** Asks whether the model's satisfaction assertions hold. */
@@ -1587,7 +1586,7 @@ export class Connection {
     for (const pbVerdict of response.verdicts) {
       raiseWrongKind(pbVerdict, diagnostics);
     }
-    const instances = this.instancesOf(modelHash, response.instances);
+    const instances = this.instancesOf(response.instances);
     const verifications = response.verificationVerdicts.map(
       decodeVerificationVerdict,
     );
@@ -1625,7 +1624,7 @@ export class Connection {
     }
     return validationOf(
       response,
-      this.instancesOf(modelHash, response.instances),
+      this.instancesOf(response.instances),
       diagnostics,
     );
   }
@@ -1721,7 +1720,7 @@ export class Connection {
     }
     return analysisResultOf(
       response,
-      this.instancesOf(modelHash, response.instances),
+      this.instancesOf(response.instances),
       diagnostics,
     );
   }
@@ -1857,7 +1856,7 @@ export class Connection {
     if (response.error !== "") {
       raiseFailure(response.error, response.failureReason, diagnostics);
     }
-    return runsResultOf(response, this.instancesOf(modelHash, response.instances), diagnostics);
+    return runsResultOf(response, this.instancesOf(response.instances), diagnostics);
   }
 
   /** Applies the SysMLValidation constraints, and those of the rule packages
@@ -1932,15 +1931,15 @@ export class Connection {
       run:
         run === undefined
           ? undefined
-          : analysisResultOf(run, this.instancesOf(modelHash, run.instances), run.diagnostics.map(decodeDiagnostic)),
+          : analysisResultOf(run, this.instancesOf(run.instances), run.diagnostics.map(decodeDiagnostic)),
       sweep:
         sweep === undefined
           ? undefined
-          : sweepTableOf(sweep, this.instancesOf(modelHash, sweep.instances), sweep.diagnostics.map(decodeDiagnostic)),
+          : sweepTableOf(sweep, this.instancesOf(sweep.instances), sweep.diagnostics.map(decodeDiagnostic)),
       sample:
         sample === undefined
           ? undefined
-          : runsResultOf(sample, this.instancesOf(modelHash, sample.instances), sample.diagnostics.map(decodeDiagnostic)),
+          : runsResultOf(sample, this.instancesOf(sample.instances), sample.diagnostics.map(decodeDiagnostic)),
       response,
       diagnostics,
     });
@@ -2001,7 +2000,7 @@ export class Connection {
     }
     return sweepTableOf(
       response,
-      this.instancesOf(modelHash, response.instances),
+      this.instancesOf(response.instances),
       diagnostics,
     );
   }
@@ -2023,7 +2022,7 @@ export class Connection {
     });
   }
 
-  private verdictOf(modelHash: string, response: {
+  private verdictOf(response: {
     verdict?: PbVerdict | undefined;
     instances: PbInstance[];
     diagnostics: PbDiagnostic[];
@@ -2044,7 +2043,7 @@ export class Connection {
     raiseWrongKind(pbVerdict, diagnostics);
     return verdictOf(
       pbVerdict,
-      this.instancesOf(modelHash, response.instances),
+      this.instancesOf(response.instances),
       diagnostics,
       (response.verificationVerdicts ?? []).map(decodeVerificationVerdict),
       true,
@@ -2168,10 +2167,10 @@ export class Connection {
     if (response.error !== "") {
       raiseFailure(response.error, response.failureReason, diagnostics);
     }
-    return comparisonOf(response, (instances) => this.instancesOf(modelHash, instances), diagnostics);
+    return comparisonOf(response, (instances) => this.instancesOf(instances), diagnostics);
   }
 
-  private instancesOf(modelHash: string, pbInstances: readonly PbInstance[]): Instance[] {
+  private instancesOf(pbInstances: readonly PbInstance[]): Instance[] {
     if (pbInstances.length > 0) {
       requireCapability(
         this.info,
@@ -2179,7 +2178,7 @@ export class Connection {
         upgradeRemedy(CAPABILITY_FEATURE_VALUES),
       );
     }
-    return pbInstances.map((pb) => decodeHeldInstance(pb, this, modelHash));
+    return pbInstances.map((pb) => new Instance(pb));
   }
 
   private requireVerification(): void {
