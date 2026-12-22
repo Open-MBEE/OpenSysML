@@ -90,6 +90,20 @@ func TestDOTOrthoToasterRoutesPortInTightSpace(t *testing.T) {
 	}
 }
 
+func TestDOTOrthoMixedBindingReachesContainerAnchor(t *testing.T) {
+	t.Setenv(layout.EnvVar, installedDot(t))
+	options := orthoOptions
+	options.Direction = DirectionRightLeft
+	got, err := render(t, "interconnection-constraints.sysml", "ParametricViews::mixedView").DOTWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`(?m)^\s*"n0" -> "n2\.1" \[.*\];$`).FindString(got)
+	if line == "" || orthoPosAttr.MatchString(line) {
+		t.Fatalf("binding to pin b must join the container anchor, not a header pin: %q", line)
+	}
+}
+
 // Without a Graphviz dot the orthogonal form lays the drawing out on the
 // grid, deterministically, and says so; it is still routed, so every edge
 // ends on its port square along axis-parallel segments.

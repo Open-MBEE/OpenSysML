@@ -829,6 +829,11 @@ func (a *arranger) routeGroups(edges []Edge, tree drawioTree, lines map[Origin]i
 		for key != "" && !(a.boxes[key].contains(a.boxes[edge.From]) && a.boxes[key].contains(a.boxes[edge.To])) {
 			key = tree.parents[key]
 		}
+		// A DOT binding to an unnamed container end joins its anchor, not an invisible header pin.
+		if a.pixelPins && key != "" && edge.Kind == EdgeBinding &&
+			(edge.From == key && edge.FromPort == "" || edge.To == key && edge.ToPort == "") {
+			continue
+		}
 		groups[key] = append(groups[key], i)
 	}
 	return groups
