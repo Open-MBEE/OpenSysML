@@ -6,7 +6,9 @@ import org.openmbee.opensysml.internal.BinaryDownloader;
 import org.openmbee.opensysml.internal.ConnectTransport;
 import org.openmbee.opensysml.internal.PrivateService;
 import org.openmbee.opensysml.internal.Protos;
+import org.openmbee.opensysml.internal.RpcTransport;
 import org.openmbee.opensysml.internal.ServiceRegistry;
+import org.openmbee.opensysml.internal.WasmTransport;
 import org.openmbee.opensysml.proto.ConvertProjection;
 import org.openmbee.opensysml.proto.ConvertRequest;
 import org.openmbee.opensysml.proto.ConvertResponse;
@@ -62,18 +64,21 @@ public final class Connection implements AutoCloseable {
   private static final String NAME_OPTIONS = "options";
   private static final String NAME_CONTENT = "content";
 
-  private final ConnectTransport transport;
+  private final RpcTransport transport;
   private final String address;
   private final Optional<PrivateService> ownedService;
+  private final boolean inProcess;
   private final Capabilities capabilities;
   private final AtomicBoolean closed = new AtomicBoolean();
   private boolean answeredServerInfo = true;
 
   private Connection(
-      ConnectTransport transport, String address, Optional<PrivateService> ownedService) {
+      RpcTransport transport, String address, Optional<PrivateService> ownedService,
+      boolean inProcess) {
     this.transport = transport;
     this.address = address;
     this.ownedService = ownedService;
+    this.inProcess = inProcess;
     this.capabilities = readCapabilities();
   }
 
@@ -82,6 +87,7 @@ public final class Connection implements AutoCloseable {
     this.transport = transport;
     this.address = "";
     this.ownedService = Optional.empty();
+    this.inProcess = false;
     this.capabilities = capabilities;
   }
 
@@ -104,6 +110,9 @@ public final class Connection implements AutoCloseable {
    */
   public static Connection open(ConnectionOptions options) {
     Objects.requireNonNull(options, NAME_OPTIONS);
+    if (options.inProcess()) {
+      return openInProcess(options);
+    }
     Optional<String> external = externalAddress(options);
     if (external.isPresent()) {
       String address = external.get();
@@ -111,7 +120,7 @@ public final class Connection implements AutoCloseable {
           new ConnectTransport(address, options.encoding(), options.requestTimeout(), options.token());
       Connection connection;
       try {
-        connection = new Connection(transport, address, Optional.empty());
+        connection = new Connection(transport, address, Optional.empty(), false);
       } catch (RuntimeException e) {
         transport.close();
         throw e;
@@ -136,7 +145,7 @@ public final class Connection implements AutoCloseable {
             service.address(), options.encoding(), options.requestTimeout(), options.token());
     Connection connection;
     try {
-      connection = new Connection(transport, service.address(), Optional.of(service));
+      connection = new Connection(transport, service.address(), Optional.of(service), false);
     } catch (RuntimeException e) {
       transport.close();
       ServiceRegistry.release(service);
@@ -151,8 +160,39 @@ public final class Connection implements AutoCloseable {
     return connection;
   }
 
+  private static Connection openInProcess(ConnectionOptions options) {
+    Path module = options.wasmPath().orElseGet(() -> {
+      String configured = System.getenv(ConnectionOptions.WASM_ENV);
+      if (configured == null || configured.isBlank()) {
+        throw new ServiceStartException("name a wasip1 module with inProcess(Path) or $"
+            + ConnectionOptions.WASM_ENV);
+      }
+      return Path.of(configured);
+    });
+    try {
+      Class.forName("com.dylibso.chicory.wasi.WasiPreview1");
+      Class.forName("com.dylibso.chicory.compiler.MachineFactoryCompiler");
+    } catch (ClassNotFoundException | LinkageError e) {
+      throw new ServiceStartException(
+          "inProcess needs com.dylibso.chicory:wasi and compiler on the classpath", e);
+    }
+    RpcTransport transport =
+        WasmTransport.open(module, options.wasmDirectory(), options.startupTimeout(),
+            options.requestTimeout());
+    try {
+      Connection connection = new Connection(transport, module.toString(), Optional.empty(), true);
+      connection.requireOptions(options);
+      return connection;
+    } catch (RuntimeException e) {
+      transport.close();
+      throw e;
+    }
+  }
+
   private void requireOptions(ConnectionOptions options) {
-    requiredRelease(options).ifPresent(this::requireRelease);
+    if (!options.inProcess()) {
+      requiredRelease(options).ifPresent(this::requireRelease);
+    }
     new TreeSet<>(options.requiredCapabilities()).forEach(capabilities::require);
   }
 
@@ -268,7 +308,7 @@ public final class Connection implements AutoCloseable {
   }
 
   /**
-   * The {@code host:port} this connection talks to.
+   * The {@code host:port} or WebAssembly module this connection talks to.
    *
    * @return the address
    */
@@ -279,10 +319,10 @@ public final class Connection implements AutoCloseable {
   /**
    * Whether closing this connection can stop the service.
    *
-   * @return {@code true} for a private service, {@code false} for an external one
+   * @return {@code true} for a private service or in-process engine
    */
   public boolean ownsService() {
-    return ownedService.isPresent();
+    return ownedService.isPresent() || inProcess;
   }
 
   /**

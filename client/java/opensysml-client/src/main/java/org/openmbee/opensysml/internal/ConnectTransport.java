@@ -34,7 +34,7 @@ import java.util.concurrent.Executors;
  * <p>Built on {@code java.net.http}, so the client needs no HTTP stack of its own and no Netty:
  * nothing here can conflict with a host application's own transitive gRPC or Netty version.
  */
-public final class ConnectTransport implements AutoCloseable {
+public final class ConnectTransport implements RpcTransport {
 
   private static final String SERVICE = "sysml.SysMLService";
 
