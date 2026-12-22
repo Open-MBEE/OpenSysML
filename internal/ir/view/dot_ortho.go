@@ -81,8 +81,7 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	a.side = func(port Port) route.Side { return dotPortSide(port, sources) }
 	a.pixelPins = true
 	a.portRoom = func(port Port) float64 {
-		width, _ := dotTextExtent([]string{a.ports.pinLabel(port)}, dotPinPts)
-		return dotPinSize + width + 2*dotMarginWidth
+		return dotPinSize + dotPinLabelWidth(a.ports.pinLabel(port)) + 2*dotMarginWidth
 	}
 	var notices []string
 	positions, err := r.layered(&a, direction, false)
@@ -220,7 +219,7 @@ func (w *dotWriter) placePinLabel(node *Node, port Port) {
 	}
 	pin := w.pins[port.ID]
 	at := pin.centre()
-	width, height := w.placer.extent(text, dotPinPts)
+	width, height := dotPinLabelWidth(text), dotPinPts*dotLineEm
 	left, right := pin.low.X-labelGap-width/2, pin.high.X+labelGap+width/2
 	above, below := pin.low.Y-labelGap-height/2, pin.high.Y+labelGap+height/2
 	up := w.pinNodeSide(node, port) == topSide
@@ -231,6 +230,14 @@ func (w *dotWriter) placePinLabel(node *Node, port Port) {
 	w.pinLabels[port.ID] = w.placer.choose([][]Point{{
 		{X: left, Y: at.Y}, {X: right, Y: at.Y}, {X: at.X, Y: away}, {X: left, Y: away}, {X: right, Y: away},
 	}}, width, height)
+}
+
+func dotPinLabelWidth(text string) float64 {
+	if text == "" {
+		return 0
+	}
+	width, _ := dotTextExtent([]string{text}, dotPinPts)
+	return max(width, dotTextWidth(text, dotPinPts, false))
 }
 
 // layeredTimeout is how long Graphviz is given to place a rendering before the grid lays it out instead.

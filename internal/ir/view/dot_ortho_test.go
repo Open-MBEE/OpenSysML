@@ -187,6 +187,49 @@ func TestDOTOrthoFrameAnchorsOffCanvasCorners(t *testing.T) {
 	drawWithGraphviz(t, installedDot(t), "ortho-frame", "-n", got)
 }
 
+func TestDOTOrthoWidePortLabelClearsPin(t *testing.T) {
+	rendering := &Rendering{
+		Kind:   KindInterconnection,
+		Canvas: &Canvas{Width: 400, Height: 300, HasSize: true},
+		Roots: []*Node{{
+			ID: "sensor", Name: "sensor", Kind: "part",
+			Geometry: &Geometry{X: 200, Y: 90, Width: 80, Height: 40, HasSize: true},
+			Ports:    []Port{{ID: "sensor.0", Name: "WWWWWWWWWWWW", Direction: PortIn, Exposed: true}},
+		}},
+	}
+	dot, err := rendering.DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(installedDot(t), "-Kneato", "-n2", "-Tplain")
+	cmd.Stdin = strings.NewReader(dot)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := map[string]nodeBox{}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 || fields[0] != "node" {
+			continue
+		}
+		id := strings.Trim(fields[1], `"`)
+		if id != "sensor.0" && id != "sensor.0:label" {
+			continue
+		}
+		size := coords(t, strings.Join(fields[2:6], ","))
+		boxes[id] = labelBox(Point{X: size[0], Y: size[1]}, size[2], size[3])
+	}
+	pin, pinned := boxes["sensor.0"]
+	label, labelled := boxes["sensor.0:label"]
+	if !pinned || !labelled {
+		t.Fatalf("Graphviz did not draw the port and its label:\n%s", out)
+	}
+	if pin.overlap(label) > 0 {
+		t.Errorf("Graphviz drew the port label %v over the pin %v", label, pin)
+	}
+}
+
 // Graphviz routes a drawing the model places, and no right angle once two nodes
 // touch: the anchor is pinned off the decision diamond at the cluster's centre.
 func TestDOTOrthoPlacedAnchorClearOfNodes(t *testing.T) {
