@@ -23,7 +23,7 @@ function values = verifySatisfaction(model, varargin)
     end
     instances = containers.Map('KeyType', 'char', 'ValueType', 'any');
     if isfield(raw, 'instances')
-        [~, instances] = opensysml.internal.decodeInstances(model.connection, raw.instances);
+        [~, instances] = opensysml.internal.decodeInstances(model, raw.instances);
     end
     verifications = opensysml.internal.decodeVerificationVerdicts( ...
         fieldOr(raw, 'verificationVerdicts', {}));

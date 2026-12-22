@@ -4,29 +4,20 @@ function result = runDocumentQuery(model, queryId, varargin)
 %   'inlineQuery', 'Project(Descendants(Named("Lander")), ("name"))'), which
 %   needs the inline_document_query capability.
 
-    bindings = [];
-    inlineQuery = '';
-    for i = 1:2:numel(varargin)
-        if i == numel(varargin)
-            opensysml.internal.raise('opensysml:argument', ...
-                'runDocumentQuery options must be name-value pairs');
-        end
-        if strcmp(varargin{i}, 'bindings'), bindings = varargin{i+1};
-        elseif strcmp(varargin{i}, 'inlineQuery'), inlineQuery = char(varargin{i+1});
-        else
-            opensysml.internal.raise('opensysml:argument', ...
-                sprintf('runDocumentQuery has no option ''%s''', varargin{i}));
-        end
-    end
+    options = opensysml.internal.nameValueOptions(struct( ...
+        'bindings', [], 'inlineQuery', '', 'asView', false), varargin, 'runDocumentQuery');
+    inlineQuery = char(options.inlineQuery);
     if isempty(queryId) == isempty(inlineQuery)
         opensysml.internal.raise('opensysml:argument', ...
             'runDocumentQuery takes a queryId or an inlineQuery, not both and not neither');
     end
-    model.connection.require('document_query');
+    capabilities = {'document_query'};
     if ~isempty(inlineQuery)
-        model.connection.require('inline_document_query');
+        capabilities{end+1} = 'inline_document_query';
     end
-    wire = opensysml.buildDocumentBindings(bindings);
+    if options.asView, capabilities{end+1} = 'query_result_view'; end
+    model.connection.requireAll(capabilities);
+    wire = opensysml.buildDocumentBindings(options.bindings);
     if ~model.connection.hasCapability('rational_values')
         wire = cellfun(@opensysml.internal.bindingRationalsAsReals, wire, 'UniformOutput', false);
     end
@@ -37,13 +28,14 @@ function result = runDocumentQuery(model, queryId, varargin)
         model.connection.require('rational_values');
     end
     request = struct('modelHash', model.hash, 'bindings', {wire});
+    if options.asView, request.asView = true; end
     if isempty(inlineQuery)
         request.queryId = char(queryId);
     else
         request.inlineQuery = inlineQuery;
     end
     answer = opensysml.call(model.connection, 'RunDocumentQuery', request, ...
-        {'document_query', 'inline_document_query'});
+        capabilities);
     result = opensysml.internal.decodeDocumentResult(answer);
 end
 
