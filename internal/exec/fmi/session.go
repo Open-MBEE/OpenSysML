@@ -17,6 +17,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/subprocess"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
@@ -954,7 +955,7 @@ func startSessionProcess(ctx context.Context, runner string, limit int, timeout 
 		return nil, err
 	}
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	cmd := exec.CommandContext(runCtx, runner) // #nosec G204 -- the runner is the operator's grant
+	cmd := exec.Command(runner) // #nosec G204 -- the runner is the operator's grant
 	list, err := runnerEnv()
 	if err != nil {
 		cancel()
@@ -974,16 +975,18 @@ func startSessionProcess(ctx context.Context, runner string, limit int, timeout 
 		cancel()
 		return nil, err
 	}
-	cmd.WaitDelay = time.Second
-	if err := cmd.Start(); err != nil {
+	wait, err := subprocess.Start(runCtx, cmd)
+	if err != nil {
 		_ = stdin.Close()
+		_ = stdout.Close()
 		cancel()
 		return nil, err
 	}
 	p := &sessionProcess{cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, 64<<10),
 		stderr: stderr, limit: limit, grace: timeout, cancel: cancel, dead: make(chan struct{})}
 	go func() {
-		p.waitErr = cmd.Wait()
+		defer cancel()
+		p.waitErr = wait()
 		close(p.dead)
 	}()
 	return p, nil

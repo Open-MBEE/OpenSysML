@@ -1,10 +1,13 @@
 package docpdf
 
 import (
-	"bytes"
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/subprocess"
 )
 
 // plantumlRasterizer draws PlantUML blocks to SVG with the PlantUML jar, run
@@ -36,20 +39,26 @@ func (p *plantumlRasterizer) prepare(string) error {
 	return nil
 }
 
-func (p *plantumlRasterizer) draw(dir string, source *string, output string) error {
-	var svg bytes.Buffer
+func (p *plantumlRasterizer) draw(ctx context.Context, dir string, source *string, output string) error {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	svg := subprocess.NewBoundedBuffer(svgLimit, cancel)
 	run := toolRun{
 		dir:    dir,
 		path:   p.java,
 		args:   []string{"-Djava.awt.headless=true", "-jar", p.jar, "-tsvg", "-pipe"},
 		stdin:  strings.NewReader(*source + "\n"),
-		stdout: &svg,
+		stdout: svg,
 		detail: plantumlDetail,
 	}
 	if p.dot != "" {
 		run.env = []string{"GRAPHVIZ_DOT=" + p.dot}
 	}
-	if err := run.run(); err != nil {
+	err := run.run(runCtx)
+	if svg.Over() && ctx.Err() == nil {
+		return &Error{Kind: ErrorToolFailed, Tool: p.name(), Detail: fmt.Sprintf("SVG output exceeds %d bytes", svgLimit)}
+	}
+	if err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, output), svg.Bytes(), 0o600)

@@ -17,6 +17,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/hostcap"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/subprocess"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -426,7 +427,7 @@ type execution struct {
 func (e *engine) invoke(ctx context.Context, runner string, request []byte, timeout time.Duration) (*execution, error) {
 	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(tctx, runner) // #nosec G204 -- the runner is the operator's grant
+	cmd := exec.Command(runner) // #nosec G204 -- the runner is the operator's grant
 	list, err := runnerEnv()
 	if err != nil {
 		return nil, &runtime.ToolError{Tool: "fmi", Kind: runtime.ToolProcessFailed, Detail: err.Error()}
@@ -435,8 +436,7 @@ func (e *engine) invoke(ctx context.Context, runner string, request []byte, time
 	cmd.Stdin = strings.NewReader(string(request))
 	stdout, stderr := analysis.NewBoundedBuffer(e.limit(), cancel), analysis.NewBoundedBuffer(e.limit(), cancel)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	cmd.WaitDelay = time.Second
-	runErr := cmd.Run()
+	runErr := subprocess.Run(tctx, cmd)
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
