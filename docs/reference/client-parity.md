@@ -26,8 +26,7 @@ client methods, not in the service. The service has no streaming RPC.
 
 `GetInstance` fetches a held object by ID or path and returns its graph. Go exposes it as
 `Client.GetInstance`, Python as `Model.get_instance()`, .NET as `Model.GetInstanceAsync` and
-`Model.GetInstanceAtAsync`, and Node as
-[`Model.getInstance()`](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/get-instance.test.ts).
+`Model.GetInstanceAtAsync`, and Node as `Model.getInstance()`.
 `InstancePaths` lists root-relative
 paths to a held object. The [shared conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
 reports skipped scenarios as well as those each client exercises.
@@ -249,7 +248,7 @@ argument and the diagnostics RPC shape in `client/python/tests/test_connection.p
 
 Node accepts `connect({ userLibraryPath })` for private services and reads the configured
 library of a private or remote service with `connection.userLibraryDiagnostics()`.
-See [the Node tests](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/user-library.test.ts).
+`client/node/test/user-library.test.ts` covers the child argument and diagnostics RPC shape.
 
 The .NET client does the same with `ConnectionOptions.UserLibraryPath`, or
 `OPENSYSML_USER_LIBRARY_PATH` when that is unset, which only a private service takes; that child is also given a bearer token of its own, and a call

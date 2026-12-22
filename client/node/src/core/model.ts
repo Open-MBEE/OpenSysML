@@ -63,7 +63,7 @@ import {
   type SymbolInfo,
 } from "../generated/sysml_pb.js";
 import { callRpc } from "./status.js";
-import { decodeValue, type SysMLValue, type ValueInput } from "./values.js";
+import { decodeValue, fitsInt64, type SysMLValue, type ValueInput } from "./values.js";
 
 /** How alike two names must be for one to be suggested for the other. */
 const NEAR_ENOUGH = 0.6;
@@ -517,22 +517,23 @@ export class Model {
    * values from either (`Garage::car.wheels[2]`; indexes count from 1).
    * Refused before asking a service without `instance_paths`.
    */
-  instancePaths(object: Instance | bigint | string): Promise<InstancePaths> {
-    return this.connection.instancePaths(this.hash, instanceRef(object));
+  async instancePaths(object: Instance | bigint | string): Promise<InstancePaths> {
+    return this.connection.instancePaths(this.hash, instanceRef(object, this.connection, this.hash));
   }
 
   /** Fetches a held object by instance, id or path, with its reachable graph. */
   async getInstance(object: Instance | bigint | string): Promise<InstanceTree> {
+    const ref = instanceRef(object, this.connection, this.hash);
     requireCapability(this.connection.info, CAPABILITY_INSTANCE_FETCH, upgradeRemedy(CAPABILITY_INSTANCE_FETCH));
     const response = await callRpc(
       this.connection.rpc.getInstance(
-        { modelHash: this.hash, object: instanceRef(object) },
+        { modelHash: this.hash, object: ref },
         this.connection.callOptions(),
       ),
       "instance",
       capabilityRefusal(this.connection.info, [CAPABILITY_INSTANCE_FETCH]),
     );
-    return instanceTreeOf(response, this.connection.info, "the service returned no object for GetInstance");
+    return instanceTreeOf(response, this.connection, this.hash, "the service returned no object for GetInstance");
   }
 
   /** Runs a named document query against this model. */
@@ -927,7 +928,7 @@ export class Model {
         this.connection.callOptions(),
       ),
     );
-    return instanceTreeOf(response, this.connection.info, `the service instantiated ${id} but returned no object`);
+    return instanceTreeOf(response, this.connection, this.hash, `the service instantiated ${id} but returned no object`);
   }
 
   /** Releases the model. Closes the connection only when this model opened it. */
@@ -1450,11 +1451,27 @@ function annotationOf({ id, body, locale, language }: Annotation): Annotation {
   return { id, body, locale, language };
 }
 
-function instanceRef(object: Instance | bigint | string): { instanceId: bigint } | { path: string } {
+const instanceOrigins = new WeakMap<Instance, { connection: Connection; modelHash: string }>();
+
+function instanceRef(
+  object: Instance | bigint | string,
+  connection: Connection,
+  modelHash: string,
+): { instanceId: bigint } | { path: string } {
   if (object instanceof Instance) {
+    const origin = instanceOrigins.get(object);
+    if (origin === undefined || origin.connection !== connection || origin.modelHash !== modelHash) {
+      throw new RangeError(
+        `instance #${object.id.toString()} does not belong to this model; ` +
+          "pass an instance from this model, or pass its id or path",
+      );
+    }
     return { instanceId: object.id };
   }
   if (typeof object === "bigint") {
+    if (!fitsInt64(object)) {
+      throw new RangeError(`instance id out of signed 64-bit range: ${object.toString()}`);
+    }
     return { instanceId: object };
   }
   requireString("object", object);
@@ -1463,7 +1480,8 @@ function instanceRef(object: Instance | bigint | string): { instanceId: bigint }
 
 function instanceTreeOf(
   response: { instance?: PbInstance | undefined; instances: PbInstance[]; error: string; diagnostics: Diagnostic[] },
-  info: ServerInfo,
+  connection: Connection,
+  modelHash: string,
   missing: string,
 ): InstanceTree {
   const diagnostics = response.diagnostics.map(decodeDiagnostic);
@@ -1473,11 +1491,19 @@ function instanceTreeOf(
   if (response.instance === undefined) {
     throw new EvaluationError(missing, "unspecified", diagnostics);
   }
+  const origin = { connection, modelHash };
+  const root = new Instance(response.instance);
+  instanceOrigins.set(root, origin);
+  const all = response.instances.map((instance) => {
+    const owned = new Instance(instance);
+    instanceOrigins.set(owned, origin);
+    return owned;
+  });
   return new InstanceTree(
-    new Instance(response.instance),
-    response.instances.map((instance) => new Instance(instance)),
+    root,
+    all,
     diagnostics,
-    info.has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+    connection.info.has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
   );
 }
 

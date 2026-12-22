@@ -8,6 +8,7 @@ import {
   MissingCapabilityError,
   ModelNotFoundError,
   connect,
+  instanceFromJson,
 } from "../src/node/index.js";
 import { Model } from "../src/core/model.js";
 import { GetInstanceResponseSchema } from "../src/generated/sysml_pb.js";
@@ -63,4 +64,34 @@ test("does not fetch an instance from a service without instance_fetch", async (
   const model = Model.adopt(connection, "held");
   await assert.rejects(model.getInstance(1n), (error) =>
     error instanceof MissingCapabilityError && error.capability === CAPABILITY_INSTANCE_FETCH);
+});
+
+test("rejects instances from another model, another connection, or snapshots", async () => {
+  await using connection = await connect();
+  const modelA = await connection.loads(`package Garage { part car; }`);
+  const modelB = await connection.loads(`package Different { part boat; }`);
+  const car = await modelA.instantiate("Garage::car");
+  await modelB.instantiate("Different::boat");
+
+  await assert.rejects(modelB.getInstance(car.root), RangeError);
+  await assert.rejects(modelB.instancePaths(car.root), RangeError);
+
+  await using otherConnection = await connect();
+  const sameHashOtherConn = await otherConnection.loads(`package Garage { part car; }`);
+  await sameHashOtherConn.instantiate("Garage::car");
+  await assert.rejects(sameHashOtherConn.getInstance(car.root), RangeError);
+
+  const snapshot = instanceFromJson({ id: "1", typeSymbolId: "Garage::car" });
+  await assert.rejects(modelA.getInstance(snapshot), RangeError);
+});
+
+test("rejects bigint instance ids outside signed 64-bit range", async () => {
+  await using connection = await connect();
+  const model = await connection.loads(`package Garage { part car; }`);
+  await model.instantiate("Garage::car");
+
+  for (const outOfRange of [18446744073709551617n, 2n ** 63n, -(2n ** 63n) - 1n]) {
+    await assert.rejects(model.getInstance(outOfRange), RangeError);
+    await assert.rejects(model.instancePaths(outOfRange), RangeError);
+  }
 });
