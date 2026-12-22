@@ -7,6 +7,12 @@ release is described in [docs/project/releasing.md](docs/project/releasing.md).
 
 ## Unreleased
 
+## 0.14.1 — 2026-12-21
+
+### Fixed
+
+- **Flow endpoint projections return model elements again.** Projecting `source` and `target` on a flow now returns the elements the flow connects rather than reporting that an instance cannot be used as a query cell.
+
 ## 0.14.0 — 2026-12-18
 
 ### Added

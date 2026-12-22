@@ -245,6 +245,19 @@ def _add_sequence_message(add, operation_data, depth=0):
 from opensysml.runs import Recording, RecordedDocument, RunDistribution, RunsResult, self_check_result
 from opensysml.check import check_result
 from opensysml.engines import ENGINE_AUTO, EngineInfo, Standing
+from opensysml.transport import (
+    ENCODING_PROTOBUF,
+    PROTOCOL_CONNECT,
+    PROTOCOL_GRPC,
+    ConnectClient,
+    ServiceAddress,
+    checked_encoding,
+    checked_protocol,
+    is_service_url,
+    parse_service_url,
+    read_root_certificates,
+    warn_if_token_in_clear,
+)
 from opensysml.verdict import (
     AnalysisResult, CalcResult, CaseEvaluation, SweepRow, SweepTable, ToolDryRun, Validation,
     Verdict, VerificationVerdict,
@@ -375,17 +388,30 @@ class _BearerToken(grpc.UnaryUnaryClientInterceptor,
         return continuation(self._with_token(details), request_iterator)
 
 
-def open_channel(address, token=None):
-    """Open an insecure channel to ``address`` with this client's options.
+def open_channel(address, token=None, tls=False, root_certificates=None):
+    """Open a gRPC channel to ``address`` with this client's options.
 
     Args:
         address (str): The service's ``host:port``
         token (str, optional): Bearer token every call carries
+        tls (bool): Whether to speak TLS, verifying the service's certificate;
+            otherwise the channel is cleartext
+        root_certificates (bytes, optional): PEM certificates to trust in
+            place of the system's roots, for a TLS channel
 
     Returns:
         grpc.Channel: The channel, to be closed by the caller
+
+    Raises:
+        ValueError: If root_certificates is empty
     """
-    channel = grpc.insecure_channel(address, options=CHANNEL_OPTIONS)
+    if tls:
+        credentials = grpc.ssl_channel_credentials(
+            root_certificates=read_root_certificates(root_certificates)
+        )
+        channel = grpc.secure_channel(address, credentials, options=CHANNEL_OPTIONS)
+    else:
+        channel = grpc.insecure_channel(address, options=CHANNEL_OPTIONS)
     if token:
         channel = grpc.intercept_channel(channel, _BearerToken(token))
     return channel
@@ -584,7 +610,8 @@ def named_target(host, port=None):
     with none named, a connection starts a private child of its own instead.
 
     Args:
-        host (str): Hostname, or a ``host:port`` address
+        host (str): Hostname, ``host:port`` address, or ``http://`` or
+            ``https://`` URL
         port (int, optional): Port, or None for none given
 
     Returns:
@@ -594,11 +621,49 @@ def named_target(host, port=None):
     Raises:
         ValueError: If the address is unreadable or disagrees with port
     """
+    service = named_service(host, port)
+    return None if service is None else (service.host, service.port)
+
+
+def service_address(host, port=None):
+    """The service a ``host:port`` address or an ``http``/``https`` URL names.
+
+    Args:
+        host (str): Hostname, ``host:port`` address, or ``http://`` or
+            ``https://`` URL with no path
+        port (int, optional): Port, or None for none given
+
+    Returns:
+        ServiceAddress: The service; anything but an ``https`` URL is cleartext
+
+    Raises:
+        ValueError: If the address is unreadable or disagrees with port
+    """
+    if is_service_url(host):
+        return parse_service_url(host, port)
+    name, number = split_target(host, port)
+    if ":" in name and not name.startswith("["):
+        name = f"[{name}]"
+    return ServiceAddress('http', name, number)
+
+
+def named_service(host, port=None):
+    """The externally managed service named by the caller or the environment.
+
+    Like :func:`named_target`, with the scheme an ``http`` or ``https`` URL names.
+
+    Returns:
+        ServiceAddress or None: The service named, or None when the caller
+            named neither an address nor $OPENSYSML_SERVICE
+
+    Raises:
+        ValueError: If the address is unreadable or disagrees with port
+    """
     if port is not None or host != 'localhost':
-        return split_target(host, port)
+        return service_address(host, port)
     named = os.environ.get(SERVICE_ENV)
     if named:
-        return split_target(named)
+        return service_address(named)
     return None
 
 
@@ -1280,15 +1345,19 @@ class Connection:
     
     def __init__(self, host='localhost', port=None, auto_start=True,
                  version=None, require_capabilities=None, token=None,
-                 timeout=DEFAULT_CALL_TIMEOUT, user_library_path=None):
+                 timeout=DEFAULT_CALL_TIMEOUT, user_library_path=None,
+                 protocol=PROTOCOL_GRPC, encoding=ENCODING_PROTOBUF,
+                 root_certificates=None):
         """Initialize connection to sysml-grpc service.
         
         Args:
-            host (str): Hostname of an externally managed service, or a
-                ``host:port`` address naming one. Naming either is the opt-in to
-                a service this client does not manage; left unnamed, and with
-                $OPENSYSML_SERVICE unset, the connection starts a private child
-                instead (default: 'localhost')
+            host (str): Hostname of an externally managed service, a
+                ``host:port`` address naming one (cleartext), or an
+                ``http://host:port`` or ``https://host:port`` URL with no path;
+                ``https`` speaks TLS and verifies the service's certificate.
+                Naming any is the opt-in to a service this client does not
+                manage; left unnamed, and with $OPENSYSML_SERVICE unset, the
+                connection starts a private child instead (default: 'localhost')
             port (int, optional): Port of an externally managed service. None
                 names none, so a private child is used unless host names an
                 address; auto_start=False without either means the standard port
@@ -1318,10 +1387,25 @@ class Connection:
             user_library_path (str or os.PathLike, optional): Directory passed
                 to a private child as ``--user-library-path``; unavailable for
                 externally managed services
+            protocol (str): ``'grpc'`` (default) for gRPC over HTTP/2, or
+                ``'connect'`` for the Connect protocol, one HTTP/1.1 POST per
+                call, which HTTP proxies and load balancers that do not carry
+                gRPC forward. The connection speaks it alone and never retries
+                a failed call over the other
+            encoding (str): ``'protobuf'`` (default) or ``'json'`` message
+                bodies; JSON needs protocol='connect' and costs the service
+                several times the CPU on large answers
+            root_certificates (bytes, str or os.PathLike, optional): PEM
+                certificates to trust for an ``https`` service, or the path of
+                a file holding them, in place of the system's roots (for a
+                service whose certificate a private authority issued)
 
         Raises:
             ValueError: If host names a port that is unreadable or disagrees
-                with port, or timeout is not a positive number or None
+                with port, timeout is not a positive number or None, protocol
+                or encoding is unknown, encoding='json' is asked of gRPC, or
+                root_certificates is empty or is given for a service that is
+                not ``https``
             ServiceTimeoutError: If the service does not answer the handshake
                 within timeout
             ConnectionError: If a private child cannot be started
@@ -1331,6 +1415,9 @@ class Connection:
             MissingCapabilityError: If the service lacks a required capability
         """
         self._timeout = _checked_timeout(timeout)
+        self.protocol = checked_protocol(protocol)
+        self.encoding = checked_encoding(encoding, self.protocol)
+        self._root_certificates = read_root_certificates(root_certificates)
         #: The deadline call_timeout() set for the calling thread, if it set one.
         self._timeout_override = threading.local()
         #: Held while the connection moves to a replacement private service.
@@ -1349,7 +1436,7 @@ class Connection:
         self._private = None
         self._version = version or os.environ.get('OPENSYSML_GRPC_VERSION') or None
         self._required_capabilities = frozenset(require_capabilities or ())
-        named = named_target(host, port)
+        named = named_service(host, port)
         configured_library_path = (
             user_library_path
             if user_library_path is not None
@@ -1369,15 +1456,24 @@ class Connection:
             raise ValueError(
                 "user_library_path applies only when this connection starts a private service"
             )
+        if self._root_certificates is not None and (named is None or not named.secure):
+            raise ValueError(
+                "root_certificates applies only to an https service; name one as "
+                "https://host:port"
+            )
         if named is None and auto_start:
             self._ensure_service()
         else:
-            self.host, self.port = named if named is not None else (host, DEFAULT_PORT)
-            self._address = f"{self.host}:{self.port}"
+            self._service_address = (
+                named if named is not None else ServiceAddress('http', host, DEFAULT_PORT)
+            )
+            self.host, self.port = self._service_address.host, self._service_address.port
+            self._address = self._service_address.target
             # Provenance of the service, so an error can name the binary at fault.
             self._origin = (
-                f"service at {self._address} (not started by this client)"
+                f"service at {self.url} (not started by this client)"
             )
+            warn_if_token_in_clear(self._service_address, self._token)
 
         try:
             self._open()
@@ -1390,12 +1486,35 @@ class Connection:
             self.close()
             raise
     
+    @property
+    def url(self):
+        """The service's base URL: ``http://host:port`` or ``https://host:port``."""
+        return self._service_address.url
+
+    def _open_transport(self):
+        """A new channel to the service, and the stub calling it over that channel.
+
+        Returns:
+            tuple: The channel, to be closed by the caller, and the stub
+        """
+        if self.protocol == PROTOCOL_CONNECT:
+            client = ConnectClient(
+                self._service_address, self._token, self.encoding, self._root_certificates
+            )
+            return client, client
+        if self._service_address.secure:
+            channel = open_channel(
+                self._address, self._token, tls=True,
+                root_certificates=self._root_certificates,
+            )
+        else:
+            channel = open_channel(self._address, self._token)
+        return channel, sysml_pb2_grpc.SysMLServiceStub(channel)
+
     def _open(self):
         """Open the channel to the address this connection now has."""
-        self._channel = open_channel(self._address, self._token)
-        self._service = _DeadlineStub(
-            sysml_pb2_grpc.SysMLServiceStub(self._channel), self._call_deadline
-        )
+        self._channel, stub = self._open_transport()
+        self._service = _DeadlineStub(stub, self._call_deadline)
         self._server_info = None
 
     def _handshake(self):
@@ -4756,9 +4875,8 @@ class Connection:
                 predates the handshake, which is itself an answer, and None when
                 the call failed, so nothing was learned
         """
-        channel = open_channel(self._address, self._token)
+        channel, stub = self._open_transport()
         try:
-            stub = sysml_pb2_grpc.SysMLServiceStub(channel)
             response = stub.GetServerInfo(
                 sysml_pb2.ServerInfoRequest(), timeout=timeout
             )
@@ -4820,6 +4938,7 @@ class Connection:
         if service.token is not None:
             self._token = service.token
         self.host, self.port = split_target(service.address)
+        self._service_address = ServiceAddress('http', self.host, self.port)
         self._address = service.address
         self._origin = f"{service.binary_path}, started by this client"
 

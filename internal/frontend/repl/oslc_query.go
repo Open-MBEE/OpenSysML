@@ -94,7 +94,7 @@ func (s *Session) query(text string) ([]string, string, error) {
 			line.WriteString("  ")
 		}
 		if decl := value.Declaration(); decl != nil {
-			fmt.Fprintf(&line, "%s  %s", namer.Identity(decl), corequery.MetamodelTypeNameOf(decl))
+			fmt.Fprintf(&line, "%s  %s", namer.Identity(decl), context.Model.MetaclassNameOf(decl))
 		}
 		if len(q.Select) == 0 {
 			lines = append(lines, line.String())

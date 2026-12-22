@@ -77,7 +77,7 @@ func (m *Model) QuantityInSystem(q Quantity, system UnitSystem, declared *symbol
 	if err != nil {
 		return Quantity{}, err
 	}
-	converted.Object, converted.Computed = q.Object, true
+	converted.Computed = true
 	return converted, nil
 }
 

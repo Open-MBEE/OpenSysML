@@ -13,7 +13,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
-	corequery "github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/suggest"
@@ -106,7 +105,7 @@ func (s *Service) RunDocumentQuery(ctx context.Context, req *pb.RunDocumentQuery
 		}
 		return nil, status
 	}
-	response, err := rowSetResponse(ctx, qctx.Index, result)
+	response, err := rowSetResponse(ctx, qctx, result)
 	if err != nil {
 		return nil, err
 	}
@@ -356,7 +355,7 @@ func boundValue(cached *CachedModel, sem *semantics.Model, held *heldObjects, pa
 }
 
 // rowSetResponse converts an executed row set, keeping the engine's order.
-func rowSetResponse(ctx context.Context, idx *symbols.Index, result *queryexec.RowSet) (*pb.RunDocumentQueryResponse, error) {
+func rowSetResponse(ctx context.Context, qctx queryexec.Context, result *queryexec.RowSet) (*pb.RunDocumentQueryResponse, error) {
 	columns := result.Columns()
 	response := &pb.RunDocumentQueryResponse{
 		Columns: make([]*pb.DocumentQueryColumn, 0, len(columns)),
@@ -373,14 +372,14 @@ func rowSetResponse(ctx context.Context, idx *symbols.Index, result *queryexec.R
 		row := result.Row(i)
 		cells := row.Cells()
 		pbRow := &pb.DocumentQueryRow{
-			Element: documentValue(idx, row.Element()),
+			Element: documentValue(qctx, row.Element()),
 			Cells:   make([]*pb.DocumentQueryCell, 0, len(cells)),
 		}
 		for _, cell := range cells {
 			values := cell.Values()
 			pbCell := &pb.DocumentQueryCell{Values: make([]*pb.DocumentValue, 0, len(values))}
 			for _, value := range values {
-				pbCell.Values = append(pbCell.Values, documentValue(idx, value))
+				pbCell.Values = append(pbCell.Values, documentValue(qctx, value))
 			}
 			pbRow.Cells = append(pbRow.Cells, pbCell)
 		}
@@ -392,25 +391,25 @@ func rowSetResponse(ctx context.Context, idx *symbols.Index, result *queryexec.R
 // documentValue converts one engine value, naming an element by qualified name
 // and metamodel type, a verdict by the assertion checked and its outcome, and
 // a state or event row by the fields its query exposes as properties.
-func documentValue(idx *symbols.Index, value queryexec.Value) *pb.DocumentValue {
+func documentValue(qctx queryexec.Context, value queryexec.Value) *pb.DocumentValue {
 	switch value.Kind() {
 	case queryexec.ValueElement:
 		sym, ok := value.Element()
 		if !ok {
 			return &pb.DocumentValue{}
 		}
-		return elementValue(idx, sym)
+		return elementValue(qctx, sym)
 	case queryexec.ValueObject:
-		return &pb.DocumentValue{Kind: &pb.DocumentValue_Object{Object: documentObject(idx, value)}}
+		return &pb.DocumentValue{Kind: &pb.DocumentValue_Object{Object: documentObject(qctx, value)}}
 	case queryexec.ValueVerdict:
 		verdict, _ := value.Verdict()
-		return &pb.DocumentValue{Kind: &pb.DocumentValue_Verdict{Verdict: documentVerdict(idx, verdict)}}
+		return &pb.DocumentValue{Kind: &pb.DocumentValue_Verdict{Verdict: documentVerdict(qctx, verdict)}}
 	case queryexec.ValueState:
 		state, _ := value.State()
-		return &pb.DocumentValue{Kind: &pb.DocumentValue_State{State: documentState(idx, state)}}
+		return &pb.DocumentValue{Kind: &pb.DocumentValue_State{State: documentState(qctx, state)}}
 	case queryexec.ValueEvent:
 		event, _ := value.Event()
-		return &pb.DocumentValue{Kind: &pb.DocumentValue_Event{Event: documentEvent(idx, event)}}
+		return &pb.DocumentValue{Kind: &pb.DocumentValue_Event{Event: documentEvent(qctx, event)}}
 	case queryexec.ValueString:
 		text, _ := value.String()
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_StringValue{StringValue: text}}
@@ -436,9 +435,9 @@ func documentValue(idx *symbols.Index, value queryexec.Value) *pb.DocumentValue 
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_Infinity{Infinity: true}}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := protoconv.QuantityToProto(&quantity, idx)
+		wire := protoconv.QuantityToProto(&quantity, qctx.Index)
 		if wire != nil {
-			wire.ValueType = protoconv.QuantityValueTypeName(value.QuantityKind(), idx)
+			wire.ValueType = protoconv.QuantityValueTypeName(value.QuantityKind(), qctx.Index)
 		}
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_Quantity{Quantity: wire}}
 	default:
@@ -448,26 +447,26 @@ func documentValue(idx *symbols.Index, value queryexec.Value) *pb.DocumentValue 
 
 // documentObject answers an object row: its id, the path it was reached by, and
 // the usage or definition it stands for.
-func documentObject(idx *symbols.Index, value queryexec.Value) *pb.DocumentObject {
+func documentObject(qctx queryexec.Context, value queryexec.Value) *pb.DocumentObject {
 	inst, label, _ := value.Object()
 	out := &pb.DocumentObject{InstanceId: inst.ID, Path: label}
 	if decl := value.Declaration(); decl != nil {
-		out.Element = elementValue(idx, decl)
+		out.Element = elementValue(qctx, decl)
 	}
 	return out
 }
 
 // elementValue names an element by qualified name and metamodel type.
-func elementValue(idx *symbols.Index, sym *symbols.Symbol) *pb.DocumentValue {
+func elementValue(qctx queryexec.Context, sym *symbols.Symbol) *pb.DocumentValue {
 	return &pb.DocumentValue{
-		Kind:        &pb.DocumentValue_ElementId{ElementId: idx.GetFQN(sym)},
-		ElementType: corequery.MetamodelTypeNameOf(sym),
+		Kind:        &pb.DocumentValue_ElementId{ElementId: qctx.Index.GetFQN(sym)},
+		ElementType: qctx.Model.MetaclassNameOf(sym),
 	}
 }
 
 // documentVerdict converts a verdict row: the assertion checked, where, and
 // how it came out. An anonymous assertion keeps its type but has no id.
-func documentVerdict(idx *symbols.Index, verdict queryexec.Verdict) *pb.DocumentVerdict {
+func documentVerdict(qctx queryexec.Context, verdict queryexec.Verdict) *pb.DocumentVerdict {
 	out := &pb.DocumentVerdict{
 		Assertion: &pb.DocumentValue{},
 		Kind:      string(verdict.Kind()),
@@ -479,8 +478,8 @@ func documentVerdict(idx *symbols.Index, verdict queryexec.Verdict) *pb.Document
 	}
 	if sym := verdict.Assertion(); sym != nil {
 		out.Assertion = &pb.DocumentValue{
-			Kind:        &pb.DocumentValue_ElementId{ElementId: namedFQN(idx, sym)},
-			ElementType: corequery.MetamodelTypeNameOf(sym),
+			Kind:        &pb.DocumentValue_ElementId{ElementId: namedFQN(qctx.Index, sym)},
+			ElementType: qctx.Model.MetaclassNameOf(sym),
 		}
 	}
 	for _, kind := range verdict.Verification() {
@@ -491,10 +490,10 @@ func documentVerdict(idx *symbols.Index, verdict queryexec.Verdict) *pb.Document
 
 // documentState converts a state row: the object, its machine and the active
 // leaf with the composite states around it.
-func documentState(idx *symbols.Index, state queryexec.State) *pb.DocumentState {
+func documentState(qctx queryexec.Context, state queryexec.State) *pb.DocumentState {
 	inst, label := state.Object()
 	out := &pb.DocumentState{
-		Object:    documentObject(idx, queryexec.ObjectValue(inst, label)),
+		Object:    documentObject(qctx, queryexec.ObjectValue(inst, label)),
 		Machine:   state.Machine(),
 		Name:      state.Name(),
 		StatePath: state.Path(),
@@ -503,18 +502,18 @@ func documentState(idx *symbols.Index, state queryexec.State) *pb.DocumentState 
 		Enclosing: state.Enclosing(),
 	}
 	if sym := state.Declaration(); sym != nil {
-		out.State = elementValue(idx, sym)
+		out.State = elementValue(qctx, sym)
 	}
 	return out
 }
 
 // documentEvent converts an event row as the trace recorded it, the instant
 // in the clock's unit as Events answers `time`.
-func documentEvent(idx *symbols.Index, event queryexec.Event) *pb.DocumentEvent {
+func documentEvent(qctx queryexec.Context, event queryexec.Event) *pb.DocumentEvent {
 	record := event.Record()
 	out := &pb.DocumentEvent{
 		Kind:    event.Kind(),
-		Time:    documentValue(idx, event.Time()),
+		Time:    documentValue(qctx, event.Time()),
 		Machine: event.Machine(),
 		State:   record.State,
 		From:    record.From,
@@ -529,10 +528,10 @@ func documentEvent(idx *symbols.Index, event queryexec.Event) *pb.DocumentEvent 
 		out.Feature = feature
 	}
 	if inst, label := event.Object(); inst != nil {
-		out.Object = documentObject(idx, queryexec.ObjectValue(inst, label))
+		out.Object = documentObject(qctx, queryexec.ObjectValue(inst, label))
 	}
 	if inst, label := event.Target(); inst != nil {
-		out.Target = documentObject(idx, queryexec.ObjectValue(inst, label))
+		out.Target = documentObject(qctx, queryexec.ObjectValue(inst, label))
 	}
 	out.Alternatives = event.Alternatives()
 	out.Taken = event.Taken()
