@@ -31,6 +31,21 @@ func TestModernDOTFittedTitleTakesPriorityOverAccent(t *testing.T) {
 	}
 }
 
+func TestModernDOTFittedContentTakesPriorityOverAccent(t *testing.T) {
+	const expression = "count := count + 1"
+	node := stated(&Node{ID: "n", Kind: "assign-action-node", Name: "increment", Detail: expression}, 150, 50)
+	r := &Rendering{View: "V", Kind: KindAction, Roots: []*Node{node}}
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		dot, err := r.DOTWith(Options{Style: style, Palette: PaletteOkabeIto, Show: AllShown()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(dot, expression) || strings.Contains(dot, `sides="L"`) {
+			t.Errorf("%s: full assignment should fit without the accent band:\n%s", style, dot)
+		}
+	}
+}
+
 // A label composed for a stated box fits it: the head word-wraps at the box's
 // width and, with its keyword line, keeps 14pt while the lines fit the height
 // and shrinks a point at a time to 8pt when they do not; the keyword is dropped

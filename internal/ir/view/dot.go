@@ -951,20 +951,41 @@ func dotStyleAttributes(style *Style, coloured bool) []string {
 	return attrs
 }
 
-// dotStyledLabel wraps an HTML-like `label=<…>` attribute in `<b>` or `<i>`
-// as a Style asks; a quoted label and a label of no style are left alone.
-func dotStyledLabel(attr string, style *Style) string {
+// styledLabel applies the requested emphasis to HTML-like label text.
+func (s dotSkin) styledLabel(attr string, style *Style) string {
 	if style == nil || !(style.Bold || style.Italic) || !strings.HasPrefix(attr, dotHTMLLabel) {
 		return attr
 	}
 	inner := strings.TrimSuffix(strings.TrimPrefix(attr, dotHTMLLabel), ">")
+	if s.modern() && strings.HasPrefix(inner, "<table ") {
+		var styled strings.Builder
+		for cell := range strings.SplitAfterSeq(inner, "</td>") {
+			if start := strings.LastIndex(cell, "<td"); start >= 0 && strings.HasSuffix(cell, "</td>") {
+				if end := strings.IndexByte(cell[start:], '>'); end >= 0 {
+					end += start + 1
+					styled.WriteString(cell[:end])
+					if content := strings.TrimSuffix(cell[end:], "</td>"); content != "" {
+						styled.WriteString(dotStyledText(content, style))
+					}
+					styled.WriteString("</td>")
+					continue
+				}
+			}
+			styled.WriteString(cell)
+		}
+		return dotHTMLLabel + styled.String() + ">"
+	}
+	return dotHTMLLabel + dotStyledText(inner, style) + ">"
+}
+
+func dotStyledText(inner string, style *Style) string {
 	if style.Italic && !dotWrapped(inner, "i") {
 		inner = "<i>" + inner + "</i>"
 	}
 	if style.Bold && !dotWrapped(inner, "b") {
 		inner = "<b>" + inner + "</b>"
 	}
-	return dotHTMLLabel + inner + ">"
+	return inner
 }
 
 // dotWrapped reports whether an HTML-like label is one element of the tag.
@@ -1835,7 +1856,7 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 		}
 	}
 	for i, attr := range attrs {
-		attrs[i] = dotStyledLabel(attr, node.Style)
+		attrs[i] = w.skin.styledLabel(attr, node.Style)
 	}
 	attrs = dotOverridden(append(attrs, dotStyleAttributes(node.Style, w.fills.filled(node))...))
 	if box, ok := w.boxes[node.ID]; ok {
@@ -2209,13 +2230,20 @@ const (
 // so it is fitted to the box less the table's chrome; when no detail line fits
 // there, no table is written and the title alone is fitted to the whole box.
 func (l labeller) dotFittedLabel(node *Node, width, height float64) (label string, clipped int) {
-	if accent := semanticAccent(l.dotPalette, paletteFamily(node.Kind)); accent != "" {
-		parts := l.fitParts(node, width-dotCompartmentPadding-2, height-dotCompartmentChrome-2, l.elided(node))
-		if parts.headFits && parts.head != "<b></b>" && parts.head != "" && (parts.keyword != "" || l.keyword(node) == "") {
-			parts.accent = accent
-			return dotLabelAttribute(l.assemble(parts)), parts.clipped
+	parts := l.fitUnaccentedLabel(node, width, height)
+	if accent := l.labelAccent(node); accent != "" {
+		band := l.fitParts(node, width-dotCompartmentPadding-dotTitleAccentBorder, height-dotCompartmentChrome-dotTitleAccentBorder, l.elided(node))
+		if band.headFits && band.head != "<b></b>" && band.head != "" &&
+			(band.keyword != "" || parts.keyword == "") && len(band.details) >= len(parts.details) &&
+			band.clipped <= parts.clipped && (band.elided || !parts.elided) {
+			band.accent = accent
+			parts = band
 		}
 	}
+	return dotLabelAttribute(l.assemble(parts)), parts.clipped
+}
+
+func (l labeller) fitUnaccentedLabel(node *Node, width, height float64) labelParts {
 	if l.compartmented(node) {
 		parts := l.fitParts(node, width-dotCompartmentPadding, height-dotCompartmentChrome, l.elided(node))
 		if len(parts.details) == 0 && len(parts.compartments) == 0 {
@@ -2223,10 +2251,9 @@ func (l labeller) dotFittedLabel(node *Node, width, height float64) (label strin
 			parts.details, parts.compartments = nil, nil
 			parts.clipped = l.rowCount(node)
 		}
-		return dotLabelAttribute(l.assemble(parts)), parts.clipped
+		return parts
 	}
-	parts := l.fitTitle(node, width, height)
-	return dotLabelAttribute(l.assemble(parts)), parts.clipped
+	return l.fitTitle(node, width, height)
 }
 
 // fitTitle fits a label without compartments: in the padded table the ellipsis
@@ -2610,7 +2637,7 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
-	attrs := append([]string{dotStyledLabel(label, node.Style)}, w.titles...)
+	attrs := append([]string{w.skin.styledLabel(label, node.Style)}, w.titles...)
 	if w.skin.modern() {
 		attrs = append(attrs, "labeljust=c", dotLabelTop)
 	}
@@ -2696,7 +2723,7 @@ func (w *dotWriter) titleExtent(node *Node) (width, height float64) {
 		width, height = w.labels.dotFramedExtent(node)
 	} else {
 		width, height = w.labels.dotLabelExtent(node)
-		if semanticAccent(w.labels.dotPalette, paletteFamily(node.Kind)) != "" {
+		if w.labels.labelAccent(node) != "" {
 			width += dotCompartmentPadding + dotTitleAccentBorder
 			height += dotCompartmentPadding + dotTitleAccentBorder
 		}
@@ -3320,7 +3347,7 @@ func (l labeller) dotLabel(node *Node) string {
 		return dotLabelAttribute("<" + l.sized(l.sizeOf(node), l.keywordSize(), dotEscape(l.head(node))) + ">")
 	}
 	var parts labelParts
-	parts.accent = semanticAccent(l.dotPalette, paletteFamily(node.Kind))
+	parts.accent = l.labelAccent(node)
 	if head := l.head(node); head != "" {
 		parts.head = "<b>" + dotEscape(head) + "</b>"
 	}

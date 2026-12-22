@@ -49,6 +49,13 @@ func modernInk(accent string) string {
 
 const dotTitleAccentBorder = 2
 
+func (l labeller) labelAccent(node *Node) string {
+	if node.Style != nil && node.Style.Text != "" {
+		return ""
+	}
+	return semanticAccent(l.dotPalette, paletteFamily(node.Kind))
+}
+
 func modernTitleCell(title, accent string) string {
 	if accent == "" {
 		return "<td>" + title + "</td>"

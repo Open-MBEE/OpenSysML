@@ -1,9 +1,65 @@
 package view
 
 import (
+	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+func TestModernDOTStyledTableWithInstalledDot(t *testing.T) {
+	if hostDot == "" {
+		t.Skip("OPENSYSML_DOT not set")
+	}
+	r := &Rendering{Kind: KindMixed, Roots: []*Node{
+		{ID: "body", Kind: "part", Name: "Container", Style: &Style{Bold: true, Italic: true}, Children: []*Node{
+			{ID: "leaf", Kind: "part", Name: "Component", Style: &Style{Bold: true, Italic: true}},
+			{ID: "owner", Kind: "part", Name: "PortOwner", Style: &Style{Bold: true, Italic: true}, Ports: []Port{{ID: "input", Name: "in"}}},
+		}},
+	}}
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		dot, err := r.DOTWith(Options{Style: style, Ports: PortsFull})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(hostDot, "-Tsvg")
+		cmd.Stdin = strings.NewReader(dot)
+		svg, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: Graphviz: %v\n%s", style, err, svg)
+		}
+		for _, name := range []string{"Container", "Component", "PortOwner"} {
+			pattern := regexp.MustCompile(`<text [^>]*font-weight="bold"[^>]*font-style="italic"[^>]*>` + name + `</text>`)
+			if !pattern.Match(svg) {
+				t.Errorf("%s: %s is not bold and italic in the SVG", style, name)
+			}
+		}
+	}
+}
+
+func TestModernDOTTitleRespectsExplicitTextContrast(t *testing.T) {
+	const text, fill = "#FFFFFF", "#101010"
+	r := &Rendering{Kind: KindTree, Roots: []*Node{
+		{ID: "n", Kind: "part", Name: "Component", Style: &Style{Text: text, Fill: fill}},
+	}}
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		dot, err := r.DOTWith(Options{Style: style, Palette: PaletteOkabeIto})
+		if err != nil {
+			t.Fatal(err)
+		}
+		background := fill
+		if band := regexp.MustCompile(`<td [^>]*bgcolor="(#[0-9A-Fa-f]{6})"`).FindStringSubmatch(dot); band != nil {
+			background = band[1]
+		}
+		if !strings.Contains(dot, `fontcolor="`+text+`"`) || !strings.Contains(dot, `fillcolor="`+fill+`"`) {
+			t.Fatalf("%s: explicit title colours missing:\n%s", style, dot)
+		}
+		contrast := (relativeLuminance(parseHex(text)) + 0.05) / (relativeLuminance(parseHex(background)) + 0.05)
+		if contrast < 4.5 {
+			t.Errorf("%s: title contrast %.2f:1, want at least 4.5:1", style, contrast)
+		}
+	}
+}
 
 func TestModernDOTBoxesHaveSquareCorners(t *testing.T) {
 	r := &Rendering{Kind: KindMixed, Roots: []*Node{
