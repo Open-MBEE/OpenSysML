@@ -13,8 +13,8 @@ digraph "ToasterViews::toasterView" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="33.699999999999996,-307,386.3,14";
-    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="33.699999999999996,14!", pin=true];
+    bb="42,-307,386.3,14";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="42,14!", pin=true];
     "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="386.3,-307!", pin=true];
     "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose ToasterDemo::Toaster</font>>, pos="256.8,-32!", pin=true, width=3.375, height=0.5];
   }
@@ -34,8 +34,8 @@ digraph "ToasterViews::toasterView" {
     "n3" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>chassis</b>>, margin=0, pos="106.5,-247.5!", pin=true, width=1.125, height=0.5138888888888888, fixedsize=true];
     "n4" [shape=plaintext, margin=0, label=<<font point-size="10"><i>«flow»</i></font><br/><b>of Real</b><br/>—▶>, pos="237.5,-256!", pin=true, width=1.125, height=0.75, fixedsize=true];
   }
-  "n1.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationIn", fontsize=8, pos="70.1,-136!", pin=true];
-  "n2.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationOut", fontsize=8, pos="278.3,-185!", pin=true];
+  "n1.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationIn", fontsize=8, pos="142.9,-136!", pin=true];
+  "n2.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationOut", fontsize=8, pos="206.7,-199.9!", pin=true];
   "n2.0" -> "n4" [label="durationInterface", arrowhead=none, penwidth=3, pos="239.5,-184 239.5,-184 239.5,-206.5 239.5,-206.5 239.5,-206.5 237.5,-206.5 237.5,-206.5 237.5,-206.5 237.5,-229 237.5,-229", lp="310,-201"];
   "n4" -> "n1.0" [arrowhead=none, penwidth=3, pos="197,-256 197,-256 172,-256 172,-256 172,-256 172,-121 172,-121 172,-121 106.5,-121 106.5,-121 106.5,-121 106.5,-137 106.5,-137"];
 }

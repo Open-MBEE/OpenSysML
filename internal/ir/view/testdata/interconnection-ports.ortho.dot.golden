@@ -12,10 +12,10 @@ digraph "ToasterViews::toasterView" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="-10.099999999999998,-326,276.9,56";
-    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="-10.099999999999998,56!", pin=true];
-    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="276.9,-326!", pin=true];
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose ToasterDemo::Toaster</font>>, pos="147.39999999999998,10!", pin=true, width=3.375, height=0.5];
+    bb="0,-326,287,56";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="0,56!", pin=true];
+    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="287,-326!", pin=true];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose ToasterDemo::Toaster</font>>, pos="157.5,10!", pin=true, width=3.375, height=0.5];
   }
   subgraph "cluster_n0" {
     label=<<font point-size="10"><i>«part def»</i></font><br/><b>Toaster</b>>;
@@ -33,8 +33,8 @@ digraph "ToasterViews::toasterView" {
     "n3" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>chassis</b>>, margin=0, pos="200.5,-92.5!", pin=true, width=1.125, height=0.5138888888888888, fixedsize=true];
     "n4" [shape=plaintext, margin=0, label=<<font point-size="10"><i>«flow»</i></font><br/><b>of Real</b><br/>—▶>, pos="67.5,-188!", pin=true, width=1.125, height=0.75, fixedsize=true];
   }
-  "n1.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationIn", fontsize=8, pos="31.1,-259!", pin=true];
-  "n2.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationOut", fontsize=8, pos="28.7,-117!", pin=true];
+  "n1.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationIn", fontsize=8, pos="103.9,-259!", pin=true];
+  "n2.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^durationOut", fontsize=8, pos="106.3,-117!", pin=true];
   "n2.0" -> "n4" [label="durationInterface", arrowhead=none, penwidth=3, pos="67.5,-116 67.5,-116 67.5,-161 67.5,-161", lp="138,-138.5"];
   "n4" -> "n1.0" [arrowhead=none, penwidth=3, pos="67.5,-215 67.5,-215 67.5,-260 67.5,-260"];
 }

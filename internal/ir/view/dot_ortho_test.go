@@ -241,6 +241,58 @@ func TestDOTOrthoWidePortLabelClearsPin(t *testing.T) {
 	}
 }
 
+func TestDOTOrthoWidePortLabelStaysInsideCluster(t *testing.T) {
+	rendering := &Rendering{
+		Kind:   KindInterconnection,
+		Canvas: &Canvas{Width: 580, Height: 260, HasSize: true},
+		Roots: []*Node{{
+			ID: "sensors", Name: "Sensors", Kind: "part def",
+			Children: []*Node{
+				{
+					ID: "west", Name: "west", Kind: "part",
+					Geometry: &Geometry{X: 160, Y: 100, Width: 80, Height: 50, HasSize: true},
+					Ports:    []Port{{ID: "west.0", Name: "WWWWWWWWWWWW", Direction: PortIn, Exposed: true}},
+				},
+				{
+					ID: "east", Name: "east", Kind: "part",
+					Geometry: &Geometry{X: 390, Y: 100, Width: 80, Height: 50, HasSize: true},
+					Ports:    []Port{{ID: "east.0", Name: "MMMMMMMMMMMM", Direction: PortIn, Exposed: true}},
+				},
+			},
+		}},
+	}
+	dot, err := rendering.DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(installedDot(t), "-Kneato", "-n2", "-Tplain")
+	cmd.Stdin = strings.NewReader(dot)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := map[string]nodeBox{}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 || fields[0] != "node" {
+			continue
+		}
+		size := coords(t, strings.Join(fields[2:6], ","))
+		boxes[strings.Trim(fields[1], `"`)] = labelBox(Point{X: size[0], Y: size[1]}, size[2], size[3])
+	}
+	for _, id := range []string{"sensors:corner0", "sensors:corner1", "west.0:label", "east.0:label"} {
+		if _, ok := boxes[id]; !ok {
+			t.Fatalf("missing %s in Graphviz output:\n%s", id, out)
+		}
+	}
+	border := boxes["sensors:corner0"].union(boxes["sensors:corner1"])
+	for _, id := range []string{"west.0:label", "east.0:label"} {
+		if !border.encloses(boxes[id]) {
+			t.Errorf("%s at %v is not contained by the part-definition border %v", id, boxes[id], border)
+		}
+	}
+}
+
 // Graphviz routes a drawing the model places, and no right angle once two nodes
 // touch: the anchor is pinned off the decision diamond at the cluster's centre.
 func TestDOTOrthoPlacedAnchorClearOfNodes(t *testing.T) {

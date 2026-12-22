@@ -175,17 +175,21 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		})
 	}
 	var labels []orthoLabel
-	add := func(label *orthoLabel, points []Point, seen map[Point]bool) {
+	add := func(label *orthoLabel, points []Point, seen map[Point]bool, bounds ...nodeBox) {
 		for _, point := range points {
 			point = Point{X: math.Round(point.X*10) / 10, Y: math.Round(point.Y*10) / 10}
 			if seen[point] {
 				continue
 			}
 			box := labelBox(point, label.width, label.height)
+			padded := labelBox(point, label.width+labelGap, label.height+labelGap)
+			if slices.ContainsFunc(bounds, func(bound nodeBox) bool { return !bound.encloses(padded) }) {
+				continue
+			}
 			area, lines := w.labelCover(box)
 			if area == 0 && lines == 0 {
 				seen[point] = true
-				label.spots = append(label.spots, orthoLabelSpot{point, box, labelBox(point, label.width+labelGap, label.height+labelGap)})
+				label.spots = append(label.spots, orthoLabelSpot{point, box, padded})
 			}
 		}
 	}
@@ -203,7 +207,13 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 				height := max(dotPinPts*dotLineEm, dotLineHeight(dotPinPts))
 				points := w.pinLabelSpots(node, port, width, height)
 				label := orthoLabel{orthoLabelID: orthoLabelID{pin: id}, text: text, width: width, height: height, first: labelBox(points[0], width, height)}
-				add(&label, points, make(map[Point]bool))
+				var bounds []nodeBox
+				for _, id := range w.enclosing[node.ID] {
+					if box, ok := w.boxes[id]; ok {
+						bounds = append(bounds, box)
+					}
+				}
+				add(&label, points, make(map[Point]bool), bounds...)
 				labels = append(labels, label)
 			}
 			break
