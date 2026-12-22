@@ -102,7 +102,10 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 			return "", err
 		}
 	}
-	w, laidOut, edges := orthoLabelLayout(arranged, options, arranged != r)
+	w, laidOut, edges, blocked := orthoLabelLayout(arranged, options, arranged != r)
+	if len(blocked) != 0 {
+		return "", fmt.Errorf("cannot place orthogonal diagram labels without collisions: %q", blocked.texts())
+	}
 	w.notices = append(w.notices, notices...)
 	r = laidOut
 	paired := w.reciprocalTransitions(edges)
@@ -2990,6 +2993,10 @@ func (w *dotWriter) labelCover(label nodeBox) (area, lines float64) {
 	if w.canvas != nil && w.canvas.Width > 0 && w.canvas.Height > 0 {
 		canvas := nodeBox{high: Point{X: w.canvas.Width, Y: w.canvas.Height}}
 		cover += width*height - label.overlap(canvas)
+	}
+	if w.orthoLabels != nil {
+		const roundingNoise = 1e-8
+		return max(0, cover-roundingNoise), max(0, lines-roundingNoise)
 	}
 	return math.Round(cover), math.Round(lines)
 }

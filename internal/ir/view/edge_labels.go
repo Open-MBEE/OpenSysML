@@ -65,11 +65,8 @@ type labelPlacer struct {
 	// through it, as a length.
 	cover func(box nodeBox) (area, lines float64)
 	// placed are the boxes of the labels placed so far, in order.
-	placed            []nodeBox
-	alternateSegments bool
-	clearance         float64
-	bounds            nodeBox
-	conflict          bool
+	placed []nodeBox
+	bounds nodeBox
 }
 
 // place is where the text of the edge following route, drawn at pts points,
@@ -79,9 +76,6 @@ func (p *labelPlacer) place(route []Point, text string, pts float64, end labelEn
 	var groups [][]Point
 	if end == labelMid {
 		groups = [][]Point{midCandidates(route, width, height)}
-		if p.alternateSegments {
-			groups[0] = allMidCandidates(route, width, height)
-		}
 	} else {
 		groups = endCandidates(route, width, height, end)
 	}
@@ -109,8 +103,7 @@ func (p *labelPlacer) choose(groups [][]Point, width, height float64) Point {
 			break
 		}
 	}
-	p.placed = append(p.placed, labelBox(best, width+p.clearance, height+p.clearance))
-	p.conflict = area != 0 || lines != 0
+	p.placed = append(p.placed, labelBox(best, width, height))
 	return best
 }
 

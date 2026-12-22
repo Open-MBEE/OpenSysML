@@ -80,6 +80,95 @@ func TestDOTOrthoDenseConnectorLabelsFollowOwnRoute(t *testing.T) {
 	}
 }
 
+func TestDOTOrthoPortAndImportLabelsClearOfRoutesAndPins(t *testing.T) {
+	t.Setenv("OPENSYSML_DOT", installedDot(t))
+	for _, fixture := range []struct {
+		file, view string
+		options    Options
+		ports      bool
+	}{
+		{"route-collisions.sysml", "RouteCollisions::densePorts", Options{Lines: LinesOrtho, Ports: PortsFull, Show: AllShown()}, true},
+		{"general.sysml", "GeneralViews::packageView", Options{Lines: LinesOrtho, Show: AllShown()}, false},
+	} {
+		t.Run(fixture.view, func(t *testing.T) {
+			r := render(t, fixture.file, fixture.view).showing(fixture.options.Show)
+			arranged, _, err := r.arranged(fixture.options, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			w, _, edges, blocked := orthoLabelLayout(arranged, fixture.options, true)
+			if len(blocked) != 0 {
+				t.Fatalf("labels could not be placed: %q", blocked.texts())
+			}
+			var placed []struct {
+				text string
+				box  nodeBox
+			}
+			check := func(text string, at Point, pts float64) {
+				width := dotTextWidth(text, pts, false)
+				box := labelBox(at, width, dotLineHeight(pts))
+				for _, route := range w.segments {
+					if box.crossing(route[0], route[1]) > 0.01 {
+						t.Errorf("%q at %v crosses %v", text, at, route)
+					}
+				}
+				for id, pin := range w.pins {
+					if box.overlap(pin) > 0.01 {
+						t.Errorf("%q at %v overlaps pin %s", text, at, id)
+					}
+				}
+				for _, other := range placed {
+					if box.overlap(other.box) > 0.01 {
+						t.Errorf("%q at %v overlaps %q", text, at, other.text)
+					}
+				}
+				placed = append(placed, struct {
+					text string
+					box  nodeBox
+				}{text, box})
+			}
+			count := 0
+			if fixture.ports {
+				for id := range w.pins {
+					for _, port := range w.ports.of(w.ported[id]) {
+						if port.ID != id {
+							continue
+						}
+						text := w.ports.pinLabel(port)
+						at, ok := w.pinLabels[id]
+						if text != "" && !ok {
+							t.Fatalf("unpositioned port label %q", text)
+						}
+						if ok {
+							check(text, at, dotPinPts)
+							count++
+						}
+					}
+				}
+			}
+			for i, edge := range edges {
+				from, label, to := w.edgeTexts(edge)
+				for end, text := range [3]string{label, from, to} {
+					if text == "" {
+						continue
+					}
+					at, ok := w.orthoLabels[i]
+					if !ok {
+						t.Fatalf("unpositioned %q", text)
+					}
+					check(text, at[end], w.edgePts(edge))
+					if !fixture.ports && strings.HasPrefix(text, "«private import»") {
+						count++
+					}
+				}
+			}
+			if count == 0 || len(w.segments) == 0 {
+				t.Fatal("no positioned labels or routes checked")
+			}
+		})
+	}
+}
+
 func TestDOTOrthoConnectorClearsNestedPart(t *testing.T) {
 	t.Setenv("OPENSYSML_DOT", installedDot(t))
 	r := render(t, "interconnection-ports.sysml", "ToasterViews::rigView")
