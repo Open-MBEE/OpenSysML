@@ -96,12 +96,15 @@ end
         "declaration" => "Cov::M::run::s0 -> viaB", "runs" => 1)
     exploration = Exploration(Dict{String,Any}("outcomes" => Any[],
         "exploration" => Dict{String,Any}("complete" => true, "runs" => 2,
+            "failedLinearizations" => 1,
             "coverage" => Dict{String,Any}("states" => Any[entry], "transitions" => Any[edge]))))
     @test exploration.coverage.states == [CoverageEntry("Cov::sys#1.m.run: viaB", "Cov::M::run::viaB", 1)]
+    @test exploration.failed_linearizations == 1
     @test exploration.coverage.transitions ==
         [CoverageEntry("Cov::sys#1.m.run: s0 -> viaB", "Cov::M::run::s0 -> viaB", 1)]
     bare = Exploration(Dict{String,Any}("exploration" => Dict{String,Any}("complete" => true)))
     @test isempty(bare.coverage.states) && isempty(bare.coverage.transitions)
+    @test bare.failed_linearizations == 0
     search = CheckSearch(Dict{String,Any}("states" => 5,
         "coverage" => Dict{String,Any}("states" => Any[entry])))
     @test search.states == 5
@@ -698,6 +701,7 @@ end
 end
 
 include("extended_client.jl")
+include("parity.jl")
 include("authoring.jl")
 include("binary.jl")
 include("auth.jl")
