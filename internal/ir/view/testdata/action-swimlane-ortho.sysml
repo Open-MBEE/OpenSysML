@@ -65,4 +65,21 @@ package LaneSubflows {
         metadata Layout about press { x = 600; y = 200; width = 500; height = 320; }
     }
 
+    action assemble {
+        action cut;
+        action weld;
+        first cut then weld;
+    }
+    part arm {
+        perform assemble.cut;
+        perform assemble.weld;
+    }
+    view compactView : ActionFlowView {
+        expose assemble;
+        metadata Layout about arm { x = 320; y = 120; width = 160; height = 90; }
+    }
+    view shortView : ActionFlowView {
+        expose assemble;
+        metadata Layout about arm { x = 320; y = 120; width = 100; height = 90; }
+    }
 }

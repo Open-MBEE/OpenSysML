@@ -2,6 +2,7 @@ package view
 
 import (
 	"encoding/json"
+	"math"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -31,6 +32,38 @@ func TestModernDOTOrthoPlacesSwimlaneSubflow(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestModernDOTOrthoPacksSwimlaneFallback(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, "no-such-dot")
+	for _, tc := range []struct {
+		view          string
+		width, height float64
+	}{
+		{"LaneSubflows::compactView", 160, 90},
+		{"LaneSubflows::shortView", 100, 130},
+	} {
+		drawing := render(t, "action-swimlane-ortho.sysml", tc.view)
+		lane := laneOf(t, drawing, "cut")
+		for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+			t.Run(tc.view+"/"+string(style), func(t *testing.T) {
+				graph := renderOrthoSwimlanes(t, dot, drawing, style)
+				laneBox := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+				if width, height := laneBox.size(); math.Abs(width-tc.width) > 0.1 || math.Abs(height-tc.height) > 0.1 {
+					t.Errorf("lane is %g × %g, want %g × %g", width, height, tc.width, tc.height)
+				}
+				first := renderedOrthoLaneBox(t, graph[lane.Children[0].ID])
+				second := renderedOrthoLaneBox(t, graph[lane.Children[1].ID])
+				if !laneBox.encloses(first) || !laneBox.encloses(second) {
+					t.Errorf("expected both actions inside lane %+v, got %+v and %+v", laneBox, first, second)
+				}
+				if tc.width == 160 && (first.high.X > second.low.X || first.low.Y != second.low.Y) {
+					t.Errorf("expected one row, got %+v and %+v", first, second)
+				}
+			})
+		}
 	}
 }
 

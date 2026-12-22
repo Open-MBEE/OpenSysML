@@ -191,7 +191,7 @@ func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 			unplaced = append(unplaced, child)
 		}
 	}
-	if a.pixelPins && a.labels.skin.modern() && node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize {
+	if a.statedOrthoLane(node) {
 		a.settleStatedLaneMembers(unplaced, box)
 		return
 	}
@@ -233,21 +233,11 @@ func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 // settleStatedLaneMembers packs the free members within the lane, leaving the
 // strip above them for the fitted title.
 func (a *arranger) settleStatedLaneMembers(members []*Node, lane drawioBox) {
-	boxes := make([]drawioBox, len(members))
-	x, y, rowHeight := lane.X+drawioNestedPad, 0.0, 0.0
-	left, right := x, lane.right()-drawioNestedPad
-	for i, member := range members {
-		size := a.fitted(member)
-		if x > left && x+size.Width > right {
-			x, y, rowHeight = left, y+rowHeight+drawioNestedPad, 0
-		}
-		boxes[i] = drawioBox{X: x, Y: y}
-		x += size.Width + drawioNestedPad
-		rowHeight = max(rowHeight, size.Height)
-	}
-	top := max(lane.Y+drawioNestedPad, lane.bottom()-drawioNestedPad-y-rowHeight)
+	boxes, height := statedLaneRows(a.laneMemberSizes(members), lane.Width)
+	top := lane.bottom() - drawioNestedPad - height
 	for i, member := range members {
 		at := boxes[i]
+		at.X += lane.X
 		at.Y += top
 		var offset Point
 		if layered, ok := a.positions[member.ID]; ok {
@@ -255,6 +245,43 @@ func (a *arranger) settleStatedLaneMembers(members []*Node, lane drawioBox) {
 		}
 		a.settleWithLayeredOffset(member, at, offset)
 	}
+}
+
+func (a *arranger) statedOrthoLane(node *Node) bool {
+	return a.pixelPins && a.labels.skin.modern() && node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize
+}
+
+func (a *arranger) laneMemberSizes(members []*Node) []drawioBox {
+	sizes := make([]drawioBox, len(members))
+	for i, member := range members {
+		sizes[i] = a.fitted(member)
+	}
+	return sizes
+}
+
+// statedLaneRows spends space on members before padding the sides of a row.
+func statedLaneRows(sizes []drawioBox, width float64) ([]drawioBox, float64) {
+	boxes := make([]drawioBox, len(sizes))
+	y := 0.0
+	for first := 0; first < len(sizes); {
+		end := first + 1
+		rowWidth, rowHeight := sizes[first].Width, sizes[first].Height
+		for end < len(sizes) && rowWidth+drawioNestedPad+sizes[end].Width <= width {
+			rowWidth += drawioNestedPad + sizes[end].Width
+			rowHeight = max(rowHeight, sizes[end].Height)
+			end++
+		}
+		x := min(drawioNestedPad, max(0, (width-rowWidth)/2))
+		for i := first; i < end; i++ {
+			boxes[i] = drawioBox{X: x, Y: y}
+			x += sizes[i].Width + drawioNestedPad
+		}
+		y += rowHeight
+		if first = end; first < len(sizes) {
+			y += drawioNestedPad
+		}
+	}
+	return boxes, y
 }
 
 // settledFirst reports whether child is settled before the grid, which starts clear of it: one
@@ -659,6 +686,14 @@ func (a *arranger) childShift(node *Node, box drawioBox) drawioBox {
 func (a *arranger) fitted(node *Node) drawioBox {
 	if g := node.Geometry; g != nil && g.HasSize {
 		stated := drawioBox{X: g.X, Y: g.Y, Width: g.Width, Height: g.Height}
+		if a.statedOrthoLane(node) {
+			sizes := a.laneMemberSizes(node.Children)
+			for _, size := range sizes {
+				stated.Width = max(stated.Width, size.Width)
+			}
+			_, height := statedLaneRows(sizes, stated.Width)
+			return drawioBox{Width: stated.Width, Height: max(stated.Height, height+2*drawioNestedPad)}
+		}
 		if !a.holdsBetween(node) {
 			return drawioBox{Width: g.Width, Height: g.Height}
 		}
