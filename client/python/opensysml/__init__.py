@@ -20,7 +20,7 @@ from opensysml.check import (
     CheckViolation,
     CheckWitness,
 )
-from opensysml.diagnostic import Diagnostic
+from opensysml.diagnostic import Diagnostic, DiagnosticEdit, DiagnosticFix
 from opensysml.enumeration import EnumLiteral
 from opensysml.instance import Instance, InstancePath, InstancePaths, PathStep
 from opensysml.typed import TypedObject
@@ -144,7 +144,8 @@ __all__ = [
     "CheckSearch",
     "CheckViolation",
     "CheckWitness",
-    "Connection", "Model", "Symbol", "Diagnostic", "EnumLiteral", "Instance", "InstancePath", "InstancePaths", "PathStep",
+    "Connection", "Model", "Symbol", "Diagnostic", "DiagnosticEdit", "DiagnosticFix",
+    "EnumLiteral", "Instance", "InstancePath", "InstancePaths", "PathStep",
     "TypedObject", "TypeFacts", "TypeRef", "Multiplicity", "Specialization", "SymbolFacts",
     "AttributeFacts",
     "ServerInfo",

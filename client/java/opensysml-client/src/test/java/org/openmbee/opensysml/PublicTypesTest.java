@@ -741,7 +741,9 @@ class PublicTypesTest {
                 Diagnostic.Severity.ERROR,
                 "invalid model",
                 "unresolved",
-                Optional.of(new Diagnostic.Span("model.sysml", 2, 3, 2, 8))),
+                Optional.of(new Diagnostic.Span("model.sysml", 2, 3, 2, 8)),
+                List.of(new Diagnostic.Fix("Declare a type", true, List.of(
+                    new Diagnostic.Edit(Optional.empty(), " : Vehicle"))))),
             new Diagnostic(Diagnostic.Severity.WARNING, "unlocated", "", Optional.empty()));
     DocumentValue.DocumentEvent event =
         new DocumentValue.DocumentEvent(
