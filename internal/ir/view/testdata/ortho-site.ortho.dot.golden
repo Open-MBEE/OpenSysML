@@ -23,13 +23,13 @@ digraph "Ctx::v" {
     color=black;
     penwidth=0.5;
     bb="8,-214,302,-8";
-    "n0" [shape=point, style=invis, width=0, height=0, label="", pos="145,-115!", pin=true];
+    "n0" [shape=point, style=invis, width=0, height=0, label="", pos="145.5,-115!", pin=true];
     "n0:corner0" [shape=point, style=invis, width=0, height=0, label="", pos="8,-8!", pin=true];
     "n0:corner1" [shape=point, style=invis, width=0, height=0, label="", pos="302,-214!", pin=true];
-    "n1" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>s</b>>, margin=0, pos="154.76,-92.5!", pin=true, width=1.9100000000000001, height=0.5138888888888888, fixedsize=true];
-    "n1.0" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="120.5,-117!", pin=true];
-    "n1.1" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="155,-117!", pin=true];
-    "n1.2" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="189,-117!", pin=true];
+    "n1" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>s</b>>, margin=0, pos="155.68,-92.5!", pin=true, width=2.546666666666667, height=0.5138888888888888, fixedsize=true];
+    "n1.0" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="110,-117!", pin=true];
+    "n1.1" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="155.5,-117!", pin=true];
+    "n1.2" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="201.5,-117!", pin=true];
     "n2" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>a1</b>>, margin=0, pos="51,-179.5!", pin=true, width=0.75, height=0.5138888888888888, fixedsize=true];
     "n2.0" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="51,-155!", pin=true];
     "n3" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>a2</b>>, margin=0, pos="155,-179.5!", pin=true, width=0.75, height=0.5138888888888888, fixedsize=true];
@@ -37,13 +37,13 @@ digraph "Ctx::v" {
     "n4" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>a3</b>>, margin=0, pos="259,-179.5!", pin=true, width=0.75, height=0.5138888888888888, fixedsize=true];
     "n4.0" [shape=box, label="", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="259,-155!", pin=true];
   }
-  "n1.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p1", fontsize=8, pos="101.5,-117!", pin=true];
-  "n1.1:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p2", fontsize=8, pos="136,-117!", pin=true];
-  "n1.2:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p3", fontsize=8, pos="170,-117!", pin=true];
+  "n1.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p1", fontsize=8, pos="91,-117!", pin=true];
+  "n1.1:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p2", fontsize=8, pos="136.5,-117!", pin=true];
+  "n1.2:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p3", fontsize=8, pos="182.5,-117!", pin=true];
   "n2.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p", fontsize=8, pos="34.5,-155!", pin=true];
   "n3.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p", fontsize=8, pos="138.5,-155!", pin=true];
   "n4.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^p", fontsize=8, pos="242.5,-155!", pin=true];
-  "n1.0" -> "n2.0" [label="i1", arrowhead=none, penwidth=3, pos="120.5,-116 120.5,-116 120.5,-136 120.5,-136 120.5,-136 51,-136 51,-136 51,-136 51,-156 51,-156", lp="86,-148"];
-  "n1.1" -> "n3.0" [label="i2", arrowhead=none, penwidth=3, pos="155,-116 155,-116 155,-136 155,-136 155,-136 155,-136 155,-136 155,-136 155,-156 155,-156", lp="167,-136"];
-  "n1.2" -> "n4.0" [label="i3", arrowhead=none, penwidth=3, pos="189,-116 189,-116 189,-136 189,-136 189,-136 259,-136 259,-136 259,-136 259,-156 259,-156", lp="224,-124"];
+  "n1.0" -> "n2.0" [label="i1", arrowhead=none, penwidth=3, pos="110,-116 110,-116 110,-136 110,-136 110,-136 51,-136 51,-136 51,-136 51,-156 51,-156", lp="80.5,-148"];
+  "n1.1" -> "n3.0" [label="i2", arrowhead=none, penwidth=3, pos="155.5,-116 155.5,-116 155.5,-136 155.5,-136 155.5,-136 155,-136 155,-136 155,-136 155,-156 155,-156", lp="167.5,-136"];
+  "n1.2" -> "n4.0" [label="i3", arrowhead=none, penwidth=3, pos="201.5,-116 201.5,-116 201.5,-136 201.5,-136 201.5,-136 259,-136 259,-136 259,-136 259,-156 259,-156", lp="230.5,-124"];
 }

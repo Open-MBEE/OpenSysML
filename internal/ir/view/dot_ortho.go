@@ -471,7 +471,12 @@ func (w *dotWriter) pinLabelSpots(node *Node, port Port, width, height float64) 
 			spots = append(spots, Point{X: point.X, Y: 2*at.Y - point.Y})
 		}
 	}
-	return spots
+	return slices.DeleteFunc(spots, func(point Point) bool {
+		label := labelBox(point, width, height)
+		dx := max(0, label.low.X-pin.high.X, pin.low.X-label.high.X)
+		dy := max(0, label.low.Y-pin.high.Y, pin.low.Y-label.high.Y)
+		return math.Hypot(dx, dy) > dotPinSize
+	})
 }
 
 func dotPinLabelWidth(text string) float64 {

@@ -141,6 +141,14 @@ func TestDOTOrthoPortAndImportLabelsClearOfRoutesAndPins(t *testing.T) {
 							t.Fatalf("unpositioned port label %q", text)
 						}
 						if ok {
+							width := dotPinLabelWidth(text)
+							label := labelBox(at, width, max(dotPinPts*dotLineEm, dotLineHeight(dotPinPts)))
+							pin := w.pins[id]
+							dx := max(0, label.low.X-pin.high.X, pin.low.X-label.high.X)
+							dy := max(0, label.low.Y-pin.high.Y, pin.low.Y-label.high.Y)
+							if distance := math.Hypot(dx, dy); distance > dotPinSize+0.1 {
+								t.Errorf("%q is %.1f px from its own pin", text, distance)
+							}
 							check(text, at, dotPinPts)
 							count++
 						}

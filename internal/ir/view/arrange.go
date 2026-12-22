@@ -997,13 +997,22 @@ func (a *arranger) portsRoom(node *Node, sides ...route.Side) float64 {
 		return 0
 	}
 	room := map[route.Side]float64{}
+	widths := map[route.Side]float64{}
+	counts := map[route.Side]int{}
 	for _, port := range a.ports.of(node) {
 		if !port.Geometry.placed() {
-			room[a.portSide(port)] += a.portRoom(port)
+			side := a.portSide(port)
+			width := a.portRoom(port)
+			room[side] += width
+			widths[side] = max(widths[side], width)
+			counts[side]++
 		}
 	}
 	longest := 0.0
 	for _, side := range sides {
+		if a.pixelPins && counts[side] > 1 {
+			room[side] = widths[side] * float64(counts[side]+1)
+		}
 		longest = math.Max(longest, room[side])
 	}
 	return longest
