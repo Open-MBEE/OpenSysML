@@ -202,8 +202,8 @@ calc def OwnedTypes :> Query {
 `)
 	for root, want := range map[string][]string{
 		"Control": {
-			"AttributeUsage", "ActionUsage", "ActionUsage", "Relationship",
-			"SuccessionAsUsage", "ActionUsage", "TransitionUsage", "TransitionUsage",
+			"AttributeUsage", "ActionUsage", "ActionUsage", "Membership",
+			"SuccessionAsUsage", "DecisionNode", "TransitionUsage", "TransitionUsage",
 		},
 		"on::leave": {"AssignmentActionUsage"},
 	} {

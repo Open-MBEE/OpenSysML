@@ -48,6 +48,23 @@ func TestRegistrySkipsHigherLevelAfterError(t *testing.T) {
 
 type elementScopedStub struct{ stubPass }
 
+func TestRegistryGatesOnParseDiagnosticsWithoutSyntaxPass(t *testing.T) {
+	reg := NewRegistry()
+	reg.Register(stubPass{level: LevelType, diags: []diag.Diagnostic{{Source: "type"}}})
+	reg.Register(elementScopedStub{stubPass{level: LevelType, diags: []diag.Diagnostic{{Source: "element"}}}})
+	for _, notation := range []bool{false, true} {
+		ctx := NewContext("t", nil, []diag.Diagnostic{{Severity: diag.SeverityError, Notation: notation}})
+		got := reg.Run(ctx, "t", nil)
+		if notation {
+			if len(got) != 2 || got[0].Source != "type" || got[1].Source != "element" {
+				t.Errorf("notation error: want both passes, got %v", got)
+			}
+		} else if len(got) != 1 || got[0].Source != "element" {
+			t.Errorf("blocking error: want only the element-scoped pass, got %v", got)
+		}
+	}
+}
+
 func (elementScopedStub) ElementScoped() {}
 
 func TestRegistryRunsElementScopedPassAfterError(t *testing.T) {

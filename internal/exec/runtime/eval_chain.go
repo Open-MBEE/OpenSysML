@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -424,13 +425,32 @@ func (ec *EvalContext) chainThroughStructured(value Value, parts []ast.NameSegme
 	}
 	// A scalar quantity answers its own features (`num`, `mRef`) as the value it
 	// is; its object answers the members a specialization adds.
-	next, segments, label := Value{Kind: ValInstance, Instance: inst.ID}, parts, from
 	if value.Kind == ValQuantity {
-		if answer, ok, err := ec.ctx.quantityFeature(value, parts[0].Text); ok && err == nil {
-			next, segments, label = answer, parts[1:], parts[0].Text
+		name := parts[0].Text
+		member := ec.chainMember(parts)
+		if member == nil {
+			member, _ = ec.ctx.declaredMember(inst.Type, name)
+		}
+		if num := ec.ctx.librarySymbol(tensorQuantityTypeFQN + "::num"); member != nil && num != nil &&
+			(member == num || slices.Contains(ec.ctx.redefinedFeatures(member, inst.Type), num)) {
+			answer := Value{Kind: ValConst, Const: value.Quantity().Num}
+			upper := ec.ctx.featureMultiplicity(member, inst.Type).Upper
+			if name != vectorQuantityNumFeature && (!upper.Known || upper.Infinite || upper.Value != 1) {
+				seq, _, err := ec.ctx.answerSequence([]Value{answer})
+				if err != nil {
+					return Value{}, err
+				}
+				answer = seq
+			}
+			return ec.chainMemberValue(answer, parts[1:], name)
+		}
+		if member == nil || name != vectorQuantityNumFeature {
+			if answer, ok, err := ec.ctx.quantityFeature(value, name); ok && err == nil {
+				return ec.chainMemberValue(answer, parts[1:], name)
+			}
 		}
 	}
-	return ec.chainMemberValue(next, segments, label)
+	return ec.chainObjectMember(Value{Kind: ValInstance, Instance: inst.ID}, parts, from)
 }
 
 // chainUnheldMember continues a chain through a member no feature value holds: a calc

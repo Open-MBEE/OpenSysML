@@ -390,7 +390,7 @@ func (e *executor) isExactly(sym *symbols.Symbol, test typeTest, meta *symbols.S
 	if meta != nil {
 		return symbols.SameElement(e.context.Model.MetaclassOf(sym), meta)
 	}
-	return query.MetamodelTypeNameOf(sym) == test.name
+	return e.context.Model.MetaclassNameOf(sym) == test.name
 }
 
 // exactMetaclass is the metaclass a WhereType name denotes — simple or qualified — and nil
@@ -413,7 +413,7 @@ func (e *executor) valueIsA(value Value, test typeTest) bool {
 	if sym == nil {
 		return false
 	}
-	if query.MetamodelTypeNameOf(sym) == test.name {
+	if e.context.Model.MetaclassNameOf(sym) == test.name {
 		return true
 	}
 	return test.target != nil &&

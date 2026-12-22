@@ -11,6 +11,38 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
+func TestUnitTermSameNamedBaseUnits(t *testing.T) {
+	file := source.New("units.sysml", []byte("package A { attribute u; } package B { attribute u; }"))
+	index := symbols.NewIndex()
+	index.AddDocument(file.Name(), parser.New(file).ParseFile())
+	makeTerm := func(unit *symbols.Symbol) UnitTerm {
+		return UnitTerm{Scale: UnitScale(1), Factors: []UnitFactor{{Unit: unit, Exponent: 1}}}
+	}
+	a := makeTerm(index.LookupQualified("A::u")[0])
+	b := makeTerm(index.LookupQualified("B::u")[0])
+	if a.Commensurable(b) || a.DimensionKey() == b.DimensionKey() {
+		t.Fatalf("A::u and B::u must have different dimensions: %q vs %q", a.DimensionKey(), b.DimensionKey())
+	}
+	ab, ba := a.Times(b), b.Times(a)
+	if !ab.Commensurable(ba) || ab.DimensionKey() != ba.DimensionKey() {
+		t.Fatalf("products must be commensurable in either order: %q vs %q", ab.DimensionKey(), ba.DimensionKey())
+	}
+}
+
+func TestUnitDimensionKeyOrdersByNameBeforeIdentity(t *testing.T) {
+	for _, names := range [][2]string{{"metre", "second"}, {"second", "metre"}} {
+		bases := [2]symbols.Symbol{{Name: names[0]}, {Name: names[1]}}
+		keys := make(map[string]string, len(bases))
+		for i := range bases {
+			term := UnitTerm{Factors: []UnitFactor{{Unit: &bases[i], Exponent: 1}}}
+			keys[bases[i].Name] = term.DimensionKey()
+		}
+		if keys["metre"] >= keys["second"] {
+			t.Errorf("in layout %v: metre dimension %q should sort before second dimension %q", names, keys["metre"], keys["second"])
+		}
+	}
+}
+
 // TestScaleStaysExact: a conversion factor is kept as a ratio, so converting at
 // the boundary of a comparison answers exactly — 5.4 [km/h] is 1.5 [m/s], which
 // evaluating 1000/3600 first would answer 1.4999999999999998 for.

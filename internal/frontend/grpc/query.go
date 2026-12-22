@@ -228,7 +228,7 @@ func (e *queryEval) resultElements(ctx context.Context, qctx queryexec.Context, 
 		element := &pb.QueryResultElement{Properties: make(map[string]string, len(columns))}
 		if decl := value.Declaration(); decl != nil {
 			element.Id = e.identity(decl)
-			element.Type = corequery.MetamodelTypeNameOf(decl)
+			element.Type = qctx.Model.MetaclassNameOf(decl)
 		}
 		if _, label, ok := value.Object(); ok {
 			element.Path = label
