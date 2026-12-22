@@ -76,7 +76,9 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 			sources[edge.FromPort] = true
 		}
 	}
-	a.side = func(port Port) route.Side { return dotPortSide(port, sources) }
+	a.side = func(port Port) route.Side {
+		return [...]route.Side{leftSide: route.West, rightSide: route.East, topSide: route.North, bottomSide: route.South}[dotPortSide(port, sources, direction)]
+	}
 	a.pixelPins = true
 	a.portRoom = func(port Port) float64 {
 		width, _ := dotTextExtent([]string{a.ports.pinLabel(port)}, dotPinPts)
@@ -116,15 +118,6 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	}
 	place(out.Roots)
 	return out, notices, nil
-}
-
-// dotPortSide is the border a port sits on in the DOT form, as portSide ranks
-// it: an output, or an undirected port a connector leaves, below, the rest above.
-func dotPortSide(port Port, sources map[string]bool) route.Side {
-	if port.Direction == PortOut || port.Direction == PortUndirected && sources[port.ID] {
-		return route.South
-	}
-	return route.North
 }
 
 // layeredTimeout is how long Graphviz is given to place a rendering before the grid lays it out instead.
