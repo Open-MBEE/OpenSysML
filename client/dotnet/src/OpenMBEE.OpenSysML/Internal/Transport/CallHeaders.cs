@@ -18,6 +18,9 @@ internal enum CredentialSource
 
     /// <summary>An <c>authorization</c> entry of <see cref="ConnectionOptions.Headers"/>.</summary>
     Header,
+
+    /// <summary>The token a private service started with a user library was given, which it alone demands.</summary>
+    PrivateService,
 }
 
 /// <summary>
@@ -75,4 +78,15 @@ internal sealed class CallHeaders
 
         return entries.Count == 0 ? None : new CallHeaders(entries, credentials);
     }
+
+    /// <summary>
+    /// These headers for a private service that demands a token of its own: any authorization header is replaced by
+    /// the service's token, which no other service is ever sent.
+    /// </summary>
+    /// <param name="token">The token the service was started with.</param>
+    /// <returns>The headers to call it with.</returns>
+    internal CallHeaders WithPrivateToken(string token) =>
+        new(
+            [.. Entries.Where(entry => entry.Key != BearerToken.Header), KeyValuePair.Create(BearerToken.Header, BearerToken.HeaderValue(token))],
+            CredentialSource.PrivateService);
 }

@@ -666,6 +666,7 @@ func (t *translator) definedAs(p Pin, v *Var, text string, term *Term) (*Term, e
 	case term.Sort.Kind == v.Sort.Kind && (term.Sort.Kind != SortDatatype || term.Sort.Name == v.Sort.Name):
 		return term, nil
 	case v.Sort.Kind == SortReal && term.Sort.Kind == SortInt:
+		v.Binary64 = false
 		return ToReal(term), nil
 	}
 	return nil, t.pinRefusal(p, v, text, msgValuesAre+v.Sort.Name+", and "+text+" yields "+term.Sort.Name)
@@ -806,7 +807,7 @@ func scalarTermsOnly(text, kind string) string {
 // pinConst fixes a number or a boolean, widening an integer to the real sort the
 // feature's values range over.
 func (t *translator) pinConst(p Pin, v *Var, text string) (*Term, error) {
-	c := p.Value.Const
+	c := p.Value.Const.ComparisonValue()
 	switch {
 	case c.Kind == semantics.ValBool && v.Sort.Kind == SortBool:
 		return BoolTerm(c.Bool), nil
@@ -816,6 +817,9 @@ func (t *translator) pinConst(p Pin, v *Var, text string) (*Term, error) {
 		if v.Dimension != "" {
 			return nil, t.pinRefusal(p, v, text,
 				msgValuesMeasuredIn+v.Dimension+bareNumberNoUnit)
+		}
+		if p.Value.Const.Kind == semantics.ValInt {
+			v.Binary64 = false
 		}
 		return RealTerm(new(big.Rat).SetInt(c.BigInt())), nil
 	case c.Kind == semantics.ValRational && v.Sort.Kind == SortReal:
@@ -829,8 +833,9 @@ func (t *translator) pinConst(p Pin, v *Var, text string) (*Term, error) {
 			return nil, t.pinRefusal(p, v, text,
 				msgValuesMeasuredIn+v.Dimension+bareNumberNoUnit)
 		}
-		rat, ok := ratOfFloat(c.Real)
-		if !ok {
+		// A computed Real has no decimal source. Pin its binary value.
+		rat := new(big.Rat).SetFloat64(c.Real)
+		if rat == nil {
 			return nil, t.pinRefusal(p, v, text, "it is not an exact rational")
 		}
 		return RealTerm(rat), nil

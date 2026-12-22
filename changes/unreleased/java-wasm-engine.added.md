@@ -1,0 +1,1 @@
+- **Run the SysML engine inside a Java process.** Use `ConnectionOptions.builder().inProcess(...)` with the `wasip1` build of `sysml-wasm` and the optional Chicory WASI runtime to parse and work with models without starting a service.

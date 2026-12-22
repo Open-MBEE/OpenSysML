@@ -16,6 +16,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 	"github.com/Open-MBEE/OpenSysML/tests/stressmodel"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // A workspace edited incrementally (scripted and seeded random edits, reverts, closes,
@@ -472,15 +473,19 @@ var corpusRoots = []struct{ dir, requireEnv, fetch string }{
 	{"../../examples/spec-examples", "OPENSYSML_REQUIRE_SPEC_EXAMPLES", "./scripts/download-spec-examples.sh"},
 }
 
+func requireReplayCorpus(t *testing.T, dir, requireEnv, fetch string) {
+	t.Helper()
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		testgate.Missing(t, requireEnv, fmt.Sprintf("%s not downloaded (run %s)", dir, fetch))
+	} else if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestIncrementalEqualsFreshCorpora(t *testing.T) {
 	for _, root := range corpusRoots {
 		t.Run(filepath.Base(root.dir), func(t *testing.T) {
-			if _, err := os.Stat(root.dir); os.IsNotExist(err) {
-				if os.Getenv(root.requireEnv) != "" {
-					t.Fatalf("%s is set but %s is missing (run %s)", root.requireEnv, root.dir, root.fetch)
-				}
-				t.Skipf("%s not downloaded (run %s)", root.dir, root.fetch)
-			}
+			requireReplayCorpus(t, root.dir, root.requireEnv, root.fetch)
 			subset := corpussubset.Must(t, "../..")
 			files := map[string][]byte{}
 			for _, f := range modelFiles(t, root.dir) {

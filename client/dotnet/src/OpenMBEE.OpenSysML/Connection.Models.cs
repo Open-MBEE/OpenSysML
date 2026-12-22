@@ -123,7 +123,17 @@ public sealed partial class Connection
             capabilities.Require(OpenSysML.Capabilities.ParseSourcesAffected);
         }
 
+        if (options.Keep is not null)
+        {
+            capabilities.Require(OpenSysML.Capabilities.ParseSourcesKeep);
+        }
+
         var request = new Wire.ParseSourcesRequest { StrictConformance = options.StrictConformance, BaseModelHash = options.BaseModelHash ?? string.Empty };
+        if (options.Keep is { } keep)
+        {
+            request.Keep = keep;
+        }
+
         foreach (var source in sources)
         {
             var document = new Wire.SourceDocument();
@@ -185,6 +195,54 @@ public sealed partial class Connection
         ArgumentException.ThrowIfNullOrWhiteSpace(modelHash);
         ThrowIfDisposed();
         return new Model(this, modelHash, string.Empty, default, default, default, null, default);
+    }
+
+    /// <summary>
+    /// Asks the service for the load diagnostics of the user library it was started with
+    /// (<see cref="ConnectionOptions.UserLibraryPath"/>, or <c>-user-library-path</c> for a service named by address),
+    /// which <see cref="ServerInfo.UserLibraryConfigured"/> says it has, under a lint selection.
+    /// </summary>
+    /// <param name="options">The lints left out and the opt-in lints kept; null for <see cref="DiagnosticsOptions.Default"/>.</param>
+    /// <param name="strictConformance">Whether to read the library under strict conformance, as a strict parse would.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The diagnostics, in report order.</returns>
+    /// <exception cref="CapabilityException">
+    /// The service lacks <see cref="Capabilities.UserLibrary"/>, or <see cref="Capabilities.StrictConformance"/> for a
+    /// strict reading, checked in that order; nothing was sent.
+    /// </exception>
+    /// <exception cref="ModelException">The service reported a failure in its answer.</exception>
+    /// <exception cref="ServiceException">
+    /// The service refused the call: <see cref="StatusCode.FailedPrecondition"/> when it was started with no user
+    /// library, <see cref="StatusCode.InvalidArgument"/> for a code that names no lint.
+    /// </exception>
+    /// <exception cref="TransportException">The call failed in transport, or the answer was malformed.</exception>
+    /// <exception cref="ObjectDisposedException">The connection was disposed.</exception>
+    public async Task<ValueList<Diagnostic>> GetUserLibraryDiagnosticsAsync(
+        DiagnosticsOptions? options = null, bool strictConformance = false, CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        options ??= DiagnosticsOptions.Default;
+        Capabilities.Require(OpenSysML.Capabilities.UserLibrary);
+        if (strictConformance)
+        {
+            Capabilities.Require(OpenSysML.Capabilities.StrictConformance);
+        }
+
+        var request = new Wire.DiagnosticsRequest
+        {
+            UserLibrary = true,
+            StrictConformance = strictConformance,
+            DisableLint = { options.DisableLint },
+            EnableLint = { options.EnableLint },
+        };
+        var response = await UnaryAsync<Wire.DiagnosticsRequest, Wire.DiagnosticsResponse>(Model.GetDiagnosticsMethod, request, cancellationToken).ConfigureAwait(false);
+        var diagnostics = ModelWire.Diagnostics(response.Diagnostics);
+        if (response.Error.Length > 0)
+        {
+            throw new ModelException(response.Error, Model.GetDiagnosticsMethod, diagnostics);
+        }
+
+        return diagnostics;
     }
 
     /// <summary>Refuses a typed call once disposal has begun, before any of its checks.</summary>

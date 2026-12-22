@@ -23,6 +23,8 @@ Design:
   `sysml-mcp` is not in this manifest: it ships as its own archive
   (`sysml-mcp-windows-amd64.zip`), and a winget installer entry carries one archive per
   architecture; `install.ps1 -Tools sysml-mcp`, Scoop and the MSI install it on Windows.
+- **Package icon.** The default-locale manifest points to the MSI's OpenMBEE icon at the
+  release tag. If `packaging/msi/opensysml.ico` changes, update `IconSha256` to match.
 - **`Dependencies.PackageDependencies: Microsoft.Z3`** as decided by the maintainers, so the
   experimental `%check`/`%explain` commands get a solver on `PATH`. Note: at the time of
   writing `microsoft/winget-pkgs` has **no** `Microsoft.Z3` package (nor any other Z3 package),
@@ -39,7 +41,8 @@ scripts/render-winget-manifests.sh v0.5.0 out/ SHA256SUMS.txt
 ```
 
 The script depends on nothing in this repository except the template directory it reads, so it
-works when fetched standalone at a tag.
+works when fetched standalone at a tag. Use the script and templates from the tag being rendered;
+older tags do not carry the icon referenced by the current template.
 
 ## Validating
 

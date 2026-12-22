@@ -2,16 +2,20 @@ package org.openmbee.opensysml;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,9 +23,40 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** A host application that loads and unloads the client repeatedly leaves nothing behind. */
 class ClassLoaderTest {
+
+  @Test
+  void inProcessWithoutChicoryReportsAnOptionalDependency(@TempDir Path directory)
+      throws Exception {
+    Path module = Files.createFile(directory.resolve("engine.wasm"));
+    try (var loader = new URLClassLoader(classpath(), ClassLoader.getPlatformClassLoader()) {
+      @Override
+      protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+        if (name.startsWith("com.dylibso.chicory.")) {
+          throw new ClassNotFoundException(name);
+        }
+        return super.loadClass(name, resolve);
+      }
+    }) {
+      Class<?> options = loader.loadClass(ConnectionOptions.class.getName());
+      Class<?> builderType = loader.loadClass(ConnectionOptions.Builder.class.getName());
+      Object builder = options.getMethod("builder").invoke(null);
+      builderType.getMethod("inProcess", Path.class).invoke(builder, module);
+      Object configured = builderType.getMethod("build").invoke(builder);
+      Method open = loader.loadClass(Connection.class.getName()).getMethod("open", options);
+
+      Throwable failure =
+          assertThrows(InvocationTargetException.class, () -> open.invoke(null, configured))
+              .getCause();
+      assertEquals(ServiceStartException.class.getName(), failure.getClass().getName());
+      assertTrue(failure.getMessage().contains("com.dylibso.chicory:wasi"));
+      assertTrue(failure.getMessage().contains("classpath"));
+      assertInstanceOf(ClassNotFoundException.class, failure.getCause());
+    }
+  }
 
   @Test
   void repeatedLoadAndUnloadLeavesNoChildAndNoUncollectableCopy() throws Exception {

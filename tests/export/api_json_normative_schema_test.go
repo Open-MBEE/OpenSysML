@@ -15,6 +15,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 )
@@ -273,12 +274,11 @@ func externalFormFixtures(t *testing.T) []string {
 func requireNormativeSchemas(t *testing.T) *normativeSchemas {
 	t.Helper()
 	file, err := os.ReadFile(normativeSchemaPath)
+	if os.IsNotExist(err) {
+		testgate.Missing(t, normativeSchemaEnv, "normative SysML.json absent; run ./scripts/download-omg-json-schema.sh")
+	}
 	if err != nil {
-		message := "normative SysML.json absent; run ./scripts/download-omg-json-schema.sh"
-		if os.Getenv(normativeSchemaEnv) != "" {
-			t.Fatalf("%s (%s is set): %v", message, normativeSchemaEnv, err)
-		}
-		t.Skip(message)
+		t.Fatal(err)
 	}
 	schemas, err := loadNormativeSchemas(file)
 	if err != nil {

@@ -73,13 +73,36 @@ func (s *Solver) Explain(ctx context.Context, q *Query) (*Result, error) {
 	if result.Status != StatusUnsat || result.Core == nil {
 		return result, nil
 	}
-	core, err := s.reduce(ctx, q, result.Core.Indices)
+	core, err := s.reduce(ctx, q, result.Core.Indices, false)
 	if err != nil {
 		return nil, err
 	}
 	// Elapsed covers the whole explanation, shrinking the core included.
 	result.Elapsed += core.Elapsed
 	result.Core = core
+	return result, nil
+}
+
+// SolveWithConflict preserves Solve's verdict even if explanation fails.
+// Rounded proofs reduce original assertions, rebuilding the rounding query.
+func (s *Solver) SolveWithConflict(ctx context.Context, q *Query) (*Result, error) {
+	result, err := s.Solve(ctx, q)
+	if err != nil || result.Status != StatusUnsat {
+		return result, err
+	}
+	if !result.RoundingProved {
+		if !q.Rounded() && q.Fixes() {
+			if explained, err := s.Explain(ctx, q); err == nil && explained.Status == StatusUnsat {
+				result.Core = explained.Core
+			}
+		}
+		return result, nil
+	}
+	indices := make([]int, len(q.Assertions))
+	for i := range indices {
+		indices[i] = i
+	}
+	result.Core, _ = s.reduce(ctx, q, indices, true)
 	return result, nil
 }
 
@@ -95,26 +118,31 @@ func (s *Solver) check(ctx context.Context, q *Query, include []int, core bool) 
 // a fresh solver call, so a reported minimal core is one every member of is
 // needed. Exhausting the budget or an undecided round reports the core reached
 // so far, said not to be minimal.
-func (s *Solver) reduce(ctx context.Context, q *Query, raw []int) (*Core, error) {
+func (s *Solver) reduce(ctx context.Context, q *Query, raw []int, rounded bool) (*Core, error) {
 	started := time.Now()
-	if len(raw) > s.maxCoreMembers() {
+	kept, rounds := append([]int(nil), raw...), 0
+	// An exact core comes from the solver. Rounded reduction starts with
+	// every assertion, so a partial pass cannot identify the responsible pins.
+	incomplete := func(note string) (*Core, error) {
+		if rounded {
+			return nil, nil
+		}
 		return &Core{
-			Members: membersOf(q, raw), Indices: raw,
-			Note: "the core has more than " + strconv.Itoa(s.maxCoreMembers()) + " members, past the bound on shrinking one",
+			Members: membersOf(q, kept), Indices: kept, Rounds: rounds,
+			Elapsed: time.Since(started), Note: note,
 		}, nil
 	}
+	if len(raw) > s.maxCoreMembers() {
+		return incomplete("the core has more than " + strconv.Itoa(s.maxCoreMembers()) + " members, past the bound on shrinking one")
+	}
 	deadline := started.Add(s.coreBudget())
-	kept, rounds := append([]int(nil), raw...), 0
 	for _, candidate := range raw {
 		if len(kept) <= 1 {
 			// One assertion that is unsatisfiable alone is already irreducible.
 			break
 		}
 		if !time.Now().Before(deadline) {
-			return &Core{
-				Members: membersOf(q, kept), Indices: kept, Rounds: rounds, Elapsed: time.Since(started),
-				Note: "shrinking the core ran out of its " + s.coreBudget().String() + " budget",
-			}, nil
+			return incomplete("shrinking the core ran out of its " + s.coreBudget().String() + " budget")
 		}
 		trial := without(kept, candidate)
 		result, err := s.check(ctx, q, trial, false)
@@ -122,18 +150,34 @@ func (s *Solver) reduce(ctx context.Context, q *Query, raw []int) (*Core, error)
 			return nil, err
 		}
 		rounds++
+		if rounded && result.Status == StatusUnsat {
+			subset := *q
+			subset.Assertions = membersOf(q, trial)
+			if subset.Rounded() {
+				sound := subset.RoundingSound()
+				if sound == nil {
+					return nil, nil
+				}
+				result, err = s.check(ctx, sound, nil, false)
+				if err != nil {
+					return nil, err
+				}
+				rounds++
+			}
+		}
 		if result.Status == StatusUnknown {
-			return &Core{
-				Members: membersOf(q, kept), Indices: kept, Rounds: rounds, Elapsed: time.Since(started),
-				Note: "the solver did not decide whether the core shrinks further: " + undecided(result),
-			}, nil
+			return incomplete("the solver did not decide whether the core shrinks further: " + undecided(result))
 		}
 		if result.Status == StatusUnsat {
 			kept = trial
 		}
 	}
+	var note string
+	if rounded {
+		note = "the conflict was checked in both arithmetic models without establishing minimality"
+	}
 	return &Core{
-		Members: membersOf(q, kept), Indices: kept, Minimal: true,
+		Members: membersOf(q, kept), Indices: kept, Minimal: !rounded, Note: note,
 		Rounds: rounds, Elapsed: time.Since(started),
 	}, nil
 }

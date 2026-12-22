@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const examplesDir = "../../../examples"
@@ -57,7 +58,7 @@ func TestExamplesAnalyseCleanly(t *testing.T) {
 			if len(unchecked) > 0 {
 				// The example's prose needs an external converter: the PDF
 				// toolchain job installs it and requires the bodies checked.
-				if required := os.Getenv(toolchainRequiredEnv); required != "" {
+				if required := testgate.Value(toolchainRequiredEnv); required != "" {
 					t.Fatalf("%s=%s but %s", toolchainRequiredEnv, required, strings.Join(unchecked, "; "))
 				}
 				t.Logf("left unchecked: %s", strings.Join(unchecked, "; "))
