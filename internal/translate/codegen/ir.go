@@ -318,6 +318,7 @@ type Expr interface {
 }
 
 type literalCheck struct {
+	previous       *literalCheck
 	Text           string
 	Lower, Reduced int64
 }

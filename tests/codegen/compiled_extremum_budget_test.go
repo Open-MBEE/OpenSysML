@@ -18,6 +18,8 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
 	exprs := []string{
+		"floor(NumericalFunctions::max(x * 4.0, 0.3) * (0.00000095367431640625 / 0.00000095367431640625))",
+		"floor((0.00000095367431640625 / 0.00000095367431640625) * NumericalFunctions::max(x * 4.0, 0.3))",
 		"NumericalFunctions::max(x * 4.0, 0.3) > 4.1",
 		"NumericalFunctions::max(x * 4.0, 0.3) > 2.5",
 		"4.1 < NumericalFunctions::max(x * 4.0, 0.3)",

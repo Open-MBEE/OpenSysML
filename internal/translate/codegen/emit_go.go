@@ -1188,7 +1188,7 @@ func (e *goEmitter) expr(x Expr) string {
 	switch x := x.(type) {
 	case IntLit:
 		if c := x.check; c != nil {
-			x.check = nil
+			x.check = c.previous
 			return fmt.Sprintf("sysmlCheckedLiteral(%s, %q, %d, %d)", e.expr(x), c.Text, c.Lower, c.Reduced)
 		}
 		if x.Big != nil {

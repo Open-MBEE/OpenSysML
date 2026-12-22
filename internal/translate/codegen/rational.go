@@ -257,6 +257,32 @@ func (fc *funcCompiler) rationalArithmetic(b Binary) (Expr, error) {
 	return x, nil
 }
 
+// foldedChecks keeps the first failing spelling at each possible budget.
+// Later checks no larger than an earlier one can never fail first.
+func foldedChecks(xs ...Expr) *literalCheck {
+	var out *literalCheck
+	var add func(*literalCheck)
+	add = func(c *literalCheck) {
+		if c == nil {
+			return
+		}
+		add(c.previous)
+		if out == nil {
+			out = c
+		} else if max(c.Lower, c.Reduced) > max(out.Lower, out.Reduced) {
+			next := *c
+			next.previous = out
+			out = &next
+		}
+	}
+	for _, x := range xs {
+		if lit, ok := bare(x).(RealLit); ok {
+			add(lit.check)
+		}
+	}
+	return out
+}
+
 // exactArith is rationalArithmetic, giving the reason it refuses b.
 func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 	if x, ok := fc.overSplit(b, fc.exactArith); ok {
@@ -267,7 +293,9 @@ func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 			if n, ok := wholeScaled(pair[0]); ok {
 				if c, ok := constRat(pair[1]); ok && c.IsInt() && constMinBits(pair[1]) <= runtime.MinMaxIntegerBits {
 					k, _ := leading(pair[1])
-					mul := Binary{Op: ast.OpMul, L: n, R: restep(k, intLit(semantics.BigIntValue(c.Num()))), T: TypeInt, Dyadic: c.Denom()}
+					factor := intLit(semantics.BigIntValue(c.Num()))
+					factor.check = foldedChecks(pair[1])
+					mul := Binary{Op: ast.OpMul, L: n, R: restep(k, factor), T: TypeInt, Dyadic: c.Denom()}
 					if i == 1 {
 						mul.L, mul.R = mul.R, mul.L
 					}
@@ -288,6 +316,7 @@ func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 			if n, okN := bare(bare(b.R).(ToReal).X).(IntLit); okN && n.Big == nil {
 				if v, err := semantics.RatPow(semantics.RatValue(a), semantics.IntValue(n.Value), semantics.DefaultMaxIntegerBits); err == nil {
 					if lit, ok := exactLit(v.Rat()); ok {
+						lit.check = foldedChecks(b.L, b.R)
 						lit.MinBits = max(constMinBits(b.L), ratBits(lit.Rat))
 						m, _ := leading(b.L)
 						k, _ := leading(b.R)
@@ -302,6 +331,7 @@ func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 		if c, okC := constRat(b.R); okC && b.Op != ast.OpMod {
 			if v, err := semantics.RatArith(b.Op, semantics.RatValue(a), semantics.RatValue(c), semantics.DefaultMaxIntegerBits); err == nil {
 				if lit, ok := exactLit(v.Rat()); ok {
+					lit.check = foldedChecks(b.L, b.R)
 					lit.MinBits = max(constMinBits(b.L), constMinBits(b.R), ratBits(lit.Rat))
 					m, _ := leading(b.L)
 					k, _ := leading(b.R)
@@ -692,7 +722,13 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 	}
 	m, lhs := leading(b.L)
 	var lets []Let
-	if !pure(lhs) {
+	// Splitting the right operand must not move a checked left literal
+	// past the condition or its bindings. Evaluate its check only once.
+	if lit, ok := lhs.(RealLit); ok && lit.check != nil {
+		lets = append(lets, Let{Name: fc.temp(TypeInt).Name, Value: restep(m, IntLit{check: lit.check})})
+		lit.check = nil
+		m, lhs = 0, lit
+	} else if !pure(lhs) {
 		m, lhs = 0, b.L
 		lhs, lets = fc.hoist(lhs, lets)
 	}
@@ -1206,6 +1242,7 @@ func (fc *funcCompiler) foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 		if !ok {
 			return nil, false
 		}
+		lit.check = foldedChecks(args[0].Value)
 		lit.MinBits = constMinBits(args[0].Value)
 		m, _ := leading(args[0].Value)
 		return restep(m, lit), true
@@ -1226,6 +1263,7 @@ func (fc *funcCompiler) foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 		if !ok {
 			return nil, false
 		}
+		lit.check = foldedChecks(args[0].Value, args[1].Value)
 		m0, _ := leading(args[0].Value)
 		m1, _ := leading(args[1].Value)
 		return restep(m0+m1, lit), true

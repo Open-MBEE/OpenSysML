@@ -1301,7 +1301,7 @@ func cCmpQ(x Expr) string {
 // intLit is an Integer literal; one beyond int64 is a constant of the program.
 func (e *cEmitter) intLit(x IntLit) string {
 	if c := x.check; c != nil {
-		x.check = nil
+		x.check = c.previous
 		return fmt.Sprintf("sysml_checked_literal(%s, %q, %d, %d)", e.intLit(x), c.Text, c.Lower, c.Reduced)
 	}
 	if x.Big == nil {

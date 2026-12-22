@@ -1252,7 +1252,7 @@ func (fc *funcCompiler) compileNode(n ast.Node) (Expr, error) {
 		lit := RealLit{Value: v, Rat: exact.Rat()}
 		reduced := int64(lit.Rat.Num().BitLen() + lit.Rat.Denom().BitLen())
 		if max(lower, reduced) > 64 {
-			lit.check = &literalCheck{n.Value, lower, reduced}
+			lit.check = &literalCheck{Text: n.Value, Lower: lower, Reduced: reduced}
 		}
 		return lit, nil
 	case *ast.LiteralBool:
