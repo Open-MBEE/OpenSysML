@@ -83,3 +83,68 @@ package LaneSubflows {
         metadata Layout about arm { x = 320; y = 120; width = 100; height = 90; }
     }
 }
+
+package NestedReview {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+    action assemble {
+        action fetch;
+        action build {
+            action cut;
+            action weld;
+            first cut then weld;
+        }
+        action inspect;
+        first start then fetch;
+        first fetch then build;
+        first build then inspect;
+        first inspect then done;
+    }
+    part bench { perform assemble.build; }
+    view nestedView : ActionFlowView {
+        expose assemble;
+        metadata Layout about bench { x = 320; y = 120; width = 380; height = 300; }
+    }
+}
+
+package WrapReview {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+    action run {
+        action load;
+        action weld;
+        first start then load;
+        first load then weld;
+        first weld then done;
+    }
+    part robot {
+        perform run.load;
+        perform run.weld;
+    }
+    view laneView : ActionFlowView {
+        expose run;
+        metadata Layout about robot { x = 320; y = 120; width = 168; height = 90; }
+    }
+}
+
+package SizedLaneReview {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+    action run {
+        action load;
+        action weld;
+        first start then load;
+        first load then weld;
+        first weld then done;
+    }
+    part line {
+        part robot {
+            perform run.load;
+            perform run.weld;
+        }
+    }
+    view directionView : ActionFlowView {
+        expose run;
+        metadata Layout about line::robot { x = 320; y = 120; width = 300; height = 240; }
+    }
+}

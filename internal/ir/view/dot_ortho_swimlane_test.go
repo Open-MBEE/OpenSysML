@@ -15,23 +15,30 @@ import (
 func TestModernDOTOrthoPlacesSwimlaneSubflow(t *testing.T) {
 	dot := graphvizPath(t)
 	t.Setenv(layout.EnvVar, dot)
-	drawing := render(t, "action-swimlane-ortho.sysml", "LaneSubflows::nestedView")
-	lane := laneOf(t, drawing, "shape")
-	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
-		t.Run(string(style), func(t *testing.T) {
-			graph := renderOrthoSwimlanes(t, dot, drawing, style)
-			laneBox := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
-			shape := lane.Children[0]
-			shapeBox := renderedOrthoLaneBox(t, graph[dotClusterName(shape.ID)])
-			if !laneBox.encloses(shapeBox) {
-				t.Errorf("subflow %+v is outside lane %+v", shapeBox, laneBox)
-			}
-			for _, step := range shape.Children {
-				if box := renderedOrthoLaneBox(t, graph[step.ID]); !shapeBox.encloses(box) {
-					t.Errorf("%s %+v is outside subflow %+v", step.Name, box, shapeBox)
+	for _, tc := range []struct{ view, action string }{
+		{"LaneSubflows::nestedView", "shape"},
+		{"NestedReview::nestedView", "build"},
+	} {
+		drawing := render(t, "action-swimlane-ortho.sysml", tc.view)
+		lane := laneOf(t, drawing, tc.action)
+		subflow := findNode(t, lane.Children, tc.action)
+		for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+			t.Run(tc.view+"/"+string(style), func(t *testing.T) {
+				graph := renderOrthoSwimlanes(t, dot, drawing, style)
+				laneBox := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+				cluster := graph[dotClusterName(subflow.ID)]
+				frame := renderedOrthoLaneBox(t, cluster)
+				if !laneBox.encloses(frame) {
+					t.Errorf("subflow %+v is outside lane %+v", frame, laneBox)
 				}
-			}
-		})
+				for _, step := range subflow.Children {
+					obj := graph[step.ID]
+					if box := renderedOrthoLaneBox(t, obj); !frame.encloses(box) || !slices.Contains(cluster.Nodes, obj.GVID) {
+						t.Errorf("%s %+v is outside subflow %+v", step.Name, box, frame)
+					}
+				}
+			})
+		}
 	}
 }
 
@@ -39,14 +46,15 @@ func TestModernDOTOrthoPacksSwimlaneFallback(t *testing.T) {
 	dot := graphvizPath(t)
 	t.Setenv(layout.EnvVar, "no-such-dot")
 	for _, tc := range []struct {
-		view          string
+		view, first   string
 		width, height float64
 	}{
-		{"LaneSubflows::compactView", 160, 90},
-		{"LaneSubflows::shortView", 100, 130},
+		{"LaneSubflows::compactView", "cut", 160, 90},
+		{"LaneSubflows::shortView", "cut", 100, 130},
+		{"WrapReview::laneView", "load", 168, 90},
 	} {
 		drawing := render(t, "action-swimlane-ortho.sysml", tc.view)
-		lane := laneOf(t, drawing, "cut")
+		lane := laneOf(t, drawing, tc.first)
 		for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
 			t.Run(tc.view+"/"+string(style), func(t *testing.T) {
 				graph := renderOrthoSwimlanes(t, dot, drawing, style)
@@ -59,7 +67,7 @@ func TestModernDOTOrthoPacksSwimlaneFallback(t *testing.T) {
 				if !laneBox.encloses(first) || !laneBox.encloses(second) {
 					t.Errorf("expected both actions inside lane %+v, got %+v and %+v", laneBox, first, second)
 				}
-				if tc.width == 160 && (first.high.X > second.low.X || first.low.Y != second.low.Y) {
+				if tc.height == 90 && (first.high.X > second.low.X || first.low.Y != second.low.Y) {
 					t.Errorf("expected one row, got %+v and %+v", first, second)
 				}
 			})
@@ -101,6 +109,55 @@ func TestModernDOTOrthoEnclosesStatedSwimlanes(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestModernDOTOrthoPacksAuthoredLaneInFlowDirection(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-ortho.sysml", "SizedLaneReview::directionView")
+	lane := laneOf(t, drawing, "load")
+	load, weld := findNode(t, lane.Children, "load"), findNode(t, lane.Children, "weld")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		for _, direction := range Directions() {
+			t.Run(string(style)+"/"+string(direction), func(t *testing.T) {
+				graph := renderOrthoSwimlanesIn(t, dot, drawing, style, direction)
+				box := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+				first, second := renderedOrthoLaneBox(t, graph[load.ID]), renderedOrthoLaneBox(t, graph[weld.ID])
+				inOrder := map[Direction]bool{
+					DirectionLeftRight: first.high.X <= second.low.X,
+					DirectionRightLeft: first.low.X >= second.high.X,
+					DirectionTopBottom: first.low.Y >= second.high.Y,
+					DirectionBottomTop: first.high.Y <= second.low.Y,
+				}
+				if !box.encloses(first) || !box.encloses(second) || !inOrder[direction] {
+					t.Errorf("load %+v and weld %+v are not in %s order inside lane %+v", first, second, direction, box)
+				}
+			})
+		}
+	}
+}
+
+func TestModernDOTOrthoKeepsLaneClearOfTerminal(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-ortho.sysml", "WrapReview::laneView")
+	lane := laneOf(t, drawing, "load")
+	load, weld := findNode(t, lane.Children, "load"), findNode(t, lane.Children, "weld")
+	done := findNode(t, drawing.Roots, "done")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			graph := renderOrthoSwimlanes(t, dot, drawing, style)
+			box := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+			first, second := renderedOrthoLaneBox(t, graph[load.ID]), renderedOrthoLaneBox(t, graph[weld.ID])
+			if !box.encloses(first) || !box.encloses(second) || first.high.X > second.low.X || first.low.Y != second.low.Y {
+				t.Errorf("expected one row in lane %+v, got %+v and %+v", box, first, second)
+			}
+			end := renderedOrthoLaneBox(t, graph[done.ID])
+			if box.overlap(end) > 0 {
+				t.Errorf("terminal %+v overlaps lane %+v", end, box)
+			}
+		})
 	}
 }
 
@@ -176,7 +233,12 @@ type orthoSwimlaneObject struct {
 
 func renderOrthoSwimlanes(t *testing.T, dot string, drawing *Rendering, style DrawingStyle) map[string]orthoSwimlaneObject {
 	t.Helper()
-	source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight})
+	return renderOrthoSwimlanesIn(t, dot, drawing, style, DirectionLeftRight)
+}
+
+func renderOrthoSwimlanesIn(t *testing.T, dot string, drawing *Rendering, style DrawingStyle, direction Direction) map[string]orthoSwimlaneObject {
+	t.Helper()
+	source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho, Direction: direction})
 	if err != nil {
 		t.Fatal(err)
 	}

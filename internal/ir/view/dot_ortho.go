@@ -77,6 +77,7 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 		}
 	}
 	a := newArranger(labels, r.portViewOver(options.Ports, r.Edges))
+	a.direction = direction
 	sources := map[string]bool{}
 	for _, edge := range r.Edges {
 		if edge.FromPort != "" {

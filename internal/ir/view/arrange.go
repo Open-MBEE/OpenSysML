@@ -19,8 +19,9 @@ import (
 type arranger struct {
 	labels     labeller
 	ports      portView
-	boxes      map[string]drawioBox  // node ID -> its box in canvas coordinates
-	positions  map[string]drawioBox  // node ID -> the box a layered layout gave it, taken ahead of the grid
+	boxes      map[string]drawioBox // node ID -> its box in canvas coordinates
+	positions  map[string]drawioBox // node ID -> the box a layered layout gave it, taken ahead of the grid
+	direction  Direction
 	side       func(Port) route.Side // the border a drawn port sits on; nil is the draw.io form's
 	portRoom   func(Port) float64    // the border length a drawn port and its name take; nil takes none
 	pixelPins  bool                  // pins sit on half pixels, where the DOT form centres its pin squares
@@ -267,7 +268,7 @@ func (a *arranger) encloseLaneMembers(node *Node, frame drawioBox) {
 // settleStatedLaneMembers packs the free members within the lane, leaving the
 // strip above them for the fitted title.
 func (a *arranger) settleStatedLaneMembers(members []*Node, lane drawioBox) {
-	boxes, height := statedLaneRows(a.laneMemberSizes(members), lane.Width)
+	boxes, height := statedLaneRows(a.laneMemberSizes(members), lane.Width, a.direction)
 	top := lane.bottom() - drawioNestedPad - height
 	for i, member := range members {
 		at := boxes[i]
@@ -294,13 +295,14 @@ func (a *arranger) laneMemberSizes(members []*Node) []drawioBox {
 }
 
 // statedLaneRows spends space on members before padding the sides of a row.
-func statedLaneRows(sizes []drawioBox, width float64) ([]drawioBox, float64) {
+func statedLaneRows(sizes []drawioBox, width float64, direction Direction) ([]drawioBox, float64) {
 	boxes := make([]drawioBox, len(sizes))
+	vertical := direction == DirectionTopBottom || direction == DirectionBottomTop
 	y := 0.0
 	for first := 0; first < len(sizes); {
 		end := first + 1
 		rowWidth, rowHeight := sizes[first].Width, sizes[first].Height
-		for end < len(sizes) && rowWidth+drawioNestedPad+sizes[end].Width <= width {
+		for !vertical && end < len(sizes) && rowWidth+drawioNestedPad+sizes[end].Width <= width {
 			rowWidth += drawioNestedPad + sizes[end].Width
 			rowHeight = max(rowHeight, sizes[end].Height)
 			end++
@@ -308,11 +310,19 @@ func statedLaneRows(sizes []drawioBox, width float64) ([]drawioBox, float64) {
 		x := min(drawioNestedPad, max(0, (width-rowWidth)/2))
 		for i := first; i < end; i++ {
 			boxes[i] = drawioBox{X: x, Y: y}
+			if direction == DirectionRightLeft {
+				boxes[i].X = width - x - sizes[i].Width
+			}
 			x += sizes[i].Width + drawioNestedPad
 		}
 		y += rowHeight
 		if first = end; first < len(sizes) {
 			y += drawioNestedPad
+		}
+	}
+	if direction == DirectionBottomTop {
+		for i := range boxes {
+			boxes[i].Y = y - boxes[i].Y - sizes[i].Height
 		}
 	}
 	return boxes, y
@@ -725,7 +735,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 			for _, size := range sizes {
 				stated.Width = max(stated.Width, size.Width)
 			}
-			_, height := statedLaneRows(sizes, stated.Width)
+			_, height := statedLaneRows(sizes, stated.Width, a.direction)
 			return drawioBox{Width: stated.Width, Height: max(stated.Height, height+2*drawioNestedPad)}
 		}
 		if !a.holdsBetween(node) {
@@ -782,7 +792,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 // probe is an arranger sizing and placing as a does, with nothing settled,
 // for measuring a container's children before they are settled under it.
 func (a *arranger) probe() *arranger {
-	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, between: a.between, edges: a.edges, boxes: map[string]drawioBox{}}
+	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, direction: a.direction, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, between: a.between, edges: a.edges, boxes: map[string]drawioBox{}}
 }
 
 // headroom is the height of a node's header and compartments, under which its
