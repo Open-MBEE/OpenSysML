@@ -618,9 +618,11 @@ func (w *dotWriter) noticeClippedRows(nodes []*Node) {
 // it is run again once a strip boxes the nodes the drawing left unplaced.
 func (w *dotWriter) placeAllPorts(roots []*Node, edges []Edge) {
 	ends := dotPortEnds(edges)
+	plan := newPinPlan()
 	for _, root := range roots {
-		w.placePorts(root, ends)
+		w.placePorts(root, ends, plan)
 	}
+	w.finishPinPlan(plan, edges)
 }
 
 // drawnNotes drops the notes anchored to a node or edge end the drawing
@@ -789,7 +791,7 @@ type dotWriter struct {
 	kind            Kind
 	direction       Direction
 	pinLabelBoxes   []nodeBox
-	overflowPins    map[string]bool
+	fallbackPins    map[string]bool
 	tree            bool                    // containment as edges, not clusters
 	nesting         map[[2]string]bool      // the tree's children whose membership is an edge of its own
 	nodes           nodeTree                // every node by ID with its parent, for the memberships a cluster draws

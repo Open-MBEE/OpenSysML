@@ -194,53 +194,142 @@ func (w *dotWriter) boundarySymbol(node *Node, owner nodeBox, ends map[string][]
 	return symbol, true
 }
 
-// spreadPins moves apart, along the side they sit on, the pins of a node that lie over one
-// another, a side's pins keeping out of a corner the pins of the sides before it hold.
-func (w *dotWriter) spreadPins(box nodeBox, sides [4][]boundarySymbol, free [4][]Port, frame nodeBox) {
+type pinPlan struct {
+	parent   map[string]string
+	failed   map[string]bool
+	baseline map[string]nodeBox
+}
+
+func newPinPlan() *pinPlan {
+	return &pinPlan{parent: map[string]string{}, failed: map[string]bool{}, baseline: map[string]nodeBox{}}
+}
+
+func (p *pinPlan) root(id string) string {
+	if parent := p.parent[id]; parent != "" && parent != id {
+		p.parent[id] = p.root(parent)
+		return p.parent[id]
+	}
+	return id
+}
+
+func (p *pinPlan) join(a, b string) {
+	a, b = p.root(a), p.root(b)
+	if a != b {
+		p.parent[b] = a
+		p.failed[a] = p.failed[a] || p.failed[b]
+	}
+}
+
+func (p *pinPlan) joinSide(ids []string, failed bool) {
+	if len(ids) == 0 {
+		return
+	}
+	for _, id := range ids[1:] {
+		p.join(ids[0], id)
+	}
+	if failed {
+		p.failed[p.root(ids[0])] = true
+	}
+}
+
+func (p *pinPlan) addOwner(baseline, candidate map[string]nodeBox) {
+	for a, pin := range candidate {
+		p.baseline[a] = baseline[a]
+		for b, other := range candidate {
+			if a == b {
+				continue
+			}
+			overlap := pin.overlap(other) > 0
+			if overlap || pin.overlap(baseline[b]) > 0 {
+				p.join(a, b)
+			}
+			if overlap {
+				p.failed[p.root(a)] = true
+			}
+		}
+	}
+}
+
+// finishPinPlan applies the legacy spread to entire components of interacting
+// sides, including both sides of every route.
+func (w *dotWriter) finishPinPlan(plan *pinPlan, edges []Edge) {
+	w.fallbackPins = make(map[string]bool)
+	if len(plan.baseline) == 0 {
+		return
+	}
+	for _, edge := range edges {
+		if len(edge.Route) < 2 {
+			continue
+		}
+		_, from := plan.baseline[edge.FromPort]
+		_, to := plan.baseline[edge.ToPort]
+		if from && to {
+			plan.join(edge.FromPort, edge.ToPort)
+		}
+		if (from || to) && straightPinRoute(edge.Route) && !straightPinRoute(w.pinnedRoute(edge)) {
+			if from {
+				plan.failed[plan.root(edge.FromPort)] = true
+			}
+			if to {
+				plan.failed[plan.root(edge.ToPort)] = true
+			}
+		}
+	}
+	for id, pin := range plan.baseline {
+		if plan.failed[plan.root(id)] {
+			w.pins[id] = pin
+			w.fallbackPins[id] = true
+		}
+	}
+}
+
+// spreadPins computes a complete layout without reverting individual pins.
+func spreadPins(box nodeBox, sides [4][]boundarySymbol, free [4][]Port, reserve bool) (map[string]nodeBox, [4]bool) {
+	pins := make(map[string]nodeBox)
+	var failed [4]bool
 	var placed []nodeBox
-	horizontal := w.direction == DirectionLeftRight || w.direction == DirectionRightLeft
 	for side := leftSide; side <= bottomSide; side++ {
-		fixed := sides[side]
-		inferred := inferredSidePins(box, side, free[side])
-		symbols := append(fixed, inferred...)
+		fixed := slices.Clone(sides[side])
+		inferred := inferredSidePins(box, side, free[side], !reserve)
+		symbols := append(slices.Clone(fixed), inferred...)
 		if len(symbols) == 0 {
 			continue
 		}
 		var moved map[string]nodeBox
-		if horizontal && !side.across() {
+		if reserve && !side.across() {
 			var ok bool
 			moved, ok = spreadSidePins(box, side, fixed, inferred, placed)
-			if !ok && len(inferred) > 0 {
-				for _, port := range free[side] {
-					fallback := w.fallbackPinSide(box, port, frame)
-					free[fallback] = append(free[fallback], port)
-					w.markOverflowPin(port.ID)
-				}
-				symbols = fixed
-				moved, ok = spreadSidePins(box, side, fixed, nil, placed)
-			}
-			if !ok {
-				moved = spreadAlong(box, side, symbols, placed, true)
-			}
+			failed[side] = !ok
 		} else {
 			moved = spreadAlong(box, side, symbols, placed, true)
 		}
 		for _, symbol := range symbols {
 			pin, ok := moved[symbol.id]
-			if !ok || horizontal && !side.pinTouches(box, pin) {
+			if !ok {
 				pin = symbol.box
 			}
-			w.pins[symbol.id] = pin
+			if reserve && !side.pinTouches(box, pin) {
+				failed[side] = true
+			}
+			pins[symbol.id] = pin
 			placed = append(placed, pin)
 		}
 	}
+	return pins, failed
 }
 
-func inferredSidePins(box nodeBox, side boundarySide, ports []Port) []boundarySymbol {
+func inferredSidePins(box nodeBox, side boundarySide, ports []Port, legacy bool) []boundarySymbol {
 	symbols := make([]boundarySymbol, 0, len(ports))
 	for i, port := range ports {
 		at := side.along(box.low) + side.length(box)*float64(i+1)/float64(len(ports)+1)
 		pin := box.sideBox(side, pinAround(Point{}), at, true)
+		if legacy && side.across() {
+			y := box.low.Y - dotPinSize/2
+			if side == bottomSide {
+				y = box.high.Y + dotPinSize/2
+			}
+			pin = pinAround(Point{X: halfPixel(at), Y: y})
+		}
 		centre := pin.centre()
 		symbols = append(symbols, boundarySymbol{id: port.ID, box: pin, at: centre, from: centre})
 	}
@@ -253,25 +342,10 @@ func (s boundarySide) pinTouches(owner, pin nodeBox) bool {
 		s.along(pin.low) < s.along(owner.high) && s.along(pin.high) > s.along(owner.low)
 }
 
-// spreadSidePins spreads colliding ends symmetrically, then reserves the authored
-// slots around which the remaining pins must fit.
+// spreadSidePins reserves routed slots. Colliding routed endpoints invalidate
+// the side instead of moving one end of a route independently.
 func spreadSidePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol, placed []nodeBox) (map[string]nodeBox, bool) {
 	moved := make(map[string]nodeBox)
-	var routed []boundarySymbol
-	colliding := false
-	for _, symbol := range fixed {
-		if symbol.routed {
-			colliding = colliding || slices.ContainsFunc(routed, func(other boundarySymbol) bool { return other.box.overlap(symbol.box) > 0 })
-			routed = append(routed, symbol)
-		}
-	}
-	if colliding {
-		for id, pin := range spreadAlong(box, side, routed, placed, true) {
-			if side.pinTouches(box, pin) {
-				moved[id] = pin
-			}
-		}
-	}
 	var occupied []nodeBox
 	laneLow, laneHigh := box.lane(side, dotPinSize, true)
 	for _, pin := range placed {
@@ -291,10 +365,10 @@ func spreadSidePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol
 	})
 	var pending []boundarySymbol
 	for _, symbol := range fixed {
-		if pin, ok := moved[symbol.id]; ok {
-			symbol.box = pin
-		}
 		if slices.ContainsFunc(occupied, func(pin nodeBox) bool { return pin.overlap(symbol.box) > 0 }) {
+			if symbol.routed {
+				return nil, false
+			}
 			pending = append(pending, symbol)
 		} else {
 			occupied = append(occupied, symbol.box)

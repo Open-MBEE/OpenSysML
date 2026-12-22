@@ -1,13 +1,181 @@
 package view
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
+	"os/exec"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
+
+func TestDOTSidePairProperties(t *testing.T) {
+	dot := installedDot(t)
+	for _, tc := range []struct {
+		name                string
+		height, width, tall float64
+		wired, free, placed int
+		vertical            bool
+	}{
+		{"short to tall", 24, 100, 60, 3, 0, 0, false},
+		{"crowded fallback", 36, 48, 36, 1, 5, 0, false},
+		{"wide labels", 36, 100, 36, 1, 2, 2, false},
+		{"room for inferred", 48, 100, 60, 1, 3, 0, false},
+		{"vertical pair", 60, 80, 60, 2, 0, 0, true},
+	} {
+		for _, direction := range []Direction{DirectionLeftRight, DirectionRightLeft, DirectionTopBottom, DirectionBottomTop} {
+			t.Run(tc.name+"/"+string(direction), func(t *testing.T) {
+				reverse := direction == DirectionRightLeft || direction == DirectionBottomTop
+				place := func(x, height, width float64) *Geometry {
+					y := 140 - height/2
+					if tc.vertical {
+						x, y, width, height = y, x, height, width
+					}
+					return &Geometry{X: x, Y: y, Width: width, Height: height, HasSize: true}
+				}
+				start, end := 160.0, 360.0
+				a := &Node{ID: "n1", Name: "a", Geometry: place(60, tc.height, 100)}
+				b := &Node{ID: "n2", Name: "b", Geometry: place(360, tc.tall, tc.width)}
+				if reverse {
+					a, b = b, a
+					start, end = end, start
+				}
+				r := &Rendering{Kind: KindInterconnection, Canvas: &Canvas{Width: 600, Height: 600, HasSize: true},
+					Roots: []*Node{{ID: "sys", Name: "System", Children: []*Node{a, b}}}}
+				for i := range tc.wired {
+					out, in := fmt.Sprintf("%s.%d", a.ID, i), fmt.Sprintf("%s.%d", b.ID, i)
+					a.Ports = append(a.Ports, Port{ID: out, Name: fmt.Sprintf("out%d", i), Direction: PortOut})
+					b.Ports = append(b.Ports, Port{ID: in, Name: fmt.Sprintf("in%d", i), Direction: PortIn})
+					p, q := Point{X: start, Y: 140}, Point{X: end, Y: 140}
+					if tc.vertical {
+						p, q = Point{X: p.Y, Y: p.X}, Point{X: q.Y, Y: q.X}
+					}
+					r.Edges = append(r.Edges, Edge{From: a.ID, To: b.ID, FromPort: out, ToPort: in, Kind: EdgeConnection, Route: []Point{p, q}})
+				}
+				for i := range tc.placed {
+					b.Ports = append(b.Ports, Port{ID: fmt.Sprintf("%s.p%d", b.ID, i), Name: fmt.Sprintf("placed%d", i),
+						Direction: PortIn, Geometry: &Geometry{X: end, Y: 128}})
+				}
+				for i := range tc.free {
+					name := fmt.Sprintf("free%d", i)
+					if tc.placed > 0 {
+						name = fmt.Sprintf("telemetryChannel%c", 'A'+i)
+					}
+					b.Ports = append(b.Ports, Port{ID: fmt.Sprintf("%s.f%d", b.ID, i), Name: name, Direction: PortIn})
+				}
+				render := func(direction Direction, lines Lines) string {
+					got, err := r.DOTWith(Options{Direction: direction, Lines: lines, Ports: PortsFull})
+					if err != nil {
+						t.Fatal(err)
+					}
+					return got
+				}
+				// Pinned spline output retains develop's endpoint clipping, without ortho lane alignment.
+				got, baseline := render(direction, LinesOrtho), render(DirectionTopBottom, LinesSplines)
+				all := append(append([]Port(nil), a.Ports...), b.Ports...)
+				boxes, oldBoxes := pinnedBoxes(t, got), pinnedBoxes(t, baseline)
+				labels, oldLabels := graphvizPinLabels(t, dot, got), graphvizPinLabels(t, dot, baseline)
+				for i, pin := range all {
+					if _, ok := labels[pin.ID]; !ok {
+						t.Errorf("label %s is missing", pin.ID)
+					}
+					for _, other := range all[:i] {
+						if boxes[pin.ID].overlap(boxes[other.ID]) > 0 {
+							t.Errorf("pin %s overlaps %s", pin.ID, other.ID)
+						}
+						if labels[pin.ID].overlap(labels[other.ID]) > oldLabels[pin.ID].overlap(oldLabels[other.ID])+0.01 {
+							t.Errorf("label %s overlaps %s more than develop", pin.ID, other.ID)
+						}
+					}
+					owner := strings.SplitN(pin.ID, ".", 2)[0]
+					if !pinTouchesAnySide(boxes[owner], boxes[pin.ID]) && pinTouchesAnySide(oldBoxes[owner], oldBoxes[pin.ID]) {
+						t.Errorf("pin %s detached where develop stayed attached", pin.ID)
+					}
+				}
+				routes := dotRoutedEdge.FindAllStringSubmatch(got, -1)
+				if len(routes) != tc.wired {
+					t.Fatalf("expected %d explicit routes, got %d", tc.wired, len(routes))
+				}
+				axis, sign := leftSide, -1.0
+				if tc.vertical {
+					axis, sign = topSide, 1
+				}
+				span := func(pos string) (float64, float64) {
+					points, start, end := dotPosPoints(t, pos)
+					low, high := axis.along(start), axis.along(start)
+					for _, point := range append(points, end) {
+						at := axis.along(point)
+						low, high = min(low, at), max(high, at)
+					}
+					return low, high
+				}
+				develop := map[[2]string]float64{}
+				for _, route := range dotRoutedEdge.FindAllStringSubmatch(baseline, -1) {
+					low, high := span(route[3])
+					develop[[2]string{route[1], route[2]}] = high - low
+				}
+				rows := map[float64]bool{}
+				for _, route := range routes {
+					from, to := boxes[route[1]], boxes[route[2]]
+					shared := max(axis.along(from.low), axis.along(to.low)) <= min(axis.along(from.high), axis.along(to.high))
+					allowed, ok := develop[[2]string{route[1], route[2]}]
+					if !ok {
+						t.Fatalf("route %s to %s is missing from develop", route[1], route[2])
+					}
+					if shared {
+						allowed = 0
+					}
+					low, high := span(route[3])
+					if high-low > allowed {
+						t.Errorf("route %s to %s deviates by %g, want at most %g: %s", route[1], route[2], high-low, allowed, route[3])
+					}
+					if low == high {
+						if rows[low] {
+							t.Errorf("route %s to %s shares row %g", route[1], route[2], low)
+						}
+						rows[low] = true
+						if at := sign * low; at < max(axis.along(from.low), axis.along(to.low)) || at > min(axis.along(from.high), axis.along(to.high)) {
+							t.Errorf("straight route %s to %s misses its pins: %s", route[1], route[2], route[3])
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+func graphvizPinLabels(t *testing.T, dot, source string) map[string]nodeBox {
+	t.Helper()
+	cmd := exec.Command(dot, "-Kneato", "-n2", "-Tjson")
+	cmd.Stdin = strings.NewReader(source)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var graph struct {
+		Objects []struct {
+			Name, XLabel, XLP string
+		}
+	}
+	if err := json.Unmarshal(out, &graph); err != nil {
+		t.Fatal(err)
+	}
+	labels := map[string]nodeBox{}
+	for _, object := range graph.Objects {
+		if x, y, ok := strings.Cut(object.XLP, ","); ok && object.XLabel != "" {
+			width, height := dotTextExtent([]string{object.XLabel}, dotPinPts)
+			labels[object.Name] = labelBox(Point{X: dotNumber(t, x), Y: dotNumber(t, y)}, width, height)
+		}
+	}
+	return labels
+}
+
+func pinTouchesAnySide(box, pin nodeBox) bool {
+	vertical := (pin.high.X == box.low.X || pin.low.X == box.high.X) && pin.low.Y < box.high.Y && pin.high.Y > box.low.Y
+	horizontal := (pin.high.Y == box.low.Y || pin.low.Y == box.high.Y) && pin.low.X < box.high.X && pin.high.X > box.low.X
+	return vertical || horizontal
+}
 
 func TestDOTCrowdedSidePinMixes(t *testing.T) {
 	for _, tc := range []struct {
@@ -56,7 +224,9 @@ func TestDOTCrowdedSidePinMixes(t *testing.T) {
 			}
 			for i, y := range tc.wiredY {
 				port := add(fmt.Sprintf("wired%c", 'A'+i))
-				wantY[port.ID] = y - 180
+				if !tc.overflow {
+					wantY[port.ID] = y - 180
+				}
 				out := Port{ID: fmt.Sprintf("n1.%d", i), Name: fmt.Sprintf("output%c", 'A'+i), Direction: PortOut}
 				sender.Ports = append(sender.Ports, out)
 				r.Edges = append(r.Edges, Edge{From: sender.ID, To: receiver.ID, FromPort: out.ID, ToPort: port.ID,
@@ -107,7 +277,11 @@ func TestDOTCrowdedSidePinMixes(t *testing.T) {
 			frame := clusterBoxes(t, got)["n0"]
 			checkCrowdedPinAttachments(t, boxes, receiver, frame)
 			checkCrowdedPinAttachments(t, boxes, sender, frame)
-			checkCrowdedPinLabels(t, got, boxes, receiver.Ports, frame)
+			if tc.overflow {
+				checkDevelopPinFallback(t, r, got, sender, receiver)
+			} else {
+				checkCrowdedPinLabels(t, got, boxes, receiver.Ports, frame)
+			}
 			checkCrowdedRoutes(t, routes, boxes)
 			if t.Failed() {
 				t.Log(got)
@@ -144,7 +318,7 @@ func TestDOTCrowdedSideCollidingWiresStayClear(t *testing.T) {
 			boxes, frame := pinnedBoxes(t, got), clusterBoxes(t, got)["n0"]
 			checkCrowdedPinAttachments(t, boxes, a, frame)
 			checkCrowdedPinAttachments(t, boxes, b, frame)
-			checkCrowdedPinLabels(t, got, boxes, append(slices.Clone(a.Ports), b.Ports...), frame)
+			checkDevelopPinFallback(t, r, got, a, b)
 			routes := dotRoutedEdge.FindAllStringSubmatch(got, -1)
 			if len(routes) != 2 {
 				t.Fatalf("expected two explicit routes:\n%s", got)
@@ -159,6 +333,29 @@ func TestDOTCrowdedSideCollidingWiresStayClear(t *testing.T) {
 				t.Errorf("expected distinct symmetric routes about y=165, got %v", y)
 			}
 		})
+	}
+}
+
+func checkDevelopPinFallback(t *testing.T, r *Rendering, got string, owners ...*Node) {
+	t.Helper()
+	baseline, err := r.DOTWith(Options{Direction: DirectionTopBottom, Lines: LinesOrtho, Ports: PortsFull})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := func(dot string) map[string]string {
+		attrs := map[string]string{}
+		for _, match := range dotPinnedNode.FindAllStringSubmatch(dot, -1) {
+			attrs[match[1]] = match[2]
+		}
+		return attrs
+	}
+	actual, expected := pins(got), pins(baseline)
+	for _, owner := range owners {
+		for _, port := range owner.Ports {
+			if want := expected[port.ID]; want == "" || actual[port.ID] != want {
+				t.Errorf("%s fallback pin/label attrs = %q, develop = %q", port.ID, actual[port.ID], want)
+			}
+		}
 	}
 }
 
