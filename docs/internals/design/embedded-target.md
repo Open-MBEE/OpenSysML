@@ -14,7 +14,7 @@ its own.
 
 Of this note, the closed IR's tables, their canonical form with its machine-readable schema and
 the lowering of an action or a state machine graph to it are implemented
-([the canonical form](behavior-ir-schema.md) says what version 1 carries); the interpreter entry
+([the canonical form](behavior-ir-schema.md) describes artifacts in version 1 and models in version 2); the interpreter entry
 that runs from it, the schemas of the trace record and the trace map and everything after
 stage 1 are not. The [native compilation record](../../project/native-compilation.md)
 describes the calc compiler that exists; this note describes a second backend over the same

@@ -56,6 +56,11 @@ package OpenSysMLUnits {
         attribute :>> goPackage = "internal/ir/imagefile";
     }
 
+    part def Subprocesses :> CodeUnit {
+        doc /* Runs external tool process trees and bounds the output kept in memory. */
+        attribute :>> goPackage = "internal/ir/subprocess";
+    }
+
     part def DiagramLayout :> CodeUnit {
         doc /* Places the nodes of a drawing with Graphviz's layered engine and reads back the boxes
          * it settles on.

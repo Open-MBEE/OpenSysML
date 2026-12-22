@@ -14,11 +14,11 @@ import (
 
 // VersionError is the refusal of a form whose version this package does not know.
 type VersionError struct {
-	Got int
+	Got, Want int
 }
 
 func (e *VersionError) Error() string {
-	return "behavior IR version " + strconv.Itoa(e.Got) + " is not version " + strconv.Itoa(Version)
+	return "behavior IR version " + strconv.Itoa(e.Got) + " is not version " + strconv.Itoa(e.Want)
 }
 
 // RefError is a reference that names no record of the artifact, or a table the form requires and lacks.
@@ -78,7 +78,7 @@ func encode(a any) ([]byte, error) {
 // form does not state and a reference that names no record.
 func Decode(data []byte) (*Artifact, error) {
 	a := new(Artifact)
-	if err := decode(data, a); err != nil {
+	if err := decode(data, a, Version); err != nil {
 		return nil, err
 	}
 	normalize(a)
@@ -88,29 +88,39 @@ func Decode(data []byte) (*Artifact, error) {
 	return a, nil
 }
 
-// DecodeModel reads a model's canonical form, refusing what Decode refuses of an artifact's.
-func DecodeModel(data []byte) (*Model, error) {
+// DecodeModel reads a model's canonical form, resolving library references against snapshot.
+func DecodeModel(data []byte, snapshot ...*LibrarySnapshot) (*Model, error) {
 	m := new(Model)
-	if err := decode(data, m); err != nil {
+	if err := decode(data, m, ModelVersion); err != nil {
 		return nil, err
 	}
 	normalizeModel(m)
 	if err := ValidateModel(m); err != nil {
 		return nil, err
 	}
+	if len(snapshot) > 1 {
+		return nil, fmt.Errorf("%w: more than one library snapshot", ErrMalformed)
+	}
+	var library *LibrarySnapshot
+	if len(snapshot) == 1 {
+		library = snapshot[0]
+	}
+	if err := m.BindLibrary(library); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
 // decode reads one document of into's type, checking its version and the names of its members.
-func decode(data []byte, into any) error {
+func decode(data []byte, into any, version int) error {
 	var probe struct {
 		Version int `json:"version"`
 	}
 	if err := json.Unmarshal(data, &probe); err != nil {
 		return fmt.Errorf("%w: %w", ErrMalformed, err)
 	}
-	if probe.Version != Version {
-		return &VersionError{Got: probe.Version}
+	if probe.Version != version {
+		return &VersionError{Got: probe.Version, Want: version}
 	}
 	if err := checkMembers(data, reflect.TypeOf(into)); err != nil {
 		return err
@@ -239,7 +249,7 @@ func Validate(a *Artifact) error {
 		return fmt.Errorf("%w: no artifact", ErrMalformed)
 	}
 	if a.Version != Version {
-		return &VersionError{Got: a.Version}
+		return &VersionError{Got: a.Version, Want: Version}
 	}
 	if err := checkKind("artifact", a.Kind, a.Root, a.Machine); err != nil {
 		return err
@@ -253,10 +263,23 @@ func ValidateModel(m *Model) error {
 	if m == nil {
 		return fmt.Errorf("%w: no model", ErrMalformed)
 	}
-	if m.Version != Version {
-		return &VersionError{Got: m.Version}
+	if m.Version != ModelVersion {
+		return &VersionError{Got: m.Version, Want: ModelVersion}
 	}
 	v := &validator{elements: m.Elements, scopes: m.Scopes, expressions: m.Expressions, flows: m.Flows}
+	if refs := m.Library; refs != nil {
+		if refs.Snapshot == "" || len(refs.Elements) == 0 {
+			return fmt.Errorf("%w: a library table requires a snapshot and at least one identity", ErrMalformed)
+		}
+		seen := make(map[string]bool, len(refs.Elements))
+		for i, id := range refs.Elements {
+			if id == "" || seen[id] {
+				return fmt.Errorf("%w: library.elements[%d] has no identity or repeats one", ErrMalformed, i+1)
+			}
+			seen[id] = true
+		}
+		v.librarySize = len(refs.Elements)
+	}
 	return v.walk(reflect.ValueOf(m).Elem(), "")
 }
 
@@ -281,6 +304,7 @@ func checkKind(what, kind string, root FlowRef, machine *Machine) error {
 // the references in hand index.
 type validator struct {
 	elements    []Element
+	librarySize int
 	scopes      []Scope
 	expressions [][]Expr
 	flows       []Flow
@@ -358,6 +382,11 @@ func required(path, table string, value uint32, size int) error {
 }
 
 func (v *validator) walk(val reflect.Value, path string) error {
+	if val.Type() == typeElementRef {
+		if index, external := ElementRef(val.Uint()).LibraryIndex(); external { // #nosec G115 -- ElementRef is uint32
+			return required(path, "library element", index, v.librarySize)
+		}
+	}
 	if size, table, ok := v.limit(val.Type()); ok {
 		return check(path, table, uint32(val.Uint()), size) // #nosec G115 -- every reference type is a uint32
 	}
@@ -488,8 +517,8 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			return fmt.Errorf("%w: %s states no annotation", ErrMalformed, path)
 		}
 	case *Annotation:
-		if err := required(path+".type", "element", uint32(rec.Type), len(v.elements)); err != nil {
-			return err
+		if rec.Type == 0 {
+			return &RefError{Path: path + ".type", Table: "element", Size: len(v.elements)}
 		}
 	case *AnnotationValue:
 		if rec.Feature == "" {
@@ -528,8 +557,8 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			refs   []ElementRef
 		}{{"literals", rec.Literals}, {"variants", rec.Variants}, {"connectors", rec.Connectors}, {"types", rec.Types}, {"unions", rec.Unions}} {
 			for i, ref := range list.refs {
-				if err := required(fmt.Sprintf("%s.%s[%d]", path, list.member, i+1), "element", uint32(ref), len(v.elements)); err != nil {
-					return err
+				if ref == 0 {
+					return &RefError{Path: fmt.Sprintf("%s.%s[%d]", path, list.member, i+1), Table: "element", Size: len(v.elements)}
 				}
 			}
 		}
@@ -547,6 +576,9 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 	}
 	t := val.Type()
 	for i := range t.NumField() {
+		if !t.Field(i).IsExported() {
+			continue
+		}
 		name, _, _ := bytes.Cut([]byte(t.Field(i).Tag.Get("json")), []byte(","))
 		at := string(name)
 		if path != "" {
@@ -657,6 +689,9 @@ func membersFrom(dec *json.Decoder, tok json.Token, typ reflect.Type, path strin
 		fields := map[string]reflect.Type{}
 		if typ != nil && typ.Kind() == reflect.Struct {
 			for i := range typ.NumField() {
+				if !typ.Field(i).IsExported() {
+					continue
+				}
 				name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
 				fields[name] = typ.Field(i).Type
 			}

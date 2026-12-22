@@ -10,6 +10,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -32,24 +33,7 @@ type closedForm struct {
 // form of every action and state machine its document declares, in declaration order.
 func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 	t.Helper()
-	path := fixtures.ModelPath(conformanceDir, caseName)
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
-	}
-	expectedData, err := os.ReadFile(filepath.Join(conformanceDir, caseName+".expected.json"))
-	if err != nil {
-		t.Fatalf("read the expectation of %s: %v", caseName, err)
-	}
-	var expected ExpectedOutcome
-	if err := json.Unmarshal(expectedData, &expected); err != nil {
-		t.Fatalf("parse the expectation of %s: %v", caseName, err)
-	}
-	src := source.New(path, data)
-	idx, _ := indexCaseDocuments(t, conformanceDir, src, parser.New(src).ParseFile(), expected)
-	resolver := resolve.New(idx)
-	model := typedModel(semantics.NewModel(resolver), resolver)
-
+	model, root := closedCase(t, conformanceDir, caseName)
 	var forms []closedForm
 	seen := map[*symbols.Scope]bool{}
 	var walk func(scope *symbols.Scope)
@@ -82,8 +66,31 @@ func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 			walk(sym.Scope)
 		}
 	}
-	walk(idx.DocumentRoot(path))
-	return append(forms, encodeClosedModel(t, NewContext(model, DefaultMaxSteps), idx.DocumentRoot(path)))
+	walk(root)
+	return append(forms, encodeClosedModel(t, NewContext(model, DefaultMaxSteps), root))
+}
+
+func closedCase(t *testing.T, conformanceDir, caseName string) (*Model, *symbols.Scope) {
+	t.Helper()
+	path := fixtures.ModelPath(conformanceDir, caseName)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	expectedData, err := os.ReadFile(filepath.Join(conformanceDir, caseName+".expected.json"))
+	if err != nil {
+		t.Fatalf("read the expectation of %s: %v", caseName, err)
+	}
+	var expected ExpectedOutcome
+	if err := json.Unmarshal(expectedData, &expected); err != nil {
+		t.Fatalf("parse the expectation of %s: %v", caseName, err)
+	}
+	src := source.New(path, data)
+	idx, _ := indexCaseDocuments(t, conformanceDir, src, parser.New(src).ParseFile(), expected)
+	resolver := resolve.New(idx)
+	model := typedModel(semantics.NewModel(resolver), resolver)
+
+	return model, idx.DocumentRoot(path)
 }
 
 // encodeClosedModel closes the behaviors under root as one model and checks the published
@@ -104,7 +111,7 @@ func encodeClosedModel(t *testing.T, ctx *Context, root *symbols.Scope) closedFo
 	if err := birschema.ValidateModel(form); err != nil {
 		t.Errorf("%s: %v", name, err)
 	}
-	decoded, err := bir.DecodeModel(form)
+	decoded, err := bir.DecodeModel(form, closed.ResolvedLibrary())
 	if err != nil {
 		t.Errorf("%s: decode its own form: %v", name, err)
 		return closedForm{name: name, form: form}
@@ -191,14 +198,24 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 	for i, sym := range elements {
 		refs[sym] = bir.ElementRef(i + 1)
 	}
+	reader := bir.NewReader(decoded)
+	var library *identity.LibrarySnapshot
+	if decoded.Library != nil {
+		library = identity.SnapshotOf(ctx.Resolver().Index().Base())
+	}
+	refOf := func(sym *symbols.Symbol) bir.ElementRef {
+		if ref := refs[sym]; ref != 0 || library == nil {
+			return ref
+		}
+		return reader.LibraryRef(library.ID(sym))
+	}
 	refsOf := func(syms []*symbols.Symbol) []bir.ElementRef {
 		out := make([]bir.ElementRef, 0, len(syms))
 		for _, sym := range syms {
-			out = append(out, refs[sym])
+			out = append(out, refOf(sym))
 		}
 		return out
 	}
-	reader := bir.NewReader(decoded)
 	failures := 0
 	fail := func(format string, args ...any) {
 		if failures++; failures <= 5 {
@@ -226,7 +243,7 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 			continue
 		}
 		for j := range want {
-			if got[j].Type != refs[want[j].Type] || got[j].About != want[j].About || got[j].Owned != want[j].Owned ||
+			if got[j].Type != refOf(want[j].Type) || got[j].About != want[j].About || got[j].Owned != want[j].Owned ||
 				!sameValues(got[j].Values, want[j].Bindings) {
 				fail("%s has the annotation %+v, the model answers %+v", symbols.FQNOf(sym), got[j], want[j])
 			}
@@ -251,7 +268,7 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 			}
 			for i, end := range ends {
 				got := connector.Ends[i]
-				if got.Name != end.Name || got.Named != end.Named || got.Feature != refs[end.EndFeature] || got.Declared != refs[end.Declared] ||
+				if got.Name != end.Name || got.Named != end.Named || got.Feature != refOf(end.EndFeature) || got.Declared != refOf(end.Declared) ||
 					(got.Attachment == nil) != (end.Attachment == nil) || (got.Index == nil) != (end.Index == nil) ||
 					(got.Selection == nil) != (end.Selection == nil) {
 					fail("%s attaches at %d the end %+v, the model answers %+v", name, i+1, got, end)
@@ -276,7 +293,7 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 		if declared := traits.LiteralOf != 0 && semantics.LiteralValue(sym) != nil; (traits.LiteralValue != nil) != declared {
 			fail("%s states a literal's value: %t, the model answers %t", name, traits.LiteralValue != nil, declared)
 		}
-		if traits.VariantOf != refs[sem.VariationPointOwning(sym)] || traits.LiteralOf != refs[semantics.EnumerationOwning(sym)] {
+		if traits.VariantOf != refOf(sem.VariationPointOwning(sym)) || traits.LiteralOf != refOf(semantics.EnumerationOwning(sym)) {
 			fail("%s is a variant of %v and a literal of %v, which the model does not answer", name, traits.VariantOf, traits.LiteralOf)
 		}
 		if traits.Abstract != symbols.IsAbstract(sym) || traits.Variation != sem.IsVariationFeature(sym) ||
@@ -311,8 +328,8 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 			}
 			asked[memberName] = true
 			want, _ := sem.LookupMember(sym, memberName)
-			if got, _ := reader.Member(rec.Element, memberName); got != refs[want] {
-				fail("%s has %v under %q, the model answers %v (%s)", name, got, memberName, refs[want], symbols.FQNOf(want))
+			if got, _ := reader.Member(rec.Element, memberName); got != refOf(want) {
+				fail("%s has %v under %q, the model answers %v (%s)", name, got, memberName, refOf(want), symbols.FQNOf(want))
 			}
 		}
 	}
