@@ -465,7 +465,13 @@ func (w *dotWriter) pinLabelSpots(node *Node, port Port, width, height float64) 
 			}
 		}
 	}
-	return append(near, trackSide...)
+	spots := append(near, trackSide...)
+	for _, point := range near {
+		if point.Y != at.Y {
+			spots = append(spots, Point{X: point.X, Y: 2*at.Y - point.Y})
+		}
+	}
+	return spots
 }
 
 func dotPinLabelWidth(text string) float64 {
