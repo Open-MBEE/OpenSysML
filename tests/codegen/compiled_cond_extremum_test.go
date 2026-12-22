@@ -76,6 +76,14 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		calc def RoundMaxSubBigLit { in x : Integer; return : Integer = round(NumericalFunctions::max(x, 0.3) - 9223372036854775808.0); }
 		calc def FloorXSubBigLit { in x : Integer; return : Integer = floor(x - 9223372036854775808.0); }
 		calc def FloorMaxCancelBigLit { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3) + 9223372036854775808.0 - 9223372036854775808.0); }
+		calc def FloorMinScaledBigInt { in x : Integer; return : Integer = floor(NumericalFunctions::min((x % 100) * 0.25, 9223372036854775808)); }
+		calc def FloorMinRevBigIntScaled { in x : Integer; return : Integer = floor(NumericalFunctions::min(9223372036854775808, (x % 100) * 0.25)); }
+		calc def FloorMaxScaledNegBigInt { in x : Integer; return : Integer = floor(NumericalFunctions::max((x % 100) * 0.25, -9223372036854775808)); }
+		calc def FloorMinScaledX { in x : Integer; return : Integer = floor(NumericalFunctions::min((x % 100) * 0.25, x)); }
+		calc def ScaledDoubleEqHalf { in x : Integer; return : Boolean = x * 2.0 == 4503599627370496.5; }
+		calc def HalfEqScaledDouble { in x : Integer; return : Boolean = 4503599627370496.5 == 2.0 * x; }
+		calc def ScaledQuadLtHalf { in x : Integer; return : Boolean = x * 4.0 < 4503599627370496.5; }
+		calc def MaxScaledDoubleEqHalf { in x : Integer; return : Boolean = NumericalFunctions::max(x * 2.0, 0.5) == 4503599627370496.5; }
 	}`)
 
 	cases := []compiledCase{
@@ -146,11 +154,17 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		{"FloorBigLitSubMax", []string{"9223372036854775808"}},
 		{"RoundMaxSubBigLit", []string{"9223372036854775808"}},
 		{"FloorXSubBigLit", []string{"9223372036854775808"}},
+		{"FloorMinScaledBigInt", []string{"0"}},
+		{"FloorMinScaledBigInt", []string{"9223372036854775808"}},
+		{"FloorMinRevBigIntScaled", []string{"9223372036854775808"}},
+		{"FloorMaxScaledNegBigInt", []string{"0"}},
+		{"FloorMaxScaledNegBigInt", []string{"9223372036854775808"}},
+		{"FloorMinScaledX", []string{"9223372036854775808"}},
 	}
 
 	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
 		t.Run(string(target), func(t *testing.T) {
-			for _, name := range []string{"ScaleByPow2Eq", "TextMaxCancelTiny", "MaxMul075At53Eq"} {
+			for _, name := range []string{"ScaleByPow2Eq", "TextMaxCancelTiny", "MaxMul075At53Eq", "ScaledDoubleEqHalf", "HalfEqScaledDouble", "ScaledQuadLtHalf", "MaxScaledDoubleEqHalf"} {
 				if _, err := compileCalc(s, "Compiled::"+name, target); err == nil {
 					t.Errorf("%s compiled, want compile-time refusal", name)
 				}

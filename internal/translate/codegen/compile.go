@@ -2201,14 +2201,14 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 					}
 					continue
 				}
-				if !rationalFn && fc.isBinary64Real(a.Value) {
+				if scaledPair || (!rationalFn && fc.isBinary64Real(a.Value)) {
 					continue
 				}
 				args[i].Value = exactWiden(a.Value)
 				continue
 			}
 			if a.Value.Type() == TypeInt {
-				args[i].Value = ToReal{X: a.Value, Exact: true}
+				args[i].Value = ToReal{X: a.Value, Exact: !scaledPair}
 				continue
 			}
 			v, err := fc.coerce(a.Value, TypeNum, "argument for "+fqn)
@@ -2218,7 +2218,7 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 			if rationalFn || (i < len(exactArgs) && exactArgs[i]) || fc.exactness(a.Value) == exactRational {
 				args[i].Value = LibCall{Op: LibRatArg, Args: []Arg{{Value: v}}}
 			} else {
-				args[i].Value = ToReal{X: v, Exact: true}
+				args[i].Value = ToReal{X: v, Exact: !scaledPair}
 			}
 			continue
 		}

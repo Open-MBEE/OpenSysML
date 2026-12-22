@@ -192,6 +192,23 @@ func (fc *funcCompiler) isBinary64Real(x Expr) bool {
 	}
 }
 
+func (fc *funcCompiler) hasScaledMul(x Expr) bool {
+	if fc.isBinary64Real(x) {
+		return true
+	}
+	switch v := bare(x).(type) {
+	case LibCall:
+		for _, a := range v.Args {
+			if fc.hasScaledMul(a.Value) {
+				return true
+			}
+		}
+	case Cond:
+		return fc.hasScaledMul(v.Then) || fc.hasScaledMul(v.Else)
+	}
+	return false
+}
+
 func isArithmetic(op ast.OperatorKind) bool {
 	switch op {
 	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod, ast.OpPow:
@@ -422,7 +439,7 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 			return restep(k+m, fc.intAgainst(flipped(b.Op), i, 0, c)), ""
 		}
 	}
-	if c, ok := constRat(b.R); ok && l != exactRational {
+	if c, ok := constRat(b.R); ok && (l == binary64 || l == exactDouble && !fc.hasScaledMul(b.L)) {
 		k, _ := leading(b.R)
 		lhs := b.L
 		if l != binary64 {
@@ -430,7 +447,7 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 		}
 		return fc.againstRational(b.Op, lhs, k, c), ""
 	}
-	if c, ok := constRat(b.L); ok && r != exactRational {
+	if c, ok := constRat(b.L); ok && (r == binary64 || r == exactDouble && !fc.hasScaledMul(b.R)) {
 		m, _ := leading(b.L)
 		rhs := b.R
 		if r != binary64 {
