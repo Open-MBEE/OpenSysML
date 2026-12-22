@@ -1453,6 +1453,12 @@ function annotationOf({ id, body, locale, language }: Annotation): Annotation {
 
 const instanceOrigins = new WeakMap<Instance, { connection: Connection; modelHash: string }>();
 
+export function decodeHeldInstance(pb: PbInstance, connection: Connection, modelHash: string): Instance {
+  const instance = new Instance(pb);
+  instanceOrigins.set(instance, { connection, modelHash });
+  return instance;
+}
+
 function instanceRef(
   object: Instance | bigint | string,
   connection: Connection,
@@ -1491,17 +1497,9 @@ function instanceTreeOf(
   if (response.instance === undefined) {
     throw new EvaluationError(missing, "unspecified", diagnostics);
   }
-  const origin = { connection, modelHash };
-  const root = new Instance(response.instance);
-  instanceOrigins.set(root, origin);
-  const all = response.instances.map((instance) => {
-    const owned = new Instance(instance);
-    instanceOrigins.set(owned, origin);
-    return owned;
-  });
   return new InstanceTree(
-    root,
-    all,
+    decodeHeldInstance(response.instance, connection, modelHash),
+    response.instances.map((instance) => decodeHeldInstance(instance, connection, modelHash)),
     diagnostics,
     connection.info.has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
   );

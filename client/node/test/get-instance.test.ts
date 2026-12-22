@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import {
+  CAPABILITY_FEATURE_VALUES,
   CAPABILITY_GRAPH_CUTOFF_WARNINGS,
   CAPABILITY_INSTANCE_FETCH,
+  CAPABILITY_INSTANCE_PATHS,
+  CAPABILITY_VERIFICATION,
   InstanceNotFoundError,
   MissingCapabilityError,
   ModelNotFoundError,
@@ -11,7 +14,11 @@ import {
   instanceFromJson,
 } from "../src/node/index.js";
 import { Model } from "../src/core/model.js";
-import { GetInstanceResponseSchema } from "../src/generated/sysml_pb.js";
+import {
+  GetInstanceResponseSchema,
+  InstancePathsResponseSchema,
+  VerifySatisfactionResponseSchema,
+} from "../src/generated/sysml_pb.js";
 import { fakeConnection } from "./support/fake.js";
 import { useServiceBinary } from "./support/service.js";
 
@@ -64,6 +71,40 @@ test("does not fetch an instance from a service without instance_fetch", async (
   const model = Model.adopt(connection, "held");
   await assert.rejects(model.getInstance(1n), (error) =>
     error instanceof MissingCapabilityError && error.capability === CAPABILITY_INSTANCE_FETCH);
+});
+
+test("instances returned by satisfaction verdicts can be read on their model", async () => {
+  const instance = { id: 42n, typeSymbolId: "Garage::car" };
+  const capabilities = [
+    CAPABILITY_FEATURE_VALUES, CAPABILITY_INSTANCE_FETCH, CAPABILITY_INSTANCE_PATHS, CAPABILITY_VERIFICATION,
+  ];
+  const calls: unknown[] = [];
+  await using connection = await fakeConnection(capabilities, (method, input) => {
+    if (method === "VerifySatisfaction") {
+      return create(VerifySatisfactionResponseSchema, {
+        verdicts: [{ kind: "satisfy", holds: true }],
+        instances: [instance],
+      });
+    }
+    calls.push(input);
+    if (method === "InstancePaths") {
+      return create(InstancePathsResponseSchema, { paths: [{ root: { instanceId: instance.id } }] });
+    }
+    if (method === "GetInstance") {
+      return create(GetInstanceResponseSchema, { instance });
+    }
+    throw new Error(`unexpected call to ${method}`);
+  });
+  const model = Model.adopt(connection, "held");
+  const [verdict] = await model.verifySatisfaction();
+  const object = verdict.instances[0];
+  assert.ok(object);
+  assert.equal((await model.instancePaths(object)).paths[0]?.rootInstanceId, instance.id);
+  assert.equal((await model.getInstance(object)).root.id, instance.id);
+  assert.deepEqual(calls.map((call) => {
+    const { modelHash, object } = call as { modelHash: string; object: { instanceId: bigint } };
+    return [modelHash, object.instanceId];
+  }), [["held", instance.id], ["held", instance.id]]);
 });
 
 test("rejects instances from another model, another connection, or snapshots", async () => {
