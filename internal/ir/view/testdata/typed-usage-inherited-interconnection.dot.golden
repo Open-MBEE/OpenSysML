@@ -19,34 +19,34 @@ digraph "TypedUsageViews::rocketLinks" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
       "n0.0" [shape=box, label="", xlabel="^telemetry", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
-      "n1" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+      "n1" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
       subgraph "cluster_n2" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^stage1</b></td></tr></table>>;
         labeljust=c;
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n2" [shape=point, style=invis, width=0, height=0, label=""];
         "n2.0" [shape=box, label="", xlabel="^status", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
-        "n3" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^propellantMass</b></td></tr></table>>];
+        "n3" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^propellantMass</b></td></tr></table>>];
         subgraph "cluster_n4" {
           label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^engines</b></td></tr></table>>;
           labeljust=c;
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n4" [shape=point, style=invis, width=0, height=0, label=""];
-          "n5" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^thrust</b></td></tr></table>>];
-          "n6" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
-          "n7" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
+          "n5" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^thrust</b></td></tr></table>>];
+          "n6" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+          "n7" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
         }
         subgraph "cluster_n8" {
           label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr></table>>;
@@ -54,13 +54,13 @@ digraph "TypedUsageViews::rocketLinks" {
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n8" [shape=point, style=invis, width=0, height=0, label=""];
-          "n9" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
-          "n10" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
+          "n9" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+          "n10" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
         }
-        "n11" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+        "n11" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
       }
       subgraph "cluster_n12" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^stage2</b></td></tr></table>>;
@@ -68,22 +68,22 @@ digraph "TypedUsageViews::rocketLinks" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n12" [shape=point, style=invis, width=0, height=0, label=""];
-        "n13" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>propellantMass</b></td></tr></table>>];
+        "n13" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>propellantMass</b></td></tr></table>>];
         subgraph "cluster_n14" {
           label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^engines</b></td></tr></table>>;
           labeljust=c;
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n14" [shape=point, style=invis, width=0, height=0, label=""];
-          "n15" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^thrust</b></td></tr></table>>];
-          "n16" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
-          "n17" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
+          "n15" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^thrust</b></td></tr></table>>];
+          "n16" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+          "n17" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
         }
         subgraph "cluster_n18" {
           label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr></table>>;
@@ -91,13 +91,13 @@ digraph "TypedUsageViews::rocketLinks" {
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n18" [shape=point, style=invis, width=0, height=0, label=""];
-          "n19" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
-          "n20" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
+          "n19" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+          "n20" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr><hr/><tr><td align="left">nested deeper than 3 levels; not shown</td></tr></table>>];
         }
-        "n21" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+        "n21" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
       }
       subgraph "cluster_n22" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr></table>>;
@@ -105,20 +105,20 @@ digraph "TypedUsageViews::rocketLinks" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n22" [shape=point, style=invis, width=0, height=0, label=""];
-        "n23" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+        "n23" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
         subgraph "cluster_n24" {
           label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^subcomponents</b></td></tr></table>>;
           labeljust=c;
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n24" [shape=point, style=invis, width=0, height=0, label=""];
-          "n25" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+          "n25" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
         }
       }
     }

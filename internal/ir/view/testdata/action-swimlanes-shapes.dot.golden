@@ -18,17 +18,17 @@ digraph "LaneShapes::assembleView" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
-      "n1" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>fetch</b></td></tr><hr/><tr><td><font point-size="10">performed by</font></td></tr><tr><td align="left">loader<br/>bench</td></tr></table>>];
+      "n1" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>fetch</b></td></tr><hr/><tr><td><font point-size="10">performed by</font></td></tr><tr><td align="left">loader<br/>bench</td></tr></table>>];
       subgraph "cluster_n2" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>build</b></td></tr><hr/><tr><td><font point-size="10">action flow</font></td></tr></table>>;
         labeljust=c;
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n2" [shape=point, style=invis, width=0, height=0, label=""];
         subgraph "cluster_n5" {
@@ -39,8 +39,8 @@ digraph "LaneShapes::assembleView" {
           penwidth=1;
           style=dashed;
           "n5" [shape=point, style=invis, width=0, height=0, label=""];
-          "n3" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>cut</b></td></tr></table>>];
-          "n4" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>weld</b></td></tr></table>>];
+          "n3" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>cut</b></td></tr></table>>];
+          "n4" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>weld</b></td></tr></table>>];
         }
       }
       subgraph "cluster_n11" {
@@ -51,7 +51,7 @@ digraph "LaneShapes::assembleView" {
         penwidth=1;
         style=dashed;
         "n11" [shape=point, style=invis, width=0, height=0, label=""];
-        "n6" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>inspect</b></td></tr></table>>];
+        "n6" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>inspect</b></td></tr></table>>];
       }
       subgraph "cluster_n12" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«performer»</i></font><br/><b>: Robot</b></td></tr><hr/><tr><td align="left">perform actions</td></tr></table>>;
@@ -61,7 +61,7 @@ digraph "LaneShapes::assembleView" {
         penwidth=1;
         style=dashed;
         "n12" [shape=point, style=invis, width=0, height=0, label=""];
-        "n7" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>pack</b></td></tr></table>>];
+        "n7" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>pack</b></td></tr></table>>];
       }
       "n8" [shape=circle, fillcolor=black, label="", width=0.2];
     }

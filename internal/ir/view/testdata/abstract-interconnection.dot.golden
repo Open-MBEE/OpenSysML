@@ -18,13 +18,13 @@ digraph "AbstractViews::familyLinks" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
       "n0.0" [shape=box, label="", xlabel="fuel", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
-      "n1" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«abstract part»</i></font><br/><b>engine</b></td></tr></table>>];
-      "n2" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>chassis</b></td></tr></table>>];
-      "n3" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
+      "n1" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«abstract part»</i></font><br/><b>engine</b></td></tr></table>>];
+      "n2" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>chassis</b></td></tr></table>>];
+      "n3" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b></td></tr></table>>];
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose vehicleFamily**</font>>]; }
   }

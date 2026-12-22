@@ -18,7 +18,7 @@ digraph "NotationGlyphs::Diagrams::lineGlyphs" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
       subgraph "cluster_n1" {
@@ -27,10 +27,10 @@ digraph "NotationGlyphs::Diagrams::lineGlyphs" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n1" [shape=point, style=invis, width=0, height=0, label=""];
-        "n2" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^level</b></td></tr></table>>];
+        "n2" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^level</b></td></tr></table>>];
       }
       subgraph "cluster_n3" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^b</b></td></tr></table>>;
@@ -38,10 +38,10 @@ digraph "NotationGlyphs::Diagrams::lineGlyphs" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n3" [shape=point, style=invis, width=0, height=0, label=""];
-        "n4" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^level</b></td></tr></table>>];
+        "n4" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>^level</b></td></tr></table>>];
       }
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose line</font>>]; }

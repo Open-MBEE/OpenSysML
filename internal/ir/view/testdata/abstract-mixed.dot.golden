@@ -18,10 +18,10 @@ digraph "AbstractViews::familyMixed" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n1" [shape=point, style=invis, width=0, height=0, label=""];
-      "n0" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>mass</b></td></tr></table>>];
+      "n0" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>mass</b></td></tr></table>>];
     }
     subgraph "cluster_n2" {
       label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«abstract part»</i></font><br/><b>vehicleFamily</b></td></tr></table>>;
@@ -29,12 +29,12 @@ digraph "AbstractViews::familyMixed" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n2" [shape=point, style=invis, width=0, height=0, label=""];
       "n2.0" [shape=box, label="", xlabel="fuel", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
-      "n3" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«abstract part»</i></font><br/><b>engine</b></td></tr></table>>];
-      "n4" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>chassis</b></td></tr></table>>];
+      "n3" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«abstract part»</i></font><br/><b>engine</b></td></tr></table>>];
+      "n4" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>chassis</b></td></tr></table>>];
     }
     subgraph "cluster_n5" {
       label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«variation part def»</i></font><br/><b>Models</b></td></tr></table>>;
@@ -42,7 +42,7 @@ digraph "AbstractViews::familyMixed" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n5" [shape=point, style=invis, width=0, height=0, label=""];
       subgraph "cluster_n6" {
@@ -51,12 +51,12 @@ digraph "AbstractViews::familyMixed" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n6" [shape=point, style=invis, width=0, height=0, label=""];
         "n6.0" [shape=box, label="", xlabel="^fuel", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
-        "n7" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«abstract part»</i></font><br/><b>^engine</b></td></tr></table>>];
-        "n8" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^chassis</b></td></tr></table>>];
+        "n7" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«abstract part»</i></font><br/><b>^engine</b></td></tr></table>>];
+        "n8" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>^chassis</b></td></tr></table>>];
       }
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Vehicle**<br/>expose vehicleFamily**<br/>expose Models**</font>>]; }

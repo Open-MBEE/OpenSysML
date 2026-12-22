@@ -58,7 +58,7 @@ func TestDOTDefinitionsSquareUsagesRounded(t *testing.T) {
 			t.Errorf("isDefinitionKind(%q) = %v, want %v", kind, got, definition)
 		}
 		node := &Node{ID: "n", Kind: kind, Name: "x"}
-		dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{node}}).DOT()
+		dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{node}}).DOTWith(Options{Style: StylePilot})
 		if err != nil {
 			t.Fatalf("DOT: %v", err)
 		}

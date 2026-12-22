@@ -18,21 +18,21 @@ digraph "VariationViews::familyLinks" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
-      "n1" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>engine</b></td></tr></table>>];
+      "n1" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>engine</b></td></tr></table>>];
       subgraph "cluster_n2" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«variation part»</i></font><br/><b>transmission</b></td></tr></table>>;
         labeljust=c;
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n2" [shape=point, style=invis, width=0, height=0, label=""];
-        "n3" [style="rounded,filled", label=<<font point-size="10"><i>«variant»</i></font><br/><b>manual</b>>];
-        "n4" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«variant part»</i></font><br/><b>automatic</b></td></tr></table>>];
+        "n3" [label=<<font point-size="10"><i>«variant»</i></font><br/><b>manual</b>>];
+        "n4" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«variant part»</i></font><br/><b>automatic</b></td></tr></table>>];
       }
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose vehicleFamily**</font>>]; }

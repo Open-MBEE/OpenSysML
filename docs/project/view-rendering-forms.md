@@ -1008,8 +1008,9 @@ label on an orthogonal edge but does place an external one.
 ## Style
 
 DOT defaults to **Blueprint**, with a cool canvas and framed containers. **Editorial** uses a
-warm canvas and simpler borders. Both center node and container titles and keep the existing
-SysML keywords and glyphs. Their independent palette layer uses **Okabe–Ito** by default.
+warm canvas and simpler borders. Both use square box corners to match their compartments,
+center node and container titles, and keep the existing SysML keywords and glyphs. Their
+independent palette layer uses **Okabe–Ito** by default.
 Choose `carbon` (IBM Carbon), `tableau` (Tableau 10), or `none` (no semantic colour).
 Colours distinguish structure, interfaces, behavior, and assurance.
 

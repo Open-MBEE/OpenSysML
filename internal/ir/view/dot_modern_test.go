@@ -5,6 +5,30 @@ import (
 	"testing"
 )
 
+func TestModernDOTBoxesHaveSquareCorners(t *testing.T) {
+	r := &Rendering{Kind: KindMixed, Roots: []*Node{
+		{ID: "body", Kind: "action", Name: "Operate", Children: []*Node{{ID: "leaf", Kind: "action", Name: "Run"}}},
+		{ID: "owner", Kind: "action", Name: "Read", Ports: []Port{{ID: "input", Name: "in", Parameter: true, Direction: PortIn}}},
+	}}
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			dot, err := r.DOTWith(Options{Style: style, Ports: PortsFull})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkDOTSyntax(t, dot)
+			for _, want := range []string{`subgraph "cluster_body"`, `"leaf" [label=`, `"owner" [shape=plain`, `<td port="input" border="1" style="rounded"`} {
+				if !strings.Contains(dot, want) {
+					t.Errorf("DOT lacks %q:\n%s", want, dot)
+				}
+			}
+			if strings.Count(dot, "rounded") != 1 {
+				t.Errorf("only the parameter pin should be rounded:\n%s", dot)
+			}
+		})
+	}
+}
+
 func TestModernDOTSemanticPalettes(t *testing.T) {
 	r := &Rendering{Kind: KindMixed, Roots: []*Node{
 		{ID: "p", Kind: "part def", Name: "System", Children: []*Node{{ID: "i", Kind: "item", Name: "payload"}}},

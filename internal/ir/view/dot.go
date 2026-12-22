@@ -914,19 +914,11 @@ func (s dotSkin) fill(kind string) []string {
 // rounded reports whether the skin rounds a plain node of the kind: the Pilot
 // rounds usages, Cameo states and actions.
 func (s dotSkin) rounded(kind string) bool {
-	if controlKinds[kind] || kind == swimlaneKind {
+	if s.modern() || controlKinds[kind] || kind == swimlaneKind {
 		return false
 	}
 	if s.cameo {
 		return cameoRounded(kind)
-	}
-	if s.editorial() {
-		switch paletteFamily(kind) {
-		case "action", "state":
-			return !isDefinitionKind(kind)
-		default:
-			return false
-		}
 	}
 	return !isDefinitionKind(kind)
 }
@@ -2644,7 +2636,7 @@ func (w *dotWriter) clusterStyle(node *Node) []string {
 		if w.skin.editorial() {
 			return attrs
 		}
-		return append(attrs, `style="rounded,filled"`, dotFillWhite)
+		return append(attrs, dotStyleFilled, dotFillWhite)
 	}
 	if !w.skin.cameo {
 		attrs := []string{}

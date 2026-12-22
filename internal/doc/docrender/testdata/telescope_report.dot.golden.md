@@ -101,11 +101,11 @@ digraph "Observatory::interconnectView" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
-      "n1" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>camera</b></td></tr></table></td></tr></table></td></tr><tr><td width="6"></td><td port="n1.0" border="1" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"></td><td align="left"><font point-size="8">^output</font></td><td width="6"></td></tr></table>>];
-      "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n2.0" border="1" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"></td><td align="left"><font point-size="8">^input</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>recorder</b></td></tr></table></td></tr></table></td></tr></table>>];
+      "n1" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>camera</b></td></tr></table></td></tr></table></td></tr><tr><td width="6"></td><td port="n1.0" border="1" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"></td><td align="left"><font point-size="8">^output</font></td><td width="6"></td></tr></table>>];
+      "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n2.0" border="1" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"></td><td align="left"><font point-size="8">^input</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>recorder</b></td></tr></table></td></tr></table></td></tr></table>>];
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose imagingChain</font>>]; }
   }
@@ -129,12 +129,12 @@ digraph {
     labelloc=t;
     color="#5B789D";
     penwidth=1;
-    style="rounded,filled";
+    style=filled;
     fillcolor=white;
     "n0" [shape=point, style=invis, width=0, height=0, label=""];
     "n3" [shape=point, fillcolor=black, label=""];
-    "n1" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«state»</i></font><br/><b>^idle</b></td></tr><hr/><tr><td align="left">initial</td></tr></table>>];
-    "n2" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«state»</i></font><br/><b>^observing</b></td></tr></table>>];
+    "n1" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«state»</i></font><br/><b>^idle</b></td></tr><hr/><tr><td align="left">initial</td></tr></table>>];
+    "n2" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«state»</i></font><br/><b>^observing</b></td></tr></table>>];
   }
   "n3" -> "n1" [arrowhead=vee, color="#6A5826"];
   "n1" -> "n2" [arrowhead=vee, color="#6A5826"];

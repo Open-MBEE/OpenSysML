@@ -18,7 +18,7 @@ digraph "ActionFormViews::monitorView" {
       labelloc=t;
       color="#5B789D";
       penwidth=1;
-      style="rounded,filled";
+      style=filled;
       fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
       "n0.0" [shape=box, style="rounded,filled", label="→", xlabel="sensor", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
@@ -32,9 +32,9 @@ digraph "ActionFormViews::monitorView" {
         penwidth=1;
         style=dashed;
         "n21" [shape=point, style=invis, width=0, height=0, label=""];
-        "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n2.1" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"><font point-size="7">↓</font></td><td align="left"><font point-size="8">^receiver</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10">⚑</font><br align="left"/><font point-size="10"><i>«accept action»</i></font><br/><b>acceptReading</b></td></tr><hr/><tr><td align="left">reading : Reading</td></tr></table></td></tr></table></td></tr><tr><td width="6"></td><td port="n2.0" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"><font point-size="7">↓</font></td><td align="left"><font point-size="8">reading</font></td><td width="6"></td></tr></table>>];
+        "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n2.1" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"><font point-size="7">↓</font></td><td align="left"><font point-size="8">^receiver</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10">⚑</font><br align="left"/><font point-size="10"><i>«accept action»</i></font><br/><b>acceptReading</b></td></tr><hr/><tr><td align="left">reading : Reading</td></tr></table></td></tr></table></td></tr><tr><td width="6"></td><td port="n2.0" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"><font point-size="7">↓</font></td><td align="left"><font point-size="8">reading</font></td><td width="6"></td></tr></table>>];
       }
-      "n3" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10">⭓</font><br align="left"/><font point-size="10"><i>«send action»</i></font><br/><b>sendAlarm</b></td></tr><hr/><tr><td align="left">Alarm to sensor</td></tr></table>>];
+      "n3" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10">⭓</font><br align="left"/><font point-size="10"><i>«send action»</i></font><br/><b>sendAlarm</b></td></tr><hr/><tr><td align="left">Alarm to sensor</td></tr></table>>];
       subgraph "cluster_n22" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«performer»</i></font><br/><b>controller</b></td></tr><hr/><tr><td align="left">perform actions</td></tr></table>>;
         labeljust=c;
@@ -43,7 +43,7 @@ digraph "ActionFormViews::monitorView" {
         penwidth=1;
         style=dashed;
         "n22" [shape=point, style=invis, width=0, height=0, label=""];
-        "n4" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«assign»</i></font><br/><b>tally</b></td></tr><hr/><tr><td align="left">count := count + 1</td></tr></table>>];
+        "n4" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«assign»</i></font><br/><b>tally</b></td></tr><hr/><tr><td align="left">count := count + 1</td></tr></table>>];
       }
       subgraph "cluster_n5" {
         label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«loop»</i></font><br/><b>wait</b></td></tr><hr/><tr><td><font point-size="10">while condition</font></td></tr><tr><td align="left">count &lt; 10</td></tr></table>>;
@@ -51,7 +51,7 @@ digraph "ActionFormViews::monitorView" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n5" [shape=point, style=invis, width=0, height=0, label=""];
         subgraph "cluster_n7" {
@@ -60,11 +60,11 @@ digraph "ActionFormViews::monitorView" {
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n7" [shape=point, style=invis, width=0, height=0, label=""];
-          "n8" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>poll</b></td></tr></table>>];
-          "n9" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>record</b></td></tr></table>>];
+          "n8" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>poll</b></td></tr></table>>];
+          "n9" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>record</b></td></tr></table>>];
         }
       }
       subgraph "cluster_n10" {
@@ -73,7 +73,7 @@ digraph "ActionFormViews::monitorView" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n10" [shape=point, style=invis, width=0, height=0, label=""];
         subgraph "cluster_n12" {
@@ -82,10 +82,10 @@ digraph "ActionFormViews::monitorView" {
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n12" [shape=point, style=invis, width=0, height=0, label=""];
-          "n13" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>&#39;step&#39;</b></td></tr></table>>];
+          "n13" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>&#39;step&#39;</b></td></tr></table>>];
         }
       }
       subgraph "cluster_n14" {
@@ -94,7 +94,7 @@ digraph "ActionFormViews::monitorView" {
         labelloc=t;
         color="#5B789D";
         penwidth=1;
-        style="rounded,filled";
+        style=filled;
         fillcolor=white;
         "n14" [shape=point, style=invis, width=0, height=0, label=""];
         subgraph "cluster_n16" {
@@ -103,10 +103,10 @@ digraph "ActionFormViews::monitorView" {
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n16" [shape=point, style=invis, width=0, height=0, label=""];
-          "n17" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>raise</b></td></tr></table>>];
+          "n17" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>raise</b></td></tr></table>>];
         }
         subgraph "cluster_n18" {
           label=<<font point-size="10">else body</font>>;
@@ -114,10 +114,10 @@ digraph "ActionFormViews::monitorView" {
           labelloc=t;
           color="#5B789D";
           penwidth=1;
-          style="rounded,filled";
+          style=filled;
           fillcolor=white;
           "n18" [shape=point, style=invis, width=0, height=0, label=""];
-          "n19" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>lower</b></td></tr></table>>];
+          "n19" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>lower</b></td></tr></table>>];
         }
       }
       "n20" [shape=circle, fillcolor=white, label=<<b>✕</b>>, margin=0, width=0.2, fixedsize=true, xlabel="final"];
