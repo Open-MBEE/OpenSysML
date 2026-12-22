@@ -2704,6 +2704,10 @@ func (w *dotWriter) titleExtent(node *Node) (width, height float64) {
 		width, height = w.labels.dotFramedExtent(node)
 	} else {
 		width, height = w.labels.dotLabelExtent(node)
+		if semanticAccent(w.labels.dotPalette, paletteFamily(node.Kind)) != "" {
+			width += dotCompartmentPadding + dotTitleAccentBorder
+			height += dotCompartmentPadding + dotTitleAccentBorder
+		}
 	}
 	return math.Ceil(width), math.Ceil(height)
 }

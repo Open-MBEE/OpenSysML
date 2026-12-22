@@ -47,10 +47,12 @@ func modernInk(accent string) string {
 	return rgb{c.r*.41 + 20*.59, c.g*.41 + 39*.59, c.b*.41 + 64*.59}.hex()
 }
 
+const dotTitleAccentBorder = 2
+
 func modernTitleCell(title, accent string) string {
 	if accent == "" {
 		return "<td>" + title + "</td>"
 	}
-	return fmt.Sprintf(`<td align="center" border="2" sides="L" color="%s" bgcolor="%s">%s</td>`,
-		accent, modernTint(accent), title)
+	return fmt.Sprintf(`<td align="center" border="%d" sides="L" color="%s" bgcolor="%s">%s</td>`,
+		dotTitleAccentBorder, accent, modernTint(accent), title)
 }
