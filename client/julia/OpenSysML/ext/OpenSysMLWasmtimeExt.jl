@@ -7,7 +7,10 @@ const Handle = Ptr{Cvoid}
 const COMMAND = "sysml-wasm"
 const MODULE_LIMIT = 128 << 20
 const SLOT_LOCK = ReentrantLock()
+const SLOT_CHANGED = Threads.Condition(SLOT_LOCK)
 const RUNNING = Ref(0)
+const STOP_RUNNERS = Set{Function}()
+const EXITING = Ref(false)
 const WORKER_LIMIT = Ref(0)
 const WORK_LOCK = ReentrantLock()
 
@@ -25,6 +28,7 @@ function __init__()
     WORKER_LIMIT[] = min(Base.max_ccall_threads, max(1, something(configured, 1)))
     resize!(WORK_COMPLETIONS, WORKER_LIMIT[])
     fill!(WORK_COMPLETIONS, nothing)
+    atexit(_shutdown)
 end
 
 function _notify_worker(idx::Cint)
@@ -95,13 +99,42 @@ struct ByteVec
     data::Ptr{UInt8}
 end
 
-function _slot(delta)
+function _slot(delta, stop=nothing)
     lock(SLOT_LOCK) do
-        # Leave at least one libuv worker available for Julia's other work.
-        if delta > 0 && RUNNING[] >= WORKER_LIMIT[] - 1
-            throw(TransportError("no worker available for sysml-wasm; close an engine or increase UV_THREADPOOL_SIZE before starting Julia"))
+        if delta > 0
+            _check_not_exiting()
+            # Leave at least one libuv worker available for Julia's other work.
+            if RUNNING[] >= WORKER_LIMIT[] - 1
+                throw(TransportError("no worker available for sysml-wasm; close an engine or increase UV_THREADPOOL_SIZE before starting Julia"))
+            end
         end
         RUNNING[] += delta
+        if delta < 0
+            delete!(STOP_RUNNERS, stop)
+            notify(SLOT_CHANGED)
+        end
+    end
+end
+
+function _check_not_exiting()
+    EXITING[] && throw(TransportError("cannot start sysml-wasm while Julia is exiting"))
+end
+
+function _shutdown()
+    Base.disable_sigint() do
+        runners = lock(SLOT_LOCK) do
+            EXITING[] = true
+            collect(STOP_RUNNERS)
+        end
+        for stop in runners
+            stop()
+        end
+        # Native compilation cannot be canceled; drain it before libuv closes the worker signals.
+        lock(SLOT_CHANGED) do
+            while RUNNING[] > 0
+                wait(SLOT_CHANGED)
+            end
+        end
     end
 end
 
@@ -273,7 +306,6 @@ function _run(ctx, start)
 end
 
 function launch(path, workspace)
-    _slot(1)
     engine = Ref{Handle}(C_NULL)
     engine_lock = ReentrantLock()
     store = C_NULL
@@ -284,6 +316,11 @@ function launch(path, workspace)
         if engine[] != C_NULL
             ccall((:wasmtime_engine_increment_epoch, libwasmtime), Cvoid, (Handle,), engine[])
         end
+    end
+    function stop()
+        interrupt()
+        close(output.out)
+        close(input.in)
     end
     function release()
         released[] && return nothing
@@ -298,8 +335,9 @@ function launch(path, workspace)
                 engine[] = C_NULL
             end
         end
-        _slot(-1)
+        _slot(-1, stop)
     end
+    _slot(1)
     try
         Base.link_pipe!(input; writer_supports_async=true)
         Base.link_pipe!(output; reader_supports_async=true)
@@ -314,24 +352,28 @@ function launch(path, workspace)
         close(output.in)
         ccall((:wasmtime_context_set_epoch_deadline, libwasmtime), Cvoid, (Handle, UInt64), ctx, 1)
         start = _load(engine[], ctx, path)
-        runner = @async try
-            _run(ctx, start)
-        catch error
-            sprint(showerror, error)
-        finally
-            release()
+        lock(SLOT_LOCK) do
+            _check_not_exiting()
+            push!(STOP_RUNNERS, stop)
+            runner = @async try
+                _run(ctx, start)
+            catch error
+                sprint(showerror, error)
+            finally
+                release()
+            end
         end
         return WasmTransport(input.in, output.out, runner, interrupt, ReentrantLock(), 0)
     catch
-        if runner === nothing
-            release()
-        else
-            interrupt()
+        runner === nothing || interrupt()
+        try
+            close(input.in)
+            close(input.out)
+            close(output.in)
+            close(output.out)
+        finally
+            runner === nothing && release()
         end
-        close(input.in)
-        close(input.out)
-        close(output.in)
-        close(output.out)
         rethrow()
     end
 end

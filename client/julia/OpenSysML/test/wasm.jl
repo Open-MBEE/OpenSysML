@@ -127,6 +127,37 @@ end
                 @test_throws r"sysml-wasm module exceeds the 134217728-byte limit" connect_wasm(; wasm=path)
             end
         end
+        @testset "Exit with a WASI worker in flight" begin
+            project = dirname(Base.active_project())
+            compile = """
+                close(connect_wasm(; workspace=nothing))
+                launch = @async connect_wasm(; workspace=nothing)
+                """
+            idle = "conn = connect_wasm(; workspace=nothing)"
+            @testset "$state" for (state, setup) in (("compiling", compile), ("idle", idle))
+                script = """
+                    using OpenSysML, Wasmtime_jll
+                    ext = Base.get_extension(OpenSysML, :OpenSysMLWasmtimeExt)
+                    $setup
+                    @assert timedwait(30) do
+                        any(done -> done !== nothing && !(@atomic done.finished), ext.WORK_COMPLETIONS)
+                    end === :ok
+                    exit(23)
+                    """
+                cmd = addenv(`$(Base.julia_cmd()) --threads=1 --project=$project -e $script`,
+                             "OPENSYSML_WASM_WASIP1" => wasm)
+                mktemp() do _, log
+                    proc = run(pipeline(ignorestatus(cmd); stdout=log, stderr=log); wait=false)
+                    if timedwait(() -> process_exited(proc), 60; pollint=0.1) !== :ok
+                        kill(proc, Base.SIGKILL)
+                    end
+                    wait(proc)
+                    clean_exit = proc.termsignal == 0 && proc.exitcode == 23
+                    clean_exit || print(stderr, read(seekstart(log), String))
+                    @test clean_exit
+                end
+            end
+        end
         @testset "SIGINT during startup does not crash" begin
             project = dirname(Base.active_project())
             script = """
