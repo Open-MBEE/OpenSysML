@@ -99,18 +99,30 @@ or a FIFO, needs no extra flags.
 
 Converting to the same format rewrites the input: notation is reformatted, and
 Turtle is normalized (prefixes sorted, predicates grouped by subject). Reformatting notation
-lays the statements out — a new line after the `{` of a body and after each `;` in it, the `}`
-on a line of its own, each level indented — so a model generated on one line comes back one
-statement per line. Reformatting changes only white space: every name, keyword, symbol, literal,
-comment and note stays, in the same order and with the same text, apart from line endings and the
-indentation inside a multi-line comment or note. Existing breaks between tokens are kept, but
-consecutive blank lines are reduced to one and the file ends with one newline (empty input, or
-input holding only white space, converts to empty output); a body
-holding only an expression (`assert constraint { x > 0 }`), an empty body, the body of an
-expression (`->forAll { in x; ... }`) and a note at the end of a line stay as written. The
-later lines of a multi-line comment or note move with its first: a line opening with `*` goes
-one column in from the first line's indentation, any other keeps its column relative to `/*`.
-Only the white space opening each line changes, which a comment's body leaves out.
+lays the statements out: in a body that holds statements, each statement and the closing `}`
+start a new line, and each level is indented, so a model generated on one line comes back one
+statement per line. No line break is added:
+
+- before what goes on after a `}` or `;`, as in `} else {`, `} until done;`, `} then action c;`
+  and `entry; then Off;`;
+- before a `//` or `//* */` note that follows a `{`, `}` or `;`, as in `} // end`;
+- in a body that is empty, holds only comments (`action a { /* later */ }`) or holds only an
+  expression (`assert constraint { x > 0 }`);
+- in the body of an expression (`->forAll { in x; ... }`).
+
+Reformatting changes only white space and line endings: every name, keyword, symbol, literal,
+comment and note stays, in the same order and with the same text, apart from the line endings and
+indentation inside a multi-line comment or note. Between tokens, a line break written as LF or CRLF
+is kept, while a carriage return alone counts as a space. Consecutive blank lines are reduced to
+one; a single blank line right after a `//` note is removed, and so are blank lines at the start
+and end of the file. The output ends with one newline, or is empty when the input is empty or
+holds only white space.
+
+The later lines of a multi-line comment or note move with its first: a line opening with `*` goes
+one column in from the first line's indentation (two in a `//*` note), any other keeps its column
+relative to the opening `/*` or `//*`, stopping at the left margin. A comment's body leaves that
+white space out.
+
 `sysml model.sysml -convert sysml -o model.sysml` is therefore the way to tidy a file from the
 command line, and the editor's Format Document lays a file out the same way; a save (below)
 writes the text as it stands. To skip inserting statement breaks while still normalizing
