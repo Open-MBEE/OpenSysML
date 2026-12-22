@@ -19,4 +19,13 @@ public sealed class SourcesOptions
     /// <see cref="Capabilities.ParseSourcesAffected"/> capability; an empty hash is refused.
     /// </summary>
     public string? BaseModelHash { get; init; }
+
+    /// <summary>
+    /// Whether the service keeps the model; null, the default, sends nothing and the model is kept. False answers a
+    /// transient parse without evicting or promoting a cached model: the returned <see cref="Model"/> carries the
+    /// answer, but the service does not hold it unless another parse kept the same documents, so a later call on it
+    /// may raise <see cref="ModelNotFoundException"/>. Stating it either way needs the
+    /// <see cref="Capabilities.ParseSourcesKeep"/> capability, since a service without it would keep the model.
+    /// </summary>
+    public bool? Keep { get; init; }
 }

@@ -25,7 +25,7 @@ public sealed partial class Model
     /// <see cref="RenderViewOptions.Roles"/> is not a <see cref="RenderViewRoles"/>, or
     /// <see cref="RenderViewOptions.Depth"/> is not positive; nothing was sent.
     /// </exception>
-    /// <exception cref="CapabilityException">The service lacks <see cref="Capabilities.RenderView"/>, <see cref="Capabilities.RenderViewRoles"/> for shared roles, or <see cref="Capabilities.RenderViewForm"/> for a form or a writer option; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">The service lacks <see cref="Capabilities.RenderView"/>, <see cref="Capabilities.RenderViewRoles"/> for shared roles, or <see cref="Capabilities.RenderViewForm"/> for a form or a writer option, or <see cref="Capabilities.QueryResultView"/> for the html or asciidoc form, checked in that order; nothing was sent.</exception>
     /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
     /// <exception cref="ServiceException">
     /// The service refused the call: <see cref="StatusCode.NotFound"/> for a view the model does not declare,
@@ -67,6 +67,12 @@ public sealed partial class Model
         if (options.AsksForm)
         {
             Connection.Capabilities.Require(Capabilities.RenderViewForm);
+        }
+
+        // Only a QVTSView::QueryResult view is written in these two, so a service that cannot is not asked.
+        if (options.Form is "html" or "asciidoc")
+        {
+            Connection.Capabilities.Require(Capabilities.QueryResultView);
         }
 
         // Minimal ports, positioned compartments and separate roles are what empty selections name, which every service draws.
