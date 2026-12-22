@@ -3,7 +3,7 @@ package route
 import "math"
 
 const (
-	pixelJog         = 1
+	pixelJog         = 1.0
 	strokeSeparation = 3
 )
 
