@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -37,7 +38,13 @@ func runRenderDocument(files []string) error {
 		if err != nil {
 			return err
 		}
+		ctx, done := stopping.toolContext()
+		defer done()
+		opts.Drawer = documentDrawer(ctx)
 		rendered, err := sess.RenderDocumentHTML(renderDoc, opts)
+		if cancelled := ctx.Err(); cancelled != nil {
+			return cancelled
+		}
 		if err != nil {
 			return err
 		}
@@ -46,14 +53,24 @@ func runRenderDocument(files []string) error {
 	if form == docFormPDF {
 		return renderPDF(sess)
 	}
+	ctx, done := stopping.toolContext()
+	defer done()
+	opts := markdownOptions(artifactDir())
+	opts.Drawer = documentDrawer(ctx)
 	if form == docFormAsciiDoc {
-		rendered, err := sess.RenderDocumentAsciiDoc(renderDoc, docrender.AsciiDocOptions(markdownOptions(artifactDir())))
+		rendered, err := sess.RenderDocumentAsciiDoc(renderDoc, docrender.AsciiDocOptions(opts))
+		if cancelled := ctx.Err(); cancelled != nil {
+			return cancelled
+		}
 		if err != nil {
 			return err
 		}
 		return writeArtifact(rendered, formAsciiDoc)
 	}
-	markdown, err := sess.RenderDocumentMarkdown(renderDoc, markdownOptions(artifactDir()))
+	markdown, err := sess.RenderDocumentMarkdown(renderDoc, opts)
+	if cancelled := ctx.Err(); cancelled != nil {
+		return cancelled
+	}
 	if err != nil {
 		return err
 	}
@@ -65,14 +82,23 @@ func runRenderDocument(files []string) error {
 // documents that render and, for each that does not, a page stating why; it
 // returns the status of the run and, when nothing was written, what stopped it.
 func runRenderDocuments(files []string) (int, error) {
-	documents, form, err := renderDocumentSet(files)
+	ctx, done := stopping.toolContext()
+	defer done()
+	return runRenderDocumentsContext(ctx, files)
+}
+
+func runRenderDocumentsContext(ctx context.Context, files []string) (int, error) {
+	documents, form, err := renderDocumentSet(ctx, files)
+	if cancelled := ctx.Err(); cancelled != nil {
+		return exitUnevaluable, cancelled
+	}
 	if err != nil {
 		return exitUnevaluable, err
 	}
 	if err := os.MkdirAll(renderDocsDir, 0o750); err != nil {
 		return exitUnevaluable, fmt.Errorf("create rendering directory %s: %w", renderDocsDir, err)
 	}
-	if err := commitDocumentSet(documents, form); err != nil {
+	if err := commitDocumentSet(ctx, documents, form); err != nil {
 		return exitUnevaluable, err
 	}
 	status := exitHolds
@@ -87,7 +113,10 @@ func runRenderDocuments(files []string) (int, error) {
 
 // renderDocumentSet renders the model's documents in the form -doc-form names,
 // the stylesheets of an HTML set among them, without writing anything.
-func renderDocumentSet(files []string) ([]repl.RenderedDocument, string, error) {
+func renderDocumentSet(ctx context.Context, files []string) ([]repl.RenderedDocument, string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
 	form, err := documentSetForm()
 	if err != nil {
 		return nil, "", err
@@ -103,35 +132,59 @@ func renderDocumentSet(files []string) ([]repl.RenderedDocument, string, error) 
 	// downloads each once and edits it in one place.
 	var sheets []repl.RenderedDocument
 	var documents []repl.RenderedDocument
+	drawer := documentDrawer(ctx)
 	if form == docFormHTML {
-		links, assets, err := setStylesheets()
-		if err != nil {
-			return nil, "", err
+		links, assets, styleErr := setStylesheets()
+		if styleErr != nil {
+			return nil, "", styleErr
 		}
 		sheets = assets
 		opts := documentOptions(renderDocsDir)
+		opts.Drawer = drawer
 		opts.Stylesheets = links
 		// The set links its sheets rather than inlining them in each page.
 		opts.NoDefaultStylesheet = true
 		documents, err = sess.RenderDocumentSetHTML(opts)
-		if err != nil {
-			return nil, "", err
-		}
 	} else if form == docFormAsciiDoc {
-		documents, err = sess.RenderDocumentSetAsciiDoc(docrender.AsciiDocOptions(markdownOptions(renderDocsDir)))
-		if err != nil {
-			return nil, "", err
-		}
+		opts := markdownOptions(renderDocsDir)
+		opts.Drawer = drawer
+		documents, err = sess.RenderDocumentSetAsciiDoc(docrender.AsciiDocOptions(opts))
 	} else {
-		documents, err = sess.RenderDocumentSetMarkdown(markdownOptions(renderDocsDir))
-		if err != nil {
-			return nil, "", err
-		}
+		opts := markdownOptions(renderDocsDir)
+		opts.Drawer = drawer
+		documents, err = sess.RenderDocumentSetMarkdown(opts)
+	}
+	if cancelled := ctx.Err(); cancelled != nil {
+		return nil, "", cancelled
+	}
+	if err != nil {
+		return nil, "", err
 	}
 	if len(documents) == 0 {
 		return nil, "", errors.New("the model declares no documents; nothing was rendered")
 	}
 	return append(documents, sheets...), form, nil
+}
+
+type contextualDrawer struct {
+	docrender.DiagramDrawer
+	draw func([]docrender.Diagram) ([]string, error)
+}
+
+func (d contextualDrawer) Draw(diagrams []docrender.Diagram) ([]string, error) {
+	return d.draw(diagrams)
+}
+
+func documentDrawer(ctx context.Context) docrender.DiagramDrawer {
+	drawer := replext.Drawer()
+	if contextual, ok := drawer.(interface {
+		DrawContext(context.Context, []docrender.Diagram) ([]string, error)
+	}); ok {
+		return contextualDrawer{drawer, func(diagrams []docrender.Diagram) ([]string, error) {
+			return contextual.DrawContext(ctx, diagrams)
+		}}
+	}
+	return drawer
 }
 
 // documentOptions carries the flags shaping the document itself, leaving its
@@ -383,7 +436,10 @@ func runDefaultStylesheet() error {
 // stands, last, after the regular set commits; bytes a pipe or device already
 // received cannot be recalled, so the all-or-nothing guarantee covers the
 // regular files of the set only.
-func commitDocumentSet(documents []repl.RenderedDocument, form string) error {
+func commitDocumentSet(ctx context.Context, documents []repl.RenderedDocument, form string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	targets := make([]string, len(documents))
 	direct := make([]bool, len(documents))
 	replaced := make([]bool, len(documents))
@@ -465,6 +521,10 @@ func commitDocumentSet(documents []repl.RenderedDocument, form string) error {
 			return err
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		rollback()
+		return err
+	}
 	for i := range documents {
 		if direct[i] || !replaced[i] {
 			continue
@@ -480,6 +540,10 @@ func commitDocumentSet(documents []repl.RenderedDocument, form string) error {
 	for i := range documents {
 		if direct[i] {
 			continue
+		}
+		if err := ctx.Err(); err != nil {
+			rollback()
+			return err
 		}
 		if err := source.ReplaceFile(staged[i], targets[i]); err != nil {
 			rollback()
@@ -498,6 +562,10 @@ func commitDocumentSet(documents []repl.RenderedDocument, form string) error {
 	}
 	for dir := range dirs {
 		syncDir(dir)
+	}
+	if err := ctx.Err(); err != nil {
+		rollback()
+		return err
 	}
 	for i, document := range documents {
 		if !direct[i] {

@@ -785,7 +785,9 @@ type cEmitter struct {
 // pure is an operand whose evaluation cannot fail, so its order is immaterial.
 func pure(x Expr) bool {
 	switch x := x.(type) {
-	case IntLit, RealLit, BoolLit, StrLit, EnumLit, Var, NullLit:
+	case IntLit:
+		return x.check == nil
+	case RealLit, BoolLit, StrLit, EnumLit, Var, NullLit:
 		return true
 	case ToReal:
 		return pure(x.X)
@@ -1298,6 +1300,10 @@ func cCmpQ(x Expr) string {
 
 // intLit is an Integer literal; one beyond int64 is a constant of the program.
 func (e *cEmitter) intLit(x IntLit) string {
+	if c := x.check; c != nil {
+		x.check = c.previous
+		return fmt.Sprintf("sysml_checked_literal(%s, %q, %d, %d)", e.intLit(x), c.Text, c.Lower, c.Reduced)
+	}
 	if x.Big == nil {
 		if x.Value == math.MinInt64 {
 			return "SYSML_I(INT64_MIN)"
@@ -1359,6 +1365,18 @@ func (e *cEmitter) unary(x Unary) string {
 }
 
 func (e *cEmitter) binary(x Binary) string {
+	if x.Dyadic != nil {
+		k := x.Dyadic.BitLen() - 1
+		if x.Op == ast.OpMul {
+			return e.sequenced([]Expr{x.L, x.R}, func(v []string) string { return fmt.Sprintf("sysml_scale_numerator(%s, %s, %d)", v[0], v[1], k) })
+		}
+		switch x.Projection {
+		case LibRealToString:
+			return fmt.Sprintf("sysml_scale_string(%s, %d)", e.expr(x.L), k)
+		case LibFloor, LibRound:
+			return fmt.Sprintf("sysml_scale_int(%s, %s, %t)", e.expr(x.L), e.expr(x.R), x.Projection == LibRound)
+		}
+	}
 	if x.Fraction != nil {
 		n, d := x.fractionTerms()
 		return e.sequenced([]Expr{x.L, x.R}, func(v []string) string {

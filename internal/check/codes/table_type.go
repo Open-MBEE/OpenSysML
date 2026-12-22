@@ -112,10 +112,10 @@ var typeCodes = []Entry{
 		Spec: "KerML 1.0 §8.3.4.8 InvocationExpression",
 	},
 	{
-		Code: "invocation-ambiguous", Tier: TierType, Severity: "warning",
-		Summary: "a call whose name several behaviors answer to",
-		Meaning: "The callee's name resolves to more than one calculation or function visible at the call, so which one the arguments bind to depends on the resolution order. " +
-			"Qualify the callee (`Pkg::f(x)`), or rename one of the candidates.",
+		Code: "invocation-ambiguous", Tier: TierType, Severity: "error",
+		Summary: "a call whose arguments do not select one behavior",
+		Meaning: "More than one visible behavior matches the call and no single candidate wins. A tie between incomparable candidates is an error; if the argument types are insufficient to decide and the runtime values can settle the tie, it is a warning instead. " +
+			"Qualify the callee (`Pkg::f(x)`), provide more specific argument types, or rename one of the candidates.",
 		Spec: "",
 	},
 	{

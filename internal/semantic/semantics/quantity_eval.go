@@ -188,7 +188,12 @@ func ConvertQuantity(q Quantity, unit Unit) (Quantity, error) {
 	if err != nil {
 		return Quantity{}, err
 	}
-	return InUnit(num, unit)
+	converted, err := InUnit(num, unit)
+	if err != nil {
+		return Quantity{}, err
+	}
+	converted.Object = q.Object
+	return converted, nil
 }
 
 // convertedMagnitude is q's magnitude expressed in unit: unchanged in the same

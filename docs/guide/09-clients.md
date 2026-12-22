@@ -67,7 +67,7 @@ package Demo {
     <dependency>
       <groupId>org.openmbee</groupId>
       <artifactId>opensysml</artifactId>
-      <version>0.14.0</version>
+      <version>0.14.1</version>
     </dependency>
     ```
 

@@ -141,15 +141,6 @@ func (m *Model) StatementOwner(sym *symbols.Symbol) *symbols.Symbol {
 	return m.statementOwner(sym)
 }
 
-// StatementNodeMetaclassName is the metaclass a statement node's statement fixes (`IfActionUsage`
-// for an `if`), which its symbol kind does not tell; "" for any other symbol.
-func StatementNodeMetaclassName(sym *symbols.Symbol) string {
-	if sym == nil || sym.Expr != nil || sym.Implicit != nil || !IsStatementNode(sym.Decl) {
-		return ""
-	}
-	return declaredMetaclassName(sym)
-}
-
 // writtenBranch is the element a branch of the conditional owner is written as, scoped in the
 // branch's namespace and owned by the conditional: the action declared there, or the `if` synthesized.
 func (m *Model) writtenBranch(owner *symbols.Symbol, scope *symbols.Scope, written ast.Node) *symbols.Symbol {

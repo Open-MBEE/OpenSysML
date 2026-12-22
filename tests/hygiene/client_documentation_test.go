@@ -21,7 +21,7 @@ func TestREADMEClientScopeAndDistribution(t *testing.T) {
 		"no public API for `GetInstance`",
 		"`GetInstance` requires `connection.rpc`",
 		"(protobuf or JSON), wrapping every service RPC",
-		"Go, Python and .NET wrap every service RPC. Rust, Node/TypeScript, Julia and MATLAB/Octave\nuse raw calls for RPCs without wrappers",
+		"Go, Python, .NET and MATLAB/Octave wrap every service RPC. Rust, Node/TypeScript and Julia\nuse raw calls for RPCs without wrappers",
 		"The Connect transport covers every service RPC",
 		"[Maven Central](https://central.sonatype.com/artifact/org.openmbee/opensysml)",
 		"[NuGet](https://www.nuget.org/packages/OpenMBEE.OpenSysML)",
