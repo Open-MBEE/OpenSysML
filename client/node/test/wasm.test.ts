@@ -125,6 +125,64 @@ test("invalid WASM connection settings close the host before handshake", async (
   }
 });
 
+for (const supported of [false, true]) {
+  test(`WASM run and lint options are ${supported ? "forwarded when advertised" : "refused without a capability"}`, async () => {
+    const calls: Array<{ method: string; params: unknown }> = [];
+    await using connection = await connectWasmHost({
+      ...fixedHost(""),
+      call: (method, params) => {
+        calls.push({ method, params: JSON.parse(params) });
+        const result = method === "GetServerInfo"
+          ? { version: "dev", ...(supported ? { capabilities: ["run_lint_options"] } : {}) }
+          : {};
+        return Promise.resolve(JSON.stringify({ jsonrpc: "2.0", id: null, result }));
+      },
+    });
+    calls.length = 0;
+    const { rpc } = connection;
+    const action = { modelHash: "model", actionSymbolId: "P::a" };
+    const state = { modelHash: "model", stateMachineSymbolId: "P::s" };
+    const diagnostics = { modelHash: "model" };
+    await rpc.executeAction(action);
+    await rpc.executeState(state);
+    await rpc.getDiagnostics(diagnostics);
+    assert.deepEqual(calls.splice(0), [
+      { method: "ExecuteAction", params: action },
+      { method: "ExecuteState", params: state },
+      { method: "GetDiagnostics", params: diagnostics },
+    ]);
+
+    const check = async (call: () => Promise<unknown>, method: string, option: string, params: object) => {
+      if (supported) {
+        await call();
+        assert.deepEqual(calls.splice(0), [{ method, params }]);
+      } else {
+        await assert.rejects(call, (error: unknown) =>
+          error instanceof ConnectError && error.code === Code.Unimplemented &&
+          error.message.includes(option));
+        assert.deepEqual(calls, []);
+      }
+    };
+    for (const [option, input, wire] of [
+      ["seed", { seed: 0n }, { seed: "0" }],
+      ["draws", { draws: "min" }, { draws: "min" }],
+      ["clockStep", { clockStep: 4 }, { clockStep: 4 }],
+    ] as const) {
+      await check(() => rpc.executeAction({ ...action, ...input }),
+        "ExecuteAction", option, { ...action, ...wire });
+      await check(() => rpc.executeState({ ...state, ...input }),
+        "ExecuteState", option, { ...state, ...wire });
+    }
+    for (const [option, lint] of [
+      ["disableLint", "undeclared-signal"],
+      ["enableLint", "rounded-real-literal"],
+    ] as const) {
+      const params = { ...diagnostics, [option]: [lint] };
+      await check(() => rpc.getDiagnostics(params), "GetDiagnostics", option, params);
+    }
+  });
+}
+
 test("inline hosts capture the Go surface and reject calls after close", async () => {
   const host = await instantiateInline(emptyWasm, FakeGo);
   assert.equal("sysmlWasm" in globalThis, false);
@@ -853,6 +911,7 @@ for (const thread of ["worker", "inline"] as const) {
       "render_node_shape",
       "symbol_written_facts",
       "render_view_roles",
+      "run_lint_options",
     ]);
 
     const wasmModel = await wasm.loads(SAMPLE);

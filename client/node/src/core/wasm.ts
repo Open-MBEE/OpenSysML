@@ -1,5 +1,6 @@
 import {
   fromJson,
+  isMessage,
   toJson,
   type DescMessage,
   type DescMethodUnary,
@@ -14,6 +15,12 @@ import {
   type UnaryResponse,
 } from "@connectrpc/connect";
 import { getAbortSignalReason, runUnaryCall } from "@connectrpc/connect/protocol";
+import {
+  DiagnosticsRequestSchema,
+  ExecuteActionRequestSchema,
+  ExecuteStateRequestSchema,
+  ServerInfoResponseSchema,
+} from "../generated/sysml_pb.js";
 import { Connection } from "./connection.js";
 import type { TransportOptions } from "./connection.js";
 import { ClosedConnectionError, OpenSysMLError } from "./errors.js";
@@ -210,6 +217,7 @@ async function instantiateInlineNow(
  * Creates a Connect transport for the JSON envelope served by sysml-wasm.
  */
 export function createWasmTransport(host: WasmHost, options: TransportOptions): Transport {
+  let supportsRunLintOptions = false;
   const callUnary = <I extends DescMessage, O extends DescMessage>(
     method: DescMethodUnary<I, O>,
     signal: AbortSignal | undefined,
@@ -242,18 +250,31 @@ export function createWasmTransport(host: WasmHost, options: TransportOptions): 
         if (request.signal.aborted) {
           throw abortError(request.signal);
         }
+        if (!supportsRunLintOptions) {
+          const option = runLintOption(request.message);
+          if (option !== undefined) {
+            throw new ConnectError(
+              `${method.name}: sysml-wasm does not support ${option}; use a newer module or sysml-grpc`,
+              Code.Unimplemented,
+            );
+          }
+        }
         const params = JSON.stringify(toJson(method.input, request.message));
         const answer = host.call(method.name, params, request.signal);
         const envelope = await withAbort(answer, request.signal);
         const body = readEnvelope(envelope);
+        const message = fromJson(method.output, body as JsonValue, {
+          ignoreUnknownFields: true,
+        });
+        if (isMessage(message, ServerInfoResponseSchema)) {
+          supportsRunLintOptions = message.capabilities.includes("run_lint_options");
+        }
         return {
           stream: false,
           service: method.parent,
           method,
           header: new Headers(),
-          message: fromJson(method.output, body as JsonValue, {
-            ignoreUnknownFields: true,
-          }),
+          message,
           trailer: new Headers(),
         };
       },
@@ -268,6 +289,29 @@ export function createWasmTransport(host: WasmHost, options: TransportOptions): 
       );
     },
   };
+}
+
+function runLintOption(request: unknown): string | undefined {
+  if (isMessage(request, ExecuteActionRequestSchema) || isMessage(request, ExecuteStateRequestSchema)) {
+    if (request.seed !== undefined) {
+      return "seed";
+    }
+    if (request.draws !== "") {
+      return "draws";
+    }
+    if (request.clockStep !== 0) {
+      return "clockStep";
+    }
+  }
+  if (isMessage(request, DiagnosticsRequestSchema)) {
+    if (request.disableLint.length !== 0) {
+      return "disableLint";
+    }
+    if (request.enableLint.length !== 0) {
+      return "enableLint";
+    }
+  }
+  return undefined;
 }
 
 /**
