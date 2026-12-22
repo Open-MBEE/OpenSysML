@@ -122,6 +122,30 @@ func TestDOTSidePinLabelAvoidsForegroundPicture(t *testing.T) {
 	}
 }
 
+func TestDOTSidePinLabelPrefersRoomInsideCanvas(t *testing.T) {
+	canvas := Canvas{Width: 200, Height: 150, HasSize: true}
+	for _, tc := range []struct {
+		name             string
+		y                float64
+		sized, wantAbove bool
+	}{
+		{name: "bottom", y: 140, sized: true, wantAbove: true},
+		{name: "top", y: 10, sized: true},
+		{name: "room either side", y: 75, sized: true},
+		{name: "unsized", y: 140},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			canvas.HasSize = tc.sized
+			pin := pinAround(Point{X: 80, Y: tc.y})
+			w := &dotWriter{canvas: &canvas}
+			at := w.placeSidePinLabel(pin, rightSide, "output")
+			if (at.Y < pin.low.Y) != tc.wantAbove {
+				t.Errorf("label at %v, want above pin: %v", at, tc.wantAbove)
+			}
+		})
+	}
+}
+
 func TestDOTOrthoHorizontalPortLabelsClearNodes(t *testing.T) {
 	dot := installedDot(t)
 	t.Setenv(layout.EnvVar, dot)

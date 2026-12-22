@@ -261,11 +261,16 @@ func (w *dotWriter) placeSidePinLabel(pin nodeBox, side boundarySide, text strin
 			above = box.low.Y
 		}
 	}
-	y := below + height/2
-	if pin.low.Y-above < below-pin.high.Y {
-		y = above - height/2
+	upper, lower := Point{X: x, Y: above - height/2}, Point{X: x, Y: below + height/2}
+	preference := 0
+	if c := w.canvas; c != nil && c.HasSize {
+		canvas := nodeBox{high: Point{X: c.Width, Y: c.Height}}
+		preference = cmp.Compare(labelBox(upper, width, height).overlap(canvas), labelBox(lower, width, height).overlap(canvas))
 	}
-	at := Point{X: x, Y: y}
+	at := lower
+	if preference > 0 || preference == 0 && pin.low.Y-above < below-pin.high.Y {
+		at = upper
+	}
 	w.pinLabelBoxes = append(w.pinLabelBoxes, labelBox(at, width, height))
 	return at
 }
