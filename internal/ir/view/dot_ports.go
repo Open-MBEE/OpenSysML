@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -192,16 +193,76 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 		} else {
 			attrs = append(attrs, `label=""`)
 		}
-		attrs = append(attrs, "xlabel="+dotQuote(w.ports.pinLabel(port)), "fontsize="+strconv.Itoa(dotPinPts),
+		text := w.ports.pinLabel(port)
+		attrs = append(attrs, "xlabel="+dotQuote(text), "fontsize="+strconv.Itoa(dotPinPts),
 			"width="+dotInches(dotPinSize), "height="+dotInches(dotPinSize), "fixedsize=true")
 		if w.skin.cameo {
 			attrs = append(attrs, "fillcolor="+dotQuote(cameoNoteFill), dotColorAttr(cameoActionLine))
 		}
 		if box, ok := w.pins[port.ID]; ok {
 			attrs = append(attrs, w.dotPin(box.centre()))
+			if text != "" && w.lines == LinesOrtho && w.routed > 0 &&
+				(w.direction == DirectionLeftRight || w.direction == DirectionRightLeft) {
+				if side := w.pinNodeSide(node, port); !side.across() {
+					at := w.placeSidePinLabel(box, side, text)
+					attrs = append(attrs, "xlp="+dotQuote(w.dotPoint(at)))
+				}
+			}
 		}
 		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(port.ID), strings.Join(attrs, ", "))
 	}
+}
+
+// placeSidePinLabel keeps a horizontal label outward of the pin's owner and
+// moves it above or below any filled boxes in that lane.
+func (w *dotWriter) placeSidePinLabel(pin nodeBox, side boundarySide, text string) Point {
+	width, height := dotTextExtent(strings.Split(text, "\n"), dotPinPts)
+	width, height = width+2*labelGap, height+2*labelGap
+	x := pin.low.X + width/2
+	if side == leftSide {
+		x = pin.high.X - width/2
+	}
+	var obstacles []nodeBox
+	add := func(box nodeBox) {
+		if box.low.X < x+width/2 && box.high.X > x-width/2 {
+			obstacles = append(obstacles, box)
+		}
+	}
+	for id, box := range w.boxes {
+		if !w.clusters[id] {
+			add(box)
+		}
+	}
+	for _, box := range w.pins {
+		add(box)
+	}
+	for _, box := range w.noteBoxes {
+		add(box)
+	}
+	for _, box := range w.pinLabelBoxes {
+		add(box)
+	}
+	slices.SortFunc(obstacles, func(a, b nodeBox) int { return cmp.Compare(a.low.Y, b.low.Y) })
+	below := pin.high.Y
+	for _, box := range obstacles {
+		if below < box.high.Y && below+height > box.low.Y {
+			below = box.high.Y
+		}
+	}
+	slices.SortFunc(obstacles, func(a, b nodeBox) int { return cmp.Compare(b.high.Y, a.high.Y) })
+	above := pin.low.Y
+	for _, box := range obstacles {
+		if above > box.low.Y && above-height < box.high.Y {
+			above = box.low.Y
+		}
+	}
+	y := below + height/2
+	if pin.low.Y-above < below-pin.high.Y {
+		y = above - height/2
+	}
+	at := Point{X: x, Y: y}
+	w.pinLabelBoxes = append(w.pinLabelBoxes, labelBox(at, width, height))
+	return at
 }
 
 // pinNodeSide is the side of its node a pin node sits on: the one its box is

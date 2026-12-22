@@ -1260,7 +1260,7 @@ func checkDOTAttributes(t *testing.T, tokens []dotToken, i int, dot string, clip
 		if name == "lhead" || name == "ltail" {
 			*clipped = append(*clipped, value.text)
 		}
-		if name == "pos" || name == "bb" || name == "lp" || name == "head_lp" || name == "tail_lp" {
+		if name == "pos" || name == "bb" || name == "lp" || name == "head_lp" || name == "tail_lp" || name == "xlp" {
 			checkDOTGeometry(t, name, value.text, dot)
 		}
 		if name == "width" || name == "height" || name == "inputscale" || name == "dpi" || name == "penwidth" || name == "fontsize" {

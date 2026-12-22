@@ -788,6 +788,7 @@ type dotWriter struct {
 	b               strings.Builder
 	kind            Kind
 	direction       Direction
+	pinLabelBoxes   []nodeBox
 	tree            bool                    // containment as edges, not clusters
 	nesting         map[[2]string]bool      // the tree's children whose membership is an edge of its own
 	nodes           nodeTree                // every node by ID with its parent, for the memberships a cluster draws
@@ -2936,6 +2937,9 @@ func (w *dotWriter) labelCover(label nodeBox) (area, lines float64) {
 		}
 	}
 	for _, box := range w.noteBoxes {
+		cover += label.overlap(box)
+	}
+	for _, box := range w.pinLabelBoxes {
 		cover += label.overlap(box)
 	}
 	if w.canvas != nil && w.canvas.Width > 0 && w.canvas.Height > 0 {
