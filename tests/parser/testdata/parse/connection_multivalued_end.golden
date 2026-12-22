@@ -45,8 +45,7 @@
           (SuccessionEdge source="@entry" target="start")
           (SubstateMember name="start")
           (SubstateMember name="sent")
-          (Membership visibility="default"
-            (TransitionMember source="start" target="sent" name="go"
-              (SendStatement via=true
-                (InvocationExpr type="Ping")
-                (FeatureReference name="command")))))))))
+          (TransitionMember source="start" target="sent" name="go"
+            (SendStatement via=true
+              (InvocationExpr type="Ping")
+              (FeatureReference name="command"))))))))
