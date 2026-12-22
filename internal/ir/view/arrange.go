@@ -117,16 +117,31 @@ func (a *arranger) layout(r *Rendering) {
 // settlePositioned settles the nodes the layered layout placed where it put
 // them and returns the rest, for the grid.
 func (a *arranger) settlePositioned(parent *Node, nodes []*Node, offset Point) []*Node {
+	type placement struct {
+		node *Node
+		at   drawioBox
+	}
 	var left []*Node
+	var deferred []placement
+	hasStatedLanes := parent != nil && slices.ContainsFunc(parent.Children, a.statedOrthoLane)
+	settle := func(node *Node, at, clear drawioBox) {
+		a.settleWithLayeredOffset(node, clear, Point{X: offset.X + clear.X - at.X, Y: offset.Y + clear.Y - at.Y})
+		a.extend(a.boxes[node.ID])
+	}
 	for _, node := range nodes {
 		if at, ok := a.positions[node.ID]; ok {
 			at.X, at.Y = at.X+offset.X, at.Y+offset.Y
-			clear := a.clearOfStatedLanes(parent, node, at)
-			a.settleWithLayeredOffset(node, clear, Point{X: offset.X + clear.X - at.X, Y: offset.Y + clear.Y - at.Y})
-			a.extend(a.boxes[node.ID])
+			if hasStatedLanes && a.overlapsStatedLane(parent, node, at) {
+				deferred = append(deferred, placement{node, at})
+				continue
+			}
+			settle(node, at, at)
 		} else {
 			left = append(left, node)
 		}
+	}
+	for _, move := range deferred {
+		settle(move.node, move.at, a.clearOf(parent, move.node, move.at))
 	}
 	return left
 }
@@ -235,18 +250,12 @@ func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 	}
 }
 
-func (a *arranger) clearOfStatedLanes(parent, node *Node, at drawioBox) drawioBox {
-	if parent == nil || !slices.ContainsFunc(parent.Children, a.statedOrthoLane) {
-		return at
-	}
+func (a *arranger) overlapsStatedLane(parent, node *Node, at drawioBox) bool {
 	size := a.fitted(node)
 	at.Width, at.Height = size.Width, size.Height
-	for _, sibling := range parent.Children {
-		if a.statedOrthoLane(sibling) && a.boxes[sibling.ID].overlaps(at) {
-			return a.clearOf(parent, node, at)
-		}
-	}
-	return at
+	return slices.ContainsFunc(parent.Children, func(sibling *Node) bool {
+		return a.statedOrthoLane(sibling) && a.boxes[sibling.ID].overlaps(at)
+	})
 }
 
 // encloseLaneMembers grows a flow around the children at their settled positions.

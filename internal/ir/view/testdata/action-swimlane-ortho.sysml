@@ -148,3 +148,20 @@ package SizedLaneReview {
         metadata Layout about line::robot { x = 320; y = 120; width = 300; height = 240; }
     }
 }
+
+package LaneClearance {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+    action run {
+        action fetch;
+        action work;
+        action ship;
+        first fetch then work;
+        first work then ship;
+    }
+    part bench { perform run.work; }
+    view clearanceView : ActionFlowView {
+        expose run;
+        metadata Layout about bench { x = 20; y = 30; width = 140; height = 250; }
+    }
+}

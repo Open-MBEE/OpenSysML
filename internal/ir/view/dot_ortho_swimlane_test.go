@@ -161,6 +161,26 @@ func TestModernDOTOrthoKeepsLaneClearOfTerminal(t *testing.T) {
 	}
 }
 
+func TestModernDOTOrthoClearsLaneAndLayeredSiblings(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-ortho.sysml", "LaneClearance::clearanceView")
+	lane := laneOf(t, drawing, "work")
+	fetch := findNode(t, drawing.Roots, "fetch")
+	ship := findNode(t, drawing.Roots, "ship")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			graph := renderOrthoSwimlanesIn(t, dot, drawing, style, DirectionTopBottom)
+			laneBox := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+			first := renderedOrthoLaneBox(t, graph[fetch.ID])
+			last := renderedOrthoLaneBox(t, graph[ship.ID])
+			if first.overlap(last) > 0 || first.overlap(laneBox) > 0 || last.overlap(laneBox) > 0 {
+				t.Errorf("fetch %+v, ship %+v and bench %+v must not overlap", first, last, laneBox)
+			}
+		})
+	}
+}
+
 func renderedOrthoLaneBox(t *testing.T, obj orthoSwimlaneObject) nodeBox {
 	t.Helper()
 	if obj.BB != "" {
