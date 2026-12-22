@@ -99,6 +99,9 @@ func (r *Resolver) BindingFeaturingTypes(scope *symbols.Scope, qualifier *symbol
 	}
 	for s := scope; s != nil; s = s.Parent() {
 		owner := s.Owner()
+		if owner != nil && owner.Kind.IsDefinition() {
+			break
+		}
 		if owner == nil || !owner.IsFeature() {
 			continue
 		}

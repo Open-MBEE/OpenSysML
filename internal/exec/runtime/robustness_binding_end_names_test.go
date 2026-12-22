@@ -35,6 +35,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("featured_write_follows_a_renamed_redefinition", testBindingEndRenamedFeaturedWrite)
 	t.Run("qualified_write_reaches_a_runtime_only_slot", testBindingEndRuntimeSlot)
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
+	t.Run("nested_definition_does_not_use_enclosing_featuring", testBindingEndNestedDefinition)
 	t.Run("subsetting_keeps_explicit_featuring_types", testBindingEndSubsetFeaturing)
 	t.Run("subsetting_keeps_standalone_and_inherited_featuring", testBindingEndStandaloneFeaturing)
 	t.Run("a_featuring_object_need_not_also_be_its_host", testBindingEndFeaturedPerformer)
@@ -395,6 +396,46 @@ func testBindingEndInheritedFeaturing(t *testing.T) {
 				t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
 			}
 		})
+	}
+}
+
+func testBindingEndNestedDefinition(t *testing.T) {
+	const src = `
+	package Demo {
+		private import ScalarValues::*;
+		part def Base { attribute level : Integer default 7; }
+		part def Tank :> Base;
+		part probe featured by Tank {
+			part def Inner :> Base {
+				action run {
+					first start;
+					then action fill {
+						inout result : Integer = Base::level;
+						out seen : Integer;
+						assign seen := result;
+						assign result := 5;
+					}
+					then done;
+				}
+			}
+		}
+		part target : probe::Inner;
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	target, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::target"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := oneSymbol(t, idx, "Demo::probe::Inner::run")
+	results, err := ctx.ExecuteActionPerformedBy(action, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := FormatValue(results["fill.seen"]); got != "[7]" {
+		t.Errorf("fill.seen = %s, want [7]", got)
+	}
+	if got := readInt(t, ctx, target, "level"); got != 5 {
+		t.Errorf("target.level = %d, want 5", got)
 	}
 }
 
