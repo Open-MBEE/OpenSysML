@@ -1,3 +1,20 @@
 [workspace]
 members = ["opensysml", "conformance"]
 resolver = "2"
+
+# Optimize the optional WebAssembly interpreter in debug builds so `cargo test --features wasm`
+# executes the full wasip1 sysml-wasm module in seconds instead of minutes.
+[profile.dev.package.wasmi]
+opt-level = 3
+
+[profile.dev.package.wasmi_core]
+opt-level = 3
+
+[profile.dev.package.wasmi_ir]
+opt-level = 3
+
+[profile.dev.package.wasmi_collections]
+opt-level = 3
+
+[profile.dev.package.wasmparser]
+opt-level = 3

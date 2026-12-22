@@ -19,6 +19,7 @@
     <ProjectReference Include="../../src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
     <!-- The standalone metamodel reader is tested over what the service exports. -->
     <ProjectReference Include="../../src/OpenMBEE.OpenSysML.Metamodel/OpenMBEE.OpenSysML.Metamodel.csproj" />
+    <ProjectReference Include="../../src/OpenMBEE.OpenSysML.Wasm/OpenMBEE.OpenSysML.Wasm.csproj" />
     <!-- The conformance runner's adapters and renderings are tested here, over the fake service. -->
     <ProjectReference Include="../../src/OpenMBEE.OpenSysML.Conformance/OpenMBEE.OpenSysML.Conformance.csproj" />
     <!-- Built first, but not copied here: FakeChild runs it from its own output, as a separate process. -->

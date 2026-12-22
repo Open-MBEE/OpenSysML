@@ -29,6 +29,7 @@
 [OSML0001]OpenMBEE.OpenSysML.Model.QueryOslcAsViewAsync(string! oslcQuery, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.QueryResult!>!
 [OSML0001]OpenMBEE.OpenSysML.Model.RunDocumentQueryAsViewAsync(string! queryId, System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.DocumentBinding!>? bindings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.DocumentQueryResult!>!
 [OSML0001]OpenMBEE.OpenSysML.Model.RunInlineDocumentQueryAsViewAsync(string! expression, System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.DocumentBinding!>? bindings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.DocumentQueryResult!>!
+[OSML0001]OpenMBEE.OpenSysML.Protocol.Wasm = 2 -> OpenMBEE.OpenSysML.Protocol
 [OSML0001]OpenMBEE.OpenSysML.QueryException.ResultView.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.QueryException.ResultView.init -> void
 [OSML0001]OpenMBEE.OpenSysML.QueryResult.ResultView.get -> string!

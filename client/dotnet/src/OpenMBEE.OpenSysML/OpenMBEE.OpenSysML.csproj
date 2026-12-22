@@ -40,6 +40,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OpenMBEE.OpenSysML.Tests" />
+    <!-- The in-process engine is a transport of its own, packaged apart so only its users carry Wasmtime. -->
+    <InternalsVisibleTo Include="OpenMBEE.OpenSysML.Wasm" />
     <!-- The generator's tests build the symbols its planner reads, which only the service answers with. -->
     <InternalsVisibleTo Include="OpenMBEE.OpenSysML.Generate.Tests" />
     <!-- The lifecycle probes read the registry's process ids, and the orphan probe's leak control the child's input. -->

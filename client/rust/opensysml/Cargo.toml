@@ -17,14 +17,21 @@ include = [
     "release-digests.json",
 ]
 
+[features]
+default = []
+wasm = ["dep:prost-reflect", "dep:wasmi", "dep:wasmi_wasi"]
+
 [dependencies]
 prost = "=0.14.6"
 prost-derive = "=0.14.6"
+prost-reflect = { version = "0.16", features = ["serde"], optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "=0.10.9"
 thiserror = "2.0.21"
 ureq = { version = "=3.6.0", default-features = false, features = ["rustls"] }
+wasmi = { version = "=0.46.0", default-features = false, features = ["std"], optional = true }
+wasmi_wasi = { version = "=0.46.0", optional = true }
 
 # The shared cache lock: fcntl(F_SETLKW) where Python and Java take that lock,
 # and LockFileEx where they take that one.
