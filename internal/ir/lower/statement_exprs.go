@@ -67,23 +67,28 @@ func withBindingExprs(binding PinBinding, exprs, ends *ExprTable) PinBinding {
 		chain.BaseID = exprs.Intern(chain.base, binding.Scope)
 		binding.OtherChain = &chain
 	} else if binding.FromValue {
-		binding.OtherFeature, binding.OtherOwner, binding.OtherFeatureSym = valueBindingTarget(binding, exprs)
+		binding.OtherFeature, binding.OtherOwner, binding.OtherFeatureSym, binding.OtherOwnerConstraints = valueBindingTarget(binding, exprs)
 	}
 	return binding
 }
 
-func valueBindingTarget(binding PinBinding, exprs *ExprTable) (string, *symbols.Symbol, *symbols.Symbol) {
+func valueBindingTarget(binding PinBinding, exprs *ExprTable) (string, *symbols.Symbol, *symbols.Symbol, []*symbols.Symbol) {
 	if exprs.resolver == nil {
 		name, owner, feature, _ := qualifiedEndFeature(binding.other, binding.Scope)
-		return name, owner, feature
+		return name, owner, feature, nil
 	}
 	expr := exprs.At(binding.OtherID)
 	if expr == nil || expr.Kind != program.ExprRef || len(expr.Path) < 2 || expr.Ref.Sym == nil {
-		return "", nil, nil
+		return "", nil, nil, nil
 	}
 	owner := expr.Path[len(expr.Path)-2].Sym
 	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
-		return "", nil, nil
+		return "", nil, nil, nil
 	}
-	return expr.Path[len(expr.Path)-1].Name, owner, expr.Ref.Sym
+	if expr.Ref.Sym.IsFeature() {
+		if holders := exprs.resolver.BindingFeaturingTypes(binding.Scope, owner); len(holders) > 0 {
+			return expr.Ref.Sym.Name, holders[0], expr.Ref.Sym, holders[1:]
+		}
+	}
+	return expr.Path[len(expr.Path)-1].Name, owner, expr.Ref.Sym, nil
 }

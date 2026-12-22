@@ -623,14 +623,16 @@ func (ec *EvalContext) frameFeatureValue(qualifier, sym *symbols.Symbol) (Value,
 // A frame carrying its run's write path lands the write there — checked, mirrored
 // into the run's occurrence, and streamed as the run's own statements write it — so
 // `this.x` and `Run::x` keep landing on the same storage.
-func (ec *EvalContext) writeFrameFeature(qualifier, sym *symbols.Symbol, value Value) (bool, error) {
+func (ec *EvalContext) writeFrameFeature(qualifier, sym *symbols.Symbol, value Value, constraints ...*symbols.Symbol) (bool, error) {
 	for i := len(ec.frames) - 1; i >= 0; i-- {
 		f := ec.frames[i]
 		if f.lexical {
 			continue
 		}
 		if f.owner != nil {
-			if !f.owner.qualifiedBy(ec.ctx, qualifier) {
+			if !f.owner.qualifiedBy(ec.ctx, qualifier) || slices.ContainsFunc(constraints, func(typ *symbols.Symbol) bool {
+				return !f.owner.qualifiedBy(ec.ctx, typ)
+			}) {
 				continue
 			}
 			name, ok := f.owner.memberName(ec.ctx, sym)
@@ -645,7 +647,9 @@ func (ec *EvalContext) writeFrameFeature(qualifier, sym *symbols.Symbol, value V
 		}
 		// A frame of an action or state performance qualifies by the behavior it
 		// runs, as it does for reads.
-		if !f.runs(ec.ctx, qualifier) {
+		if !f.runs(ec.ctx, qualifier) || slices.ContainsFunc(constraints, func(typ *symbols.Symbol) bool {
+			return !f.runs(ec.ctx, typ)
+		}) {
 			continue
 		}
 		if f.write != nil {
@@ -661,7 +665,7 @@ func (ec *EvalContext) writeFrameFeature(qualifier, sym *symbols.Symbol, value V
 				return true, err
 			}
 		}
-		if oc != nil && ec.ctx.isOrSpecializes(oc.Type, qualifier) {
+		if oc != nil && ec.ctx.satisfiesQualifiedWrite(oc, qualifier, constraints) {
 			if err := oc.BindFeatureValue(ec.ctx, sym.Name, value); err != nil {
 				return true, err
 			}
@@ -1971,6 +1975,7 @@ func booleanOrderingGap(op program.Operator) string {
 // constComparison orders two scalar constants, the core the evaluator and the
 // compiled calc tier share.
 func constComparison(op program.Operator, left, right semantics.Value) (bool, error) {
+	left, right = left.ComparisonValue(), right.ComparisonValue()
 	// A Boolean is a ScalarValue no library orders, so it is refused rather
 	// than read as a number.
 	if left.Kind == semantics.ValBool || right.Kind == semantics.ValBool {
@@ -2008,7 +2013,6 @@ func constComparison(op program.Operator, left, right semantics.Value) (bool, er
 		res, _ := semantics.OrderSatisfies(lower.OperatorKindOf(op), semantics.CompareRat(left, right))
 		return res, nil
 	}
-	// A Rational meets a Real at Real precision, an Integer exactly.
 	if left.IsExact() && right.Kind == semantics.ValReal && !math.IsNaN(right.Real) {
 		res, _ := semantics.OrderSatisfies(lower.OperatorKindOf(op), semantics.CompareReal(left, right.Real))
 		return res, nil

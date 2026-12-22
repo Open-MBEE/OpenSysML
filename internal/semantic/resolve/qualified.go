@@ -273,7 +273,8 @@ func (r *Resolver) passedOnMembersNamed(cur *symbols.Symbol, name string, hide *
 			return hide.without([]*symbols.Symbol{parameter}), true
 		}
 	}
-	if sym, ok := r.soleReadMember(cur, name); ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
+	read, ok := r.soleReadMember(cur, name)
+	if sym := read.feature; ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
 		r.namedThroughNamespace(sym) && sym.OwnerScope != nil && slices.Contains(r.GeneralsClosure(cur), sym.OwnerScope.Owner()) {
 		return []*symbols.Symbol{sym}, true
 	}

@@ -332,6 +332,7 @@ func canonicalClass(v Value) int {
 // compareNumbers orders the numeric constants as the comparison operators do,
 // infinity above every finite number.
 func compareNumbers(a, b semantics.Value) int {
+	a, b = a.ComparisonValue(), b.ComparisonValue()
 	switch {
 	case a.IsExact() && b.IsExact():
 		return semantics.CompareRat(a, b)

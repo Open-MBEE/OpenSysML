@@ -1,0 +1,1 @@
+- **API JSON interchange allocates less when writing models.** Types reuse inherited membership projections, and a write resolves each referenced library element or membership ID once.

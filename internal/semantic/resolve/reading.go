@@ -1,6 +1,8 @@
 package resolve
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -84,6 +86,38 @@ func (r *Resolver) ReadQualified(scope *symbols.Scope, qn *ast.QualifiedName) Re
 		r.readings[key] = rd
 	}
 	return rd
+}
+
+// BindingFeaturingTypes returns the performer constraints for a resolved qualified binding.
+func (r *Resolver) BindingFeaturingTypes(scope *symbols.Scope, qualifier *symbols.Symbol) []*symbols.Symbol {
+	model, ok := r.model.(interface {
+		featuringProvider
+		MemberSources(*symbols.Symbol) []*symbols.Symbol
+	})
+	if !ok || !qualifier.IsFeature() && !qualifier.Kind.IsDefinition() {
+		return nil
+	}
+	for s := scope; s != nil; s = s.Parent() {
+		owner := s.Owner()
+		if owner == nil || !owner.IsFeature() {
+			continue
+		}
+		var types []*symbols.Symbol
+		for _, feature := range append([]*symbols.Symbol{owner}, model.MemberSources(owner)...) {
+			for _, typ := range model.FeaturingTypes(feature) {
+				if !slices.Contains(types, typ) {
+					types = append(types, typ)
+				}
+			}
+		}
+		if slices.ContainsFunc(types, func(typ *symbols.Symbol) bool { return model.Conforms(typ, qualifier) }) {
+			if !slices.Contains(types, qualifier) {
+				types = append(types, qualifier)
+			}
+			return r.narrowestFeaturingTypes(types)
+		}
+	}
+	return nil
 }
 
 // ProbeReading is ProbeReference with what each segment of ref.QN reached, a

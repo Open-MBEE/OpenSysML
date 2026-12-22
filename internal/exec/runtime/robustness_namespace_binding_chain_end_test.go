@@ -262,8 +262,8 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		})
 	}
-	// A Real member holding the class's value rounded differs from the Integer another states:
-	// an Integer chain end bound to the Real takes neither, in whichever order.
+	// The Real inherits the exact class value even when binary64 rounds it.
+	// A separately computed Real at the adjacent integer still conflicts.
 	for name, binds := range map[string]string{
 		"chain_last":  "bind r = q; bind q = i; bind holder.x = r;",
 		"chain_first": "bind holder.x = r; bind r = q; bind q = i;",
@@ -279,6 +279,15 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 				` + binds + `
 			}`
 			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			scope := oneSymbol(t, idx, "test").Scope
+			for _, expr := range []string{"holder.x == 9007199254740993", "holder.x hastype Integer", "r == q", "r == i", "r != 9007199254740992"} {
+				if val, err := evalIn(t, ctx, scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
+					t.Errorf("%s = %v, %v, want true", expr, val, err)
+				}
+			}
+
+			src = strings.Replace(src, "r : Real;", "r : Real = (1.0 ** 0.5) * 9007199254740992;", 1)
+			idx, _, ctx = buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
 			if _, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, "holder.x"); !errors.Is(err, errBindingConflict) {
 				t.Errorf("holder.x: %v, want errBindingConflict", err)
 			}

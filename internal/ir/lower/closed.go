@@ -351,6 +351,7 @@ func (c *closer) features(in closedBody, features []Feature) []bir.Feature {
 			IsResult:  f.IsResult,
 			Value:     c.expr(in, f.ValueID, f.value, f.Scope),
 			Binding:   f.Binding,
+			Element:   c.element(f.Symbol),
 			Scope:     c.scope(f.Scope),
 			Shadowed:  f.Shadowed,
 		})
@@ -697,6 +698,9 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 		}
 		if b.Decl != nil {
 			rec.Name, _ = ast.EffectiveName(b.Decl)
+		}
+		for _, owner := range b.OtherOwnerConstraints {
+			rec.OtherOwnerConstraints = append(rec.OtherOwnerConstraints, c.element(owner))
 		}
 		out = append(out, rec)
 	}

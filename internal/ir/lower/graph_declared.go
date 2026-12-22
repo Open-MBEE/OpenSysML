@@ -373,7 +373,7 @@ func (a Attribute) WithValue(value ast.Node, scope *symbols.Scope, binding bool)
 func (a Attribute) FeatureIn(scope *symbols.Scope) Feature {
 	return Feature{
 		Name: a.Name, Direction: a.Direction, IsResult: a.IsResult, Binding: a.Binding,
-		value: a.value, ValueID: a.ValueID, Node: a.Node, Scope: scope,
+		value: a.value, ValueID: a.ValueID, Node: a.Node, Scope: scope, Symbol: scope.MemberDeclaring(a.Node),
 	}
 }
 
