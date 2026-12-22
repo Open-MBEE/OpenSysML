@@ -63,12 +63,16 @@ func complexResult(z complex128) (Value, error) {
 // complexEqual compares two values as complex numbers: a Complex equals the Real
 // on the real axis it is, and neither equals a value that is no number.
 func complexEqual(a, b Value) bool {
-	x, ok := complexOf(a)
-	if !ok {
-		return false
+	if a.Kind == ValComplex && b.Kind == ValComplex {
+		return a.Complex() == b.Complex()
 	}
-	y, ok := complexOf(b)
-	return ok && x == y
+	if r, ok := a.realPart(); ok {
+		return valueEqual(realConst(r), b)
+	}
+	if r, ok := b.realPart(); ok {
+		return valueEqual(a, realConst(r))
+	}
+	return false
 }
 
 // complexOperands reads a binary operator's operands as complex numbers when one

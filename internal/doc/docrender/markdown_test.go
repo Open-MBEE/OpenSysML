@@ -457,6 +457,9 @@ func TestMarkdownEscaping(t *testing.T) {
 		{`back\slash`, `back\\slash`},
 		{"[link]", `\[link\]`},
 		{"$5 and $x$", `\$5 and \$x\$`},
+		{"~~~", `\~\~\~`},
+		{"~~~lang", `\~\~\~lang`},
+		{"~~strike~~", `\~\~strike\~\~`},
 	}
 	for _, c := range cases {
 		if got := inline(c.in); got != c.want {

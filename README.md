@@ -341,7 +341,7 @@ The project is under active development, with the core infrastructure operationa
 | Rust client library | ✅ Blocking Connect client with no async runtime by default; `InstancePaths` and `GetInstance` require `Connection::call` ([client/rust/README.md](client/rust/README.md)) |
 | Java client library | ✅ Typed immutable results over Connect via the JDK HTTP client; `sigstore-java` brings in gRPC libraries and shaded Netty at runtime; no public API for `GetInstance` ([client/java/README.md](client/java/README.md)) |
 | Node/TypeScript client library | ✅ Connect in Node and the browser, with protobuf bodies and no native addon; `GetInstance` requires `connection.rpc`, and the separate WebAssembly adapter supports a subset ([client/node/README.md](client/node/README.md)) |
-| .NET client library | ✅ Typed asynchronous methods over gRPC (protobuf) or Connect (protobuf or JSON); `GetInstance` requires `Connection.CallAsync`. Install on .NET 10 from NuGet or use a checkout `ProjectReference` ([client/dotnet/README.md](client/dotnet/README.md)) |
+| .NET client library | ✅ Typed asynchronous methods over gRPC (protobuf) or Connect (protobuf or JSON), wrapping every service RPC. Install on .NET 10 from NuGet or use a checkout `ProjectReference` ([client/dotnet/README.md](client/dotnet/README.md)) |
 | Julia client package | ✅ Thin Connect-JSON client over HTTP.jl + JSON.jl, without generated protobuf stubs: parse, diagnostics, symbols, evaluation, instantiation, action and state execution, OSLC query, and `call` reaching every RPC; the conformance runner drives every scenario ([client/julia/OpenSysML/README.md](client/julia/OpenSysML/README.md)) |
 | MATLAB/Octave client package | ✅ Thin Connect-JSON client for MATLAB R2019b+ and GNU Octave 7+ — `matlab.net.http` under MATLAB, a `curl` subprocess under Octave. Without Java, connect to an existing service instead of spawning a private child ([client/matlab/README.md](client/matlab/README.md)) |
 
@@ -604,7 +604,7 @@ how to choose; [guide chapter 9](docs/guide/09-clients.md) works through each on
 | Julia, `OpenSysML` | Connect-JSON, over `HTTP.jl` | not in General; develop from a checkout | [Julia API](docs/reference/julia-api.md) |
 | MATLAB/Octave, `+opensysml` | Connect-JSON, over `matlab.net.http` or, under GNU Octave, a `curl` subprocess | source files; add to the MATLAB path | [MATLAB API](docs/reference/matlab-api.md) |
 
-Go and Python wrap every service RPC. Rust, Node/TypeScript, .NET, Julia and MATLAB/Octave
+Go, Python and .NET wrap every service RPC. Rust, Node/TypeScript, Julia and MATLAB/Octave
 use raw calls for RPCs without wrappers. Java has neither a public wrapper for `GetInstance`
 nor a public raw call. The separate Node WebAssembly adapter serves a subset without a service.
 See [RPC coverage by client](docs/reference/client-parity.md#rpc-coverage) for the exact gaps

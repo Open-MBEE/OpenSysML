@@ -634,6 +634,35 @@ func TestTranslateRefusesBeforeAnyElementIsRead(t *testing.T) {
 	}
 }
 
+func TestTranslateValidatesNumericEqualityOperands(t *testing.T) {
+	for _, tc := range []struct {
+		operator Operator
+		where    string
+		values   []string
+		hexWhere string
+	}{
+		{Equal, `sysx:multiplicityUpper="many"`, []string{"many"}, `sysx:multiplicityUpper="0x1p+1"`},
+		{NotEqual, `sysx:multiplicityUpper!="many"`, []string{"many"}, `sysx:multiplicityUpper!="0x1p+1"`},
+		{In, `sysx:multiplicityUpper in [1, "many"]`, []string{"1", "many"}, `sysx:multiplicityUpper in [1, "0x1p+1"]`},
+	} {
+		t.Run(string(tc.operator), func(t *testing.T) {
+			parsed := mustParse(t, tc.where)
+			structured := Query{Where: Comparison{Property: "multiplicityUpper", Operator: tc.operator, Values: tc.values}}
+			for _, q := range []Query{parsed, structured} {
+				_, err := Translate(q, Context{}, "Test")
+				kindOf(t, err, ErrUnparsableValue)
+			}
+			valid := Query{Where: Comparison{Property: "multiplicityUpper", Operator: tc.operator, Values: []string{"*"}}}
+			if _, err := Translate(valid, Context{}, "Test"); err != nil {
+				t.Errorf("unbounded upper multiplicity was rejected: %v", err)
+			}
+			if _, err := Translate(mustParse(t, tc.hexWhere), Context{}, "Test"); err != nil {
+				t.Errorf("hexadecimal float was rejected: %v", err)
+			}
+		})
+	}
+}
+
 // operations lists the plan's operations outermost first, following each
 // operation's source (or exclude, then source) down to the root.
 func operations(expression queryplan.Expression) []string {

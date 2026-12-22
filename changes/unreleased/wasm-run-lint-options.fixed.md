@@ -1,0 +1,2 @@
+- **WebAssembly runs and diagnostics honor request options.** In-process clients can set the seed, draw policy, and clock step for action and state runs and enable or disable individual lints in diagnostics, as they can with the gRPC service.
+- **WebAssembly state views identify parallel states.** In-process clients receive the same parallel-state flag on rendered nodes as gRPC clients.

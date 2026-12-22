@@ -244,6 +244,7 @@ func FaultOf(err error) Fault {
 	var planErr *queryplan.Error
 	var execErr *queryexec.Error
 	var docPlanErr *docplan.Error
+	var docIRErr *docir.Error
 	switch {
 	case errors.As(err, &notDocument), errors.As(err, &unknownForm):
 		return FaultArgument
@@ -282,8 +283,17 @@ func FaultOf(err error) Fault {
 		default:
 			return FaultModel
 		}
+	case errors.As(err, &docIRErr):
+		switch docIRErr.Kind {
+		case docir.ErrorViewRendering, docir.ErrorUnknownGroup, docir.ErrorUnknownRunColumn,
+			docir.ErrorInvalidRunStyle, docir.ErrorInvalidRunTarget, docir.ErrorBlankMath,
+			docir.ErrorUnknownDefinitionColumn, docir.ErrorMissingImageLocation,
+			docir.ErrorValueEvaluation, docir.ErrorEmptyValue:
+			return FaultModel
+		default:
+			return FaultInternal
+		}
 	default:
-		// A docir.Error not wrapping a query's failure is the evaluator's own.
 		return FaultInternal
 	}
 }

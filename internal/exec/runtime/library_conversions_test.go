@@ -69,7 +69,6 @@ func TestConversionFunctionValues(t *testing.T) {
 		{"RealFunctions::ToReal", []Value{NewStringValue(".5")}, constReal(0.5)},
 		{"RealFunctions::ToReal", []Value{NewStringValue("0e-400")}, constReal(0)},
 		{"RealFunctions::ToReal", []Value{NewStringValue("-0.000")}, constReal(0)},
-		{"RealFunctions::ToReal", []Value{NewStringValue("4.9e-324")}, constReal(math.SmallestNonzeroFloat64)},
 		{"RationalFunctions::ToRational", []Value{NewStringValue("0.25")}, constRat("0.25")},
 		{"RationalFunctions::ToRational", []Value{NewStringValue("1/3")}, constRat("1/3")},
 		{"RationalFunctions::ToRational", []Value{NewStringValue("1e-400")}, constRat("1e-400")},
@@ -198,6 +197,21 @@ func TestRationalTermsRoundTrip(t *testing.T) {
 	}
 }
 
+// The smallest rounded Real and the decimal it was read from have different
+// exact values. Preserve both the arithmetic representation and its source.
+func TestRealFromDecimalAtUnderflowBoundary(t *testing.T) {
+	v, err := applyLibrary(t, "RealFunctions::ToReal", NewStringValue("4.9e-324"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Kind != ValConst || v.Const.Kind != semantics.ValReal || v.Const.Real != math.SmallestNonzeroFloat64 {
+		t.Fatalf("4.9e-324 stored as %v, want the smallest positive binary64", v)
+	}
+	if !valueEqual(v, constRat("4.9e-324")) || valueEqual(v, constReal(math.SmallestNonzeroFloat64)) {
+		t.Fatal("4.9e-324 lost its decimal comparison value")
+	}
+}
+
 // ToString and ToReal round-trip: a Real reads back as the same Real.
 func TestRealToStringRoundTrips(t *testing.T) {
 	for _, x := range []float64{0, 1, -1.5, 0.1 + 0.2, 1e21, 1e-7, math.MaxFloat64, math.SmallestNonzeroFloat64, 123456789.125} {
@@ -283,5 +297,37 @@ func TestConversionFunctionErrors(t *testing.T) {
 				t.Fatalf("%s error %q does not name the function", tc.fn, err)
 			}
 		})
+	}
+}
+
+func TestRationalBoundRealConversions(t *testing.T) {
+	ctx, idx := libraryModelContext(t, `package test {
+		private import ScalarValues::*;
+		attribute x : Real = 0.99999999999999999;
+		attribute y : Real = 0.49999999999999999;
+		attribute z : Real = 1/3;
+		attribute computed : Real = 1.0/3.0;
+		attribute half : Real = 0.5;
+		attribute computedHalf : Real = 1.0/2.0;
+	}`)
+	pkg, ok := idx.DocumentRoot("<test>").LookupLocal("test")
+	if !ok {
+		t.Fatal("package test not found")
+	}
+	for _, expr := range []string{
+		"x < 1 and RationalFunctions::floor(x) == 0",
+		"RationalFunctions::floor(-x) == -1 and RationalFunctions::ToInteger(-x) == 0",
+		"RationalFunctions::ToInteger(x) == 0 and RationalFunctions::round(y) == 0",
+		"RationalFunctions::ToRational(RationalFunctions::ToString(x)) == x",
+		"RationalFunctions::ToString(z) == \"1/3\"",
+		"RealFunctions::floor(x) == 1 and RealFunctions::round(y) == 1",
+		"RationalFunctions::max(z, computed) == z and RationalFunctions::max(computed, z) == z",
+		"RationalFunctions::min(z, computed) == computed and RationalFunctions::min(computed, z) == computed",
+		"RationalFunctions::max(half, computedHalf) + 0.1 == 0.6 and RationalFunctions::max(computedHalf, half) + 0.1 == 0.6",
+		"RationalFunctions::min(half, computedHalf) + 0.1 == 0.6 and RationalFunctions::min(computedHalf, half) + 0.1 == 0.6",
+	} {
+		if v := mustEvalIn(t, ctx, pkg.Scope, expr); !v.isBool() || !v.Const.Bool {
+			t.Errorf("%s = %s, want true", expr, FormatValue(v))
+		}
 	}
 }

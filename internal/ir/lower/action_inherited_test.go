@@ -1424,6 +1424,9 @@ func TestToActionGraphInheritedActionNodeFeaturesKeepDeclarationScope(t *testing
 			if feature.Scope == nil || feature.Scope.Node() == nil {
 				t.Fatalf("inherited context pin scope = %v, want its declaration scope", feature.Scope)
 			}
+			if want := baseStep.Scope.MemberDeclaring(inheritedPin); want == nil || feature.Symbol != want {
+				t.Fatalf("inherited context pin symbol = %v, want %v", feature.Symbol, want)
+			}
 			break
 		}
 	}

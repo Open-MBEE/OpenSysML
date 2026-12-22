@@ -29,6 +29,9 @@ func TestNegative(t *testing.T) {
 		// The reference form of `include` subsets an existing use case, so it names
 		// one (SysML.xtext:2300 IncludeUseCaseUsage).
 		{"include_without_target", "package P { use case def U { include ; } }"},
+		// It ends like any usage, with `;` or a body.
+		{"include_without_terminator", "package P { use case def U; use case u { include U } }"},
+		{"include_second_name", "package P { use case def U; use case def W; use case u { include U W; } }"},
 		// A direction prefixes the feature it applies to (SysML.xtext:554
 		// FeatureDirection).
 		{"direction_without_feature_action", "package P { action def A { in ; } }"},

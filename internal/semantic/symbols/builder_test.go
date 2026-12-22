@@ -71,6 +71,27 @@ func TestBuildShortAndPrimaryNameKeys(t *testing.T) {
 	}
 }
 
+// A transition's identification may state a short name, which names it like
+// any declaration's (SysML.xtext TransitionUsage, UsageDeclaration).
+func TestBuildTransitionShortName(t *testing.T) {
+	root := build(t, `package P { state def S { state a; state b;
+		transition <t1> named first a then b;
+		transition <t2> first b then a;
+	} }`)
+	pkg, _ := root.LookupLocal("P")
+	s, _ := pkg.Scope.LookupLocal("S")
+	named, ok := s.Scope.LookupLocal("named")
+	if !ok {
+		t.Fatalf("S members = %v, want named", s.Scope.MemberNames())
+	}
+	if short, ok := s.Scope.LookupLocal("t1"); !ok || short != named {
+		t.Fatalf("t1 = %v, %v; want the transition named `named`", short, ok)
+	}
+	if _, ok := s.Scope.LookupLocal("t2"); !ok {
+		t.Fatalf("S members = %v, want t2", s.Scope.MemberNames())
+	}
+}
+
 func TestBuildVisibilityCarried(t *testing.T) {
 	root := build(t, "private package Secret;")
 	sym, ok := root.LookupLocal("Secret")
