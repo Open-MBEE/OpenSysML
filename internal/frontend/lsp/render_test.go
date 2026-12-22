@@ -5,14 +5,18 @@ package lsp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -22,6 +26,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/engine"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -859,6 +864,78 @@ func TestRenderDOTRequestUsesCallerContext(t *testing.T) {
 	})
 	if _, err := d.call(t.Context(), MethodRender, params); err != protocol.ErrRequestCancelled {
 		t.Fatalf("render handler returned %v, want request cancelled", err)
+	}
+}
+
+func TestCancelSplineDOTRenderStopsGraphviz(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the Graphviz stand-in uses a shell script")
+	}
+	source, err := os.ReadFile(filepath.Join("..", "..", "ir", "view", "testdata", "action-swimlanes.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, uri := renderServer(t, "lanes.sysml", string(source))
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "dot")
+	pidFile, finished := filepath.Join(dir, "pid"), filepath.Join(dir, "finished")
+	t.Setenv(layout.EnvVar, fake)
+	t.Setenv("TEST_DOT_PID", pidFile)
+	t.Setenv("TEST_DOT_FINISHED", finished)
+	if err := os.WriteFile(fake, []byte(`#!/bin/sh
+test "$1" = "-Tjson0" || exit 1
+printf '%s\n' "$$" > "$TEST_DOT_PID"
+sleep 4
+touch "$TEST_DOT_FINISHED"
+printf '{}'
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	params, err := json.Marshal(RenderParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri},
+		View:         "SwimLanes::performedView",
+		Form:         string(view.FormDot),
+		Lines:        string(view.LinesSplines),
+		Style:        string(view.StyleBlueprint),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := newOrderedSessionWith(t, func(jsonrpc2.Handler) jsonrpc2.Handler { return runHandler(s) })
+	o.send(1, MethodRender, string(params))
+	startup := time.NewTimer(10 * time.Second)
+	defer startup.Stop()
+	poll := time.NewTicker(10 * time.Millisecond)
+	defer poll.Stop()
+	var pid int
+	for pid == 0 {
+		select {
+		case <-startup.C:
+			t.Fatal("spline request did not start Graphviz")
+		case <-poll.C:
+			if data, err := os.ReadFile(pidFile); err == nil {
+				pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+			} else if !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+		}
+	}
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer process.Release()
+	o.send(0, protocol.MethodCancelRequest, `{"id":1}`)
+	reply := readMessage(t, o.r)
+	failure, _ := reply["error"].(map[string]any)
+	if code, _ := failure["code"].(float64); int64(code) != int64(protocol.ErrRequestCancelled.Code) {
+		t.Errorf("render replied %v, want request cancelled", reply)
+	}
+	if _, err := os.Stat(finished); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Graphviz was not interrupted before completion (completion marker stat: %v)", err)
+	}
+	if err := process.Signal(syscall.Signal(0)); !errors.Is(err, os.ErrProcessDone) {
+		t.Errorf("Graphviz process was not stopped when render replied (signal zero: %v)", err)
 	}
 }
 
