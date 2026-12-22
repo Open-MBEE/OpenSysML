@@ -2026,9 +2026,11 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 	if !anyExactRat {
 		return nil, false, nil
 	}
+	// A unary projection replaces existing leaves. Only splitting across
+	// operands can duplicate another argument at each leaf.
 	for i, a := range args {
 		if (hasCond(a.Value) || (floorOrRound && hasNumSplit(a.Value))) &&
-			condLeaves(a.Value) <= maxCondSplitLeaves {
+			(len(args) == 1 || condLeaves(a.Value) <= maxCondSplitLeaves) {
 			idx = i
 			break
 		}

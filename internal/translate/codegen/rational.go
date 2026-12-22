@@ -1196,7 +1196,7 @@ func (fc *funcCompiler) rationalNeg(x Expr) Expr {
 		}
 	}
 	// Negate the selected value while its exact literal is still visible.
-	if hasCond(x) && fc.exactness(x) == exactRational && condLeaves(x) <= maxCondSplitLeaves {
+	if hasCond(x) && fc.exactness(x) == exactRational {
 		return mapSplit(x, TypeReal, true, fc.rationalNeg)
 	}
 	if fc.exactness(x) == binary64 {

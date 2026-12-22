@@ -18,7 +18,8 @@ import (
 func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
-	exprs := []struct{ result, expr string }{
+	type budgetExpr struct{ result, expr string }
+	exprs := []budgetExpr{
 		// At x = 2 the product and the selected decimal compare equal in
 		// binary64. The minimum rounds to 0 and the maximum must round to 1.
 		{"Integer", "round(NumericalFunctions::max(x * 0.25, if x <= 0 ? 0.5 else 0.49999999999999999))"},
@@ -57,6 +58,17 @@ func TestCompiledExtremumBudget(t *testing.T) {
 		{"Integer", "floor(NumericalFunctions::max(x * 4.0, 0.3))"},
 		{"Integer", "floor(NumericalFunctions::min(x * 0.125, 0.1))"},
 	}
+	// Each of these source alternatives becomes two winner branches.
+	// Cross the expansion limit in both argument orders.
+	for _, leaves := range []int{8, 9, 16} {
+		bound := "0.49999999999999999"
+		for j := leaves - 1; j > 0; j-- {
+			bound = fmt.Sprintf("if x < %d ? %d.5 else %s", j, j-1, bound)
+		}
+		for _, operands := range []string{bound + ", x * 0.25", "x * 0.25, " + bound} {
+			exprs = append(exprs, budgetExpr{"Integer", "round(NumericalFunctions::min(" + operands + "))"})
+		}
+	}
 	for i, tc := range exprs {
 		fmt.Fprintf(&src, "calc def ExtBudget%d { in x : Integer; return : %s = %s; }\n", i, tc.result, tc.expr)
 	}
@@ -76,7 +88,7 @@ func TestCompiledExtremumBudget(t *testing.T) {
 				name := fmt.Sprintf("ExtBudget%d", i)
 				t.Run(name, func(t *testing.T) {
 					exe, _ := fixtureCalc(t, s, name, target)
-					for _, x := range []string{"-3", "0", "1", "2", "3", "7", "9007199254740989", "9007199254740991", "-9007199254740991", "2305843009213693952", "-2305843009213693952", new(big.Int).Lsh(big.NewInt(1), 256).String()} {
+					for _, x := range []string{"-3", "0", "1", "2", "3", "7", "8", "15", "9007199254740989", "9007199254740991", "-9007199254740991", "2305843009213693952", "-2305843009213693952", new(big.Int).Lsh(big.NewInt(1), 256).String()} {
 						for _, bits := range []int64{64, 67, 1024} {
 							if bits < 257 && len(x) > 21 {
 								continue
