@@ -86,6 +86,7 @@ internal static class DocumentWire
                 InstanceId = held.Value.InstanceId,
                 Path = held.Value.Path,
                 Element = held.Value.Element is { } element ? Element(element) : null,
+                Generation = held.Value.Generation,
             },
         },
         DocumentValue.TextValue text => new Wire.DocumentValue { StringValue = text.Text },
@@ -168,7 +169,7 @@ internal static class DocumentWire
             ?? throw ValueWire.MalformedAnswer(method, path, $"it is a {value.KindCase} value where the schema holds an element");
 
     private static DocumentObject ReadObject(Wire.DocumentObject value, string method, string path, int depth) =>
-        new(value.InstanceId, value.Path, Element(value.Element, method, path + ".element", depth));
+        new(value.InstanceId, value.Path, Element(value.Element, method, path + ".element", depth)) { Generation = value.Generation };
 
     private static DocumentVerdict ReadVerdict(Wire.DocumentVerdict value, string method, string path, int depth) =>
         new(

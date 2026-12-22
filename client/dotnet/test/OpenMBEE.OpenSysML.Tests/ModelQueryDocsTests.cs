@@ -313,7 +313,7 @@ public sealed class ModelQueryDocsTests
         Assert.Equal(
             CompleteExecutionWire.DocumentValues.Select((value, i) => Internal.Mapping.DocumentWire.Value(value, Model.RunDocumentQueryMethod, $"v{i}")),
             first.Cells[1]);
-        Assert.Equal(new DocumentObject(2, "Garage::car", new DocumentValue.ElementValue("Garage::car", "PartUsage")), Assert.IsType<DocumentValue.ObjectValue>(result.Rows[1].Element).Value);
+        Assert.Equal(new DocumentObject(2, "Garage::car", new DocumentValue.ElementValue("Garage::car", "PartUsage")) { Generation = 7 }, Assert.IsType<DocumentValue.ObjectValue>(result.Rows[1].Element).Value);
         Assert.Equal(2, result.Rows[1].Cells.Count);
         Assert.All(result.Rows[1].Cells, cell => Assert.Empty(cell));
         Assert.Equal("violated", Assert.IsType<DocumentValue.VerdictValue>(result.Rows[2].Element).Verdict.Verdict);

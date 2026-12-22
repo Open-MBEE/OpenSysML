@@ -53,3 +53,5 @@
 [OSML0001]OpenMBEE.OpenSysML.Instance.Generation.get -> long
 [OSML0001]OpenMBEE.OpenSysML.Instance.Generation.init -> void
 [OSML0001]OpenMBEE.OpenSysML.InstancePaths.Generation.get -> long
+[OSML0001]OpenMBEE.OpenSysML.DocumentObject.Generation.get -> long
+[OSML0001]OpenMBEE.OpenSysML.DocumentObject.Generation.init -> void

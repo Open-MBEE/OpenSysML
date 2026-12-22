@@ -241,6 +241,7 @@ internal static class CompleteWire
             ["engine"] = new Wire.FeatureValue { FeatureName = "engine", Value = new Wire.Value { InstanceId = 10 } },
         },
         ReachedBy = new Wire.InstanceReach { InstanceId = 8, FeatureName = "vehicles", FeatureSymbolId = "Demo::Fleet::vehicles", Index = 2, Path = "vehicles[2]" },
+        Generation = 7,
     };
 
     /// <summary>An element's properties with every fact set, a value of every arm among them.</summary>
@@ -283,6 +284,7 @@ internal static class CompleteWire
     /// <summary>The paths to an object, a root without a name and a step into a multi-valued feature among them.</summary>
     internal static Wire.InstancePathsResponse InstancePaths { get; } = new()
     {
+        Generation = 7,
         Paths =
         {
             new Wire.InstancePath

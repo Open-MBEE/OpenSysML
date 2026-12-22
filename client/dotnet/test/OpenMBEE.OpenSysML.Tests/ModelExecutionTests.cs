@@ -156,7 +156,7 @@ public sealed class ModelExecutionTests
         Assert.Equal(CompleteExecutionWire.Trace.Count, run.Trace.Count);
         var send = run.Trace[0];
         Assert.Equal(("send", "lp", "on", "off", "on", "Switch", "b", "send Switch to #3"), (send.Kind, send.Machine, send.State, send.From, send.To, send.Event, send.Taken, send.Text));
-        Assert.Equal(new DocumentObject(2, "Garage::car", new DocumentValue.ElementValue("Garage::car", "PartUsage")), send.Subject);
+        Assert.Equal(new DocumentObject(2, "Garage::car", new DocumentValue.ElementValue("Garage::car", "PartUsage")) { Generation = 7 }, send.Subject);
         Assert.Equal(new DocumentObject(3, "#3", null), send.Target);
         Assert.Equal(["level = 2"], send.Payload);
         Assert.Equal(["a", "b"], send.Alternatives);
