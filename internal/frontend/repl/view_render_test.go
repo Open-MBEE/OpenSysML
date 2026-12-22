@@ -100,6 +100,17 @@ func TestRenderWritesDotWhenAskedFor(t *testing.T) {
 	wants(t, run(t, s, "%help"), "%render <name> [form [palette] [style] [ports] [lines] [verdicts]", "[compartments=<folding>] [roles=<drawing>] [show=<elements>]", "[depth=<levels>] [link=<template>]]", "Graphviz DOT", "PlantUML")
 }
 
+func TestDiagramHelpListsStylesAndPalettes(t *testing.T) {
+	help := strings.Join(strings.Fields(run(t, viewSession(t), "%help")), " ")
+	_, commands, _ := strings.Cut(help, "%render <name>")
+	render, commands, _ := strings.Cut(commands, "%viz [--view")
+	viz, _, _ := strings.Cut(commands, "%instantiate")
+	for _, entry := range []string{render, viz} {
+		wants(t, entry, "Drawing styles: blueprint (DOT default), editorial (DOT), pilot (Mermaid default and legacy DOT), or cameo (DOT and Mermaid).",
+			"Palettes: okabe-ito, carbon, tableau,", "none disables palette colour.")
+	}
+}
+
 // The PlantUML form is asked for by name, is the same rendering in PlantUML
 // grammar, takes a palette as the dot form does, and completes with it.
 func TestRenderWritesPlantUMLWhenAskedFor(t *testing.T) {
