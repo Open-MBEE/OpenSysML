@@ -58,6 +58,7 @@ type markSeed struct {
 	at      float64
 	clocked bool
 	touched []lower.Place
+	owner   *Instance
 }
 
 // orderMark is one place and the choice points its value stands on.
@@ -99,13 +100,18 @@ func clockedChoice(kind ChoiceKind) bool {
 
 // seed marks what the choice touched as standing on it, at the instant now.
 func (m *orderMarks) seed(c ChoicePoint, now float64) {
+	m.seedFor(c, now, nil)
+}
+
+// seedFor records a choice point's touched places and performing object.
+func (m *orderMarks) seedFor(c ChoicePoint, now float64, owner *Instance) {
 	if c.Independent || c.serial == 0 || len(c.touched) == 0 {
 		return
 	}
 	if m.seeds == nil {
 		m.seeds = make(map[int64]markSeed)
 	}
-	m.seeds[c.serial] = markSeed{at: now, clocked: clockedChoice(c.Kind), touched: c.touched}
+	m.seeds[c.serial] = markSeed{at: now, clocked: clockedChoice(c.Kind), touched: c.touched, owner: owner}
 	by := []int64{c.serial}
 	// Places that stood on one set before stand on one set after: it is joined once.
 	var from, joined []int64
@@ -211,13 +217,17 @@ func samePlace(p, q lower.Place) bool {
 // standingOn is the choice points a value stands on, among those live: the marks
 // on every place named reports as the value's, a state's activity aside.
 func (m *orderMarks) standingOn(live map[int64]bool, named func(lower.Place) bool) int {
+	return m.standingOnFor(live, func(p lower.Place, _ *Instance) bool { return named(p) })
+}
+
+func (m *orderMarks) standingOnFor(live map[int64]bool, match func(lower.Place, *Instance) bool) int {
 	var found []int64
 	for _, e := range m.entries {
-		if e.place.State != nil || !named(e.place) {
+		if e.place.State != nil {
 			continue
 		}
 		for _, s := range e.by {
-			if live[s] {
+			if live[s] && match(e.place, m.seeds[s].owner) {
 				found = unionSerials(found, []int64{s})
 			}
 		}

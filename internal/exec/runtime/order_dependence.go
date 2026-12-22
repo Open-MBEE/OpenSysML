@@ -283,10 +283,12 @@ func (ctx *Context) OrderDependentFeature(inst *Instance, fv *FeatureValue) int 
 		return ctx.OrderDependent(fv.Feature.Name)
 	}
 	selves := ctx.performerSelves()
-	return ctx.run.marks.standingOn(ctx.liveChoices(), func(p lower.Place) bool { return ctx.placeOnFeature(p, inst, fv.Feature, selves) })
+	return ctx.run.marks.standingOnFor(ctx.liveChoices(), func(p lower.Place, owner *Instance) bool {
+		return ctx.placeOnFeature(p, owner, inst, fv.Feature, selves)
+	})
 }
 
-func (ctx *Context) placeOnFeature(p lower.Place, inst *Instance, feat *EffectiveFeature, selves []*Instance) bool {
+func (ctx *Context) placeOnFeature(p lower.Place, owner, inst *Instance, feat *EffectiveFeature, selves []*Instance) bool {
 	if p.Local {
 		return false
 	}
@@ -298,10 +300,18 @@ func (ctx *Context) placeOnFeature(p lower.Place, inst *Instance, feat *Effectiv
 		return false
 	}
 	if p.Via != nil {
+		if owner != nil {
+			if owned := ctx.viaUnderOwner(owner, p.Via); len(owned) > 0 {
+				return slices.Contains(owned, inst)
+			}
+		}
 		if objs, ok := ctx.liveOccurrences(p.Via); ok {
 			return slices.Contains(objs, inst)
 		}
 		return true
+	}
+	if owner != nil {
+		return owner == inst
 	}
 	if len(selves) > 0 {
 		qualifier := ""
@@ -361,4 +371,60 @@ func (ctx *Context) partNamedHolds(via *symbols.Symbol, name string) bool {
 		return true
 	}
 	return ctx.partsShareObject(via, sibling)
+}
+
+func (ctx *Context) viaUnderOwner(owner *Instance, via *symbols.Symbol) []*Instance {
+	var out []*Instance
+	seen := map[int64]bool{owner.ID: true}
+	queue := []*Instance{owner}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, fv := range cur.FeatureValues {
+			if fv == nil || !fv.Materialized {
+				continue
+			}
+			isVia := fv.Feature != nil && fv.Feature.Symbol == via
+			for _, id := range valueObjectIDs(fv) {
+				child, ok := ctx.instances[id]
+				if !ok {
+					continue
+				}
+				if isVia && !slices.Contains(out, child) {
+					out = append(out, child)
+				}
+				if !seen[id] {
+					seen[id] = true
+					queue = append(queue, child)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func valueObjectIDs(fv *FeatureValue) []int64 {
+	var ids []int64
+	if id, ok := fv.Value.Object(); ok {
+		ids = append(ids, id)
+	}
+	switch fv.Values.Kind {
+	case ValSequence:
+		if seq := fv.Values.Sequence(); seq != nil {
+			for _, elem := range seq.Elements() {
+				if id, ok := elem.Object(); ok {
+					ids = append(ids, id)
+				}
+			}
+		}
+	case ValSet:
+		if set := fv.Values.Set(); set != nil {
+			for _, elem := range set.Elements() {
+				if id, ok := elem.Object(); ok {
+					ids = append(ids, id)
+				}
+			}
+		}
+	}
+	return ids
 }

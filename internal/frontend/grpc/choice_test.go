@@ -518,6 +518,10 @@ package Test {
 	if err != nil {
 		t.Fatalf("Instantiate failed: %v", err)
 	}
+	preOtherID, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate pre-trigger second Host failed: %v", err)
+	}
 	acc, err := ss.Send(id, "Test::Go", nil)
 	if err != nil {
 		t.Fatalf("Send failed: %v", err)
@@ -540,6 +544,14 @@ package Test {
 	}
 	if got := root.FeatureValues["z"].GetOrderDependent(); got != 0 {
 		t.Errorf("root z order_dependent = %d, want 0", got)
+	}
+	preOtherInst, err := ss.object(preOtherID)
+	if err != nil {
+		t.Fatalf("object pre-trigger second Host failed: %v", err)
+	}
+	preOtherRoot := srv.instanceGraphToProto(ss.rt, preOtherInst, ss.cached).Root
+	if got := preOtherRoot.FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("pre-trigger untriggered Host x order_dependent = %d, want 0", got)
 	}
 	var child *pb.Instance
 	for _, candidate := range graph.All {

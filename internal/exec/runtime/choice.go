@@ -325,7 +325,7 @@ func (ctx *Context) noteFrom(n RunNote, self *Instance, behavior *symbols.Symbol
 			c.serial = ctx.choiceSerials.next()
 			n = c
 		}
-		ctx.run.marks.seed(c, ctx.clock.now)
+		ctx.run.marks.seedFor(c, ctx.clock.now, self)
 	}
 	ctx.run.notes = append(ctx.run.notes, n)
 	if ctx.forwardNotes != nil {
