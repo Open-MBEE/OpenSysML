@@ -1755,6 +1755,7 @@ type InstanceGraph struct {
 // type already on the path; an unexpanded child stays a bare id. Each instance says how
 // the traversal reached it.
 func InstanceGraphToProtoWithin(rt *runtime.Context, inst *runtime.Instance, idx *symbols.Index, bounds GraphBounds, ids ElementIdentities) InstanceGraph {
+	defer rt.PreserveRun()()
 	var g InstanceGraph
 	// Traverse reads every feature value through GetFeatureValue, which is what
 	// lazily materializes the children it descends into, in traversal order.
@@ -1838,8 +1839,9 @@ func instanceToProto(rt *runtime.Context, inst *runtime.Instance, idx *symbols.I
 		}
 
 		pbValue := &pb.FeatureValue{
-			FeatureName:  name,
-			Materialized: fv.Materialized,
+			FeatureName:    name,
+			Materialized:   fv.Materialized,
+			OrderDependent: int32(rt.OrderDependent(fv.Feature.Name)), // #nosec G115 -- choice points per run are bounded by the depth budget
 		}
 
 		// Check multiplicity to determine single- vs multi-valued

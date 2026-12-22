@@ -949,6 +949,15 @@ func (ctx *Context) leaveRun() {
 	ctx.runDepth--
 }
 
+// PreserveRun brackets inspection calls so lazy materialization shares the
+// current run state instead of replacing it and discarding its order marks.
+func (ctx *Context) PreserveRun() func() {
+	if ctx.run != nil {
+		return ctx.enterRun(ctx.run)
+	}
+	return ctx.beginRun()
+}
+
 // beginRun starts a run and returns the function that ends it: a top-level run
 // starts on a fresh state, so the budget bounds one run, not a whole session.
 // An enclosing body does not drive this run; its own token bodies may pause on waits.

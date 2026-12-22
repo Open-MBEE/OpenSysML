@@ -79,7 +79,7 @@ func TestDocumentedClientRPCGaps(t *testing.T) {
 		{"Python", "client/python/opensysml/*.py", `\b_?stub\.(?P<rpc>\w+)\s*\(`, "Not needed"},
 		{"Node/TypeScript (Connect)", "client/node/src/core/*.ts", `\brpc\.(?P<lower>\w+)\s*\(`, "`connection.rpc.getInstance`"},
 		{"Java", "client/java/opensysml-client/src/main/java/org/openmbee/opensysml/*.java", `\bcall\(\s*"(?P<rpc>\w+)"`, "None"},
-		{"Rust", "client/rust/opensysml/src/*.rs", `\b(?:rpc|gated_rpc)\(\s*"(?P<rpc>\w+)"|\brpc_raw_at\(\s*&address,\s*token\.as_deref\(\),\s*"(?P<rpc>\w+)"`, "`Connection::call`"},
+		{"Rust", "client/rust/opensysml/src/*.rs", `\b(?:rpc|gated_rpc|gated_rpc_view)\(\s*"(?P<rpc>\w+)"|\brpc_raw_at\(\s*[^,]+,\s*&base_url,\s*token\.as_deref\(\),\s*"(?P<rpc>\w+)"`, "`Connection::call`"},
 		{".NET", "client/dotnet/src/OpenMBEE.OpenSysML/*.cs", `\bWire\.(?P<request>\w+Request)\b`, "`Connection.CallAsync`"},
 		{"Julia", "client/julia/OpenSysML/src/*.jl", `\b(?:call|_verification_call)\(\s*[^,\n]+,\s*"(?P<rpc>\w+)"`, "`OpenSysML.call`"},
 		{"MATLAB/Octave", "client/matlab/+opensysml/*.m client/matlab/+opensysml/+internal/*.m", `\bopensysml\.(?:call\(\s*[^,]+,\s*|internal\.verifyOne\(\s*[^,]+,\s*[^,]+,\s*)(?:\.\.\.\s*)?'(?P<rpc>\w+)'`, "`opensysml.call` or `opensysml.callRaw`"},

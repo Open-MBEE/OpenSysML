@@ -19,7 +19,7 @@ client methods, not in the service. The service has no streaming RPC.
 | Python | None | Not needed |
 | Node/TypeScript (Connect) | `GetInstance` | `connection.rpc.getInstance` |
 | Java | `GetInstance` | None |
-| Rust | `InstancePaths`, `GetInstance` | `Connection::call` |
+| Rust | None | `Connection::call` |
 | .NET | None | `Connection.CallAsync` |
 | Julia | `InstancePaths`, `GetInstance` | `OpenSysML.call` |
 | MATLAB/Octave | `InstancePaths`, `GetInstance` | `opensysml.call` or `opensysml.callRaw` |
@@ -74,8 +74,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_name_resolution` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `user_library` | bound | not bound | not bound | not bound | not bound | not bound | not bound | bound |
-| `query_result_view` | bound | bound | not bound | bound | not bound | not bound | not bound | bound |
+| `user_library` | bound | not bound | not bound | not bound | bound | not bound | not bound | bound |
+| `query_result_view` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
 | `render_document` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `complex_values` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -138,8 +138,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
-| `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | bound |
+| `instance_paths` | bound | bound | bound | bound | bound | not bound | not bound | bound |
+| `instance_fetch` | bound | bound | not bound | not bound | bound | not bound | not bound | bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | not bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -151,11 +151,11 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `parse_sources_affected` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources_keep` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_document_file_name` | bound | not bound | bound | bound | bound | bound | not bound | bound |
-| `order_dependence` | bound | not bound | bound | not bound | not bound | not bound | not bound | bound |
+| `order_dependence` | bound | not bound | bound | not bound | bound | not bound | not bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | bound |
+| `graph_cutoff_warnings` | bound | not bound | not bound | not bound | bound | not bound | not bound | bound |
 | `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | bound | bound | bound | not bound | not bound | bound |
@@ -195,7 +195,7 @@ require every response field to be reachable through the API.
 | Feature | Python | Node | Java | Rust | Julia | MATLAB | .NET |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Bearer token (`OPENSYSML_GRPC_TOKEN`, explicit) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
-| TLS to a remote service | — | typed | — | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
+| TLS to a remote service | — | typed | — | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
 | Transport: Connect protobuf / JSON | — | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
 | In-process WebAssembly engine | — | typed (`connectWasm`) | typed (`inProcess`, optional Chicory WASI host) | — | — | — | — |
 | Deadlines / timeouts | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |

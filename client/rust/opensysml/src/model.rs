@@ -125,7 +125,10 @@ impl Model {
     }
     /// Run a SysML v2 API & Services query and also ask the service for the `QVTSView::QueryResult`
     /// SysML view (`query_result_view` capability).
-    pub fn query_as_view(&self, query: &Query) -> Result<QueryAnswer, Error> {
+    pub fn query_as_view(
+        &self,
+        query: &Query,
+    ) -> Result<QueryAnswer, crate::error::QueryViewError> {
         self.connection.query_as_view(self.hash(), query)
     }
     /// Fetch one held object of this model by id or by path, together with the graph below it.
@@ -172,7 +175,10 @@ impl Model {
     }
     /// Select elements with OSLC Query 3.0 parameter text and also ask the service for the
     /// `QVTSView::QueryResult` SysML view (`query_result_view` capability).
-    pub fn query_oslc_as_view(&self, oslc: &str) -> Result<QueryAnswer, Error> {
+    pub fn query_oslc_as_view(
+        &self,
+        oslc: &str,
+    ) -> Result<QueryAnswer, crate::error::QueryViewError> {
         self.connection.query_oslc_as_view(self.hash(), oslc)
     }
     /// Run a named document query the model declares.
@@ -189,7 +195,7 @@ impl Model {
         &self,
         query_id: &str,
         bindings: &[(K, Vec<DocumentValue>)],
-    ) -> Result<DocumentQueryResult, Error> {
+    ) -> Result<DocumentQueryResult, crate::error::QueryViewError> {
         self.connection
             .run_document_query_as_view(self.hash(), query_id, bindings)
     }
@@ -207,7 +213,7 @@ impl Model {
         &self,
         expression: &str,
         bindings: &[(K, Vec<DocumentValue>)],
-    ) -> Result<DocumentQueryResult, Error> {
+    ) -> Result<DocumentQueryResult, crate::error::QueryViewError> {
         self.connection
             .run_inline_document_query_as_view(self.hash(), expression, bindings)
     }

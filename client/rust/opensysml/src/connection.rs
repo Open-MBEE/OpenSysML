@@ -147,10 +147,8 @@ impl Connection {
         Self::private_for_library(None)
     }
 
-    /// Start or join a private sysml-grpc child configured with `--user-library-path <path>`.
-    ///
-    /// The library path is part of private-service reuse identity: connections naming the same
-    /// library directory share one child, distinct from the default private child.
+    /// Start or join a private sysml-grpc child with `--user-library-path <path>`, keyed
+    /// separately in the private-service registry from the default child and other paths.
     pub fn private_with_user_library(path: impl AsRef<Path>) -> Result<Self, Error> {
         let normalized = normalize_library_path(path.as_ref());
         Self::private_for_library(Some(normalized))
@@ -159,14 +157,16 @@ impl Connection {
     fn private_for_library(user_library_path: Option<PathBuf>) -> Result<Self, Error> {
         let (service, joined) = Self::private_service(user_library_path.clone(), None)?;
         let base_url = format!("http://{}", service.address);
-        match Self::from_target(base_url, Some(Arc::clone(&service)), env_token(), None) {
+        let token = service.token.clone();
+        match Self::from_target(base_url, Some(Arc::clone(&service)), token, None) {
             Err(Error::Transport(reason)) if joined => {
                 if !service.exits_within(EXIT_REPORT_GRACE) {
                     return Err(Error::Transport(reason));
                 }
                 let (replacement, _) = Self::private_service(user_library_path, Some(&service))?;
                 let replacement_url = format!("http://{}", replacement.address);
-                Self::from_target(replacement_url, Some(replacement), env_token(), None)
+                let replacement_token = replacement.token.clone();
+                Self::from_target(replacement_url, Some(replacement), replacement_token, None)
             }
             connection => connection,
         }
@@ -252,11 +252,8 @@ impl Connection {
         Self::from_target(base_url, None, token, agent)
     }
 
-    /// Follow the connection precedence: explicit environment, then private child.
-    ///
-    /// `$OPENSYSML_SERVICE` accepts `host:port`, `http://host[:port]` and `https://host[:port]`.
-    /// An empty `$OPENSYSML_SERVICE` names no address, as it does for the other clients, so it
-    /// starts a private child rather than failing to read it.
+    /// Connect via `$OPENSYSML_SERVICE` (`host:port`, `http://`, or `https://`), falling
+    /// back to a private child when the variable is unset or empty.
     pub fn connect() -> Result<Self, Error> {
         match env::var("OPENSYSML_SERVICE") {
             Ok(target) if !target.trim().is_empty() => Self::external_url(&target),
@@ -398,10 +395,8 @@ impl Connection {
             .collect())
     }
 
-    /// Retrieve diagnostics for the user library configured on the connected service.
-    ///
-    /// Requires the `user_library` capability and a service whose `ServerInfo::user_library_configured`
-    /// is true.
+    /// Retrieve diagnostics for the service's configured user library (requires the
+    /// `user_library` capability and `ServerInfo::user_library_configured`).
     pub fn user_library_diagnostics(
         &self,
         strict_conformance: bool,
@@ -719,6 +714,48 @@ impl Connection {
         }
     }
 
+    /// Call `method`, keeping any `QueryResultView` error detail on refusal.
+    pub(crate) fn gated_rpc_view<T, R>(
+        &self,
+        method: &str,
+        request: T,
+        capabilities: &[&str],
+    ) -> Result<R, crate::error::QueryViewError>
+    where
+        T: Message,
+        R: Message + Default,
+    {
+        match Self::rpc_raw_at_view(
+            self.inner.agent.0.as_ref().unwrap_or_else(|| http_agent()),
+            &self.inner.base_url,
+            self.inner.token.as_deref(),
+            method,
+            request,
+        ) {
+            Err(crate::error::QueryViewError {
+                error:
+                    Error::Service {
+                        status: Status::Unimplemented,
+                        message,
+                    },
+                result_view,
+            }) if !capabilities.is_empty() => {
+                let capability = capabilities
+                    .iter()
+                    .find(|name| message.contains(**name))
+                    .unwrap_or(&capabilities[0]);
+                Err(crate::error::QueryViewError {
+                    error: Error::MissingCapability {
+                        capability: (*capability).to_owned(),
+                        remedy: upgrade_remedy(capability),
+                    },
+                    result_view,
+                })
+            }
+            other => other,
+        }
+    }
+
     pub(crate) fn rpc<T, R>(&self, method: &str, request: T) -> Result<R, Error>
     where
         T: Message,
@@ -740,6 +777,21 @@ impl Connection {
         method: &str,
         request: T,
     ) -> Result<R, Error>
+    where
+        T: Message,
+        R: Message + Default,
+    {
+        Self::rpc_raw_at_view(agent, base_url, token, method, request)
+            .map_err(crate::error::QueryViewError::into_error)
+    }
+
+    fn rpc_raw_at_view<T, R>(
+        agent: &ureq::Agent,
+        base_url: &str,
+        token: Option<&str>,
+        method: &str,
+        request: T,
+    ) -> Result<R, crate::error::QueryViewError>
     where
         T: Message,
         R: Message + Default,
@@ -769,9 +821,9 @@ impl Connection {
                 error => Error::Transport(error.to_string()),
             })?;
         if !status.is_success() {
-            return Err(connect_error(status.as_u16(), &bytes));
+            return Err(connect_error_detail(status.as_u16(), &bytes));
         }
-        R::decode(bytes.as_slice()).map_err(|error| Error::Decode(error.to_string()))
+        R::decode(bytes.as_slice()).map_err(|error| Error::Decode(error.to_string()).into())
     }
 }
 
@@ -782,7 +834,12 @@ struct ConnectErrorDetail {
     value: Option<String>,
 }
 
+#[cfg(test)]
 fn connect_error(status: u16, bytes: &[u8]) -> Error {
+    connect_error_detail(status, bytes).into_error()
+}
+
+fn connect_error_detail(status: u16, bytes: &[u8]) -> crate::error::QueryViewError {
     #[derive(serde::Deserialize)]
     struct ConnectError {
         code: Option<String>,
@@ -818,14 +875,10 @@ fn connect_error(status: u16, bytes: &[u8]) -> Error {
             _ => Status::Unknown,
         },
     };
-    if let Some(result_view) = result_view {
-        return Error::QueryRefused {
-            status,
-            message,
-            result_view,
-        };
+    crate::error::QueryViewError {
+        error: Error::Service { status, message },
+        result_view,
     }
-    Error::Service { status, message }
 }
 
 fn extract_query_result_view(details: &[ConnectErrorDetail]) -> Option<String> {
@@ -959,11 +1012,49 @@ fn parse_service_url(target: &str) -> Result<String, Error> {
     }
 }
 
-#[derive(Debug)]
 struct PrivateService {
     process: Mutex<Child>,
     stdin: Mutex<Option<ChildStdin>>,
     address: String,
+    token: Option<String>,
+}
+
+impl std::fmt::Debug for PrivateService {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PrivateService")
+            .field("address", &self.address)
+            .field("authenticated", &self.token.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+fn generate_private_token() -> Result<String, Error> {
+    let mut bytes = [0u8; 32];
+    #[cfg(unix)]
+    {
+        std::fs::File::open("/dev/urandom")
+            .and_then(|mut file| file.read_exact(&mut bytes))
+            .map_err(|error| Error::ServiceStart(format!("reading /dev/urandom: {error}")))?;
+    }
+    #[cfg(not(unix))]
+    {
+        use sha2::{Digest, Sha256};
+        use std::collections::hash_map::RandomState;
+        use std::hash::{BuildHasher, Hasher};
+        let mut hasher = Sha256::new();
+        for round in 0..4u8 {
+            let mut h = RandomState::new().build_hasher();
+            h.write_u8(round);
+            hasher.update(h.finish().to_le_bytes());
+        }
+        bytes.copy_from_slice(&hasher.finalize());
+    }
+    let mut hex = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        use std::fmt::Write as _;
+        let _ = write!(hex, "{byte:02x}");
+    }
+    Ok(hex)
 }
 
 impl PrivateService {
@@ -978,13 +1069,18 @@ impl PrivateService {
             "-report-address",
             "-exit-with-parent",
         ]);
-        if let Some(path) = user_library_path {
+        let token = if let Some(path) = user_library_path {
+            let generated = generate_private_token()?;
             command.arg("-user-library-path").arg(path);
             command.env_remove("OPENSYSML_USER_LIBRARY_PATH");
-        }
-        // The child serves loopback for this process alone: the token meant for a
-        // remote service must not become one the child demands.
-        command.env_remove(TOKEN_ENV);
+            // Require a per-child bearer token so other local OS users cannot read the library.
+            command.env(TOKEN_ENV, &generated);
+            Some(generated)
+        } else {
+            // The child serves loopback without the caller's remote-service token.
+            command.env_remove(TOKEN_ENV);
+            None
+        };
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -1075,6 +1171,7 @@ impl PrivateService {
             process: Mutex::new(process),
             stdin: Mutex::new(stdin),
             address,
+            token,
         })
     }
 
@@ -1716,12 +1813,14 @@ mod tests {
         let body = format!(
             r#"{{"code":"invalid_argument","message":"bad query","details":[{{"type":"sysml.QueryResultView","value":"{encoded}"}}]}}"#
         );
-        let error = connect_error(400, body.as_bytes());
+        let error = connect_error_detail(400, body.as_bytes());
         assert_eq!(error.status(), Some(Status::InvalidArgument));
         assert_eq!(
             error.result_view(),
             Some("view result : QVTSView::QueryResult {}")
         );
+        let plain: Error = error.into();
+        assert_eq!(plain.status(), Some(Status::InvalidArgument));
     }
 
     #[test]
@@ -1756,19 +1855,25 @@ mod tests {
             CAPABILITY_RENDER_VIEW,
         ]);
         assert!(matches!(
-            query_only.query_as_view("h", &Query::new()),
+            query_only.query_as_view("h", &Query::new()).map_err(crate::error::QueryViewError::into_error),
             Err(Error::MissingCapability { capability, .. }) if capability == CAPABILITY_QUERY_RESULT_VIEW
         ));
         assert!(matches!(
-            query_only.query_oslc_as_view("h", "oslc.where=rdf:type=\"PartUsage\""),
+            query_only
+                .query_oslc_as_view("h", "oslc.where=rdf:type=\"PartUsage\"")
+                .map_err(crate::error::QueryViewError::into_error),
             Err(Error::MissingCapability { capability, .. }) if capability == CAPABILITY_QUERY_RESULT_VIEW
         ));
         assert!(matches!(
-            query_only.run_document_query_as_view::<&str>("h", "Q", &[]),
+            query_only
+                .run_document_query_as_view::<&str>("h", "Q", &[])
+                .map_err(crate::error::QueryViewError::into_error),
             Err(Error::MissingCapability { capability, .. }) if capability == CAPABILITY_QUERY_RESULT_VIEW
         ));
         assert!(matches!(
-            query_only.run_inline_document_query_as_view::<&str>("h", "1", &[] as &[(&str, Vec<DocumentValue>)]),
+            query_only
+                .run_inline_document_query_as_view::<&str>("h", "1", &[] as &[(&str, Vec<DocumentValue>)])
+                .map_err(crate::error::QueryViewError::into_error),
             Err(Error::MissingCapability { capability, .. }) if capability == CAPABILITY_QUERY_RESULT_VIEW
         ));
         assert!(matches!(
@@ -1832,6 +1937,49 @@ mod tests {
         registry.insert(None, Weak::new());
         prune_private_services(&mut registry);
         assert!(registry.is_empty());
+    }
+
+    #[test]
+    fn private_user_library_requires_bearer_token() {
+        let unique = format!(
+            "opensysml-auth-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        );
+        let lib_dir = std::env::temp_dir().join(unique);
+        std::fs::create_dir_all(&lib_dir).expect("create temp user library");
+        std::fs::write(
+            lib_dir.join("secret.sysml"),
+            "package SecretLib {\n    part def Secret { attribute code = 77; }\n}\n",
+        )
+        .expect("write secret library");
+
+        let conn = Connection::private_with_user_library(&lib_dir).expect("authenticated conn");
+        assert!(conn.inner.token.is_some());
+        assert!(conn.user_library_diagnostics(false).is_ok());
+
+        let unauthenticated =
+            Connection::from_target(conn.inner.base_url.clone(), None, None, None);
+        assert!(matches!(
+            unauthenticated,
+            Err(Error::Service {
+                status: Status::Unauthenticated,
+                ..
+            })
+        ));
+        let wrong_token = Connection::external_url_with_token(&conn.inner.base_url, "wrong-token");
+        assert!(matches!(
+            wrong_token,
+            Err(Error::Service {
+                status: Status::Unauthenticated,
+                ..
+            })
+        ));
+
+        let _ = std::fs::remove_dir_all(&lib_dir);
     }
 
     #[cfg(unix)]

@@ -43,7 +43,7 @@ pub use domain::{
     ServerInfo, Set, Span, Symbol, SymbolOptions, TensorQuantity, Undetermined, UnitFactor,
     UnitTerm, Value, Vector, VectorQuantity, GRAPH_CUTOFF_CODES,
 };
-pub use error::{Error, Status};
+pub use error::{Error, QueryViewError, Status};
 pub use frame::{
     CoordinateFrame, CoordinateTransformation, FramePose, FrameShape, FrameStep, FrameStepKind,
     MeasurementScale, QuantityValueMapping,

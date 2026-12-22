@@ -2242,9 +2242,8 @@ impl Instantiation {
             .filter(|diagnostic| GRAPH_CUTOFF_CODES.contains(&diagnostic.code.as_str()))
             .collect()
     }
-    /// Whether the graph is whole: `Some(false)` when cutoffs were reported, `Some(true)` when
-    /// the service advertises `graph_cutoff_warnings` and reported none, or `None` when the
-    /// service does not report cutoff warnings.
+    /// Whether the graph is whole: `Some(false)` on cutoffs, `Some(true)` when
+    /// `graph_cutoff_warnings` reported none, or `None` when the service does not report them.
     pub fn complete(&self) -> Option<bool> {
         if !self.cutoffs().is_empty() {
             return Some(false);

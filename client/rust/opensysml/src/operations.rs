@@ -512,12 +512,13 @@ impl Connection {
         Ok(elements_of(response))
     }
 
-    /// Run a SysML v2 API & Services query and ask the service to materialize the answer as a
-    /// `QVTSView::QueryResult` SysML view (`query_result_view` capability).
-    ///
-    /// When the service refuses the query with a `sysml.QueryResultView` error detail, the
-    /// returned [`Error::QueryRefused`] carries it via [`Error::result_view`].
-    pub fn query_as_view(&self, model_hash: &str, query: &Query) -> Result<QueryAnswer, Error> {
+    /// Run a SysML v2 query and materialize its answer as a `QVTSView::QueryResult` view
+    /// (`query_result_view`); refusals carry any attached view on [`crate::QueryViewError`].
+    pub fn query_as_view(
+        &self,
+        model_hash: &str,
+        query: &Query,
+    ) -> Result<QueryAnswer, crate::error::QueryViewError> {
         let query = query.to_wire()?;
         let needed: &[&str] = if query.order_by.is_empty() {
             &[CAPABILITY_QUERY, CAPABILITY_QUERY_RESULT_VIEW]
@@ -529,7 +530,7 @@ impl Connection {
             ]
         };
         self.require_all(needed)?;
-        let response = self.gated_rpc(
+        let response = self.gated_rpc_view(
             "Query",
             wire::QueryRequest {
                 model_hash: model_hash.to_owned(),
@@ -635,9 +636,13 @@ impl Connection {
 
     /// Select elements with OSLC Query 3.0 parameter text and also ask the service for the
     /// `QVTSView::QueryResult` SysML view (`query_result_view` capability).
-    pub fn query_oslc_as_view(&self, model_hash: &str, oslc: &str) -> Result<QueryAnswer, Error> {
+    pub fn query_oslc_as_view(
+        &self,
+        model_hash: &str,
+        oslc: &str,
+    ) -> Result<QueryAnswer, crate::error::QueryViewError> {
         if oslc.is_empty() {
-            return Err(Error::Query("an OSLC query needs text".to_owned()));
+            return Err(Error::Query("an OSLC query needs text".to_owned()).into());
         }
         let capabilities = [
             CAPABILITY_QUERY,
@@ -645,7 +650,7 @@ impl Connection {
             CAPABILITY_QUERY_RESULT_VIEW,
         ];
         self.require_all(&capabilities)?;
-        let response = self.gated_rpc(
+        let response = self.gated_rpc_view(
             "Query",
             wire::QueryRequest {
                 model_hash: model_hash.to_owned(),
@@ -682,9 +687,9 @@ impl Connection {
         model_hash: &str,
         query_id: &str,
         bindings: &[(K, Vec<DocumentValue>)],
-    ) -> Result<DocumentQueryResult, Error> {
+    ) -> Result<DocumentQueryResult, crate::error::QueryViewError> {
         self.require_all(&[CAPABILITY_QUERY_RESULT_VIEW])?;
-        self.document_query(
+        self.document_query_view(
             wire::RunDocumentQueryRequest {
                 model_hash: model_hash.to_owned(),
                 query_id: query_id.to_owned(),
@@ -722,12 +727,12 @@ impl Connection {
         model_hash: &str,
         expression: &str,
         bindings: &[(K, Vec<DocumentValue>)],
-    ) -> Result<DocumentQueryResult, Error> {
+    ) -> Result<DocumentQueryResult, crate::error::QueryViewError> {
         self.require_all(&[
             CAPABILITY_INLINE_DOCUMENT_QUERY,
             CAPABILITY_QUERY_RESULT_VIEW,
         ])?;
-        self.document_query(
+        self.document_query_view(
             wire::RunDocumentQueryRequest {
                 model_hash: model_hash.to_owned(),
                 inline_query: expression.to_owned(),
@@ -740,9 +745,18 @@ impl Connection {
 
     fn document_query<K: AsRef<str>>(
         &self,
-        mut request: wire::RunDocumentQueryRequest,
+        request: wire::RunDocumentQueryRequest,
         bindings: &[(K, Vec<DocumentValue>)],
     ) -> Result<DocumentQueryResult, Error> {
+        self.document_query_view(request, bindings)
+            .map_err(crate::error::QueryViewError::into_error)
+    }
+
+    fn document_query_view<K: AsRef<str>>(
+        &self,
+        mut request: wire::RunDocumentQueryRequest,
+        bindings: &[(K, Vec<DocumentValue>)],
+    ) -> Result<DocumentQueryResult, crate::error::QueryViewError> {
         let mut bindings = bindings_to_wire(bindings)?;
         self.require_all(&[CAPABILITY_DOCUMENT_QUERY])?;
         if !self.capabilities().has(CAPABILITY_RATIONAL_VALUES) {
@@ -759,8 +773,8 @@ impl Connection {
             gated.push(CAPABILITY_QUERY_RESULT_VIEW);
         }
         request.bindings = bindings;
-        let response = self.gated_rpc("RunDocumentQuery", request, &gated)?;
-        result_of(response)
+        let response = self.gated_rpc_view("RunDocumentQuery", request, &gated)?;
+        result_of(response).map_err(Into::into)
     }
 
     /// Render a named document in `form`.
@@ -984,8 +998,7 @@ impl Connection {
     }
 
     /// Render a named view with full options, including written forms (`dot`, `svg`, `mermaid`,
-    /// `markdown`, `html`, `asciidoc`) and writer styling (`render_view_form`, and
-    /// `query_result_view` for `html`/`asciidoc`).
+    /// `markdown`, `html`, `asciidoc`) gated on `render_view_form` and `query_result_view`.
     pub fn render_view_with(
         &self,
         model_hash: &str,

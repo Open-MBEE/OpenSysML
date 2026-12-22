@@ -873,15 +873,20 @@ impl Runner {
                     return Answer::Unrepresentable("a query in both forms at once".to_owned())
                 }
                 (Some(query), true) => match Query::try_from(query) {
-                    Ok(query) => self.connection.query_as_view(&request.model_hash, &query),
+                    Ok(query) => self
+                        .connection
+                        .query_as_view(&request.model_hash, &query)
+                        .map_err(Into::into),
                     Err(error) => Err(error),
                 },
                 (None, false) => self
                     .connection
-                    .query_oslc_as_view(&request.model_hash, &request.oslc_query),
+                    .query_oslc_as_view(&request.model_hash, &request.oslc_query)
+                    .map_err(Into::into),
                 (None, true) => self
                     .connection
-                    .query_as_view(&request.model_hash, &Query::new()),
+                    .query_as_view(&request.model_hash, &Query::new())
+                    .map_err(Into::into),
             };
             return match answer {
                 Ok(answer) => {
@@ -968,21 +973,23 @@ impl Runner {
                 &request.query_id,
                 &bindings,
             ),
-            (true, true) => self.connection.run_document_query_as_view(
-                &request.model_hash,
-                &request.query_id,
-                &bindings,
-            ),
+            (true, true) => self
+                .connection
+                .run_document_query_as_view(&request.model_hash, &request.query_id, &bindings)
+                .map_err(Into::into),
             (false, false) => self.connection.run_inline_document_query(
                 &request.model_hash,
                 &request.inline_query,
                 &bindings,
             ),
-            (false, true) => self.connection.run_inline_document_query_as_view(
-                &request.model_hash,
-                &request.inline_query,
-                &bindings,
-            ),
+            (false, true) => self
+                .connection
+                .run_inline_document_query_as_view(
+                    &request.model_hash,
+                    &request.inline_query,
+                    &bindings,
+                )
+                .map_err(Into::into),
         };
         match result {
             Ok(result) => {
@@ -1919,10 +1926,7 @@ fn element_properties_wire(
 
 fn classify_error(error: Error) -> Answer {
     match error {
-        Error::Service { status, message }
-        | Error::QueryRefused {
-            status, message, ..
-        } => Answer::Transport(status, message),
+        Error::Service { status, message } => Answer::Transport(status, message),
         Error::InvalidRequest(message) | Error::Query(message) => {
             Answer::Transport(Status::InvalidArgument, message)
         }

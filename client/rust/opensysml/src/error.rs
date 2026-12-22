@@ -136,16 +136,6 @@ pub enum Error {
         /// Message supplied by the service.
         message: String,
     },
-    /// The service refused a query and attached a `QVTSView::QueryResult` view describing the outcome.
-    #[error("service returned {status:?}: {message}")]
-    QueryRefused {
-        /// Canonical gRPC status.
-        status: Status,
-        /// Message supplied by the service.
-        message: String,
-        /// The failed query rendered as a `QVTSView::QueryResult` view.
-        result_view: String,
-    },
     /// The service does not advertise an operation's required capability.
     #[error("missing capability {capability:?}: {remedy}")]
     MissingCapability {
@@ -299,19 +289,52 @@ impl Error {
     /// The transport status of a service refusal, `None` for every other failure.
     pub fn status(&self) -> Option<Status> {
         match self {
-            Self::Service { status, .. } | Self::QueryRefused { status, .. } => Some(*status),
+            Self::Service { status, .. } => Some(*status),
             _ => None,
         }
     }
+}
 
-    /// The `QVTSView::QueryResult` view attached to a refused query, if the service sent one.
+/// Error from a `*_as_view` query, carrying any `QVTSView::QueryResult` detail.
+#[derive(Debug, Error)]
+#[error("{error}")]
+pub struct QueryViewError {
+    /// Underlying client or service error.
+    #[source]
+    pub error: Error,
+    /// Refused query rendered as a `QVTSView::QueryResult` view, if sent.
+    pub result_view: Option<String>,
+}
+
+impl QueryViewError {
+    /// The transport status of a service refusal, `None` for every other failure.
+    pub fn status(&self) -> Option<Status> {
+        self.error.status()
+    }
+
+    /// The `QVTSView::QueryResult` view attached to a refused query, if sent.
     pub fn result_view(&self) -> Option<&str> {
-        match self {
-            Self::QueryRefused { result_view, .. } if !result_view.is_empty() => {
-                Some(result_view.as_str())
-            }
-            _ => None,
+        self.result_view.as_deref().filter(|view| !view.is_empty())
+    }
+
+    /// Unwrap the underlying [`Error`], discarding any attached result view.
+    pub fn into_error(self) -> Error {
+        self.error
+    }
+}
+
+impl From<Error> for QueryViewError {
+    fn from(error: Error) -> Self {
+        Self {
+            error,
+            result_view: None,
         }
+    }
+}
+
+impl From<QueryViewError> for Error {
+    fn from(error: QueryViewError) -> Self {
+        error.error
     }
 }
 
