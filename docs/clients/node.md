@@ -7,7 +7,8 @@ tool.
 
 ## Install
 
-The package and per-platform service packages are published to npm:
+The package and per-platform service packages are published to npm. The Node
+entry point requires Node.js 22.22.2 or later:
 
 ```bash
 npm install @openmbee/opensysml

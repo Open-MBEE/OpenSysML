@@ -10,13 +10,17 @@ result:
     "openSysmlRender": true, "openSysmlRenderDocument": true, "openSysmlStdlibContent": true,
     "openSysmlApplyModelEdit": true, "openSysmlDebug": true,
     "openSysmlCrossDocumentLayout": true, "openSysmlRenderPalette": true, "openSysmlLayout": true,
+    "openSysmlRenderDepth": true, "openSysmlRenderInclude": true, "openSysmlRenderNodeShape": true,
     "openSysmlRenderForms": ["text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv", "tsv"],
     "openSysmlRenderStyles": ["pilot", "cameo"], "openSysmlRenderPorts": ["minimal", "full"],
     "openSysmlRenderLines": ["splines", "ortho", "polyline"],
     "openSysmlRenderCompartments": ["positioned", "most", "ports"],
     "openSysmlRenderRoles": ["separate", "shared"],
     "openSysmlRenderElements": ["parameter-symbols", "port-symbols", "compartments", "edge-labels",
-      "keywords", "multiplicities", "typings", "qualifiers", "annotations", "all"] } } }
+      "keywords", "multiplicities", "typings", "qualifiers", "annotations", "all"],
+    "openSysmlRenderOverlays": ["verdicts"],
+    "openSysmlRelatedElements": ["generalizations", "specializations", "types", "typedUsages",
+      "owner", "ownedMembers", "connections", "flows", "bindings", "successions"] } } }
 ```
 
 `openSysmlRender` covers the view-rendering methods, `openSysmlRenderDocument`
@@ -47,8 +51,9 @@ how a new client and an older server stay compatible.
 
 `openSysmlRenderForms` lists the values `opensysml/render` accepts as `form`, so
 a client offering a *save as* can show what the server it is connected to
-writes rather than a list of its own. A server without it accepts the eight named
-on this page.
+writes rather than a list of its own. If the server does not list forms, the
+VS Code extension falls back to `text`, `mermaid`, `markdown`, `dot`,
+`plantuml`, `d2` and `drawio`.
 
 `openSysmlCrossDocumentLayout` is the one capability both sides advertise, the
 client among its own `experimental` capabilities in the `initialize` request. It
@@ -140,7 +145,8 @@ the same three shapes:
 
 A payload that does not mention it leaves the setting alone, and a value that is not a
 boolean is ignored. While it is on, `textDocument/formatting`, `textDocument/rangeFormatting`
-and a notebook cell's formatting fix indentation and spacing only, so a one-line body such as
+and a notebook cell's formatting normalize indentation, spacing and blank lines without
+inserting statement breaks, so a one-line body such as
 `enum def Color { red; green; blue; }` stays on its line; the client's `tabSize` and
 `insertSpaces` are honoured either way. A client that cannot send settings can start the
 server with `-keep-line-breaks` instead. Both correspond to the CLI's

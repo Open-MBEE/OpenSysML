@@ -3,7 +3,8 @@
 Node and browser client for OpenSysML: parse, inspect and instantiate SysML v2
 models over the `sysml-grpc` service, using the [Connect
 protocol](https://connectrpc.com/docs/protocol) with protobuf bodies. No native
-addon, so an install is a plain registry fetch.
+addon, so an install is a plain registry fetch. The Node entry point requires
+Node.js 22.22.2 or later.
 
 For a task-oriented walkthrough, see the
 [Node client guide](https://runtime.opensysml.org/clients/node/).
