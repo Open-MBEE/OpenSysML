@@ -218,7 +218,6 @@ type RenderResult struct {
 // only ones the operations besides a layout reach. Fill and Border are the
 // `#RRGGBB` colours the palette gives the node, as the DOT, Mermaid, PlantUML and D2 forms draw it; absent
 // for a node left black and white, and for every node when no palette is asked for.
-// Blueprint and Editorial DOT palettes colour title accents rather than node boxes.
 // Style is the node's own Style annotation, which wins over the palette and the drawing style.
 type RenderNode struct {
 	ID string `json:"id"`

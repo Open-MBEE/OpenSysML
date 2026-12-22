@@ -958,9 +958,8 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 	}
 }
 
-// A palette colours the result's nodes as the Pilot DOT artifact of the same request
-// does, hex for hex, whatever form is asked for; a control node stays uncoloured,
-// and no node is coloured when no palette is asked for.
+// Palette colours match the Pilot DOT artifact; control nodes stay uncoloured,
+// as do all nodes when no palette is requested.
 func TestRenderNodesCarryThePaletteFills(t *testing.T) {
 	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
