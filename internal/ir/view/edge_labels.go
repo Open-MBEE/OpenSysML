@@ -75,9 +75,9 @@ func (p *labelPlacer) place(route []Point, text string, pts float64, end labelEn
 	width, height := p.extent(text, pts)
 	var groups [][]Point
 	if end == labelMid {
-		groups = [][]Point{midCandidates(route, width, height)}
+		groups = [][]Point{midCandidates(route, width, height, labelGap)}
 	} else {
-		groups = endCandidates(route, width, height, end)
+		groups = endCandidates(route, width, height, end, labelGap)
 	}
 	return p.choose(groups, width, height)
 }
@@ -107,7 +107,7 @@ func (p *labelPlacer) choose(groups [][]Point, width, height float64) Point {
 	return best
 }
 
-func allMidCandidates(route []Point, width, height float64) []Point {
+func allMidCandidates(route []Point, width, height, gap float64) []Point {
 	segments := make([][]Point, 0, len(route)-1)
 	length := func(s []Point) float64 { return math.Hypot(s[1].X-s[0].X, s[1].Y-s[0].Y) }
 	for i := 1; i < len(route); i++ {
@@ -120,14 +120,14 @@ func allMidCandidates(route []Point, width, height float64) []Point {
 	})
 	var candidates []Point
 	for _, segment := range segments {
-		candidates = append(candidates, midCandidates(segment, width, height)...)
+		candidates = append(candidates, midCandidates(segment, width, height, gap)...)
 		a, b := segment[0], segment[1]
 		d := length(segment)
 		ux, uy := (b.X-a.X)/d, (b.Y-a.Y)/d
 		along := math.Abs(ux)*width + math.Abs(uy)*height
 		for _, distance := range []float64{0, d, d / 8, 3 * d / 8, 5 * d / 8, 7 * d / 8, -along / 4, d + along/4} {
 			at := Point{X: a.X + ux*distance, Y: a.Y + uy*distance}
-			candidates = append(candidates, beside(at, ux, uy, width, height, 1), beside(at, ux, uy, width, height, -1))
+			candidates = append(candidates, beside(at, ux, uy, width, height, gap, 1), beside(at, ux, uy, width, height, gap, -1))
 		}
 	}
 	if len(candidates) == 0 {
@@ -145,16 +145,16 @@ func labelBox(p Point, width, height float64) nodeBox {
 // of a segment running in the direction (ux, uy): off the line by the label's
 // half-extent across it and the gap, on the side given — right of a segment
 // going down, above one going right, for side 1; the other for -1.
-func beside(at Point, ux, uy float64, width, height float64, side float64) Point {
+func beside(at Point, ux, uy, width, height, gap, side float64) Point {
 	nx, ny := uy, -ux
-	off := math.Abs(nx)*width/2 + math.Abs(ny)*height/2 + labelGap
+	off := math.Abs(nx)*width/2 + math.Abs(ny)*height/2 + gap
 	return Point{X: halfPixel(at.X + side*nx*off), Y: halfPixel(at.Y + side*ny*off)}
 }
 
 // midCandidates are the spots an edge's own text may take, beside its longest
 // segment: at the midpoint, the quarter points, then stepping away from the
 // middle by the label's extent along the segment, each on both sides.
-func midCandidates(route []Point, width, height float64) []Point {
+func midCandidates(route []Point, width, height, gap float64) []Point {
 	from, to := longestSegment(route)
 	length := math.Hypot(to.X-from.X, to.Y-from.Y)
 	if length == 0 {
@@ -175,7 +175,7 @@ func midCandidates(route []Point, width, height float64) []Point {
 	for _, along := range alongs {
 		at := Point{X: from.X + (to.X-from.X)*along, Y: from.Y + (to.Y-from.Y)*along}
 		for _, side := range []float64{1, -1} {
-			candidates = append(candidates, beside(at, ux, uy, width, height, side))
+			candidates = append(candidates, beside(at, ux, uy, width, height, gap, side))
 		}
 	}
 	return candidates
@@ -189,7 +189,7 @@ func midCandidates(route []Point, width, height float64) []Point {
 // segment's first, either left out when empty; a route too short to hold the
 // label beside any segment gets the spots beside the middle of its last
 // segment, the label overhanging the segment's ends.
-func endCandidates(route []Point, width, height float64, end labelEnd) [][]Point {
+func endCandidates(route []Point, width, height float64, end labelEnd, gap float64) [][]Point {
 	if end == labelFrom {
 		reversed := make([]Point, len(route))
 		for i, p := range route {
@@ -211,7 +211,7 @@ func endCandidates(route []Point, width, height float64, end labelEnd) [][]Point
 			break
 		}
 		for _, side := range []float64{1, -1} {
-			if p := beside(at, ux, uy, width, height, side); last {
+			if p := beside(at, ux, uy, width, height, gap, side); last {
 				onLast = append(onLast, p)
 			} else {
 				beyond = append(beyond, p)
@@ -232,7 +232,7 @@ func endCandidates(route []Point, width, height float64, end labelEnd) [][]Point
 		return groups
 	}
 	at, ux, uy := lastSegmentMiddle(route)
-	return [][]Point{{beside(at, ux, uy, width, height, 1), beside(at, ux, uy, width, height, -1)}}
+	return [][]Point{{beside(at, ux, uy, width, height, gap, 1), beside(at, ux, uy, width, height, gap, -1)}}
 }
 
 // lastSegmentMiddle is the midpoint of the route's last segment of any length

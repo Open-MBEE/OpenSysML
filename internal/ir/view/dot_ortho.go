@@ -231,6 +231,7 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		}
 		from, label, to := w.edgeTexts(edge)
 		path := w.pinnedRoute(edge)
+		gap := max(labelGap, w.edgeStroke(edge)/2+1)
 		var bounds nodeBox
 		for _, id := range slices.Backward(w.enclosing[edge.From]) {
 			if slices.Contains(w.enclosing[edge.To], id) {
@@ -246,9 +247,9 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			width, height := dotTextExtent(strings.Split(text, "\n"), pts)
 			spots := func(width, height float64) []Point {
 				if end == int(labelMid) {
-					return allMidCandidates(path, width, height)
+					return allMidCandidates(path, width, height, gap)
 				}
-				return slices.Concat(endCandidates(path, width, height, labelEnd(end))...)
+				return slices.Concat(endCandidates(path, width, height, labelEnd(end), gap)...)
 			}
 			points := spots(width, height)
 			nominalWidth, nominalHeight := width, height
@@ -264,7 +265,7 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			add(&label, points, seen, canvas)
 			add(&label, spots(width, height), seen, canvas)
 			if end == int(labelMid) && len(label.spots) == 0 {
-				add(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height), seen, canvas)
+				add(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height, gap), seen, canvas)
 			}
 			labels = append(labels, label)
 		}
@@ -287,7 +288,7 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 	return blocked
 }
 
-func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeight, width, height float64) []Point {
+func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeight, width, height, gap float64) []Point {
 	var spots []Point
 	for i := 1; i < len(path); i++ {
 		a, b := path[i-1], path[i]
@@ -297,14 +298,14 @@ func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeigh
 		for _, side := range []float64{-1, 1} {
 			for _, box := range obstacles {
 				if a.Y == b.Y {
-					y := a.Y + side*(nominalHeight/2+labelGap)
+					y := a.Y + side*(nominalHeight/2+gap)
 					if y+height/2 >= box.low.Y && y-height/2 <= box.high.Y {
 						for _, x := range []float64{box.low.X - width/2 - 0.25, box.high.X + width/2 + 0.25} {
 							spots = append(spots, Point{X: max(min(a.X, b.X), min(max(a.X, b.X), x)), Y: y})
 						}
 					}
 				} else if a.X == b.X {
-					x := a.X + side*(nominalWidth/2+labelGap)
+					x := a.X + side*(nominalWidth/2+gap)
 					if x+width/2 >= box.low.X && x-width/2 <= box.high.X {
 						for _, y := range []float64{box.low.Y - height/2 - 0.25, box.high.Y + height/2 + 0.25} {
 							spots = append(spots, Point{X: x, Y: max(min(a.Y, b.Y), min(max(a.Y, b.Y), y))})
