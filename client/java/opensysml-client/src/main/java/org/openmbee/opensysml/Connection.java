@@ -22,6 +22,10 @@ import org.openmbee.opensysml.proto.ParseSourcesRequest;
 import org.openmbee.opensysml.proto.ParseSourcesResponse;
 import org.openmbee.opensysml.proto.ServerInfoRequest;
 import org.openmbee.opensysml.proto.ServerInfoResponse;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.UnknownHostException;
+import java.net.http.HttpClient;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -43,9 +47,8 @@ import java.util.function.UnaryOperator;
  *       this JVM on a port the kernel chose, and every connection made by the classloader that
  *       loaded this class shares that child, so they share its parse cache. The last connection to
  *       close stops it. The child cannot be orphaned: see {@link PrivateService}.
- *   <li><b>External service.</b> Opt in by naming a host and port, or by setting
- *       {@code $OPENSYSML_SERVICE} to {@code host:port}. Closing such a connection leaves the
- *       service running.
+ *   <li><b>External service.</b> Name a host and port or an HTTP(S) origin, or set
+ *       {@code $OPENSYSML_SERVICE}. Closing such a connection leaves the service running.
  * </ul>
  *
  * <p>Thread-safe: a connection may be shared by any number of threads, since a call carries all of
@@ -114,10 +117,22 @@ public final class Connection implements AutoCloseable {
       return openInProcess(options);
     }
     Optional<String> external = externalAddress(options);
+    Optional<String> token = options.token();
+    if (token.isPresent() && options.httpClient().flatMap(HttpClient::authenticator).isPresent()) {
+      throw new ServiceException(
+          StatusCode.INVALID_ARGUMENT,
+          "an HTTP client carrying a bearer token must not use an Authenticator");
+    }
+    if (token.isPresent() && !options.allowInsecureTokenTransport()
+        && options.httpClient()
+            .filter(client -> client.followRedirects() != HttpClient.Redirect.NEVER).isPresent()) {
+      throw new ServiceException(
+          StatusCode.INVALID_ARGUMENT, "an HTTP client carrying a bearer token must use Redirect.NEVER");
+    }
     if (external.isPresent()) {
       String address = external.get();
-      ConnectTransport transport =
-          new ConnectTransport(address, options.encoding(), options.requestTimeout(), options.token());
+      requireSafeTokenTransport(address, options, token);
+      ConnectTransport transport = new ConnectTransport(address, options, token);
       Connection connection;
       try {
         connection = new Connection(transport, address, Optional.empty(), false);
@@ -136,14 +151,19 @@ public final class Connection implements AutoCloseable {
     if (!options.autoStart()) {
       throw new ServiceStartException(
           "no service was named and autoStart is false; name one with "
-              + "ConnectionOptions.service(host, port) or $"
+              + "ConnectionOptions.service(host, port), ConnectionOptions.service(URI), or $"
               + ConnectionOptions.SERVICE_ENV);
     }
     PrivateService service = ServiceRegistry.acquire(options);
-    ConnectTransport transport =
-        new ConnectTransport(
-            service.address(), options.encoding(), options.requestTimeout(), options.token());
+    ConnectTransport transport;
     Connection connection;
+    try {
+      requireSafeTokenTransport(service.address(), options, token);
+      transport = new ConnectTransport(service.address(), options, token);
+    } catch (RuntimeException e) {
+      ServiceRegistry.release(service);
+      throw e;
+    }
     try {
       connection = new Connection(transport, service.address(), Optional.of(service), false);
     } catch (RuntimeException e) {
@@ -178,7 +198,7 @@ public final class Connection implements AutoCloseable {
     }
     RpcTransport transport =
         WasmTransport.open(module, options.wasmDirectory(), options.startupTimeout(),
-            options.requestTimeout());
+            options.requestTimeout(), options.maxResponseBytes());
     try {
       Connection connection = new Connection(transport, module.toString(), Optional.empty(), true);
       connection.requireOptions(options);
@@ -308,7 +328,7 @@ public final class Connection implements AutoCloseable {
   }
 
   /**
-   * The {@code host:port} or WebAssembly module this connection talks to.
+   * The {@code host:port}, HTTP(S) origin, or WebAssembly module this connection talks to.
    *
    * @return the address
    */
@@ -834,15 +854,85 @@ public final class Connection implements AutoCloseable {
   }
 
   private static Optional<String> externalAddress(ConnectionOptions options) {
+    return externalAddress(options, System::getenv);
+  }
+
+  static void requireSafeTokenTransport(
+      String address, ConnectionOptions options, Optional<String> token) {
+    if (token.isEmpty() || options.allowInsecureTokenTransport()) {
+      return;
+    }
+    URI origin;
+    try {
+      origin = URI.create(ConnectTransport.baseUrl(address));
+    } catch (IllegalArgumentException e) {
+      throw new ServiceException(StatusCode.INVALID_ARGUMENT, "invalid service address");
+    }
+    if ("https".equals(origin.getScheme())) {
+      return;
+    }
+    if (isLoopback(origin.getHost())) {
+      if (options.httpClient().isEmpty()
+          || options.httpClient().orElseThrow().proxy().orElse(null) == HttpClient.Builder.NO_PROXY) {
+        return;
+      }
+      throw new ServiceException(
+          StatusCode.INVALID_ARGUMENT,
+          "an HTTP client carrying a bearer token over loopback HTTP must use HttpClient.Builder.NO_PROXY");
+    }
+    throw new ServiceException(
+        StatusCode.INVALID_ARGUMENT,
+        "the bearer token would cross the network in cleartext; use HTTPS or set "
+            + "allowInsecureTokenTransport(true) when a proxy or tunnel encrypts the connection");
+  }
+
+  private static boolean isLoopback(String host) {
+    if ("localhost".equalsIgnoreCase(host)) {
+      return true;
+    }
+    if (host == null || host.indexOf('%') >= 0) {
+      return false;
+    }
+    if (host.startsWith("[") && host.endsWith("]")) {
+      try {
+        return InetAddress.getByName(host).isLoopbackAddress();
+      } catch (UnknownHostException e) {
+        return false;
+      }
+    }
+    String[] octets = host.split("\\.", -1);
+    if (octets.length != 4 || !octets[0].equals("127")) {
+      return false;
+    }
+    for (String octet : octets) {
+      if (!octet.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(octet) > 255) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static Optional<String> externalAddress(
+      ConnectionOptions options, UnaryOperator<String> environment) {
+    if (options.serviceUri().isPresent()) {
+      return options.serviceUri().map(URI::toString);
+    }
     Optional<String> host = options.host();
     if (host.isPresent()) {
-      return Optional.of(host.get() + ":" + options.port());
+      String name = host.get();
+      if (name.indexOf(':') >= 0 && !name.startsWith("[")) {
+        name = "[" + name + "]";
+      }
+      return Optional.of(name + ":" + options.port());
     }
-    String named = System.getenv(ConnectionOptions.SERVICE_ENV);
+    String named = environment.apply(ConnectionOptions.SERVICE_ENV);
     if (named == null || named.isBlank()) {
       return Optional.empty();
     }
     String address = named.trim();
+    if (address.contains("://")) {
+      return Optional.of(ConnectionOptions.validatedOrigin(URI.create(address)).toString());
+    }
     int separator = address.lastIndexOf(':');
     if (separator <= 0 || separator == address.length() - 1) {
       throw new IllegalArgumentException(

@@ -1,6 +1,8 @@
 package org.openmbee.opensysml;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,18 +13,275 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Authenticator;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.ServerSocket;
+import java.net.SocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /** What a caller is told when the answer is not the service's: a stall, a refusal, or a body. */
 class TransportFailureTest {
+
+  @Test
+  void refusesBearerAuthenticationOverProxiedLoopbackHttp() throws Exception {
+    var requests = new AtomicInteger();
+    try (Stub proxy = Stub.serving(exchange -> {
+      requests.incrementAndGet();
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"proxy\"}");
+    })) {
+      var client = HttpClient.newBuilder()
+          .proxy(ProxySelector.of(new InetSocketAddress("127.0.0.1", proxy.port()))).build();
+      var options = ConnectionOptions.builder().service("127.0.0.1", 1)
+          .encoding(Encoding.JSON).token("test-only").httpClient(client);
+      var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+      assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
+      assertEquals(0, requests.get());
+      try (Connection allowed = Connection.open(options.allowInsecureTokenTransport(true).build())) {
+        assertEquals("proxy", allowed.capabilities().serviceVersion());
+      }
+      try (Connection direct = Connection.open(options.allowInsecureTokenTransport(false)
+          .service("127.0.0.1", proxy.port())
+          .httpClient(HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()).build())) {
+        assertEquals("proxy", direct.capabilities().serviceVersion());
+      }
+    }
+  }
+
+  @Test
+  void rejectsAProxyForBearerAuthenticationOnAnAutoStartedService() {
+    var client = HttpClient.newBuilder().proxy(ProxySelector.of(
+        new InetSocketAddress("127.0.0.1", 1))).build();
+    var options = ServiceBinary.options().token("test-only").httpClient(client).build();
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(options));
+    assertEquals(StatusCode.INVALID_ARGUMENT, refused.status(), refused.getMessage());
+  }
+
+  @Test
+  void rejectsAnInjectedAuthenticatorThatWouldSuppressTheBearerHeader() throws Exception {
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      if ("Bearer test-only".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+        respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+      } else {
+        respond(exchange, 401, "application/json", "{\"code\":\"unauthenticated\",\"message\":\"missing bearer header\"}");
+      }
+    })) {
+      var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
+          .authenticator(new Authenticator() {}).build();
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).httpClient(client).token("test-only").build();
+      var refused = assertThrows(ServiceException.class, () -> Connection.open(options));
+      assertEquals(StatusCode.INVALID_ARGUMENT, refused.status(), refused.getMessage());
+      assertTrue(refused.getMessage().contains("Authenticator"));
+    }
+  }
+
+  @Test
+  void aConnectionSetupTimeoutIsUnavailableRatherThanADeadline() throws Exception {
+    try (var listener = new ServerSocket()) {
+      listener.bind(new InetSocketAddress("127.0.0.1", 0));
+      var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
+          .connectTimeout(Duration.ofMillis(250)).build();
+      var options = ConnectionOptions.builder()
+          .service(URI.create("https://127.0.0.1:" + listener.getLocalPort()))
+          .httpClient(client).requestTimeout(Duration.ofSeconds(3)).build();
+      var failure = assertThrows(TransportException.class, () -> Connection.open(options));
+      assertEquals(StatusCode.UNAVAILABLE, failure.status(), failure.getMessage());
+      assertInstanceOf(HttpConnectTimeoutException.class, failure.getCause());
+      assertFalse(failure.getMessage().contains("did not answer within"), failure.getMessage());
+    }
+  }
+
+  @Test
+  void aSlowProxySelectorRespectsTheCallDeadline() throws Exception {
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+    })) {
+      var slowProxy = new ProxySelector() {
+        @Override
+        public List<Proxy> select(URI uri) {
+          stall(Duration.ofMillis(1500));
+          return List.of(Proxy.NO_PROXY);
+        }
+
+        @Override
+        public void connectFailed(URI uri, SocketAddress address, IOException failure) {}
+      };
+      var client = HttpClient.newBuilder().proxy(slowProxy).build();
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).httpClient(client)
+          .requestTimeout(Duration.ofMillis(200)).build();
+      long started = System.nanoTime();
+      var failure = assertThrows(TransportException.class, () -> Connection.open(options));
+      long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+      assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status(), failure.getMessage());
+      assertTrue(elapsedMillis < 1000, "expected deadline near 200ms, took " + elapsedMillis + "ms");
+    }
+  }
+
+  @Test
+  void theCallDeadlineIncludesWaitingForTheHttpExecutor() throws Exception {
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+    })) {
+      var executor = Executors.newSingleThreadExecutor();
+      try {
+        var client = HttpClient.newBuilder().executor(executor).build();
+        var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+            .encoding(Encoding.JSON).httpClient(client)
+            .requestTimeout(Duration.ofMillis(250)).build();
+        var opening = executor.submit(
+            () -> assertThrows(TransportException.class, () -> Connection.open(options)));
+        var failure = opening.get(3, TimeUnit.SECONDS);
+        assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status(), failure.getMessage());
+        assertInstanceOf(HttpTimeoutException.class, failure.getCause());
+      } finally {
+        executor.shutdownNow();
+      }
+    }
+  }
+
+  @Test
+  void anAlreadyInterruptedCallDoesNotDispatch() {
+    var selections = new AtomicInteger();
+    var proxy = new ProxySelector() {
+      @Override
+      public List<Proxy> select(URI uri) {
+        selections.incrementAndGet();
+        return List.of(Proxy.NO_PROXY);
+      }
+
+      @Override
+      public void connectFailed(URI uri, SocketAddress address, IOException failure) {}
+    };
+    var client = HttpClient.newBuilder().proxy(proxy).build();
+    var options = ConnectionOptions.builder().service("127.0.0.1", 1).httpClient(client).build();
+    Thread.currentThread().interrupt();
+    try {
+      var failure = assertThrows(TransportException.class, () -> Connection.open(options));
+      assertInstanceOf(InterruptedException.class, failure.getCause());
+      assertTrue(Thread.currentThread().isInterrupted());
+      assertEquals(0, selections.get());
+    } finally {
+      Thread.interrupted();
+    }
+  }
+
+  @Test
+  void theCallDeadlineIncludesTheResponseBody() throws Exception {
+    String body = "{\"version\":\"slow\"}";
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      exchange.getResponseHeaders().set("Content-Type", "application/json");
+      exchange.sendResponseHeaders(200, 0);
+      try (OutputStream stream = exchange.getResponseBody()) {
+        stream.write('{');
+        stream.flush();
+        stall(Duration.ofSeconds(2));
+        stream.write(body.substring(1).getBytes(StandardCharsets.UTF_8));
+      }
+    })) {
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).requestTimeout(Duration.ofSeconds(1)).build();
+      var refused = assertThrows(TransportException.class, () -> Connection.open(options));
+      assertEquals(StatusCode.DEADLINE_EXCEEDED, refused.status());
+    }
+  }
+
+  @Test
+  void boundsFixedAndChunkedResponsesWithoutRejectingTheExactLimit() throws Exception {
+    String body = "{\"version\":\"test\"}";
+    for (long length : new long[] {body.length(), 0}) {
+      try (Stub stub = Stub.serving(exchange -> {
+        drain(exchange);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, length);
+        try (var stream = exchange.getResponseBody()) {
+          stream.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+      })) {
+        var options = ConnectionOptions.builder()
+            .service("127.0.0.1", stub.port()).encoding(Encoding.JSON);
+        var failed = assertThrows(TransportException.class,
+            () -> Connection.open(options.maxResponseBytes(body.length() - 1).build()));
+        assertEquals(StatusCode.RESOURCE_EXHAUSTED, failed.status());
+        try (Connection exact = Connection.open(options.maxResponseBytes(body.length()).build());
+            Connection defaults = Connection.open(options.maxResponseBytes(0).build())) {
+          assertEquals("test", exact.capabilities().serviceVersion());
+          assertEquals("test", defaults.capabilities().serviceVersion());
+        }
+      }
+    }
+  }
+
+  @Test
+  void usesTheInjectedHttpClientAndLeavesItsExecutorRunning() throws Exception {
+    var calls = new AtomicInteger();
+    var executor = Executors.newSingleThreadExecutor();
+    var client = HttpClient.newBuilder().executor(task -> {
+      calls.incrementAndGet();
+      executor.execute(task);
+    }).build();
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+    })) {
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).httpClient(client).build();
+      try (Connection connection = Connection.open(options)) {
+        assertEquals("test", connection.capabilities().serviceVersion());
+        assertTrue(calls.get() > 0);
+      }
+      assertEquals(42, executor.submit(() -> 42).get(5, TimeUnit.SECONDS));
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  void refusesARedirectingClientWhenTheTokenGuardIsEnabled() {
+    var options = ConnectionOptions.builder().service("localhost", 1).token("test-only")
+        .httpClient(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build());
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+    assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
+    assertTrue(refused.getMessage().contains("Redirect.NEVER"));
+  }
+
+  @Test
+  void refusesRemoteCleartextTokensBeforeDispatchUnlessExplicitlyAllowed() {
+    var options = ConnectionOptions.builder().service("192.0.2.1", 80).token("test-only");
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+    assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
+    assertTrue(refused.getMessage().contains("allowInsecureTokenTransport"));
+    for (String address : new String[] {
+        "http://LOCALHOST:80", "http://127.0.0.2:80", "http://[::1]:80",
+        "http://[::ffff:127.0.0.1]:80", "https://192.0.2.1"}) {
+      assertDoesNotThrow(
+          () -> Connection.requireSafeTokenTransport(address, options.build(), Optional.of("test-only")));
+    }
+    assertDoesNotThrow(() -> Connection.requireSafeTokenTransport(
+        "http://192.0.2.1", options.allowInsecureTokenTransport(true).build(), Optional.of("test-only")));
+    assertDoesNotThrow(() -> Connection.requireSafeTokenTransport(
+        "http://192.0.2.1", options.allowInsecureTokenTransport(false).build(), Optional.empty()));
+  }
 
   @Test
   void aCallThatOutlivesItsTimeoutIsADeadlineRatherThanAnUnreachableService() throws Exception {
