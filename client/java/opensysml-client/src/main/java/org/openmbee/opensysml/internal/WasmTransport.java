@@ -159,7 +159,8 @@ public final class WasmTransport implements RpcTransport {
         Thread.currentThread().interrupt();
         throw new TransportException(method + " was interrupted", e);
       } catch (ExecutionException e) {
-        if (first && e.getCause() instanceof TransportException failure) {
+        if (first && e.getCause() instanceof TransportException failure
+            && failure.status() != StatusCode.RESOURCE_EXHAUSTED) {
           throw new ServiceStartException("could not start sysml-wasm: " + failure.getMessage(),
               failure);
         }
