@@ -949,13 +949,28 @@ func (ctx *Context) leaveRun() {
 	ctx.runDepth--
 }
 
-// PreserveRun brackets inspection calls so lazy materialization shares the
-// current run state instead of replacing it and discarding its order marks.
+// PreserveRun brackets inspection calls so lazy materialization gets a fresh
+// step/element budget while keeping the previous run's order marks, notes, and
+// performers visible.
 func (ctx *Context) PreserveRun() func() {
-	if ctx.run != nil {
-		return ctx.enterRun(ctx.run)
+	if ctx.run == nil {
+		return ctx.beginRun()
 	}
-	return ctx.beginRun()
+	prev := ctx.run
+	if ctx.runDepth == 0 {
+		fresh := ctx.newRunState()
+		fresh.notes = prev.notes
+		fresh.marks = prev.marks
+		fresh.performers = prev.performers
+		ctx.run = fresh
+	}
+	ctx.runDepth++
+	return func() {
+		ctx.runDepth--
+		if ctx.runDepth == 0 {
+			ctx.run = prev
+		}
+	}
 }
 
 // beginRun starts a run and returns the function that ends it: a top-level run
