@@ -96,7 +96,7 @@ func (a *arranger) layout(r *Rendering) {
 			a.extend(drawioBox{X: p.X, Y: p.Y})
 		}
 	}
-	gridded := a.settlePositioned(unplaced)
+	gridded := a.settlePositioned(unplaced, Point{})
 	sizes := make([]drawioBox, len(gridded))
 	for i, root := range gridded {
 		sizes[i] = a.fitted(root)
@@ -115,11 +115,12 @@ func (a *arranger) layout(r *Rendering) {
 
 // settlePositioned settles the nodes the layered layout placed where it put
 // them and returns the rest, for the grid.
-func (a *arranger) settlePositioned(nodes []*Node) []*Node {
+func (a *arranger) settlePositioned(nodes []*Node, offset Point) []*Node {
 	var left []*Node
 	for _, node := range nodes {
 		if at, ok := a.positions[node.ID]; ok {
-			a.settle(node, at)
+			at.X, at.Y = at.X+offset.X, at.Y+offset.Y
+			a.settleWithLayeredOffset(node, at, offset)
 			a.extend(a.boxes[node.ID])
 		} else {
 			left = append(left, node)
@@ -162,15 +163,19 @@ func drawioGrid(sizes []drawioBox, origin drawioBox, gap float64) []drawioBox {
 // settle fixes a node's box at a corner, sized as fitted sizes it, and settles
 // the nodes under it.
 func (a *arranger) settle(node *Node, at drawioBox) {
+	a.settleWithLayeredOffset(node, at, Point{})
+}
+
+func (a *arranger) settleWithLayeredOffset(node *Node, at drawioBox, offset Point) {
 	size := a.fitted(node)
 	box := drawioBox{X: at.X, Y: at.Y, Width: size.Width, Height: size.Height}
 	a.boxes[node.ID] = box
-	a.settleChildren(node, box)
+	a.settleChildren(node, box, offset)
 }
 
 // settleChildren places a container's children: placed ones keep their stated offset,
 // the rest fill a grid under the header, compartments and placed children.
-func (a *arranger) settleChildren(node *Node, box drawioBox) {
+func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 	if len(node.Children) == 0 {
 		return
 	}
@@ -190,7 +195,7 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 		a.settleStatedLaneMembers(unplaced, box)
 		return
 	}
-	unplaced = a.settleBetween(node, a.settlePositioned(unplaced))
+	unplaced = a.settleBetween(node, a.settlePositioned(unplaced, offset))
 	lanes, unplaced := swimlanesOf(unplaced)
 	sizes := make([]drawioBox, len(unplaced))
 	for i, child := range unplaced {
@@ -244,7 +249,11 @@ func (a *arranger) settleStatedLaneMembers(members []*Node, lane drawioBox) {
 	for i, member := range members {
 		at := boxes[i]
 		at.Y += top
-		a.settle(member, at)
+		var offset Point
+		if layered, ok := a.positions[member.ID]; ok {
+			offset = Point{X: at.X - layered.X, Y: at.Y - layered.Y}
+		}
+		a.settleWithLayeredOffset(member, at, offset)
 	}
 }
 
@@ -656,7 +665,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 		// No Layout places a step with no name, so the stated frame grows to hold where it is
 		// drawn, and the frame round one that grew grows with it.
 		probe := a.probe()
-		probe.settleChildren(node, stated)
+		probe.settleChildren(node, stated, Point{})
 		right, bottom := stated.right(), stated.bottom()
 		for _, child := range node.Children {
 			box, settled := probe.boxes[child.ID]
@@ -692,7 +701,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 		corner.X, corner.Y = g.X, g.Y
 	}
 	probe := a.probe()
-	probe.settleChildren(node, corner)
+	probe.settleChildren(node, corner, Point{})
 	right, bottom := 0.0, 0.0
 	for _, child := range node.Children {
 		right = math.Max(right, probe.boxes[child.ID].right()+a.pinReach(child, route.East)-corner.X)

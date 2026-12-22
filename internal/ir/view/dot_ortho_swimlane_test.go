@@ -11,6 +11,40 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 )
 
+func TestModernDOTOrthoPlacesSwimlaneSubflow(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-ortho.sysml", "LaneSubflows::nestedView")
+	lane := laneOf(t, drawing, "shape")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			graph := renderOrthoSwimlanes(t, dot, drawing, style)
+			laneBox := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+			shape := lane.Children[0]
+			shapeBox := renderedOrthoLaneBox(t, graph[dotClusterName(shape.ID)])
+			if !laneBox.encloses(shapeBox) {
+				t.Errorf("subflow %+v is outside lane %+v", shapeBox, laneBox)
+			}
+			for _, step := range shape.Children {
+				if box := renderedOrthoLaneBox(t, graph[step.ID]); !shapeBox.encloses(box) {
+					t.Errorf("%s %+v is outside subflow %+v", step.Name, box, shapeBox)
+				}
+			}
+		})
+	}
+}
+
+func renderedOrthoLaneBox(t *testing.T, obj orthoSwimlaneObject) nodeBox {
+	t.Helper()
+	if obj.BB != "" {
+		return graphvizBox(t, strings.Split(obj.BB, ","))
+	}
+	x, y, _ := strings.Cut(obj.Pos, ",")
+	cx, cy := orthoLaneNumber(t, x), orthoLaneNumber(t, y)
+	hw, hh := 36*orthoLaneNumber(t, obj.Width), 36*orthoLaneNumber(t, obj.Height)
+	return nodeBox{low: Point{X: cx - hw, Y: cy - hh}, high: Point{X: cx + hw, Y: cy + hh}}
+}
+
 func TestModernDOTOrthoKeepsAuthoredSwimlanes(t *testing.T) {
 	dot := graphvizPath(t)
 	t.Setenv(layout.EnvVar, dot)

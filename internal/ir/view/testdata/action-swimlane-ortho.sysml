@@ -46,3 +46,23 @@ package OrthogonalReview {
         }
     }
 }
+
+package LaneSubflows {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+
+    action mill {
+        action stage;
+        action shape {
+            action rough;
+            then action finish;
+        }
+        first stage then shape;
+    }
+    part press { perform mill.shape; }
+    view nestedView : ActionFlowView {
+        expose mill;
+        metadata Layout about press { x = 600; y = 200; width = 500; height = 320; }
+    }
+
+}
