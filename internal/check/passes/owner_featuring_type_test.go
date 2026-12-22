@@ -5,6 +5,31 @@ import (
 	"testing"
 )
 
+func TestDependentStandaloneFeaturingPreservesAccessibility(t *testing.T) {
+	const src = `package P {
+		class Receiver;
+		class Domain;
+		feature receiver : Receiver;
+		feature extension { feature nested; }
+		feature view subsets receiver.extension;
+		featuring view::nested by Domain;
+		featuring extension by Receiver;
+	`
+	if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src+"}"); len(errs) != 0 {
+		t.Fatalf("valid dependent featuring: %v", errs)
+	}
+	use := src + `class Other {
+		feature reference = view::nested;
+		feature local;
+		connector c from local to view::nested;
+	} }`
+	for _, code := range []string{"feature-reference-featuring-types", "connector-type-featuring"} {
+		if got := memberDiagnostics(t, "<t>.kerml", use, code); !slices.Equal(got, []string{"view::nested"}) {
+			t.Errorf("%s: reported %v, want [view::nested]", code, got)
+		}
+	}
+}
+
 // The owning type of a feature stays one of its featuring types beside the declared ones (KerML 8.3.3.3.4
 // checkFeatureFeatureMembershipTypeFeaturing), and Feature::isFeaturedWithin asks for all of them.
 func TestOwningTypeStaysAFeaturingTypeBesideDeclaredOnes(t *testing.T) {

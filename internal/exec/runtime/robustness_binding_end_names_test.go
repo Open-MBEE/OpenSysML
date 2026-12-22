@@ -35,6 +35,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("featured_write_follows_a_renamed_redefinition", testBindingEndRenamedFeaturedWrite)
 	t.Run("qualified_write_reaches_a_runtime_only_slot", testBindingEndRuntimeSlot)
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
+	t.Run("nested_definition_does_not_use_enclosing_featuring", testBindingEndNestedDefinition)
 	t.Run("subsetting_keeps_explicit_featuring_types", testBindingEndSubsetFeaturing)
 	t.Run("subsetting_keeps_standalone_and_inherited_featuring", testBindingEndStandaloneFeaturing)
 	t.Run("a_featuring_object_need_not_also_be_its_host", testBindingEndFeaturedPerformer)
@@ -108,7 +109,7 @@ func testBindingEndFeaturedPinInitialValue(t *testing.T) {
 					action run {
 						first start;
 						then action fill {
-							inout result : Integer ` + op + ` probe::level;
+							inout result : Integer ` + op + ` Tank::level;
 							assign result := result + 5;
 						}
 						then done;
@@ -149,7 +150,7 @@ func testBindingEndFeaturedPort(t *testing.T) {
 			action run {
 				first start;
 				then action fill {
-					inout result : Integer = probe::x;
+					inout result : Integer = P::x;
 					assign result := 5;
 				}
 				then done;
@@ -159,7 +160,7 @@ func testBindingEndFeaturedPort(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
 	action := oneSymbol(t, idx, "Demo::probe::run")
 	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
-		!strings.Contains(err.Error(), "probe::x: needs an object of Demo::P") {
+		!strings.Contains(err.Error(), "P::x: needs an object of Demo::P") {
 		t.Errorf("detached run: error = %v, want ErrNeedsObject for P", err)
 	}
 	rack, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::rack"))
@@ -201,7 +202,7 @@ func testBindingEndMultipleFeaturing(t *testing.T) {
 					action run {
 						first start;
 						then action fill {
-							inout result : Integer = probe::level;
+							inout result : Integer = Base::level;
 							assign result := 5;
 						}
 						then done;
@@ -273,7 +274,7 @@ func testBindingEndRenamedFeaturedWrite(t *testing.T) {
 			action run {
 				first start;
 				then action fill {
-					inout result : Integer = probe::level;
+					inout result : Integer = Tank::level;
 					out seen : Integer;
 					assign seen := result;
 					assign result := 5;
@@ -366,7 +367,7 @@ func testBindingEndInheritedFeaturing(t *testing.T) {
 			action run {
 				first start;
 				then action fill {
-					inout result : Integer = probe::level;
+					inout result : Integer = Base::level;
 					assign result := 5;
 				}
 				then done;
@@ -376,7 +377,7 @@ func testBindingEndInheritedFeaturing(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
 	action := oneSymbol(t, idx, "Demo::probe::run")
 	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
-		!strings.Contains(err.Error(), "probe::level: needs an object of Demo::Tank") {
+		!strings.Contains(err.Error(), "Base::level: needs an object of Demo::Tank") {
 		t.Errorf("detached run: error = %v, want ErrNeedsObject for Tank", err)
 	}
 	for _, tc := range []struct {
@@ -395,6 +396,46 @@ func testBindingEndInheritedFeaturing(t *testing.T) {
 				t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
 			}
 		})
+	}
+}
+
+func testBindingEndNestedDefinition(t *testing.T) {
+	const src = `
+	package Demo {
+		private import ScalarValues::*;
+		part def Base { attribute level : Integer default 7; }
+		part def Tank :> Base;
+		part probe featured by Tank {
+			part def Inner :> Base {
+				action run {
+					first start;
+					then action fill {
+						inout result : Integer = Base::level;
+						out seen : Integer;
+						assign seen := result;
+						assign result := 5;
+					}
+					then done;
+				}
+			}
+		}
+		part target : probe::Inner;
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	target, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::target"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := oneSymbol(t, idx, "Demo::probe::Inner::run")
+	results, err := ctx.ExecuteActionPerformedBy(action, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := FormatValue(results["fill.seen"]); got != "[7]" {
+		t.Errorf("fill.seen = %s, want [7]", got)
+	}
+	if got := readInt(t, ctx, target, "level"); got != 5 {
+		t.Errorf("target.level = %d, want 5", got)
 	}
 }
 
@@ -424,7 +465,7 @@ func testBindingEndSubsetFeaturing(t *testing.T) {
 					action run {
 						first start;
 						then action fill {
-							inout result : Integer = probe::level;
+							inout result : Integer = Base::level;
 							assign result := 5;
 						}
 						then done;
@@ -468,7 +509,7 @@ func testBindingEndFeaturedPerformer(t *testing.T) {
 			action run {
 				first start;
 				then action fill {
-					inout result : Integer = probe::level;
+					inout result : Integer = p::level;
 					out seen : Integer;
 					assign seen := result;
 					assign result := 5;
@@ -511,7 +552,7 @@ func testBindingEndLocalFeaturingType(t *testing.T, shadow bool) {
 			action run {
 				first start;
 				then action fill {
-					inout result : Integer = probe::level;
+					inout result : Integer = P::level;
 					out seen : Integer;
 					assign seen := result;
 					assign result := 5;
@@ -582,7 +623,7 @@ func testBindingEndStandaloneFeaturing(t *testing.T) {
 			action run {
 				first start;
 				then action fill {
-					inout result : Integer = probe::level;
+					inout result : Integer = Base::level;
 					assign result := 5;
 				}
 				then done;
@@ -801,7 +842,7 @@ func testBindingEndLibraryObject(t *testing.T) {
 }
 
 func testBindingEndFeaturedBy(t *testing.T) {
-	for _, target := range []string{"probe::level", "Tank::level"} {
+	for _, target := range []string{"Demo::Tank::level", "Tank::level"} {
 		t.Run(target, func(t *testing.T) {
 			src := `
 			package Demo {
