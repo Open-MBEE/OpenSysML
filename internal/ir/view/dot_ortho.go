@@ -166,11 +166,12 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 	w.pinLabels = make(map[string]Point)
 	w.initLabelPlacer(edges)
 	obstacles := w.drawnBoxes()
-	for _, segment := range w.segments {
+	for i, segment := range w.segments {
 		a, b := segment[0], segment[1]
+		half := w.segmentStrokes[i] / 2
 		obstacles = append(obstacles, nodeBox{
-			low:  Point{X: min(a.X, b.X), Y: min(a.Y, b.Y)},
-			high: Point{X: max(a.X, b.X), Y: max(a.Y, b.Y)},
+			low:  Point{X: min(a.X, b.X) - half, Y: min(a.Y, b.Y) - half},
+			high: Point{X: max(a.X, b.X) + half, Y: max(a.Y, b.Y) + half},
 		})
 	}
 	var labels []orthoLabel

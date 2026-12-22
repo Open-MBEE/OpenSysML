@@ -836,8 +836,9 @@ type dotWriter struct {
 	pinLabelNodes   strings.Builder
 	orthoLabels     map[int][3]Point
 	segments        [][2]Point // the routed edges' segments, which a label's cover counts crossing
-	noteShown       []int      // note index -> the index of the note drawn for it, itself unless a twin at the same place is
-	pictures        []Picture  // the pictures drawn, each at its stated bounds
+	segmentStrokes  []float64
+	noteShown       []int     // note index -> the index of the note drawn for it, itself unless a twin at the same place is
+	pictures        []Picture // the pictures drawn, each at its stated bounds
 	pictureRefusals []error
 	frameRoot       string   // the root the Cameo frame header names, drawn untitled
 	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
@@ -2768,7 +2769,7 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge, index int, paired map[[2]string
 	case EdgeConnection:
 		attrs = append(attrs, dotArrowheadNone)
 		if !w.skin.cameo {
-			attrs = append(attrs, "penwidth=3")
+			attrs = append(attrs, dotPenWidthAttr(pilotConnectionStroke))
 		}
 	case EdgeTransition:
 		attrs = append(attrs, dotArrowheadVee)
@@ -2946,10 +2947,24 @@ func (w *dotWriter) initLabelPlacer(edges []Edge) {
 			continue
 		}
 		route := w.pinnedRoute(edge)
+		stroke := w.edgeStroke(edge)
 		for i := 1; i < len(route); i++ {
 			w.segments = append(w.segments, [2]Point{route[i-1], route[i]})
+			w.segmentStrokes = append(w.segmentStrokes, stroke)
 		}
 	}
+}
+
+const pilotConnectionStroke = 3
+
+func (w *dotWriter) edgeStroke(edge Edge) float64 {
+	if edge.Style != nil && edge.Style.LineWidth > 0 {
+		return edge.Style.LineWidth
+	}
+	if edge.Kind == EdgeConnection && !w.skin.cameo {
+		return pilotConnectionStroke
+	}
+	return 1
 }
 
 // edgePts is the size an edge's texts are drawn in: its Style's font size, else
@@ -2966,8 +2981,13 @@ func (w *dotWriter) edgePts(edge Edge) float64 {
 // edges' lines run through it, as a length in whole pixels.
 func (w *dotWriter) labelCover(label nodeBox) (area, lines float64) {
 	width, height := label.high.X-label.low.X, label.high.Y-label.low.Y
-	for _, segment := range w.segments {
-		crossing := label.crossing(segment[0], segment[1])
+	for i, segment := range w.segments {
+		box := label
+		if w.orthoLabels != nil {
+			stroke := w.segmentStrokes[i]
+			box = labelBox(label.centre(), width+stroke, height+stroke)
+		}
+		crossing := box.crossing(segment[0], segment[1])
 		lines += crossing
 		if w.orthoLabels != nil && crossing > 0 {
 			lines += labelGap

@@ -107,8 +107,9 @@ func TestDOTOrthoPortAndImportLabelsClearOfRoutesAndPins(t *testing.T) {
 			check := func(text string, at Point, pts float64) {
 				width := dotTextWidth(text, pts, false)
 				box := labelBox(at, width, dotLineHeight(pts))
-				for _, route := range w.segments {
-					if box.crossing(route[0], route[1]) > 0.01 {
+				for i, route := range w.segments {
+					stroke := w.segmentStrokes[i]
+					if labelBox(at, width+stroke, dotLineHeight(pts)+stroke).crossing(route[0], route[1]) > 0.01 {
 						t.Errorf("%q at %v crosses %v", text, at, route)
 					}
 				}
