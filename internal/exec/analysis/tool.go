@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/subprocess"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
@@ -284,13 +285,12 @@ func (e toolEngine) invoke(ctx context.Context, path string, process *composed, 
 	tool := e.entry.ToolName
 	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(tctx, path, process.args...) // #nosec G204 -- the manifest names the executable; the arguments are values
+	cmd := exec.Command(path, process.args...) // #nosec G204 -- the manifest names the executable; the arguments are values
 	cmd.Env, cmd.Dir = process.env, process.dir
 	cmd.Stdin = bytes.NewReader(process.stdin)
 	stdout, stderr := NewBoundedBuffer(limit, cancel), NewBoundedBuffer(limit, cancel)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
-	cmd.WaitDelay = time.Second
-	err := cmd.Run()
+	err := subprocess.Run(tctx, cmd)
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()

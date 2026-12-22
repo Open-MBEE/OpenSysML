@@ -40,7 +40,9 @@ func renderPDF(sess *repl.Session) error {
 	if err != nil {
 		return err
 	}
-	pdf, err := docpdf.Render(document, pdfEngine, opts)
+	ctx, done := stopping.toolContext()
+	defer done()
+	pdf, err := docpdf.RenderContext(ctx, document, pdfEngine, opts)
 	if err != nil {
 		return err
 	}

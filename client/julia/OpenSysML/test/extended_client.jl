@@ -1,4 +1,5 @@
-function recording_service(capabilities; handler=(method, body) -> Dict{String,Any}())
+function recording_service(capabilities; user_library_configured=false,
+                           handler=(method, body) -> Dict{String,Any}())
     listener = listen(ip"127.0.0.1", 0)
     port = getsockname(listener)[2]
     close(listener)
@@ -9,8 +10,10 @@ function recording_service(capabilities; handler=(method, body) -> Dict{String,A
             JSON.parse(String(request.body))
         push!(requests, (method=method, body=body))
         answer = method == "GetServerInfo" ?
-            Dict("version" => "test", "capabilities" => capabilities) :
+            Dict("version" => "test", "capabilities" => capabilities,
+                 "userLibraryConfigured" => user_library_configured) :
             handler(method, body)
+        answer isa HTTP.Response && return answer
         HTTP.Response(200, ["Content-Type" => "application/json"], JSON.json(answer))
     end
     server, requests, "127.0.0.1:$(port)"

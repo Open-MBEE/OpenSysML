@@ -55,7 +55,8 @@ func (u Unit) Clone() Unit {
 
 // Clone returns a quantity sharing no storage with q.
 func (q Quantity) Clone() Quantity {
-	return Quantity{Num: q.Num, Unit: q.Unit.Clone()}
+	q.Unit = q.Unit.Clone()
+	return q
 }
 
 // UnitOne is the unit a bare number is read in: no named unit, scale one.

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/signal"
 	"sync"
@@ -18,6 +19,8 @@ import (
 type stopper struct {
 	mu       sync.Mutex
 	sessions []*repl.Session
+	toolMu   sync.Mutex
+	tools    sync.WaitGroup
 	// begun is closed at the first signal.
 	begun chan struct{}
 }
@@ -35,6 +38,31 @@ func (st *stopper) hold(s *repl.Session) {
 // stopGrace is how long a first SIGINT or SIGTERM waits for the command under way to end.
 const stopGrace = 5 * time.Second
 
+func (st *stopper) toolContext() (context.Context, func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	st.toolMu.Lock()
+	select {
+	case <-st.begun:
+		st.toolMu.Unlock()
+		cancel()
+		return ctx, cancel
+	default:
+		st.tools.Add(1)
+	}
+	st.toolMu.Unlock()
+	go func() {
+		select {
+		case <-st.begun:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, func() {
+		cancel()
+		st.tools.Done()
+	}
+}
+
 // onSignal stops the run at the first SIGINT or SIGTERM and exits once the command under way
 // has ended or the signal's grace has passed, with every engine still running ended either way.
 func (st *stopper) onSignal() {
@@ -42,7 +70,9 @@ func (st *stopper) onSignal() {
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		first := <-signals
+		st.toolMu.Lock()
 		close(st.begun)
+		st.toolMu.Unlock()
 		// A second signal exits at once and leaves running what has not ended yet.
 		go func() { os.Exit(signalStatus(<-signals)) }()
 		exit := func() {
@@ -54,6 +84,7 @@ func (st *stopper) onSignal() {
 		for _, s := range st.sessions {
 			s.Halt()
 		}
+		st.tools.Wait()
 		exit()
 	}()
 }

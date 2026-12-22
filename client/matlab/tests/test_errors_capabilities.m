@@ -54,6 +54,15 @@ function test_errors_capabilities()
     assert_equal(err.details.capability, 'engines', 'RPC capability gate');
     assert_equal(caps.elementProperties, 'element_properties', 'elementProperties capability');
     queryOnly = opensysml.Model(conn, 'offline-hash', {}, {}, {}, '', {});
+    expect_error(@() queryOnly.getInstance(int64(1)), 'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'instance_fetch', 'fetch capability gate');
+    expect_error(@() queryOnly.instancePaths(int64(1)), 'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'instance_paths', 'paths capability gate');
+    expect_error(@() opensysml.userLibraryDiagnostics(conn), 'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'user_library', 'user library capability gate');
     expect_error(@() queryOnly.elementProperties('Demo::Pair', 'inheritedFeature'), ...
         'opensysml:missingCapability');
     err = opensysml.lastError();
