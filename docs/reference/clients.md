@@ -93,8 +93,8 @@ The Rust client offers typed results for `parse_sources`, `convert`,
 `calc`, `run_analysis`, `run_sweep`, `list_engines` and an `Editor` over `ApplyEdits` — as the
 [Rust API](rust-api.md) describes. Use `Connection::call` for `InstancePaths` and `GetInstance`.
 
-The .NET client wraps every service RPC except `GetInstance`, which requires
-`Connection.CallAsync` with generated messages. The typed API includes an element's metamodel properties (`Model.ElementPropertiesAsync`),
+The .NET client wraps every service RPC; `Model.GetInstanceAsync` and `GetInstanceAtAsync` fetch a
+held object by id or path. The typed API includes an element's metamodel properties (`Model.ElementPropertiesAsync`),
 every path to an object (`Model.InstancePathsAsync`, `InstancePathsAtAsync`, beside
 `Instance.ReachedBy`) and a symbol's own and inherited members (`Symbol.Members`). The
 [.NET API](dotnet-api.md) lists them by area.
