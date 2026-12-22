@@ -240,12 +240,12 @@ func (t UnitTerm) Same(other UnitTerm) bool {
 	return t.Scale.Num*other.Scale.Den == other.Scale.Num*t.Scale.Den
 }
 
-// DimensionKey identifies the base units the term is over, exponents included
-// but scale excluded: two terms share a key exactly when they are commensurable.
+// DimensionKey identifies the base units and exponents, excluding scale.
+// Base-unit names precede declaration identities for canonical ordering.
 func (t UnitTerm) DimensionKey() string {
 	out := ""
 	for _, f := range t.Factors {
-		out += fmt.Sprintf("%q^%g;", symbols.KeyOf(f.Unit).String(), f.Exponent)
+		out += fmt.Sprintf("%q:%q^%g;", f.Unit.Name, symbols.KeyOf(f.Unit).String(), f.Exponent)
 	}
 	return out
 }

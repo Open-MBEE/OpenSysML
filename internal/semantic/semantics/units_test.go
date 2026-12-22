@@ -29,6 +29,15 @@ func TestUnitTermSameNamedBaseUnits(t *testing.T) {
 	}
 }
 
+func TestUnitDimensionKeyOrdersByNameBeforeIdentity(t *testing.T) {
+	bases := [2]symbols.Symbol{{Name: "second"}, {Name: "metre"}}
+	seconds := UnitTerm{Factors: []UnitFactor{{Unit: &bases[0], Exponent: 1}}}
+	metres := UnitTerm{Factors: []UnitFactor{{Unit: &bases[1], Exponent: 1}}}
+	if metres.DimensionKey() >= seconds.DimensionKey() {
+		t.Fatalf("metre dimension %q should sort before second dimension %q", metres.DimensionKey(), seconds.DimensionKey())
+	}
+}
+
 // TestScaleStaysExact: a conversion factor is kept as a ratio, so converting at
 // the boundary of a comparison answers exactly — 5.4 [km/h] is 1.5 [m/s], which
 // evaluating 1000/3600 first would answer 1.4999999999999998 for.
