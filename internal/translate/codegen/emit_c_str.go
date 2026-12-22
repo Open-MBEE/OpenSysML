@@ -81,6 +81,33 @@ static sysml_str sysml_int_string(sysml_integer v) {
 	return (sysml_str){n, p};
 }
 
+/* Exact decimal layout for n/2^k. The scale is bounded by the literal. */
+static inline sysml_str sysml_scale_string(sysml_integer n, int k) {
+ if (!sysml_isign(n)) return sysml_str_of("0.0");
+ for (int i=0; i<k; ++i) n = sysml_mul_exact(n,SYSML_I(5));
+ int64_t len;
+ const char *s = sysml_int_digits(n,&len);
+ char *buf = sysml_alloc((size_t)len+32), *p=buf;
+ if (*s=='-') { *p++=*s++; --len; }
+ int64_t point=len-k;
+ while (s[len-1]=='0') --len;
+ if (point<=-4 || point>21) {
+  *p++=*s++;
+  if (--len) { *p++='.'; memcpy(p,s,(size_t)len); p+=len; }
+  p+=snprintf(p,28,"e%+03" PRId64,point-1);
+ } else if (point<=0) {
+  *p++='0'; *p++='.';
+  while (point++<0) *p++='0';
+  memcpy(p,s,(size_t)len); p+=len;
+ } else {
+  for (int64_t i=0;i<point;++i) *p++=i<len ? s[i] : '0';
+  *p++='.';
+  if (point>=len) *p++='0';
+  else { memcpy(p,s+point,(size_t)(len-point)); p+=len-point; }
+ }
+ return (sysml_str){p-buf,buf};
+}
+
 static sysml_str sysml_natural_string(sysml_integer v) {
 	if (sysml_isign(v) < 0) sysml_failf("type mismatch: function NaturalFunctions::ToString parameter \"x\" requires a Natural value, got %s", sysml_show_int(v));
 	return sysml_int_string(v);
