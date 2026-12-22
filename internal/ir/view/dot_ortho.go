@@ -69,6 +69,13 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	skin := skinOf(options.Style)
 	labels := labelsOf(r.Roots, skin.cameo, nil, r.Shown)
 	labels.skin = skin
+	if skin.modern() {
+		labels.nested = r.nestedFeatures()
+		labels.dotPalette = options.Palette
+		if labels.dotPalette == "" {
+			labels.dotPalette = PaletteOkabeIto
+		}
+	}
 	a := newArranger(labels, r.portViewOver(options.Ports, r.Edges))
 	sources := map[string]bool{}
 	for _, edge := range r.Edges {
@@ -188,6 +195,10 @@ func (a *arranger) layoutNode(node *Node) layout.Node {
 		return out
 	}
 	width, _ := a.labels.dotBox(node)
+	if a.labels.skin.modern() {
+		labelWidth, _ := a.orthoLabelExtent(node)
+		width = max(width, labelWidth)
+	}
 	out.Width, out.Height = math.Max(width, drawioMinWidth), a.headroom(node)
 	if a.labels.skin.modern() {
 		reach := max(a.pinReach(node, route.North), a.pinReach(node, route.South))

@@ -647,6 +647,10 @@ func (a *arranger) fitted(node *Node) drawioBox {
 		return drawioBox{Width: width, Height: height}
 	}
 	width, height := a.labels.dotBox(node)
+	if a.pixelPins && a.labels.skin.modern() {
+		labelWidth, labelHeight := a.orthoLabelExtent(node)
+		width, height = max(width, labelWidth), max(height, labelHeight)
+	}
 	if len(a.labels.compartments(node)) > 0 || len(node.Children) > 0 {
 		width = math.Max(width, drawioMinWidth)
 	}
@@ -679,11 +683,47 @@ func (a *arranger) probe() *arranger {
 // headroom is the height of a node's header and compartments, under which its
 // nested children sit.
 func (a *arranger) headroom(node *Node) float64 {
+	if a.pixelPins && a.labels.skin.modern() {
+		_, height := a.orthoLabelExtent(node)
+		return height
+	}
 	height := a.headerHeight(node)
 	for _, compartment := range a.compartments(node) {
 		height += a.compartmentHeight(node, compartment)
 	}
 	return height + a.ellipsisHeight(node)
+}
+
+func (a *arranger) orthoLabelExtent(node *Node) (float64, float64) {
+	width, height := a.labels.dotLabelExtent(node)
+	details := len(a.labels.details(node)) > 0
+	accent := a.labels.labelAccent(node) != ""
+	elided := a.labels.elided(node)
+	table := details || accent || len(a.labels.compartments(node)) > 0 || elided
+	if details {
+		height += dotCompartmentChrome
+	} else if table {
+		height += dotCompartmentPadding
+	}
+	if accent {
+		width += dotTitleAccentBorder
+		height += dotTitleAccentBorder
+	}
+	if elided {
+		height += dotCompartmentPadding
+	}
+	if table {
+		width += dotCompartmentPadding
+	}
+	for _, line := range a.labels.parallel(node) {
+		lineWidth, lineHeight := dotTextExtent([]string{line}, a.labels.keywordSize())
+		width = max(width, lineWidth)
+		height += lineHeight
+	}
+	if a.labels.mark(node) != "" {
+		height += dotLineHeight(a.labels.keywordSize())
+	}
+	return math.Ceil(width + 2*dotMarginWidth), math.Ceil(height + 2*dotMarginHeight)
 }
 
 // ellipsisHeight is the height of the ellipsis cell under an elided node's

@@ -60,6 +60,44 @@ func TestModernDOTOrthoLanderPortsWithInstalledDot(t *testing.T) {
 	}
 }
 
+func TestModernDOTOrthoPreservesPilotModelText(t *testing.T) {
+	find := regexp.MustCompile(`<[^<>]+>`)
+	for _, fixture := range []struct {
+		file, view string
+		text       []string
+	}{
+		{"action.sysml", "FlowViews::driveView", []string{"speed := speed + 1"}},
+		{"general.sysml", "GeneralViews::requirementView", []string{"id R1,", "id R3", "The vehicle shall stop within the stated distance."}},
+		{"state.sysml", "MachineViews::vehicleStates", []string{"initial"}},
+	} {
+		t.Run(fixture.view, func(t *testing.T) {
+			drawing := render(t, fixture.file, fixture.view)
+			for _, options := range []Options{
+				{Style: StylePilot, Palette: PaletteNone},
+				{Style: StyleBlueprint},
+				{Style: StyleEditorial},
+				{Style: StyleBlueprint, Palette: PaletteNone},
+				{Style: StyleEditorial, Palette: PaletteNone},
+			} {
+				options.Lines = LinesOrtho
+				got, err := drawing.DOTWith(options)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(got, "// layout: neato -n2\n") {
+					t.Fatalf("%s/%s: view was not automatically arranged", options.Style, options.Palette)
+				}
+				text := html.UnescapeString(find.ReplaceAllString(strings.ReplaceAll(got, "<br/>", " "), ""))
+				for _, want := range fixture.text {
+					if !strings.Contains(text, want) {
+						t.Errorf("%s/%s: missing model text %q", options.Style, options.Palette, want)
+					}
+				}
+			}
+		})
+	}
+}
+
 // Without a Graphviz dot the orthogonal form lays the drawing out on the
 // grid, deterministically, and says so; it is still routed, so every edge
 // ends on its port square along axis-parallel segments.

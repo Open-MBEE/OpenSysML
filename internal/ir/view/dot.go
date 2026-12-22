@@ -551,6 +551,7 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	}
 	w.ports = r.portViewOver(options.Ports, edges)
 	w.lines = options.Lines
+	w.fullArrangedLabels = arranged && skin.modern()
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
 	if skin.modern() {
@@ -579,6 +580,9 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 // noticeClippedRows notices the compartment rows the stated boxes under nodes
 // have no room for, which their labels leave unwritten.
 func (w *dotWriter) noticeClippedRows(nodes []*Node) {
+	if w.fullArrangedLabels {
+		return
+	}
 	clipped := 0
 	var walk func(nodes []*Node)
 	walk = func(nodes []*Node) {
@@ -816,6 +820,8 @@ type dotWriter struct {
 	pictureRefusals []error
 	frameRoot       string   // the root the Cameo frame header names, drawn untitled
 	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
+
+	fullArrangedLabels bool
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -1849,8 +1855,10 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 			attrs = append(attrs, `style="rounded,filled"`)
 		}
 		attrs = append(attrs, w.fillAttributes(node)...)
-		if stated {
+		if stated && !w.fullArrangedLabels {
 			attrs = append(attrs, w.dotStatedLabel(node)...)
+		} else if w.fullArrangedLabels {
+			attrs = append(attrs, w.labels.dotLabel(node), dotMarginZero)
 		} else {
 			attrs = append(attrs, w.labels.dotLabel(node))
 		}
@@ -2633,7 +2641,7 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	switch g := node.Geometry; {
 	case node.ID == w.frameRoot:
 		label = w.labels.dotFramedLabel(node)
-	case g != nil && g.HasSize && w.placement.placed[node.ID]:
+	case g != nil && g.HasSize && w.placement.placed[node.ID] && !w.fullArrangedLabels:
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
