@@ -149,6 +149,7 @@ end
                 end
                 println("CAUGHT=", typeof(caught)); flush(stdout)
                 @assert caught isa InterruptException
+                GC.gc()
                 connect_wasm(; workspace=nothing) do conn
                     @assert !isempty(server_info(conn).version)
                 end

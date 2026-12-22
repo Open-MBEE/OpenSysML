@@ -206,15 +206,17 @@ end
 
 function _load(engine, ctx, path)
     bytes = try
-        open(path) do io
-            info = stat(io)
-            isfile(info) || throw(TransportError("sysml-wasm module is not a regular file: $(path)"))
-            info.size <= MODULE_LIMIT ||
-                throw(TransportError("sysml-wasm module exceeds the $(MODULE_LIMIT)-byte limit: $(path)"))
-            data = read(io, info.size + 1)
-            length(data) <= info.size ||
-                throw(TransportError("sysml-wasm module grew while being read: $(path)"))
-            data
+        Base.disable_sigint() do
+            open(path; lock=false) do io
+                info = stat(io)
+                isfile(info) || throw(TransportError("sysml-wasm module is not a regular file: $(path)"))
+                info.size <= MODULE_LIMIT ||
+                    throw(TransportError("sysml-wasm module exceeds the $(MODULE_LIMIT)-byte limit: $(path)"))
+                data = read(io, info.size + 1)
+                length(data) <= info.size ||
+                    throw(TransportError("sysml-wasm module grew while being read: $(path)"))
+                data
+            end
         end
     catch error
         (error isa TransportError || error isa InterruptException) && rethrow()
