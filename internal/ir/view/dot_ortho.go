@@ -319,7 +319,9 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 		}
 		box := labelBox(at, width, height)
 		legacy.placed[len(legacy.placed)-1] = box
-		w.placer.placed = append(w.placer.placed, box)
+		if canvas := w.canvasLabelBounds(); canvas == (nodeBox{}) || canvas.encloses(box) {
+			w.placer.placed = append(w.placer.placed, box)
+		}
 		positions := w.orthoLabels[label.edge]
 		positions[label.end] = at
 		w.orthoLabels[label.edge] = positions
