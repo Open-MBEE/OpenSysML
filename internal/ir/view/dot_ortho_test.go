@@ -84,6 +84,61 @@ func TestEditorialDOTOrthoContainsWideTitle(t *testing.T) {
 	t.Fatal("Graphviz did not draw the complete title")
 }
 
+func TestModernDOTOrthoFitsStatedSwimlaneTitle(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-layout-alone.sysml", "LaneAlone::sizedView")
+	lane := laneOf(t, drawing, "load")
+	lane.Name = "MMMMMMMM WWWWWWWW MMMWWMMM"
+	lane.Member = ""
+	lane.Geometry.Width = 120
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(source, "// layout: neato -n2\n") {
+				t.Fatal("view was not automatically arranged")
+			}
+			cmd := exec.Command(dot, "-Kneato", "-n2", "-Tjson")
+			cmd.Stdin = strings.NewReader(source)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var graph struct {
+				Objects []struct {
+					Name  string
+					Width string `json:"lwidth"`
+					BB    string
+				}
+			}
+			if err := json.Unmarshal(out, &graph); err != nil {
+				t.Fatal(err)
+			}
+			for _, cluster := range graph.Objects {
+				if cluster.Name != dotClusterName(lane.ID) {
+					continue
+				}
+				width, err := strconv.ParseFloat(cluster.Width, 64)
+				if err != nil {
+					t.Fatal(err)
+				}
+				box := graphvizBox(t, strings.Split(cluster.BB, ","))
+				if actual, _ := box.size(); actual != lane.Geometry.Width {
+					t.Errorf("lane width = %g pt, want %g", actual, lane.Geometry.Width)
+				}
+				if width*72 > lane.Geometry.Width+1 {
+					t.Errorf("title is %.1f pt wide, outside its %.1f pt lane", width*72, lane.Geometry.Width)
+				}
+				return
+			}
+			t.Fatal("Graphviz did not draw the swimlane")
+		})
+	}
+}
+
 func TestModernDOTOrthoLanderPortsWithInstalledDot(t *testing.T) {
 	dot, err := locateHostDot(t)
 	if err != nil {

@@ -86,7 +86,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 			return "", err
 		}
 	}
-	w := newDOTWriter(arranged, options, arranged != r)
+	w := newDOTWriter(arranged, options, r)
 	w.notices = append(w.notices, notices...)
 	r = arranged
 	edges := w.settleEdges(r, options.Unplaced)
@@ -527,7 +527,8 @@ func (w *dotWriter) dotBB(box nodeBox) string {
 // the minimal display, the pins of the edges left drawn. An arranged drawing
 // is one the writer itself laid out and routed for the orthogonal lines, so
 // its nodes keep the names an unpositioned drawing gives them.
-func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
+func newDOTWriter(r *Rendering, options Options, original *Rendering) *dotWriter {
+	arranged := r != original
 	skin := skinOf(options.Style)
 	if skin.modern() && options.Palette == "" {
 		options.Palette = PaletteOkabeIto
@@ -552,6 +553,14 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	w.ports = r.portViewOver(options.Ports, edges)
 	w.lines = options.Lines
 	w.fullArrangedLabels = arranged && skin.modern()
+	if w.fullArrangedLabels {
+		w.statedLaneTitles = map[string]bool{}
+		for id, node := range original.nodeTree().nodes {
+			if node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize {
+				w.statedLaneTitles[id] = true
+			}
+		}
+	}
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
 	if skin.modern() {
@@ -580,14 +589,14 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 // noticeClippedRows notices the compartment rows the stated boxes under nodes
 // have no room for, which their labels leave unwritten.
 func (w *dotWriter) noticeClippedRows(nodes []*Node) {
-	if w.fullArrangedLabels {
-		return
-	}
 	clipped := 0
 	var walk func(nodes []*Node)
 	walk = func(nodes []*Node) {
 		for _, node := range nodes {
 			walk(node.Children)
+			if w.fullArrangedLabels && !w.statedLaneTitles[node.ID] {
+				continue
+			}
 			if _, stated := w.boxes[node.ID]; !stated || node.Geometry == nil || !node.Geometry.HasSize || len(w.labels.compartments(node)) == 0 {
 				continue
 			}
@@ -822,6 +831,7 @@ type dotWriter struct {
 	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
 
 	fullArrangedLabels bool
+	statedLaneTitles   map[string]bool
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -2652,13 +2662,16 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	switch g := node.Geometry; {
 	case node.ID == w.frameRoot:
 		label = w.labels.dotFramedLabel(node)
-	case g != nil && g.HasSize && w.placement.placed[node.ID] && !w.fullArrangedLabels:
+	case g != nil && g.HasSize && w.placement.placed[node.ID] && (!w.fullArrangedLabels || w.statedLaneTitles[node.ID]):
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
 	attrs := append([]string{w.skin.styledLabel(label, node.Style)}, w.titles...)
 	if w.skin.modern() {
 		attrs = append(attrs, "labeljust=c", dotLabelTop)
+	}
+	if w.fullArrangedLabels {
+		attrs = append(attrs, dotFontSizeAttr(w.labels.sizeOf(node)))
 	}
 	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
 	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
