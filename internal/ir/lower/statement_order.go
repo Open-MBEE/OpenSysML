@@ -32,9 +32,9 @@ func BodyStatementOrder(graph *ActionGraph, node ast.Node, stmts []Statement) *S
 	return bodyStatementOrder(graph, node, nil, stmts, nil)
 }
 
-// FlowNodeStatementOrder is the order of stmts of graph's node id, run in place under a node of host: a pin
+// flowNodeStatementOrder is the order of stmts of graph's node id, run in place under a node of host: a pin
 // is its declaring node's (KerML 7.3.2.6), so the nodes of graph and of each flow around it up to host keep theirs.
-func FlowNodeStatementOrder(graph *ActionGraph, id program.NodeID, host *ActionGraph, stmts []Statement) *StatementOrder {
+func flowNodeStatementOrder(graph *ActionGraph, id program.NodeID, host *ActionGraph, stmts []Statement) *StatementOrder {
 	declared := declaredFeatures(graph)
 	for around := graph; around != host; {
 		if around = around.Enclosing; around == nil {

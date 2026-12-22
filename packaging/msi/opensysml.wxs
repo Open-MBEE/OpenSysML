@@ -8,6 +8,7 @@
     BinDir      directory holding sysml.exe, sysml-lsp.exe, sysml-grpc.exe, sysml-mcp.exe
     Z3Dir       directory holding z3.exe, its VC++ runtime DLLs, LICENSE-z3.txt
     LicenseFile the repository LICENSE (Apache-2.0)
+    IconFile    the OpenMBEE icon (.ico)
   The setup wizard (welcome, destination folder, features, ready, progress, finish)
   is authored here with the plain Windows Installer dialog controls in wizard.wxs
   rather than the stock WixUI dialog sets, which would embed an MS-RL custom-action
@@ -36,6 +37,8 @@
 
     <MediaTemplate EmbedCab="yes" />
 
+    <Icon Id="OpenSysML.ico" SourceFile="$(var.IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="OpenSysML.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/Open-MBEE/OpenSysML" />
     <Property Id="ARPHELPLINK" Value="https://open-mbee.github.io/OpenSysML/" />
     <Property Id="ARPURLUPDATEINFO" Value="https://github.com/Open-MBEE/OpenSysML/releases" />

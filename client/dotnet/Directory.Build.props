@@ -21,6 +21,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>sysml;sysml-v2;kerml;mbse;opensysml</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
@@ -43,6 +44,10 @@
 
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)packaging/$(PackageIcon)" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 
   <!-- CI sets CI=true; a local build keeps its absolute source paths for debugging. -->
   <PropertyGroup Condition="'$(CI)' == 'true'">

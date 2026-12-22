@@ -4,6 +4,13 @@
   "title": "OpenSysML MCP server",
   "description": "SysML v2 and KerML for coding agents: workspace diagnostics and edits, execution, REPL sessions.",
   "websiteUrl": "https://runtime.opensysml.org/reference/sysml-mcp/",
+  "icons": [
+    {
+      "src": "https://runtime.opensysml.org/assets/openmbee-icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/Open-MBEE/OpenSysML",
     "source": "github",
