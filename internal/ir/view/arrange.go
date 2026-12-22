@@ -824,19 +824,28 @@ func (a *arranger) routeGroups(edges []Edge, tree drawioTree, lines map[Origin]i
 		if len(edge.Route) > 0 || !from || !to || edge.Kind == EdgeConnection && lines[edge.Origin] > 0 {
 			continue
 		}
+		// DOT joins an unpinned container-to-member edge at the anchor, not the header.
+		if a.pixelPins && (a.dotAnchorEnd(tree, edge.From, edge.FromPort, edge.To) ||
+			a.dotAnchorEnd(tree, edge.To, edge.ToPort, edge.From)) {
+			continue
+		}
 		key := tree.commonContainer(edge.From, edge.To)
 		// A member drawn outside its container is not held by it.
 		for key != "" && !(a.boxes[key].contains(a.boxes[edge.From]) && a.boxes[key].contains(a.boxes[edge.To])) {
 			key = tree.parents[key]
 		}
-		// A DOT binding to an unnamed container end joins its anchor, not an invisible header pin.
-		if a.pixelPins && key != "" && edge.Kind == EdgeBinding &&
-			(edge.From == key && edge.FromPort == "" || edge.To == key && edge.ToPort == "") {
-			continue
-		}
 		groups[key] = append(groups[key], i)
 	}
 	return groups
+}
+
+func (a *arranger) dotAnchorEnd(tree drawioTree, owner, port, member string) bool {
+	for parent := tree.parents[member]; parent != ""; parent = tree.parents[parent] {
+		if parent == owner {
+			return !slices.ContainsFunc(a.ports.of(tree.nodes[owner]), func(pin Port) bool { return pin.ID == port })
+		}
+	}
+	return false
 }
 
 // routeGroup is one routing pass: the edges, by index into all, both of whose

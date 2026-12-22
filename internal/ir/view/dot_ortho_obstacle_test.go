@@ -21,6 +21,8 @@ var (
 	obstacleNode       = regexp.MustCompile(`^\s*"(n\d+(?:\.\d+)?)" \[.*?\bpos="([-0-9.]+),([-0-9.]+)!".*\];$`)
 	obstacleDimensions = regexp.MustCompile(`\b(width|height)=([0-9.]+)`)
 	obstacleRoute      = regexp.MustCompile(`^\s*"([^"]+)" -> "([^"]+)" \[.*?\bpos="([^"]+)".*\];$`)
+	orthoAnchorNode    = regexp.MustCompile(`(?m)^\s*"([^"]+)" \[shape=point, style=invis, width=0, height=0, label="".*\];$`)
+	orthoEdge          = regexp.MustCompile(`(?m)^\s*"([^"]+)" -> "([^"]+)"(?: \[.*\])?;$`)
 )
 
 type orthoPoint struct{ x, y float64 }
@@ -107,7 +109,8 @@ func orthoObstacleCrossings(dot string) []string {
 	return collisions
 }
 
-func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
+func requireObstacleDot(t *testing.T) {
+	t.Helper()
 	t.Setenv(layout.EnvVar, obstacleDot)
 	required := testgate.Required("OPENSYSML_REQUIRE_PDF_TOOLCHAIN")
 	path, err := layout.Locate()
@@ -127,6 +130,10 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 		}
 		t.Skipf("Graphviz %s, want 16.1.0", version)
 	}
+}
+
+func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
+	requireObstacleDot(t)
 	paths, err := filepath.Glob("testdata/*.sysml")
 	if err != nil {
 		t.Fatal(err)
@@ -176,4 +183,72 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 		t.Fatal("no fixture views rendered")
 	}
 	t.Logf("views: %d, renders: %d, crossings: %d", views, renders, collisions)
+}
+
+func TestDOTAutomaticEdgesReachContainerAnchors(t *testing.T) {
+	requireObstacleDot(t)
+	paths, err := filepath.Glob("testdata/*.sysml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exists := map[string]bool{}
+	for _, p := range paths {
+		exists[filepath.Base(p)] = true
+	}
+	count := 0
+	for _, files := range fixtureSets(t, paths, exists) {
+		renderer, idx := fixtureRenderer(t, files)
+		for _, file := range files {
+			for _, symbol := range fixtureViews(idx.DocumentRoot(file)) {
+				r, err := renderer.Render(symbol)
+				if err != nil {
+					continue
+				}
+				for i := range r.Edges {
+					r.Edges[i].Route = nil
+				}
+				for _, dir := range []view.Direction{view.DirectionTopBottom, view.DirectionLeftRight, view.DirectionBottomTop, view.DirectionRightLeft} {
+					for _, style := range view.DrawingStyles() {
+						for _, lines := range append([]view.Lines{""}, view.LinesChoices()...) {
+							dot, err := r.DOTWith(view.Options{Direction: dir, Style: style, Lines: lines})
+							if err != nil {
+								continue
+							}
+							checked, detached := dotContainerRoutes(dot)
+							count += checked
+							for _, edge := range detached {
+								t.Errorf("%s / %s / %s / %s / %s: Graphviz must join the declared container anchor: %s", file, r.View, dir, style, lines, edge)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if count == 0 {
+		t.Fatal("no container anchor edges checked")
+	}
+	t.Logf("checked %d automatic edges to container anchors", count)
+}
+
+func dotContainerRoutes(dot string) (int, []string) {
+	anchors := map[string]bool{}
+	for _, node := range orthoAnchorNode.FindAllStringSubmatch(dot, -1) {
+		id := node[1]
+		if strings.Contains(dot, `subgraph "cluster_`+id+`"`) {
+			anchors[id] = true
+		}
+	}
+	count := 0
+	var detached []string
+	for _, edge := range orthoEdge.FindAllStringSubmatch(dot, -1) {
+		if !anchors[edge[1]] && !anchors[edge[2]] {
+			continue
+		}
+		count++
+		if obstacleRoute.MatchString(strings.TrimSpace(edge[0])) {
+			detached = append(detached, strings.TrimSpace(edge[0]))
+		}
+	}
+	return count, detached
 }
