@@ -965,12 +965,14 @@ func (e *stmtEngine) statement(stmts []lower.Statement, i int, f *stmtListFrame,
 		// it starts from the elements held before it.
 		f.run, f.elements = e.ctx.run, e.ctx.run.elements
 	}
+	writtenBase := len(e.ctx.writtenFeatures)
+	defer func() { e.ctx.writtenFeatures = e.ctx.writtenFeatures[:writtenBase] }()
 	flow, err := e.execute(stmt)
 	if paused(err) {
 		return flow, err
 	}
 	if _, assigns := stmt.(lower.Assign); assigns && err == nil {
-		e.ctx.propagateMarks(e.host.statementFootprint(e.at, stmts, i), true)
+		e.ctx.propagateMarksFor(e.host.statementFootprint(e.at, stmts, i), true, e.ctx.writtenFeatures[writtenBase:])
 	}
 	f.run.elements = f.elements
 	if tr := e.ctx.trace; tr != nil {

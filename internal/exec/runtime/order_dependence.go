@@ -282,29 +282,52 @@ func (ctx *Context) OrderDependentFeature(inst *Instance, fv *FeatureValue) int 
 	if inst == nil {
 		return ctx.OrderDependent(fv.Feature.Name)
 	}
+	live := ctx.liveChoices()
+	if by, ok := ctx.run.marks.objects[featureMarkKey{inst: inst, fv: fv}]; ok {
+		count := 0
+		for _, s := range by {
+			if live[s] {
+				count++
+			}
+		}
+		return count
+	}
 	selves := ctx.performerSelves()
-	return ctx.run.marks.standingOnFor(ctx.liveChoices(), func(p lower.Place, owner *Instance) bool {
+	return ctx.run.marks.standingOnFor(live, func(p lower.Place, s int64, owner *Instance) bool {
+		if ctx.objectMarkedPlace(s, p) {
+			return false
+		}
 		return ctx.placeOnFeature(p, owner, inst, fv.Feature, selves)
 	})
 }
 
-func (ctx *Context) placeOnFeature(p lower.Place, owner, inst *Instance, feat *EffectiveFeature, selves []*Instance) bool {
+func (ctx *Context) featureMatchesPlace(feat *EffectiveFeature, p lower.Place) bool {
 	if p.Local {
 		return false
 	}
 	if p.Sym != nil && feat.Symbol != nil {
-		if p.Sym != feat.Symbol && !ctx.redefinesTransitively(feat.Symbol, p.Sym) && !ctx.redefinesTransitively(p.Sym, feat.Symbol) {
-			return false
+		return p.Sym == feat.Symbol || ctx.redefinesTransitively(feat.Symbol, p.Sym) || ctx.redefinesTransitively(p.Sym, feat.Symbol)
+	}
+	return p.Name == feat.Name || lastSegment(p.Name) == feat.Name
+}
+
+func (ctx *Context) objectMarkedPlace(serial int64, p lower.Place) bool {
+	for key, by := range ctx.run.marks.objects {
+		if key.fv == nil || key.fv.Feature == nil || !slices.Contains(by, serial) {
+			continue
 		}
-	} else if p.Name != feat.Name && lastSegment(p.Name) != feat.Name {
+		if ctx.featureMatchesPlace(key.fv.Feature, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func (ctx *Context) placeOnFeature(p lower.Place, owner, inst *Instance, feat *EffectiveFeature, selves []*Instance) bool {
+	if !ctx.featureMatchesPlace(feat, p) {
 		return false
 	}
 	if p.Via != nil {
-		if owner != nil {
-			if owned := ctx.viaUnderOwner(owner, p.Via); len(owned) > 0 {
-				return slices.Contains(owned, inst)
-			}
-		}
 		if objs, ok := ctx.liveOccurrences(p.Via); ok {
 			return slices.Contains(objs, inst)
 		}
@@ -371,60 +394,4 @@ func (ctx *Context) partNamedHolds(via *symbols.Symbol, name string) bool {
 		return true
 	}
 	return ctx.partsShareObject(via, sibling)
-}
-
-func (ctx *Context) viaUnderOwner(owner *Instance, via *symbols.Symbol) []*Instance {
-	var out []*Instance
-	seen := map[int64]bool{owner.ID: true}
-	queue := []*Instance{owner}
-	for len(queue) > 0 {
-		cur := queue[0]
-		queue = queue[1:]
-		for _, fv := range cur.FeatureValues {
-			if fv == nil || !fv.Materialized {
-				continue
-			}
-			isVia := fv.Feature != nil && fv.Feature.Symbol == via
-			for _, id := range valueObjectIDs(fv) {
-				child, ok := ctx.instances[id]
-				if !ok {
-					continue
-				}
-				if isVia && !slices.Contains(out, child) {
-					out = append(out, child)
-				}
-				if !seen[id] {
-					seen[id] = true
-					queue = append(queue, child)
-				}
-			}
-		}
-	}
-	return out
-}
-
-func valueObjectIDs(fv *FeatureValue) []int64 {
-	var ids []int64
-	if id, ok := fv.Value.Object(); ok {
-		ids = append(ids, id)
-	}
-	switch fv.Values.Kind {
-	case ValSequence:
-		if seq := fv.Values.Sequence(); seq != nil {
-			for _, elem := range seq.Elements() {
-				if id, ok := elem.Object(); ok {
-					ids = append(ids, id)
-				}
-			}
-		}
-	case ValSet:
-		if set := fv.Values.Set(); set != nil {
-			for _, elem := range set.Elements() {
-				if id, ok := elem.Object(); ok {
-					ids = append(ids, id)
-				}
-			}
-		}
-	}
-	return ids
 }

@@ -221,6 +221,9 @@ type Context struct {
 	// performingParams are the parameters of the action performing runs, which
 	// are that performance's own as its pins are.
 	performingParams map[*symbols.Symbol]bool
+	// writtenFeatures records (inst, fv) pairs stored by the statement under way
+	// so order marks can attach to the exact written feature values.
+	writtenFeatures []featureMarkKey
 
 	// actionDepth is the number of action invocations currently on the stack,
 	// bounding recursion across nested action executors.

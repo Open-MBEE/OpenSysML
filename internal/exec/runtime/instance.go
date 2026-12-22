@@ -1321,6 +1321,9 @@ func (inst *Instance) storeFeatureValue(ctx *Context, fv *FeatureValue, name str
 		ctx.adoptOccurrenceWrite(inst, fv)
 		ctx.adoptBodyCellValue(fv)
 		ctx.releaseStandIns(held)
+		if ctx.probes == 0 {
+			ctx.writtenFeatures = append(ctx.writtenFeatures, featureMarkKey{inst: inst, fv: fv})
+		}
 		return nil
 	})
 }
@@ -1871,7 +1874,7 @@ func (inst *Instance) materializeDerived(ctx *Context, fv *FeatureValue, name st
 	if err == nil && fv.body == nil {
 		place := bindingPlace(fv.Feature.Symbol, name)
 		place.Via = inst.heldBy()
-		ctx.deriveMarks(place, ctx.defaultScope(inst, fv), fv.Feature.DefaultValue)
+		ctx.deriveMarks(inst, fv, place, ctx.defaultScope(inst, fv), fv.Feature.DefaultValue)
 	}
 	return held, err
 }

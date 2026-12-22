@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"maps"
 	"slices"
 	"sync/atomic"
 
@@ -67,10 +68,16 @@ type orderMark struct {
 	by    []int64
 }
 
+type featureMarkKey struct {
+	inst *Instance
+	fv   *FeatureValue
+}
+
 // orderMarks is what the run's values stand on, by place written.
 type orderMarks struct {
 	entries []orderMark
 	seeds   map[int64]markSeed
+	objects map[featureMarkKey][]int64
 }
 
 // clone is the marks by value, for a capture to restore; the sets are shared,
@@ -83,7 +90,17 @@ func (m orderMarks) clone() orderMarks {
 			out.seeds[s] = seed
 		}
 	}
+	if m.objects != nil {
+		out.objects = maps.Clone(m.objects)
+	}
 	return out
+}
+
+func (m *orderMarks) setObject(key featureMarkKey, by []int64) {
+	if m.objects == nil {
+		m.objects = make(map[featureMarkKey][]int64)
+	}
+	m.objects[key] = by
 }
 
 // clockedChoice reports whether the kind's alternatives are moves of the shared
@@ -166,7 +183,7 @@ func (m *orderMarks) all() []int64 {
 // choice drawn at this instant of the clock left on it, which the write is not
 // ordered after. Only the place itself is rewritten: a same-named place of
 // another declaration may hold a different value, which the write leaves as it was.
-func (m *orderMarks) rewrite(p lower.Place, by []int64, now float64, alike func(p, q lower.Place) bool) {
+func (m *orderMarks) rewrite(p lower.Place, by []int64, now float64, alike func(p, q lower.Place) bool) []int64 {
 	kept := by
 	entries := m.entries[:0]
 	for _, e := range m.entries {
@@ -184,6 +201,7 @@ func (m *orderMarks) rewrite(p lower.Place, by []int64, now float64, alike func(
 	}
 	// A place written stays listed, bare: it witnesses that its node performed.
 	m.entries = append(entries, orderMark{place: p, by: kept})
+	return kept
 }
 
 // performed reports whether a node of the name has written a place of its own:
@@ -217,17 +235,17 @@ func samePlace(p, q lower.Place) bool {
 // standingOn is the choice points a value stands on, among those live: the marks
 // on every place named reports as the value's, a state's activity aside.
 func (m *orderMarks) standingOn(live map[int64]bool, named func(lower.Place) bool) int {
-	return m.standingOnFor(live, func(p lower.Place, _ *Instance) bool { return named(p) })
+	return m.standingOnFor(live, func(p lower.Place, _ int64, _ *Instance) bool { return named(p) })
 }
 
-func (m *orderMarks) standingOnFor(live map[int64]bool, match func(lower.Place, *Instance) bool) int {
+func (m *orderMarks) standingOnFor(live map[int64]bool, match func(lower.Place, int64, *Instance) bool) int {
 	var found []int64
 	for _, e := range m.entries {
 		if e.place.State != nil {
 			continue
 		}
 		for _, s := range e.by {
-			if live[s] && match(e.place, m.seeds[s].owner) {
+			if live[s] && match(e.place, s, m.seeds[s].owner) {
 				found = unionSerials(found, []int64{s})
 			}
 		}
@@ -416,12 +434,17 @@ func (ctx *Context) readStanding(deps []int64, fp lower.Footprint, dynamicAll bo
 // clean write does.
 // For a feature of an object held via a feature, the expression's bare names
 // are that object's own, held the same way.
-func (ctx *Context) deriveMarks(place lower.Place, scope *symbols.Scope, value ast.Node) {
+func (ctx *Context) deriveMarks(inst *Instance, fv *FeatureValue, place lower.Place, scope *symbols.Scope, value ast.Node) {
 	if place.Name == "" || value == nil {
 		return
 	}
 	fp := ctx.model.expressionFootprint(scope, value)
-	ctx.writeMarks([]lower.Place{place}, ctx.readStanding(nil, fp, true, place.Via))
+	by := ctx.readStanding(nil, fp, true, place.Via)
+	if inst != nil && fv != nil {
+		ctx.writeMarksFor([]lower.Place{place}, by, []featureMarkKey{{inst: inst, fv: fv}})
+		return
+	}
+	ctx.writeMarks([]lower.Place{place}, by)
 }
 
 // placeOf is the place as the run holds it: a parameter of the action performed,
@@ -445,19 +468,33 @@ func (ctx *Context) performingNode(node ast.Node, params map[*symbols.Symbol]boo
 // propagateMarks records a move with the footprint made: what it wrote stands on
 // what it read. A probe's preview is not a run.
 func (ctx *Context) propagateMarks(fp lower.Footprint, dynamicAll bool) {
+	ctx.propagateMarksFor(fp, dynamicAll, nil)
+}
+
+func (ctx *Context) propagateMarksFor(fp lower.Footprint, dynamicAll bool, written []featureMarkKey) {
 	if ctx.probes > 0 || len(fp.Writes) == 0 {
 		return
 	}
-	ctx.writeMarks(fp.Writes, ctx.standingOf(fp, dynamicAll))
+	ctx.writeMarksFor(fp.Writes, ctx.standingOf(fp, dynamicAll), written)
 }
 
 // writeMarks records writes of the places standing on the serials.
 func (ctx *Context) writeMarks(places []lower.Place, by []int64) {
+	ctx.writeMarksFor(places, by, nil)
+}
+
+func (ctx *Context) writeMarksFor(places []lower.Place, by []int64, written []featureMarkKey) {
 	if ctx.probes > 0 {
 		return
 	}
 	for _, w := range places {
-		ctx.run.marks.rewrite(ctx.placeOf(w), by, ctx.clock.now, ctx.heldAlike)
+		p := ctx.placeOf(w)
+		kept := ctx.run.marks.rewrite(p, by, ctx.clock.now, ctx.heldAlike)
+		for _, key := range written {
+			if key.fv != nil && key.fv.Feature != nil && ctx.featureMatchesPlace(key.fv.Feature, p) {
+				ctx.run.marks.setObject(key, kept)
+			}
+		}
 	}
 }
 
