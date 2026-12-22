@@ -76,8 +76,7 @@ func (b nodeBox) holds(p Point) bool {
 	return p.X >= b.low.X && p.X <= b.high.X && p.Y >= b.low.Y && p.Y <= b.high.Y
 }
 
-// placePorts boxes every port of a boxed node: by its Layout when the node has one too, else
-// where its route meets the border, else spread along the top or bottom; overlapping pins are moved apart.
+// placePorts uses stated placement, then route endpoints, then the flow direction.
 func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 	for _, child := range node.Children {
 		w.placePorts(child, ends)
@@ -87,7 +86,7 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 	if !ok || len(ports) == 0 {
 		return
 	}
-	var free [2][]Port
+	var free [4][]Port
 	var sides [4][]boundarySymbol
 	for _, port := range ports {
 		end, ok := ends[port.ID]
@@ -107,19 +106,17 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 			w.pins[port.ID] = pinBox(box, side, end.at)
 			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: end.at, from: end.next})
 		default:
-			free[w.portSide(port)] = append(free[w.portSide(port)], port)
+			side := w.portSide(port)
+			free[side] = append(free[side], port)
 		}
 	}
-	for i, ports := range free {
-		side, y := topSide, box.low.Y-dotPinSize/2
-		if i == 1 {
-			side, y = bottomSide, box.high.Y+dotPinSize/2
-		}
+	for side, ports := range free {
+		side := boundarySide(side)
 		for i, port := range ports {
-			x := box.low.X + (box.high.X-box.low.X)*float64(i+1)/float64(len(ports)+1)
-			w.pins[port.ID] = pinAround(Point{X: halfPixel(x), Y: y})
-			at := w.pins[port.ID].centre()
-			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: at, from: at})
+			at := side.along(box.low) + side.length(box)*float64(i+1)/float64(len(ports)+1)
+			w.pins[port.ID] = box.sideBox(side, pinAround(Point{}), at, true)
+			centre := w.pins[port.ID].centre()
+			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: centre, from: centre})
 		}
 	}
 	w.spreadPins(box, sides)
@@ -222,53 +219,49 @@ func (w *dotWriter) pinNodeSide(node *Node, port Port) boundarySide {
 	return rightSide
 }
 
-// portSide is the side of its node a port no route meets sits on: 0 the top,
-// 1 the bottom. A pin's direction places it, an input above and an output
-// below. An interconnection's port has no direction, so its edges place it: a
-// port a connector leaves sits below and one it reaches above, the way DOT
-// ranks the ends of the edge, so the line runs between the parts and not
-// through one.
-func (w *dotWriter) portSide(port Port) int {
-	if port.Direction == PortOut || port.Direction == PortUndirected && w.sources[port.ID] {
-		return 1
-	}
-	return 0
+func (w *dotWriter) portSide(port Port) boundarySide {
+	return dotPortSide(port, w.sources, w.direction)
 }
 
-// portSides splits the drawn ports of a node by portSide: those on the top,
-// then those on the bottom.
-func (w *dotWriter) portSides(node *Node) (in, out []Port) {
-	for _, port := range w.ports.of(node) {
-		if w.portSide(port) == 1 {
-			out = append(out, port)
-		} else {
-			in = append(in, port)
-		}
+func dotPortSide(port Port, sources map[string]bool, direction Direction) boundarySide {
+	entry, exit := topSide, bottomSide
+	switch direction {
+	case DirectionBottomTop:
+		entry, exit = bottomSide, topSide
+	case DirectionLeftRight:
+		entry, exit = leftSide, rightSide
+	case DirectionRightLeft:
+		entry, exit = rightSide, leftSide
 	}
-	return in, out
+	if port.Direction == PortOut || port.Direction == PortUndirected && sources[port.ID] {
+		return exit
+	}
+	return entry
 }
 
-// dotPinnedAttributes is an unplaced plain node with drawn ports: a borderless table whose body cell is
-// the node's box and whose rows above and below hold its pins, squares touching the box's outer edge.
+// dotPinnedAttributes puts inferred pins around the boxed body of an unplaced node's label.
 func (w *dotWriter) dotPinnedAttributes(node *Node, label string) []string {
-	in, out := w.portSides(node)
+	var sides [4][]Port
+	for _, port := range w.ports.of(node) {
+		side := w.portSide(port)
+		sides[side] = append(sides[side], port)
+	}
 	body := strings.TrimSuffix(strings.TrimPrefix(label, "label=<"), ">")
-	columns := 3*max(len(in), len(out)) + 1
 	box := []string{`border="1"`, `cellborder="0"`, `cellspacing="0"`, `cellpadding="6"`, "bgcolor=" + dotQuote(w.boxFill(node))}
 	if w.skin.rounded(node.Kind) {
 		box = append(box, `style="rounded"`)
 	}
-	rows := []string{}
-	if row := w.dotPinRow(in, columns); row != "" {
-		rows = append(rows, row)
-	}
-	rows = append(rows, fmt.Sprintf(`<tr><td colspan="%d"><table %s><tr><td>%s</td></tr></table></td></tr>`, columns, strings.Join(box, " "), body))
-	if row := w.dotPinRow(out, columns); row != "" {
-		rows = append(rows, row)
+	content := fmt.Sprintf(`<table %s><tr><td>%s</td></tr></table>`, strings.Join(box, " "), body)
+	var rows string
+	if w.direction == DirectionLeftRight || w.direction == DirectionRightLeft {
+		rows = w.dotPinColumns(sides[leftSide], sides[rightSide], content)
+	} else {
+		columns := 3*max(len(sides[topSide]), len(sides[bottomSide])) + 1
+		rows = w.dotPinRow(sides[topSide], columns) + fmt.Sprintf(`<tr><td colspan="%d">%s</td></tr>`, columns, content) + w.dotPinRow(sides[bottomSide], columns)
 	}
 	// The box's table takes the fill: a filled node would paint the pin rows too.
 	attrs := append([]string{"shape=plain", "style=solid"}, w.fillAttributes(node)...)
-	return append(attrs, `label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0">`+strings.Join(rows, "")+`</table>>`)
+	return append(attrs, `label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0">`+rows+`</table>>`)
 }
 
 // dotPinRow is one row of pins on a box's outer edge: a spacer cell, then for
@@ -280,16 +273,50 @@ func (w *dotWriter) dotPinRow(ports []Port, columns int) string {
 	}
 	cells := []string{dotEmptyCell}
 	for _, port := range ports {
-		cells = append(cells,
-			fmt.Sprintf(`<td port=%s border="1"%s fixedsize="true" width="%d" height="%d" bgcolor=%s>%s</td>`,
-				dotQuote(port.ID), dotPinStyle(port), dotPinSize-2, dotPinSize-2, dotQuote(w.pinFill()), w.pinArrowCell(port)),
-			fmt.Sprintf(`<td align="left">%s</td>`, w.labels.sized(w.labels.size(), dotPinPts, dotEscape(w.ports.pinLabel(port)))),
-			dotEmptyCell)
+		pin, name := w.dotPinCells(port)
+		cells = append(cells, pin, name, dotEmptyCell)
 	}
 	for len(cells) < columns {
 		cells = append(cells, dotEmptyCell)
 	}
 	return "<tr>" + strings.Join(cells, "") + "</tr>"
+}
+
+func (w *dotWriter) dotPinColumns(left, right []Port, content string) string {
+	count := max(1, len(left), len(right))
+	var rows strings.Builder
+	for i := range count {
+		rows.WriteString("<tr>")
+		if i < len(left) {
+			pin, name := w.dotPinCells(left[i])
+			rows.WriteString(dotSidePinCell(pin) + name)
+		} else {
+			rows.WriteString("<td></td><td></td>")
+		}
+		if i == 0 {
+			fmt.Fprintf(&rows, `<td rowspan="%d">%s</td>`, count, content)
+		}
+		if i < len(right) {
+			pin, name := w.dotPinCells(right[i])
+			rows.WriteString(name + dotSidePinCell(pin))
+		} else {
+			rows.WriteString("<td></td><td></td>")
+		}
+		rows.WriteString("</tr>")
+	}
+	return rows.String()
+}
+
+// dotSidePinCell keeps a square from stretching to the height of the body row.
+func dotSidePinCell(pin string) string {
+	return `<td><table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr>` + pin + `</tr></table></td>`
+}
+
+func (w *dotWriter) dotPinCells(port Port) (pin, name string) {
+	pin = fmt.Sprintf(`<td port=%s border="1"%s fixedsize="true" width="%d" height="%d" bgcolor=%s>%s</td>`,
+		dotQuote(port.ID), dotPinStyle(port), dotPinSize-2, dotPinSize-2, dotQuote(w.pinFill()), w.pinArrowCell(port))
+	name = fmt.Sprintf(`<td align="left">%s</td>`, w.labels.sized(w.labels.size(), dotPinPts, dotEscape(w.ports.pinLabel(port))))
+	return pin, name
 }
 
 // dotPinStyle rounds the cell of a parameter pin, as the notation draws one; a
@@ -301,17 +328,12 @@ func dotPinStyle(port Port) string {
 	return ""
 }
 
-// pinArrowCell is the direction arrow set in a pin cell of a label's top or
-// bottom row, in small type; "" for a port with no direction.
+// pinArrowCell is the direction glyph of a parameter pin in a node label.
 func (w *dotWriter) pinArrowCell(port Port) string {
 	if !port.Parameter {
 		return ""
 	}
-	side := topSide
-	if w.portSide(port) == 1 {
-		side = bottomSide
-	}
-	arrow := pinArrow(port.Direction, side)
+	arrow := pinArrow(port.Direction, w.portSide(port))
 	if arrow == "" {
 		return ""
 	}

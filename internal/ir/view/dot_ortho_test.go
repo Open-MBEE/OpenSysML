@@ -72,6 +72,32 @@ func TestDOTOrthoLayeredWithInstalledDot(t *testing.T) {
 	}
 }
 
+func TestDOTOrthoNestedLeftRightWithInstalledDot(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	const view = "NestedFlow::structure"
+	got, err := render(t, "ortho-nested-flow.sysml", view).DOTWith(Options{Direction: DirectionLeftRight, Lines: LinesOrtho})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkOrthoDOT(t, view, got, true)
+	drawWithGraphviz(t, dot, "nested-left-right", "-n2", got)
+
+	x := map[string]float64{}
+	for _, line := range strings.Split(got, "\n") {
+		id, pos := orthoNodeID.FindStringSubmatch(line), orthoPinned.FindStringSubmatch(line)
+		if id != nil && pos != nil {
+			x[id[1]], err = strconv.ParseFloat(pos[1], 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !(x["n2"] < x["n2.1"] && x["n2.1"] < x["n3.0"] && x["n3.0"] < x["n3"]) {
+		t.Fatalf("want primary, east output, west input, standby along x; got %v:\n%s", x, got)
+	}
+}
+
 // installedDot is the Graphviz dot the layered tests run: the one
 // OPENSYSML_DOT names, else the one on PATH, at the pinned version. Without
 // one the test skips, unless the toolchain is required, when it fails.

@@ -1333,7 +1333,7 @@ func dotTableCellTag(tag string) bool {
 	}
 	for _, attr := range fields[1:] {
 		name, value, ok := strings.Cut(attr, "=")
-		if !ok || !slices.Contains([]string{"align", "port", "border", "style", "fixedsize", "width", "height", "colspan", "bgcolor"}, name) ||
+		if !ok || !slices.Contains([]string{"align", "port", "border", "style", "fixedsize", "width", "height", "colspan", "rowspan", "bgcolor"}, name) ||
 			len(value) < 2 || value[0] != '"' || value[len(value)-1] != '"' {
 			return false
 		}

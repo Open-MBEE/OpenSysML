@@ -5,6 +5,38 @@ import (
 	"testing"
 )
 
+func TestDOTPinTablesFollowEffectiveDirection(t *testing.T) {
+	node := &Node{ID: "device", Kind: "part", Name: "device", Ports: []Port{
+		{ID: "input", Name: "input", Direction: PortIn},
+		{ID: "output", Name: "output", Direction: PortOut},
+	}}
+	for _, tc := range []struct {
+		name          string
+		stated, asked Direction
+		first, last   string
+		divider       string
+	}{
+		{"default", "", "", "input", "output", "colspan="},
+		{"TB", DirectionLeftRight, DirectionTopBottom, "input", "output", "colspan="},
+		{"BT", DirectionBottomTop, "", "output", "input", "colspan="},
+		{"LR", DirectionLeftRight, "", "input", "output", "rowspan="},
+		{"RL", DirectionLeftRight, DirectionRightLeft, "output", "input", "rowspan="},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &Rendering{Kind: KindInterconnection, Direction: tc.stated, Roots: []*Node{node}}
+			got, err := r.DOTWith(Options{Direction: tc.asked, Ports: PortsFull})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkDOTSyntax(t, got)
+			before, after, ok := strings.Cut(got, "<b>device</b>")
+			if !ok || !strings.Contains(before, `port="`+tc.first+`"`) || !strings.Contains(after, `port="`+tc.last+`"`) || !strings.Contains(got, tc.divider) {
+				t.Fatalf("want %s then device then %s around %s:\n%s", tc.first, tc.last, tc.divider, got)
+			}
+		})
+	}
+}
+
 // A pin a route meets sits outside its action, touching the border on one side:
 // the side the route's end lies off, the farther one past a corner, and the
 // nearest one for an end on or inside the box.
