@@ -24,19 +24,18 @@ const Source = "workspace"
 
 // Finding is one workspace-level diagnostic.
 type Finding struct {
-	// Document is the document the diagnostic is reported in: the one holding
-	// the declaration references do not resolve to, where removing or renaming
-	// it resolves the finding. Its span lies in that document's text.
+	// Document anchors the diagnostic span in a shadowed document. A tree-level
+	// finding may also cover packages declared in other shadowed documents.
 	Document string
 	// Library reports whether Document is a library document (bundled, or
 	// loaded from the library path) rather than one of the workspace's own,
 	// whose text the workspace does not hold.
 	Library bool
-	// Used is the document whose declarations references resolve to, or would but for Replaced.
+	// Used is the other copy of the declaration at the diagnostic span.
 	Used string
 	// Replaced reports that a loaded package of each name replaces both copies, so neither is read.
 	Replaced bool
-	// Packages are the duplicated library packages, sorted.
+	// Packages are the duplicated library packages across the two copies, sorted.
 	Packages   []string
 	Diagnostic diag.Diagnostic
 }
@@ -253,7 +252,7 @@ func message(g *grouped) string {
 			return fmt.Sprintf("library package %s is declared both here and in %s; a loaded package %s replaces both, and neither is read",
 				g.names[0], g.used, g.names[0])
 		}
-		return fmt.Sprintf("%s declared both under %s and under %s; loaded packages of those names replace them, and neither copy is read",
+		return fmt.Sprintf("%s declared both under %s and under %s; loaded packages of those names replace them, and neither copy is read; remove one copy of every duplicate package to clear this warning",
 			packagesPhrase(g.names), treeName(g.pair.shadowed), treeName(g.pair.used))
 	}
 	if len(g.names) == 1 {
@@ -261,7 +260,7 @@ func message(g *grouped) string {
 			g.names[0], g.used, g.used)
 	}
 	usedAt, shadowedAt := treeName(g.pair.used), treeName(g.pair.shadowed)
-	return fmt.Sprintf("%s declared both under %s and under %s; references resolve to the declarations under %s, and the ones under %s are unused",
+	return fmt.Sprintf("%s declared both under %s and under %s; references resolve to the declarations under %s, and the ones under %s are unused; remove every unused duplicate package to clear this warning",
 		packagesPhrase(g.names), shadowedAt, usedAt, usedAt, shadowedAt)
 }
 

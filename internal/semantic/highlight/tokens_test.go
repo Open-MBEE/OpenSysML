@@ -15,7 +15,7 @@ func tokensOf(t *testing.T, src string) ([]byte, []semtok.Token) {
 	t.Helper()
 	content := []byte(src)
 	root := parser.New(source.New("test.sysml", content)).ParseFile()
-	return content, Tokens(content, root, symbols.Build(root), nil)
+	return content, Tokens(content, source.KindSysML, root, symbols.Build(root), nil)
 }
 
 // text is the source text a token covers.
@@ -123,11 +123,11 @@ func TestTokensClassifyDeclarationsWithoutAResolver(t *testing.T) {
 
 // An empty document has no tokens, and a nil scope classifies lexically only.
 func TestTokensEmptyAndScopeless(t *testing.T) {
-	if toks := Tokens(nil, nil, nil, nil); len(toks) != 0 {
+	if toks := Tokens(nil, source.KindSysML, nil, nil, nil); len(toks) != 0 {
 		t.Errorf("tokens of an empty document = %v, want none", toks)
 	}
 	content := []byte("package P;\n")
-	toks := Tokens(content, nil, nil, nil)
+	toks := Tokens(content, source.KindSysML, nil, nil, nil)
 	if len(toks) != 1 || toks[0].Class != semtok.ClassKeyword {
 		t.Errorf("tokens without a scope = %v, want the keyword only", toks)
 	}
