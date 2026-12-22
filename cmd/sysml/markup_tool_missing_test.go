@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const (
@@ -73,7 +74,7 @@ func TestValidateWithoutMarkupConverterWarns(t *testing.T) {
 func TestValidateWithMarkupConverterChecksBodies(t *testing.T) {
 	converter := os.Getenv(markup.AsciiDocEnv)
 	if converter == "" {
-		if required := os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN"); required != "" {
+		if required := testgate.Value("OPENSYSML_REQUIRE_PDF_TOOLCHAIN"); required != "" {
 			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN=%s but %s is unset", required, markup.AsciiDocEnv)
 		}
 		t.Skipf("%s is unset", markup.AsciiDocEnv)

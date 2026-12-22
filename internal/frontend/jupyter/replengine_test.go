@@ -544,3 +544,154 @@ func TestVizListsACalculationsParameters(t *testing.T) {
 		t.Errorf("%%viz A::add Mermaid notices pins it lists:\n%s", mermaid)
 	}
 }
+
+func TestRenderRunEmitsRichForms(t *testing.T) {
+	e := newEngine(t)
+	mustRun(t, e, "package RunDemo {\n  state def Lamp {\n    entry; then off;\n    state off;\n    state on;\n    transition first off then on;\n  }\n}\n")
+
+	// Without a recorded trace, %render-run fails with RenderError.
+	if failure := mustFail(t, e, "%render-run timeline mermaid"); failure.Name != "RenderError" {
+		t.Fatalf("%%render-run without trace = %+v, want RenderError", failure)
+	}
+	// Usage error returns UsageError.
+	if failure := mustFail(t, e, "%render-run"); failure.Name != "UsageError" {
+		t.Fatalf("bare %%render-run = %+v, want UsageError", failure)
+	}
+
+	mustRun(t, e, "%trace record")
+	mustRun(t, e, "%state RunDemo::Lamp")
+	mustRun(t, e, "%step")
+
+	cases := []struct {
+		form string
+		mime string
+		mark string
+	}{
+		{"mermaid", mimeMermaid, "gantt"},
+		{"svg", mimeSVG, "<svg"},
+		{"svg-animated", mimeSVG, "<svg"},
+		{"text", mimeText, ""},
+	}
+	for _, c := range cases {
+		out := mustRun(t, e, "%render-run timeline "+c.form)
+		if len(out.displays) != 1 {
+			t.Fatalf("%%render-run timeline %s displayed %d bundles, want 1", c.form, len(out.displays))
+		}
+		bundle := out.displays[0]
+		got, ok := bundle[c.mime].(string)
+		if !ok || (c.mark != "" && !strings.Contains(got, c.mark)) {
+			t.Errorf("%%render-run timeline %s: %s = %q, want substring %q", c.form, c.mime, bundle[c.mime], c.mark)
+		}
+		if _, ok := bundle[mimeText].(string); !ok {
+			t.Errorf("%%render-run timeline %s lacks %s", c.form, mimeText)
+		}
+	}
+	if failure := mustFail(t, e, "%render-run timeline markdown"); failure.Name != "RenderError" {
+		t.Errorf("unsupported form = %+v, want RenderError", failure)
+	}
+}
+
+func TestRenderDocumentAsciiDoc(t *testing.T) {
+	e := newEngine(t)
+	mustRun(t, e, `package Hello {
+  private import DocumentQueries::*;
+  private import ScalarValues::*;
+  part def HelloReport :> Document {
+    attribute redefines title = "Wheels";
+    part greeting : Paragraph { attribute redefines text = "Every wheel."; }
+  }
+}`)
+	out := mustRun(t, e, "%render-document Hello::HelloReport asciidoc")
+	if len(out.displays) != 1 {
+		t.Fatalf("%d displays, want 1: %q", len(out.displays), out.text())
+	}
+	got, _ := out.displays[0][mimeAsciiDoc].(string)
+	if !strings.Contains(got, "= Wheels") || !strings.Contains(got, "Every wheel.") {
+		t.Errorf("text/asciidoc = %q", got)
+	}
+	if _, markdown := out.displays[0][mimeMarkdown]; markdown {
+		t.Error("the AsciiDoc display also carries text/markdown")
+	}
+	// Diagram form words still read before asciidoc.
+	out = mustRun(t, e, "%render-document Hello::HelloReport mermaid asciidoc")
+	if got, _ := out.displays[0][mimeAsciiDoc].(string); !strings.Contains(got, "= Wheels") {
+		t.Errorf("text/asciidoc with a form = %q", got)
+	}
+}
+
+func TestRichJSONCommands(t *testing.T) {
+	e := newEngine(t)
+	mustRun(t, e, "package G {\n  action def Drive {\n    first start;\n    action go;\n    succession first start then go;\n  }\n}\n")
+	out := mustRun(t, e, "%graphs G::Drive")
+	if len(out.displays) != 1 {
+		t.Fatalf("%%graphs displayed %d bundles, want 1", len(out.displays))
+	}
+	if _, ok := out.displays[0][mimeJSON]; !ok {
+		t.Errorf("%%graphs bundle lacks %s: %v", mimeJSON, out.displays[0])
+	}
+	if !returnsJSON("%optimize", []string{"P::M", "-json"}) {
+		t.Errorf("returnsJSON(%q, -json) = false, want true", "%optimize")
+	}
+	if returnsJSON("%optimize", []string{"P::M"}) {
+		t.Errorf("returnsJSON(%q) = true, want false", "%optimize")
+	}
+	if !returnsJSON("%configure", []string{"P::M", "-json"}) {
+		t.Errorf("returnsJSON(%q, -json) = false, want true", "%configure")
+	}
+}
+
+func TestInspectFindsQuotedNames(t *testing.T) {
+	e := newEngine(t)
+	mustRun(t, e, "package 'My Pkg' {\n  part def 'SA-506';\n  part def Car;\n}\n")
+
+	for _, tc := range []struct {
+		code   string
+		cursor int
+		want   string
+	}{
+		{"'My Pkg'::Car", 3, "part def Car"},
+		{"'My Pkg'::Car", len("'My Pkg'::Car"), "part def Car"},
+		{"'My Pkg'::'SA-506'", 12, "part def 'SA-506'"},
+		{"part x : 'My Pkg'::'SA-506';", 22, "part def 'SA-506'"},
+		{`attribute s = "it's"; part x : 'My Pkg'::Car;`, len(`attribute s = "it's"; part x : 'My Pkg'::Ca`), "part def Car"},
+		{`/* don't */ part x : 'My Pkg'::'SA-506';`, len(`/* don't */ part x : 'My Pkg'::'SA`), "part def 'SA-506'"},
+		{`//* don't */ part x : 'My Pkg'::Car;`, len(`//* don't */ part x : 'My Pkg'::Ca`), "part def Car"},
+		{"attribute s = \"unclosed\npart x : 'My Pkg'::Car;", len("attribute s = \"unclosed\npart x : 'My Pkg'::Ca"), "part def Car"},
+		{"attribute s = \"x\n'\"; part x : 'My Pkg'::Car;", len("attribute s = \"x\n'\"; part x : 'My Pkg'::Ca"), "part def Car"},
+		{"part p :> 'My Pkg'::", len("part p :> 'My Pkg':"), "package 'My Pkg'"},
+		{"part p :> 'My Pkg'::", len("part p :> 'My Pkg'::"), "package 'My Pkg'"},
+	} {
+		ins := e.Inspect(tc.code, tc.cursor, 0)
+		if !ins.Found {
+			t.Errorf("Inspect(%q, %d) Found = false, want true", tc.code, tc.cursor)
+			continue
+		}
+		if text, _ := ins.Data[mimeText].(string); !strings.Contains(text, tc.want) {
+			t.Errorf("Inspect(%q, %d) = %q, want %q", tc.code, tc.cursor, text, tc.want)
+		}
+	}
+	if ins := e.Inspect("part x : Car;", 7, 0); ins.Found {
+		t.Errorf("Inspect on bare ':' found %+v, want not found", ins)
+	}
+	if got := nameAt("'My\nPkg'::Car", 4); got != "'My\nPkg'::Car" {
+		t.Errorf("nameAt multi-line quoted name = %q, want %q", got, "'My\nPkg'::Car")
+	}
+}
+
+func TestUnitSystemInNotebook(t *testing.T) {
+	e := newEngine(t)
+	mustRun(t, e, "private import SI::*;\nprivate import USCustomaryUnits::*;")
+	out := mustRun(t, e, "%unit-system si")
+	if !strings.Contains(out.text(), "unit system: si") {
+		t.Fatalf("%%unit-system si = %q", out.text())
+	}
+	out = mustRun(t, e, "1 [ft] + 1 [ft]")
+	if len(out.results) != 1 || !strings.Contains(out.results[0][mimeText].(string), "SI::m") {
+		t.Errorf("bare expression under si = %v, want SI::m", out.results)
+	}
+	mustRun(t, e, "%unit-system off")
+	out = mustRun(t, e, "1 [ft] + 1 [ft]")
+	if len(out.results) != 1 || !strings.Contains(out.results[0][mimeText].(string), "[ft]") {
+		t.Errorf("bare expression under off = %v, want [ft]", out.results)
+	}
+}

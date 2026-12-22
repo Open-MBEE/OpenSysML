@@ -178,9 +178,11 @@ Output with a richer form than plain text is a `display_data` carrying that form
 | `%render <view> csv` | `text/csv` |
 | `%render <view> tsv` | `text/tab-separated-values` |
 | `%render <view> plantuml`, `d2`, `drawio` | `text/plain` — the diagram source |
+| `%render-run <timeline\|sequence> [form] [link=...] [limit=...]` | `text/vnd.mermaid`, `image/svg+xml` (for `svg` and `svg-animated`), or `text/plain` depending on form |
 | `%render-document <doc> [form [style]]` | `text/markdown` |
 | `%render-document <doc> [form [style]] html` | `text/html`, the HTML backend's fragment for the host page |
-| `%features <instance> json` | `application/json` |
+| `%render-document <doc> [form [style]] asciidoc` | `text/asciidoc` |
+| `%features <instance> json`, `%graphs <action>`, `%optimize ... -json`, `%configure ... -json` | `application/json` |
 | A bare expression | `execute_result` with `text/plain` |
 | Everything else | `stream` on `stdout`; a failure is an `error` |
 

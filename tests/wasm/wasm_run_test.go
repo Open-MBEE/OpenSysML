@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // requireEnv is set where the run gate must run rather than skip, so CI cannot pass
@@ -45,7 +47,7 @@ const (
 // require variable is set, so a green run cannot be a skipped one.
 func skipOrFail(t *testing.T, reason, hint string) {
 	t.Helper()
-	if value := os.Getenv(requireEnv); value != "" {
+	if value := testgate.Value(requireEnv); value != "" {
 		t.Fatalf("%s=%s but %s: %s", requireEnv, value, reason, hint)
 	}
 	fmt.Fprintf(os.Stderr, "\n!!! GATE NOT RUN: %s SKIPPED - %s.\n"+

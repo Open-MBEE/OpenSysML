@@ -9,6 +9,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // OMG's `provide power` writes `first start;` and eight `first X then Y;` successions;
@@ -18,7 +19,7 @@ func TestPilotProvidePowerRunsUntilItsAccept(t *testing.T) {
 		"03-Function-based Behavior", "3a-Function-based Behavior-2.sysml")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if os.Getenv("OPENSYSML_REQUIRE_PILOT_CORPORA") != "" {
+		if testgate.Required("OPENSYSML_REQUIRE_PILOT_CORPORA") {
 			t.Fatalf("pilot corpora required but absent: %v", err)
 		}
 		t.Skipf("pilot corpora absent; run ./scripts/download-pilot-corpora.sh: %v", err)

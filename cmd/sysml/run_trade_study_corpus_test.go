@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // The three published trade studies, with the environment variable that turns
@@ -22,7 +24,7 @@ const (
 func runCorpusFile(t *testing.T, binary, path, requireEnv string, args ...string) runOutcome {
 	t.Helper()
 	if _, err := os.Stat(path); err != nil {
-		if os.Getenv(requireEnv) != "" {
+		if testgate.Required(requireEnv) {
 			t.Fatalf("%s is set but the corpus is absent: %v", requireEnv, err)
 		}
 		t.Skipf("corpus absent (%s); run the download script under scripts/", path)

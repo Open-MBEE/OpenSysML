@@ -3,11 +3,11 @@ package analysis
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // requireSolver returns the discovered solver, skipping the test when none is
@@ -21,7 +21,7 @@ func requireSolver(t *testing.T) *solve.Solver {
 	if !errors.Is(err, solve.ErrNoSolver) {
 		t.Fatalf("discover a solver: %v", err)
 	}
-	if os.Getenv("OPENSYSML_REQUIRE_SMT") != "" {
+	if testgate.Required("OPENSYSML_REQUIRE_SMT") {
 		t.Fatalf("OPENSYSML_REQUIRE_SMT is set but %v", err)
 	}
 	t.Skipf("no SMT solver installed: %v", err)

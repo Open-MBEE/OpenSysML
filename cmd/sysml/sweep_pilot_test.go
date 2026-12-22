@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // pilotDynamicsModel is the pilot corpus file the dynamics analysis is declared
@@ -36,7 +38,7 @@ const pilotDynamicsCase = `'10d-Dynamics Analysis'::AnalysisModel::DynamicsAnaly
 func runPilotDynamics(t *testing.T, binary string, args ...string) runOutcome {
 	t.Helper()
 	if _, err := os.Stat(pilotDynamicsModel); err != nil {
-		if os.Getenv(pilotRequireEnv) != "" {
+		if testgate.Required(pilotRequireEnv) {
 			t.Fatalf("%s is set but the pilot corpus is absent: %v", pilotRequireEnv, err)
 		}
 		t.Skip("pilot corpora absent; run ./scripts/download-pilot-corpora.sh")
