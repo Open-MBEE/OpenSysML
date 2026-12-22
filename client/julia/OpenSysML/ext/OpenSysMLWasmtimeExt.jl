@@ -53,9 +53,10 @@ function _queue_worker(fun_ptr::Ptr{Cvoid}, cfptr::Ptr{Cvoid}, rettype::Type,
         ccall(:jl_queue_work, Cvoid,
               (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{UInt8}, Ptr{UInt8}, Ptr{Cvoid}, Cint),
               fun_ptr, cfptr, args_arr, ret_arr, notify_cb, idx)
-        while !done.set
+        while true
             try
                 wait(done)
+                break
             catch error
                 caught = error
             end
