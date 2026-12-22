@@ -73,13 +73,21 @@ func (b *schemaBuilder) define(t reflect.Type, name string) map[string]any {
 	required := []any{}
 	for i := range t.NumField() {
 		field := t.Field(i)
+		if !field.IsExported() {
+			continue
+		}
 		member, options, _ := strings.Cut(field.Tag.Get("json"), ",")
 		prop := b.of(field.Type)
 		if values, ok := schemaEnums[name+"."+member]; ok {
 			prop["enum"] = values
 		}
-		if (name == "artifact" || name == "model") && member == "version" {
-			prop = map[string]any{"const": float64(Version)}
+		if member == "version" {
+			switch name {
+			case "artifact":
+				prop = map[string]any{"const": float64(Version)}
+			case "model":
+				prop = map[string]any{"const": float64(ModelVersion)}
+			}
 		}
 		properties[member] = prop
 		if options != "omitempty" {

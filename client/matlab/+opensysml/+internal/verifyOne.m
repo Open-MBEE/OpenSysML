@@ -51,7 +51,7 @@ end
 function instances = decodeInstanceMap(model, raw)
     instances = containers.Map('KeyType', 'char', 'ValueType', 'any');
     if isfield(raw, 'instances')
-        [~, instances] = opensysml.internal.decodeInstances(model.connection, raw.instances);
+        [~, instances] = opensysml.internal.decodeInstances(model, raw.instances);
     end
 end
 

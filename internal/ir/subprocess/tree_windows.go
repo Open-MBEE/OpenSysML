@@ -1,6 +1,6 @@
 //go:build windows
 
-package analysis
+package subprocess
 
 import (
 	"errors"
@@ -12,19 +12,18 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// processTree is the engine in a job object of its own, which its descendants join as
-// they start.
-type processTree struct {
+// Tree owns a Windows Job Object.
+type Tree struct {
 	job windows.Handle
 }
 
 // own starts the engine suspended, so that it is in its job before it can start a child.
-func (*processTree) own(cmd *exec.Cmd) {
+func (*Tree) Prepare(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
 }
 
 // adopt puts the started engine in a job of its own and lets it run.
-func (t *processTree) adopt(cmd *exec.Cmd) error {
+func (t *Tree) Adopt(cmd *exec.Cmd) error {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return fmt.Errorf("no job object for the engine's processes: %w", err)
@@ -78,7 +77,7 @@ func resume(pid uint32) error {
 
 // kill ends every process in the engine's job, and the engine itself in case it never
 // joined one.
-func (t *processTree) kill(cmd *exec.Cmd) {
+func (t *Tree) Kill(cmd *exec.Cmd) {
 	if t.job != 0 {
 		_ = windows.TerminateJobObject(t.job, 1)
 	}
@@ -87,8 +86,17 @@ func (t *processTree) kill(cmd *exec.Cmd) {
 	}
 }
 
+// Wait collects the leader and terminates remaining processes by job handle.
+func (t *Tree) Wait(cmd *exec.Cmd) error {
+	err := cmd.Wait()
+	if t.job != 0 {
+		_ = windows.TerminateJobObject(t.job, 1)
+	}
+	return err
+}
+
 // release closes the job, which ends none of the processes left in it.
-func (t *processTree) release() {
+func (t *Tree) Release() {
 	if t.job != 0 {
 		_ = windows.CloseHandle(t.job)
 		t.job = 0

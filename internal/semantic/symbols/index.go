@@ -180,6 +180,7 @@ type Index struct {
 	// its first write since the last TakeChanges (noteBefore).
 	changesBefore map[string]registration
 	reads         ReadRecorder
+	observed      IndexObserver
 	segmentUses   SegmentUses
 	// registeredOnly marks the view name lookup reads on behalf of LookupQualified,
 	// which answers with registered names alone.
@@ -3011,6 +3012,7 @@ func (idx *Index) shortNamedScan(name string) bool {
 // NamesSeveral reports whether name may name more than one element: several are
 // registered under it as a last segment, or one may carry it as a short name.
 func (idx *Index) NamesSeveral(name string) bool {
+	idx.observeSegment(name, multipleNames)
 	if idx.segmentUses != nil {
 		idx.segmentUses[name] |= multipleNames
 	}

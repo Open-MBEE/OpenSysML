@@ -48,6 +48,23 @@ type ArgumentTyper interface {
 	InvocationArguments(scope *symbols.Scope, e *ast.InvocationExpr) []Argument
 }
 
+// ArgumentTypingType identifies the typing implementation installed on this model.
+func (m *Model) ArgumentTypingType() reflect.Type { return reflect.TypeOf(m.arguments) }
+
+// InstallArgumentTyping rebinds this model's typing to a freshly constructed model.
+func (m *Model) InstallArgumentTyping(resolver *resolve.Resolver, target *Model) bool {
+	if m.arguments == nil {
+		return true
+	}
+	typer, ok := m.arguments.(interface {
+		ForModel(*resolve.Resolver, *Model) ArgumentTyper
+	})
+	if ok {
+		target.SetArgumentTyper(typer.ForModel(resolver, target))
+	}
+	return ok
+}
+
 // SetArgumentTyper installs the checker's argument typing on the model. Selections
 // memoized under a different typing are dropped, so none outlives the typing it
 // read; installing the typing already in place keeps them.

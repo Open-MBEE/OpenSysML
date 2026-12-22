@@ -41,15 +41,16 @@ func (ctx *Context) ShapeOf(element *symbols.Symbol) []lower.ShapeFeature {
 // RelationsOf is how element, a type or a feature, stands to the model's other elements as
 // a closed model states it (lower.Content). It states the member under a name where the
 // semantic model's answer is not the first its generals and the feature it references give.
-func (ctx *Context) RelationsOf(element *symbols.Symbol) (lower.ElementRelations, bool) {
+func (c *closedContent) RelationsOf(element *symbols.Symbol) (lower.ElementRelations, bool) {
 	if element == nil || !element.Kind.IsDefinition() && !element.Kind.IsFeature() {
 		return lower.ElementRelations{}, false
 	}
-	sem := ctx.model.semantics
+	sem := c.model.semantics
 	out := lower.ElementRelations{
-		Specializes: sem.DirectSupertypes(element),
-		References:  sem.ReferencedFeature(element),
-		Redefines:   sem.DirectRedefinedFeatures(element),
+		Specializes:     sem.DirectSupertypes(element),
+		References:      sem.ReferencedFeature(element),
+		Redefines:       sem.DirectRedefinedFeatures(element),
+		CompleteMembers: c.memberCycles.cyclic(sem, element),
 	}
 	sources := out.Specializes
 	if out.References != nil {
@@ -63,6 +64,12 @@ func (ctx *Context) RelationsOf(element *symbols.Symbol) (lower.ElementRelations
 	// A name it does not inherit from a general that has it is stated as having no member.
 	for _, name := range sem.MemberNames(element) {
 		found, _ := sem.LookupMember(element, name)
+		if out.CompleteMembers {
+			if found != nil {
+				out.Members = append(out.Members, lower.NamedMember{Name: name, Member: found})
+			}
+			continue
+		}
 		var inherited *symbols.Symbol
 		for _, source := range sources {
 			if inherited, _ = sem.LookupMember(source, name); inherited != nil {
@@ -133,7 +140,12 @@ func (ctx *Context) EndsOf(element *symbols.Symbol) lower.ConnectorEnds {
 // symbol standing for each connector usage of no name, which no scope registers.
 type closedContent struct {
 	*Context
-	anonymous map[*ast.Usage]*symbols.Symbol
+	anonymous    map[*ast.Usage]*symbols.Symbol
+	memberCycles memberCycles
+}
+
+func newClosedContent(ctx *Context) *closedContent {
+	return &closedContent{Context: ctx, anonymous: map[*ast.Usage]*symbols.Symbol{}}
 }
 
 // TraitsOf is the context's, with the connector usages of no name an object of the
@@ -162,6 +174,10 @@ func (ctx *Context) ClosedModel(roots ...*symbols.Scope) (*bir.Model, error) {
 
 // closedModel is ClosedModel with the element each record of the element table was written for.
 func (ctx *Context) closedModel(roots []*symbols.Scope) (*bir.Model, []*symbols.Symbol, error) {
+	return ctx.closeModel(roots, true)
+}
+
+func (ctx *Context) closeModel(roots []*symbols.Scope, external bool) (*bir.Model, []*symbols.Symbol, error) {
 	var behaviors []lower.ModelBehavior
 	seen := map[*symbols.Scope]bool{}
 	// A scope registers an element once under each of its names.
@@ -199,5 +215,23 @@ func (ctx *Context) closedModel(roots []*symbols.Scope) (*bir.Model, []*symbols.
 	for _, root := range roots {
 		walk(root)
 	}
-	return lower.CloseModel(ctx.model.resolver, behaviors, &closedContent{Context: ctx, anonymous: map[*ast.Usage]*symbols.Symbol{}})
+	content := newClosedContent(ctx)
+	resolver := ctx.model.resolver
+	if resolver != nil {
+		// Graph lowering may attach a different semantic model to this resolver.
+		resolver.SetModel(ctx.model.semantics)
+		idx := resolver.Index()
+		if external && idx != nil && idx.Base() != nil && !idx.ShadowsLibrary() {
+			if lib := ctx.closedLibrary(idx.Base()); lib != nil {
+				tainted := lib.tainted(idx, ctx.model.semantics)
+				return lower.CloseModelWithLibrary(resolver, behaviors, content, lib.form, func(sym *symbols.Symbol) string {
+					if tainted[sym] {
+						return ""
+					}
+					return lib.ids.ID(sym)
+				})
+			}
+		}
+	}
+	return lower.CloseModel(resolver, behaviors, content)
 }

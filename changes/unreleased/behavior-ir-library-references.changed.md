@@ -1,0 +1,1 @@
+- Whole-model behavior IR now uses version 2 and refers to unaffected library declarations by stable identity instead of copying their records. Reading such a model requires the matching library snapshot. Individual behavior forms and graph IDs are unchanged.

@@ -1080,6 +1080,28 @@
       "required": [],
       "type": "object"
     },
+    "libraryRefs": {
+      "additionalProperties": false,
+      "description": "Stable element identities in an immutable library snapshot; the high bit of a model element reference selects this table.",
+      "properties": {
+        "elements": {
+          "description": "Stable identities, in the order the model first names them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "snapshot": {
+          "description": "Identity of the library snapshot against which to resolve the elements.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshot",
+        "elements"
+      ],
+      "type": "object"
+    },
     "machine": {
       "additionalProperties": false,
       "description": "One state machine graph.",
@@ -1301,6 +1323,10 @@
           },
           "type": "array"
         },
+        "library": {
+          "$ref": "#/$defs/libraryRefs",
+          "description": "External library elements named by this model, omitted when there are none."
+        },
         "metadata": {
           "description": "The metadata annotating each element the tables name, in element order; an element nothing annotates has no record.",
           "items": {
@@ -1337,7 +1363,7 @@
           "type": "array"
         },
         "version": {
-          "const": 1,
+          "const": 2,
           "description": "The version of the form; a reader refuses any other."
         }
       },
@@ -1918,12 +1944,16 @@
       "additionalProperties": false,
       "description": "How a type or a feature stands to the model's other elements. A reader answers all it specializes, all it redefines and its member under a name from these records alone.",
       "properties": {
+        "completeMembers": {
+          "description": "The members table is authoritative even for names it omits, as it is for a cycle of member sources.",
+          "type": "boolean"
+        },
         "element": {
           "$ref": "#/$defs/elementRef",
           "description": "The type or feature the record is of."
         },
         "members": {
-          "description": "The names whose member is not the one found by asking each of `specializes` in order and then `references` and taking the first that has one.",
+          "description": "If completeMembers is set, every name with a member; otherwise the names whose member differs from the first answer from specializes and references.",
           "items": {
             "$ref": "#/$defs/member"
           },
