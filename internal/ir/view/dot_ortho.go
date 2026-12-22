@@ -293,9 +293,6 @@ func (w *dotWriter) edgeLabelBounds(edge Edge) nodeBox {
 
 func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLabels) {
 	legacy := labelPlacer{
-		extent: func(text string, pts float64) (float64, float64) {
-			return dotTextExtent([]string{text}, pts)
-		},
 		cover: func(box nodeBox) (float64, float64) {
 			return w.labelCoverage(box, w.canvasLabelBounds(), false)
 		},
@@ -308,17 +305,13 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 			legacy.placed = slices.Clone(w.placer.placed)
 		}
 		edge := edges[label.edge]
-		at := legacy.place(w.pinnedRoute(edge), label.text, w.edgePts(edge), label.end)
-		bounds := w.edgeLabelBounds(edge)
+		path := w.pinnedRoute(edge)
+		nominalWidth, nominalHeight := dotTextExtent([]string{label.text}, w.edgePts(edge))
+		groups := labelCandidateGroups(path, nominalWidth, nominalHeight, label.end)
 		width, height := label.width+labelGap, label.height+labelGap
-		if bounds.high.X-bounds.low.X >= width {
-			at.X = max(bounds.low.X+width/2, min(at.X, bounds.high.X-width/2))
-		}
-		if bounds.high.Y-bounds.low.Y >= height {
-			at.Y = max(bounds.low.Y+height/2, min(at.Y, bounds.high.Y-height/2))
-		}
-		box := labelBox(at, width, height)
-		legacy.placed[len(legacy.placed)-1] = box
+		groups = fallbackLabelCandidates(groups, path, w.edgeLabelBounds(edge), width, height, w.edgeStroke(edge))
+		at := legacy.choose(groups, width, height)
+		box := legacy.placed[len(legacy.placed)-1]
 		if canvas := w.canvasLabelBounds(); canvas == (nodeBox{}) || canvas.encloses(box) {
 			w.placer.placed = append(w.placer.placed, box)
 		}
@@ -326,6 +319,55 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 		positions[label.end] = at
 		w.orthoLabels[label.edge] = positions
 	}
+}
+
+func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, width, height, stroke float64) [][]Point {
+	clamp := func(at Point) Point {
+		if bounds.high.X-bounds.low.X >= width {
+			at.X = max(bounds.low.X+width/2, min(at.X, bounds.high.X-width/2))
+		}
+		if bounds.high.Y-bounds.low.Y >= height {
+			at.Y = max(bounds.low.Y+height/2, min(at.Y, bounds.high.Y-height/2))
+		}
+		return at
+	}
+	clearsRoute := func(at Point) bool {
+		box := labelBox(at, width-labelGap+stroke, height-labelGap+stroke)
+		for i := 1; i < len(path); i++ {
+			if box.crossing(path[i-1], path[i]) > 0 {
+				return false
+			}
+		}
+		return true
+	}
+	var clearClamped, clearOriginal, clamped [][]Point
+	for _, group := range groups {
+		var projected, original, all []Point
+		for _, at := range group {
+			point := clamp(at)
+			all = append(all, point)
+			if clearsRoute(point) {
+				projected = append(projected, point)
+			}
+			if clearsRoute(at) {
+				original = append(original, at)
+			}
+		}
+		if len(projected) != 0 {
+			clearClamped = append(clearClamped, projected)
+		}
+		if len(original) != 0 {
+			clearOriginal = append(clearOriginal, original)
+		}
+		clamped = append(clamped, all)
+	}
+	if len(clearClamped) != 0 {
+		return clearClamped
+	}
+	if len(clearOriginal) != 0 {
+		return clearOriginal
+	}
+	return clamped
 }
 
 func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeight, width, height, gap float64) []Point {

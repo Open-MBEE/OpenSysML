@@ -73,13 +73,14 @@ type labelPlacer struct {
 // is centred, at the end it names; the point is rounded to the half pixel.
 func (p *labelPlacer) place(route []Point, text string, pts float64, end labelEnd) Point {
 	width, height := p.extent(text, pts)
-	var groups [][]Point
+	return p.choose(labelCandidateGroups(route, width, height, end), width, height)
+}
+
+func labelCandidateGroups(route []Point, width, height float64, end labelEnd) [][]Point {
 	if end == labelMid {
-		groups = [][]Point{midCandidates(route, width, height, labelGap)}
-	} else {
-		groups = endCandidates(route, width, height, end, labelGap)
+		return [][]Point{midCandidates(route, width, height, labelGap)}
 	}
-	return p.choose(groups, width, height)
+	return endCandidates(route, width, height, end, labelGap)
 }
 
 func (p *labelPlacer) choose(groups [][]Point, width, height float64) Point {
