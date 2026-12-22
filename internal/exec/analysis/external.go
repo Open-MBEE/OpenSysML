@@ -70,6 +70,10 @@ var errProbed = errors.New("probed")
 // or holds the semantics it is sent as, when the engine's process answers covers with true; a
 // refusal of the engine's own names its reason.
 func (e externalEngine) Covers(model *Model, q Question) Coverage {
+	return e.coversContext(context.Background(), model, q)
+}
+
+func (e externalEngine) coversContext(ctx context.Context, model *Model, q Question) Coverage {
 	if err := e.entry.Served(); err != nil {
 		return refused(err)
 	}
@@ -93,7 +97,7 @@ func (e externalEngine) Covers(model *Model, q Question) Coverage {
 		return refused(err)
 	}
 	var answer enginewire.CoversResult
-	if err := e.request(context.Background(), model, enginewire.MethodCovers, params, nil, &answer, nil); err != nil {
+	if err := e.request(ctx, model, enginewire.MethodCovers, params, nil, &answer, nil); err != nil {
 		return refused(err)
 	}
 	if !answer.Covers {
@@ -197,25 +201,40 @@ func (e externalEngine) uncovered(result Result, started time.Time, err error) R
 // out, shaped checking its form; an answer that does not decode or has the wrong form ends
 // the session as a protocol break.
 func (e externalEngine) request(ctx context.Context, model *Model, method string, params any, sink *progressSink, out any, shaped func() error) error {
+	timeout := e.timeout()
+	timeoutError := func(within context.Context, method string, err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if within.Err() != nil {
+			var timedOut *EngineTimeoutError
+			if errors.As(err, &timedOut) && timedOut.Method == method {
+				return err
+			}
+			return &EngineTimeoutError{Engine: e.Name(), Method: method, Timeout: timeout}
+		}
+		return err
+	}
 	pool, err := model.engineSessions(e.Name(), func() *enginePool {
-		return newEnginePool(e.entry, e.limit(), e.timeout())
+		return newEnginePool(e.entry, e.limit(), timeout)
 	})
 	if err != nil {
 		return err
 	}
-	s, err := pool.acquire(ctx)
+	startup, cancelStartup := context.WithTimeout(ctx, timeout)
+	s, err := pool.acquire(startup)
+	if err != nil {
+		err = timeoutError(startup, enginewire.MethodDescribe, err)
+	}
+	cancelStartup()
 	if err != nil {
 		return err
 	}
 	defer pool.put(s)
-	if method != enginewire.MethodRun {
-		// A run is bounded by its plan; any other round trip by the tool timeout.
-		within, cancel := context.WithTimeout(ctx, e.timeout())
-		defer cancel()
-		ctx = within
-	}
-	raw, err := s.call(ctx, method, params, sink)
-	if err != nil {
+	within, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	raw, err := s.call(within, method, params, sink)
+	if err = timeoutError(within, method, err); err != nil {
 		return err
 	}
 	if err := decodeOne(raw, out); err != nil {
