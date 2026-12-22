@@ -78,3 +78,47 @@ func TestDOTOrthoClampedFallbackClearsOwnRoute(t *testing.T) {
 	}
 	t.Fatalf("missing guard %q", label)
 }
+
+func TestDOTOrthoClampedFallbackDoesNotHideBehindObstacle(t *testing.T) {
+	const label = "accept Signal [temperature > 0]"
+	const routeX = 368
+	geometry := func(x, y, width, height float64) *Geometry {
+		return &Geometry{X: x, Y: y, Width: width, Height: height, HasSize: true}
+	}
+	r := &Rendering{
+		View: "stateView", Kind: KindState,
+		Canvas: &Canvas{Width: 500, Height: 240, HasSize: true},
+		Roots: []*Node{
+			{ID: "sub", Name: "sub", Kind: "state", Geometry: geometry(20, 20, 360, 200), Children: []*Node{
+				{ID: "a", Name: "a", Kind: "state", Geometry: geometry(350, 30, 27, 30)},
+				{ID: "b", Name: "b", Kind: "state", Geometry: geometry(350, 180, 27, 30)},
+				{ID: "blocker", Name: "blocker", Kind: "state", Geometry: geometry(20, 60, 337, 120)},
+			}},
+		},
+		Edges: []Edge{{From: "a", To: "b", Kind: EdgeTransition, Label: label, Route: []Point{{routeX, 60}, {routeX, 180}}}},
+	}
+	dot, err := r.DOTWith(Options{Lines: LinesOrtho, Show: AllShown()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.SplitSeq(dot, "\n") {
+		if !strings.Contains(line, "label="+dotQuote(label)) {
+			continue
+		}
+		lp := regexp.MustCompile(`[, ]lp="([^"]+)"`).FindStringSubmatch(line)
+		if lp == nil {
+			t.Fatalf("guard has no explicit position: %s", line)
+		}
+		abscissa, _, _ := strings.Cut(lp[1], ",")
+		x, err := strconv.ParseFloat(abscissa, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		width, _ := dotTextExtent([]string{label}, dotEdgeFontPts)
+		if x-width/2 <= routeX {
+			t.Errorf("guard at lp=%s is not clear of the transition and its left-side obstacle: %s", lp[1], line)
+		}
+		return
+	}
+	t.Fatalf("missing guard %q", label)
+}
