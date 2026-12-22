@@ -36,6 +36,8 @@ const (
 	RecordEnv = "ENGINE_STANDIN_RECORD"
 	// DelayEnv is how long a run takes before it answers, a duration.
 	DelayEnv = "ENGINE_STANDIN_DELAY"
+	// CoverageDelayEnv delays both describe and covers replies.
+	CoverageDelayEnv = "ENGINE_STANDIN_COVERAGE_DELAY"
 	// ProgressEnv is how many progress notifications a run sends before it answers.
 	ProgressEnv = "ENGINE_STANDIN_PROGRESS"
 	// WireEnv names a directory; each process writes every line it reads and writes to
@@ -79,6 +81,7 @@ const (
 	ModeExitHoldingOutput   = "exit-holding-output"
 	ModeSilentCovers        = "silent-covers"
 	ModeStopsReading        = "stops-reading"
+	ModeStopsAfterCovers    = "stops-after-covers"
 	ModeAnswersUnread       = "answers-unread"
 	// ModeHoldOutput is the helper ModeExitHoldingOutput leaves behind.
 	ModeHoldOutput = "hold-output"
@@ -158,7 +161,8 @@ func serve() error {
 			e.log("stdin closed")
 			time.Sleep(time.Hour)
 		}
-		if e.mode == ModeStopsReading && msg.Method == enginewire.MethodDescribe {
+		if (e.mode == ModeStopsReading && msg.Method == enginewire.MethodDescribe) ||
+			(e.mode == ModeStopsAfterCovers && msg.Method == enginewire.MethodCovers) {
 			// Leaves every later request in the pipe, which fills.
 			e.log("stopped reading")
 			time.Sleep(time.Hour)
@@ -220,8 +224,10 @@ func (e *engine) take(msg enginewire.Message) error {
 	e.log(msg.Method + " " + string(msg.ID))
 	switch msg.Method {
 	case enginewire.MethodDescribe:
+		e.delayCoverage()
 		return e.describe(msg)
 	case enginewire.MethodCovers:
+		e.delayCoverage()
 		return e.covers(msg)
 	case enginewire.MethodRun:
 		var p enginewire.RunParams
@@ -246,6 +252,12 @@ func (e *engine) take(msg enginewire.Message) error {
 		return nil
 	}
 	return fmt.Errorf("host sent method %q", msg.Method)
+}
+
+func (*engine) delayCoverage() {
+	if delay, err := time.ParseDuration(os.Getenv(CoverageDelayEnv)); err == nil {
+		time.Sleep(delay)
+	}
 }
 
 // describe answers with the description the environment gives, or a default one.

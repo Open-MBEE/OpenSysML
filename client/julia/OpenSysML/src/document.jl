@@ -30,7 +30,11 @@ struct StateRun
     final_time::Float64
     trace::Vector{DocumentEvent}
     trace_dropped::Int
+    order_dependent::Dict{String,Int}
+    diagnostics::Vector{Diagnostic}
 end
+StateRun(states, context, time, trace, dropped) =
+    StateRun(states, context, time, trace, dropped, Dict{String,Int}(), Diagnostic[])
 
 struct DocumentRow
     element::ElementRef
@@ -47,7 +51,9 @@ Base.getindex(row::DocumentRow, index::Int) = row.cells[index]
 struct DocumentQueryResult
     columns::Vector{String}
     rows::Vector{DocumentRow}
+    result_view::String
 end
+DocumentQueryResult(columns, rows) = DocumentQueryResult(columns, rows, "")
 Base.iterate(result::DocumentQueryResult, state...) = iterate(result.rows, state...)
 Base.length(result::DocumentQueryResult) = length(result.rows)
 
@@ -154,6 +160,19 @@ struct RenderNote
     origin::Union{Nothing,RenderSpan}
 end
 
+struct RenderFrame
+    name::String
+    type::String
+    exposes::Vector{String}
+    filters::Vector{String}
+    annotations::Vector{String}
+end
+
+struct RenderHeaderField
+    name::String
+    value::String
+end
+
 struct RenderedView
     view::String
     kind::String
@@ -166,7 +185,13 @@ struct RenderedView
     notes::Vector{RenderNote}
     notices::Vector{String}
     shown::Vector{String}
+    frame::Union{Nothing,RenderFrame}
+    text::String
+    header::Vector{RenderHeaderField}
 end
+RenderedView(view, kind, stated, nodes, edges, columns, rows, canvas, notes, notices, shown) =
+    RenderedView(view, kind, stated, nodes, edges, columns, rows, canvas, notes, notices, shown,
+                 nothing, "", RenderHeaderField[])
 
 function _document_ref(raw)
     ElementRef(String(get(raw, "elementId", get(raw, "id", ""))),
@@ -320,46 +345,59 @@ in place of a name (`inline_query`, the result expression of a `calc def`
 specializing `DocumentQueries::Query`; needs the `inline_document_query`
 capability), with optional parameter bindings.
 """
-function run_document_query(model::Model, query_id::AbstractString; bindings=Dict())
-    _run_document_query(model, Dict{String,Any}("queryId" => String(query_id)), bindings)
+function run_document_query(model::Model, query_id::AbstractString; bindings=Dict(), as_view::Bool=false)
+    _run_document_query(model, Dict{String,Any}("queryId" => String(query_id)), bindings,
+                        (CAPABILITY_DOCUMENT_QUERY,), as_view)
 end
 
-function run_document_query(model::Model; inline_query::AbstractString, bindings=Dict())
-    require_capability(model.connection, CAPABILITY_INLINE_DOCUMENT_QUERY)
-    _run_document_query(model, Dict{String,Any}("inlineQuery" => String(inline_query)), bindings)
+function run_document_query(model::Model; inline_query::AbstractString, bindings=Dict(), as_view::Bool=false)
+    _run_document_query(model, Dict{String,Any}("inlineQuery" => String(inline_query)), bindings,
+                        (CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_DOCUMENT_QUERY), as_view)
 end
 
-function _run_document_query(model::Model, query::Dict{String,Any}, bindings)
+function _run_document_query(model::Model, query::Dict{String,Any}, bindings, capabilities, as_view)
     conn = model.connection
-    require_capability(conn, CAPABILITY_DOCUMENT_QUERY)
+    as_view && (capabilities = (capabilities..., CAPABILITY_QUERY_RESULT_VIEW))
+    _require_capabilities(conn, capabilities)
     wire = build_document_bindings(bindings)
     any(_binding_holds_big_int, wire) && require_capability(conn, CAPABILITY_BIG_INT_VALUES)
     has_capability(conn, CAPABILITY_RATIONAL_VALUES) || rationals_as_reals!(wire)
     any(_binding_holds_rational, wire) && require_capability(conn, CAPABILITY_RATIONAL_VALUES)
     request = merge(Dict{String,Any}("modelHash" => model.hash, "bindings" => wire), query)
+    as_view && (request["asView"] = true)
     answer = _translate(; not_found=SymbolNotFoundError,
-        capabilities=(CAPABILITY_DOCUMENT_QUERY, CAPABILITY_INLINE_DOCUMENT_QUERY), connection=conn) do
+        capabilities, connection=conn) do
         call(conn, "RunDocumentQuery", request)
     end
     DocumentQueryResult(String[String(get(c, "name", "")) for c in get(answer, "columns", Any[])],
-        DocumentRow[_document_row(row) for row in get(answer, "rows", Any[])])
+        DocumentRow[_document_row(row) for row in get(answer, "rows", Any[])],
+        String(get(answer, "resultView", "")))
 end
 
-"""Render a document as Markdown, HTML or AsciiDoc."""
-function render_document(model::Model, document_id::AbstractString; form="markdown")
+struct RenderedDocument
+    content::String
+    form::String
+    file_name::String
+end
+
+"""Render a document as text, or with `with_file_name=true` also return its published file name."""
+function render_document(model::Model, document_id::AbstractString; form="markdown",
+                         with_file_name::Bool=false)
     form in ("markdown", "html", "asciidoc") ||
         throw(ArgumentError("form must be 'markdown', 'html' or 'asciidoc'"))
     conn = model.connection
     caps = form == "html" ? (CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_HTML) :
         form == "asciidoc" ? (CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC) :
         (CAPABILITY_RENDER_DOCUMENT,)
+    with_file_name && (caps = (caps..., CAPABILITY_RENDER_DOCUMENT_FILE_NAME))
     foreach(c -> require_capability(conn, c), caps)
     answer = _translate(; not_found=SymbolNotFoundError, capabilities=caps,
         connection=conn) do
         call(conn, "RenderDocument", Dict{String,Any}("modelHash" => model.hash,
             "documentId" => String(document_id), "form" => form == "markdown" ? "" : form))
     end
-    return String(get(answer, form, ""))
+    content = String(get(answer, form, ""))
+    with_file_name ? RenderedDocument(content, form, String(get(answer, "fileName", ""))) : content
 end
 
 _render_string(raw, field) = String(get(raw, field, ""))
@@ -424,11 +462,18 @@ function rendered_view_result(raw)
     canvas = canvas_raw isa AbstractDict ?
         RenderCanvas(_render_string(canvas_raw, "unit"), _render_float(canvas_raw, "width"),
             _render_float(canvas_raw, "height"), _render_bool(canvas_raw, "hasSize")) : nothing
+    frame_raw = get(raw, "frame", nothing)
+    frame = frame_raw === nothing ? nothing : RenderFrame(
+        _render_string(frame_raw, "name"), _render_string(frame_raw, "type"),
+        String[get(frame_raw, "exposes", ())...], String[get(frame_raw, "filters", ())...],
+        String[get(frame_raw, "annotations", ())...])
     RenderedView(_render_string(raw, "view"), _render_string(raw, "kind"),
         _render_string(raw, "stated"), nodes, edges,
         String[String(c) for c in get(raw, "columns", Any[])], rows, canvas, notes,
         String[String(n) for n in get(raw, "notices", Any[])],
-        String[String(n) for n in get(raw, "shown", Any[])])
+        String[String(n) for n in get(raw, "shown", Any[])], frame, _render_string(raw, "text"),
+        RenderHeaderField[RenderHeaderField(_render_string(h, "name"), _render_string(h, "value"))
+                          for h in get(raw, "header", ())])
 end
 
 """
@@ -444,22 +489,31 @@ same name and type in several cases one node associated with each of them).
 """
 function render_view(model::Model, view_name::AbstractString; ports="minimal", show=String[],
                      depth::Integer=0, compartments::AbstractString="",
-                     roles::AbstractString="separate")
+                     roles::AbstractString="separate", form::AbstractString="",
+                     palette::AbstractString="", style::AbstractString="", lines::AbstractString="",
+                     direction::AbstractString="", link::AbstractString="", unplaced::AbstractString="")
     ports in ("minimal", "full") || throw(ArgumentError("ports must be 'minimal' or 'full'"))
     roles in ("separate", "shared") || throw(ArgumentError("roles must be 'separate' or 'shared'"))
     depth >= 0 || throw(ArgumentError("depth must be a non-negative integer"))
     conn = model.connection
     capabilities = roles == "separate" ? (CAPABILITY_RENDER_VIEW,) :
         (CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_ROLES)
+    options = (form=form, palette=palette, style=style, lines=lines, direction=direction,
+               link=link, unplaced=unplaced)
+    any(x -> !isempty(x), options) && (capabilities = (capabilities..., CAPABILITY_RENDER_VIEW_FORM))
+    form in ("html", "asciidoc") && (capabilities = (capabilities..., CAPABILITY_QUERY_RESULT_VIEW))
     foreach(capability -> require_capability(conn, capability), capabilities)
+    request = Dict{String,Any}("modelHash" => model.hash, "view" => String(view_name),
+        "ports" => ports == "minimal" ? "" : ports, "show" => String[String(s) for s in show],
+        "depth" => Int(depth), "compartments" => String(compartments),
+        "roles" => roles == "separate" ? "" : String(roles))
+    for (key, value) in pairs(options)
+        isempty(value) || (request[String(key)] = String(value))
+    end
     answer = _translate(; not_found=(message, _) ->
         SymbolNotFoundError(view_name; service_message=message),
         capabilities=capabilities, connection=conn) do
-        call(conn, "RenderView", Dict{String,Any}("modelHash" => model.hash,
-            "view" => String(view_name), "ports" => ports == "minimal" ? "" : ports,
-            "show" => String[String(s) for s in show], "depth" => Int(depth),
-            "compartments" => String(compartments),
-            "roles" => roles == "separate" ? "" : String(roles)))
+        call(conn, "RenderView", request)
     end
     rendered_view_result(answer)
 end

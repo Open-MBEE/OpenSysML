@@ -54,7 +54,11 @@ type Error struct {
 
 	// Columns is the table-column limit the options state, for ErrorTableColumns.
 	Columns int
+
+	cause error
 }
+
+func (e *Error) Unwrap() error { return e.cause }
 
 func (e *Error) Error() string {
 	switch e.Kind {
