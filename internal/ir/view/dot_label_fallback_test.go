@@ -1,9 +1,76 @@
 package view
 
 import (
+	"encoding/json"
+	"os/exec"
 	"strings"
 	"testing"
 )
+
+func TestDOTOrthoFallbackGuardStaysInFrames(t *testing.T) {
+	graphviz := installedDot(t)
+	t.Setenv("OPENSYSML_DOT", graphviz)
+	r := render(t, "state.sysml", "MachineViews::vehicleStates")
+	for _, direction := range []Direction{DirectionLeftRight, DirectionRightLeft} {
+		t.Run(string(direction), func(t *testing.T) {
+			dot, err := r.DOTWith(Options{Lines: LinesOrtho, Direction: direction, Show: AllShown()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(graphviz, "-Kneato", "-n2", "-Tjson")
+			cmd.Stdin = strings.NewReader(dot)
+			data, err := cmd.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var drawing struct {
+				Objects []struct{ Name, Label, BB string }
+				Edges   []struct {
+					Label string
+					Draw  []struct {
+						Op    string
+						Size  float64
+						Width float64
+						Point [2]float64 `json:"pt"`
+					} `json:"_ldraw_"`
+				}
+			}
+			if err := json.Unmarshal(data, &drawing); err != nil {
+				t.Fatal(err)
+			}
+			var boxes []nodeBox
+			for _, object := range drawing.Objects {
+				if object.Name == "cluster_frame" || object.BB != "" && strings.Contains(object.Label, "<b>operating</b>") {
+					boxes = append(boxes, graphvizBox(t, strings.Split(object.BB, ",")))
+				}
+			}
+			if len(boxes) != 2 {
+				t.Fatalf("expected the diagram and operating frames, got %v", boxes)
+			}
+			for _, edge := range drawing.Edges {
+				if !strings.Contains(edge.Label, "[temperature > 0]") {
+					continue
+				}
+				var size float64
+				for _, op := range edge.Draw {
+					switch op.Op {
+					case "F":
+						size = op.Size
+					case "T":
+						label := labelBox(Point{X: op.Point[0], Y: op.Point[1] + size/3}, op.Width, dotLineHeight(size))
+						for _, box := range boxes {
+							if !box.encloses(label) {
+								t.Errorf("guard %v escapes frame %v", label, box)
+							}
+						}
+						return
+					}
+				}
+			}
+			t.Fatal("guard missing from rendered edge labels")
+		})
+	}
+}
 
 func TestDOTOrthoFallsBackForUnplaceableLabels(t *testing.T) {
 	widePin := strings.Repeat("W", 40)
@@ -28,12 +95,12 @@ func TestDOTOrthoFallsBackForUnplaceableLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"xlabel=" + dotQuote(widePin), "xlabel=" + dotQuote(wideEdge), "tail_lp=", "head_lp="} {
+	for _, want := range []string{"xlabel=" + dotQuote(widePin), "label=" + dotQuote(wideEdge), ", lp=", "tail_lp=", "head_lp="} {
 		if !strings.Contains(dot, want) {
 			t.Errorf("missing %s:\n%s", want, dot)
 		}
 	}
-	if strings.Contains(dot, ", lp=") {
-		t.Errorf("unplaceable middle label was given an explicit position:\n%s", dot)
+	if strings.Contains(dot, "xlabel="+dotQuote(wideEdge)) {
+		t.Errorf("unplaceable edge label was left to Graphviz:\n%s", dot)
 	}
 }

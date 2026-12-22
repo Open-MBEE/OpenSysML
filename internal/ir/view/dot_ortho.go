@@ -232,13 +232,7 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		from, label, to := w.edgeTexts(edge)
 		path := w.pinnedRoute(edge)
 		gap := max(labelGap, w.edgeStroke(edge)/2+1)
-		var bounds nodeBox
-		for _, id := range slices.Backward(w.enclosing[edge.From]) {
-			if slices.Contains(w.enclosing[edge.To], id) {
-				bounds = w.boxes[id]
-				break
-			}
-		}
+		bounds := w.edgeLabelBounds(edge)
 		for end, text := range [3]string{label, from, to} {
 			if text == "" {
 				continue
@@ -286,6 +280,50 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		w.placer.placed = append(w.placer.placed, spot.padded)
 	}
 	return blocked
+}
+
+func (w *dotWriter) edgeLabelBounds(edge Edge) nodeBox {
+	for _, id := range slices.Backward(w.enclosing[edge.From]) {
+		if slices.Contains(w.enclosing[edge.To], id) {
+			return w.boxes[id]
+		}
+	}
+	return nodeBox{}
+}
+
+func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLabels) {
+	legacy := labelPlacer{
+		extent: func(text string, pts float64) (float64, float64) {
+			return dotTextExtent([]string{text}, pts)
+		},
+		cover: func(box nodeBox) (float64, float64) {
+			return w.labelCoverage(box, w.canvasLabelBounds(), false)
+		},
+	}
+	for _, label := range blocked {
+		if label.pin != "" {
+			continue
+		}
+		if legacy.placed == nil {
+			legacy.placed = slices.Clone(w.placer.placed)
+		}
+		edge := edges[label.edge]
+		at := legacy.place(w.pinnedRoute(edge), label.text, w.edgePts(edge), label.end)
+		bounds := w.edgeLabelBounds(edge)
+		width, height := label.width+labelGap, label.height+labelGap
+		if bounds.high.X-bounds.low.X >= width {
+			at.X = max(bounds.low.X+width/2, min(at.X, bounds.high.X-width/2))
+		}
+		if bounds.high.Y-bounds.low.Y >= height {
+			at.Y = max(bounds.low.Y+height/2, min(at.Y, bounds.high.Y-height/2))
+		}
+		box := labelBox(at, width, height)
+		legacy.placed[len(legacy.placed)-1] = box
+		w.placer.placed = append(w.placer.placed, box)
+		positions := w.orthoLabels[label.edge]
+		positions[label.end] = at
+		w.orthoLabels[label.edge] = positions
+	}
 }
 
 func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeight, width, height, gap float64) []Point {

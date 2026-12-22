@@ -103,14 +103,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		}
 	}
 	w, laidOut, edges, blocked := orthoLabelLayout(arranged, options, arranged != r)
-	for _, label := range blocked {
-		if label.pin == "" {
-			if w.externalEdgeLabels == nil {
-				w.externalEdgeLabels = make(map[orthoLabelID]bool)
-			}
-			w.externalEdgeLabels[label.orthoLabelID] = true
-		}
-	}
+	w.placeBlockedEdgeLabels(edges, blocked)
 	w.notices = append(w.notices, notices...)
 	r = laidOut
 	paired := w.reciprocalTransitions(edges)
@@ -850,10 +843,9 @@ type dotWriter struct {
 	pictures        []Picture // the pictures drawn, each at its stated bounds
 	pictureRefusals []error
 
-	stripLabelBounds   nodeBox
-	externalEdgeLabels map[orthoLabelID]bool
-	frameRoot          string   // the root the Cameo frame header names, drawn untitled
-	titles             []string // the title attributes a positioned frame's clusters would take from it were they inside
+	stripLabelBounds nodeBox
+	frameRoot        string   // the root the Cameo frame header names, drawn untitled
+	titles           []string // the title attributes a positioned frame's clusters would take from it were they inside
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -2763,18 +2755,13 @@ func (b nodeBox) union(other nodeBox) nodeBox {
 func (w *dotWriter) dotEdgeAttributes(edge Edge, index int, paired map[[2]string]bool) []string {
 	var attrs []string
 	from, label, to := w.edgeTexts(edge)
-	external := func(end labelEnd) bool { return w.externalEdgeLabels[orthoLabelID{edge: index, end: end}] }
 	if label != "" {
 		value := dotQuote(label)
-		if external(labelMid) {
-			attrs = append(attrs, dotXLabelAttr(label))
-		} else {
-			if edge.Kind == EdgeTransition && paired[[2]string{edge.To, edge.From}] {
-				value = fmt.Sprintf(`<<table border="0" cellborder="0" cellspacing="0" cellpadding="%d"><tr><td>%s</td></tr></table>>`,
-					labelGap, dotEscape(label))
-			}
-			attrs = append(attrs, dotLabelAttribute(value))
+		if edge.Kind == EdgeTransition && paired[[2]string{edge.To, edge.From}] {
+			value = fmt.Sprintf(`<<table border="0" cellborder="0" cellspacing="0" cellpadding="%d"><tr><td>%s</td></tr></table>>`,
+				labelGap, dotEscape(label))
 		}
+		attrs = append(attrs, dotLabelAttribute(value))
 	}
 	if from != "" {
 		attrs = append(attrs, "taillabel="+dotQuote(from))
@@ -2849,13 +2836,13 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge, index int, paired map[[2]string
 			}
 			return dotQuote(w.dotPoint(w.placeLabel(route, text, w.edgePts(edge), end)))
 		}
-		if label != "" && !external(labelMid) {
+		if label != "" {
 			attrs = append(attrs, "lp="+position(label, labelMid))
 		}
-		if from != "" && !external(labelFrom) {
+		if from != "" {
 			attrs = append(attrs, "tail_lp="+position(from, labelFrom))
 		}
-		if to != "" && !external(labelTo) {
+		if to != "" {
 			attrs = append(attrs, "head_lp="+position(to, labelTo))
 		}
 	}
@@ -3008,16 +2995,20 @@ func (w *dotWriter) canvasLabelBounds() nodeBox {
 }
 
 func (w *dotWriter) labelCoverIn(label, region nodeBox) (area, lines float64) {
+	return w.labelCoverage(label, region, w.orthoLabels != nil)
+}
+
+func (w *dotWriter) labelCoverage(label, region nodeBox, strict bool) (area, lines float64) {
 	width, height := label.high.X-label.low.X, label.high.Y-label.low.Y
 	for i, segment := range w.segments {
 		box := label
-		if w.orthoLabels != nil {
+		if strict {
 			stroke := w.segmentStrokes[i]
 			box = labelBox(label.centre(), width+stroke, height+stroke)
 		}
 		crossing := box.crossing(segment[0], segment[1])
 		lines += crossing
-		if w.orthoLabels != nil && crossing > 0 {
+		if strict && crossing > 0 {
 			lines += labelGap
 		}
 	}
@@ -3027,7 +3018,7 @@ func (w *dotWriter) labelCoverIn(label, region nodeBox) (area, lines float64) {
 			cover += label.overlap(box)
 		}
 	}
-	if w.orthoLabels != nil {
+	if strict {
 		if w.placer.bounds != (nodeBox{}) {
 			cover += width*height - label.overlap(w.placer.bounds)
 		}
@@ -3041,7 +3032,7 @@ func (w *dotWriter) labelCoverIn(label, region nodeBox) (area, lines float64) {
 	if region != (nodeBox{}) {
 		cover += width*height - label.overlap(region)
 	}
-	if w.orthoLabels != nil {
+	if strict {
 		const roundingNoise = 1e-8
 		return max(0, cover-roundingNoise), max(0, lines-roundingNoise)
 	}
