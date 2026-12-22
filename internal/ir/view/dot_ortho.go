@@ -89,7 +89,7 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	}
 	a.positions = positions
 	a.layout(r)
-	edges, err := a.routeEdges(r)
+	edges, err := a.routeEdges(r, nil)
 	if err != nil {
 		return nil, nil, err
 	}

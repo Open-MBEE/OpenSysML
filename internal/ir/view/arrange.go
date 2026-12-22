@@ -755,7 +755,7 @@ func (a *arranger) compartmentLines(compartment Compartment) []string {
 // finds around the settled boxes, as the diagram panel routes it: edges are
 // routed in groups by the container both ends lie in, kept inside it, with the
 // containers an end lies in reduced to their headers so routes may cross them.
-func (a *arranger) routeEdges(r *Rendering) ([]Edge, error) {
+func (a *arranger) routeEdges(r *Rendering, unpolished map[int][]Point) ([]Edge, error) {
 	edges := append([]Edge(nil), r.Edges...)
 	tree := a.drawioTree(r)
 	groups := a.routeGroups(edges, tree, lineWaypoints(r))
@@ -790,6 +790,15 @@ func (a *arranger) routeEdges(r *Rendering) ([]Edge, error) {
 		scenes = append(scenes, routingScene{asked, shapes, bounds})
 	}
 	for _, scene := range scenes {
+		if unpolished != nil {
+			for _, edge := range scene.edges {
+				if points := routed[edge.Index].Points; len(points) > 2 {
+					for _, p := range points[1 : len(points)-1] {
+						unpolished[edge.Index] = append(unpolished[edge.Index], Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
+					}
+				}
+			}
+		}
 		route.Polish(routed, scene.edges, scene.shapes, scene.bounds)
 		for _, edge := range scene.edges {
 			i := edge.Index
