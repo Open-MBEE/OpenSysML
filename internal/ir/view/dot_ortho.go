@@ -175,7 +175,8 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		})
 	}
 	var labels []orthoLabel
-	add := func(label *orthoLabel, points []Point, seen map[Point]bool, bounds ...nodeBox) {
+	canvas := w.canvasLabelBounds()
+	add := func(label *orthoLabel, points []Point, seen map[Point]bool, region nodeBox, bounds ...nodeBox) {
 		for _, point := range points {
 			point = Point{X: math.Round(point.X*10) / 10, Y: math.Round(point.Y*10) / 10}
 			if seen[point] {
@@ -186,7 +187,7 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			if slices.ContainsFunc(bounds, func(bound nodeBox) bool { return !bound.encloses(padded) }) {
 				continue
 			}
-			area, lines := w.labelCover(box)
+			area, lines := w.labelCoverIn(box, region)
 			if area == 0 && lines == 0 {
 				seen[point] = true
 				label.spots = append(label.spots, orthoLabelSpot{point, box, padded})
@@ -213,7 +214,11 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 						bounds = append(bounds, box)
 					}
 				}
-				add(&label, points, make(map[Point]bool), bounds...)
+				region := canvas
+				if w.stated != nil && !w.stated[node.ID] {
+					region = w.stripLabelBounds
+				}
+				add(&label, points, make(map[Point]bool), region, bounds...)
 				labels = append(labels, label)
 			}
 			break
@@ -253,12 +258,12 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			label := orthoLabel{orthoLabelID: orthoLabelID{edge: i, end: labelEnd(end)}, text: text, width: width, height: height, first: labelBox(points[0], width, height)}
 			seen := make(map[Point]bool)
 			w.placer.bounds = bounds
-			add(&label, points, seen)
+			add(&label, points, seen, canvas)
 			w.placer.bounds = nodeBox{}
-			add(&label, points, seen)
-			add(&label, spots(width, height), seen)
+			add(&label, points, seen, canvas)
+			add(&label, spots(width, height), seen, canvas)
 			if end == int(labelMid) && len(label.spots) == 0 {
-				add(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height), seen)
+				add(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height), seen, canvas)
 			}
 			labels = append(labels, label)
 		}
