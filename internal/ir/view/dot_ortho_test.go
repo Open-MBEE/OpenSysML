@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // The orthogonal DOT form's goldens: every drawing a port ends an edge in,
@@ -76,7 +77,7 @@ func TestDOTOrthoLayeredWithInstalledDot(t *testing.T) {
 // one the test skips, unless the toolchain is required, when it fails.
 func installedDot(t *testing.T) string {
 	t.Helper()
-	required := os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN") != ""
+	required := testgate.Required("OPENSYSML_REQUIRE_PDF_TOOLCHAIN")
 	path, err := locateHostDot(t)
 	if err != nil {
 		if required {

@@ -111,3 +111,26 @@ func TestTransitionEffectAddressedByAChainRoundTrips(t *testing.T) {
 		t.Fatalf("notation lost the chain to the effect:\n%s", back)
 	}
 }
+
+func TestTransitionShortNameRoundTrips(t *testing.T) {
+	graph := parseFixture(t, `package P {
+    state def S {
+        state a; state b;
+        transition <t1> named first a then b;
+    }
+}
+`)
+	structural := rdf.NewGraph()
+	for _, triple := range graph.Triples() {
+		if triple.Predicate.Value != rdf.OpenSysML+xSourceText {
+			structural.AddTriple(triple)
+		}
+	}
+	back, err := ToSysML(structural)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(back), "transition <t1> named first a then b") {
+		t.Fatalf("notation lost the transition's short name:\n%s", back)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -755,8 +756,6 @@ func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTa
 		if _, held := perf.data[perf.key(feature.Name)]; held {
 			continue
 		}
-		ec := e.evalContextFor(perf, feature.Scope)
-		ec.activation = activation
 		var value Value
 		var err error
 		if feature.Binding {
@@ -778,6 +777,8 @@ func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTa
 			}
 			value, err = e.ctx.deriveBodyCell(cells, name, cell)
 		} else {
+			ec := e.evalBindingContext(perf, feature.Scope, feature.Name, activation)
+			ec.valuing = feature.Symbol
 			value, err = ec.reading(exprs).evalPayload(feature.ValueID)
 			if err == nil {
 				err = e.ctx.checkBodyDeclarationAs(feature.Scope, perf.describe, feature.Name, &value)
@@ -1916,25 +1917,56 @@ func (e *performances) outputPinValue(perf *actionFrame, end boundEnd, dir ast.F
 // running that def, else the object the binding joins.
 func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 	ec := e.bindingEndContext(end)
-	written, err := ec.writeFrameFeature(end.OtherOwner, end.OtherFeatureSym, value)
+	written, err := ec.writeFrameFeature(end.OtherOwner, end.OtherFeatureSym, value, end.OtherOwnerConstraints...)
 	if err != nil || written {
 		return boundEndError(end, err)
 	}
 	target := ec.self
-	switch {
-	case target != nil && ec.ctx.isOrSpecializes(target.Type, end.OtherOwner) && target.FeatureValues[end.OtherFeature] != nil:
-		if err := target.BindFeatureValue(e.ctx, end.OtherFeature, value); err != nil {
-			return boundEndError(end, err)
+	if target != nil && ec.ctx.satisfiesQualifiedWrite(target, end.OtherOwner, end.OtherOwnerConstraints) {
+		slot, ok := e.ctx.featureDenoting(target, end.OtherFeatureSym)
+		if !ok {
+			slot = end.OtherFeature
+			if held := target.FeatureValues[slot]; held != nil {
+				if feat := held.Feature; feat != nil && feat.Symbol != nil && end.OtherFeatureSym != nil &&
+					!symbols.SameElement(feat.Symbol, end.OtherFeatureSym) &&
+					!e.ctx.sameFeature(feat.Symbol, end.OtherFeatureSym, feat.OwnerType) {
+					return boundEndError(end, fmt.Errorf("%w: %q is a different feature on object #%d", ErrNoSuchFeature, slot, target.ID))
+				}
+				ok = true
+			}
 		}
-		e.ctx.noteObjectWrite(target, end.OtherFeature, value)
-		return nil
-	case end.FromValue:
-		if target == nil && e.ctx.qualifiedBindingHoldsFeature(end.OtherOwner, end.OtherFeatureSym) {
-			return bindingEndNeedsObject(e.ctx, end, end.OtherOwner)
+		if ok {
+			if err := target.BindFeatureValue(e.ctx, slot, value); err != nil {
+				return boundEndError(end, err)
+			}
+			e.ctx.noteObjectWrite(target, slot, value)
+			return nil
+		}
+	}
+	if end.FromValue {
+		holdsFeature := func(owner *symbols.Symbol) bool {
+			return e.ctx.qualifiedBindingHoldsFeature(owner, end.OtherFeatureSym)
+		}
+		if target == nil && (holdsFeature(end.OtherOwner) || slices.ContainsFunc(end.OtherOwnerConstraints, holdsFeature)) {
+			return bindingEndNeedsObject(e.ctx, end, end.OtherOwner, end.OtherOwnerConstraints...)
 		}
 		return nil
 	}
 	return boundEndError(end, fmt.Errorf("names no object typed by %s to write on", end.OtherOwner.Name))
+}
+
+func (ctx *Context) satisfiesQualifiedWrite(inst *Instance, owner *symbols.Symbol, constraints []*symbols.Symbol) bool {
+	accepts := func(required *symbols.Symbol) bool {
+		for typ := range inst.eachType {
+			if ctx.isOrSpecializes(typ, required) {
+				return true
+			}
+		}
+		return false
+	}
+	return accepts(owner) && !slices.ContainsFunc(constraints, func(required *symbols.Symbol) bool {
+		return !accepts(required)
+	})
 }
 
 // writeNamedEnd writes value to the feature the simple name at the other end
@@ -2000,8 +2032,17 @@ func (ctx *Context) qualifiedBindingHoldsFeature(qualifier, feature *symbols.Sym
 		}))
 }
 
-func bindingEndNeedsObject(ctx *Context, end boundEnd, owner *symbols.Symbol) error {
-	return boundEndError(end, fmt.Errorf("%w of %s: the behavior has no performer", ErrNeedsObject, ctx.QualifiedName(owner)))
+func bindingEndNeedsObject(ctx *Context, end boundEnd, owner *symbols.Symbol, constraints ...*symbols.Symbol) error {
+	name := ctx.QualifiedName(owner)
+	if len(constraints) != 0 {
+		names := []string{name}
+		for _, typ := range constraints {
+			names = append(names, ctx.QualifiedName(typ))
+		}
+		slices.Sort(names)
+		name = strings.Join(slices.Compact(names), " and ")
+	}
+	return boundEndError(end, fmt.Errorf("%w of %s: the behavior has no performer", ErrNeedsObject, name))
 }
 
 // bindingsAt returns the bindings with an end at perf's pins: those of the flow its node

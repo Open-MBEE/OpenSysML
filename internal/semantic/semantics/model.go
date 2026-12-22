@@ -915,7 +915,12 @@ func (m *Model) relationshipTarget(sym *symbols.Symbol, rel *ast.Relationship) *
 	case *ast.FeatureChainExpr:
 		target, ok = m.chainTarget(sym, rel.Kind, node)
 	case *ast.QualifiedName:
-		target, ok = m.generalizationTarget(sym, rel.Kind, node)
+		if rel.Kind == ast.RelFeaturedBy {
+			scope := m.resolver.RelationshipScope(m.declaringScope(sym), sym.Scope, rel)
+			target, ok = m.resolver.ResolveQualified(scope, node)
+		} else {
+			target, ok = m.generalizationTarget(sym, rel.Kind, node)
+		}
 	}
 	if !ok || target == nil {
 		return nil

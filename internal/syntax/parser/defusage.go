@@ -238,6 +238,7 @@ type featureMods struct {
 	defPrefix     lexer.Token             // first abstract/variation/individual definition prefix
 	basicPrefix   lexer.Token             // the `abstract` or `variation` token read
 	usageOnly     lexer.Token             // first prefix keyword only a usage prefix admits (`ref`, a direction, …)
+	order         prefixOrder             // the latest-placed usage prefix keyword read
 }
 
 // checkConstantSpelling rejects the constant prefix of the other notation, reporting
@@ -449,6 +450,7 @@ func (p *Parser) parseCrossMultiplicityPart(cross *ast.CrossFeatureMember) bool 
 // (KerML.xtext BasicFeaturePrefix, SysML.xtext BasicUsagePrefix) onto cross.
 func (p *Parser) parseCrossFeaturePrefix(cross *ast.CrossFeatureMember) {
 	constantSeen := false // a constant prefix in the file kind's own spelling was read
+	var order prefixOrder
 	for {
 		t := p.peek()
 		if p.atVarWord() {
@@ -465,6 +467,7 @@ func (p *Parser) parseCrossFeaturePrefix(cross *ast.CrossFeatureMember) {
 		if t.Kind != lexer.Keyword || !p.applyCrossPrefixKeyword(cross, t, &constantSeen) {
 			return
 		}
+		p.checkPrefixOrder(&order, t)
 		p.advance()
 	}
 }
@@ -1255,6 +1258,7 @@ func (p *Parser) parseMoreFeatureModifiers(m *featureMods) {
 			!(kerml && t.KeywordID == "const") {
 			p.prefixConflict(t, compositeOrPortionWord(m.isPortion), compositeOrPortionPair)
 		}
+		p.checkPrefixOrder(&m.order, t)
 		switch t.KeywordID {
 		case "abstract":
 			if m.isAbstract || m.isVariation {
@@ -1327,7 +1331,7 @@ func (p *Parser) parseMoreFeatureModifiers(m *featureMods) {
 			m.noteDefinitionPrefix(t)
 			m.isIndividual = true
 			m.individual = t
-		case "snapshot":
+		case "snapshot", "timeslice":
 			// The portion loop in parseDefUsage reads a portion prefix the same way
 			// for either keyword; only another modifier after it is handled here.
 			nextTok := p.peekN(1)
@@ -1335,13 +1339,14 @@ func (p *Parser) parseMoreFeatureModifiers(m *featureMods) {
 				return
 			}
 			m.portion = ast.PortionSnapshot
+			if t.KeywordID == "timeslice" {
+				m.portion = ast.PortionTimeslice
+			}
 			m.noteUsageOnly(t)
-		case "public":
-			m.visibility = ast.VisibilityPublic
-		case "protected":
-			m.visibility = ast.VisibilityProtected
-		case "private":
-			m.visibility = ast.VisibilityPrivate
+		case "public", "protected", "private":
+			if !p.misplacedVisibility() {
+				m.visibility = visibilityOf(t.KeywordID)
+			}
 		case "in", "out", "inout":
 			if m.direction != ast.DirNone {
 				p.prefixConflict(t, m.direction.String(), "one direction ('in', 'out' or 'inout')")
@@ -1391,6 +1396,69 @@ func (p *Parser) parseMoreFeatureModifiers(m *featureMods) {
 		}
 		p.advance()
 	}
+}
+
+// prefixOrder is the latest-placed usage prefix keyword read so far, by usagePrefixRank.
+type prefixOrder struct {
+	rank int
+	word string
+}
+
+// usagePrefixRank places kw in the SysML usage prefix (SysML.xtext RefPrefix, BasicUsagePrefix,
+// OccurrenceUsagePrefix): direction, `derived`, `abstract`/`variation`, `constant`, `ref`, then occurrence words.
+func usagePrefixRank(kw string) int {
+	switch kw {
+	case "in", "out", "inout":
+		return 1
+	case "derived":
+		return 2
+	case "abstract", "variation":
+		return 3
+	case "constant":
+		return 4
+	case "ref":
+		return 5
+	case "individual", "snapshot", "timeslice", "event":
+		return 6
+	}
+	return 0
+}
+
+// checkPrefixOrder reports the SysML usage prefix keyword t written after one the
+// grammar places later, and otherwise records it in o. KerML orders its prefix otherwise.
+func (p *Parser) checkPrefixOrder(o *prefixOrder, t lexer.Token) {
+	rank := usagePrefixRank(t.KeywordID)
+	if rank == 0 || p.src.Kind() == source.KindKerML {
+		return
+	}
+	if rank < o.rank {
+		p.error(t.Span, fmt.Sprintf(
+			"`%s` must come before `%s`: a usage prefix is written direction, `derived`, `abstract` or `variation`, `constant`, then `ref` (SysML.xtext RefPrefix, BasicUsagePrefix)",
+			t.KeywordID, o.word,
+		))
+		return
+	}
+	o.rank, o.word = rank, t.KeywordID
+}
+
+// misplacedVisibility reports a visibility keyword at the cursor after another visibility or a prefix
+// keyword: a member states one visibility, before any other prefix (SysML.xtext MemberPrefix).
+func (p *Parser) misplacedVisibility() bool {
+	last, ok := p.lastToken()
+	if !ok {
+		return false
+	}
+	t := p.peek()
+	switch {
+	case last.Kind == lexer.Keyword && isVisibilityKeyword(last.KeywordID):
+		p.error(t.Span, "a member states one visibility, and '"+last.KeywordID+"' already gave it")
+	case last.Kind == lexer.Keyword && featureModifierKeywords[last.KeywordID],
+		last.Kind == lexer.Identifier && p.src.Text(last.Span) == varPrefixWord:
+		p.error(t.Span, "a visibility comes first: write '"+t.KeywordID+"' before '"+p.src.Text(last.Span)+"'")
+	default:
+		return false
+	}
+	return true
 }
 
 // isPostModifierKeyword checks if token is a post-multiplicity modifier keyword
@@ -1491,6 +1559,7 @@ func modifierImpliedKind(mods featureMods) (ast.UsageKind, string) {
 // mods and returns the usage itself when no kind keyword follows (`timeslice t;`).
 func (p *Parser) parsePortionPrefix(start int, mods *featureMods, prefixes *[]*ast.PrefixMetadata) *ast.Usage {
 	for p.atKeyword("snapshot") || p.atKeyword("timeslice") {
+		p.checkPrefixOrder(&mods.order, p.peek())
 		tok := p.advance()
 		portion := ast.PortionSnapshot
 		if tok.KeywordID == "timeslice" {
@@ -1827,6 +1896,8 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 				p.expect(lexer.RBrace, msgExpectedBodyClose)
 				u.Members = members
 				u.HasBody = true
+			} else {
+				p.expectBodyOrEnd("include")
 			}
 
 			u.NodeSpan = p.spanFrom(start)
@@ -5274,8 +5345,8 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 		}
 		fe.From = p.parseFlowEnd()
 		p.parseFlowTo(fe)
-	case !hasOf && p.atName():
-		// Shorthand `x to y`.
+	case !hasOf && (p.atName() || p.at(lexer.Dollar) && p.peekN(1).Kind == lexer.ColonColon):
+		// Shorthand `x to y`, either end possibly a global name (`$::P::a`).
 		fe = &ast.FlowEnds{}
 		fe.From = p.parseFlowEnd()
 		p.parseFlowTo(fe)
@@ -5378,16 +5449,12 @@ func (p *Parser) parseFlowEnd() ast.Node {
 // transition's own name, when it has one, stands between the keyword and the
 // ends.
 func (p *Parser) atTransitionEnds() bool {
-	i := 1
-	// Only the `first` spelling can carry a name of the transition's own; in the
-	// `to` spelling the first name is the source itself.
-	if (p.peekN(i).Kind == lexer.Identifier || p.peekN(i).Kind == lexer.UnrestrictedName) &&
-		p.peekIsKeyword(i+1, "first") {
-		i++
-	}
-	if p.peekIsKeyword(i, "first") {
+	// Only the `first` spelling can carry an identification of the transition's
+	// own; in the `to` spelling the first name is the source itself.
+	if p.peekIsKeyword(p.pastIdentification(1), "first") {
 		return true
 	}
+	i := 1
 	// `<source> to <target>`, where the source may be a qualified name and, as a
 	// state name, may be spelled with a keyword.
 	for {
@@ -5402,6 +5469,50 @@ func (p *Parser) atTransitionEnds() bool {
 		}
 		return p.peekIsKeyword(i+1, "to")
 	}
+}
+
+// pastIdentification returns the offset past the identification starting at
+// offset i — `<short>`, a name, or both — or i where none starts there.
+func (p *Parser) pastIdentification(i int) int {
+	if p.peekN(i).Kind == lexer.Lt && p.isName(p.peekN(i+1)) && p.peekN(i+2).Kind == lexer.Gt {
+		i += 3
+	}
+	if p.isName(p.peekN(i)) {
+		i++
+	}
+	return i
+}
+
+// atTargetTransition reports whether the `transition` at the cursor states no `first`: a trigger,
+// guard, effect or target follows it or a bare source (SysML.xtext TargetTransitionUsage).
+func (p *Parser) atTargetTransition() bool {
+	i := 1
+	if !p.transitionClauseAt(i) {
+		for {
+			t := p.peekN(i)
+			if t.Kind != lexer.Identifier && t.Kind != lexer.UnrestrictedName && t.Kind != lexer.Keyword {
+				return false
+			}
+			if next := p.peekN(i + 1).Kind; next == lexer.ColonColon || next == lexer.Dot {
+				i += 2
+				continue
+			}
+			i++
+			break
+		}
+	}
+	return p.transitionClauseAt(i)
+}
+
+// transitionClauseAt reports whether the token at offset i opens a clause a
+// transition carries after its source (see atTransitionClause).
+func (p *Parser) transitionClauseAt(i int) bool {
+	for _, kw := range []string{"accept", "when", "if", "do", "then"} {
+		if p.peekIsKeyword(i, kw) {
+			return true
+		}
+	}
+	return false
 }
 
 // atRelationshipKeyword checks if current token is a relationship keyword (redefines, subsets, etc.).

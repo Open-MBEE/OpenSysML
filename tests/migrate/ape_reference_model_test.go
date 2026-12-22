@@ -13,14 +13,15 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 func TestAPEReferenceModelMigration(t *testing.T) {
 	const root = "testdata/ape-reference-model"
 	const archive = "APE-ReferenceModel.mdzip"
 	data, err := os.ReadFile(filepath.Join(root, archive))
-	if os.IsNotExist(err) && os.Getenv("OPENSYSML_REQUIRE_APE_REFERENCE_MODEL") == "" {
-		t.Skip("supply the APE archive described in testdata/ape-reference-model/README.md; set OPENSYSML_REQUIRE_APE_REFERENCE_MODEL=1 to require it")
+	if os.IsNotExist(err) {
+		testgate.Missing(t, "OPENSYSML_REQUIRE_APE_REFERENCE_MODEL", "supply the APE archive described in testdata/ape-reference-model/README.md")
 	}
 	if err != nil {
 		t.Fatalf("read required source archive: %v", err)

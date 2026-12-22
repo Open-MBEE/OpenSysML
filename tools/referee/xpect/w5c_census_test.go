@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	oraclerepo "github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 )
 
@@ -56,7 +57,7 @@ func TestW5CSuiteCensus(t *testing.T) {
 	for _, s := range defaultSuites {
 		dir := filepath.Join(repo, filepath.FromSlash(s.Dir))
 		if _, err := os.Stat(dir); err != nil {
-			if os.Getenv("OPENSYSML_REQUIRE_PILOT_XPECT") != "" {
+			if testgate.Required("OPENSYSML_REQUIRE_PILOT_XPECT") {
 				t.Fatalf("%s is absent; run scripts/download-pilot-xpect.sh", s.Dir)
 			}
 			t.Skipf("%s is absent; run scripts/download-pilot-xpect.sh", s.Dir)
