@@ -2,6 +2,7 @@ package docpdf
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,7 +31,7 @@ func (g *graphvizRasterizer) prepare(string) error {
 
 // draw runs Graphviz in dir, the temporary directory the SVG lands in, with
 // the pictures' search path kept at the current directory their paths are relative to.
-func (g *graphvizRasterizer) draw(dir string, source *string, output string) error {
+func (g *graphvizRasterizer) draw(ctx context.Context, dir string, source *string, output string) error {
 	input := strings.TrimSuffix(output, ".svg") + ".dot"
 	if err := os.WriteFile(filepath.Join(dir, input), []byte(*source+"\n"), 0o600); err != nil {
 		return err
@@ -40,7 +41,7 @@ func (g *graphvizRasterizer) draw(dir string, source *string, output string) err
 		return err
 	}
 	args := append(layoutArgs(*source), "-Gimagepath="+cwd, "-Tsvg", "-o", output, input)
-	if err := runTool(dir, g.dot, args...); err != nil {
+	if err := runTool(ctx, dir, g.dot, args...); err != nil {
 		return err
 	}
 	if err := drawGlyphs(filepath.Join(dir, output)); err != nil {

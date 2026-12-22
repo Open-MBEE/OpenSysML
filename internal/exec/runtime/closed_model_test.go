@@ -134,7 +134,7 @@ func TestClosedModelRelatesItsElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := bir.DecodeModel(form)
+	decoded, err := bir.DecodeModel(form, model.ResolvedLibrary())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestClosedModelStatesTheTraitsOfItsElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := bir.DecodeModel(form)
+	decoded, err := bir.DecodeModel(form, model.ResolvedLibrary())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestClosedModelStatesTheTraitsOfItsElements(t *testing.T) {
 		t.Errorf("other has the traits %+v, want a reference of no direction", got)
 	}
 	// A redefinition that declares no type has the type of what it redefines.
-	if got := traits("T::Tank::capacity"); len(got.Types) != 1 || decoded.Elements[got.Types[0]-1].QualifiedName != "ScalarValues::Integer" {
+	if got := traits("T::Tank::capacity"); len(got.Types) != 1 || reader.Element(got.Types[0]).QualifiedName != "ScalarValues::Integer" {
 		t.Errorf("Tank's capacity has the types %v, want Integer", got.Types)
 	}
 	in, out := traits("T::Pour::amount"), traits("T::Pour::poured")
@@ -303,7 +303,7 @@ func TestClosedModelStatesTheMetadataOfItsElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := bir.DecodeModel(form)
+	decoded, err := bir.DecodeModel(form, model.ResolvedLibrary())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestClosedModelStatesTheMetadataOfItsElements(t *testing.T) {
 	rated, reviewed := got[0], got[1]
 	// The document's scope tree and the index's each hold the metadata types, so a type is
 	// told by its name.
-	typeOf := func(a bir.Annotation) string { return decoded.Elements[a.Type-1].QualifiedName }
+	typeOf := func(a bir.Annotation) string { return reader.Element(a.Type).QualifiedName }
 	if typeOf(rated) != "T::Rated" || !rated.Owned || rated.About || len(rated.Values) != 3 {
 		t.Fatalf("the annotation Run owns is %+v, want an owned Rated binding three features", rated)
 	}
@@ -344,6 +344,45 @@ func TestClosedModelStatesTheMetadataOfItsElements(t *testing.T) {
 	if got := reader.Metadata(named["T::Run::step"]); got != nil {
 		t.Errorf("step, which nothing annotates, has the metadata %+v", got)
 	}
+}
+
+func TestClosedModelStatesOverlayMetadataOnLibraryElement(t *testing.T) {
+	const src = `package T {
+		metadata def Reviewed;
+		part def Machine {
+			attribute count : ScalarValues::Integer;
+			action def Run {}
+		}
+		metadata Reviewed about ScalarValues::Integer;
+	}`
+	ctx, scope := documentContextOver(t, src)
+	model, err := ctx.ClosedModel(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := bir.EncodeModel(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := bir.DecodeModel(form, model.ResolvedLibrary())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rec := range decoded.Metadata {
+		if decoded.Elements[rec.Element-1].QualifiedName != "ScalarValues::Integer" {
+			continue
+		}
+		for _, annotation := range rec.Annotations {
+			if decoded.Elements[annotation.Type-1].QualifiedName != "T::Reviewed" {
+				continue
+			}
+			if !annotation.About || annotation.Owned {
+				t.Fatalf("Integer has %+v, want a non-owned about annotation", annotation)
+			}
+			return
+		}
+	}
+	t.Fatal("closed Integer has no model-local Reviewed annotation")
 }
 
 const closedConnectorsSrc = `package T {
@@ -379,7 +418,7 @@ func TestClosedModelStatesTheEndsOfItsConnectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := bir.DecodeModel(form)
+	decoded, err := bir.DecodeModel(form, model.ResolvedLibrary())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -659,6 +659,24 @@ func (idx *Index) rootReplaced(fqn string) bool {
 		slices.ContainsFunc(syms, func(sym *Symbol) bool { return !idx.bundled(sym) })
 }
 
+// ShadowsLibrary reports whether a loaded root replaces a bundled root.
+func (idx *Index) ShadowsLibrary() bool {
+	if idx.base == nil {
+		return false
+	}
+	for fqn := range idx.fqn.own {
+		if !strings.Contains(fqn, fqnSeparator) && idx.rootReplaced(fqn) {
+			return true
+		}
+	}
+	for doc := range idx.base.libraryDocs.own {
+		if idx.docRoots.owns(doc) || idx.docRoots.dead[doc] || idx.libraryDocs.owns(doc) || idx.libraryDocs.dead[doc] {
+			return true
+		}
+	}
+	return false
+}
+
 // loadedDocument reports whether doc is a loaded document, a library's stand-in included.
 func (idx *Index) loadedDocument(doc string) bool {
 	return !idx.IsLibraryDocument(doc) || idx.LibraryDocumentOf(doc).StandIn

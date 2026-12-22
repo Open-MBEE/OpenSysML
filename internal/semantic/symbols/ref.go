@@ -149,5 +149,8 @@ func (idx *Index) Element(ref ElementRef) *Symbol {
 		}
 		sym = sym.Scope.MemberAt(at)
 	}
+	if idx.observed != nil && sym != nil {
+		idx.observed.ReadElement(sym)
+	}
 	return sym
 }

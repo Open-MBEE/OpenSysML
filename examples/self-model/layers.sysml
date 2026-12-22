@@ -54,6 +54,7 @@ package OpenSysMLLayers {
             part 'internal/ir/lower' : GoPackage;
             part 'internal/ir/program' : GoPackage;
             part 'internal/ir/queryplan' : GoPackage;
+            part 'internal/ir/subprocess' : GoPackage;
             part 'internal/ir/view' : GoPackage;
             part 'internal/ir/view/layout' : GoPackage;
             part 'internal/ir/view/route' : GoPackage;

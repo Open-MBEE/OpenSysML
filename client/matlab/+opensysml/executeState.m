@@ -38,6 +38,11 @@ function answer = executeState(model, stateId, varargin)
     if isfield(raw, 'finalContext')
         answer.finalContext = opensysml.internal.decodeValueMap(raw.finalContext);
     end
+    answer.orderDependent = opensysml.internal.decodeOrderDependence(raw);
+    answer.diagnostics = {};
+    if isfield(raw, 'diagnostics')
+        answer.diagnostics = opensysml.internal.decodeDiagnostics(raw.diagnostics);
+    end
 end
 
 function event = decodeTraceEvent(raw)

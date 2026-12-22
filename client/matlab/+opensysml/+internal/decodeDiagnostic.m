@@ -6,6 +6,9 @@ function d = decodeDiagnostic(raw)
     if isfield(raw, 'severity'), d.severity = raw.severity; end
     if isfield(raw, 'message'), d.message = raw.message; end
     if isfield(raw, 'code'), d.code = raw.code; end
+    d.orderDependent = {};
+    if isfield(raw, 'orderDependent'), d.orderDependent = cellstr(raw.orderDependent); end
+    d.independent = isfield(raw, 'independent') && raw.independent;
     if isfield(raw, 'span')
         if isfield(raw.span, 'file'), d.file = raw.span.file; end
         if isfield(raw.span, 'startLine'), d.line = raw.span.startLine; end
