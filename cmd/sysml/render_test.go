@@ -272,10 +272,13 @@ func TestRenderDotForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`digraph "Demo::stateView" {`, "shape=point", `style="rounded,filled"`} {
+	for _, want := range []string{`digraph "Demo::stateView" {`, "shape=point", "style=filled;"} {
 		if !strings.Contains(string(state), want) {
 			t.Errorf("state artifact is missing %q:\n%s", want, state)
 		}
+	}
+	if strings.Contains(string(state), `style="rounded,filled"`) {
+		t.Errorf("the default DOT state boxes should be square:\n%s", state)
 	}
 
 	table := runStreams(t, binary, renderModel, "-render", "Demo::parts", "-render-form", "dot")
