@@ -45,7 +45,9 @@ import org.openmbee.opensysml.proto.ExecuteStateRequest;
 public final class WasmTransport implements RpcTransport {
   private static final int MAX_FRAME_BYTES = 128 << 20;
   private static final int MAX_HEADER_BYTES = 8192;
-  private static final Pattern RELEASE_VERSION = Pattern.compile("v?([0-9]+)\\.([0-9]+)\\.([0-9]+)");
+  private static final Pattern RELEASE_VERSION =
+      Pattern.compile("\\p{IsWhite_Space}*v?([0-9]+)\\.([0-9]+)\\.([0-9]+)"
+          + "(?:[-+].*)?\\p{IsWhite_Space}*", Pattern.DOTALL);
 
   private final Duration timeout;
   private final Duration startupTimeout;
@@ -222,7 +224,7 @@ public final class WasmTransport implements RpcTransport {
   }
 
   private static boolean isLegacyRelease(String version) {
-    var release = RELEASE_VERSION.matcher(version.strip());
+    var release = RELEASE_VERSION.matcher(version);
     if (!release.matches()) {
       return false;
     }

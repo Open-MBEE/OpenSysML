@@ -335,8 +335,19 @@ class WasmConnectionTest {
   }
 
   @Test
+  void wasiVersionSuffixDoesNotChangeTheReleaseComparison(@TempDir Path directory)
+      throws IOException {
+    for (String version : List.of("0.13.9", "v0.14.1-rc1", "v0.14.1+build")) {
+      try (var connection = openVersionedGuest(directory, version)) {
+        assertUnsupportedOption("enableLint", () -> connection.model("test")
+            .diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal")));
+      }
+    }
+  }
+
+  @Test
   void devAndNewerWasiModulesAcceptExplicitOptions(@TempDir Path directory) throws IOException {
-    for (String version : List.of("dev", "v0.14.2", "v0.14.1-481-gca33f707df", "custom")) {
+    for (String version : List.of("", "dev", "v0.14.2", "custom")) {
       try (var connection = openVersionedGuest(directory, version)) {
         var model = connection.model("test");
         assertEquals(List.of(),

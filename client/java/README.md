@@ -183,7 +183,8 @@ The current WASI engine supports execution seeds, draw policies, and clock steps
 for actions and states, as well as per-request lint selection for diagnostics.
 Released modules through `v0.14.1` silently ignore these options, so Java refuses
 explicit use with `UNIMPLEMENTED` when the module reports one of those releases.
-The check does not block development builds or unrecognized version strings.
+As in Rust, the check compares the numeric version and ignores any suffix
+starting with `-` or `+`. It allows `dev` and unrecognized version strings.
 
 Use a trusted module. The engine does not inherit the host environment or
 filesystem. For file-based operations, explicitly expose a directory with
