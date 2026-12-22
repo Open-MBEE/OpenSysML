@@ -336,20 +336,14 @@ func (ctx *Context) placeOnFeature(p lower.Place, owner, inst *Instance, feat *E
 	}
 	if p.Via != nil {
 		if owner != nil {
-			if ctx.reachableFrom(owner, inst) {
-				if objs, ok := ctx.liveOccurrences(p.Via); ok {
-					return slices.Contains(objs, inst)
-				}
-				return true
-			}
-			if ctx.ownerDeclaresFeature(owner, p.Via) {
-				return false
+			if targets, found := ctx.viaTargetsUnder(owner, p.Via); found {
+				return slices.Contains(targets, inst)
 			}
 		}
 		if objs, ok := ctx.liveOccurrences(p.Via); ok {
 			return slices.Contains(objs, inst)
 		}
-		return true
+		return false
 	}
 	if owner != nil {
 		return owner == inst
@@ -447,10 +441,12 @@ func (ctx *Context) reachableFrom(owner, target *Instance) bool {
 	return false
 }
 
-func (ctx *Context) ownerDeclaresFeature(owner *Instance, sym *symbols.Symbol) bool {
+func (ctx *Context) viaTargetsUnder(owner *Instance, sym *symbols.Symbol) ([]*Instance, bool) {
 	if owner == nil || sym == nil {
-		return false
+		return nil, false
 	}
+	var targets []*Instance
+	found := false
 	seen := map[int64]bool{owner.ID: true}
 	queue := []*Instance{owner}
 	for len(queue) > 0 {
@@ -460,24 +456,72 @@ func (ctx *Context) ownerDeclaresFeature(owner *Instance, sym *symbols.Symbol) b
 			if fv == nil {
 				continue
 			}
-			if fv.Feature != nil && fv.Feature.Symbol == sym {
-				return true
+			matched := fv.Feature != nil && fv.Feature.Symbol == sym
+			if matched {
+				found = true
 			}
 			if !fv.Materialized {
 				continue
 			}
 			for _, id := range materializedObjectIDs(fv) {
-				if seen[id] {
+				child, ok := ctx.instances[id]
+				if !ok {
 					continue
 				}
-				if child, ok := ctx.instances[id]; ok {
+				if matched && !slices.Contains(targets, child) {
+					targets = append(targets, child)
+				}
+				if !seen[id] {
 					seen[id] = true
 					queue = append(queue, child)
 				}
 			}
 		}
 	}
+	return targets, found
+}
+
+func (ctx *Context) partsKnownToShareObject(a, b *symbols.Symbol) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	aIDs := ctx.materializedFeatureObjects(a)
+	if len(aIDs) == 0 {
+		return false
+	}
+	for id := range ctx.materializedFeatureObjects(b) {
+		if aIDs[id] {
+			return true
+		}
+	}
 	return false
+}
+
+func (ctx *Context) materializedFeatureObjects(sym *symbols.Symbol) map[int64]bool {
+	var ids map[int64]bool
+	if objs, ok := ctx.liveOccurrences(sym); ok {
+		ids = make(map[int64]bool, len(objs))
+		for _, obj := range objs {
+			ids[obj.ID] = true
+		}
+	}
+	for _, inst := range ctx.instances {
+		for _, fv := range inst.FeatureValues {
+			if fv == nil || !fv.Materialized || fv.Feature == nil || fv.Feature.Symbol != sym {
+				continue
+			}
+			for _, id := range materializedObjectIDs(fv) {
+				if ids == nil {
+					ids = make(map[int64]bool)
+				}
+				ids[id] = true
+			}
+		}
+	}
+	return ids
 }
 
 // materializedObjectIDs reads only already-materialized members without

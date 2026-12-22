@@ -1975,13 +1975,19 @@ func (e *StateExecutor) taking(trans *lower.Transition, notes []RunNote) taken {
 	t := taken{exec: e, trans: e.firingTrans, notes: e.firingNotes}
 	e.firingTrans, e.firingNotes = trans, notes
 	by := e.ctx.standingOf(e.ctx.model.expressionFootprint(trans.BodyScope, e.guardOf(trans.GuardID)), true)
+	by = unionSerials(by, choiceSerialsOf(notes))
+	t.control = e.ctx.underControl(by)
+	return t
+}
+
+func choiceSerialsOf(notes []RunNote) []int64 {
+	var by []int64
 	for _, n := range notes {
 		if c, ok := n.(ChoicePoint); ok && !c.Independent && c.serial != 0 {
 			by = unionSerials(by, []int64{c.serial})
 		}
 	}
-	t.control = e.ctx.underControl(by)
-	return t
+	return by
 }
 
 // taken is where an executor was before taking a transition: the transition
@@ -2134,6 +2140,7 @@ func (e *StateExecutor) completionEnabled(trans *lower.Transition) (bool, error)
 func (e *StateExecutor) transitionDecided(r route) route {
 	e.noteAll(e.firingNotes)
 	e.firingNotes = nil
+	e.ctx.underControl(choiceSerialsOf(r.notes))
 	e.noteAll(r.notes)
 	r.notes = nil
 	return r
@@ -3270,6 +3277,7 @@ func (e *StateExecutor) defaultHistoryRoute(hist program.PseudoID, owner program
 	if err == nil {
 		r, err = e.settleDraws(r)
 	}
+	e.ctx.underControl(choiceSerialsOf(r.notes))
 	e.noteAll(r.notes)
 	r.notes = nil
 	if err != nil {
@@ -5787,10 +5795,13 @@ func (e *StateExecutor) resolveEntryRoute(via program.PseudoID) (route, error) {
 }
 
 func (e *StateExecutor) continueEntryRoute(fromName string, via program.PseudoID, route route) (program.StateID, error) {
+	control := len(e.ctx.controls)
+	defer e.ctx.releaseControl(control)
 	var err error
 	for {
 		if route.draw != nil {
 			route, err = e.settleDraws(route)
+			e.ctx.underControl(choiceSerialsOf(route.notes))
 			e.noteAll(route.notes)
 			route.notes = nil
 			if err != nil {
@@ -5801,6 +5812,7 @@ func (e *StateExecutor) continueEntryRoute(fromName string, via program.PseudoID
 			return 0, err
 		}
 		e.noteFired(route.segments...)
+		e.ctx.underControl(choiceSerialsOf(route.notes))
 		e.noteAll(route.notes)
 		route.notes = nil
 		if stop := e.terminateDecl(route.terminate); stop != nil {

@@ -137,7 +137,7 @@ func (m *orderMarks) hasWrittenPlace(serial int64, p lower.Place) bool {
 // what they touched stands until the clock advances, whatever else writes it there.
 func clockedChoice(kind ChoiceKind) bool {
 	switch kind {
-	case ChoiceTransition, ChoiceRegionOrder, ChoiceDueOrder, choiceDispatchOrder,
+	case ChoiceRegionOrder, ChoiceDueOrder, choiceDispatchOrder,
 		choiceEntryOrder, choiceExitOrder, choiceStepOrder, choiceEntryStep:
 		return true
 	}
@@ -250,9 +250,6 @@ func (m *orderMarks) performed(node string) bool {
 // merely conflict (Place.Conflicts) is read conservatively, never rewritten.
 func samePlace(p, q lower.Place) bool {
 	if p.Node != nil && q.Node != nil && p.Node != q.Node {
-		return false
-	}
-	if p.Via != q.Via {
 		return false
 	}
 	if p.State != nil || q.State != nil {
@@ -481,6 +478,11 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 	}
 	for _, r := range fp.Reads {
 		p := ctx.readPlace(r, via)
+		var viaTargets []*Instance
+		viaResolved := false
+		if p.Via != nil {
+			viaTargets, viaResolved = ctx.viaTargetsUnder(inst, p.Via)
+		}
 		matchedObj := false
 		for key, by := range marks.objects {
 			if key.inst == nil || key.fv == nil || key.fv.Feature == nil {
@@ -489,7 +491,23 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 			if !ctx.featureMatchesPlace(key.fv.Feature, p) {
 				continue
 			}
-			if key.inst == inst || ctx.reachableFrom(inst, key.inst) || ctx.reachableFrom(key.inst, inst) {
+			if p.Via != nil {
+				if viaResolved {
+					if !slices.Contains(viaTargets, key.inst) {
+						continue
+					}
+				} else if objs, ok := ctx.liveOccurrences(p.Via); ok {
+					if !slices.Contains(objs, key.inst) {
+						continue
+					}
+				} else if !(key.inst == inst || ctx.reachableFrom(inst, key.inst) || ctx.reachableFrom(key.inst, inst)) {
+					continue
+				}
+				deps = unionSerials(deps, by)
+				matchedObj = true
+				continue
+			}
+			if key.inst == inst || ctx.reachableFrom(key.inst, inst) {
 				deps = unionSerials(deps, by)
 				matchedObj = true
 			}
@@ -497,8 +515,14 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 		if matchedObj {
 			continue
 		}
+		if p.Via != nil && viaResolved && len(viaTargets) == 0 {
+			continue
+		}
 		for _, e := range marks.entries {
 			if !e.place.Conflicts(p) || !ctx.heldAlike(e.place, p) {
+				continue
+			}
+			if p.Via != nil && e.place.Via != nil && e.place.Via != p.Via && !ctx.partsKnownToShareObject(e.place.Via, p.Via) {
 				continue
 			}
 			for _, s := range e.by {
@@ -555,11 +579,7 @@ func (ctx *Context) performingNode(node ast.Node, params map[*symbols.Symbol]boo
 
 // propagateMarks records a move with the footprint made: what it wrote stands on
 // what it read. A probe's preview is not a run.
-func (ctx *Context) propagateMarks(fp lower.Footprint, dynamicAll bool) {
-	ctx.propagateMarksFor(fp, dynamicAll, nil)
-}
-
-func (ctx *Context) propagateMarksFor(fp lower.Footprint, dynamicAll bool, written []featureMarkKey) {
+func (ctx *Context) propagateMarks(fp lower.Footprint, dynamicAll bool, written []featureMarkKey) {
 	if ctx.probes > 0 {
 		return
 	}
@@ -588,7 +608,7 @@ func (ctx *Context) writeMarksFor(places []lower.Place, by []int64, written []fe
 	}
 	for _, w := range places {
 		p := ctx.placeOf(w)
-		kept := ctx.run.marks.rewrite(p, by, ctx.clock.now, ctx.heldAlike)
+		kept := ctx.run.marks.rewrite(p, by, ctx.clock.now, ctx.rewriteAlike)
 		for _, key := range written {
 			if key.fv != nil && key.fv.Feature != nil && ctx.featureMatchesPlace(key.fv.Feature, p) {
 				ctx.run.marks.setObject(key, kept)
@@ -647,6 +667,13 @@ func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[No
 		}
 	}
 	return common
+}
+
+func (ctx *Context) rewriteAlike(p, q lower.Place) bool {
+	if p.Via == nil || q.Via == nil || p.Via == q.Via {
+		return true
+	}
+	return ctx.partsKnownToShareObject(p.Via, q.Via)
 }
 
 // heldAlike reports whether two places of one declaration may hold one value in

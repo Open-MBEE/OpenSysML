@@ -697,6 +697,7 @@ type footprintBuilder struct {
 	// once however many expressions reach it; the root entry allocates nothing.
 	expandedRoot expandedUsage
 	expanded     []expandedUsage
+	visitedCalcs map[*ast.Definition]bool
 	// sem answers what a feature redefines, explicitly or by position.
 	sem *semantics.Model
 }
@@ -1013,7 +1014,7 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		for _, arg := range e.NamedArgs {
 			b.reads(scope, arg.Value)
 		}
-		if b.invokesDeclaredBehavior(scope, e.Type) {
+		if !b.invokedCalcFootprint(scope, e.Type) && b.invokesDeclaredBehavior(scope, e.Type) {
 			b.footprint.Dynamic = true
 		}
 	case *ast.BodyExpr:
@@ -1055,6 +1056,64 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 		}
 	}
 	b.read(Place{Name: name})
+}
+
+// invokedCalcFootprint walks a pure calc def's body so a call whose arguments
+// and body read no order-dependent feature does not mark the footprint dynamic.
+func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.QualifiedName) bool {
+	decl, defScope, ok := resolve.TypeDeclInScope(scope, qn)
+	if !ok {
+		return false
+	}
+	d, ok := decl.(*ast.Definition)
+	if !ok || d.Kind != ast.DefCalc || defScope == nil {
+		return false
+	}
+	if b.visitedCalcs[d] {
+		b.footprint.Dynamic = true
+		return true
+	}
+	if b.visitedCalcs == nil {
+		b.visitedCalcs = make(map[*ast.Definition]bool)
+	}
+	b.visitedCalcs[d] = true
+	owned := make(map[ast.Node]bool)
+	for _, m := range d.Members {
+		if inner, ok := unwrapMembership(m).(*ast.Usage); ok {
+			if inner.Kind.IsAction() || inner.Kind == ast.UsageState {
+				b.footprint.Dynamic = true
+				return true
+			}
+			owned[inner] = true
+		}
+	}
+	sub := &footprintBuilder{
+		resolver:     b.resolver,
+		graph:        b.graph,
+		node:         b.node,
+		scope:        defScope,
+		visitedCalcs: b.visitedCalcs,
+	}
+	for _, m := range d.Members {
+		switch inner := unwrapMembership(m).(type) {
+		case *ast.Usage:
+			sub.reads(defScope, inner.Value)
+		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import:
+		default:
+			sub.reads(defScope, inner)
+		}
+	}
+	if sub.footprint.Dynamic {
+		b.footprint.Dynamic = true
+		return true
+	}
+	for _, r := range sub.footprint.Reads {
+		if r.Sym != nil && owned[r.Sym.Decl] {
+			continue
+		}
+		b.read(r)
+	}
+	return true
 }
 
 // invokesDeclaredBehavior reports whether an invocation names a calc or action the

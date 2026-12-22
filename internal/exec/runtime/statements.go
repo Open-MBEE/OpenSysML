@@ -976,7 +976,7 @@ func (e *stmtEngine) statement(stmts []lower.Statement, i int, f *stmtListFrame,
 		return flow, err
 	}
 	if _, assigns := stmt.(lower.Assign); assigns && err == nil {
-		e.ctx.propagateMarksFor(e.host.statementFootprint(e.at, stmts, i), true, e.ctx.writtenFeatures[writtenBase:])
+		e.ctx.propagateMarks(e.host.statementFootprint(e.at, stmts, i), true, e.ctx.writtenFeatures[writtenBase:])
 	}
 	f.run.elements = f.elements
 	if tr := e.ctx.trace; tr != nil {
