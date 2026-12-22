@@ -12,6 +12,9 @@ internal interface IServiceProcess
     /// <summary>The base URL it reported, on a loopback address.</summary>
     Uri Address { get; }
 
+    /// <summary>The bearer token it demands, which only one started with a user library does; null for none.</summary>
+    string? Token { get; }
+
     /// <summary>Its process id.</summary>
     int ProcessId { get; }
 

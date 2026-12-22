@@ -13,6 +13,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // A file loaded from the command line is a document of its own: a root-level
@@ -190,7 +191,7 @@ func TestCommandLineLoadMatchesWorkspace(t *testing.T) {
 	seen := map[string]bool{}
 	for _, root := range roots {
 		if _, err := os.Stat(root.dir); os.IsNotExist(err) {
-			if os.Getenv(root.require) != "" {
+			if testgate.Required(root.require) {
 				t.Fatalf("%s is missing and %s is set; fetch it with %s", root.dir, root.require, root.fetch)
 			}
 			t.Logf("%s is absent (fetch it with %s), so this run proves nothing about it", root.dir, root.fetch)

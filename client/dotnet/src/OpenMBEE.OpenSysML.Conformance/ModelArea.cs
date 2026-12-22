@@ -8,7 +8,7 @@ namespace OpenMBEE.OpenSysML.Conformance;
 
 /// <summary>
 /// Parsing and reading a model: ParseFile and ParseSources through <see cref="Connection"/>, and
-/// GetSymbol, GetElementProperties, GetDiagnostics, Evaluate, Instantiate and InstancePaths through the
+/// GetSymbol, GetElementProperties, GetDiagnostics, Evaluate, Instantiate, GetInstance and InstancePaths through the
 /// <see cref="Model"/> a hash names. A failure the service reports in its answer reaches the caller as a
 /// <see cref="ModelException"/>, which is rendered back into the response's error and diagnostics.
 /// </summary>
@@ -18,13 +18,14 @@ internal static class ModelArea
     internal static IEnumerable<RpcAdapter> Adapters { get; } =
     [
         RpcAdapter.Of<Wire.ParseFileRequest>("ParseFile", ["file_path", "content", "language", "strict_conformance"], ParseFileAsync),
-        RpcAdapter.Of<Wire.ParseSourcesRequest>("ParseSources", ["documents", "strict_conformance", "base_model_hash"], ParseSourcesAsync),
+        RpcAdapter.Of<Wire.ParseSourcesRequest>("ParseSources", ["documents", "strict_conformance", "base_model_hash", "keep"], ParseSourcesAsync),
         RpcAdapter.Of<Wire.GetSymbolRequest>("GetSymbol", ["model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup", "member_of", "properties", "include_implied", "all_supertypes"], GetSymbolAsync),
         RpcAdapter.Of<Wire.GetElementPropertiesRequest>("GetElementProperties", ["model_hash", "element_id", "properties", "lookup", "include_implied"], GetElementPropertiesAsync),
-        RpcAdapter.Of<Wire.DiagnosticsRequest>("GetDiagnostics", ["model_hash", "disable_lint", "enable_lint"], GetDiagnosticsAsync),
+        RpcAdapter.Of<Wire.DiagnosticsRequest>("GetDiagnostics", ["model_hash", "disable_lint", "enable_lint", "user_library", "strict_conformance"], GetDiagnosticsAsync),
         RpcAdapter.Of<Wire.EvaluateRequest>("Evaluate", ["model_hash", "expression", "context_symbol_id", "subject_symbol_id", "unit_system"], EvaluateAsync),
         RpcAdapter.Of<Wire.InstantiateRequest>("Instantiate", ["model_hash", "symbol_id"], InstantiateAsync),
         RpcAdapter.Of<Wire.InstancePathsRequest>("InstancePaths", ["model_hash", "object"], InstancePathsAsync),
+        RpcAdapter.Of<Wire.GetInstanceRequest>("GetInstance", ["model_hash", "object"], GetInstanceAsync),
     ];
 
     /// <summary>The language a request names, as the public API names it; null for none.</summary>
@@ -97,6 +98,7 @@ internal static class ModelArea
         {
             StrictConformance = request.StrictConformance,
             BaseModelHash = request.BaseModelHash.Length > 0 ? request.BaseModelHash : null,
+            Keep = request.HasKeep ? request.Keep : null,
         };
         var response = new Wire.ParseSourcesResponse();
         try
@@ -186,12 +188,18 @@ internal static class ModelArea
 
     private static async Task<ScenarioAnswer> GetDiagnosticsAsync(Connection connection, Wire.DiagnosticsRequest request, CancellationToken cancellationToken)
     {
-        var model = ApiAdapters.ModelOf(connection, request.ModelHash);
         var options = new DiagnosticsOptions { DisableLint = [.. request.DisableLint], EnableLint = [.. request.EnableLint] };
+        var diagnosing = (request.UserLibrary, request.ModelHash.Length > 0, request.StrictConformance) switch
+        {
+            (true, true, _) => throw new UnexpressibleRequestException("the public API reads the user library's diagnostics from the connection, so it cannot name a model too"),
+            (true, false, var strict) => connection.GetUserLibraryDiagnosticsAsync(options, strict, cancellationToken),
+            (false, _, true) => throw new UnexpressibleRequestException("the public API asks for strict conformance only of the user library's diagnostics"),
+            (false, _, false) => ApiAdapters.ModelOf(connection, request.ModelHash).GetDiagnosticsAsync(options, cancellationToken),
+        };
         var response = new Wire.DiagnosticsResponse();
         try
         {
-            response.Diagnostics.AddRange(Rendering.Diagnostics(await model.GetDiagnosticsAsync(options, cancellationToken).ConfigureAwait(false)));
+            response.Diagnostics.AddRange(Rendering.Diagnostics(await diagnosing.ConfigureAwait(false)));
         }
         catch (ModelException failure)
         {
@@ -233,6 +241,38 @@ internal static class ModelArea
         try
         {
             var instantiation = await model.InstantiateAsync(request.SymbolId, cancellationToken).ConfigureAwait(false);
+            response.Instance = Rendering.Instance(instantiation.Root);
+            foreach (var reachable in instantiation.Reachable)
+            {
+                response.Instances.Add(Rendering.Instance(reachable));
+            }
+
+            response.Diagnostics.AddRange(Rendering.Diagnostics(instantiation.Diagnostics));
+        }
+        catch (ModelException failure)
+        {
+            response.Error = InBand(failure, response.Diagnostics);
+        }
+
+        return new ScenarioAnswer.Answered(response);
+    }
+
+    private static async Task<ScenarioAnswer> GetInstanceAsync(Connection connection, Wire.GetInstanceRequest request, CancellationToken cancellationToken)
+    {
+        var model = ApiAdapters.ModelOf(connection, request.ModelHash);
+        var fetching = request.Object switch
+        {
+            null => throw new UnexpressibleRequestException("the public API always names the object, by id or by path, so it cannot send a request naming none"),
+            { Element: not null } => throw new UnexpressibleRequestException("the public API names an object by id or by path alone, so it cannot send the element it is held under"),
+            { Path.Length: > 0, InstanceId: not 0 } => throw new UnexpressibleRequestException("the public API names an object by id or by path, so it cannot send both"),
+            { Path.Length: > 0 } target => model.GetInstanceAtAsync(target.Path, cancellationToken),
+            { InstanceId: > 0 } target => model.GetInstanceAsync(target.InstanceId, cancellationToken),
+            _ => throw new UnexpressibleRequestException("the public API names an object by a positive id or by a path, which object does neither"),
+        };
+        var response = new Wire.GetInstanceResponse();
+        try
+        {
+            var instantiation = await fetching.ConfigureAwait(false);
             response.Instance = Rendering.Instance(instantiation.Root);
             foreach (var reachable in instantiation.Reachable)
             {

@@ -66,7 +66,8 @@ func roundedTerm(t *Term) bool {
 type replayValue struct {
 	kind SortKind
 	b    bool
-	// i is an Integer, or with exact a Rational of the Real sort.
+	// i holds the exact comparison value when available. For a bound
+	// binary64 Real, exact stays false so arithmetic still uses f.
 	i     semantics.Value
 	exact bool
 	f     float64
@@ -124,6 +125,33 @@ func (q *Query) confirm(values map[string]ModelValue, attained []*big.Rat) (bool
 			return false, fmt.Sprintf("the evaluator cannot hold the value the solver chose for %s: %v", v.Name, err)
 		}
 		env[v.Name] = val
+	}
+	// Only a binding supplies an exact comparison value. A free witness
+	// must still survive rounding to binary64 before it can pass replay.
+	for _, pin := range q.Pinned {
+		v := pin.Var
+		if v.Binary64 && v.Dimension == "" {
+			val := env[v.Name]
+			val.i = semantics.RatValue(values[v.Name].Number)
+			env[v.Name] = val
+		}
+	}
+	for _, a := range q.Assertions {
+		if a.From.Role != RoleDerived {
+			continue
+		}
+		eq := a.Term
+		if eq.Op == OpImplies && len(eq.Args) == 2 {
+			eq = eq.Args[1]
+		}
+		if eq.Op == OpEq && len(eq.Args) == 2 && eq.Args[0].Op == OpVar && !eq.Args[1].Binary64() {
+			v := eq.Args[0].Var
+			if v.Binary64 && v.Dimension == "" {
+				val := env[v.Name]
+				val.i = semantics.RatValue(values[v.Name].Number)
+				env[v.Name] = val
+			}
+		}
 	}
 	for _, assertion := range q.Assertions {
 		val, err := replayTerm(assertion.Term, env)
@@ -256,7 +284,11 @@ func replayTerm(t *Term, env map[string]replayValue) (replayValue, error) {
 			return exactReal(semantics.RatNeg(val.i)), nil
 		}
 		if val.kind == SortReal {
-			return replayValue{kind: SortReal, f: -val.f}, nil
+			val.f = -val.f
+			if val.i.IsExact() {
+				val.i = semantics.RatNeg(val.i)
+			}
+			return val, nil
 		}
 	case OpIte:
 		cond, err := replayBool(t.Args[0], env)
@@ -451,15 +483,14 @@ func (v replayValue) asReal() float64 {
 	return v.f
 }
 
-// compareNumbers orders two numbers as the evaluator's comparison does: exact
-// values exactly, a Rational against a binary64 at Real precision.
+// compareNumbers compares exact operands with the binary values of computed Reals.
 func compareNumbers(a, b replayValue) int {
 	switch {
-	case a.isExact() && b.isExact():
+	case a.i.IsExact() && b.i.IsExact():
 		return semantics.CompareRat(a.i, b.i)
-	case a.isExact():
+	case a.i.IsExact():
 		return semantics.CompareReal(a.i, b.f)
-	case b.isExact():
+	case b.i.IsExact():
 		return -semantics.CompareReal(b.i, a.f)
 	case a.f < b.f:
 		return -1

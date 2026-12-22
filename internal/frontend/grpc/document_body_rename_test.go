@@ -12,6 +12,7 @@ import (
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // A rename follows the names a document's prose body links: an element, a
@@ -338,7 +339,7 @@ func requireAsciiDocConverter(t *testing.T, srv *Service) {
 	}
 	for _, d := range probe.Diagnostics {
 		if d.Code == "document-plan-markup-tool-missing" {
-			if required := os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN"); required != "" {
+			if required := testgate.Value("OPENSYSML_REQUIRE_PDF_TOOLCHAIN"); required != "" {
 				t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN=%s but %s", required, d.Message)
 			}
 			t.Skipf("AsciiDoc converter not installed: %s", d.Message)

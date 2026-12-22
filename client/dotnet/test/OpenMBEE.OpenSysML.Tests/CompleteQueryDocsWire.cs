@@ -8,6 +8,7 @@ internal static class CompleteQueryDocsWire
     /// <summary>Three selected elements: one reporting properties, one none, and a held object an OSLC query selected by its type.</summary>
     internal static Wire.QueryResponse Query => new()
     {
+        ResultView = "| Demo::vehicle::wheels | PartUsage |\n",
         Elements =
         {
             new Wire.QueryResultElement { Id = "Demo::vehicle::wheels", Type = "PartUsage", Properties = { ["name"] = "wheels", ["owner"] = "Demo::vehicle", ["documentation"] = string.Empty } },
@@ -19,6 +20,7 @@ internal static class CompleteQueryDocsWire
     /// <summary>Rows of every kind a query selects, with a cell of every value arm and an empty cell.</summary>
     internal static Wire.RunDocumentQueryResponse DocumentQuery => new()
     {
+        ResultView = "| name | values |\n",
         Columns = { new Wire.DocumentQueryColumn { Name = "name" }, new Wire.DocumentQueryColumn { Name = "values" } },
         Rows =
         {
@@ -57,6 +59,7 @@ internal static class CompleteQueryDocsWire
         View = "PlantViews::placedView",
         Kind = "interconnection",
         Stated = "asInterconnectionDiagram",
+        Header = { new Wire.RenderHeaderField { Name = "Title", Value = "Plant" }, new Wire.RenderHeaderField { Name = "Revision", Value = "B" } },
         Nodes =
         {
             new Wire.RenderNode

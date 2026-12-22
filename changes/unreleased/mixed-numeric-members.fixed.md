@@ -1,0 +1,1 @@
+- **Numeric equality now preserves set membership across input orders.** A Real bound to a fraction still compares equal to its source. A computed Real compares as its exact binary value, so a nearby decimal can be a distinct member. This also changes comparisons at rounding boundaries. Real arithmetic continues to use binary64.

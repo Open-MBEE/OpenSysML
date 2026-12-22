@@ -174,12 +174,22 @@ func newSession(info buildinfo.Info) (*repl.Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Notebook working directory: resolve unresolved imports and external
+	// engine manifests against the same workspace root.
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, fmt.Errorf("working directory: %w", err)
+	}
+	engines, err := engineset.DefaultFromEnv(cwd)
+	if err != nil {
+		return nil, err
+	}
 	sess := repl.NewSessionWithSourceConverter(convert.ModelSource)
 	sess.SetToolVersion(kernelCommand + " " + info.Version)
 	if err := sess.SetBudgets(budgets); err != nil {
 		return nil, err
 	}
-	if err := sess.SetEngines(engineset.Default()); err != nil {
+	if err := sess.SetEngines(engines); err != nil {
 		return nil, err
 	}
 	if err := sess.SetJobs(jobs); err != nil {
@@ -190,12 +200,6 @@ func newSession(info buildinfo.Info) (*repl.Session, error) {
 		fmt.Fprintf(os.Stderr, "%s record cache unavailable, holding every file loaded: %v\n", errPrefix, err)
 	}
 	sess.SetRecordCache(cache)
-	// Jupyter starts a kernel in the notebook's directory, so an import a cell
-	// leaves unresolved is looked for in the model files beside the notebook.
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, fmt.Errorf("working directory: %w", err)
-	}
 	if err := sess.SetWorkspaceRoot(cwd); err != nil {
 		return nil, err
 	}
