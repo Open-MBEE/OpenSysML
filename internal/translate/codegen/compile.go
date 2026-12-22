@@ -2038,6 +2038,16 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 	var lets []Let
 	prefix := slices.Clone(args)
 	for i := 0; i < idx; i++ {
+		// Evaluate the earlier product once, before the conditional, without
+		// rounding it to a Real temporary before the selected comparison.
+		if (fqn == "NumericalFunctions::min" || fqn == "NumericalFunctions::max") && fc.decimalBranches(args[idx].Value) {
+			if product, den, ok := scaledInteger(prefix[i].Value); ok {
+				var n Expr
+				n, lets = fc.hoist(product, lets)
+				prefix[i].Value = scaledQuotient(n, den)
+				continue
+			}
+		}
 		if k, v := leading(prefix[i].Value); pure(v) {
 			m += k
 			prefix[i].Value = v

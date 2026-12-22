@@ -1078,6 +1078,12 @@ func (fc *funcCompiler) meetsExact(l, r Expr) bool {
 
 // rationalNeg is `-x` over Reals; an exact zero negates to itself.
 func (fc *funcCompiler) rationalNeg(x Expr) Expr {
+	if m, v := leading(x); v != nil {
+		if q, ok := v.(Binary); ok && q.Dyadic != nil && q.Op == ast.OpDiv {
+			q.L = Unary{Op: ast.OpNeg, X: q.L, T: TypeInt}
+			return restep(m, q)
+		}
+	}
 	// Negate the selected value while its exact literal is still visible.
 	if hasCond(x) && fc.exactness(x) == exactRational && condLeaves(x) <= maxCondSplitLeaves {
 		return mapSplit(x, TypeReal, true, fc.rationalNeg)
@@ -1092,7 +1098,7 @@ func (fc *funcCompiler) rationalNeg(x Expr) Expr {
 		}
 	}
 	if lit, ok := x.(RealLit); ok && lit.Rat != nil {
-		return RealLit{Value: 0 - lit.Value, Rat: new(big.Rat).Neg(lit.Rat), MinBits: lit.MinBits}
+		return RealLit{Value: 0 - lit.Value, Rat: new(big.Rat).Neg(lit.Rat), MinBits: lit.MinBits, check: lit.check}
 	}
 	return Unary{Op: ast.OpNeg, X: x, T: TypeReal, Exact: true}
 }
@@ -1230,7 +1236,7 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 			}
 		}
 		threshold := new(big.Rat).Mul(c, new(big.Rat).SetInt(den))
-		winner := Binary{Op: ast.OpDiv, L: n, R: intLit(semantics.BigIntValue(den)), T: TypeReal, Dyadic: den, Exact: true}
+		winner := scaledQuotient(n, den)
 		out := Cond{C: fc.intAgainst(cmp, n, k, threshold), Then: winner, Else: lit, T: TypeReal, Extremum: true}
 		return restep(before, bound(out, lets)), true
 	}
@@ -1281,11 +1287,28 @@ func (fc *funcCompiler) exactOperands(what string, operands ...Expr) error {
 	return nil
 }
 
+func scaledQuotient(n Expr, den *big.Int) Expr {
+	return Binary{Op: ast.OpDiv, L: n, R: intLit(semantics.BigIntValue(den)), T: TypeReal, Dyadic: den, Exact: true}
+}
+
+// decimalBranches reports whether every alternative is a decimal constant
+// that needs an exact comparison.
+func (fc *funcCompiler) decimalBranches(x Expr) bool {
+	if c, ok := bare(x).(Cond); ok {
+		return fc.decimalBranches(c.Then) && fc.decimalBranches(c.Else)
+	}
+	_, ok := constRat(x)
+	return ok && x.Type() == TypeReal && fc.exactness(x) == exactRational
+}
+
 // scaledInteger recognizes n * (p / 2^k) without assuming that n or the
 // product fits in binary64. Keep the comparison in the numerator's domain.
 func scaledInteger(x Expr) (Expr, *big.Int, bool) {
 	m, v := leading(x)
 	b, ok := v.(Binary)
+	if ok && b.Op == ast.OpDiv && b.Dyadic != nil && b.T == TypeReal {
+		return restep(m, b.L), b.Dyadic, true
+	}
 	if !ok || b.Op != ast.OpMul || b.T != TypeReal || !b.Exact {
 		return nil, nil, false
 	}

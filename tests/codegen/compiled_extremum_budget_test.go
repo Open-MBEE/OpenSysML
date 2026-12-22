@@ -18,6 +18,8 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
 	exprs := []string{
+		"floor(NumericalFunctions::min(x * 0.25, if x >= 0 ? 0.99999999999999999 else -0.1))",
+		"round(-(NumericalFunctions::max(x * 0.25, 0.49999999999999999)))",
 		"floor(NumericalFunctions::max(x * 0.25, 0.99999999999999999))",
 		"round(NumericalFunctions::max(0.49999999999999999, 0.25 * x))",
 		"floor(NumericalFunctions::min(-1.00000000000000001, x * 0.75))",
@@ -44,7 +46,7 @@ func TestCompiledExtremumBudget(t *testing.T) {
 			for i, e := range exprs {
 				name := fmt.Sprintf("ExtBudget%d", i)
 				exe, _ := fixtureCalc(t, s, name, target)
-				for _, x := range []string{"-3", "0", "2", "3", "9007199254740989", "9007199254740991", "-9007199254740991", "2305843009213693952", "-2305843009213693952", new(big.Int).Lsh(big.NewInt(1), 256).String()} {
+				for _, x := range []string{"-3", "0", "2", "3", "7", "9007199254740989", "9007199254740991", "-9007199254740991", "2305843009213693952", "-2305843009213693952", new(big.Int).Lsh(big.NewInt(1), 256).String()} {
 					for _, bits := range []int64{64, 67, 1024} {
 						if bits < 257 && len(x) > 21 {
 							continue
