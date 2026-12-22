@@ -97,6 +97,14 @@ class Instance:
         return self._pb.id
 
     @property
+    def generation(self):
+        """The held population the object belongs to: nonzero for an object the
+        service holds, 0 for one a request made and dropped (a validation's).
+        A lookup naming this Instance is refused with StaleInstanceError once
+        that population is gone."""
+        return self._pb.generation
+
+    @property
     def type_symbol_id(self):
         """Get type symbol FQN."""
         return self._pb.type_symbol_id

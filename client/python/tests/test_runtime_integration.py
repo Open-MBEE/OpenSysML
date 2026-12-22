@@ -131,6 +131,22 @@ class TestRuntimeIntegration:
             model.instance_paths(validated)
         assert model.get_instance(held).mass == 7
 
+    def test_held_instances_carry_their_population_generation(self):
+        """Held objects answer the population's generation and a request's own
+        objects none, so a reference to a held one names its population."""
+        src = """
+        part def Probe { attribute v = 1; assert constraint positive { v > 0 } }
+        part def Wheel;
+        part def Car { part wheels : Wheel [2]; }
+        part car : Car;
+        """
+        model = self.conn.load_from_content(src)
+        car = model.instantiate("car")
+        assert car.generation != 0
+        assert {wheel.generation for wheel in car.wheels} == {car.generation}
+        assert model.get_instance(car).generation == car.generation
+        assert self.conn.validate_instance("Probe", model.hash).instances[0].generation == 0
+
     def test_instantiate_reports_a_graph_cut_short(self):
         """A recursive type stops the graph, and the instance says where."""
         from opensysml.values import InstanceRef
