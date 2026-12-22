@@ -1,0 +1,1 @@
+- Added the OpenMBEE logo to the MCP Registry listing, VS Code extension, Windows installer, and WinGet manifest.

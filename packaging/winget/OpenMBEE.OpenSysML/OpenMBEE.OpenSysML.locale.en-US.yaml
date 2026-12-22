@@ -28,5 +28,9 @@ Documentations:
   - DocumentLabel: Handbook
     DocumentUrl: https://open-mbee.github.io/OpenSysML/
 ReleaseNotesUrl: https://github.com/Open-MBEE/OpenSysML/releases/tag/__TAG__
+Icons:
+  - IconUrl: https://raw.githubusercontent.com/Open-MBEE/OpenSysML/__TAG__/packaging/msi/opensysml.ico
+    IconFileType: ico
+    IconSha256: 1b7a1e1cfc3593f38ae6a109f6dd25ac710651310e62a2e84ed9e9278c2a0c9d
 ManifestType: defaultLocale
 ManifestVersion: 1.10.0
