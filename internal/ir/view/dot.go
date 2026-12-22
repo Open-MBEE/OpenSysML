@@ -2883,7 +2883,15 @@ func dotArrowBase(route []Point) Point {
 		return tip
 	}
 	back := math.Min(dotArrowLength, d/2)
-	return Point{X: halfPixel(tip.X - (tip.X-from.X)/d*back), Y: halfPixel(tip.Y - (tip.Y-from.Y)/d*back)}
+	x, y := tip.X-(tip.X-from.X)/d*back, tip.Y-(tip.Y-from.Y)/d*back
+	switch {
+	case from.X == tip.X:
+		return Point{X: tip.X, Y: y}
+	case from.Y == tip.Y:
+		return Point{X: x, Y: tip.Y}
+	default:
+		return Point{X: halfPixel(x), Y: halfPixel(y)}
+	}
 }
 
 // placeLabel is where a routed edge's text, drawn at pts points, is centred,

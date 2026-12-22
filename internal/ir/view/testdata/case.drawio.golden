@@ -198,13 +198,11 @@
           </mxCell>
         </object>
         <object id="e9" label="" kind="composition" view="CaseExamples::caseDiagram" render="depth=0" link="case.sysml:44">
-          <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.7484;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=1;endArrow=none;" edge="1" parent="frame" source="n0" target="n10">
+          <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.7419;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=1;endArrow=none;" edge="1" parent="frame" source="n0" target="n10">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="169" y="119"/>
                 <mxPoint x="165" y="119"/>
-                <mxPoint x="165" y="204"/>
-                <mxPoint x="166" y="204"/>
               </Array>
             </mxGeometry>
           </mxCell>

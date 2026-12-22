@@ -759,9 +759,23 @@ func (a *arranger) routeEdges(r *Rendering) ([]Edge, error) {
 	edges := append([]Edge(nil), r.Edges...)
 	tree := a.drawioTree(r)
 	groups := a.routeGroups(edges, tree, lineWaypoints(r))
+	type routingScene struct {
+		edges  []route.Edge
+		shapes []route.Shape
+		bounds *route.Box
+	}
+	var scenes []routingScene
+	routed := make([]route.Route, len(edges))
+	for i, edge := range edges {
+		routed[i].Index = i
+		for _, point := range edge.Route {
+			routed[i].Points = append(routed[i].Points, route.Point(point))
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(groups)) {
 		g := routeGroup{key: key, edges: groups[key], all: edges, tree: tree}
-		routes, err := a.routeOneGroup(g)
+		asked, shapes, bounds := a.routeGroupScene(g)
+		routes, err := route.Routes(shapes, asked, bounds)
 		if errors.Is(err, route.ErrUnavailable) {
 			a.unrouted = true
 			return edges, nil
@@ -769,7 +783,24 @@ func (a *arranger) routeEdges(r *Rendering) ([]Edge, error) {
 		if err != nil {
 			return nil, err
 		}
-		a.routeGroupFound(g, routes)
+		for _, found := range routes {
+			routed[found.Index] = found
+			a.routed[found.Index] = true
+		}
+		scenes = append(scenes, routingScene{asked, shapes, bounds})
+	}
+	for _, scene := range scenes {
+		route.Polish(routed, scene.edges, scene.shapes, scene.bounds)
+		for _, edge := range scene.edges {
+			i := edge.Index
+			if !a.routed[i] {
+				a.unroutable = append(a.unroutable, i)
+				continue
+			}
+			for _, p := range routed[i].Points {
+				edges[i].Route = append(edges[i].Route, Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
+			}
+		}
 	}
 	return edges, nil
 }
@@ -817,8 +848,8 @@ func (g routeGroup) headersOnly() map[string]bool {
 	return exempt
 }
 
-// routeOneGroup routes the group's edges inside their container.
-func (a *arranger) routeOneGroup(g routeGroup) ([]route.Route, error) {
+// routeGroupScene gathers the routing geometry inside the group's container.
+func (a *arranger) routeGroupScene(g routeGroup) ([]route.Edge, []route.Shape, *route.Box) {
 	header := a.boxes[g.key]
 	if g.key != "" {
 		header.Height = a.headroom(g.tree.nodes[g.key])
@@ -839,7 +870,7 @@ func (a *arranger) routeOneGroup(g routeGroup) ([]route.Route, error) {
 		b := route.Box(a.boxes[g.key])
 		bounds = &b
 	}
-	return route.Routes(shapes, asked, bounds)
+	return asked, shapes, bounds
 }
 
 // routeGroupEnds is the group's edges as asked of the router: container-to-member
@@ -849,7 +880,7 @@ func (a *arranger) routeGroupEnds(g routeGroup, header drawioBox) (asked []route
 	asked = make([]route.Edge, len(g.edges))
 	for j, i := range g.edges {
 		edge := g.all[i]
-		asked[j] = route.Edge{Index: j, From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort}
+		asked[j] = route.Edge{Index: i, From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort}
 		if g.key == "" || (edge.From != g.key && edge.To != g.key) || edge.From == edge.To {
 			continue
 		}
@@ -909,24 +940,6 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 		shapes = append(shapes, portShapes[id])
 	}
 	return shapes
-}
-
-// routeGroupFound copies the routes found onto the group's edges and notes
-// the edges the router found no path for.
-func (a *arranger) routeGroupFound(g routeGroup, routes []route.Route) {
-	for _, found := range routes {
-		i := g.edges[found.Index]
-		// Routed points carry float noise a declared route never has.
-		for _, p := range found.Points {
-			g.all[i].Route = append(g.all[i].Route, Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
-		}
-		a.routed[i] = true
-	}
-	for _, i := range g.edges {
-		if !a.routed[i] {
-			a.unroutable = append(a.unroutable, i)
-		}
-	}
 }
 
 // routePorts is where a node's drawn ports sit for the router: a port drawn

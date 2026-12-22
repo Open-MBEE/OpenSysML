@@ -8,8 +8,10 @@ import (
 	"math"
 )
 
+const fallbackClearance = 3
+
 // Route routes the edges around the shapes. Edges whose ends are not both among
-// the shapes, and edges libavoid finds no orthogonal path for, have no route.
+// the shapes, and edges with no orthogonal path even at reduced clearance, have no route.
 func routeAll(shapes []Shape, edges []Edge, bounds *Box) ([]Route, error) {
 	byID := make(map[string]*Shape, len(shapes))
 	for i := range shapes {
@@ -32,9 +34,25 @@ func routeAll(shapes []Shape, edges []Edge, bounds *Box) ([]Route, error) {
 	a.loadEnums(ctx)
 
 	usable, hasPortEnds := routableEdges(byID, edges)
-	router := a.newRouter(ctx, hasPortEnds)
+	routes, missed, err := a.routeAtClearance(ctx, shapes, byID, usable, bounds, hasPortEnds, Clearance)
+	if err != nil {
+		return nil, err
+	}
+	if len(missed) > 0 {
+		fallback, _, err := a.routeAtClearance(ctx, shapes, byID, missed, bounds, hasPortEnds, fallbackClearance)
+		if err != nil {
+			return nil, err
+		}
+		routes = append(routes, fallback...)
+	}
+	return straightened(routes, shapes, usable, bounds), nil
+}
+
+func (a *avoid) routeAtClearance(ctx context.Context, shapes []Shape, byID map[string]*Shape, edges []Edge, bounds *Box, hasPortEnds bool, clearance float64) ([]Route, []Edge, error) {
+	in := a.in
+	router := a.newRouter(ctx, hasPortEnds, clearance)
 	counts := make(map[string]int, len(shapes))
-	for _, edge := range usable {
+	for _, edge := range edges {
 		counts[edge.From]++
 		counts[edge.To]++
 	}
@@ -45,30 +63,33 @@ func routeAll(shapes []Shape, edges []Edge, bounds *Box) ([]Route, error) {
 		refs[shape.ID] = a.addShape(ctx, router, shape, counts[shape.ID] <= ExclusivePinLimit, &nextPortClass)
 	}
 	if bounds != nil {
-		a.addBoundsFrames(ctx, router, *bounds)
+		a.addBoundsFrames(ctx, router, *bounds, clearance)
 	}
-	connectors := a.connect(ctx, router, usable, refs)
+	connectors := a.connect(ctx, router, edges, refs)
 
 	in.call(ctx, "emscripten_bind_Router_processTransaction_0", router)
 
 	routes := make([]Route, 0, len(connectors))
+	var missed []Edge
 	for _, c := range connectors {
 		points, err := a.displayRoute(ctx, c.ref)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if in.err != nil {
 			break
 		}
 		if route := routeOf(byID, refs, c.edge, points); route != nil {
 			routes = append(routes, Route{Index: c.edge.Index, Points: route})
+		} else {
+			missed = append(missed, c.edge)
 		}
 	}
 	in.call(ctx, "emscripten_bind_Router___destroy___0", router)
 	if in.err != nil {
-		return nil, in.err
+		return nil, nil, in.err
 	}
-	return straightened(routes, shapes, usable, bounds), nil
+	return routes, missed, nil
 }
 
 // routableEdges are the edges both of whose ends are among the shapes, and
@@ -87,14 +108,14 @@ func routableEdges(byID map[string]*Shape, edges []Edge) (usable []Edge, hasPort
 }
 
 // newRouter is an orthogonal router set up as the panel's is.
-func (a *avoid) newRouter(ctx context.Context, hasPortEnds bool) uint64 {
+func (a *avoid) newRouter(ctx context.Context, hasPortEnds bool, clearance float64) uint64 {
 	in := a.in
 	router := in.call(ctx, "emscripten_bind_Router_Router_1", i32(a.orthogonalRouting))
 	in.call(ctx, "emscripten_bind_Router_setRoutingParameter_2", router, i32(a.idealNudgingDistance), f64(Nudging))
 	in.call(ctx, "emscripten_bind_Router_setRoutingParameter_2", router, i32(a.segmentPenalty), f64(segmentPenalty))
 	in.call(ctx, "emscripten_bind_Router_setRoutingOption_2", router, i32(a.nudgeSharedPathsWithCommonEndPoint), boolean(true))
 	in.call(ctx, "emscripten_bind_Router_setRoutingOption_2", router, i32(a.performUnifyingNudgingPreprocessingStep), boolean(true))
-	in.call(ctx, "emscripten_bind_Router_setRoutingParameter_2", router, i32(a.shapeBufferDistance), f64(Clearance))
+	in.call(ctx, "emscripten_bind_Router_setRoutingParameter_2", router, i32(a.shapeBufferDistance), f64(clearance))
 	// Shape-connected nudging moves crowded port endpoints away from their faces.
 	in.call(ctx, "emscripten_bind_Router_setRoutingOption_2", router, i32(a.nudgeOrthogonalSegmentsConnectedToShapes), boolean(!hasPortEnds))
 	return router
@@ -257,15 +278,15 @@ func (a *avoid) shapeRef(ctx context.Context, router uint64, box Box) uint64 {
 }
 
 // addBoundsFrames walls the canvas in with four obstacles so routes stay inside bounds.
-func (a *avoid) addBoundsFrames(ctx context.Context, router uint64, bounds Box) {
+func (a *avoid) addBoundsFrames(ctx context.Context, router uint64, bounds Box, clearance float64) {
 	thickness := math.Max(math.Max(bounds.Width, bounds.Height), Clearance)
 	horizontalWidth := bounds.Width + 2*thickness
 	verticalHeight := bounds.Height + 2*thickness
 	frames := []Box{
-		{X: bounds.X - thickness, Y: bounds.Y - Clearance - thickness, Width: horizontalWidth, Height: thickness},
-		{X: bounds.X - thickness, Y: bounds.Y + bounds.Height + Clearance, Width: horizontalWidth, Height: thickness},
-		{X: bounds.X - Clearance - thickness, Y: bounds.Y - thickness, Width: thickness, Height: verticalHeight},
-		{X: bounds.X + bounds.Width + Clearance, Y: bounds.Y - thickness, Width: thickness, Height: verticalHeight},
+		{X: bounds.X - thickness, Y: bounds.Y - clearance - thickness, Width: horizontalWidth, Height: thickness},
+		{X: bounds.X - thickness, Y: bounds.Y + bounds.Height + clearance, Width: horizontalWidth, Height: thickness},
+		{X: bounds.X - clearance - thickness, Y: bounds.Y - thickness, Width: thickness, Height: verticalHeight},
+		{X: bounds.X + bounds.Width + clearance, Y: bounds.Y - thickness, Width: thickness, Height: verticalHeight},
 	}
 	for _, frame := range frames {
 		a.shapeRef(ctx, router, frame)
