@@ -25,7 +25,7 @@ It provides a hand-written lexer/parser, semantic engine, execution runtime, LSP
 Use the Makefile (preferred) or raw `go` commands. **Never `cd`** — run from repo root.
 
 ```bash
-make build            # build sysml, sysml-lsp, sysml-grpc, sysml-jupyter-kernel and sysml-mcp in bin/
+make build            # build sysml, sysml-lsp, sysml-grpc, sysml-jupyter-kernel and sysml-mcp in bin/ (with version ldflags)
 make build-sysml      # CLI and REPL binary (DK build)
 make build-lsp        # LSP binary only
 make test             # full suite: go test -race -coverprofile ... ./...

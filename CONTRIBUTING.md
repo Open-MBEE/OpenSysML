@@ -619,8 +619,11 @@ github.com/Open-MBEE/OpenSysML
 │   ├── translate/         # rdf, export, xmi, migrate, convert, codegen, interop
 │   ├── doc/               # queryexec, docir, docrender, docpdf
 │   ├── workspace/         # model, libs, project, envvar
-│   └── frontend/          # CLI usage, REPL, LSP, gRPC, MCP, Jupyter and JSON-RPC
+│   └── frontend/          # usage, repl, lsp, grpc, protoconv, mcp, jupyter, jsonrpc, stdiorpc, engine, syntax, core, combined
 ├── client/                # Go, Python, Node, Java, Rust, .NET, Julia and MATLAB clients; Jupyter kernel packaging
+│   ├── python/            # Python client bindings (opensysml)
+│   ├── rust/              # Rust client (opensysml/) and its conformance runner (conformance/)
+│   └── dotnet/            # .NET client (src/OpenMBEE.OpenSysML) and its conformance runner (src/OpenMBEE.OpenSysML.Conformance)
 ├── docs/                  # Documentation
 │   ├── guide/             # The handbook, in reading order
 │   ├── reference/         # CLI, REPL, environment, APIs, RDF mapping

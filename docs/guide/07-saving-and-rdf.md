@@ -101,8 +101,11 @@ Converting to the same format rewrites the input: notation is reformatted, and
 Turtle is normalized (prefixes sorted, predicates grouped by subject). Reformatting notation
 lays the statements out — a new line after the `{` of a body and after each `;` in it, the `}`
 on a line of its own, each level indented — so a model generated on one line comes back one
-statement per line. Existing breaks between tokens are kept, but consecutive blank lines
-are reduced to one and the file ends with one newline; a body
+statement per line. Reformatting changes only white space: every name, keyword, symbol, literal,
+comment and note stays, in the same order and with the same text, apart from line endings and the
+indentation inside a multi-line comment or note. Existing breaks between tokens are kept, but
+consecutive blank lines are reduced to one and the file ends with one newline (empty input, or
+input holding only white space, converts to empty output); a body
 holding only an expression (`assert constraint { x > 0 }`), an empty body, the body of an
 expression (`->forAll { in x; ... }`) and a note at the end of a line stay as written. The
 later lines of a multi-line comment or note move with its first: a line opening with `*` goes
@@ -111,8 +114,8 @@ Only the white space opening each line changes, which a comment's body leaves ou
 `sysml model.sysml -convert sysml -o model.sysml` is therefore the way to tidy a file from the
 command line, and the editor's Format Document lays a file out the same way; a save (below)
 writes the text as it stands. To skip inserting statement breaks while still normalizing
-whitespace, pass `-keep-line-breaks` with `-convert sysml`, or turn on the editor's `keepLineBreaks`
-setting ([Editors](08-editors.md#keeping-the-authors-line-breaks)).
+whitespace, pass `-keep-line-breaks` when converting notation to notation, or turn on the editor's
+`keepLineBreaks` setting ([Editors](08-editors.md#keeping-the-authors-line-breaks)).
 
 ### The standard library as a model
 

@@ -513,7 +513,7 @@ requires `metadata_prefix_authoring` alongside `authoring`.
 ## Running the tests
 
 ```bash
-make build-grpc                              # bin/sysml-grpc; tests skip without it
+make build-grpc                              # bin/sysml-grpc, required: the build fails without it
 mvn -f client/java/pom.xml test             # client and conformance tests
 mvn -f client/java/pom.xml test -Dopensysml.requireService=true   # CI: absence fails
 ```
