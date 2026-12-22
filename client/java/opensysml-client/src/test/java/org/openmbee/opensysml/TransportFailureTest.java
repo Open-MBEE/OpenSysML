@@ -2,6 +2,7 @@ package org.openmbee.opensysml;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -92,7 +93,7 @@ class TransportFailureTest {
   }
 
   @Test
-  void theCallDeadlineAlsoIncludesConnectionSetup() throws Exception {
+  void aConnectionSetupTimeoutIsUnavailableRatherThanADeadline() throws Exception {
     try (var listener = new ServerSocket()) {
       listener.bind(new InetSocketAddress("127.0.0.1", 0));
       var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
@@ -101,8 +102,37 @@ class TransportFailureTest {
           .service(URI.create("https://127.0.0.1:" + listener.getLocalPort()))
           .httpClient(client).requestTimeout(Duration.ofSeconds(3)).build();
       var failure = assertThrows(TransportException.class, () -> Connection.open(options));
-      assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status(), failure.getMessage());
+      assertEquals(StatusCode.UNAVAILABLE, failure.status(), failure.getMessage());
       assertInstanceOf(HttpConnectTimeoutException.class, failure.getCause());
+      assertFalse(failure.getMessage().contains("did not answer within"), failure.getMessage());
+    }
+  }
+
+  @Test
+  void aSlowProxySelectorRespectsTheCallDeadline() throws Exception {
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+    })) {
+      var slowProxy = new ProxySelector() {
+        @Override
+        public List<Proxy> select(URI uri) {
+          stall(Duration.ofMillis(1500));
+          return List.of(Proxy.NO_PROXY);
+        }
+
+        @Override
+        public void connectFailed(URI uri, SocketAddress address, IOException failure) {}
+      };
+      var client = HttpClient.newBuilder().proxy(slowProxy).build();
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).httpClient(client)
+          .requestTimeout(Duration.ofMillis(200)).build();
+      long started = System.nanoTime();
+      var failure = assertThrows(TransportException.class, () -> Connection.open(options));
+      long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+      assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status(), failure.getMessage());
+      assertTrue(elapsedMillis < 1000, "expected deadline near 200ms, took " + elapsedMillis + "ms");
     }
   }
 

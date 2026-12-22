@@ -14,6 +14,7 @@ import org.openmbee.opensysml.TransportException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
@@ -25,13 +26,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Flow;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Unary calls over the Connect protocol: a POST to {@code /sysml.SysMLService/<Method>} carrying a
@@ -43,6 +48,13 @@ import java.util.concurrent.TimeoutException;
 public final class ConnectTransport implements RpcTransport {
 
   private static final String SERVICE = "sysml.SysMLService";
+  private static final ExecutorService DISPATCH =
+      Executors.newCachedThreadPool(
+          runnable -> {
+            Thread thread = new Thread(runnable, "opensysml-http-dispatch");
+            thread.setDaemon(true);
+            return thread;
+          });
 
   private final String baseUrl;
   private final Encoding encoding;
@@ -148,26 +160,59 @@ public final class ConnectTransport implements RpcTransport {
       throw interrupted(method, new InterruptedException());
     }
     long started = System.nanoTime();
-    var exchange = http.sendAsync(httpRequest, info -> new BoundedBody(maxResponseBytes));
+    CompletableFuture<Void> headersReceived = new CompletableFuture<>();
+    ExecutorService dispatcher = executor != null ? executor : DISPATCH;
+    AtomicBoolean timedOut = new AtomicBoolean();
+    Future<CompletableFuture<HttpResponse<byte[]>>> dispatch = dispatcher.submit(() -> {
+      CompletableFuture<HttpResponse<byte[]>> pending =
+          http.sendAsync(httpRequest, info -> {
+            headersReceived.complete(null);
+            return new BoundedBody(maxResponseBytes);
+          });
+      if (timedOut.get()) {
+        pending.cancel(true);
+      }
+      return pending;
+    });
+    CompletableFuture<HttpResponse<byte[]>> pending = null;
     HttpResponse<byte[]> response;
     try {
-      response = exchange.get(timeoutNanos - (System.nanoTime() - started), TimeUnit.NANOSECONDS);
+      pending = dispatch.get(timeoutNanos, TimeUnit.NANOSECONDS);
+      CompletableFuture.anyOf(pending, headersReceived).get();
+      if (pending.isDone()) {
+        response = pending.get();
+      } else {
+        long remaining = timeoutNanos - (System.nanoTime() - started);
+        response = pending.get(Math.max(0L, remaining), TimeUnit.NANOSECONDS);
+      }
     } catch (TimeoutException e) {
-      exchange.cancel(true);
+      timedOut.set(true);
+      dispatch.cancel(true);
+      if (pending != null) {
+        pending.cancel(true);
+      }
       throw deadline(method, new HttpTimeoutException("response did not complete in time"));
     } catch (ExecutionException e) {
       Throwable cause = e.getCause();
-      if (cause instanceof ResponseTooLarge || cause.getCause() instanceof ResponseTooLarge) {
+      if (cause instanceof CompletionException && cause.getCause() != null) {
+        cause = cause.getCause();
+      }
+      if (cause instanceof ResponseTooLarge
+          || (cause != null && cause.getCause() instanceof ResponseTooLarge)) {
         throw new TransportException(
             StatusCode.RESOURCE_EXHAUSTED,
             method + " response exceeds " + maxResponseBytes + " bytes", cause);
       }
-      if (cause instanceof HttpTimeoutException) {
+      if (cause instanceof HttpTimeoutException && !(cause instanceof HttpConnectTimeoutException)) {
         throw deadline(method, cause);
       }
       throw new TransportException(method + " could not be called at " + baseUrl, cause);
     } catch (InterruptedException e) {
-      exchange.cancel(true);
+      timedOut.set(true);
+      dispatch.cancel(true);
+      if (pending != null) {
+        pending.cancel(true);
+      }
       Thread.currentThread().interrupt();
       throw interrupted(method, e);
     }
