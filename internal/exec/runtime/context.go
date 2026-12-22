@@ -968,6 +968,9 @@ func (ctx *Context) PreserveRun() func() {
 	return func() {
 		ctx.runDepth--
 		if ctx.runDepth == 0 {
+			prev.notes = ctx.run.notes
+			prev.marks = ctx.run.marks
+			prev.performers = ctx.run.performers
 			ctx.run = prev
 		}
 	}
