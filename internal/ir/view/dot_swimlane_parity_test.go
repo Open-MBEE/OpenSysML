@@ -32,31 +32,36 @@ type laneParityGraph struct {
 
 func TestDOTSwimlaneExportDrawsClustersWithoutFlags(t *testing.T) {
 	dot := installedDot(t)
-	drawing := render(t, "action-swimlanes.sysml", "SwimLanes::actionView")
-	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
-		for _, lines := range []Lines{LinesOrtho, LinesSplines} {
-			t.Run(string(style)+"/"+string(lines), func(t *testing.T) {
-				source, err := drawing.DOTWith(Options{Style: style, Lines: lines})
-				if err != nil {
-					t.Fatal(err)
-				}
-				if engine, flags := DOTLayout(source); engine != "nop2" || len(flags) != 0 {
-					t.Errorf("layout = %s %v, want nop2 with no flags", engine, flags)
-				}
-				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-				defer cancel()
-				cmd := exec.CommandContext(ctx, dot, "-Tsvg")
-				cmd.Stdin = strings.NewReader(source)
-				out, err := cmd.Output()
-				if err != nil {
-					t.Fatal(err)
-				}
-				for id, node := range drawing.nodeTree().nodes {
-					if node.Kind == swimlaneKind && !strings.Contains(string(out), "<title>"+dotClusterName(id)+"</title>") {
-						t.Errorf("plain dot did not draw %s", node.Name)
+	for _, name := range []string{"SwimLanes::actionView", "SwimLanes::performedView"} {
+		drawing := render(t, "action-swimlanes.sysml", name)
+		for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+			for _, lines := range []Lines{LinesOrtho, LinesSplines} {
+				t.Run(name+"/"+string(style)+"/"+string(lines), func(t *testing.T) {
+					source, err := drawing.DOTWith(Options{Style: style, Lines: lines})
+					if err != nil {
+						t.Fatal(err)
 					}
-				}
-			})
+					if engine, flags := DOTLayout(source); engine != "nop2" || len(flags) != 0 {
+						t.Errorf("layout = %s %v, want nop2 with no flags", engine, flags)
+					}
+					ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+					defer cancel()
+					cmd := exec.CommandContext(ctx, dot, "-Tsvg")
+					cmd.Stdin = strings.NewReader(source)
+					out, err := cmd.Output()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if count := strings.Count(string(out), `class="cluster"`); count != 4 {
+						t.Errorf("plain dot drew %d clusters, want 4", count)
+					}
+					for id, node := range drawing.nodeTree().nodes {
+						if node.Kind == swimlaneKind && !strings.Contains(string(out), "<title>"+dotClusterName(id)+"</title>") {
+							t.Errorf("plain dot did not draw %s", node.Name)
+						}
+					}
+				})
+			}
 		}
 	}
 }
