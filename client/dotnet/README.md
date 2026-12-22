@@ -24,8 +24,8 @@ consumed by `ProjectReference`.
 > notation](#editing) while keeping everything an edit did not touch, and [exports behaviors'
 > graphs, imports data and compares a SysML v1 tool's results with
 > runs](#exporting-graphs-importing-data-and-comparing-results). Its [conformance
-> runner](DEVELOPING.md#conformance) runs the shared suite through that API. `GetInstance` has
-> no dedicated wrapper; use `Connection.CallAsync` with the generated messages.
+> runner](DEVELOPING.md#conformance) runs the shared suite through that API, which wraps
+> every service RPC.
 > The client [downloads releases of the service](#downloading-releases) into the
 > [shared cache](#the-shared-cache) every client uses, under the same lock, and verifies them
 > against the digests this checkout pins; unlike the [Python](../python/), [Java](../java/) and

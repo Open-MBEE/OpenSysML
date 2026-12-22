@@ -4,8 +4,8 @@
 needs typed, asynchronous access to models, symbols and their metamodel
 properties, instantiated objects and every path to them, execution and behavior checks,
 verification and analysis, conversion and migration, queries and documents, source edits, data
-import and result comparison. Fetching a held object with `GetInstance` requires
-`Connection.CallAsync` with the generated messages.
+import and result comparison. `Model.GetInstanceAsync` and `GetInstanceAtAsync` fetch a held
+object by id or path.
 
 ## Install
 

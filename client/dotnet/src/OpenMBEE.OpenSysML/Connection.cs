@@ -260,6 +260,13 @@ public sealed partial class Connection : IAsyncDisposable
         var release = options.Version is null ? await RequiredReleaseAsync(options, environment, releases, cancellationToken).ConfigureAwait(false) : null;
         if (address is not null)
         {
+            if (options.UserLibraryPath is not null)
+            {
+                throw new ArgumentException(
+                    $"ConnectionOptions.UserLibraryPath describes a private service, but ${ConnectionOptions.ServiceVariable} names a running one, which cannot be given a library; "
+                    + "start that service with -user-library-path instead, or unset the variable.");
+            }
+
             if (options.BinaryPath is not null || options.ExpectedBinarySha256 is not null || options.IsolatedService
                 || options.DownloadVersion is not null || options.GithubRepo is not null)
             {
@@ -275,11 +282,12 @@ public sealed partial class Connection : IAsyncDisposable
         }
 
         var binary = await BinaryResolver.ResolveAsync(options, environment, releases, cancellationToken).ConfigureAwait(false);
-        var lease = await registry.AcquireAsync(ServiceIdentity.Of(binary, options), options.IsolatedService, options.Logger, cancellationToken).ConfigureAwait(false);
+        var library = options.UserLibraryPath ?? (environment(ConnectionOptions.UserLibraryVariable) is { } named && !string.IsNullOrWhiteSpace(named) ? named : null);
+        var lease = await registry.AcquireAsync(ServiceIdentity.Of(binary, options, library), options.IsolatedService, options.Logger, cancellationToken).ConfigureAwait(false);
         ITransport transport;
         try
         {
-            transport = CreateTransport(lease.Address, options, headers);
+            transport = CreateTransport(lease.Address, options, lease.Token is { } token ? headers.WithPrivateToken(token) : headers);
         }
         catch
         {
@@ -422,7 +430,7 @@ public sealed partial class Connection : IAsyncDisposable
         try
         {
             var response = await InvokeAsync(method, new Wire.ServerInfoRequest(), cancellationToken).ConfigureAwait(false);
-            return new ServerInfo(response.Version, new Capabilities(response.Capabilities, response.Version), answered: true);
+            return new ServerInfo(response.Version, new Capabilities(response.Capabilities, response.Version), answered: true, response.UserLibraryConfigured);
         }
         catch (ServiceException error) when (error.StatusCode == StatusCode.Unimplemented)
         {
@@ -457,6 +465,11 @@ public sealed partial class Connection : IAsyncDisposable
         foreach (var capability in options.RequireCapabilities)
         {
             info.Capabilities.Require(capability);
+        }
+
+        if (lease?.UserLibraryPath is not null)
+        {
+            info.Capabilities.Require(OpenSysML.Capabilities.UserLibrary);
         }
     }
 

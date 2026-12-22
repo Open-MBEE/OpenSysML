@@ -301,16 +301,17 @@ skip given another reason, and a listed skip that ran, whether or not `-allow-sk
 passed; in a configuration withholding capabilities, a skip is accounted only by a withheld
 capability, the service must advertise exactly the default set without them, and each must
 have its without-capability expectation executed, or, when every such scenario is a listed
-skip, the run says so. Per protocol, of 208 scenarios:
+skip, the run says so. Per protocol:
 
-| Configuration | ran | passed | skipped as uncovered | skipped as unexpressible |
-| --- | --: | --: | --: | --: |
-| default | 201 | 201 | 0 | 7 |
-| `strict_conformance` and `oslc_query` withheld | 200 | 200 | 0 | 7 |
+| Configuration | scenarios | ran | passed | skipped as uncovered | skipped as unexpressible |
+| --- | --: | --: | --: | --: | --: |
+| default | 263 | 255 | 255 | 0 | 8 |
+| `strict_conformance` and `oslc_query` withheld | 262 | 254 | 254 | 0 | 8 |
 
 The unexpressible requests send what the public types refuse to hold or send:
 `parse/naming_no_source_is_invalid` names no source, which the API always does, and
-`instance_paths/a_request_naming_no_object_is_invalid` names no object, which the API names by a
+`instance_paths/a_request_naming_no_object_is_invalid` and
+`get_instance/a_request_naming_no_object_is_invalid` name no object, which the API names by a
 positive id or a path as a document binding does; three
 EvaluateCalc scenarios send a measurement reference without its reduction, a vector with a
 string component, and a function closing over an object of another call; and two Query

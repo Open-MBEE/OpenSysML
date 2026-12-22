@@ -82,6 +82,66 @@ public sealed partial class Model
         return await RunDocumentQueryAsync(new Wire.RunDocumentQueryRequest { ModelHash = Hash, InlineQuery = expression }, held, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Runs a document query the model declares as
+    /// <see cref="RunDocumentQueryAsync(string, IEnumerable{DocumentBinding}?, CancellationToken)"/> does, and also has
+    /// the service write its answer as a <c>QVTSView::QueryResult</c> view, in <see cref="DocumentQueryResult.ResultView"/>.
+    /// A query that fails carries its view in <see cref="QueryException.ResultView"/> or
+    /// <see cref="ServiceException.ResultView"/>.
+    /// </summary>
+    /// <param name="queryId">The document query's qualified name.</param>
+    /// <param name="bindings">The entry parameters' values, in order; a parameter bound more than once takes every value. Null binds none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The projected columns and the rows, in the engine's order, and the view.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="queryId"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="queryId"/> is empty, or a binding is null. A bound quantity cannot be sent; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">
+    /// The service lacks <see cref="Capabilities.DocumentQuery"/> or <see cref="Capabilities.QueryResultView"/>, or
+    /// <see cref="Capabilities.BigIntValues"/> or <see cref="Capabilities.RationalValues"/> for a bound value that needs
+    /// one, checked in that order; nothing was sent.
+    /// </exception>
+    /// <exception cref="QueryException">The model's declaration of the query could not be planned or run.</exception>
+    /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
+    /// <exception cref="ServiceException">The service refused the call, as <see cref="RunDocumentQueryAsync(string, IEnumerable{DocumentBinding}?, CancellationToken)"/> lists.</exception>
+    /// <exception cref="TransportException">The call failed in transport, or the answer was malformed.</exception>
+    public async Task<DocumentQueryResult> RunDocumentQueryAsViewAsync(string queryId, IEnumerable<DocumentBinding>? bindings = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(queryId);
+        var held = bindings is null ? default : new ValueList<DocumentBinding>(bindings);
+        Connection.ThrowIfDisposed();
+        return await RunDocumentQueryAsync(new Wire.RunDocumentQueryRequest { ModelHash = Hash, QueryId = queryId, AsView = true }, held, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs a query expression written in place as
+    /// <see cref="RunInlineDocumentQueryAsync(string, IEnumerable{DocumentBinding}?, CancellationToken)"/> does, and also
+    /// has the service write its answer as a <c>QVTSView::QueryResult</c> view, in
+    /// <see cref="DocumentQueryResult.ResultView"/>. A query that fails carries its view in
+    /// <see cref="QueryException.ResultView"/> or <see cref="ServiceException.ResultView"/>.
+    /// </summary>
+    /// <param name="expression">The query expression.</param>
+    /// <param name="bindings">The entry parameters' values, in order; a parameter bound more than once takes every value. Null binds none.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The projected columns and the rows, in the engine's order, and the view.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="expression"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="expression"/> is empty, or a binding is null. A bound quantity cannot be sent; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">
+    /// The service lacks <see cref="Capabilities.DocumentQuery"/>, <see cref="Capabilities.InlineDocumentQuery"/> or
+    /// <see cref="Capabilities.QueryResultView"/>, or <see cref="Capabilities.BigIntValues"/> or
+    /// <see cref="Capabilities.RationalValues"/> for a bound value that needs one, checked in that order; nothing was sent.
+    /// </exception>
+    /// <exception cref="QueryException">The expression planned but could not be run over the model.</exception>
+    /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
+    /// <exception cref="ServiceException">The service refused the call, as <see cref="RunInlineDocumentQueryAsync(string, IEnumerable{DocumentBinding}?, CancellationToken)"/> lists.</exception>
+    /// <exception cref="TransportException">The call failed in transport, or the answer was malformed.</exception>
+    public async Task<DocumentQueryResult> RunInlineDocumentQueryAsViewAsync(string expression, IEnumerable<DocumentBinding>? bindings = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(expression);
+        var held = bindings is null ? default : new ValueList<DocumentBinding>(bindings);
+        Connection.ThrowIfDisposed();
+        return await RunDocumentQueryAsync(new Wire.RunDocumentQueryRequest { ModelHash = Hash, InlineQuery = expression, AsView = true }, held, cancellationToken).ConfigureAwait(false);
+    }
+
     // Sends a request naming the query or writing it in place, gated in the order the service checks.
     private async Task<DocumentQueryResult> RunDocumentQueryAsync(Wire.RunDocumentQueryRequest request, ValueList<DocumentBinding> bindings, CancellationToken cancellationToken)
     {
@@ -91,6 +151,11 @@ public sealed partial class Model
         if (request.InlineQuery.Length > 0)
         {
             capabilities.Require(Capabilities.InlineDocumentQuery);
+        }
+
+        if (request.AsView)
+        {
+            capabilities.Require(Capabilities.QueryResultView);
         }
 
         DocumentWire.Fit(request.Bindings, capabilities);
@@ -178,7 +243,7 @@ public sealed partial class Model
         }
         catch (ServiceException error) when (modelFaults && error.GetType() == typeof(ServiceException) && error.StatusCode == StatusCode.FailedPrecondition)
         {
-            throw new QueryException(error.StatusCode, error.ServiceMessage, error.Method, error.InnerException);
+            throw new QueryException(error.StatusCode, error.ServiceMessage, error.Method, error.InnerException) { ResultView = error.ResultView };
         }
     }
 }

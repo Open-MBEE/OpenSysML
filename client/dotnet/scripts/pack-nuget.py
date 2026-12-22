@@ -55,6 +55,8 @@ PIN_SCRIPT = os.path.join(REPO_ROOT, "client", "python", "scripts", "pin_release
 CHECK_VERSION = os.path.join(REPO_ROOT, "client", "python", "scripts", "check_version.py")
 LICENSE = os.path.join(REPO_ROOT, "LICENSE")
 REPOSITORY = "Open-MBEE/OpenSysML"
+ICON = "icon.png"
+ICON_PATH = os.path.join(DOTNET_DIR, "packaging", ICON)
 
 CLIENT = "OpenMBEE.OpenSysML"
 METAMODEL = "OpenMBEE.OpenSysML.Metamodel"
@@ -240,6 +242,8 @@ def check(output, version, binaries):
     if found != expected:
         raise PackError(f"{output} holds {sorted(found)}, not the release's {sorted(expected)}")
 
+    with open(ICON_PATH, "rb") as handle:
+        icon = handle.read()
     for name in package_ids():
         package = os.path.join(output, f"{name}.{version}.nupkg")
         with zipfile.ZipFile(package) as archive:
@@ -256,6 +260,12 @@ def check(output, version, binaries):
             payload = _payload(archive)
             if metadata.findtext("readme") != "README.md" or "README.md" not in payload:
                 raise PackError(f"{package} carries no README.md")
+            if metadata.findtext("icon") != ICON:
+                raise PackError(f"{package} does not declare {ICON} as its icon")
+            if ICON not in payload:
+                raise PackError(f"{package} carries no {ICON} at its root")
+            if archive.read(ICON) != icon:
+                raise PackError(f"{package} carries {ICON} that differs from the package icon source")
             _check_payload(archive, package, name, version, payload, metadata, binaries)
 
     with zipfile.ZipFile(os.path.join(output, f"{CLIENT}.{version}.nupkg")) as archive:
@@ -268,7 +278,7 @@ def check(output, version, binaries):
 
 def _check_payload(archive, package, name, version, payload, metadata, binaries):
     if name in LIBRARIES:
-        want = ["README.md", f"lib/net10.0/{name}.dll", f"lib/net10.0/{name}.xml"]
+        want = ["README.md", ICON, f"lib/net10.0/{name}.dll", f"lib/net10.0/{name}.xml"]
         if payload != want:
             raise PackError(f"{package} holds {payload}, not {want}")
         if repository_commit(metadata) is None:
@@ -283,13 +293,13 @@ def _check_payload(archive, package, name, version, payload, metadata, binaries)
         return
     if name == SERVICE:
         want_dependencies = {(f"{SERVICE}.{rid}", f"[{version}]") for rid in PLATFORMS.values()}
-        if payload != ["README.md"] or _dependencies(metadata) != want_dependencies:
-            raise PackError(f"{package} must hold only its README and depend on exactly {sorted(want_dependencies)}")
+        if payload != ["README.md", ICON] or _dependencies(metadata) != want_dependencies:
+            raise PackError(f"{package} must hold only its README and icon and depend on exactly {sorted(want_dependencies)}")
         return
     pair = next(pair for pair, rid in PLATFORMS.items() if name == f"{SERVICE}.{rid}")
     rid = PLATFORMS[pair]
     entry = f"runtimes/{rid}/native/{binary_name(pair)}"
-    want = ["LICENSE", "README.md", entry]
+    want = ["LICENSE", "README.md", ICON, entry]
     if not pair.startswith("windows-"):
         want.insert(2, f"buildTransitive/{name}.targets")
     if payload != sorted(want):

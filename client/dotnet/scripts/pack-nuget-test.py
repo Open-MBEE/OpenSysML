@@ -17,11 +17,13 @@ VERSION = "1.2.3"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
-def nuspec(name, extra="", commit=COMMIT):
+def nuspec(name, extra="", commit=COMMIT, icon=pack.ICON):
+    icon_element = f"<icon>{icon}</icon>" if icon is not None else ""
     return (
         '<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata>'
         f"<id>{name}</id><version>{VERSION}</version>"
         '<license type="expression">Apache-2.0</license><readme>README.md</readme>'
+        f"{icon_element}"
         f'<repository type="git" url="https://github.com/Open-MBEE/OpenSysML" commit="{commit}" />'
         f"{extra}</metadata></package>"
     )
@@ -46,13 +48,17 @@ class PackTest(unittest.TestCase):
         with open(self.manifest, "w", encoding="utf-8") as handle:
             handle.writelines(lines)
         self.binaries = pack.verified_binaries(self.release, self.manifest)
+        with open(pack.ICON_PATH, "rb") as handle:
+            self.icon = handle.read()
 
-    def write(self, name, files, extra="", suffix="nupkg", commit=COMMIT):
+    def write(self, name, files, extra="", suffix="nupkg", commit=COMMIT, *, icon=pack.ICON, include_icon=True):
         path = os.path.join(self.output, f"{name}.{VERSION}.{suffix}")
         with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr(f"{name}.nuspec", nuspec(name, extra, commit))
+            archive.writestr(f"{name}.nuspec", nuspec(name, extra, commit, icon))
             archive.writestr("[Content_Types].xml", "")
             archive.writestr("_rels/.rels", "")
+            if suffix == "nupkg" and include_icon and pack.ICON not in files:
+                archive.writestr(pack.ICON, self.icon)
             for entry, contents in files.items():
                 archive.writestr(entry, contents)
         return path
@@ -134,6 +140,20 @@ class PackTest(unittest.TestCase):
     def test_a_whole_release_passes(self):
         self.release_packages()
         pack.check(self.output, VERSION, self.binaries)
+
+    def test_a_missing_or_wrong_icon_declaration_is_refused(self):
+        self.release_packages()
+        for icon in (None, "", "other.png"):
+            with self.subTest(icon=icon):
+                self.write(pack.SERVICE, {"README.md": ""}, icon=icon)
+                self.refused(f"does not declare {pack.ICON} as its icon")
+
+    def test_a_missing_or_wrong_icon_file_is_refused(self):
+        self.release_packages()
+        self.write(pack.SERVICE, {"README.md": ""}, include_icon=False)
+        self.refused(f"carries no {pack.ICON} at its root")
+        self.write(pack.SERVICE, {"README.md": "", pack.ICON: b""})
+        self.refused(f"carries {pack.ICON} that differs from the package icon source")
 
     def test_a_missing_or_stray_package_is_refused(self):
         self.release_packages()

@@ -57,6 +57,13 @@ public sealed class ConnectionOptions
     /// </summary>
     public const string TokenVariable = "OPENSYSML_GRPC_TOKEN";
 
+    /// <summary>
+    /// The environment variable naming the user library a private service loads when <see cref="UserLibraryPath"/>
+    /// does not; a blank value is none. A service named by address or <see cref="ServiceVariable"/> is not affected,
+    /// since it was started with its own library or none, and the variable is never passed on to a private service.
+    /// </summary>
+    public const string UserLibraryVariable = "OPENSYSML_USER_LIBRARY_PATH";
+
     /// <summary>The repository releases are downloaded from unless another is named: <c>Open-MBEE/OpenSysML</c>.</summary>
     public const string DefaultGithubRepo = "Open-MBEE/OpenSysML";
 
@@ -165,6 +172,16 @@ public sealed class ConnectionOptions
     /// <see cref="Address"/> set or <see cref="AutoStart"/> false.
     /// </summary>
     public bool IsolatedService { get; init; }
+
+    /// <summary>
+    /// A directory of <c>.sysml</c> and <c>.kerml</c> files the private service loads as a user library beside the
+    /// standard one (<c>-user-library-path</c>), whose diagnostics <see cref="Connection.GetUserLibraryDiagnosticsAsync"/>
+    /// reads; null for <see cref="UserLibraryVariable"/>, or none when that is unset. The path, made absolute, is part of what a shared service is reused for, so connections
+    /// naming another library start another service, and that service demands a token of its own that only this client
+    /// is given. The service must have <see cref="Capabilities.UserLibrary"/>. Only for a private service: refused with
+    /// <see cref="Address"/> set, <see cref="ServiceVariable"/> naming a service, or <see cref="AutoStart"/> false.
+    /// </summary>
+    public string? UserLibraryPath { get; init; }
 
     /// <summary>
     /// How long a private service has to report the address it listens on once started:
@@ -374,6 +391,11 @@ public sealed class ConnectionOptions
             throw new ArgumentException("ConnectionOptions.BinaryPath is blank; name a sysml-grpc binary, or leave it null to look for one.");
         }
 
+        if (UserLibraryPath is not null && string.IsNullOrWhiteSpace(UserLibraryPath))
+        {
+            throw new ArgumentException("ConnectionOptions.UserLibraryPath is blank; name a library directory, or leave it null to load none.");
+        }
+
         if (ExpectedBinarySha256 is not null && !IsSha256(ExpectedBinarySha256))
         {
             throw new ArgumentException(
@@ -403,6 +425,7 @@ public sealed class ConnectionOptions
         var named = BinaryPath is not null ? nameof(BinaryPath)
             : ExpectedBinarySha256 is not null ? nameof(ExpectedBinarySha256)
             : IsolatedService ? nameof(IsolatedService)
+            : UserLibraryPath is not null ? nameof(UserLibraryPath)
             : download;
         if (named is null)
         {
