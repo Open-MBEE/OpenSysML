@@ -1,6 +1,7 @@
 package view
 
 import (
+	"bytes"
 	"encoding/json"
 	"html"
 	"os"
@@ -34,23 +35,42 @@ var orthoOptions = Options{Style: StylePilot, Lines: LinesOrtho, Show: Shown{Ele
 // pinnedGraphviz is the Graphviz version the layered goldens are recorded with.
 const pinnedGraphviz = "16.1.0"
 
-func TestEditorialDOTOrthoContainsWideTitle(t *testing.T) {
+func TestModernDOTOrthoContainsWideTitles(t *testing.T) {
 	dot := graphvizPath(t)
 	t.Setenv(layout.EnvVar, dot)
-	const title = "WWWWWWWWMMMMMMMMWWWWWWWW"
-	drawing := &Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{
-		{ID: "wide", Kind: "part", Name: title},
-		{ID: "other", Kind: "part", Name: "other"},
-	}, Edges: []Edge{{From: "wide", To: "other", Kind: EdgeConnection}}}
-	source, err := drawing.DOTWith(Options{Style: StyleEditorial, Lines: LinesOrtho})
+	titles := []string{strings.Repeat("WM", 30), strings.Repeat("MW", 30)}
+	drawing := renderSource(t, "Wide::flow", `package Wide {
+		private import StandardViewDefinitions::*;
+		action run {
+			action `+titles[0]+`;
+			action `+titles[1]+`;
+			first `+titles[0]+` then `+titles[1]+`;
+		}
+		view flow : ActionFlowView { expose run; }
+	}`)
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			checkDOTOrthoWideTitles(t, dot, drawing, style, titles)
+		})
+	}
+}
+
+func checkDOTOrthoWideTitles(t *testing.T, dot string, drawing *Rendering, style DrawingStyle, titles []string) {
+	t.Helper()
+	source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(dot, "-Kneato", "-n2", "-Tjson")
 	cmd.Stdin = strings.NewReader(source)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("dot: %v: %s", err, &stderr)
+	}
+	if strings.Contains(stderr.String(), "size too small for label") {
+		t.Error(stderr.String())
 	}
 	var graph struct {
 		Objects []struct {
@@ -58,30 +78,45 @@ func TestEditorialDOTOrthoContainsWideTitle(t *testing.T) {
 			Label       []struct {
 				Text  string
 				Width float64
+				Align string
+				Pt    [2]float64
 			} `json:"_ldraw_"`
 		}
 	}
 	if err := json.Unmarshal(out, &graph); err != nil {
 		t.Fatal(err)
 	}
+	spans := map[string][2]float64{}
 	for _, node := range graph.Objects {
-		if node.Name != "wide" {
-			continue
-		}
-		width, err := strconv.ParseFloat(node.Width, 64)
-		if err != nil {
-			t.Fatal(err)
-		}
 		for _, op := range node.Label {
-			if op.Text == title {
+			for _, title := range titles {
+				if op.Text != title {
+					continue
+				}
+				width, err := strconv.ParseFloat(node.Width, 64)
+				if err != nil {
+					t.Fatal(err)
+				}
 				if op.Width > width*72+1 {
 					t.Errorf("title is %.1f pt wide, outside its %.1f pt node", op.Width, width*72)
 				}
-				return
+				left := op.Pt[0]
+				switch op.Align {
+				case "c":
+					left -= op.Width / 2
+				case "r":
+					left -= op.Width
+				}
+				spans[title] = [2]float64{left, left + op.Width}
 			}
 		}
 	}
-	t.Fatal("Graphviz did not draw the complete title")
+	if len(spans) != len(titles) {
+		t.Fatal("Graphviz did not draw both complete titles")
+	}
+	if overlap := spans[titles[0]][1] - spans[titles[1]][0]; overlap > 0 {
+		t.Errorf("titles overlap by %.1f pt", overlap)
+	}
 }
 
 func TestModernDOTOrthoFitsStatedSwimlaneTitle(t *testing.T) {
@@ -89,12 +124,12 @@ func TestModernDOTOrthoFitsStatedSwimlaneTitle(t *testing.T) {
 	t.Setenv(layout.EnvVar, dot)
 	drawing := render(t, "action-swimlane-layout-alone.sysml", "LaneAlone::sizedView")
 	lane := laneOf(t, drawing, "load")
-	lane.Name = "MMMMMMMM WWWWWWWW MMMWWMMM"
+	lane.Name = strings.TrimSpace(strings.Repeat("MMMMMMMM WWWWWWWW ", 6))
 	lane.Member = ""
-	lane.Geometry.Width = 120
+	lane.Geometry.Width = 100
 	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
 		t.Run(string(style), func(t *testing.T) {
-			source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho})
+			source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight})
 			if err != nil {
 				t.Fatal(err)
 			}
