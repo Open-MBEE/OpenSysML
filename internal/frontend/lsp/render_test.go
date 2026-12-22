@@ -923,7 +923,7 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		t.Fatalf("decode render result: %v", err)
 	}
-	if !strings.Contains(out.Artifact, `fillcolor="#`) || !strings.Contains(out.Artifact, "penwidth=1, label=<") {
+	if !strings.Contains(out.Artifact, `sides="L" color="#0072B2" bgcolor="#D1E6F1"`) {
 		t.Errorf("the DOT artifact is not filled from the palette:\n%s", out.Artifact)
 	}
 	raw, err = call(t, s, MethodRender, &RenderParams{
@@ -947,7 +947,7 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 		Form:         string(view.FormDot),
 		Palette:      "rainbow",
 	})
-	want := `unknown palette "rainbow"; the palettes are okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis`
+	want := `unknown palette "rainbow"; the palettes are okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, none`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %v, want it to refuse the palette by name", err)
 	}
@@ -965,6 +965,7 @@ func TestRenderNodesCarryThePaletteFills(t *testing.T) {
 			TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
 			View:         "KitViews::widgetStates",
 			Form:         string(form),
+			Style:        string(view.StylePilot),
 			Palette:      string(view.PaletteTolBright),
 		})
 		if err != nil {
@@ -1344,8 +1345,8 @@ package StyledViews {
 		t.Fatalf("Initialize err = %v", err)
 	}
 	experimental := experimentalCaps(t, res)
-	if advertised, _ := experimental[RenderStylesCapability].([]string); !slices.Equal(advertised, []string{"pilot", "cameo"}) {
-		t.Fatalf("%s = %#v, want pilot then cameo", RenderStylesCapability, experimental[RenderStylesCapability])
+	if advertised, _ := experimental[RenderStylesCapability].([]string); !slices.Equal(advertised, []string{"blueprint", "editorial", "pilot", "cameo"}) {
+		t.Fatalf("%s = %#v, want blueprint, editorial, pilot, cameo", RenderStylesCapability, experimental[RenderStylesCapability])
 	}
 	render := func(t *testing.T, view, form, style, palette string) RenderResult {
 		t.Helper()
@@ -1367,9 +1368,10 @@ package StyledViews {
 		t.Errorf("cameo result style %q, artifact:\n%s", cameo.Style, cameo.Artifact)
 	}
 	plain := render(t, "KitViews::widgetTree", "dot", "", "")
-	pilot := render(t, "KitViews::widgetTree", "dot", "pilot", "")
-	if plain.Style != "pilot" || pilot.Artifact != plain.Artifact || strings.Contains(plain.Artifact, `color="#5B5B59";`) {
-		t.Errorf("default style %q; the pilot artifact differs from the default or frames the diagram:\n%s", plain.Style, plain.Artifact)
+	explicit := render(t, "KitViews::widgetTree", "dot", "blueprint", "okabe-ito")
+	pilot := render(t, "KitViews::widgetTree", "dot", "pilot", "none")
+	if plain.Style != "blueprint" || explicit.Artifact != plain.Artifact || !strings.Contains(pilot.Artifact, `fontname="Helvetica"`) {
+		t.Errorf("default style %q; default must match explicit Blueprint, and Pilot must remain available:\n%s", plain.Style, plain.Artifact)
 	}
 	mermaid := render(t, "KitViews::widgetTree", "mermaid", "cameo", "")
 	if !strings.Contains(mermaid.Artifact, "fontFamily: \"Arial, Helvetica, sans-serif\"") ||
@@ -1380,7 +1382,7 @@ package StyledViews {
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
 		View:         "KitViews::widgetTree", Form: "dot", Style: "magicdraw",
 	})
-	if err == nil || !strings.Contains(err.Error(), `unknown drawing style "magicdraw"; the styles are pilot, cameo`) {
+	if err == nil || !strings.Contains(err.Error(), `unknown drawing style "magicdraw"; the styles are blueprint, editorial, pilot, cameo`) {
 		t.Errorf("err = %v, want it to refuse the style by name", err)
 	}
 
@@ -1763,7 +1765,7 @@ func TestRenderLines(t *testing.T) {
 		t.Errorf("splines states a routing:\n%s", got)
 	}
 	t.Setenv("OPENSYSML_DOT", "no-such-dot")
-	if got := render(t, view.FormDot, "ortho"); !strings.Contains(got, "// layout: neato -n2\n") || !strings.Contains(got, `"n0.0" -> "n1.0" [arrowhead=none, penwidth=3, pos="`) || !strings.Contains(got, "lines ortho laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot") {
+	if got := render(t, view.FormDot, "ortho"); !strings.Contains(got, "// layout: neato -n2\n") || !strings.Contains(got, `"n0.0" -> "n1.0" [arrowhead=none, penwidth=3, color="#0C5855", pos="`) || !strings.Contains(got, "lines ortho laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot") {
 		t.Errorf("ortho is not laid out and routed by the writer, every edge ending on its port:\n%s", got)
 	}
 	for _, c := range []struct {

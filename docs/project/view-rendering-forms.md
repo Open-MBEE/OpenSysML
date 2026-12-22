@@ -1007,12 +1007,15 @@ label on an orthogonal edge but does place an external one.
 
 ## Style
 
-The DOT and Mermaid forms draw in one of two **drawing styles** (`view.DrawingStyle`, `Options.Style`):
-`pilot`, the default and the one below, or [`cameo`](#the-cameo-style), the look of a diagram drawn
-by Cameo Systems Modeler. A style is chosen at render time — `-render-style`, `%render … mermaid
-[palette] cameo`, `"style"` on `opensysml/render`, the VS Code panel's **Style** list — and is
-independent of the palette, which recolours the plain nodes of whichever style is drawn. Over
-either style a `DiagramLayout::Style` on a member sets that node's or edge's own fill, pen, text
+DOT defaults to **Blueprint**, with a cool canvas and framed containers. **Editorial** uses a
+warm canvas and simpler borders. Both center node and container titles and keep the existing
+SysML keywords and glyphs. Their independent palette layer uses **Okabe–Ito** by default.
+Choose `carbon` (IBM Carbon), `tableau` (Tableau 10), or `none` (no semantic colour).
+Colours distinguish structure, interfaces, behavior, and assurance.
+
+`pilot` preserves the old DOT defaults and remains the Mermaid default; [`cameo`](#the-cameo-style)
+is available in both. Choose a style with `-render-style`, `%render … dot [palette] editorial`,
+or `"style"` on `opensysml/render`. A `DiagramLayout::Style` on a member sets its fill, pen, text
 colour, font, size, weight and slant, written after the skin's attributes so Graphviz takes it, and
 a `DiagramLayout::Note` is drawn beside the member it is about ([the annotations](diagram-layout-annotations.md)).
 Forms that draw no style write a notice (`%% not represented: style cameo; only the DOT and
@@ -1060,7 +1063,7 @@ frontmatter `title`; D2 writes the name and the compartments as `text` shapes `n
 corners (`d2.go` `writeFrame`). The Cameo style keeps Cameo's own frame and header tab. A stated
 `Canvas` sets the frame's bounds as before.
 
-By default the DOT form is drawn in the **Standard B&W style** of the OMG SysML v2 Pilot Implementation's
+The `pilot` DOT style is the **Standard B&W style** of the OMG SysML v2 Pilot Implementation's
 PlantUML visualizer, after the `sysmlbw` PlantUML skin by Hisashi Miyashita (Mgnite Inc.) shipped
 with it — `github.com/himi/plantuml`, branch `psysml`,
 `bundles/net.sourceforge.plantuml.lib/skin/sysmlbw.skin` — and the edge rules of the Pilot's
@@ -1133,13 +1136,16 @@ nodes in all three graphical forms; palette fills take precedence over Cameo.
 
 ### Palettes
 
-A `view.Palette` fills the Mermaid, DOT and PlantUML forms' nodes by **keyword family**, the way the Pilot's
-`STDCOLOR` mode does, so a `part def` and a `part` share a hue. The empty palette is the B&W
-default above. Every named palette is colourblind-safe:
+Blueprint and Editorial DOT use palettes for semantic header accents and related connectors.
+Pilot and Cameo retain the existing keyword-family colouring for the original palettes.
+The `carbon` and `tableau` palettes group colours by meaning in other palette-aware forms as well;
+`none` disables palette colours.
 
 | Name | Source | Colours |
 | --- | --- | --- |
 | `okabe-ito` | Okabe & Ito, *Color Universal Design* (2002, jfly.uni-koeln.de/color) | `#E69F00 #56B4E9 #009E73 #F0E442 #0072B2 #D55E00 #CC79A7 #999999` |
+| `carbon` | IBM Carbon categorical palette | `#4589FF #009D9A #EE5396 #8A3FFC` |
+| `tableau` | Tableau 10 | `#4E79A7 #59A14F #F28E2B #B07AA1` |
 | `tol-bright` | Paul Tol, *Colour Schemes*, SRON technical note 3.2 (2021), personal.sron.nl/~pault | `#4477AA #EE6677 #228833 #CCBB44 #66CCEE #AA3377 #BBBBBB` |
 | `tol-muted` | same note | `#332288 #88CCEE #44AA99 #117733 #999933 #DDCC77 #CC6677 #882255 #AA4499 #DDDDDD` |
 | `tol-light` | same note | `#77AADD #99DDFF #44BB99 #BBCC33 #AAAA00 #EEDD88 #EE8866 #FFAABB #DDDDDD` |

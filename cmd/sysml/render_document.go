@@ -152,7 +152,7 @@ func documentOptions(outputDir string) docrender.HTMLOptions {
 		Unplaced:            view.Unplaced(renderUnplaced),
 		Compartments:        view.Compartments(renderCompartments),
 		Roles:               view.Roles(renderRoles),
-		Style:               view.DrawingStyle(renderStyle),
+		Style:               view.DrawingStyle(renderPreference(renderStyle, "OPENSYSML_RENDER_STYLE")),
 		Show:                shownOrNone(),
 		LinkTemplate:        renderLink,
 		Drawer:              replext.Drawer(),
@@ -165,7 +165,7 @@ func documentOptions(outputDir string) docrender.HTMLOptions {
 // outputDir, "" for standard output.
 func markdownOptions(outputDir string) docrender.MarkdownOptions {
 	return docrender.MarkdownOptions{
-		DiagramForm: view.Form(diagramForm), Unplaced: view.Unplaced(renderUnplaced), Compartments: view.Compartments(renderCompartments), Roles: view.Roles(renderRoles), Style: view.DrawingStyle(renderStyle), Show: shownOrNone(), LinkTemplate: renderLink,
+		DiagramForm: view.Form(diagramForm), Unplaced: view.Unplaced(renderUnplaced), Compartments: view.Compartments(renderCompartments), Roles: view.Roles(renderRoles), Style: view.DrawingStyle(renderPreference(renderStyle, "OPENSYSML_RENDER_STYLE")), Show: shownOrNone(), LinkTemplate: renderLink,
 		Drawer: replext.Drawer(), WithoutGraphviz: replext.Drawer() == nil,
 		OutputDir: outputDir, NumberFigures: docNumberFigures,
 	}

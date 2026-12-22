@@ -42,28 +42,11 @@ const (
 // `pos` splines, pinned canvas corners); docs/project/view-rendering-forms.md#geometry
 // has the rules. A drawing some Layout positions leaves the nodes none does
 // undrawn, or sets them in a strip below it when asked (Options.Unplaced).
-//
-// The drawing is in the Standard B&W style of the SysML v2 Pilot visualizer
-// (docs/project/view-rendering-forms.md#style): Helvetica, white fills, thin
-// #181818 lines, square definitions and rounded usages, the keyword line in
-// italics. Defaults are written once as `graph`, `node` and `edge` statements;
-// a node or edge states only what it deviates in, its style before its geometry.
-// Options.Style draws the Cameo look instead (StyleCameo); a node's or edge's
-// own Style annotation wins over either, and notes are `shape=note` nodes with
-// a dashed anchor edge.
-//
-// A kind with no DOT counterpart — sequence, table — is a *WrongFormError.
 func (r *Rendering) DOT() (string, error) {
 	return r.DOTWith(Options{})
 }
 
-// DOTWith is the DOT form written with options: laid out in the stated
-// direction, as `rankdir` (the empty direction leaves the engine's default and
-// writes no `rankdir`), filled from the stated palette by keyword family (the
-// empty palette draws in black and white), and with the nodes a positioned
-// drawing leaves unplaced undrawn or set in a strip below it; left undrawn, the
-// control nodes a migration made up are elided (withoutStandIns). The layout is
-// the same whatever the palette: it changes fills and borders alone.
+// DOTWith writes DOT with the selected style, palette, direction and placement options.
 func (r *Rendering) DOTWith(options Options) (string, error) {
 	if !r.supportsForm(FormDot) {
 		return "", r.wrongFormError(FormDot)
@@ -77,6 +60,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if err := options.Style.check(); err != nil {
 		return "", err
 	}
+	options.Style = StyleFor(FormDot, options.Style)
 	if err := options.Ports.check(); err != nil {
 		return "", err
 	}
@@ -545,6 +529,9 @@ func (w *dotWriter) dotBB(box nodeBox) string {
 // its nodes keep the names an unpositioned drawing gives them.
 func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	skin := skinOf(options.Style)
+	if skin.modern() && options.Palette == "" {
+		options.Palette = PaletteOkabeIto
+	}
 	w := &dotWriter{kind: r.Kind, tree: r.Kind == KindTree, nesting: r.nestingEdges(), nodes: r.nodeTree(), action: r.Kind == KindAction, clusters: map[string]bool{}, enclosing: map[string][]string{}, canvas: r.Canvas,
 		placement: placeRendering(r), drawn: map[string]bool{}, boxes: map[string]nodeBox{}, spread: map[string]boundarySide{}, pins: map[string]nodeBox{}, ported: map[string]*Node{}, omitted: map[string]bool{},
 		held: map[Point]string{}, edgePoints: map[string]Point{},
@@ -566,6 +553,10 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	w.lines = options.Lines
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
+	if skin.modern() {
+		w.labels.dotPalette = options.Palette
+		w.fills.palette = PaletteNone
+	}
 	w.labels.nested = r.nestedFeatures()
 	w.frameRoot = w.framedRoot(r.Roots)
 	w.placeNodes(r.Roots, r.Edges)
@@ -851,6 +842,7 @@ const (
 // dotSkin is a drawing style's defaults: what the `node` and `edge` statements
 // open the digraph with, and what a node or edge is measured against.
 type dotSkin struct {
+	style    DrawingStyle
 	cameo    bool    // the Cameo look; false is the Pilot Standard B&W
 	font     string  // the text font
 	fontSize float64 // node text, in points
@@ -859,8 +851,18 @@ type dotSkin struct {
 	text     string  // the default text colour; empty is black
 }
 
-// skinOf is the skin of a drawing style; the empty style is the Pilot's.
+func (s dotSkin) modern() bool { return s.style.modern() }
+
+func (s dotSkin) editorial() bool { return s.style == StyleEditorial }
+
+// skinOf is the skin of an already selected drawing style.
 func skinOf(style DrawingStyle) dotSkin {
+	switch style {
+	case StyleBlueprint:
+		return dotSkin{style: style, font: "Liberation Sans", fontSize: 12, edgePts: 10, line: "#5B789D", text: "#142740"}
+	case StyleEditorial:
+		return dotSkin{style: style, font: "DejaVu Sans", fontSize: 12, edgePts: 10, line: "#656F6C", text: "#202B2A"}
+	}
 	if style == StyleCameo {
 		return dotSkin{cameo: true, font: cameoFontName, fontSize: cameoFontSize, edgePts: cameoSmallPts, line: cameoLineColor, text: cameoTextColor}
 	}
@@ -870,6 +872,10 @@ func skinOf(style DrawingStyle) dotSkin {
 // nodeDefaults is the `node` statement the digraph opens with; a node lists only
 // what it deviates in. The Cameo skin fills with a block's orange gradient.
 func (s dotSkin) nodeDefaults() []string {
+	if s.modern() {
+		return []string{shapeBox, dotStyleFilled, dotFillWhite, dotColorAttr(s.line),
+			dotFontAttr(s.font), dotFontSizeAttr(s.fontSize), dotFontColorAttr(s.text), dotPenWidthOne}
+	}
 	if s.cameo {
 		return []string{shapeBox, dotStyleFilled, dotFillAttr(cameoBlockFill), "gradientangle=0", dotColorAttr(cameoBlockLine),
 			dotFontAttr(s.font), dotFontSizeAttr(s.fontSize), dotFontColorAttr(s.text), dotPenWidthOne}
@@ -881,6 +887,10 @@ func (s dotSkin) nodeDefaults() []string {
 // edgeDefaults is the `edge` statement the digraph opens with. Cameo draws
 // open arrowheads, which a connection or containment edge then takes off.
 func (s dotSkin) edgeDefaults() []string {
+	if s.modern() {
+		return []string{dotColorAttr(s.line), dotFontAttr(s.font), dotFontSizeAttr(s.edgePts),
+			dotFontColorAttr(s.text), dotPenWidthOne}
+	}
 	if s.cameo {
 		return []string{dotColorAttr(cameoEdgeColor), dotFontAttr(s.font), dotFontSizeAttr(s.edgePts),
 			dotFontColorAttr(s.text), dotPenWidthOne, "arrowhead=open"}
@@ -909,6 +919,14 @@ func (s dotSkin) rounded(kind string) bool {
 	}
 	if s.cameo {
 		return cameoRounded(kind)
+	}
+	if s.editorial() {
+		switch paletteFamily(kind) {
+		case "action", "state":
+			return !isDefinitionKind(kind)
+		default:
+			return false
+		}
 	}
 	return !isDefinitionKind(kind)
 }
@@ -1474,6 +1492,13 @@ func (w *dotWriter) graphAttributes(direction Direction) []string {
 	}
 	if direction != "" {
 		attrs = append(attrs, "rankdir="+string(direction))
+	}
+	if w.skin.modern() {
+		background := "#F5F8FC"
+		if w.skin.editorial() {
+			background = "#FAF9F6"
+		}
+		attrs = append(attrs, "bgcolor="+dotQuote(background))
 	}
 	if w.compound && !w.placement.positioned() {
 		attrs = append(attrs, "compound=true")
@@ -2192,6 +2217,13 @@ const (
 // so it is fitted to the box less the table's chrome; when no detail line fits
 // there, no table is written and the title alone is fitted to the whole box.
 func (l labeller) dotFittedLabel(node *Node, width, height float64) (label string, clipped int) {
+	if accent := semanticAccent(l.dotPalette, paletteFamily(node.Kind)); accent != "" {
+		parts := l.fitParts(node, width-dotCompartmentPadding-2, height-dotCompartmentChrome-2, l.elided(node))
+		if parts.head != "<b></b>" && parts.head != "" && (parts.keyword != "" || l.keyword(node) == "") {
+			parts.accent = accent
+			return dotLabelAttribute(l.assemble(parts)), parts.clipped
+		}
+	}
 	if l.compartmented(node) {
 		parts := l.fitParts(node, width-dotCompartmentPadding, height-dotCompartmentChrome, l.elided(node))
 		if len(parts.details) == 0 && len(parts.compartments) == 0 {
@@ -2320,14 +2352,17 @@ func (l labeller) fittedKeywordSize(size, base float64) float64 {
 // when it has compartments of member rows, or detail lines under its title in
 // Cameo's skin.
 func (l labeller) compartmented(node *Node) bool {
-	return len(l.compartments(node)) > 0 || l.skin.cameo && len(l.details(node)) > 0
+	return len(l.compartments(node)) > 0 || l.ruledDetails() && len(l.details(node)) > 0
 }
+
+func (l labeller) ruledDetails() bool { return l.skin.cameo || l.skin.modern() }
 
 // labelParts is a node's label as HTML-like content, by part: the keyword line
 // when the node has one, the bold head, its detail lines, then its
 // compartments; clipped counts the compartment rows a stated box had no room
 // for.
 type labelParts struct {
+	accent        string
 	head, keyword string
 	mark          string
 	details       []string
@@ -2364,8 +2399,8 @@ func (l labeller) assemble(parts labelParts) string {
 	if parts.mark != "" {
 		title = l.sized(l.size(), l.keywordSize(), parts.mark) + `<br align="left"/>` + title
 	}
-	if len(parts.compartments) == 0 && !parts.elided {
-		if !l.skin.cameo {
+	if len(parts.compartments) == 0 && !parts.elided && parts.accent == "" {
+		if !l.ruledDetails() {
 			return "<" + strings.Join(append([]string{title}, parts.details...), "<br/>") + ">"
 		}
 		if len(parts.details) == 0 {
@@ -2378,9 +2413,9 @@ func (l labeller) assemble(parts labelParts) string {
 	fmt.Fprintf(&b, `<<table border="0" cellborder="0" cellspacing="0" cellpadding="%d">`, dotCellPadding)
 	switch {
 	case len(parts.details) == 0:
-		fmt.Fprintf(&b, "<tr><td>%s</td></tr>", title)
-	case l.skin.cameo:
-		fmt.Fprintf(&b, `<tr><td>%s</td></tr><hr/><tr><td align="left">%s</td></tr>`, title, strings.Join(parts.details, "<br/>"))
+		fmt.Fprintf(&b, "<tr>%s</tr>", modernTitleCell(title, parts.accent))
+	case l.ruledDetails():
+		fmt.Fprintf(&b, `<tr>%s</tr><hr/><tr><td align="left">%s</td></tr>`, modernTitleCell(title, parts.accent), strings.Join(parts.details, "<br/>"))
 	default:
 		fmt.Fprintf(&b, "<tr><td>%s</td></tr>", strings.Join(append([]string{title}, parts.details...), "<br/>"))
 	}
@@ -2583,6 +2618,9 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
 	attrs := append([]string{dotStyledLabel(label, node.Style)}, w.titles...)
+	if w.skin.modern() {
+		attrs = append(attrs, "labeljust=c", dotLabelTop)
+	}
 	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
 	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
 		attrs = append(attrs, "bb="+dotQuote(w.dotBB(box)))
@@ -2597,6 +2635,16 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 // clusterStyle is a cluster's border and fill under the skin: the Pilot's black
 // border, dashed for a region; Cameo's rounded, gradient-filled state or action.
 func (w *dotWriter) clusterStyle(node *Node) []string {
+	if w.skin.modern() {
+		attrs := []string{dotColorAttr(w.skin.line), dotPenWidthOne}
+		if dashedFrameKind(node.Kind) {
+			return append(attrs, dotStyleDashed)
+		}
+		if w.skin.editorial() {
+			return attrs
+		}
+		return append(attrs, `style="rounded,filled"`, dotFillWhite)
+	}
 	if !w.skin.cameo {
 		attrs := []string{}
 		if dashedFrameKind(node.Kind) {
@@ -2800,6 +2848,9 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 		attrs = append(attrs, dotArrowheadVee, dotStyleDashed)
 	case EdgeDependencyClient:
 		attrs = append(attrs, dirNone, dotStyleDashed)
+	}
+	if accent := semanticAccent(w.labels.dotPalette, semanticEdgeFamily(edge.Kind)); accent != "" {
+		attrs = append(attrs, dotColorAttr(modernInk(accent)))
 	}
 	attrs = dotStyled(attrs, edge.Style)
 	if len(edge.Route) > 1 {
@@ -3272,6 +3323,7 @@ func (l labeller) dotLabel(node *Node) string {
 		return dotLabelAttribute("<" + l.sized(l.sizeOf(node), l.keywordSize(), dotEscape(l.head(node))) + ">")
 	}
 	var parts labelParts
+	parts.accent = semanticAccent(l.dotPalette, paletteFamily(node.Kind))
 	if head := l.head(node); head != "" {
 		parts.head = "<b>" + dotEscape(head) + "</b>"
 	}

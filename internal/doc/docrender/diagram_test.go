@@ -84,7 +84,7 @@ func TestDiagramDotForm(t *testing.T) {
 		if !strings.HasPrefix(got, "```dot\n// kind: "+string(kind)+"\n") || !strings.HasSuffix(got, "\n}\n```") {
 			t.Errorf("%s: not a dot fence:\n%s", kind, got)
 		}
-		for _, want := range []string{"digraph {", "graph [fontname=\"Helvetica\", rankdir=LR];", `"n0" -> "n1" [arrowhead=none, penwidth=3];`} {
+		for _, want := range []string{"digraph {", `graph [fontname="Liberation Sans", fontcolor="#142740", rankdir=LR, bgcolor="#F5F8FC"];`, `"n0" -> "n1" [arrowhead=none, penwidth=3, color="#0C5855"];`} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: missing %q:\n%s", kind, want, got)
 			}

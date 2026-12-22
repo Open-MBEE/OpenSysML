@@ -142,10 +142,11 @@ func renderForms() []string {
 // renderPalettes are the palette, style, port display, edge routing and
 // overlay values %render accepts after a form.
 func renderPalettes() []string {
-	out := make([]string, 0, len(view.Palettes())+len(view.DrawingStyles())+len(view.PortsChoices())+len(view.LinesChoices())+len(view.Overlays()))
+	out := make([]string, 0, 1+len(view.Palettes())+len(view.DrawingStyles())+len(view.PortsChoices())+len(view.LinesChoices())+len(view.Overlays()))
 	for _, palette := range view.Palettes() {
 		out = append(out, string(palette))
 	}
+	out = append(out, string(view.PaletteNone))
 	for _, style := range view.DrawingStyles() {
 		out = append(out, string(style))
 	}

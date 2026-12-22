@@ -40,7 +40,7 @@ const (
 // renderUsage is how %render is written: a view, the form to write it in, text
 // when none is named, then a palette, style and port display the form draws.
 const (
-	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
+	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [blueprint|editorial|pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
 	renderRunUsage = "usage: %render-run <timeline|sequence> [text|mermaid|plantuml|svg|svg-animated|dot] [link=<template>] [limit=<count>]"
 )
 
@@ -293,7 +293,7 @@ var metaCommandTable = []metaCommand{
 	{name: cmdRuns, effect: Executes, group: groupBehavioral, args: "<n> [<seed>] <action> [<observable>...]", desc: "run an action <n> times, each run's modeled randomness seeded from the given seed — left out under %draws min, max or average — and print the table of the observables with each one's distribution"},
 	{name: cmdRunQuery, effect: Reads, group: groupBehavioral, args: "<name> [<p>=<expr>...] | inline <expr>", desc: "execute a document query and print its rows, with each binding written as <parameter>=<expression>; inline runs a query expression written in place of a name (a query named inline is run by its qualified name, or with its bindings)"},
 	{name: "%render-run", effect: Reads, group: groupBehavioral, args: "<timeline|sequence> [form] [link=<template>] [limit=<count>]", desc: "render the recorded run as a state timeline or message sequence, optionally linking declarations to their source and bounding how many spans or messages are drawn (200 by default)"},
-	{name: cmdRenderDocument, effect: Reads, group: groupBehavioral, args: "<name> [mermaid|dot|plantuml|d2 [pilot|cameo]]", desc: "compile a document definition, run its queries and print the rendered Markdown, its graph-shaped diagrams as Mermaid, Graphviz DOT, PlantUML or D2"},
+	{name: cmdRenderDocument, effect: Reads, group: groupBehavioral, args: "<name> [mermaid|dot|plantuml|d2 [blueprint|editorial|pilot|cameo]]", desc: "compile a document definition, run its queries and print the rendered Markdown, its graph-shaped diagrams as Mermaid, Graphviz DOT, PlantUML or D2"},
 	{name: constraintCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a constraint definition, with arguments for its parameters and an object as its subject"},
 	{name: requirementCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a requirement definition, with arguments for its parameters and an object as its subject"},
 	{name: "%satisfy", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate the satisfaction assertions of the model, or of one element"},

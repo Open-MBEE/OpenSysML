@@ -12,6 +12,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/filename"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/envvar"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -176,10 +177,10 @@ func renderOptions(width int) (view.Options, error) {
 		}
 		options.Links.Template = renderLink
 	}
-	if renderPalette != "" {
-		palette, ok := view.ParsePalette(renderPalette)
+	if name := renderPreference(renderPalette, "OPENSYSML_RENDER_PALETTE"); name != "" {
+		palette, ok := view.ParsePalette(name)
 		if !ok {
-			return view.Options{}, fmt.Errorf("-render-palette: %w", &view.UnknownPaletteError{Name: renderPalette})
+			return view.Options{}, fmt.Errorf("-render-palette: %w", &view.UnknownPaletteError{Name: name})
 		}
 		options.Palette = palette
 	}
@@ -238,15 +239,21 @@ func showOption() (view.Shown, error) {
 	return shown, nil
 }
 
-// styleOption is the drawing style -render-style names for a DOT or Mermaid drawing,
-// which must be one there is; none named is the default, the Pilot look.
+func renderPreference(flag, variable string) string {
+	if flag != "" {
+		return flag
+	}
+	return envvar.Lookup(variable)
+}
+
 func styleOption() (view.DrawingStyle, error) {
-	if renderStyle == "" {
+	name := renderPreference(renderStyle, "OPENSYSML_RENDER_STYLE")
+	if name == "" {
 		return "", nil
 	}
-	style, ok := view.ParseDrawingStyle(renderStyle)
+	style, ok := view.ParseDrawingStyle(name)
 	if !ok {
-		return "", fmt.Errorf("-render-style: %w", &view.UnknownDrawingStyleError{Name: renderStyle})
+		return "", fmt.Errorf("-render-style: %w", &view.UnknownDrawingStyleError{Name: name})
 	}
 	return style, nil
 }

@@ -2,28 +2,28 @@
 // kind: tree
 // stated: render asTreeDiagram
 // not represented: 10 node(s) without a position, drawn as compartment rows of the node above them, and 1 node(s) under them left undrawn
-// not represented: 2 compartment row(s) with no room in the stated size of their node's box, left unwritten
+// not represented: 1 compartment row(s) with no room in the stated size of their node's box, left unwritten
 // layout: neato -n
 digraph "AmplifierViews::positioned" {
-  graph [fontname="Helvetica", layout=neato, inputscale=72, dpi=72];
-  node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
-  edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
+  graph [fontname="Liberation Sans", fontcolor="#142740", bgcolor="#F5F8FC", layout=neato, inputscale=72, dpi=72];
+  node [shape=box, style=filled, fillcolor=white, color="#5B789D", fontname="Liberation Sans", fontsize=12, fontcolor="#142740", penwidth=1];
+  edge [color="#5B789D", fontname="Liberation Sans", fontsize=10, fontcolor="#142740", penwidth=1];
   subgraph "cluster_frame" {
     label=<<font point-size="10"><i>«view»</i></font> <b>AmplifierViews::positioned</b>>;
     labeljust=l;
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="2,-448,608,77";
-    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="2,77!", pin=true];
+    bb="2,-448,608,70";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="2,70!", pin=true];
     "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="608,-448!", pin=true];
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Amplifier::Stage<br/>expose Amplifier::Housing<br/>expose Amplifier::Band</font>>, pos="487,19.5!", pin=true, width=3.138888888888889, height=0.8194444444444444];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Amplifier::Stage<br/>expose Amplifier::Housing<br/>expose Amplifier::Band</font>>, pos="502,16!", pin=true, width=2.7222222222222223, height=0.7222222222222222];
   }
-  "n0" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«part def»</i></font><br/><b>Stage</b></td></tr><hr/><tr><td><font point-size="10">attributes</font></td></tr><tr><td align="left">gain = 15.0<br/>noiseFigure =<br/>RealFunctions::sqrt(4.0)</td></tr><hr/><tr><td><font point-size="10">parts</font></td></tr><tr><td align="left">heatsink</td></tr><hr/><tr><td><font point-size="10">ports</font></td></tr><tr><td align="left">input<br/>output</td></tr><hr/><tr><td><font point-size="10">actions</font></td></tr><tr><td align="left">calibrate</td></tr></table>>, margin=0, labelloc=t, pos="130,-140!", pin=true, width=3.3333333333333335, height=3.611111111111111, fixedsize=true];
-  "n5" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>housing</b>>, margin=0, pos="360,-420!", pin=true, width=1.6666666666666667, height=0.5555555555555556, fixedsize=true];
-  "n6" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>shield</b>>, margin=0, pos="90,-235!", pin=true, width=1.3888888888888888, height=0.4166666666666667, fixedsize=true];
-  "n12" [label=<<font point-size="10"><i>«part def»</i></font><br/><b>Housing</b>>, margin=0, pos="360,-30!", pin=true, width=1.6666666666666667, height=0.5555555555555556, fixedsize=true];
-  "n13" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«enum def»</i></font><br/><b>Band</b></td></tr><hr/><tr><td><font point-size="10">enums</font></td></tr><tr><td align="left">low<br/>high</td></tr></table>>, margin=0, pos="550,-60!", pin=true, width=1.3888888888888888, height=1.3888888888888888, fixedsize=true];
+  "n0" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Stage</b></td></tr><hr/><tr><td><font point-size="10">attributes</font></td></tr><tr><td align="left">gain = 15.0<br/>noiseFigure = RealFunctions::sqrt(4.0)</td></tr><hr/><tr><td><font point-size="10">parts</font></td></tr><tr><td align="left">heatsink</td></tr><hr/><tr><td><font point-size="10">ports</font></td></tr><tr><td align="left">input<br/>output</td></tr><hr/><tr><td><font point-size="10">actions</font></td></tr><tr><td align="left">calibrate</td></tr><hr/><tr><td><font point-size="10">constraints</font></td></tr><tr><td align="left">bound</td></tr></table>>, margin=0, labelloc=t, pos="130,-140!", pin=true, width=3.3333333333333335, height=3.611111111111111, fixedsize=true];
+  "n5" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>housing</b></td></tr></table>>, margin=0, pos="360,-420!", pin=true, width=1.6666666666666667, height=0.5555555555555556, fixedsize=true];
+  "n6" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="8"><i>«part»</i></font><br/><font point-size="8"><b>shield</b></font></td></tr></table>>, margin=0, pos="90,-235!", pin=true, width=1.3888888888888888, height=0.4166666666666667, fixedsize=true];
+  "n12" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Housing</b></td></tr></table>>, margin=0, pos="360,-30!", pin=true, width=1.6666666666666667, height=0.5555555555555556, fixedsize=true];
+  "n13" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«enum def»</i></font><br/><b>Band</b></td></tr><hr/><tr><td><font point-size="10">enums</font></td></tr><tr><td align="left">low<br/>high</td></tr></table>>, margin=0, pos="550,-60!", pin=true, width=1.3888888888888888, height=1.3888888888888888, fixedsize=true];
   "n0" -> "n5" [dir=back, arrowtail=diamond];
   "n0" -> "n12" [headlabel="shield", dir=back, arrowtail=diamond];
   "n5" -> "n12" [arrowhead=empty, class=definition];

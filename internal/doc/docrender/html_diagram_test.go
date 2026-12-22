@@ -121,7 +121,7 @@ func TestHTMLDiagramMermaidKinds(t *testing.T) {
 // in a pre element classed by the form, and a kind DOT cannot write fails.
 func TestHTMLDiagramDotForm(t *testing.T) {
 	got := renderedFigureForm(t, "Chain", graphRendering(view.KindState), view.DirectionLeftRight, view.FormDot)
-	for _, want := range []string{`data-diagram-kind="state"`, `data-direction="LR"`, `<pre class="dot">// kind: state`, "graph [fontname=&#34;Helvetica&#34;, rankdir=LR];", `&#34;n0&#34; -&gt; &#34;n1&#34; [arrowhead=none, penwidth=3];`, `<figcaption class="sysml-caption">Chain</figcaption>`} {
+	for _, want := range []string{`data-diagram-kind="state"`, `data-direction="LR"`, `<pre class="dot">// kind: state`, `graph [fontname=&#34;Liberation Sans&#34;, fontcolor=&#34;#142740&#34;, rankdir=LR, bgcolor=&#34;#F5F8FC&#34;];`, `&#34;n0&#34; -&gt; &#34;n1&#34; [arrowhead=none, penwidth=3, color=&#34;#0C5855&#34;];`, `<figcaption class="sysml-caption">Chain</figcaption>`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q:\n%s", want, got)
 		}
@@ -130,7 +130,7 @@ func TestHTMLDiagramDotForm(t *testing.T) {
 		t.Errorf("Mermaid in a DOT figure:\n%s", got)
 	}
 	got = renderedFigureOptions(t, "", graphRendering(view.KindTree), view.Options{Palette: view.PaletteOkabeIto}, view.FormDot)
-	if !strings.Contains(got, `data-palette="okabe-ito"`) || !strings.Contains(got, `fillcolor=&#34;#`) {
+	if !strings.Contains(got, `data-palette="okabe-ito"`) || !strings.Contains(got, `bgcolor=&#34;#D1E6F1&#34;`) {
 		t.Errorf("palette not carried into the figure:\n%s", got)
 	}
 	if strings.Contains(renderedFigureForm(t, "", graphRendering(view.KindTree), "", view.FormDot), "data-palette") {

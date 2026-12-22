@@ -200,6 +200,9 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 		if w.skin.cameo {
 			attrs = append(attrs, "fillcolor="+dotQuote(cameoNoteFill), dotColorAttr(cameoActionLine))
 		}
+		if accent := semanticAccent(w.labels.dotPalette, "port"); accent != "" {
+			attrs = append(attrs, dotFillAttr(modernTint(accent)), dotColorAttr(modernInk(accent)))
+		}
 		if box, ok := w.pins[port.ID]; ok {
 			attrs = append(attrs, w.dotPin(box.centre()))
 		}
@@ -323,6 +326,9 @@ const dotPinArrowPts = 7
 
 // pinFill is the fill of a pin's square: white, Cameo's note fill in its skin.
 func (w *dotWriter) pinFill() string {
+	if accent := semanticAccent(w.labels.dotPalette, "port"); accent != "" {
+		return modernTint(accent)
+	}
 	if w.skin.cameo {
 		return cameoNoteFill
 	}

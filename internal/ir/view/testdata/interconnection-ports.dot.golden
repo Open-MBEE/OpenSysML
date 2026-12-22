@@ -3,9 +3,9 @@
 // stated: render asInterconnectionDiagram
 // layout: dot
 digraph "ToasterViews::toasterView" {
-  graph [fontname="Helvetica"];
-  node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
-  edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
+  graph [fontname="Liberation Sans", fontcolor="#142740", bgcolor="#F5F8FC"];
+  node [shape=box, style=filled, fillcolor=white, color="#5B789D", fontname="Liberation Sans", fontsize=12, fontcolor="#142740", penwidth=1];
+  edge [color="#5B789D", fontname="Liberation Sans", fontsize=10, fontcolor="#142740", penwidth=1];
   subgraph "cluster_frame" {
     label=<<font point-size="10"><i>«view»</i></font> <b>ToasterViews::toasterView</b>>;
     labeljust=l;
@@ -13,17 +13,21 @@ digraph "ToasterViews::toasterView" {
     penwidth=0.5;
     margin=8;
     subgraph "cluster_n0" {
-      label=<<font point-size="10"><i>«part def»</i></font><br/><b>Toaster</b>>;
-      color=black;
-      penwidth=0.5;
+      label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Toaster</b></td></tr></table>>;
+      labeljust=c;
+      labelloc=t;
+      color="#5B789D";
+      penwidth=1;
+      style="rounded,filled";
+      fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
-      "n1" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n1.0" border="1" fixedsize="true" width="10" height="10" bgcolor="white"></td><td align="left"><font point-size="8">^durationIn</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><font point-size="10"><i>«part»</i></font><br/><b>heating</b></td></tr></table></td></tr></table>>];
-      "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><font point-size="10"><i>«part»</i></font><br/><b>control</b></td></tr></table></td></tr><tr><td width="6"></td><td port="n2.0" border="1" fixedsize="true" width="10" height="10" bgcolor="white"></td><td align="left"><font point-size="8">^durationOut</font></td><td width="6"></td></tr></table>>];
-      "n3" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>chassis</b>>];
-      "n4" [shape=plaintext, margin=0, label=<<font point-size="10"><i>«flow»</i></font><br/>—▶>];
+      "n1" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n1.0" border="1" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"></td><td align="left"><font point-size="8">^durationIn</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>heating</b></td></tr></table></td></tr></table></td></tr></table>>];
+      "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>control</b></td></tr></table></td></tr></table></td></tr><tr><td width="6"></td><td port="n2.0" border="1" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"></td><td align="left"><font point-size="8">^durationOut</font></td><td width="6"></td></tr></table>>];
+      "n3" [style="rounded,filled", label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>chassis</b></td></tr></table>>];
+      "n4" [shape=plaintext, margin=0, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#009E73" bgcolor="#D1EEE6"><font point-size="10"><i>«flow»</i></font></td></tr><hr/><tr><td align="left">—▶</td></tr></table>>];
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose ToasterDemo::Toaster</font>>]; }
   }
-  "n2":"n2.0" -> "n4" [arrowhead=none, penwidth=3];
-  "n4" -> "n1":"n1.0" [arrowhead=none, penwidth=3];
+  "n2":"n2.0" -> "n4" [arrowhead=none, penwidth=3, color="#0C5855"];
+  "n4" -> "n1":"n1.0" [arrowhead=none, penwidth=3, color="#0C5855"];
 }

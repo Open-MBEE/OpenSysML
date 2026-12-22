@@ -42,8 +42,7 @@ const RenderPaletteCapability = "openSysmlRenderPalette"
 const RenderFormsCapability = "openSysmlRenderForms"
 
 // RenderStylesCapability is the experimental capability whose value lists the
-// drawing styles a render request's `style` draws the DOT or Mermaid form in, the first
-// the default; a server without it draws the Pilot look alone.
+// drawing styles available for DOT or Mermaid. A server without it draws the Pilot look alone.
 const RenderStylesCapability = "openSysmlRenderStyles"
 
 // RenderPortsCapability is the experimental capability whose value lists the
@@ -161,17 +160,8 @@ func renderFormNames() []string {
 	return names
 }
 
-// RenderParams asks for one rendering. View names a view the document declares,
-// or a supported pseudo-view (`#<kind>` or `#<kind>:<fqn>`); empty renders the
-// document's own view. Form is the artifact written, defaulting to the machine
-// form of the rendering's kind. Palette names the palette that fills the nodes by
-// keyword family, in the artifact and as each node's Fill and Border; empty is black and white.
-// Style names the drawing style the DOT and Mermaid forms draw in; empty is the default, pilot.
-// Ports names how much of a part's ports an interconnection or mixed rendering
-// draws; empty is the default, minimal. Lines names how the DOT and PlantUML
-// forms route their edges; empty is the default, splines. Show names the
-// optional notation elements drawn besides the ones the view's rendering
-// shows, or "all".
+// RenderParams asks for one rendering of a declared view, a pseudo-view
+// (`#<kind>` or `#<kind>:<fqn>`), or the document's own view when View is empty.
 type RenderParams struct {
 	TextDocument protocol.TextDocumentIdentifier `json:"textDocument"`
 	View         string                          `json:"view,omitempty"`
@@ -504,6 +494,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	style = view.StyleFor(form, style)
 	ports, err := renderPorts(params.Ports)
 	if err != nil {
 		return nil, err
@@ -927,6 +918,9 @@ func renderPalette(asked string) (view.Palette, error) {
 // renderDrawingStyle is the drawing style a request names, the default when it
 // names none, and an error listing the styles there are when it names something else.
 func renderDrawingStyle(asked string) (view.DrawingStyle, error) {
+	if asked == "" {
+		return "", nil
+	}
 	style, ok := view.ParseDrawingStyle(asked)
 	if !ok {
 		return "", &view.UnknownDrawingStyleError{Name: asked}

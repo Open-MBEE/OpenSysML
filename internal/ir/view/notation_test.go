@@ -425,6 +425,7 @@ func TestUnknownElementsAreRefusedOnEveryForm(t *testing.T) {
 // fullNotation draws every optional notation element, as the tests of the
 // elements' drawing ask for.
 var fullNotation = Options{Show: AllShown()}
+var pilotNotation = Options{Show: AllShown(), Style: StylePilot}
 
 // A binding's `=` is the glyph's own text, not a connector's optional name:
 // hiding the edge labels leaves it on the line in every form.

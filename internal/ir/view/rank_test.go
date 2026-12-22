@@ -326,7 +326,7 @@ func TestEdgeAgainstTheRanksLeavesTheRankOrder(t *testing.T) {
 		t.Fatalf("edge = %+v, want the connection from c to a", edge)
 	}
 	flow := rendering.Edges[1]
-	dot, err := rendering.DOT()
+	dot, err := rendering.DOTWith(Options{Style: StylePilot})
 	if err != nil {
 		t.Fatal(err)
 	}

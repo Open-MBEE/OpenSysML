@@ -199,8 +199,7 @@ type HTMLOptions struct {
 	// its own or the roles cases share one node; view.RolesSeparate when empty.
 	Roles view.Roles
 
-	// Style is the drawing style every DOT diagram is drawn in, the Pilot look
-	// when empty; the other forms draw one look.
+	// Style defaults to Blueprint for DOT and Pilot for Mermaid.
 	Style view.DrawingStyle
 
 	// Show is the optional notation elements every diagram draws besides the

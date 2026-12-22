@@ -206,13 +206,12 @@ type Options struct {
 	// Direction is the flow direction a graph-shaped form is drawn in; empty
 	// leaves each kind's default.
 	Direction Direction
-	// Palette is the palette the DOT, Mermaid, PlantUML and D2 forms fill nodes
-	// from, by keyword family; empty draws in black and white.
+	// Palette colours diagrams; empty uses the form and style's default.
 	Palette Palette
 	// Ports is how much of a part's ports an interconnection or mixed rendering
 	// draws; empty draws the connected ones, as PortsMinimal does.
 	Ports Ports
-	// Style is the look the DOT and Mermaid forms draw in; empty is the Pilot's, StylePilot.
+	// Style defaults to Blueprint for DOT and Pilot for Mermaid.
 	Style DrawingStyle
 	// Unplaced is what a graph-shaped form does with the nodes a positioned
 	// drawing leaves unplaced; empty leaves them undrawn, as UnplacedOmit does.

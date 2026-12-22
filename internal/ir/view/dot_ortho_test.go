@@ -28,7 +28,7 @@ var orthoFixtures = []struct {
 }
 
 // orthoOptions ask for the orthogonal routing with every edge label shown.
-var orthoOptions = Options{Lines: LinesOrtho, Show: Shown{ElementEdgeLabels: true}}
+var orthoOptions = Options{Style: StylePilot, Lines: LinesOrtho, Show: Shown{ElementEdgeLabels: true}}
 
 // pinnedGraphviz is the Graphviz version the layered goldens are recorded with.
 const pinnedGraphviz = "16.1.0"
@@ -345,7 +345,7 @@ func TestDOTOrthoKeepsNodeLabels(t *testing.T) {
 	t.Setenv(layout.EnvVar, "no-such-dot")
 	for _, fixture := range orthoFixtures {
 		rendering := render(t, fixture.file, fixture.view)
-		splines, err := rendering.DOTWith(Options{Lines: LinesSplines, Show: orthoOptions.Show})
+		splines, err := rendering.DOTWith(Options{Style: orthoOptions.Style, Lines: LinesSplines, Show: orthoOptions.Show})
 		if err != nil {
 			t.Fatal(err)
 		}

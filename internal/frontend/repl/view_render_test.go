@@ -83,7 +83,7 @@ func TestRenderWritesDotWhenAskedFor(t *testing.T) {
 		"// view: Demo::summary\n// kind: tree\n",
 		"// layout: dot\n",
 		`digraph "Demo::summary" {`,
-		`label=<<font point-size="10"><i>«part def»</i></font><br/><b>Vehicle</b>>`,
+		`<td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Vehicle</b></td>`,
 		`label=<<font point-size="10"><i>«view»</i></font><br/><b>summary::detail</b>>`,
 		`"n2" -> "n3" [arrowhead=none];`,
 	} {
@@ -147,7 +147,7 @@ func TestRenderWritesPlantUMLWhenAskedFor(t *testing.T) {
 // an unknown palette names the known ones, and no other form takes one.
 func TestRenderDotTakesAPalette(t *testing.T) {
 	s := viewSession(t)
-	out, _, err := s.RunMeta("%render Demo::summary dot okabe-ito show=keywords")
+	out, _, err := s.RunMeta("%render Demo::summary dot pilot okabe-ito show=keywords")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,12 +161,12 @@ func TestRenderDotTakesAPalette(t *testing.T) {
 		}
 	}
 	wants(t, run(t, s, "%render Demo::summary dot rainbow"),
-		`unknown palette "rainbow"; the palettes are okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis`,
+		`unknown palette "rainbow"; the palettes are okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, none`,
 		renderUsage)
 	wants(t, run(t, s, "%render Demo::summary mermaid okabe-ito"), "classDef palette0 fill:#")
 	wants(t, run(t, s, "%render Demo::summary text okabe-ito"), "a palette fills the mermaid, dot, plantuml, d2 and drawio forms only, not text")
 	wants(t, run(t, s, "%render Demo::summary dot okabe-ito cameo extra"), renderUsage)
-	if got := s.Complete("%render Demo::summary dot ", len("%render Demo::summary dot ")); !slices.Contains(got.Candidates, "okabe-ito") || !slices.Contains(got.Candidates, "viridis") {
+	if got := s.Complete("%render Demo::summary dot ", len("%render Demo::summary dot ")); !slices.Contains(got.Candidates, "okabe-ito") || !slices.Contains(got.Candidates, "viridis") || !slices.Contains(got.Candidates, "none") {
 		t.Errorf("completing the palette offered %v", got.Candidates)
 	}
 	if got := s.Complete("%render Demo::summary dot tol-", len("%render Demo::summary dot tol-")); !slices.Equal(got.Candidates, []string{"tol-bright", "tol-light", "tol-muted"}) {
@@ -678,8 +678,8 @@ func TestRenderDotTakesAStyle(t *testing.T) {
 	if strings.Contains(plain, `color="#5B5B59";`) || !strings.Contains(plain, `fontname="Helvetica"`) {
 		t.Errorf("%%render dot pilot drew another style:\n%s", plain)
 	}
-	if got := run(t, s, "%render Demo::summary dot"); got != plain {
-		t.Errorf("the pilot style is not the default:\n%s\n---\n%s", got, plain)
+	if got := run(t, s, "%render Demo::summary dot"); !strings.Contains(got, `fontname="Liberation Sans"`) {
+		t.Errorf("the default is not Blueprint:\n%s", got)
 	}
 	mermaid := run(t, s, "%render Demo::summary mermaid cameo")
 	if !strings.Contains(mermaid, `fontFamily: "Arial, Helvetica, sans-serif"`) || strings.Contains(mermaid, "not represented: style cameo") {
@@ -687,7 +687,7 @@ func TestRenderDotTakesAStyle(t *testing.T) {
 	}
 	wants(t, run(t, s, "%render Demo::summary dot cameo pilot"), renderUsage)
 	wants(t, run(t, s, "%render Demo::summary dot okabe-ito viridis"), renderUsage)
-	if got := s.Complete("%render Demo::summary dot okabe-ito ca", len("%render Demo::summary dot okabe-ito ca")); !slices.Equal(got.Candidates, []string{"cameo"}) {
+	if got := s.Complete("%render Demo::summary dot okabe-ito ca", len("%render Demo::summary dot okabe-ito ca")); !slices.Equal(got.Candidates, []string{"cameo", "carbon"}) {
 		t.Errorf("completing the style after a palette offered %v", got.Candidates)
 	}
 	if got := s.Complete("%render Demo::summary dot ", len("%render Demo::summary dot ")); !slices.Contains(got.Candidates, "cameo") || !slices.Contains(got.Candidates, "pilot") {
