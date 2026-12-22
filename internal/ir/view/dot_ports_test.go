@@ -5,6 +5,56 @@ import (
 	"testing"
 )
 
+func TestDOTAuthoredRouteKeepsItsPinsWhenFreePinsCoincide(t *testing.T) {
+	place := func(x float64) *Geometry {
+		return &Geometry{X: x, Y: 100, Width: 100, Height: 60, HasSize: true}
+	}
+	r := &Rendering{Kind: KindInterconnection,
+		Roots: []*Node{
+			{ID: "n0", Name: "sender", Geometry: place(30), Ports: []Port{
+				{ID: "n0.0", Name: "free", Direction: PortOut},
+				{ID: "n0.1", Name: "wired", Direction: PortOut},
+			}},
+			{ID: "n1", Name: "receiver", Geometry: place(300), Ports: []Port{
+				{ID: "n1.0", Name: "wired", Direction: PortIn},
+				{ID: "n1.1", Name: "free", Direction: PortIn},
+			}},
+		},
+		Edges: []Edge{{From: "n0", To: "n1", FromPort: "n0.1", ToPort: "n1.0",
+			Kind: EdgeConnection, Route: []Point{{X: 130, Y: 130}, {X: 300, Y: 130}}}},
+	}
+	for _, direction := range []Direction{DirectionTopBottom, DirectionLeftRight, DirectionRightLeft} {
+		t.Run(string(direction), func(t *testing.T) {
+			x1, x2 := 130.0, 300.0
+			if direction == DirectionRightLeft {
+				r.Roots[0].Geometry, r.Roots[1].Geometry = place(300), place(30)
+				x1, x2 = x2, x1
+				r.Edges[0].Route = []Point{{X: x1, Y: 130}, {X: x2, Y: 130}}
+			}
+			got, err := r.DOTWith(Options{Direction: direction, Lines: LinesOrtho, Ports: PortsFull})
+			if err != nil {
+				t.Fatal(err)
+			}
+			boxes := pinnedBoxes(t, got)
+			for _, pair := range [][2]string{{"n0.0", "n0.1"}, {"n1.0", "n1.1"}} {
+				free, wired := boxes[pair[0]], boxes[pair[1]]
+				if free.low == free.high || wired.low == wired.high || free.overlaps(wired) {
+					t.Fatalf("expected two separate pins %s and %s:\n%s", pair[0], pair[1], got)
+				}
+			}
+			m := dotRoutedEdge.FindStringSubmatch(got)
+			if m == nil || m[1] != "n0.1" || m[2] != "n1.0" {
+				t.Fatalf("expected explicit route between the wired pins:\n%s", got)
+			}
+			points, _, _ := dotPosPoints(t, m[3])
+			if len(points) != 4 || points[0] != (Point{X: x1, Y: -130}) || points[3] != (Point{X: x2, Y: -130}) ||
+				points[1] != points[0] || points[2] != points[3] {
+				t.Errorf("route moved off its authored waypoints: %v", points)
+			}
+		})
+	}
+}
+
 func TestDOTPinTablesFollowEffectiveDirection(t *testing.T) {
 	node := &Node{ID: "device", Kind: "part", Name: "device", Ports: []Port{
 		{ID: "input", Name: "input", Direction: PortIn},

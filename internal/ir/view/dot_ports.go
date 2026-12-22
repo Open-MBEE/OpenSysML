@@ -120,7 +120,7 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: centre, from: centre})
 		}
 	}
-	w.spreadPins(box, sides)
+	w.spreadPins(box, sides, free)
 }
 
 // pinBox is the box of a pin on side of box that a route meets at end: just

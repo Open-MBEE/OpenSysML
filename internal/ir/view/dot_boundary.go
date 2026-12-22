@@ -195,19 +195,70 @@ func (w *dotWriter) boundarySymbol(node *Node, owner nodeBox, ends map[string][]
 
 // spreadPins moves apart, along the side they sit on, the pins of a node that lie over one
 // another, a side's pins keeping out of a corner the pins of the sides before it hold.
-func (w *dotWriter) spreadPins(box nodeBox, sides [4][]boundarySymbol) {
+func (w *dotWriter) spreadPins(box nodeBox, sides [4][]boundarySymbol, free [4][]Port) {
 	var placed []nodeBox
 	for side := leftSide; side <= bottomSide; side++ {
-		if len(sides[side]) == 0 {
+		symbols := sides[side]
+		if len(symbols) == 0 {
 			continue
 		}
-		for id, pin := range spreadAlong(box, side, sides[side], placed, true) {
+		var moved map[string]nodeBox
+		horizontal := w.direction == DirectionLeftRight || w.direction == DirectionRightLeft
+		if n := len(symbols) - len(free[side]); horizontal && !side.across() && n > 0 && n < len(symbols) {
+			moved = w.spreadFreePins(box, side, symbols[:n], symbols[n:], placed)
+		}
+		if moved == nil {
+			moved = spreadAlong(box, side, symbols, placed, true)
+		}
+		for id, pin := range moved {
 			w.pins[id] = pin
 		}
-		for _, symbol := range sides[side] {
+		for _, symbol := range symbols {
 			placed = append(placed, w.pins[symbol.id])
 		}
 	}
+}
+
+// spreadFreePins reserves positions for routed and stated pins before distributing the free pins.
+// A side with too little room falls back to spreading all pins together.
+func (w *dotWriter) spreadFreePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol, placed []nodeBox) map[string]nodeBox {
+	moved := spreadAlong(box, side, fixed, placed, true)
+	occupied := make([]nodeBox, 0, len(fixed)+len(free))
+	for _, symbol := range fixed {
+		pin, ok := moved[symbol.id]
+		if !ok {
+			pin = symbol.box
+		}
+		occupied = append(occupied, pin)
+	}
+	rng := box.freeRange(side, dotPinSize, placed, true)
+	for _, symbol := range free {
+		half := side.length(symbol.box) / 2
+		low, high := rng.low+half, rng.high-half
+		ideal := side.along(symbol.at)
+		slices.SortFunc(occupied, func(a, b nodeBox) int { return cmp.Compare(side.along(a.low), side.along(b.low)) })
+		best, distance := 0.0, math.Inf(1)
+		try := func(end float64) {
+			if low <= end {
+				at := math.Max(low, math.Min(ideal, end))
+				if d := math.Abs(at - ideal); d < distance {
+					best, distance = at, d
+				}
+			}
+		}
+		for _, pin := range occupied {
+			try(math.Min(high, side.along(pin.low)-dotBoundaryGap-half))
+			low = math.Max(low, side.along(pin.high)+dotBoundaryGap+half)
+		}
+		try(high)
+		if math.IsInf(distance, 1) {
+			return nil
+		}
+		pin := box.sideBox(side, symbol.box, best, true)
+		moved[symbol.id] = pin
+		occupied = append(occupied, pin)
+	}
+	return moved
 }
 
 // symbolRun is a run of pins laid a gap apart along a side, centred on the mean of where
