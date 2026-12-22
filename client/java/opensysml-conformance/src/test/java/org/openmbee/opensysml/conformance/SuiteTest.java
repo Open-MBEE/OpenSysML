@@ -3,6 +3,7 @@ package org.openmbee.opensysml.conformance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import org.openmbee.opensysml.Connection;
 import org.openmbee.opensysml.ConnectionOptions;
@@ -12,8 +13,10 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -51,6 +54,37 @@ class SuiteTest {
     assertEquals(protobuf.passed, json.passed);
     assertEquals(0, json.failed, () -> failures(json));
     assertEquals(0, json.errored, () -> failures(json));
+  }
+
+  @Test
+  void coveredScenariosPassInProcess() {
+    String wasm = System.getenv(ConnectionOptions.WASM_ENV);
+    assumeTrue(wasm != null && !wasm.isBlank(), "set " + ConnectionOptions.WASM_ENV);
+    var options = ConnectionOptions.builder().inProcess(Path.of(wasm))
+        .requestTimeout(Duration.ofMinutes(5)).build();
+    // sysml-wasm exposes this subset of the service RPCs.
+    var methods = Set.of("ParseFile", "ParseSources", "GetServerInfo", "GetDiagnostics",
+        "GetSymbol", "Evaluate", "Instantiate", "ExecuteAction", "ExecuteState", "RenderView",
+        "RenderDocument");
+    var serviceOnly = Set.of(
+        // The module advertises a smaller capability set than sysml-grpc.
+        "server_info/reports_the_capabilities_clients_negotiate_on",
+        // The WASM frontend does not implement the service's lint controls.
+        "diagnostics/an_unknown_lint_code_is_refused",
+        "diagnostics/disable_lint_leaves_a_lint_out",
+        "diagnostics/enable_lint_keeps_an_opt_in_lint_in",
+        // The WASM frontend does not apply the service's draw policy or clock step.
+        "execute_action/an_unknown_draw_policy_is_refused",
+        "execute_action/clock_step_rounds_a_wait_up_to_the_next_tick",
+        // Durable rendering element IDs require the service's converter.
+        "render_view/nodes_ports_and_edges_carry_durable_element_ids");
+    var supported = scenarios.stream()
+        .filter(scenario -> methods.contains(scenario.method()) && !serviceOnly.contains(scenario.id()))
+        .toList();
+    Report.Summary summary = run(options, "wasip1", Mutations.NONE, supported);
+    assertEquals(0, summary.failed, () -> failures(summary));
+    assertEquals(0, summary.errored, () -> failures(summary));
+    assertTrue(summary.passed > 20, "only " + summary.passed + " scenarios ran");
   }
 
   @Test
@@ -130,18 +164,23 @@ class SuiteTest {
   private static Report.Summary run(Encoding encoding, UnaryOperator<com.google.protobuf.Message> mutation) {
     ConnectionOptions options =
         ConnectionOptions.builder().binaryPath(ServiceBinary.required()).encoding(encoding).build();
+    return run(options, encoding == Encoding.JSON ? "connect-json" : "connect", mutation, scenarios);
+  }
+
+  private static Report.Summary run(ConnectionOptions options, String protocol,
+      UnaryOperator<com.google.protobuf.Message> mutation, List<Scenario> cases) {
     ByteArrayOutputStream captured = new ByteArrayOutputStream();
     try (Connection connection = Connection.open(options);
         PrintStream out = new PrintStream(captured, true, StandardCharsets.UTF_8)) {
       Runner runner =
           new Runner(
-              encoding == Encoding.JSON ? "connect-json" : "connect",
+              protocol,
               connection,
               conformance.resolve("fixtures"),
               out,
               false,
               mutation);
-      return runner.runAll(scenarios, Optional.empty());
+      return runner.runAll(cases, Optional.empty());
     }
   }
 

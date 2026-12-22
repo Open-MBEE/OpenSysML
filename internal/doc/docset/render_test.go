@@ -52,6 +52,10 @@ func TestFaultOfClassifiesTheDocumentPipelinesFailures(t *testing.T) {
 		"a model's plan fault":   {&docplan.Error{Kind: docplan.ErrorMissingTitle}, docset.FaultModel},
 		"no library":             {&docplan.Error{Kind: docplan.ErrorLibraryUnavailable}, docset.FaultInternal},
 		"the evaluator's own":    {&docir.Error{Kind: docir.ErrorInvalidContext}, docset.FaultInternal},
+		"invalid IR plan":        {&docir.Error{Kind: docir.ErrorInvalidPlan}, docset.FaultInternal},
+		"blank math":             {&docir.Error{Kind: docir.ErrorBlankMath}, docset.FaultModel},
+		"invalid style":          {&docir.Error{Kind: docir.ErrorInvalidRunStyle}, docset.FaultModel},
+		"missing image location": {fmt.Errorf("render: %w", &docir.Error{Kind: docir.ErrorMissingImageLocation}), docset.FaultModel},
 		"an unclassified error":  {errors.New("disk full"), docset.FaultInternal},
 	} {
 		if fault := docset.FaultOf(tc.err); fault != tc.fault {

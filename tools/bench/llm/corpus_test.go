@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 	"github.com/Open-MBEE/OpenSysML/tools/referee/diff"
 )
@@ -55,7 +56,7 @@ func testToolchain(t *testing.T) Toolchain {
 	}
 	tc := Toolchain{Sysml: filepath.Join(root, "bin", "sysml")}
 	if _, err := os.Stat(tc.Sysml); err != nil {
-		if os.Getenv("OPENSYSML_REQUIRE_LLM_BENCH_TOOLCHAIN") != "" {
+		if testgate.Required("OPENSYSML_REQUIRE_LLM_BENCH_TOOLCHAIN") {
 			t.Fatalf("bin/sysml is required: %v", err)
 		}
 		t.Skipf("bin/sysml not built: %v (run make build)", err)
@@ -66,7 +67,7 @@ func testToolchain(t *testing.T) Toolchain {
 		if tc.PilotLibrary, err = diff.BundledLibraries(root); err != nil {
 			t.Fatal(err)
 		}
-	} else if os.Getenv("OPENSYSML_REQUIRE_PILOT_VALIDATOR") != "" {
+	} else if testgate.Required("OPENSYSML_REQUIRE_PILOT_VALIDATOR") {
 		t.Fatalf("the pilot validator is required: %v", err)
 	}
 	return tc

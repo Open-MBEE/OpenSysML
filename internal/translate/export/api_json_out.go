@@ -454,6 +454,7 @@ type apiJSONElementWriter struct {
 	mappingNames       *apiJSONMappingNameIndex
 	nameIndex          *apiJSONNameIndex
 	comparisonCache    *apiJSONTermCache
+	derivedLibraryIDs  map[apiJSONLibraryElementKey]string
 	propertyOrderGraph *rdf.Graph
 	options            APIJSONOptions
 	scratch            *apiJSONWriteScratch

@@ -29,16 +29,16 @@ type oversize struct {
 // oversizeTestFiles lists every `_test.go` file over maxTestFileLines, in lines.
 // Split one along the feature seams of AGENTS.md §5.2 and remove its entry.
 var oversizeTestFiles = []oversize{
-	{"tests/export/export_test.go", 4167, "one black-box suite over the whole RDF export surface"},
-	{"internal/exec/runtime/classifier_behavior_test.go", 3442, "classifier-behavior scenarios on one shared harness"},
-	{"internal/exec/runtime/classify_test.go", 2720, "classification-change scenarios on one shared harness"},
-	{"internal/exec/runtime/conformance_test.go", 2714, "execution-conformance driver and its per-case assertions"},
-	{"internal/exec/runtime/signal_test.go", 2451, "signal delivery scenarios on one shared harness"},
-	{"tests/migrate/behavior_more_test.go", 2465, "SysML v1 behavior migration scenarios on one shared harness"},
+	{"tests/export/export_test.go", 4164, "one black-box suite over the whole RDF export surface"},
+	{"internal/exec/runtime/classifier_behavior_test.go", 3350, "classifier-behavior scenarios on one shared harness"},
+	{"internal/exec/runtime/classify_test.go", 2686, "classification-change scenarios on one shared harness"},
+	{"internal/exec/runtime/conformance_test.go", 2711, "execution-conformance driver and its per-case assertions"},
+	{"internal/exec/runtime/signal_test.go", 2441, "signal delivery scenarios on one shared harness"},
+	{"tests/migrate/behavior_more_test.go", 2441, "SysML v1 behavior migration scenarios on one shared harness"},
 	{"internal/exec/runtime/signal_injection_test.go", 2181, "signal-injection scenarios on one shared harness"},
 	{"internal/exec/runtime/adopt_test.go", 2163, "adoption scenarios on one shared harness"},
-	{"internal/doc/queryexec/execute_test.go", 2114, "query-execution scenarios on one shared harness"},
-	{"internal/exec/runtime/debug_api_test.go", 2094, "debug-API scenarios on one shared harness"},
+	{"internal/doc/queryexec/execute_test.go", 2079, "query-execution scenarios on one shared harness"},
+	{"internal/exec/runtime/debug_api_test.go", 2091, "debug-API scenarios on one shared harness"},
 	{"internal/exec/runtime/replay_test.go", 2025, "replay scenarios on one shared harness"},
 }
 
@@ -46,9 +46,7 @@ var oversizeTestFiles = []oversize{
 // Shrink the model a golden comes from, or digest it, and remove its entry.
 var oversizeFixtures = []oversize{}
 
-// TestTestFilesStayUnderTheLineCap fails when a tracked `_test.go` file is over
-// maxTestFileLines without an oversizeTestFiles entry, when an allowlisted file
-// has grown past its recorded size, or when its entry has nothing left to excuse.
+// TestTestFilesStayUnderTheLineCap requires an exact allowlist for all oversized test files.
 func TestTestFilesStayUnderTheLineCap(t *testing.T) {
 	var files []string
 	for _, path := range trackedFiles(t) {
@@ -67,10 +65,7 @@ func TestTestFilesStayUnderTheLineCap(t *testing.T) {
 	})
 }
 
-// TestFixturesStayUnderTheSizeCap fails when a tracked fixture (a file under a
-// `testdata/` directory or named `*.golden.*`) is over maxFixtureBytes without an
-// oversizeFixtures entry, when an allowlisted fixture has grown past its recorded
-// size, or when its entry has nothing left to excuse.
+// TestFixturesStayUnderTheSizeCap requires an exact allowlist for oversized testdata and golden fixtures.
 func TestFixturesStayUnderTheSizeCap(t *testing.T) {
 	var files []string
 	for _, path := range trackedFiles(t) {
@@ -143,18 +138,8 @@ func ratchet(t *testing.T, files []string, c sizeCap) {
 		size := c.measure(data)
 		entry, listed := recorded[path]
 		seen[path] = true
-		switch {
-		case !listed && size > c.limit:
-			problems = append(problems, fmt.Sprintf("%s is %d %s, over the cap of %d %s: %s; "+
-				"if it has to stay whole, add it to %s with its size and the reason",
-				path, size, c.unit, c.limit, c.unit, c.remedy, c.listName))
-		case listed && size > entry.size:
-			problems = append(problems, fmt.Sprintf("%s grew from %d to %d %s: %s rather than growing it further "+
-				"(a justified growth updates its %s entry)",
-				path, entry.size, size, c.unit, c.remedy, c.listName))
-		case listed && size <= c.limit:
-			problems = append(problems, fmt.Sprintf("%s is %d %s, within the cap of %d %s: remove its %s entry",
-				path, size, c.unit, c.limit, c.unit, c.listName))
+		if problem := c.sizeProblem(path, size, entry, listed); problem != "" {
+			problems = append(problems, problem)
 		}
 	}
 	for _, entry := range c.allowlist {
@@ -165,6 +150,36 @@ func ratchet(t *testing.T, files []string, c sizeCap) {
 	sort.Strings(problems)
 	for _, p := range problems {
 		t.Error(p)
+	}
+}
+
+func (c sizeCap) sizeProblem(path string, size int, entry oversize, listed bool) string {
+	switch {
+	case !listed && size > c.limit:
+		return fmt.Sprintf("%s is %d %s, over the cap of %d %s: %s; "+
+			"if it has to stay whole, add it to %s with its size and the reason",
+			path, size, c.unit, c.limit, c.unit, c.remedy, c.listName)
+	case listed && size <= c.limit:
+		return fmt.Sprintf("%s is %d %s, within the cap of %d %s: remove its %s entry",
+			path, size, c.unit, c.limit, c.unit, c.listName)
+	case listed && size > entry.size:
+		return fmt.Sprintf("%s grew from %d to %d %s: %s rather than growing it further "+
+			"(a justified growth updates its %s entry)", path, entry.size, size, c.unit, c.remedy, c.listName)
+	case listed && size < entry.size:
+		return fmt.Sprintf("%s shrank from %d to %d %s: update its %s entry",
+			path, entry.size, size, c.unit, c.listName)
+	default:
+		return ""
+	}
+}
+
+func TestSizeCapRejectsStaleAllowlistSize(t *testing.T) {
+	cap := sizeCap{limit: 10, unit: "lines", listName: "allowlist"}
+	entry := oversize{path: "large_test.go", size: 12}
+	for size, want := range map[int]string{10: "remove its allowlist entry", 11: "shrank from 12 to 11 lines", 12: "", 13: "grew from 12 to 13 lines"} {
+		if got := cap.sizeProblem(entry.path, size, entry, true); (want == "" && got != "") || !strings.Contains(got, want) {
+			t.Errorf("size %d: got %q, want %q", size, got, want)
+		}
 	}
 }
 

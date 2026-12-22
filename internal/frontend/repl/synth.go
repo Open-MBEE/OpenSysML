@@ -38,11 +38,7 @@ func (s *Session) solveValues(name string) []SolveReport {
 // synthesise asks the solver for one satisfying assignment and, when none is consistent
 // with the values fixed, for the conflict, so the report can name the fixed values in it.
 func synthesise(solver *solve.Solver, ctx context.Context, q *solve.Query) (*solve.Result, error) {
-	result, err := solver.Solve(ctx, q)
-	if err != nil || result.Status != solve.StatusUnsat || q.Rounded() || !q.Fixes() {
-		return result, err
-	}
-	return withConflict(solver, ctx, q, result), nil
+	return solver.SolveWithConflict(ctx, q)
 }
 
 // withConflict attaches to an unsat verdict the conflict behind it. A solver
@@ -120,8 +116,11 @@ func synthesisReport(name string, q *solve.Query, solved analysis.Evaluation, un
 		if report, rounded := roundedNoValuesReport(name, subject, result, q); rounded {
 			return report
 		}
-		return SolveReport{Subject: name, Status: SolveUnsat, Solver: result.Solver,
-			Lines: noValuesLines(subject, q, result, unfixed)}
+		lines := noValuesLines(subject, q, result, unfixed)
+		if result.RoundingProved && result.Core == nil {
+			lines = append(lines, "  The solver could not narrow the conflict to specific values or conditions.")
+		}
+		return SolveReport{Subject: name, Status: SolveUnsat, Solver: result.Solver, Lines: lines}
 	default:
 		lines := []string{fmt.Sprintf("? %s has no values decided either way (%s)", subject, solveDetail(result))}
 		if reason := solveReason(result, q); reason != "" {
@@ -136,7 +135,7 @@ func synthesisReport(name string, q *solve.Query, solved analysis.Evaluation, un
 // roundedNoValuesReport downgrades a no-values verdict about conditions the
 // evaluator rounds: exact-real unsatisfiability does not decide its arithmetic.
 func roundedNoValuesReport(name, subject string, result *solve.Result, q *solve.Query) (SolveReport, bool) {
-	if !q.Rounded() {
+	if !q.Rounded() || result.RoundingProved {
 		return SolveReport{}, false
 	}
 	lines := []string{
@@ -197,10 +196,15 @@ func conflictingConditions(core *solve.Core) []string {
 	}
 	var lines []string
 	for _, m := range core.Members {
-		if m.From.Role != solve.RoleRequired && m.From.Role != solve.RoleAssumed && m.From.Role != solve.RoleDerived {
+		switch m.From.Role {
+		case solve.RoleRequired, solve.RoleAssumed, solve.RoleDerived, solve.RoleDefined, solve.RoleDomain, solve.RoleDenied:
+		default:
 			continue
 		}
 		line := fmt.Sprintf("  Against: %s %s", m.From.Role, m.From.Condition)
+		if m.From.Role == solve.RoleDefined && m.Term.Op == solve.OpNe {
+			line += " (divisor must be nonzero)"
+		}
 		if m.From.Declared != nil && m.From.Declared.Named() {
 			line += " of " + source.NameText(m.From.Declared.Name)
 		}

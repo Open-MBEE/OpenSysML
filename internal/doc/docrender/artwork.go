@@ -26,6 +26,30 @@ type Diagram struct {
 	Fallback string
 }
 
+// Notices returns the warnings the diagram form wrote as source comments.
+func (d Diagram) Notices() []string {
+	prefix := ""
+	switch d.Form {
+	case view.FormDot:
+		prefix = "// "
+	case view.FormMermaid:
+		prefix = "%% "
+	case view.FormPlantUML:
+		prefix = "' "
+	case view.FormD2:
+		prefix = "# "
+	default:
+		return nil
+	}
+	var notices []string
+	for line := range strings.SplitSeq(d.Source, "\n") {
+		if notice, ok := strings.CutPrefix(line, prefix+"not represented: "); ok {
+			notices = append(notices, notice)
+		}
+	}
+	return notices
+}
+
 // DiagramOptions is how a render writes its graph-shaped diagrams: the part
 // of MarkdownOptions and HTMLOptions Diagrams lists them by.
 type DiagramOptions struct {

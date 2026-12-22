@@ -196,7 +196,7 @@ require every response field to be reachable through the API.
 | Bearer token (`OPENSYSML_GRPC_TOKEN`, explicit) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
 | TLS to a remote service | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | — | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
 | Transport: Connect protobuf / JSON | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
-| In-process WebAssembly engine | — | typed (`connectWasm`) | — | — | — | — | — |
+| In-process WebAssembly engine | — | typed (`connectWasm`) | typed (`inProcess`, optional Chicory WASI host) | — | — | — | — |
 | Deadlines / timeouts | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
 | Typed `UNAUTHENTICATED` error | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/errors.test.ts) | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/extended_client.jl) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/matlab/tests/test_errors_capabilities.m) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
 | Typed `NOT_FOUND` split (model / file / symbol) | typed | typed | typed | typed | typed | typed | typed |
@@ -225,7 +225,7 @@ optional rather than expecting the engine to match the service there.
 
 | Gap | Where | Estimate |
 | --- | --- | --- |
-| In-process engine without a service | Python, Java, Rust, Julia, MATLAB, .NET | large; Node's `connectWasm` is the only one, and the others would need a wasm host each |
+| In-process engine without a service | Python, Rust, Julia, MATLAB, .NET | large; needs a wasm host on each remaining platform |
 
 ## User-library diagnostics (Python)
 

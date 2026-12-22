@@ -36,13 +36,13 @@ func (p *plantumlRasterizer) prepare(string) error {
 	return nil
 }
 
-func (p *plantumlRasterizer) draw(dir, source, output string) error {
+func (p *plantumlRasterizer) draw(dir string, source *string, output string) error {
 	var svg bytes.Buffer
 	run := toolRun{
 		dir:    dir,
 		path:   p.java,
 		args:   []string{"-Djava.awt.headless=true", "-jar", p.jar, "-tsvg", "-pipe"},
-		stdin:  strings.NewReader(source + "\n"),
+		stdin:  strings.NewReader(*source + "\n"),
 		stdout: &svg,
 		detail: plantumlDetail,
 	}
