@@ -189,6 +189,12 @@ func (a *arranger) layoutNode(node *Node) layout.Node {
 	}
 	width, _ := a.labels.dotBox(node)
 	out.Width, out.Height = math.Max(width, drawioMinWidth), a.headroom(node)
+	if a.labels.skin.modern() {
+		reach := max(a.pinReach(node, route.North), a.pinReach(node, route.South))
+		if reach > 0 {
+			out.Beside = reach + route.Clearance
+		}
+	}
 	for _, child := range node.Children {
 		out.Children = append(out.Children, a.layoutNode(child))
 	}

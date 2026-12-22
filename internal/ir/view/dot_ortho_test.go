@@ -33,6 +33,33 @@ var orthoOptions = Options{Style: StylePilot, Lines: LinesOrtho, Show: Shown{Ele
 // pinnedGraphviz is the Graphviz version the layered goldens are recorded with.
 const pinnedGraphviz = "16.1.0"
 
+func TestModernDOTOrthoLanderPortsWithInstalledDot(t *testing.T) {
+	dot, err := locateHostDot(t)
+	if err != nil {
+		t.Skip(err)
+	}
+	t.Setenv(layout.EnvVar, dot)
+	content, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "views-demo.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, idx := loadSources(t, []string{"views-demo.sysml"}, [][]byte{content})
+	drawing, err := r.Render(lookup(t, idx, "LanderViews::interfaces"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			got, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho, Ports: PortsFull, Show: Shown{ElementTypings: true}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkOrthoDOT(t, string(style), got, true)
+			drawWithGraphviz(t, dot, string(style), "-n2", got)
+		})
+	}
+}
+
 // Without a Graphviz dot the orthogonal form lays the drawing out on the
 // grid, deterministically, and says so; it is still routed, so every edge
 // ends on its port square along axis-parallel segments.
@@ -122,9 +149,9 @@ func drawWithGraphviz(t *testing.T, dot, name, flag, source string) {
 }
 
 var (
-	orthoNodeLine = regexp.MustCompile(`^\s*"([^"]+)" \[.*width=([0-9.]+), height=([0-9.]+), fixedsize=true, pos="([-0-9.]+),([-0-9.]+)!"`)
+	orthoNodeLine = regexp.MustCompile(`^\s*"([^"]+)" \[.*width=([0-9.]+), height=([0-9.]+), fixedsize=true, .*?pos="([-0-9.]+),([-0-9.]+)!"`)
 	orthoBBAttr   = regexp.MustCompile(`bb="([-0-9.]+),([-0-9.]+),([-0-9.]+),([-0-9.]+)"`)
-	orthoPinLine  = regexp.MustCompile(`^\s*"([^"]+)" \[shape=box, (?:style="rounded,filled", )?label="[^"]*", xlabel=.*?width=([0-9.]+), height=([0-9.]+), fixedsize=true, pos="([-0-9.]+),([-0-9.]+)!"`)
+	orthoPinLine  = regexp.MustCompile(`^\s*"([^"]+)" \[shape=box, (?:style="rounded,filled", )?label="[^"]*", xlabel=.*?width=([0-9.]+), height=([0-9.]+), fixedsize=true, .*?pos="([-0-9.]+),([-0-9.]+)!"`)
 	orthoEdgeLine = regexp.MustCompile(`^\s*"([^"]+)" -> "([^"]+)" \[(.*)\];$`)
 	orthoPosAttr  = regexp.MustCompile(`pos="([^"]*)"`)
 	orthoNodeID   = regexp.MustCompile(`^\s*"([^"]+)" \[`)

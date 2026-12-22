@@ -892,6 +892,24 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 			box.Height = a.headroom(node)
 		}
 		ports, placed := a.routePorts(node, box)
+		if exempt[id] && a.pixelPins && a.labels.skin.modern() {
+			full := a.boxes[id]
+			if full.Height != box.Height {
+				var onHeader []route.Port
+				for _, pin := range ports {
+					if pin.Side != route.South {
+						onHeader = append(onHeader, pin)
+						continue
+					}
+					face := route.PortFace(route.Box(full), pin)
+					cell := route.Box{X: face.X - dotPinSize/2, Y: full.bottom(), Width: dotPinSize, Height: dotPinSize}
+					placed = append(placed, route.Shape{ID: id + ":" + pin.ID, Box: cell, Ports: []route.Port{
+						{ID: pin.ID, Side: pin.Side, Offset: 0.5, Flush: true},
+					}})
+				}
+				ports = onHeader
+			}
+		}
 		for _, shape := range placed {
 			// The container's port an edge enters it through keeps its inner face.
 			if _, inward := portShapes[shape.ID]; !inward {
