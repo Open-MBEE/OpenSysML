@@ -334,6 +334,7 @@ impl Connection {
         let info_wire: wire::ServerInfoResponse =
             session.call("GetServerInfo", wire::ServerInfoRequest {})?;
         let info = ServerInfo::from_wire(info_wire);
+        session.set_engine_version(&info.version);
         Ok(Self {
             inner: Arc::new(ConnectionInner {
                 base_url: "wasm://in-process".to_owned(),
@@ -361,7 +362,7 @@ impl Connection {
         )?;
         let info = ServerInfo::from_wire(info_wire);
         if let Some(expected) = binary::env_release_version() {
-            Self::check_expected_version(&base_url, &info.version, &expected)?;
+            Self::check_target_version(private.is_some(), &base_url, &info.version, &expected)?;
         }
         Ok(Self {
             inner: Arc::new(ConnectionInner {
@@ -374,6 +375,18 @@ impl Connection {
                 wasm: std::panic::AssertUnwindSafe(None),
             }),
         })
+    }
+
+    fn check_target_version(
+        is_private: bool,
+        address: &str,
+        service_version: &str,
+        expected_version: &str,
+    ) -> Result<(), Error> {
+        if is_private {
+            return Ok(());
+        }
+        Self::check_expected_version(address, service_version, expected_version)
     }
 
     fn check_expected_version(
@@ -2161,6 +2174,17 @@ mod tests {
 
         server.join().expect("server thread");
         drop(restore);
+    }
+
+    #[test]
+    fn private_service_is_not_rejected_by_env_release_version() {
+        Connection::check_target_version(true, "127.0.0.1:9000", "dev", "v0.14.1")
+            .expect("private OPENSYSML_GRPC_BINARY reporting dev must connect");
+        Connection::check_target_version(true, "127.0.0.1:9000", "v0.13.0", "v0.14.1")
+            .expect("private cached fallback binary must connect");
+        let err = Connection::check_target_version(false, "127.0.0.1:9000", "dev", "v0.14.1")
+            .expect_err("external service with mismatched version must still be refused");
+        assert!(matches!(err, Error::StaleService { .. }), "got {err:?}");
     }
 
     #[cfg(unix)]
