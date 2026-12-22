@@ -14,6 +14,7 @@ import (
 const (
 	mimeText     = "text/plain"
 	mimeMarkdown = "text/markdown"
+	mimeAsciiDoc = "text/asciidoc"
 	mimeHTML     = "text/html"
 	mimeMermaid  = "text/vnd.mermaid"
 	mimeDot      = "text/vnd.graphviz"
@@ -55,6 +56,8 @@ func formBundle(form view.Form, lines []string) MIMEBundle {
 		if svg, ok := drawDot(text); ok {
 			bundle[mimeSVG] = svg
 		}
+	case view.FormSVG, view.FormSVGAnimated:
+		bundle[mimeSVG] = text
 	}
 	return bundle
 }
@@ -89,6 +92,12 @@ func drawDot(dot string) (string, bool) {
 func markdownBundle(lines []string) MIMEBundle {
 	text := strings.Join(lines, "\n")
 	return MIMEBundle{mimeText: text, mimeMarkdown: text}
+}
+
+// asciidocBundle is an AsciiDoc output, as %render-document ... asciidoc writes.
+func asciidocBundle(lines []string) MIMEBundle {
+	text := strings.Join(lines, "\n")
+	return MIMEBundle{mimeText: text, mimeAsciiDoc: text}
 }
 
 // jsonBundle is a JSON output when the lines are one JSON document, so a front
