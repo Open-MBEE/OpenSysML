@@ -1,6 +1,7 @@
 package codegen_test
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"strconv"
@@ -18,6 +19,9 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
 	exprs := []string{
+		"floor(NumericalFunctions::min(x * 0.25, if x > 0 ? 0.99999999999999999 else 0.5))",
+		"floor(NumericalFunctions::min(if x > 0 ? 0.99999999999999999 else 0.5, x * 0.25))",
+		"round(NumericalFunctions::min(x * 0.25, if x <= 0 ? 0.5 else 0.49999999999999999))",
 		"NumericalFunctions::max(x * 4.0, 0.3) > (0.00000095367431640625 / 0.00000095367431640625)",
 		"(0.00000095367431640625 / 0.00000095367431640625) < NumericalFunctions::max(x * 4.0, 0.3)",
 		"floor(NumericalFunctions::max(x * 4.0, 0.3) * (0.00000095367431640625 / 0.00000095367431640625))",
@@ -90,5 +94,43 @@ func TestCompiledExtremumBudget(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An executable must not defer unsupported arithmetic to the input that
+// selects the scaled winner. Exercise both positions of that winner.
+func TestScaledExtremumRefusal(t *testing.T) {
+	var src strings.Builder
+	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
+	var names []string
+	for _, op := range []string{"min", "max"} {
+		for _, tc := range []struct{ scale, expr, result string }{
+			{"0.25", "%s > 2.5", "Boolean"},
+			{"0.25", "2.5 < %s", "Boolean"},
+			{"0.25", "%s == 1.75", "Boolean"},
+			{"0.25", "%s + 0.5", "Real"},
+			{"0.25", "%s * 2.0", "Real"},
+			{"0.25", "floor(%s + 1.0)", "Integer"},
+			{"4.0", "%s + 0.5", "Real"},
+			{"4.0", "0.5 + %s", "Real"},
+			{"4.0", "%s * 0.25", "Real"},
+		} {
+			name := fmt.Sprintf("ScaledRefusal%d", len(names))
+			names = append(names, name)
+			winner := fmt.Sprintf("NumericalFunctions::%s(x * %s, 0.3)", op, tc.scale)
+			fmt.Fprintf(&src, "calc def %s { in x : Integer; return : %s = %s; }\n", name, tc.result, fmt.Sprintf(tc.expr, winner))
+		}
+	}
+	s := repl.NewSession()
+	s.Submit(src.String() + "}")
+	for _, name := range names {
+		if _, failure := interpreted(t, s, compiledCase{name, []string{"7"}}); failure != "" {
+			t.Fatalf("%s: %s", name, failure)
+		}
+		for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
+			if _, err := compileCalc(s, "Compiled::"+name, target); !errors.Is(err, codegen.ErrUnsupported) {
+				t.Errorf("%s %s: expected compile-time refusal, got %v", target, name, err)
+			}
+		}
 	}
 }

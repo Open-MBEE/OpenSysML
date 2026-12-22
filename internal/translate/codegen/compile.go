@@ -131,7 +131,9 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 		}
 		prog := &Program{Funcs: c.order, Enums: c.enumOrder, Records: c.recOrder, FnCases: c.fns.order, Entry: fn, Collections: c.collections, Target: target, FirstReads: len(c.firstReads)}
 		prog.Print = quantityPrint(fn.Result, fn.HeldResult)
-		prog.eraseUnits()
+		if err := prog.eraseUnits(); err != nil {
+			return nil, err
+		}
 		return prog, nil
 	}
 }

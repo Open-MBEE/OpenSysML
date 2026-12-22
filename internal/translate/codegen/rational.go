@@ -841,8 +841,16 @@ func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr
 	if why == "" {
 		return x
 	}
+	refusal := fc.refuse(why, b.T, b.L, b.R)
+	// A scaled winner and a decimal winner are alternatives of the
+	// same source operation. Both must support the eventual consumer.
+	for _, operand := range []Expr{b.L, b.R} {
+		if q, ok := bare(operand).(Binary); ok && q.Dyadic != nil && q.Op == ast.OpDiv {
+			refusal.compileErr = fc.unsupported(why)
+			break
+		}
+	}
 	if b.Op != ast.OpDiv && b.Op != ast.OpMod {
-		refusal := fc.refuse(why, b.T, b.L, b.R)
 		if b.T == TypeReal && (b.Op == ast.OpAdd || b.Op == ast.OpSub) {
 			refusal.Floor, refusal.Fraction = floorOffset(b)
 		}
@@ -853,7 +861,8 @@ func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr
 	r, lets := fc.hoist(b.R, lets)
 	_ = l
 	zero := Refusal{Parts: []string{semantics.ErrDivisionByZero.Error()}, T: b.T}
-	return bound(Cond{C: Binary{Op: ast.OpEq, L: r, R: RealLit{}, T: TypeBool}, Then: zero, Else: fc.refuse(why, b.T), T: b.T}, lets)
+	refusal.Operands = nil // Both operands have already been evaluated.
+	return bound(Cond{C: Binary{Op: ast.OpEq, L: r, R: RealLit{}, T: TypeBool}, Then: zero, Else: refusal, T: b.T}, lets)
 }
 
 // forwardRefusal keeps a floor only through whole shifts and identities.
@@ -1296,7 +1305,9 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 	constIdx := -1
 	var c *big.Rat
 	for i, a := range args {
-		if a.Value.Type() == TypeReal && fc.exactness(a.Value) == exactRational {
+		other, scaled := bare(args[1-i].Value).(Binary)
+		held := scaled && other.Dyadic != nil && other.Op == ast.OpDiv
+		if a.Value.Type() == TypeReal && (held || fc.exactness(a.Value) == exactRational) {
 			if r, ok := constRat(a.Value); ok {
 				constIdx, c = i, r
 				break
@@ -1391,13 +1402,13 @@ func scaledQuotient(n Expr, den *big.Int) Expr {
 }
 
 // decimalBranches reports whether every alternative is a decimal constant
-// that needs an exact comparison.
+// independent of whether binary64 can represent the selected value.
 func (fc *funcCompiler) decimalBranches(x Expr) bool {
 	if c, ok := bare(x).(Cond); ok {
 		return fc.decimalBranches(c.Then) && fc.decimalBranches(c.Else)
 	}
 	_, ok := constRat(x)
-	return ok && x.Type() == TypeReal && fc.exactness(x) == exactRational
+	return ok && x.Type() == TypeReal
 }
 
 // scaledInteger recognizes n * (p / 2^k) without assuming that n or the
