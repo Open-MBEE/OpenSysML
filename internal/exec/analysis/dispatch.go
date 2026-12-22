@@ -256,7 +256,11 @@ func (r *Registry) answer(ctx context.Context, held *Model, q Question, budget B
 			plan.Steps = append(plan.Steps, Step{Engine: e.Name(), Err: err})
 			return plan, err
 		}
-		coverage := e.Covers(held, q)
+		coverage := covers(ctx, e, held, q)
+		if err := ctx.Err(); err != nil {
+			plan.Steps = append(plan.Steps, Step{Engine: e.Name(), Err: err})
+			return plan, err
+		}
 		if !coverage.Covered {
 			plan.Steps = append(plan.Steps, Step{Engine: e.Name(), Refusal: coverage.Refusal})
 			continue
@@ -356,7 +360,12 @@ func (c *allCoordinator) consult(ctx context.Context, i int) {
 		c.record(i, cancelled(e, err, c.budget, c.started))
 		return
 	}
-	if coverage := e.Covers(c.model, c.q); !coverage.Covered {
+	coverage := covers(ctx, e, c.model, c.q)
+	if err := ctx.Err(); err != nil {
+		c.record(i, cancelled(e, err, c.budget, c.started))
+		return
+	}
+	if !coverage.Covered {
 		c.record(i, Step{Engine: e.Name(), Refusal: coverage.Refusal})
 		return
 	}
@@ -457,6 +466,15 @@ func (p *Plan) demote(d Disagreement) {
 			p.Steps[i].Result = &demoted
 		}
 	}
+}
+
+func covers(ctx context.Context, e Engine, model *Model, q Question) Coverage {
+	if contextual, ok := e.(interface {
+		coversContext(context.Context, *Model, Question) Coverage
+	}); ok {
+		return contextual.coversContext(ctx, model, q)
+	}
+	return e.Covers(model, q)
 }
 
 // run takes one engine's answer, checked against the context and the scale: the

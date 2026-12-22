@@ -59,5 +59,7 @@ func runCompile(files []string) error {
 		}
 		return os.WriteFile(outputPath, src, 0o600)
 	}
-	return codegen.Build(program, target, outputPath)
+	ctx, done := stopping.toolContext()
+	defer done()
+	return codegen.BuildContext(ctx, program, target, outputPath)
 }
