@@ -200,6 +200,8 @@ func TestCombinedWireParity(t *testing.T) {
 		if err := json.Unmarshal(combinedBody, &combinedJSON); err != nil {
 			t.Fatalf("decoding combined %s: %v\n%s", method, err, combinedBody)
 		}
+		dropPopulationGenerations(grpcJSON)
+		dropPopulationGenerations(combinedJSON)
 		if !reflect.DeepEqual(combinedJSON, grpcJSON) {
 			t.Errorf("%s response mismatch for %s:\ncombined: %s\ngrpc: %s", method, params, combinedBody, grpcBody)
 		}

@@ -374,6 +374,8 @@ func TestEngineWireParity(t *testing.T) {
 		if err := json.Unmarshal(engineOut, &engineJSON); err != nil {
 			t.Fatalf("%s: the engine answer is not JSON: %v\n%s", method, err, engineOut)
 		}
+		dropPopulationGenerations(grpcJSON)
+		dropPopulationGenerations(engineJSON)
 		if !reflect.DeepEqual(grpcJSON, engineJSON) {
 			t.Errorf("%s diverges:\ngrpc:   %s\nengine: %s", method, grpcOut, engineOut)
 		}

@@ -188,6 +188,8 @@ func sameJSON(t *testing.T, what string, service, engine []byte) {
 	if err := json.Unmarshal(engine, &b); err != nil {
 		t.Fatalf("%s: the engine answer is not JSON: %v\n%s", what, err, engine)
 	}
+	dropPopulationGenerations(a)
+	dropPopulationGenerations(b)
 	if !reflect.DeepEqual(a, b) {
 		t.Errorf("%s diverges:\nservice: %s\nengine:  %s", what, service, engine)
 	}
@@ -229,4 +231,20 @@ func valueArms(msg proto.Message) []string {
 	}
 	sort.Strings(arms)
 	return arms
+}
+
+// dropPopulationGenerations removes the held population generations from a decoded
+// answer: each service issues its own at random, so two answers agree without them.
+func dropPopulationGenerations(v any) {
+	switch v := v.(type) {
+	case map[string]any:
+		delete(v, "generation")
+		for _, child := range v {
+			dropPopulationGenerations(child)
+		}
+	case []any:
+		for _, child := range v {
+			dropPopulationGenerations(child)
+		}
+	}
 }
