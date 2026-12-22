@@ -312,6 +312,7 @@ export {
   InstanceTypeError,
   InvalidEditError,
   InvalidRequestError,
+  StaleInstanceError,
   AuthenticationError,
   MemberNameTakenError,
   MigrationError,

@@ -511,7 +511,7 @@ export class Model {
    */
   instancePaths(object: Instance | bigint | string): Promise<InstancePaths> {
     if (object instanceof Instance) {
-      return this.connection.instancePaths(this.hash, { instanceId: object.id });
+      return this.connection.instancePaths(this.hash, { instanceId: object.id, generation: object.generation });
     }
     if (typeof object === "bigint") {
       return this.connection.instancePaths(this.hash, { instanceId: object });
@@ -1327,10 +1327,18 @@ export class Instance {
    * undefined for the root, and from a service without `instance_paths`.
    */
   readonly reachedBy: InstanceReach | undefined;
+  /**
+   * The held population the object belongs to: nonzero for an object the
+   * service holds, 0 for one a request made and dropped (a validation's). A
+   * lookup naming this Instance is refused with `StaleInstanceError` once that
+   * population is gone.
+   */
+  readonly generation: bigint;
 
   constructor(instance: PbInstance) {
     this.id = instance.id;
     this.typeId = instance.typeSymbolId;
+    this.generation = instance.generation;
     const features = new Map<string, FeatureValue>();
     for (const [name, value] of Object.entries(instance.featureValues)) {
       features.set(name, decodeFeatureValue(value));

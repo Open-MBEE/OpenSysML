@@ -76,6 +76,13 @@ export class ModelFileNotFoundError extends ServiceError {}
 /** The service rejected the request as malformed or unsupported. */
 export class InvalidRequestError extends ServiceError {}
 
+/**
+ * An `Instance` named an object of a held population that is gone: the model
+ * left the service's cache and was loaded again since (or the object came from
+ * another service), so its id may be another object's now.
+ */
+export class StaleInstanceError extends InvalidRequestError {}
+
 /** The service refused the call's credentials: no bearer token, or not the one it expects. */
 export class AuthenticationError extends ServiceError {}
 
