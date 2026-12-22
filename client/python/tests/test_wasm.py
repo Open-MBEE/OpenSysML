@@ -3,7 +3,9 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -669,20 +671,67 @@ class TestLoadingAModule:
         source = wasm_module()
         with opensysml.wasm._compile_lock:
             opensysml.wasm._forget_compiled()
-        monkeypatch.setattr(opensysml.wasm.tempfile, "mkdtemp", unwritable)
+        monkeypatch.setattr(opensysml.wasm.tempfile, "TemporaryFile", unwritable)
         with connect_wasm(source) as conn:
             assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
         assert opensysml.wasm._compiled == {}
 
-    def test_a_compiled_module_removed_under_the_process_is_compiled_again(self):
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() and SIGKILL are POSIX")
+    @pytest.mark.parametrize("exit", ["fork worker", "SIGKILL"])
+    def test_a_process_that_compiles_and_exits_abruptly_leaves_no_file(self, exit, tmp_path):
+        script = """
+import os, signal, sys, opensysml
+def work():
+    opensysml.connect_wasm(sys.argv[1]).load_from_content("part def A;")
+if sys.argv[2] == "fork worker":
+    child = os.fork()
+    if child == 0:
+        work()
+        os._exit(0)
+    sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+work()
+os.kill(os.getpid(), signal.SIGKILL)
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module(), exit],
+            env=dict(os.environ, TMPDIR=os.fspath(tmp_path)), timeout=120)
+        assert finished.returncode == (0 if exit == "fork worker" else -9)
+        assert os.listdir(tmp_path) == []
+
+    def test_the_compiled_module_is_kept_where_no_other_process_can_name_it(
+            self, tmp_path, monkeypatch):
+        source = wasm_module()
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_compiled()
+        monkeypatch.setattr(tempfile, "tempdir", os.fspath(tmp_path))
+        with connect_wasm(source) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        assert os.listdir(tmp_path) == []
+        assert os.fstat(opensysml.wasm._compiled["file"].fileno()).st_nlink == 0
+
+    def test_a_module_rewritten_with_the_same_size_and_mtime_is_read_again(self, tmp_path):
+        copy = tmp_path / "sysml-wasm.wasm"
+        shutil.copyfile(wasm_module(), copy)
+        with connect_wasm(copy) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        before = os.stat(copy)
+        copy.write_bytes(bytes(before.st_size))
+        os.utime(copy, ns=(before.st_atime_ns, before.st_mtime_ns))
+        with pytest.raises(ConnectionError, match="not a WebAssembly module"):
+            connect_wasm(copy)
+
+    def test_a_compiled_module_that_cannot_be_read_back_is_compiled_again(self, monkeypatch):
+        def unreadable(_engine, _path):
+            raise OSError("unreadable")
+
         source = wasm_module()
         with connect_wasm(source) as conn:
             assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        compiled = opensysml.wasm._compiled["file"]
-        shutil.rmtree(os.path.dirname(compiled))
+        kept = opensysml.wasm._compiled["file"]
+        monkeypatch.setattr(require_wasmtime().Module, "deserialize_file", unreadable)
         with connect_wasm(source) as conn:
             assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert os.path.exists(opensysml.wasm._compiled["file"])
+        assert kept.closed and opensysml.wasm._compiled["file"] is not kept
 
     def test_a_missing_module_is_named(self, tmp_path):
         require_wasmtime()

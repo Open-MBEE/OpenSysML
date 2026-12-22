@@ -18,7 +18,6 @@ import io
 import itertools
 import json
 import os
-import shutil
 import tempfile
 import threading
 import time
@@ -46,7 +45,7 @@ MAX_WAITING_BYTES = 2 * MAX_FRAME_BYTES
 _WASI_IMPORTS = "wasi_snapshot_preview1"
 
 _compile_lock = threading.Lock()
-#: The module compiled last (compiling takes seconds), serialized to a private file
+#: The module compiled last (compiling takes seconds), serialized to an unlinked file
 #: each connection maps into an engine of its own, so stopping one stops no other.
 _compiled: Dict[str, Any] = {}
 
@@ -520,34 +519,47 @@ def _engine(wasmtime):
 
 
 def _compile(wasmtime, source) -> Any:
-    """A new engine, and source's module loaded into it, compiled once per process."""
+    """A new engine, and source's module loaded into it, compiled once per process.
+
+    The cache is keyed by a digest of the module's bytes; a file is read and hashed
+    again only when its stat changes.
+    """
     data: Optional[bytes] = None
-    path: Optional[str] = None
+    stamp = None
+    file = None
     if isinstance(source, (bytes, bytearray, memoryview)):
         data = bytes(source)
-        key = "bytes:" + hashlib.sha256(data).hexdigest()
     else:
         file = os.fspath(source)
         try:
             stat = os.stat(file)
         except OSError as exc:
             raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
-        key = f"file:{os.path.realpath(file)}:{stat.st_size}:{stat.st_mtime_ns}"
-        path = file
+        # Any write moves the ctime, which, unlike the mtime, no caller can set back.
+        stamp = (os.path.realpath(file), stat.st_dev, stat.st_ino, stat.st_size,
+                 stat.st_mtime_ns, stat.st_ctime_ns)
     with _compile_lock:
-        if _compiled.get("key") == key:
+        if stamp is not None and stamp == _compiled.get("stamp"):
+            digest = _compiled["digest"]
+        else:
+            if data is None:
+                data = _read_module(file)
+            digest = hashlib.sha256(data).digest()
+        if _compiled.get("digest") == digest:
+            _compiled["stamp"] = stamp
             engine = _engine(wasmtime)
+            kept = _compiled["file"]
             try:
-                return engine, wasmtime.Module.deserialize_file(engine, _compiled["file"])
+                kept.seek(0)
+                return engine, wasmtime.Module.deserialize_file(engine, f"/dev/fd/{kept.fileno()}")
             except (wasmtime.WasmtimeError, OSError):
-                _forget_compiled()  # removed under us: compile it again
+                _forget_compiled()  # unreadable: compile it again
+                if data is None:
+                    data = _read_module(file)
         engine = _engine(wasmtime)
         try:
-            if path is not None:
-                module = wasmtime.Module.from_file(engine, path)
-            else:
-                module = wasmtime.Module(engine, data)
-        except (wasmtime.WasmtimeError, OSError) as exc:
+            module = wasmtime.Module(engine, data)
+        except wasmtime.WasmtimeError as exc:
             raise ConnectionError(
                 f"{module_label(source)} is not a WebAssembly module Wasmtime can run: {exc}"
             ) from exc
@@ -568,25 +580,34 @@ def _compile(wasmtime, source) -> Any:
                 f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
             )
         _forget_compiled()
-        # Private (0700) to this user: Wasmtime runs a serialized module as it finds it.
-        directory = None
+        # Unlinked as it is made, so no exit leaves it behind and only this process
+        # (and a forked child) reaches it: Wasmtime runs a serialized module as found.
+        kept = None
         try:
-            directory = tempfile.mkdtemp(prefix="opensysml-wasm-")
-            file = os.path.join(directory, "sysml-wasm.cwasm")
-            with open(file, "wb") as out:
-                out.write(module.serialize())
+            kept = tempfile.TemporaryFile(prefix="opensysml-wasm-")
+            kept.write(module.serialize())
+            kept.flush()
         except OSError:
-            if directory is not None:  # the next connection compiles again
-                shutil.rmtree(directory, ignore_errors=True)
+            if kept is not None:  # the next connection compiles again
+                kept.close()
         else:
-            _compiled.update(key=key, file=file, directory=directory, pid=os.getpid())
+            _compiled.update(digest=digest, stamp=stamp, file=kept)
         return engine, module
 
 
+def _read_module(file) -> bytes:
+    try:
+        with open(file, "rb") as module:
+            return module.read()
+    except OSError as exc:
+        raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
+
+
 def _forget_compiled():
-    """Remove the serialized module, unless a forked child holds the parent's copy."""
-    if _compiled.get("pid") == os.getpid():
-        shutil.rmtree(_compiled["directory"], ignore_errors=True)
+    """Release the serialized module."""
+    kept = _compiled.pop("file", None)
+    if kept is not None:
+        kept.close()
     _compiled.clear()
 
 
@@ -684,7 +705,7 @@ if hasattr(os, "register_at_fork"):
 def _close_open_channels():
     """Let every module still open end at its end of input before the interpreter does.
 
-    The serialized module is removed here too.
+    The serialized module is released here too.
     """
     for channel in list(_open_channels):
         channel.close()
