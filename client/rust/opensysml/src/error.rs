@@ -168,6 +168,16 @@ pub enum Error {
         /// Suggested way to obtain the capability.
         remedy: String,
     },
+    /// The connected service reports a version different from the one requested.
+    #[error("service at {address} reports version {service_version}, but {expected_version} was requested; unset $OPENSYSML_GRPC_VERSION or connect to a matching service")]
+    StaleService {
+        /// Address of the service that answered.
+        address: String,
+        /// Version reported by `GetServerInfo`.
+        service_version: String,
+        /// Version requested via `$OPENSYSML_GRPC_VERSION`.
+        expected_version: String,
+    },
     /// A private service could not be started or stopped cleanly.
     #[error("service start failed: {0}")]
     ServiceStart(String),

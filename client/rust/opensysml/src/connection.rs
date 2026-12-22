@@ -360,6 +360,9 @@ impl Connection {
             wire::ServerInfoRequest {},
         )?;
         let info = ServerInfo::from_wire(info_wire);
+        if let Some(expected) = binary::env_release_version() {
+            Self::check_expected_version(&base_url, &info.version, &expected)?;
+        }
         Ok(Self {
             inner: Arc::new(ConnectionInner {
                 base_url,
@@ -371,6 +374,28 @@ impl Connection {
                 wasm: std::panic::AssertUnwindSafe(None),
             }),
         })
+    }
+
+    fn check_expected_version(
+        address: &str,
+        service_version: &str,
+        expected_version: &str,
+    ) -> Result<(), Error> {
+        let expected = expected_version.trim();
+        if expected.is_empty() || expected.eq_ignore_ascii_case("latest") {
+            return Ok(());
+        }
+        let actual = service_version.trim();
+        let norm_expected = expected.strip_prefix('v').unwrap_or(expected);
+        let norm_actual = actual.strip_prefix('v').unwrap_or(actual);
+        if norm_actual != norm_expected {
+            return Err(Error::StaleService {
+                address: address.to_owned(),
+                service_version: actual.to_owned(),
+                expected_version: expected.to_owned(),
+            });
+        }
+        Ok(())
     }
 
     /// The service handshake received at connection time.
@@ -2083,6 +2108,59 @@ mod tests {
         let debug = format!("{conn:?}");
         assert!(!debug.contains(secret));
         assert!(debug.contains("authenticated: true"));
+    }
+
+    #[test]
+    fn stale_service_is_refused_when_env_version_mismatches_loopback_handshake() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let _guard = ENV.lock().unwrap_or_else(PoisonError::into_inner);
+        let restore = Restore::of(&["OPENSYSML_GRPC_VERSION"]);
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let port = listener.local_addr().expect("local addr").port();
+        let payload = wire::ServerInfoResponse {
+            version: "v0.0.1".to_owned(),
+            ..Default::default()
+        }
+        .encode_to_vec();
+
+        let server = thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().expect("accept");
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/proto\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                stream.write_all(header.as_bytes()).expect("write header");
+                stream.write_all(&payload).expect("write body");
+            }
+        });
+
+        env::set_var("OPENSYSML_GRPC_VERSION", "v0.14.1");
+        let err =
+            Connection::external("127.0.0.1", port).expect_err("v0.0.1 service must be refused");
+        assert!(
+            matches!(
+                &err,
+                Error::StaleService {
+                    service_version,
+                    expected_version,
+                    ..
+                } if service_version == "v0.0.1" && expected_version == "v0.14.1"
+            ),
+            "unexpected error: {err:?}"
+        );
+
+        env::set_var("OPENSYSML_GRPC_VERSION", "v0.0.1");
+        let conn = Connection::external("127.0.0.1", port).expect("matching version must succeed");
+        assert_eq!(conn.server_info().version, "v0.0.1");
+
+        server.join().expect("server thread");
+        drop(restore);
     }
 
     #[cfg(unix)]
