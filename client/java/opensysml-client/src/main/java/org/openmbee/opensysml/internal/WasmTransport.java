@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.StringJoiner;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -194,33 +195,39 @@ public final class WasmTransport implements RpcTransport {
   }
 
   public static void checkOptions(String method, Message request, String version) {
-    String option = null;
+    if (!isLegacyRelease(version)) {
+      return;
+    }
+    var unsupported = new StringJoiner(", ");
     if (request instanceof ExecuteActionRequest action) {
-      option = executionOption(action.hasSeed(), action.getDraws(), action.getClockStep());
+      addExecutionOptions(unsupported, action.hasSeed(), action.getDraws(), action.getClockStep());
     } else if (request instanceof ExecuteStateRequest state) {
-      option = executionOption(state.hasSeed(), state.getDraws(), state.getClockStep());
+      addExecutionOptions(unsupported, state.hasSeed(), state.getDraws(), state.getClockStep());
     } else if (request instanceof DiagnosticsRequest diagnostics) {
       if (diagnostics.getDisableLintCount() != 0) {
-        option = "disableLint";
-      } else if (diagnostics.getEnableLintCount() != 0) {
-        option = "enableLint";
+        unsupported.add("disableLint");
+      }
+      if (diagnostics.getEnableLintCount() != 0) {
+        unsupported.add("enableLint");
       }
     }
-    if (option != null && isLegacyRelease(version)) {
+    if (unsupported.length() != 0) {
       throw new ServiceException(StatusCode.UNIMPLEMENTED,
-          method + ": sysml-wasm " + version + " does not apply " + option
-              + "; use a newer sysml-wasm module");
+          "sysml-wasm " + method + " does not support field(s): " + unsupported);
     }
   }
 
-  private static String executionOption(boolean seeded, String draws, double clockStep) {
-    if (seeded) {
-      return "seed";
+  private static void addExecutionOptions(
+      StringJoiner unsupported, boolean seeded, String draws, double clockStep) {
+    if (clockStep != 0) {
+      unsupported.add("clockStep");
     }
     if (!draws.isEmpty()) {
-      return "draws";
+      unsupported.add("draws");
     }
-    return clockStep != 0 ? "clockStep" : null;
+    if (seeded) {
+      unsupported.add("seed");
+    }
   }
 
   private static boolean isLegacyRelease(String version) {

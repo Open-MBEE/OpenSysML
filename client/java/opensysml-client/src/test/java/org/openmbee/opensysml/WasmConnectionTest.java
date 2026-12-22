@@ -330,6 +330,11 @@ class WasmConnectionTest {
               () -> model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal"))),
           () -> assertUnsupportedOption("disableLint",
               () -> model.diagnostics(DiagnosticsOptions.defaults().disabling("undeclared-signal"))));
+      var combined = assertThrows(ServiceException.class, () -> model.executeAction(
+          "Test::Action", Map.of(), defaults.withSeed(0).withDraws("min").withClockStep(4)));
+      assertEquals(StatusCode.UNIMPLEMENTED, combined.status());
+      assertEquals("sysml-wasm ExecuteAction does not support field(s): clockStep, draws, seed",
+          combined.serviceMessage());
       assertEquals(List.of(), model.diagnostics());
     }
   }
