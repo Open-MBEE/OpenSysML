@@ -52,7 +52,7 @@ pub use frame::{
 pub use graphs::Graphs;
 pub use rational::Rational;
 #[cfg(feature = "wasm")]
-pub use wasm::WASM_ENV;
+pub use wasm::{WasmOptions, DEFAULT_WASM_CALL_TIMEOUT, WASM_ENV};
 pub use wire::FailureReason;
 
 pub use capabilities::*;

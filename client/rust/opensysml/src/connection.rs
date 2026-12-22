@@ -22,7 +22,7 @@ use crate::domain::{
 use crate::edit::{edit_result_of, EditCapabilities, EditResult};
 use crate::error::{Error, Status};
 #[cfg(feature = "wasm")]
-use crate::wasm::{WasmSession, WASM_ENV};
+use crate::wasm::{WasmOptions, WasmSession, WASM_ENV};
 use crate::wire;
 
 const START_TIMEOUT: Duration = Duration::from_millis(2500);
@@ -153,10 +153,17 @@ impl Connection {
         }
     }
 
-    /// Run the `wasip1` `sysml-wasm` module in-process, reading the module path from
-    /// `$OPENSYSML_WASM_WASIP1`.
+    /// Run `sysml-wasm` from `$OPENSYSML_WASM_WASIP1` with a 60s default per-call timeout.
+    /// A timeout closes the session; use [`Self::wasm_with_options`] to raise or disable it.
     #[cfg(feature = "wasm")]
     pub fn wasm() -> Result<Self, Error> {
+        Self::wasm_with_options(WasmOptions::default())
+    }
+
+    /// Run `sysml-wasm` from `$OPENSYSML_WASM_WASIP1` with explicit [`WasmOptions`].
+    /// A timeout returns [`Status::DeadlineExceeded`] and closes the session.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_with_options(options: WasmOptions) -> Result<Self, Error> {
         let path = env::var_os(WASM_ENV)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| {
@@ -164,20 +171,39 @@ impl Connection {
                     "{WASM_ENV} is not set; point it at bin/wasm/wasip1/sysml-wasm.wasm (make build-wasm-wasip1) or pass a path to Connection::wasm_from_file"
                 ))
             })?;
-        Self::wasm_from_file(PathBuf::from(path))
+        Self::wasm_from_file_with_options(PathBuf::from(path), options)
     }
 
-    /// Run the `wasip1` `sysml-wasm` module at `path` in-process over WASI stdio JSON-RPC.
+    /// Run `sysml-wasm` at `path` in-process with a 60s default per-call timeout.
+    /// A timeout closes the session; use [`Self::wasm_from_file_with_options`] to configure it.
     #[cfg(feature = "wasm")]
     pub fn wasm_from_file(path: impl AsRef<Path>) -> Result<Self, Error> {
-        let session = Arc::new(WasmSession::from_file(path.as_ref())?);
+        Self::wasm_from_file_with_options(path, WasmOptions::default())
+    }
+
+    /// Run `sysml-wasm` at `path` in-process with explicit [`WasmOptions`].
+    /// A timeout returns [`Status::DeadlineExceeded`] and closes the session.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_from_file_with_options(
+        path: impl AsRef<Path>,
+        options: WasmOptions,
+    ) -> Result<Self, Error> {
+        let session = Arc::new(WasmSession::from_file(path.as_ref(), options)?);
         Self::from_wasm_session(session)
     }
 
-    /// Run the `wasip1` `sysml-wasm` module compiled from `bytes` in-process over WASI stdio JSON-RPC.
+    /// Run `sysml-wasm` from `bytes` in-process with a 60s default per-call timeout.
+    /// A timeout closes the session; use [`Self::wasm_from_bytes_with_options`] to configure it.
     #[cfg(feature = "wasm")]
     pub fn wasm_from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        let session = Arc::new(WasmSession::from_bytes(bytes)?);
+        Self::wasm_from_bytes_with_options(bytes, WasmOptions::default())
+    }
+
+    /// Run `sysml-wasm` from `bytes` in-process with explicit [`WasmOptions`].
+    /// A timeout returns [`Status::DeadlineExceeded`] and closes the session.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_from_bytes_with_options(bytes: &[u8], options: WasmOptions) -> Result<Self, Error> {
+        let session = Arc::new(WasmSession::from_bytes(bytes, options)?);
         Self::from_wasm_session(session)
     }
 

@@ -21,13 +21,44 @@ use crate::error::{Error, Status};
 /// Environment variable naming the `wasip1` `sysml-wasm.wasm` module path.
 pub const WASM_ENV: &str = "OPENSYSML_WASM_WASIP1";
 
+/// Default per-call timeout for in-process `sysml-wasm` connections (60 seconds).
+pub const DEFAULT_WASM_CALL_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Options for opening an in-process `sysml-wasm` connection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WasmOptions {
+    /// Per-call timeout (startup included); `None` disables it. Timeout closes the session.
+    pub call_timeout: Option<Duration>,
+}
+
+impl Default for WasmOptions {
+    fn default() -> Self {
+        Self {
+            call_timeout: Some(DEFAULT_WASM_CALL_TIMEOUT),
+        }
+    }
+}
+
+impl WasmOptions {
+    /// Set the per-call timeout; pass `None` to wait without a deadline.
+    pub fn with_call_timeout(mut self, timeout: Option<Duration>) -> Self {
+        self.call_timeout = timeout;
+        self
+    }
+
+    /// Disable the per-call timeout so calls wait until the engine answers.
+    pub fn without_timeout(mut self) -> Self {
+        self.call_timeout = None;
+        self
+    }
+}
+
 const MAX_BODY_BYTES: usize = 128 << 20;
 const MAX_HEADER_BYTES: usize = 64 << 10;
 const MAX_MODULE_BYTES: u64 = 256 << 20;
 const PIPE_CAPACITY: usize = 4 << 20;
 const STDERR_LINES_KEPT: usize = 20;
 const STDERR_LINE_MAX_BYTES: usize = 4096;
-const DEFAULT_CALL_TIMEOUT: Duration = Duration::from_secs(60);
 const FUEL_SLICE: u64 = 1_000_000;
 const DESCRIPTOR_BYTES: &[u8] = include_bytes!("proto/sysml.descriptor.binpb");
 
@@ -344,6 +375,7 @@ struct SessionIo {
 
 pub(crate) struct WasmSession {
     io: Mutex<SessionIo>,
+    call_timeout: Option<Duration>,
     stderr: Arc<Mutex<VecDeque<String>>>,
     exit_error: Arc<Mutex<Option<String>>>,
     cancelled: Arc<AtomicBool>,
@@ -358,7 +390,7 @@ impl fmt::Debug for WasmSession {
 }
 
 impl WasmSession {
-    pub(crate) fn from_file(path: &Path) -> Result<Self, Error> {
+    pub(crate) fn from_file(path: &Path, options: WasmOptions) -> Result<Self, Error> {
         let file = File::open(path).map_err(|error| {
             Error::ServiceStart(format!(
                 "could not open sysml-wasm module at {}: {error}",
@@ -389,10 +421,10 @@ impl WasmSession {
                 path.display()
             )));
         }
-        Self::from_bytes(&bytes)
+        Self::from_bytes(&bytes, options)
     }
 
-    pub(crate) fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+    pub(crate) fn from_bytes(bytes: &[u8], options: WasmOptions) -> Result<Self, Error> {
         let compiled = compile_wasip1(bytes)?;
         let (host_writer, guest_stdin) = pipe();
         let (guest_stdout, host_reader) = pipe();
@@ -470,6 +502,7 @@ impl WasmSession {
                 reader: BufReader::new(host_reader),
                 next_id: 1,
             }),
+            call_timeout: options.call_timeout,
             stderr: stderr_lines,
             exit_error,
             cancelled,
@@ -483,14 +516,14 @@ impl WasmSession {
         T: Message,
         R: Message + Default,
     {
-        self.call_with_timeout(method, request, DEFAULT_CALL_TIMEOUT)
+        self.call_with_timeout(method, request, self.call_timeout)
     }
 
     pub(crate) fn call_with_timeout<T, R>(
         &self,
         method: &str,
         request: T,
-        timeout: Duration,
+        timeout: Option<Duration>,
     ) -> Result<R, Error>
     where
         T: Message,
@@ -501,7 +534,7 @@ impl WasmSession {
                 "sysml-wasm session is closed; reconnect to call again".to_owned(),
             ));
         }
-        if timeout.is_zero() {
+        if timeout.is_some_and(|limit| limit.is_zero()) {
             return Err(Error::Service {
                 status: Status::DeadlineExceeded,
                 message: format!("sysml-wasm {method} deadline exceeded"),
@@ -530,14 +563,14 @@ impl WasmSession {
         reject_unsupported_wasm_fields(method, &params_json)?;
         normalize_wasm_paths(method, &mut params_json);
 
-        let deadline = Instant::now() + timeout;
+        let deadline = timeout.map(|limit| Instant::now() + limit);
         let mut io = self.io.lock().unwrap_or_else(PoisonError::into_inner);
         if self.cancelled.load(Ordering::Acquire) {
             return Err(Error::Transport(
                 "sysml-wasm session is closed; reconnect to call again".to_owned(),
             ));
         }
-        if Instant::now() >= deadline {
+        if deadline.is_some_and(|limit| Instant::now() >= limit) {
             return Err(Error::Service {
                 status: Status::DeadlineExceeded,
                 message: format!("sysml-wasm {method} deadline exceeded"),
@@ -556,8 +589,8 @@ impl WasmSession {
         let body = serde_json::to_vec(&envelope)
             .map_err(|error| Error::Decode(format!("encode JSON-RPC request: {error}")))?;
 
-        io.writer.set_deadline(Some(deadline));
-        io.reader.get_mut().set_deadline(Some(deadline));
+        io.writer.set_deadline(deadline);
+        io.reader.get_mut().set_deadline(deadline);
 
         let write_result = write_frame(&mut io.writer, &body);
         if let Err(error) = write_result {
@@ -567,7 +600,10 @@ impl WasmSession {
                 self.retire_locked(&mut io);
                 return Err(Error::Service {
                     status: Status::DeadlineExceeded,
-                    message: format!("sysml-wasm {method} timed out after {timeout:?}"),
+                    message: format!(
+                        "sysml-wasm {method} timed out after {:?}; session closed",
+                        timeout.unwrap_or(Duration::ZERO)
+                    ),
                 });
             }
             return Err(self.transport_failure(&format!("send {method} request: {error}")));
@@ -582,7 +618,10 @@ impl WasmSession {
                 self.retire_locked(&mut io);
                 return Err(Error::Service {
                     status: Status::DeadlineExceeded,
-                    message: format!("sysml-wasm {method} timed out after {timeout:?}"),
+                    message: format!(
+                        "sysml-wasm {method} timed out after {:?}; session closed",
+                        timeout.unwrap_or(Duration::ZERO)
+                    ),
                 });
             }
             Err(error) => {
@@ -1104,15 +1143,121 @@ mod tests {
     }
 
     #[test]
+    fn wasm_options_default_and_builders() {
+        assert_eq!(
+            WasmOptions::default().call_timeout,
+            Some(DEFAULT_WASM_CALL_TIMEOUT)
+        );
+        assert_eq!(
+            WasmOptions::default()
+                .with_call_timeout(Some(Duration::from_secs(120)))
+                .call_timeout,
+            Some(Duration::from_secs(120))
+        );
+        assert_eq!(WasmOptions::default().without_timeout().call_timeout, None);
+    }
+
+    #[test]
+    fn pipe_round_trips_frame_larger_than_pipe_capacity() {
+        let (mut writer, reader) = pipe();
+        let payload = vec![b'x'; PIPE_CAPACITY + 65_536];
+        let expected_len = payload.len();
+
+        let reader_thread = thread::spawn(move || {
+            let mut buffered = BufReader::new(reader);
+            read_frame(&mut buffered)
+        });
+        write_frame(&mut writer, &payload).expect("write frame larger than pipe capacity");
+        drop(writer);
+
+        let received = reader_thread
+            .join()
+            .expect("reader thread joined")
+            .expect("read frame larger than pipe capacity");
+        assert_eq!(received.len(), expected_len);
+        assert!(received.iter().all(|&b| b == b'x'));
+    }
+
+    /// Minimal WASI module whose `_start` blocks in `fd_read(0, ...)` until stdin closes.
+    fn blocking_fd_read_wasm() -> Vec<u8> {
+        let mut out = vec![0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+        // Type section: type 0 = (i32, i32, i32, i32) -> (i32), type 1 = () -> ()
+        out.extend_from_slice(&[
+            0x01, 0x0c, 0x02, 0x60, 0x04, 0x7f, 0x7f, 0x7f, 0x7f, 0x01, 0x7f, 0x60, 0x00, 0x00,
+        ]);
+        // Import section: wasi_snapshot_preview1.fd_read : func 0 (type 0)
+        let mut import_body = vec![0x01];
+        import_body.push(b"wasi_snapshot_preview1".len() as u8);
+        import_body.extend_from_slice(b"wasi_snapshot_preview1");
+        import_body.push(b"fd_read".len() as u8);
+        import_body.extend_from_slice(b"fd_read");
+        import_body.extend_from_slice(&[0x00, 0x00]);
+        out.push(0x02);
+        out.push(import_body.len() as u8);
+        out.extend_from_slice(&import_body);
+        // Function section: func 1 has type 1
+        out.extend_from_slice(&[0x03, 0x02, 0x01, 0x01]);
+        // Memory section: 1 page
+        out.extend_from_slice(&[0x05, 0x03, 0x01, 0x00, 0x01]);
+        // Export section: memory + _start (func 1)
+        out.extend_from_slice(&[
+            0x07, 0x13, 0x02, 0x06, b'm', b'e', b'm', b'o', b'r', b'y', 0x02, 0x00, 0x06, b'_',
+            b's', b't', b'a', b'r', b't', 0x00, 0x01,
+        ]);
+        // Code section: loop calling fd_read(0, 0, 1, 8) until nread == 0 (EOF).
+        let body = [
+            0x00, // 0 locals
+            0x41, 0x00, 0x41, 0x10, 0x36, 0x02, 0x00, // i32.store(0, 16)
+            0x41, 0x04, 0x41, 0x10, 0x36, 0x02, 0x00, // i32.store(4, 16)
+            0x03, 0x40, // loop
+            0x41, 0x00, 0x41, 0x00, 0x41, 0x01, 0x41, 0x08, // args (0, 0, 1, 8)
+            0x10, 0x00, 0x1a, // call 0; drop
+            0x41, 0x08, 0x28, 0x02, 0x00, // i32.load(8) -> nread
+            0x0d, 0x00, // br_if 0 (continue while nread != 0)
+            0x0b, 0x0b, // end loop; end func
+        ];
+        out.push(0x0a);
+        out.push((body.len() + 2) as u8);
+        out.push(0x01);
+        out.push(body.len() as u8);
+        out.extend_from_slice(&body);
+        out
+    }
+
+    #[test]
+    fn wasm_drop_unblocks_worker_blocked_in_wasi_fd_read() {
+        let bytes = blocking_fd_read_wasm();
+        let session =
+            WasmSession::from_bytes(&bytes, WasmOptions::default()).expect("start fd_read module");
+        let err = session
+            .call_with_timeout::<_, crate::wire::ServerInfoResponse>(
+                "GetServerInfo",
+                crate::wire::ServerInfoRequest {},
+                Some(Duration::from_millis(40)),
+            )
+            .expect_err("call against fd_read-only module must time out");
+        assert_eq!(err.status(), Some(Status::DeadlineExceeded));
+
+        let drop_start = Instant::now();
+        drop(session);
+        assert!(
+            drop_start.elapsed() < Duration::from_secs(5),
+            "drop took {:?}; fd_read worker was not unblocked",
+            drop_start.elapsed()
+        );
+    }
+
+    #[test]
     fn wasm_call_deadline_and_drop_interrupt_infinite_loop_worker() {
         let bytes = infinite_loop_wasm();
-        let session = WasmSession::from_bytes(&bytes).expect("start looping module");
+        let session =
+            WasmSession::from_bytes(&bytes, WasmOptions::default()).expect("start looping module");
 
         let preexpired: Error = session
             .call_with_timeout::<_, crate::wire::ServerInfoResponse>(
                 "GetServerInfo",
                 crate::wire::ServerInfoRequest {},
-                Duration::ZERO,
+                Some(Duration::ZERO),
             )
             .expect_err("zero timeout must fail immediately");
         assert_eq!(preexpired.status(), Some(Status::DeadlineExceeded));
@@ -1121,7 +1266,7 @@ mod tests {
             .call_with_timeout::<_, crate::wire::ServerInfoResponse>(
                 "GetServerInfo",
                 crate::wire::ServerInfoRequest {},
-                Duration::from_millis(50),
+                Some(Duration::from_millis(50)),
             )
             .expect_err("call against looping module must time out");
         assert_eq!(timed_out.status(), Some(Status::DeadlineExceeded));
@@ -1135,7 +1280,8 @@ mod tests {
         );
 
         // Dropping an active looping session without any timed-out call must also exit promptly.
-        let active = WasmSession::from_bytes(&bytes).expect("start second looping module");
+        let active = WasmSession::from_bytes(&bytes, WasmOptions::default())
+            .expect("start second looping module");
         let active_drop = Instant::now();
         drop(active);
         assert!(

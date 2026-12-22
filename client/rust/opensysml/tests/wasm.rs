@@ -7,10 +7,11 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use opensysml::{
     Connection, Error, EvalOptions, ParseOptions, Query, RenderViewCompartments, RenderViewPorts,
-    RenderViewRoles, RunOptions, Status, Value, WASM_ENV,
+    RenderViewRoles, RunOptions, Status, Value, WasmOptions, WASM_ENV,
 };
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -276,4 +277,63 @@ package Demo {
     assert_eq!(second.server_info().version, conn.server_info().version);
     drop(second);
     drop(conn);
+}
+
+#[test]
+fn wasm_options_timeout_override_and_large_frame_round_trip() {
+    let Some(path) = wasm_path() else {
+        if env::var("OPENSYSML_REQUIRE_WASM").as_deref() == Ok("1") {
+            panic!(
+                "OPENSYSML_REQUIRE_WASM=1 but sysml-wasm.wasm was not found; build it with `make build-wasm-wasip1` or set {WASM_ENV}"
+            );
+        }
+        return;
+    };
+
+    // A tight timeout expires with DeadlineExceeded on startup.
+    let err = Connection::wasm_from_file_with_options(
+        &path,
+        WasmOptions::default().with_call_timeout(Some(Duration::from_millis(1))),
+    )
+    .expect_err("1ms timeout must expire during startup");
+    assert_eq!(err.status(), Some(Status::DeadlineExceeded));
+
+    // Raising the timeout past the 60s default succeeds and handles a >4 MiB request frame.
+    let raised = Connection::wasm_from_file_with_options(
+        &path,
+        WasmOptions::default().with_call_timeout(Some(Duration::from_secs(120))),
+    )
+    .expect("connection with raised timeout should start");
+
+    let mut large_source = String::with_capacity(4_600_000);
+    large_source.push_str("package Big {\n");
+    for _ in 0..72_000 {
+        large_source.push_str("  // padding line to exceed the 4 MiB in-memory WASI pipe buffer\n");
+    }
+    large_source.push_str("  attribute answer = 6 * 7;\n}\n");
+    assert!(large_source.len() > (4 << 20));
+
+    let large_model = raised
+        .parse_content(&large_source, &ParseOptions::default())
+        .expect("parse >4 MiB request frame over 4 MiB WASI pipe");
+    let eval = large_model
+        .evaluate("Big::answer", &EvalOptions::default())
+        .expect("evaluate parsed large model");
+    assert_eq!(eval.result, Value::Integer(42));
+    drop(raised);
+
+    // Disabling the timeout with without_timeout() also succeeds.
+    let unlimited =
+        Connection::wasm_from_file_with_options(&path, WasmOptions::default().without_timeout())
+            .expect("connection without timeout should start");
+    let model = unlimited
+        .parse_content(
+            "package Small { attribute x = 2 + 3; }",
+            &ParseOptions::default(),
+        )
+        .expect("parse with unlimited timeout");
+    let ans = model
+        .evaluate("Small::x", &EvalOptions::default())
+        .expect("evaluate with unlimited timeout");
+    assert_eq!(ans.result, Value::Integer(5));
 }

@@ -83,6 +83,13 @@ There are three connection modes.
   feature, off by default) run the `wasip1` build of `sysml-wasm`
   (`$OPENSYSML_WASM_WASIP1`) in-process over WASI stdio with no `sysml-grpc`
   binary or network socket. Default builds take no WebAssembly dependencies.
+  By default, startup (`GetServerInfo`) and every RPC share a 60-second
+  per-call timeout (`DEFAULT_WASM_CALL_TIMEOUT`); a timeout returns
+  `Status::DeadlineExceeded` and closes the session (reconnect to call again).
+  Use `Connection::wasm_with_options`, `Connection::wasm_from_file_with_options`,
+  or `Connection::wasm_from_bytes_with_options` with
+  `WasmOptions::default().with_call_timeout(Some(...))` or
+  `WasmOptions::default().without_timeout()` to raise or disable the limit.
 
 `Drop` gives deterministic cleanup rather than relying on Python garbage
 collection or JVM finalizers. `Drop` does not run for `std::process::exit`,
