@@ -69,6 +69,13 @@ func (s *Session) Complete(line string, pos int) Completion {
 		word := lastField(head)
 		return completion(word, matchingPrefix(viewsArguments(), word))
 	}
+	if command == "%unit-system" {
+		word := lastField(head)
+		if argumentIndex(head) == 1 {
+			return completion(word, matchingPrefix([]string{"off", "si", "us-customary"}, word))
+		}
+		return completion(word, nil)
+	}
 	// %render takes the form after the view name, which is no name to look up,
 	// and a palette after a form that fills nodes.
 	if command == "%render" && atSecondArgument(head) {

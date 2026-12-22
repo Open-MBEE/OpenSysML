@@ -317,16 +317,26 @@ type Expr interface {
 	Type() Type
 }
 
+type literalCheck struct {
+	previous       *literalCheck
+	Text           string
+	Lower, Reduced int64
+}
+
 // IntLit, RealLit and BoolLit are literals. An IntLit beyond int64 holds its
 // value in Big, Value then being zero.
 type IntLit struct {
+	check *literalCheck
 	Value int64
 	Big   *big.Int
 }
 type RealLit struct {
+	check *literalCheck
 	Value float64
 	// Rat is the exact Rational a decimal literal denotes; nil for a Real.
 	Rat *big.Rat
+	// MinBits is the peak Rational size budget needed by folded constants.
+	MinBits int64
 }
 type BoolLit struct{ Value bool }
 
@@ -342,9 +352,20 @@ type Var struct {
 // Binary applies an arithmetic, comparison or logical operator. Operands are
 // already coerced to a common type; T is the result type.
 type Binary struct {
-	Op   ast.OperatorKind
-	L, R Expr
-	T    Type
+	// Fraction restores the reduced fractional part of a projected floor
+	// for the Rational size check on an integer sum or difference.
+	Fraction *big.Rat
+	// MinBits is the minimum Rational size budget needed by a folded
+	// constant operand on a floor-shift step.
+	MinBits int64
+	// Dyadic is the positive power-of-two denominator of a scaled Integer.
+	// Multiplication checks the reduced size but keeps the full numerator.
+	// Division projects the selected numerator only at its consumer.
+	Dyadic     *big.Int
+	Projection LibOp
+	Op         ast.OperatorKind
+	L, R       Expr
+	T          Type
 	// Exact is a Rational operation over operands binary64 holds exactly,
 	// computed as one correctly rounded binary64 operation; an Integer
 	// quotient is then compared exactly against a whole number.
@@ -368,6 +389,8 @@ type Unary struct {
 type Cond struct {
 	C, Then, Else Expr
 	T             Type
+	// Extremum marks a Cond created by exactConstExtremum.
+	Extremum bool
 }
 
 // EnumLit is literal I of the enumeration T names, identified by itself.
@@ -383,6 +406,13 @@ type EnumText struct{ X Expr }
 // Refusal evaluates Operands in order, then fails. Its message is Parts, joined
 // by the interpreter's description of each operand when Describe is set.
 type Refusal struct {
+	// compileErr prevents an unsupported scaled branch from reaching a target.
+	compileErr error
+
+	// Floor is an exact Integer projection when the intermediate Rational
+	// itself cannot be represented. Only a direct floor may use it.
+	Floor    Expr
+	Fraction *big.Rat
 	Operands []Expr
 	Parts    []string
 	Describe bool
@@ -406,8 +436,9 @@ type Arg struct {
 // LibCall applies a library function operation (library.go); Args bind its
 // operands as a Call's do, each coerced to the operand's type.
 type LibCall struct {
-	Op   LibOp
-	Args []Arg
+	Op    LibOp
+	Args  []Arg
+	Exact bool // set for RationalFunctions/NumericalFunctions abs, min, max whose result preserves exactness
 }
 
 // ToReal widens an Integer, or a number of either kind, to a Real; over a

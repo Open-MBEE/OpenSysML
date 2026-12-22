@@ -131,12 +131,14 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 		}
 		prog := &Program{Funcs: c.order, Enums: c.enumOrder, Records: c.recOrder, FnCases: c.fns.order, Entry: fn, Collections: c.collections, Target: target, FirstReads: len(c.firstReads)}
 		prog.Print = quantityPrint(fn.Result, fn.HeldResult)
-		prog.eraseUnits()
+		if err := prog.eraseUnits(); err != nil {
+			return nil, err
+		}
 		return prog, nil
 	}
 }
 
-// widen records that slot s may hold an Integer.
+// widen records that slot s needs a number with its kind or exact source.
 func (c *Compiler) widen(s slot) {
 	if !c.nums[s] {
 		c.nums[s], c.widened = true, true
@@ -246,6 +248,8 @@ type funcCompiler struct {
 	temps  int
 	// exactTemps is how the interpreter holds each hoisted temporary's value.
 	exactTemps map[string]exactness
+	// binary64Temps tracks hoisted TypeReal temps compiled as binary64 arithmetic.
+	binary64Temps map[string]bool
 	// constTemps is the exact value of each hoisted temporary that holds a literal.
 	constTemps map[string]*big.Rat
 	// outer is the body enclosing a closure; captured are the names the closure
@@ -1197,6 +1201,9 @@ func (fc *funcCompiler) coerce(v Expr, t Type, what string) (Expr, error) {
 	case ve.IsFn() && te.IsFn() && fnSubset(ve, te):
 		return fc.toMany(FnWiden{X: v, T: te}, t, what)
 	case te == TypeNum && (ve == TypeInt || ve == TypeReal):
+		if v.Type().Scalar() && fc.canBoundNum(v) {
+			return fc.coerce(toBoundNum(v), t, what)
+		}
 		return fc.coerce(ToNum{X: v}, t, what)
 	case te == TypeReal && (ve == TypeInt || ve == TypeNum):
 		return fc.coerce(ToReal{X: v}, t, what)
@@ -1240,11 +1247,16 @@ func (fc *funcCompiler) compileNode(n ast.Node) (Expr, error) {
 		if err != nil {
 			return nil, fc.unsupported(fmt.Sprintf("literal %s is outside the Real range", n.Value))
 		}
-		exact, err := semantics.ParseRational(n.Value, semantics.DefaultMaxIntegerBits)
+		exact, lower, err := semantics.ParseRationalLiteral(n.Value, semantics.DefaultMaxIntegerBits)
 		if err != nil {
 			return nil, fc.unsupported(fmt.Sprintf("literal %s: %v", n.Value, err))
 		}
-		return RealLit{Value: v, Rat: exact.Rat()}, nil
+		lit := RealLit{Value: v, Rat: exact.Rat()}
+		reduced := int64(lit.Rat.Num().BitLen() + lit.Rat.Denom().BitLen())
+		if max(lower, reduced) > 64 {
+			lit.check = &literalCheck{Text: n.Value, Lower: lower, Reduced: reduced}
+		}
+		return lit, nil
 	case *ast.LiteralBool:
 		return BoolLit{Value: n.Value}, nil
 	case *ast.LiteralString:
@@ -1626,13 +1638,6 @@ func (fc *funcCompiler) signOf(op ast.OperatorKind, x Expr) (Expr, error) {
 		}
 		return Refusal{Operands: []Expr{x}, Parts: []string{fmt.Sprintf("type mismatch: unary '%s' requires numeric operand, got %s", op, kind)}, T: x.Type()}, nil
 	}
-	if x.Type() == TypeNum && op == ast.OpNeg {
-		return fc.split([]Expr{x}, func(v []Expr) Expr {
-			return ToNum{X: Unary{Op: ast.OpNeg, X: asInt(v[0]), T: TypeInt}}
-		}, func(v []Expr) Expr {
-			return ToNum{X: Unary{Op: ast.OpNeg, X: asReal(v[0]), T: TypeReal}}
-		}, TypeNum), nil
-	}
 	if op == ast.OpNeg && x.Type() == TypeReal {
 		return fc.rationalNeg(x), nil
 	}
@@ -1702,6 +1707,12 @@ func (fc *funcCompiler) hoist(v Expr, lets []Let) (Expr, []Let) {
 		fc.exactTemps = map[string]exactness{}
 	}
 	fc.exactTemps[name] = fc.classify(v, false)
+	if fc.isBinary64Real(v) {
+		if fc.binary64Temps == nil {
+			fc.binary64Temps = map[string]bool{}
+		}
+		fc.binary64Temps[name] = true
+	}
 	if r, ok := constRat(v); ok && v.Type() == TypeReal {
 		if fc.constTemps == nil {
 			fc.constTemps = map[string]*big.Rat{}
@@ -1974,6 +1985,11 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 		prefix := fmt.Sprintf("type mismatch: function %s parameter %q has no String notation for ", fqn, params[args[0].Param])
 		return Refusal{Operands: []Expr{args[0].Value}, Parts: []string{prefix, ""}, Describe: true, T: TypeString}, nil
 	}
+	if isExactLibFn(fqn) {
+		if x, ok, err := fc.splitExactLibCall(fqn, params, args); ok || err != nil {
+			return x, err
+		}
+	}
 	if slices.Contains(types, TypeNum) {
 		return fc.numLibCall(fqn, params, args, types)
 	}
@@ -1984,8 +2000,199 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 	return fc.libCall(op, fqn, params, args)
 }
 
+// isExactLibFn reports whether fqn must see the exact value of a selected branch.
+func isExactLibFn(fqn string) bool {
+	switch fqn {
+	case "RealFunctions::floor", "RealFunctions::round", "RealFunctions::ToString", "BaseFunctions::ToString",
+		"NumericalFunctions::abs", "NumericalFunctions::min", "NumericalFunctions::max",
+		"RationalFunctions::abs", "RationalFunctions::min", "RationalFunctions::max":
+		return true
+	}
+	return false
+}
+
+// splitExactLibCall pushes an exact-sensitive call into a Cond (or NumSplit for
+// floor/round) operand that carries an exactRational branch so each branch keeps its own exactness.
+func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Arg) (Expr, bool, error) {
+	idx := -1
+	floorOrRound := fqn == "RealFunctions::floor" || fqn == "RealFunctions::round"
+	anyExactRat := false
+	for _, a := range args {
+		if fc.exactness(a.Value) == exactRational {
+			anyExactRat = true
+			break
+		}
+	}
+	if !anyExactRat {
+		return nil, false, nil
+	}
+	// A unary projection replaces existing leaves. Only splitting across
+	// operands can duplicate another argument at each leaf.
+	for i, a := range args {
+		if (hasCond(a.Value) || (floorOrRound && hasNumSplit(a.Value))) &&
+			(len(args) == 1 || condLeaves(a.Value) <= maxCondSplitLeaves) {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return nil, false, nil
+	}
+	var m int64
+	var lets []Let
+	prefix := slices.Clone(args)
+	extremum := fqn == "NumericalFunctions::min" || fqn == "NumericalFunctions::max"
+	for i := range prefix {
+		if i == idx {
+			continue
+		}
+		// Preserve the numerator for either operand order. Only a product
+		// preceding the conditional may be evaluated before branch selection.
+		if extremum && fc.decimalBranches(args[idx].Value) {
+			if product, den, ok := scaledInteger(prefix[i].Value); ok {
+				if i < idx {
+					product, lets = fc.hoist(product, lets)
+				}
+				prefix[i].Value = scaledQuotient(product, den)
+				continue
+			}
+		}
+		if i > idx {
+			continue
+		}
+		if k, v := leading(prefix[i].Value); pure(v) {
+			m += k
+			prefix[i].Value = v
+		} else {
+			prefix[i].Value, lets = fc.hoist(prefix[i].Value, lets)
+		}
+	}
+	var split func(Expr, bool) (Expr, error)
+	split = func(x Expr, inExtremum bool) (Expr, error) {
+		switch w := x.(type) {
+		case Steps:
+			inner, err := split(w.X, inExtremum)
+			if err != nil {
+				return nil, err
+			}
+			w.X = inner
+			return w, nil
+		case Let:
+			inner, err := split(w.In, inExtremum)
+			if err != nil {
+				return nil, err
+			}
+			w.In = inner
+			return w, nil
+		case NumSplit:
+			if floorOrRound {
+				i, err := split(w.Int, inExtremum)
+				if err != nil {
+					return nil, err
+				}
+				r, err := split(w.Real, inExtremum)
+				if err != nil {
+					return nil, err
+				}
+				w.Int, w.Real, w.T = i, r, TypeInt
+				return w, nil
+			}
+		case Refusal:
+			if fqn == "RealFunctions::floor" && w.Floor != nil {
+				return w.Floor, nil
+			}
+			if fqn == "RealFunctions::round" && w.Floor != nil && w.Fraction != nil {
+				return fc.roundFromFloor(w.Floor, w.Fraction), nil
+			}
+			if (fqn == "RealFunctions::ToString" || fqn == "BaseFunctions::ToString") &&
+				inExtremum && len(w.Parts) > 0 && strings.HasPrefix(w.Parts[0], "unsupported: ") {
+				return nil, fc.unsupported(strings.Join(w.Parts, ""))
+			}
+		case Cond:
+			ext := inExtremum || w.Extremum
+			thenExpr, err := split(w.Then, ext)
+			if err != nil {
+				return nil, err
+			}
+			elseExpr, err := split(w.Else, ext)
+			if err != nil {
+				return nil, err
+			}
+			t := thenExpr.Type()
+			if elseExpr.Type() != t {
+				t = TypeNum
+				if thenExpr.Type() != TypeNum {
+					thenExpr = toBoundNum(thenExpr)
+				}
+				if elseExpr.Type() != TypeNum {
+					elseExpr = toBoundNum(elseExpr)
+				}
+			}
+			w.Then, w.Else, w.T = thenExpr, elseExpr, t
+			return w, nil
+		}
+		leaf := x
+		if n, ok := leaf.(ToNum); ok {
+			leaf = n.X
+		}
+		branchArgs := slices.Clone(prefix)
+		branchArgs[idx].Value = leaf
+		res, err := fc.finishLibCall(fqn, params, branchArgs)
+		if err != nil {
+			return nil, err
+		}
+		if inExtremum {
+			if call, ok := bare(res).(LibCall); ok &&
+				(call.Op == LibFloor || call.Op == LibRound || call.Op == LibRealToString) &&
+				fc.exactness(call.Args[0].Value) == exactRational {
+				return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
+			}
+		}
+		return res, nil
+	}
+	out, err := split(args[idx].Value, false)
+	if err != nil {
+		return nil, true, err
+	}
+	out = restep(m, out)
+	for i := len(lets) - 1; i >= 0; i-- {
+		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
+	}
+	return out, true, nil
+}
+
+// hasCond reports whether x ends in a Cond past Steps and Let wrappers.
+func hasCond(x Expr) bool {
+	switch w := x.(type) {
+	case Steps:
+		return hasCond(w.X)
+	case Let:
+		return hasCond(w.In)
+	case Cond:
+		return true
+	}
+	return false
+}
+
+// hasNumSplit reports whether x ends in a NumSplit past Steps and Let wrappers.
+func hasNumSplit(x Expr) bool {
+	switch w := x.(type) {
+	case Steps:
+		return hasNumSplit(w.X)
+	case Let:
+		return hasNumSplit(w.In)
+	case NumSplit:
+		return true
+	}
+	return false
+}
+
 // libCall applies op to args, each coerced to its operand's type.
 func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Arg) (Expr, error) {
+	return fc.libCallExact(op, fqn, params, args, nil)
+}
+
+func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args []Arg, exactArgs []bool) (Expr, error) {
 	args = slices.Clone(args)
 	var err error
 	if op == LibIsZero || op == LibIsUnit {
@@ -1995,7 +2202,53 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 			}
 		}
 	}
+	rationalFn := strings.HasPrefix(fqn, "RationalFunctions::")
+	exactOp := (rationalFn || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
+	if exactOp || op == LibFloor || op == LibRound || op == LibRealToString {
+		if folded, ok := fc.foldExactLibCall(op, args); ok {
+			return folded, nil
+		}
+	}
+	if exactOp {
+		if cond, ok := fc.exactConstExtremum(op, args, rationalFn); ok {
+			return cond, nil
+		}
+	}
+	scaledPair := exactOp && !rationalFn && (op == LibMinReal || op == LibMaxReal) &&
+		len(args) == 2 && (fc.isBinary64Real(args[0].Value) || fc.isBinary64Real(args[1].Value))
 	for i, a := range args {
+		// RationalFunctions reads a bound Real's exact comparison value; both
+		// RationalFunctions and NumericalFunctions keep exact Integers and Rationals.
+		if exactOp {
+			if a.Value.Type() == TypeReal {
+				if fc.exactness(a.Value) == exactRational {
+					_, isConst := constRat(a.Value)
+					if rationalFn || (!fc.isBinary64Real(a.Value) && !(scaledPair && isConst)) {
+						return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
+					}
+					continue
+				}
+				if scaledPair || (!rationalFn && fc.isBinary64Real(a.Value)) {
+					continue
+				}
+				args[i].Value = exactWiden(a.Value)
+				continue
+			}
+			if a.Value.Type() == TypeInt {
+				args[i].Value = ToReal{X: a.Value, Exact: !scaledPair}
+				continue
+			}
+			v, err := fc.coerce(a.Value, TypeNum, "argument for "+fqn)
+			if err != nil {
+				return nil, err
+			}
+			if rationalFn || (i < len(exactArgs) && exactArgs[i]) || fc.exactness(a.Value) == exactRational {
+				args[i].Value = LibCall{Op: LibRatArg, Args: []Arg{{Value: v}}}
+			} else {
+				args[i].Value = ToReal{X: v, Exact: !scaledPair}
+			}
+			continue
+		}
 		if args[i].Value, err = fc.coerce(a.Value, op.Operands()[a.Param], fmt.Sprintf("argument for %s of %s", params[a.Param], fqn)); err != nil {
 			return nil, err
 		}
@@ -2003,7 +2256,7 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 	if op.Result() == TypeString || slices.Contains(op.Operands(), TypeString) {
 		fc.c.collections = true
 	}
-	return LibCall{Op: op, Args: args}, nil
+	return LibCall{Op: op, Args: args, Exact: exactOp}, nil
 }
 
 // numLibCall applies a library function to number arguments: a function that
@@ -2028,8 +2281,10 @@ func (fc *funcCompiler) numLibCall(fqn string, params []string, args []Arg, type
 		return fc.libCall(realOp, fqn, params, args)
 	}
 	values := make([]Expr, len(args))
+	exactArgs := make([]bool, len(args))
 	for i, a := range args {
 		values[i] = a.Value
+		exactArgs[i] = fc.exactness(a.Value) == exactRational
 	}
 	t := intOp.Result()
 	if t != realOp.Result() {
@@ -2045,7 +2300,7 @@ func (fc *funcCompiler) numLibCall(fqn string, params []string, args []Arg, type
 					bound[i].Value = asInt(vs[i])
 				}
 			}
-			x, err := fc.libCall(op, fqn, params, bound)
+			x, err := fc.libCallExact(op, fqn, params, bound, exactArgs)
 			if err != nil {
 				failed = err
 				return BoolLit{}

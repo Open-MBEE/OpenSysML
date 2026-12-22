@@ -107,7 +107,11 @@ func lazy(op ast.OperatorKind) bool {
 // infallible is an expression that spends no step and cannot fail.
 func infallible(x Expr) bool {
 	switch x := x.(type) {
-	case IntLit, RealLit, BoolLit, StrLit, EnumLit, Var, NullLit:
+	case IntLit:
+		return x.check == nil
+	case RealLit:
+		return x.check == nil
+	case BoolLit, StrLit, EnumLit, Var, NullLit:
 		return true
 	case ToReal:
 		return infallible(x.X)
@@ -118,11 +122,14 @@ func infallible(x Expr) bool {
 }
 
 // unstepped is a folded operator's compiled tree without its operands' steps;
-// such a tree holds only literals and scalar operators.
+// branch-local size checks still run, without charging for folded operands.
 func unstepped(x Expr) Expr {
 	switch x := x.(type) {
 	case Steps:
 		return unstepped(x.X)
+	case Let:
+		x.Value, x.In = unstepped(x.Value), unstepped(x.In)
+		return x
 	case ToReal:
 		x.X = unstepped(x.X)
 		return x

@@ -30,4 +30,10 @@ public class QueryException : ModelException
 
     /// <summary>What the service said, verbatim.</summary>
     public string ServiceMessage { get; }
+
+    /// <summary>
+    /// The failed query's answer written as a <c>QVTSView::QueryResult</c> view, when the call asked for one
+    /// (<see cref="Model.RunDocumentQueryAsViewAsync"/>); empty otherwise.
+    /// </summary>
+    public string ResultView { get; init; } = string.Empty;
 }

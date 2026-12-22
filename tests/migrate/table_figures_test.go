@@ -2,6 +2,7 @@ package migrate_test
 
 import (
 	stderrors "errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docpdf"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // plantReport is the document the table_figures fixture migrates, whose views
@@ -296,9 +298,5 @@ func TestEmbeddedTablesRenderInstalledPDF(t *testing.T) {
 // fails it when the toolchain is declared mandatory.
 func skipWithoutTool(t *testing.T, what string, err error) {
 	t.Helper()
-	const required = "OPENSYSML_REQUIRE_PDF_TOOLCHAIN"
-	if v := os.Getenv(required); v != "" {
-		t.Fatalf("%s=%s but %s not installed: %v", required, v, what, err)
-	}
-	t.Skipf("%s not installed: %v", what, err)
+	testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", fmt.Sprintf("%s not installed: %v", what, err))
 }

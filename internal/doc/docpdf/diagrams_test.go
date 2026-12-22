@@ -2,10 +2,12 @@ package docpdf
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"image"
 	"image/png"
 	"os"
@@ -113,7 +115,7 @@ func TestMermaidDrawInlinesLocalPicturesBeforeSizing(t *testing.T) {
 	}
 	source := rendering.Mermaid()
 	rasterizer := &mermaidRasterizer{mmdc: filepath.Join(dir, "mmdc")}
-	if err := rasterizer.draw(dir, source, "diagram.svg"); err != nil {
+	if err := rasterizer.draw(context.Background(), dir, &source, "diagram.svg"); err != nil {
 		t.Fatalf("draw: %v", err)
 	}
 	inlined, err := os.ReadFile(filepath.Join(dir, "diagram.mmd"))
@@ -137,6 +139,64 @@ func TestMermaidDrawInlinesLocalPicturesBeforeSizing(t *testing.T) {
 	}
 }
 
+func TestRenderReportsMermaidPictureDroppedDuringInlining(t *testing.T) {
+	dir := t.TempDir()
+	picture := filepath.Join(dir, "large.svg")
+	svg := `<svg xmlns="http://www.w3.org/2000/svg"><desc>` +
+		strings.Repeat("x", view.MermaidTextCeiling) + "</desc></svg>"
+	if err := os.WriteFile(picture, []byte(svg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	document := sourceDocument(t, filepath.Join(dir, "report.sysml"), `package Site {
+		private import DocumentQueries::*;
+		private import StandardViewDefinitions::*;
+		private import Views::*;
+		private import DiagramLayout::*;
+		part bench;
+		view pictured {
+			expose bench;
+			render asInterconnectionDiagram;
+			@Picture { location = "large.svg"; x = 0; y = 0; width = 20; height = 20; }
+		}
+		part def Report :> Document {
+			:>> title = "Report";
+			part diagram : Diagram { ref redefines source = pictured; }
+		}
+	}`, "Site::Report")
+	opts := Options{DiagramForm: view.FormMermaid}
+	diagrams, err := docrender.Diagrams(document, docrender.DiagramOptions{Form: opts.DiagramForm})
+	if err != nil || len(diagrams) != 1 || !strings.Contains(diagrams[0].Source, "large.svg") || strings.Contains(diagrams[0].Source, "not drawn") {
+		t.Fatalf("expected one Mermaid diagram with a picture and no warning before inlining: %+v, %v", diagrams, err)
+	}
+
+	fakeMermaid(t, dir)
+	capture := captureWeasyPrint(t, dir)
+	const reason = "inlining would exceed Mermaid's text ceiling"
+	t.Run("HTML input", func(t *testing.T) {
+		if _, err := Render(document, "weasyprint", opts); err != nil {
+			t.Fatal(err)
+		}
+		page, _ := readCapture(t, capture)
+		if !strings.Contains(html.UnescapeString(page), "large.svg not drawn; "+reason) || !strings.Contains(page, "diagram-1.svg") {
+			t.Error("HTML input lacks the diagram image or its omission notice")
+		}
+	})
+	t.Run("Markdown input", func(t *testing.T) {
+		fakeTool(t, dir, "pandoc", PandocEnv,
+			`cp "$(dirname "$1")/artwork.lua" "`+capture+`.lua"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
+		if _, err := Render(document, "pandoc", opts); err != nil {
+			t.Fatal(err)
+		}
+		filter, err := os.ReadFile(capture + ".lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(filter), "large.svg not drawn; "+reason) {
+			t.Error("Lua filter lacks the diagram's omission notice")
+		}
+	})
+}
+
 func TestMermaidDrawOmitsUnsafePicturesBeforeSizing(t *testing.T) {
 	dir := t.TempDir()
 	active := filepath.Join(dir, "script.svg")
@@ -153,7 +213,8 @@ func TestMermaidDrawOmitsUnsafePicturesBeforeSizing(t *testing.T) {
 		},
 	}
 	rasterizer := &mermaidRasterizer{mmdc: filepath.Join(dir, "mmdc")}
-	if err := rasterizer.draw(dir, rendering.Mermaid(), "diagram.svg"); err != nil {
+	source := rendering.Mermaid()
+	if err := rasterizer.draw(context.Background(), dir, &source, "diagram.svg"); err != nil {
 		t.Fatalf("draw: %v", err)
 	}
 	inlined, err := os.ReadFile(filepath.Join(dir, "diagram.mmd"))
@@ -232,7 +293,7 @@ func TestDrawDOTWritesTheDiagramSource(t *testing.T) {
 	withoutDiagramTools(t)
 	fakeSVGTool(t, dir, "dot", DotEnv)
 	diagrams := telescopeDiagrams(t, view.FormDot)
-	images, err := drawDiagrams(dir, diagrams)
+	images, err := drawDiagrams(context.Background(), dir, diagrams)
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -313,7 +374,7 @@ func TestDrawDOTRunsTheHeaderEngine(t *testing.T) {
 	withoutDiagramTools(t)
 	log := fakeSVGTool(t, dir, "dot", DotEnv)
 	positioned := docrender.Diagram{Name: "placed", Form: view.FormDot, Source: "// kind: interconnection\n// layout: neato -n\ngraph G {\n  a [pos=\"0,0\"];\n}"}
-	if _, err := drawDiagrams(dir, []docrender.Diagram{positioned}); err != nil {
+	if _, err := drawDiagrams(context.Background(), dir, []docrender.Diagram{positioned}); err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
 	args, _ := os.ReadFile(log)
@@ -342,7 +403,7 @@ func TestDrawDOTDotsTheTypingEdges(t *testing.T) {
 	const typing = `<g id="edge1" class="edge definition"><polygon fill="none" stroke="#181818" points="3.5,-10 0,0 -3.5,-10 3.5,-10"/>`
 	const special = `<g id="edge2" class="edge"><polygon fill="none" stroke="#181818" points="23.5,-10 20,0 16.5,-10 23.5,-10"/></g>`
 	fakeDotDrawing(t, dir, `<svg xmlns="http://www.w3.org/2000/svg">`+typing+`</g>`+special+`</svg>`)
-	images, err := drawDiagrams(dir, diagram)
+	images, err := drawDiagrams(context.Background(), dir, diagram)
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -355,7 +416,7 @@ func TestDrawDOTDotsTheTypingEdges(t *testing.T) {
 		t.Errorf("the drawing is\n%s\nwant\n%s", drawn, want)
 	}
 	fakeDotDrawing(t, dir, `<svg xmlns="http://www.w3.org/2000/svg">`+typing+`</svg>`)
-	_, err = drawDiagrams(dir, diagram)
+	_, err = drawDiagrams(context.Background(), dir, diagram)
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != "dot" {
 		t.Fatalf("a drawing that is not well-formed: got %v, want ErrorToolFailed from dot", err)
@@ -649,7 +710,7 @@ func TestDrawPlantUMLKeepsStdoutAsTheImage(t *testing.T) {
 	withoutDiagramTools(t)
 	fakeJar(t, dir)
 	fakeSVGTool(t, dir, "java", JavaEnv)
-	images, err := drawDiagrams(dir, telescopeDiagrams(t, view.FormPlantUML))
+	images, err := drawDiagrams(context.Background(), dir, telescopeDiagrams(t, view.FormPlantUML))
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -757,7 +818,7 @@ func TestDrawDiagramToolWroteNoSVG(t *testing.T) {
 			dir := t.TempDir()
 			withoutDiagramTools(t)
 			fakeTool(t, dir, "dot", DotEnv, outputArg+script+"\n")
-			_, err := drawDiagrams(dir, telescopeDiagrams(t, view.FormDot))
+			_, err := drawDiagrams(context.Background(), dir, telescopeDiagrams(t, view.FormDot))
 			var docErr *Error
 			if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != "dot" || !strings.Contains(docErr.Detail, "wrote no SVG") || !strings.Contains(docErr.Detail, "diagram 1") {
 				t.Fatalf("got %v, want ErrorToolFailed from dot naming diagram 1", err)
@@ -780,7 +841,7 @@ func TestDrawDiagramD2WroteNoSVG(t *testing.T) {
 			dir := t.TempDir()
 			withoutDiagramTools(t)
 			fakeTool(t, dir, "d2", D2Env, `out=""; for arg; do out="$arg"; done`+"\n"+script+"\n")
-			_, err := drawDiagrams(dir, telescopeDiagrams(t, view.FormD2))
+			_, err := drawDiagrams(context.Background(), dir, telescopeDiagrams(t, view.FormD2))
 			var docErr *Error
 			if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != d2Tool.name || !strings.Contains(docErr.Detail, "wrote no SVG") || !strings.Contains(docErr.Detail, "diagram 1") {
 				t.Fatalf("got %v, want ErrorToolFailed from d2 naming diagram 1", err)
@@ -795,7 +856,7 @@ func TestDrawDiagramToolWroteAPrefacedSVG(t *testing.T) {
 	dir := t.TempDir()
 	withoutDiagramTools(t)
 	fakeTool(t, dir, "dot", DotEnv, outputArg+`printf '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n<!-- Generated by graphviz -->\n<svg width="8pt" height="8pt" xmlns="http://www.w3.org/2000/svg"><g/></svg>\n' > "$out"`+"\n")
-	images, err := drawDiagrams(dir, telescopeDiagrams(t, view.FormDot)[:1])
+	images, err := drawDiagrams(context.Background(), dir, telescopeDiagrams(t, view.FormDot)[:1])
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
@@ -809,7 +870,7 @@ func TestDrawDiagramToolWroteAPrefacedSVG(t *testing.T) {
 func TestDrawDiagramsWithoutDiagrams(t *testing.T) {
 	withoutDiagramTools(t)
 	for _, form := range []view.Form{"", view.FormMermaid, view.FormDot, view.FormPlantUML} {
-		images, err := drawDiagrams(t.TempDir(), nil)
+		images, err := drawDiagrams(context.Background(), t.TempDir(), nil)
 		if err != nil || len(images) != 0 {
 			t.Fatalf("%q: got %q, %v", form, images, err)
 		}
@@ -822,7 +883,7 @@ func TestMermaidStaysRequiredBesideOptionalTools(t *testing.T) {
 	dir := t.TempDir()
 	withoutDiagramTools(t)
 	fakeSVGTool(t, dir, "dot", DotEnv)
-	_, err := drawDiagrams(dir, telescopeDiagrams(t, view.FormMermaid))
+	_, err := drawDiagrams(context.Background(), dir, telescopeDiagrams(t, view.FormMermaid))
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolMissing || docErr.EnvVar != MermaidEnv {
 		t.Fatalf("got %v, want ErrorToolMissing for mmdc", err)
@@ -843,7 +904,7 @@ func TestMermaidConfigFitsTheChart(t *testing.T) {
 	}
 	large := docrender.Diagram{Name: "Large", Form: view.FormMermaid, Source: b.String()}
 	small := docrender.Diagram{Name: "Small", Form: view.FormMermaid, Source: "flowchart TD\n  a --- b\n"}
-	if _, err := drawDiagrams(dir, []docrender.Diagram{large, small}); err != nil {
+	if _, err := drawDiagrams(context.Background(), dir, []docrender.Diagram{large, small}); err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}
 	args, err := os.ReadFile(log)
@@ -927,7 +988,7 @@ func TestRenderDOTStyleReachesGraphviz(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	images, err := drawDiagrams(dir, diagrams)
+	images, err := drawDiagrams(context.Background(), dir, diagrams)
 	if err != nil {
 		t.Fatalf("drawDiagrams: %v", err)
 	}

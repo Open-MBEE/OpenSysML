@@ -19,12 +19,11 @@
             (Usage kind="state" name="fill" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
               (Relationship kind="typing" target=Step
                 (*ast.QualifiedName))))
-          (Membership visibility="default"
-            (TransitionMember source="fill" target="fill" name="t1"
-              (ChangeEvent
-                (OperatorExpr operator=">"
-                  (FeatureReference name="level1")
-                  (FeatureReference name="maxLevel")))))
+          (TransitionMember source="fill" target="fill" name="t1"
+            (ChangeEvent
+              (OperatorExpr operator=">"
+                (FeatureReference name="level1")
+                (FeatureReference name="maxLevel"))))
           (Membership visibility="default"
             (Usage kind="constraint" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
               (ConstraintMember assert=true negated=false

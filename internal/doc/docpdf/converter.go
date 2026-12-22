@@ -17,6 +17,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/hostcap"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/subprocess"
 )
 
 // Environment variables that point each external tool's discovery at a
@@ -49,6 +50,11 @@ const (
 // toolTimeout bounds each converter subprocess, so a wedged tool is a typed
 // error rather than a hang.
 const toolTimeout = 5 * time.Minute
+
+const (
+	stderrLimit = 16 << 10
+	svgLimit    = 32 << 20
+)
 
 // Prepared is one document laid out in a working directory for a converter,
 // in the form the converter reads, with its diagrams drawn and its formulas
@@ -111,7 +117,7 @@ type Converter interface {
 	Available() error
 
 	// Convert lays the prepared document out as PDF bytes.
-	Convert(doc *Prepared) ([]byte, error)
+	Convert(ctx context.Context, doc *Prepared) ([]byte, error)
 }
 
 // Engines names the converters, in the order they are offered. The first is
@@ -192,14 +198,14 @@ func absolute(path string) (string, error) {
 
 // runTool runs one external executable in dir with SOURCE_DATE_EPOCH pinned
 // for determinism; a failure is a typed error carrying the tool's stderr.
-func runTool(dir, path string, args ...string) error {
-	return runToolWith(dir, path, tail, args...)
+func runTool(ctx context.Context, dir, path string, args ...string) error {
+	return runToolWith(ctx, dir, path, tail, args...)
 }
 
 // runToolWith is runTool with detail choosing what of the tool's stderr the
 // failure reports.
-func runToolWith(dir, path string, detail func(stderr string) string, args ...string) error {
-	return toolRun{dir: dir, path: path, args: args, detail: detail}.run()
+func runToolWith(ctx context.Context, dir, path string, detail func(stderr string) string, args ...string) error {
+	return toolRun{dir: dir, path: path, args: args, detail: detail}.run(ctx)
 }
 
 // toolRun is one invocation of an external executable: its arguments, the
@@ -221,33 +227,39 @@ type toolRun struct {
 // process (internal/exec/hostcap) with the reason a reader can act on; a toolRun
 // built from any other path would skip that answer and fail on the platform's own
 // words instead.
-func (r toolRun) run() error {
-	ctx, cancel := context.WithTimeout(context.Background(), toolTimeout)
+func (r toolRun) run(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, toolTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, r.path, r.args...) // #nosec G204 -- the path is the operator's own tool choice
+	cmd := exec.Command(r.path, r.args...) // #nosec G204 -- the path is the operator's own tool choice
 	cmd.Dir = r.dir
 	// Environ, unlike os.Environ, carries PWD for Dir rather than the parent's own directory.
 	cmd.Env = append(append(cmd.Environ(), "SOURCE_DATE_EPOCH=0"), r.env...)
 	cmd.Stdin = r.stdin
 	cmd.Stdout = r.stdout
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	stderr := subprocess.NewTail(stderrLimit)
+	cmd.Stderr = stderr
+	if err := subprocess.Run(ctx, cmd); err != nil {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		said := strings.TrimSpace(stderr.String())
-		if said == "" {
+		if ctx.Err() != nil || said == "" {
 			said = err.Error()
 		}
 		detail := r.detail
 		if detail == nil {
 			detail = tail
 		}
-		return &Error{Kind: ErrorToolFailed, Tool: filepath.Base(r.path), Detail: detail(said)}
+		return &Error{Kind: ErrorToolFailed, Tool: filepath.Base(r.path), Detail: detail(said), cause: err}
 	}
 	return nil
 }
 
 // tail keeps the last lines of a tool's stderr, where the failure is said.
 func tail(detail string) string {
+	if len(detail) > stderrLimit {
+		detail = detail[len(detail)-stderrLimit:]
+	}
 	lines := strings.Split(detail, "\n")
 	if len(lines) > 8 {
 		lines = lines[len(lines)-8:]
@@ -279,12 +291,12 @@ func (c *weasyPrintConverter) Available() error {
 	return err
 }
 
-func (c *weasyPrintConverter) Convert(doc *Prepared) ([]byte, error) {
+func (c *weasyPrintConverter) Convert(ctx context.Context, doc *Prepared) ([]byte, error) {
 	path, err := weasyPrintTool.locate(c.Name())
 	if err != nil {
 		return nil, err
 	}
-	if err := runTool(doc.Dir, path, doc.HTMLFile, outputName, "--base-url", dirURL(doc.BaseDir)); err != nil {
+	if err := runTool(ctx, doc.Dir, path, doc.HTMLFile, outputName, "--base-url", dirURL(doc.BaseDir)); err != nil {
 		return nil, err
 	}
 	return readPDF(doc.Dir, outputName, weasyPrintTool.name)
@@ -308,7 +320,7 @@ func (c *pandocConverter) Available() error {
 	return err
 }
 
-func (c *pandocConverter) Convert(doc *Prepared) ([]byte, error) {
+func (c *pandocConverter) Convert(ctx context.Context, doc *Prepared) ([]byte, error) {
 	pandoc, err := pandocTool.locate(c.Name())
 	if err != nil {
 		return nil, err
@@ -355,7 +367,7 @@ func (c *pandocConverter) Convert(doc *Prepared) ([]byte, error) {
 	if doc.Options.NumberSections {
 		args = append(args, "--number-sections")
 	}
-	if err := runTool(doc.Dir, pandoc, args...); err != nil {
+	if err := runTool(ctx, doc.Dir, pandoc, args...); err != nil {
 		return nil, err
 	}
 	return readPDF(doc.Dir, outputName, pandocTool.name)
@@ -376,12 +388,12 @@ func (c *princeConverter) Available() error {
 	return err
 }
 
-func (c *princeConverter) Convert(doc *Prepared) ([]byte, error) {
+func (c *princeConverter) Convert(ctx context.Context, doc *Prepared) ([]byte, error) {
 	path, err := princeTool.locate(c.Name())
 	if err != nil {
 		return nil, err
 	}
-	if err := runTool(doc.Dir, path, doc.HTMLFile, "-o", outputName, "--baseurl="+dirURL(doc.BaseDir)); err != nil {
+	if err := runTool(ctx, doc.Dir, path, doc.HTMLFile, "-o", outputName, "--baseurl="+dirURL(doc.BaseDir)); err != nil {
 		return nil, err
 	}
 	return readPDF(doc.Dir, outputName, princeTool.name)

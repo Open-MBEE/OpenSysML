@@ -95,5 +95,13 @@ public sealed class ConvertOptions
     public bool InheritedMembers { get; init; }
 
     /// <summary>Whether any of the compact form's options is asked for, which the service gates as one.</summary>
+    /// <summary>
+    /// For <c>api-json</c>, the declarations and annotations written, by qualified name, metaclass or annotation type;
+    /// null, or a projection naming nothing, writes the whole model. The service refuses it for any other target format,
+    /// and a selector naming nothing the model carries, with <see cref="StatusCode.InvalidArgument"/>. A projection naming
+    /// anything needs <see cref="Capabilities.ConvertProjection"/>.
+    /// </summary>
+    public ConvertProjection? Projection { get; init; }
+
     internal bool AsksCompact => Compact || OmitDerived || !keepDerived.IsEmpty;
 }

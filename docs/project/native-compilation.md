@@ -356,9 +356,15 @@ arithmetic rather than the host language's:
   might not be held; and an Integer `/` whose quotient reaches a `Real` declaration is the
   exact quotient rounded once there, as the interpreter's Real declaration rounds it (`7 / 2` is
   `3.5`, `1 / 3` is `0.3333333333333333`; C refines with `__int128`, Go uses `math/big.Rat`).
-  A comparison between a Real and a Rational literal is at Real precision, the literal rounded
-  once to its nearest double as the interpreter rounds it (`x == 0.1` holds for the Real `0.1`);
-  a literal past the binary64 range is refused (`literal 1e400 is outside the Real range`). An
+  A Real parameter retains its decimal argument for comparison with other numbers and
+  Rational literals. For example, `x == 0.1` holds for the argument `0.1` and fails for
+  `0.10000000000000001` even though both round to the same double. A computed binary64
+  compares as its exact binary fraction. A Real bound to an Integer quotient keeps the
+  numerator and denominator for comparison. Negating a bound Real also negates its
+  comparison value. Compiled `RationalFunctions::abs`, `min` and `max` refuse
+  operands whose exact comparison value cannot be held by binary64, rather than silently
+  discarding the source fraction. Integer-only calls remain exact.
+  A literal past the binary64 range is refused (`literal 1e400 is outside the Real range`). An
   Integer quotient against a whole number compares exactly (`a / 3 >= 2`). Anything else is refused, naming the
   construct: `exact Rational arithmetic '*' over a value binary64 does not hold exactly`,
   `'**' of an exact Rational by an Integer exponent`, `'<' of an exact Rational binary64 does
@@ -384,6 +390,7 @@ arithmetic rather than the host language's:
   `X__Y`, the unrestricted name `'X::Y'` and a Unicode name never share a function.
 - **Recursion** is bounded by the same depth as the interpreter's default
   (`runtime.DefaultMaxCalcDepth`), reported as the interpreter reports it.
+- **Decimal bounds.** When `NumericalFunctions::min` or `max` selects an exact decimal over a Real input or a computed Real, an enclosing `RealFunctions::floor` or `round` acts on that decimal. For example, `floor(max(sqrt(0.0), 0.99999999999999999))` returns 0 in both targets. Negating the selected decimal keeps its sign and digits through rounding, and `RealFunctions::ToString` formats the exact decimal. When the other operand is an Integer multiplied by a binary fraction such as `0.75`, the comparison uses the product’s integer numerator and a scaled decimal bound. This also preserves the product through `floor`, `round` and text conversion. When an Integer wins, `floor(n + c)` can use `n + floor(c)` for a constant offset.
 - **Library functions** dispatch as the interpreter does: `NumericalFunctions::max(a, b)` keeps
   Integer operands Integer, `RealFunctions::floor` returns the exact Integer, `IntegerFunctions`/`NaturalFunctions` refuse Real operands at compile time and
   report negative Naturals at run time, `ln`/`log`/`sqrt`/`arcsin` report the interpreter's domain

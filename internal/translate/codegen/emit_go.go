@@ -157,6 +157,65 @@ func sysmlSizeFail(bits int64) {
 	sysmlFailf("integer size limit exceeded: the result needs at least %d bits, beyond the %d-bit Integer size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
 }
 
+func sysmlScaleNumerator(a, b sysmlInt, k uint) sysmlInt {
+	n := new(big.Int).Mul(a.toBig(), b.toBig())
+	cancel := min(k, n.TrailingZeroBits())
+	if n.Sign() == 0 {
+		cancel = k
+	}
+	bits := int64(n.BitLen()) + int64(k) + 1 - 2*int64(cancel)
+	if bits > sysmlMaxIntegerBits {
+		sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
+	}
+	return sysmlWrap(n)
+}
+
+func sysmlScaleInt(a, d sysmlInt, round bool) sysmlInt {
+	n, den := a.toBig(), d.toBig()
+	if !round {
+		return sysmlWrap(new(big.Int).Div(n, den))
+	}
+	r := new(big.Int)
+	v, _ := new(big.Int).QuoRem(n, den, r)
+	if r.Lsh(r.Abs(r), 1).Cmp(den) >= 0 {
+		v.Add(v, big.NewInt(int64(n.Sign())))
+	}
+	return sysmlWrap(v)
+}
+
+func sysmlCheckedLiteral(value sysmlInt, text string, lower, reduced int64) sysmlInt {
+	bits := reduced
+	if lower > sysmlMaxIntegerBits {
+		bits = lower
+	}
+	if bits > sysmlMaxIntegerBits {
+		if text == "" {
+			sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
+		}
+		sysmlFailf("literal %s: rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", text, bits, sysmlMaxIntegerBits)
+	}
+	return value
+}
+
+func sysmlFloorShift(a, b sysmlInt, minus bool, rem, den sysmlInt, minBits int64) sysmlInt {
+	if minBits > sysmlMaxIntegerBits {
+		sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", minBits, sysmlMaxIntegerBits)
+	}
+	q := new(big.Int)
+	if minus {
+		q.Sub(a.toBig(), b.toBig())
+	} else {
+		q.Add(a.toBig(), b.toBig())
+	}
+	d := den.toBig()
+	num := new(big.Int).Mul(q, d)
+	num.Add(num, rem.toBig())
+	if bits := int64(num.BitLen()) + int64(d.BitLen()); bits > sysmlMaxIntegerBits {
+		sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
+	}
+	return sysmlWrap(q)
+}
+
 // sysmlSized is sysmlWrap of a computed result, refused beyond the size budget.
 func sysmlSized(b *big.Int) sysmlInt {
 	if bits := int64(b.BitLen()); bits > sysmlMaxIntegerBits {
@@ -328,6 +387,7 @@ func sysmlToReal(a sysmlInt) float64 {
 
 // sysmlNum is a value of a Real-typed feature: an Integer unless real is set.
 type sysmlNum struct {
+	source *big.Rat
 	i    sysmlInt
 	r    float64
 	real bool
@@ -343,8 +403,51 @@ func (n sysmlNum) toReal() float64 {
 	return sysmlToReal(n.i)
 }
 
+func (n sysmlNum) toRealExact() float64 {
+	if n.real {
+		return n.r
+	}
+	return sysmlToRealExact(n.i)
+}
+
+func sysmlBound(r float64, s string) sysmlNum {
+	n := sysmlNR(r)
+	if r != 0 {
+		n.source, _ = new(big.Rat).SetString(s)
+	}
+	return n
+}
+
+func sysmlNegNum(n sysmlNum) sysmlNum {
+	if !n.real {
+		return sysmlNI(sysmlNeg(n.i))
+	}
+	n.r = -n.r
+	if n.source != nil {
+		n.source = new(big.Rat).Neg(n.source)
+	}
+	return n
+}
+
+func sysmlBoundQuot(a, b sysmlInt) sysmlNum {
+	return sysmlNum{real: true, r: sysmlQuot(a, b), source: sysmlRatQuot(a, b)}
+}
+
+func (n sysmlNum) ratio() *big.Rat {
+	if n.source != nil {
+		return n.source
+	}
+	if n.real {
+		return new(big.Rat).SetFloat64(n.r)
+	}
+	return new(big.Rat).SetInt(n.i.toBig())
+}
+
 // sysmlNCmp orders two numbers exactly, whatever their kinds.
 func sysmlNCmp(a, b sysmlNum) int {
+	if a.source != nil || b.source != nil {
+		return a.ratio().Cmp(b.ratio())
+	}
 	switch {
 	case !a.real && !b.real:
 		return sysmlICmp(a.i, b.i)
@@ -363,11 +466,21 @@ func sysmlNCmp(a, b sysmlNum) int {
 // sysmlNSame is '===' of two numbers: the same kind and value.
 func sysmlNSame(a, b sysmlNum) bool { return a.real == b.real && sysmlNCmp(a, b) == 0 }
 
+// Rational functions can only use the binary64 tier when the argument's exact
+// comparison value survives the projection.
+func sysmlRationalOperand(n sysmlNum) float64 {
+	r := n.toReal()
+	if sysmlNCmp(n, sysmlNR(r)) != 0 {
+		sysmlFail("unsupported: Rational function operand binary64 does not hold exactly")
+	}
+	return r
+}
+
 func sysmlParseNum(s, name string) sysmlNum {
 	if digits := strings.TrimLeft(s, "+-"); len(s)-len(digits) <= 1 && digits != "" && strings.Trim(digits, "0123456789") == "" {
 		return sysmlNI(sysmlParseInt(s, name))
 	}
-	return sysmlNR(sysmlParseReal(s, name))
+	return sysmlBound(sysmlParseReal(s, name), s)
 }
 
 func sysmlAtLeastAt(v sysmlInt, lo int64, typ, where string) sysmlInt {
@@ -450,6 +563,36 @@ func sysmlNaturalArg(v sysmlInt) sysmlInt {
 		sysmlFail("type mismatch: requires Natural arguments")
 	}
 	return v
+}
+
+// Format n/2^k as (n*5^k)/10^k without rounding through float64.
+func sysmlScaleString(a sysmlInt, k int) string {
+	n := a.toBig()
+	if n.Sign() == 0 {
+		return "0.0"
+	}
+	sign := ""
+	if n.Sign() < 0 {
+		sign = "-"
+	}
+	scale := new(big.Int).Exp(big.NewInt(5), big.NewInt(int64(k)), nil)
+	digits := scale.Mul(scale, new(big.Int).Abs(n)).String()
+	point := len(digits) - k
+	digits = strings.TrimRight(digits, "0")
+	if point <= -4 || point > 21 {
+		mantissa := digits[:1]
+		if len(digits) > 1 {
+			mantissa += "." + digits[1:]
+		}
+		return sign + mantissa + fmt.Sprintf("e%+03d", point-1)
+	}
+	if point <= 0 {
+		return sign + "0." + strings.Repeat("0", -point) + digits
+	}
+	if point >= len(digits) {
+		return sign + digits + strings.Repeat("0", point-len(digits)) + ".0"
+	}
+	return sign + digits[:point] + "." + digits[point:]
 }
 
 func sysmlNaturalString(v sysmlInt) string {
@@ -1047,6 +1190,10 @@ func (e *goEmitter) stmt(s Stmt) {
 func (e *goEmitter) expr(x Expr) string {
 	switch x := x.(type) {
 	case IntLit:
+		if c := x.check; c != nil {
+			x.check = c.previous
+			return fmt.Sprintf("sysmlCheckedLiteral(%s, %q, %d, %d)", e.expr(x), c.Text, c.Lower, c.Reduced)
+		}
 		if x.Big != nil {
 			e.bigLits = append(e.bigLits, x.Big.String())
 			return fmt.Sprintf("sysmlLit%d", len(e.bigLits)-1)
@@ -1077,6 +1224,9 @@ func (e *goEmitter) expr(x Expr) string {
 			return "sysmlWiden(" + e.expr(x.X) + ")"
 		}
 		if x.X.Type() == TypeNum {
+			if x.Exact {
+				return e.expr(x.X) + ".toRealExact()"
+			}
 			return e.expr(x.X) + ".toReal()"
 		}
 		if x.Exact {
@@ -1088,6 +1238,9 @@ func (e *goEmitter) expr(x Expr) string {
 		case TypeInt:
 			return "sysmlNI(" + e.expr(x.X) + ")"
 		case TypeReal:
+			if q, ok := constRat(x.X); ok {
+				return fmt.Sprintf("sysmlBound(%s, %q)", e.expr(x.X), q.RatString())
+			}
 			return "sysmlNR(" + e.expr(x.X) + ")"
 		}
 		return "sysmlNums(" + e.expr(x.X) + ")"
@@ -1107,6 +1260,9 @@ func (e *goEmitter) expr(x Expr) string {
 		case ast.OpPos:
 			return operand
 		case ast.OpNeg:
+			if x.T == TypeNum {
+				return "sysmlNegNum(" + operand + ")"
+			}
 			if x.T == TypeInt {
 				return "sysmlNeg(" + operand + ")"
 			}
@@ -1161,6 +1317,22 @@ func (e *goEmitter) call(args []Arg, nParams int, result string, apply func(oper
 }
 
 func (e *goEmitter) binary(x Binary) string {
+	if x.Dyadic != nil {
+		k := x.Dyadic.BitLen() - 1
+		if x.Op == ast.OpMul {
+			return fmt.Sprintf("sysmlScaleNumerator(%s, %s, %d)", e.expr(x.L), e.expr(x.R), k)
+		}
+		switch x.Projection {
+		case LibRealToString:
+			return fmt.Sprintf("sysmlScaleString(%s, %d)", e.expr(x.L), k)
+		case LibFloor, LibRound:
+			return fmt.Sprintf("sysmlScaleInt(%s, %s, %t)", e.expr(x.L), e.expr(x.R), x.Projection == LibRound)
+		}
+	}
+	if x.Fraction != nil {
+		n, d := x.fractionTerms()
+		return fmt.Sprintf("sysmlFloorShift(%s, %s, %t, %s, %s, %d)", e.expr(x.L), e.expr(x.R), x.Op == ast.OpSub, e.expr(n), e.expr(d), x.MinBits)
+	}
 	if c, ok := e.mixedComparison(x); ok {
 		return c
 	}
@@ -1196,6 +1368,9 @@ func (e *goEmitter) binary(x Binary) string {
 		}
 		return goUnsignedZero(x, fmt.Sprintf("sysmlFinite(%s * %s)", l, r))
 	case ast.OpDiv:
+		if x.T == TypeNum {
+			return fmt.Sprintf("sysmlBoundQuot(%s, %s)", l, r)
+		}
 		if ints {
 			return fmt.Sprintf("sysmlQuot(%s, %s)", l, r)
 		}

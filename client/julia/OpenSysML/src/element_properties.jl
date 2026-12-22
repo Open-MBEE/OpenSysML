@@ -55,6 +55,9 @@ struct ExcludedDocument
     document::String
     error::String
 end
+_excluded_documents(answer) =
+    ExcludedDocument[ExcludedDocument(get(d, "document", ""), get(d, "error", ""))
+                     for d in get(answer, "excludedDocuments", ())]
 
 """
     ElementProperties
@@ -132,6 +135,5 @@ function element_properties(model::Model, element::AbstractString, properties::A
     _check_error(answer, "GetElementProperties")
     return ElementProperties(ElementIdentity(get(answer, "element", Dict{String,Any}())),
                              ElementProperty[_element_property(p) for p in get(answer, "properties", Any[])],
-                             ExcludedDocument[ExcludedDocument(String(get(d, "document", "")), String(get(d, "error", "")))
-                                              for d in get(answer, "excludedDocuments", Any[])])
+                             _excluded_documents(answer))
 end

@@ -195,8 +195,8 @@ func TestSweepPartsPartitionTheExamples(t *testing.T) {
 	swept := map[string]int{}
 	directories := map[string]string{}
 	for _, part := range sweepParts {
-		files, _, _ := corpusRoundTripFiles(t, part)
-		if len(files) == 0 {
+		files, _, complete := corpusRoundTripFiles(t, part)
+		if complete && len(files) == 0 {
 			t.Errorf("part %s sweeps no model", part.name)
 		}
 		for _, rel := range files {
@@ -384,8 +384,8 @@ func examplesSweep(t *testing.T, part sweepPart) {
 	if part.committed && total.settled < 50 {
 		t.Errorf("only %d models converted; the fixtures moved", total.settled)
 	}
-	if total.converted == 0 || total.elements == 0 {
-		t.Errorf("no example converts to api-json (%d models, %d elements)", total.converted, total.elements)
+	if err := total.checkAgreementCoverage(); err != nil {
+		t.Error(err)
 	}
 	t.Logf("%d of %d examples convert; %d elements, %d (element, property) pairs agree",
 		total.converted, total.agreementExamples, total.elements, total.pairs)
@@ -401,6 +401,32 @@ func examplesSweep(t *testing.T, part sweepPart) {
 	corpusRoundTripGate.check(t, subset, part, corpus, files, totals, gotTurtle)
 	apiJSONRoundTripGate.check(t, subset, part, corpus, files, totals, gotAPIJSON)
 	apiJSONReadBackGate.check(t, subset, part, corpus, files, totals, gotReadBack)
+}
+
+func (c sweepTally) checkAgreementCoverage() error {
+	if c.agreementExamples > 0 && (c.converted == 0 || c.elements == 0) {
+		return fmt.Errorf("no example converts to api-json (%d models, %d elements)", c.converted, c.elements)
+	}
+	return nil
+}
+
+func TestSweepAgreementCoverage(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		tally sweepTally
+		fail  bool
+	}{
+		{name: "no eligible examples", tally: sweepTally{settled: 1}},
+		{name: "all conversions refused", tally: sweepTally{agreementExamples: 2}, fail: true},
+		{name: "conversion yields no elements", tally: sweepTally{agreementExamples: 2, converted: 1}, fail: true},
+		{name: "examples checked", tally: sweepTally{agreementExamples: 2, converted: 1, elements: 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.tally.checkAgreementCoverage(); (err != nil) != tc.fail {
+				t.Errorf("coverage error = %v, want failure: %v", err, tc.fail)
+			}
+		})
+	}
 }
 
 // sweepSubsetModels keeps the models the subset iterates and, as tests/export's sweep did, every

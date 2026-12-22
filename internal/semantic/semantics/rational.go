@@ -1,7 +1,6 @@
 package semantics
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -181,6 +180,15 @@ func ratToFloat(v Value) float64 {
 	return f
 }
 
+// ComparisonValue recovers the source of a Real bound to an exact number.
+// A computed Real has only its binary64 value.
+func (v Value) ComparisonValue() Value {
+	if v.Kind == ValReal && v.ext != nil {
+		return RatValue(v.ext)
+	}
+	return v
+}
+
 // RationalOfReal is the Rational a finite Real exactly is.
 func RationalOfReal(r float64) (Value, bool) {
 	if math.IsNaN(r) || math.IsInf(r, 0) {
@@ -316,13 +324,20 @@ func smallRatArith(op ast.OperatorKind, an, ad, bn, bd int64) (Value, bool) {
 	return Value{}, false
 }
 
-// CompareReal orders the exact number v against the non-NaN Real r at Real
-// precision: an Integer exactly, a Rational as its nearest binary64 (±Inf past the range).
+// CompareReal orders an exact number against a non-NaN binary64 without
+// rounding either operand. Every exact number is finite.
 func CompareReal(v Value, r float64) int {
 	if v.Kind == ValInt {
 		return CompareIntReal(v, r)
 	}
-	return cmp.Compare(ratToFloat(v), r)
+	if math.IsInf(r, 1) {
+		return -1
+	}
+	if math.IsInf(r, -1) {
+		return 1
+	}
+	q, _ := RationalOfReal(r)
+	return CompareRat(v, q)
 }
 
 // RatNeg is the negation of the exact number v, of v's kind.
@@ -463,6 +478,18 @@ func RatPow(base, n Value, maxBits int64) (Value, error) {
 // it denotes: `0.1` is 1/10, `1.5e3` is 1500. Other notation is
 // ErrRealNotation; a value whose terms exceed maxBits is ErrRationalSizeLimit.
 func ParseRational(text string, maxBits int64) (Value, error) {
+	return parseRational(text, maxBits, nil)
+}
+
+// ParseRationalLiteral also reports the parser's preliminary size bound,
+// which can exceed the size of the reduced fraction.
+func ParseRationalLiteral(text string, maxBits int64) (Value, int64, error) {
+	var lower int64
+	v, err := parseRational(text, maxBits, &lower)
+	return v, lower, err
+}
+
+func parseRational(text string, maxBits int64, bound *int64) (Value, error) {
 	if !isRealNotation(text) {
 		return Value{}, ErrRealNotation
 	}
@@ -507,7 +534,11 @@ func ParseRational(text string, maxBits int64) (Value, error) {
 	scale += int64(len(digits) - len(trimmed))
 	digits = trimmed
 	// 10^k needs more than 3.32*k bits; the significand needs 3.32 per digit, less one.
-	if lower := int64(float64(len(digits)-1)*math.Log2(10)) + int64(float64(abs64(scale))*math.Log2(10)); lower > maxBits {
+	lower := int64(float64(len(digits)-1)*math.Log2(10)) + int64(float64(abs64(scale))*math.Log2(10))
+	if bound != nil {
+		*bound = lower
+	}
+	if lower > maxBits {
 		return Value{}, RationalSizeExceeded(lower, maxBits)
 	}
 	if scale >= -18 && scale <= 0 && len(digits) <= 18 {

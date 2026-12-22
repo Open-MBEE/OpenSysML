@@ -10,10 +10,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// TestRuntimeRobustnessRationalRealComparison covers the edges of a Rational
-// compared at Real precision with a binary64 Real: NaN, the infinities, a
-// magnitude past the binary64 range, set membership, and a Real-typed
-// accumulation that stays a double rather than growing an exact denominator.
+// TestRuntimeRobustnessRationalRealComparison checks nonfinite operands,
+// set membership and binary64 accumulation under a limited budget.
 func TestRuntimeRobustnessRationalRealComparison(t *testing.T) {
 	t.Run("against_nan", testRationalAgainstNaN)
 	t.Run("against_the_infinities", testRationalAgainstTheInfinities)
@@ -79,8 +77,7 @@ func testRationalAgainstTheInfinities(t *testing.T) {
 	}
 }
 
-// A Rational no binary64 holds compares as the infinity of its sign: above the
-// largest double, and equal to the infinity itself.
+// Even a Rational beyond the binary64 range remains finite.
 func testRationalBeyondTheBinary64Range(t *testing.T) {
 	cases := []struct {
 		calc string
@@ -88,10 +85,10 @@ func testRationalBeyondTheBinary64Range(t *testing.T) {
 		want [6]bool
 	}{
 		{"huge", math.MaxFloat64, [6]bool{false, true, false, false, true, true}},
-		{"huge", math.Inf(1), [6]bool{true, false, false, true, false, true}},
+		{"huge", math.Inf(1), [6]bool{false, true, true, true, false, false}},
 		{"huge", math.Inf(-1), [6]bool{false, true, false, false, true, true}},
 		{"tiny", -math.MaxFloat64, [6]bool{false, true, true, true, false, false}},
-		{"tiny", math.Inf(-1), [6]bool{true, false, false, true, false, true}},
+		{"tiny", math.Inf(-1), [6]bool{false, true, false, false, true, true}},
 	}
 	for _, c := range cases {
 		if got := compareRationalWithReal(t, c.calc, c.r); got != c.want {
@@ -100,17 +97,25 @@ func testRationalBeyondTheBinary64Range(t *testing.T) {
 	}
 }
 
-// A Rational and the Real it rounds to are one member of a set, and two
-// Rationals stay distinct however close.
+// A bound Real denotes its source fraction. A computed Real denotes the
+// exact binary fraction it holds, even when both have the same bits.
 func testRationalRealSetMembership(t *testing.T) {
 	third := rationalConst(t, 1, 3)
 	nearest := rationalConst(t, 6004799503160661, 18014398509481984)
 	tenth := rationalConst(t, 1, 10)
 	s := NewSet()
 	s.Add(tenth)
+	bound, err := semantics.RealOf(tenth.Const)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Add(ConstValue(bound.Pack().Unpack()))
+	if s.Size() != 1 || !s.Contains(ConstValue(bound)) || !s.Contains(tenth) {
+		t.Error("a Real bound to 1/10 must share its member")
+	}
 	s.Add(realConst(0.1))
-	if s.Size() != 1 || !s.Contains(realConst(0.1)) || !s.Contains(tenth) {
-		t.Errorf("{1/10, 0.1} has %d members; want one", s.Size())
+	if s.Size() != 2 || !s.Contains(realConst(0.1)) || !s.Contains(tenth) {
+		t.Error("the binary64 approximation and exact 1/10 must remain distinct")
 	}
 	s = NewSet()
 	s.Add(third)
@@ -119,7 +124,7 @@ func testRationalRealSetMembership(t *testing.T) {
 		t.Errorf("{1/3, %s} has %d members; want two", FormatValue(nearest), s.Size())
 	}
 	if !s.Contains(realConst(1.0 / 3.0)) {
-		t.Error("a Real 1/3 is not a member of a set holding the Rational 1/3")
+		t.Error("a computed Real 1/3 must match its exact binary fraction")
 	}
 }
 
@@ -178,4 +183,50 @@ func rationalConst(t *testing.T, num, den int64) Value {
 		t.Fatalf("%d/%d is not a Rational", num, den)
 	}
 	return Value{Kind: ValConst, Const: r}
+}
+
+func TestSetMixedNumericIdentity(t *testing.T) {
+	ctx, idx := libraryModelContext(t, `package test {
+		private import ScalarValues::*;
+		private import Collections::*;
+		private import SequenceFunctions::*;
+		attribute a = 1 / 3;
+		attribute b = (1.0 ** 0.5) / 3.0;
+		attribute c = 0.3333333333333333;
+		attribute r : Real = a;
+		attribute t : Real = c;
+		calc id { in n : Real; return : Real = n; }
+		attribute copy : Set { :>> elements = (id(r)); }
+		attribute x : Set { :>> elements = (a); }
+		attribute y : Set { :>> elements = (b); }
+		attribute bound : Set { :>> elements = (r); }
+		attribute both : Set { :>> elements = (r,t); }
+		attribute left : Set { :>> elements = (a,b,c); }
+		attribute right : Set { :>> elements = (b,a,c); }
+	}`)
+	pkg, ok := idx.DocumentRoot("<test>").LookupLocal("test")
+	if !ok {
+		t.Fatal("package test not found")
+	}
+	for _, expr := range []string{
+		"r == a and t == c and r != t",
+		"c < b and b < a and a != c",
+		"RealFunctions::re(r) == a and -(-r) == a",
+		"RealFunctions::ToRational(r) == a",
+		"RationalFunctions::rat(RationalFunctions::numer(r), RationalFunctions::denom(r)) == a",
+		"RationalFunctions::'=='(a,r) and not RealFunctions::'=='(a,c)",
+		"RealFunctions::'>'(r,t) and RealFunctions::'>'(9007199254740993,9007199254740992)",
+		"bound.elements == x.elements",
+		"copy.elements == x.elements",
+		"bound.elements->includes(a) and not bound.elements->includes(c)",
+		"both.elements->size() == 2",
+		"x.elements != y.elements",
+		"not y.elements->includes(c)",
+		"left.elements == right.elements",
+		"left.elements->size() == 3",
+	} {
+		if got := mustEvalIn(t, ctx, pkg.Scope, expr); got.Kind != ValConst || got.Const.Kind != semantics.ValBool || !got.Const.Bool {
+			t.Errorf("%s = %s, want true", expr, FormatValue(got))
+		}
+	}
 }

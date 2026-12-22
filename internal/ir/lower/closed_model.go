@@ -47,10 +47,11 @@ type Shapes interface {
 type ElementRelations struct {
 	// Owner is the element declaring it; Specializes its direct generals; Redefines the
 	// features it redefines itself.
-	Owner       *symbols.Symbol
-	Specializes []*symbols.Symbol
-	References  *symbols.Symbol
-	Redefines   []*symbols.Symbol
+	Owner           *symbols.Symbol
+	Specializes     []*symbols.Symbol
+	References      *symbols.Symbol
+	Redefines       []*symbols.Symbol
+	CompleteMembers bool
 	// Members is the names whose member is not the first one its generals in order and
 	// then the feature it references have under the name.
 	Members []NamedMember
@@ -107,7 +108,59 @@ type Content interface {
 // element each record of the model's element table was written for, in the table's order.
 func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Shapes) (model *bir.Model, elements []*symbols.Symbol, err error) {
 	c := newCloser("", resolver)
-	model = &bir.Model{Version: bir.Version}
+	return c.model(behaviors, shapes)
+}
+
+// CloseModelWithLibrary closes only the elements that external does not identify in snapshot.
+func CloseModelWithLibrary(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Shapes, snapshot *bir.LibrarySnapshot, external func(*symbols.Symbol) string) (*bir.Model, []*symbols.Symbol, error) {
+	c := newCloser("", resolver)
+	local := make(map[*symbols.Symbol]bool, len(behaviors))
+	for _, b := range behaviors {
+		local[b.Element] = true
+	}
+	library := &bir.LibraryRefs{Snapshot: snapshot.Digest()}
+	refs := map[string]bir.ElementRef{}
+	c.library = func(sym *symbols.Symbol) bir.ElementRef {
+		if local[sym] {
+			return 0
+		}
+		id := external(sym)
+		if id == "" {
+			return 0
+		}
+		if ref := refs[id]; ref != 0 {
+			return ref
+		}
+		library.Elements = append(library.Elements, id)
+		ref := bir.LibraryElementRef(tableIndex(len(library.Elements)))
+		refs[id] = ref
+		return ref
+	}
+	model, elements, err := c.model(behaviors, shapes)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(library.Elements) != 0 {
+		model.Library = library
+		if err := model.BindLibrary(snapshot); err != nil {
+			return nil, nil, err
+		}
+	}
+	return model, elements, nil
+}
+
+// CloseElements closes the given declarations and all the records they name.
+func CloseElements(resolver *resolve.Resolver, elements []*symbols.Symbol, content Content, owner func(*symbols.Symbol), depend func(*symbols.Symbol)) (*bir.Model, []*symbols.Symbol, error) {
+	c := newCloser("", resolver)
+	c.depend, c.recordOwner = depend, owner
+	for _, sym := range elements {
+		c.element(sym)
+	}
+	return c.model(nil, content)
+}
+
+func (c *closer) model(behaviors []ModelBehavior, shapes Shapes) (model *bir.Model, elements []*symbols.Symbol, err error) {
+	model = &bir.Model{Version: bir.ModelVersion}
 	for _, b := range behaviors {
 		unit := bir.Unit{Element: c.element(b.Element), Kind: bir.KindAction}
 		switch {
@@ -157,6 +210,9 @@ func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Rel
 			continue
 		}
 		for ; done < len(c.symbols); done++ {
+			if c.recordOwner != nil {
+				c.recordOwner(c.symbols[done])
+			}
 			ref := bir.ElementRef(tableIndex(done + 1))
 			if features := source.ShapeOf(c.symbols[done]); len(features) > 0 {
 				shape := bir.Shape{Element: ref, Features: make([]bir.ShapeFeature, 0, len(features))}
@@ -182,11 +238,14 @@ func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Rel
 				}
 			}
 		}
+		if c.recordOwner != nil {
+			c.recordOwner(nil)
+		}
 	}
 }
 
 func (c *closer) relations(ref bir.ElementRef, r ElementRelations) bir.Relations {
-	rec := bir.Relations{Element: ref, Owner: c.element(r.Owner), References: c.element(r.References)}
+	rec := bir.Relations{Element: ref, Owner: c.element(r.Owner), References: c.element(r.References), CompleteMembers: r.CompleteMembers}
 	for _, general := range r.Specializes {
 		rec.Specializes = append(rec.Specializes, c.element(general))
 	}

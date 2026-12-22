@@ -183,7 +183,7 @@ static inline int sysml_isign(sysml_integer a) {
 }
 
 /* a + b, or a - b when minus is set, where an int64 does not hold it. */
-static sysml_integer sysml_big_sum(sysml_integer a, sysml_integer b, bool minus) {
+static sysml_integer sysml_big_sum(sysml_integer a, sysml_integer b, bool minus, bool sized) {
 	sysml_mag x, y;
 	sysml_view(a, &x);
 	sysml_view(b, &y);
@@ -191,25 +191,25 @@ static sysml_integer sysml_big_sum(sysml_integer a, sysml_integer b, bool minus)
 	if (x.neg == yneg) {
 		const sysml_mag *hi = x.n >= y.n ? &x : &y, *lo = x.n >= y.n ? &y : &x;
 		uint32_t *r = sysml_limbs((int64_t)hi->n + 1);
-		return sysml_wrap(x.neg, r, sysml_mag_add(r, hi->d, hi->n, lo->d, lo->n), true);
+		return sysml_wrap(x.neg, r, sysml_mag_add(r, hi->d, hi->n, lo->d, lo->n), sized);
 	}
 	int c = sysml_mag_cmp(x.d, x.n, y.d, y.n);
 	if (c == 0) return (sysml_integer){0, NULL};
 	const sysml_mag *hi = c > 0 ? &x : &y, *lo = c > 0 ? &y : &x;
 	uint32_t *r = sysml_limbs(hi->n);
-	return sysml_wrap(c > 0 ? x.neg : yneg, r, sysml_mag_sub(r, hi->d, hi->n, lo->d, lo->n), true);
+	return sysml_wrap(c > 0 ? x.neg : yneg, r, sysml_mag_sub(r, hi->d, hi->n, lo->d, lo->n), sized);
 }
 
 static inline sysml_integer sysml_add(sysml_integer a, sysml_integer b) {
 	int64_t r;
 	if (__builtin_expect(!a.big && !b.big && !__builtin_add_overflow(a.small, b.small, &r), 1)) return (sysml_integer){r, NULL};
-	return sysml_big_sum(a, b, false);
+	return sysml_big_sum(a, b, false, true);
 }
 
 static inline sysml_integer sysml_sub(sysml_integer a, sysml_integer b) {
 	int64_t r;
 	if (__builtin_expect(!a.big && !b.big && !__builtin_sub_overflow(a.small, b.small, &r), 1)) return (sysml_integer){r, NULL};
-	return sysml_big_sum(a, b, true);
+	return sysml_big_sum(a, b, true, true);
 }
 
 static sysml_integer sysml_big_mul(sysml_integer a, sysml_integer b, bool sized) {
@@ -229,6 +229,42 @@ static inline sysml_integer sysml_mul_exact(sysml_integer a, sysml_integer b) {
 	int64_t r;
 	if (!a.big && !b.big && !__builtin_mul_overflow(a.small, b.small, &r)) return (sysml_integer){r, NULL};
 	return sysml_big_mul(a, b, false);
+}
+
+/* n / 2^k loses one bit from both terms per common factor of two. */
+static inline sysml_integer sysml_scale_numerator(sysml_integer a, sysml_integer b, int64_t k) {
+ sysml_integer n = sysml_mul_exact(a,b);
+ sysml_mag m;
+ sysml_view(n,&m);
+ if (!m.n) return n;
+ int64_t zeros = 0;
+ for (int32_t i=0; i<m.n && zeros<k; ++i) {
+  if (m.d[i]) { zeros += __builtin_ctz(m.d[i]); break; }
+  zeros += 32;
+ }
+ int64_t bits = sysml_mag_bits(m.d,m.n) + k + 1 - 2*(zeros < k ? zeros : k);
+ if (bits > sysml_max_integer_bits) sysml_failf("rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysml_max_integer_bits);
+ return n;
+}
+
+static inline sysml_integer sysml_checked_literal(sysml_integer value, const char *text, int64_t lower, int64_t reduced) {
+ int64_t bits = lower > sysml_max_integer_bits ? lower : reduced;
+ if (bits > sysml_max_integer_bits && !*text) sysml_failf("rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysml_max_integer_bits);
+ if (bits > sysml_max_integer_bits) sysml_failf("literal %s: rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", text, bits, sysml_max_integer_bits);
+ return value;
+}
+
+/* Shifting a reduced fraction by an integer leaves its denominator unchanged. */
+static inline sysml_integer sysml_floor_shift(sysml_integer a, sysml_integer b, bool minus, sysml_integer rem, sysml_integer den, int64_t min_bits) {
+	if (min_bits > sysml_max_integer_bits) sysml_failf("rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", min_bits, sysml_max_integer_bits);
+	sysml_integer q = sysml_big_sum(a, b, minus, false);
+	sysml_integer num = sysml_big_sum(sysml_mul_exact(q, den), rem, false, false);
+	sysml_mag n, d;
+	sysml_view(num, &n);
+	sysml_view(den, &d);
+	int64_t bits = sysml_mag_bits(n.d, n.n) + sysml_mag_bits(d.d, d.n);
+	if (bits > sysml_max_integer_bits) sysml_failf("rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysml_max_integer_bits);
+	return q;
 }
 
 /* a, failing when it is beyond the size budget. */
@@ -272,6 +308,31 @@ static sysml_integer sysml_mod(sysml_integer a, sysml_integer b) {
 	int32_t qn, rn;
 	sysml_mag_divmod(q, &qn, r, &rn, x.d, x.n, y.d, y.n);
 	return sysml_wrap(x.neg, r, rn, false);
+}
+
+/* Sets *out to a / b and returns true when b divides a evenly. */
+static sysml_bool sysml_exact_quot(sysml_integer a, sysml_integer b, sysml_integer *out) {
+	if (!a.big && !b.big) {
+		if (b.small == -1) {
+			if (a.small == INT64_MIN) { *out = sysml_neg(a); return true; }
+			*out = (sysml_integer){-a.small, NULL};
+			return true;
+		}
+		if (a.small % b.small != 0) return false;
+		*out = (sysml_integer){a.small / b.small, NULL};
+		return true;
+	}
+	sysml_mag x, y;
+	sysml_view(a, &x);
+	sysml_view(b, &y);
+	if (x.n == 0) { *out = SYSML_I(0); return true; }
+	if (sysml_mag_cmp(x.d, x.n, y.d, y.n) < 0) return false;
+	uint32_t *q = sysml_limbs((int64_t)x.n - y.n + 1), *r = sysml_limbs(y.n);
+	int32_t qn, rn;
+	sysml_mag_divmod(q, &qn, r, &rn, x.d, x.n, y.d, y.n);
+	if (rn != 0) return false;
+	*out = sysml_wrap(x.neg != y.neg, q, qn, false);
+	return true;
 }
 
 static inline int sysml_icmp(sysml_integer a, sysml_integer b) {
@@ -392,6 +453,15 @@ static const char *sysml_show_int(sysml_integer a) {
 }
 
 /* The exact ratio a / b rounded once to binary64 (round to nearest, ties to even). */
+static inline sysml_integer sysml_scale_int(sysml_integer n, sysml_integer d, bool nearest) {
+ sysml_integer rem = sysml_mod(n,d), q;
+ if (!sysml_exact_quot(sysml_big_sum(n,rem,true,false),d,&q)) sysml_fail("inexact quotient");
+ bool neg = sysml_isign(rem)<0;
+ sysml_integer twice = sysml_mul_exact(rem,SYSML_I(neg ? -2 : 2));
+ if (nearest ? sysml_icmp(twice,d)>=0 : neg) return sysml_big_sum(q,SYSML_I(1),neg,false);
+ return q;
+}
+
 static sysml_real sysml_quot(sysml_integer a, sysml_integer b) {
 	if (__builtin_expect(sysml_isign(b) == 0, 0)) sysml_fail("division by zero");
 	/* The Rational zero has no sign, whatever the divisor's. */

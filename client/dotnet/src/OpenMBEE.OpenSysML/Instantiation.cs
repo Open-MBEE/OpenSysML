@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OpenMBEE.OpenSysML;
 
@@ -31,6 +33,29 @@ public sealed record Instantiation
 
     /// <summary>What the service reported while building it.</summary>
     public ValueList<Diagnostic> Diagnostics { get; }
+
+    /// <summary>
+    /// Whether the service reports a graph it cut short, which it does with
+    /// <see cref="Capabilities.GraphCutoffWarnings"/>; <see cref="Model.InstantiateAsync"/> and
+    /// <see cref="Model.GetInstanceAsync"/> set it from the service's capabilities.
+    /// </summary>
+    public bool CutoffsReported { get; init; }
+
+    /// <summary>
+    /// The warnings among <see cref="Diagnostics"/> saying where the graph was cut short: an object bound
+    /// (<c>graph-object-bound</c>), a depth bound (<c>graph-depth-bound</c>), or a type that contains itself
+    /// (<c>graph-recursive-type</c>).
+    /// </summary>
+    public IEnumerable<Diagnostic> Cutoffs => Diagnostics.Where(diagnostic => CutoffCodes.Contains(diagnostic.Code));
+
+    /// <summary>
+    /// Whether the graph holds every object reachable from the root: false when the service reported a cutoff, true
+    /// when it reports cutoffs (<see cref="CutoffsReported"/>) and reported none, null when it does not say.
+    /// </summary>
+    public bool? Complete => Cutoffs.Any() ? false : CutoffsReported ? true : null;
+
+    private static readonly FrozenSet<string> CutoffCodes =
+        FrozenSet.Create(StringComparer.Ordinal, "graph-object-bound", "graph-depth-bound", "graph-recursive-type");
 
     /// <summary>The object of an id.</summary>
     /// <param name="instanceId">The id the service gave the object.</param>

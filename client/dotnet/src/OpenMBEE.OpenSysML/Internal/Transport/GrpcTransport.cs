@@ -144,7 +144,8 @@ internal sealed class GrpcTransport : ITransport
         var fromService = cause is null && raw != 0 && serverStatus == raw;
         if (fromService && status != StatusCode.DeadlineExceeded)
         {
-            return ServiceErrors.FromService(status, error.Status.Detail, method, credentials, error);
+            return ServiceErrors.FromService(
+                status, error.Status.Detail, method, credentials, error, ErrorDetails.ResultView(error.Trailers.GetValueBytes(ErrorDetails.GrpcTrailer)));
         }
 
         var requestFailure = Causes.Find<HttpRequestException>(cause);

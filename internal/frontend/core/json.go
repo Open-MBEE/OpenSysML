@@ -126,7 +126,9 @@ type JSymbolResponse struct {
 
 // JDiagnosticsRequest is the protojson-shaped GetDiagnostics request.
 type JDiagnosticsRequest struct {
-	ModelHash string `json:"modelHash,omitempty"`
+	ModelHash   string   `json:"modelHash,omitempty"`
+	DisableLint []string `json:"disableLint,omitempty"`
+	EnableLint  []string `json:"enableLint,omitempty"`
 }
 
 // JDiagnosticsResponse is the protojson-shaped GetDiagnostics response.

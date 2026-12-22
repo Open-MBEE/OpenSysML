@@ -10,11 +10,13 @@
     <projectUrl>https://runtime.opensysml.org/clients/dotnet/</projectUrl>
     <repository type="git" url="https://github.com/Open-MBEE/OpenSysML" />
     <readme>README.md</readme>
+    <icon>icon.png</icon>
     <tags>sysml sysml-v2 kerml mbse opensysml native</tags>
   </metadata>
   <files>
     <file src="$binary$" target="runtimes/$rid$/native/$name$" />
     <file src="$license$" target="LICENSE" />
     <file src="$readme$" target="README.md" />
+    <file src="../icon.png" target="icon.png" />
   </files>
 </package>

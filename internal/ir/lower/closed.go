@@ -70,9 +70,12 @@ func (g *StateGraph) GraphID() (program.GraphID, error) {
 // closer builds one artifact, numbering each element, scope, expression table and flow
 // in the order the walk first meets it.
 type closer struct {
-	art      *bir.Artifact
-	resolver *resolve.Resolver
-	elements map[*symbols.Symbol]bir.ElementRef
+	art         *bir.Artifact
+	resolver    *resolve.Resolver
+	elements    map[*symbols.Symbol]bir.ElementRef
+	library     func(*symbols.Symbol) bir.ElementRef
+	depend      func(*symbols.Symbol)
+	recordOwner func(*symbols.Symbol)
 	// symbols are the elements by position.
 	symbols []*symbols.Symbol
 	scopes  map[*symbols.Scope]bir.ScopeRef
@@ -133,8 +136,17 @@ func (c *closer) element(sym *symbols.Symbol) bir.ElementRef {
 	if sym == nil {
 		return 0
 	}
+	if c.depend != nil {
+		c.depend(sym)
+	}
 	if ref, ok := c.elements[sym]; ok {
 		return ref
+	}
+	if c.library != nil {
+		if ref := c.library(sym); ref != 0 {
+			c.elements[sym] = ref
+			return ref
+		}
 	}
 	c.art.Elements = append(c.art.Elements, bir.Element{
 		Name:          sym.Name,
@@ -151,6 +163,11 @@ func (c *closer) element(sym *symbols.Symbol) bir.ElementRef {
 func (c *closer) scope(scope *symbols.Scope) bir.ScopeRef {
 	if scope == nil {
 		return 0
+	}
+	if c.depend != nil {
+		for at := scope; at != nil; at = at.Parent() {
+			c.depend(at.Owner())
+		}
 	}
 	if ref, ok := c.scopes[scope]; ok {
 		return ref
@@ -213,11 +230,35 @@ func (c *closer) tree(tree ast.Node, scope *symbols.Scope) *bir.ExprRef {
 		c.extra = NewExprTable(c.resolver)
 	}
 	id := c.extra.Intern(tree, scope)
-	if entry := c.extra.Entry(id); entry == nil || entry.Kind == program.ExprNone {
+	entry := c.extra.Entry(id)
+	if entry == nil || entry.Kind == program.ExprNone {
 		c.fail(fmt.Sprintf("a %T read as an expression", tree))
 		return nil
 	}
+	if c.depend != nil {
+		c.expressionDependencies(entry)
+	}
 	return &bir.ExprRef{Table: c.table(c.extra), ID: uint32(id)}
+}
+
+func (c *closer) expressionDependencies(entry *ExprEntry) {
+	for at := entry.Scope; at != nil; at = at.Parent() {
+		c.depend(at.Owner())
+	}
+	c.depend(entry.Ref.Sym)
+	for _, refs := range [][]program.SymbolRef{entry.Named, entry.Path, entry.Chain, entry.Params} {
+		for _, ref := range refs {
+			c.depend(ref.Sym)
+		}
+	}
+	for _, operand := range entry.Operands {
+		if operand != nil {
+			c.expressionDependencies(operand)
+		}
+	}
+	if entry.Answer != nil {
+		c.expressionDependencies(entry.Answer)
+	}
 }
 
 func (c *closer) name(ref program.SymbolRef) bir.Name {
@@ -351,6 +392,7 @@ func (c *closer) features(in closedBody, features []Feature) []bir.Feature {
 			IsResult:  f.IsResult,
 			Value:     c.expr(in, f.ValueID, f.value, f.Scope),
 			Binding:   f.Binding,
+			Element:   c.element(f.Symbol),
 			Scope:     c.scope(f.Scope),
 			Shadowed:  f.Shadowed,
 		})
@@ -697,6 +739,9 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 		}
 		if b.Decl != nil {
 			rec.Name, _ = ast.EffectiveName(b.Decl)
+		}
+		for _, owner := range b.OtherOwnerConstraints {
+			rec.OtherOwnerConstraints = append(rec.OtherOwnerConstraints, c.element(owner))
 		}
 		out = append(out, rec)
 	}

@@ -2,8 +2,11 @@
 // tables whose every reference is an index into a table of the same artifact.
 package bir
 
-// Version is the version of the canonical form this package writes and reads.
+// Version is the version of the canonical per-behavior form.
 const Version = 1
+
+// ModelVersion is the version of the canonical whole-model form.
+const ModelVersion = 2
 
 // The kinds of artifact.
 const (
@@ -11,7 +14,7 @@ const (
 	KindStateMachine = "stateMachine"
 )
 
-// ElementRef is the 1-based position of a record of Artifact.Elements; 0 names none.
+// ElementRef is a 1-based element index; in a model the high bit selects the library table.
 type ElementRef uint32
 
 // ScopeRef is the 1-based position of a record of Artifact.Scopes; 0 names none.
@@ -429,6 +432,8 @@ type PinBinding struct {
 	Scope           ScopeRef      `json:"scope,omitempty"`
 	Name            string        `json:"name,omitempty"`
 	FromValue       bool          `json:"fromValue,omitempty"`
+
+	OtherOwnerConstraints []ElementRef `json:"otherOwnerConstraints,omitempty"`
 }
 
 // OwnBinding is a binding between two features of the action itself.
@@ -643,17 +648,25 @@ type EntryTransition struct {
 // Model is the behaviors of one model in closed form, over tables they share, with the
 // shape of every element those tables name.
 type Model struct {
-	Version     int         `json:"version"`
-	Elements    []Element   `json:"elements"`
-	Scopes      []Scope     `json:"scopes"`
-	Expressions [][]Expr    `json:"expressions"`
-	Flows       []Flow      `json:"flows"`
-	Shapes      []Shape     `json:"shapes"`
-	Relations   []Relations `json:"relations"`
-	Traits      []Traits    `json:"traits"`
-	Connectors  []Connector `json:"connectors"`
-	Metadata    []Metadata  `json:"metadata"`
-	Units       []Unit      `json:"behaviors"`
+	Version     int          `json:"version"`
+	Library     *LibraryRefs `json:"library,omitempty"`
+	Elements    []Element    `json:"elements"`
+	Scopes      []Scope      `json:"scopes"`
+	Expressions [][]Expr     `json:"expressions"`
+	Flows       []Flow       `json:"flows"`
+	Shapes      []Shape      `json:"shapes"`
+	Relations   []Relations  `json:"relations"`
+	Traits      []Traits     `json:"traits"`
+	Connectors  []Connector  `json:"connectors"`
+	Metadata    []Metadata   `json:"metadata"`
+	Units       []Unit       `json:"behaviors"`
+	snapshot    *LibrarySnapshot
+}
+
+// LibraryRefs identifies the immutable library and the elements the model names in it.
+type LibraryRefs struct {
+	Snapshot string   `json:"snapshot"`
+	Elements []string `json:"elements"`
 }
 
 // Relations is how a type or a feature stands to the model's other elements: what owns
@@ -671,6 +684,8 @@ type Relations struct {
 	// Redefines is the features it redefines itself, by clause and then by position. All
 	// it redefines is their closure, depth first, each feature once.
 	Redefines []ElementRef `json:"redefines,omitempty"`
+	// CompleteMembers makes the table authoritative even for names it omits.
+	CompleteMembers bool `json:"completeMembers,omitempty"`
 	// Members is the names whose member is not the one found by asking each of
 	// Specializes in order and then References and taking the first that has one: a
 	// member it declares, one a redefinition puts in place of an inherited one, one that

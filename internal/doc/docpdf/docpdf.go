@@ -1,6 +1,7 @@
 package docpdf
 
 import (
+	"context"
 	_ "embed" // for the //go:embed directives below
 	"errors"
 	"net/url"
@@ -135,6 +136,14 @@ const (
 // then the HTML backend's markup with the print stylesheet for an engine
 // reading HTML, or the Markdown backend's text for one reading Markdown.
 func Render(document *docir.Document, engine string, opts Options) ([]byte, error) {
+	return RenderContext(context.Background(), document, engine, opts)
+}
+
+// RenderContext renders a PDF and stops its tools when ctx ends.
+func RenderContext(ctx context.Context, document *docir.Document, engine string, opts Options) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	converter, err := EngineNamed(engine)
 	if err != nil {
 		return nil, err
@@ -156,12 +165,12 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	drawn, err := drawDiagrams(dir, diagrams)
+	drawn, err := drawDiagrams(ctx, dir, diagrams)
 	if err != nil {
 		return nil, err
 	}
 	images := fileRefs(dir, drawn)
-	math, err := renderFormulas(dir, formulas)
+	math, err := renderFormulas(ctx, dir, formulas)
 	if err != nil {
 		return nil, err
 	}
@@ -186,13 +195,19 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 		if err := os.WriteFile(filepath.Join(dir, doc.MarkdownFile), []byte(markdown), 0o600); err != nil {
 			return nil, err
 		}
-		if doc.Filter, err = writeArtworkFilter(dir, images, math, docrender.Captions(document, opts.NumberFigures)); err != nil {
+		if doc.Filter, err = writeArtworkFilter(dir, images, diagrams, math, docrender.Captions(document, opts.NumberFigures)); err != nil {
 			return nil, err
 		}
 	case InputHTML:
 		htmlOpts, err := htmlOptions(opts, forms.WithoutGraphviz, dir, base, images, math)
 		if err != nil {
 			return nil, err
+		}
+		htmlOpts.DiagramImageNotices = make([][]string, len(diagrams))
+		for i, diagram := range diagrams {
+			if images[i] != "" {
+				htmlOpts.DiagramImageNotices[i] = diagram.Notices()
+			}
 		}
 		page, err := docrender.HTML(document, htmlOpts)
 		if err != nil {
@@ -203,7 +218,7 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 			return nil, err
 		}
 	}
-	return converter.Convert(doc)
+	return converter.Convert(ctx, doc)
 }
 
 // checkOptions rejects a malformed reader stylesheet for every converter, and

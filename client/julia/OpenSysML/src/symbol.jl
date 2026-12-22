@@ -1,11 +1,57 @@
+struct SymbolMember
+    id::String
+    name::String
+    kind::String
+    inherited::Bool
+    inherited_from::String
+    library::Bool
+end
+SymbolMember(raw::AbstractDict) = SymbolMember(get(raw, "id", ""), get(raw, "name", ""),
+    get(raw, "kind", ""), get(raw, "inherited", false), get(raw, "inheritedFrom", ""),
+    get(raw, "library", false))
+
+struct SymbolFeatureValue
+    is_default::Bool
+    is_initial::Bool
+    expression_id::String
+end
+SymbolFeatureValue(raw::AbstractDict) = SymbolFeatureValue(get(raw, "isDefault", false),
+    get(raw, "isInitial", false), get(raw, "expressionId", ""))
+
+struct SymbolAnnotation
+    id::String
+    body::String
+    locale::String
+    language::String
+end
+SymbolAnnotation(raw::AbstractDict) = SymbolAnnotation(get(raw, "id", ""), get(raw, "body", ""),
+    get(raw, "locale", ""), get(raw, "language", ""))
+
 mutable struct SymbolInfo
     raw::Dict{String,Any}
     model::Model
     children_cache::Union{Nothing,Vector{SymbolInfo}}
     attributes_cache::Union{Nothing,Vector{SymbolInfo}}
+    excluded_documents::Vector{ExcludedDocument}
 end
-SymbolInfo(raw::AbstractDict, model::Model) =
-    SymbolInfo(Dict{String,Any}(String(k) => v for (k, v) in raw), model, nothing, nothing)
+SymbolInfo(raw::AbstractDict, model::Model, excluded_documents=ExcludedDocument[]) =
+    SymbolInfo(Dict{String,Any}(String(k) => v for (k, v) in raw), model, nothing, nothing,
+               excluded_documents)
+
+const _symbol_text_fields = (short_name="shortName", owner_id="ownerId", metaclass="metaclass")
+const _symbol_optional_flags = (is_individual="isIndividual", is_composite="isComposite",
+    is_reference="isReference", is_end="isEnd")
+const _symbol_id_fields = (child_ids="childIds", annotating_metadata_ids="annotatingMetadataIds",
+    annotated_element_ids="annotatedElementIds")
+const _symbol_annotation_fields = (documentation="documentation", comments="comments",
+    textual_representations="textualRepresentations")
+const _symbol_fields = (:id, :name, :kind, :metadata, :type_facts, :multiplicity, :specializations,
+    :withheld_library_attributes, :members, :withheld_library_members, :value, :annotating,
+    :properties, :all_supertypes, :excluded_documents, keys(_symbol_text_fields)...,
+    keys(_symbol_optional_flags)..., keys(_symbol_id_fields)..., keys(_symbol_annotation_fields)...)
+
+Base.propertynames(::SymbolInfo, private::Bool=false) = private ?
+    (_symbol_fields..., :raw, :model, :children_cache, :attributes_cache) : _symbol_fields
 
 function Base.getproperty(info::SymbolInfo, name::Symbol)
     name === :raw && return getfield(info, :raw)
@@ -21,6 +67,17 @@ function Base.getproperty(info::SymbolInfo, name::Symbol)
     name === :multiplicity && return haskey(raw, "multiplicity") ? Multiplicity(raw["multiplicity"]) : nothing
     name === :specializations && return Specialization[Specialization(s) for s in get(raw, "specializations", Any[])]
     name === :withheld_library_attributes && return Int(get(raw, "withheldLibraryAttributes", 0))
+    name === :members && return SymbolMember[SymbolMember(m) for m in get(raw, "members", ())]
+    name === :withheld_library_members && return Int(get(raw, "withheldLibraryMembers", 0))
+    name in keys(_symbol_text_fields) && return String(get(raw, _symbol_text_fields[name], ""))
+    name in keys(_symbol_optional_flags) && return get(raw, _symbol_optional_flags[name], nothing)::Union{Nothing,Bool}
+    name in keys(_symbol_id_fields) && return String[get(raw, _symbol_id_fields[name], ())...]
+    name in keys(_symbol_annotation_fields) &&
+        return SymbolAnnotation[SymbolAnnotation(a) for a in get(raw, _symbol_annotation_fields[name], ())]
+    name === :value && return haskey(raw, "value") ? SymbolFeatureValue(raw["value"]) : nothing
+    name === :annotating && return Bool(get(raw, "annotating", false))
+    name === :properties && return ElementProperty[_element_property(p) for p in get(raw, "properties", ())]
+    name === :all_supertypes && return TypeRef[TypeRef(t) for t in get(raw, "allSupertypes", ())]
     return getfield(info, name)
 end
 
@@ -43,9 +100,15 @@ visibility, and is how a service without `symbol_name_resolution` reads every id
 `:qualified_name` reads it only as a name, `:element_id` only as an id the service
 reported, and `:either`, the default and the legacy form, a declared name first. A
 service without `symbol_lookup_kind` is asked in the legacy form.
+
+`include_library_members` includes inherited library members; `member_of` reads direction
+relative to a type. `properties` and `all_supertypes` request additional derived facts.
+`include_implied` includes implied relationships when deriving the requested properties.
 """
 function get_symbol(model::Model, id::AbstractString; by_reported_id::Bool=false,
-                    lookup::Symbol=:either)
+                    lookup::Symbol=:either, include_library_members::Bool=false,
+                    member_of::AbstractString="", properties=(), include_implied::Bool=false,
+                    all_supertypes::Bool=false)
     resolve = lookup === :either ? !by_reported_id : lookup === :qualified_name
     request = Dict{String,Any}("modelHash" => model.hash, "symbolId" => String(id),
                                "resolveName" => resolve &&
@@ -53,11 +116,27 @@ function get_symbol(model::Model, id::AbstractString; by_reported_id::Bool=false
                                                   CAPABILITY_SYMBOL_NAME_RESOLUTION))
     stated = lookup_kind(model, lookup)
     stated === nothing || (request["lookup"] = stated)
-    answer = call(model.connection, "GetSymbol", request)
+    wanted = properties isa AbstractString ? [String(properties)] : String[properties...]
+    capabilities = String[]
+    for (enabled, capability, key, value) in (
+        (include_library_members, CAPABILITY_SYMBOL_MEMBERS, "includeLibraryMembers", true),
+        (!isempty(member_of), CAPABILITY_SYMBOL_MEMBER_DIRECTION, "memberOf", String(member_of)),
+        (!isempty(wanted), CAPABILITY_SYMBOL_DERIVED_READS, "properties", wanted),
+        (all_supertypes, CAPABILITY_SYMBOL_DERIVED_READS, "allSupertypes", true),
+        (include_implied, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, "includeImplied", true))
+        enabled || continue
+        push!(capabilities, capability)
+        request[key] = value
+    end
+    unique!(capabilities)
+    _require_capabilities(model.connection, capabilities)
+    answer = _translate(; capabilities, connection=model.connection) do
+        call(model.connection, "GetSymbol", request)
+    end
     haskey(answer, "error") && !isempty(answer["error"]) && return nothing
     raw = get(answer, "symbol", nothing)
     raw isa AbstractDict || return nothing
-    return SymbolInfo(raw, model)
+    return SymbolInfo(raw, model, _excluded_documents(answer))
 end
 
 """Return the direct child symbols of `info`."""
