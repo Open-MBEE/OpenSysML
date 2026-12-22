@@ -6,6 +6,7 @@ import {
   CAPABILITY_EVALUATE_SUBJECT,
   CAPABILITY_GRAPH_CUTOFF_WARNINGS,
   CAPABILITY_INSTANCE_FETCH,
+  CAPABILITY_INSTANCE_PATHS,
   CAPABILITY_INLINE_LANGUAGE,
   CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_STRICT_CONFORMANCE,
@@ -23,7 +24,7 @@ import {
 } from "./capabilities.js";
 import type { Connection, DiagnosticsOptions, VerifyOptions } from "./connection.js";
 import { requireString, requireSourceText } from "./arguments.js";
-import { EvaluationError, OpenSysMLError, ParseError, SymbolNotFoundError } from "./errors.js";
+import { EvaluationError, InstanceReferenceError, OpenSysMLError, ParseError, SymbolNotFoundError } from "./errors.js";
 import { isGraphLanguage, isGraphPath, requireLanguage } from "./sources.js";
 import type { ModelDiagnostic } from "./errors.js";
 import type { Conversion, ConvertOptions } from "./conversion.js";
@@ -511,19 +512,24 @@ export class Model {
   /**
    * Every root-relative path that reaches one object of this model's
    * population, aliases through connector ends and reference usages included:
-   * what `Instance.reachedBy` gives one of. Pass an `Instance` from this
-   * model's `instantiate` or `getInstance` graph, a held id, or a path — the qualified name it was
+   * what `Instance.reachedBy` gives one of. Pass an `Instance` decoded for
+   * this model hash, a verified held ID, or a path — the qualified name it was
    * instantiated as (`Garage::car`), its id (`#2`), or a path through feature
    * values from either (`Garage::car.wheels[2]`; indexes count from 1).
-   * Refused before asking a service without `instance_paths`.
+   * Requires `instance_paths`, plus `instance_fetch` to check an `Instance`'s type.
    */
   async instancePaths(object: Instance | bigint | string): Promise<InstancePaths> {
-    return this.connection.instancePaths(this.hash, instanceRef(object, this.connection, this.hash));
+    const ref = instanceRef(object, this.hash);
+    if (object instanceof Instance) {
+      requireCapability(this.connection.info, CAPABILITY_INSTANCE_PATHS, upgradeRemedy(CAPABILITY_INSTANCE_PATHS));
+      await this.getInstance(object);
+    }
+    return this.connection.instancePaths(this.hash, ref);
   }
 
   /** Fetches a held object and its graph. Accepts the same references as `instancePaths`. */
   async getInstance(object: Instance | bigint | string): Promise<InstanceTree> {
-    const ref = instanceRef(object, this.connection, this.hash);
+    const ref = instanceRef(object, this.hash);
     requireCapability(this.connection.info, CAPABILITY_INSTANCE_FETCH, upgradeRemedy(CAPABILITY_INSTANCE_FETCH));
     const response = await callRpc(
       this.connection.rpc.getInstance(
@@ -533,7 +539,14 @@ export class Model {
       "instance",
       capabilityRefusal(this.connection.info, [CAPABILITY_INSTANCE_FETCH]),
     );
-    return instanceTreeOf(response, this.connection, this.hash, "the service returned no object for GetInstance");
+    const tree = instanceTreeOf(response, this.connection, this.hash, "the service returned no object for GetInstance");
+    if (object instanceof Instance && (tree.root.id !== object.id || object.typeId === "" || tree.root.typeId !== object.typeId)) {
+      throw new InstanceReferenceError(
+        object.id,
+        `does not match held instance #${tree.root.id.toString()} of type ${JSON.stringify(tree.root.typeId)}`,
+      );
+    }
+    return tree;
   }
 
   /** Runs a named document query against this model. */
@@ -1451,22 +1464,23 @@ function annotationOf({ id, body, locale, language }: Annotation): Annotation {
   return { id, body, locale, language };
 }
 
-const instanceOrigins = new WeakMap<Instance, { connection: Connection; modelHash: string }>();
+const instanceModels = new WeakMap<Instance, string>();
+
+export function decodeModelInstance(instance: PbInstance, modelHash: string): Instance {
+  const decoded = new Instance(instance);
+  instanceModels.set(decoded, modelHash);
+  return decoded;
+}
 
 function instanceRef(
   object: Instance | bigint | string,
-  connection: Connection,
   modelHash: string,
 ): { instanceId: bigint } | { path: string } {
   if (object instanceof Instance) {
-    const origin = instanceOrigins.get(object);
-    if (origin === undefined || origin.connection !== connection || origin.modelHash !== modelHash) {
-      throw new RangeError(
-        `instance #${object.id.toString()} does not belong to this model; ` +
-          "pass an instance from this model, or pass its id or path",
-      );
+    if (instanceModels.get(object) !== modelHash) {
+      throw new InstanceReferenceError(object.id, "was not decoded for this model");
     }
-    return { instanceId: object.id };
+    object = object.id;
   }
   if (typeof object === "bigint") {
     if (!fitsInt64(object)) {
@@ -1491,17 +1505,9 @@ function instanceTreeOf(
   if (response.instance === undefined) {
     throw new EvaluationError(missing, "unspecified", diagnostics);
   }
-  const origin = { connection, modelHash };
-  const root = new Instance(response.instance);
-  instanceOrigins.set(root, origin);
-  const all = response.instances.map((instance) => {
-    const owned = new Instance(instance);
-    instanceOrigins.set(owned, origin);
-    return owned;
-  });
   return new InstanceTree(
-    root,
-    all,
+    decodeModelInstance(response.instance, modelHash),
+    response.instances.map((instance) => decodeModelInstance(instance, modelHash)),
     diagnostics,
     connection.info.has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
   );

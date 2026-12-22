@@ -44,6 +44,7 @@ wheel?.reachedBy;                            // how the traversal reached it: ow
 wheel?.path;                                 // "wheels[2]"
 tree.owner(wheel!);                          // the holding object, the root here
 await model.instancePaths(wheel!);           // every root-relative path to it, aliases included
+await model.getInstance(wheel!);             // fetch that held object and its reachable graph
 ```
 
 `members`, `withLibraryMembers()` and `includeLibraryMembers` need the `symbol_members`
@@ -51,6 +52,21 @@ capability, `elementProperties` needs `element_properties` and `instancePaths` n
 `instance_paths`; each is refused with a `MissingCapabilityError` before asking a service
 that lacks it, and a symbol from a service without `symbol_members` enumerates no members
 (its `childIds` still name the owned ones).
+
+`getInstance` and `instancePaths` accept an `Instance` decoded for the same model
+hash, including held objects returned by verification or obtained through another
+connection to the same service. An `Instance` from another model or a JSON
+snapshot is refused. The client checks that the held ID still resolves to the
+same reported type, and throws `InstanceReferenceError` on a mismatch (for
+example, when a transient result's ID or an ID reused after eviction names a
+different type). Both typed lookups need `instance_fetch`; `instancePaths`
+checks the type with a separate fetch, not atomically with the path lookup.
+The service does not send a population generation. Feature values can change,
+and traversal paths are relative to the returned graph, so neither is a stable
+identity for objects with the same model hash, ID, and reported type.
+When in doubt, pass an ID or path you've verified names
+the intended held object in the current population; don't reuse a transient
+result's ID blindly.
 
 `annotatingMetadataIds` names the metadata usages annotating a symbol: its own `#M` prefixes and
 body `@M` usages, then the ones naming it in an `about` clause elsewhere, which `childIds` and
@@ -375,7 +391,9 @@ one naming no element is a `MalformedValueError`.
 
 ## Failures are typed
 
-Every failure is an `OpenSysMLError`. A call the service refused is a
+Client and service failures are reported as `OpenSysMLError`, except that
+client-side argument checks can throw `TypeError` or `RangeError` (for example,
+an instance ID outside the signed 64-bit range). A call the service refused is a
 `ServiceError` whose `code` is the RPC status it came back with (`"NOT_FOUND"`,
 `"INVALID_ARGUMENT"`, …), and the statuses worth catching by themselves have a
 subclass: `ModelNotFoundError` (the service no longer holds that hash),

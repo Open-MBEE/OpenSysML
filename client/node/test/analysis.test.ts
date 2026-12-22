@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { before, test } from "node:test";
-import { InvalidRequestError, WrongKindError, connect } from "../src/node/index.js";
+import { InstanceReferenceError, InvalidRequestError, WrongKindError, connect } from "../src/node/index.js";
 import { useServiceBinary } from "./support/service.js";
 
 before(() => {
@@ -81,8 +81,8 @@ test("a named analysis subject cannot be used as a held instance", async () => {
   const subject = result.instances[0];
   assert.ok(subject);
   assert.equal(subject.id, held.root.id);
-  await assert.rejects(model.getInstance(subject), RangeError);
-  await assert.rejects(model.instancePaths(subject), RangeError);
+  await assert.rejects(model.getInstance(subject), InstanceReferenceError);
+  await assert.rejects(model.instancePaths(subject), InstanceReferenceError);
 });
 
 test("arguments bind the inputs", async () => {

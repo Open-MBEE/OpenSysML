@@ -32,6 +32,16 @@ root-relative paths to a held object (Julia: `instance_paths(model, object)`).
 The [shared conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
 reports skipped scenarios as well as those each client exercises.
 
+For Node, both methods accept an `Instance` decoded for the same model hash,
+including a held verification result or an object obtained through another connection
+to the same service. They refuse a different model hash, a detached snapshot, or
+an ID now held under a different reported type with `InstanceReferenceError`.
+Typed lookup needs `instance_fetch`; the type check for `instancePaths` is a separate RPC.
+Without a population generation, matching hash, ID, and type do not establish
+object identity across eviction; values can change and paths are graph-relative.
+Use an ID or path you've verified names the
+intended held object in the current population.
+
 ## Capabilities
 
 The service announces what it can do as capability names (`GetServerInfo.capabilities`), and
@@ -253,7 +263,7 @@ library of a private or remote service with `connection.userLibraryDiagnostics()
 Julia accepts the same private-service setting in `private(user_library_path=...)` and
 `connect(user_library_path=...)`. Use `diagnostics(conn; user_library=true, strict_conformance=...)`
 to read the configured library's diagnostics. The Julia API is exercised in
-[`client/julia/OpenSysML/test/parity.jl`](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/parity.jl).
+[`client/julia/OpenSysML/test/parity.jl`](https://github.com/Open-MBEE/OpenSysML/blob/develop/client/julia/OpenSysML/test/parity.jl).
 
 The .NET client does the same with `ConnectionOptions.UserLibraryPath`, or
 `OPENSYSML_USER_LIBRARY_PATH` when that is unset, which only a private service takes; that child is also given a bearer token of its own, and a call
