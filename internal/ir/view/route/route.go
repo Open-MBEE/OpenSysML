@@ -88,6 +88,13 @@ func routeKey(shapes []Shape, edges []Edge, bounds *Box) string {
 	count := func(n int) { key = binary.AppendVarint(key, int64(n)) }
 	text := func(s string) { count(len(s)); key = append(key, s...) }
 	number := func(v float64) { key = binary.LittleEndian.AppendUint64(key, math.Float64bits(v)) }
+	flag := func(v bool) {
+		if v {
+			key = append(key, 1)
+		} else {
+			key = append(key, 0)
+		}
+	}
 	box := func(b Box) { number(b.X); number(b.Y); number(b.Width); number(b.Height) }
 	count(len(shapes))
 	for _, shape := range shapes {
@@ -98,11 +105,9 @@ func routeKey(shapes []Shape, edges []Edge, bounds *Box) string {
 			text(port.ID)
 			text(string(port.Side))
 			number(port.Offset)
-			if port.Flush {
-				key = append(key, 1)
-			} else {
-				key = append(key, 0)
-			}
+			flag(port.Flush)
+			number(port.DrawnSize)
+			flag(port.Outside)
 		}
 	}
 	count(len(edges))

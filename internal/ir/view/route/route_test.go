@@ -201,6 +201,8 @@ func TestRoutesOfADrawingRoutedBeforeAreItsOwn(t *testing.T) {
 		"port side":    func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].Side = South },
 		"port offset":  func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].Offset = 0.25 },
 		"port flush":   func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].Flush = true },
+		"port size":    func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].DrawnSize = 12 },
+		"port outside": func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].Outside = true },
 		"port owner":   func(s []Shape, _ []Edge, _ **Box) { s[1].Ports, s[0].Ports = s[0].Ports, nil },
 		"edge index":   func(_ []Shape, e []Edge, _ **Box) { e[0].Index = 1 },
 		"edge ends":    func(_ []Shape, e []Edge, _ **Box) { e[0].From, e[0].To = "b", "a" },
