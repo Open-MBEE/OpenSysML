@@ -2367,10 +2367,11 @@ func dotGreyed(row *Node, html string) string {
 // dropped or not shown.
 func (l labeller) fitHead(node *Node, width, height, base float64) (size float64, head, keyword []string, fits bool) {
 	text := l.headLines(node)
+	preserveSpaces := l.skin.modern() && node.Kind == swimlaneKind
 	if word := l.keyword(node); word != "" {
 		for _, whole := range []bool{true, false} {
 			for size = base; size >= dotFitFloor; size-- {
-				head, ok := dotWrapAll(text, width, size, true, whole)
+				head, ok := dotWrapAll(text, width, size, true, whole, preserveSpaces)
 				if !ok {
 					continue
 				}
@@ -2386,7 +2387,7 @@ func (l labeller) fitHead(node *Node, width, height, base float64) (size float64
 			}
 		}
 	}
-	size, head, fits = dotFitText(text, true, width, height, base)
+	size, head, fits = dotFitLines(text, true, width, height, base, preserveSpaces)
 	return size, head, nil, fits
 }
 
@@ -2489,10 +2490,14 @@ func (l labeller) assemble(parts labelParts) string {
 // entry is wrapped separately at the box's width and the wrappings
 // concatenated; a whole-word pass fails when any entry must break a word.
 func dotFitText(text []string, bold bool, width, height, from float64) (size float64, lines []string, fits bool) {
+	return dotFitLines(text, bold, width, height, from, false)
+}
+
+func dotFitLines(text []string, bold bool, width, height, from float64, preserveSpaces bool) (size float64, lines []string, fits bool) {
 	for _, whole := range []bool{true, false} {
 		for size = from; size >= dotFitFloor; size-- {
 			var ok bool
-			if lines, ok = dotWrapAll(text, width, size, bold, whole); !ok {
+			if lines, ok = dotWrapAll(text, width, size, bold, whole, preserveSpaces); !ok {
 				continue
 			}
 			if float64(len(lines))*dotLineHeight(size) <= height {
@@ -2501,7 +2506,7 @@ func dotFitText(text []string, bold bool, width, height, from float64) (size flo
 		}
 	}
 	size = dotFitFloor
-	lines, _ = dotWrapAll(text, width, size, bold, false)
+	lines, _ = dotWrapAll(text, width, size, bold, false, preserveSpaces)
 	down := max(1, int(height/dotLineHeight(size)))
 	cut := len(lines) > down
 	if cut {
@@ -2518,12 +2523,12 @@ func dotFitText(text []string, bold bool, width, height, from float64) (size flo
 // dotWrapAll wraps each entry of a text at a box's width and concatenates the
 // wrappings; it fails when a line is still wider than the box or, when words
 // are to stay whole, when any entry must break one.
-func dotWrapAll(text []string, width, size float64, bold, whole bool) (lines []string, ok bool) {
+func dotWrapAll(text []string, width, size float64, bold, whole, preserveSpaces bool) (lines []string, ok bool) {
 	for _, entry := range text {
 		if whole && dotBreaksAWord(entry, width, size, bold) {
 			return nil, false
 		}
-		lines = append(lines, dotWrap(entry, width, size, bold)...)
+		lines = append(lines, dotWrapWords(entry, width, size, bold, preserveSpaces)...)
 	}
 	return lines, !dotOverruns(lines, width, size, bold)
 }
@@ -2563,31 +2568,46 @@ func dotBreaksAWord(text string, width, size float64, bold bool) bool {
 // a word wider than that at the rune it overruns. A ":" that would end a line
 // instead leads the type name after it onto the next, where the two fit together.
 func dotWrap(text string, width, size float64, bold bool) []string {
-	fits := func(line, word string) bool { // word fits on line, joined by a space when line is not empty
-		if line != "" {
-			word = line + " " + word
-		}
-		return dotTextWidth(word, size, bold) <= width
+	return dotWrapWords(text, width, size, bold, false)
+}
+
+func dotWrapWords(text string, width, size float64, bold, preserveSpaces bool) []string {
+	fits := func(line string) bool {
+		return dotTextWidth(line, size, bold) <= width
 	}
 	var lines []string
 	line := ""
 	words := strings.Fields(text)
-	for i := 0; i < len(words); i++ {
-		word := words[i]
-		if word == ":" && i+1 < len(words) && !fits(line, ": "+words[i+1]) && fits("", ": "+words[i+1]) {
-			word, i = ": "+words[i+1], i+1
+	gaps := make([]string, len(words))
+	for i, word := range words {
+		if preserveSpaces {
+			gaps[i], text, _ = strings.Cut(text, word)
+		} else {
+			gaps[i] = " "
 		}
-		if line != "" && fits(line, word) {
-			line += " " + word
+	}
+	for i := 0; i < len(words); i++ {
+		word, gap := words[i], gaps[i]
+		if word == ":" && i+1 < len(words) {
+			typed := ":" + gaps[i+1] + words[i+1]
+			if line != "" && !fits(line+gap+typed) && fits(typed) {
+				word, i = typed, i+1
+			}
+		}
+		if line != "" && fits(line+gap+word) {
+			line += gap + word
 			continue
 		}
 		if line != "" {
 			lines = append(lines, line)
 		}
+		if preserveSpaces {
+			word = strings.TrimPrefix(gap, " ") + word
+		}
 		runes := []rune(word)
-		for !fits("", string(runes)) && len(runes) > 1 {
+		for !fits(string(runes)) && len(runes) > 1 {
 			cut := len(runes) - 1
-			for cut > 1 && !fits("", string(runes[:cut])) {
+			for cut > 1 && !fits(string(runes[:cut])) {
 				cut--
 			}
 			lines = append(lines, string(runes[:cut]))

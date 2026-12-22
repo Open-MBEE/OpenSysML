@@ -1,0 +1,100 @@
+package view
+
+import (
+	"encoding/json"
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+)
+
+func TestModernDOTOrthoKeepsAuthoredSwimlanes(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style)+"/distinct titles", func(t *testing.T) {
+			drawing := render(t, "action-swimlane-ortho.sysml", "SpacedLanes::sizedView")
+			graph := renderOrthoSwimlanes(t, dot, drawing, style)
+			for step, title := range map[string]string{"load": "line.'assembly arm'", "weld": "line.'assembly  arm'"} {
+				lane := laneOf(t, drawing, step)
+				cluster := graph[dotClusterName(lane.ID)]
+				if !slices.ContainsFunc(cluster.Label, func(op struct{ Text string }) bool { return op.Text == title }) {
+					t.Errorf("lane of %s did not draw %q: %+v", step, title, cluster.Label)
+				}
+			}
+		})
+		t.Run(string(style)+"/member inside lane", func(t *testing.T) {
+			drawing := render(t, "action-swimlane-ortho.sysml", "OrthogonalReview::laneView")
+			lane := laneOf(t, drawing, "load")
+			graph := renderOrthoSwimlanes(t, dot, drawing, style)
+			cluster := graph[dotClusterName(lane.ID)]
+			box := graphvizBox(t, strings.Split(cluster.BB, ","))
+			if width, _ := box.size(); width != 100 {
+				t.Errorf("lane is %g pt wide, want 100", width)
+			}
+			for _, child := range lane.Children {
+				if child.Name != "load" {
+					continue
+				}
+				step := graph[child.ID]
+				if !slices.Contains(cluster.Nodes, step.GVID) {
+					t.Error("load is not in the lane's DOT subgraph")
+				}
+				x, y, _ := strings.Cut(step.Pos, ",")
+				cx, cy := orthoLaneNumber(t, x), orthoLaneNumber(t, y)
+				hw, hh := 36*orthoLaneNumber(t, step.Width), 36*orthoLaneNumber(t, step.Height)
+				if !box.holds(Point{X: cx - hw, Y: cy - hh}) || !box.holds(Point{X: cx + hw, Y: cy + hh}) {
+					t.Errorf("load at %g,%g is outside lane %+v", cx, cy, box)
+				}
+				if orthoLaneNumber(t, cluster.LWidth)*72 > 101 {
+					t.Errorf("title is wider than its 100 pt lane: %s inches", cluster.LWidth)
+				}
+				return
+			}
+			t.Fatal("lane has no load action")
+		})
+	}
+}
+
+type orthoSwimlaneObject struct {
+	Name, BB, Pos, Width, Height string
+	LWidth                       string `json:"lwidth"`
+	GVID                         int    `json:"_gvid"`
+	Nodes                        []int
+	Label                        []struct{ Text string } `json:"_ldraw_"`
+}
+
+func renderOrthoSwimlanes(t *testing.T, dot string, drawing *Rendering, style DrawingStyle) map[string]orthoSwimlaneObject {
+	t.Helper()
+	source, err := drawing.DOTWith(Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(dot, "-Kneato", "-n2", "-Tjson")
+	cmd.Stdin = strings.NewReader(source)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var graph struct{ Objects []orthoSwimlaneObject }
+	if err := json.Unmarshal(out, &graph); err != nil {
+		t.Fatal(err)
+	}
+	objects := make(map[string]orthoSwimlaneObject, len(graph.Objects))
+	for _, obj := range graph.Objects {
+		objects[obj.Name] = obj
+	}
+	return objects
+}
+
+func orthoLaneNumber(t *testing.T, text string) float64 {
+	t.Helper()
+	n, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}

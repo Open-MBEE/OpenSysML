@@ -186,6 +186,10 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 			unplaced = append(unplaced, child)
 		}
 	}
+	if a.pixelPins && a.labels.skin.modern() && node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize {
+		a.settleStatedLaneMembers(unplaced, box)
+		return
+	}
 	unplaced = a.settleBetween(node, a.settlePositioned(unplaced))
 	lanes, unplaced := swimlanesOf(unplaced)
 	sizes := make([]drawioBox, len(unplaced))
@@ -218,6 +222,29 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 	origin.Y = a.settleLanes(lanes, origin, gap)
 	for i, child := range drawioGrid(sizes, origin, gap) {
 		a.settle(unplaced[i], child)
+	}
+}
+
+// settleStatedLaneMembers packs the free members within the lane, leaving the
+// strip above them for the fitted title.
+func (a *arranger) settleStatedLaneMembers(members []*Node, lane drawioBox) {
+	boxes := make([]drawioBox, len(members))
+	x, y, rowHeight := lane.X+drawioNestedPad, 0.0, 0.0
+	left, right := x, lane.right()-drawioNestedPad
+	for i, member := range members {
+		size := a.fitted(member)
+		if x > left && x+size.Width > right {
+			x, y, rowHeight = left, y+rowHeight+drawioNestedPad, 0
+		}
+		boxes[i] = drawioBox{X: x, Y: y}
+		x += size.Width + drawioNestedPad
+		rowHeight = max(rowHeight, size.Height)
+	}
+	top := max(lane.Y+drawioNestedPad, lane.bottom()-drawioNestedPad-y-rowHeight)
+	for i, member := range members {
+		at := boxes[i]
+		at.Y += top
+		a.settle(member, at)
 	}
 }
 
