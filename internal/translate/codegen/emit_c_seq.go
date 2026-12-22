@@ -488,6 +488,13 @@ static sysml_num sysml_nfold(sysml_seq_num s, bool product, const char *op) {
 /* The hash key of a number: a whole one hashes as the Integer it equals. */
 static inline uint64_t sysml_num_key(sysml_num n) {
 	if (!n.real) return sysml_int_key(n.i);
+	if (sysml_isign(n.den)) {
+		sysml_mark mark = sysml_arena_mark();
+		sysml_integer q;
+		uint64_t k = sysml_exact_quot(n.i, n.den, &q) ? sysml_int_key(q) : sysml_real_key(n.r);
+		sysml_arena_release(mark);
+		return k;
+	}
 	if (n.r == trunc(n.r)) return sysml_int_key(sysml_int_of_real(n.r));
 	return sysml_real_key(n.r);
 }
@@ -534,15 +541,24 @@ static sysml_bool sysml_any_true(sysml_seq_bool s) {
 
 
 static void sysml_save_nums(sysml_num *t, sysml_int n) {
-	for (sysml_int i = 0; i < n; i++) if (t[i].i.big) sysml_save_ints(&t[i].i, 1);
+	for (sysml_int i = 0; i < n; i++) {
+		sysml_save_ints(&t[i].i, 1);
+		sysml_save_ints(&t[i].den, 1);
+	}
 }
 
 static void sysml_restore_nums(sysml_num *d, sysml_int n) {
-	for (sysml_int i = 0; i < n; i++) if (d[i].i.big) sysml_restore_ints(&d[i].i, 1);
+	for (sysml_int i = 0; i < n; i++) {
+		sysml_restore_ints(&d[i].i, 1);
+		sysml_restore_ints(&d[i].den, 1);
+	}
 }
 
 static void sysml_keep_nums(sysml_num *d, sysml_int n) {
-	for (sysml_int i = 0; i < n; i++) d[i].i = sysml_keep_int(d[i].i);
+	for (sysml_int i = 0; i < n; i++) {
+		d[i].i = sysml_keep_int(d[i].i);
+		d[i].den = sysml_keep_int(d[i].den);
+	}
 }
 static void sysml_print_bool(sysml_bool v) { fputs(v ? "true" : "false", stdout); }
 static const char *sysml_show_bool(sysml_bool v) { return v ? "true" : "false"; }

@@ -17,6 +17,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const solverRequiredEnv = "OPENSYSML_REQUIRE_SMT"
@@ -32,8 +33,8 @@ func requireSolver(t *testing.T) *solve.Solver {
 	if !errors.Is(err, solve.ErrNoSolver) {
 		t.Fatalf("discover a solver: %v", err)
 	}
-	if os.Getenv(solverRequiredEnv) != "" {
-		t.Fatalf("%s=%s but %v", solverRequiredEnv, os.Getenv(solverRequiredEnv), err)
+	if testgate.Required(solverRequiredEnv) {
+		t.Fatalf("%s=%s but %v", solverRequiredEnv, testgate.Value(solverRequiredEnv), err)
 	}
 	t.Skipf("no SMT solver installed: %v", err)
 	return nil

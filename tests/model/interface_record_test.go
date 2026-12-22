@@ -260,12 +260,7 @@ func TestInterfaceRecordDifferentialCorpora(t *testing.T) {
 	for _, root := range corpusRoots {
 		t.Run(filepath.Base(root.dir), func(t *testing.T) {
 			t.Parallel()
-			if _, err := os.Stat(root.dir); os.IsNotExist(err) {
-				if os.Getenv(root.requireEnv) != "" {
-					t.Fatalf("%s is set but %s is missing (run %s)", root.requireEnv, root.dir, root.fetch)
-				}
-				t.Skipf("%s not downloaded (run %s)", root.dir, root.fetch)
-			}
+			requireReplayCorpus(t, root.dir, root.requireEnv, root.fetch)
 			files := map[string][]byte{}
 			for _, f := range modelFiles(t, root.dir) {
 				content, err := os.ReadFile(filepath.Join(root.dir, f))

@@ -440,6 +440,9 @@ func numericScalars(params []string, apply contextApply, domains []scalarDomain)
 					ErrTypeMismatch, name, parameterLabel(params, i), DescribeValue(arg),
 				)
 			}
+			if strings.HasPrefix(name, "RationalFunctions::") {
+				arg.Const = arg.Const.ComparisonValue()
+			}
 			if i < len(domains) && domains[i] != nil {
 				if err := domains[i](arg.Const); err != nil {
 					return Value{}, fmt.Errorf("function %s: %w", name, err)
@@ -861,6 +864,19 @@ func numericExtremum(larger bool) func([]semantics.Value) (semantics.Value, erro
 				return semantics.RatOf(args[0]), nil
 			}
 			return semantics.RatOf(args[1]), nil
+		}
+		if args[0].IsExact() != args[1].IsExact() {
+			exact, real := args[0], args[1]
+			if !exact.IsExact() {
+				exact, real = args[1], args[0]
+			}
+			if !math.IsNaN(real.Real) {
+				cmp := semantics.CompareReal(exact, real.Real)
+				if cmp == 0 || (larger && cmp > 0) || (!larger && cmp < 0) {
+					return semantics.RatOf(exact), nil
+				}
+				return semantics.RealResult(real.Real)
+			}
 		}
 		return semantics.RealResult(pickReal(larger, asReal(args[0]), asReal(args[1])))
 	}

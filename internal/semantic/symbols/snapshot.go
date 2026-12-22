@@ -1002,6 +1002,7 @@ func (d *sectionReader) readTables() *Index {
 		return out
 	})
 	idx.wildcardMeta = stringTable(d, gen, d.wildcardImports)
+	restoreDocumentNamespaces(idx.wildcardDocs, idx.wildcardMeta)
 	idx.reexported = stringTable(d, gen, d.symbolSet)
 	idx.hidden = stringTable(d, gen, d.symbolSet)
 
@@ -1081,6 +1082,7 @@ func (d *sectionReader) readTables() *Index {
 		}
 		return byDoc
 	})
+	restoreDocumentNamespaces(idx.filterDocs, idx.nsFilters)
 
 	n = d.r.Len()
 	idx.aboutUsages = make(map[string][]*Symbol, n)
@@ -1103,6 +1105,17 @@ func (d *sectionReader) readTables() *Index {
 	idx.derived = &derivedMemo{}
 	idx.frozen = true
 	return idx
+}
+
+func restoreDocumentNamespaces[T any](reverse *layer[string, map[string]bool], forward *layer[string, map[string]T]) {
+	for fqn, byDoc := range forward.own {
+		for doc := range byDoc {
+			if reverse.own[doc] == nil {
+				reverse.own[doc] = make(map[string]bool)
+			}
+			reverse.own[doc][fqn] = true
+		}
+	}
 }
 
 // wildcardImports reads a namespace's wildcard imports, by the document declaring them.

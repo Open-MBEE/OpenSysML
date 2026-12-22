@@ -429,6 +429,8 @@ type PinBinding struct {
 	Scope           ScopeRef      `json:"scope,omitempty"`
 	Name            string        `json:"name,omitempty"`
 	FromValue       bool          `json:"fromValue,omitempty"`
+
+	OtherOwnerConstraints []ElementRef `json:"otherOwnerConstraints,omitempty"`
 }
 
 // OwnBinding is a binding between two features of the action itself.

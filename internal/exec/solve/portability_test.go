@@ -5,10 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"os"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // The portability harness asks whatever OPENSYSML_SMT names for one query per
@@ -491,7 +492,7 @@ func logPortabilityReport(t *testing.T, solver *Solver, report map[string]outcom
 // TestPortabilityGateIsRequired: with a solver declared mandatory the harness
 // cannot pass by not running, which is how CI keeps it from silently skipping.
 func TestPortabilityGateIsRequired(t *testing.T) {
-	if os.Getenv(solverRequiredEnv) == "" {
+	if !testgate.Required(solverRequiredEnv) {
 		t.Skipf("%s is unset, so the harness may skip for want of a solver", solverRequiredEnv)
 	}
 	if _, err := Discover(); err != nil {

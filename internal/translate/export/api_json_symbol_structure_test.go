@@ -19,6 +19,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // structureDifferential compares, for one model, every served property of every
@@ -238,7 +239,7 @@ func TestSymbolStructureMatchesGraphStructure(t *testing.T) {
 		if totals[root.name] != nil {
 			continue
 		}
-		if os.Getenv(root.requireEnv) != "" && root.requireEnv != "" {
+		if testgate.Required(root.requireEnv) && root.requireEnv != "" {
 			t.Fatalf("%s is required by %s but absent; run %s", root.name, root.requireEnv, root.fetch)
 		}
 		t.Logf("%s absent; skipping its root", root.name)

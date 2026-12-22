@@ -18,6 +18,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 var updateCorpusRoundTrip = flag.Bool("update-corpus-roundtrip", false,
@@ -156,8 +157,8 @@ var corpusRoundTripRoots = []corpusRoundTripRoot{
 func (r corpusRoundTripRoot) absent(t *testing.T, reason string) {
 	t.Helper()
 	hint := fmt.Sprintf("examples/%s not downloaded (run %s)", r.name, r.fetch)
-	if os.Getenv(r.requireEnv) != "" {
-		t.Fatalf("%s=%s but %s: %s", r.requireEnv, os.Getenv(r.requireEnv), reason, hint)
+	if testgate.Required(r.requireEnv) {
+		t.Fatalf("%s=%s but %s: %s", r.requireEnv, testgate.Value(r.requireEnv), reason, hint)
 	}
 	fmt.Fprintf(os.Stderr, "\n!!! GATE NOT RUN: the round-trip ratchets of %s SKIPPED - %s.\n"+
 		"!!! The corpus is absent, so this run proves nothing about it; %s\n"+

@@ -471,6 +471,11 @@ func (w *apiJSONElementWriter) derivedJSONValue(value metamodel.Value) (any, boo
 	return nil, false
 }
 
+type apiJSONLibraryElementKey struct {
+	symbol     *symbols.Symbol
+	membership bool
+}
+
 // derivedElementID is the "@id" of an element the evaluator names: a graph subject's id,
 // a library element's normative id, or the one minted for a library alias's membership.
 func (w *apiJSONElementWriter) derivedElementID(element metamodel.Element) (string, bool) {
@@ -484,18 +489,32 @@ func (w *apiJSONElementWriter) derivedElementID(element metamodel.Element) (stri
 	if symbol == nil {
 		return "", false
 	}
-	if element.IsMembership && symbol.Kind == symbols.SymbolAlias {
+	key := apiJSONLibraryElementKey{symbol, element.IsMembership}
+	if id, cached := w.derivedLibraryIDs[key]; cached {
+		return id, id != ""
+	}
+	id, ok := w.derivedLibraryElementID(key)
+	if w.derivedLibraryIDs == nil {
+		w.derivedLibraryIDs = make(map[apiJSONLibraryElementKey]string)
+	}
+	w.derivedLibraryIDs[key] = id
+	return id, ok
+}
+
+func (w *apiJSONElementWriter) derivedLibraryElementID(key apiJSONLibraryElementKey) (string, bool) {
+	symbol, membership := key.symbol, key.membership
+	if membership && symbol.Kind == symbols.SymbolAlias {
 		alias, ok := identity.AliasMembershipOf(w.evaluation.model, w.evaluation.libraryCatalog(), symbol)
 		return alias.ID, ok
 	}
 	library, ok := w.evaluation.libraryCatalog().ElementForSymbol(symbol)
 	if !ok || library == nil {
-		return w.anonymousLibraryID(symbol, element.IsMembership)
+		return w.anonymousLibraryID(symbol, membership)
 	}
-	if id, ok := w.heldLibraryElementID(library.ID, element.IsMembership); ok {
+	if id, ok := w.heldLibraryElementID(library.ID, membership); ok {
 		return id, true
 	}
-	if element.IsMembership {
+	if membership {
 		if declared, ok := w.declaredOwningMembershipID(library.ID); ok {
 			return declared, true
 		}

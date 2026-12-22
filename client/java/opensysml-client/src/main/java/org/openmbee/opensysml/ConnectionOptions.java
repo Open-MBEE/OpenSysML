@@ -23,6 +23,9 @@ public final class ConnectionOptions {
   /** Names the bearer token every call carries when none is given here. */
   public static final String TOKEN_ENV = "OPENSYSML_GRPC_TOKEN";
 
+  /** The wasip1 module path used when the in-process engine is selected without a path. */
+  public static final String WASM_ENV = "OPENSYSML_WASM_WASIP1";
+
   /** Names the service binary a private child is started from. */
   public static final String BINARY_ENV = "OPENSYSML_GRPC_BINARY";
 
@@ -39,6 +42,9 @@ public final class ConnectionOptions {
   public static final String ALLOW_UNPINNED_ENV = "OPENSYSML_ALLOW_UNPINNED_DOWNLOAD";
 
   private final Optional<String> host;
+  private final boolean inProcess;
+  private final Optional<Path> wasmPath;
+  private final Optional<Path> wasmDirectory;
   private final int port;
   private final Optional<String> token;
   private final boolean autoStart;
@@ -55,6 +61,9 @@ public final class ConnectionOptions {
 
   private ConnectionOptions(Builder builder) {
     this.host = Optional.ofNullable(builder.host);
+    this.inProcess = builder.inProcess;
+    this.wasmPath = Optional.ofNullable(builder.wasmPath);
+    this.wasmDirectory = Optional.ofNullable(builder.wasmDirectory);
     this.port = builder.port;
     this.token = Optional.ofNullable(builder.token);
     this.autoStart = builder.autoStart;
@@ -65,7 +74,9 @@ public final class ConnectionOptions {
     this.allowUnpinnedDownload = builder.allowUnpinnedDownload;
     this.encoding = builder.encoding;
     this.requestTimeout = builder.requestTimeout;
-    this.startupTimeout = builder.startupTimeout;
+    this.startupTimeout = builder.startupTimeout != null
+        ? builder.startupTimeout
+        : inProcess ? Duration.ofMinutes(5) : Duration.ofSeconds(30);
     this.isolatedService = builder.isolatedService;
     this.requiredCapabilities = Set.copyOf(builder.requiredCapabilities);
   }
@@ -86,6 +97,18 @@ public final class ConnectionOptions {
    */
   public static Builder builder() {
     return new Builder();
+  }
+
+  boolean inProcess() {
+    return inProcess;
+  }
+
+  Optional<Path> wasmPath() {
+    return wasmPath;
+  }
+
+  Optional<Path> wasmDirectory() {
+    return wasmDirectory;
   }
 
   /**
@@ -225,6 +248,9 @@ public final class ConnectionOptions {
   public static final class Builder {
 
     private String host;
+    private boolean inProcess;
+    private Path wasmPath;
+    private Path wasmDirectory;
     private int port;
     private String token;
     private boolean autoStart = true;
@@ -235,11 +261,45 @@ public final class ConnectionOptions {
     private boolean allowUnpinnedDownload;
     private Encoding encoding = Encoding.PROTOBUF;
     private Duration requestTimeout = Duration.ofSeconds(60);
-    private Duration startupTimeout = Duration.ofSeconds(30);
+    private Duration startupTimeout;
     private boolean isolatedService;
     private final Set<String> requiredCapabilities = new LinkedHashSet<>();
 
     private Builder() {}
+
+    /**
+     * Runs the wasip1 module named by {@link ConnectionOptions#WASM_ENV} without a service.
+     *
+     * @return this builder
+     */
+    public Builder inProcess() {
+      inProcess = true;
+      wasmPath = null;
+      return this;
+    }
+
+    /**
+     * Runs the given wasip1 module without a service.
+     *
+     * @param module a sysml-wasm module built for WASI preview 1
+     * @return this builder
+     */
+    public Builder inProcess(Path module) {
+      wasmPath = Objects.requireNonNull(module, "module");
+      inProcess = true;
+      return this;
+    }
+
+    /**
+     * Gives the module access to a host directory for file-based operations.
+     *
+     * @param directory the directory to expose as the module's working directory
+     * @return this builder
+     */
+    public Builder wasmDirectory(Path directory) {
+      wasmDirectory = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
+      return this;
+    }
 
     /**
      * Connects to a service this client did not start, and leaves it running on close.
@@ -433,6 +493,14 @@ public final class ConnectionOptions {
      * @return immutable options
      */
     public ConnectionOptions build() {
+      if (inProcess && (host != null || token != null || binaryPath != null
+          || expectedBinarySha256 != null || downloadVersion != null || githubRepo != null
+          || allowUnpinnedDownload || isolatedService)) {
+        throw new IllegalArgumentException("inProcess cannot be combined with service options");
+      }
+      if (!inProcess && wasmDirectory != null) {
+        throw new IllegalArgumentException("wasmDirectory requires inProcess");
+      }
       return new ConnectionOptions(this);
     }
 
