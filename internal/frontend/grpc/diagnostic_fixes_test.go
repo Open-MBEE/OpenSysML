@@ -112,3 +112,34 @@ func TestDiagnosticFixesGRPCRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestParserDiagnosticFixesInConvert(t *testing.T) {
+	t.Parallel()
+	svc := mustNewService(t, 10)
+	closeAtEnd(t, svc)
+
+	resp, err := svc.Convert(t.Context(), &pb.ConvertRequest{
+		Source:     &pb.ConvertRequest_Content{Content: "package P {\n    action def A {\n        first start\n    }\n}\n"},
+		FromFormat: "sysml",
+		ToFormat:   "api-json",
+	})
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if resp.Error == "" || len(resp.Diagnostics) != 1 {
+		t.Fatalf("Convert returned %q and diagnostics %v, want a syntax error and one diagnostic", resp.Error, resp.Diagnostics)
+	}
+
+	d := resp.Diagnostics[0]
+	want := &pb.DiagnosticFix{
+		Title:     "Insert ';'",
+		Preferred: true,
+		Edits: []*pb.DiagnosticEdit{{
+			Span:    &pb.Span{File: "<content>", StartLine: 3, StartCol: 20, EndLine: 3, EndCol: 20},
+			NewText: ";",
+		}},
+	}
+	if len(d.Fixes) != 1 || !proto.Equal(d.Fixes[0], want) {
+		t.Errorf("Convert returned fixes %v, want [%v]", d.Fixes, want)
+	}
+}

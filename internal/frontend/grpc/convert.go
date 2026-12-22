@@ -212,5 +212,6 @@ func ParserDiagnosticToProto(diag parser.Diagnostic, sf *source.SourceFile) *pb.
 		Message:  diag.Message,
 		Code:     diag.ErrorCode(),
 		Span:     sourceSpanToProto(sf, diag.Span),
+		Fixes:    diagnosticFixesToProto(diag.Fixes, sf),
 	}
 }
