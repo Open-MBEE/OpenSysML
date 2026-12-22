@@ -65,15 +65,14 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	cut := r.frames[depth-1]
 	settled := r.Leave()
 	ok := target != nil
-	// A miss while an import's target is read, or cut short for a lookup under
-	// way, may only mean that one was suspended: it answers until that one ends.
+	// A cut-short answer is provisional; a miss may also be waiting on an import.
 	switch {
-	case ok || (settled && len(r.resolvingImports) == 0):
+	case settled && (ok || len(r.resolvingImports) == 0):
 		journalNew(r, r.aliasTargets, sym, sym.Decl)
 		r.aliasTargets[sym] = resolution{sym: target, ok: ok}
 	case settled:
 		r.missAlias(sym, aliasMiss{named: named})
-	default:
+	case !ok:
 		r.missAlias(sym, aliasMiss{until: cut, named: named})
 	}
 	return target, ok

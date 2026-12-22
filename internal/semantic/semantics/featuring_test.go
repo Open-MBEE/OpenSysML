@@ -271,6 +271,40 @@ func TestDependentStandaloneFeaturingThroughAlias(t *testing.T) {
 	}
 }
 
+func TestDependentStandaloneFeaturingThroughShadowedAlias(t *testing.T) {
+	const src = `package F {
+		class Receiver;
+		class Domain;
+		feature receiver : Receiver;
+		feature extension { feature nested; }
+		feature view subsets receiver.extension;
+		feature nested;
+		package Inner {
+			private import view::nested;
+			alias Selected for nested;
+			featuring Selected by Domain;
+		}
+		featuring extension by Receiver;
+	}`
+	m, root, r, doc := buildUnresolvedModel(t, "shadowed-featuring.kerml", source.KindKerML, src)
+	outer := featuringSymbol(t, root, "nested")
+	inner := featuringSymbol(t, root, "extension::nested")
+	domain := featuringSymbol(t, root, "Domain")
+	if got := m.StandaloneFeaturingTypes(outer); len(got) != 0 {
+		t.Errorf("outer nested has standalone featuring types %v, want none", got)
+	}
+	if got := m.StandaloneFeaturingTypes(inner); len(got) != 1 || got[0] != domain {
+		t.Errorf("imported nested has standalone featuring types %v, want [Domain]", got)
+	}
+	if got, ok := r.ResolveAliasTarget(featuringSymbol(t, root, "Inner::Selected")); !ok || got != inner {
+		t.Errorf("Selected resolves to %v, want the imported nested", got)
+	}
+	r.ResolveDocument("shadowed-featuring.kerml", doc)
+	if len(r.Diagnostics) != 0 {
+		t.Errorf("unexpected resolution diagnostics: %v", r.Diagnostics)
+	}
+}
+
 func TestConjugatedFeatureFeaturingTypes(t *testing.T) {
 	const src = `package F {
 		classifier Domain;
