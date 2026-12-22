@@ -68,21 +68,43 @@ end
         @test_skip false
     else
         @eval using Wasmtime_jll
+        @testset "Worker completion is delivered without scheduling a Julia task" begin
+            ext = Base.get_extension(OpenSysML, :OpenSysMLWasmtimeExt)
+            completion = ext.WorkerCompletion()
+            ext.WORK_COMPLETIONS[1] = completion
+            try
+                ext._notify_worker(Cint(1))
+                Base.process_events()
+                @test @atomic completion.signal.set
+                if @atomic completion.signal.set
+                    wait(completion.signal)
+                    @test @atomic completion.finished
+                end
+            finally
+                ext.WORK_COMPLETIONS[1] = nothing
+                close(completion.signal)
+            end
+        end
         @testset "Worker callback returns while the completion lock is held" begin
             ext = Base.get_extension(OpenSysML, :OpenSysMLWasmtimeExt)
-            event = Base.Event()
-            ext.WORK_EVENTS[1] = event
-            lock(event.notify)
-            callback = @async ext._notify_worker(Cint(1))
+            completion = ext.WorkerCompletion()
+            event = completion.signal
+            ext.WORK_COMPLETIONS[1] = completion
             try
-                yield()
-                @test istaskdone(callback)
+                lock(event.cond)
+                callback = Task(() -> ext._notify_worker(Cint(1)))
+                try
+                    yield(callback)
+                    @test istaskdone(callback)
+                finally
+                    unlock(event.cond)
+                end
+                fetch(callback)
+                @test timedwait(() -> (@atomic event.set), 5) === :ok
             finally
-                unlock(event.notify)
-                ext.WORK_EVENTS[1] = nothing
+                ext.WORK_COMPLETIONS[1] = nothing
+                close(event)
             end
-            fetch(callback)
-            @test timedwait(() -> (@atomic event.set), 5) === :ok
         end
         @testset "Runtime libuv worker quota" begin
             project = dirname(Base.active_project())

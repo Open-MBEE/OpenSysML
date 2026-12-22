@@ -10,19 +10,29 @@ const SLOT_LOCK = ReentrantLock()
 const RUNNING = Ref(0)
 const WORKER_LIMIT = Ref(0)
 const WORK_LOCK = ReentrantLock()
-const WORK_EVENTS = Union{Base.Event,Nothing}[]
+
+mutable struct WorkerCompletion
+    signal::Base.AsyncCondition
+    @atomic finished::Bool
+end
+
+WorkerCompletion() = WorkerCompletion(Base.AsyncCondition(), false)
+
+const WORK_COMPLETIONS = Union{WorkerCompletion,Nothing}[]
 
 function __init__()
     configured = tryparse(Int, get(ENV, "UV_THREADPOOL_SIZE", "4"))
     WORKER_LIMIT[] = min(Base.max_ccall_threads, max(1, something(configured, 1)))
-    resize!(WORK_EVENTS, WORKER_LIMIT[])
-    fill!(WORK_EVENTS, nothing)
+    resize!(WORK_COMPLETIONS, WORKER_LIMIT[])
+    fill!(WORK_COMPLETIONS, nothing)
 end
 
 function _notify_worker(idx::Cint)
-    event = WORK_EVENTS[idx]
-    # The libuv callback cannot wait for the event's condition lock.
-    event === nothing || schedule(Task(() -> notify(event)))
+    done = WORK_COMPLETIONS[idx]
+    if done !== nothing
+        @atomic :release done.finished = true
+        ccall(:uv_async_send, Cint, (Ptr{Cvoid},), done.signal)
+    end
     return nothing
 end
 
@@ -41,12 +51,12 @@ function _queue_worker(fun_ptr::Ptr{Cvoid}, cfptr::Ptr{Cvoid}, rettype::Type,
         ptr += Core.sizeof(T)
     end
     ret_arr = Vector{UInt8}(undef, Core.sizeof(rettype))
-    done = Base.Event()
-    idx = lock(WORK_LOCK) do
-        slot = findfirst(isnothing, WORK_EVENTS)
+    idx, done = lock(WORK_LOCK) do
+        slot = findfirst(isnothing, WORK_COMPLETIONS)
         slot === nothing && throw(TransportError("no worker slot available for sysml-wasm"))
-        WORK_EVENTS[slot] = done
-        Cint(slot)
+        completion = WorkerCompletion()
+        WORK_COMPLETIONS[slot] = completion
+        Cint(slot), completion
     end
     notify_cb = @cfunction(_notify_worker, Cvoid, (Cint,))
     caught = nothing
@@ -54,18 +64,22 @@ function _queue_worker(fun_ptr::Ptr{Cvoid}, cfptr::Ptr{Cvoid}, rettype::Type,
         ccall(:jl_queue_work, Cvoid,
               (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{UInt8}, Ptr{UInt8}, Ptr{Cvoid}, Cint),
               fun_ptr, cfptr, args_arr, ret_arr, notify_cb, idx)
-        while true
+        # AsyncCondition resets on wait; completion must survive an interrupted wait.
+        while !(@atomic :acquire done.finished)
             try
-                wait(done)
-                break
+                wait(done.signal)
             catch error
                 caught = error
             end
         end
         result = unsafe_load(convert(Ptr{rettype}, pointer(ret_arr)))
     end
-    lock(WORK_LOCK) do
-        WORK_EVENTS[idx] = nothing
+    try
+        close(done.signal)
+    finally
+        lock(WORK_LOCK) do
+            WORK_COMPLETIONS[idx] = nothing
+        end
     end
     return result, caught
 end
