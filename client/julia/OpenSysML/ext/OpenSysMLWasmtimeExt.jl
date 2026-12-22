@@ -9,10 +9,63 @@ const MODULE_LIMIT = 128 << 20
 const SLOT_LOCK = ReentrantLock()
 const RUNNING = Ref(0)
 const WORKER_LIMIT = Ref(0)
+const WORK_LOCK = ReentrantLock()
+const WORK_EVENTS = Union{Base.Event,Nothing}[]
 
 function __init__()
     configured = tryparse(Int, get(ENV, "UV_THREADPOOL_SIZE", "4"))
     WORKER_LIMIT[] = min(Base.max_ccall_threads, max(1, something(configured, 1)))
+    resize!(WORK_EVENTS, WORKER_LIMIT[])
+    fill!(WORK_EVENTS, nothing)
+end
+
+function _notify_worker(idx::Cint)
+    event = WORK_EVENTS[idx]
+    event === nothing || notify(event)
+    return nothing
+end
+
+# Run a C call on a libuv worker without unwinding GC roots or native handles on interrupts.
+function _queue_worker(fun_ptr::Ptr{Cvoid}, cfptr::Ptr{Cvoid}, rettype::Type,
+                       argtypes::Vector, argvals::Vector)
+    roots = Any[]
+    args_size = isempty(argtypes) ? 0 : sum(Core.sizeof, argtypes)
+    args_arr = Vector{UInt8}(undef, args_size)
+    ptr = pointer(args_arr)
+    for (T, x) in zip(argtypes, argvals)
+        isbitstype(T) || throw(ArgumentError("worker call requires isbits argument types"))
+        y = Base.cconvert(T, x)
+        push!(roots, y)
+        unsafe_store!(convert(Ptr{T}, ptr), Base.unsafe_convert(T, y)::T)
+        ptr += Core.sizeof(T)
+    end
+    ret_arr = Vector{UInt8}(undef, Core.sizeof(rettype))
+    done = Base.Event()
+    idx = lock(WORK_LOCK) do
+        slot = findfirst(isnothing, WORK_EVENTS)
+        slot === nothing && throw(TransportError("no worker slot available for sysml-wasm"))
+        WORK_EVENTS[slot] = done
+        Cint(slot)
+    end
+    notify_cb = @cfunction(_notify_worker, Cvoid, (Cint,))
+    caught = nothing
+    GC.@preserve args_arr ret_arr roots begin
+        ccall(:jl_queue_work, Cvoid,
+              (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{UInt8}, Ptr{UInt8}, Ptr{Cvoid}, Cint),
+              fun_ptr, cfptr, args_arr, ret_arr, notify_cb, idx)
+        while !done.set
+            try
+                wait(done)
+            catch error
+                caught = error
+            end
+        end
+        result = unsafe_load(convert(Ptr{rettype}, pointer(ret_arr)))
+    end
+    lock(WORK_LOCK) do
+        WORK_EVENTS[idx] = nothing
+    end
+    return result, caught
 end
 
 # These layouts match the Wasmtime 46 C API in extern.h and wasm.h.
@@ -89,6 +142,52 @@ function _configure_wasi(ctx, input, output, workspace)
            "could not configure sysml-wasm WASI")
 end
 
+if VERSION >= v"1.12"
+    @eval function _call_module_new(fn, engine, bytes, len, out_mod)
+        @ccall gc_safe=true $fn(engine::Handle, bytes::Ptr{UInt8}, len::Csize_t, out_mod::Ptr{Handle})::Handle
+    end
+    @eval function _call_start(fn, ctx, start, trap)
+        @ccall gc_safe=true $fn(ctx::Handle, start::Ptr{WasmFunc}, C_NULL::Handle,
+                              0::Csize_t, C_NULL::Handle, 0::Csize_t, trap::Ptr{Handle})::Handle
+    end
+else
+    function _call_module_new(fn, engine, bytes, len, out_mod)
+        state = ccall(:jl_gc_safe_enter, Int8, ())
+        result = ccall(fn, Handle, (Handle, Ptr{UInt8}, Csize_t, Ptr{Handle}),
+                       engine, bytes, len, out_mod)
+        ccall(:jl_gc_safe_leave, Cvoid, (Int8,), state)
+        return result
+    end
+    function _call_start(fn, ctx, start, trap)
+        state = ccall(:jl_gc_safe_enter, Int8, ())
+        result = ccall(fn, Handle, (Handle, Ptr{WasmFunc}, Handle, Csize_t, Handle, Csize_t, Ptr{Handle}),
+                       ctx, start, C_NULL, 0, C_NULL, 0, trap)
+        ccall(:jl_gc_safe_leave, Cvoid, (Int8,), state)
+        return result
+    end
+end
+
+function _compile_worker(fn::Handle, args::Handle, out::Handle)
+    ptr = Ptr{Handle}(args)
+    engine = unsafe_load(ptr, 1)
+    bytes = Ptr{UInt8}(unsafe_load(ptr, 2))
+    len = unsafe_load(Ptr{Csize_t}(args), 3)
+    out_mod = Ptr{Handle}(unsafe_load(ptr, 4))
+    result = _call_module_new(fn, engine, bytes, len, out_mod)
+    unsafe_store!(Ptr{Handle}(out), result)
+    return sizeof(Handle)
+end
+
+function _run_worker(fn::Handle, args::Handle, out::Handle)
+    ptr = Ptr{Handle}(args)
+    ctx = unsafe_load(ptr, 1)
+    start = Ptr{WasmFunc}(unsafe_load(ptr, 2))
+    trap = Ptr{Handle}(unsafe_load(ptr, 3))
+    result = _call_start(fn, ctx, start, trap)
+    unsafe_store!(Ptr{Handle}(out), result)
+    return sizeof(Handle)
+end
+
 function _load(engine, ctx, path)
     bytes = try
         open(path) do io
@@ -106,8 +205,16 @@ function _load(engine, ctx, path)
         throw(TransportError("could not read $(path): $(sprint(showerror, error))"))
     end
     module_ptr = Ref{Handle}(C_NULL)
-    err = Base.@threadcall((:wasmtime_module_new, libwasmtime), Handle,
-        (Handle, Ptr{UInt8}, Csize_t, Ptr{Handle}), engine, bytes, length(bytes), module_ptr)
+    worker = @cfunction(_compile_worker, Int, (Handle, Handle, Handle))
+    native = cglobal((:wasmtime_module_new, libwasmtime))
+    err, caught = _queue_worker(worker, native, Handle,
+        Any[Handle, Ptr{UInt8}, Csize_t, Ptr{Handle}],
+        Any[engine, bytes, Csize_t(length(bytes)), module_ptr])
+    if caught !== nothing
+        err != C_NULL && ccall((:wasmtime_error_delete, libwasmtime), Cvoid, (Handle,), err)
+        module_ptr[] != C_NULL && ccall((:wasmtime_module_delete, libwasmtime), Cvoid, (Handle,), module_ptr[])
+        throw(caught)
+    end
     _check(err, "could not compile $(path) as wasip1 (use make build-wasm-wasip1)")
     linker = ccall((:wasmtime_linker_new, libwasmtime), Handle, (Handle,), engine)
     try
@@ -129,37 +236,12 @@ function _load(engine, ctx, path)
     end
 end
 
-if VERSION >= v"1.12"
-    @eval function _call_start(fn, ctx, start, trap)
-        @ccall gc_safe=true $fn(ctx::Handle, start::Ptr{WasmFunc}, C_NULL::Handle,
-                              0::Csize_t, C_NULL::Handle, 0::Csize_t, trap::Ptr{Handle})::Handle
-    end
-else
-    function _call_start(fn, ctx, start, trap)
-        state = ccall(:jl_gc_safe_enter, Int8, ())
-        result = ccall(fn, Handle, (Handle, Ptr{WasmFunc}, Handle, Csize_t, Handle, Csize_t, Ptr{Handle}),
-                       ctx, start, C_NULL, 0, C_NULL, 0, trap)
-        ccall(:jl_gc_safe_leave, Cvoid, (Int8,), state)
-        return result
-    end
-end
-
-function _run_worker(fn::Handle, args::Handle, out::Handle)
-    ptr = Ptr{Handle}(args)
-    ctx = unsafe_load(ptr, 1)
-    start = Ptr{WasmFunc}(unsafe_load(ptr, 2))
-    trap = Ptr{Handle}(unsafe_load(ptr, 3))
-    result = _call_start(fn, ctx, start, trap)
-    unsafe_store!(Ptr{Handle}(out), result)
-    return sizeof(Handle)
-end
-
 function _run(ctx, start)
     trap = Ref{Handle}(C_NULL)
-    # Unlike @threadcall's wrapper, mark the blocked guest call GC-safe.
+    # Mark the blocked guest call GC-safe and keep handles pinned until it returns.
     worker = @cfunction(_run_worker, Int, (Handle, Handle, Handle))
     native = cglobal((:wasmtime_func_call, libwasmtime))
-    err = Base.do_threadcall(worker, native, Handle,
+    err, _ = _queue_worker(worker, native, Handle,
         Any[Handle, Ptr{WasmFunc}, Ptr{Handle}], Any[ctx, start, trap])
     trap[] != C_NULL && return _message(trap[]; trap=true)
     err == C_NULL && return nothing
@@ -177,6 +259,8 @@ function launch(path, workspace)
     engine = Ref{Handle}(C_NULL)
     engine_lock = ReentrantLock()
     store = C_NULL
+    released = Ref(false)
+    runner = nothing
     input, output = Pipe(), Pipe()
     interrupt() = lock(engine_lock) do
         if engine[] != C_NULL
@@ -184,8 +268,11 @@ function launch(path, workspace)
         end
     end
     function release()
+        released[] && return nothing
+        released[] = true
         if store != C_NULL
             ccall((:wasmtime_store_delete, libwasmtime), Cvoid, (Handle,), store)
+            store = C_NULL
         end
         lock(engine_lock) do
             if engine[] != C_NULL
@@ -218,7 +305,11 @@ function launch(path, workspace)
         end
         return WasmTransport(input.in, output.out, runner, interrupt, ReentrantLock(), 0)
     catch
-        release()
+        if runner === nothing
+            release()
+        else
+            interrupt()
+        end
         close(input.in)
         close(input.out)
         close(output.in)

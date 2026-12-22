@@ -21,12 +21,30 @@ function _launch_wasm(launch, path, workspace)
     end
     outcome = try
         fetch(task)
-    catch
+    catch error
         # Keep the compilation worker's native state alive until it returns.
         errormonitor(@async begin
-            transport = fetch(task).transport
-            transport === nothing || close(transport)
+            while !istaskdone(task)
+                try
+                    wait(task)
+                catch
+                end
+            end
+            if !istaskfailed(task)
+                transport = fetch(task).transport
+                while transport !== nothing && isopen(transport)
+                    try
+                        close(transport)
+                        break
+                    catch err
+                        err isa InterruptException || rethrow()
+                    end
+                end
+            end
         end)
+        if error isa TaskFailedException && error.task.exception isa InterruptException
+            throw(error.task.exception)
+        end
         rethrow()
     end
     outcome.error === nothing || throw(outcome.error)

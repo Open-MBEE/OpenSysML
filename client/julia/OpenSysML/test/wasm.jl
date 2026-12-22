@@ -89,6 +89,49 @@ end
                 @test_throws r"sysml-wasm module exceeds the 134217728-byte limit" connect_wasm(; wasm=path)
             end
         end
+        @testset "SIGINT during startup does not crash" begin
+            project = dirname(Base.active_project())
+            script = """
+                using OpenSysML, Wasmtime_jll
+                Base.exit_on_sigint(false)
+                println("READY"); flush(stdout)
+                caught = try
+                    conn = connect_wasm(; workspace=nothing)
+                    close(conn)
+                    nothing
+                catch err
+                    err
+                end
+                for _ in 1:4
+                    try
+                        sleep(0.5)
+                    catch err
+                        err isa InterruptException || rethrow()
+                    end
+                end
+                println("CAUGHT=", typeof(caught)); flush(stdout)
+                @assert caught isa InterruptException
+                connect_wasm(; workspace=nothing) do conn
+                    @assert !isempty(server_info(conn).version)
+                end
+                println("RECOVERED"); flush(stdout)
+                """
+            out = Pipe()
+            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $script`,
+                         "OPENSYSML_WASM_WASIP1" => wasm)
+            proc = run(pipeline(cmd; stdout=out, stderr=stderr); wait=false)
+            close(out.in)
+            @test readline(out) == "READY"
+            sleep(1.0)
+            kill(proc, Base.SIGINT)
+            sleep(1.0)
+            kill(proc, Base.SIGINT)
+            lines = readlines(out)
+            wait(proc)
+            @test success(proc)
+            @test "CAUGHT=InterruptException" in lines
+            @test "RECOVERED" in lines
+        end
         mktempdir() do workspace
             source = "package Demo { private import ScalarValues::*; part def Car { attribute mass : Integer = 5; } }"
             fixtures = normpath(joinpath(@__DIR__, "../../../../conformance/fixtures"))
