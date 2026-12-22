@@ -926,6 +926,11 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 	if !strings.Contains(out.Artifact, `sides="L" color="#0072B2" bgcolor="#D1E6F1"`) {
 		t.Errorf("the DOT artifact is not filled from the palette:\n%s", out.Artifact)
 	}
+	for _, n := range out.Nodes {
+		if n.Fill != "" || n.Border != "" {
+			t.Errorf("Blueprint title accents must not be reported as box colors: %+v", n)
+		}
+	}
 	raw, err = call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
 		View:         "KitViews::widgetTree",
@@ -953,7 +958,7 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 	}
 }
 
-// A palette colours the result's nodes as the DOT artifact of the same request
+// A palette colours the result's nodes as the Pilot DOT artifact of the same request
 // does, hex for hex, whatever form is asked for; a control node stays uncoloured,
 // and no node is coloured when no palette is asked for.
 func TestRenderNodesCarryThePaletteFills(t *testing.T) {
@@ -1372,6 +1377,15 @@ package StyledViews {
 	pilot := render(t, "KitViews::widgetTree", "dot", "pilot", "none")
 	if plain.Style != "blueprint" || explicit.Artifact != plain.Artifact || !strings.Contains(pilot.Artifact, `fontname="Helvetica"`) {
 		t.Errorf("default style %q; default must match explicit Blueprint, and Pilot must remain available:\n%s", plain.Style, plain.Artifact)
+	}
+	editorial := render(t, "KitViews::widgetTree", "dot", "editorial", "carbon")
+	if !strings.Contains(editorial.Artifact, `sides="L" color="#4589FF"`) {
+		t.Errorf("Editorial DOT lacks the Carbon title accent:\n%s", editorial.Artifact)
+	}
+	for _, n := range editorial.Nodes {
+		if n.Fill != "" || n.Border != "" {
+			t.Errorf("Editorial title accents must not be reported as box colors: %s: %s/%s", n.ID, n.Fill, n.Border)
+		}
 	}
 	mermaid := render(t, "KitViews::widgetTree", "mermaid", "cameo", "")
 	if !strings.Contains(mermaid.Artifact, "fontFamily: \"Arial, Helvetica, sans-serif\"") ||

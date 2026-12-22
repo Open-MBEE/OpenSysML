@@ -212,6 +212,17 @@ type Fill struct {
 	Border string
 }
 
+// FillsFor gives the palette's box colours; modern DOT palettes colour titles instead.
+func (r *Rendering) FillsFor(form Form, options Options) (map[string]Fill, error) {
+	if form == FormDot && StyleFor(form, options.Style).modern() {
+		if err := options.Palette.check(); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	}
+	return r.Fills(options.Palette)
+}
+
 // Fills is the fill each node takes under the palette, by node ID, as the DOT, Mermaid, PlantUML
 // and D2 forms fill it; a node left black and white, and every node under no palette, is absent.
 func (r *Rendering) Fills(palette Palette) (map[string]Fill, error) {
