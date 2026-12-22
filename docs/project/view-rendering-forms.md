@@ -1826,7 +1826,8 @@ of one container share stay inside that container, with its header and its other
 obstacles and the ancestors an end lies in reduced to their headers; an edge from a container to
 its own member leaves the header's underside above the member. Containers are padded by more than
 twice the clearance so a path fits between neighbours. If the normal clearance blocks an edge,
-the router retries it with 3 pixels of clearance, keeping its port faces and container bounds.
+the router retries it with 3 pixels, then 8 if needed, keeping its port faces and container bounds
+and rejecting retries that cross a node or a port square the edge does not join.
 A stated `Route` is never re-routed. An edge with no path even at reduced clearance is written without
 waypoints under `edgeStyle=orthogonalEdgeStyle`, for draw.io to route as before, under a notice
 naming the edge and its cells; an end at a port keeps its face as the anchor, the inner face when

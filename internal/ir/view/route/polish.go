@@ -24,7 +24,7 @@ func Polish(routes []Route, edges []Edge, shapes []Shape, bounds *Box) {
 			continue
 		}
 		current := &routes[edge.Index]
-		p := lanePolisher{scene: &sc, edge: edge, faces: faces}
+		p := lanePolisher{scene: &sc, edge: edge, faces: faces, shapes: shapes}
 		current.Points = p.removePixelJogs(current.Points)
 		current.Points = p.separateLanes(current.Points)
 	}
@@ -32,8 +32,9 @@ func Polish(routes []Route, edges []Edge, shapes []Shape, bounds *Box) {
 
 type lanePolisher struct {
 	*scene
-	edge  Edge
-	faces map[string]Box
+	edge   Edge
+	faces  map[string]Box
+	shapes []Shape
 }
 
 func (p lanePolisher) removePixelJogs(points []Point) []Point {
@@ -117,7 +118,7 @@ func (p lanePolisher) shiftLane(points []Point, i int, direction axis, at float6
 		before, okBefore := orthogonalSegment(points[j], points[j+1])
 		after, okAfter := orthogonalSegment(a, b)
 		if !okBefore || !okAfter || before.axis != after.axis || before.direction != after.direction ||
-			crossesObstacle(p.edge.Index, a, b, p.scene) || p.nearLane(a, b) {
+			crossesObstacle(p.edge.Index, a, b, p.scene) || crossesPort(a, b, p.edge, p.shapes) || p.nearLane(a, b) {
 			return nil
 		}
 	}

@@ -38,14 +38,65 @@ func routeAll(shapes []Shape, edges []Edge, bounds *Box) ([]Route, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(missed) > 0 {
-		fallback, _, err := a.routeAtClearance(ctx, shapes, byID, missed, bounds, hasPortEnds, fallbackClearance)
+	fallbacks := map[int]Route{}
+	for _, clearance := range []float64{fallbackClearance, Clearance / 2} {
+		if len(missed) == 0 {
+			break
+		}
+		fallback, _, err := a.routeAtClearance(ctx, shapes, byID, missed, bounds, hasPortEnds, clearance)
 		if err != nil {
 			return nil, err
 		}
-		routes = append(routes, fallback...)
+		byIndex := make(map[int]Edge, len(missed))
+		for _, edge := range missed {
+			byIndex[edge.Index] = edge
+		}
+		for _, candidate := range fallback {
+			if safeFallback(candidate.Points, byIndex[candidate.Index], shapes) {
+				routes = append(routes, candidate)
+				fallbacks[candidate.Index] = candidate
+				delete(byIndex, candidate.Index)
+			}
+		}
+		retry := missed[:0]
+		for _, edge := range missed {
+			if _, missed := byIndex[edge.Index]; missed {
+				retry = append(retry, edge)
+			}
+		}
+		missed = retry
 	}
-	return straightened(routes, shapes, usable, bounds), nil
+	result := straightened(routes, shapes, usable, bounds)
+	if len(fallbacks) > 0 {
+		byIndex := make(map[int]Edge, len(usable))
+		for _, edge := range usable {
+			byIndex[edge.Index] = edge
+		}
+		for i, candidate := range result {
+			if original, ok := fallbacks[candidate.Index]; ok && !safeFallback(candidate.Points, byIndex[candidate.Index], shapes) {
+				result[i] = original
+			}
+		}
+	}
+	return result, nil
+}
+
+func safeFallback(points []Point, edge Edge, shapes []Shape) bool {
+	if !orthogonal(points) {
+		return false
+	}
+	for i := 1; i < len(points); i++ {
+		a, b := points[i-1], points[i]
+		if crossesPort(a, b, edge, shapes) {
+			return false
+		}
+		for _, shape := range shapes {
+			if crossesInterior(a, b, shape.Box) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (a *avoid) routeAtClearance(ctx context.Context, shapes []Shape, byID map[string]*Shape, edges []Edge, bounds *Box, hasPortEnds bool, clearance float64) ([]Route, []Edge, error) {

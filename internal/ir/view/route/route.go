@@ -161,13 +161,15 @@ const (
 // an offset runs horizontally.
 func (s Side) Vertical() bool { return s == North || s == South }
 
-// Port is a connection point on a shape's border at Offset (0..1) along Side;
-// a Flush port sits on the border itself with no square straddling it.
+// Port is a connection point on a shape's border at Offset (0..1) along Side.
+// Flush ports have no square; DrawnSize and Outside describe a square that differs from the panel's.
 type Port struct {
-	ID     string
-	Side   Side
-	Offset float64
-	Flush  bool
+	ID        string
+	Side      Side
+	Offset    float64
+	Flush     bool
+	DrawnSize float64
+	Outside   bool
 }
 
 // Shape is an obstacle connectors route around and attach to.
@@ -217,6 +219,42 @@ func PortCenter(box Box, port Port) Point {
 		x = box.X + box.Width
 	}
 	return Point{X: x, Y: box.Y + along(box.Height, port.Offset)}
+}
+
+// portObstacle is the drawn port square; some forms put it entirely outside the owner.
+func portObstacle(box Box, port Port) Box {
+	center, size := PortCenter(box, port), PortSize
+	if port.DrawnSize > 0 {
+		size = port.DrawnSize
+	}
+	if port.Outside {
+		switch port.Side {
+		case North:
+			center.Y -= size / 2
+		case East:
+			center.X += size / 2
+		case South:
+			center.Y += size / 2
+		case West:
+			center.X -= size / 2
+		}
+	}
+	return Box{X: center.X - size/2, Y: center.Y - size/2, Width: size, Height: size}
+}
+
+func crossesPort(a, b Point, edge Edge, shapes []Shape) bool {
+	for _, shape := range shapes {
+		for _, port := range shape.Ports {
+			if port.Flush || shape.ID == edge.From && port.ID == edge.FromPort ||
+				shape.ID == edge.To && port.ID == edge.ToPort {
+				continue
+			}
+			if crossesInterior(a, b, portObstacle(shape.Box, port)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // along is the distance a fraction of length lies along it, rounded before any sum it enters

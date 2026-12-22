@@ -968,13 +968,15 @@ func (a *arranger) routePorts(node *Node, box drawioBox) ([]route.Port, []route.
 			continue
 		}
 		side, fraction := a.portPlace(node, port)
+		size := float64(drawioPortSize)
 		if length := box.Width; a.pixelPins {
 			if !side.Vertical() {
 				length = box.Height
 			}
 			fraction = halfPixel(fraction*length) / length
+			size = dotPinSize
 		}
-		pins = append(pins, route.Port{ID: port.ID, Side: side, Offset: fraction})
+		pins = append(pins, route.Port{ID: port.ID, Side: side, Offset: fraction, DrawnSize: size, Outside: a.pixelPins})
 	}
 	return pins, shapes
 }

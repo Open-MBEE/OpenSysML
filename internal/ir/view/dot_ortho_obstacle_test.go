@@ -1,0 +1,179 @@
+package view_test
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
+)
+
+var (
+	obstacleDot        = os.Getenv(layout.EnvVar)
+	obstacleNode       = regexp.MustCompile(`^\s*"(n\d+(?:\.\d+)?)" \[.*?\bpos="([-0-9.]+),([-0-9.]+)!".*\];$`)
+	obstacleDimensions = regexp.MustCompile(`\b(width|height)=([0-9.]+)`)
+	obstacleRoute      = regexp.MustCompile(`^\s*"([^"]+)" -> "([^"]+)" \[.*?\bpos="([^"]+)".*\];$`)
+)
+
+type orthoPoint struct{ x, y float64 }
+type orthoObstacle struct{ lo, hi orthoPoint }
+
+func orthoCoordinate(s string) float64 { v, _ := strconv.ParseFloat(s, 64); return v }
+func (b orthoObstacle) crosses(a, c orthoPoint) bool {
+	const epsilon = 0.01
+	if a.y == c.y && a.x != c.x {
+		return a.y > b.lo.y+epsilon && a.y < b.hi.y-epsilon && math.Max(math.Min(a.x, c.x), b.lo.x)+epsilon < math.Min(math.Max(a.x, c.x), b.hi.x)
+	}
+	if a.x == c.x && a.y != c.y {
+		return a.x > b.lo.x+epsilon && a.x < b.hi.x-epsilon && math.Max(math.Min(a.y, c.y), b.lo.y)+epsilon < math.Min(math.Max(a.y, c.y), b.hi.y)
+	}
+	return false
+}
+
+func orthoObstacleCrossings(dot string) []string {
+	boxes := map[string]orthoObstacle{}
+	var edges [][]string
+	for _, line := range strings.Split(dot, "\n") {
+		if m := obstacleRoute.FindStringSubmatch(line); m != nil {
+			edges = append(edges, m)
+			continue
+		}
+		if m := obstacleNode.FindStringSubmatch(line); m != nil {
+			var w, h float64
+			for _, size := range obstacleDimensions.FindAllStringSubmatch(line, -1) {
+				if size[1] == "width" {
+					w = orthoCoordinate(size[2]) * 36
+				} else {
+					h = orthoCoordinate(size[2]) * 36
+				}
+			}
+			if w == 0 || h == 0 {
+				continue
+			}
+			x, y := orthoCoordinate(m[2]), orthoCoordinate(m[3])
+			boxes[m[1]] = orthoObstacle{orthoPoint{x - w, y - h}, orthoPoint{x + w, y + h}}
+		}
+	}
+	var collisions []string
+	ordinals := map[[2]string]int{}
+	for _, m := range edges {
+		endPair := [2]string{m[1], m[2]}
+		ordinals[endPair]++
+		var points []orthoPoint
+		var start, end *orthoPoint
+		for _, xy := range strings.Fields(m[3]) {
+			parts := strings.Split(xy, ",")
+			if len(parts) == 2 {
+				points = append(points, orthoPoint{orthoCoordinate(parts[0]), orthoCoordinate(parts[1])})
+				continue
+			}
+			if len(parts) != 3 {
+				continue
+			}
+			p := orthoPoint{orthoCoordinate(parts[1]), orthoCoordinate(parts[2])}
+			if parts[0] == "s" {
+				start = &p
+			} else if parts[0] == "e" {
+				end = &p
+			}
+		}
+		if start != nil {
+			points = append([]orthoPoint{*start}, points...)
+		}
+		if end != nil {
+			points = append(points, *end)
+		}
+		for id, box := range boxes {
+			if id == m[1] || id == m[2] {
+				continue
+			}
+			for i := 1; i < len(points); i++ {
+				if box.crosses(points[i-1], points[i]) {
+					collisions = append(collisions, fmt.Sprintf("%s -> %s #%d crosses %s", m[1], m[2], ordinals[endPair], id))
+					break
+				}
+			}
+		}
+	}
+	slices.Sort(collisions)
+	return collisions
+}
+
+func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
+	t.Setenv(layout.EnvVar, obstacleDot)
+	required := testgate.Required("OPENSYSML_REQUIRE_PDF_TOOLCHAIN")
+	path, err := layout.Locate()
+	if err != nil {
+		if required {
+			t.Fatal(err)
+		}
+		t.Skip(err)
+	}
+	version, err := layout.Version(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version != "16.1.0" {
+		if required {
+			t.Fatalf("Graphviz %s, want 16.1.0", version)
+		}
+		t.Skipf("Graphviz %s, want 16.1.0", version)
+	}
+	paths, err := filepath.Glob("testdata/*.sysml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	exists := map[string]bool{}
+	for _, p := range paths {
+		exists[filepath.Base(p)] = true
+	}
+	// Crossings already present on develop at 5df9d15c are not regressions.
+	baseline, err := os.ReadFile("testdata/ortho-develop-crossings.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{}
+	for _, s := range strings.Split(string(baseline), "\n") {
+		known[s] = true
+	}
+	collisions := 0
+	views, renders := 0, 0
+	for _, files := range fixtureSets(t, paths, exists) {
+		renderer, idx := fixtureRenderer(t, files)
+		for _, file := range files {
+			for _, symbol := range fixtureViews(idx.DocumentRoot(file)) {
+				r, err := renderer.Render(symbol)
+				if err != nil {
+					continue
+				}
+				views++
+				for _, dir := range []view.Direction{view.DirectionTopBottom, view.DirectionLeftRight, view.DirectionBottomTop, view.DirectionRightLeft} {
+					dot, err := r.DOTWith(view.Options{Lines: view.LinesOrtho, Direction: dir})
+					if err != nil {
+						continue
+					}
+					renders++
+					for _, s := range orthoObstacleCrossings(dot) {
+						key := fmt.Sprintf("%s / %s / %s: %s", file, r.View, dir, s)
+						collisions++
+						if !known[key] {
+							t.Error(key)
+						}
+					}
+				}
+			}
+		}
+	}
+	if views == 0 || renders == 0 {
+		t.Fatal("no fixture views rendered")
+	}
+	t.Logf("views: %d, renders: %d, crossings: %d", views, renders, collisions)
+}
