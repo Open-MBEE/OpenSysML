@@ -46,8 +46,10 @@ public sealed class RenderViewOptions
     /// <summary>
     /// The form to also write the rendering in, into <see cref="RenderedView.Text"/>, as <c>-render-form</c> names it:
     /// <c>text</c>, <c>mermaid</c>, <c>markdown</c>, <c>dot</c>, <c>plantuml</c>, <c>d2</c>, <c>drawio</c>, <c>csv</c> or
-    /// <c>tsv</c>; null writes none. The service refuses a form there is none of, or one the view's kind is not written in
-    /// (<c>dot</c> of a table). It and every writer option below need <see cref="Capabilities.RenderViewForm"/>.
+    /// <c>tsv</c>, or for a <c>QVTSView::QueryResult</c> view <c>html</c> or <c>asciidoc</c>; null writes none. The service
+    /// refuses a form there is none of, or one the view's kind is not written in (<c>dot</c> of a table). It and every
+    /// writer option below need <see cref="Capabilities.RenderViewForm"/>, and <c>html</c> or <c>asciidoc</c>
+    /// <see cref="Capabilities.QueryResultView"/> too.
     /// </summary>
     public string? Form { get; init; }
 

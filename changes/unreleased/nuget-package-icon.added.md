@@ -1,0 +1,1 @@
+- All OpenSysML NuGet packages now display the OpenMBEE logo.

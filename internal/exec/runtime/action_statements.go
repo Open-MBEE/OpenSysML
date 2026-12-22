@@ -179,7 +179,7 @@ func (h *actionStmtHost) statementOrder(at flowNode, stmts []lower.Statement) *l
 // place, else of the host's body or a block within it.
 func (h *actionStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if at.graph != nil {
-		return h.exec.ctx.model.flowNodeStatementOrder(at, h.at.Graph, stmts)
+		return at.graph.InPlaceOrder(at.id, h.at.Graph, stmts)
 	}
 	return h.at.Graph.HostedOrder(h.at.ID, stmts)
 }

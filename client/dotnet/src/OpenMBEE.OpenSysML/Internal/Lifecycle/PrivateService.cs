@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -47,9 +48,10 @@ internal sealed partial class PrivateService : IServiceProcess
     // When the process started, which with its id tells it from a later process given that id; null if it had ended.
     private readonly DateTime? started;
 
-    private PrivateService(Process process, ServiceIdentity identity, ILogger logger)
+    private PrivateService(Process process, ServiceIdentity identity, string? token, ILogger logger)
     {
         this.process = process;
+        Token = token;
         binary = identity.Path;
         shutdownTimeout = identity.ShutdownTimeout;
         this.logger = logger;
@@ -70,6 +72,9 @@ internal sealed partial class PrivateService : IServiceProcess
 
     /// <inheritdoc/>
     public Uri Address { get; private set; } = null!;
+
+    /// <inheritdoc/>
+    public string? Token { get; }
 
     /// <inheritdoc/>
     public int ProcessId { get; }
@@ -105,8 +110,10 @@ internal sealed partial class PrivateService : IServiceProcess
     internal static async Task<IServiceProcess> StartAsync(ServiceIdentity identity, ILogger logger, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var process = await LaunchAsync(identity.Path, logger, cancellationToken).ConfigureAwait(false);
-        var service = new PrivateService(process, identity, logger);
+        // A user library is readable through the service, so one that loads it serves only the client holding its token.
+        var token = identity.UserLibraryPath is null ? null : Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var process = await LaunchAsync(identity, token, logger, cancellationToken).ConfigureAwait(false);
+        var service = new PrivateService(process, identity, token, logger);
         LogStarting(logger, identity.Path, service.ProcessId);
         string? failure;
         try
@@ -153,11 +160,11 @@ internal sealed partial class PrivateService : IServiceProcess
     /// open until it executes, so a binary this process has just written, as the cache does, can be briefly
     /// busy: that refusal alone is retried, after <see cref="BusyRetryDelays"/>.
     /// </summary>
-    private static async Task<Process> LaunchAsync(string path, ILogger logger, CancellationToken cancellationToken)
+    private static async Task<Process> LaunchAsync(ServiceIdentity identity, string? token, ILogger logger, CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
-            var process = new Process { StartInfo = StartInfo(path) };
+            var process = new Process { StartInfo = StartInfo(identity, token) };
             try
             {
                 process.Start();
@@ -166,13 +173,13 @@ internal sealed partial class PrivateService : IServiceProcess
             catch (Win32Exception error) when (IsTextFileBusy(error) && attempt < BusyRetryDelays.Count)
             {
                 process.Dispose();
-                LogBusy(logger, path, BusyRetryDelays[attempt]);
+                LogBusy(logger, identity.Path, BusyRetryDelays[attempt]);
                 await Task.Delay(BusyRetryDelays[attempt], cancellationToken).ConfigureAwait(false);
             }
             catch (Exception error) when (error is Win32Exception or InvalidOperationException or PlatformNotSupportedException)
             {
                 process.Dispose();
-                throw new ServiceStartException($"sysml-grpc at {path} could not be started: {error.Message}", error);
+                throw new ServiceStartException($"sysml-grpc at {identity.Path} could not be started: {error.Message}", error);
             }
         }
     }
@@ -180,9 +187,10 @@ internal sealed partial class PrivateService : IServiceProcess
     // ETXTBSY is 26 on Linux, macOS and the BSDs; Windows reports its own error codes.
     private static bool IsTextFileBusy(Win32Exception error) => !OperatingSystem.IsWindows() && error.NativeErrorCode == 26;
 
-    private static ProcessStartInfo StartInfo(string path)
+    /// <summary>How a service of an identity is started, with the token it is to demand, or null for none.</summary>
+    internal static ProcessStartInfo StartInfo(ServiceIdentity identity, string? token)
     {
-        var start = new ProcessStartInfo(path)
+        var start = new ProcessStartInfo(identity.Path)
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -195,21 +203,37 @@ internal sealed partial class PrivateService : IServiceProcess
             start.ArgumentList.Add(argument);
         }
 
-        // The child serves loopback for this process alone: a token meant for a named service must not become one it demands.
-        RemoveToken(start.Environment, OperatingSystem.IsWindows());
+        if (identity.UserLibraryPath is { } library)
+        {
+            start.ArgumentList.Add("-user-library-path");
+            start.ArgumentList.Add(library);
+        }
+
+        // The child serves loopback for this process alone: a token meant for a named service must not become one it demands,
+        // and only the library its identity names may be loaded.
+        var windows = OperatingSystem.IsWindows();
+        RemoveVariable(start.Environment, ConnectionOptions.TokenVariable, windows);
+        RemoveVariable(start.Environment, ConnectionOptions.UserLibraryVariable, windows);
+        if (token is not null)
+        {
+            start.Environment[ConnectionOptions.TokenVariable] = token;
+        }
+
         return start;
     }
 
     /// <summary>
-    /// Removes <see cref="ConnectionOptions.TokenVariable"/> from a child's environment: on Windows under any case,
-    /// since names are matched that way there and the service reads the variable so, elsewhere only the exact name.
+    /// Removes a variable, such as <see cref="ConnectionOptions.TokenVariable"/>, from a child's environment: on Windows
+    /// under any case, since names are matched that way there and the service reads the variable so, elsewhere only the
+    /// exact name.
     /// </summary>
     /// <param name="environment">The child's environment, which a <see cref="ProcessStartInfo"/> fills from this process's.</param>
+    /// <param name="variable">The variable's name.</param>
     /// <param name="windows">Whether the child runs on Windows.</param>
-    internal static void RemoveToken(IDictionary<string, string?> environment, bool windows)
+    internal static void RemoveVariable(IDictionary<string, string?> environment, string variable, bool windows)
     {
         var comparison = windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        foreach (var name in environment.Keys.Where(name => string.Equals(name, ConnectionOptions.TokenVariable, comparison)).ToList())
+        foreach (var name in environment.Keys.Where(name => string.Equals(name, variable, comparison)).ToList())
         {
             environment.Remove(name);
         }
