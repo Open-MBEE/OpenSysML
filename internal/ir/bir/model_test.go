@@ -14,7 +14,7 @@ import (
 func sampleModel() *Model {
 	action, machine := sampleAction(), sampleMachine()
 	return &Model{
-		Version:     Version,
+		Version:     ModelVersion,
 		Elements:    action.Elements,
 		Scopes:      action.Scopes,
 		Expressions: action.Expressions,
@@ -81,7 +81,7 @@ func TestModelRoundTripsThroughDecode(t *testing.T) {
 	if _, err := Decode(form); err == nil {
 		t.Error("a model's form decoded as one artifact")
 	}
-	empty, err := EncodeModel(&Model{Version: Version})
+	empty, err := EncodeModel(&Model{Version: ModelVersion})
 	if err != nil {
 		t.Fatalf("a model of no behavior: %v", err)
 	}
@@ -201,14 +201,17 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 		}
 	}
 	m := sampleModel()
-	m.Version = 2
-	if err := ValidateModel(m); !errors.As(err, &versionErr) {
-		t.Errorf("version 2: %v", err)
+	m.Version = Version
+	if err := ValidateModel(m); !errors.As(err, &versionErr) || versionErr.Got != Version || versionErr.Want != ModelVersion {
+		t.Errorf("version 1: %v", err)
 	}
 	if err := ValidateModel(nil); !errors.Is(err, ErrMalformed) {
 		t.Errorf("no model: %v", err)
 	}
-	if _, err := DecodeModel([]byte(`{"version": 1, "Elements": []}`)); !errors.Is(err, ErrMalformed) {
+	if _, err := DecodeModel([]byte(`{"version": 1}`)); !errors.As(err, &versionErr) || versionErr.Got != Version || versionErr.Want != ModelVersion {
+		t.Errorf("decode of version 1: %v", err)
+	}
+	if _, err := DecodeModel([]byte(`{"version": 2, "Elements": []}`)); !errors.Is(err, ErrMalformed) {
 		t.Errorf("a member spelled in another case: %v", err)
 	}
 }

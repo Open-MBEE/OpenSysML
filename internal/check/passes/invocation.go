@@ -38,6 +38,10 @@ type argumentTyper struct {
 	model    *semantics.Model
 }
 
+func (argumentTyper) ForModel(resolver *resolve.Resolver, model *semantics.Model) semantics.ArgumentTyper {
+	return NewArgumentTyper(resolver, model)
+}
+
 func (t argumentTyper) InvocationArguments(scope *symbols.Scope, e *ast.InvocationExpr) []semantics.Argument {
 	silent := exprChecker{resolver: t.resolver, model: t.model}
 	return silent.argumentTypes(scope, e).arguments()
