@@ -46,6 +46,19 @@ test("fetches a held object by path, id and instance without creating another", 
   await assert.rejects(Model.adopt(connection, "missing").getInstance(1n), ModelNotFoundError);
 });
 
+test("accepts an unnamed part instantiated by positional ID as a typed reference", async () => {
+  await using connection = await connect();
+  const model = await connection.loads("part;");
+  const { root } = await model.instantiate("@0");
+  assert.equal(root.typeId, "");
+  const fetched = await model.getInstance(root.id);
+  assert.equal(fetched.root.typeId, "");
+  assert.deepEqual(await model.getInstance(root), fetched);
+  const paths = await model.instancePaths(root.id);
+  assert.equal(paths.paths[0]?.rootInstanceId, root.id);
+  assert.deepEqual(await model.instancePaths(root), paths);
+});
+
 test("distinguishes truncated graphs from graphs whose completeness is unknown", async () => {
   for (const warns of [false, true]) {
     const capabilities = [CAPABILITY_INSTANCE_FETCH];

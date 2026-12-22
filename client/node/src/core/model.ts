@@ -540,7 +540,7 @@ export class Model {
       capabilityRefusal(this.connection.info, [CAPABILITY_INSTANCE_FETCH]),
     );
     const tree = instanceTreeOf(response, this.connection, this.hash, "the service returned no object for GetInstance");
-    if (object instanceof Instance && (tree.root.id !== object.id || object.typeId === "" || tree.root.typeId !== object.typeId)) {
+    if (object instanceof Instance && (tree.root.id !== object.id || tree.root.typeId !== object.typeId)) {
       throw new InstanceReferenceError(
         object.id,
         `does not match held instance #${tree.root.id.toString()} of type ${JSON.stringify(tree.root.typeId)}`,

@@ -50,7 +50,7 @@ func (s *Service) InstancePaths(ctx context.Context, req *pb.InstancePathsReques
 	resp := &pb.InstancePathsResponse{Truncated: truncated}
 	for _, rp := range found {
 		pbRoot := &pb.InstanceRoot{InstanceId: rp.root.ID}
-		if label, named := labels[rp.root.ID]; named && label[0] != '#' {
+		if label := labels[rp.root.ID]; label != "" && label[0] != '#' {
 			pbRoot.SymbolId = label
 		}
 		resp.Paths = append(resp.Paths, &pb.InstancePath{
