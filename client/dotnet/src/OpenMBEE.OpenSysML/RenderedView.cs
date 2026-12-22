@@ -25,6 +25,7 @@ public sealed record RenderedView
     /// <param name="shown">The optional notation elements drawn.</param>
     /// <param name="frame">The view frame drawn round a graph-shaped rendering; null for a frameless one.</param>
     /// <param name="text">The rendering written in <see cref="RenderViewOptions.Form"/>; empty when none was asked for.</param>
+    /// <param name="header">A <c>QVTSView::QueryResult</c> view's bound attributes, in order; null for none.</param>
     /// <exception cref="ArgumentNullException">An argument other than the canvas or the frame is null.</exception>
     /// <exception cref="ArgumentException">A collection holds a null.</exception>
     internal RenderedView(
@@ -40,7 +41,8 @@ public sealed record RenderedView
         IEnumerable<string> notices,
         IEnumerable<string> shown,
         ViewFrame? frame,
-        string text = "")
+        string text = "",
+        IEnumerable<ViewHeaderField>? header = null)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(kind);
@@ -58,6 +60,7 @@ public sealed record RenderedView
         Notices = new ValueList<string>(notices);
         Shown = new ValueList<string>(shown);
         Frame = frame;
+        Header = header is null ? default : new ValueList<ViewHeaderField>(header);
         Text = text;
     }
 
@@ -102,6 +105,12 @@ public sealed record RenderedView
     /// no particular width; empty when no form was asked for.
     /// </summary>
     public string Text { get; }
+
+    /// <summary>
+    /// A <c>QVTSView::QueryResult</c> view's query, source, outcome and provenance, in the order it binds them; empty for
+    /// any other view, or from a service without <see cref="Capabilities.QueryResultView"/>.
+    /// </summary>
+    public ValueList<ViewHeaderField> Header { get; }
 
     /// <summary>The nodes nested in no other, in order.</summary>
     public IEnumerable<ViewNode> Roots => Nodes.Where(node => node.Parent.Length == 0);

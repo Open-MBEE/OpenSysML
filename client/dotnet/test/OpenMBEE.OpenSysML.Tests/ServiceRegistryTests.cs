@@ -59,6 +59,8 @@ public sealed class ServiceRegistryTests
             basis with { StartupTimeout = TimeSpan.FromSeconds(1) },
             basis with { ShutdownTimeout = TimeSpan.FromSeconds(1) },
             basis with { Version = "v1.0.0" },
+            basis with { UserLibraryPath = "/libraries/a" },
+            basis with { UserLibraryPath = "/libraries/b" },
         ];
 
         var leases = await Task.WhenAll(identities.Select(identity => registry.AcquireAsync(identity, isolated: false, NullLogger.Instance, Token)));
@@ -489,6 +491,8 @@ public sealed class ServiceRegistryTests
         private readonly TaskCompletionSource<string> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Uri Address { get; } = new("http://127.0.0.1:1/");
+
+        public string? Token => null;
 
         public int ProcessId { get; } = processId;
 
