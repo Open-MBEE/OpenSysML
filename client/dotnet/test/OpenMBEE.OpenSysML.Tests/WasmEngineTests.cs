@@ -495,6 +495,83 @@ public sealed class WasmEngineTests
         Assert.Null(module.Source);
     }
 
+    [Fact]
+    public async Task TheQueueIsBoundedAndCancelledQueuedCallsReleaseTheirMemory()
+    {
+        using var release = new ManualResetEventSlim();
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                module.Answer(call.Id, "{}");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var source = ModuleSource.Resolve(Named, _ => null);
+        const int limit = 32;
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance, maxQueuedCalls: limit);
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+
+        var running = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token);
+        await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+
+        var baseline = MeasureHeapBytes();
+        var (peakQueued, heapWhileQueued) = await QueueOverflowAndCancelAsync(connection, transport, limit);
+
+        Assert.Equal(limit, peakQueued);
+        Assert.Equal(0, transport.QueuedCount);
+        Assert.True(heapWhileQueued >= baseline + (48L << 20), $"Expected queued frames to hold >= 48 MiB above baseline ({baseline}), got {heapWhileQueued}.");
+
+        var heapAfterCancel = MeasureHeapBytes();
+        Assert.True(
+            heapAfterCancel < heapWhileQueued - (40L << 20),
+            $"Expected cancelled queued frames to be released while running call is still active (queued: {heapWhileQueued}, after cancel: {heapAfterCancel}).");
+
+        release.Set();
+        await running;
+        var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
+        Assert.Equal("v1.2.3", info.Version);
+        Assert.Equal(["GetServerInfo", "Evaluate", "GetServerInfo"], module.Calls.Select(call => call.Method));
+    }
+
+    private static async Task<(int PeakQueued, long HeapWhileQueued)> QueueOverflowAndCancelAsync(Connection connection, WasmTransport transport, int limit)
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var queued = new Task[limit];
+        for (var i = 0; i < limit; i++)
+        {
+            var payload = new string((char)('a' + (i % 26)), 2 << 20);
+            queued[i] = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+                "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = payload }, cancel.Token);
+        }
+
+        var peakQueued = transport.QueuedCount;
+        var overflow = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "overflow" }, Token));
+        Assert.Equal(StatusCode.ResourceExhausted, overflow.StatusCode);
+
+        var heapWhileQueued = MeasureHeapBytes();
+        await cancel.CancelAsync();
+        foreach (var task in queued)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        }
+
+        return (peakQueued, heapWhileQueued);
+    }
+
+    private static long MeasureHeapBytes()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        return GC.GetTotalMemory(forceFullCollection: true);
+    }
+
     private static string Framed(string body) => $"Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";
 
     private static Task<Connection> OpenAsync(FakeModule module, WasmEngineOptions? options = null, Func<string, string?>? environment = null) =>

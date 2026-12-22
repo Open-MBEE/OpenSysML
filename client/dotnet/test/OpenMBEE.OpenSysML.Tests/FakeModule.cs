@@ -49,19 +49,28 @@ internal sealed class FakeModule(Action<FakeModule, FakeCall>? handle = null)
         }
     }
 
+    /// <summary>How many times the transport launched an instance of this fake module.</summary>
+    internal int Launches { get; private set; }
+
+    /// <summary>How many times the transport interrupted an instance of this fake module.</summary>
+    internal int Interrupts { get; private set; }
+
     /// <summary>Starts the fake as Wasmtime starts a module: by opening the pipe's read end by its /dev/fd name.</summary>
     internal ModuleRun Launch(ModuleSource source, SafePipeHandle input, OutputSink sink)
     {
+        Launches++;
         Source = source;
         output = sink;
         var stream = new FileStream($"/dev/fd/{input.DangerousGetHandle().ToInt32()}", FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1);
-        return () =>
-        {
-            using (stream)
+        return new ModuleRun(
+            () =>
             {
-                return Serve(stream);
-            }
-        };
+                using (stream)
+                {
+                    return Serve(stream);
+                }
+            },
+            () => Interrupts++);
     }
 
     /// <summary>Writes a result for call <paramref name="id"/>.</summary>

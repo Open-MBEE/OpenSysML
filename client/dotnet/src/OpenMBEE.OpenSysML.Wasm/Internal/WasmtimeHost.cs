@@ -1,22 +1,29 @@
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 using Wasmtime;
 
 namespace OpenMBEE.OpenSysML.Wasm.Internal;
 
-/// <summary>Starts modules under Wasmtime: one engine per process, one compile per module, one store per connection.</summary>
+/// <summary>Starts modules under Wasmtime: one engine per process, a bounded LRU cache of compiled modules, one store per connection.</summary>
 internal static class WasmtimeHost
 {
     /// <summary>The one import module a wasip1 build may name.</summary>
     internal const string WasiImports = "wasi_snapshot_preview1";
 
-    private static readonly Lazy<Engine> SharedEngine = new(() => new Engine());
-    private static readonly ConcurrentDictionary<string, Lazy<Module>> Modules = new(StringComparer.Ordinal);
+    /// <summary>The most compiled modules kept in memory at once.</summary>
+    internal const int MaxCachedModules = 4;
+
+    private static readonly Lazy<Engine> SharedEngine = new(() =>
+    {
+        using var config = new Config().WithEpochInterruption(true);
+        return new Engine(config);
+    });
+
+    private static readonly ModuleCache<Module> Modules = new(MaxCachedModules);
 
     /// <inheritdoc cref="ModuleLauncher"/>
     internal static ModuleRun Launch(ModuleSource source, SafePipeHandle input, OutputSink output)
@@ -30,12 +37,17 @@ internal static class WasmtimeHost
         }
 
         var engine = Engine();
-        var module = Compile(engine, source);
-        var linker = new Linker(engine);
-        var store = new Store(engine);
+        var lease = Compile(engine, source);
+        Linker? linker = null;
+        Store? store = null;
         var started = false;
         try
         {
+            var interrupted = new InterruptFlag();
+            linker = new Linker(engine);
+            store = new Store(engine);
+            store.SetEpochDeadline(1);
+            store.SetEpochDeadlineCallback(_ => Volatile.Read(ref interrupted.Requested) != 0 ? throw new OperationCanceledException() : 1ul);
             linker.DefineWasi();
             store.SetWasiConfiguration(new WasiConfiguration()
                 .WithArg("sysml-wasm")
@@ -44,11 +56,17 @@ internal static class WasmtimeHost
                 .WithStandardInput($"/dev/fd/{input.DangerousGetHandle().ToInt32()}")
                 .WithStandardOutputCallback(data => output(data))
                 .WithInheritedStandardError());
-            var instance = linker.Instantiate(store, module);
+            var instance = linker.Instantiate(store, lease.Module);
             var start = instance.GetAction("_start") ?? throw new ServiceStartException(
                 $"The sysml-wasm module {source.Label} has no _start: it is not a wasip1 command module; build one with make build-wasm-wasip1.");
             started = true;
-            return () => Run(start, store, linker);
+            return new ModuleRun(
+                () => Run(start, store, linker, lease, interrupted),
+                () =>
+                {
+                    Volatile.Write(ref interrupted.Requested, 1);
+                    engine.IncrementEpoch();
+                });
         }
         catch (WasmtimeException e)
         {
@@ -58,8 +76,9 @@ internal static class WasmtimeHost
         {
             if (!started)
             {
-                store.Dispose();
-                linker.Dispose();
+                store?.Dispose();
+                linker?.Dispose();
+                lease.Dispose();
             }
         }
     }
@@ -78,20 +97,11 @@ internal static class WasmtimeHost
         }
     }
 
-    private static Module Compile(Engine engine, ModuleSource source)
+    private static ModuleCache<Module>.Lease Compile(Engine engine, ModuleSource source)
     {
         var bytes = source.Read();
         var key = Convert.ToHexStringLower(SHA256.HashData(bytes.Span));
-        var compiled = Modules.GetOrAdd(key, _ => new Lazy<Module>(() => CompileNew(engine, source, bytes)));
-        try
-        {
-            return compiled.Value;
-        }
-        catch
-        {
-            Modules.TryRemove(new KeyValuePair<string, Lazy<Module>>(key, compiled));
-            throw;
-        }
+        return Modules.Acquire(key, () => CompileNew(engine, source, bytes));
     }
 
     private static Module CompileNew(Engine engine, ModuleSource source, ReadOnlyMemory<byte> bytes)
@@ -118,12 +128,21 @@ internal static class WasmtimeHost
         return module;
     }
 
-    private static string Run(Action start, Store store, Linker linker)
+    private static string Run(Action start, Store store, Linker linker, ModuleCache<Module>.Lease lease, InterruptFlag interrupted)
     {
         try
         {
+            if (Volatile.Read(ref interrupted.Requested) != 0)
+            {
+                return "interrupted";
+            }
+
             start();
             return "exited";
+        }
+        catch (WasmtimeException e) when (Volatile.Read(ref interrupted.Requested) != 0 || e.InnerException is OperationCanceledException)
+        {
+            return "interrupted";
         }
         catch (WasmtimeException e) when (e.ExitCode is { } code)
         {
@@ -137,6 +156,12 @@ internal static class WasmtimeHost
         {
             store.Dispose();
             linker.Dispose();
+            lease.Dispose();
         }
+    }
+
+    private sealed class InterruptFlag
+    {
+        internal int Requested;
     }
 }
