@@ -31,20 +31,19 @@ packages that implement them, the invariants below are requirements the tool eva
 
 ## Architecture Layers
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  Frontends: LSP Server │ Interactive REPL               │
-├─────────────────────────────────────────────────────────┤
-│  Workspace: Multi-file projects, dependency management  │
-├─────────────────────────────────────────────────────────┤
-│  Semantic Engine: Types, resolution, validation         │
-├─────────────────────────────────────────────────────────┤
-│  Execution Runtime: Expressions, instances, behaviors   │
-├─────────────────────────────────────────────────────────┤
-│  Parser/Lexer: Hand-written recursive descent           │
-├─────────────────────────────────────────────────────────┤
-│  AST: Syntax-only, immutable (semantics in side tables) │
-└─────────────────────────────────────────────────────────┘
+The layers are shown from highest to lowest. The import table below specifies
+which lower layers each one may use; adjacency does not imply a dependency.
+
+```text
+frontend   CLI, REPL, LSP, gRPC, MCP, Jupyter and JSON-RPC surfaces
+workspace  Documents, projects, libraries and caches
+doc        Query execution and document rendering
+translate  Model interchange, migration and code generation
+exec       Evaluation, simulation and analysis
+check      Tiered validation and workspace edits
+ir         Lowered behavior, query, document and view plans
+semantic   Symbols, name resolution and type information
+syntax     Lexer, parser, immutable AST and formatter
 ```
 
 ---

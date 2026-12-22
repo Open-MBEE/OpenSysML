@@ -25,8 +25,8 @@ It provides a hand-written lexer/parser, semantic engine, execution runtime, LSP
 Use the Makefile (preferred) or raw `go` commands. **Never `cd`** — run from repo root.
 
 ```bash
-make build            # build bin/sysml and bin/sysml-lsp (with version ldflags)
-make build-sysml      # REPL binary only
+make build            # build sysml, sysml-lsp, sysml-grpc, sysml-jupyter-kernel and sysml-mcp in bin/ (with version ldflags)
+make build-sysml      # CLI and REPL binary (DK build)
 make build-lsp        # LSP binary only
 make test             # full suite: go test -race -coverprofile ... ./...
 make test-shard SHARD=runtime   # one CI shard of the race suite (runtime|runtime-corpus|runtime-exploration|model|smt|corpus|corpus-sweep-committed|corpus-sweep-corpora|export|export-library|export-examples|export-corpus|graph|graph-corpora|codegen|translate|translate-structure|grpc|tools|internal|rest|migrate|cli)
@@ -119,8 +119,13 @@ then regenerate with `-update-corpus-roundtrip` (`-update-api-json-roundtrip`). 
 
 ```
 cmd/
-  sysml/                 REPL binary
+  sysml/                 CLI and REPL binary
   sysml-lsp/             LSP server binary
+  sysml-grpc/            gRPC service binary
+  sysml-jupyter-kernel/  Jupyter kernel binary
+  sysml-mcp/             MCP server binary
+  sysml-engine/, sysml-syntax/, sysml-core/, sysml-wasm/
+                         JSON-RPC commands; native builds are opt-in
 internal/                one directory per layer; a package imports only the layers below it
   syntax/                source files and spans, diagnostics, lexer, parser, AST, pack, format
   semantic/              symbol tables, name resolution, suggestions, semantics, identity, highlight, query
