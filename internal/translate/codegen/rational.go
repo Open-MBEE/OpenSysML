@@ -192,6 +192,23 @@ func (fc *funcCompiler) isBinary64Real(x Expr) bool {
 	}
 }
 
+func (fc *funcCompiler) hasScaledMul(x Expr) bool {
+	if fc.isBinary64Real(x) {
+		return true
+	}
+	switch v := bare(x).(type) {
+	case LibCall:
+		for _, a := range v.Args {
+			if fc.hasScaledMul(a.Value) {
+				return true
+			}
+		}
+	case Cond:
+		return fc.hasScaledMul(v.Then) || fc.hasScaledMul(v.Else)
+	}
+	return false
+}
+
 func isArithmetic(op ast.OperatorKind) bool {
 	switch op {
 	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod, ast.OpPow:
@@ -371,10 +388,29 @@ func (fc *funcCompiler) rationalComparison(b Binary) (Expr, error) {
 	return x, nil
 }
 
+// A scaled winner carries an integer numerator for floor, round and text.
+// Comparing its binary64 quotient to an inexact decimal would lose that
+// distinction. Keep the compile-time refusal before splitting the winner.
+func scaledWinner(x Expr) bool {
+	switch v := bare(x).(type) {
+	case Let:
+		return scaledWinner(v.In)
+	case Cond:
+		return v.Extremum && scaledWinner(v.Then)
+	case Binary:
+		return v.Dyadic != nil && v.Op == ast.OpDiv
+	}
+	return false
+}
+
 // exactCompare is rationalComparison, giving the reason it refuses b.
 func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 	if b.L.Type() != TypeReal || b.R.Type() != TypeReal {
 		return b, ""
+	}
+	if (scaledWinner(b.L) && fc.exactness(b.R) == exactRational) ||
+		(scaledWinner(b.R) && fc.exactness(b.L) == exactRational) {
+		return nil, fmt.Sprintf("'%s' of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", b.Op)
 	}
 	if x, ok := fc.overSplit(b, fc.exactCompare); ok {
 		return x, ""
@@ -422,7 +458,7 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 			return restep(k+m, fc.intAgainst(flipped(b.Op), i, 0, c)), ""
 		}
 	}
-	if c, ok := constRat(b.R); ok && l != exactRational {
+	if c, ok := constRat(b.R); ok && (l == binary64 || l == exactDouble && !fc.hasScaledMul(b.L)) {
 		k, _ := leading(b.R)
 		lhs := b.L
 		if l != binary64 {
@@ -430,7 +466,7 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 		}
 		return fc.againstRational(b.Op, lhs, k, c), ""
 	}
-	if c, ok := constRat(b.L); ok && r != exactRational {
+	if c, ok := constRat(b.L); ok && (r == binary64 || r == exactDouble && !fc.hasScaledMul(b.R)) {
 		m, _ := leading(b.L)
 		rhs := b.R
 		if r != binary64 {
@@ -1182,6 +1218,17 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 	}
 	if product, den, ok := scaledInteger(other); ok {
 		n, lets := fc.hoist(product, nil)
+		// The threshold replaces the decimal operand. Its literal budget
+		// check must still run in argument order, even when it loses.
+		if v, ok := bare(args[constIdx].Value).(RealLit); ok && v.check != nil {
+			check := Let{Name: fc.temp(TypeInt).Name, Value: restep(k, IntLit{check: v.check})}
+			k = 0
+			if constIdx == 0 {
+				lets = append([]Let{check}, lets...)
+			} else {
+				lets = append(lets, check)
+			}
+		}
 		threshold := new(big.Rat).Mul(c, new(big.Rat).SetInt(den))
 		winner := Binary{Op: ast.OpDiv, L: n, R: intLit(semantics.BigIntValue(den)), T: TypeReal, Dyadic: den, Exact: true}
 		out := Cond{C: fc.intAgainst(cmp, n, k, threshold), Then: winner, Else: lit, T: TypeReal, Extremum: true}
