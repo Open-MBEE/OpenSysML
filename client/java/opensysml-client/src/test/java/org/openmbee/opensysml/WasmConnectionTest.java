@@ -1,8 +1,10 @@
 package org.openmbee.opensysml;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -17,6 +19,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
+import java.util.function.ToDoubleFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -113,31 +116,75 @@ class WasmConnectionTest {
   }
 
   @Test
-  @Timeout(20)
-  void refusesOptionsTheWasiFrontendCannotHonor(@TempDir Path directory) throws IOException {
-    try (var connection = openHeaderOnlyGuest(directory, '9', Duration.ofSeconds(5))) {
-      var model = connection.model("test");
-      var defaults = ExecutionOptions.defaults();
-      var executions = Map.of("clock_step", defaults.withClockStep(4),
-          "draws", defaults.withDraws("min"), "seed", defaults.withSeed(0));
-      for (var entry : executions.entrySet()) {
-        assertUnsupportedOption(entry.getKey(),
-            () -> model.executeAction("Demo::Action", Map.of(), entry.getValue()));
-        assertUnsupportedOption(entry.getKey(),
-            () -> model.executeState("Demo::State", List.of(), entry.getValue()));
-      }
-      assertUnsupportedOption("disable_lint",
-          () -> model.diagnostics(DiagnosticsOptions.defaults().disabling("undeclared-signal")));
-      assertUnsupportedOption("enable_lint",
-          () -> model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal")));
+  void appliesExecutionOptionsToActionsAndStates() {
+    try (var connection = openRealEngine()) {
+      var model = connection.parse("""
+          package Timed {
+            private import SI::*;
+            private import RandomFunctions::*;
+            action delayed {
+              first start;
+              then action wait accept after uniform(5, 9) [s];
+              then done;
+            }
+            state def Watch {
+              entry; then waiting;
+              state waiting;
+              transition first waiting accept after uniform(5, 9) [s] then finished;
+              state finished;
+            }
+          }
+          """);
+      assertAll(
+          () -> assertExecutionOptions(options ->
+              model.executeAction("Timed::delayed", Map.of(), options).finalTime().orElseThrow()),
+          () -> assertExecutionOptions(options ->
+              model.executeState("Timed::Watch", List.of(), options).finalTime().orElseThrow()));
     }
   }
 
-  private static void assertUnsupportedOption(
-      String option, org.junit.jupiter.api.function.Executable call) {
-    var failure = assertThrows(ServiceException.class, call);
-    assertEquals(StatusCode.UNIMPLEMENTED, failure.status());
-    assertTrue(failure.serviceMessage().contains(option), failure::getMessage);
+  private static void assertExecutionOptions(ToDoubleFunction<ExecutionOptions> run) {
+    var defaults = ExecutionOptions.defaults().withSchedule("seed:1");
+    var min = defaults.withDraws("min");
+    assertAll(
+        () -> {
+          double seeded = run.applyAsDouble(defaults.withSeed(0));
+          assertEquals(seeded, run.applyAsDouble(defaults.withSeed(0)));
+          assertNotEquals(run.applyAsDouble(defaults), seeded);
+          assertNotEquals(run.applyAsDouble(defaults.withSeed(-1L)), seeded);
+        },
+        () -> {
+          assertEquals(5.0, run.applyAsDouble(min));
+          assertEquals(9.0, run.applyAsDouble(defaults.withDraws("max")));
+        },
+        () -> assertEquals(8.0, run.applyAsDouble(min.withClockStep(4))));
+  }
+
+  @Test
+  void appliesLintSelectionToDiagnostics() {
+    try (var connection = openRealEngine()) {
+      var model = connection.parse("""
+          package Lints {
+            private import ScalarValues::*;
+            attribute x : Real = 0.1;
+            state def M { entry; then a; state a; state b; transition first a when Pnig then b; }
+          }
+          """);
+      var defaults = DiagnosticsOptions.defaults();
+      assertEquals(List.of("undeclared-signal"),
+          model.diagnostics().stream().map(Diagnostic::code).toList());
+      assertAll(
+          () -> assertTrue(model.diagnostics(defaults.disabling("undeclared-signal")).isEmpty()),
+          () -> assertEquals(List.of("rounded-real-literal", "undeclared-signal"),
+              model.diagnostics(defaults.enabling("rounded-real-literal")).stream()
+                  .map(Diagnostic::code).sorted().toList()));
+    }
+  }
+
+  private static Connection openRealEngine() {
+    String wasm = System.getenv(ConnectionOptions.WASM_ENV);
+    assumeTrue(wasm != null && !wasm.isBlank(), "set OPENSYSML_WASM_WASIP1 to test the real engine");
+    return Connection.open(ConnectionOptions.builder().inProcess().build());
   }
 
   @Test

@@ -179,9 +179,8 @@ port or starting a child process. Service address, token, and download
 environment variables do not apply. An injected HTTP client and the cleartext
 token override are service-only options. The available methods depend on the
 module's reported capabilities.
-The WASI frontend does not support explicit execution seeds, draw policies,
-clock steps, or lint selection. Those options return `UNIMPLEMENTED` rather
-than being silently ignored; use the service to apply them.
+The current WASI engine supports execution seeds, draw policies, and clock steps
+for actions and states, as well as per-request lint selection for diagnostics.
 
 Use a trusted module. The engine does not inherit the host environment or
 filesystem. For file-based operations, explicitly expose a directory with
