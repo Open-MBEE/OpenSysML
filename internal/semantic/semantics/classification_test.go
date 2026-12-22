@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // classificationOf parses cond as a classification written at the document root
@@ -259,7 +260,7 @@ func TestKerMLFeatureMetaclassClassification(t *testing.T) {
 	path := filepath.Join("..", "..", "..", "examples", "pilot-corpora", "kerml-examples", "Vehicle Example", "VehicleUsages.kerml")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if os.Getenv("OPENSYSML_REQUIRE_PILOT_CORPORA") != "" {
+		if testgate.Required("OPENSYSML_REQUIRE_PILOT_CORPORA") {
 			t.Fatalf("pilot corpora required but absent: %v", err)
 		}
 		t.Skipf("pilot corpora absent; run ./scripts/download-pilot-corpora.sh: %v", err)

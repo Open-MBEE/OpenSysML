@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // SuiteFile is the file name of the PSSM test suite within its root.
@@ -35,4 +37,4 @@ func Locate(root string) (string, error) {
 }
 
 // Required reports whether the environment demands the suite be present.
-func Required() bool { return os.Getenv(RequireEnv) != "" }
+func Required() bool { return testgate.Required(RequireEnv) }

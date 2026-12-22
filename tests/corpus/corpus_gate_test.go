@@ -15,6 +15,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // One mechanism for the four pinned OMG model roots, two policies: training is
@@ -91,8 +92,8 @@ var specExamplesGate = corpusGate{
 // pass by skipping. Announced on stderr because -v-less runs hide skip reasons.
 func (g corpusGate) skip(t *testing.T, reason string) {
 	t.Helper()
-	if os.Getenv(g.requireEnv) != "" {
-		t.Fatalf("%s=%s but %s: %s", g.requireEnv, os.Getenv(g.requireEnv), reason, g.skipHint)
+	if testgate.Required(g.requireEnv) {
+		t.Fatalf("%s=%s but %s: %s", g.requireEnv, testgate.Value(g.requireEnv), reason, g.skipHint)
 	}
 	fmt.Fprintf(os.Stderr, "\n!!! GATE NOT RUN: %s SKIPPED - %s.\n"+
 		"!!! %s\n"+
