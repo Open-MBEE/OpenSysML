@@ -174,7 +174,7 @@ jobs:
             --certificate-oidc-issuer "$OIDC_ISSUER" \
             --certificate-identity-regexp "$IDENTITY_REGEXP"
 
-      # Stamps the client's pin table from the verified manifest, packs the nine packages and
+      # Stamps the client's pin table from the verified manifest, packs the ten packages and
       # fails unless each holds the release's bytes and the client pins all five binaries.
       - name: Pack the packages and check what was packed
         env:
@@ -225,7 +225,7 @@ jobs:
           name: ${{ env.PACKAGES_ARTIFACT }}
           path: dist/nuget/
 
-      # A nuget.org version is immutable: with all nine there a re-run of a release fails by
+      # A nuget.org version is immutable: with all ten there a re-run of a release fails by
       # design (a night's, re-run with the nightly's failed jobs, publishes nothing), and with
       # some, the rest are published, which finishes a run interrupted between pushes.
       - name: Find the packages the index does not have
@@ -242,7 +242,7 @@ jobs:
           for id in OpenMBEE.OpenSysML.Service.linux-x64 OpenMBEE.OpenSysML.Service.linux-arm64 \
                     OpenMBEE.OpenSysML.Service.osx-x64 OpenMBEE.OpenSysML.Service.osx-arm64 \
                     OpenMBEE.OpenSysML.Service.win-x64 OpenMBEE.OpenSysML.Service \
-                    OpenMBEE.OpenSysML.Metamodel OpenMBEE.OpenSysML OpenMBEE.OpenSysML.Generate; do
+                    OpenMBEE.OpenSysML.Metamodel OpenMBEE.OpenSysML OpenMBEE.OpenSysML.Wasm OpenMBEE.OpenSysML.Generate; do
             if [ ! -f "dist/nuget/${id}.${VERSION}.nupkg" ]; then
               echo "::error::the packed release holds no ${id}.${VERSION}.nupkg"
               exit 1

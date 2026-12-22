@@ -1,0 +1,2 @@
+- **The Java client now wraps every service RPC.** Use `Model.getInstance` to fetch an existing object's graph by ID or path without creating another root. You can also evaluate against a subject in an explicit scope and control the written diagram with `RenderViewOptions`.
+- **Java connections support HTTPS and configurable HTTP transport.** Supply your own `HttpClient` or change the 128 MiB per-response limit. Connections refuse to send bearer tokens over non-loopback HTTP unless you explicitly opt in for an encrypted proxy or tunnel.

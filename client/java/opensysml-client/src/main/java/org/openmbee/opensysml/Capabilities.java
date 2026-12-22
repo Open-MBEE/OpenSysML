@@ -171,6 +171,9 @@ public final class Capabilities {
   /** The {@code InstancePaths} RPC, and {@code Instance.reached_by} on every instantiated object. */
   public static final String INSTANCE_PATHS = "instance_paths";
 
+  /** Fetching the graph of an object the model already holds. */
+  public static final String INSTANCE_FETCH = "instance_fetch";
+
   /** {@code ApplyEdits} can add members and delete declarations. */
   public static final String AUTHORING = "authoring";
 
