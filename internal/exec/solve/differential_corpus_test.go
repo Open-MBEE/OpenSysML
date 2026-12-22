@@ -20,6 +20,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const (
@@ -423,7 +424,7 @@ func trainingModels(t *testing.T) []string {
 		return nil
 	})
 	if err != nil || len(files) == 0 {
-		if required := os.Getenv(corpusRequiredEnv); required != "" {
+		if required := testgate.Value(corpusRequiredEnv); required != "" {
 			t.Fatalf("%s=%s but the OMG training corpus is not at %s (%v): "+
 				"run ./scripts/download-training-examples.sh", corpusRequiredEnv, required, trainingDir, err)
 		}

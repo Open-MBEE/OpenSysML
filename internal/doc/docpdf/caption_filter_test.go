@@ -149,11 +149,16 @@ func TestArtworkFilterMarksCaptionOfEmptyTableRendering(t *testing.T) {
 // since pandoc wraps paragraphs.
 func filteredHTML(t *testing.T, pandoc, markdown string, captions []string) string {
 	t.Helper()
+	return filteredArtworkHTML(t, pandoc, markdown, captions, nil, nil)
+}
+
+func filteredArtworkHTML(t *testing.T, pandoc, markdown string, captions, images []string, diagrams []docrender.Diagram) string {
+	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, markdownFileName), []byte(markdown), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	filter, err := writeArtworkFilter(dir, nil, formulas{}, captions)
+	filter, err := writeArtworkFilter(dir, images, diagrams, formulas{}, captions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +208,7 @@ func TestArtworkFilterMarksTablesByHeaderWidth(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	filter, err := writeArtworkFilter(dir, nil, formulas{}, nil)
+	filter, err := writeArtworkFilter(dir, nil, nil, formulas{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,6 +223,25 @@ func TestArtworkFilterMarksTablesByHeaderWidth(t *testing.T) {
 		if !strings.Contains(string(script), want) {
 			t.Errorf("filter lacks %q:\n%s", want, script)
 		}
+	}
+}
+
+func TestArtworkFilterRetainsDrawnDiagramNotices(t *testing.T) {
+	pandoc, err := pandocTool.locate("")
+	if err != nil {
+		t.Skipf("pandoc not installed: %v", err)
+	}
+	source := "// not represented: missing <node>\ndigraph {}"
+	diagrams := []docrender.Diagram{{Form: view.FormDot, Source: source}}
+	markdown := "*Example*\n\n```dot\n" + source + "\n```\n"
+	page := filteredArtworkHTML(t, pandoc, markdown, []string{"Example"}, []string{"diagram.svg"}, diagrams)
+	for _, want := range []string{`src="diagram.svg"`, "<em>Not represented: missing &lt;node&gt;</em>"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("filtered HTML lacks %q:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, "digraph") {
+		t.Errorf("diagram source still shown:\n%s", page)
 	}
 }
 

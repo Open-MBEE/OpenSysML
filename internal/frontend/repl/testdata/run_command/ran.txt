@@ -108,6 +108,9 @@
 %eval nosuchname
 %advance abc
 %clock-step abc
+%unit-system
+%unit-system si
+%unit-system bogus
 %draws bogus
 %calc NoSuch
 %validate nosuch

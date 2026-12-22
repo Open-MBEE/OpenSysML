@@ -2,7 +2,6 @@ package grpc
 
 import (
 	"context"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // requireSolver skips the test where no SMT solver is installed, unless the
@@ -17,7 +17,7 @@ import (
 func requireSolver(t *testing.T) {
 	t.Helper()
 	if _, err := solve.Discover(); err != nil {
-		if os.Getenv("OPENSYSML_REQUIRE_SMT") != "" {
+		if testgate.Required("OPENSYSML_REQUIRE_SMT") {
 			t.Fatalf("no SMT solver found, but OPENSYSML_REQUIRE_SMT is set: %v", err)
 		}
 		t.Skipf("no SMT solver installed: %v", err)

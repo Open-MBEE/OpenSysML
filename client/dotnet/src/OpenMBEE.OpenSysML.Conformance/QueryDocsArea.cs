@@ -17,8 +17,8 @@ internal static class QueryDocsArea
     /// <summary>The area's adapters.</summary>
     internal static IEnumerable<RpcAdapter> Adapters { get; } =
     [
-        RpcAdapter.Of<Wire.QueryRequest>("Query", ["model_hash", "query", "oslc_query"], QueryAsync),
-        RpcAdapter.Of<Wire.RunDocumentQueryRequest>("RunDocumentQuery", ["model_hash", "query_id", "inline_query", "bindings"], RunDocumentQueryAsync),
+        RpcAdapter.Of<Wire.QueryRequest>("Query", ["model_hash", "query", "oslc_query", "as_view"], QueryAsync),
+        RpcAdapter.Of<Wire.RunDocumentQueryRequest>("RunDocumentQuery", ["model_hash", "query_id", "inline_query", "bindings", "as_view"], RunDocumentQueryAsync),
         RpcAdapter.Of<Wire.RenderDocumentRequest>("RenderDocument", ["model_hash", "document_id", "form"], RenderDocumentAsync),
         RpcAdapter.Of<Wire.RenderViewRequest>(
             "RenderView",
@@ -33,8 +33,12 @@ internal static class QueryDocsArea
         {
             ({ }, { Length: > 0 }) => throw new UnexpressibleRequestException("the public API names a query in one form, structured or OSLC text, so it cannot send both"),
             (null, { Length: 0 }) => throw new UnexpressibleRequestException("the public API always names a query, so it cannot send a request naming none"),
-            (null, var text) => await model.QueryOslcAsync(text, cancellationToken).ConfigureAwait(false),
-            ({ } query, _) => await model.QueryAsync(Query(query), cancellationToken).ConfigureAwait(false),
+            (null, var text) => request.AsView
+                ? await model.QueryOslcAsViewAsync(text, cancellationToken).ConfigureAwait(false)
+                : await model.QueryOslcAsync(text, cancellationToken).ConfigureAwait(false),
+            ({ } query, _) => request.AsView
+                ? await model.QueryAsViewAsync(Query(query), cancellationToken).ConfigureAwait(false)
+                : await model.QueryAsync(Query(query), cancellationToken).ConfigureAwait(false),
         };
         return new ScenarioAnswer.Answered(Rendering.QueryResult(result));
     }
@@ -55,9 +59,13 @@ internal static class QueryDocsArea
         var bindings = request.Bindings.Select((binding, i) => Binding(binding, $"bindings[{i}]")).ToList();
         try
         {
-            var result = request.InlineQuery.Length > 0
-                ? await model.RunInlineDocumentQueryAsync(request.InlineQuery, bindings, cancellationToken).ConfigureAwait(false)
-                : await model.RunDocumentQueryAsync(request.QueryId, bindings, cancellationToken).ConfigureAwait(false);
+            var result = (request.InlineQuery.Length > 0, request.AsView) switch
+            {
+                (true, true) => await model.RunInlineDocumentQueryAsViewAsync(request.InlineQuery, bindings, cancellationToken).ConfigureAwait(false),
+                (true, false) => await model.RunInlineDocumentQueryAsync(request.InlineQuery, bindings, cancellationToken).ConfigureAwait(false),
+                (false, true) => await model.RunDocumentQueryAsViewAsync(request.QueryId, bindings, cancellationToken).ConfigureAwait(false),
+                (false, false) => await model.RunDocumentQueryAsync(request.QueryId, bindings, cancellationToken).ConfigureAwait(false),
+            };
             return new ScenarioAnswer.Answered(Rendering.DocumentQueryResult(result));
         }
         catch (QueryException failure)

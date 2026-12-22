@@ -25,8 +25,7 @@
               (Relationship kind="typing" target=again
                 (*ast.QualifiedName)))
             (*ast.AssignmentActionNode))
-          (Membership visibility="default"
-            (TransitionMember source="s" target="s" name="sameEnds"
-              (Usage kind="attribute" name="" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
-                (Relationship kind="typing" target=stay
-                  (*ast.QualifiedName))))))))))
+          (TransitionMember source="s" target="s" name="sameEnds"
+            (Usage kind="attribute" name="" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=stay
+                (*ast.QualifiedName)))))))))

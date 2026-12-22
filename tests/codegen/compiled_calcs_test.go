@@ -55,6 +55,13 @@ var compiledCases = []compiledCase{
 	{"Logic", []string{"true", "true", "0"}}, {"Logic", []string{"true", "true", "5"}},
 	{"ExactRational", []string{"6", "0.1"}}, {"ExactRational", []string{"5", "0.0"}}, {"ExactRational", []string{"7", "0.09"}},
 	{"ExactRational", []string{"-6", "-1e308"}}, {"ExactRational", []string{"6", "0.1000000000000001"}},
+	{"BoundNegative", []string{"0.1"}}, {"BoundNegative", []string{"0.10000000000000001"}},
+	{"BoundQuotient", []string{"1", "3"}}, {"BoundQuotient", []string{"-1", "-3"}},
+	{"BoundQuotient", []string{"1", "0"}}, {"BoundQuotient", []string{"6004799503160661", "18014398509481984"}},
+	{"BoundQuotient", []string{"100000000000000000000", "300000000000000000000"}},
+	{"BoundNumbers", []string{"0.3333333333333333", "0.33333333333333331"}},
+	{"BoundNumbers", []string{"0.3333333333333333", "0.33333333333333334"}},
+	{"RealAgainstNearest", []string{"1.00e-1"}}, {"RealAgainstNearest", []string{"0.10000000000000001"}},
 	{"RealAgainstNearest", []string{"0.1"}}, {"RealAgainstNearest", []string{"0.1000000000000001"}}, {"RealAgainstNearest", []string{"0.09999999999999999"}}, {"RealAgainstNearest", []string{"-0.1"}}, {"RealAgainstNearest", []string{"1e308"}}, {"RealAgainstNearest", []string{"-1e308"}}, {"RealAgainstNearest", []string{"0.0"}},
 	{"ExactWide", []string{"3"}}, {"ExactWide", []string{"-3"}}, {"ExactWide", []string{"0"}},
 	{"NegativePower", []string{"3"}}, {"NegativePower", []string{"-2"}}, {"NegativePower", []string{"0"}},
@@ -690,6 +697,48 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 	}
 }
 
+// Compiled Rational functions refuse operands whose exact comparison value is
+// lost, while representable operands and ordinary Real functions keep working.
+func TestCompiledRationalFunctionOperands(t *testing.T) {
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			s := loadCompileFixture(t)
+			for _, tc := range []struct {
+				c      compiledCase
+				refuse bool
+			}{
+				{compiledCase{"Lib::RationalAbs", []string{"-0.5"}}, false},
+				{compiledCase{"Lib::RationalLocalAbs", nil}, true},
+				{compiledCase{"Lib::RationalAbs", []string{"-0.50000000000000001"}}, true},
+				{compiledCase{"Lib::RationalMin", []string{"0.5", "0.75"}}, false},
+				{compiledCase{"Lib::RationalMin", []string{"0.49999999999999999", "0.75"}}, true},
+				{compiledCase{"Lib::RationalMax", []string{"0.25", "0.5"}}, false},
+				{compiledCase{"Lib::RationalMax", []string{"0.25", "0.50000000000000001"}}, true},
+				{compiledCase{"Lib::RationalMax", []string{"9007199254740993", "0.5"}}, true},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
+				want, wantErr := interpreted(t, s, tc.c)
+				got, gotErr := compiledRun(t, exe, tc.c)
+				if wantErr != "" {
+					t.Fatalf("%v: interpreter failure %s", tc.c, wantErr)
+				}
+				if tc.refuse {
+					if !strings.Contains(gotErr, "Rational function operand binary64 does not hold exactly") {
+						t.Errorf("%v: got %q, %q, want explicit refusal (interpreter %q)", tc.c, got, gotErr, want)
+					}
+				} else if gotErr != "" || got != want {
+					t.Errorf("%v: got %q, %q, want %q", tc.c, got, gotErr, want)
+				}
+			}
+		})
+	}
+}
+
 // A String printed by the interpreter or a compiled program is a String literal
 // that reads back to the same String, so a result can be given as an argument.
 func TestCompiledStringResultsRoundTrip(t *testing.T) {
@@ -1169,5 +1218,700 @@ func TestCompiledSourceNamesTheCalc(t *testing.T) {
 		if !strings.Contains(string(src), "Compiled::Hypot") {
 			t.Errorf("%s: source does not name Compiled::Hypot", target)
 		}
+	}
+}
+
+func TestCompiledConditionalBoundReal(t *testing.T) {
+	s := repl.NewSession()
+	s.Submit(`package Compiled {
+		private import ScalarValues::*;
+		calc def BindLit {
+			in flag : Boolean;
+			attribute x : Real = if flag ? 0.1 else 0.2;
+			return : Boolean = x == 0.1;
+		}
+		calc def BindQuot {
+			in flag : Boolean;
+			in n : Integer;
+			attribute x : Real = if flag ? n / 3 else 0.2;
+			return : Boolean = x == 1 / 3;
+		}
+		calc def CmpCond {
+			in flag : Boolean;
+			attribute x : Real = 0.1;
+			return : Boolean = x == (if flag ? 0.1 else 0.2);
+		}
+		calc def CmpCondLeft {
+			in flag : Boolean;
+			attribute x : Real = 0.1;
+			return : Boolean = (if flag ? 0.1 else 0.2) == x;
+		}
+	}`)
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			for _, tc := range []compiledCase{
+				{"BindLit", []string{"true"}},
+				{"BindLit", []string{"false"}},
+				{"BindQuot", []string{"true", "1"}},
+				{"BindQuot", []string{"false", "1"}},
+				{"CmpCond", []string{"true"}},
+				{"CmpCond", []string{"false"}},
+				{"CmpCondLeft", []string{"true"}},
+				{"CmpCondLeft", []string{"false"}},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.calc, target)
+				want, wantErr := interpreted(t, s, tc)
+				got, gotErr := compiledRun(t, exe, tc)
+				if wantErr != "" || gotErr != "" || got != want {
+					t.Errorf("%v: got (%q, %q), want (%q, %q)", tc, got, gotErr, want, wantErr)
+				}
+			}
+		})
+	}
+}
+
+func TestCompiledUniqueExactNumbers(t *testing.T) {
+	s := repl.NewSession()
+	s.Submit(`package Compiled {
+		private import ScalarValues::*;
+		calc def DistinctBound {
+			attribute a : Real = 0.99999999999999999;
+			attribute b : Integer = 1;
+			attribute xs : Real[0..*] = (a, b);
+			return : Integer = SequenceFunctions::size(xs);
+		}
+		calc def DistinctDecimals {
+			attribute a : Real = 0.1;
+			attribute b : Real = 0.10000000000000001;
+			attribute xs : Real[0..*] = (a, b);
+			return : Integer = SequenceFunctions::size(xs);
+		}
+		calc def DuplicateLargeInt {
+			in n : Integer;
+			attribute q : Real = n / 1;
+			attribute xs : Real[0..*] = (n, q);
+			return : Integer = SequenceFunctions::size(xs);
+		}
+	}`)
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			for _, tc := range []struct {
+				c   compiledCase
+				dup bool
+			}{
+				{compiledCase{"DistinctBound", nil}, false},
+				{compiledCase{"DistinctDecimals", nil}, false},
+				{compiledCase{"DuplicateLargeInt", []string{"9007199254740993"}}, true},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
+				want, wantErr := interpreted(t, s, tc.c)
+				got, gotErr := compiledRun(t, exe, tc.c)
+				if tc.dup {
+					if wantErr == "" || !strings.Contains(gotErr, "uniqueness violation") {
+						t.Errorf("%v: got (%q, %q), want uniqueness violation (interpreter %q, %q)", tc.c, got, gotErr, want, wantErr)
+					}
+				} else if wantErr != "" || gotErr != "" || got != want {
+					t.Errorf("%v: got (%q, %q), want (%q, %q)", tc.c, got, gotErr, want, wantErr)
+				}
+			}
+		})
+	}
+}
+
+func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
+	s := repl.NewSession()
+	s.Submit(`package Compiled {
+		private import ScalarValues::*;
+		calc def NumMax {
+			in n : Integer;
+			in k : Real;
+			return : Boolean = NumericalFunctions::max(n, RealFunctions::sqrt(k)) == n;
+		}
+		calc def NumMin {
+			in n : Integer;
+			in k : Real;
+			return : Boolean = NumericalFunctions::min(n, RealFunctions::sqrt(k)) == n;
+		}
+		calc def NumAbs {
+			in x : Real;
+			return : Real = NumericalFunctions::abs(x);
+		}
+		calc def NestedRealAbsLit {
+			return : Real = NumericalFunctions::abs(RealFunctions::abs(0.1));
+		}
+		calc def NestedRealAbsInt {
+			in n : Integer;
+			return : Real = NumericalFunctions::abs(RealFunctions::abs(n));
+		}
+		calc def MixedMaxChainedSum {
+			return : Real = NumericalFunctions::max(2, 0.0) + 1.0 + 1.0;
+		}
+		calc def MixedMaxChainedParamSum {
+			in n : Integer;
+			return : Real = NumericalFunctions::max(n, 0.0) + 1.0 + 1.0;
+		}
+		calc def BigLitMax {
+			in x : Real;
+			return : Real = NumericalFunctions::max(9007199254740993, x);
+		}
+		calc def BigLitCondMax {
+			in takeInt : Boolean;
+			in i : Integer;
+			in r : Real;
+			return : Boolean = NumericalFunctions::max(9007199254740993, if takeInt ? i else r) == 9007199254740993;
+		}
+		calc def NumMaxDec {
+			in x : Real;
+			in y : Real;
+			return : Boolean = NumericalFunctions::max(x, y) == 0.3;
+		}
+		calc def NumMinDec {
+			in x : Real;
+			in y : Real;
+			return : Boolean = NumericalFunctions::min(x, y) == 0.3;
+		}
+		calc def MixedZeroSqrtDec {
+			return : Boolean = NumericalFunctions::max(0.0, RealFunctions::sqrt(0.09)) == 0.3;
+		}
+		calc def MixedIntSqrtDec {
+			in n : Integer;
+			in k : Real;
+			return : Boolean = NumericalFunctions::max(n, RealFunctions::sqrt(k)) == 0.1;
+		}
+		calc def CondExactDecAbs {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else 1) == 0.1;
+		}
+		calc def CondExactDecMax {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::max(if flag ? 0.1 else 1, 0) == 0.1;
+		}
+		calc def CondExactDecRealAbs {
+			in flag : Boolean;
+			in x : Real;
+			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else x) == 0.1;
+		}
+		calc def IntMaxDec {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::max(x, 0.3) == x;
+		}
+		calc def IntMinDec {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::min(x, 0.3) == x;
+		}
+		calc def RealMaxZeroBound {
+			in x : Real;
+			return : Boolean = NumericalFunctions::max(0, x) == 0.3;
+		}
+		calc def BoundRealMinOne {
+			in x : Real;
+			attribute y : Real = x;
+			return : Boolean = NumericalFunctions::min(1, y) == 0.3;
+		}
+		calc def ConstMaxIntDec {
+			return : Boolean = NumericalFunctions::max(1, 0.3) == 1;
+		}
+		calc def ConstMinIntDec {
+			return : Boolean = NumericalFunctions::min(0, 0.3) == 0;
+		}
+		calc def ConstMaxDecWins {
+			return : Boolean = NumericalFunctions::max(0, 0.3) == 0.3;
+		}
+		calc def ConstAbsNegDec {
+			return : Boolean = NumericalFunctions::abs(-0.3) == 0.3;
+		}
+		calc def IntMinNearOne {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::min(x, 0.99999999999999999) == 1;
+		}
+		calc def IntMaxNearOne {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::max(x, 1.0000000000000001) == 1;
+		}
+		calc def CondExactDecAbsAdd {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else 1) + 0.2 == 0.3;
+		}
+		calc def TwoCondMax {
+			in a : Boolean;
+			in b : Boolean;
+			return : Boolean = NumericalFunctions::max(if a ? 0.1 else 1, if b ? 0.2 else 2) == 0.2;
+		}
+		calc def CondMaxDecFirst {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::max(0.3, if flag ? 0.1 else 1) > 0;
+		}
+		calc def CondMaxDecSecond {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::max(if flag ? 0.1 else 1, 0.3) > 0;
+		}
+		calc def CondMinDecFirst {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::min(0.3, if flag ? 0.1 else 1) > 0;
+		}
+		calc def CondMinDecSecond {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::min(if flag ? 0.1 else 1, 0.3) > 0;
+		}
+		calc def CondQuotIdent {
+			in f : Boolean;
+			in n : Integer;
+			in d : Integer;
+			return : Boolean = (if f ? n / d else 1) === n / d;
+		}
+		calc def CondQuotEq {
+			in f : Boolean;
+			in n : Integer;
+			in d : Integer;
+			return : Boolean = (if f ? n / d else 1) == n / d;
+		}
+		calc def CondDecGtZero {
+			in f : Boolean;
+			return : Boolean = (if f ? 0.1 else 1) > 0;
+		}
+		calc def CondDecEq {
+			in f : Boolean;
+			return : Boolean = (if f ? 0.1 else 1) == 0.1;
+		}
+		calc def CondDecAddEq {
+			in f : Boolean;
+			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
+		}
+		calc def FoldedOffset {
+			return : Integer = RealFunctions::floor((if true ? 0.3 else 0.2) + 0.00000000000000001);
+		}
+		calc def TimesOne {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) * 1.0);
+		}
+		calc def OneTimes {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(1.0 * (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
+		calc def OverOne {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) / 1.0);
+		}
+		calc def OneOver {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(1.0 / (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
+		calc def ShiftAfter {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) + 2.0);
+		}
+		calc def ShiftBefore {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(2.0 + (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
+		calc def ShiftSubtract {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) - 2.0);
+		}
+		calc def ScaleAfter {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) * 2.0);
+		}
+		calc def ReverseSubtract {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(2.0 - (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
+		calc def IntegerWinner {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(x, 0.3) - 0.00000000000000001);
+		}
+		calc def NegatedBound {
+			in x : Real;
+			return : Integer = RealFunctions::floor(-NumericalFunctions::max(x, 1.00000000000000001));
+		}
+		calc def BoundText {
+			in x : Real;
+			return : String = RealFunctions::ToString(NumericalFunctions::max(x, 0.99999999999999999));
+		}
+		calc def ShiftedMinimum {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::min(0.3, x) + 0.99999999999999999);
+		}
+		calc def FloorMaxDec {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(RealFunctions::sqrt(x), 0.99999999999999999));
+		}
+		calc def RoundMinDec {
+			in x : Real;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(RealFunctions::sqrt(x), 1.49999999999999999));
+		}
+		calc def RealMaxDec {
+			in x : Real;
+			return : Real = NumericalFunctions::max(x, 0.3);
+		}
+		calc def DecMinReal {
+			in x : Real;
+			return : Real = NumericalFunctions::min(0.3, x);
+		}
+		calc def FloorDecMaxReal {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(0.99999999999999999, x));
+		}
+		calc def RoundRealMinDec {
+			in x : Real;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(x, 1.49999999999999999));
+		}
+		calc def SqrtMaxDec {
+			in x : Real;
+			return : Real = NumericalFunctions::max(RealFunctions::sqrt(x), 0.3);
+		}
+		calc def SqrtMinDec {
+			in x : Real;
+			return : Real = NumericalFunctions::min(RealFunctions::sqrt(x), 0.3);
+		}
+		calc def FloorRevAddMax {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(0.1 + NumericalFunctions::max(x, 0.3));
+		}
+		calc def FloorRevSubMax {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(0.1 - NumericalFunctions::max(x, 0.3));
+		}
+		calc def FloorMaxSubTiny {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625);
+		}
+		calc def FloorTinySubMax {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(0.000000000000000055511151231257827021181583404541015625 - NumericalFunctions::max(x, 0.3));
+		}
+		calc def RoundMaxAddHalfMinusTiny {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) + 0.499999999999999944488848768742172978818416595458984375);
+		}
+		calc def RoundHalfMinusTinyAddMax {
+			in x : Integer;
+			return : Integer = RealFunctions::round(0.499999999999999944488848768742172978818416595458984375 + NumericalFunctions::max(x, 0.3));
+		}
+		calc def RoundMinSubHalfMinusTiny {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(x, 0.3) - 0.499999999999999944488848768742172978818416595458984375);
+		}
+		calc def RoundMaxAddHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) + 0.5);
+		}
+		calc def RoundMinSubHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(x, 0.3) - 0.5);
+		}
+		calc def RoundMaxAddNearHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) + 0.49999999999999999);
+		}
+		calc def RoundNearHalfAddMax {
+			in x : Integer;
+			return : Integer = RealFunctions::round(0.49999999999999999 + NumericalFunctions::max(x, 0.3));
+		}
+		calc def RoundMaxSubOverHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) - 0.50000000000000001);
+		}
+		calc def FloorHalfInt {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((x % 100) * 0.5);
+		}
+		calc def RoundHalfInt {
+			in x : Integer;
+			return : Integer = RealFunctions::round((x % 100) * 0.5);
+		}
+		calc def FloorXSubTiny { in x : Integer; return : Integer = RealFunctions::floor(x - 0.000000000000000055511151231257827021181583404541015625); }
+		calc def FloorModSubTiny { in x : Integer; return : Integer = RealFunctions::floor((x % 100) - 0.000000000000000055511151231257827021181583404541015625); }
+		calc def FloorRealSubTiny { in x : Real; return : Integer = RealFunctions::floor(x - 0.000000000000000055511151231257827021181583404541015625); }
+		calc def RoundRealAddHalfSubTiny { in x : Real; return : Integer = RealFunctions::round(x + 0.499999999999999944488848768742172978818416595458984375); }
+		calc def CondFloorHalf { in x : Integer; return : Integer = RealFunctions::floor(if x > 0 ? (x % 100) * 0.5 else 0.3); }
+		calc def CondRoundHalf { in x : Integer; return : Integer = RealFunctions::round(if x > 0 ? (x % 100) * 0.5 else 0.3); }
+		calc def CondTextHalf { in x : Integer; return : String = BaseFunctions::ToString(if x > 0 ? (x % 100) * 0.5 else 0.3); }
+	}`)
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			for _, tc := range []struct {
+				c      compiledCase
+				refuse bool
+			}{
+				{compiledCase{"NumMax", []string{"5", "1.0"}}, false},
+				{compiledCase{"NumMax", []string{"9007199254740993", "1.0"}}, true},
+				{compiledCase{"NumMin", []string{"-9007199254740993", "1.0"}}, true},
+				{compiledCase{"NumAbs", []string{"-0.5"}}, false},
+				{compiledCase{"NumAbs", []string{"-0.50000000000000001"}}, false},
+				{compiledCase{"NestedRealAbsLit", nil}, false},
+				{compiledCase{"NestedRealAbsInt", []string{"9007199254740993"}}, false},
+				{compiledCase{"MixedMaxChainedSum", nil}, false},
+				{compiledCase{"MixedMaxChainedParamSum", []string{"2"}}, false},
+				{compiledCase{"MixedMaxChainedParamSum", []string{"9007199254740994"}}, true},
+				{compiledCase{"BigLitMax", []string{"5"}}, false},
+				{compiledCase{"BigLitMax", []string{"0.5"}}, true},
+				{compiledCase{"BigLitCondMax", []string{"true", "5", "0.5"}}, false},
+				{compiledCase{"BigLitCondMax", []string{"false", "5", "0.5"}}, true},
+				{compiledCase{"NumMaxDec", []string{"0.3", "0.1"}}, false},
+				{compiledCase{"NumMinDec", []string{"0.3", "0.5"}}, false},
+				{compiledCase{"MixedZeroSqrtDec", nil}, false},
+				{compiledCase{"MixedIntSqrtDec", []string{"0", "0.01"}}, false},
+				{compiledCase{"CondExactDecAbs", []string{"false"}}, false},
+				{compiledCase{"CondExactDecAbs", []string{"true"}}, false},
+				{compiledCase{"CondExactDecMax", []string{"false"}}, false},
+				{compiledCase{"CondExactDecMax", []string{"true"}}, false},
+				{compiledCase{"CondExactDecRealAbs", []string{"false", "0.1"}}, false},
+				{compiledCase{"CondExactDecRealAbs", []string{"true", "0.1"}}, false},
+				{compiledCase{"IntMaxDec", []string{"0"}}, false},
+				{compiledCase{"IntMaxDec", []string{"1"}}, false},
+				{compiledCase{"IntMaxDec", []string{"9007199254740993"}}, true},
+				{compiledCase{"IntMinDec", []string{"0"}}, false},
+				{compiledCase{"IntMinDec", []string{"1"}}, false},
+				{compiledCase{"RealMaxZeroBound", []string{"0.3"}}, false},
+				{compiledCase{"BoundRealMinOne", []string{"0.3"}}, false},
+				{compiledCase{"ConstMaxIntDec", nil}, false},
+				{compiledCase{"ConstMinIntDec", nil}, false},
+				{compiledCase{"ConstMaxDecWins", nil}, false},
+				{compiledCase{"ConstAbsNegDec", nil}, false},
+				{compiledCase{"IntMinNearOne", []string{"2"}}, false},
+				{compiledCase{"IntMinNearOne", []string{"0"}}, false},
+				{compiledCase{"IntMaxNearOne", []string{"0"}}, false},
+				{compiledCase{"IntMaxNearOne", []string{"2"}}, false},
+				{compiledCase{"CondExactDecAbsAdd", []string{"true"}}, false},
+				{compiledCase{"TwoCondMax", []string{"true", "true"}}, false},
+				{compiledCase{"TwoCondMax", []string{"true", "false"}}, false},
+				{compiledCase{"TwoCondMax", []string{"false", "true"}}, false},
+				{compiledCase{"TwoCondMax", []string{"false", "false"}}, false},
+				{compiledCase{"CondMaxDecFirst", []string{"true"}}, false},
+				{compiledCase{"CondMaxDecFirst", []string{"false"}}, false},
+				{compiledCase{"CondMaxDecSecond", []string{"true"}}, false},
+				{compiledCase{"CondMaxDecSecond", []string{"false"}}, false},
+				{compiledCase{"CondMinDecFirst", []string{"true"}}, false},
+				{compiledCase{"CondMinDecFirst", []string{"false"}}, false},
+				{compiledCase{"CondMinDecSecond", []string{"true"}}, false},
+				{compiledCase{"CondMinDecSecond", []string{"false"}}, false},
+				{compiledCase{"CondQuotIdent", []string{"true", "1", "3"}}, false},
+				{compiledCase{"CondQuotIdent", []string{"false", "1", "3"}}, false},
+				{compiledCase{"CondQuotEq", []string{"true", "1", "3"}}, false},
+				{compiledCase{"CondQuotEq", []string{"false", "1", "3"}}, false},
+				{compiledCase{"CondDecGtZero", []string{"true"}}, false},
+				{compiledCase{"CondDecGtZero", []string{"false"}}, false},
+				{compiledCase{"TimesOne", []string{"2"}}, false},
+				{compiledCase{"OneTimes", []string{"2"}}, false},
+				{compiledCase{"OverOne", []string{"2"}}, false},
+				{compiledCase{"OneOver", []string{"2"}}, true},
+				{compiledCase{"ShiftAfter", []string{"1"}}, false},
+				{compiledCase{"ShiftBefore", []string{"1"}}, false},
+				{compiledCase{"ShiftSubtract", []string{"1"}}, false},
+				{compiledCase{"ScaleAfter", []string{"1"}}, true},
+				{compiledCase{"ReverseSubtract", []string{"1"}}, true},
+				{compiledCase{"IntegerWinner", []string{"1"}}, false},
+				{compiledCase{"IntegerWinner", []string{"1.0"}}, false},
+				{compiledCase{"IntegerWinner", []string{"0"}}, false},
+				{compiledCase{"NegatedBound", []string{"0.0"}}, false},
+				{compiledCase{"NegatedBound", []string{"2.0"}}, false},
+				{compiledCase{"BoundText", []string{"0.0"}}, false},
+				{compiledCase{"BoundText", []string{"2.0"}}, false},
+				{compiledCase{"ShiftedMinimum", []string{"-1"}}, false},
+				{compiledCase{"ShiftedMinimum", []string{"-1.0"}}, false},
+				{compiledCase{"ShiftedMinimum", []string{"2"}}, false},
+				{compiledCase{"FloorMaxDec", []string{"0.0"}}, false},
+				{compiledCase{"FloorMaxDec", []string{"4.0"}}, false},
+				{compiledCase{"RoundMinDec", []string{"4.0"}}, false},
+				{compiledCase{"RoundMinDec", []string{"0.0"}}, false},
+				{compiledCase{"RealMaxDec", []string{"0.0"}}, false},
+				{compiledCase{"RealMaxDec", []string{"0.5"}}, false},
+				{compiledCase{"RealMaxDec", []string{"1"}}, false},
+				{compiledCase{"DecMinReal", []string{"1.0"}}, false},
+				{compiledCase{"DecMinReal", []string{"0.0"}}, false},
+				{compiledCase{"DecMinReal", []string{"0"}}, false},
+				{compiledCase{"FloorDecMaxReal", []string{"0.0"}}, false},
+				{compiledCase{"FloorDecMaxReal", []string{"1.0"}}, false},
+				{compiledCase{"FloorDecMaxReal", []string{"2"}}, false},
+				{compiledCase{"RoundRealMinDec", []string{"2.0"}}, false},
+				{compiledCase{"RoundRealMinDec", []string{"1.0"}}, false},
+				{compiledCase{"RoundRealMinDec", []string{"0"}}, false},
+				{compiledCase{"SqrtMaxDec", []string{"1.0"}}, false},
+				{compiledCase{"SqrtMaxDec", []string{"0.0"}}, false},
+				{compiledCase{"SqrtMaxDec", []string{"0.09"}}, false},
+				{compiledCase{"SqrtMinDec", []string{"1.0"}}, false},
+				{compiledCase{"SqrtMinDec", []string{"0.0"}}, false},
+				{compiledCase{"SqrtMinDec", []string{"0.09"}}, false},
+				{compiledCase{"FloorRevAddMax", []string{"2"}}, false},
+				{compiledCase{"FloorRevAddMax", []string{"0"}}, false},
+				{compiledCase{"FloorRevSubMax", []string{"2"}}, false},
+				{compiledCase{"FloorRevSubMax", []string{"0"}}, false},
+				{compiledCase{"FloorMaxSubTiny", []string{"2"}}, false},
+				{compiledCase{"FloorMaxSubTiny", []string{"0"}}, false},
+				{compiledCase{"FloorTinySubMax", []string{"2"}}, false},
+				{compiledCase{"FloorTinySubMax", []string{"0"}}, false},
+				{compiledCase{"RoundMaxAddHalfMinusTiny", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddHalfMinusTiny", []string{"0"}}, false},
+				{compiledCase{"RoundHalfMinusTinyAddMax", []string{"2"}}, false},
+				{compiledCase{"RoundHalfMinusTinyAddMax", []string{"0"}}, false},
+				{compiledCase{"RoundMinSubHalfMinusTiny", []string{"-2"}}, false},
+				{compiledCase{"RoundMinSubHalfMinusTiny", []string{"-1"}}, false},
+				{compiledCase{"RoundMinSubHalfMinusTiny", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddHalf", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddHalf", []string{"0"}}, false},
+				{compiledCase{"RoundMinSubHalf", []string{"-1"}}, false},
+				{compiledCase{"RoundMinSubHalf", []string{"0"}}, false},
+				{compiledCase{"RoundMaxAddNearHalf", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddNearHalf", []string{"0"}}, false},
+				{compiledCase{"RoundNearHalfAddMax", []string{"2"}}, false},
+				{compiledCase{"RoundMaxSubOverHalf", []string{"2"}}, false},
+				{compiledCase{"FloorHalfInt", []string{"5"}}, false},
+				{compiledCase{"RoundHalfInt", []string{"5"}}, false},
+				{compiledCase{"RoundHalfInt", []string{"-5"}}, false},
+				{compiledCase{"FloorXSubTiny", []string{"1"}}, false},
+				{compiledCase{"FloorModSubTiny", []string{"1"}}, false},
+				{compiledCase{"FloorRealSubTiny", []string{"1"}}, false},
+				{compiledCase{"FloorRealSubTiny", []string{"1.0"}}, false},
+				{compiledCase{"RoundRealAddHalfSubTiny", []string{"2"}}, false},
+				{compiledCase{"CondFloorHalf", []string{"3"}}, false},
+				{compiledCase{"CondFloorHalf", []string{"0"}}, false},
+				{compiledCase{"CondRoundHalf", []string{"3"}}, false},
+				{compiledCase{"CondRoundHalf", []string{"0"}}, false},
+				{compiledCase{"CondTextHalf", []string{"3"}}, false},
+				{compiledCase{"CondTextHalf", []string{"0"}}, false},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
+				want, wantErr := interpreted(t, s, tc.c)
+				got, gotErr := compiledRun(t, exe, tc.c)
+				if wantErr != "" {
+					t.Fatalf("%v: interpreter failure %s", tc.c, wantErr)
+				}
+				if tc.refuse {
+					if !strings.Contains(gotErr, "binary64 does not hold") {
+						t.Errorf("%v: got (%q, %q), want explicit refusal (interpreter %q)", tc.c, got, gotErr, want)
+					}
+				} else if gotErr != "" || got != want {
+					t.Errorf("%v: got (%q, %q), want %q", tc.c, got, gotErr, want)
+				}
+			}
+			// Step-budget parity for split conditional decimal comparison, equality, arithmetic, and abs/min/max.
+			for _, sc := range []compiledCase{
+				{"FoldedOffset", nil},
+				{"TimesOne", []string{"2"}},
+				{"OneTimes", []string{"2"}},
+				{"OverOne", []string{"2"}},
+				{"CondDecGtZero", []string{"true"}},
+				{"CondDecGtZero", []string{"false"}},
+				{"CondDecEq", []string{"true"}},
+				{"CondDecEq", []string{"false"}},
+				{"CondDecAddEq", []string{"true"}},
+				{"CondDecAddEq", []string{"false"}},
+				{"CondExactDecAbs", []string{"true"}},
+				{"CondExactDecAbs", []string{"false"}},
+				{"CondMaxDecFirst", []string{"true"}},
+				{"CondMaxDecFirst", []string{"false"}},
+				{"CondMinDecFirst", []string{"true"}},
+				{"CondMinDecFirst", []string{"false"}},
+				{"FloorRevAddMax", []string{"2"}},
+				{"FloorRevSubMax", []string{"2"}},
+				{"FloorMaxSubTiny", []string{"2"}},
+				{"FloorTinySubMax", []string{"2"}},
+				{"RoundMaxAddHalfMinusTiny", []string{"2"}},
+				{"RoundHalfMinusTinyAddMax", []string{"2"}},
+				{"RoundMinSubHalfMinusTiny", []string{"-2"}},
+				{"RoundMinSubHalfMinusTiny", []string{"-1"}},
+				{"RoundMaxAddHalf", []string{"2"}},
+				{"RoundMinSubHalf", []string{"-1"}},
+				{"RoundMaxAddNearHalf", []string{"2"}},
+				{"RoundNearHalfAddMax", []string{"2"}},
+				{"RoundMaxSubOverHalf", []string{"2"}},
+				{"FloorXSubTiny", []string{"1"}},
+				{"FloorModSubTiny", []string{"1"}},
+				{"FloorRealSubTiny", []string{"1"}},
+				{"RoundRealAddHalfSubTiny", []string{"2"}},
+				{"CondFloorHalf", []string{"3"}},
+				{"CondRoundHalf", []string{"3"}},
+				{"CondTextHalf", []string{"3"}},
+			} {
+				exe, _ := fixtureCalc(t, s, sc.calc, target)
+				steps, ok := stepsTaken(t, s, sc, 1<<20)
+				if !ok {
+					t.Fatalf("%v: stepsTaken failed", sc)
+				}
+				for _, budget := range []int64{steps, steps - 1} {
+					budgets := runtime.DefaultBudgets()
+					budgets.MaxSteps = budget
+					if err := s.SetBudgets(budgets); err != nil {
+						t.Fatal(err)
+					}
+					t.Setenv(runtime.MaxStepsEnvVar, strconv.FormatInt(budget, 10))
+					wantV, wantE := interpreted(t, s, sc)
+					gotV, gotE := compiledRun(t, exe, sc)
+					if gotV != wantV || gotE != wantE {
+						t.Errorf("%v with %d steps: compiled = (%q, %q), interpreted = (%q, %q)", sc, budget, gotV, gotE, wantV, wantE)
+					}
+				}
+				if err := s.SetBudgets(runtime.DefaultBudgets()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv(runtime.MaxStepsEnvVar, strconv.FormatInt(runtime.DefaultBudgets().MaxSteps, 10))
+			// The offset needs 115 bits at x=2. Adding two needs another bit.
+			for _, name := range []string{"TimesOne", "OneTimes", "OverOne", "ShiftAfter", "ShiftBefore", "ShiftSubtract"} {
+				exe, _ := fixtureCalc(t, s, name, target)
+				for _, input := range []string{"0", "2"} {
+					c := compiledCase{name, []string{input}}
+					for _, bits := range []int64{64, 111, 112, 114, 115, 116} {
+						b := runtime.DefaultBudgets()
+						b.MaxIntegerBits = bits
+						if err := s.SetBudgets(b); err != nil {
+							t.Fatal(err)
+						}
+						t.Setenv(runtime.MaxIntegerBitsEnvVar, strconv.FormatInt(bits, 10))
+						want, we := interpreted(t, s, c)
+						got, ge := compiledRun(t, exe, c)
+						if got != want || ge != we {
+							t.Errorf("%v at %d bits: got (%q, %q), want (%q, %q)", c, bits, got, ge, want, we)
+						}
+					}
+				}
+			}
+			if err := s.SetBudgets(runtime.DefaultBudgets()); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(runtime.MaxIntegerBitsEnvVar, strconv.FormatInt(runtime.DefaultMaxIntegerBits, 10))
+			// Real-shaped x + 1.0 against decimal constant refuses at compile time, as on develop.
+			rs := repl.NewSession()
+			rs.Submit(`package RefusedSum {
+				private import ScalarValues::*;
+				calc def MaxSum {
+					in x : Integer;
+					return : Boolean = NumericalFunctions::max(x + 1.0, 9007199254740992.5) == 9007199254740992.5;
+				}
+				calc def RoundMaxMul {
+					in x : Integer;
+					return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) * 0.499999999999999944488848768742172978818416595458984375);
+				}
+				calc def TextMaxSubTiny {
+					in x : Integer;
+					return : String = RealFunctions::ToString(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625);
+				}
+				calc def FloorNegMaxSubTiny {
+					in x : Integer;
+					return : Integer = RealFunctions::floor(-NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625);
+				}
+			}`)
+			for _, name := range []string{"MaxSum", "RoundMaxMul", "TextMaxSubTiny", "FloorNegMaxSubTiny"} {
+				if _, err := compileCalc(rs, "RefusedSum::"+name, target); !errors.Is(err, codegen.ErrUnsupported) {
+					t.Errorf("%s: err=%v, want compile-time ErrUnsupported refusal", name, err)
+				}
+			}
+		})
 	}
 }
