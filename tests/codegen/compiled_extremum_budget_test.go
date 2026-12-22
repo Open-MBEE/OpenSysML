@@ -19,6 +19,11 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
 	exprs := []struct{ result, expr string }{
+		// At x = 2 the product and the selected decimal compare equal in
+		// binary64. The minimum rounds to 0 and the maximum must round to 1.
+		{"Integer", "round(NumericalFunctions::max(x * 0.25, if x <= 0 ? 0.5 else 0.49999999999999999))"},
+		{"Integer", "round(NumericalFunctions::max(x * 0.25, if x >= 0 ? 0.5 else 0.3))"},
+		{"Integer", "floor(-NumericalFunctions::max(x * 0.75, if x > 0 ? 0.99999999999999999 else 0.5))"},
 		{"Boolean", "NumericalFunctions::min(x * 4.0, if x > 0 ? (4294967296.0 * 4294967296.0) else 0.3) > 2.5"},
 		{"Boolean", "NumericalFunctions::min(x * 4.0, if x > 0 ? ((4294967296.0 * 4294967296.0) / 4294967296.0) else 0.3) > 2.5"},
 		{"Integer", "floor(NumericalFunctions::min(x * 0.25, if x > 0 ? 0.99999999999999999 else 0.5))"},
