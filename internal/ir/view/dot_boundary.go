@@ -196,33 +196,82 @@ func (w *dotWriter) boundarySymbol(node *Node, owner nodeBox, ends map[string][]
 
 // spreadPins moves apart, along the side they sit on, the pins of a node that lie over one
 // another, a side's pins keeping out of a corner the pins of the sides before it hold.
-func (w *dotWriter) spreadPins(box nodeBox, sides [4][]boundarySymbol, free [4][]Port) {
+func (w *dotWriter) spreadPins(box nodeBox, sides [4][]boundarySymbol, free [4][]Port, frame nodeBox) {
 	var placed []nodeBox
+	horizontal := w.direction == DirectionLeftRight || w.direction == DirectionRightLeft
 	for side := leftSide; side <= bottomSide; side++ {
-		symbols := sides[side]
+		fixed := sides[side]
+		inferred := inferredSidePins(box, side, free[side])
+		symbols := append(fixed, inferred...)
 		if len(symbols) == 0 {
 			continue
 		}
-		horizontal := w.direction == DirectionLeftRight || w.direction == DirectionRightLeft
 		var moved map[string]nodeBox
-		if n := len(symbols) - len(free[side]); horizontal && !side.across() {
-			moved = spreadSidePins(box, side, symbols[:n], symbols[n:], placed)
+		if horizontal && !side.across() {
+			var ok bool
+			moved, ok = spreadSidePins(box, side, fixed, inferred, placed)
+			if !ok && len(inferred) > 0 {
+				for _, port := range free[side] {
+					fallback := w.fallbackPinSide(box, port, frame)
+					free[fallback] = append(free[fallback], port)
+					w.markOverflowPin(port.ID)
+				}
+				symbols = fixed
+				moved, ok = spreadSidePins(box, side, fixed, nil, placed)
+			}
+			if !ok {
+				moved = spreadAlong(box, side, symbols, placed, true)
+			}
 		} else {
 			moved = spreadAlong(box, side, symbols, placed, true)
 		}
-		for id, pin := range moved {
-			w.pins[id] = pin
-		}
 		for _, symbol := range symbols {
-			placed = append(placed, w.pins[symbol.id])
+			pin, ok := moved[symbol.id]
+			if !ok || horizontal && !side.pinTouches(box, pin) {
+				pin = symbol.box
+			}
+			w.pins[symbol.id] = pin
+			placed = append(placed, pin)
 		}
 	}
 }
 
-// spreadSidePins reserves authored slots, preferring route ends on collisions,
-// then packs displaced and inferred pins together.
-func spreadSidePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol, placed []nodeBox) map[string]nodeBox {
+func inferredSidePins(box nodeBox, side boundarySide, ports []Port) []boundarySymbol {
+	symbols := make([]boundarySymbol, 0, len(ports))
+	for i, port := range ports {
+		at := side.along(box.low) + side.length(box)*float64(i+1)/float64(len(ports)+1)
+		pin := box.sideBox(side, pinAround(Point{}), at, true)
+		centre := pin.centre()
+		symbols = append(symbols, boundarySymbol{id: port.ID, box: pin, at: centre, from: centre})
+	}
+	return symbols
+}
+
+func (s boundarySide) pinTouches(owner, pin nodeBox) bool {
+	low, high := owner.lane(s, dotPinSize, true)
+	return s.through(pin.low) == halfPixel(low) && s.through(pin.high) == halfPixel(high) &&
+		s.along(pin.low) < s.along(owner.high) && s.along(pin.high) > s.along(owner.low)
+}
+
+// spreadSidePins spreads colliding ends symmetrically, then reserves the authored
+// slots around which the remaining pins must fit.
+func spreadSidePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol, placed []nodeBox) (map[string]nodeBox, bool) {
 	moved := make(map[string]nodeBox)
+	var routed []boundarySymbol
+	colliding := false
+	for _, symbol := range fixed {
+		if symbol.routed {
+			colliding = colliding || slices.ContainsFunc(routed, func(other boundarySymbol) bool { return other.box.overlap(symbol.box) > 0 })
+			routed = append(routed, symbol)
+		}
+	}
+	if colliding {
+		for id, pin := range spreadAlong(box, side, routed, placed, true) {
+			if side.pinTouches(box, pin) {
+				moved[id] = pin
+			}
+		}
+	}
 	var occupied []nodeBox
 	laneLow, laneHigh := box.lane(side, dotPinSize, true)
 	for _, pin := range placed {
@@ -242,6 +291,9 @@ func spreadSidePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol
 	})
 	var pending []boundarySymbol
 	for _, symbol := range fixed {
+		if pin, ok := moved[symbol.id]; ok {
+			symbol.box = pin
+		}
 		if slices.ContainsFunc(occupied, func(pin nodeBox) bool { return pin.overlap(symbol.box) > 0 }) {
 			pending = append(pending, symbol)
 		} else {
@@ -250,31 +302,29 @@ func spreadSidePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol
 	}
 	pending = append(pending, free...)
 	if len(pending) == 0 {
-		return moved
+		return moved, true
 	}
 	slices.SortStableFunc(pending, func(a, b boundarySymbol) int { return cmp.Compare(side.along(a.at), side.along(b.at)) })
 	slices.SortFunc(occupied, func(a, b nodeBox) int { return cmp.Compare(side.along(a.low), side.along(b.low)) })
 	positions := packSidePins(box, side, occupied, pending)
+	if positions == nil {
+		return nil, false
+	}
 	for i, symbol := range pending {
 		moved[symbol.id] = box.sideBox(side, symbol.box, positions[i], true)
 	}
-	return moved
+	return moved, true
 }
 
 // packSidePins retries the whole batch without gaps before allowing corner overhang.
 func packSidePins(box nodeBox, side boundarySide, occupied []nodeBox, pins []boundarySymbol) []float64 {
 	low, high := side.along(box.low), side.along(box.high)
 	const half = dotPinSize / 2
-	end := high
-	for _, pin := range occupied {
-		end = math.Max(end, side.along(pin.high))
-	}
 	positions := make([]float64, len(pins))
 	for _, span := range []struct{ low, high, gap float64 }{
 		{low + half, high - half, dotBoundaryGap},
 		{low + half, high - half, 0},
 		{low - half + 0.5, high + half - 0.5, 0},
-		{low - half + 0.5, end + float64(len(pins))*dotPinSize, 0},
 	} {
 		slots := sidePinSlots(side, occupied, span.low, span.high, half+span.gap)
 		step := dotPinSize + span.gap
@@ -298,9 +348,9 @@ func packSidePins(box nodeBox, side boundarySide, occupied []nodeBox, pins []bou
 			}
 			positions[i], minimum = best, best+step
 		}
-		break
+		return positions
 	}
-	return positions
+	return nil
 }
 
 type sidePinSlot struct{ low, high float64 }

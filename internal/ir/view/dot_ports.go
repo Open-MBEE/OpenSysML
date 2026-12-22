@@ -53,12 +53,24 @@ func dotPortEnds(edges []Edge) map[string]routeEnd {
 // next waypoint, so every route touches the one square.
 func (w *dotWriter) pinnedRoute(edge Edge) []Point {
 	route := edge.Route
-	if pin, ok := w.pins[edge.FromPort]; ok && edge.FromPort != "" {
-		route = append([]Point{pin.faces(route[0], route[1])}, route[1:]...)
+	from, hasFrom := w.pins[edge.FromPort]
+	to, hasTo := w.pins[edge.ToPort]
+	if len(route) == 2 && w.lines == LinesOrtho && (w.direction == DirectionLeftRight || w.direction == DirectionRightLeft) &&
+		hasFrom && hasTo && route[0].Y == route[1].Y && (!from.holds(route[0]) || !to.holds(route[1])) {
+		y := from.centre().Y
+		if y == to.centre().Y && y != route[0].Y {
+			return []Point{
+				from.toward(Point{X: to.centre().X, Y: y}),
+				to.toward(Point{X: from.centre().X, Y: y}),
+			}
+		}
 	}
-	if pin, ok := w.pins[edge.ToPort]; ok && edge.ToPort != "" {
+	if hasFrom && edge.FromPort != "" {
+		route = append([]Point{from.faces(route[0], route[1])}, route[1:]...)
+	}
+	if hasTo && edge.ToPort != "" {
 		n := len(route)
-		route = append(slices.Clone(route[:n-1]), pin.faces(route[n-1], route[n-2]))
+		route = append(slices.Clone(route[:n-1]), to.faces(route[n-1], route[n-2]))
 	}
 	return route
 }
@@ -89,6 +101,7 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 	}
 	var free [4][]Port
 	var sides [4][]boundarySymbol
+	frame, boxed := w.boxes[w.nodes.parents[node.ID]]
 	for _, port := range ports {
 		end, ok := ends[port.ID]
 		switch {
@@ -108,19 +121,40 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: end.at, from: end.next, routed: true})
 		default:
 			side := w.portSide(port)
+			if w.lines == LinesOrtho && len(ends) > 0 && boxed && !frame.stated && !side.across() && !box.pinLaneInside(side, frame) {
+				side = w.fallbackPinSide(box, port, frame)
+				w.markOverflowPin(port.ID)
+			}
 			free[side] = append(free[side], port)
 		}
 	}
-	for side, ports := range free {
-		side := boundarySide(side)
-		for i, port := range ports {
-			at := side.along(box.low) + side.length(box)*float64(i+1)/float64(len(ports)+1)
-			w.pins[port.ID] = box.sideBox(side, pinAround(Point{}), at, true)
-			centre := w.pins[port.ID].centre()
-			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: centre, from: centre})
+	w.spreadPins(box, sides, free, frame)
+}
+
+func (b nodeBox) pinLaneInside(side boundarySide, frame nodeBox) bool {
+	low, high := b.lane(side, dotPinSize, true)
+	return low >= side.through(frame.low) && high <= side.through(frame.high)
+}
+
+func (w *dotWriter) fallbackPinSide(box nodeBox, port Port, frame nodeBox) boundarySide {
+	side := dotPortSide(port, w.sources, DirectionTopBottom)
+	if !box.pinLaneInside(side, frame) {
+		other := topSide
+		if side == topSide {
+			other = bottomSide
+		}
+		if box.pinLaneInside(other, frame) {
+			return other
 		}
 	}
-	w.spreadPins(box, sides, free)
+	return side
+}
+
+func (w *dotWriter) markOverflowPin(id string) {
+	if w.overflowPins == nil {
+		w.overflowPins = make(map[string]bool)
+	}
+	w.overflowPins[id] = true
 }
 
 // pinBox is the box of a pin on side of box that a route meets at end: just
@@ -209,14 +243,29 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 			attrs = append(attrs, w.dotPin(box.centre()))
 			if text != "" && w.lines == LinesOrtho && w.routed > 0 &&
 				(w.direction == DirectionLeftRight || w.direction == DirectionRightLeft) {
-				if side := w.pinNodeSide(node, port); !side.across() {
+				side := w.pinNodeSide(node, port)
+				if !side.across() {
 					at := w.placeSidePinLabel(box, side, text, frame)
+					attrs = append(attrs, "xlp="+dotQuote(w.dotPoint(at)))
+				} else if w.overflowPins[port.ID] {
+					at := w.placeOverflowPinLabel(box, side, text)
 					attrs = append(attrs, "xlp="+dotQuote(w.dotPoint(at)))
 				}
 			}
 		}
 		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(port.ID), strings.Join(attrs, ", "))
 	}
+}
+
+func (w *dotWriter) placeOverflowPinLabel(pin nodeBox, side boundarySide, text string) Point {
+	width, height := dotTextExtent(strings.Split(text, "\n"), dotPinPts)
+	at := pin.centre()
+	at.Y = pin.low.Y - labelGap - height/2
+	if side == bottomSide {
+		at.Y = pin.high.Y + labelGap + height/2
+	}
+	w.pinLabelBoxes = append(w.pinLabelBoxes, labelBox(at, width+2*labelGap, height+2*labelGap))
+	return at
 }
 
 // placeSidePinLabel finds room above or below a horizontal pin, trying

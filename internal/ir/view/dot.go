@@ -789,6 +789,7 @@ type dotWriter struct {
 	kind            Kind
 	direction       Direction
 	pinLabelBoxes   []nodeBox
+	overflowPins    map[string]bool
 	tree            bool                    // containment as edges, not clusters
 	nesting         map[[2]string]bool      // the tree's children whose membership is an edge of its own
 	nodes           nodeTree                // every node by ID with its parent, for the memberships a cluster draws
