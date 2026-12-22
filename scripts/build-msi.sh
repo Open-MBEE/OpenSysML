@@ -51,8 +51,9 @@ WXS="$MSI_DIR/opensysml.wxs"
 WIZARD_WXS="$MSI_DIR/wizard.wxs"
 PIN="$MSI_DIR/z3.pin"
 LICENSE_FILE="$REPO_ROOT/LICENSE"
+ICON_FILE="$MSI_DIR/opensysml.ico"
 
-for f in "$WXS" "$WIZARD_WXS" "$PIN" "$LICENSE_FILE"; do
+for f in "$WXS" "$WIZARD_WXS" "$PIN" "$LICENSE_FILE" "$ICON_FILE"; do
   [[ -f "$f" ]] || { echo "error: $f not found" >&2; exit 1; }
 done
 for f in "$SYSML_EXE" "$LSP_EXE" "$GRPC_EXE" "$MCP_EXE"; do
@@ -140,6 +141,7 @@ $WIX_CMD build -arch x64 \
   -d "BinDir=$(wixpath "$WORK/bin")" \
   -d "Z3Dir=$(wixpath "$WORK/z3")" \
   -d "LicenseFile=$(wixpath "$LICENSE_FILE")" \
+  -d "IconFile=$(wixpath "$ICON_FILE")" \
   -pdbtype none \
   -o "$(wixpath "$OUT")" \
   "$(wixpath "$WXS")" "$(wixpath "$WIZARD_WXS")"

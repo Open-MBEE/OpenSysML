@@ -19,10 +19,6 @@ func intScalar(i int64) scalar {
 	return scalar{semantics.Packed{Kind: semantics.ValInt, Bits: uint64(i)}}
 }
 
-func realScalar(f float64) scalar {
-	return scalar{semantics.Packed{Kind: semantics.ValReal, Bits: math.Float64bits(f)}}
-}
-
 func boolScalar(b bool) scalar {
 	if b {
 		return scalar{semantics.Packed{Kind: semantics.ValBool, Bits: 1}}

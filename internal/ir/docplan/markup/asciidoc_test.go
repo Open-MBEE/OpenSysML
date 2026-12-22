@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup/markuptest"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const (
@@ -431,7 +432,7 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 		output, err := runAsciiDoc(context.Background(), readFixture(t, name))
 		var tool *ToolError
 		if errors.As(err, &tool) && tool.Missing {
-			if required := os.Getenv(toolchainRequiredEnv); required != "" {
+			if required := testgate.Value(toolchainRequiredEnv); required != "" {
 				t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
 			}
 			t.Skipf("AsciiDoc converter not installed: %v", err)
@@ -581,7 +582,7 @@ func TestAsciiDocTargetIsFoundAtItsLinkAfterSubstitutedText(t *testing.T) {
 // converter substitutes in or that spells the target: the link is placed at its own target.
 func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
-		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+		if required := testgate.Value(toolchainRequiredEnv); required != "" {
 			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
 		}
 		t.Skipf("AsciiDoc converter not installed: %v", err)
@@ -664,7 +665,7 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 // the bracket closing a web link, one spelled with a character reference: each is placed where it is written.
 func TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink(t *testing.T) {
 	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
-		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+		if required := testgate.Value(toolchainRequiredEnv); required != "" {
 			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
 		}
 		t.Skipf("AsciiDoc converter not installed: %v", err)
@@ -697,7 +698,7 @@ func TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink(t *testing.T) {
 // link's target cuts short: the converter answers that it reads no such body, at once.
 func TestAsciiDocInstalledConverterRefusesAMacroInsideATarget(t *testing.T) {
 	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
-		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+		if required := testgate.Value(toolchainRequiredEnv); required != "" {
 			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
 		}
 		t.Skipf("AsciiDoc converter not installed: %v", err)

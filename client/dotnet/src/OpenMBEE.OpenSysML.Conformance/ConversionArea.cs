@@ -20,7 +20,7 @@ internal static class ConversionArea
             "Convert",
             [
                 "file_path", "content", "model_hash", "from_format", "to_format", "tolerate_syntax_errors", "id_form", "documents", "compact", "omit_derived",
-                "keep_derived", "include_check_diagnostics", "include_library_stubs", "inherited_members",
+                "keep_derived", "include_check_diagnostics", "include_library_stubs", "inherited_members", "projection",
             ],
             ConvertAsync),
         RpcAdapter.Of<Wire.MigrateRequest>(
@@ -49,6 +49,9 @@ internal static class ConversionArea
             IncludeCheckDiagnostics = request.IncludeCheckDiagnostics,
             IncludeLibraryStubs = request.IncludeLibraryStubs,
             InheritedMembers = request.InheritedMembers,
+            Projection = request.Projection is { } projection
+                ? new ConvertProjection { QualifiedNames = [.. projection.QualifiedNames], Metaclasses = [.. projection.Metaclasses], AnnotationTypes = [.. projection.AnnotationTypes] }
+                : null,
         };
         Task<Conversion> converting = request.SourceCase switch
         {

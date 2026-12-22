@@ -244,10 +244,11 @@ internal sealed class ConnectTransport : ITransport
         return excerpt.ToString().Trim();
     }
 
-    private static bool TryReadError(ReadOnlyMemory<byte> body, out StatusCode code, out string message)
+    private static bool TryReadError(ReadOnlyMemory<byte> body, out StatusCode code, out string message, out string resultView)
     {
         code = StatusCode.Unknown;
         message = string.Empty;
+        resultView = string.Empty;
 
         // JsonDocument checks the UTF-8 of a string only when it is read, so the body is checked whole first.
         if (!Utf8.IsValid(body.Span))
@@ -277,7 +278,18 @@ internal sealed class ConnectTransport : ITransport
                 message = text.GetString()!;
             }
 
-            return !error.TryGetProperty("details", out var details) || details.ValueKind is JsonValueKind.Array or JsonValueKind.Null;
+            if (!error.TryGetProperty("details", out var details) || details.ValueKind == JsonValueKind.Null)
+            {
+                return true;
+            }
+
+            if (details.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            resultView = ErrorDetails.ResultView(details);
+            return true;
         }
         catch (JsonException)
         {
@@ -400,11 +412,11 @@ internal sealed class ConnectTransport : ITransport
             try
             {
                 var body = await ResponseBody.ReadAsync(response.Content, gzip.Value, maxResponseSize, method, cancellationToken).ConfigureAwait(false);
-                if (TryReadError(body, out var code, out var message))
+                if (TryReadError(body, out var code, out var message, out var resultView))
                 {
                     return code == StatusCode.DeadlineExceeded
                         ? new TransportException(code, $"{method}: the service at {Address} reports that the call outlived its deadline: {message}", method)
-                        : ServiceErrors.FromService(code, message, method, headers.Credentials);
+                        : ServiceErrors.FromService(code, message, method, headers.Credentials, resultView: resultView);
                 }
 
                 detail = body.Length == 0 ? "an empty body" : $"\"{Excerpt(body.Span)}\"";

@@ -63,6 +63,7 @@ type Index struct {
 	// declares it, so removing a document stops its imports from being expanded
 	// while the ones another document states through the same namespace survive.
 	wildcardMeta *layer[string, map[string][]WildcardImport] // package FQN -> doc -> its wildcard imports
+	wildcardDocs *layer[string, map[string]bool]             // doc -> namespaces with its wildcard imports
 
 	// reexported marks the (FQN, symbol) pairs that a wildcard import made
 	// visible rather than the namespace declaring them, so a lookup can prefer
@@ -161,7 +162,8 @@ type Index struct {
 	// document that declares it, alongside wildcardMeta and for the same reason:
 	// they restrict the memberships that namespace's imports bring in, so they are
 	// read on every expansion of it.
-	nsFilters *layer[string, map[string][]ElementFilter]
+	nsFilters  *layer[string, map[string][]ElementFilter]
+	filterDocs *layer[string, map[string]bool]
 
 	// aboutUsages caches, per document and computed at Freeze, the metadata
 	// usages with an `about` clause the document declares, so a model over a
@@ -264,6 +266,7 @@ func NewIndex() *Index {
 		fqn:           newLayer[string, []*Symbol](gen),
 		contributions: newLayer[string, []fqnEntry](gen),
 		wildcardMeta:  newLayer[string, map[string][]WildcardImport](gen),
+		wildcardDocs:  newLayer[string, map[string]bool](gen),
 		reexported:    newLayer[string, symbolSet](gen),
 		hidden:        newLayer[string, symbolSet](gen),
 		reexportDocs:  newLayer[reexportKey, map[string]*reexportClaim](gen),
@@ -277,6 +280,7 @@ func NewIndex() *Index {
 		libraryDocs:   newLayer[string, LibraryDocument](gen),
 		librarySyms:   newLayer[*Symbol, LibraryTier](gen),
 		nsFilters:     newLayer[string, map[string][]ElementFilter](gen),
+		filterDocs:    newLayer[string, map[string]bool](gen),
 	}
 }
 
@@ -449,6 +453,7 @@ func NewOverlay(base *Index) *Index {
 		fqn:           overLayer(base.fqn, gen),
 		contributions: overLayer(base.contributions, gen),
 		wildcardMeta:  overLayer(base.wildcardMeta, gen),
+		wildcardDocs:  overLayer(base.wildcardDocs, gen),
 		reexported:    overLayer(base.reexported, gen),
 		hidden:        overLayer(base.hidden, gen),
 		reexportDocs:  overLayer(base.reexportDocs, gen),
@@ -465,6 +470,7 @@ func NewOverlay(base *Index) *Index {
 		libraryDocs:   overLayer(base.libraryDocs, gen),
 		librarySyms:   overLayer(base.librarySyms, gen),
 		nsFilters:     overLayer(base.nsFilters, gen),
+		filterDocs:    overLayer(base.filterDocs, gen),
 	}
 }
 
@@ -544,6 +550,7 @@ func (idx *Index) AddRecordedDocument(name string, kind source.Kind, rs *Scope, 
 // namespace registered under pkgFQN, and marks that namespace for expansion.
 func (idx *Index) setWildcardImports(pkgFQN, doc string, imports []WildcardImport) {
 	writableMap(idx.wildcardMeta, pkgFQN)[doc] = imports
+	writableMap(idx.wildcardDocs, doc)[pkgFQN] = true
 	idx.importSetChanged(pkgFQN)
 }
 
@@ -1789,10 +1796,7 @@ func (idx *Index) removeDocument(name string, expand bool) {
 	}
 	idx.docRoots.del(name)
 
-	for _, pkgFQN := range idx.wildcardMeta.keys() {
-		if _, ok := idx.wildcardMeta.at(pkgFQN)[name]; !ok {
-			continue
-		}
+	for pkgFQN := range idx.wildcardDocs.at(name) {
 		byDoc := writableMap(idx.wildcardMeta, pkgFQN)
 		delete(byDoc, name)
 		if len(byDoc) == 0 {
@@ -1801,6 +1805,7 @@ func (idx *Index) removeDocument(name string, expand bool) {
 		idx.importSetChanged(pkgFQN)
 		idx.noteExpanded(pkgFQN).anew = true
 	}
+	idx.wildcardDocs.del(name)
 
 	for key := range idx.docReexports.at(name) {
 		idx.dropClaim(key, name)
@@ -1947,12 +1952,7 @@ func (idx *Index) knows(name string) bool {
 	if _, ok := idx.docReexports.get(name); ok {
 		return true
 	}
-	for _, pkgFQN := range idx.wildcardMeta.keys() {
-		if _, ok := idx.wildcardMeta.at(pkgFQN)[name]; ok {
-			return true
-		}
-	}
-	return false
+	return len(idx.wildcardDocs.at(name)) != 0 || len(idx.filterDocs.at(name)) != 0
 }
 
 // purgeAllReexports drops every re-export in the index, leaving the names the

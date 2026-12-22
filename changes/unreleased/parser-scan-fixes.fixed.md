@@ -1,0 +1,6 @@
+- A use case's `include` that names its use case but ends in neither `;` nor a body is reported, instead of being accepted, or of turning a second name into a separate declaration.
+- A usage prefix written out of order (`ref derived part x`, `constant derived attribute x`, the same on a connector end's cross feature) is reported on every usage, as it already was on a directed parameter.
+- A second visibility on a member (`public private part x`), or one written after another prefix keyword (`ref public part x`), is reported instead of silently replacing the first.
+- `flow $::P::a to $::P::b;` reads both global names as the flow's ends instead of leaving an empty flow and an error.
+- In a state body, `transition t : Signalling;` is the ordinary usage it is in any other body, and a transition reads the same whether its name is plain, quoted or absent.
+- A transition's identification may state a short name (`transition <t> tr first a then b;`), which names the transition like any other declaration's.

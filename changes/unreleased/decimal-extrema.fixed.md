@@ -1,0 +1,1 @@
+- Compiled C and Go accept a Real input paired with a decimal in `NumericalFunctions::min` and `max`. An enclosing `RealFunctions::floor` or `round` uses the selected decimal before conversion to binary64.
