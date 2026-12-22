@@ -308,21 +308,48 @@ func (s *Session) parseRenderDocumentArgs(invocation string) (name string, opts 
 // *UsageError holding what the prompt prints; a document that could not be
 // rendered is an error.
 func (s *Session) RenderDocument(invocation string, html bool) (lines []string, rendered bool, err error) {
+	form := "markdown"
+	if html {
+		form = "html"
+	}
+	return s.RenderDocumentForm(invocation, form)
+}
+
+// RenderDocumentForm runs %render-document in form ("markdown", "html", or
+// "asciidoc"), returning *UsageError on bad usage or an error on render failure.
+func (s *Session) RenderDocumentForm(invocation, form string) (lines []string, rendered bool, err error) {
 	defer s.enter()()
 	name, opts, usage := s.parseRenderDocumentArgs(invocation)
 	if usage != nil {
 		return nil, false, &UsageError{Lines: usage}
 	}
 	var text string
-	if html {
-		text, err = s.renderDocumentHTMLFragment(name, opts)
-	} else {
+	switch form {
+	case "", "markdown":
 		text, err = s.renderDocumentMarkdown(name, opts)
+	case "html":
+		text, err = s.renderDocumentHTMLFragment(name, opts)
+	case "asciidoc":
+		text, err = s.renderDocumentAsciiDoc(name, opts)
+	default:
+		return nil, false, fmt.Errorf("unknown document form %q", form)
 	}
 	if err != nil {
 		return nil, false, err
 	}
 	return strings.Split(strings.TrimRight(text, "\n"), "\n"), true, nil
+}
+
+// renderDocumentAsciiDoc renders the named document as AsciiDoc, its diagrams
+// written and drawn as the Markdown options say.
+func (s *Session) renderDocumentAsciiDoc(name string, opts docrender.MarkdownOptions) (string, error) {
+	document, files, err := s.evaluateDocument(name, ".adoc")
+	if err != nil {
+		return "", err
+	}
+	adocOpts := docrender.AsciiDocOptions(opts)
+	adocOpts.Files = files
+	return docrender.AsciiDoc(document, adocOpts)
 }
 
 // renderDocumentHTMLFragment renders the named document as an HTML fragment,

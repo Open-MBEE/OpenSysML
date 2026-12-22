@@ -1618,6 +1618,13 @@ func (s *Session) runtimeModel() (*runtime.Model, error) {
 	return model, nil
 }
 
+// UnitSystem returns the unit system computed quantities are reported in;
+// semantics.UnitSystemNone leaves each result in the unit its operation gives.
+func (s *Session) UnitSystem() semantics.UnitSystem {
+	defer s.reading()()
+	return s.unitSystem
+}
+
 // SetUnitSystem selects the unit system computed quantities are reported in from here
 // on, none leaving each result in the unit its operation gives it. It is a reporting
 // setting, so the session keeps what it holds; an unknown name is an error.
@@ -1626,11 +1633,39 @@ func (s *Session) SetUnitSystem(system semantics.UnitSystem) error {
 		return err
 	}
 	defer s.enter()()
+	return s.setUnitSystem(system)
+}
+
+func (s *Session) setUnitSystem(system semantics.UnitSystem) error {
 	s.unitSystem = system
 	if s.rtCtx != nil {
 		return s.rtCtx.SetUnitSystem(system)
 	}
 	return nil
+}
+
+// doUnitSystem shows the reporting unit system, or sets it when one is named.
+func (s *Session) doUnitSystem(args []string) []string {
+	if len(args) > 1 {
+		return s.usage("usage: %unit-system [si|us-customary|off]")
+	}
+	if len(args) > 0 {
+		var system semantics.UnitSystem
+		if args[0] != "off" {
+			parsed, err := semantics.ParseUnitSystem(args[0])
+			if err != nil {
+				return []string{errPrefix + err.Error()}
+			}
+			system = parsed
+		}
+		if err := s.setUnitSystem(system); err != nil {
+			return []string{errPrefix + err.Error()}
+		}
+	}
+	if s.unitSystem == semantics.UnitSystemNone {
+		return []string{"unit system: off"}
+	}
+	return []string{fmt.Sprintf("unit system: %s", s.unitSystem)}
 }
 
 // newRuntimeOver builds a context over model under the session's budgets and the

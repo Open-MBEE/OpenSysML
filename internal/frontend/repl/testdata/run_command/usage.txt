@@ -53,6 +53,7 @@
 %query -as-view
 %advance
 %clock-step 1 2
+%unit-system si off
 %draws a b
 %check-bounds foo
 %replay
