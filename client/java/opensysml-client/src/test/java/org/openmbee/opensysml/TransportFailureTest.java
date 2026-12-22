@@ -137,6 +137,29 @@ class TransportFailureTest {
   }
 
   @Test
+  void theCallDeadlineIncludesWaitingForTheHttpExecutor() throws Exception {
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+    })) {
+      var executor = Executors.newSingleThreadExecutor();
+      try {
+        var client = HttpClient.newBuilder().executor(executor).build();
+        var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+            .encoding(Encoding.JSON).httpClient(client)
+            .requestTimeout(Duration.ofMillis(250)).build();
+        var opening = executor.submit(
+            () -> assertThrows(TransportException.class, () -> Connection.open(options)));
+        var failure = opening.get(3, TimeUnit.SECONDS);
+        assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status(), failure.getMessage());
+        assertInstanceOf(HttpTimeoutException.class, failure.getCause());
+      } finally {
+        executor.shutdownNow();
+      }
+    }
+  }
+
+  @Test
   void anAlreadyInterruptedCallDoesNotDispatch() {
     var selections = new AtomicInteger();
     var proxy = new ProxySelector() {

@@ -37,6 +37,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Unary calls over the Connect protocol: a POST to {@code /sysml.SysMLService/<Method>} carrying a
@@ -160,36 +161,32 @@ public final class ConnectTransport implements RpcTransport {
       throw interrupted(method, new InterruptedException());
     }
     long started = System.nanoTime();
-    CompletableFuture<Void> headersReceived = new CompletableFuture<>();
     ExecutorService dispatcher = executor != null ? executor : DISPATCH;
-    AtomicBoolean timedOut = new AtomicBoolean();
+    AtomicBoolean abandoned = new AtomicBoolean();
+    AtomicReference<CompletableFuture<HttpResponse<byte[]>>> exchange = new AtomicReference<>();
     Future<CompletableFuture<HttpResponse<byte[]>>> dispatch = dispatcher.submit(() -> {
       CompletableFuture<HttpResponse<byte[]>> pending =
-          http.sendAsync(httpRequest, info -> {
-            headersReceived.complete(null);
-            return new BoundedBody(maxResponseBytes);
-          });
-      if (timedOut.get()) {
+          http.sendAsync(httpRequest, info -> new BoundedBody(maxResponseBytes));
+      exchange.set(pending);
+      if (abandoned.get()) {
         pending.cancel(true);
       }
       return pending;
     });
-    CompletableFuture<HttpResponse<byte[]>> pending = null;
     HttpResponse<byte[]> response;
     try {
-      pending = dispatch.get(timeoutNanos, TimeUnit.NANOSECONDS);
-      CompletableFuture.anyOf(pending, headersReceived).get();
-      if (pending.isDone()) {
-        response = pending.get();
-      } else {
-        long remaining = timeoutNanos - (System.nanoTime() - started);
-        response = pending.get(Math.max(0L, remaining), TimeUnit.NANOSECONDS);
-      }
-    } catch (TimeoutException e) {
-      timedOut.set(true);
+      var pending = dispatch.get(remainingNanos(started, timeoutNanos), TimeUnit.NANOSECONDS);
+      response = pending.get(remainingNanos(started, timeoutNanos), TimeUnit.NANOSECONDS);
+    } catch (TimeoutException | InterruptedException e) {
+      abandoned.set(true);
       dispatch.cancel(true);
+      var pending = exchange.get();
       if (pending != null) {
         pending.cancel(true);
+      }
+      if (e instanceof InterruptedException interruption) {
+        Thread.currentThread().interrupt();
+        throw interrupted(method, interruption);
       }
       throw deadline(method, new HttpTimeoutException("response did not complete in time"));
     } catch (ExecutionException e) {
@@ -207,20 +204,16 @@ public final class ConnectTransport implements RpcTransport {
         throw deadline(method, cause);
       }
       throw new TransportException(method + " could not be called at " + baseUrl, cause);
-    } catch (InterruptedException e) {
-      timedOut.set(true);
-      dispatch.cancel(true);
-      if (pending != null) {
-        pending.cancel(true);
-      }
-      Thread.currentThread().interrupt();
-      throw interrupted(method, e);
     }
 
     if (response.statusCode() / 100 != 2) {
       throw refusal(method, response);
     }
     return decode(method, response.body(), responseDefault);
+  }
+
+  private static long remainingNanos(long started, long timeoutNanos) {
+    return Math.max(0L, timeoutNanos - (System.nanoTime() - started));
   }
 
   private TransportException deadline(String method, Throwable cause) {
