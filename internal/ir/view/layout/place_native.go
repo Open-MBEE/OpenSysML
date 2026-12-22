@@ -60,8 +60,8 @@ func runDOT(ctx context.Context, path, source string, flags []string) ([]byte, s
 }
 
 // Snapshot resolves the geometry of DOT with the requested engine and flags.
-func Snapshot(path, source string, positioned, routed bool) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), defaultTimeout)
+func Snapshot(ctx context.Context, path, source string, positioned, routed bool) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
 	var flags []string
 	switch {

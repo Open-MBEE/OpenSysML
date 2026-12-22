@@ -4,7 +4,7 @@ package layout
 
 import "context"
 
-func Snapshot(path, source string, positioned, routed bool) ([]byte, error) {
+func Snapshot(ctx context.Context, path, source string, positioned, routed bool) ([]byte, error) {
 	return nil, ErrUnavailable
 }
 

@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -251,8 +252,13 @@ func (r *Rendering) Write(form Form) (string, error) {
 // on every form that fills nodes, and a port display outside it an
 // *UnknownPortsError on every form.
 func (r *Rendering) WriteWith(form Form, options Options) (string, error) {
+	return r.WriteWithContext(context.Background(), form, options)
+}
+
+// WriteWithContext is WriteWith with cancellation for DOT layout.
+func (r *Rendering) WriteWithContext(ctx context.Context, form Form, options Options) (string, error) {
 	if form != FormSVG && form != FormSVGAnimated {
-		return r.writeView(form, options, Forms())
+		return r.writeView(ctx, form, options, Forms())
 	}
 	if err := options.check(); err != nil {
 		return "", err
@@ -266,7 +272,7 @@ func (r *Rendering) WriteWith(form Form, options Options) (string, error) {
 // WriteViewWith is WriteWith over ViewForms alone: a run-only SVG form is an
 // *UnknownFormError, so a caller that draws no run links no SVG writer.
 func (r *Rendering) WriteViewWith(form Form, options Options) (string, error) {
-	return r.writeView(form, options, ViewForms())
+	return r.writeView(context.Background(), form, options, ViewForms())
 }
 
 func (o Options) check() error {
@@ -287,7 +293,7 @@ func (o Options) check() error {
 	return o.Roles.check()
 }
 
-func (r *Rendering) writeView(form Form, options Options, known []Form) (string, error) {
+func (r *Rendering) writeView(ctx context.Context, form Form, options Options, known []Form) (string, error) {
 	if err := options.check(); err != nil {
 		return "", err
 	}
@@ -306,7 +312,7 @@ func (r *Rendering) writeView(form Form, options Options, known []Form) (string,
 		case FormTSV:
 			return r.TSV()
 		case FormDot:
-			return r.DOTWith(options)
+			return r.dotContext(ctx, options)
 		case FormPlantUML:
 			return r.PlantUMLWith(options)
 		case FormDrawio:

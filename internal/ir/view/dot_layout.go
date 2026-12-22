@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,7 +29,7 @@ type dotLayoutEdge struct {
 	TailLP             string `json:"tail_lp"`
 }
 
-func snapshotDOT(source string, positioned, routed bool) (*dotLayoutSnapshot, error) {
+func snapshotDOT(ctx context.Context, source string, positioned, routed bool) (*dotLayoutSnapshot, error) {
 	path, err := layout.Locate()
 	var missing *layout.NotFoundError
 	if errors.As(err, &missing) || errors.Is(err, layout.ErrUnavailable) {
@@ -37,7 +38,7 @@ func snapshotDOT(source string, positioned, routed bool) (*dotLayoutSnapshot, er
 	if err != nil {
 		return nil, err
 	}
-	answer, err := layout.Snapshot(path, source, positioned, routed)
+	answer, err := layout.Snapshot(ctx, path, source, positioned, routed)
 	if err != nil {
 		return nil, err
 	}

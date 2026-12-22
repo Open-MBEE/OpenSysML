@@ -700,7 +700,7 @@ func TestDOTOrthoLeavesGraphvizItsOwn(t *testing.T) {
 		{"positioned-views.sysml", "PositionedViews::outerView"},
 	} {
 		rendering := render(t, fixture.file, fixture.view)
-		arranged, notices, err := rendering.arranged(orthoOptions, "")
+		arranged, notices, err := rendering.arranged(t.Context(), orthoOptions, "")
 		if err != nil {
 			t.Fatal(err)
 		}

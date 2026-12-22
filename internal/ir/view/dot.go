@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"fmt"
 	"html"
 	"math"
@@ -48,6 +49,13 @@ func (r *Rendering) DOT() (string, error) {
 
 // DOTWith writes DOT with the selected style, palette, direction and placement options.
 func (r *Rendering) DOTWith(options Options) (string, error) {
+	return r.dotContext(context.Background(), options)
+}
+
+func (r *Rendering) dotContext(ctx context.Context, options Options) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if !r.supportsForm(FormDot) {
 		return "", r.wrongFormError(FormDot)
 	}
@@ -87,7 +95,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	}
 	if options.Lines == LinesOrtho {
 		var err error
-		if arranged, notices, err = r.arranged(placementOptions, direction); err != nil {
+		if arranged, notices, err = r.arranged(ctx, placementOptions, direction); err != nil {
 			return "", err
 		}
 	}
@@ -99,7 +107,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		return w.writeDOT(r, edges, direction), nil
 	}
 	positioned := w.placement.positioned()
-	snapshot, err := snapshotDOT(w.writeDOT(r, edges, direction), positioned, w.routed > 0)
+	snapshot, err := snapshotDOT(ctx, w.writeDOT(r, edges, direction), positioned, w.routed > 0)
 	if err != nil {
 		return "", err
 	}

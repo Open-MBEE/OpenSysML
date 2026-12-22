@@ -840,6 +840,28 @@ func TestRenderWritesDotWhenAskedFor(t *testing.T) {
 	}
 }
 
+func TestRenderDOTRequestUsesCallerContext(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "ir", "view", "testdata", "action-swimlanes.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, uri := renderServer(t, "lanes.sysml", string(source))
+	params := RenderParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri},
+		View:         "SwimLanes::actionView",
+		Form:         string(view.FormDot),
+	}
+	handler := s.renderHandler(jsonrpc2.MethodNotFoundHandler)
+	d := newDispatcher(t, func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		ctx, cancel := context.WithCancel(ctx)
+		cancel()
+		return handler(ctx, req)
+	})
+	if _, err := d.call(t.Context(), MethodRender, params); err != protocol.ErrRequestCancelled {
+		t.Fatalf("render handler returned %v, want request cancelled", err)
+	}
+}
+
 // The PlantUML form is honored for every graph-shaped view, the sequence
 // included, and is refused for a table with the forms it has.
 func TestRenderWritesPlantUMLWhenAskedFor(t *testing.T) {

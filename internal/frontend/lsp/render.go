@@ -397,7 +397,11 @@ func (s *Server) renderHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 			if err != nil {
 				return nil, err
 			}
-			return s.Render(params)
+			result, err := s.renderContext(ctx, params)
+			if ctx.Err() != nil {
+				return nil, protocol.ErrRequestCancelled
+			}
+			return result, err
 		case MethodViews:
 			params, err := decodeParams[ViewsParams](req)
 			if err != nil {
@@ -450,6 +454,10 @@ func (s *Server) Views(params *ViewsParams) *ViewsResult {
 // version, node FQNs, ranges and digests all come from the one read of the
 // workspace the rendering was made under.
 func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
+	return s.renderContext(context.Background(), params)
+}
+
+func (s *Server) renderContext(ctx context.Context, params *RenderParams) (*RenderResult, error) {
 	name := uriToName(params.TextDocument.URI)
 	overlay, ok := view.ParseOverlay(params.Overlay)
 	if !ok {
@@ -527,7 +535,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if form == view.FormText {
 		artifact, tree, err = rendering.TextTree(written)
 	} else {
-		artifact, err = rendering.WriteWith(form, written)
+		artifact, err = rendering.WriteWithContext(ctx, form, written)
 	}
 	if err != nil {
 		return nil, err

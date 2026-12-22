@@ -62,11 +62,14 @@ func (w *dotWriter) clearBorderPoint(box nodeBox, point Point) (Point, bool) {
 // Graphviz's layered one when a dot is found, the grid otherwise. A rendering
 // the model positions, a tree (whose edges meet no port) and a build with no
 // router keep Graphviz routing them, as the other routings do.
-func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, []string, error) {
+func (r *Rendering) arranged(ctx context.Context, options Options, direction Direction) (*Rendering, []string, error) {
 	if r.Kind == KindTree || len(r.Edges) == 0 || placeRendering(r).positioned() {
 		return r, nil, nil
 	}
-	a, notices := r.orthoLayout(options, direction)
+	a, notices := r.orthoLayout(ctx, options, direction)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	edges, err := a.routeEdges(r)
 	if err != nil {
 		return nil, nil, err
@@ -77,7 +80,7 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	return a.positionedRendering(r, edges), notices, nil
 }
 
-func (r *Rendering) orthoLayout(options Options, direction Direction) (arranger, []string) {
+func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction Direction) (arranger, []string) {
 	skin := skinOf(options.Style)
 	labels := labelsOf(r.Roots, skin.cameo, nil, r.Shown)
 	labels.skin = skin
@@ -102,7 +105,10 @@ func (r *Rendering) orthoLayout(options Options, direction Direction) (arranger,
 		return dotPinSize + width + 2*dotMarginWidth
 	}
 	var notices []string
-	positions, err := r.layered(&a, direction, false)
+	positions, err := r.layeredContext(ctx, &a, direction, false)
+	if ctx.Err() != nil {
+		return a, nil
+	}
 	if err != nil {
 		notices = append(notices, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err))
 	}
@@ -149,6 +155,10 @@ var layeredTimeout = 15 * time.Second
 // layered is the box Graphviz's layered layout settles every node in, or why the grid lays the
 // drawing out instead; wrapped, the siblings no edge reaches fill rows and containers keep a router's room apart and about their members.
 func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map[string]drawioBox, error) {
+	return r.layeredContext(context.Background(), a, direction, wrapped)
+}
+
+func (r *Rendering) layeredContext(ctx context.Context, a *arranger, direction Direction, wrapped bool) (map[string]drawioBox, error) {
 	path, err := layout.Locate()
 	if err != nil {
 		return nil, err
@@ -162,7 +172,7 @@ func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map
 		g.Room, g.Pad = drawioGridGap, drawioNestedGap
 		g.Edges = append(g.Edges, r.wrapLinks(g.Edges)...)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), layeredTimeout)
+	ctx, cancel := context.WithTimeout(ctx, layeredTimeout)
 	defer cancel()
 	placed, err := layout.PlaceContext(ctx, path, g)
 	if err != nil {
