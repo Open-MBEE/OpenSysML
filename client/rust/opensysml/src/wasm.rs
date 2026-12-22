@@ -3,14 +3,16 @@ use std::fmt;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError, Weak};
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use prost::Message;
 use prost_reflect::{DescriptorPool, DeserializeOptions, DynamicMessage, SerializeOptions};
 use serde_json::Value as JsonValue;
 use sha2::{Digest, Sha256};
-use wasmi::{Engine, Linker, Module, Store};
+use wasmi::{Config, Engine, Linker, Module, Store, TypedFunc, TypedResumableCall};
 use wasmi_wasi::wasi_common::pipe::{ReadPipe, WritePipe};
 use wasmi_wasi::{ambient_authority, Dir, WasiCtx, WasiCtxBuilder};
 
@@ -25,6 +27,8 @@ const MAX_MODULE_BYTES: u64 = 256 << 20;
 const PIPE_CAPACITY: usize = 4 << 20;
 const STDERR_LINES_KEPT: usize = 20;
 const STDERR_LINE_MAX_BYTES: usize = 4096;
+const DEFAULT_CALL_TIMEOUT: Duration = Duration::from_secs(60);
+const FUEL_SLICE: u64 = 1_000_000;
 const DESCRIPTOR_BYTES: &[u8] = include_bytes!("proto/sysml.descriptor.binpb");
 
 static DESCRIPTOR_POOL: OnceLock<DescriptorPool> = OnceLock::new();
@@ -57,7 +61,9 @@ fn compile_wasip1(bytes: &[u8]) -> Result<Arc<CompiledModule>, Error> {
         return Ok(cached);
     }
 
-    let engine = Engine::default();
+    let mut config = Config::default();
+    config.consume_fuel(true);
+    let engine = Engine::new(&config);
     let module = Module::new(&engine, bytes)
         .map_err(|error| Error::ServiceStart(format!("invalid sysml-wasm module: {error}")))?;
 
@@ -98,10 +104,12 @@ struct PipeShared {
 
 struct PipeWriter {
     shared: Arc<PipeShared>,
+    deadline: Option<Instant>,
 }
 
 struct PipeReader {
     shared: Arc<PipeShared>,
+    deadline: Option<Instant>,
 }
 
 fn pipe() -> (PipeWriter, PipeReader) {
@@ -112,12 +120,20 @@ fn pipe() -> (PipeWriter, PipeReader) {
     (
         PipeWriter {
             shared: Arc::clone(&shared),
+            deadline: None,
         },
-        PipeReader { shared },
+        PipeReader {
+            shared,
+            deadline: None,
+        },
     )
 }
 
 impl PipeWriter {
+    fn set_deadline(&mut self, deadline: Option<Instant>) {
+        self.deadline = deadline;
+    }
+
     fn close(&self) {
         let mut state = self
             .shared
@@ -136,6 +152,10 @@ impl Drop for PipeWriter {
 }
 
 impl PipeReader {
+    fn set_deadline(&mut self, deadline: Option<Instant>) {
+        self.deadline = deadline;
+    }
+
     fn close(&self) {
         let mut state = self
             .shared
@@ -165,11 +185,32 @@ impl Write for PipeWriter {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         while state.buf.len() >= PIPE_CAPACITY && !state.closed {
-            state = self
-                .shared
-                .condvar
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+            if let Some(deadline) = self.deadline {
+                let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "sysml-wasm request timed out",
+                    ));
+                };
+                let (next, wait) = self
+                    .shared
+                    .condvar
+                    .wait_timeout(state, remaining)
+                    .unwrap_or_else(PoisonError::into_inner);
+                state = next;
+                if wait.timed_out() && state.buf.len() >= PIPE_CAPACITY && !state.closed {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "sysml-wasm request timed out",
+                    ));
+                }
+            } else {
+                state = self
+                    .shared
+                    .condvar
+                    .wait(state)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
         }
         if state.closed {
             return Err(io::Error::new(io::ErrorKind::BrokenPipe, "pipe closed"));
@@ -197,11 +238,32 @@ impl Read for PipeReader {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         while state.buf.is_empty() && !state.closed {
-            state = self
-                .shared
-                .condvar
-                .wait(state)
-                .unwrap_or_else(PoisonError::into_inner);
+            if let Some(deadline) = self.deadline {
+                let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "sysml-wasm response timed out",
+                    ));
+                };
+                let (next, wait) = self
+                    .shared
+                    .condvar
+                    .wait_timeout(state, remaining)
+                    .unwrap_or_else(PoisonError::into_inner);
+                state = next;
+                if wait.timed_out() && state.buf.is_empty() && !state.closed {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "sysml-wasm response timed out",
+                    ));
+                }
+            } else {
+                state = self
+                    .shared
+                    .condvar
+                    .wait(state)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
         }
         if state.buf.is_empty() {
             return Ok(0);
@@ -284,6 +346,7 @@ pub(crate) struct WasmSession {
     io: Mutex<SessionIo>,
     stderr: Arc<Mutex<VecDeque<String>>>,
     exit_error: Arc<Mutex<Option<String>>>,
+    cancelled: Arc<AtomicBool>,
     worker: Mutex<Option<JoinHandle<()>>>,
     _compiled: Arc<CompiledModule>,
 }
@@ -355,6 +418,9 @@ impl WasmSession {
 
         let wasi_ctx = wasi_builder.build();
         let mut store: Store<WasiCtx> = Store::new(&compiled.engine, wasi_ctx);
+        store
+            .set_fuel(FUEL_SLICE)
+            .map_err(|error| Error::ServiceStart(format!("configure sysml-wasm fuel: {error}")))?;
         let mut linker: Linker<WasiCtx> = Linker::new(&compiled.engine);
         wasmi_wasi::add_to_linker(&mut linker, |ctx: &mut WasiCtx| ctx)
             .map_err(|error| Error::ServiceStart(format!("link WASI preview1: {error}")))?;
@@ -373,15 +439,17 @@ impl WasmSession {
 
         let exit_error = Arc::new(Mutex::new(None));
         let exit_error_worker = Arc::clone(&exit_error);
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let cancelled_worker = Arc::clone(&cancelled);
 
         let worker = thread::Builder::new()
             .name("opensysml-wasm".to_owned())
             .spawn(move || {
-                if let Err(error) = start.call(&mut store, ()) {
+                if let Err(error) = run_resumable(&mut store, start, &cancelled_worker) {
                     // Normal WASI proc_exit(0) surfaces as an i32 exit code of 0.
                     let is_clean_exit = error.as_trap_code().is_none()
                         && error.to_string().contains("exit status 0");
-                    if !is_clean_exit {
+                    if !is_clean_exit && !cancelled_worker.load(Ordering::Acquire) {
                         let mut guard = exit_error_worker
                             .lock()
                             .unwrap_or_else(PoisonError::into_inner);
@@ -404,6 +472,7 @@ impl WasmSession {
             }),
             stderr: stderr_lines,
             exit_error,
+            cancelled,
             worker: Mutex::new(Some(worker)),
             _compiled: compiled,
         })
@@ -414,6 +483,31 @@ impl WasmSession {
         T: Message,
         R: Message + Default,
     {
+        self.call_with_timeout(method, request, DEFAULT_CALL_TIMEOUT)
+    }
+
+    pub(crate) fn call_with_timeout<T, R>(
+        &self,
+        method: &str,
+        request: T,
+        timeout: Duration,
+    ) -> Result<R, Error>
+    where
+        T: Message,
+        R: Message + Default,
+    {
+        if self.cancelled.load(Ordering::Acquire) {
+            return Err(Error::Transport(
+                "sysml-wasm session is closed; reconnect to call again".to_owned(),
+            ));
+        }
+        if timeout.is_zero() {
+            return Err(Error::Service {
+                status: Status::DeadlineExceeded,
+                message: format!("sysml-wasm {method} deadline exceeded"),
+            });
+        }
+
         let service = descriptor_pool()
             .get_service_by_name("sysml.SysMLService")
             .ok_or_else(|| {
@@ -436,7 +530,20 @@ impl WasmSession {
         reject_unsupported_wasm_fields(method, &params_json)?;
         normalize_wasm_paths(method, &mut params_json);
 
+        let deadline = Instant::now() + timeout;
         let mut io = self.io.lock().unwrap_or_else(PoisonError::into_inner);
+        if self.cancelled.load(Ordering::Acquire) {
+            return Err(Error::Transport(
+                "sysml-wasm session is closed; reconnect to call again".to_owned(),
+            ));
+        }
+        if Instant::now() >= deadline {
+            return Err(Error::Service {
+                status: Status::DeadlineExceeded,
+                message: format!("sysml-wasm {method} deadline exceeded"),
+            });
+        }
+
         let id = io.next_id;
         io.next_id = io.next_id.saturating_add(1);
 
@@ -449,12 +556,39 @@ impl WasmSession {
         let body = serde_json::to_vec(&envelope)
             .map_err(|error| Error::Decode(format!("encode JSON-RPC request: {error}")))?;
 
-        if let Err(error) = write_frame(&mut io.writer, &body) {
+        io.writer.set_deadline(Some(deadline));
+        io.reader.get_mut().set_deadline(Some(deadline));
+
+        let write_result = write_frame(&mut io.writer, &body);
+        if let Err(error) = write_result {
+            io.writer.set_deadline(None);
+            io.reader.get_mut().set_deadline(None);
+            if error.kind() == io::ErrorKind::TimedOut {
+                self.retire_locked(&mut io);
+                return Err(Error::Service {
+                    status: Status::DeadlineExceeded,
+                    message: format!("sysml-wasm {method} timed out after {timeout:?}"),
+                });
+            }
             return Err(self.transport_failure(&format!("send {method} request: {error}")));
         }
 
-        let response_bytes = read_frame(&mut io.reader)
-            .map_err(|error| self.transport_failure(&format!("read {method} response: {error}")))?;
+        let read_result = read_frame(&mut io.reader);
+        io.writer.set_deadline(None);
+        io.reader.get_mut().set_deadline(None);
+        let response_bytes = match read_result {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                self.retire_locked(&mut io);
+                return Err(Error::Service {
+                    status: Status::DeadlineExceeded,
+                    message: format!("sysml-wasm {method} timed out after {timeout:?}"),
+                });
+            }
+            Err(error) => {
+                return Err(self.transport_failure(&format!("read {method} response: {error}")));
+            }
+        };
 
         let response: JsonRpcResponse = serde_json::from_slice(&response_bytes)
             .map_err(|error| Error::Decode(format!("parse {method} JSON-RPC response: {error}")))?;
@@ -485,6 +619,12 @@ impl WasmSession {
             .map_err(|error| Error::Decode(format!("decode {method} wire response: {error}")))
     }
 
+    fn retire_locked(&self, io: &mut SessionIo) {
+        self.cancelled.store(true, Ordering::Release);
+        io.writer.close();
+        io.reader.get_ref().close();
+    }
+
     fn transport_failure(&self, context: &str) -> Error {
         let mut detail = context.to_owned();
         if let Some(exit) = self
@@ -506,6 +646,7 @@ impl WasmSession {
 
 impl Drop for WasmSession {
     fn drop(&mut self) {
+        self.cancelled.store(true, Ordering::Release);
         let io = self.io.get_mut().unwrap_or_else(PoisonError::into_inner);
         io.writer.close();
         io.reader.get_ref().close();
@@ -516,6 +657,31 @@ impl Drop for WasmSession {
             .take()
         {
             let _ = handle.join();
+        }
+    }
+}
+
+fn run_resumable(
+    store: &mut Store<WasiCtx>,
+    start: TypedFunc<(), ()>,
+    cancelled: &AtomicBool,
+) -> Result<(), wasmi::Error> {
+    store.set_fuel(FUEL_SLICE)?;
+    let mut call = start.call_resumable(&mut *store, ())?;
+    loop {
+        match call {
+            TypedResumableCall::Finished(()) => return Ok(()),
+            TypedResumableCall::HostTrap(trap) => {
+                return Err(wasmi::Error::new(trap.host_error().to_string()));
+            }
+            TypedResumableCall::OutOfFuel(handle) => {
+                if cancelled.load(Ordering::Acquire) {
+                    return Ok(());
+                }
+                let next_fuel = FUEL_SLICE.max(handle.required_fuel());
+                store.set_fuel(next_fuel)?;
+                call = handle.resume(&mut *store)?;
+            }
         }
     }
 }
@@ -538,6 +704,21 @@ struct JsonRpcError {
 
 fn reject_unsupported_wasm_fields(method: &str, params: &JsonValue) -> Result<(), Error> {
     let allowed: &[&str] = match method {
+        "ParseSources" => &["documents", "strictConformance", "keep"],
+        "GetSymbol" => &[
+            "modelHash",
+            "symbolId",
+            "includeLibraryMembers",
+            "resolveName",
+            "lookup",
+            "memberOf",
+        ],
+        "Evaluate" => &[
+            "modelHash",
+            "expression",
+            "contextSymbolId",
+            "subjectSymbolId",
+        ],
         "GetDiagnostics" => &["modelHash"],
         "ExecuteAction" => &[
             "modelHash",
@@ -856,5 +1037,111 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn unsupported_wasm_parse_symbol_and_evaluate_fields_are_refused() {
+        reject_unsupported_wasm_fields(
+            "ParseSources",
+            &serde_json::json!({"documents": [], "strictConformance": true}),
+        )
+        .expect("standard ParseSources fields are supported");
+        let parse_err = reject_unsupported_wasm_fields(
+            "ParseSources",
+            &serde_json::json!({"documents": [], "baseModelHash": "abc"}),
+        )
+        .expect_err("baseModelHash must be refused on wasm");
+        assert_eq!(parse_err.status(), Some(Status::Unimplemented));
+
+        reject_unsupported_wasm_fields(
+            "GetSymbol",
+            &serde_json::json!({"modelHash": "abc", "symbolId": "Demo::x"}),
+        )
+        .expect("standard GetSymbol fields are supported");
+        for field in [
+            serde_json::json!({"modelHash": "abc", "symbolId": "Demo::x", "properties": ["name"]}),
+            serde_json::json!({"modelHash": "abc", "symbolId": "Demo::x", "includeImplied": true}),
+            serde_json::json!({"modelHash": "abc", "symbolId": "Demo::x", "allSupertypes": true}),
+        ] {
+            let sym_err = reject_unsupported_wasm_fields("GetSymbol", &field)
+                .expect_err("unsupported GetSymbol field must be refused on wasm");
+            assert_eq!(sym_err.status(), Some(Status::Unimplemented));
+        }
+
+        reject_unsupported_wasm_fields(
+            "Evaluate",
+            &serde_json::json!({"modelHash": "abc", "expression": "1 + 1"}),
+        )
+        .expect("standard Evaluate fields are supported");
+        let eval_err = reject_unsupported_wasm_fields(
+            "Evaluate",
+            &serde_json::json!({"modelHash": "abc", "expression": "1 + 1", "unitSystem": "si"}),
+        )
+        .expect_err("unitSystem must be refused on wasm");
+        assert_eq!(eval_err.status(), Some(Status::Unimplemented));
+    }
+
+    #[test]
+    fn pipe_reader_times_out_when_deadline_expires() {
+        let (_writer, mut reader) = pipe();
+        reader.set_deadline(Some(Instant::now() + Duration::from_millis(20)));
+        let mut buf = [0u8; 8];
+        let err = reader
+            .read(&mut buf)
+            .expect_err("read past deadline must time out");
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+    }
+
+    /// Minimal Wasm module whose `_start` runs an infinite loop: `(loop (br 0))`.
+    fn infinite_loop_wasm() -> Vec<u8> {
+        vec![
+            0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // magic + version
+            0x01, 0x04, 0x01, 0x60, 0x00, 0x00, // type 0: () -> ()
+            0x03, 0x02, 0x01, 0x00, // func 0: type 0
+            0x07, 0x0a, 0x01, 0x06, b'_', b's', b't', b'a', b'r', b't', 0x00, 0x00, 0x0a, 0x09,
+            0x01, 0x07, 0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b,
+        ]
+    }
+
+    #[test]
+    fn wasm_call_deadline_and_drop_interrupt_infinite_loop_worker() {
+        let bytes = infinite_loop_wasm();
+        let session = WasmSession::from_bytes(&bytes).expect("start looping module");
+
+        let preexpired: Error = session
+            .call_with_timeout::<_, crate::wire::ServerInfoResponse>(
+                "GetServerInfo",
+                crate::wire::ServerInfoRequest {},
+                Duration::ZERO,
+            )
+            .expect_err("zero timeout must fail immediately");
+        assert_eq!(preexpired.status(), Some(Status::DeadlineExceeded));
+
+        let timed_out: Error = session
+            .call_with_timeout::<_, crate::wire::ServerInfoResponse>(
+                "GetServerInfo",
+                crate::wire::ServerInfoRequest {},
+                Duration::from_millis(50),
+            )
+            .expect_err("call against looping module must time out");
+        assert_eq!(timed_out.status(), Some(Status::DeadlineExceeded));
+
+        let drop_start = Instant::now();
+        drop(session);
+        assert!(
+            drop_start.elapsed() < Duration::from_secs(5),
+            "drop took {:?}; worker was not interrupted",
+            drop_start.elapsed()
+        );
+
+        // Dropping an active looping session without any timed-out call must also exit promptly.
+        let active = WasmSession::from_bytes(&bytes).expect("start second looping module");
+        let active_drop = Instant::now();
+        drop(active);
+        assert!(
+            active_drop.elapsed() < Duration::from_secs(5),
+            "active drop took {:?}; worker was not interrupted",
+            active_drop.elapsed()
+        );
     }
 }

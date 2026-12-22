@@ -1,0 +1,1 @@
+- **Run the SysML engine inside a Rust process.** Enable the optional `wasm` feature on `opensysml` and use `Connection::wasm`, `Connection::wasm_from_file`, or `Connection::wasm_from_bytes` with the `wasip1` build of `sysml-wasm` to parse, evaluate, instantiate, execute, and render models without starting `sysml-grpc`.

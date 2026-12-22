@@ -63,7 +63,7 @@ was 6.5 ms for protobuf versus 42 ms for JSON on a 468 KB response.
 
 ## Service lifecycle
 
-There are two connection modes.
+There are three connection modes.
 
 * `Connection::private()` starts one child process per parent process with
   `-port 0 -health-port 0 -report-address -exit-with-parent`. The address is
@@ -78,6 +78,11 @@ There are two connection modes.
   child needs none and is started without `$OPENSYSML_GRPC_TOKEN` in its
   environment. Closing
   an external connection does not stop that service.
+* `Connection::wasm()`, `Connection::wasm_from_file(path)`, and
+  `Connection::wasm_from_bytes(bytes)` (behind the optional `wasm` Cargo
+  feature, off by default) run the `wasip1` build of `sysml-wasm`
+  (`$OPENSYSML_WASM_WASIP1`) in-process over WASI stdio with no `sysml-grpc`
+  binary or network socket. Default builds take no WebAssembly dependencies.
 
 `Drop` gives deterministic cleanup rather than relying on Python garbage
 collection or JVM finalizers. `Drop` does not run for `std::process::exit`,

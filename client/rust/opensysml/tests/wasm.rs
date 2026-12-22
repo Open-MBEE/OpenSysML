@@ -211,6 +211,51 @@ package Demo {
         .expect_err("raw Query call on wasm should be UNIMPLEMENTED");
     assert_eq!(raw_err.status(), Some(Status::Unimplemented));
 
+    // Raw calls carrying fields sysml-wasm ignores are refused rather than silently dropped.
+    let eval_unit_err: Error = conn
+        .call::<_, opensysml::wire::EvaluateResponse>(
+            "Evaluate",
+            opensysml::wire::EvaluateRequest {
+                model_hash: model.hash().to_owned(),
+                expression: "Demo::answer".to_owned(),
+                unit_system: "si".to_owned(),
+                ..Default::default()
+            },
+        )
+        .expect_err("raw Evaluate.unit_system on wasm should be UNIMPLEMENTED");
+    assert_eq!(eval_unit_err.status(), Some(Status::Unimplemented));
+
+    let sym_props_err: Error = conn
+        .call::<_, opensysml::wire::SymbolResponse>(
+            "GetSymbol",
+            opensysml::wire::GetSymbolRequest {
+                model_hash: model.hash().to_owned(),
+                symbol_id: "Demo::e".to_owned(),
+                properties: vec!["name".to_owned()],
+                ..Default::default()
+            },
+        )
+        .expect_err("raw GetSymbol.properties on wasm should be UNIMPLEMENTED");
+    assert_eq!(sym_props_err.status(), Some(Status::Unimplemented));
+
+    let parse_base_err: Error = conn
+        .call::<_, opensysml::wire::ParseSourcesResponse>(
+            "ParseSources",
+            opensysml::wire::ParseSourcesRequest {
+                documents: vec![opensysml::wire::SourceDocument {
+                    name: "fixture.sysml".to_owned(),
+                    source: Some(opensysml::wire::source_document::Source::Content(
+                        source.to_owned(),
+                    )),
+                    ..Default::default()
+                }],
+                base_model_hash: model.hash().to_owned(),
+                ..Default::default()
+            },
+        )
+        .expect_err("raw ParseSources.base_model_hash on wasm should be UNIMPLEMENTED");
+    assert_eq!(parse_base_err.status(), Some(Status::Unimplemented));
+
     // Concurrent calls on cloned Connection serialize cleanly over the stdio pipe.
     let mut handles = Vec::new();
     for _ in 0..4 {
