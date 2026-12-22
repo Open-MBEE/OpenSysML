@@ -267,7 +267,8 @@ running stops the module, since nothing else stops its work: the call raises
 `ServiceTimeoutError`, and the calls waiting behind it and every later call raise
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
 the middle of a call. Compiling the module takes a few seconds, once per process; each
-connection then runs a module of its own. It needs Linux or macOS: Wasmtime is handed
+connection then maps the compiled module into an engine of its own, which takes about
+a quarter of a second, so stopping one connection's module stops no other. It needs Linux or macOS: Wasmtime is handed
 the module's input and output as `/dev/fd` paths.
 
 ## Latency and real-time behavior

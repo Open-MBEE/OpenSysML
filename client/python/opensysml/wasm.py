@@ -18,7 +18,10 @@ import io
 import itertools
 import json
 import os
+import shutil
+import tempfile
 import threading
+import time
 import weakref
 from typing import Any, Dict, Optional
 
@@ -43,8 +46,8 @@ MAX_WAITING_BYTES = 2 * MAX_FRAME_BYTES
 _WASI_IMPORTS = "wasi_snapshot_preview1"
 
 _compile_lock = threading.Lock()
-#: The module compiled last (compiling takes seconds), serialized; each connection
-#: loads it into an engine of its own, so stopping one module stops no other.
+#: The module compiled last (compiling takes seconds), serialized to a private file
+#: each connection maps into an engine of its own, so stopping one stops no other.
 _compiled: Dict[str, Any] = {}
 
 _open_channels: "weakref.WeakSet[WasmChannel]" = weakref.WeakSet()
@@ -143,8 +146,9 @@ class WasmChannel:
         self._turn = threading.Condition(self._lock)
         self._ids = itertools.count(1)
         self._pending: Dict[int, _Pending] = {}
-        # Calls not yet handed to the module, in order, and the one it is running.
-        self._waiting: "collections.OrderedDict[int, bytes]" = collections.OrderedDict()
+        # Calls not yet handed to the module, in order, with the monotonic time
+        # each caller stops waiting, and the one it is running.
+        self._waiting: "collections.OrderedDict[int, tuple]" = collections.OrderedDict()
         self._waiting_bytes = 0
         self._running: Optional[int] = None
         self._closed = False
@@ -268,7 +272,8 @@ class WasmChannel:
                 )
             slot = _Pending()
             self._pending[ident] = slot
-            self._waiting[ident] = frame
+            deadline = None if timeout is None else time.monotonic() + timeout
+            self._waiting[ident] = (frame, deadline)
             self._waiting_bytes += len(frame)
             self._turn.notify_all()
         try:
@@ -314,13 +319,15 @@ class WasmChannel:
         with self._lock:
             if self._pending.pop(ident, None) is None:
                 return False
-            frame = self._waiting.pop(ident, None)
-            if frame is not None:
-                self._waiting_bytes -= len(frame)
+            waiting = self._waiting.pop(ident, None)
+            if waiting is not None:
+                self._waiting_bytes -= len(waiting[0])
                 return False
             if self._running != ident:
                 return False
-        self._end(f"was stopped because {why}")
+            # Ended before unlocking, so no later call reaches the module first.
+            pending, closed = self._end_locked(f"was stopped because {why}")
+        self._fail(pending, closed)
         self._stop()
         return True
 
@@ -343,13 +350,19 @@ class WasmChannel:
     def _end(self, reason):
         """Fail every waiting call: the module will answer no more."""
         with self._lock:
-            if self._ended is None:
-                self._ended = reason
-            pending, self._pending = self._pending, {}
-            self._forget_waiting()
-            closed = self._closed
-            self._turn.notify_all()
-        for slot in pending.values():
+            pending, closed = self._end_locked(reason)
+        self._fail(pending, closed)
+
+    def _end_locked(self, reason):
+        if self._ended is None:
+            self._ended = reason
+        pending, self._pending = self._pending, {}
+        self._forget_waiting()
+        self._turn.notify_all()
+        return list(pending.values()), self._closed
+
+    def _fail(self, pending, closed):
+        for slot in pending:
             slot.fail(self._closed_error() if closed else self._ended_error())
 
     # -- the module's threads --
@@ -364,16 +377,16 @@ class WasmChannel:
         fd = self._to_module
         try:
             while True:
-                with self._turn:
-                    while not (self._closed or self._ended is not None
-                               or (self._running is None and self._waiting)):
-                        self._turn.wait()
-                    if self._closed or self._ended is not None:
-                        return
-                    self._running, frame = self._waiting.popitem(last=False)
-                    self._waiting_bytes -= len(frame)
+                call = self._next_call()
+                if call is None:
+                    return
+                ident, frame = call
                 view = memoryview(frame)
                 while view:
+                    with self._lock:
+                        # Stopped since it was handed over: the module never sees it.
+                        if self._closed or self._ended is not None or self._running != ident:
+                            return
                     view = view[os.write(fd, view):]
         except OSError:
             pass
@@ -382,6 +395,22 @@ class WasmChannel:
             with self._lock:
                 self._to_module = -1
             _close_fd(fd)
+
+    def _next_call(self):
+        """The next call still awaited, once the module answered the last; None once it ends."""
+        with self._turn:
+            while True:
+                if self._closed or self._ended is not None:
+                    return None
+                if self._running is None and self._waiting:
+                    ident, (frame, deadline) = self._waiting.popitem(last=False)
+                    self._waiting_bytes -= len(frame)
+                    # Its caller, not yet awake, drops it as never sent.
+                    if deadline is not None and time.monotonic() >= deadline:
+                        continue
+                    self._running = ident
+                    return ident, frame
+                self._turn.wait()
 
     def _drop_in_child(self):
         """Close a forked child's copy of the module's input, which would keep it from ending."""
@@ -508,7 +537,10 @@ def _compile(wasmtime, source) -> Any:
     with _compile_lock:
         if _compiled.get("key") == key:
             engine = _engine(wasmtime)
-            return engine, wasmtime.Module.deserialize(engine, _compiled["module"])
+            try:
+                return engine, wasmtime.Module.deserialize_file(engine, _compiled["file"])
+            except (wasmtime.WasmtimeError, OSError):
+                _forget_compiled()  # removed under us: compile it again
         engine = _engine(wasmtime)
         try:
             if path is not None:
@@ -535,9 +567,27 @@ def _compile(wasmtime, source) -> Any:
                 f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
                 f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
             )
-        _compiled.clear()
-        _compiled.update(key=key, module=module.serialize())
+        _forget_compiled()
+        # Private (0700) to this user: Wasmtime runs a serialized module as it finds it.
+        directory = None
+        try:
+            directory = tempfile.mkdtemp(prefix="opensysml-wasm-")
+            file = os.path.join(directory, "sysml-wasm.cwasm")
+            with open(file, "wb") as out:
+                out.write(module.serialize())
+        except OSError:
+            if directory is not None:  # the next connection compiles again
+                shutil.rmtree(directory, ignore_errors=True)
+        else:
+            _compiled.update(key=key, file=file, directory=directory, pid=os.getpid())
         return engine, module
+
+
+def _forget_compiled():
+    """Remove the serialized module, unless a forked child holds the parent's copy."""
+    if _compiled.get("pid") == os.getpid():
+        shutil.rmtree(_compiled["directory"], ignore_errors=True)
+    _compiled.clear()
 
 
 def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
@@ -634,9 +684,9 @@ if hasattr(os, "register_at_fork"):
 def _close_open_channels():
     """Let every module still open end at its end of input before the interpreter does.
 
-    The compiled module is released here too, while Wasmtime can still free it.
+    The serialized module is removed here too.
     """
     for channel in list(_open_channels):
         channel.close()
     with _compile_lock:
-        _compiled.clear()
+        _forget_compiled()

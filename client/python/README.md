@@ -76,8 +76,23 @@ To use a service you run yourself, pass its address:
 model = opensysml.connect("localhost:50051").load("model.sysml")
 ```
 
+To run the engine in this process instead, without a service, install the `wasm`
+extra and pass `connect_wasm()` a `wasip1` build of `sysml-wasm`
+(`make build-wasm-wasip1` writes `bin/wasm/wasip1/sysml-wasm.wasm`); Linux and macOS:
+
+```python
+model = opensysml.connect_wasm("bin/wasm/wasip1/sysml-wasm.wasm").load("model.sysml")
+```
+
+The module runs one call at a time. At most 1,024 calls, of 256 MiB together, wait for
+it; one more raises `ServiceError` with `RESOURCE_EXHAUSTED`. A call that times out or is
+interrupted while it waits never reaches the module. One the module is running stops
+the module, and every later call on that connection raises `ConnectionError`: connect
+again. `close()` stops the module, in the middle of a call too.
+
 The [service guide](https://runtime.opensysml.org/clients/python/service/) covers the
-cache, offline use, trust configuration and connecting to an external service.
+cache, offline use, trust configuration, connecting to an external service and the
+in-process engine.
 
 ## Documentation
 
