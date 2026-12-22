@@ -103,8 +103,13 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		}
 	}
 	w, laidOut, edges, blocked := orthoLabelLayout(arranged, options, arranged != r)
-	if len(blocked) != 0 {
-		return "", fmt.Errorf("cannot place orthogonal diagram labels without collisions: %q", blocked.texts())
+	for _, label := range blocked {
+		if label.pin == "" {
+			if w.externalEdgeLabels == nil {
+				w.externalEdgeLabels = make(map[orthoLabelID]bool)
+			}
+			w.externalEdgeLabels[label.orthoLabelID] = true
+		}
 	}
 	w.notices = append(w.notices, notices...)
 	r = laidOut
@@ -845,9 +850,10 @@ type dotWriter struct {
 	pictures        []Picture // the pictures drawn, each at its stated bounds
 	pictureRefusals []error
 
-	stripLabelBounds nodeBox
-	frameRoot        string   // the root the Cameo frame header names, drawn untitled
-	titles           []string // the title attributes a positioned frame's clusters would take from it were they inside
+	stripLabelBounds   nodeBox
+	externalEdgeLabels map[orthoLabelID]bool
+	frameRoot          string   // the root the Cameo frame header names, drawn untitled
+	titles             []string // the title attributes a positioned frame's clusters would take from it were they inside
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -2757,13 +2763,18 @@ func (b nodeBox) union(other nodeBox) nodeBox {
 func (w *dotWriter) dotEdgeAttributes(edge Edge, index int, paired map[[2]string]bool) []string {
 	var attrs []string
 	from, label, to := w.edgeTexts(edge)
+	external := func(end labelEnd) bool { return w.externalEdgeLabels[orthoLabelID{edge: index, end: end}] }
 	if label != "" {
 		value := dotQuote(label)
-		if edge.Kind == EdgeTransition && paired[[2]string{edge.To, edge.From}] {
-			value = fmt.Sprintf(`<<table border="0" cellborder="0" cellspacing="0" cellpadding="%d"><tr><td>%s</td></tr></table>>`,
-				labelGap, dotEscape(label))
+		if external(labelMid) {
+			attrs = append(attrs, dotXLabelAttr(label))
+		} else {
+			if edge.Kind == EdgeTransition && paired[[2]string{edge.To, edge.From}] {
+				value = fmt.Sprintf(`<<table border="0" cellborder="0" cellspacing="0" cellpadding="%d"><tr><td>%s</td></tr></table>>`,
+					labelGap, dotEscape(label))
+			}
+			attrs = append(attrs, dotLabelAttribute(value))
 		}
-		attrs = append(attrs, dotLabelAttribute(value))
 	}
 	if from != "" {
 		attrs = append(attrs, "taillabel="+dotQuote(from))
@@ -2838,13 +2849,13 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge, index int, paired map[[2]string
 			}
 			return dotQuote(w.dotPoint(w.placeLabel(route, text, w.edgePts(edge), end)))
 		}
-		if label != "" {
+		if label != "" && !external(labelMid) {
 			attrs = append(attrs, "lp="+position(label, labelMid))
 		}
-		if from != "" {
+		if from != "" && !external(labelFrom) {
 			attrs = append(attrs, "tail_lp="+position(from, labelFrom))
 		}
-		if to != "" {
+		if to != "" && !external(labelTo) {
 			attrs = append(attrs, "head_lp="+position(to, labelTo))
 		}
 	}
