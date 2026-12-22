@@ -315,34 +315,50 @@ class WasmConnectionTest {
   void oldWasiReleaseRefusesExplicitExecutionAndLintOptions(@TempDir Path directory)
       throws IOException {
     try (var connection = openVersionedGuest(directory, "v0.14.1")) {
-      var model = connection.model("test");
-      var defaults = ExecutionOptions.defaults();
-      var options = Map.of("seed", defaults.withSeed(0), "draws", defaults.withDraws("min"),
-          "clockStep", defaults.withClockStep(4));
-      assertAll(
-          () -> assertAll(options.entrySet().stream().map(entry -> () ->
-              assertUnsupportedOption(entry.getKey(),
-                  () -> model.executeAction("Test::Action", Map.of(), entry.getValue())))),
-          () -> assertAll(options.entrySet().stream().map(entry -> () ->
-              assertUnsupportedOption(entry.getKey(),
-                  () -> model.executeState("Test::State", List.of(), entry.getValue())))),
-          () -> assertUnsupportedOption("enableLint",
-              () -> model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal"))),
-          () -> assertUnsupportedOption("disableLint",
-              () -> model.diagnostics(DiagnosticsOptions.defaults().disabling("undeclared-signal"))));
-      var combined = assertThrows(ServiceException.class, () -> model.executeAction(
-          "Test::Action", Map.of(), defaults.withSeed(0).withDraws("min").withClockStep(4)));
-      assertEquals(StatusCode.UNIMPLEMENTED, combined.status());
-      assertEquals("sysml-wasm ExecuteAction does not support field(s): clockStep, draws, seed",
-          combined.serviceMessage());
-      assertEquals(List.of(), model.diagnostics());
+      assertLegacyOptionsRefused(connection);
+      assertEquals(List.of(), connection.model("test").diagnostics());
     }
   }
 
   @Test
-  void wasiVersionSuffixDoesNotChangeTheReleaseComparison(@TempDir Path directory)
+  void releasedWasiModuleRefusesExplicitExecutionAndLintOptions() {
+    String wasm = System.getenv("OPENSYSML_LEGACY_WASM_WASIP1");
+    assumeTrue(wasm != null && !wasm.isBlank(), "set OPENSYSML_LEGACY_WASM_WASIP1");
+    try (var connection = Connection.open(
+        ConnectionOptions.builder().inProcess(Path.of(wasm)).build())) {
+      assertEquals("v0.14.1", connection.capabilities().serviceVersion());
+      assertLegacyOptionsRefused(connection);
+    }
+  }
+
+  private static void assertLegacyOptionsRefused(Connection connection) {
+    var model = connection.model("test");
+    var defaults = ExecutionOptions.defaults();
+    var options = Map.of("seed", defaults.withSeed(0), "draws", defaults.withDraws("min"),
+        "clockStep", defaults.withClockStep(4));
+    assertAll(
+        () -> assertAll(options.entrySet().stream().map(entry -> () ->
+            assertUnsupportedOption(entry.getKey(),
+                () -> model.executeAction("Test::Action", Map.of(), entry.getValue())))),
+        () -> assertAll(options.entrySet().stream().map(entry -> () ->
+            assertUnsupportedOption(entry.getKey(),
+                () -> model.executeState("Test::State", List.of(), entry.getValue())))),
+        () -> assertUnsupportedOption("enableLint",
+            () -> model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal"))),
+        () -> assertUnsupportedOption("disableLint",
+            () -> model.diagnostics(DiagnosticsOptions.defaults().disabling("undeclared-signal"))));
+    var combined = assertThrows(ServiceException.class, () -> model.executeAction(
+        "Test::Action", Map.of(), defaults.withSeed(0).withDraws("min").withClockStep(4)));
+    assertEquals(StatusCode.UNIMPLEMENTED, combined.status());
+    assertEquals("sysml-wasm ExecuteAction does not support field(s): clockStep, draws, seed",
+        combined.serviceMessage());
+  }
+
+  @Test
+  void oldWasiVersionsRefuseExtendedOptions(@TempDir Path directory)
       throws IOException {
-    for (String version : List.of("0.13.9", "v0.14.1-rc1", "v0.14.1+build")) {
+    for (String version : List.of("0.13.9", "v0.9", "v0.14", " v0.14.0-0-gabc ",
+        "v0.14.1-rc1", "v0.14.1+build")) {
       try (var connection = openVersionedGuest(directory, version)) {
         assertUnsupportedOption("enableLint", () -> connection.model("test")
             .diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal")));
@@ -351,8 +367,9 @@ class WasmConnectionTest {
   }
 
   @Test
-  void devAndNewerWasiModulesAcceptExplicitOptions(@TempDir Path directory) throws IOException {
-    for (String version : List.of("", "dev", "v0.14.2", "custom")) {
+  void devNewerAndPostTagWasiModulesAcceptExplicitOptions(@TempDir Path directory) throws IOException {
+    for (String version : List.of("", "dev", "v0.14.2", " V0.15 ", "custom",
+        "v0.14.1-514-g898ce04cb9", "v0.13.0-5-gAbC-dirty")) {
       try (var connection = openVersionedGuest(directory, version)) {
         var model = connection.model("test");
         assertEquals(List.of(),

@@ -47,8 +47,10 @@ public final class WasmTransport implements RpcTransport {
   private static final int MAX_FRAME_BYTES = 128 << 20;
   private static final int MAX_HEADER_BYTES = 8192;
   private static final Pattern RELEASE_VERSION =
-      Pattern.compile("\\p{IsWhite_Space}*v?([0-9]+)\\.([0-9]+)\\.([0-9]+)"
-          + "(?:[-+].*)?\\p{IsWhite_Space}*", Pattern.DOTALL);
+      Pattern.compile("\\p{IsWhite_Space}*[vV]?([0-9]+)\\.([0-9]+)(?:\\.([0-9]+))?"
+          + "([-+].*?)?\\p{IsWhite_Space}*", Pattern.DOTALL);
+  private static final Pattern GIT_DESCRIBE =
+      Pattern.compile("-([+]?[0-9]+)-g[0-9a-fA-F]+(?:-dirty)?");
 
   private final Duration timeout;
   private final Duration startupTimeout;
@@ -238,9 +240,22 @@ public final class WasmTransport implements RpcTransport {
     try {
       long major = Long.parseUnsignedLong(release.group(1));
       long minor = Long.parseUnsignedLong(release.group(2));
-      long patch = Long.parseUnsignedLong(release.group(3));
+      long patch = release.group(3) == null ? 0 : Long.parseUnsignedLong(release.group(3));
       return major == 0 && (Long.compareUnsigned(minor, 14) < 0
-          || minor == 14 && Long.compareUnsigned(patch, 1) <= 0);
+          || minor == 14 && Long.compareUnsigned(patch, 1) <= 0)
+          && !isPostTagBuild(release.group(4));
+    } catch (NumberFormatException e) {
+      return false;
+    }
+  }
+
+  private static boolean isPostTagBuild(String suffix) {
+    if (suffix == null) {
+      return false;
+    }
+    var describe = GIT_DESCRIBE.matcher(suffix);
+    try {
+      return describe.matches() && Long.parseUnsignedLong(describe.group(1)) != 0;
     } catch (NumberFormatException e) {
       return false;
     }
