@@ -202,11 +202,9 @@ type UnitFactor struct {
 // Scale 1000/3600 over `SI::m` and `SI::s^-1`, which is what makes two units
 // comparable — they are commensurable when their factors agree, and a magnitude
 // converts between them by the ratio of their scales.
-//
-// Factors are ordered by base-unit qualified name and carry no zero exponents,
-// so two terms over the same base units compare element-wise.
 type UnitTerm struct {
-	Scale   Scale
+	Scale Scale
+	// Factors are ordered by base-unit name and identity and carry no zero exponents.
 	Factors []UnitFactor
 }
 
@@ -222,7 +220,7 @@ func (t UnitTerm) Commensurable(other UnitTerm) bool {
 	}
 	for i, f := range t.Factors {
 		g := other.Factors[i]
-		if f.Unit != g.Unit || f.Exponent != g.Exponent {
+		if f.Exponent != g.Exponent || (f.Unit != g.Unit && !symbols.SameElement(f.Unit, g.Unit)) {
 			return false
 		}
 	}
@@ -242,12 +240,12 @@ func (t UnitTerm) Same(other UnitTerm) bool {
 	return t.Scale.Num*other.Scale.Den == other.Scale.Num*t.Scale.Den
 }
 
-// DimensionKey identifies the base units the term is over, exponents included
-// but scale excluded: two terms share a key exactly when they are commensurable.
+// DimensionKey identifies the base units and exponents, excluding scale.
+// Base-unit names precede declaration identities for canonical ordering.
 func (t UnitTerm) DimensionKey() string {
 	out := ""
 	for _, f := range t.Factors {
-		out += fmt.Sprintf("%s^%g;", f.Unit.Name, f.Exponent)
+		out += fmt.Sprintf("%q:%q^%g;", f.Unit.Name, symbols.KeyOf(f.Unit).String(), f.Exponent)
 	}
 	return out
 }
@@ -331,27 +329,40 @@ func combine(a, b UnitTerm, sign float64) UnitTerm {
 	return normalizeTerm(out)
 }
 
-// normalizeTerm sums the exponents of repeated base units, drops those that
-// cancel, and orders the rest by qualified name.
+// normalizeTerm combines identical base units, drops those that cancel, and orders the rest.
 func normalizeTerm(t UnitTerm) UnitTerm {
-	exponents := make(map[*symbols.Symbol]float64, len(t.Factors))
-	order := make([]*symbols.Symbol, 0, len(t.Factors))
+	type factor struct {
+		UnitFactor
+		key string
+	}
+	byKey := make(map[symbols.ElementKey]UnitFactor, len(t.Factors))
 	for _, f := range t.Factors {
-		if _, seen := exponents[f.Unit]; !seen {
-			order = append(order, f.Unit)
+		key := symbols.KeyOf(f.Unit)
+		prior, ok := byKey[key]
+		if !ok {
+			byKey[key] = f
+		} else {
+			prior.Exponent += f.Exponent
+			byKey[key] = prior
 		}
-		exponents[f.Unit] += f.Exponent
 	}
-	out := UnitTerm{Scale: t.Scale}
-	for _, unit := range order {
-		if exponents[unit] == 0 {
-			continue
+	factors := make([]factor, 0, len(byKey))
+	for key, f := range byKey {
+		if f.Exponent != 0 {
+			factors = append(factors, factor{f, key.String()})
 		}
-		out.Factors = append(out.Factors, UnitFactor{Unit: unit, Exponent: exponents[unit]})
 	}
-	sort.SliceStable(out.Factors, func(i, j int) bool {
-		return out.Factors[i].Unit.Name < out.Factors[j].Unit.Name
+	sort.Slice(factors, func(i, j int) bool {
+		a, b := factors[i], factors[j]
+		if a.Unit.Name != b.Unit.Name {
+			return a.Unit.Name < b.Unit.Name
+		}
+		return a.key < b.key
 	})
+	out := UnitTerm{Scale: t.Scale}
+	for _, f := range factors {
+		out.Factors = append(out.Factors, f.UnitFactor)
+	}
 	return out
 }
 

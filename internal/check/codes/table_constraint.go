@@ -821,7 +821,7 @@ var constraintCodes = []Entry{
 		Spec: "SysML v2 §7.17 SendActionUsage",
 	},
 	{
-		Code: "succession-order-cycle", Tier: TierConstraint, Severity: "error",
+		Code: "succession-order-cycle", Tier: TierConstraint, Severity: "warning",
 		Summary: "successions that order performances in a cycle",
 		Meaning: "Following the successions of the body leads from a performance back to itself, so no order satisfies them and a run of the body would wait forever. " +
 			"Drop one succession, or make the loop explicit (`loop`, `while`).",
