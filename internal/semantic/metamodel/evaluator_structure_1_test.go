@@ -1820,3 +1820,15 @@ func TestStructureBackedDirectionsUseGraphOwnedFeatures(t *testing.T) {
 		t.Errorf("output = %v, want output, both, and result", outputs)
 	}
 }
+
+func TestStructureTransitionShortName(t *testing.T) {
+	evaluator, root := newTestEvaluator(t, "transition-short-name.sysml", `package P {
+		state def S { state a; state b; transition <t1> named first a then b; }
+	}`)
+	machine := testSymbol(t, testSymbol(t, root, "P").Scope, "S")
+	transition := testSymbol(t, machine.Scope, "named")
+	got, ok := evaluator.Property(ElementOf(transition), "Element", "shortName")
+	if !ok || got.Kind != StringValue || got.String != "t1" {
+		t.Fatalf("Element::shortName = %#v, %v; want t1", got, ok)
+	}
+}

@@ -21,6 +21,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // pilotFixture is the pilot corpus file declaring ComputeDynamics, the action ToolExecution
@@ -226,7 +227,7 @@ func parsePilot(t *testing.T) *pilot {
 	t.Helper()
 	data, err := os.ReadFile(pilotFixture)
 	if err != nil {
-		if os.Getenv(pilotRequireEnv) != "" {
+		if testgate.Required(pilotRequireEnv) {
 			t.Fatalf("%s is set but the pilot corpus is absent: %v", pilotRequireEnv, err)
 		}
 		t.Skip("pilot corpora absent; run ./scripts/download-pilot-corpora.sh")

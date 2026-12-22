@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const [wasmExec, binary] = process.argv.slice(2);
+const [wasmExec, binary, optionsModel, optionsBatch] = process.argv.slice(2);
 await import(pathToFileURL(wasmExec).href);
 const go = new Go();
 const { instance } = await WebAssembly.instantiate(fs.readFileSync(binary), go.importObject);
@@ -24,4 +24,11 @@ console.log('GetDiagnostics', call('GetDiagnostics', { modelHash: hash }));
 console.log('RenderView', call('RenderView', { modelHash: hash, view: '#interconnection:Demo::Item' }));
 console.log('malformed', globalThis.sysmlWasm.call('ParseFile', '{'));
 console.log('afterMalformed', call('GetDiagnostics', { modelHash: hash }));
+if (optionsBatch) {
+  const { result } = JSON.parse(call('ParseFile', { content: optionsModel }));
+  for (const { Name, Method, Fields } of JSON.parse(optionsBatch)) {
+    const params = `{"modelHash":${JSON.stringify(result.modelHash)}${Fields ? `,${Fields}` : ''}}`;
+    console.log(Name, globalThis.sysmlWasm.call(Method, params));
+  }
+}
 process.exit(0);

@@ -1746,6 +1746,13 @@
           "$ref": "#/$defs/elementRef",
           "description": "The element the other end's qualifier names (`Bench` in `Bench::level`)."
         },
+        "otherOwnerConstraints": {
+          "description": "Additional featuring types the same object must conform to before the binding can write.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
         "otherParameter": {
           "description": "The parameter of the action itself the other end names.",
           "type": "string"

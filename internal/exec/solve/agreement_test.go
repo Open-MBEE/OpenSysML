@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // solverRequiredEnv is set in CI so that an absent solver fails these tests
@@ -28,8 +28,8 @@ func requireSolver(t *testing.T) *Solver {
 	if !errors.Is(err, ErrNoSolver) {
 		t.Fatalf("discover a solver: %v", err)
 	}
-	if os.Getenv(solverRequiredEnv) != "" {
-		t.Fatalf("%s=%s but %v", solverRequiredEnv, os.Getenv(solverRequiredEnv), err)
+	if testgate.Required(solverRequiredEnv) {
+		t.Fatalf("%s=%s but %v", solverRequiredEnv, testgate.Value(solverRequiredEnv), err)
 	}
 	t.Skipf("no SMT solver installed: %v", err)
 	return nil

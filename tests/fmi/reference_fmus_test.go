@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const (
@@ -53,10 +54,7 @@ func fmuPresent(t *testing.T) {
 			return
 		}
 	}
-	if os.Getenv(requireEnv) != "" {
-		t.Fatalf("the Reference-FMUs are required but absent; fetch them with ./scripts/download-reference-fmus.sh")
-	}
-	t.Skip("Reference-FMUs not downloaded (run ./scripts/download-reference-fmus.sh)")
+	testgate.Missing(t, requireEnv, "Reference-FMUs not downloaded (run ./scripts/download-reference-fmus.sh)")
 }
 
 // fmpyPresent reports whether python3 can import fmpy, the library the
@@ -66,10 +64,7 @@ func fmpyPresent(t *testing.T) {
 	if exec.Command("python3", "-c", "import fmpy").Run() == nil {
 		return
 	}
-	if os.Getenv(requireEnv) != "" {
-		t.Fatalf("fmpy is required but python3 cannot import it; pip install opensysml[fmi]")
-	}
-	t.Skip("fmpy not installed (pip install opensysml[fmi])")
+	testgate.Missing(t, requireEnv, "fmpy not installed (pip install opensysml[fmi])")
 }
 
 // runnerScript writes a shim that runs the reference runner as a script out of

@@ -12,6 +12,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // The AsciiDoc note lives in a directory of its own so that the commands over
@@ -40,7 +41,7 @@ func requireAsciiDocConverter(t *testing.T) {
 	_, err := markup.AsciiDoc{}.Parse(context.Background(), "A probe.\n")
 	var tool *markup.ToolError
 	if errors.As(err, &tool) && tool.Missing {
-		if required := os.Getenv(pdfToolchainRequired); required != "" {
+		if required := testgate.Value(pdfToolchainRequired); required != "" {
 			t.Fatalf("%s=%s but %v", pdfToolchainRequired, required, err)
 		}
 		t.Skipf("%s is unset and %s is not on PATH: run ./scripts/download-doc-pdf-toolchain.sh and point %s at build/doc-pdf/asciidoctor/asciidoctor-json.js",

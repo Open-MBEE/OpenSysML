@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/baseline"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 )
@@ -52,7 +53,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "notation-census: %v\n", err)
 		return 1
 	}
-	opts := options{text: repo.Resolve(root, *text), requireText: *requireText || os.Getenv(RequireEnv) != ""}
+	opts := options{text: repo.Resolve(root, *text), requireText: *requireText || testgate.Required(RequireEnv)}
 	if opts.text == "" {
 		opts.text = filepath.Join(root, filepath.FromSlash(defaultTextPath))
 	}

@@ -135,10 +135,11 @@ nothing from 21, so 21 would exclude hosts for no gain.
 | --- | --- |
 | `protobuf-java` | Required for the generated messages |
 | `sigstore-java` | Required by the artifact for release verification; brings in `grpc-stub` and `grpc-netty-shaded` at runtime |
-| `protobuf-java-util` | Declared optional by the client; used for `Encoding.JSON` |
+| `protobuf-java-util` | Declared optional by the client; used for `Encoding.JSON` and the in-process engine |
 | `gson` | Declared optional by the client; used for JSON and publishing to or reading from a SysML v2 API server |
+| Chicory `wasi` and `compiler` | Declared optional by the client; host the in-process engine |
 
-The verifier's transitive dependencies can supply both optional libraries even
+The verifier's transitive dependencies can supply the JSON libraries even
 when the host does not declare them directly.
 
 Calls to the SysML service use the JDK's `java.net.http.HttpClient` and the
@@ -155,7 +156,47 @@ JSON — that is JSON parsing cost, not bytes on the wire. `Encoding.JSON` exist
 so an answer can be compared against `curl`, and it needs the optional
 `protobuf-java-util`; the conformance suite runs over both.
 
-## Service ownership
+## In-process WebAssembly engine
+
+Add the optional Maven dependencies `com.dylibso.chicory:wasi:1.6.1`,
+`com.dylibso.chicory:compiler:1.6.1`, and `com.google.protobuf:protobuf-java-util`
+(the same version used by the client).
+Then build the module with `make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm`.
+The module is not bundled with the Java artifact.
+
+```java
+var options = ConnectionOptions.builder()
+    .inProcess(Path.of("bin/wasm/wasip1/sysml-wasm.wasm"))
+    .build();
+try (var connection = Connection.open(options)) {
+    var model = connection.parse("package Demo { part def Vehicle; }");
+}
+```
+
+Use `inProcess()` to read the module path from `OPENSYSML_WASM_WASIP1`.
+This uses WASI preview 1 and JSON-RPC over Java streams, without opening a
+port or starting a child process. Service address, token, and download
+environment variables do not apply. An injected HTTP client and the cleartext
+token override are service-only options. The available methods depend on the
+module's reported capabilities.
+The WASI frontend does not support explicit execution seeds, draw policies,
+clock steps, or lint selection. Those options return `UNIMPLEMENTED` rather
+than being silently ignored; use the service to apply them.
+
+Use a trusted module. The engine does not inherit the host environment or
+filesystem. For file-based operations, explicitly expose a directory with
+`wasmDirectory(Path)` and use paths relative to it as seen by the module.
+Startup compiles the module to JVM bytecode and may take several minutes; the default
+`startupTimeout` is five minutes in this mode. `requestTimeout` bounds each
+subsequent RPC. `maxResponseBytes(n)` bounds each reply including its JSON-RPC
+envelope, and cannot raise the protocol's 128 MiB frame limit. A timeout or interruption while
+waiting for a request closes the engine transport; open a new connection to
+make further calls. This does not roll back work the module already performed.
+
+Set `OPENSYSML_WASM_WASIP1` to the absolute path of the built module when
+running Maven tests to include the real engine and its conformance run.
+
+## Connect transport options
 
 Responses are limited to 128 MiB per call. Set `maxResponseBytes(n)` on the
 connection builder to change the limit; nonpositive values select the default.
@@ -169,6 +210,8 @@ For loopback HTTP with a bearer token, the built-in client connects directly;
 a supplied client must explicitly use `HttpClient.Builder.NO_PROXY`.
 A supplied client cannot use an `Authenticator` with a bearer token because
 Java 17 does not send the explicit `Authorization` header in that configuration.
+
+## Service ownership
 
 A connection uses a service of its own and never stops one it did not start.
 

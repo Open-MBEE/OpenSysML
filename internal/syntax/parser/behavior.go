@@ -327,8 +327,6 @@ func (p *Parser) parseDirectionOrMember() ast.Node {
 	}
 	defer p.ascend()
 	hasRefPrefix := false
-	highestRank := 0
-	highestKeyword := ""
 	for i := 1; ; i++ {
 		tok := p.peekN(i)
 		if tok.Kind == lexer.Hash {
@@ -341,39 +339,18 @@ func (p *Parser) parseDirectionOrMember() ast.Node {
 			return p.parseDirectionParameter()
 		}
 
-		rank := 0
-		refPrefix := false
+		// The usage prefix's order is checked where the member's modifiers are read.
 		switch tok.KeywordID {
-		case "derived":
-			rank, refPrefix = 1, true
-		case "abstract", "variation":
-			rank, refPrefix = 2, true
-		case "constant":
-			rank, refPrefix = 3, true
-		case "ref":
-			rank = 4
-		case "individual", "snapshot", "timeslice", "event":
-			rank = 5
-		}
-		if rank == 0 {
-			if hasRefPrefix || p.directedUsageKindAt(i) {
-				return p.parseBodyMember()
-			}
-			return p.parseDirectionParameter()
-		}
-		if refPrefix {
+		case "derived", "abstract", "variation", "constant":
 			hasRefPrefix = true
-			if rank < highestRank {
-				p.error(tok.Span, fmt.Sprintf(
-					"`%s` must come before `%s`: a usage prefix is written direction, `derived`, `abstract` or `variation`, `constant`, then `ref` (SysML.xtext RefPrefix, BasicUsagePrefix)",
-					tok.KeywordID, highestKeyword,
-				))
-			}
+			continue
+		case "ref", "individual", "snapshot", "timeslice", "event":
+			continue
 		}
-		if rank > highestRank {
-			highestRank = rank
-			highestKeyword = tok.KeywordID
+		if hasRefPrefix || p.directedUsageKindAt(i) {
+			return p.parseBodyMember()
 		}
+		return p.parseDirectionParameter()
 	}
 }
 
@@ -2775,15 +2752,18 @@ func (p *Parser) parseStateMember(allowBody bool) ast.Node {
 			p.advance()
 			return p.parsePseudostate(start, kw, ast.PseudostateJoin)
 		case "transition":
-			// A named transition (`transition <name> first …`) is a declaration;
-			// an unnamed one heads a state machine transition.
-			if p.peekN(1).Kind == lexer.Identifier && p.peekN(2).Kind == lexer.Keyword && p.peekN(2).KeywordID == "first" {
-				// Transition usage - parse as general body member (declaration)
+			// One declaring neither ends nor clauses (`transition t : Signalling;`) is an
+			// ordinary usage, read as in any body; every other reads the same, named or not.
+			if !p.atTransitionEnds() && !p.atTargetTransition() {
 				return p.parseBodyMember()
 			}
-			// State machine transition
+			trivia := p.takeTrivia()
 			p.advance()
-			return p.parseTransitionMember(start)
+			node := p.parseTransitionMember(start)
+			if tr, ok := node.(interface{ SetLeadingTrivia([]ast.Trivia) }); ok {
+				tr.SetLeadingTrivia(trivia)
+			}
+			return node
 		case "first":
 			// A state body has no token flow: `first a then b;` is a SuccessionAsUsage
 			// over its vertices, `first a if g then b;` a guarded transition between them.
@@ -3201,7 +3181,7 @@ func (p *Parser) parseCallEvent(start int, operation *ast.QualifiedName) ast.Nod
 //	accept <trigger> [via <port>] [if <guard>] [do <effect>] then <target>;
 //	if <guard> [do <effect>] then <target>;
 func (p *Parser) parseAcceptTransition(start int) ast.Node {
-	return p.parseTransitionTail(start, ast.NameSegment{}, nil)
+	return p.parseTransitionTail(start, ast.Identification{}, nil)
 }
 
 // stateSubactionKind names which of a state's subactions is being parsed: the
@@ -3409,14 +3389,13 @@ func (p *Parser) parsePseudostate(start int, keyword string, kind ast.Pseudostat
 //	transition [<name>] [first] <source> [accept <trigger> [via <port>]]
 //	    [if <guard>] [do <effect>] then <target>;
 func (p *Parser) parseTransitionMember(start int) ast.Node {
-	var name ast.NameSegment
+	var id ast.Identification
 	var source *ast.QualifiedName
 
-	// A name of the transition's own, stated before the `first` marking the source.
-	if p.atName() && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "first" {
-		if seg, ok := p.parseNameSegment(); ok {
-			name = seg
-		}
+	// An identification of the transition's own, stated before the `first`
+	// marking the source (SysML.xtext TransitionUsage, UsageDeclaration).
+	if end := p.pastIdentification(0); end > 0 && p.peekIsKeyword(end, "first") {
+		id = p.parseIdentification()
 	}
 
 	switch {
@@ -3443,7 +3422,7 @@ func (p *Parser) parseTransitionMember(start int) ast.Node {
 		}
 	}
 
-	return p.parseTransitionTail(start, name, source)
+	return p.parseTransitionTail(start, id, source)
 }
 
 // atTransitionClause reports whether the parser is at a clause a transition
@@ -3457,11 +3436,13 @@ func (p *Parser) atTransitionClause() bool {
 // trigger, guard, effect and the `then` naming its target — and the terminating
 // ';'. Repeated and misordered clauses are reported at the offending keyword;
 // parsing continues so the remaining transition can be recovered.
-func (p *Parser) parseTransitionTail(start int, name ast.NameSegment, source *ast.QualifiedName) ast.Node {
+func (p *Parser) parseTransitionTail(start int, id ast.Identification, source *ast.QualifiedName) ast.Node {
 	node := &ast.TransitionMember{
-		Name:     name.Text,
-		NameSpan: name.Span,
-		Source:   source,
+		Name:          id.Name,
+		NameSpan:      id.NameSpan,
+		ShortName:     id.ShortName,
+		ShortNameSpan: id.ShortNameSpan,
+		Source:        source,
 	}
 	var lastClause int
 	var seenTrigger, seenGuard, seenEffect bool

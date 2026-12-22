@@ -872,6 +872,7 @@ type Feature struct {
 	Binding bool
 	Node    ast.Node // the declaration, for diagnostics
 	Scope   *symbols.Scope
+	Symbol  *symbols.Symbol
 	// Shadowed marks an inherited feature a same-named nearer feature hides without
 	// redefining it; Name is then its ShadowedKey (see Attribute.Shadowed).
 	Shadowed bool
@@ -914,6 +915,8 @@ type PinBinding struct {
 	// (`Bench::level`), and OtherFeatureSym the feature it names.
 	OtherOwner      *symbols.Symbol
 	OtherFeatureSym *symbols.Symbol
+	// OtherOwnerConstraints are additional featuring types the same holder must specialize.
+	OtherOwnerConstraints []*symbols.Symbol
 	// OtherParameter is the parameter of the action itself the other end names
 	// (`toast`, `ToastBread::bread`, one a usage inherits from its type), "" for
 	// an end naming none; the action's own frame holds that pin.
@@ -2191,6 +2194,7 @@ func declaredFeature(m *ast.Usage, scope *symbols.Scope) (Feature, bool) {
 		Binding:   valueIsBinding(m.Value, m.ValueIsInitial, m.ValueIsDefault),
 		Node:      m,
 		Scope:     scope,
+		Symbol:    scope.MemberDeclaring(m),
 	}, true
 }
 
@@ -2320,7 +2324,7 @@ func ownParameter(frame *symbols.Scope, binding PinBinding) string {
 		if !binding.FromValue {
 			_, owner, sym, _ = qualifiedEndFeature(binding.other, binding.Scope)
 		}
-		if owner == nil || sym == nil || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
+		if owner == nil || sym == nil || len(binding.OtherOwnerConstraints) != 0 || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
 			return ""
 		}
 		return name
