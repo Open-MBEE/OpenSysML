@@ -257,7 +257,7 @@ func (fc *funcCompiler) rationalArithmetic(b Binary) (Expr, error) {
 	return x, nil
 }
 
-// foldedChecks keeps the first failing spelling at each possible budget.
+// foldedChecks keeps the first failing operation at each possible budget.
 // Later checks no larger than an earlier one can never fail first.
 func foldedChecks(xs ...Expr) *literalCheck {
 	var out *literalCheck
@@ -278,6 +278,11 @@ func foldedChecks(xs ...Expr) *literalCheck {
 	for _, x := range xs {
 		if lit, ok := bare(x).(RealLit); ok {
 			add(lit.check)
+			// An empty spelling denotes an arithmetic result. Record it before
+			// the next operand, even if a later fold reduces the value again.
+			if lit.MinBits > runtime.MinMaxIntegerBits {
+				add(&literalCheck{Reduced: lit.MinBits})
+			}
 		}
 	}
 	return out
@@ -1336,8 +1341,8 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 		n, lets := fc.hoist(product, nil)
 		// The threshold replaces the decimal operand. Its literal budget
 		// check must still run in argument order, even when it loses.
-		if v, ok := bare(args[constIdx].Value).(RealLit); ok && v.check != nil {
-			check := Let{Name: fc.temp(TypeInt).Name, Value: restep(k, IntLit{check: v.check})}
+		if checks := foldedChecks(args[constIdx].Value); checks != nil {
+			check := Let{Name: fc.temp(TypeInt).Name, Value: restep(k, IntLit{check: checks})}
 			k = 0
 			if constIdx == 0 {
 				lets = append([]Let{check}, lets...)
@@ -1439,9 +1444,7 @@ func scaledInteger(x Expr) (Expr, *big.Int, bool) {
 		// Preserve the operand steps still inside the multiplication.
 		k, _ := leading(pair[1])
 		factor := intLit(semantics.BigIntValue(r.Num()))
-		if lit, ok := bare(pair[1]).(RealLit); ok {
-			factor.check = lit.check
-		}
+		factor.check = foldedChecks(pair[1])
 		mul := Binary{Op: ast.OpMul, L: restep(a, n), R: restep(k, factor), T: TypeInt, Dyadic: d}
 		if i == 1 {
 			mul.L, mul.R = mul.R, mul.L

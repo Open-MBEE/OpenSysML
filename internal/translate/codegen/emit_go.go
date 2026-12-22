@@ -189,6 +189,9 @@ func sysmlCheckedLiteral(value sysmlInt, text string, lower, reduced int64) sysm
 		bits = lower
 	}
 	if bits > sysmlMaxIntegerBits {
+		if text == "" {
+			sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
+		}
 		sysmlFailf("literal %s: rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", text, bits, sysmlMaxIntegerBits)
 	}
 	return value

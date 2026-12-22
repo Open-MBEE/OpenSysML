@@ -19,6 +19,8 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
 	exprs := []string{
+		"NumericalFunctions::min(x * 4.0, if x > 0 ? (4294967296.0 * 4294967296.0) else 0.3) > 2.5",
+		"NumericalFunctions::min(x * 4.0, if x > 0 ? ((4294967296.0 * 4294967296.0) / 4294967296.0) else 0.3) > 2.5",
 		"floor(NumericalFunctions::min(x * 0.25, if x > 0 ? 0.99999999999999999 else 0.5))",
 		"floor(NumericalFunctions::min(if x > 0 ? 0.99999999999999999 else 0.5, x * 0.25))",
 		"round(NumericalFunctions::min(x * 0.25, if x <= 0 ? 0.5 else 0.49999999999999999))",
