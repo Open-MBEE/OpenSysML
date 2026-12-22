@@ -19,9 +19,8 @@ import (
 type arranger struct {
 	labels     labeller
 	ports      portView
-	boxes      map[string]drawioBox // node ID -> its box in canvas coordinates
-	positions  map[string]drawioBox // node ID -> the box a layered layout gave it, taken ahead of the grid
-	direction  Direction
+	boxes      map[string]drawioBox  // node ID -> its box in canvas coordinates
+	positions  map[string]drawioBox  // node ID -> the box a layered layout gave it, taken ahead of the grid
 	side       func(Port) route.Side // the border a drawn port sits on; nil is the draw.io form's
 	portRoom   func(Port) float64    // the border length a drawn port and its name take; nil takes none
 	pixelPins  bool                  // pins sit on half pixels, where the DOT form centres its pin squares
@@ -97,7 +96,7 @@ func (a *arranger) layout(r *Rendering) {
 			a.extend(drawioBox{X: p.X, Y: p.Y})
 		}
 	}
-	gridded := a.settlePositioned(nil, unplaced, Point{})
+	gridded := a.settlePositioned(unplaced)
 	sizes := make([]drawioBox, len(gridded))
 	for i, root := range gridded {
 		sizes[i] = a.fitted(root)
@@ -109,39 +108,22 @@ func (a *arranger) layout(r *Rendering) {
 	}
 	for i, box := range drawioGrid(sizes, origin, drawioGridGap) {
 		a.settle(gridded[i], box)
-		a.extend(a.boxes[gridded[i].ID])
+		a.extend(box)
 	}
 	a.crowded = a.crowdedLanes(r.Roots)
 }
 
 // settlePositioned settles the nodes the layered layout placed where it put
 // them and returns the rest, for the grid.
-func (a *arranger) settlePositioned(parent *Node, nodes []*Node, offset Point) []*Node {
-	type placement struct {
-		node *Node
-		at   drawioBox
-	}
+func (a *arranger) settlePositioned(nodes []*Node) []*Node {
 	var left []*Node
-	var deferred []placement
-	hasStatedLanes := parent != nil && slices.ContainsFunc(parent.Children, a.statedOrthoLane)
-	settle := func(node *Node, at, clear drawioBox) {
-		a.settleWithLayeredOffset(node, clear, Point{X: offset.X + clear.X - at.X, Y: offset.Y + clear.Y - at.Y})
-		a.extend(a.boxes[node.ID])
-	}
 	for _, node := range nodes {
 		if at, ok := a.positions[node.ID]; ok {
-			at.X, at.Y = at.X+offset.X, at.Y+offset.Y
-			if hasStatedLanes && a.overlapsStatedLane(parent, node, at) {
-				deferred = append(deferred, placement{node, at})
-				continue
-			}
-			settle(node, at, at)
+			a.settle(node, at)
+			a.extend(a.boxes[node.ID])
 		} else {
 			left = append(left, node)
 		}
-	}
-	for _, move := range deferred {
-		settle(move.node, move.at, a.clearOf(parent, move.node, move.at))
 	}
 	return left
 }
@@ -180,22 +162,15 @@ func drawioGrid(sizes []drawioBox, origin drawioBox, gap float64) []drawioBox {
 // settle fixes a node's box at a corner, sized as fitted sizes it, and settles
 // the nodes under it.
 func (a *arranger) settle(node *Node, at drawioBox) {
-	a.settleWithLayeredOffset(node, at, Point{})
-}
-
-func (a *arranger) settleWithLayeredOffset(node *Node, at drawioBox, offset Point) {
 	size := a.fitted(node)
 	box := drawioBox{X: at.X, Y: at.Y, Width: size.Width, Height: size.Height}
 	a.boxes[node.ID] = box
-	a.settleChildren(node, box, offset)
-	if slices.ContainsFunc(node.Children, a.statedOrthoLane) {
-		a.encloseLaneMembers(node, box)
-	}
+	a.settleChildren(node, box)
 }
 
 // settleChildren places a container's children: placed ones keep their stated offset,
 // the rest fill a grid under the header, compartments and placed children.
-func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
+func (a *arranger) settleChildren(node *Node, box drawioBox) {
 	if len(node.Children) == 0 {
 		return
 	}
@@ -211,11 +186,7 @@ func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 			unplaced = append(unplaced, child)
 		}
 	}
-	if a.statedOrthoLane(node) {
-		a.settleStatedLaneMembers(unplaced, box)
-		return
-	}
-	unplaced = a.settleBetween(node, a.settlePositioned(node, unplaced, offset))
+	unplaced = a.settleBetween(node, a.settlePositioned(unplaced))
 	lanes, unplaced := swimlanesOf(unplaced)
 	sizes := make([]drawioBox, len(unplaced))
 	for i, child := range unplaced {
@@ -248,108 +219,6 @@ func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 	for i, child := range drawioGrid(sizes, origin, gap) {
 		a.settle(unplaced[i], child)
 	}
-}
-
-func (a *arranger) overlapsStatedLane(parent, node *Node, at drawioBox) bool {
-	size := a.fitted(node)
-	at.Width, at.Height = size.Width, size.Height
-	return slices.ContainsFunc(parent.Children, func(sibling *Node) bool {
-		return a.statedOrthoLane(sibling) && a.boxes[sibling.ID].overlaps(at)
-	})
-}
-
-// encloseLaneMembers grows a flow around the children at their settled positions.
-func (a *arranger) encloseLaneMembers(node *Node, frame drawioBox) {
-	x, y, right, bottom := frame.X, frame.Y, frame.right(), frame.bottom()
-	for _, child := range node.Children {
-		box, ok := a.boxes[child.ID]
-		if !ok || frame.contains(box) {
-			continue
-		}
-		x = min(x, box.X-drawioNestedPad)
-		y = min(y, box.Y-a.headroom(node)-drawioNestedGap)
-		right = max(right, box.right()+drawioNestedPad)
-		bottom = max(bottom, box.bottom()+drawioNestedPad)
-	}
-	a.boxes[node.ID] = drawioBox{X: x, Y: y, Width: right - x, Height: bottom - y}
-}
-
-// settleStatedLaneMembers packs the free members within the lane, leaving the
-// strip above them for the fitted title.
-func (a *arranger) settleStatedLaneMembers(members []*Node, lane drawioBox) {
-	boxes, height := statedLaneRows(a.laneMemberSizes(members), lane.Width, a.direction)
-	top := lane.bottom() - drawioNestedPad - height
-	for i, member := range members {
-		at := boxes[i]
-		at.X += lane.X
-		at.Y += top
-		var offset Point
-		if layered, ok := a.positions[member.ID]; ok {
-			offset = Point{X: at.X - layered.X, Y: at.Y - layered.Y}
-		}
-		a.settleWithLayeredOffset(member, at, offset)
-	}
-}
-
-func (a *arranger) statedOrthoLane(node *Node) bool {
-	return a.pixelPins && a.labels.skin.modern() && node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize
-}
-
-type laneMemberSize struct {
-	drawioBox
-	before, after float64
-}
-
-func (a *arranger) laneMemberSizes(members []*Node) []laneMemberSize {
-	before, after := route.North, route.South
-	if a.direction == DirectionBottomTop {
-		before, after = after, before
-	}
-	sizes := make([]laneMemberSize, len(members))
-	for i, member := range members {
-		sizes[i] = laneMemberSize{a.fitted(member), a.pinReach(member, before), a.pinReach(member, after)}
-	}
-	return sizes
-}
-
-// statedLaneRows spends space on members before padding the sides of a row.
-func statedLaneRows(sizes []laneMemberSize, width float64, direction Direction) ([]drawioBox, float64) {
-	boxes := make([]drawioBox, len(sizes))
-	vertical := direction == DirectionTopBottom || direction == DirectionBottomTop
-	y, previousReach := 0.0, 0.0
-	for first := 0; first < len(sizes); {
-		end := first + 1
-		rowWidth, rowHeight := sizes[first].Width, sizes[first].Height
-		for !vertical && end < len(sizes) && rowWidth+drawioNestedPad+sizes[end].Width <= width {
-			rowWidth += drawioNestedPad + sizes[end].Width
-			rowHeight = max(rowHeight, sizes[end].Height)
-			end++
-		}
-		before, after := 0.0, 0.0
-		for _, size := range sizes[first:end] {
-			before = max(before, size.before)
-			after = max(after, size.Height+size.after-rowHeight)
-		}
-		if first > 0 {
-			y += previousReach + drawioNestedPad + before
-		}
-		x := min(drawioNestedPad, max(0, (width-rowWidth)/2))
-		for i := first; i < end; i++ {
-			boxes[i] = drawioBox{X: x, Y: y}
-			if direction == DirectionRightLeft {
-				boxes[i].X = width - x - sizes[i].Width
-			}
-			x += sizes[i].Width + drawioNestedPad
-		}
-		y += rowHeight
-		previousReach, first = after, end
-	}
-	if direction == DirectionBottomTop {
-		for i := range boxes {
-			boxes[i].Y = y - boxes[i].Y - sizes[i].Height
-		}
-	}
-	return boxes, y
 }
 
 // settledFirst reports whether child is settled before the grid, which starts clear of it: one
@@ -754,21 +623,13 @@ func (a *arranger) childShift(node *Node, box drawioBox) drawioBox {
 func (a *arranger) fitted(node *Node) drawioBox {
 	if g := node.Geometry; g != nil && g.HasSize {
 		stated := drawioBox{X: g.X, Y: g.Y, Width: g.Width, Height: g.Height}
-		if a.statedOrthoLane(node) {
-			sizes := a.laneMemberSizes(node.Children)
-			for _, size := range sizes {
-				stated.Width = max(stated.Width, size.Width)
-			}
-			_, height := statedLaneRows(sizes, stated.Width, a.direction)
-			return drawioBox{Width: stated.Width, Height: max(stated.Height, height+2*drawioNestedPad)}
-		}
 		if !a.holdsBetween(node) {
 			return drawioBox{Width: g.Width, Height: g.Height}
 		}
 		// No Layout places a step with no name, so the stated frame grows to hold where it is
 		// drawn, and the frame round one that grew grows with it.
 		probe := a.probe()
-		probe.settleChildren(node, stated, Point{})
+		probe.settleChildren(node, stated)
 		right, bottom := stated.right(), stated.bottom()
 		for _, child := range node.Children {
 			box, settled := probe.boxes[child.ID]
@@ -804,7 +665,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 		corner.X, corner.Y = g.X, g.Y
 	}
 	probe := a.probe()
-	probe.settleChildren(node, corner, Point{})
+	probe.settleChildren(node, corner)
 	right, bottom := 0.0, 0.0
 	for _, child := range node.Children {
 		right = math.Max(right, probe.boxes[child.ID].right()+a.pinReach(child, route.East)-corner.X)
@@ -816,7 +677,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 // probe is an arranger sizing and placing as a does, with nothing settled,
 // for measuring a container's children before they are settled under it.
 func (a *arranger) probe() *arranger {
-	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, direction: a.direction, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, between: a.between, edges: a.edges, boxes: map[string]drawioBox{}}
+	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, between: a.between, edges: a.edges, boxes: map[string]drawioBox{}}
 }
 
 // headroom is the height of a node's header and compartments, under which its

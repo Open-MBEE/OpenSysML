@@ -86,7 +86,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 			return "", err
 		}
 	}
-	w := newDOTWriter(arranged, options, r)
+	w := newDOTWriter(arranged, options, arranged != r)
 	w.notices = append(w.notices, notices...)
 	r = arranged
 	edges := w.settleEdges(r, options.Unplaced)
@@ -527,8 +527,7 @@ func (w *dotWriter) dotBB(box nodeBox) string {
 // the minimal display, the pins of the edges left drawn. An arranged drawing
 // is one the writer itself laid out and routed for the orthogonal lines, so
 // its nodes keep the names an unpositioned drawing gives them.
-func newDOTWriter(r *Rendering, options Options, original *Rendering) *dotWriter {
-	arranged := r != original
+func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	skin := skinOf(options.Style)
 	if skin.modern() && options.Palette == "" {
 		options.Palette = PaletteOkabeIto
@@ -553,14 +552,6 @@ func newDOTWriter(r *Rendering, options Options, original *Rendering) *dotWriter
 	w.ports = r.portViewOver(options.Ports, edges)
 	w.lines = options.Lines
 	w.fullArrangedLabels = arranged && skin.modern()
-	if w.fullArrangedLabels {
-		w.statedLaneTitles = map[string]bool{}
-		for id, node := range original.nodeTree().nodes {
-			if node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize {
-				w.statedLaneTitles[id] = true
-			}
-		}
-	}
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
 	if skin.modern() {
@@ -589,14 +580,14 @@ func newDOTWriter(r *Rendering, options Options, original *Rendering) *dotWriter
 // noticeClippedRows notices the compartment rows the stated boxes under nodes
 // have no room for, which their labels leave unwritten.
 func (w *dotWriter) noticeClippedRows(nodes []*Node) {
+	if w.fullArrangedLabels {
+		return
+	}
 	clipped := 0
 	var walk func(nodes []*Node)
 	walk = func(nodes []*Node) {
 		for _, node := range nodes {
 			walk(node.Children)
-			if w.fullArrangedLabels && !w.statedLaneTitles[node.ID] {
-				continue
-			}
 			if _, stated := w.boxes[node.ID]; !stated || node.Geometry == nil || !node.Geometry.HasSize || len(w.labels.compartments(node)) == 0 {
 				continue
 			}
@@ -831,7 +822,6 @@ type dotWriter struct {
 	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
 
 	fullArrangedLabels bool
-	statedLaneTitles   map[string]bool
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -2367,11 +2357,10 @@ func dotGreyed(row *Node, html string) string {
 // dropped or not shown.
 func (l labeller) fitHead(node *Node, width, height, base float64) (size float64, head, keyword []string, fits bool) {
 	text := l.headLines(node)
-	preserveSpaces := l.skin.modern() && node.Kind == swimlaneKind
 	if word := l.keyword(node); word != "" {
 		for _, whole := range []bool{true, false} {
 			for size = base; size >= dotFitFloor; size-- {
-				head, ok := dotWrapAll(text, width, size, true, whole, preserveSpaces)
+				head, ok := dotWrapAll(text, width, size, true, whole)
 				if !ok {
 					continue
 				}
@@ -2387,7 +2376,7 @@ func (l labeller) fitHead(node *Node, width, height, base float64) (size float64
 			}
 		}
 	}
-	size, head, fits = dotFitLines(text, true, width, height, base, preserveSpaces)
+	size, head, fits = dotFitText(text, true, width, height, base)
 	return size, head, nil, fits
 }
 
@@ -2490,14 +2479,10 @@ func (l labeller) assemble(parts labelParts) string {
 // entry is wrapped separately at the box's width and the wrappings
 // concatenated; a whole-word pass fails when any entry must break a word.
 func dotFitText(text []string, bold bool, width, height, from float64) (size float64, lines []string, fits bool) {
-	return dotFitLines(text, bold, width, height, from, false)
-}
-
-func dotFitLines(text []string, bold bool, width, height, from float64, preserveSpaces bool) (size float64, lines []string, fits bool) {
 	for _, whole := range []bool{true, false} {
 		for size = from; size >= dotFitFloor; size-- {
 			var ok bool
-			if lines, ok = dotWrapAll(text, width, size, bold, whole, preserveSpaces); !ok {
+			if lines, ok = dotWrapAll(text, width, size, bold, whole); !ok {
 				continue
 			}
 			if float64(len(lines))*dotLineHeight(size) <= height {
@@ -2506,7 +2491,7 @@ func dotFitLines(text []string, bold bool, width, height, from float64, preserve
 		}
 	}
 	size = dotFitFloor
-	lines, _ = dotWrapAll(text, width, size, bold, false, preserveSpaces)
+	lines, _ = dotWrapAll(text, width, size, bold, false)
 	down := max(1, int(height/dotLineHeight(size)))
 	cut := len(lines) > down
 	if cut {
@@ -2523,12 +2508,12 @@ func dotFitLines(text []string, bold bool, width, height, from float64, preserve
 // dotWrapAll wraps each entry of a text at a box's width and concatenates the
 // wrappings; it fails when a line is still wider than the box or, when words
 // are to stay whole, when any entry must break one.
-func dotWrapAll(text []string, width, size float64, bold, whole, preserveSpaces bool) (lines []string, ok bool) {
+func dotWrapAll(text []string, width, size float64, bold, whole bool) (lines []string, ok bool) {
 	for _, entry := range text {
 		if whole && dotBreaksAWord(entry, width, size, bold) {
 			return nil, false
 		}
-		lines = append(lines, dotWrapWords(entry, width, size, bold, preserveSpaces)...)
+		lines = append(lines, dotWrap(entry, width, size, bold)...)
 	}
 	return lines, !dotOverruns(lines, width, size, bold)
 }
@@ -2568,46 +2553,31 @@ func dotBreaksAWord(text string, width, size float64, bold bool) bool {
 // a word wider than that at the rune it overruns. A ":" that would end a line
 // instead leads the type name after it onto the next, where the two fit together.
 func dotWrap(text string, width, size float64, bold bool) []string {
-	return dotWrapWords(text, width, size, bold, false)
-}
-
-func dotWrapWords(text string, width, size float64, bold, preserveSpaces bool) []string {
-	fits := func(line string) bool {
-		return dotTextWidth(line, size, bold) <= width
+	fits := func(line, word string) bool { // word fits on line, joined by a space when line is not empty
+		if line != "" {
+			word = line + " " + word
+		}
+		return dotTextWidth(word, size, bold) <= width
 	}
 	var lines []string
 	line := ""
 	words := strings.Fields(text)
-	gaps := make([]string, len(words))
-	for i, word := range words {
-		if preserveSpaces {
-			gaps[i], text, _ = strings.Cut(text, word)
-		} else {
-			gaps[i] = " "
-		}
-	}
 	for i := 0; i < len(words); i++ {
-		word, gap := words[i], gaps[i]
-		if word == ":" && i+1 < len(words) {
-			typed := ":" + gaps[i+1] + words[i+1]
-			if line != "" && !fits(line+gap+typed) && fits(typed) {
-				word, i = typed, i+1
-			}
+		word := words[i]
+		if word == ":" && i+1 < len(words) && !fits(line, ": "+words[i+1]) && fits("", ": "+words[i+1]) {
+			word, i = ": "+words[i+1], i+1
 		}
-		if line != "" && fits(line+gap+word) {
-			line += gap + word
+		if line != "" && fits(line, word) {
+			line += " " + word
 			continue
 		}
 		if line != "" {
 			lines = append(lines, line)
 		}
-		if preserveSpaces {
-			word = strings.TrimPrefix(gap, " ") + word
-		}
 		runes := []rune(word)
-		for !fits(string(runes)) && len(runes) > 1 {
+		for !fits("", string(runes)) && len(runes) > 1 {
 			cut := len(runes) - 1
-			for cut > 1 && !fits(string(runes[:cut])) {
+			for cut > 1 && !fits("", string(runes[:cut])) {
 				cut--
 			}
 			lines = append(lines, string(runes[:cut]))
@@ -2682,16 +2652,13 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	switch g := node.Geometry; {
 	case node.ID == w.frameRoot:
 		label = w.labels.dotFramedLabel(node)
-	case g != nil && g.HasSize && w.placement.placed[node.ID] && (!w.fullArrangedLabels || w.statedLaneTitles[node.ID]):
+	case g != nil && g.HasSize && w.placement.placed[node.ID] && !w.fullArrangedLabels:
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
 	attrs := append([]string{w.skin.styledLabel(label, node.Style)}, w.titles...)
 	if w.skin.modern() {
 		attrs = append(attrs, "labeljust=c", dotLabelTop)
-	}
-	if w.fullArrangedLabels {
-		attrs = append(attrs, dotFontSizeAttr(w.labels.sizeOf(node)))
 	}
 	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
 	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
