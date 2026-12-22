@@ -563,7 +563,13 @@ impl WasmSession {
         reject_unsupported_wasm_fields(method, &params_json)?;
         normalize_wasm_paths(method, &mut params_json);
 
-        let deadline = timeout.map(|limit| Instant::now() + limit);
+        let deadline = timeout
+            .map(|limit| {
+                Instant::now().checked_add(limit).ok_or_else(|| {
+                    Error::InvalidRequest(format!("timeout {limit:?} exceeds clock range"))
+                })
+            })
+            .transpose()?;
         let mut io = self.io.lock().unwrap_or_else(PoisonError::into_inner);
         if self.cancelled.load(Ordering::Acquire) {
             return Err(Error::Transport(
@@ -1261,6 +1267,18 @@ mod tests {
             )
             .expect_err("zero timeout must fail immediately");
         assert_eq!(preexpired.status(), Some(Status::DeadlineExceeded));
+
+        let oversized: Error = session
+            .call_with_timeout::<_, crate::wire::ServerInfoResponse>(
+                "GetServerInfo",
+                crate::wire::ServerInfoRequest {},
+                Some(Duration::MAX),
+            )
+            .expect_err("oversized timeout must return an error instead of panicking");
+        assert!(
+            matches!(oversized, Error::InvalidRequest(_)),
+            "expected InvalidRequest for oversized timeout, got {oversized:?}"
+        );
 
         let timed_out: Error = session
             .call_with_timeout::<_, crate::wire::ServerInfoResponse>(
