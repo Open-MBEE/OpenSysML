@@ -604,7 +604,7 @@ how to choose; [guide chapter 9](docs/guide/09-clients.md) works through each on
 | Julia, `OpenSysML` | Connect-JSON, over `HTTP.jl` | not in General; develop from a checkout | [Julia API](docs/reference/julia-api.md) |
 | MATLAB/Octave, `+opensysml` | Connect-JSON, over `matlab.net.http` or, under GNU Octave, a `curl` subprocess | source files; add to the MATLAB path | [MATLAB API](docs/reference/matlab-api.md) |
 
-Go, Python and .NET wrap every service RPC. Rust, Node/TypeScript, Julia and MATLAB/Octave
+Go, Python, .NET and MATLAB/Octave wrap every service RPC. Rust, Node/TypeScript and Julia
 use raw calls for RPCs without wrappers. Java has neither a public wrapper for `GetInstance`
 nor a public raw call. The separate Node WebAssembly adapter serves a subset without a service.
 See [RPC coverage by client](docs/reference/client-parity.md#rpc-coverage) for the exact gaps

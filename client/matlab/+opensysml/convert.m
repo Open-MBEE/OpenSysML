@@ -6,7 +6,7 @@ function conversion = convert(conn, toFormat, varargin)
     options = struct('fromFormat', '', 'tolerateSyntaxErrors', false, 'idForm', '', ...
         'includeLibraryStubs', false, 'compact', false, 'omitDerived', false, ...
         'keepDerived', {{}}, 'includeCheckDiagnostics', false, 'inheritedMembers', false, ...
-        'projection', struct());
+        'projection', struct(), 'documents', {{}});
     if mod(numel(varargin), 2) ~= 0
         opensysml.internal.raise('opensysml:argument', 'convert options must be name-value pairs');
     end
@@ -46,6 +46,7 @@ function conversion = convert(conn, toFormat, varargin)
     compact = logicalOption(options.compact, 'compact');
     omitDerived = logicalOption(options.omitDerived, 'omitDerived');
     keepDerived = textListOption(options.keepDerived, 'keepDerived');
+    documents = textListOption(options.documents, 'documents');
     includeCheckDiagnostics = logicalOption(options.includeCheckDiagnostics, 'includeCheckDiagnostics');
     v1File = strcmp(present{1}, 'filePath') && isempty(fromFormat) && ...
         opensysml.pathIsV1(sources.filePath);
@@ -58,6 +59,10 @@ function conversion = convert(conn, toFormat, varargin)
     end
     conn.require('convert');
     capabilities = {'convert'};
+    if ~isempty(documents)
+        conn.require('convert_documents');
+        capabilities{end+1} = 'convert_documents';
+    end
     if includeLibraryStubs
         conn.require('convert_library_stubs');
         capabilities{end+1} = 'convert_library_stubs';
@@ -118,6 +123,7 @@ function conversion = convert(conn, toFormat, varargin)
     if compact, request.compact = true; end
     if omitDerived, request.omitDerived = true; end
     if ~isempty(keepDerived), request.keepDerived = keepDerived; end
+    if ~isempty(documents), request.documents = documents; end
     if includeCheckDiagnostics, request.includeCheckDiagnostics = true; end
     if exist('requestProjection', 'var'), request.projection = requestProjection; end
     answer = opensysml.internal.checkError( ...

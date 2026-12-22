@@ -23,7 +23,10 @@ function out = call(conn, method, request, capabilities)
             code = 'unknown'; message = '';
             if isfield(out, 'code'), code = out.code; end
             if isfield(out, 'message'), message = out.message; end
-            opensysml.internal.connectError(code, message, status, method, conn, capabilities, request);
+            details = {};
+            if isfield(out, 'details'), details = out.details; end
+            opensysml.internal.connectError(code, message, status, method, conn, ...
+                capabilities, request, details);
         end
         opensysml.internal.raise('opensysml:transport', ...
             sprintf('%s answered HTTP %d with a non-JSON body', method, status), {}, ...

@@ -31,14 +31,7 @@ function answer = decodeElementProperties(raw)
         answer.properties{i} = record;
         answer.byName(record.name) = record;
     end
-    excluded = fieldOr(raw, 'excludedDocuments', {});
-    if isstruct(excluded), excluded = num2cell(excluded(:)'); end
-    if ~iscell(excluded), excluded = {}; end
-    answer.excludedDocuments = cell(1, numel(excluded));
-    for i = 1:numel(excluded)
-        answer.excludedDocuments{i} = struct('document', char(fieldOr(excluded{i}, 'document', '')), ...
-            'error', char(fieldOr(excluded{i}, 'error', '')));
-    end
+    answer.excludedDocuments = opensysml.internal.decodeExcludedDocuments(raw);
 end
 
 function record = elementRecord(raw)

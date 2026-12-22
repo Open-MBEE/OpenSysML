@@ -271,6 +271,8 @@ function test_surface_live()
     assert_equal(stateRow.element.id, 'Lamps::lamp1', 'document state row element');
     markdown = opensysml.renderDocument(documentModel, 'Observatory::MassReport');
     html = documentModel.renderDocument('Observatory::MassReport', 'form', 'html');
+    [~, fileName] = documentModel.renderDocument('Observatory::MassReport', 'form', 'html');
+    assert_equal(~isempty(regexp(fileName, '\.html$', 'once')), true, 'render filename');
     assert_equal(~isempty(strfind(markdown, 'Telescope Mass Report')), true, ...
         'Markdown document rendering');
     assert_equal(~isempty(strfind(html, '<!DOCTYPE html>')), true, ...

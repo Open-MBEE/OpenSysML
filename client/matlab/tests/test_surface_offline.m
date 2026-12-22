@@ -101,7 +101,7 @@ function test_surface_offline()
     resolved = opensysml.decodeValue(struct('instanceId', '5'), ...
         opensysml.internal.instanceResolver(instances));
     assert_equal(resolved.id, int64(5), 'instance reference resolver');
-    decodedInstances = opensysml.internal.decodeInstances(conn, ...
+    decodedInstances = opensysml.internal.decodeInstances(model, ...
         struct('id', '6', 'featureValues', struct('failed', struct('error', 'failure'))));
     featureError = decodedInstances{1}.feature_values('failed');
     assert_equal(featureError.identifier, 'opensysml:featureValue', 'feature value error');
@@ -110,7 +110,7 @@ function test_surface_offline()
         'missing', struct('value', struct('instanceId', '99'))));
     child = struct('id', '2', 'typeSymbolId', 'Demo::Child', ...
         'featureValues', struct());
-    [graphValues, graph] = opensysml.internal.decodeInstances(conn, {parent, child});
+    [graphValues, graph] = opensysml.internal.decodeInstances(model, {parent, child});
     resolvedChild = graphValues{1}.feature_values('child');
     unresolvedChild = graphValues{1}.feature_values('missing');
     assert_equal(resolvedChild.id, int64(2), 'instance graph child reference');
@@ -120,7 +120,7 @@ function test_surface_offline()
         'featureValues', struct('next', struct('value', struct('instanceId', '2'))));
     cycleB = struct('id', '2', 'typeSymbolId', 'Demo::B', ...
         'featureValues', struct('next', struct('value', struct('instanceId', '1'))));
-    [cycleValues, ~] = opensysml.internal.decodeInstances(conn, {cycleA, cycleB});
+    [cycleValues, ~] = opensysml.internal.decodeInstances(model, {cycleA, cycleB});
     next = cycleValues{1}.feature_values('next');
     assert_equal(next.id, int64(2), 'cycle child instance');
     assert_equal(next.feature_values('next'), int64(1), 'cycle reference terminates');
