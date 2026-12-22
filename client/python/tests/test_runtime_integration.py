@@ -142,10 +142,10 @@ class TestRuntimeIntegration:
         """
         model = self.conn.load_from_content(src)
         car = model.instantiate("car")
-        assert car.generation != 0
-        assert {wheel.generation for wheel in car.wheels} == {car.generation}
-        assert model.get_instance(car).generation == car.generation
-        assert self.conn.validate_instance("Probe", model.hash).instances[0].generation == 0
+        assert car.population_generation != 0
+        assert {wheel.population_generation for wheel in car.wheels} == {car.population_generation}
+        assert model.get_instance(car).population_generation == car.population_generation
+        assert self.conn.validate_instance("Probe", model.hash).instances[0].population_generation == 0
 
     def test_instantiate_reports_a_graph_cut_short(self):
         """A recursive type stops the graph, and the instance says where."""

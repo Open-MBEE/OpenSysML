@@ -97,7 +97,7 @@ class Instance:
         return self._pb.id
 
     @property
-    def generation(self):
+    def population_generation(self):
         """The held population the object belongs to: nonzero for an object the
         service holds, 0 for one a request made and dropped (a validation's).
         A lookup naming this Instance is refused with StaleInstanceError once
