@@ -447,6 +447,10 @@ impl WasmSession {
         if let Ok(root) = Dir::open_ambient_dir("/", ambient_authority()) {
             let _ = wasi_builder.preopened_dir(root, "/");
         }
+        #[cfg(not(unix))]
+        if let Ok(cwd_root) = Dir::open_ambient_dir(".", ambient_authority()) {
+            let _ = wasi_builder.preopened_dir(cwd_root, "/");
+        }
 
         let wasi_ctx = wasi_builder.build();
         let mut store: Store<WasiCtx> = Store::new(&compiled.engine, wasi_ctx);
@@ -594,6 +598,7 @@ impl WasmSession {
         });
         let body = serde_json::to_vec(&envelope)
             .map_err(|error| Error::Decode(format!("encode JSON-RPC request: {error}")))?;
+        check_request_frame_size(method, body.len())?;
 
         io.writer.set_deadline(deadline);
         io.reader.get_mut().set_deadline(deadline);
@@ -764,7 +769,7 @@ fn reject_unsupported_wasm_fields(method: &str, params: &JsonValue) -> Result<()
             "contextSymbolId",
             "subjectSymbolId",
         ],
-        "GetDiagnostics" => &["modelHash"],
+        "GetDiagnostics" => &["modelHash", "disableLint", "enableLint"],
         "ExecuteAction" => &[
             "modelHash",
             "actionSymbolId",
@@ -774,6 +779,9 @@ fn reject_unsupported_wasm_fields(method: &str, params: &JsonValue) -> Result<()
             "trace",
             "events",
             "advance",
+            "seed",
+            "draws",
+            "clockStep",
         ],
         "ExecuteState" => &[
             "modelHash",
@@ -783,6 +791,9 @@ fn reject_unsupported_wasm_fields(method: &str, params: &JsonValue) -> Result<()
             "performerSymbolId",
             "trace",
             "advance",
+            "seed",
+            "draws",
+            "clockStep",
         ],
         _ => return Ok(()),
     };
@@ -807,6 +818,43 @@ fn reject_unsupported_wasm_fields(method: &str, params: &JsonValue) -> Result<()
     })
 }
 
+fn check_request_frame_size(method: &str, len: usize) -> Result<(), Error> {
+    if len > MAX_BODY_BYTES {
+        return Err(Error::InvalidRequest(format!(
+            "sysml-wasm {method} request of {len} bytes exceeds the {MAX_BODY_BYTES}-byte frame limit"
+        )));
+    }
+    Ok(())
+}
+
+#[cfg_attr(unix, allow(dead_code))]
+fn resolve_non_unix_guest_path(raw: &str, cwd: &Path) -> Option<String> {
+    let path = Path::new(raw);
+    let rel = if path.is_relative() {
+        path
+    } else if let Ok(stripped) = path.strip_prefix(cwd) {
+        stripped
+    } else {
+        return None;
+    };
+    let mut parts = Vec::new();
+    for component in rel.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::Normal(seg) => parts.push(seg.to_str()?),
+            std::path::Component::ParentDir => {
+                parts.pop()?;
+            }
+            std::path::Component::RootDir | std::path::Component::Prefix(_) => return None,
+        }
+    }
+    if parts.is_empty() {
+        Some("/".to_owned())
+    } else {
+        Some(format!("/{}", parts.join("/")))
+    }
+}
+
 fn resolve_relative_file_path(value: &mut JsonValue) {
     let Some(raw) = value.as_str() else {
         return;
@@ -814,12 +862,23 @@ fn resolve_relative_file_path(value: &mut JsonValue) {
     if raw.is_empty() {
         return;
     }
-    let path = Path::new(raw);
-    if path.is_relative() {
+    #[cfg(unix)]
+    {
+        let path = Path::new(raw);
+        if path.is_relative() {
+            if let Ok(cwd) = std::env::current_dir() {
+                let joined = cwd.join(path);
+                if let Some(resolved) = joined.to_str() {
+                    *value = JsonValue::String(resolved.to_owned());
+                }
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
         if let Ok(cwd) = std::env::current_dir() {
-            let joined = cwd.join(path);
-            if let Some(resolved) = joined.to_str() {
-                *value = JsonValue::String(resolved.to_owned());
+            if let Some(resolved) = resolve_non_unix_guest_path(raw, &cwd) {
+                *value = JsonValue::String(resolved);
             }
         }
     }
@@ -1036,14 +1095,47 @@ mod tests {
     }
 
     #[test]
+    fn non_unix_guest_paths_resolve_relative_and_cwd_absolute_paths_against_root_mount() {
+        let cwd = Path::new("/work/repo");
+        assert_eq!(
+            resolve_non_unix_guest_path("model.sysml", cwd).as_deref(),
+            Some("/model.sysml")
+        );
+        assert_eq!(
+            resolve_non_unix_guest_path("./sub/a.sysml", cwd).as_deref(),
+            Some("/sub/a.sysml")
+        );
+        assert_eq!(
+            resolve_non_unix_guest_path("/work/repo/sub/a.sysml", cwd).as_deref(),
+            Some("/sub/a.sysml")
+        );
+        assert_eq!(resolve_non_unix_guest_path("../outside.sysml", cwd), None);
+    }
+
+    #[test]
+    fn oversized_request_frame_is_rejected_before_writing() {
+        check_request_frame_size("ParseFile", MAX_BODY_BYTES).expect("exact limit is allowed");
+        let err = check_request_frame_size("ParseFile", MAX_BODY_BYTES + 1)
+            .expect_err("over-limit request must fail before sending");
+        assert!(matches!(err, Error::InvalidRequest(_)));
+    }
+
+    #[test]
     fn unsupported_wasm_diagnostics_and_execution_fields_are_refused() {
-        reject_unsupported_wasm_fields("GetDiagnostics", &serde_json::json!({"modelHash": "abc"}))
-            .expect("modelHash alone is supported");
+        reject_unsupported_wasm_fields(
+            "GetDiagnostics",
+            &serde_json::json!({
+                "modelHash": "abc",
+                "disableLint": ["L001"],
+                "enableLint": ["unused-definition"]
+            }),
+        )
+        .expect("lint filters are supported on wasm");
         let diag_err = reject_unsupported_wasm_fields(
             "GetDiagnostics",
-            &serde_json::json!({"modelHash": "abc", "disableLint": ["L001"]}),
+            &serde_json::json!({"modelHash": "abc", "unknownField": true}),
         )
-        .expect_err("lint filters must be refused on wasm");
+        .expect_err("unknown GetDiagnostics fields must be refused on wasm");
         assert!(matches!(
             diag_err,
             Error::Service {
@@ -1054,14 +1146,21 @@ mod tests {
 
         reject_unsupported_wasm_fields(
             "ExecuteAction",
-            &serde_json::json!({"modelHash": "abc", "actionSymbolId": "a", "trace": true}),
+            &serde_json::json!({
+                "modelHash": "abc",
+                "actionSymbolId": "a",
+                "trace": true,
+                "seed": 42,
+                "draws": "fixed",
+                "clockStep": 0.1
+            }),
         )
-        .expect("standard action fields are supported");
+        .expect("seed, draws, and clockStep are supported on wasm ExecuteAction");
         let action_err = reject_unsupported_wasm_fields(
             "ExecuteAction",
-            &serde_json::json!({"modelHash": "abc", "actionSymbolId": "a", "seed": 42}),
+            &serde_json::json!({"modelHash": "abc", "actionSymbolId": "a", "unknownField": 1}),
         )
-        .expect_err("explicit seed must be refused on wasm");
+        .expect_err("unknown ExecuteAction fields must be refused on wasm");
         assert!(matches!(
             action_err,
             Error::Service {
@@ -1070,11 +1169,22 @@ mod tests {
             }
         ));
 
+        reject_unsupported_wasm_fields(
+            "ExecuteState",
+            &serde_json::json!({
+                "modelHash": "abc",
+                "stateMachineSymbolId": "s",
+                "seed": 42,
+                "draws": "fixed",
+                "clockStep": 0.1
+            }),
+        )
+        .expect("seed, draws, and clockStep are supported on wasm ExecuteState");
         let state_err = reject_unsupported_wasm_fields(
             "ExecuteState",
-            &serde_json::json!({"modelHash": "abc", "stateMachineSymbolId": "s", "clockStep": 0.1}),
+            &serde_json::json!({"modelHash": "abc", "stateMachineSymbolId": "s", "unknownField": 1}),
         )
-        .expect_err("explicit clockStep must be refused on wasm");
+        .expect_err("unknown ExecuteState fields must be refused on wasm");
         assert!(matches!(
             state_err,
             Error::Service {
