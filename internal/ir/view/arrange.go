@@ -295,19 +295,28 @@ func (a *arranger) statedOrthoLane(node *Node) bool {
 	return a.pixelPins && a.labels.skin.modern() && node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize
 }
 
-func (a *arranger) laneMemberSizes(members []*Node) []drawioBox {
-	sizes := make([]drawioBox, len(members))
+type laneMemberSize struct {
+	drawioBox
+	before, after float64
+}
+
+func (a *arranger) laneMemberSizes(members []*Node) []laneMemberSize {
+	before, after := route.North, route.South
+	if a.direction == DirectionBottomTop {
+		before, after = after, before
+	}
+	sizes := make([]laneMemberSize, len(members))
 	for i, member := range members {
-		sizes[i] = a.fitted(member)
+		sizes[i] = laneMemberSize{a.fitted(member), a.pinReach(member, before), a.pinReach(member, after)}
 	}
 	return sizes
 }
 
 // statedLaneRows spends space on members before padding the sides of a row.
-func statedLaneRows(sizes []drawioBox, width float64, direction Direction) ([]drawioBox, float64) {
+func statedLaneRows(sizes []laneMemberSize, width float64, direction Direction) ([]drawioBox, float64) {
 	boxes := make([]drawioBox, len(sizes))
 	vertical := direction == DirectionTopBottom || direction == DirectionBottomTop
-	y := 0.0
+	y, previousReach := 0.0, 0.0
 	for first := 0; first < len(sizes); {
 		end := first + 1
 		rowWidth, rowHeight := sizes[first].Width, sizes[first].Height
@@ -315,6 +324,14 @@ func statedLaneRows(sizes []drawioBox, width float64, direction Direction) ([]dr
 			rowWidth += drawioNestedPad + sizes[end].Width
 			rowHeight = max(rowHeight, sizes[end].Height)
 			end++
+		}
+		before, after := 0.0, 0.0
+		for _, size := range sizes[first:end] {
+			before = max(before, size.before)
+			after = max(after, size.Height+size.after-rowHeight)
+		}
+		if first > 0 {
+			y += previousReach + drawioNestedPad + before
 		}
 		x := min(drawioNestedPad, max(0, (width-rowWidth)/2))
 		for i := first; i < end; i++ {
@@ -325,9 +342,7 @@ func statedLaneRows(sizes []drawioBox, width float64, direction Direction) ([]dr
 			x += sizes[i].Width + drawioNestedPad
 		}
 		y += rowHeight
-		if first = end; first < len(sizes) {
-			y += drawioNestedPad
-		}
+		previousReach, first = after, end
 	}
 	if direction == DirectionBottomTop {
 		for i := range boxes {

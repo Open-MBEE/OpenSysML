@@ -165,3 +165,21 @@ package LaneClearance {
         metadata Layout about bench { x = 20; y = 30; width = 140; height = 250; }
     }
 }
+
+package LanePins {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+    action run {
+        action load { out item payload; }
+        action weld { in item payload; }
+        first load then weld;
+    }
+    part robot {
+        perform run.load;
+        perform run.weld;
+    }
+    view pinView : ActionFlowView {
+        expose run;
+        metadata Layout about robot { x = 320; y = 120; width = 130; height = 90; }
+    }
+}

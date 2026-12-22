@@ -181,6 +181,30 @@ func TestModernDOTOrthoClearsLaneAndLayeredSiblings(t *testing.T) {
 	}
 }
 
+func TestModernDOTOrthoSeparatesPinsBetweenLaneRows(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-ortho.sysml", "LanePins::pinView")
+	lane := laneOf(t, drawing, "load")
+	load, weld := findNode(t, lane.Children, "load"), findNode(t, lane.Children, "weld")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		for _, direction := range []Direction{DirectionTopBottom, DirectionLeftRight} {
+			t.Run(string(style)+"/"+string(direction), func(t *testing.T) {
+				graph := renderOrthoSwimlanesIn(t, dot, drawing, style, direction)
+				laneBox := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+				output := renderedOrthoLaneBox(t, graph[load.Ports[0].ID])
+				input := renderedOrthoLaneBox(t, graph[weld.Ports[0].ID])
+				if output.low.Y <= input.high.Y || !laneBox.encloses(output) || !laneBox.encloses(input) {
+					t.Errorf("output %+v and input %+v must be separated inside lane %+v", output, input, laneBox)
+				}
+				if width, _ := laneBox.size(); math.Abs(width-lane.Geometry.Width) > 0.1 {
+					t.Errorf("lane is %g pt wide, want %g", width, lane.Geometry.Width)
+				}
+			})
+		}
+	}
+}
+
 func renderedOrthoLaneBox(t *testing.T, obj orthoSwimlaneObject) nodeBox {
 	t.Helper()
 	if obj.BB != "" {
