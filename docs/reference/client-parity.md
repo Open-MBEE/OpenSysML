@@ -97,7 +97,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `symbol_members` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `undetermined_value` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `coordinate_frame_values` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `engines_external` | not bound | not bound | not bound | not bound | bound | bound | bound | bound |
+| `engines_external` | bound | not bound | not bound | not bound | bound | bound | bound | bound |
 | `edit_documents` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `performer` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_document_html` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -195,8 +195,8 @@ and .NET also report the system an answer names on their result types.
 | Feature | Python | Node | Java | Rust | Julia | MATLAB | .NET |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Bearer token (`OPENSYSML_GRPC_TOKEN`, explicit) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
-| TLS to a remote service | — | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ConnectionTest.java) | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
-| Transport: Connect protobuf / JSON | — | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
+| TLS to a remote service | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ConnectionTest.java) | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
+| Transport: Connect protobuf / JSON | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
 | In-process WebAssembly engine | — | typed (`connectWasm`) | typed (`inProcess`, optional Chicory WASI host) | — | — | — | — |
 | Configurable response-size limit | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |
 | Caller-supplied HTTP client | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |

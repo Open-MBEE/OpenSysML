@@ -26,7 +26,7 @@ func (w *Workspace) HighlightTokens(name string) ([]byte, []semtok.Token) {
 	}
 	var out []semtok.Token
 	w.queryLocked(name, func(resolver *resolve.Resolver, _ *semantics.Model) {
-		out = highlight.Tokens(doc.Content, doc.AST, doc.Scope, resolution{r: resolver})
+		out = highlight.Tokens(doc.Content, doc.Kind(), doc.AST, doc.Scope, resolution{r: resolver})
 	})
 	return doc.Content, out
 }

@@ -124,11 +124,15 @@ func TestDuplicateLibrariesGroupsATreeDeclaredTwice(t *testing.T) {
 	if f.Document != "/ws/vendor/lib/Shapes.sysml" || f.Used != "/ws/lib/Shapes.sysml" {
 		t.Errorf("finding on %q (used %q), want the first file of the vendored tree", f.Document, f.Used)
 	}
-	if want := "4 library packages (Colors, Fonts, Shapes, …) are declared both under /ws/vendor/lib and under /ws/lib; references resolve to the declarations under /ws/lib, and the ones under /ws/vendor/lib are unused"; f.Diagnostic.Message != want {
+	if want := "4 library packages (Colors, Fonts, Shapes, …) are declared both under /ws/vendor/lib and under /ws/lib; references resolve to the declarations under /ws/lib, and the ones under /ws/vendor/lib are unused; remove every unused duplicate package to clear this warning"; f.Diagnostic.Message != want {
 		t.Errorf("message = %q,\nwant      %q", f.Diagnostic.Message, want)
 	}
 	if want := []string{"Colors", "Fonts", "Shapes", "Units"}; strings.Join(f.Packages, ",") != strings.Join(want, ",") {
 		t.Errorf("packages = %v, want %v", f.Packages, want)
+	}
+	ws.Remove(f.Document)
+	if got := ws.WorkspaceFindings(); len(got) != 1 || len(got[0].Packages) != 3 || got[0].Document == f.Document {
+		t.Fatalf("removing the anchor should leave a warning for the other three packages: %+v", got)
 	}
 }
 

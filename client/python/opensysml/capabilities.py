@@ -365,6 +365,10 @@ CAPABILITY_ORDER_DEPENDENCE = "order_dependence"
 #: refuses to send a selection.
 CAPABILITY_ENGINES = "engines"
 
+#: The service runs the external (manifest) engines it lists; which ones, each
+#: :attr:`EngineInfo.served <opensysml.engines.EngineInfo.served>` says.
+CAPABILITY_ENGINES_EXTERNAL = "engines_external"
+
 #: A model-level result the model leaves open as ``Value.undetermined``, read as an
 #: :class:`opensysml.Undetermined`; without it such a result crosses as an unsupported null.
 CAPABILITY_UNDETERMINED_VALUE = "undetermined_value"

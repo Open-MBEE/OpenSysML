@@ -596,7 +596,7 @@ Specification: KerML 1.0 §8.2.3.5 (name resolution)
 | [`individual-typing`](#individual-typing) | error | an individual usage typed by none or several individual definitions |
 | [`instantiation-not-type`](#instantiation-not-type) | error | `new X(...)` where `X` is not a type |
 | [`interface-end-not-port`](#interface-end-not-port) | error | an interface end that is no port |
-| [`invocation-ambiguous`](#invocation-ambiguous) | warning | a call whose name several behaviors answer to |
+| [`invocation-ambiguous`](#invocation-ambiguous) | error | a call whose arguments do not select one behavior |
 | [`invocation-argument`](#invocation-argument) | error | an argument of a call that binds to no input parameter |
 | [`invocation-not-behavior`](#invocation-not-behavior) | error | a call of something that is neither a behavior nor a behavioral feature |
 | [`occurrence-usage-type`](#occurrence-usage-type) | error | an occurrence, item or part typed by a non-occurrence definition |
@@ -814,9 +814,9 @@ Specification: SysML v2 validateInterfaceDefinitionEnd and validateInterfaceUsag
 
 #### `invocation-ambiguous`
 
-**warning** · Typing · a call whose name several behaviors answer to
+**error** · Typing · a call whose arguments do not select one behavior
 
-The callee's name resolves to more than one calculation or function visible at the call, so which one the arguments bind to depends on the resolution order. Qualify the callee (`Pkg::f(x)`), or rename one of the candidates.
+More than one visible behavior matches the call and no single candidate wins. A tie between incomparable candidates is an error; if the argument types are insufficient to decide and the runtime values can settle the tie, it is a warning instead. Qualify the callee (`Pkg::f(x)`), provide more specific argument types, or rename one of the candidates.
 
 #### `invocation-argument`
 
@@ -1129,7 +1129,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`subsetting-featuring-types`](#subsetting-featuring-types) | error | a subsetted feature that is not accessible from the subsetting one |
 | [`subsetting-multiplicity`](#subsetting-multiplicity) | warning | a subsetting or redefining feature with a larger upper bound than the subsetted one |
 | [`subsetting-uniqueness-conformance`](#subsetting-uniqueness-conformance) | error | a nonunique feature subsetting or redefining a unique one |
-| [`succession-order-cycle`](#succession-order-cycle) | error | successions that order performances in a cycle |
+| [`succession-order-cycle`](#succession-order-cycle) | warning | successions that order performances in a cycle |
 | [`succession-orders-nothing`](#succession-orders-nothing) | warning | a succession whose end is no performance of the run |
 | [`transition-source-not-vertex`](#transition-source-not-vertex) | error | a transition written without a source whose preceding member is no vertex |
 | [`type-conjugators`](#type-conjugators) | error | a type with more than one conjugator |
@@ -1936,7 +1936,7 @@ Specification: KerML 1.0 validateSubsettingUniquenessConformance
 
 #### `succession-order-cycle`
 
-**error** · Constraints · successions that order performances in a cycle
+**warning** · Constraints · successions that order performances in a cycle
 
 Following the successions of the body leads from a performance back to itself, so no order satisfies them and a run of the body would wait forever. Drop one succession, or make the loop explicit (`loop`, `while`).
 
@@ -2518,7 +2518,7 @@ Specification: OpenSysML DocumentQueries library
 
 **warning** · Workspace · a library package declared by more than one document of the workspace
 
-Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file on the library path beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree. A loaded `library package` under the name of a bundled one is not this: it replaces the bundled package, which `library-replaced` reports. Where a loaded package replaces a library package that the library path declares twice, the warning says that neither copy is read.
+Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file on the library path beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, with the diagnostic span anchored in the first shadowed file. A grouped warning covers all duplicated packages in the pair, not just the ones in the file at the span. Remove the unused copies, or point `OPENSYSML_LIBRARY_PATH` at one tree; library-path locations are relative to that path. A loaded `library package` under the name of a bundled one is not this: it replaces the bundled package, which `library-replaced` reports. Where a loaded package replaces a library package that the library path declares twice, the warning says that neither copy is read.
 
 #### `library-replaced`
 
