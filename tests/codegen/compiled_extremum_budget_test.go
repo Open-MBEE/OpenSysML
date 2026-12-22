@@ -18,47 +18,41 @@ import (
 func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
-	exprs := []string{
-		"NumericalFunctions::min(x * 4.0, if x > 0 ? (4294967296.0 * 4294967296.0) else 0.3) > 2.5",
-		"NumericalFunctions::min(x * 4.0, if x > 0 ? ((4294967296.0 * 4294967296.0) / 4294967296.0) else 0.3) > 2.5",
-		"floor(NumericalFunctions::min(x * 0.25, if x > 0 ? 0.99999999999999999 else 0.5))",
-		"floor(NumericalFunctions::min(if x > 0 ? 0.99999999999999999 else 0.5, x * 0.25))",
-		"round(NumericalFunctions::min(x * 0.25, if x <= 0 ? 0.5 else 0.49999999999999999))",
-		"NumericalFunctions::max(x * 4.0, 0.3) > (0.00000095367431640625 / 0.00000095367431640625)",
-		"(0.00000095367431640625 / 0.00000095367431640625) < NumericalFunctions::max(x * 4.0, 0.3)",
-		"floor(NumericalFunctions::max(x * 4.0, 0.3) * (0.00000095367431640625 / 0.00000095367431640625))",
-		"floor((0.00000095367431640625 / 0.00000095367431640625) * NumericalFunctions::max(x * 4.0, 0.3))",
-		"NumericalFunctions::max(x * 4.0, 0.3) > 4.1",
-		"NumericalFunctions::max(x * 4.0, 0.3) > 2.5",
-		"4.1 < NumericalFunctions::max(x * 4.0, 0.3)",
-		"floor(NumericalFunctions::max(x * 4.0, 0.3) * 2.0)",
-		"RealFunctions::ToString(NumericalFunctions::max(x * 4.0, 0.3))",
-		"floor(-NumericalFunctions::max(x * 4.0, 0.3))",
-		"floor(NumericalFunctions::max(x * 4.0, 0.3) + 1.0)",
-		"floor(NumericalFunctions::max(0.000000000000000055511151231257827021181583404541015625 * (x % 0), 0.3))",
-		"floor(NumericalFunctions::max((x % 0) * 0.000000000000000055511151231257827021181583404541015625, 0.3))",
-		"floor(NumericalFunctions::min(x * 0.25, if x >= 0 ? 0.99999999999999999 else -0.1))",
-		"round(-(NumericalFunctions::max(x * 0.25, 0.49999999999999999)))",
-		"floor(NumericalFunctions::max(x * 0.25, 0.99999999999999999))",
-		"round(NumericalFunctions::max(0.49999999999999999, 0.25 * x))",
-		"floor(NumericalFunctions::min(-1.00000000000000001, x * 0.75))",
-		"round(NumericalFunctions::min(0.75 * x, 1.49999999999999999))",
-		"floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 + 0.000000000000000055511151231257827021181583404541015625)",
-		"BaseFunctions::ToString(NumericalFunctions::max(x * 0.25, 0.1))",
-		"RealFunctions::ToString(NumericalFunctions::min(0.1, 0.75 * x))",
-		"floor(NumericalFunctions::max(x * 0.75, 0.1))",
-		"round(NumericalFunctions::min(0.1, x * 0.75))",
-		"floor(NumericalFunctions::max(x * 4.0, 0.3))",
-		"floor(NumericalFunctions::min(x * 0.125, 0.1))",
+	exprs := []struct{ result, expr string }{
+		{"Boolean", "NumericalFunctions::min(x * 4.0, if x > 0 ? (4294967296.0 * 4294967296.0) else 0.3) > 2.5"},
+		{"Boolean", "NumericalFunctions::min(x * 4.0, if x > 0 ? ((4294967296.0 * 4294967296.0) / 4294967296.0) else 0.3) > 2.5"},
+		{"Integer", "floor(NumericalFunctions::min(x * 0.25, if x > 0 ? 0.99999999999999999 else 0.5))"},
+		{"Integer", "floor(NumericalFunctions::min(if x > 0 ? 0.99999999999999999 else 0.5, x * 0.25))"},
+		{"Integer", "round(NumericalFunctions::min(x * 0.25, if x <= 0 ? 0.5 else 0.49999999999999999))"},
+		{"Boolean", "NumericalFunctions::max(x * 4.0, 0.3) > (0.00000095367431640625 / 0.00000095367431640625)"},
+		{"Boolean", "(0.00000095367431640625 / 0.00000095367431640625) < NumericalFunctions::max(x * 4.0, 0.3)"},
+		{"Integer", "floor(NumericalFunctions::max(x * 4.0, 0.3) * (0.00000095367431640625 / 0.00000095367431640625))"},
+		{"Integer", "floor((0.00000095367431640625 / 0.00000095367431640625) * NumericalFunctions::max(x * 4.0, 0.3))"},
+		{"Boolean", "NumericalFunctions::max(x * 4.0, 0.3) > 4.1"},
+		{"Boolean", "NumericalFunctions::max(x * 4.0, 0.3) > 2.5"},
+		{"Boolean", "4.1 < NumericalFunctions::max(x * 4.0, 0.3)"},
+		{"Integer", "floor(NumericalFunctions::max(x * 4.0, 0.3) * 2.0)"},
+		{"String", "RealFunctions::ToString(NumericalFunctions::max(x * 4.0, 0.3))"},
+		{"Integer", "floor(-NumericalFunctions::max(x * 4.0, 0.3))"},
+		{"Integer", "floor(NumericalFunctions::max(x * 4.0, 0.3) + 1.0)"},
+		{"Integer", "floor(NumericalFunctions::max(0.000000000000000055511151231257827021181583404541015625 * (x % 0), 0.3))"},
+		{"Integer", "floor(NumericalFunctions::max((x % 0) * 0.000000000000000055511151231257827021181583404541015625, 0.3))"},
+		{"Integer", "floor(NumericalFunctions::min(x * 0.25, if x >= 0 ? 0.99999999999999999 else -0.1))"},
+		{"Integer", "round(-(NumericalFunctions::max(x * 0.25, 0.49999999999999999)))"},
+		{"Integer", "floor(NumericalFunctions::max(x * 0.25, 0.99999999999999999))"},
+		{"Integer", "round(NumericalFunctions::max(0.49999999999999999, 0.25 * x))"},
+		{"Integer", "floor(NumericalFunctions::min(-1.00000000000000001, x * 0.75))"},
+		{"Integer", "round(NumericalFunctions::min(0.75 * x, 1.49999999999999999))"},
+		{"Integer", "floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 + 0.000000000000000055511151231257827021181583404541015625)"},
+		{"String", "BaseFunctions::ToString(NumericalFunctions::max(x * 0.25, 0.1))"},
+		{"String", "RealFunctions::ToString(NumericalFunctions::min(0.1, 0.75 * x))"},
+		{"Integer", "floor(NumericalFunctions::max(x * 0.75, 0.1))"},
+		{"Integer", "round(NumericalFunctions::min(0.1, x * 0.75))"},
+		{"Integer", "floor(NumericalFunctions::max(x * 4.0, 0.3))"},
+		{"Integer", "floor(NumericalFunctions::min(x * 0.125, 0.1))"},
 	}
-	for i, e := range exprs {
-		typ := "Integer"
-		if strings.Contains(e, " > ") || strings.Contains(e, " < ") {
-			typ = "Boolean"
-		} else if strings.Contains(e, "ToString") {
-			typ = "String"
-		}
-		fmt.Fprintf(&src, "calc def ExtBudget%d { in x : Integer; return : %s = %s; }\n", i, typ, e)
+	for i, tc := range exprs {
+		fmt.Fprintf(&src, "calc def ExtBudget%d { in x : Integer; return : %s = %s; }\n", i, tc.result, tc.expr)
 	}
 	s := repl.NewSession()
 	src.WriteString("calc def CompareScale { in x : Integer; return : Boolean = NumericalFunctions::max(x * 4.0, 0.3) > 0.0000000000000000001; }")
@@ -74,26 +68,28 @@ func TestCompiledExtremumBudget(t *testing.T) {
 			}
 			for i, e := range exprs {
 				name := fmt.Sprintf("ExtBudget%d", i)
-				exe, _ := fixtureCalc(t, s, name, target)
-				for _, x := range []string{"-3", "0", "1", "2", "3", "7", "9007199254740989", "9007199254740991", "-9007199254740991", "2305843009213693952", "-2305843009213693952", new(big.Int).Lsh(big.NewInt(1), 256).String()} {
-					for _, bits := range []int64{64, 67, 1024} {
-						if bits < 257 && len(x) > 21 {
-							continue
-						}
-						b := runtime.DefaultBudgets()
-						b.MaxIntegerBits = bits
-						if err := s.SetBudgets(b); err != nil {
-							t.Fatal(err)
-						}
-						t.Setenv(runtime.MaxIntegerBitsEnvVar, strconv.FormatInt(bits, 10))
-						c := compiledCase{name, []string{x}}
-						w, we := interpreted(t, s, c)
-						g, ge := compiledRun(t, exe, c)
-						if w != g || we != ge {
-							t.Errorf("%s x=%s budget=%d: got (%q,%q), want (%q,%q)", e, x, bits, g, ge, w, we)
+				t.Run(name, func(t *testing.T) {
+					exe, _ := fixtureCalc(t, s, name, target)
+					for _, x := range []string{"-3", "0", "1", "2", "3", "7", "9007199254740989", "9007199254740991", "-9007199254740991", "2305843009213693952", "-2305843009213693952", new(big.Int).Lsh(big.NewInt(1), 256).String()} {
+						for _, bits := range []int64{64, 67, 1024} {
+							if bits < 257 && len(x) > 21 {
+								continue
+							}
+							b := runtime.DefaultBudgets()
+							b.MaxIntegerBits = bits
+							if err := s.SetBudgets(b); err != nil {
+								t.Fatal(err)
+							}
+							t.Setenv(runtime.MaxIntegerBitsEnvVar, strconv.FormatInt(bits, 10))
+							c := compiledCase{name, []string{x}}
+							w, we := interpreted(t, s, c)
+							g, ge := compiledRun(t, exe, c)
+							if w != g || we != ge {
+								t.Errorf("%s x=%s budget=%d: got (%q,%q), want (%q,%q)", e.expr, x, bits, g, ge, w, we)
+							}
 						}
 					}
-				}
+				})
 			}
 		})
 	}
