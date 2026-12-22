@@ -800,51 +800,52 @@ func (w *dotWriter) stripBox(node *Node, corner Point, across float64) nodeBox {
 
 // dotWriter holds what one rendering's DOT form needs across nodes and edges.
 type dotWriter struct {
-	b                strings.Builder
-	kind             Kind
-	tree             bool                    // containment as edges, not clusters
-	nesting          map[[2]string]bool      // the tree's children whose membership is an edge of its own
-	nodes            nodeTree                // every node by ID with its parent, for the memberships a cluster draws
-	action           bool                    // the pins name what a flow carries
-	sources          map[string]bool         // port IDs an edge leaves from
-	clusters         map[string]bool         // node IDs drawn as clusters
-	enclosing        map[string][]string     // node ID -> the cluster IDs around it
-	compound         bool                    // an edge is clipped at a cluster
-	rankLinks        []rankLink              // the unseen edges ranking siblings
-	lines            Lines                   // the edge routing asked for
-	canvas           *Canvas                 // the surface positions are flipped against
-	placement        *placement              // which nodes have a place, shared with every form
-	drawn            map[string]bool         // node ID -> in the rendering's trees
-	frame            dotFrameLayout          // where a positioned drawing's frame and its compartments are drawn
-	boxes            map[string]nodeBox      // node ID -> the box it is drawn in, for every node that has one
-	spread           map[string]boundarySide // node ID -> the side of its cluster a port member was spread along, its routes ending on it
-	pins             map[string]nodeBox      // port ID -> the box its pin is drawn in, for every port of a boxed node
-	ported           map[string]*Node        // port ID -> the node it is a port of
-	ports            portView                // the ports drawn of each node, and how they are named
-	stated           map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
-	held             map[Point]string        // the sizeless points pinned so far, by position
-	edgePoints       map[string]Point        // positions of cluster anchors and notes, by ID
-	borderPoints     int                     // number of edge border points declared
-	omitted          map[string]bool         // node IDs left undrawn for want of a box
-	edges            []Edge                  // the rendering's edges, each route led on to the ends it stopped short of
-	routed           int                     // edges with a route to write
-	notices          []string                // geometry the form cannot draw
-	fills            familyFills             // the palette fills, by keyword family
-	labels           labeller                // the node labels, headed relative to the roots' namespace
-	skin             dotSkin                 // the drawing style's defaults
-	links            Links
-	notes            []Note       // the notes the drawing keeps, those of the nodes it draws
-	noteBoxes        []nodeBox    // where each positioned note is drawn, by index in notes
-	placer           *labelPlacer // where the routed edges' labels went, once one is placed
-	pinLabels        map[string]Point
-	pinLabelNodes    strings.Builder
-	orthoLabels      map[int][3]Point
+	b               strings.Builder
+	kind            Kind
+	tree            bool                    // containment as edges, not clusters
+	nesting         map[[2]string]bool      // the tree's children whose membership is an edge of its own
+	nodes           nodeTree                // every node by ID with its parent, for the memberships a cluster draws
+	action          bool                    // the pins name what a flow carries
+	sources         map[string]bool         // port IDs an edge leaves from
+	clusters        map[string]bool         // node IDs drawn as clusters
+	enclosing       map[string][]string     // node ID -> the cluster IDs around it
+	compound        bool                    // an edge is clipped at a cluster
+	rankLinks       []rankLink              // the unseen edges ranking siblings
+	lines           Lines                   // the edge routing asked for
+	canvas          *Canvas                 // the surface positions are flipped against
+	placement       *placement              // which nodes have a place, shared with every form
+	drawn           map[string]bool         // node ID -> in the rendering's trees
+	frame           dotFrameLayout          // where a positioned drawing's frame and its compartments are drawn
+	boxes           map[string]nodeBox      // node ID -> the box it is drawn in, for every node that has one
+	spread          map[string]boundarySide // node ID -> the side of its cluster a port member was spread along, its routes ending on it
+	pins            map[string]nodeBox      // port ID -> the box its pin is drawn in, for every port of a boxed node
+	ported          map[string]*Node        // port ID -> the node it is a port of
+	ports           portView                // the ports drawn of each node, and how they are named
+	stated          map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
+	held            map[Point]string        // the sizeless points pinned so far, by position
+	edgePoints      map[string]Point        // positions of cluster anchors and notes, by ID
+	borderPoints    int                     // number of edge border points declared
+	omitted         map[string]bool         // node IDs left undrawn for want of a box
+	edges           []Edge                  // the rendering's edges, each route led on to the ends it stopped short of
+	routed          int                     // edges with a route to write
+	notices         []string                // geometry the form cannot draw
+	fills           familyFills             // the palette fills, by keyword family
+	labels          labeller                // the node labels, headed relative to the roots' namespace
+	skin            dotSkin                 // the drawing style's defaults
+	links           Links
+	notes           []Note       // the notes the drawing keeps, those of the nodes it draws
+	noteBoxes       []nodeBox    // where each positioned note is drawn, by index in notes
+	placer          *labelPlacer // where the routed edges' labels went, once one is placed
+	pinLabels       map[string]Point
+	pinLabelNodes   strings.Builder
+	orthoLabels     map[int][3]Point
+	segments        [][2]Point // the routed edges' segments, which a label's cover counts crossing
+	segmentStrokes  []float64
+	noteShown       []int     // note index -> the index of the note drawn for it, itself unless a twin at the same place is
+	pictures        []Picture // the pictures drawn, each at its stated bounds
+	pictureRefusals []error
+
 	stripLabelBounds nodeBox
-	segments         [][2]Point // the routed edges' segments, which a label's cover counts crossing
-	segmentStrokes   []float64
-	noteShown        []int     // note index -> the index of the note drawn for it, itself unless a twin at the same place is
-	pictures         []Picture // the pictures drawn, each at its stated bounds
-	pictureRefusals  []error
 	frameRoot        string   // the root the Cameo frame header names, drawn untitled
 	titles           []string // the title attributes a positioned frame's clusters would take from it were they inside
 }

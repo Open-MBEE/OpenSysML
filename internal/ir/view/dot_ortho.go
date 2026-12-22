@@ -208,14 +208,15 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 				height := max(dotPinPts*dotLineEm, dotLineHeight(dotPinPts))
 				points := w.pinLabelSpots(node, port, width, height)
 				label := orthoLabel{orthoLabelID: orthoLabelID{pin: id}, text: text, width: width, height: height, first: labelBox(points[0], width, height)}
+				stripped := w.stated != nil && !w.stated[node.ID]
 				var bounds []nodeBox
-				for _, id := range w.enclosing[node.ID] {
-					if box, ok := w.boxes[id]; ok {
+				for _, owner := range w.enclosing[node.ID] {
+					if box, ok := w.boxes[owner]; ok && !(stripped && w.stated[owner]) {
 						bounds = append(bounds, box)
 					}
 				}
 				region := canvas
-				if w.stated != nil && !w.stated[node.ID] {
+				if stripped {
 					region = w.stripLabelBounds
 				}
 				add(&label, points, make(map[Point]bool), region, bounds...)
