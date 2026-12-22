@@ -160,3 +160,30 @@ func TestDOTFrameCompartmentsClearOfNodes(t *testing.T) {
 		})
 	}
 }
+
+func TestDOTOrthoFrameCompartmentClearsPortLabel(t *testing.T) {
+	rendering := &Rendering{
+		Kind:   KindInterconnection,
+		Canvas: &Canvas{Width: 400, Height: 300, HasSize: true},
+		Frame:  &Frame{Name: "V", Exposes: []string{"expose Station::sensor"}},
+		Roots: []*Node{{
+			ID: "sensor", Name: "sensor", Kind: "part",
+			Geometry: &Geometry{X: 325, Y: 44, Width: 65, Height: 40, HasSize: true},
+			Ports:    []Port{{ID: "sensor.0", Name: "reading", Direction: PortIn, Exposed: true}},
+		}},
+	}
+	dot, err := rendering.DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawing := readDOTFrame(t, dot)
+	at, found := drawing.pins["sensor.0:label"]
+	cell, drawn := drawing.boxes["frame_tr"]
+	if !found || !drawn {
+		t.Fatalf("missing pinned port label or compartment:\n%s", dot)
+	}
+	width, height := dotTextExtent([]string{"reading"}, dotPinPts)
+	if cell.overlap(labelBox(at, width, height)) > 0 {
+		t.Errorf("compartment %v covers the port label centred at %v", cell, at)
+	}
+}

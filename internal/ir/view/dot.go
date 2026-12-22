@@ -376,8 +376,7 @@ func (w *dotWriter) layoutFrame(r *Rendering, edges []Edge, header string) dotFr
 	return layout
 }
 
-// drawnOver reports whether anything placed (a node, a note, a picture or an
-// edge's route) is drawn over any of the cells.
+// drawnOver reports whether a box, picture, label or route covers any of the cells.
 func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
 	for _, cell := range cells {
 		if width, height := cell.size(); width <= 0 || height <= 0 {
@@ -397,6 +396,11 @@ func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
 			if cell.overlap(pictureBox(picture)) > 0 {
 				return true
 			}
+		}
+		if w.placer != nil && slices.ContainsFunc(w.placer.placed, func(label nodeBox) bool {
+			return cell.overlap(label) > 0
+		}) {
+			return true
 		}
 		for _, edge := range edges {
 			for i := 1; i < len(edge.Route); i++ {
