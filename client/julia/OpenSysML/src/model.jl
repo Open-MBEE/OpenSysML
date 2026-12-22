@@ -147,7 +147,12 @@ struct InstancePaths
     paths::Vector{InstancePath}
     truncated::Bool
     diagnostics::Vector{Diagnostic}
+    # The held population the paths were listed in, as `population_generation` answers it.
+    generation::Int64
 end
+InstancePaths(paths, truncated, diagnostics) = InstancePaths(paths, truncated, diagnostics, 0)
+
+population_generation(paths::InstancePaths) = paths.generation
 
 mutable struct Instance
     id::Int64
@@ -586,7 +591,8 @@ function instance_paths(model::Model, object)
         call(conn, "InstancePaths", request)
     end
     InstancePaths(InstancePath[_instance_path(p) for p in get(answer, "paths", ())],
-                  get(answer, "truncated", false), _diagnostics(answer))
+                  get(answer, "truncated", false), _diagnostics(answer),
+                  parse(Int64, string(get(answer, "generation", 0))))
 end
 
 function _encoded_inputs(model::Model, inputs)
