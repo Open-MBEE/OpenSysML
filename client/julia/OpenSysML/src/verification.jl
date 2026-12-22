@@ -237,7 +237,8 @@ function calc(model::Model, symbol_id::AbstractString; arguments=Any[], engine=n
     value = isempty(outputs) && haskey(answer, "result") ?
         _decode_or_unsupported(answer["result"]) : nothing
     value isa UnsupportedValueError && throw(value)
-    CalcResult(value, outputs; diagnostics=diags, standing=Standing(answer))
+    CalcResult(value, outputs; diagnostics=diags, standing=Standing(answer),
+               unit_system=get(answer, "unitSystem", ""))
 end
 
 function _analysis_request(model::Model, symbol_id; subject=nothing, arguments=Any[],
@@ -290,6 +291,7 @@ function _analysis_result(conn::Connection, answer)
         verifications=verifications,
         evaluations=_case_evaluations(get(answer, "evaluations", Any[]), graph),
         standing=Standing(answer),
+        unit_system=get(answer, "unitSystem", ""),
         tool_dry_run=haskey(answer, "toolDryRun") ? ToolDryRun(answer["toolDryRun"]) : nothing)
 end
 

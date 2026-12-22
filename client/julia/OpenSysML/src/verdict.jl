@@ -129,9 +129,11 @@ struct CalcResult
     outputs::Dict{String,Any}
     diagnostics::Vector{Diagnostic}
     standing::Standing
+    unit_system::String
 end
-CalcResult(value, outputs; diagnostics=Diagnostic[], standing=Standing()) =
-    CalcResult(value, Dict{String,Any}(outputs), Diagnostic[diagnostics...], standing)
+CalcResult(value, outputs, diagnostics, standing) = CalcResult(value, outputs, diagnostics, standing, "")
+CalcResult(value, outputs; diagnostics=Diagnostic[], standing=Standing(), unit_system="") =
+    CalcResult(value, Dict{String,Any}(outputs), Diagnostic[diagnostics...], standing, unit_system)
 Base.show(io::IO, result::CalcResult) =
     print(io, isempty(result.outputs) ? string(result.value) : join(["$(k) = $(v)" for (k,v) in result.outputs], ", "))
 
@@ -215,13 +217,17 @@ struct AnalysisResult
     evaluations::Vector{CaseEvaluation}
     standing::Standing
     tool_dry_run::Union{Nothing,ToolDryRun}
+    unit_system::String
 end
+AnalysisResult(outputs, verdicts, instances, diagnostics, verifications, evaluations, standing,
+               tool_dry_run) = AnalysisResult(outputs, verdicts, instances, diagnostics,
+                   verifications, evaluations, standing, tool_dry_run, "")
 function AnalysisResult(outputs, verdicts; instances=Instance[], diagnostics=Diagnostic[],
                         verifications=VerificationVerdict[], evaluations=CaseEvaluation[],
-                        standing=Standing(), tool_dry_run=nothing)
+                        standing=Standing(), tool_dry_run=nothing, unit_system="")
     AnalysisResult(Dict{String,Any}(outputs), Verdict[verdicts...], Instance[instances...],
         Diagnostic[diagnostics...], VerificationVerdict[verifications...],
-        CaseEvaluation[evaluations...], standing, tool_dry_run)
+        CaseEvaluation[evaluations...], standing, tool_dry_run, unit_system)
 end
 selected(result::AnalysisResult) = CaseEvaluation[e for e in result.evaluations if e.selected]
 satisfied(result::AnalysisResult) = all(v.holds for v in result.verdicts)
