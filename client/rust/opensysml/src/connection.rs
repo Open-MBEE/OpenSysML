@@ -1030,25 +1030,8 @@ impl std::fmt::Debug for PrivateService {
 
 fn generate_private_token() -> Result<String, Error> {
     let mut bytes = [0u8; 32];
-    #[cfg(unix)]
-    {
-        std::fs::File::open("/dev/urandom")
-            .and_then(|mut file| file.read_exact(&mut bytes))
-            .map_err(|error| Error::ServiceStart(format!("reading /dev/urandom: {error}")))?;
-    }
-    #[cfg(not(unix))]
-    {
-        use sha2::{Digest, Sha256};
-        use std::collections::hash_map::RandomState;
-        use std::hash::{BuildHasher, Hasher};
-        let mut hasher = Sha256::new();
-        for round in 0..4u8 {
-            let mut h = RandomState::new().build_hasher();
-            h.write_u8(round);
-            hasher.update(h.finish().to_le_bytes());
-        }
-        bytes.copy_from_slice(&hasher.finalize());
-    }
+    getrandom::getrandom(&mut bytes)
+        .map_err(|error| Error::ServiceStart(format!("generating private token: {error}")))?;
     let mut hex = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
         use std::fmt::Write as _;
