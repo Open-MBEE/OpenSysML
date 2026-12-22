@@ -143,16 +143,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
-<<<<<<< HEAD
 | `instance_paths` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `instance_fetch` | bound | bound | not bound | not bound | bound | bound | bound | bound |
-||||||| 5df9d15cbe
-| `instance_paths` | bound | bound | bound | bound | not bound | bound | bound | bound |
-| `instance_fetch` | bound | bound | not bound | not bound | not bound | bound | bound | bound |
-=======
-| `instance_paths` | bound | bound | bound | bound | not bound | bound | bound | bound |
-| `instance_fetch` | bound | bound | bound | bound | not bound | bound | bound | bound |
->>>>>>> a066a6806f40daf655df2a1cbf9ae2e5869f9505
+| `instance_fetch` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
