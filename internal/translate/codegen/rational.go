@@ -444,6 +444,9 @@ func (fc *funcCompiler) unsafeScaledComparison(x, other Expr) bool {
 		if v.Dyadic != nil && v.Op == ast.OpDiv {
 			lit, ok := bare(other).(RealLit)
 			// The parser bounds the spelling before reducing the fraction.
+			if ok && v.Dyadic.BitLen() == 1 && lit.MinBits > 0 && lit.MinBits <= runtime.MinMaxIntegerBits {
+				return false
+			}
 			if ok && (lit.check != nil || lit.MinBits > runtime.MinMaxIntegerBits) {
 				return true
 			}
@@ -706,6 +709,19 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 			}
 			c := b
 			c.L = v
+			// The left branch has been selected. Check a folded threshold
+			// before its numeric value replaces the original expression.
+			if lit, ok := bare(c.R).(RealLit); ok && c.T == TypeBool && lit.check != nil && lit.MinBits > 0 {
+				k, _ := leading(c.R)
+				check := restep(k, IntLit{check: lit.check})
+				lit.check = nil
+				c.R = lit
+				if x, why := exact(c); why == "" {
+					okCount++
+					return Let{Name: fc.temp(TypeInt).Name, Value: check, In: x}
+				}
+				c.R = b.R
+			}
 			if x, why := exact(c); why == "" {
 				okCount++
 				return fc.checkedFold(c, x)
