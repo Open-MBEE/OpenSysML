@@ -769,7 +769,7 @@ public final class Protos {
               path.getPath(),
               steps));
     }
-    return new InstancePaths(paths, response.getTruncated());
+    return new InstancePaths(paths, response.getTruncated(), response.getGeneration());
   }
 
   private static Symbol.TypeFacts typeFacts(TypeInfo typeInfo) {
@@ -829,7 +829,8 @@ public final class Protos {
                   reach.getIndex(),
                   reach.getPath()));
     }
-    return new Instance(instance.getId(), instance.getTypeSymbolId(), featureValues, reachedBy);
+    return new Instance(
+        instance.getId(), instance.getTypeSymbolId(), featureValues, reachedBy, instance.getGeneration());
   }
 
   /**

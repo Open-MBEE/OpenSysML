@@ -9,6 +9,7 @@ import org.openmbee.opensysml.QueryOutcome;
 import org.openmbee.opensysml.QueryOutcomeException;
 import org.openmbee.opensysml.StatusCode;
 import org.openmbee.opensysml.ServiceException;
+import org.openmbee.opensysml.StaleInstanceException;
 import org.openmbee.opensysml.TransportException;
 import java.io.IOException;
 import java.net.URI;
@@ -231,6 +232,9 @@ public final class ConnectTransport implements RpcTransport {
       if (lowered.contains("model not found") || lowered.contains("is no longer cached")) {
         return new ModelNotFoundException(message);
       }
+    }
+    if (status == StatusCode.FAILED_PRECONDITION && message.contains("stale object reference")) {
+      return new StaleInstanceException(message);
     }
     return new ServiceException(status, message);
   }

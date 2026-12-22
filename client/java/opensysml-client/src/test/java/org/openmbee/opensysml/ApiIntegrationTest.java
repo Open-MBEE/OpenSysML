@@ -2714,6 +2714,9 @@ class ApiIntegrationTest {
     assertEquals(
         List.of(new InstancePaths.Step("engine", "Demo::Vehicle::engine", 0, engine.id())),
         path.steps());
+    // A held object answers its population's generation, and the paths are listed in it.
+    assertNotEquals(0, engine.generation());
+    assertEquals(engine.generation(), paths.generation());
     assertEquals(paths, model.instancePaths(engine.id()));
     assertEquals(paths, model.instancePaths("Demo::sedan.engine"));
     assertEquals("", model.instancePaths(root).paths().get(0).path());

@@ -18,7 +18,8 @@ public record Instance(
     long id,
     String typeSymbolId,
     Map<String, Instance.FeatureValue> featureValues,
-    Optional<Instance.Reach> reachedBy) {
+    Optional<Instance.Reach> reachedBy,
+    long generation) {
 
   /**
    * Creates an instance, copying its feature values.
@@ -27,6 +28,8 @@ public record Instance(
    * @param typeSymbolId FQN of its type
    * @param featureValues feature values by feature name
    * @param reachedBy how the traversal reached it, when it is not the root
+   * @param generation the held population it belongs to, 0 for an object a request made and
+   *     dropped; a lookup naming the instance is refused once that population is gone
    */
   public Instance {
     Objects.requireNonNull(typeSymbolId, "typeSymbolId");
@@ -43,6 +46,22 @@ public record Instance(
    */
   public Instance(long id, String typeSymbolId, Map<String, Instance.FeatureValue> featureValues) {
     this(id, typeSymbolId, featureValues, Optional.empty());
+  }
+
+  /**
+   * Creates an instance a request made and dropped, which belongs to no held population.
+   *
+   * @param id id of the instance
+   * @param typeSymbolId FQN of its type
+   * @param featureValues feature values by feature name
+   * @param reachedBy how the traversal reached it, when it is not the root
+   */
+  public Instance(
+      long id,
+      String typeSymbolId,
+      Map<String, Instance.FeatureValue> featureValues,
+      Optional<Instance.Reach> reachedBy) {
+    this(id, typeSymbolId, featureValues, reachedBy, 0);
   }
 
   /**
