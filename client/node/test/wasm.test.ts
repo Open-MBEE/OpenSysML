@@ -886,10 +886,14 @@ for (const thread of ["worker", "inline"] as const) {
       await wasmModel.eval("Sample::Car::mass"),
       await nativeModel.eval("Sample::Car::mass"),
     );
-    assert.deepEqual(
-      await wasmModel.instantiate("Sample::Car"),
-      await nativeModel.instantiate("Sample::Car"),
-    );
+    // The module checks no held population, so it answers generation 0 where the service issues one.
+    const wasmTree = await wasmModel.instantiate("Sample::Car");
+    const nativeTree = await nativeModel.instantiate("Sample::Car");
+    assert.ok(wasmTree.all.every((instance) => instance.generation === 0n));
+    assert.ok(nativeTree.all.every((instance) => instance.generation !== 0n));
+    const held = (tree: typeof wasmTree) =>
+      tree.all.map(({ id, typeId, features, reachedBy }) => ({ id, typeId, features, reachedBy }));
+    assert.deepEqual(held(wasmTree), held(nativeTree));
 
     const validationText = await readFile(
       join(repoRoot, "tests", "wasm", "testdata", "core-validation.sysml"),
