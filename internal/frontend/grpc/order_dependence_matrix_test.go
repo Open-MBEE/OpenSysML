@@ -985,6 +985,205 @@ package Test {
 				{root: 0, path: "c", wantCount: 0},
 			},
 		},
+		{
+			name: "calc_result_redefinition_to_constant_drops_supertype_read",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def Reading {
+      return result : Integer = x + 1;
+    }
+    calc def Constant :> Reading {
+      return :>> result = 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign fixed := Constant() then done;
+      transition first s1b accept Step do assign fixed := Constant() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+			},
+		},
+		{
+			name: "calc_result_redefinition_still_reading_stays_marked",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute derived : Integer = 0;
+    calc def Reading {
+      return result : Integer = x + 1;
+    }
+    calc def OffsetReading :> Reading {
+      return :>> result = x + 2;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign derived := OffsetReading() then done;
+      transition first s1b accept Step do assign derived := OffsetReading() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "derived", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_partial_attribute_redefinition_keeps_unoverridden_read",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute y : Integer = 5;
+    attribute onlyY : Integer = 0;
+    attribute stillX : Integer = 0;
+    calc def Base {
+      attribute a : Integer = x + 1;
+      attribute b : Integer = y + 1;
+      return result : Integer = a + b;
+    }
+    calc def OverrideA :> Base {
+      attribute :>> a = 7;
+    }
+    calc def OverrideB :> Base {
+      attribute :>> b = 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state s2; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign onlyY := OverrideA() then s2;
+      transition first s1b accept Step do assign onlyY := OverrideA() then s2;
+      transition first s2 do assign stillX := OverrideB() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "onlyY", wantCount: 0},
+				{root: 0, path: "stillX", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_multilevel_result_redefinition_drops_base_read",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def Base {
+      return result : Integer = x + 1;
+    }
+    calc def Mid :> Base {
+      return :>> result = 7;
+    }
+    calc def Leaf :> Mid {}
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign fixed := Leaf() then done;
+      transition first s1b accept Step do assign fixed := Leaf() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+			},
+		},
+		{
+			name: "calc_redefined_parameter_default_drops_supertype_read",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    attribute live : Integer = 0;
+    calc def Base {
+      in p : Integer = x + 1;
+      return result : Integer = p;
+    }
+    calc def FixedDefault :> Base {
+      in :>> p = 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state s2; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign fixed := FixedDefault() then s2;
+      transition first s1b accept Step do assign fixed := FixedDefault() then s2;
+      transition first s2 do assign live := Base() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+				{root: 0, path: "live", wantCount: 1},
+			},
+		},
 	}
 
 	srv := mustNewService(t, len(cases)+4)

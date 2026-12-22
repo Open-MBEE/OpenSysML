@@ -1070,6 +1070,7 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 		return false
 	}
 	owned := make(map[ast.Node]bool)
+	overridden := make(map[string]bool)
 	sub := &footprintBuilder{
 		resolver:     b.resolver,
 		graph:        b.graph,
@@ -1077,7 +1078,7 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 		scope:        defScope,
 		visitedCalcs: b.visitedCalcs,
 	}
-	if !b.collectCalcFootprint(d, defScope, owned, sub) {
+	if !b.collectCalcFootprint(d, defScope, owned, overridden, false, sub) {
 		return false
 	}
 	b.visitedCalcs = sub.visitedCalcs
@@ -1100,7 +1101,28 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 	return true
 }
 
-func (b *footprintBuilder) collectCalcFootprint(d *ast.Definition, defScope *symbols.Scope, owned map[ast.Node]bool, sub *footprintBuilder) bool {
+func calcUsageEffectiveName(u *ast.Usage) string {
+	name, _ := ast.EffectiveName(u)
+	return name
+}
+
+func subReadsDecl(sub *footprintBuilder, decl ast.Node) bool {
+	for _, r := range sub.footprint.Reads {
+		if r.Sym != nil && r.Sym.Decl == decl {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *footprintBuilder) collectCalcFootprint(
+	d *ast.Definition,
+	defScope *symbols.Scope,
+	owned map[ast.Node]bool,
+	overridden map[string]bool,
+	resultOverridden bool,
+	sub *footprintBuilder,
+) bool {
 	if sub.visitedCalcs[d] {
 		sub.footprint.Dynamic = true
 		return true
@@ -1110,6 +1132,89 @@ func (b *footprintBuilder) collectCalcFootprint(d *ast.Definition, defScope *sym
 	}
 	sub.visitedCalcs[d] = true
 	defer delete(sub.visitedCalcs, d)
+
+	for _, m := range d.Members {
+		if inner, ok := unwrapMembership(m).(*ast.Usage); ok {
+			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
+				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
+				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
+				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
+				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
+				sub.footprint.Dynamic = true
+				return true
+			}
+			owned[inner] = true
+		}
+	}
+
+	providesResult := false
+	var deferred []*ast.Usage
+	for _, m := range d.Members {
+		switch inner := unwrapMembership(m).(type) {
+		case *ast.Usage:
+			if inner.IsResult {
+				if resultOverridden {
+					sub.enter(inner, true)
+					sub.enter(inner, false)
+					continue
+				}
+				if inner.Value != nil {
+					sub.reads(defScope, inner.Value)
+					providesResult = true
+				}
+				continue
+			}
+			effName := calcUsageEffectiveName(inner)
+			if effName != "" && overridden[effName] {
+				sub.enter(inner, true)
+				sub.enter(inner, false)
+				continue
+			}
+			if inner.Value == nil {
+				continue
+			}
+			isInputParam := inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut
+			if resultOverridden && !isInputParam {
+				deferred = append(deferred, inner)
+				continue
+			}
+			sub.reads(defScope, inner.Value)
+			if effName != "" {
+				overridden[effName] = true
+			}
+		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import:
+		default:
+			if resultOverridden {
+				continue
+			}
+			sub.reads(defScope, inner)
+			if ast.IsExpression(inner) {
+				providesResult = true
+			}
+		}
+	}
+
+	// When a subtype overrode the result expression, only walk inherited local
+	// attributes that active expressions actually reference (fixpoint for chains).
+	if len(deferred) > 0 {
+		walked := make(map[*ast.Usage]bool, len(deferred))
+		for progress := true; progress; {
+			progress = false
+			for _, u := range deferred {
+				if walked[u] || !subReadsDecl(sub, u) {
+					continue
+				}
+				walked[u] = true
+				progress = true
+				sub.reads(defScope, u.Value)
+				if effName := calcUsageEffectiveName(u); effName != "" {
+					overridden[effName] = true
+				}
+			}
+		}
+	}
+
+	nextResultOverridden := resultOverridden || providesResult
 	for _, rel := range d.Relationships {
 		if rel == nil {
 			continue
@@ -1129,30 +1234,8 @@ func (b *footprintBuilder) collectCalcFootprint(d *ast.Definition, defScope *sym
 		if !ok || superDef.Kind != ast.DefCalc || superScope == nil {
 			return false
 		}
-		if !b.collectCalcFootprint(superDef, superScope, owned, sub) {
+		if !b.collectCalcFootprint(superDef, superScope, owned, overridden, nextResultOverridden, sub) {
 			return false
-		}
-	}
-	for _, m := range d.Members {
-		if inner, ok := unwrapMembership(m).(*ast.Usage); ok {
-			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
-				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
-				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
-				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
-				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
-				sub.footprint.Dynamic = true
-				return true
-			}
-			owned[inner] = true
-		}
-	}
-	for _, m := range d.Members {
-		switch inner := unwrapMembership(m).(type) {
-		case *ast.Usage:
-			sub.reads(defScope, inner.Value)
-		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import:
-		default:
-			sub.reads(defScope, inner)
 		}
 	}
 	return true
