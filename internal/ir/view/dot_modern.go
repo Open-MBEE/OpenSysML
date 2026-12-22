@@ -3,6 +3,8 @@ package view
 import (
 	"fmt"
 	"math"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -68,35 +70,75 @@ func modernTitleCell(title, accent string) string {
 		dotTitleAccentBorder, accent, modernTint(accent), title)
 }
 
-// pilotSwimlaneDetails asks the legacy heading fitter which authored lanes show details.
-func (w *dotWriter) pilotSwimlaneDetails(r *Rendering, options Options, direction Direction, arranged bool) map[string]bool {
-	details := map[string]bool{}
-	for id, node := range r.nodeTree().nodes {
-		if node.Kind == swimlaneKind && node.Geometry.placed() && node.Geometry.HasSize {
-			details[id] = false
+type dotSwimlaneStyle struct {
+	headings      map[string]string
+	pilotPosition map[string]bool
+	palette       Palette
+	legacy        labeller
+}
+
+func hasDOTSwimlanes(r *Rendering) bool {
+	var found func([]*Node) bool
+	found = func(nodes []*Node) bool {
+		return slices.ContainsFunc(nodes, func(n *Node) bool { return n.Kind == swimlaneKind || found(n.Children) })
+	}
+	return found(r.Roots)
+}
+
+func (w *dotWriter) applySwimlaneStyle(options Options, edges []Edge) {
+	style := &dotSwimlaneStyle{
+		headings: map[string]string{}, pilotPosition: map[string]bool{}, palette: options.Palette, legacy: w.labels,
+	}
+	w.swimlaneStyle = style
+	w.skin = skinOf(options.Style)
+	if style.palette == "" {
+		style.palette = PaletteOkabeIto
+	}
+	legacy := w.labels
+	w.labels.skin, w.labels.dotPalette = w.skin, style.palette
+	for id, node := range w.nodes.nodes {
+		if node.Kind != swimlaneKind || !w.draws(id) {
+			continue
+		}
+		box, ok := w.boxes[id]
+		g := node.Geometry
+		if !w.placement.positioned() || !g.placed() || !g.HasSize || !ok {
+			if w.snapshot == nil {
+				continue
+			}
+			cluster := w.snapshot.nodes[dotClusterName(id)]
+			width, _ := strconv.ParseFloat(cluster.LWidth, 64)
+			height, _ := strconv.ParseFloat(cluster.LHeight, 64)
+			if heading, fits := w.labels.dotSwimlaneLabel(node, width*72, height*72,
+				strings.Contains(cluster.Label, "perform actions")); fits {
+				style.headings[id] = heading
+				style.pilotPosition[id] = true
+			}
+			continue
+		}
+		width, _ := box.size()
+		height, _ := w.headroom(node)
+		parts := legacy.fitUnaccentedLabel(node, g.Width, max(height, dotLineHeight(dotFitFloor)))
+		room := w.swimlaneHeadroom(node, edges)
+		if heading, fits := w.labels.dotSwimlaneLabel(node, width, room, len(parts.details) > 0); fits {
+			style.headings[id] = heading
+		} else {
+			style.headings[id] = dotLabelAttribute(legacy.assemble(parts))
+			style.pilotPosition[id] = true
 		}
 	}
-	if len(details) == 0 || !r.Shown.Has(ElementCompartments) {
-		return details
+}
+
+func (w *dotWriter) swimlaneHeading(node *Node) (string, bool) {
+	if w.swimlaneStyle == nil {
+		return "", false
 	}
-	options.Style, options.Palette = StylePilot, PaletteNone
-	pilot := r
-	if arranged {
-		a, _ := r.orthoLayout(options, direction)
-		pilot = a.positionedRendering(r, r.Edges)
-	}
-	legacy := newDOTWriter(pilot, options, arranged)
-	for id := range details {
-		node := legacy.nodes.nodes[id]
-		height, _ := legacy.headroom(node)
-		parts := legacy.labels.fitUnaccentedLabel(node, node.Geometry.Width, max(height, dotLineHeight(dotFitFloor)))
-		details[id] = len(parts.details) > 0
-	}
-	return details
+	label, ok := w.swimlaneStyle.headings[node.ID]
+	return label, ok
 }
 
 // dotSwimlaneLabel fits the label without changing the authored lane's box.
-func (l labeller) dotSwimlaneLabel(node *Node, width, height float64, detail bool) string {
+func (l labeller) dotSwimlaneLabel(node *Node, width, height float64, detail bool) (string, bool) {
 	width -= dotCompartmentPadding
 	base := l.sizeOf(node)
 	var parts labelParts
@@ -143,6 +185,14 @@ func (l labeller) dotSwimlaneLabel(node *Node, width, height float64, detail boo
 		head = head[:limit]
 		head[limit-1] = dotEllipsize(head[limit-1], width, size, true)
 	}
+	if float64(len(head))*dotLineHeight(size) > room {
+		for pts := float64(dotFitFloor - 1); pts >= 4; pts-- {
+			if heading, ok := l.compactSwimlaneLabel(node, width, height, pts, detail); ok {
+				return heading, true
+			}
+		}
+		return "", false
+	}
 	for i, line := range head {
 		if dotTextWidth(line, size, true) > width {
 			line = dotEllipsize(line, width, size, true)
@@ -158,21 +208,66 @@ func (l labeller) dotSwimlaneLabel(node *Node, width, height float64, detail boo
 		if parts.keyword != "" {
 			title = parts.keyword + "<br/>" + title
 		}
-		return dotLabelAttribute("<" + strings.Join(append([]string{title}, parts.details...), "<br/>") + ">")
+		return dotLabelAttribute("<" + strings.Join(append([]string{title}, parts.details...), "<br/>") + ">"), true
 	}
-	return dotLabelAttribute(l.assemble(parts))
+	return dotLabelAttribute(l.assemble(parts)), true
 }
 
-func (w *dotWriter) swimlaneHeadroom(node *Node) float64 {
+func (l labeller) compactSwimlaneLabel(node *Node, width, height, pts float64, detail bool) (string, bool) {
+	var rows []string
+	if keyword := l.keyword(node); keyword != "" {
+		if dotTextWidth(keyword, pts, false) > width {
+			return "", false
+		}
+		rows = append(rows, l.keywordText(dotEscape(keyword)))
+	}
+	maxRows := int(height / dotLineHeight(pts))
+	var details []string
+	if detail {
+		for _, text := range l.details(node) {
+			details = append(details, dotWrap(text, width, pts, false)...)
+		}
+	}
+	if maxRows <= len(rows)+len(details) {
+		return "", false
+	}
+	var title []string
+	for _, line := range l.headLines(node) {
+		title = append(title, dotWrapSwimlaneTitle(line, width, pts)...)
+	}
+	if limit := maxRows - len(rows) - len(details); len(title) > limit {
+		title = title[:limit]
+		title[limit-1] = dotEllipsize(title[limit-1], width, pts, true)
+	}
+	rows = append(rows, "<b>"+dotEscapeLines(title)+"</b>")
+	for _, line := range details {
+		rows = append(rows, dotEscape(line))
+	}
+	return dotLabelAttribute("<" + l.sized(0, pts, strings.Join(rows, "<br/>")) + ">"), true
+}
+
+func (w *dotWriter) swimlaneHeadroom(node *Node, edges []Edge) float64 {
 	box := w.boxes[node.ID]
 	bottom := box.high.Y
 	for id, inner := range w.boxes {
-		if id != node.ID && inner.stated && !inner.encloses(box) && inner.low.Y >= box.low.Y &&
+		if id != node.ID && !w.clusters[id] && inner.high.Y > box.low.Y &&
 			inner.low.X < box.high.X && inner.high.X > box.low.X {
-			bottom = min(bottom, inner.low.Y)
+			bottom = min(bottom, max(box.low.Y, inner.low.Y))
 		}
 	}
-	return bottom - box.low.Y
+	for _, e := range edges {
+		if len(e.Route) < 2 {
+			continue
+		}
+		points := w.pinnedRoute(e)
+		for i := 1; i < len(points); i++ {
+			a, b := points[i-1], points[i]
+			if box.crossing(a, b) > 0 {
+				bottom = min(bottom, max(box.low.Y, min(a.Y, b.Y)))
+			}
+		}
+	}
+	return max(0, bottom-box.low.Y-dotClusterMargin/2)
 }
 
 // dotWrapSwimlaneTitle keeps each authored space, including a run at a line break.

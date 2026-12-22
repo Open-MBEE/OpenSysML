@@ -206,7 +206,7 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 		if box, ok := w.pins[port.ID]; ok {
 			attrs = append(attrs, w.dotPin(box.centre()))
 		}
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(port.ID), strings.Join(attrs, ", "))
+		w.writeDOTNode(port.ID, indent, attrs)
 	}
 }
 

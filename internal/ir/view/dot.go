@@ -78,21 +78,46 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if options.Unplaced != UnplacedStrip || options.Compartments.automatic() {
 		r = foldCompartments(withoutStandIns(r), options.Compartments)
 	}
-	arranged := r
+	original, arranged := r, r
 	var notices []string
+	placementOptions := options
+	pilotLanes := options.Style.modern() && hasDOTSwimlanes(r)
+	if pilotLanes {
+		placementOptions.Style, placementOptions.Palette = StylePilot, PaletteNone
+	}
 	if options.Lines == LinesOrtho {
 		var err error
-		if arranged, notices, err = r.arranged(options, direction); err != nil {
+		if arranged, notices, err = r.arranged(placementOptions, direction); err != nil {
 			return "", err
 		}
 	}
-	w := newDOTWriter(arranged, options, arranged != r)
-	if w.skin.modern() && options.Lines == LinesOrtho {
-		w.statedLaneDetails = w.pilotSwimlaneDetails(r, options, direction, arranged != r)
-	}
+	w := newDOTWriter(arranged, placementOptions, arranged != r)
 	w.notices = append(w.notices, notices...)
 	r = arranged
 	edges := w.settleEdges(r, options.Unplaced)
+	if !pilotLanes {
+		return w.writeDOT(r, edges, direction), nil
+	}
+	positioned := w.placement.positioned()
+	snapshot, err := snapshotDOT(w.writeDOT(r, edges, direction), positioned, w.routed > 0)
+	if err != nil {
+		return "", err
+	}
+	if snapshot == nil && !positioned {
+		w = newDOTWriter(arranged, options, arranged != original)
+		w.notices = append(w.notices, notices...)
+		return w.writeDOT(r, w.settleEdges(r, options.Unplaced), direction), nil
+	}
+	w = newDOTWriter(arranged, placementOptions, arranged != original)
+	w.notices = append(w.notices, notices...)
+	edges = w.settleEdges(r, options.Unplaced)
+	w.snapshot = snapshot
+	w.applySwimlaneStyle(options, edges)
+	dot := w.writeDOT(r, edges, direction)
+	return dot, w.snapshotError
+}
+
+func (w *dotWriter) writeDOT(r *Rendering, edges []Edge, direction Direction) string {
 	b := &w.b
 	w.writeHeader(r)
 	if r.View == "" {
@@ -106,7 +131,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	w.writeCanvas()
 	if r.Empty() && len(w.notes) == 0 {
 		w.writeEmpty(r, edges)
-		return b.String(), nil
+		return b.String()
 	}
 	depth := 1
 	framed := w.skin.cameo || r.Frame != nil || r.ExpansionFoldNotice != ""
@@ -146,7 +171,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
-	return b.String(), nil
+	return b.String()
 }
 
 // writeEmpty writes the placeholder of a rendering with nothing to draw, inside
@@ -159,7 +184,7 @@ func (w *dotWriter) writeEmpty(r *Rendering, edges []Edge) {
 		w.writeFrameCompartments(r)
 		indent = "    "
 	}
-	fmt.Fprintf(&w.b, "%s\"empty\" [shape=plaintext, label=%s];\n", indent, dotQuote(r.EmptyReason()))
+	w.writeDOTNode("empty", indent, []string{"shape=plaintext", "label=" + dotQuote(r.EmptyReason())})
 	if framed {
 		w.b.WriteString("  }\n")
 	}
@@ -271,9 +296,31 @@ func (w *dotWriter) openFrame(r *Rendering, edges []Edge) {
 	for _, attr := range append(attrs, "margin="+formatCoord(dotFrameMargin)) {
 		fmt.Fprintf(&w.b, "    %s;\n", attr)
 	}
+	if bb := w.snapshotCluster(dotFrameCluster); bb != "" {
+		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(bb))
+		if !w.placement.positioned() {
+			if lp := w.snapshot.nodes[dotFrameCluster].LP; lp != "" {
+				fmt.Fprintf(&w.b, "    lp=%s;\n", dotQuote(lp))
+			}
+		}
+	}
 	if w.placement.positioned() {
+		styling := w.labels
+		if w.swimlaneStyle != nil {
+			w.labels = w.swimlaneStyle.legacy
+			header = w.viewFrameName(r.Frame)
+			if r.ExpansionFoldNotice != "" {
+				if header != "" {
+					header += "<br align=\"left\"/>"
+				}
+				header += dotEscape(r.ExpansionFoldNotice)
+			}
+		}
 		w.frame = w.layoutFrame(r, edges, header)
-		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(w.frame.box)))
+		w.labels = styling
+		if w.snapshot == nil {
+			fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(w.frame.box)))
+		}
 		w.writeCorners(dotFrameCorner, w.frame.box, "    ")
 	}
 }
@@ -454,14 +501,14 @@ func (w *dotWriter) writeFrameCompartments(r *Rendering) {
 			attrs = append(attrs, w.dotPin(cell.centre()), dotWidthAttr(width), dotHeightAttr(height))
 		}
 		if w.placement.positioned() {
-			fmt.Fprintf(&w.b, "    %s [%s];\n", dotQuote(id), strings.Join(attrs, ", "))
+			w.writeDOTNode(id, "    ", attrs)
 			continue
 		}
 		rank := "max"
 		if c.Corner == FrameTopRight {
 			rank = "min"
 		}
-		fmt.Fprintf(&w.b, "    { rank=%s; %s [%s]; }\n", rank, dotQuote(id), strings.Join(attrs, ", "))
+		fmt.Fprintf(&w.b, "    { rank=%s; %s [%s]; }\n", rank, dotQuote(id), strings.Join(w.snapshotNode(id, attrs), ", "))
 	}
 }
 
@@ -825,7 +872,9 @@ type dotWriter struct {
 	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
 
 	fullArrangedLabels bool
-	statedLaneDetails  map[string]bool
+	swimlaneStyle      *dotSwimlaneStyle
+	snapshot           *dotLayoutSnapshot
+	snapshotError      error
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -1417,6 +1466,8 @@ func dotReach(round bool, width, height, ux, uy float64) float64 {
 // Every node drawn in a positioned drawing is pinned, so plain `neato` is never named.
 func (w *dotWriter) engine() string {
 	switch {
+	case w.snapshot != nil:
+		return "neato -n2"
 	case !w.placement.positioned():
 		return "dot"
 	case w.routed > 0:
@@ -1529,7 +1580,7 @@ func (w *dotWriter) graphAttributes(direction Direction) []string {
 	if attr := w.lines.dotAttribute(); attr != "" {
 		attrs = append(attrs, attr)
 	}
-	if w.placement.positioned() {
+	if w.placement.positioned() || w.snapshot != nil {
 		attrs = append(attrs, "layout=neato", "inputscale=72", "dpi=72")
 	}
 	return attrs
@@ -1602,7 +1653,7 @@ func (w *dotWriter) writeNode(node *Node, depth int) {
 		return
 	}
 	if len(node.Children) == 0 || w.tree {
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(node.ID), strings.Join(w.dotNodeAttributes(node), ", "))
+		w.writeDOTNode(node.ID, indent, w.dotNodeAttributes(node))
 		w.writePins(node, indent)
 		for _, child := range w.drawOrder(node.Children) {
 			w.writeNode(child, depth)
@@ -1616,7 +1667,7 @@ func (w *dotWriter) writeNode(node *Node, depth int) {
 	for _, attr := range w.dotClusterAttributes(node) {
 		fmt.Fprintf(&w.b, "%s  %s;\n", indent, attr)
 	}
-	fmt.Fprintf(&w.b, "%s  %s [%s];\n", indent, dotQuote(node.ID), strings.Join(w.dotAnchorAttributes(node), ", "))
+	w.writeDOTNode(node.ID, indent+"  ", w.dotAnchorAttributes(node))
 	box, boxed := w.boxes[node.ID]
 	if boxed = boxed && box.low != box.high; boxed {
 		w.writeCorners(dotClusterCorner(node.ID), box, indent+"  ")
@@ -1720,6 +1771,7 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 	if from == to && edge.From != edge.To {
 		from, to = dotQuote(edge.From), dotQuote(edge.To)
 	}
+	attrs = w.snapshotEdge(from, to, attrs)
 	if len(attrs) == 0 {
 		fmt.Fprintf(&w.b, "  %s -> %s;\n", from, to)
 		return
@@ -1800,7 +1852,7 @@ func (w *dotWriter) borderPoint(box nodeBox, point Point) string {
 
 func (w *dotWriter) writeInvisiblePoint(id string, point Point, indent string) {
 	w.held[point] = id
-	fmt.Fprintf(&w.b, "%s%s [%s, %s];\n", indent, dotQuote(id), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(point))
+	w.writeDOTNode(id, indent, append(slices.Clone(dotInvisibleAttributes), w.dotPin(point)))
 }
 
 // dotAnnotationAttributes draws an annotation node (§8.2.3.4) as the note
@@ -2653,22 +2705,28 @@ var dotInvisibleAttributes = []string{"shape=point", "style=invis", "width=0", "
 // element's), and its box as `bb` when it has an extent.
 func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	label := w.labels.dotLabel(node)
-	detail, authoredLane := w.statedLaneDetails[node.ID]
+	heading, fitted := w.swimlaneHeading(node)
 	switch g := node.Geometry; {
+	case fitted:
+		label = heading
 	case node.ID == w.frameRoot:
 		label = w.labels.dotFramedLabel(node)
-	case authoredLane && w.placement.placed[node.ID]:
-		label = w.labels.dotSwimlaneLabel(node, g.Width, w.swimlaneHeadroom(node)-dotClusterMargin/2, detail)
 	case g != nil && g.HasSize && w.placement.placed[node.ID] && !w.fullArrangedLabels:
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
 	attrs := append([]string{w.skin.styledLabel(label, node.Style)}, w.titles...)
-	if w.skin.modern() {
+	if w.skin.modern() && (w.swimlaneStyle == nil || fitted || node.Kind != swimlaneKind) {
 		attrs = append(attrs, "labeljust=c", dotLabelTop)
 	}
 	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
-	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
+	if bb := w.snapshotCluster(dotClusterName(node.ID)); bb != "" {
+		attrs = append(attrs, "bb="+dotQuote(bb))
+		if lp := w.snapshot.nodes[dotClusterName(node.ID)].LP; lp != "" &&
+			(!w.placement.positioned() || w.swimlaneStyle.pilotPosition[node.ID]) {
+			attrs = append(attrs, "lp="+dotQuote(lp))
+		}
+	} else if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
 		attrs = append(attrs, "bb="+dotQuote(w.dotBB(box)))
 	}
 	if g := node.Geometry; g != nil && g.Collapsed {
@@ -2684,6 +2742,9 @@ func (w *dotWriter) clusterStyle(node *Node) []string {
 	if w.skin.modern() {
 		attrs := []string{dotColorAttr(w.skin.line), dotPenWidthOne}
 		if dashedFrameKind(node.Kind) {
+			if w.swimlaneStyle != nil {
+				attrs = append(attrs, "bgcolor=transparent")
+			}
 			return append(attrs, dotStyleDashed)
 		}
 		if w.skin.editorial() {
@@ -2899,7 +2960,11 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 	case EdgeDependencyClient:
 		attrs = append(attrs, dirNone, dotStyleDashed)
 	}
-	if accent := semanticAccent(w.labels.dotPalette, semanticEdgeFamily(edge.Kind)); accent != "" {
+	palette := w.labels.dotPalette
+	if w.swimlaneStyle != nil {
+		palette = w.swimlaneStyle.palette
+	}
+	if accent := semanticAccent(palette, semanticEdgeFamily(edge.Kind)); accent != "" {
 		attrs = append(attrs, dotColorAttr(modernInk(accent)))
 	}
 	attrs = dotStyled(attrs, edge.Style)
@@ -3015,6 +3080,9 @@ func (w *dotWriter) placeLabel(route []Point, text string, pts float64, end labe
 func (w *dotWriter) edgePts(edge Edge) float64 {
 	if edge.Style != nil && edge.Style.FontSize > 0 {
 		return edge.Style.FontSize
+	}
+	if w.swimlaneStyle != nil {
+		return skinOf(StylePilot).edgePts
 	}
 	return w.skin.edgePts
 }
@@ -3140,7 +3208,7 @@ func (w *dotWriter) writePictures(depth int, above bool) {
 		if p.Alt != "" {
 			attrs = append(attrs, "tooltip="+dotQuote(p.Alt))
 		}
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", strings.Repeat("  ", depth), dotQuote(dotPictureID(i)), strings.Join(attrs, ", "))
+		w.writeDOTNode(dotPictureID(i), strings.Repeat("  ", depth), attrs)
 	}
 }
 
@@ -3267,7 +3335,7 @@ func (w *dotWriter) writeNotes(indices []int, depth int, top bool) {
 				attrs = append(attrs, dotFixedSize)
 			}
 		}
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(id), strings.Join(attrs, ", "))
+		w.writeDOTNode(id, indent, attrs)
 	}
 }
 
@@ -3326,7 +3394,7 @@ func (w *dotWriter) writeAnchors(notes []Note, edges []Edge) {
 				continue
 			}
 			point := dotNoteID(i) + ":on"
-			fmt.Fprintf(&w.b, "  %s [shape=point, width=0, height=0, style=invis, %s];\n", dotQuote(point), w.dotPin(routeMidpoint(route)))
+			w.writeDOTNode(point, "  ", []string{"shape=point", "width=0", "height=0", "style=invis", w.dotPin(routeMidpoint(route))})
 			w.writeEdge(Edge{From: id, To: point}, attrs)
 		}
 	}
