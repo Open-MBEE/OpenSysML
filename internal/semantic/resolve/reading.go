@@ -1,6 +1,8 @@
 package resolve
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -16,16 +18,22 @@ type readingKey struct {
 // per-segment records and ambiguity a consumer of ResolveQualified would ask
 // the resolver for afterwards: see ReadQualified.
 type Reading struct {
-	sym       *symbols.Symbol
-	ok        bool
-	parts     []*symbols.Symbol
-	aliases   []*symbols.Symbol
-	ambiguity int
+	sym            *symbols.Symbol
+	ok             bool
+	parts          []*symbols.Symbol
+	aliases        []*symbols.Symbol
+	ambiguity      int
+	featuringTypes []*symbols.Symbol
 }
 
 // Symbol returns the element the name reached, or false when it reached none.
 func (rd Reading) Symbol() (*symbols.Symbol, bool) {
 	return rd.sym, rd.ok
+}
+
+// FeaturingTypes are the types jointly featuring the qualifier when it passes on the final member.
+func (rd Reading) FeaturingTypes() []*symbols.Symbol {
+	return slices.Clone(rd.featuringTypes)
 }
 
 // Part returns the element segment i named, as PartSymbol does for a written name.
@@ -77,6 +85,7 @@ func (r *Resolver) ReadQualified(scope *symbols.Scope, qn *ast.QualifiedName) Re
 	var res resolution
 	r.aside(func() { res = r.walkQualified(scope, qn, (*refFilter)(nil).hiding(qn)) })
 	rd := r.segmentReading(qn, res.sym, res.ok)
+	rd.featuringTypes = res.featuringTypes
 	r.restoreSegments(qn, saved)
 	delete(r.resolving, qn)
 	if r.Leave() && r.inCondition == 0 && r.allVisible == 0 {
