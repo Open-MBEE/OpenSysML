@@ -38,15 +38,22 @@ struct Exploration
     budgets_hit::Vector{String}
     runs_budget::Int
     depth_budget::Int
+    failed_linearizations::Int
     probabilities_lower_bound::Bool
     coverage::Coverage
 end
+Exploration(outcomes, complete, runs, budgets_hit, runs_budget, depth_budget,
+            probabilities_lower_bound, coverage) =
+    Exploration(outcomes, complete, runs, budgets_hit, runs_budget, depth_budget, 0,
+                probabilities_lower_bound, coverage)
+
 function Exploration(answer::AbstractDict)
     status = get(answer, "exploration", Dict{String,Any}())
     Exploration(Outcome[Outcome(o) for o in get(answer, "outcomes", Any[])],
         Bool(get(status, "complete", false)), Int(get(status, "runs", 0)),
         String[String(v) for v in get(status, "budgetsHit", Any[])],
         Int(get(status, "runsBudget", 0)), Int(get(status, "depthBudget", 0)),
+        Int(get(status, "failedLinearizations", 0)),
         Bool(get(status, "probabilitiesLowerBound", false)), _coverage(status))
 end
 Base.iterate(exploration::Exploration, state...) = iterate(exploration.outcomes, state...)
