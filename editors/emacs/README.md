@@ -20,7 +20,7 @@ deliberately not published to MELPA.
 Build the server once (the modes work without it, highlighting only):
 
 ```bash
-make build    # from the repo root: writes bin/sysml-lsp
+make build-lsp # from the repo root: writes bin/sysml-lsp
 ```
 
 Then, with `use-package` (adjust the path to your checkout):

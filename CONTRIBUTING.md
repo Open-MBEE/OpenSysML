@@ -61,10 +61,10 @@ make build-sysml
 make build-lsp
 make build-grpc
 
-# Build all three for both WebAssembly targets; see docs/reference/wasm.md
+# Build all WebAssembly commands for both targets; see docs/reference/wasm.md
 make build-wasm
 
-# Install to $GOPATH/bin
+# Install to $GOBIN, or $GOPATH/bin when GOBIN is unset
 make install
 
 # Protobuf schema (api/proto/sysml.proto), all codegen driven by buf
@@ -609,7 +609,7 @@ which requires:
 
 ```
 github.com/Open-MBEE/OpenSysML
-├── cmd/                    # Binaries (sysml, sysml-lsp, sysml-grpc)
+├── cmd/                   # Native binaries and opt-in JSON-RPC builds
 ├── internal/              # One directory per layer; a package imports only the layers below it
 │   ├── syntax/            # source, diag, lexer, parser, ast, pack, format
 │   ├── semantic/          # symbols, resolve, suggest, semantics, identity, highlight, query
@@ -619,10 +619,11 @@ github.com/Open-MBEE/OpenSysML
 │   ├── translate/         # rdf, export, xmi, migrate, convert, codegen, interop
 │   ├── doc/               # queryexec, docir, docrender, docpdf
 │   ├── workspace/         # model, libs, project, envvar
-│   └── frontend/          # protoconv, grpc, lsp, repl, stdiorpc, usage
-├── client/python/         # Python client bindings (opensysml)
-├── client/rust/           # Rust client (opensysml) and its conformance runner
-├── client/dotnet/         # .NET client (OpenMBEE.OpenSysML) and its conformance runner
+│   └── frontend/          # usage, repl, lsp, grpc, protoconv, mcp, jupyter, jsonrpc, stdiorpc, engine, syntax, core, combined
+├── client/                # Go, Python, Node, Java, Rust, .NET, Julia and MATLAB clients; Jupyter kernel packaging
+│   ├── python/            # Python client bindings (opensysml)
+│   ├── rust/              # Rust client (opensysml/) and its conformance runner (conformance/)
+│   └── dotnet/            # .NET client (src/OpenMBEE.OpenSysML) and its conformance runner (src/OpenMBEE.OpenSysML.Conformance)
 ├── docs/                  # Documentation
 │   ├── guide/             # The handbook, in reading order
 │   ├── reference/         # CLI, REPL, environment, APIs, RDF mapping
@@ -634,11 +635,13 @@ github.com/Open-MBEE/OpenSysML
 
 ## Documentation
 
-Documentation is organized by what a reader wants, not by the feature that landed. Four areas,
+Documentation is organized by what a reader wants, not by the feature that landed. Six areas,
 mapped in [docs/README.md](docs/README.md) and published as
 <https://runtime.opensysml.org/>:
 
 - **[docs/guide/](docs/guide/)** — *how do I use it?* A numbered handbook read in order.
+- **[docs/manual/](docs/manual/)** — *how do I generate documents from a model?*
+- **[Client guides](docs/clients.md)** — *how do I call OpenSysML from my application?*
 - **[docs/reference/](docs/reference/)** — *what does this flag, command, API or triple mean?*
   Look-up material, exhaustive rather than narrative.
 - **[docs/internals/](docs/internals/)** — *how is it built?* For someone changing the code.
