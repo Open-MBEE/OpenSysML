@@ -16,6 +16,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // The model roots a batch is checked against: the fixtures, the shipped examples
@@ -39,7 +40,7 @@ func TestParallelBatchValidationMatchesSerial(t *testing.T) {
 	seen := map[string]bool{}
 	for _, root := range batchRoots {
 		if _, err := os.Stat(root.dir); os.IsNotExist(err) {
-			if os.Getenv(root.require) != "" {
+			if testgate.Required(root.require) {
 				t.Fatalf("%s is missing and %s is set; fetch it with %s", root.dir, root.require, root.fetch)
 			}
 			t.Logf("%s is absent (fetch it with %s), so this run proves nothing about it", root.dir, root.fetch)

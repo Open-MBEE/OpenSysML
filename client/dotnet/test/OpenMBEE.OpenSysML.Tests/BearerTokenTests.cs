@@ -142,7 +142,7 @@ public sealed class BearerTokenTests
             ["PATH"] = "/usr/bin",
         };
 
-        PrivateService.RemoveToken(environment, windows);
+        PrivateService.RemoveVariable(environment, ConnectionOptions.TokenVariable, windows);
 
         Assert.Equal(kept.Order(StringComparer.Ordinal), environment.Keys.Order(StringComparer.Ordinal));
     }
@@ -152,7 +152,7 @@ public sealed class BearerTokenTests
     {
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["Opensysml_Grpc_Token"] = Secret, ["Path"] = "C:\\Windows" };
 
-        PrivateService.RemoveToken(environment, windows: true);
+        PrivateService.RemoveVariable(environment, ConnectionOptions.TokenVariable, windows: true);
 
         Assert.Equal(["Path"], environment.Keys);
     }

@@ -221,6 +221,9 @@ type HTMLOptions struct {
 	// than diagrams is an error.
 	DiagramImages []string
 
+	// DiagramImageNotices holds the final source notices for each DiagramImages entry.
+	DiagramImageNotices [][]string
+
 	// DiagramSVG is SVG markup drawn ahead of the render, one per graph-shaped
 	// diagram in the order Diagrams lists them, each written inline in place
 	// of its source; an empty entry, or none, defers to DiagramImages, then
@@ -1164,13 +1167,19 @@ func (w *htmlWriter) writeFigure(id, name string, caption caption, rendering *vi
 	}
 	var source, fallback string
 	var form view.Form
+	var notices []string
 	mermaidSource := false
 	if !rendering.Kind.Tabular() {
 		var err error
 		form, fallback = w.forms.formFor(rendering)
 		drawn := w.diagramSVG() != "" || w.diagramImage() != ""
 		if drawn {
-			err = renderableForm(name, rendering, form)
+			if w.diagramSVG() == "" && w.diagrams < len(w.opts.DiagramImageNotices) {
+				err = renderableForm(name, rendering, form)
+				notices = w.opts.DiagramImageNotices[w.diagrams]
+			} else {
+				notices, err = drawnDiagramNotices(name, rendering, options, form)
+			}
 		} else {
 			source, err = diagramSource(name, rendering, options, form)
 		}
@@ -1200,6 +1209,11 @@ func (w *htmlWriter) writeFigure(id, name string, caption caption, rendering *vi
 	}
 	if rendering.ExpansionFoldNotice != "" {
 		w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>" + html.EscapeString(rendering.ExpansionFoldNotice) + "</em></p>\n")
+	}
+	for _, notice := range notices {
+		if notice != rendering.ExpansionFoldNotice {
+			w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>Not represented: " + htmlText(notice) + "</em></p>\n")
+		}
 	}
 	switch {
 	case rendering.Kind.Tabular():

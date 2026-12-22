@@ -24,7 +24,12 @@ internal static class ConnectionArea
             return Task.FromResult<ScenarioAnswer>(new ScenarioAnswer.Refused(StatusCode.Unimplemented, "the service did not answer GetServerInfo when the connection opened"));
         }
 
-        var response = new Wire.ServerInfoResponse { Version = info.Version, Capabilities = { info.Capabilities.Names.Order(Spelling.CodePointOrder) } };
+        var response = new Wire.ServerInfoResponse
+        {
+            Version = info.Version,
+            Capabilities = { info.Capabilities.Names.Order(Spelling.CodePointOrder) },
+            UserLibraryConfigured = info.UserLibraryConfigured,
+        };
         return Task.FromResult<ScenarioAnswer>(new ScenarioAnswer.Answered(response));
     }
 }
