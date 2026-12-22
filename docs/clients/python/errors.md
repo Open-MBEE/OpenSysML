@@ -36,6 +36,12 @@ Two failures can both carry `NOT_FOUND` from the service but need different
 remedies: an unreadable source raises `ModelFileNotFoundError`; a model hash
 evicted from the bounded service cache raises `ModelNotFoundError`.
 
+An `Instance` kept across such an eviction and a reload of the same source names
+a population that no longer exists, and its id may be another object's in the new
+one: `get_instance` and `instance_paths` raise `StaleInstanceError` (an
+`InvalidRequestError`) for it instead of answering that other object. Instantiate
+or fetch the object again.
+
 A false verification verdict is a result, not an exception. A failed request
 or a condition that could not be evaluated is represented separately; see
 [Verification and analysis](verification.md).
