@@ -22,14 +22,14 @@ internal sealed class ModuleCache<TModule>
         this.maxEntries = maxEntries;
     }
 
-    /// <summary>The number of modules currently retained in the cache.</summary>
+    /// <summary>The number of compiled modules currently retained in the cache.</summary>
     internal int Count
     {
         get
         {
             lock (gate)
             {
-                return entries.Count;
+                return order.Count;
             }
         }
     }
@@ -42,14 +42,17 @@ internal sealed class ModuleCache<TModule>
         {
             if (entries.TryGetValue(key, out entry!))
             {
-                order.Remove(entry.Node);
-                order.AddFirst(entry.Node);
+                if (entry.Node is not null)
+                {
+                    order.Remove(entry.Node);
+                    order.AddFirst(entry.Node);
+                }
+
                 entry.ActiveUses++;
             }
             else
             {
-                var node = order.AddFirst(key);
-                entry = new Entry(key, node, new Lazy<TModule>(compile, LazyThreadSafetyMode.ExecutionAndPublication))
+                entry = new Entry(key, new Lazy<TModule>(compile, LazyThreadSafetyMode.ExecutionAndPublication))
                 {
                     ActiveUses = 1,
                 };
@@ -68,21 +71,35 @@ internal sealed class ModuleCache<TModule>
             throw;
         }
 
-        EvictOverflow();
+        PublishAndEvict(entry);
         return new Lease(this, entry, module);
     }
 
-    private void EvictOverflow()
+    private void PublishAndEvict(Entry entry)
     {
         List<Entry>? evicted = null;
         lock (gate)
         {
+            if (!entry.Evicted && entries.TryGetValue(entry.Key, out var current) && ReferenceEquals(current, entry))
+            {
+                if (entry.Node is null)
+                {
+                    entry.Node = order.AddFirst(entry.Key);
+                }
+                else
+                {
+                    order.Remove(entry.Node);
+                    order.AddFirst(entry.Node);
+                }
+            }
+
             while (order.Count > maxEntries)
             {
                 var oldestKey = order.Last!.Value;
                 order.RemoveLast();
                 var victim = entries[oldestKey];
                 entries.Remove(oldestKey);
+                victim.Node = null;
                 victim.Evicted = true;
                 if (victim.ActiveUses == 0)
                 {
@@ -109,7 +126,11 @@ internal sealed class ModuleCache<TModule>
             if (entries.TryGetValue(entry.Key, out var current) && ReferenceEquals(current, entry))
             {
                 entries.Remove(entry.Key);
-                order.Remove(entry.Node);
+                if (entry.Node is not null)
+                {
+                    order.Remove(entry.Node);
+                    entry.Node = null;
+                }
             }
 
             entry.ActiveUses--;
@@ -169,11 +190,11 @@ internal sealed class ModuleCache<TModule>
         }
     }
 
-    internal sealed class Entry(string key, LinkedListNode<string> node, Lazy<TModule> compiled)
+    internal sealed class Entry(string key, Lazy<TModule> compiled)
     {
         internal string Key { get; } = key;
 
-        internal LinkedListNode<string> Node { get; } = node;
+        internal LinkedListNode<string>? Node { get; set; }
 
         internal Lazy<TModule> Compiled { get; } = compiled;
 

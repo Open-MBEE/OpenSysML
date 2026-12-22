@@ -369,13 +369,14 @@ public sealed class WasmModuleTests(WasmEngineFixture engine) : IClassFixture<Wa
     }
 
     [Fact]
-    public async Task CancellingARunningCallStopsGuestWorkAndTheNextCallAnswersPromptly()
+    public async Task CancellingARunningCallStopsGuestWorkAndEndsTheConnection()
     {
-        var source = ModuleSource.Resolve(new WasmEngineOptions { ModulePath = WasmGate.RequireModule() }, _ => null);
+        var path = WasmGate.RequireModule();
+        var source = ModuleSource.Resolve(new WasmEngineOptions { ModulePath = path }, _ => null);
         var transport = WasmTransport.Start(source, WasmtimeHost.Launch, NullLogger.Instance);
         await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+        var loadedBeforeCancel = await connection.LoadContentAsync(Vehicle, cancellationToken: Token);
         var heavy = HeavyModel(15000);
-        var firstInstanceExited = transport.InstanceExited;
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
         cancel.CancelAfter(TimeSpan.FromMilliseconds(200));
 
@@ -385,24 +386,34 @@ public sealed class WasmModuleTests(WasmEngineFixture engine) : IClassFixture<Wa
         Assert.True(cancelWatch.Elapsed < TimeSpan.FromSeconds(2), $"Cancel took {cancelWatch.Elapsed}.");
 
         // The interrupted Wasmtime instance must actually unwind and exit, not keep burning CPU for the full heavy call.
-        await firstInstanceExited.WaitAsync(TimeSpan.FromSeconds(2), Token);
+        await transport.Exited.WaitAsync(TimeSpan.FromSeconds(2), Token);
 
-        var nextWatch = Stopwatch.StartNew();
-        var model = await connection.LoadContentAsync(Vehicle, cancellationToken: Token);
-        nextWatch.Stop();
+        // Existing model handles fail promptly with Unavailable (not a misleading NotFound from a silently wiped guest).
+        var staleHandleWatch = Stopwatch.StartNew();
+        var unavailable = await Assert.ThrowsAsync<TransportException>(() => loadedBeforeCancel.LookupAsync("P::car", Token));
+        staleHandleWatch.Stop();
+        Assert.Equal(StatusCode.Unavailable, unavailable.StatusCode);
+        Assert.Contains("interrupted", unavailable.Message, StringComparison.Ordinal);
+        Assert.True(staleHandleWatch.Elapsed < TimeSpan.FromSeconds(1), $"Follow-up call on ended connection took {staleHandleWatch.Elapsed}.");
+
+        // Reopening uses the cached compiled module and answers promptly.
+        var reopenWatch = Stopwatch.StartNew();
+        await using var fresh = await WasmEngine.OpenAsync(new WasmEngineOptions { ModulePath = path }, Token);
+        var model = await fresh.LoadContentAsync(Vehicle, cancellationToken: Token);
+        reopenWatch.Stop();
         Assert.Equal("12", await MassAsync(model));
-        Assert.True(nextWatch.Elapsed < TimeSpan.FromSeconds(3), $"Next call after cancel took {nextWatch.Elapsed}.");
+        Assert.True(reopenWatch.Elapsed < TimeSpan.FromSeconds(3), $"Reopen + next call after cancel took {reopenWatch.Elapsed}.");
     }
 
     [Fact]
-    public async Task TimingOutARunningCallStopsGuestWorkAndTheNextCallAnswersPromptly()
+    public async Task TimingOutARunningCallStopsGuestWorkAndEndsTheConnection()
     {
-        var source = ModuleSource.Resolve(new WasmEngineOptions { ModulePath = WasmGate.RequireModule() }, _ => null);
+        var path = WasmGate.RequireModule();
+        var source = ModuleSource.Resolve(new WasmEngineOptions { ModulePath = path }, _ => null);
         var transport = WasmTransport.Start(source, WasmtimeHost.Launch, NullLogger.Instance);
         await using var connection = await Connection.OpenInProcessAsync(
             transport, source.Address, new ConnectionOptions { RequestTimeout = TimeSpan.FromMilliseconds(1500) }, Token);
         var heavy = HeavyModel(15000);
-        var firstInstanceExited = transport.InstanceExited;
 
         var timeoutWatch = Stopwatch.StartNew();
         var late = await Assert.ThrowsAsync<TransportException>(() => connection.LoadContentAsync(heavy, cancellationToken: Token));
@@ -410,13 +421,18 @@ public sealed class WasmModuleTests(WasmEngineFixture engine) : IClassFixture<Wa
         Assert.Equal(StatusCode.DeadlineExceeded, late.StatusCode);
         Assert.True(timeoutWatch.Elapsed < TimeSpan.FromSeconds(4), $"Timeout took {timeoutWatch.Elapsed}.");
 
-        await firstInstanceExited.WaitAsync(TimeSpan.FromSeconds(2), Token);
+        await transport.Exited.WaitAsync(TimeSpan.FromSeconds(2), Token);
 
-        var nextWatch = Stopwatch.StartNew();
-        var model = await connection.LoadContentAsync(Vehicle, cancellationToken: Token);
-        nextWatch.Stop();
+        var unavailable = await Assert.ThrowsAsync<TransportException>(() => connection.LoadContentAsync(Vehicle, cancellationToken: Token));
+        Assert.Equal(StatusCode.Unavailable, unavailable.StatusCode);
+        Assert.Contains("interrupted", unavailable.Message, StringComparison.Ordinal);
+
+        var reopenWatch = Stopwatch.StartNew();
+        await using var fresh = await WasmEngine.OpenAsync(new WasmEngineOptions { ModulePath = path }, Token);
+        var model = await fresh.LoadContentAsync(Vehicle, cancellationToken: Token);
+        reopenWatch.Stop();
         Assert.Equal("12", await MassAsync(model));
-        Assert.True(nextWatch.Elapsed < TimeSpan.FromSeconds(3), $"Next call after timeout took {nextWatch.Elapsed}.");
+        Assert.True(reopenWatch.Elapsed < TimeSpan.FromSeconds(3), $"Reopen + next call after timeout took {reopenWatch.Elapsed}.");
     }
 
     [Fact]
@@ -426,7 +442,6 @@ public sealed class WasmModuleTests(WasmEngineFixture engine) : IClassFixture<Wa
         var transport = WasmTransport.Start(source, WasmtimeHost.Launch, NullLogger.Instance);
         var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
         var heavy = HeavyModel(15000);
-        var instanceExited = transport.InstanceExited;
 
         var running = connection.LoadContentAsync(heavy, cancellationToken: Token);
         await Task.Delay(TimeSpan.FromMilliseconds(200), Token);
@@ -435,7 +450,6 @@ public sealed class WasmModuleTests(WasmEngineFixture engine) : IClassFixture<Wa
         await connection.DisposeAsync();
         disposeWatch.Stop();
 
-        Assert.True(instanceExited.IsCompleted);
         Assert.True(transport.Exited.IsCompleted);
         Assert.True(disposeWatch.Elapsed < TimeSpan.FromSeconds(2), $"DisposeAsync during running call took {disposeWatch.Elapsed}.");
         await Assert.ThrowsAnyAsync<Exception>(() => running);
@@ -458,6 +472,56 @@ public sealed class WasmModuleTests(WasmEngineFixture engine) : IClassFixture<Wa
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => firstCall);
         var secondModel = await secondCall;
         Assert.False(secondModel.HasErrors, string.Join("\n", secondModel.Errors));
+    }
+
+    [Fact]
+    public async Task AConcurrentFailedCompileDoesNotEvictValidCachedModules()
+    {
+        var cache = new ModuleCache<TrackedModule>(maxEntries: 2);
+        var moduleA = new TrackedModule();
+        var moduleB = new TrackedModule();
+        using (var first = cache.Acquire("a", () => moduleA))
+        {
+            Assert.Same(moduleA, first.Module);
+        }
+
+        using (var second = cache.Acquire("b", () => moduleB))
+        {
+            Assert.Same(moduleB, second.Module);
+        }
+
+        Assert.Equal(2, cache.Count);
+
+        using var compiling = new ManualResetEventSlim();
+        using var finishFailure = new ManualResetEventSlim();
+        var failing = Task.Run(() => cache.Acquire("bad", () =>
+        {
+            compiling.Set();
+            finishFailure.Wait(TimeSpan.FromSeconds(5));
+            throw new InvalidOperationException("bad module");
+        }));
+
+        Assert.True(compiling.Wait(TimeSpan.FromSeconds(5), Token));
+
+        // A concurrent cache hit while the failing compile is in flight must not evict "a".
+        using (var hit = cache.Acquire("b", () => throw new InvalidOperationException("should hit cache")))
+        {
+            Assert.Same(moduleB, hit.Module);
+        }
+
+        finishFailure.Set();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => failing);
+
+        Assert.Equal(2, cache.Count);
+        Assert.False(moduleA.Disposed);
+        Assert.False(moduleB.Disposed);
+    }
+
+    private sealed class TrackedModule : IDisposable
+    {
+        internal bool Disposed { get; private set; }
+
+        public void Dispose() => Disposed = true;
     }
 
     private static string HeavyModel(int packages)
