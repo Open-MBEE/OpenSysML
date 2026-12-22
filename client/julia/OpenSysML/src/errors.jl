@@ -35,7 +35,7 @@ ServiceDetail(raw::AbstractDict) = ServiceDetail(get(raw, "type", ""), get(raw, 
     get(raw, "debug", nothing))
 
 for name in (:ServiceCallError, :ModelNotFoundError, :ModelFileNotFoundError,
-             :ObjectNotFoundError,
+             :ObjectNotFoundError, :StaleInstanceError,
              :InvalidRequestError, :AuthenticationError, :ServiceTimeoutError,
              :UnsupportedOperationError, :ServiceUnavailableError)
     @eval begin
@@ -61,6 +61,7 @@ function ConnectError(code::AbstractString, message::AbstractString, http_status
     c = lowercase(String(code))
     m = String(message)
     cls = c == "not_found" ? _not_found_type(m, not_found) :
+          c == "failed_precondition" && occursin("stale object reference", m) ? StaleInstanceError :
           c in ("invalid_argument", "failed_precondition", "out_of_range") ? InvalidRequestError :
           c in ("deadline_exceeded", "cancelled", "canceled") ? ServiceTimeoutError :
           c == "unimplemented" ? UnsupportedOperationError :
