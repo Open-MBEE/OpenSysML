@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"image"
 	"image/png"
 	"os"
@@ -113,7 +114,7 @@ func TestMermaidDrawInlinesLocalPicturesBeforeSizing(t *testing.T) {
 	}
 	source := rendering.Mermaid()
 	rasterizer := &mermaidRasterizer{mmdc: filepath.Join(dir, "mmdc")}
-	if err := rasterizer.draw(dir, source, "diagram.svg"); err != nil {
+	if err := rasterizer.draw(dir, &source, "diagram.svg"); err != nil {
 		t.Fatalf("draw: %v", err)
 	}
 	inlined, err := os.ReadFile(filepath.Join(dir, "diagram.mmd"))
@@ -137,6 +138,64 @@ func TestMermaidDrawInlinesLocalPicturesBeforeSizing(t *testing.T) {
 	}
 }
 
+func TestRenderReportsMermaidPictureDroppedDuringInlining(t *testing.T) {
+	dir := t.TempDir()
+	picture := filepath.Join(dir, "large.svg")
+	svg := `<svg xmlns="http://www.w3.org/2000/svg"><desc>` +
+		strings.Repeat("x", view.MermaidTextCeiling) + "</desc></svg>"
+	if err := os.WriteFile(picture, []byte(svg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	document := sourceDocument(t, filepath.Join(dir, "report.sysml"), `package Site {
+		private import DocumentQueries::*;
+		private import StandardViewDefinitions::*;
+		private import Views::*;
+		private import DiagramLayout::*;
+		part bench;
+		view pictured {
+			expose bench;
+			render asInterconnectionDiagram;
+			@Picture { location = "large.svg"; x = 0; y = 0; width = 20; height = 20; }
+		}
+		part def Report :> Document {
+			:>> title = "Report";
+			part diagram : Diagram { ref redefines source = pictured; }
+		}
+	}`, "Site::Report")
+	opts := Options{DiagramForm: view.FormMermaid}
+	diagrams, err := docrender.Diagrams(document, docrender.DiagramOptions{Form: opts.DiagramForm})
+	if err != nil || len(diagrams) != 1 || !strings.Contains(diagrams[0].Source, "large.svg") || strings.Contains(diagrams[0].Source, "not drawn") {
+		t.Fatalf("expected one Mermaid diagram with a picture and no warning before inlining: %+v, %v", diagrams, err)
+	}
+
+	fakeMermaid(t, dir)
+	capture := captureWeasyPrint(t, dir)
+	const reason = "inlining would exceed Mermaid's text ceiling"
+	t.Run("HTML input", func(t *testing.T) {
+		if _, err := Render(document, "weasyprint", opts); err != nil {
+			t.Fatal(err)
+		}
+		page, _ := readCapture(t, capture)
+		if !strings.Contains(html.UnescapeString(page), "large.svg not drawn; "+reason) || !strings.Contains(page, "diagram-1.svg") {
+			t.Error("HTML input lacks the diagram image or its omission notice")
+		}
+	})
+	t.Run("Markdown input", func(t *testing.T) {
+		fakeTool(t, dir, "pandoc", PandocEnv,
+			`cp "$(dirname "$1")/artwork.lua" "`+capture+`.lua"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
+		if _, err := Render(document, "pandoc", opts); err != nil {
+			t.Fatal(err)
+		}
+		filter, err := os.ReadFile(capture + ".lua")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(filter), "large.svg not drawn; "+reason) {
+			t.Error("Lua filter lacks the diagram's omission notice")
+		}
+	})
+}
+
 func TestMermaidDrawOmitsUnsafePicturesBeforeSizing(t *testing.T) {
 	dir := t.TempDir()
 	active := filepath.Join(dir, "script.svg")
@@ -153,7 +212,8 @@ func TestMermaidDrawOmitsUnsafePicturesBeforeSizing(t *testing.T) {
 		},
 	}
 	rasterizer := &mermaidRasterizer{mmdc: filepath.Join(dir, "mmdc")}
-	if err := rasterizer.draw(dir, rendering.Mermaid(), "diagram.svg"); err != nil {
+	source := rendering.Mermaid()
+	if err := rasterizer.draw(dir, &source, "diagram.svg"); err != nil {
 		t.Fatalf("draw: %v", err)
 	}
 	inlined, err := os.ReadFile(filepath.Join(dir, "diagram.mmd"))
