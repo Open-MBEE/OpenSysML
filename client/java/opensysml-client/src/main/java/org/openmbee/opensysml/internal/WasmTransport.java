@@ -25,9 +25,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -44,37 +45,41 @@ public final class WasmTransport implements RpcTransport {
   private final Duration timeout;
   private final Duration startupTimeout;
   private final int maxResponseBytes;
+  private final int maxQueuedCalls;
   private final AtomicBoolean starting = new AtomicBoolean(true);
   private final PipedInputStream guestStdin = new PipedInputStream(65536);
   private final PipedInputStream hostInput = new PipedInputStream(65536);
   private final BufferedInputStream replies = new BufferedInputStream(hostInput);
   private final PipedOutputStream requests = new PipedOutputStream(guestStdin);
   private final PipedOutputStream guestStdout = new PipedOutputStream(hostInput);
-  private final ExecutorService calls =
-      Executors.newSingleThreadExecutor(task -> daemon(task, "opensysml-wasm-rpc"));
+  private final ThreadPoolExecutor calls;
   private final AtomicBoolean closed = new AtomicBoolean();
   private final Thread engine;
   private volatile Throwable engineFailure;
   private long nextId;
 
   public static WasmTransport open(Path module, Optional<Path> directory, Duration startupTimeout,
-      Duration timeout, int maxResponseBytes) {
+      Duration timeout, int maxResponseBytes, int maxQueuedCalls) {
     if (!Files.isRegularFile(module)) {
       throw new ServiceStartException("no wasip1 module at " + module);
     }
     JsonBodies.requireOnClasspath();
     try {
-      return new WasmTransport(module, directory, startupTimeout, timeout, maxResponseBytes);
+      return new WasmTransport(module, directory, startupTimeout, timeout, maxResponseBytes,
+          maxQueuedCalls);
     } catch (IOException e) {
       throw new ServiceStartException("could not open streams for " + module, e);
     }
   }
 
   private WasmTransport(Path module, Optional<Path> directory, Duration startupTimeout,
-      Duration timeout, int maxResponseBytes) throws IOException {
+      Duration timeout, int maxResponseBytes, int maxQueuedCalls) throws IOException {
     this.startupTimeout = startupTimeout;
     this.timeout = timeout;
     this.maxResponseBytes = maxResponseBytes;
+    this.maxQueuedCalls = maxQueuedCalls;
+    this.calls = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+        new LinkedBlockingQueue<>(maxQueuedCalls), task -> daemon(task, "opensysml-wasm-rpc"));
     engine = daemon(() -> run(module, directory), "opensysml-wasm-engine");
     engine.start();
   }
@@ -139,35 +144,45 @@ public final class WasmTransport implements RpcTransport {
     }
     boolean first = starting.getAndSet(false);
     Duration deadline = first ? startupTimeout : timeout;
+    var pending = new FutureTask<>(() -> exchange(method, request, responseDefault));
     try {
-      var pending = calls.submit(() -> exchange(method, request, responseDefault));
-      try {
-        long millis = deadline.compareTo(Duration.ofMillis(Long.MAX_VALUE)) >= 0
-            ? Long.MAX_VALUE : deadline.toMillis();
-        return pending.get(Math.max(1, millis), TimeUnit.MILLISECONDS);
-      } catch (TimeoutException e) {
-        pending.cancel(true);
-        close();
-        throw new TransportException(StatusCode.DEADLINE_EXCEEDED,
-            method + " did not answer within " + deadline + " in sysml-wasm", e);
-      } catch (InterruptedException e) {
-        pending.cancel(true);
-        close();
-        Thread.currentThread().interrupt();
-        throw new TransportException(method + " was interrupted", e);
-      } catch (ExecutionException e) {
-        if (first && e.getCause() instanceof TransportException failure
-            && failure.status() != StatusCode.RESOURCE_EXHAUSTED) {
-          throw new ServiceStartException("could not start sysml-wasm: " + failure.getMessage(),
-              failure);
-        }
-        if (e.getCause() instanceof ServiceException failure) {
-          throw failure;
-        }
-        throw new TransportException(method + " failed in sysml-wasm", e.getCause());
-      }
+      calls.execute(pending);
     } catch (RejectedExecutionException e) {
-      throw new TransportException("the WebAssembly connection is closed", e);
+      if (closed.get()) {
+        throw new TransportException("the WebAssembly connection is closed", e);
+      }
+      throw new TransportException(StatusCode.RESOURCE_EXHAUSTED,
+          method + ": the sysml-wasm call queue is full (limit " + maxQueuedCalls + ")", e);
+    }
+    try {
+      long millis = deadline.compareTo(Duration.ofMillis(Long.MAX_VALUE)) >= 0
+          ? Long.MAX_VALUE : deadline.toMillis();
+      return pending.get(Math.max(1, millis), TimeUnit.MILLISECONDS);
+    } catch (TimeoutException e) {
+      abandon(pending);
+      throw new TransportException(StatusCode.DEADLINE_EXCEEDED,
+          method + " did not answer within " + deadline + " in sysml-wasm", e);
+    } catch (InterruptedException e) {
+      abandon(pending);
+      Thread.currentThread().interrupt();
+      throw new TransportException(method + " was interrupted", e);
+    } catch (ExecutionException e) {
+      if (first && e.getCause() instanceof TransportException failure
+          && failure.status() != StatusCode.RESOURCE_EXHAUSTED) {
+        throw new ServiceStartException("could not start sysml-wasm: " + failure.getMessage(),
+            failure);
+      }
+      if (e.getCause() instanceof ServiceException failure) {
+        throw failure;
+      }
+      throw new TransportException(method + " failed in sysml-wasm", e.getCause());
+    }
+  }
+
+  private void abandon(FutureTask<?> pending) {
+    boolean queued = calls.remove(pending);
+    if (pending.cancel(true) && !queued) {
+      close();
     }
   }
 

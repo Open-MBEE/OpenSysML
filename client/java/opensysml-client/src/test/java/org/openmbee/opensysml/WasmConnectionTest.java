@@ -5,11 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.google.protobuf.ByteString;
+import com.google.protobuf.BytesValue;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
@@ -18,7 +22,12 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ToDoubleFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -189,6 +198,120 @@ class WasmConnectionTest {
 
   @Test
   @Timeout(20)
+  void interruptedQueuedCallReleasesItsSlotAndRequest(@TempDir Path directory) throws Exception {
+    try (var connection = openHeaderOnlyGuest(directory, '8', Duration.ofSeconds(30))) {
+      var worker = rpcWorker(connection);
+      var release = holdWorker(worker);
+      var bytes = new AtomicReference<WeakReference<ByteString>>();
+      var pending = new FutureTask<>(() -> {
+        var payload = ByteString.copyFrom(new byte[1 << 20]);
+        bytes.set(new WeakReference<>(payload));
+        return assertThrows(TransportException.class, () -> connection.call("ParseFile",
+            BytesValue.of(payload), BytesValue.getDefaultInstance()));
+      });
+      var caller = new Thread(pending);
+      try {
+        caller.start();
+        awaitQueuedCall(worker);
+        caller.interrupt();
+        assertTrue(pending.get(5, TimeUnit.SECONDS).getMessage().contains("interrupted"));
+        assertTrue(worker.getQueue().isEmpty(), "cancelled call still queued");
+        assertFalse(worker.isShutdown(), "an undispatched call must not close the engine");
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (bytes.get().get() != null && System.nanoTime() < deadline) {
+          System.gc();
+          Thread.sleep(10);
+        }
+        assertNull(bytes.get().get(), "the cancelled request still retains its bytes");
+      } finally {
+        caller.interrupt();
+        release.countDown();
+      }
+    }
+  }
+
+  @Test
+  @Timeout(20)
+  void timedOutQueuedCallReleasesItsSlotWithoutClosing(@TempDir Path directory) throws Exception {
+    try (var connection = openHeaderOnlyGuest(directory, '8', Duration.ofMillis(100))) {
+      var worker = rpcWorker(connection);
+      var release = holdWorker(worker);
+      try {
+        var failure = assertThrows(TransportException.class, () -> connection.parse("queued"));
+        assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status());
+        assertTrue(worker.getQueue().isEmpty(), "timed-out call still queued");
+        assertFalse(worker.isShutdown(), "an undispatched call must not close the engine");
+      } finally {
+        release.countDown();
+      }
+    }
+  }
+
+  @Test
+  @Timeout(20)
+  void fullQueueRejectsWithResourceExhausted(@TempDir Path directory) throws Exception {
+    try (var connection = openHeaderOnlyGuest(directory, '8', Duration.ofSeconds(30))) {
+      var worker = rpcWorker(connection);
+      var release = holdWorker(worker);
+      var waiting = new FutureTask<>(() -> connection.parse("package Waiting {}"));
+      var overflow = new FutureTask<>(() -> assertThrows(TransportException.class,
+          () -> connection.parse("package Overflow {}")));
+      var first = new Thread(waiting);
+      var second = new Thread(overflow);
+      try {
+        first.start();
+        awaitQueuedCall(worker);
+        second.start();
+        var failure = overflow.get(2, TimeUnit.SECONDS);
+        assertEquals(StatusCode.RESOURCE_EXHAUSTED, failure.status());
+        assertTrue(failure.serviceMessage().contains("queue is full"), failure::getMessage);
+        assertEquals(1, worker.getQueue().size());
+      } finally {
+        second.interrupt();
+        first.interrupt();
+        release.countDown();
+      }
+    }
+  }
+
+  private static ThreadPoolExecutor rpcWorker(Connection connection)
+      throws ReflectiveOperationException {
+    var transportField = Connection.class.getDeclaredField("transport");
+    transportField.setAccessible(true);
+    var transport = transportField.get(connection);
+    var callsField = transport.getClass().getDeclaredField("calls");
+    callsField.setAccessible(true);
+    return (ThreadPoolExecutor) callsField.get(transport);
+  }
+
+  private static CountDownLatch holdWorker(ThreadPoolExecutor worker) throws InterruptedException {
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    worker.execute(() -> {
+      entered.countDown();
+      try {
+        release.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    });
+    if (!entered.await(5, TimeUnit.SECONDS)) {
+      release.countDown();
+      throw new AssertionError("RPC worker did not start");
+    }
+    return release;
+  }
+
+  private static void awaitQueuedCall(ThreadPoolExecutor worker) throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    while (worker.getQueue().isEmpty() && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+    assertEquals(1, worker.getQueue().size());
+  }
+
+  @Test
+  @Timeout(20)
   void discardsAResponseAboveTheConfiguredLimitAndReadsTheNextOne(@TempDir Path directory)
       throws IOException {
     // The guest answers GetServerInfo and two diagnostics calls, padding the first diagnostics reply.
@@ -261,7 +384,8 @@ class WasmConnectionTest {
         00418a010b1d436f6e74656e742d4c656e6774683a203133343231373732
         """.replace("\n", "") + Integer.toHexString(lastDigit) + "0d0a0d0a"));
     var connection = Connection.open(ConnectionOptions.builder().inProcess(module)
-        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(timeout).build());
+        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(timeout)
+        .maxQueuedWasmCalls(1).build());
     assertEquals("test", connection.capabilities().serviceVersion());
     return connection;
   }

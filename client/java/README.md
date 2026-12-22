@@ -187,10 +187,13 @@ filesystem. For file-based operations, explicitly expose a directory with
 `wasmDirectory(Path)` and use paths relative to it as seen by the module.
 Startup compiles the module to JVM bytecode and may take several minutes; the default
 `startupTimeout` is five minutes in this mode. `requestTimeout` bounds each
-subsequent RPC. `maxResponseBytes(n)` bounds each reply including its JSON-RPC
-envelope, and cannot raise the protocol's 128 MiB frame limit. A timeout or interruption while
-waiting for a request closes the engine transport; open a new connection to
-make further calls. This does not roll back work the module already performed.
+subsequent RPC, including time in the queue. `maxResponseBytes(n)` bounds each reply
+including its JSON-RPC envelope and cannot raise the protocol's 128 MiB frame limit.
+`maxQueuedWasmCalls(n)` limits the number of waiting calls (16 by default, excluding
+the active call). When the queue is full, new calls fail with `RESOURCE_EXHAUSTED`.
+A timeout or interruption removes a still-queued call without closing the engine.
+If the worker has already taken the call, the transport closes; open a new connection
+to make further calls. This does not roll back work the module already performed.
 
 Set `OPENSYSML_WASM_WASIP1` to the absolute path of the built module when
 running Maven tests to include the real engine and its conformance run.

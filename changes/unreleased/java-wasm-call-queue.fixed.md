@@ -1,0 +1,1 @@
+- **Bounded Java in-process call queue.** The WASI transport limits waiting calls and removes them immediately on timeout or interruption.

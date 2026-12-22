@@ -198,7 +198,7 @@ public final class Connection implements AutoCloseable {
     }
     RpcTransport transport =
         WasmTransport.open(module, options.wasmDirectory(), options.startupTimeout(),
-            options.requestTimeout(), options.maxResponseBytes());
+            options.requestTimeout(), options.maxResponseBytes(), options.maxQueuedWasmCalls());
     try {
       Connection connection = new Connection(transport, module.toString(), Optional.empty(), true);
       connection.requireOptions(options);
