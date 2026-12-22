@@ -69,6 +69,9 @@ type ActionGraph struct {
 	// hosts is the order of each statement list a node's performance has run, computed
 	// on the first call of HostedOrder for the list.
 	hosts sync.Map
+	// inPlace is the order of each statement list of a node another flow's node has
+	// run in place, computed on the first call of InPlaceOrder for the list.
+	inPlace sync.Map
 
 	// Bindings are the bindings with an end at a node's pin (`bind add.a = x;`).
 	Bindings []PinBinding
