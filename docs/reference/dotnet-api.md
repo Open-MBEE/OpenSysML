@@ -47,7 +47,7 @@ service; it is idempotent and never throws.
 | `ConnectionOptions` | Meaning |
 | --- | --- |
 | `Address` | `host:port`, `[::1]:port` or an `http`/`https` URL with nothing after its port |
-| `Protocol`, `Encoding` | `Grpc` (default) or `Connect`; `Protobuf` (default) or `Json`, which only `Connect` carries |
+| `Protocol`, `Encoding` | `Grpc` (default) or `Connect`; `Protobuf` (default) or `Json`, which only `Connect` carries; `Wasm` is the in-process engine's, which `WasmEngine.OpenAsync` opens |
 | `RequestTimeout` | Each call's deadline, 60 seconds by default |
 | `Headers` | Sent with every call; protocol-controlled headers are refused and values are never logged |
 | `Token` | The bearer token every call carries, else the one `OPENSYSML_GRPC_TOKEN` names unless `Headers` holds an `authorization`; refused beside one, and never logged |
@@ -268,6 +268,19 @@ Generated code reads through `OpenMBEE.OpenSysML.Typed`:
 
 A feature the instance does not have, or holding null or `Unset`, reads as null or an empty list,
 and fails a required property; a sequence reads as several values.
+
+## The engine in process
+
+The `OpenMBEE.OpenSysML.Wasm` package (`<PackageReference Include="OpenMBEE.OpenSysML.Wasm" Version="X.Y.Z" />`)
+runs a wasip1 `sysml-wasm` build under Wasmtime and returns the client's own `Connection`:
+
+| Member | What it is |
+| --- | --- |
+| `WasmEngine.OpenAsync(WasmEngineOptions?, CancellationToken)` | Starts the module and opens a `Connection` whose `Protocol` is `Wasm` |
+| `WasmEngineOptions.ModulePath`, `ModuleBytes` | The module, by path or as bytes; with neither, the file `OPENSYSML_WASM_WASIP1` names (`WasmEngineOptions.ModuleVariable`) |
+| `WasmEngineOptions.Version`, `RequireCapabilities`, `RequestTimeout`, `Logger` | As in `ConnectionOptions` |
+
+It runs on Linux and macOS; elsewhere the open fails with `UnsupportedPlatformException`.
 
 ## Metamodel types
 
