@@ -68,6 +68,22 @@ end
         @test_skip false
     else
         @eval using Wasmtime_jll
+        @testset "Worker callback returns while the completion lock is held" begin
+            ext = Base.get_extension(OpenSysML, :OpenSysMLWasmtimeExt)
+            event = Base.Event()
+            ext.WORK_EVENTS[1] = event
+            lock(event.notify)
+            callback = @async ext._notify_worker(Cint(1))
+            try
+                yield()
+                @test istaskdone(callback)
+            finally
+                unlock(event.notify)
+                ext.WORK_EVENTS[1] = nothing
+            end
+            fetch(callback)
+            @test timedwait(() -> (@atomic event.set), 5) === :ok
+        end
         @testset "Runtime libuv worker quota" begin
             project = dirname(Base.active_project())
             script = """

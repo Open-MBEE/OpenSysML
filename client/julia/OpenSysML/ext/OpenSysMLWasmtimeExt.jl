@@ -21,7 +21,8 @@ end
 
 function _notify_worker(idx::Cint)
     event = WORK_EVENTS[idx]
-    event === nothing || notify(event)
+    # The libuv callback cannot wait for the event's condition lock.
+    event === nothing || schedule(Task(() -> notify(event)))
     return nothing
 end
 
