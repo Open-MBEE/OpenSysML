@@ -277,9 +277,7 @@ func (w *dotWriter) writeHeader(r *Rendering) {
 		fmt.Fprintf(b, "// stated: %s\n", r.Stated)
 	}
 	for _, notice := range slices.Concat(r.notices(), w.notices) {
-		for line := range strings.SplitSeq(notice, "\n") {
-			fmt.Fprintf(b, "// not represented: %s\n", line)
-		}
+		writeDOTNotice(b, notice)
 	}
 	if c := r.Canvas; c != nil {
 		b.WriteString("// canvas:")
@@ -292,6 +290,27 @@ func (w *dotWriter) writeHeader(r *Rendering) {
 		b.WriteString("\n")
 	}
 	fmt.Fprintf(b, "// layout: %s\n", w.engine())
+}
+
+func writeDOTNotice(b *strings.Builder, notice string) {
+	const prefix = "// not represented: "
+	// Leave room below Graphviz's physical-line limit, including the prefix.
+	const maxContent = 8<<10 - len(prefix) - 1
+	for line := range strings.SplitSeq(strings.ToValidUTF8(notice, "\uFFFD"), "\n") {
+		for len(line) > maxContent {
+			end := maxContent
+			for !utf8.RuneStart(line[end]) {
+				end--
+			}
+			b.WriteString(prefix)
+			b.WriteString(line[:end])
+			b.WriteByte('\n')
+			line = line[end:]
+		}
+		b.WriteString(prefix)
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
 }
 
 // openFrame opens the Cameo diagram frame: a cluster round the whole drawing,

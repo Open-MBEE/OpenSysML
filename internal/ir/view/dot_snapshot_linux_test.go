@@ -2,15 +2,79 @@ package view
 
 import (
 	"context"
+	"encoding/xml"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/processtest"
 )
+
+func TestDOTSwimlaneTimeoutWithLongDiagnosticRendersSVG(t *testing.T) {
+	dot := installedDot(t)
+	r := render(t, "action-swimlanes.sysml", "LaneShapes::assembleView")
+	t.Setenv("TEST_GRAPHVIZ_DOT", dot)
+	t.Setenv("TEST_GRAPHVIZ_DIAGNOSTIC", strings.Repeat("é界", 4000))
+	defer func(d time.Duration) { layeredTimeout = d }(layeredTimeout)
+	layeredTimeout = time.Second
+	for _, pass := range []struct{ name, args string }{
+		{"placement", "-Tjson0"}, {"snapshot", "-Tjson0 -Kneato -n2"},
+	} {
+		t.Run(pass.name, func(t *testing.T) {
+			t.Setenv("TEST_GRAPHVIZ_DELAY_ARGS", pass.args)
+			for _, style := range []DrawingStyle{"", StylePilot, StyleBlueprint, StyleEditorial} {
+				name := string(style)
+				if name == "" {
+					name = "default"
+				}
+				t.Run(name, func(t *testing.T) {
+					wrapper := processtest.Script(t, `if [ "$*" != "$TEST_GRAPHVIZ_DELAY_ARGS" ]; then
+	exec "$TEST_GRAPHVIZ_DOT" "$@"
+fi
+: > "$0.hit"
+printf '%s' "$TEST_GRAPHVIZ_DIAGNOSTIC" >&2
+exec sleep 30
+`)
+					t.Setenv(layout.EnvVar, wrapper)
+					opts := Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight, Ports: PortsFull}
+					source, err := r.dotContext(t.Context(), opts)
+					if err != nil {
+						t.Fatalf("%s timeout aborted export: %v", pass.name, err)
+					}
+					cmd := exec.CommandContext(t.Context(), dot, "-Tsvg")
+					cmd.Stdin = strings.NewReader(source)
+					var stderr strings.Builder
+					cmd.Stderr = &stderr
+					output, err := cmd.Output()
+					if err != nil {
+						t.Fatalf("Graphviz rejected the DOT: %v\n%s", err, stderr.String())
+					}
+					var svg struct {
+						XMLName xml.Name `xml:"svg"`
+					}
+					if err := xml.Unmarshal(output, &svg); err != nil {
+						t.Fatalf("Graphviz returned no valid SVG (%d bytes): %v", len(output), err)
+					}
+					if !utf8.ValidString(source) {
+						t.Error("the DOT is not valid UTF-8")
+					}
+					_, err = os.Stat(wrapper + ".hit")
+					if pass.name == "snapshot" && style == StylePilot {
+						if !os.IsNotExist(err) {
+							t.Fatalf("Pilot must skip the snapshot; checking the marker returned %v", err)
+						}
+					} else if err != nil || !strings.Contains(source, context.DeadlineExceeded.Error()) {
+						t.Fatalf("%s timeout not observed: marker error %v", pass.name, err)
+					}
+				})
+			}
+		})
+	}
+}
 
 func TestDOTSwimlanePlacementTimeoutKeepsDiagnosticsInComments(t *testing.T) {
 	dot := installedDot(t)
