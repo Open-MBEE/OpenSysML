@@ -80,6 +80,9 @@ func (m *migration) resolveUnit(u *sysmlv1.Element) (*standardUnit, string) {
 		found, foundAs = m.unitNamed(symbol), "symbol "+symbol
 	case u.Name != "":
 		found, foundAs = m.unitNamed(u.Name), "name "+u.Name
+		if found == nil {
+			found = m.unitSpelled(u.Name)
+		}
 	default:
 		return nil, "the unit " + describe(u) + " has neither a symbol nor a name to find a library unit by"
 	}
@@ -125,6 +128,26 @@ func (m *migration) unitNamed(n string) *symbols.Symbol {
 	for _, pkg := range unitLibraries {
 		for _, sym := range m.libraryIndex().LookupDirectChildrenNamed(pkg, n) {
 			if !lib.IsMeasurementUnit(sym) || sym == found {
+				continue
+			}
+			if found != nil {
+				return nil
+			}
+			found = sym
+		}
+	}
+	return found
+}
+
+// unitSpelled is the one measurement unit whose name is n in another case or in
+// its US spelling; nil when none or more than one is.
+func (m *migration) unitSpelled(n string) *symbols.Symbol {
+	lib := m.librarySem()
+	key := unitNameKey(n)
+	var found *symbols.Symbol
+	for _, pkg := range unitLibraries {
+		for _, sym := range m.libraryIndex().LookupDirectChildren(pkg) {
+			if sym == found || unitNameKey(sym.Name) != key || !lib.IsMeasurementUnit(sym) {
 				continue
 			}
 			if found != nil {

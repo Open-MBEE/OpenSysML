@@ -89,6 +89,15 @@ func TestUnitIsALibraryUnitOnlyWhenSymbolAndNameAgree(t *testing.T) {
 		{"kilometer per hour", "km/h", "SI::'km/h'"},
 		{"meter per second", "m/s", "SI::'m/s'"},
 		{"Meter", "m", "SI::m"},
+		// So it is with no symbol to find the unit by.
+		{"meter", "", "SI::m"},
+		{"liter", "", "SI::L"},
+		{"kilometer", "", "SI::km"},
+		{"millimeter", "", "SI::mm"},
+		{"centimeter", "", "SI::cm"},
+		{"kilometer per hour", "", "SI::'km/h'"},
+		{"meter per second", "", "SI::'m/s'"},
+		{"Kilometer", "", "SI::km"},
 	} {
 		t.Run("agreeing "+tc.name+" "+tc.symbol, func(t *testing.T) {
 			r := unitDocument(t, tc.name, tc.symbol, "")
