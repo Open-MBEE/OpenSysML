@@ -181,6 +181,10 @@ func (a *arranger) settle(node *Node, at drawioBox) {
 		}
 		box.Width, box.Height = right-box.X, bottom-box.Y
 	}
+	if box.Y < at.Y {
+		header := a.headroom(node) + drawioNestedPad
+		box.Y, box.Height = box.Y-header, box.Height+header
+	}
 	a.boxes[node.ID] = box
 }
 

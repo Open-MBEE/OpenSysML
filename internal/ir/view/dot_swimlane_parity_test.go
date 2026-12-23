@@ -138,6 +138,24 @@ func TestDOTSwimlaneStylesPreservePilotLayout(t *testing.T) {
 	}
 }
 
+func TestPilotDOTActionFrameKeepsLaneBelowHeading(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-frame-heading.sysml", "LaneHeading::laneView")
+	graph := renderLaneParity(t, dot, drawing, Options{Style: StylePilot, Lines: LinesOrtho, Direction: DirectionLeftRight})
+	checkLaneFrames(t, drawing, graph)
+	byName := map[string]laneParityObject{}
+	for _, object := range graph.Objects {
+		byName[object.Name] = object
+	}
+	frame := byName[dotClusterName(findNode(t, drawing.Roots, "LaneHeading::cycle").ID)]
+	lane := byName[dotClusterName(laneOf(t, drawing, "finish").ID)]
+	frameLabel, laneLabel := frame.labelBounds(t), lane.labelBounds(t)
+	if frameLabel.low.Y < laneLabel.high.Y {
+		t.Errorf("action heading %v overlaps the lane heading's vertical band %v", frameLabel, laneLabel)
+	}
+}
+
 func checkLaneFrames(t *testing.T, drawing *Rendering, graph laneParityGraph) {
 	t.Helper()
 	boxes := map[string]nodeBox{}
