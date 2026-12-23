@@ -755,13 +755,27 @@ func (a *arranger) compartmentLines(compartment Compartment) []string {
 // finds around the settled boxes, as the diagram panel routes it: edges are
 // routed in groups by the container both ends lie in, kept inside it, with the
 // containers an end lies in reduced to their headers so routes may cross them.
-func (a *arranger) routeEdges(r *Rendering) ([]Edge, error) {
+func (a *arranger) routeEdges(r *Rendering, unpolished map[int][]Point) ([]Edge, error) {
 	edges := append([]Edge(nil), r.Edges...)
 	tree := a.drawioTree(r)
 	groups := a.routeGroups(edges, tree, lineWaypoints(r))
+	type routingScene struct {
+		edges  []route.Edge
+		shapes []route.Shape
+		bounds *route.Box
+	}
+	var scenes []routingScene
+	routed := make([]route.Route, len(edges))
+	for i, edge := range edges {
+		routed[i].Index = i
+		for _, point := range edge.Route {
+			routed[i].Points = append(routed[i].Points, route.Point(point))
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(groups)) {
 		g := routeGroup{key: key, edges: groups[key], all: edges, tree: tree}
-		routes, err := a.routeOneGroup(g)
+		asked, shapes, bounds := a.routeGroupScene(g)
+		routes, err := route.Routes(shapes, asked, bounds)
 		if errors.Is(err, route.ErrUnavailable) {
 			a.unrouted = true
 			return edges, nil
@@ -769,7 +783,33 @@ func (a *arranger) routeEdges(r *Rendering) ([]Edge, error) {
 		if err != nil {
 			return nil, err
 		}
-		a.routeGroupFound(g, routes)
+		for _, found := range routes {
+			routed[found.Index] = found
+			a.routed[found.Index] = true
+		}
+		scenes = append(scenes, routingScene{asked, shapes, bounds})
+	}
+	for _, scene := range scenes {
+		if unpolished != nil {
+			for _, edge := range scene.edges {
+				if points := routed[edge.Index].Points; len(points) > 2 {
+					for _, p := range points[1 : len(points)-1] {
+						unpolished[edge.Index] = append(unpolished[edge.Index], Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
+					}
+				}
+			}
+		}
+		route.Polish(routed, scene.edges, scene.shapes, scene.bounds)
+		for _, edge := range scene.edges {
+			i := edge.Index
+			if !a.routed[i] {
+				a.unroutable = append(a.unroutable, i)
+				continue
+			}
+			for _, p := range routed[i].Points {
+				edges[i].Route = append(edges[i].Route, Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
+			}
+		}
 	}
 	return edges, nil
 }
@@ -784,6 +824,11 @@ func (a *arranger) routeGroups(edges []Edge, tree drawioTree, lines map[Origin]i
 		if len(edge.Route) > 0 || !from || !to || edge.Kind == EdgeConnection && lines[edge.Origin] > 0 {
 			continue
 		}
+		// DOT joins an unpinned container-to-member edge at the anchor, not the header.
+		if a.pixelPins && (a.dotAnchorEnd(tree, edge.From, edge.FromPort, edge.To) ||
+			a.dotAnchorEnd(tree, edge.To, edge.ToPort, edge.From)) {
+			continue
+		}
 		key := tree.commonContainer(edge.From, edge.To)
 		if a.pixelPins && edge.From == edge.To {
 			key = tree.parents[edge.From]
@@ -795,6 +840,15 @@ func (a *arranger) routeGroups(edges []Edge, tree drawioTree, lines map[Origin]i
 		groups[key] = append(groups[key], i)
 	}
 	return groups
+}
+
+func (a *arranger) dotAnchorEnd(tree drawioTree, owner, port, member string) bool {
+	for parent := tree.parents[member]; parent != ""; parent = tree.parents[parent] {
+		if parent == owner {
+			return !slices.ContainsFunc(a.ports.of(tree.nodes[owner]), func(pin Port) bool { return pin.ID == port })
+		}
+	}
+	return false
 }
 
 // routeGroup is one routing pass: the edges, by index into all, both of whose
@@ -820,8 +874,8 @@ func (g routeGroup) headersOnly() map[string]bool {
 	return exempt
 }
 
-// routeOneGroup routes the group's edges inside their container.
-func (a *arranger) routeOneGroup(g routeGroup) ([]route.Route, error) {
+// routeGroupScene gathers the routing geometry inside the group's container.
+func (a *arranger) routeGroupScene(g routeGroup) ([]route.Edge, []route.Shape, *route.Box) {
 	header := a.boxes[g.key]
 	if g.key != "" {
 		header.Height = a.headroom(g.tree.nodes[g.key])
@@ -845,7 +899,7 @@ func (a *arranger) routeOneGroup(g routeGroup) ([]route.Route, error) {
 		b := route.Box(a.boxes[g.key])
 		bounds = &b
 	}
-	return route.Routes(shapes, asked, bounds)
+	return asked, shapes, bounds
 }
 
 func addLoopPins(shapes []route.Shape, edges []route.Edge) {
@@ -878,7 +932,7 @@ func (a *arranger) routeGroupEnds(g routeGroup, header drawioBox) (asked []route
 	asked = make([]route.Edge, len(g.edges))
 	for j, i := range g.edges {
 		edge := g.all[i]
-		asked[j] = route.Edge{Index: j, From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort}
+		asked[j] = route.Edge{Index: i, From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort}
 		if g.key == "" || (edge.From != g.key && edge.To != g.key) || edge.From == edge.To {
 			continue
 		}
@@ -944,24 +998,6 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 	return shapes
 }
 
-// routeGroupFound copies the routes found onto the group's edges and notes
-// the edges the router found no path for.
-func (a *arranger) routeGroupFound(g routeGroup, routes []route.Route) {
-	for _, found := range routes {
-		i := g.edges[found.Index]
-		// Routed points carry float noise a declared route never has.
-		for _, p := range found.Points {
-			g.all[i].Route = append(g.all[i].Route, Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
-		}
-		a.routed[i] = true
-	}
-	for _, i := range g.edges {
-		if !a.routed[i] {
-			a.unroutable = append(a.unroutable, i)
-		}
-	}
-}
-
 // routePorts is where a node's drawn ports sit for the router: a port drawn
 // on the border at a fraction is a pin of the node's shape; a positioned
 // port, wherever it was put, is a shape of its own with a pin on its outer face.
@@ -979,13 +1015,15 @@ func (a *arranger) routePorts(node *Node, box drawioBox) ([]route.Port, []route.
 			continue
 		}
 		side, fraction := a.portPlace(node, port)
+		size := float64(drawioPortSize)
 		if length := box.Width; a.pixelPins {
 			if !side.Vertical() {
 				length = box.Height
 			}
 			fraction = halfPixel(fraction*length) / length
+			size = dotPinSize
 		}
-		pins = append(pins, route.Port{ID: port.ID, Side: side, Offset: fraction})
+		pins = append(pins, route.Port{ID: port.ID, Side: side, Offset: fraction, DrawnSize: size, Outside: a.pixelPins})
 	}
 	return pins, shapes
 }

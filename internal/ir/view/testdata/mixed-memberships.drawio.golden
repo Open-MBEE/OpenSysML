@@ -331,8 +331,8 @@
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=1;entryY=0.7568;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n18" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="605" y="295"/>
-                <mxPoint x="213" y="295"/>
+                <mxPoint x="605" y="303"/>
+                <mxPoint x="213" y="303"/>
                 <mxPoint x="213" y="262"/>
               </Array>
             </mxGeometry>
