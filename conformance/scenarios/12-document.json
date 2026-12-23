@@ -216,7 +216,7 @@
                 "verdict": {
                   "assertion": {
                     "element_id": "Garage::Car::massOk",
-                    "element_type": "ConstraintUsage"
+                    "element_type": "AssertConstraintUsage"
                   },
                   "kind": "constraint",
                   "text": "assert constraint massOk",
@@ -230,7 +230,7 @@
                 "verdict": {
                   "assertion": {
                     "element_id": "Garage::Car::fits",
-                    "element_type": "ConstraintUsage"
+                    "element_type": "AssertConstraintUsage"
                   },
                   "kind": "constraint",
                   "text": "assert constraint fits",
@@ -244,7 +244,7 @@
                 "verdict": {
                   "assertion": {
                     "element_id": "Garage::Engine::powerLow",
-                    "element_type": "ConstraintUsage"
+                    "element_type": "AssertConstraintUsage"
                   },
                   "kind": "constraint",
                   "text": "assert constraint powerLow",
@@ -310,7 +310,7 @@
                 "verdict": {
                   "assertion": {
                     "element_id": "Garage::Wheel::pressureOk",
-                    "element_type": "ConstraintUsage"
+                    "element_type": "AssertConstraintUsage"
                   },
                   "kind": "constraint",
                   "text": "assert constraint pressureOk",
@@ -324,7 +324,7 @@
                 "verdict": {
                   "assertion": {
                     "element_id": "Garage::Wheel::pressureOk",
-                    "element_type": "ConstraintUsage"
+                    "element_type": "AssertConstraintUsage"
                   },
                   "kind": "constraint",
                   "text": "assert constraint pressureOk",

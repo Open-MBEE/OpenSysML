@@ -1,0 +1,1 @@
+- Standalone KerML `featuring … by …` declarations now resolve endpoints that depend on other standalone featurings, regardless of declaration order. Featuring still specifies a feature's domain, not its typing or inherited members.

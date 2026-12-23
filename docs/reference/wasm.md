@@ -21,12 +21,11 @@ make build-wasm-wasip1   # or one
 make build-wasm-js
 ```
 
-The output is one directory per target, seven commands each, stamped with the same version
+The output is one directory per target, with the commands stamped with the same version
 information a native build carries:
 
 ```
-bin/wasm/wasip1/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
-bin/wasm/js/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
+bin/wasm/{js,wasip1}/{sysml,sysml-lsp,sysml-grpc,sysml-jupyter-kernel,sysml-mcp,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
 bin/wasm/js/wasm_exec.js      # the runtime a browser page includes
 bin/wasm/{js,wasip1}/sysml-lsp.wasm.br   # the lean language server, Brotli-compressed
 ```
@@ -347,9 +346,15 @@ The module retains the 16 most recently used models; an evicted hash is evicted 
 `action_trace`, `render_document`, `render_document_html`, `render_document_asciidoc`,
 `render_document_file_name`, `render_view_form`, `symbol_annotating_metadata`,
 `symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`,
-`symbol_written_facts`, `render_view_roles`. `GetSymbol` there ignores `properties` and `allSupertypes`: the derived reads
+`symbol_written_facts`, `render_view_roles`, `run_lint_options`. `GetSymbol` there ignores `properties` and `allSupertypes`: the derived reads
 need the full service (`symbol_derived_reads`), as does a read of an element that has no symbol by
 its id.
+
+`run_lint_options` means the module honors `seed`, `draws` and `clockStep` on
+`ExecuteAction` and `ExecuteState`, and `disableLint` and `enableLint` on
+`GetDiagnostics`. In-process clients must check for it before sending these options:
+older modules can silently ignore them. The capability is independent of the build version,
+which may be `dev` in local and CI builds. Calls without these options do not require it.
 
 The `js` build installs one synchronous host surface, `globalThis.sysmlWasm`, with
 `version` and `call(method, paramsJSON)`. The call returns a JSON-RPC envelope string.

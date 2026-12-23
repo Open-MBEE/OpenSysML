@@ -17,19 +17,23 @@ client methods, not in the service. The service has no streaming RPC.
 |---|---|---|
 | Go | None | Not needed |
 | Python | None | Not needed |
-| Node/TypeScript (Connect) | `GetInstance` | `connection.rpc.getInstance` |
-| Java | `GetInstance` | None |
+| Node/TypeScript (Connect) | None | `connection.rpc.getInstance` |
+| Java | None | None |
 | Rust | `InstancePaths`, `GetInstance` | `Connection::call` |
 | .NET | None | `Connection.CallAsync` |
 | Julia | None | `OpenSysML.call` |
-| MATLAB/Octave | `InstancePaths`, `GetInstance` | `opensysml.call` or `opensysml.callRaw` |
+| MATLAB/Octave | None | `opensysml.call` or `opensysml.callRaw` |
 
 `GetInstance` fetches a held object by ID or path and returns its graph. Go exposes it as
-`Client.GetInstance`, Python as `Model.get_instance()`, Julia as `get_instance(model, object)`,
-and .NET as `Model.GetInstanceAsync` and `Model.GetInstanceAtAsync`. `InstancePaths` lists
+`Client.GetInstance`, Python as `Model.get_instance()`, Node as `Model.getInstance()`,
+Julia as `get_instance(model, object)`, and .NET as `Model.GetInstanceAsync` and
+`Model.GetInstanceAtAsync`. `InstancePaths` lists
 root-relative paths to a held object (Julia: `instance_paths(model, object)`).
 The [shared conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
 reports skipped scenarios as well as those each client exercises.
+
+In Node, pass an ID or path verified against the model's current held population.
+`getInstance` requires `instance_fetch`; `instancePaths` requires only `instance_paths`.
 
 ## Capabilities
 
@@ -61,7 +65,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `convert` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `verification` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `query` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `oslc_query` | bound | bound | bound | bound | bound | bound | not bound | bound |
+| `oslc_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `enum_values` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `evaluate_subject` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_attributes` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -75,8 +79,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_name_resolution` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `user_library` | bound | not bound | not bound | not bound | not bound | bound | not bound | bound |
-| `query_result_view` | bound | bound | not bound | bound | not bound | bound | not bound | bound |
+| `user_library` | bound | not bound | bound | not bound | not bound | bound | bound | bound |
+| `query_result_view` | bound | bound | bound | bound | not bound | bound | bound | bound |
 | `render_document` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `complex_values` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -94,10 +98,10 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `final_time` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `engines` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `metaobject_values` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `symbol_members` | bound | bound | bound | bound | bound | bound | not bound | bound |
+| `symbol_members` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `undetermined_value` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `coordinate_frame_values` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `engines_external` | not bound | not bound | not bound | not bound | bound | bound | not bound | bound |
+| `engines_external` | bound | not bound | bound | not bound | bound | bound | bound | bound |
 | `edit_documents` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `performer` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_document_html` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -108,7 +112,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `member_modifiers` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `transition_authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `verification_questions` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `verification_arguments` | bound | bound | bound | bound | bound | bound | not bound | bound |
+| `verification_arguments` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `query_order_by` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `verification_objective_authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `runs` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -124,7 +128,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `documentation_authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `comment_authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `action_body_statement_authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `migrate` | bound | bound | bound | bound | bound | bound | not bound | bound |
+| `migrate` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `big_int_values` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `rational_values` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `state_trace` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -139,29 +143,29 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `instance_paths` | bound | bound | bound | bound | not bound | bound | not bound | bound |
-| `instance_fetch` | bound | bound | not bound | not bound | not bound | bound | not bound | bound |
+| `instance_paths` | bound | bound | bound | bound | not bound | bound | bound | bound |
+| `instance_fetch` | bound | bound | bound | bound | not bound | bound | bound | bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `convert_documents` | bound | bound | bound | bound | bound | bound | not bound | bound |
+| `convert_documents` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `convert_library_references` | bound | bound | bound | bound | bound | bound | not bound | bound |
+| `convert_library_references` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_library_stubs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_inherited_members` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_check_diagnostics` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_projection` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources_affected` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources_keep` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `render_document_file_name` | bound | not bound | bound | bound | bound | bound | not bound | bound |
-| `order_dependence` | bound | not bound | bound | not bound | not bound | bound | not bound | bound |
+| `render_document_file_name` | bound | not bound | bound | bound | bound | bound | bound | bound |
+| `order_dependence` | bound | not bound | bound | not bound | not bound | bound | bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | bound | not bound | bound |
+| `graph_cutoff_warnings` | bound | not bound | bound | not bound | not bound | bound | bound | bound |
 | `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `symbol_annotating_metadata` | bound | bound | bound | bound | bound | bound | not bound | bound |
-| `symbol_member_direction` | bound | bound | bound | bound | bound | bound | not bound | bound |
-| `symbol_written_facts` | bound | bound | not bound | bound | bound | bound | not bound | bound |
-| `symbol_derived_reads` | bound | bound | bound | bound | bound | bound | not bound | bound |
+| `symbol_annotating_metadata` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `symbol_member_direction` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `symbol_written_facts` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `symbol_derived_reads` | bound | bound | bound | bound | bound | bound | bound | bound |
 
 All eight clients bind the `unit_system` request option with the same name and default. Julia
 and .NET also report the system an answer names on their result types.
@@ -195,9 +199,12 @@ and .NET also report the system an answer names on their result types.
 | Feature | Python | Node | Java | Rust | Julia | MATLAB | .NET |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Bearer token (`OPENSYSML_GRPC_TOKEN`, explicit) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
-| TLS to a remote service | — | typed | — | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
-| Transport: Connect protobuf / JSON | — | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
-| In-process WebAssembly engine | — | typed (`connectWasm`) | typed (`inProcess`, optional Chicory WASI host) | — | — | — | — |
+| TLS to a remote service | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ConnectionTest.java) | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
+| Transport: Connect protobuf / JSON | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
+| In-process WebAssembly engine | — | typed (`connectWasm`) | typed (`inProcess`, optional Chicory WASI host) | typed (`Connection::wasm`, optional `wasm` feature) | — | — | [typed (`WasmEngine.OpenAsync`)](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/WasmModuleTests.cs) |
+| Configurable response-size limit | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |
+| Caller-supplied HTTP client | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |
+| Cleartext bearer-token guard | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |
 | Deadlines / timeouts | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
 | Typed `UNAUTHENTICATED` error | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/errors.test.ts) | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/extended_client.jl) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/matlab/tests/test_errors_capabilities.m) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
 | Typed `NOT_FOUND` split (model / file / symbol) | typed | typed | typed | typed | typed | typed | typed |
@@ -218,7 +225,7 @@ failure, both `CallException`s carrying its `StatusCode`, rather than an excepti
 
 Element ids on a rendering: every client reads `elementId` on a `RenderView` node, port and
 edge from a service, and gets none from the in-process WebAssembly engine (Node's
-`connectWasm`), which links no converter to read ids from; see the
+`connectWasm`, .NET's `WasmEngine.OpenAsync`), which links no converter to read ids from; see the
 [wire contract](wire-contract.md#renderview). A client built on both treats the field as
 optional rather than expecting the engine to match the service there.
 
@@ -226,9 +233,14 @@ optional rather than expecting the engine to match the service there.
 
 | Gap | Where | Estimate |
 | --- | --- | --- |
-| In-process engine without a service | Python, Rust, Julia, MATLAB, .NET | large; needs a wasm host on each remaining platform |
+| In-process engine without a service | Python, Julia, MATLAB | large; needs a wasm host on each remaining platform |
 
-## User-library diagnostics (Python, Julia, .NET)
+The Node client follows capabilities announced by the backend. Its WebAssembly engine
+does not expose held-instance fetch, result-view queries, user-library diagnostics, or
+external engines. The Go-only interactive `OpenSession` is not exposed over an RPC or
+by the WebAssembly engine.
+
+## User-library diagnostics (Python, Node, Julia, .NET)
 
 The Python client can start a private service with `Connection(user_library_path=...)` or
 `connect(user_library_path=...)`; the path is passed only to that child as
@@ -240,10 +252,14 @@ configured status are checked through `GetServerInfo`. The Python tests cover th
 argument and the diagnostics RPC shape in `client/python/tests/test_connection.py` and
 `client/python/tests/test_refresh_diagnostics.py`.
 
+Node accepts `connect({ userLibraryPath })` for private services and reads the configured
+library of a private or remote service with `connection.userLibraryDiagnostics()`.
+`client/node/test/user-library.test.ts` covers the child argument and diagnostics RPC shape.
+
 Julia accepts the same private-service setting in `private(user_library_path=...)` and
 `connect(user_library_path=...)`. Use `diagnostics(conn; user_library=true, strict_conformance=...)`
 to read the configured library's diagnostics. The Julia API is exercised in
-[`client/julia/OpenSysML/test/parity.jl`](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/parity.jl).
+[`client/julia/OpenSysML/test/parity.jl`](https://github.com/Open-MBEE/OpenSysML/blob/develop/client/julia/OpenSysML/test/parity.jl).
 
 The .NET client does the same with `ConnectionOptions.UserLibraryPath`, or
 `OPENSYSML_USER_LIBRARY_PATH` when that is unset, which only a private service takes; that child is also given a bearer token of its own, and a call

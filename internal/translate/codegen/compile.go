@@ -131,7 +131,9 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 		}
 		prog := &Program{Funcs: c.order, Enums: c.enumOrder, Records: c.recOrder, FnCases: c.fns.order, Entry: fn, Collections: c.collections, Target: target, FirstReads: len(c.firstReads)}
 		prog.Print = quantityPrint(fn.Result, fn.HeldResult)
-		prog.eraseUnits()
+		if err := prog.eraseUnits(); err != nil {
+			return nil, err
+		}
 		return prog, nil
 	}
 }
@@ -1245,11 +1247,16 @@ func (fc *funcCompiler) compileNode(n ast.Node) (Expr, error) {
 		if err != nil {
 			return nil, fc.unsupported(fmt.Sprintf("literal %s is outside the Real range", n.Value))
 		}
-		exact, err := semantics.ParseRational(n.Value, semantics.DefaultMaxIntegerBits)
+		exact, lower, err := semantics.ParseRationalLiteral(n.Value, semantics.DefaultMaxIntegerBits)
 		if err != nil {
 			return nil, fc.unsupported(fmt.Sprintf("literal %s: %v", n.Value, err))
 		}
-		return RealLit{Value: v, Rat: exact.Rat()}, nil
+		lit := RealLit{Value: v, Rat: exact.Rat()}
+		reduced := int64(lit.Rat.Num().BitLen() + lit.Rat.Denom().BitLen())
+		if max(lower, reduced) > 64 {
+			lit.check = &literalCheck{Text: n.Value, Lower: lower, Reduced: reduced}
+		}
+		return lit, nil
 	case *ast.LiteralBool:
 		return BoolLit{Value: n.Value}, nil
 	case *ast.LiteralString:
@@ -2019,9 +2026,11 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 	if !anyExactRat {
 		return nil, false, nil
 	}
+	// A unary projection replaces existing leaves. Only splitting across
+	// operands can duplicate another argument at each leaf.
 	for i, a := range args {
 		if (hasCond(a.Value) || (floorOrRound && hasNumSplit(a.Value))) &&
-			condLeaves(a.Value) <= maxCondSplitLeaves {
+			(len(args) == 1 || condLeaves(a.Value) <= maxCondSplitLeaves) {
 			idx = i
 			break
 		}
@@ -2032,7 +2041,25 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 	var m int64
 	var lets []Let
 	prefix := slices.Clone(args)
-	for i := 0; i < idx; i++ {
+	extremum := fqn == "NumericalFunctions::min" || fqn == "NumericalFunctions::max"
+	for i := range prefix {
+		if i == idx {
+			continue
+		}
+		// Preserve the numerator for either operand order. Only a product
+		// preceding the conditional may be evaluated before branch selection.
+		if extremum && fc.decimalBranches(args[idx].Value) {
+			if product, den, ok := scaledInteger(prefix[i].Value); ok {
+				if i < idx {
+					product, lets = fc.hoist(product, lets)
+				}
+				prefix[i].Value = scaledQuotient(product, den)
+				continue
+			}
+		}
+		if i > idx {
+			continue
+		}
 		if k, v := leading(prefix[i].Value); pure(v) {
 			m += k
 			prefix[i].Value = v

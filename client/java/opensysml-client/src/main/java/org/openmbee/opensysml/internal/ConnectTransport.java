@@ -2,6 +2,7 @@ package org.openmbee.opensysml.internal;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
+import org.openmbee.opensysml.ConnectionOptions;
 import org.openmbee.opensysml.Encoding;
 import org.openmbee.opensysml.ModelFileNotFoundException;
 import org.openmbee.opensysml.ModelNotFoundException;
@@ -18,6 +19,7 @@ import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
@@ -25,8 +27,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Flow;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Unary calls over the Connect protocol: a POST to {@code /sysml.SysMLService/<Method>} carrying a
@@ -38,30 +50,50 @@ import java.util.concurrent.Executors;
 public final class ConnectTransport implements RpcTransport {
 
   private static final String SERVICE = "sysml.SysMLService";
+  private static final ExecutorService DISPATCH =
+      Executors.newCachedThreadPool(
+          runnable -> {
+            Thread thread = new Thread(runnable, "opensysml-http-dispatch");
+            thread.setDaemon(true);
+            return thread;
+          });
 
   private final String baseUrl;
   private final Encoding encoding;
   private final Duration requestTimeout;
   private final Optional<String> token;
+  private final int maxResponseBytes;
   private final ExecutorService executor;
   private final HttpClient http;
 
   /**
    * Opens a transport against a listening service.
    *
-   * @param address the service's {@code host:port}
+   * @param address the service's {@code host:port} or HTTP(S) origin
    * @param encoding body encoding to send and accept
    * @param requestTimeout how long one call may take
    * @param token the bearer token every call carries, if the service requires one
    */
   public ConnectTransport(
       String address, Encoding encoding, Duration requestTimeout, Optional<String> token) {
-    this.baseUrl = "http://" + Objects.requireNonNull(address, "address");
-    this.encoding = Objects.requireNonNull(encoding, "encoding");
-    this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
+    this(address, ConnectionOptions.builder().encoding(encoding).requestTimeout(requestTimeout).build(),
+        token);
+  }
+
+  /** Opens a transport using the connection's HTTP configuration. */
+  public ConnectTransport(String address, ConnectionOptions options, Optional<String> token) {
+    this.baseUrl = baseUrl(address);
+    this.encoding = options.encoding();
+    this.requestTimeout = options.requestTimeout();
     this.token = Objects.requireNonNull(token, "token");
+    this.maxResponseBytes = options.maxResponseBytes();
     if (encoding == Encoding.JSON) {
       JsonBodies.requireOnClasspath();
+    }
+    if (options.httpClient().isPresent()) {
+      this.http = options.httpClient().orElseThrow();
+      this.executor = null;
+      return;
     }
     // Daemon threads of our own, so an unloaded classloader leaves nothing running
     // and a JVM shutdown is never held up by the client.
@@ -72,12 +104,23 @@ public final class ConnectTransport implements RpcTransport {
               thread.setDaemon(true);
               return thread;
             });
-    this.http =
+    HttpClient.Builder builder =
         HttpClient.newBuilder()
             .executor(executor)
             .connectTimeout(requestTimeout)
-            .version(HttpClient.Version.HTTP_1_1)
-            .build();
+            .version(HttpClient.Version.HTTP_1_1);
+    if (token.isPresent() && !options.allowInsecureTokenTransport() && baseUrl.startsWith("http://")) {
+      builder.proxy(HttpClient.Builder.NO_PROXY);
+    }
+    this.http = builder.build();
+  }
+
+  /** Returns the HTTP base URL for an origin or a bare service address. */
+  public static String baseUrl(String address) {
+    Objects.requireNonNull(address, "address");
+    return address.startsWith("https://") || address.startsWith("http://")
+        ? address
+        : "http://" + address;
   }
 
   /**
@@ -112,27 +155,125 @@ public final class ConnectTransport implements RpcTransport {
             .POST(HttpRequest.BodyPublishers.ofByteArray(body))
             .build();
 
+    long timeoutNanos = requestTimeout.compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0
+        ? Long.MAX_VALUE
+        : requestTimeout.toNanos();
+    if (Thread.currentThread().isInterrupted()) {
+      throw interrupted(method, new InterruptedException());
+    }
+    long started = System.nanoTime();
+    ExecutorService dispatcher = executor != null ? executor : DISPATCH;
+    AtomicBoolean abandoned = new AtomicBoolean();
+    AtomicReference<CompletableFuture<HttpResponse<byte[]>>> exchange = new AtomicReference<>();
+    Future<CompletableFuture<HttpResponse<byte[]>>> dispatch = dispatcher.submit(() -> {
+      CompletableFuture<HttpResponse<byte[]>> pending =
+          http.sendAsync(httpRequest, info -> new BoundedBody(maxResponseBytes));
+      exchange.set(pending);
+      if (abandoned.get()) {
+        pending.cancel(true);
+      }
+      return pending;
+    });
     HttpResponse<byte[]> response;
     try {
-      response = http.send(httpRequest, HttpResponse.BodyHandlers.ofByteArray());
-    } catch (IOException e) {
-      if (e instanceof HttpTimeoutException && !(e instanceof HttpConnectTimeoutException)) {
-        // The service was reached and may still be running the call, so this is not UNAVAILABLE.
-        throw new TransportException(
-            StatusCode.DEADLINE_EXCEEDED,
-            method + " did not answer within " + requestTimeout + " at " + baseUrl,
-            e);
+      var pending = dispatch.get(remainingNanos(started, timeoutNanos), TimeUnit.NANOSECONDS);
+      response = pending.get(remainingNanos(started, timeoutNanos), TimeUnit.NANOSECONDS);
+    } catch (TimeoutException | InterruptedException e) {
+      abandoned.set(true);
+      dispatch.cancel(true);
+      var pending = exchange.get();
+      if (pending != null) {
+        pending.cancel(true);
       }
-      throw new TransportException(method + " could not be called at " + baseUrl, e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new TransportException(method + " was interrupted", e);
+      if (e instanceof InterruptedException interruption) {
+        Thread.currentThread().interrupt();
+        throw interrupted(method, interruption);
+      }
+      throw deadline(method, new HttpTimeoutException("response did not complete in time"));
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof CompletionException && cause.getCause() != null) {
+        cause = cause.getCause();
+      }
+      if (cause instanceof ResponseTooLarge
+          || (cause != null && cause.getCause() instanceof ResponseTooLarge)) {
+        throw new TransportException(
+            StatusCode.RESOURCE_EXHAUSTED,
+            method + " response exceeds " + maxResponseBytes + " bytes", cause);
+      }
+      if (cause instanceof HttpTimeoutException && !(cause instanceof HttpConnectTimeoutException)) {
+        throw deadline(method, cause);
+      }
+      throw new TransportException(method + " could not be called at " + baseUrl, cause);
     }
 
     if (response.statusCode() / 100 != 2) {
       throw refusal(method, response);
     }
     return decode(method, response.body(), responseDefault);
+  }
+
+  private static long remainingNanos(long started, long timeoutNanos) {
+    return Math.max(0L, timeoutNanos - (System.nanoTime() - started));
+  }
+
+  private TransportException deadline(String method, Throwable cause) {
+    return new TransportException(
+        StatusCode.DEADLINE_EXCEEDED,
+        method + " did not answer within " + requestTimeout + " at " + baseUrl,
+        cause);
+  }
+
+  private TransportException interrupted(String method, InterruptedException cause) {
+    return new TransportException(method + " was interrupted", cause);
+  }
+
+  private static final class ResponseTooLarge extends IOException {
+    private static final long serialVersionUID = 1L;
+  }
+
+  private static final class BoundedBody implements HttpResponse.BodySubscriber<byte[]> {
+    private final HttpResponse.BodySubscriber<byte[]> body = HttpResponse.BodySubscribers.ofByteArray();
+    private Flow.Subscription subscription;
+    private int remaining;
+
+    BoundedBody(int limit) {
+      remaining = limit;
+    }
+
+    @Override
+    public CompletionStage<byte[]> getBody() {
+      return body.getBody();
+    }
+
+    @Override
+    public void onSubscribe(Flow.Subscription subscription) {
+      this.subscription = subscription;
+      body.onSubscribe(subscription);
+    }
+
+    @Override
+    public void onNext(List<ByteBuffer> buffers) {
+      for (ByteBuffer buffer : buffers) {
+        if (buffer.remaining() > remaining) {
+          body.onError(new ResponseTooLarge());
+          subscription.cancel();
+          return;
+        }
+        remaining -= buffer.remaining();
+      }
+      body.onNext(buffers);
+    }
+
+    @Override
+    public void onError(Throwable error) {
+      body.onError(error);
+    }
+
+    @Override
+    public void onComplete() {
+      body.onComplete();
+    }
   }
 
   private <T extends Message> T decode(String method, byte[] body, T responseDefault) {
@@ -242,6 +383,8 @@ public final class ConnectTransport implements RpcTransport {
   /** Releases the threads this transport owns. The service, if any, is not touched. */
   @Override
   public void close() {
-    executor.shutdownNow();
+    if (executor != null) {
+      executor.shutdownNow();
+    }
   }
 }

@@ -17,6 +17,8 @@ import org.openmbee.opensysml.proto.ExecuteStateResponse;
 import org.openmbee.opensysml.proto.DocumentObject;
 import org.openmbee.opensysml.proto.GetElementPropertiesRequest;
 import org.openmbee.opensysml.proto.GetElementPropertiesResponse;
+import org.openmbee.opensysml.proto.GetInstanceRequest;
+import org.openmbee.opensysml.proto.GetInstanceResponse;
 import org.openmbee.opensysml.proto.GetSymbolRequest;
 import org.openmbee.opensysml.proto.LookupKind;
 import org.openmbee.opensysml.proto.InstancePathsRequest;
@@ -874,6 +876,26 @@ public final class Model {
   }
 
   /**
+   * Evaluates against an object, looking up declarations in an explicit scope.
+   *
+   * @param expression a SysML expression
+   * @param contextSymbolId qualified name of the scope to evaluate in
+   * @param subjectSymbolId qualified name of the symbol to instantiate and evaluate against
+   * @return what it evaluated to
+   * @throws CapabilityException if the service does not advertise {@code evaluate_subject}
+   */
+  public Value evalWithSubject(String expression, String contextSymbolId, String subjectSymbolId) {
+    Objects.requireNonNull(contextSymbolId, "contextSymbolId");
+    Objects.requireNonNull(subjectSymbolId, NAME_SUBJECT_SYMBOL_ID);
+    connection.capabilities().require(Capabilities.EVALUATE_SUBJECT);
+    return evaluated(
+        request(expression)
+            .setContextSymbolId(contextSymbolId)
+            .setSubjectSymbolId(subjectSymbolId)
+            .build());
+  }
+
+  /**
    * Builds an object of a part definition or usage, and everything reachable from it.
    *
    * @param symbolId qualified name of the definition or usage to instantiate
@@ -892,7 +914,61 @@ public final class Model {
       throw new ModelException(
           response.getError(), Protos.diagnostics(response.getDiagnosticsList()));
     }
-    return Protos.instantiation(response);
+    return Protos.instantiation(
+        response.getInstance(), response.getInstancesList(), response.getDiagnosticsList());
+  }
+
+  /**
+   * Fetches an existing object and everything reachable from it, without creating another root.
+   *
+   * @param instance the object to fetch from this model's population
+   * @return the graph rooted at the object
+   * @throws CapabilityException if the service does not advertise {@code instance_fetch}
+   * @throws ServiceException if the service does not hold the object or model
+   * @throws ModelException if the service could not read the graph
+   */
+  public Instantiation getInstance(Instance instance) {
+    Objects.requireNonNull(instance, "instance");
+    return getInstance(instance.id());
+  }
+
+  /**
+   * Fetches an existing object by its id.
+   *
+   * @param instanceId the id the service gave the object
+   * @return the graph rooted at the object, as {@link #getInstance(Instance)} answers it
+   */
+  public Instantiation getInstance(long instanceId) {
+    return getInstance(DocumentObject.newBuilder().setInstanceId(instanceId).build());
+  }
+
+  /**
+   * Fetches an existing object by its path.
+   *
+   * @param objectPath the name the object was instantiated as, its id (such as {@code "#2"}), or
+   *     a feature path from either (such as {@code "Garage::car.wheels[2]"}; indexes count from 1)
+   * @return the graph rooted at the object, as {@link #getInstance(Instance)} answers it
+   * @throws ServiceException with {@link StatusCode#INVALID_ARGUMENT} if the path is malformed
+   *     or does not lead to an object
+   */
+  public Instantiation getInstance(String objectPath) {
+    Objects.requireNonNull(objectPath, "objectPath");
+    return getInstance(DocumentObject.newBuilder().setPath(objectPath).build());
+  }
+
+  private Instantiation getInstance(DocumentObject object) {
+    connection.capabilities().require(Capabilities.INSTANCE_FETCH);
+    GetInstanceResponse response =
+        connection.call(
+            "GetInstance",
+            GetInstanceRequest.newBuilder().setModelHash(hash).setObject(object).build(),
+            GetInstanceResponse.getDefaultInstance());
+    if (!response.getError().isEmpty()) {
+      throw new ModelException(
+          response.getError(), Protos.diagnostics(response.getDiagnosticsList()));
+    }
+    return Protos.instantiation(
+        response.getInstance(), response.getInstancesList(), response.getDiagnosticsList());
   }
 
   /**
@@ -2306,7 +2382,9 @@ public final class Model {
       int depth,
       String compartments,
       RenderViewRoles roles) {
-    return renderView(viewName, ports, show, depth, compartments, roles, "");
+    return renderView(
+        viewName,
+        new RenderViewOptions(ports, show, depth, compartments, roles, "", "", "", "", "", "", ""));
   }
 
   /**
@@ -2325,29 +2403,31 @@ public final class Model {
     Objects.requireNonNull(form, "form");
     connection.capabilities().require(Capabilities.RENDER_VIEW_FORM);
     connection.capabilities().require(Capabilities.QUERY_RESULT_VIEW);
-    return renderView(
-        viewName, RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SEPARATE, form.wireName());
+    return renderView(viewName, new RenderViewOptions(form.wireName()));
   }
 
-  private RenderedView renderView(
-      String viewName,
-      RenderViewPorts ports,
-      List<String> show,
-      int depth,
-      String compartments,
-      RenderViewRoles roles,
-      String form) {
+  /**
+   * Renders a view with explicit notation options and, optionally, a serialized form.
+   *
+   * @param viewName qualified view name or a pseudo-view
+   * @param options notation and output options
+   * @return the diagram data and the serialized form if requested
+   * @throws CapabilityException if rendering or a requested option is not supported
+   * @throws ServiceException if the view or an option is invalid
+   */
+  public RenderedView renderView(String viewName, RenderViewOptions options) {
     Objects.requireNonNull(viewName, "viewName");
-    Objects.requireNonNull(compartments, "compartments");
-    Objects.requireNonNull(roles, "roles");
-    Objects.requireNonNull(ports, "ports");
-    Objects.requireNonNull(show, "show");
-    if (depth < 0) {
-      throw new IllegalArgumentException("depth must be a non-negative integer");
-    }
+    Objects.requireNonNull(options, NAME_OPTIONS);
     connection.capabilities().require(Capabilities.RENDER_VIEW);
-    if (roles != RenderViewRoles.SEPARATE) {
+    if (options.written()) {
+      connection.capabilities().require(Capabilities.RENDER_VIEW_FORM);
+    }
+    if (options.roles() != RenderViewRoles.SEPARATE) {
       connection.capabilities().require(Capabilities.RENDER_VIEW_ROLES);
+    }
+    if (options.form().equals(DocumentForm.HTML.wireName())
+        || options.form().equals(DocumentForm.ASCIIDOC.wireName())) {
+      connection.capabilities().require(Capabilities.QUERY_RESULT_VIEW);
     }
     RenderViewResponse response =
         connection.call(
@@ -2355,12 +2435,18 @@ public final class Model {
             RenderViewRequest.newBuilder()
                 .setModelHash(hash)
                 .setView(viewName)
-                .setPorts(ports.wireName())
-                .addAllShow(show)
-                .setDepth(depth)
-                .setCompartments(compartments)
-                .setRoles(roles.wireName())
-                .setForm(form)
+                .setPorts(options.ports().wireName())
+                .addAllShow(options.show())
+                .setDepth(options.depth())
+                .setCompartments(options.compartments())
+                .setRoles(options.roles().wireName())
+                .setForm(options.form())
+                .setPalette(options.palette())
+                .setStyle(options.style())
+                .setLines(options.lines())
+                .setDirection(options.direction())
+                .setLink(options.link())
+                .setUnplaced(options.unplaced())
                 .build(),
             RenderViewResponse.getDefaultInstance());
     return RenderedView.from(response);

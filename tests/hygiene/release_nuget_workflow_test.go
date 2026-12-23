@@ -168,15 +168,17 @@ func TestReleaseNuGetReachesTheIndexThroughTrustedPublishing(t *testing.T) {
 			if !containsAll(step.Run, "${NUGET_FLAT_CONTAINER}", "404)", "200)", "not publishing blind", `[ "$DRY_RUN" = "true" ]`, "already on nuget.org", "exit 1") {
 				t.Error("the index step does not ask nuget.org for each package, refuse an answer it cannot read, stand down on a dry run, and fail when the whole release is already there")
 			}
-			for _, id := range []string{
-				"OpenMBEE.OpenSysML.Service.linux-x64", "OpenMBEE.OpenSysML.Service.linux-arm64",
-				"OpenMBEE.OpenSysML.Service.osx-x64", "OpenMBEE.OpenSysML.Service.osx-arm64",
-				"OpenMBEE.OpenSysML.Service.win-x64", "OpenMBEE.OpenSysML.Service ",
-				"OpenMBEE.OpenSysML.Metamodel ", "OpenMBEE.OpenSysML ", "OpenMBEE.OpenSysML.Generate;",
-			} {
-				if !strings.Contains(step.Run, id) {
-					t.Errorf("the index step does not look for %s", strings.TrimRight(id, " ;"))
-				}
+			if workflow.Jobs["pack"].Outputs["packages"] != "${{ steps.pack.outputs.packages }}" {
+				t.Errorf("the pack job's packages output is %q; the nuget job needs the tag's own packed package list", workflow.Jobs["pack"].Outputs["packages"])
+			}
+			if step.Env["PACKED"] != "${{ needs.pack.outputs.packages }}" {
+				t.Errorf("the index step's PACKED env is %q, not the pack job's packages output", step.Env["PACKED"])
+			}
+			if !containsAll(step.Run, `if [ -z "$PACKED" ]`, `for id in $PACKED; do`, `dist/nuget/${id}.${VERSION}.nupkg`) {
+				t.Error("the index step does not verify and iterate over the package list produced by the pack job")
+			}
+			if strings.Contains(step.Run, "OpenMBEE.OpenSysML") {
+				t.Error("the index step hard-codes package names instead of checking what the tag's own packer produced")
 			}
 		}
 	}

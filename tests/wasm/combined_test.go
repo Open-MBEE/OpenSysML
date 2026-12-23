@@ -109,6 +109,9 @@ func combinedSubtests(t *testing.T, target wasmTarget, r runner, bins map[string
 			if i == 6 && !strings.Contains(string(answer.Result), `"capabilities"`) {
 				t.Errorf("GetServerInfo returned no capabilities: %s", answer.Result)
 			}
+			if i == 6 && !strings.Contains(string(answer.Result), `"run_lint_options"`) {
+				t.Errorf("GetServerInfo did not advertise run_lint_options: %s", answer.Result)
+			}
 		}
 	})
 
@@ -414,6 +417,7 @@ func TestCombinedWireParity(t *testing.T) {
 		"render_node_shape",
 		"symbol_written_facts",
 		"render_view_roles",
+		"run_lint_options",
 	}
 	if info.Version != "combined-wire-test" {
 		t.Errorf("GetServerInfo version = %q", info.Version)
@@ -426,6 +430,9 @@ func TestCombinedWireParity(t *testing.T) {
 		reported[capability] = true
 	}
 	for _, capability := range expectedCapabilities {
+		if capability == "run_lint_options" {
+			continue // Negotiated by in-process clients only.
+		}
 		if !reported[capability] {
 			t.Errorf("capability %q is not reported by sysml-grpc", capability)
 		}

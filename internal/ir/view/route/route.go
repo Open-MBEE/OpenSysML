@@ -387,15 +387,7 @@ func cleanRoute(points []Point, preservePortFaces bool) []Point {
 			normalized = append(normalized, next)
 		}
 	}
-	clean := make([]Point, 0, len(normalized))
-	for _, point := range normalized {
-		for len(clean) >= 2 && collinear(clean[len(clean)-2], clean[len(clean)-1], point) {
-			clean = clean[:len(clean)-1]
-		}
-		if len(clean) == 0 || clean[len(clean)-1] != point {
-			clean = append(clean, point)
-		}
-	}
+	clean := CompactRoute(normalized)
 	if len(clean) < 2 {
 		return nil
 	}
@@ -431,8 +423,4 @@ func orthogonal(points []Point) bool {
 		}
 	}
 	return true
-}
-
-func collinear(a, b, c Point) bool {
-	return (a.X == b.X && b.X == c.X) || (a.Y == b.Y && b.Y == c.Y)
 }

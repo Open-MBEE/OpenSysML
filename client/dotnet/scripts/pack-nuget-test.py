@@ -2,13 +2,20 @@
 """Tests for pack-nuget.py's checks, over stand-in binaries, manifests and packages."""
 
 import hashlib
+import http.server
 import importlib.util
 import os
+import subprocess
+import sys
 import tempfile
+import textwrap
+import threading
 import unittest
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+WORKFLOW = os.path.join(REPO, ".github", "workflows", "release-nuget.yml")
 spec = importlib.util.spec_from_file_location("pack_nuget", os.path.join(HERE, "pack-nuget.py"))
 pack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pack)
@@ -90,11 +97,12 @@ class PackTest(unittest.TestCase):
             pack.check(self.output, VERSION, self.binaries)
         self.assertIn(message, str(raised.exception))
 
-    def test_a_release_is_nine_packages_pushed_dependencies_first(self):
+    def test_a_release_is_ten_packages_pushed_dependencies_first(self):
         ids = pack.package_ids()
-        self.assertEqual(len(ids), 9)
-        self.assertEqual(len(set(ids)), 9)
+        self.assertEqual(len(ids), 10)
+        self.assertEqual(len(set(ids)), 10)
         self.assertLess(ids.index(pack.SERVICE + ".win-x64"), ids.index(pack.SERVICE))
+        self.assertLess(ids.index(pack.CLIENT), ids.index(pack.WASM))
         self.assertLess(ids.index(pack.CLIENT), ids.index(pack.GENERATOR))
 
     def test_the_tag_must_name_the_declared_version(self):
@@ -200,6 +208,176 @@ class PackTest(unittest.TestCase):
         names = {pack.executable_targets(rid).split('Name="')[1].split('"')[0] for rid in pack.PLATFORMS.values()}
         self.assertEqual(len(names), len(pack.PLATFORMS))
         self.assertIn("runtimes/osx-arm64/native/sysml-grpc", pack.executable_targets("osx-arm64"))
+
+
+def extract_step_run(workflow_text, step_name):
+    lines = workflow_text.splitlines()
+    marker = f"- name: {step_name}"
+    start = next(i for i, line in enumerate(lines) if line.strip() == marker)
+    run_line = next(i for i in range(start + 1, len(lines)) if lines[i].lstrip() == "run: |")
+    run_indent = len(lines[run_line]) - len(lines[run_line].lstrip())
+    body = []
+    for line in lines[run_line + 1 :]:
+        if line.strip() and (len(line) - len(line.lstrip())) <= run_indent:
+            break
+        body.append(line)
+    return textwrap.dedent("\n".join(body)) + "\n"
+
+
+class ReleaseNugetWorkflowTest(unittest.TestCase):
+    NINE_PACKAGES = [pkg for pkg in pack.package_ids() if pkg != pack.WASM]
+    TEN_PACKAGES = list(pack.package_ids())
+
+    def setUp(self):
+        with open(WORKFLOW, encoding="utf-8") as handle:
+            self.workflow = handle.read()
+        self.pack_script = extract_step_run(self.workflow, "Pack the packages and check what was packed")
+        self.index_script = extract_step_run(self.workflow, "Find the packages the index does not have")
+
+    def run_pack_package_list(self, packer_source):
+        lines = [
+            line
+            for line in self.pack_script.splitlines()
+            if not line.startswith(("dotnet ", "python client/", "  --binaries"))
+        ]
+        snippet = "\n".join(lines).replace("python -c", f"{sys.executable} -c") + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts_dir = os.path.join(tmp, "client", "dotnet", "scripts")
+            os.makedirs(scripts_dir)
+            with open(os.path.join(scripts_dir, "pack-nuget.py"), "w", encoding="utf-8") as handle:
+                handle.write(packer_source)
+            output_file = os.path.join(tmp, "github_output")
+            open(output_file, "w", encoding="utf-8").close()
+            env = os.environ.copy()
+            env["GITHUB_OUTPUT"] = output_file
+            result = subprocess.run(
+                ["bash", "-e", "-c", snippet],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            with open(output_file, encoding="utf-8") as handle:
+                outputs = dict(line.split("=", 1) for line in handle.read().splitlines() if "=" in line)
+            return result, outputs
+
+    def run_index_step(self, packed_ids, disk_ids, present_ids=(), *, kind="snapshot", dry_run=False):
+        present = {pkg.lower() for pkg in present_ids}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                parts = self.path.strip("/").split("/")
+                pkg = parts[0].lower() if parts else ""
+                self.send_response(200 if pkg in present else 404)
+                self.end_headers()
+
+            def log_message(self, format, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = os.path.join(tmp, "dist", "nuget")
+            os.makedirs(dist)
+            for pkg in disk_ids:
+                with open(os.path.join(dist, f"{pkg}.{VERSION}.nupkg"), "wb") as handle:
+                    handle.write(b"pk")
+            output_file = os.path.join(tmp, "github_output")
+            open(output_file, "w", encoding="utf-8").close()
+
+            env = os.environ.copy()
+            env.update(
+                {
+                    "VERSION": VERSION,
+                    "KIND": kind,
+                    "PACKED": " ".join(packed_ids),
+                    "DRY_RUN": "true" if dry_run else "false",
+                    "NUGET_FLAT_CONTAINER": f"http://127.0.0.1:{server.server_address[1]}",
+                    "GITHUB_OUTPUT": output_file,
+                }
+            )
+            result = subprocess.run(
+                ["bash", "-e", "-c", self.index_script],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            with open(output_file, encoding="utf-8") as handle:
+                outputs = dict(line.split("=", 1) for line in handle.read().splitlines() if "=" in line)
+            return result, outputs
+
+    def test_workflow_passes_packed_packages_without_hardcoded_list(self):
+        self.assertIn("packages: ${{ steps.pack.outputs.packages }}", self.workflow)
+        self.assertIn("PACKED: ${{ needs.pack.outputs.packages }}", self.workflow)
+        self.assertNotIn("OpenMBEE.OpenSysML", self.index_script)
+
+    @unittest.skipIf(os.name == "nt", "workflow step runs on ubuntu-24.04")
+    def test_pack_step_reads_old_nine_package_and_current_ten_package_packers(self):
+        with open(os.path.join(HERE, "pack-nuget.py"), encoding="utf-8") as handle:
+            current_source = handle.read()
+        old_nine_source = f"def package_ids():\n    return {self.NINE_PACKAGES!r}\n"
+
+        for label, source, expected in (
+            ("pre-wasm-nine", old_nine_source, self.NINE_PACKAGES),
+            ("current-ten", current_source, self.TEN_PACKAGES),
+        ):
+            with self.subTest(packer=label):
+                pack_result, pack_outputs = self.run_pack_package_list(source)
+                self.assertEqual(pack_result.returncode, 0, pack_result.stdout + pack_result.stderr)
+                packed = pack_outputs.get("packages", "").split()
+                self.assertEqual(packed, expected)
+
+                index_result, index_outputs = self.run_index_step(packed, expected)
+                self.assertEqual(index_result.returncode, 0, index_result.stdout + index_result.stderr)
+                self.assertEqual(index_outputs.get("packages"), " ".join(expected))
+
+    @unittest.skipIf(os.name == "nt", "workflow step runs on ubuntu-24.04")
+    def test_index_step_handles_nine_and_ten_package_releases(self):
+        for label, packages in (("nine", self.NINE_PACKAGES), ("ten", self.TEN_PACKAGES)):
+            with self.subTest(release=label):
+                result, outputs = self.run_index_step(packages, packages)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(outputs.get("packages"), " ".join(packages))
+
+                dry_result, dry_outputs = self.run_index_step(packages, packages, dry_run=True)
+                self.assertEqual(dry_result.returncode, 0, dry_result.stdout + dry_result.stderr)
+                self.assertEqual(dry_outputs.get("packages"), "")
+                self.assertIn("Dry run: a tag push would publish", dry_result.stdout)
+
+    @unittest.skipIf(os.name == "nt", "workflow step runs on ubuntu-24.04")
+    def test_index_step_handles_partial_and_already_published_snapshots(self):
+        already = self.NINE_PACKAGES[:6]
+        remaining = self.NINE_PACKAGES[6:]
+        result, outputs = self.run_index_step(self.NINE_PACKAGES, self.NINE_PACKAGES, present_ids=already)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(outputs.get("packages"), " ".join(remaining))
+
+        done, done_outputs = self.run_index_step(
+            self.NINE_PACKAGES, self.NINE_PACKAGES, present_ids=self.NINE_PACKAGES, kind="snapshot"
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done_outputs.get("packages"), "")
+
+    @unittest.skipIf(os.name == "nt", "workflow step runs on ubuntu-24.04")
+    def test_index_step_refuses_missing_extra_or_empty_package_sets(self):
+        missing, _ = self.run_index_step(self.TEN_PACKAGES, self.NINE_PACKAGES)
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn(f"the packed release holds no {pack.WASM}.{VERSION}.nupkg", missing.stdout + missing.stderr)
+
+        extra, _ = self.run_index_step(self.NINE_PACKAGES, self.TEN_PACKAGES)
+        self.assertNotEqual(extra.returncode, 0)
+        self.assertIn("unexpected package", extra.stdout + extra.stderr)
+
+        empty, _ = self.run_index_step([], self.NINE_PACKAGES)
+        self.assertNotEqual(empty.returncode, 0)
+        self.assertIn("produced no package list", empty.stdout + empty.stderr)
 
 
 if __name__ == "__main__":

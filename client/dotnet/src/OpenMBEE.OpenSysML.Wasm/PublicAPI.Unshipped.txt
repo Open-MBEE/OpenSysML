@@ -1,0 +1,18 @@
+#nullable enable
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngine
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.Logger.get -> Microsoft.Extensions.Logging.ILogger!
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.Logger.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.ModuleBytes.get -> System.ReadOnlyMemory<byte>?
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.ModuleBytes.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.ModulePath.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.ModulePath.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.RequestTimeout.get -> System.TimeSpan
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.RequestTimeout.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.RequireCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.RequireCapabilities.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.Version.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.Version.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.WasmEngineOptions() -> void
+[OSML0001]const OpenMBEE.OpenSysML.Wasm.WasmEngineOptions.ModuleVariable = "OPENSYSML_WASM_WASIP1" -> string!
+[OSML0001]static OpenMBEE.OpenSysML.Wasm.WasmEngine.OpenAsync(OpenMBEE.OpenSysML.Wasm.WasmEngineOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.Connection!>!

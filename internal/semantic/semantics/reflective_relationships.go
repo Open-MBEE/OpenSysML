@@ -372,12 +372,6 @@ var writtenRelationshipMetaclassNames = map[ast.RelationshipKind]string{
 	ast.RelInverseOf:   "FeatureInverting",
 }
 
-// implicitRelationshipMetaclass is the library metaclass element classifying
-// the relationship object sym reflects, or nil where none is known.
-func (m *Model) implicitRelationshipMetaclass(sym *symbols.Symbol) *symbols.Symbol {
-	return m.Metaclass(m.implicitMetaclassName(sym))
-}
-
 // specializationMetaclassNames are the metaclasses that conform to KerML
 // Specialization, so `specific`/`general` and Type::ownedSpecialization reach
 // them all.
@@ -537,15 +531,19 @@ func (m *Model) relationshipMemberEnds(sym *symbols.Symbol) (src, tgt *symbols.S
 	if scope == nil {
 		scope = sym.Scope
 	}
+	resolveTarget := m.resolver.ResolveTarget
+	if member.Kind == ast.RelFeaturedBy {
+		resolveTarget = m.resolver.ProbeTarget
+	}
 	// A chain end names an implicit chaining feature the model has no
 	// element for, so the end stays unresolved and its features stay underived.
 	if !ast.IsFeatureChain(member.Source) {
-		if resolved, ok := m.resolver.ResolveTarget(scope, member.Source); ok {
+		if resolved, ok := resolveTarget(scope, member.Source); ok {
 			src = resolved
 		}
 	}
 	if !ast.IsFeatureChain(member.Target) {
-		if resolved, ok := m.resolver.ResolveTarget(scope, member.Target); ok {
+		if resolved, ok := resolveTarget(scope, member.Target); ok {
 			tgt = resolved
 		}
 	}

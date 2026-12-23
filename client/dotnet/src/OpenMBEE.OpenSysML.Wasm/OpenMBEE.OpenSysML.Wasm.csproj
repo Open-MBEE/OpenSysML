@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The in-process engine: a connection over a wasip1 build of sysml-wasm that this process runs under
+    Wasmtime. It is a package of its own so that only an application that opts in carries Wasmtime and
+    its native libraries.
+  -->
+  <PropertyGroup>
+    <AssemblyName>OpenMBEE.OpenSysML.Wasm</AssemblyName>
+    <RootNamespace>OpenMBEE.OpenSysML.Wasm</RootNamespace>
+    <Description>Runs the OpenSysML engine in process, as a wasip1 sysml-wasm module under Wasmtime, behind the OpenMBEE.OpenSysML client's Connection.</Description>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../packaging/README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Wasmtime" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <!-- Also adds PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt as the baseline it checks against. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Experimental until the client is declared stable: a release may change its API, and a project opts in by suppressing OSML0001. -->
+    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExperimentalAttribute">
+      <_Parameter1>OSML0001</_Parameter1>
+      <UrlFormat>https://runtime.opensysml.org/clients/dotnet/#experimental</UrlFormat>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenMBEE.OpenSysML.Tests" />
+  </ItemGroup>
+</Project>

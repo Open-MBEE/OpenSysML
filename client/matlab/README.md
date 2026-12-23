@@ -86,7 +86,7 @@ error details.
 A `Model` exposes `hash`, `connection`, `diagnostics`, `documents`,
 `root`, `roots`, and `sourcePath`. Its methods include `errors`, `ok`,
 `raiseForErrors`, `symbol`, `get`, `find`, `walk`, `edit`, `evaluate`,
-`instantiate`, `executeAction`, `exploreAction`, `executeState`,
+`instantiate`, `getInstance`, `instancePaths`, `executeAction`, `exploreAction`, `executeState`,
 `exploreState`, `verifyConstraint`, `verifyRequirement`,
 `verifySatisfaction`, `satisfied`, `validateInstance`, `calc`,
 `runAnalysis`, `exploreAnalysis`, `runSweep`, `query`,
@@ -212,19 +212,49 @@ spelling or link to it — or to write outside the model's directory, through
 
 ## Queries and documents
 
+`model.getInstance(ref)` fetches an existing object and its reachable graph.
+`model.instancePaths(ref)` returns `paths` and `truncated`. Both accept a
+numeric held instance ID, an instance from an `instantiate` or `getInstance`
+graph for the same model and service, an `opensysml.objectRef`, or a path such
+as `'Garage::car.wheels[2]'`. Verification and analysis results do not identify
+which instances are held; their instance records cannot be passed back directly.
+Instance IDs are only valid while the service holds the same population.
+Each held instance record carries the `generation` of the population the
+service issued it from, and `instancePaths` results carry it too. Passing a
+record back sends that generation, so if the service evicted the model and you
+reparsed identical sources, the call fails with `opensysml:connect:staleInstance`
+instead of addressing another object that reuses the ID. A numeric ID or
+`opensysml.objectRef` carries no generation and is not checked; after eviction,
+instantiate again rather than reusing old IDs.
+Graphs report cutoff warnings and completeness when the service supplies them.
+
 `model.query('oslc.where=...')` sends an OSLC query. For the standard
 SysML v2 API query, use `opensysml.buildQuery` with `scope`, `select`, and
 `where` fields or construct its structured payload, then pass it to
-`model.query`. Query results are cell arrays of element records, with
-property maps.
+`model.query`. A structured query returns a cell array of element records
+with property maps; the OSLC form preserves the service's response record.
+It contains an `elements` field when there are matches and omits it when
+there are none. Request a second output, `[result, view] = model.query(...)`,
+to render the result as a SysML QueryResult view.
 
 `model.runDocumentQuery(queryId, 'bindings', bindings)` runs a named
 document query and returns `DocumentQueryResult` (`columns` and `rows`).
+Pass `'asView', true` to also populate its `resultView` property.
 Bindings may be a struct or `containers.Map`; scalar values and the
 `ElementRef`/`ObjectRef` helpers represent supported binding types.
 `model.renderDocument(documentId, 'form', 'markdown')` renders Markdown;
 `'html'` requires the `render_document_html` capability and `'asciidoc'` the
-`render_document_asciidoc` capability.
+`render_document_asciidoc` capability. A second output is the service's
+filename for the document in a rendered set, or empty on older services.
+
+`model.symbol(id, 'includeLibraryMembers', true)` includes standard-library
+members with provenance. Symbol lookups can also request `memberOf` for
+relative direction, `properties` with optional `includeImplied`, and
+`allSupertypes`. Select documents for conversion with
+`model.convert('api-json', 'documents', {'app.sysml'})`.
+`opensysml.userLibraryDiagnostics(conn)` checks the service's configured
+user library without a parsed model; it accepts `strictConformance` and
+lint selection.
 
 ## Authoring edits
 
@@ -272,7 +302,7 @@ are raised as ordinary errors.
 | --- | --- |
 | `opensysml:argument`, `opensysml:encode`, `opensysml:decode`, `opensysml:unknownArm` | Invalid options, values or wire arms. |
 | `opensysml:transport` | Connection failure, timeout, or non-JSON response. |
-| `opensysml:connect:<kind>` | Connect status such as `modelNotFound`, `symbolNotFound`, `modelFileNotFound`, `invalidRequest`, `unauthenticated`, `unavailable`, `serviceTimeout`, or `unsupportedOperation`. |
+| `opensysml:connect:<kind>` | Connect status such as `modelNotFound`, `symbolNotFound`, `modelFileNotFound`, `staleInstance`, `invalidRequest`, `unauthenticated`, `unavailable`, `serviceTimeout`, or `unsupportedOperation`. |
 | `opensysml:missingCapability` | Required service capability is not advertised. |
 | `opensysml:staleService` | Service version or required capability set does not match the requested requirements. |
 | `opensysml:diagnostics:<kind>` | Model, conversion, migration, execution, verification or edit failure. Edit failures use `opensysml:diagnostics:edit:<failure>`. |

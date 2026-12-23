@@ -72,6 +72,127 @@ func TestDOTOrthoLayeredWithInstalledDot(t *testing.T) {
 	}
 }
 
+func TestDOTOrthoNestedLeftRightWithInstalledDot(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	const view = "NestedFlow::structure"
+	got, err := render(t, "ortho-nested-flow.sysml", view).DOTWith(Options{Direction: DirectionLeftRight, Lines: LinesOrtho})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkOrthoDOT(t, view, got, true)
+	drawWithGraphviz(t, dot, "nested-left-right", "-n2", got)
+
+	x := map[string]float64{}
+	for _, line := range strings.Split(got, "\n") {
+		id, pos := orthoNodeID.FindStringSubmatch(line), orthoPinned.FindStringSubmatch(line)
+		if id != nil && pos != nil {
+			x[id[1]], err = strconv.ParseFloat(pos[1], 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !(x["n2"] < x["n2.1"] && x["n2.1"] < x["n3.0"] && x["n3.0"] < x["n3"]) {
+		t.Fatalf("want primary, east output, west input, standby along x; got %v:\n%s", x, got)
+	}
+}
+
+func TestDOTSidePinLabelAvoidsForegroundPicture(t *testing.T) {
+	pin := pinAround(Point{X: 136, Y: 130})
+	picture := Picture{X: 130, Y: 136, Width: 70, Height: 20}
+	for _, tc := range []struct {
+		name      string
+		above     bool
+		refusal   error
+		wantAbove bool
+	}{
+		{name: "foreground", above: true, wantAbove: true},
+		{name: "background"},
+		{name: "refused", above: true, refusal: ErrRemotePicture},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			picture.Above = tc.above
+			w := &dotWriter{pictures: []Picture{picture}, pictureRefusals: []error{tc.refusal}}
+			at := w.placeSidePinLabel(pin, rightSide, "output", nil)
+			if (at.Y < pin.low.Y) != tc.wantAbove {
+				t.Errorf("label at %v, want above pin: %v", at, tc.wantAbove)
+			}
+		})
+	}
+}
+
+func TestDOTSidePinLabelPrefersRoomInsideCanvas(t *testing.T) {
+	canvas := Canvas{Width: 200, Height: 150, HasSize: true}
+	for _, tc := range []struct {
+		name             string
+		y                float64
+		sized, wantAbove bool
+	}{
+		{name: "bottom", y: 140, sized: true, wantAbove: true},
+		{name: "top", y: 10, sized: true},
+		{name: "room either side", y: 75, sized: true},
+		{name: "unsized", y: 140},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			canvas.HasSize = tc.sized
+			pin := pinAround(Point{X: 80, Y: tc.y})
+			w := &dotWriter{canvas: &canvas}
+			at := w.placeSidePinLabel(pin, rightSide, "output", nil)
+			if (at.Y < pin.low.Y) != tc.wantAbove {
+				t.Errorf("label at %v, want above pin: %v", at, tc.wantAbove)
+			}
+		})
+	}
+}
+
+func TestDOTOrthoHorizontalPortLabelsClearNodes(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	const view = "ToasterViews::toasterView"
+	for _, direction := range []Direction{DirectionLeftRight, DirectionRightLeft} {
+		t.Run(string(direction), func(t *testing.T) {
+			got, err := render(t, "interconnection-ports.sysml", view).DOTWith(Options{Direction: direction, Lines: LinesOrtho})
+			if err != nil {
+				t.Fatal(err)
+			}
+			boxes := map[string]nodeBox{}
+			labels := map[string]nodeBox{}
+			number := func(s string) float64 {
+				n, err := strconv.ParseFloat(s, 64)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return n
+			}
+			for _, line := range strings.Split(got, "\n") {
+				id, pos, size := orthoNodeID.FindStringSubmatch(line), orthoPinned.FindStringSubmatch(line), orthoSize.FindStringSubmatch(line)
+				if id != nil && pos != nil && size != nil {
+					boxes[id[1]] = labelBox(Point{X: number(pos[1]), Y: number(pos[2])}, number(size[1])*72, number(size[2])*72)
+				}
+				if id != nil && orthoPinLine.MatchString(line) {
+					name, at, positioned := positionedPinLabel(t, got, id[1], line)
+					if positioned && (name == "^durationIn" || name == "^durationOut") {
+						width, height := dotTextExtent([]string{name}, dotPinPts)
+						labels[name] = labelBox(Point{X: at.X, Y: -at.Y}, width, height)
+					}
+				}
+			}
+			if len(labels) != 2 || len(boxes) == 0 {
+				t.Fatalf("expected positioned duration labels and node boxes:\n%s", got)
+			}
+			for label, bounds := range labels {
+				for id, box := range boxes {
+					if bounds.overlap(box) != 0 {
+						t.Errorf("%s box %v overlaps %s box %v", label, bounds, id, box)
+					}
+				}
+			}
+			drawWithGraphviz(t, dot, "toaster-"+string(direction), "-n2", got)
+		})
+	}
+}
+
 // installedDot is the Graphviz dot the layered tests run: the one
 // OPENSYSML_DOT names, else the one on PATH, at the pinned version. Without
 // one the test skips, unless the toolchain is required, when it fails.
@@ -124,7 +245,7 @@ func drawWithGraphviz(t *testing.T, dot, name, flag, source string) {
 var (
 	orthoNodeLine = regexp.MustCompile(`^\s*"([^"]+)" \[.*width=([0-9.]+), height=([0-9.]+), fixedsize=true, pos="([-0-9.]+),([-0-9.]+)!"`)
 	orthoBBAttr   = regexp.MustCompile(`bb="([-0-9.]+),([-0-9.]+),([-0-9.]+),([-0-9.]+)"`)
-	orthoPinLine  = regexp.MustCompile(`^\s*"([^"]+)" \[shape=box, (?:style="rounded,filled", )?label="[^"]*", xlabel=.*?width=([0-9.]+), height=([0-9.]+), fixedsize=true, pos="([-0-9.]+),([-0-9.]+)!"`)
+	orthoPinLine  = regexp.MustCompile(`^\s*"([^"]+)" \[shape=box, (?:style="rounded,filled", )?label="[^"]*", (?:xlabel=.*?, )?fontsize=8, width=([0-9.]+), height=([0-9.]+), fixedsize=true, pos="([-0-9.]+),([-0-9.]+)!"`)
 	orthoEdgeLine = regexp.MustCompile(`^\s*"([^"]+)" -> "([^"]+)" \[(.*)\];$`)
 	orthoPosAttr  = regexp.MustCompile(`pos="([^"]*)"`)
 	orthoNodeID   = regexp.MustCompile(`^\s*"([^"]+)" \[`)
@@ -185,6 +306,112 @@ func TestDOTOrthoFrameAnchorsOffCanvasCorners(t *testing.T) {
 	}
 	checkAnchorsClear(t, view, got)
 	drawWithGraphviz(t, installedDot(t), "ortho-frame", "-n", got)
+}
+
+func TestDOTOrthoWidePortLabelClearsPin(t *testing.T) {
+	rendering := &Rendering{
+		Kind:   KindInterconnection,
+		Canvas: &Canvas{Width: 400, Height: 300, HasSize: true},
+		Roots: []*Node{{
+			ID: "sensor", Name: "sensor", Kind: "part",
+			Geometry: &Geometry{X: 200, Y: 90, Width: 80, Height: 40, HasSize: true},
+			Ports:    []Port{{ID: "sensor.0", Name: "WWWWWWWWWWWW", Direction: PortIn, Exposed: true}},
+		}},
+	}
+	dot, err := rendering.DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(installedDot(t), "-Kneato", "-n2", "-Tplain")
+	cmd.Stdin = strings.NewReader(dot)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := map[string]nodeBox{}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 || fields[0] != "node" {
+			continue
+		}
+		id := strings.Trim(fields[1], `"`)
+		if id != "sensor.0" && id != "sensor.0:label" {
+			continue
+		}
+		size := coords(t, strings.Join(fields[2:6], ","))
+		boxes[id] = labelBox(Point{X: size[0], Y: size[1]}, size[2], size[3])
+	}
+	pin, pinned := boxes["sensor.0"]
+	label, labelled := boxes["sensor.0:label"]
+	if !pinned || !labelled {
+		t.Fatalf("Graphviz did not draw the port and its label:\n%s", out)
+	}
+	if pin.overlap(label) > 0 {
+		t.Errorf("Graphviz drew the port label %v over the pin %v", label, pin)
+	}
+	cmd = exec.Command(installedDot(t), "-Kneato", "-n2", "-Tsvg")
+	cmd.Stdin = strings.NewReader(dot)
+	svg, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinIndex := strings.Index(string(svg), "<title>sensor.0</title>")
+	labelIndex := strings.Index(string(svg), "<title>sensor.0:label</title>")
+	if pinIndex < 0 || labelIndex <= pinIndex {
+		t.Fatalf("Graphviz must paint the label after its pin:\n%s", svg)
+	}
+}
+
+func TestDOTOrthoWidePortLabelStaysInsideCluster(t *testing.T) {
+	rendering := &Rendering{
+		Kind:   KindInterconnection,
+		Canvas: &Canvas{Width: 580, Height: 260, HasSize: true},
+		Roots: []*Node{{
+			ID: "sensors", Name: "Sensors", Kind: "part def",
+			Children: []*Node{
+				{
+					ID: "west", Name: "west", Kind: "part",
+					Geometry: &Geometry{X: 160, Y: 100, Width: 80, Height: 50, HasSize: true},
+					Ports:    []Port{{ID: "west.0", Name: "WWWWWWWWWWWW", Direction: PortIn, Exposed: true}},
+				},
+				{
+					ID: "east", Name: "east", Kind: "part",
+					Geometry: &Geometry{X: 390, Y: 100, Width: 80, Height: 50, HasSize: true},
+					Ports:    []Port{{ID: "east.0", Name: "MMMMMMMMMMMM", Direction: PortIn, Exposed: true}},
+				},
+			},
+		}},
+	}
+	dot, err := rendering.DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(installedDot(t), "-Kneato", "-n2", "-Tplain")
+	cmd.Stdin = strings.NewReader(dot)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := map[string]nodeBox{}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 || fields[0] != "node" {
+			continue
+		}
+		size := coords(t, strings.Join(fields[2:6], ","))
+		boxes[strings.Trim(fields[1], `"`)] = labelBox(Point{X: size[0], Y: size[1]}, size[2], size[3])
+	}
+	for _, id := range []string{"sensors:corner0", "sensors:corner1", "west.0:label", "east.0:label"} {
+		if _, ok := boxes[id]; !ok {
+			t.Fatalf("missing %s in Graphviz output:\n%s", id, out)
+		}
+	}
+	border := boxes["sensors:corner0"].union(boxes["sensors:corner1"])
+	for _, id := range []string{"west.0:label", "east.0:label"} {
+		if !border.encloses(boxes[id]) {
+			t.Errorf("%s at %v is not contained by the part-definition border %v", id, boxes[id], border)
+		}
+	}
 }
 
 // Graphviz routes a drawing the model places, and no right angle once two nodes
