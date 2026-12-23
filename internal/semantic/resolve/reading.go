@@ -18,22 +18,16 @@ type readingKey struct {
 // per-segment records and ambiguity a consumer of ResolveQualified would ask
 // the resolver for afterwards: see ReadQualified.
 type Reading struct {
-	sym            *symbols.Symbol
-	ok             bool
-	parts          []*symbols.Symbol
-	aliases        []*symbols.Symbol
-	ambiguity      int
-	featuringTypes []*symbols.Symbol
+	sym       *symbols.Symbol
+	ok        bool
+	parts     []*symbols.Symbol
+	aliases   []*symbols.Symbol
+	ambiguity int
 }
 
 // Symbol returns the element the name reached, or false when it reached none.
 func (rd Reading) Symbol() (*symbols.Symbol, bool) {
 	return rd.sym, rd.ok
-}
-
-// FeaturingTypes are the types jointly featuring the qualifier when it passes on the final member.
-func (rd Reading) FeaturingTypes() []*symbols.Symbol {
-	return slices.Clone(rd.featuringTypes)
 }
 
 // Part returns the element segment i named, as PartSymbol does for a written name.
@@ -85,7 +79,6 @@ func (r *Resolver) ReadQualified(scope *symbols.Scope, qn *ast.QualifiedName) Re
 	var res resolution
 	r.aside(func() { res = r.walkQualified(scope, qn, (*refFilter)(nil).hiding(qn)) })
 	rd := r.segmentReading(qn, res.sym, res.ok)
-	rd.featuringTypes = res.featuringTypes
 	r.restoreSegments(qn, saved)
 	delete(r.resolving, qn)
 	if r.Leave() && r.inCondition == 0 && r.allVisible == 0 {
@@ -93,6 +86,41 @@ func (r *Resolver) ReadQualified(scope *symbols.Scope, qn *ast.QualifiedName) Re
 		r.readings[key] = rd
 	}
 	return rd
+}
+
+// BindingFeaturingTypes returns the performer constraints for a resolved qualified binding.
+func (r *Resolver) BindingFeaturingTypes(scope *symbols.Scope, qualifier *symbols.Symbol) []*symbols.Symbol {
+	model, ok := r.model.(interface {
+		featuringProvider
+		MemberSources(*symbols.Symbol) []*symbols.Symbol
+	})
+	if !ok || !qualifier.IsFeature() && !qualifier.Kind.IsDefinition() {
+		return nil
+	}
+	for s := scope; s != nil; s = s.Parent() {
+		owner := s.Owner()
+		if owner != nil && owner.Kind.IsDefinition() {
+			break
+		}
+		if owner == nil || !owner.IsFeature() {
+			continue
+		}
+		var types []*symbols.Symbol
+		for _, feature := range append([]*symbols.Symbol{owner}, model.MemberSources(owner)...) {
+			for _, typ := range model.FeaturingTypes(feature) {
+				if !slices.Contains(types, typ) {
+					types = append(types, typ)
+				}
+			}
+		}
+		if slices.ContainsFunc(types, func(typ *symbols.Symbol) bool { return model.Conforms(typ, qualifier) }) {
+			if !slices.Contains(types, qualifier) {
+				types = append(types, qualifier)
+			}
+			return r.narrowestFeaturingTypes(types)
+		}
+	}
+	return nil
 }
 
 // ProbeReading is ProbeReference with what each segment of ref.QN reached, a

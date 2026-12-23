@@ -18,6 +18,12 @@ func (r *Resolver) ResolveTarget(scope *symbols.Scope, target ast.Node) (*symbol
 	return r.resolveTarget(scope, target, nil)
 }
 
+// ProbeTarget resolves a relationship target without diagnosing a missed lookup.
+func (r *Resolver) ProbeTarget(scope *symbols.Scope, target ast.Node) (sym *symbols.Symbol, ok bool) {
+	r.aside(func() { sym, ok = r.ResolveTarget(scope, target) })
+	return
+}
+
 // ResolveChainingTarget is ResolveTarget for a `chains` clause after the first, whose names
 // open in previous, the feature the clause before it chains last (KerML 8.2.3.5.2).
 func (r *Resolver) ResolveChainingTarget(scope *symbols.Scope, previous *symbols.Symbol, target ast.Node) (*symbols.Symbol, bool) {

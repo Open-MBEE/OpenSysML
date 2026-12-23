@@ -1328,10 +1328,10 @@ object reachable from `HEAD`, so a blame that would silently date every issue to
 the import is reported as the configuration error it is. Other jobs read only
 the current tree and keep the faster default.
 
-The job runs on a `large` container — 8 GB, the largest class in the plan —
+The job runs on the Linux VM (`machine`) executor's `large` class — 15 GB —
 whose memory is split between three processes, and the three hard caps must
-sum to less than the container with room for what has no cap.
-`SONAR_SCANNER_JAVA_OPTS: -Xmx4800m` sizes the forked analysis JVM the
+sum to less than the machine with room for what has no cap.
+`SONAR_SCANNER_JAVA_OPTS: -Xmx9g` sizes the forked analysis JVM the
 sonar-scanner-cli 8 launcher starts: Sonar's Go sensor parses one directory at
 a time and holds that directory's parser output in memory, so a large package
 (`internal/exec/runtime`) exhausted the scanner's default heap with
@@ -1340,11 +1340,27 @@ a time and holds that directory's parser output in memory, so a large package
 project version, and `sonar.javascript.node.maxspace=1024` caps the Node
 process the JS/TS sensor spawns, whose default 2.2 GB the ~60 TypeScript
 files do not need; Sonar reports that process as 1216 MB (the heap plus
-Node's own overhead). The budget is therefore 4800 (analysis heap) + 1216
-(Node) + 256 (launcher heap) = 6272 MB of caps, leaving about 1.9 GB for the
+Node's own overhead). The budget is therefore 9216 (analysis heap) + 1216
+(Node) + 256 (launcher heap) = 10688 MB of caps, leaving about 4.3 GB for the
 two JVMs' native memory (metaspace for SonarCloud's plugin set, code cache,
 GC structures, thread stacks, direct buffers), the Go sensor's parser
-subprocess and the page cache of the full clone that blame reads.
+subprocess (0.8 GB), the VM's own services and the page cache of the full
+clone that blame reads.
+
+The job ran on the 8 GB Docker `large`, the largest Docker class in the plan,
+with a 4.8 GB heap until the Go sensor's live heap outgrew it on 2026-12-17:
+the GC log of each failed scan shows the heap full from `internal/exec/runtime`
+(757 files) onward, until the analysis died with `java.lang.OutOfMemoryError:
+Java heap space` in `internal/semantic/symbols`. The last successful scan, on
+2026-12-16 over 5721 Go files, already held 4.6 to 4.76 GB of live heap through
+the Go sensor; the few files the next scans added tipped it over. A larger heap
+could not fit that container, since Node starts after the Go sensor and G1 does
+not return the heap it has grown. Docker `xlarge` (16 GB) needs the Performance
+plan, while the Linux VM `large` is already available to the organization's
+CircleCI projects. Whether 9 GB carries the analysis is shown by the first
+`develop` scan on it; if it does not, the fallbacks are the Performance plan
+with Docker `xlarge`, or the scan on a GitHub-hosted runner reading the coverage
+CircleCI writes.
 
 The previous 5500 MB heap left no such room: every scan peaked at the cgroup
 limit, and whether the OOM killer fired depended on how far G1 had grown the
@@ -1353,7 +1369,8 @@ that run after the JS/TS sensor has started Node and that only branch mode
 runs in full — the JS security sensor over all 112 files and the blame of
 all ~2000 files (a pull-request analysis blames only the changed files), so a
 green pull-request scan does not prove the `develop` job. The scan step also
-samples the cgroup usage and the largest processes every 5 s into
+samples the VM's used memory (`MemTotal` less `MemAvailable` in `/proc/meminfo`)
+and the largest processes every 5 s into
 `sonar-logs/memory-samples.log`, and the analysis JVM writes a GC log to
 `sonar-logs/analysis-gc.log` whose `(NNNNM)` figures are the committed heap
 after each collection; the memory-events step prints the peaks from both, so
@@ -1361,10 +1378,12 @@ any future resizing starts from what the scan measured rather than from the
 caps.
 
 A scan that dies with `EXECUTION FAILURE` and exit 3, with no Java exception
-in its log, is the container's OOM-killer, not the analysis. A `when: always`
-step right after the scan prints the cgroup memory counters, where an OOM
-kill shows as `oom_kill 1` rather than being guessed at, followed by the
-sampled peaks.
+in its log, is the kernel's OOM killer, not the analysis. A `when: always`
+step right after the scan prints the `oom_kill` counter of `/proc/vmstat` and
+the kernel log's OOM-kill lines, so a kill on the job's fresh VM shows as a
+non-zero `oom_kill` rather than being guessed at, followed by the sampled peaks.
+The VM's root cgroup has none of the `/sys/fs/cgroup/memory.*` files the Docker
+container's counters were read from.
 
 The scan step itself reproduces what the `sonarsource/sonarcloud` orb did —
 download the pinned sonar-scanner-cli 8.0.1.6346 into a cache keyed on the
