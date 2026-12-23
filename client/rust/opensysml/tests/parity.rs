@@ -1,6 +1,6 @@
 #![allow(missing_docs)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::io::{BufRead, BufReader};
@@ -560,6 +560,7 @@ fn order_dependence_matrix() {
                 );
             }
         }
+        assert_unordered_compound_return_explore(&conn);
         return;
     }
 
@@ -598,4 +599,92 @@ package Test {
     assert_eq!(resolve_matrix_order_dependent(&fetched, "y"), 1);
     assert_eq!(resolve_matrix_order_dependent(&fetched, "fixed"), 0);
     assert_eq!(resolve_matrix_order_dependent(&fetched, "nestedFixed"), 0);
+    assert_unordered_compound_return_explore(&conn);
+}
+
+fn assert_unordered_compound_return_explore(conn: &Connection) {
+    let source = r#"
+package Test {
+  private import ScalarValues::*;
+  action compoundExplore {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def Read {
+      in v : Integer = 0;
+      attribute q : Integer := 0;
+      if q > 0 {
+        return : Integer = q;
+      } else {
+        return : Integer = 7;
+      }
+      assign q := v;
+    }
+    first start;
+    fork split;
+    action w1 { assign x := 1; }
+    action w2 { assign x := 2; }
+    join sync;
+    action call { assign fixed := Read(x); }
+    done;
+    succession first start then split;
+    succession first split then w1;
+    succession first split then w2;
+    succession first w1 then sync;
+    succession first w2 then sync;
+    succession first sync then call;
+    succession first call then done;
+  }
+  action directReturnExplore {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def Read {
+      in v : Integer = 0;
+      attribute q : Integer := 0;
+      return : Integer = 7;
+      assign q := v;
+    }
+    first start;
+    fork split;
+    action w1 { assign x := 1; }
+    action w2 { assign x := 2; }
+    join sync;
+    action call { assign fixed := Read(x); }
+    done;
+    succession first start then split;
+    succession first split then w1;
+    succession first split then w2;
+    succession first w1 then sync;
+    succession first w2 then sync;
+    succession first sync then call;
+    succession first call then done;
+  }
+}
+"#;
+    let model = conn
+        .parse_content(source, &ParseOptions::default())
+        .expect("parse explore model");
+    let collect = |action: &str| -> BTreeSet<(i64, i64)> {
+        let exp = model
+            .explore_action(action, &BTreeMap::new(), &RunOptions::default())
+            .unwrap_or_else(|e| panic!("Rust explore_action({action}) failed: {e}"));
+        exp.outcomes
+            .iter()
+            .map(|o| {
+                let x = match o.outputs.get("x") {
+                    Some(Value::Integer(v)) => *v,
+                    other => panic!("unexpected x output: {other:?}"),
+                };
+                let fixed = match o.outputs.get("fixed") {
+                    Some(Value::Integer(v)) => *v,
+                    other => panic!("unexpected fixed output: {other:?}"),
+                };
+                (x, fixed)
+            })
+            .collect()
+    };
+    let want_compound: BTreeSet<(i64, i64)> =
+        [(1, 1), (1, 7), (2, 2), (2, 7)].into_iter().collect();
+    assert_eq!(collect("Test::compoundExplore"), want_compound);
+    let want_direct: BTreeSet<(i64, i64)> = [(1, 7), (2, 7)].into_iter().collect();
+    assert_eq!(collect("Test::directReturnExplore"), want_direct);
 }

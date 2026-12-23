@@ -1174,8 +1174,8 @@ func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
 	return program.CalcOutput{}, false
 }
 
-// invokedCalcFootprint is static per call site: never misses a read, over-marking constant results
-// only when a reachable untaken arm, loop, unused local/output write, or fallthrough reads live state.
+// invokedCalcFootprint is static per call site: never misses a read; prunes only after a direct
+// Return (keeps place), over-marking untaken arms, loops, unused writes, fallthrough, or unordered siblings.
 func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
 	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
 	if !ok || defScope == nil || !IsCalcDecl(decl) {
@@ -1261,6 +1261,9 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 
 	for _, stmt := range trees.Steps {
 		sub.statement(stmt)
+		if _, isReturn := stmt.(Return); isReturn {
+			break
+		}
 	}
 	walkedOutput := make(map[string]bool)
 	if !alwaysReturns(trees.Steps) {
@@ -1361,6 +1364,9 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
+		if _, isReturn := stmt.(Return); isReturn {
+			break
+		}
 	}
 }
 

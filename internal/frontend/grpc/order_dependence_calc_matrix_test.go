@@ -1,5 +1,11 @@
 package grpc
 
+import (
+	"testing"
+
+	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+)
+
 // calcFootprintMatrixCases exercises calc inheritance shapes, argument styles,
 // rename depths, and result sources against constant and live-read counts.
 func calcFootprintMatrixCases() []orderMatrixCase {
@@ -684,6 +690,7 @@ package Test {
     attribute postTestLoopFallthroughLive : Integer = 0;
     attribute postTestLoopLiveReturn : Integer = 0;
     attribute readAfterUnconditionalReturn : Integer = 0;
+    attribute unorderedCompoundReturnRead : Integer = 0;
     attribute inheritedFallthroughLive : Integer = 0;
     calc def CondNoElseLive {
       in n : Integer = 0;
@@ -797,6 +804,15 @@ package Test {
         return : Integer = 8;
       }
     }
+    calc def UnorderedCompoundReturnRead {
+      attribute q : Integer := 0;
+      if q > 0 {
+        return : Integer = q;
+      } else {
+        return : Integer = 7;
+      }
+      assign q := x;
+    }
     calc def BaseLiveOut {
       out aux : Integer = x + 1;
     }
@@ -827,6 +843,7 @@ package Test {
         assign postTestLoopFallthroughLive := PostTestLoopFallthroughLive(0);
         assign postTestLoopLiveReturn := PostTestLoopLiveReturn();
         assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
+        assign unorderedCompoundReturnRead := UnorderedCompoundReturnRead();
         assign inheritedFallthroughLive := InheritedFallthroughLive(0);
       } then done;
       transition first s1b accept Step do action {
@@ -844,6 +861,7 @@ package Test {
         assign postTestLoopFallthroughLive := PostTestLoopFallthroughLive(0);
         assign postTestLoopLiveReturn := PostTestLoopLiveReturn();
         assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
+        assign unorderedCompoundReturnRead := UnorderedCompoundReturnRead();
         assign inheritedFallthroughLive := InheritedFallthroughLive(0);
       } then done;
     }
@@ -871,9 +889,10 @@ package Test {
 				{root: 0, path: "postTestLoopIfElseReturnConst", wantCount: 0},
 				{root: 0, path: "postTestLoopFallthroughLive", wantCount: 1},
 				{root: 0, path: "postTestLoopLiveReturn", wantCount: 1},
-				// Documented static over-mark: unordered statement exploration can run a sibling
-				// statement before a returning statement, so reads after a return stay marked.
-				{root: 0, path: "readAfterUnconditionalReturn", wantCount: 1},
+				// Direct Return keeps its place, so dead reads after it stay exact (0).
+				{root: 0, path: "readAfterUnconditionalReturn", wantCount: 0},
+				// Unordered sibling after a compound always-returning statement can run first under explore (1).
+				{root: 0, path: "unorderedCompoundReturnRead", wantCount: 1},
 				{root: 0, path: "inheritedFallthroughLive", wantCount: 1},
 			},
 		},
@@ -996,5 +1015,106 @@ package Test {
 				{root: 0, path: "soleConstOut", wantCount: 0},
 			},
 		},
+	}
+}
+
+func TestUnorderedCompoundReturnExplore(t *testing.T) {
+	const model = `
+package Test {
+  private import ScalarValues::*;
+  action compoundExplore {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def Read {
+      in v : Integer = 0;
+      attribute q : Integer := 0;
+      if q > 0 {
+        return : Integer = q;
+      } else {
+        return : Integer = 7;
+      }
+      assign q := v;
+    }
+    first start;
+    fork split;
+    action w1 { assign x := 1; }
+    action w2 { assign x := 2; }
+    join sync;
+    action call { assign fixed := Read(x); }
+    done;
+    succession first start then split;
+    succession first split then w1;
+    succession first split then w2;
+    succession first w1 then sync;
+    succession first w2 then sync;
+    succession first sync then call;
+    succession first call then done;
+  }
+  action directReturnExplore {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def Read {
+      in v : Integer = 0;
+      attribute q : Integer := 0;
+      return : Integer = 7;
+      assign q := v;
+    }
+    first start;
+    fork split;
+    action w1 { assign x := 1; }
+    action w2 { assign x := 2; }
+    join sync;
+    action call { assign fixed := Read(x); }
+    done;
+    succession first start then split;
+    succession first split then w1;
+    succession first split then w2;
+    succession first w1 then sync;
+    succession first w2 then sync;
+    succession first sync then call;
+    succession first call then done;
+  }
+}
+`
+	srv := mustNewService(t, 10)
+	hash := mustVerifyModel(t, srv, model, "unordered-compound-return-explore")
+
+	collectPairs := func(actionID string) map[[2]int64]bool {
+		t.Helper()
+		resp, err := srv.ExecuteAction(t.Context(), &pb.ExecuteActionRequest{
+			ModelHash:      hash,
+			ActionSymbolId: actionID,
+			Schedule:       "explore",
+		})
+		if err != nil || resp.GetError() != "" {
+			t.Fatalf("ExecuteAction(%s, explore): %v %q", actionID, err, resp.GetError())
+		}
+		got := make(map[[2]int64]bool, len(resp.Outcomes))
+		for _, o := range resp.Outcomes {
+			got[[2]int64{o.Outputs["x"].GetIntValue(), o.Outputs["fixed"].GetIntValue()}] = true
+		}
+		return got
+	}
+
+	gotCompound := collectPairs("Test::compoundExplore")
+	wantCompound := map[[2]int64]bool{{1, 1}: true, {1, 7}: true, {2, 2}: true, {2, 7}: true}
+	if len(gotCompound) != len(wantCompound) {
+		t.Fatalf("compoundExplore outcomes = %v, want %v", gotCompound, wantCompound)
+	}
+	for k := range wantCompound {
+		if !gotCompound[k] {
+			t.Fatalf("compoundExplore missing outcome %v (got %v)", k, gotCompound)
+		}
+	}
+
+	gotDirect := collectPairs("Test::directReturnExplore")
+	wantDirect := map[[2]int64]bool{{1, 7}: true, {2, 7}: true}
+	if len(gotDirect) != len(wantDirect) {
+		t.Fatalf("directReturnExplore outcomes = %v, want %v", gotDirect, wantDirect)
+	}
+	for k := range wantDirect {
+		if !gotDirect[k] {
+			t.Fatalf("directReturnExplore missing outcome %v (got %v)", k, gotDirect)
+		}
 	}
 }
