@@ -1958,10 +1958,8 @@ pub struct ConvertResponse {
     /// for successful api-json conversions, including compact output.
     #[prost(message, repeated, tag="8")]
     pub library_references: ::prost::alloc::vec::Vec<LibraryReference>,
-    /// The status of the conversion asked for, set on every response, a failed
-    /// one included. It is authoritative: STABLE means the conversion is stable
-    /// whatever the formats are, which an unset `experimental` alone cannot say
-    /// since a service that predates that field leaves it unset as well.
+    /// The status of the conversion asked for, set on every response, a failed one
+    /// included. It is authoritative: STABLE holds whatever the formats are.
     #[prost(enumeration="StabilityStatus", tag="9")]
     pub stability: i32,
 }
@@ -5472,9 +5470,8 @@ impl FailureReason {
         }
     }
 }
-/// StabilityStatus is the service's own word on whether what it did is covered
-/// by a compatibility commitment, so a client reads the status rather than
-/// inferring it from the formats.
+/// StabilityStatus is the service's own word on whether what it did is covered by
+/// a compatibility commitment, so a client reads it rather than infer it from formats.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum StabilityStatus {

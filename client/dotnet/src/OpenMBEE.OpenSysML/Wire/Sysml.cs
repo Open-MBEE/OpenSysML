@@ -1466,9 +1466,8 @@ namespace OpenMBEE.OpenSysML.Wire {
   }
 
   /// <summary>
-  /// StabilityStatus is the service's own word on whether what it did is covered
-  /// by a compatibility commitment, so a client reads the status rather than
-  /// inferring it from the formats.
+  /// StabilityStatus is the service's own word on whether what it did is covered by
+  /// a compatibility commitment, so a client reads it rather than infer it from formats.
   /// </summary>
   public enum StabilityStatus {
     /// <summary>
@@ -30759,10 +30758,8 @@ namespace OpenMBEE.OpenSysML.Wire {
     public const int StabilityFieldNumber = 9;
     private global::OpenMBEE.OpenSysML.Wire.StabilityStatus stability_ = global::OpenMBEE.OpenSysML.Wire.StabilityStatus.Unspecified;
     /// <summary>
-    /// The status of the conversion asked for, set on every response, a failed
-    /// one included. It is authoritative: STABLE means the conversion is stable
-    /// whatever the formats are, which an unset `experimental` alone cannot say
-    /// since a service that predates that field leaves it unset as well.
+    /// The status of the conversion asked for, set on every response, a failed one
+    /// included. It is authoritative: STABLE holds whatever the formats are.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]

@@ -495,9 +495,8 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 	return out, true, err
 }
 
-// newConvertResponse starts the answer to a conversion between two formats with
-// its status marked, so a caller that let a format be inferred reads the status
-// of the mapping it got instead of inferring it.
+// newConvertResponse starts the answer to a conversion between two formats with its
+// status marked, so a caller that let a format be inferred reads the mapping it got.
 func newConvertResponse(from, to convert.Format) *pb.ConvertResponse {
 	resp := &pb.ConvertResponse{
 		FromFormat: from.String(),

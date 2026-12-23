@@ -78,9 +78,8 @@ func (FailureReason) EnumDescriptor() ([]byte, []int) {
 	return file_sysml_proto_rawDescGZIP(), []int{0}
 }
 
-// StabilityStatus is the service's own word on whether what it did is covered
-// by a compatibility commitment, so a client reads the status rather than
-// inferring it from the formats.
+// StabilityStatus is the service's own word on whether what it did is covered by
+// a compatibility commitment, so a client reads it rather than infer it from formats.
 type StabilityStatus int32
 
 const (
@@ -7505,10 +7504,8 @@ type ConvertResponse struct {
 	// Referenced standard-library names, outside the element array. Populated
 	// for successful api-json conversions, including compact output.
 	LibraryReferences []*LibraryReference `protobuf:"bytes,8,rep,name=library_references,json=libraryReferences,proto3" json:"library_references,omitempty"`
-	// The status of the conversion asked for, set on every response, a failed
-	// one included. It is authoritative: STABLE means the conversion is stable
-	// whatever the formats are, which an unset `experimental` alone cannot say
-	// since a service that predates that field leaves it unset as well.
+	// The status of the conversion asked for, set on every response, a failed one
+	// included. It is authoritative: STABLE holds whatever the formats are.
 	Stability     StabilityStatus `protobuf:"varint,9,opt,name=stability,proto3,enum=sysml.StabilityStatus" json:"stability,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

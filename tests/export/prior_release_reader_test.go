@@ -11,14 +11,11 @@ import (
 )
 
 // priorReleases are the releases whose own binary wrote testdata/releases/model.sysml
-// as Turtle and as the API's JSON element form. The documents are committed as
-// each release wrote them, so the reader is held to what is already in the
-// field rather than to what today's writer would emit.
+// as Turtle and API JSON, committed as written: the reader is held to what is in the field.
 var priorReleases = []string{"v0.11.0", "v0.12.1", "v0.13.0", "v0.14.1"}
 
-// TestPriorReleaseGraphsStillRead reads the graph each prior release wrote of
-// one model: as written, where the kept source carries the declarations, and
-// with the source removed, where the structural predicates alone must.
+// TestPriorReleaseGraphsStillRead reads the graph each prior release wrote of one
+// model, as written and with the kept source removed so the structure alone carries it.
 func TestPriorReleaseGraphsStillRead(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join("testdata", "releases")

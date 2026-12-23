@@ -179,9 +179,8 @@ type Conversion struct {
 	// inferred learns what it was inferred as.
 	From Format
 	To   Format
-	// Experimental is the service's own word that the conversion may change
-	// without a compatibility path, as one to or from RDF or the API's JSON form
-	// does. A service too old to state a status is read from the mark it set.
+	// Experimental is the service's own word that the conversion may change without a
+	// compatibility path, as RDF and API JSON do; an older service's mark is read instead.
 	Experimental bool
 	// ExperimentalNotice says what is experimental about the conversion, empty
 	// when it is not.
@@ -1284,9 +1283,8 @@ func addSequenceToProto(operation AddSequence, depth int) (*pb.AddSequenceEdit, 
 	return sequence, nil
 }
 
-// experimentalOf reads whether a result is experimental: the status the service
-// stated decides, and the mark alone where the service is too old to state one
-// or states one this client does not know.
+// experimentalOf reads whether a result is experimental: the stated status decides,
+// and the mark alone where the service states none or one this client does not know.
 func experimentalOf(stability pb.StabilityStatus, marked bool) bool {
 	switch stability {
 	case pb.StabilityStatus_STABILITY_STATUS_STABLE:

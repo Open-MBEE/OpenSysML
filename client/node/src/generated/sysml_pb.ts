@@ -4342,10 +4342,8 @@ export type ConvertResponse = Message<"sysml.ConvertResponse"> & {
   libraryReferences: LibraryReference[];
 
   /**
-   * The status of the conversion asked for, set on every response, a failed
-   * one included. It is authoritative: STABLE means the conversion is stable
-   * whatever the formats are, which an unset `experimental` alone cannot say
-   * since a service that predates that field leaves it unset as well.
+   * The status of the conversion asked for, set on every response, a failed one
+   * included. It is authoritative: STABLE holds whatever the formats are.
    *
    * @generated from field: sysml.StabilityStatus stability = 9;
    */
@@ -12359,9 +12357,8 @@ export const FailureReasonSchema: GenEnum<FailureReason> = /*@__PURE__*/
   enumDesc(file_sysml, 0);
 
 /**
- * StabilityStatus is the service's own word on whether what it did is covered
- * by a compatibility commitment, so a client reads the status rather than
- * inferring it from the formats.
+ * StabilityStatus is the service's own word on whether what it did is covered by
+ * a compatibility commitment, so a client reads it rather than infer it from formats.
  *
  * @generated from enum sysml.StabilityStatus
  */

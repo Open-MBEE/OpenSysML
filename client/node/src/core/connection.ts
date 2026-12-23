@@ -585,8 +585,7 @@ export class Connection {
       capabilityRefusal(this.info, [CAPABILITY_CONVERT]),
     );
     // The service's stated status decides. A service too old to state one, or
-    // stating one this client does not know, is judged from the formats, so its
-    // conversion is still read as experimental.
+    // stating one this client does not know, is judged from the mark and formats.
     const experimental =
       response.stability === StabilityStatus.STABLE
         ? false
