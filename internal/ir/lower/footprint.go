@@ -767,11 +767,6 @@ func (b *footprintBuilder) place(scope *symbols.Scope, segments []string, each f
 	}
 	name := segments[len(segments)-1]
 	sym, _ := resolve.FeatureSymbolInScope(scope, segments)
-	if sym == nil && len(segments) == 1 && b.resolver != nil {
-		if resolved, ok := b.resolver.ReadQualified(scope, &ast.QualifiedName{Parts: []ast.NameSegment{{Text: segments[0]}}}).Symbol(); ok && resolved != nil {
-			sym = resolved
-		}
-	}
 	local := sym != nil && b.declaredByNode(sym)
 	direct := len(segments) == 1
 	var via *symbols.Symbol
@@ -794,7 +789,21 @@ func (b *footprintBuilder) place(scope *symbols.Scope, segments []string, each f
 				each(Place{Sym: sym, Name: redefined, Local: local, Direct: direct, Via: via})
 			}
 		}
-		b.calcUsage(sym, usage)
+		if IsCalcUsageSymbol(sym) {
+			parts := make([]ast.NameSegment, len(segments))
+			for i, s := range segments {
+				parts[i] = ast.NameSegment{Text: s}
+			}
+			qn := &ast.QualifiedName{Parts: parts}
+			if !b.invokedCalcFootprintWithDispatch(scope, &ast.InvocationExpr{Type: qn}, len(segments) == 1) {
+				b.calcUsage(sym, usage)
+			}
+		} else if len(segments) > 1 && usage.Direction == ast.DirOut && usage.Value != nil &&
+			sym.OwnerScope != nil && IsCalcUsageSymbol(sym.OwnerScope.Owner()) {
+			b.reads(sym.OwnerScope, usage.Value)
+		} else {
+			b.calcUsage(sym, usage)
+		}
 	}
 	return sym
 }
@@ -991,7 +1000,19 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 	case *ast.FeatureChainExpr:
 		base, segments := flattenChain(e)
 		if ref, ok := base.(*ast.FeatureReference); ok && ref.Name != nil && len(ref.Name.Parts) == 1 && len(segments) > 0 {
-			b.boundValue(b.path(scope, append([]string{ref.Name.Parts[0].Text}, segments...), b.read), false)
+			chain := append([]string{ref.Name.Parts[0].Text}, segments...)
+			b.boundValue(b.path(scope, chain, b.read), false)
+			// Follow inherited calc-usage chain prefixes not visible in lexical scope.
+			if _, found := resolve.FeatureSymbolInScope(scope, chain[:1]); !found && b.resolver != nil {
+				prefix := &ast.QualifiedName{Parts: []ast.NameSegment{{Text: chain[0]}}}
+				if part, ok := b.resolver.ReadQualified(scope, prefix).Symbol(); ok && part != nil && IsCalcUsageSymbol(part) {
+					if !b.invokedCalcFootprintWithDispatch(scope, &ast.InvocationExpr{Type: prefix}, true) {
+						if usage, ok := part.Decl.(*ast.Usage); ok {
+							b.calcUsage(part, usage)
+						}
+					}
+				}
+			}
 			return
 		}
 		b.footprint.Dynamic = true
@@ -1012,12 +1033,16 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		if !isLiteralEmptyCollection(e.Operand) {
 			b.reads(scope, e.Body)
 			b.libraryCallbackArg(scope, e.Body, 1)
+		} else if _, isBody := e.Body.(*ast.BodyExpr); !isBody {
+			b.reads(scope, e.Body)
 		}
 	case *ast.SelectExpr:
 		b.reads(scope, e.Operand)
 		if !isLiteralEmptyCollection(e.Operand) {
 			b.reads(scope, e.Body)
 			b.libraryCallbackArg(scope, e.Body, 1)
+		} else if _, isBody := e.Body.(*ast.BodyExpr); !isBody {
+			b.reads(scope, e.Body)
 		}
 	case *ast.ConstructorExpr:
 		// Constructing an object extends its type's extent and may start classifier behaviors.
@@ -1034,17 +1059,32 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		}
 	case *ast.InvocationExpr:
 		cbArity := b.controlCallbackArity(scope, e.Type)
-		skipCallbacks := cbArity > 0 && callbackNeverInvoked(cbArity, invocationCollectionArg(e))
+		collection := invocationCollectionArg(e)
+		emptyCollection := isLiteralEmptyCollection(collection)
+		skipCallbacks := cbArity > 0 && callbackNeverInvoked(cbArity, collection)
+		skipArgReads := func(arg ast.Node) bool {
+			if !skipCallbacks {
+				return false
+			}
+			// Over an empty collection, runtime bodyOver returns before denotedBody.
+			if emptyCollection {
+				return true
+			}
+			// Over a singleton reduce, runtime bodyOver still evaluates non-BodyExpr
+			// reducer expressions via denotedBody even though the reducer is never invoked.
+			_, isBody := arg.(*ast.BodyExpr)
+			return isBody
+		}
 		b.reads(scope, e.Operand)
 		for i, arg := range e.Args {
-			if skipCallbacks && (e.Operand != nil || i > 0) {
+			if (e.Operand != nil || i > 0) && skipArgReads(arg) {
 				continue
 			}
 			b.reads(scope, arg)
 		}
 		for _, arg := range e.NamedArgs {
 			isCollection := arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection"
-			if skipCallbacks && !isCollection {
+			if !isCollection && skipArgReads(arg.Value) {
 				continue
 			}
 			b.reads(scope, arg.Value)
@@ -1093,10 +1133,7 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 	}
 	name := qn.Parts[len(qn.Parts)-1].Text
 	if b.resolver != nil {
-		// Mirror runtime eval_name.go calcUsageQualifier: any calc usage prefix
-		// (e.g. measure::reading, outer::inner::reading, Base::measure::reading)
-		// evaluates that calc usage to compute its outputs. Follow its calc body
-		// precisely so constant-body calcs stay static while live ones record reads.
+		// Follow calc-usage prefixes (e.g. measure::reading), mirroring runtime calcUsageQualifier.
 		for i := 1; i < len(qn.Parts); i++ {
 			prefix := &ast.QualifiedName{Global: qn.Global, Parts: qn.Parts[:i]}
 			if part, ok := b.resolver.ReadQualified(scope, prefix).Symbol(); ok && part != nil && IsCalcUsageSymbol(part) {
@@ -1110,8 +1147,15 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 		if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
 			b.read(Place{Sym: sym, Name: name, Local: b.declaredByNode(sym), Direct: len(qn.Parts) == 1})
 			b.boundValue(sym, len(qn.Parts) == 1)
-			if usage, ok := sym.Decl.(*ast.Usage); ok && b.isZeroArgCalcUsage(sym, usage) {
-				b.calcUsage(sym, usage)
+			if usage, ok := sym.Decl.(*ast.Usage); ok {
+				if b.isZeroArgCalcUsage(sym, usage) {
+					if !b.invokedCalcFootprintWithDispatch(scope, &ast.InvocationExpr{Type: qn}, len(qn.Parts) == 1) {
+						b.calcUsage(sym, usage)
+					}
+				} else if len(qn.Parts) > 1 && usage.Direction == ast.DirOut && usage.Value != nil &&
+					sym.OwnerScope != nil && IsCalcUsageSymbol(sym.OwnerScope.Owner()) {
+					b.reads(sym.OwnerScope, usage.Value)
+				}
 			}
 			return
 		}
@@ -1119,9 +1163,7 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 	b.read(Place{Name: name})
 }
 
-// isZeroArgCalcUsage reports whether sym is a calc/analysis/verification usage with no
-// input parameters, which runtime evaluates immediately on a bare name read (as opposed
-// to a calc usage awaiting arguments, which evaluates to a function value).
+// isZeroArgCalcUsage reports whether sym is a calc/analysis/verification usage with no input parameters.
 func (b *footprintBuilder) isZeroArgCalcUsage(sym *symbols.Symbol, usage *ast.Usage) bool {
 	if !IsCalcUsageSymbol(sym) || usage == nil {
 		return false
@@ -1620,17 +1662,15 @@ func (b *footprintBuilder) isPureLibraryInvocation(scope *symbols.Scope, qn *ast
 	return false
 }
 
-// controlCallbackArity returns the callback parameter count for ControlFunctions
-// higher-order operations that invoke a callback argument via applyBody:
-// 2 for reduce, 1 for select/reject/selectOne/collect/minimize/maximize/forAll/exists,
-// and 0 for all other library functions (including ControlFunctions::'if', logical
-// short-circuit ops, allTrue/anyTrue, and non-callback library functions).
+// controlCallbackArity returns the applyBody callback arity for semantic ControlFunctions
+// higher-order ops (2 for reduce, 1 for select/reject/selectOne/collect/minimize/maximize/forAll/exists, else 0).
 func (b *footprintBuilder) controlCallbackArity(scope *symbols.Scope, qn *ast.QualifiedName) int {
-	if qn == nil || b.resolver == nil {
+	if qn == nil || b.resolver == nil || b.resolver.Index() == nil {
 		return 0
 	}
+	idx := b.resolver.Index()
 	arityOf := func(sym *symbols.Symbol) int {
-		if sym == nil || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
+		if sym == nil || !idx.LibraryTier(sym).Semantic() || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
 			return 0
 		}
 		if sym.OwnerScope.Owner().Name != "ControlFunctions" {
