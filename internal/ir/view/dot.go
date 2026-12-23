@@ -277,7 +277,9 @@ func (w *dotWriter) writeHeader(r *Rendering) {
 		fmt.Fprintf(b, "// stated: %s\n", r.Stated)
 	}
 	for _, notice := range slices.Concat(r.notices(), w.notices) {
-		fmt.Fprintf(b, "// not represented: %s\n", notice)
+		for line := range strings.SplitSeq(notice, "\n") {
+			fmt.Fprintf(b, "// not represented: %s\n", line)
+		}
 	}
 	if c := r.Canvas; c != nil {
 		b.WriteString("// canvas:")

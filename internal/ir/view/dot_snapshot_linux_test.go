@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -42,6 +43,14 @@ func TestDOTSwimlaneSnapshotTimeoutFallsBack(t *testing.T) {
 			if !gotOK || !wantOK || gotGraph != wantGraph {
 				t.Fatal("snapshot fallback did not render the same graph as grid placement")
 			}
+			cmd := exec.CommandContext(t.Context(), dot, "-Tsvg")
+			cmd.Stdin = strings.NewReader(got)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("Graphviz rejected the fallback DOT: %v\n%s", err, output)
+			}
+			if !strings.Contains(got, "// not represented: snapshot diagnostic continuation") {
+				t.Fatal("snapshot diagnostic continuation was not preserved as a comment")
+			}
 		})
 	}
 }
@@ -66,5 +75,6 @@ func slowSwimlaneSnapshot(t *testing.T, dot string) string {
 	return processtest.Script(t, `if [ "$*" != "-Tjson0 -Kneato -n2" ]; then
 	exec "$TEST_GRAPHVIZ_DOT" "$@"
 fi
+printf '%s\n' 'snapshot diagnostic' 'snapshot diagnostic continuation' >&2
 `+processtest.Hanging)
 }
