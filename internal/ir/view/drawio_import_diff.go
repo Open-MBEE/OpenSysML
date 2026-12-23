@@ -193,8 +193,9 @@ type DrawioImporter struct {
 	base  *DrawioFile
 	nodes map[string]*Node
 	// holders is the node each nested node is drawn in, by its id.
-	holders map[string]*Node
-	ports   map[string]Port
+	holders    map[string]*Node
+	ports      map[string]Port
+	unpolished map[int][]Point
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
 	// source and options are what the baseline was prepared from, for a file of another palette.
@@ -209,7 +210,8 @@ func (r *Rendering) DrawioImporter(options Options) (*DrawioImporter, error) {
 }
 
 func (r *Rendering) drawioImporter(ctx context.Context, options Options) (*DrawioImporter, error) {
-	norm, w, err := r.drawioPrepare(ctx, options)
+	unpolished := make(map[int][]Point)
+	norm, w, err := r.drawioPrepare(ctx, options, unpolished)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +223,7 @@ func (r *Rendering) drawioImporter(ctx context.Context, options Options) (*Drawi
 	if err != nil {
 		return nil, err
 	}
-	importer := &DrawioImporter{source: r, options: options, norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, holders: map[string]*Node{}, ports: map[string]Port{}}
+	importer := &DrawioImporter{source: r, options: options, norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, holders: map[string]*Node{}, ports: map[string]Port{}, unpolished: unpolished}
 	for _, node := range drawioNodes(norm.Roots) {
 		importer.nodes[node.ID] = node
 		for _, port := range node.Ports {
@@ -294,7 +296,7 @@ func (i *DrawioImporter) asExported(ctx context.Context, file *DrawioFile) (*Dra
 // structural edits, which place what they add.
 func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImport {
 	out := &DrawioImport{View: i.norm.View, Authored: authoring}
-	m := &drawioMatcher{authoring: authoring, guard: i.norm.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
+	m := &drawioMatcher{authoring: authoring, guard: i.norm.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, unpolished: i.unpolished, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	if laid, _ := drawioLayoutOf(file.laidOut()); laid != i.w.layered && laid != "" {
 		out.Notices = append(out.Notices, fmt.Sprintf("the file was laid out %s, which this import does not lay the view out with, so a node the model does not place is read as placed where the file shows it", drawioLayoutName(laid)))
@@ -379,6 +381,7 @@ type drawioMatcher struct {
 	nodes      map[string]*Node
 	holders    map[string]*Node
 	ports      map[string]Port
+	unpolished map[int][]Point
 	matched    map[string]bool
 	// framed are the cells whose Layout pinning a container already wrote;
 	// paired is the file's cell for each baseline cell matched so far.
@@ -1341,16 +1344,14 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 	steered := m.drawn == nil || m.drawn.Steers(edge.Origin, edge.Kind)
 	line := m.lineOf(i)
 	points, basePoints := m.linePoints(line, true), m.linePoints(line, false)
-	rerouted := !sameWaypoints(points, basePoints)
-	if rerouted && !m.routed(line) && m.carried(points, basePoints) {
-		// The router's own bends, moved only as the frame was: the moved nodes are routed between anew.
-		rerouted = false
-	}
+	stated := m.routed(line)
+	rerouted := !sameWaypoints(points, basePoints) &&
+		(stated || !m.carried(points, basePoints) && !m.matchesUnpolishedLine(line, points))
 	if rerouted && !steered {
 		if i == line[0] {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("edge %s re-routed: no Route steers a %s edge yet, so its waypoints are not imported", key.String(), edge.Kind))
 		}
-	} else if len(points) == 0 && !m.routed(line) {
+	} else if len(points) == 0 && !stated {
 		// The baseline's bends are the router's own: a file without them states no Route to clear.
 	} else if rerouted && i == m.reroutedSegment(line) {
 		out.Kind = DrawioEditRoute
@@ -1376,6 +1377,27 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		out.FQN = base.FQN
 		m.diffLabel(cell, base, out)
 	}
+}
+
+// matchesUnpolishedLine recognizes the automatic waypoints emitted by older exports.
+func (m *drawioMatcher) matchesUnpolishedLine(line []int, points []Point) bool {
+	var previous []Point
+	captured := false
+	for _, j := range line {
+		base := m.base.Cell("e" + strconv.Itoa(j))
+		if base == nil {
+			continue
+		}
+		if waypoints, ok := m.unpolished[j]; ok {
+			captured = true
+			for _, p := range waypoints {
+				previous = append(previous, Point{X: p.X + m.base.frameAt.X, Y: p.Y + m.base.frameAt.Y})
+			}
+		} else {
+			previous = append(previous, base.Points...)
+		}
+	}
+	return captured && (sameWaypoints(points, previous) || m.carried(points, previous))
 }
 
 // carried reports whether the file's waypoints are the baseline's moved as far as the file moved the view frame.

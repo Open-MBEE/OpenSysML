@@ -430,10 +430,10 @@
           </mxCell>
         </object>
         <object id="e26" label="" kind="subsetting" view="FleetViews::structure" render="depth=0" link="tree-edges.sysml:36">
-          <mxCell style="edgeStyle=none;exitX=0.5079;exitY=0;exitPerimeter=0;entryX=0.75;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n13" target="n3">
+          <mxCell style="edgeStyle=none;exitX=0.6349;exitY=0;exitPerimeter=0;entryX=0.75;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n13" target="n3">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="702" y="126"/>
+                <mxPoint x="710" y="126"/>
                 <mxPoint x="284" y="126"/>
               </Array>
             </mxGeometry>

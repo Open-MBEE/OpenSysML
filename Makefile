@@ -93,7 +93,7 @@ DOTNET ?= dotnet
 DOTNET_DIR := client/dotnet
 DOTNET_SLN := $(DOTNET_DIR)/OpenSysML.slnx
 DOTNET_REPORTS := $(BIN_DIR)/dotnet
-DOTNET_MIN_TESTS := 3278
+DOTNET_MIN_TESTS := 3279
 # The typed-code generator, run from its Release build with the arguments a user gives it.
 DOTNET_GENERATE = $(DOTNET) run --project $(DOTNET_DIR)/src/OpenMBEE.OpenSysML.Generate -c Release --no-build --
 # The committed generated code, the buf output and the metamodel types, excluded from coverage by path and refused by its check.
@@ -121,20 +121,29 @@ COVERAGE_TOOLS ?= ./...
 COVERAGE_PROFILE ?= coverage.txt
 # The coverage-shard being written, which selects COVERAGE_SELECT_<shard>; empty for make coverage.
 COVERAGE_SHARD ?=
-# The coverage job's nodes: every race shard and coverage's own three. internal/exec/runtime and cmd/sysml each
+# The coverage job's nodes: every race shard and coverage's own five. internal/exec/runtime and cmd/sysml each
 # ran whole here until they passed the job's 30 minutes under -coverpkg, as tests/export and tests/corpus had.
-COVERAGE_SHARDS := runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render
+COVERAGE_SHARDS := runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render grpc-reads rest-lsp
 # Coverage's own splits, which the race suite does not make: the runtime's robustness suite, two thirds of what
 # its corpus shards leave, and cmd/sysml's exploration and engine tests, a third of the cli shard, then its
 # rendering and conversion tests, a third of what that left once the shard neared the 30 minutes again.
 COVERAGE_RUNTIME_ROBUSTNESS := ^TestRuntimeRobustness
 COVERAGE_CLI_EXPLORATION := ^Test(Explore|Engine)
 COVERAGE_CLI_RENDER := ^Test(Render|Convert)
+# Then internal/frontend/grpc's element, symbol and query reads, a third of its tests, with its rendered element-id sweeps,
+# still running at 15 and 16 minutes when the grpc node timed out, and internal/frontend/lsp, 1759 of rest's 2000 seconds.
+COVERAGE_GRPC_READS := ^Test(Rendered|Element|Symbol|Query|Get)
+COVERAGE_REST_LSP := github.com/Open-MBEE/OpenSysML/internal/frontend/lsp
 # The race shard whose packages such a shard runs.
 COVERAGE_SHARD_PACKAGES_runtime-robustness := runtime
 COVERAGE_SHARD_PACKAGES_cli-exploration := cli
 COVERAGE_SHARD_PACKAGES_cli-render := cli
-# coverage-shard's splits by test name, test-shard's and the two above; empty for every other shard.
+COVERAGE_SHARD_PACKAGES_grpc-reads := grpc
+COVERAGE_SHARD_PACKAGES_rest-lsp := rest
+# coverage-shard's split by package: the one package rest-lsp keeps of the rest shard's, and rest drops.
+COVERAGE_KEEP_rest-lsp := $(COVERAGE_REST_LSP)
+COVERAGE_DROP_rest := $(COVERAGE_REST_LSP)
+# coverage-shard's splits by test name, test-shard's and the four above; empty for every other shard.
 COVERAGE_SELECT_runtime = -skip '$(RACE_RUNTIME_CORPUS)|$(COVERAGE_RUNTIME_ROBUSTNESS)'
 COVERAGE_SELECT_runtime-robustness = -run '$(COVERAGE_RUNTIME_ROBUSTNESS)'
 COVERAGE_SELECT_runtime-corpus = -run '$(RACE_RUNTIME_CORPUS)' -skip '$(RACE_RUNTIME_EXPLORATION)'
@@ -153,6 +162,8 @@ COVERAGE_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)'
 COVERAGE_SELECT_cli = -skip '$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)'
 COVERAGE_SELECT_cli-exploration = -run '$(COVERAGE_CLI_EXPLORATION)'
 COVERAGE_SELECT_cli-render = -run '$(COVERAGE_CLI_RENDER)'
+COVERAGE_SELECT_grpc = -skip '$(COVERAGE_GRPC_READS)'
+COVERAGE_SELECT_grpc-reads = -run '$(COVERAGE_GRPC_READS)'
 
 # The commands whose manual pages are generated and shipped, in section 1.
 COMMANDS := sysml sysml-lsp sysml-grpc sysml-jupyter-kernel sysml-mcp
@@ -566,6 +577,7 @@ coverage: stdlib-snapshot ## Write the coverage profile the SonarCloud scan read
 coverage-shard: ## Write one CI shard's coverage profile, coverage-$(SHARD).txt (SHARD=one of COVERAGE_SHARDS)
 	@# The race shards' packages (coverage's own shards run those of the shard they split); the tools module goes with tools (tests/wasm), as in test-shard.
 	pkgs=$$(scripts/race-shard.sh $(or $(COVERAGE_SHARD_PACKAGES_$(SHARD)),$(SHARD))) && \
+	pkgs=$$(printf '%s\n' $$pkgs $(if $(COVERAGE_KEEP_$(SHARD)),| grep -Fx '$(COVERAGE_KEEP_$(SHARD))')$(if $(COVERAGE_DROP_$(SHARD)),| grep -Fvx '$(COVERAGE_DROP_$(SHARD))')) && \
 	$(MAKE) --no-print-directory coverage COVERAGE_PROFILE=coverage-$(SHARD).txt COVERAGE_SHARD=$(SHARD) \
 		COVERAGE_PACKAGES="$$(echo $$pkgs)" \
 		COVERAGE_TOOLS="$(if $(filter tools,$(SHARD)),./...)"
@@ -766,6 +778,7 @@ $(PROTOC_GEN_ES): $(NODE_DIR)/package-lock.json
 proto-rust: ## Generate Rust stubs and the descriptor for the Rust clients
 	$(BUF) generate api/proto --template api/proto/buf.gen.rust.yaml
 	$(BUF) build api/proto -o client/rust/conformance/sysml.descriptor.binpb
+	cp client/rust/conformance/sysml.descriptor.binpb client/rust/opensysml/src/proto/sysml.descriptor.binpb
 
 proto-csharp: ## Regenerate the C# message classes and gRPC client stub the .NET client in client/dotnet commits
 	@echo "Regenerating C# protobuf stubs..."

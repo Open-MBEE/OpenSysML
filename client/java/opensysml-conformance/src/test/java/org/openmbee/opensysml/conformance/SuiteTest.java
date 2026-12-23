@@ -69,13 +69,6 @@ class SuiteTest {
     var serviceOnly = Set.of(
         // The module advertises a smaller capability set than sysml-grpc.
         "server_info/reports_the_capabilities_clients_negotiate_on",
-        // The WASM frontend does not implement the service's lint controls.
-        "diagnostics/an_unknown_lint_code_is_refused",
-        "diagnostics/disable_lint_leaves_a_lint_out",
-        "diagnostics/enable_lint_keeps_an_opt_in_lint_in",
-        // The WASM frontend does not apply the service's draw policy or clock step.
-        "execute_action/an_unknown_draw_policy_is_refused",
-        "execute_action/clock_step_rounds_a_wait_up_to_the_next_tick",
         // Durable rendering element IDs require the service's converter.
         "render_view/nodes_ports_and_edges_carry_durable_element_ids");
     var supported = scenarios.stream()

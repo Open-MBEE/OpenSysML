@@ -135,6 +135,9 @@ func (r *Rendering) dotContext(ctx context.Context, options Options) (string, er
 	w = newDOTWriter(laidOut, placementOptions, arranged != original)
 	w.notices = append(w.notices, notices...)
 	edges = w.settleEdges(laidOut, options.Unplaced)
+	if arranged != original {
+		edges = w.routeObstructedAnchorPins(edges)
+	}
 	w.placeBlockedEdgeLabels(edges, w.prepareOrthoLabels(edges))
 	w.snapshot = snapshot
 	w.applySwimlaneStyle(options, edges)
@@ -191,7 +194,7 @@ func (w *dotWriter) writeDOT(r *Rendering, edges []Edge, direction Direction) st
 			// An edge against the ranks ranks nothing, or it would undo the rank links.
 			attrs = append(attrs, "constraint=false")
 		}
-		w.writeEdge(edge, attrs)
+		w.writeEdge(w.anchorPinEdge(edge, i), attrs)
 	}
 	for _, link := range w.rankLinks {
 		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
@@ -919,6 +922,7 @@ type dotWriter struct {
 	stated           map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
 	held             map[Point]string        // the sizeless points pinned so far, by position
 	edgePoints       map[string]Point        // positions of cluster anchors and notes, by ID
+	headerPins       map[int]bool            // which routed edge ends have a separate header pin and whether it is the head
 	borderPoints     int                     // number of edge border points declared
 	omitted          map[string]bool         // node IDs left undrawn for want of a box
 	edges            []Edge                  // the rendering's edges, each route led on to the ends it stopped short of
@@ -3169,7 +3173,15 @@ func dotArrowBase(route []Point) Point {
 		return tip
 	}
 	back := math.Min(dotArrowLength, d/2)
-	return Point{X: halfPixel(tip.X - (tip.X-from.X)/d*back), Y: halfPixel(tip.Y - (tip.Y-from.Y)/d*back)}
+	x, y := tip.X-(tip.X-from.X)/d*back, tip.Y-(tip.Y-from.Y)/d*back
+	switch {
+	case from.X == tip.X:
+		return Point{X: tip.X, Y: y}
+	case from.Y == tip.Y:
+		return Point{X: x, Y: tip.Y}
+	default:
+		return Point{X: halfPixel(x), Y: halfPixel(y)}
+	}
 }
 
 // placeLabel is where a routed edge's text, drawn at pts points, is centred,

@@ -28,7 +28,7 @@ func (r *Rendering) DrawioWith(options Options) (string, error) {
 }
 
 func (r *Rendering) drawioContext(ctx context.Context, options Options) (string, error) {
-	r, w, err := r.drawioPrepare(ctx, options)
+	r, w, err := r.drawioPrepare(ctx, options, nil)
 	if err != nil {
 		return "", err
 	}
@@ -39,7 +39,7 @@ func (r *Rendering) drawioContext(ctx context.Context, options Options) (string,
 // shows it — shown elements, folded compartments, stand-ins dropped, partial
 // placement omitted — and settles every box, so that the rendering returned is
 // the one whose node ids and edge indices the file's cell ids name.
-func (r *Rendering) drawioPrepare(ctx context.Context, options Options) (*Rendering, *drawioWriter, error) {
+func (r *Rendering) drawioPrepare(ctx context.Context, options Options, unpolished map[int][]Point) (*Rendering, *drawioWriter, error) {
 	if !r.supportsForm(FormDrawio) {
 		return nil, nil, r.wrongFormError(FormDrawio)
 	}
@@ -93,7 +93,7 @@ func (r *Rendering) drawioPrepare(ctx context.Context, options Options) (*Render
 			w.steered[drawioSteered{edge.Origin, edge.InheritedBy, edge.Kind}] = true
 		}
 	}
-	edges, err := w.routeEdges(r)
+	edges, err := w.routeEdges(r, unpolished)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -455,7 +455,7 @@ func (r *Rendering) LaneNotices(options Options) []string {
 	if r.Kind != KindAction || !slices.ContainsFunc(drawioNodes(r.Roots), func(n *Node) bool { return n.Kind == swimlaneKind && n.Geometry.placed() }) {
 		return nil
 	}
-	_, w, err := r.drawioPrepare(context.Background(), options)
+	_, w, err := r.drawioPrepare(context.Background(), options, nil)
 	if err != nil {
 		return nil
 	}

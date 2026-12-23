@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +28,30 @@ type laneParityGraph struct {
 	Edges   []struct {
 		Tail, Head int
 		Pos        string
+	}
+}
+
+func TestDOTSwimlaneSnapshotRetainsHeaderPins(t *testing.T) {
+	t.Setenv(layout.EnvVar, installedDot(t))
+	drawing := render(t, "interconnection-constraints.sysml", "ParametricViews::mixedView")
+	drawing.Roots = append(drawing.Roots, &Node{ID: "lane", Kind: swimlaneKind, Name: "Performer"})
+	options := Options{Style: StylePilot, Lines: LinesOrtho, Direction: DirectionLeftRight}
+	pilot, err := drawing.DOTWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	headerEdge := regexp.MustCompile(`(?m)^  "header-pin:[^"]+" -> "[^"]+"`)
+	pins := headerEdge.FindAllString(pilot, -1)
+	if len(pins) == 0 {
+		t.Fatal("Pilot has no header-pin routes")
+	}
+	options.Style = StyleBlueprint
+	modern, err := drawing.DOTWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := headerEdge.FindAllString(modern, -1); !slices.Equal(got, pins) {
+		t.Fatalf("Blueprint header-pin edges = %v, want %v", got, pins)
 	}
 }
 

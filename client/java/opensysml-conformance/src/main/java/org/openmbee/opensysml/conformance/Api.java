@@ -40,6 +40,8 @@ import org.openmbee.opensysml.CheckOptions;
 import org.openmbee.opensysml.CheckResult;
 import org.openmbee.opensysml.Graphs;
 import org.openmbee.opensysml.RenderViewPorts;
+import org.openmbee.opensysml.RenderViewOptions;
+import org.openmbee.opensysml.RenderViewRoles;
 import org.openmbee.opensysml.Satisfaction;
 import org.openmbee.opensysml.ServiceException;
 import org.openmbee.opensysml.SourceDocument;
@@ -77,6 +79,8 @@ import org.openmbee.opensysml.proto.ExecuteStateResponse;
 import org.openmbee.opensysml.proto.DocumentObject;
 import org.openmbee.opensysml.proto.GetElementPropertiesRequest;
 import org.openmbee.opensysml.proto.GetElementPropertiesResponse;
+import org.openmbee.opensysml.proto.GetInstanceRequest;
+import org.openmbee.opensysml.proto.GetInstanceResponse;
 import org.openmbee.opensysml.proto.GetSymbolRequest;
 import org.openmbee.opensysml.proto.InstancePathsRequest;
 import org.openmbee.opensysml.proto.InstancePathsResponse;
@@ -161,6 +165,7 @@ final class Api {
   private static final String RPC_GET_SERVER_INFO = "GetServerInfo";
   private static final String RPC_GET_SYMBOL = "GetSymbol";
   private static final String RPC_GET_ELEMENT_PROPERTIES = "GetElementProperties";
+  private static final String RPC_GET_INSTANCE = "GetInstance";
   private static final String RPC_INSTANCE_PATHS = "InstancePaths";
   private static final String RPC_INSTANTIATE = "Instantiate";
   private static final String RPC_LIST_ENGINES = "ListEngines";
@@ -196,6 +201,7 @@ final class Api {
           RPC_PARSE_FILE,
           RPC_GET_SYMBOL,
           RPC_GET_ELEMENT_PROPERTIES,
+          RPC_GET_INSTANCE,
           RPC_INSTANCE_PATHS,
           RPC_GET_DIAGNOSTICS,
           RPC_EVALUATE,
@@ -267,6 +273,7 @@ final class Api {
     return switch (method) {
       case RPC_GET_SYMBOL -> GetSymbolRequest.newBuilder();
       case RPC_GET_ELEMENT_PROPERTIES -> GetElementPropertiesRequest.newBuilder();
+      case RPC_GET_INSTANCE -> GetInstanceRequest.newBuilder();
       case RPC_INSTANCE_PATHS -> InstancePathsRequest.newBuilder();
       case RPC_GET_DIAGNOSTICS -> DiagnosticsRequest.newBuilder();
       case RPC_EVALUATE -> EvaluateRequest.newBuilder();
@@ -348,6 +355,7 @@ final class Api {
     return switch (method) {
       case RPC_GET_SYMBOL -> symbol((GetSymbolRequest) request);
       case RPC_GET_ELEMENT_PROPERTIES -> elementProperties((GetElementPropertiesRequest) request);
+      case RPC_GET_INSTANCE -> getInstance((GetInstanceRequest) request);
       case RPC_INSTANCE_PATHS -> instancePaths((InstancePathsRequest) request);
       case RPC_GET_DIAGNOSTICS -> diagnostics((DiagnosticsRequest) request);
       case RPC_EVALUATE -> evaluate((EvaluateRequest) request);
@@ -506,12 +514,13 @@ final class Api {
     Model model = unitSystem(connection.model(request.getModelHash()), request.getUnitSystem());
     boolean hasContext = !request.getContextSymbolId().isEmpty();
     boolean hasSubject = !request.getSubjectSymbolId().isEmpty();
-    if (hasContext && hasSubject) {
-      throw new Unsupported("the public API evaluates in a context or against a subject, not both");
-    }
     try {
       Value value;
-      if (hasSubject) {
+      if (hasContext && hasSubject) {
+        value =
+            model.evalWithSubject(
+                request.getExpression(), request.getContextSymbolId(), request.getSubjectSymbolId());
+      } else if (hasSubject) {
         value = model.evalWithSubject(request.getExpression(), request.getSubjectSymbolId());
       } else if (hasContext) {
         value = model.evalInContext(request.getExpression(), request.getContextSymbolId());
@@ -521,6 +530,27 @@ final class Api {
       return EvaluateResponse.newBuilder().setResult(Rendering.value(value)).build();
     } catch (ModelException e) {
       return EvaluateResponse.newBuilder()
+          .setError(e.getMessage())
+          .addAllDiagnostics(Rendering.diagnostics(e.diagnostics()))
+          .build();
+    }
+  }
+
+  private GetInstanceResponse getInstance(GetInstanceRequest request) {
+    Model model = connection.model(request.getModelHash());
+    DocumentObject object = request.getObject();
+    try {
+      Instantiation graph =
+          object.getPath().isEmpty()
+              ? model.getInstance(object.getInstanceId())
+              : model.getInstance(object.getPath());
+      return GetInstanceResponse.newBuilder()
+          .setInstance(Rendering.instance(graph.root()))
+          .addAllInstances(graph.reachable().stream().map(Rendering::instance).toList())
+          .addAllDiagnostics(Rendering.diagnostics(graph.diagnostics()))
+          .build();
+    } catch (ModelException e) {
+      return GetInstanceResponse.newBuilder()
           .setError(e.getMessage())
           .addAllDiagnostics(Rendering.diagnostics(e.diagnostics()))
           .build();
@@ -1318,7 +1348,15 @@ final class Api {
     Model model = connection.model(request.getModelHash());
     RenderViewPorts ports =
         request.getPorts().equals("full") ? RenderViewPorts.FULL : RenderViewPorts.MINIMAL;
-    RenderedView rendered = model.renderView(request.getView(), ports, request.getShowList());
+    RenderViewRoles roles =
+        request.getRoles().equals("shared") ? RenderViewRoles.SHARED : RenderViewRoles.SEPARATE;
+    RenderedView rendered =
+        model.renderView(
+            request.getView(),
+            new RenderViewOptions(
+                ports, request.getShowList(), request.getDepth(), request.getCompartments(),
+                roles, request.getForm(), request.getPalette(), request.getStyle(),
+                request.getLines(), request.getDirection(), request.getLink(), request.getUnplaced()));
     return Rendering.renderedView(rendered);
   }
 

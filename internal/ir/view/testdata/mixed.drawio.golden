@@ -208,13 +208,8 @@
           </mxCell>
         </object>
         <object id="e1" label="" kind="succession" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:38">
-          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="frame" source="n6" target="n7">
-            <mxGeometry relative="1" as="geometry">
-              <Array as="points">
-                <mxPoint x="856" y="439"/>
-                <mxPoint x="856" y="438"/>
-              </Array>
-            </mxGeometry>
+          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2703;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="frame" source="n6" target="n7">
+            <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
         <object id="e2" label="" kind="succession" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:39">
@@ -290,12 +285,7 @@
         </object>
         <object id="e10" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:8">
           <mxCell style="edgeStyle=none;exitX=0.3097;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="frame" source="n0" target="n21">
-            <mxGeometry relative="1" as="geometry">
-              <Array as="points">
-                <mxPoint x="408" y="118"/>
-                <mxPoint x="408" y="118"/>
-              </Array>
-            </mxGeometry>
+            <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
         <object id="e11" label="" kind="reference" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:9">
@@ -493,20 +483,20 @@
           </mxCell>
         </object>
         <object id="e34" label="" kind="specialization" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:12">
-          <mxCell style="edgeStyle=none;exitX=0.5;exitY=0.2897;exitPerimeter=0;entryX=0.7556;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n23" target="n20">
+          <mxCell style="edgeStyle=none;exitX=0.58;exitY=0.2897;exitPerimeter=0;entryX=0.7556;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n23" target="n20">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="560" y="200"/>
+                <mxPoint x="568" y="200"/>
                 <mxPoint x="284" y="200"/>
               </Array>
             </mxGeometry>
           </mxCell>
         </object>
         <object id="e35" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:13">
-          <mxCell style="edgeStyle=none;exitX=0.5079;exitY=0;exitPerimeter=0;entryX=0.75;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n24" target="n19">
+          <mxCell style="edgeStyle=none;exitX=0.6349;exitY=0;exitPerimeter=0;entryX=0.75;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n24" target="n19">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="558" y="211"/>
+                <mxPoint x="566" y="211"/>
                 <mxPoint x="141" y="211"/>
               </Array>
             </mxGeometry>
@@ -523,10 +513,10 @@
           </mxCell>
         </object>
         <object id="e37" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:17">
-          <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=1;entryY=0.2207;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n26" target="n21">
+          <mxCell style="edgeStyle=none;exitX=0.3519;exitY=0;exitPerimeter=0;entryX=1;entryY=0.2207;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n26" target="n21">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="703" y="206"/>
+                <mxPoint x="695" y="206"/>
                 <mxPoint x="485" y="206"/>
                 <mxPoint x="485" y="174"/>
               </Array>

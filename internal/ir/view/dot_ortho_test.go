@@ -359,6 +359,63 @@ func TestModernDOTOrthoPreservesPilotModelText(t *testing.T) {
 	}
 }
 
+func TestDOTOrthoVehicleStatesRemovesPixelJog(t *testing.T) {
+	t.Setenv(layout.EnvVar, installedDot(t))
+	got, err := render(t, "state.sysml", "MachineViews::vehicleStates").DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if !strings.Contains(line, `"n4" -> "n3"`) {
+			continue
+		}
+		pos := orthoPosAttr.FindStringSubmatch(line)
+		if pos == nil {
+			t.Fatalf("return transition has no routed points: %s", line)
+		}
+		points, start, end := dotPosPoints(t, pos[1])
+		if len(points) != 4 || start.X != end.X {
+			t.Fatalf("return transition has a jog: %s", line)
+		}
+		return
+	}
+	t.Fatal("missing return transition")
+}
+
+func TestDOTArrowBaseKeepsFractionalLane(t *testing.T) {
+	for _, tc := range []struct {
+		from, tip, want Point
+	}{
+		{Point{3.25, 0}, Point{3.25, 50}, Point{3.25, 40}},
+		{Point{0, 3.25}, Point{50, 3.25}, Point{40, 3.25}},
+		{Point{0, 3.25}, Point{0.25, 3.25}, Point{0.125, 3.25}},
+	} {
+		if got := dotArrowBase([]Point{tc.from, tc.tip}); got != tc.want {
+			t.Errorf("arrow on %v -> %v starts at %v, want %v", tc.from, tc.tip, got, tc.want)
+		}
+	}
+}
+
+func TestDOTOrthoToasterRoutesPortInTightSpace(t *testing.T) {
+	t.Setenv(layout.EnvVar, installedDot(t))
+	rendering := render(t, "interconnection-ports.sysml", "ToasterViews::toasterView")
+	for _, direction := range []Direction{DirectionLeftRight, DirectionRightLeft} {
+		t.Run(string(direction), func(t *testing.T) {
+			options := orthoOptions
+			options.Direction = direction
+			got, err := rendering.DOTWith(options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := regexp.MustCompile(`(?m)^\s*"n2\.0" -> "n4" \[.*\];$`).FindString(got)
+			if pos := orthoPosAttr.FindStringSubmatch(line); pos == nil {
+				t.Fatalf("durationOut has no explicit route: %q", line)
+			}
+			checkOrthoDOT(t, "ToasterViews::toasterView", got, true)
+		})
+	}
+}
+
 // Without a Graphviz dot the orthogonal form lays the drawing out on the
 // grid, deterministically, and says so; it is still routed, so every edge
 // ends on its port square along axis-parallel segments.
