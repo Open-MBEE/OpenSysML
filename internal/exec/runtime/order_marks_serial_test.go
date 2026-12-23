@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func noteSerials(ctx *Context) []int64 {
 	var out []int64
@@ -97,5 +100,155 @@ package test {
 	}
 	if len(ctx.writtenFeatures) != 0 {
 		t.Fatalf("writtenFeatures retained %d entries after signal materialization, want 0", len(ctx.writtenFeatures))
+	}
+}
+
+func TestOrderCyclicCalcOutputsReturnTypedError(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "direct_dotted",
+			src: `package P {
+	private import ScalarValues::*;
+	action def Run {
+		attribute shared : Integer := 1;
+		calc measure {
+			out reading : Integer = measure.reading;
+			return : Integer = 7;
+		}
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then step;
+		first f then bump;
+		action step { assign y := measure.reading; }
+		action bump { assign shared := 2; }
+		join j;
+		first step then j;
+		first bump then j;
+		first j then done;
+	}
+}`,
+		},
+		{
+			name: "direct_qualified",
+			src: `package P {
+	private import ScalarValues::*;
+	action def Run {
+		attribute shared : Integer := 1;
+		calc measure {
+			out reading : Integer = measure::reading;
+			return : Integer = 7;
+		}
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then step;
+		first f then bump;
+		action step { assign y := measure::reading; }
+		action bump { assign shared := 2; }
+		join j;
+		first step then j;
+		first bump then j;
+		first j then done;
+	}
+}`,
+		},
+		{
+			name: "mutual_dotted",
+			src: `package P {
+	private import ScalarValues::*;
+	action def Run {
+		attribute shared : Integer := 1;
+		calc a {
+			out reading : Integer = b.reading;
+			return : Integer = 7;
+		}
+		calc b {
+			out reading : Integer = a.reading;
+			return : Integer = 7;
+		}
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then step;
+		first f then bump;
+		action step { assign y := a.reading; }
+		action bump { assign shared := 2; }
+		join j;
+		first step then j;
+		first bump then j;
+		first j then done;
+	}
+}`,
+		},
+		{
+			name: "mutual_qualified",
+			src: `package P {
+	private import ScalarValues::*;
+	action def Run {
+		attribute shared : Integer := 1;
+		calc a {
+			out reading : Integer = b::reading;
+			return : Integer = 7;
+		}
+		calc b {
+			out reading : Integer = a::reading;
+			return : Integer = 7;
+		}
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then step;
+		first f then bump;
+		action step { assign y := a::reading; }
+		action bump { assign shared := 2; }
+		join j;
+		first step then j;
+		first bump then j;
+		first j then done;
+	}
+}`,
+		},
+		{
+			name: "bare_self_reference",
+			src: `package P {
+	private import ScalarValues::*;
+	action def Run {
+		attribute shared : Integer := 1;
+		calc measure {
+			out reading : Integer = reading;
+			return : Integer = 7;
+		}
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then step;
+		first f then bump;
+		action step { assign y := measure.reading; }
+		action bump { assign shared := 2; }
+		join j;
+		first step then j;
+		first bump then j;
+		first j then done;
+	}
+}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, idx := libraryShapeContext(t, tc.src)
+			matches := idx.LookupQualified("P::Run")
+			if len(matches) != 1 {
+				t.Fatalf("LookupQualified(P::Run) returned %d matches, want 1", len(matches))
+			}
+			_, err := ctx.ExecuteAction(matches[0])
+			if !errors.Is(err, errCyclicOutput) {
+				t.Fatalf("%s: ExecuteAction err = %v, want errors.Is(_, errCyclicOutput)", tc.name, err)
+			}
+		})
 	}
 }
