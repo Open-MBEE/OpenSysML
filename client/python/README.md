@@ -93,8 +93,9 @@ a `connect_wasm()` in it began starting a module, even one that failed, cannot r
 fork before the first `connect_wasm()`, or start workers with the `spawn` or
 `forkserver` multiprocessing method.
 The first `connect_wasm()` of a module in a process compiles it and keeps the compiled module in
-an unlinked, read-only temporary file: about 9 to 10 s, and about 930 MiB of resident memory. Later
-connections to the same module bytes load it from that file, in about 4 s, nearly all of it the
+an unlinked, read-only temporary file: about 9 to 11 s, slower than the 7 to 9 s of a connect that
+kept nothing, and about 930 MiB of resident memory. Later connections to the same module bytes load
+it from that file, in about 4 s instead of compiling again in about 6 to 9 s, nearly all of it the
 module starting, and add about 230 MiB each. A process forked after its parent loaded Wasmtime
 loads a module its parent kept, in about 4 to 7 s, but compiles one on one thread, in about 37 to 39 s.
 

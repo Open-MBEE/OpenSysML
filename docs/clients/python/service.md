@@ -268,9 +268,13 @@ in after its deadline but before the caller wakes: the call raises
 `ServiceTimeoutError`, and the calls waiting behind it and every later call raise
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
 the middle of a call, and so does a failure of one of the connection's own threads, out
-of memory say, which fails its calls with `ConnectionError`. The first `connect_wasm()` of a module in a process compiles it, about
-5 to 6 s of a first connect of about 9 to 10 s on an 8-core x86-64 Linux machine, and no
-`timeout` covers it. The compiled module is kept, serialized to an unlinked, read-only
+of memory say, which fails its calls with `ConnectionError`.
+
+The first `connect_wasm()` of a module in a process compiles it, about 5 to 6 s of a first
+connect of about 9 to 11 s on an 8-core x86-64 Linux machine, and no `timeout` covers it.
+That first connect is slower than one that keeps nothing, about 7 to 9 s, as the price of
+the later ones, which each take about 4 s where they would compile again in about 6 to 9 s.
+The compiled module is kept, serialized to an unlinked, read-only
 temporary file, keyed by a SHA-256 digest of the module's bytes; a file module is read and
 hashed again only when its path, size, mtime or ctime changes, or when its ctime is under 2 s
 old, since a write in the same timestamp tick may not move it. Later connections to the same
