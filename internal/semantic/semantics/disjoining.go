@@ -39,7 +39,7 @@ func (m *Model) declaredDisjoint(a, b *symbols.Symbol) bool {
 }
 
 // within reports whether b conforms to d or lies within a unioning type of d
-// (KerML 1.1 §7.3.2.3); seen guards unioning cycles.
+// (KerML 1.1 §7.3.2.3); seen holds the unions already read, so one shared along many paths is read once.
 func (m *Model) within(b, d *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
 	if m.Conforms(b, d) {
 		return true
@@ -52,7 +52,6 @@ func (m *Model) within(b, d *symbols.Symbol, seen map[*symbols.Symbol]bool) bool
 		seen = make(map[*symbols.Symbol]bool)
 	}
 	seen[d] = true
-	defer delete(seen, d)
 	for _, u := range unions {
 		if m.within(b, u, seen) {
 			return true

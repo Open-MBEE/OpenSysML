@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"slices"
 )
 
 const msgW9CBoundFeatureTypes = "Bound features should have conforming types"
@@ -78,7 +79,7 @@ func (c *w9cBindingChecker) checkBinding(sym *symbols.Symbol, u *ast.Usage) {
 		return
 	}
 	left, right := c.endTypes(ends[0]), c.endTypes(ends[1])
-	if len(left) == 0 || len(right) == 0 || w9cTypesConform(c.model, left, right) || w9cTypesConform(c.model, right, left) ||
+	if len(left) == 0 || len(right) == 0 || w9cTypesConform(c.model, left, right) || w9cUnionMember(c.model, right, left) ||
 		c.endConforms(ends[0], right) || c.endConforms(ends[1], left) {
 		return
 	}
@@ -291,10 +292,16 @@ func (c *w9cBindingChecker) endConforms(end *symbols.Symbol, types []*symbols.Sy
 func w9cTypesConform(model *semantics.Model, left, right []*symbols.Symbol) bool {
 	for _, l := range left {
 		for _, r := range right {
-			if l == r || model.Conforms(l, r) || model.Conforms(r, l) || model.UnionsSupertypeOf(l, r) {
+			if l == r || model.Conforms(l, r) || model.Conforms(r, l) {
 				return true
 			}
 		}
 	}
-	return false
+	return w9cUnionMember(model, left, right)
+}
+
+// w9cUnionMember reports whether a value of all the types on one side may be of a type on the other because
+// it is of a union of a type that one conforms to.
+func w9cUnionMember(model *semantics.Model, value, wanted []*symbols.Symbol) bool {
+	return slices.ContainsFunc(wanted, func(want *symbols.Symbol) bool { return model.UnionMemberClassifies(value, want) })
 }

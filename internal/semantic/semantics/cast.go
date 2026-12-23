@@ -258,10 +258,7 @@ func (m *Model) classifiesTypes(
 			}
 			return ClassifiesAll
 		}
-		// A value of a union may be one of a type it unions, unless the target subtracts or is disjoint from a
-		// type the value is of.
-		if m.Conforms(target, typ) || (m.UnionsSupertypeOf(typ, target) &&
-			!m.excludes(types, target, composing) && !m.disjointFromAny(types, target, nil)) {
+		if m.Conforms(target, typ) || m.unionMemberClassifies(types, typ, target, composing) {
 			verdict = ClassifiesSome
 		}
 	}
@@ -275,12 +272,25 @@ func (m *Model) classifiesTypes(
 	return verdict
 }
 
-// UnionsSupertypeOf reports whether typ unions, directly or through the unions it unions, a type target conforms to.
-func (m *Model) UnionsSupertypeOf(typ, target *symbols.Symbol) bool {
-	return m != nil && typ != nil && target != nil && m.unionsSupertypeOf(typ, target, nil)
+// UnionMemberClassifies reports whether a value of all of types may be one of target's because one of them unions,
+// directly or through the unions it unions, a type target conforms to: a `U unions A1, A2` may be an A1.
+func (m *Model) UnionMemberClassifies(types []*symbols.Symbol, target *symbols.Symbol) bool {
+	return m != nil && target != nil && slices.ContainsFunc(types, func(typ *symbols.Symbol) bool {
+		return typ != nil && m.unionMemberClassifies(types, typ, target, nil)
+	})
 }
 
-// unionsSupertypeOf answers UnionsSupertypeOf; seen holds the unions already read.
+// unionMemberClassifies answers UnionMemberClassifies for typ, one of types: a target that subtracts or is disjoint
+// from a type the value is of holds none of its values. composing is as classifiesComposed keeps it.
+func (m *Model) unionMemberClassifies(
+	types []*symbols.Symbol, typ, target *symbols.Symbol, composing map[*symbols.Symbol]bool,
+) bool {
+	return m.unionsSupertypeOf(typ, target, nil) && !m.excludes(types, target, composing) &&
+		!m.disjointFromAny(types, target, nil)
+}
+
+// unionsSupertypeOf reports whether typ unions, directly or through the unions it unions, a type target conforms
+// to; seen holds the unions already read.
 func (m *Model) unionsSupertypeOf(typ, target *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
 	for _, member := range m.UnioningTypes(typ) {
 		if member == nil || seen[member] {

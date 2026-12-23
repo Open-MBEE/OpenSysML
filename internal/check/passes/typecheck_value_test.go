@@ -1030,3 +1030,35 @@ func TestValueSharedUnionsAreReadOnce(t *testing.T) {
 	src.WriteString("classifier D { feature x [*] : U0a; feature w : Z = x#(1); } }")
 	wantOneValueDiag(t, src.String(), "cannot bind a value of type U0a to a feature typed by Z")
 }
+
+// A `disjoint from` naming unions shared along many paths reads each once.
+func TestValueSharedDisjoiningUnionsAreReadOnce(t *testing.T) {
+	const depth = 48
+	var src strings.Builder
+	src.WriteString("package P { classifier A1; classifier A2; classifier W; classifier Leaf; classifier U unions A1, A2;\n")
+	for i := range depth {
+		fmt.Fprintf(&src, "classifier V%d unions L%d, R%d; classifier L%d unions V%d, Leaf; classifier R%d unions V%d, Leaf;\n",
+			i, i, i, i, i+1, i, i+1)
+	}
+	fmt.Fprintf(&src, "classifier V%d unions Leaf, A2; classifier DisjV :> A1 disjoint from V0;\n", depth)
+	src.WriteString("classifier Base { feature items [*] : U; }\n")
+	src.WriteString("classifier D :> Base { feature x [*] : W :> items; feature b : DisjV = x#(1); } }")
+	wantNoValueDiags(t, src.String())
+}
+
+// A binding connector is still reported when the end typed by a type the other end's union unions subtracts
+// another type of that end, whichever end is written first.
+func TestValueUnionMemberBindingConnectorStillExcluded(t *testing.T) {
+	for _, binding := range []string{"binding a = x;", "binding x = a;"} {
+		t.Run(binding, func(t *testing.T) {
+			diags := valueDiags(t, `package P {
+				classifier A1; classifier A2; classifier W; classifier U unions A1, A2;
+				classifier A1NoW :> A1 differences A1, W;
+				classifier D { feature x : U, W; feature a : A1NoW; `+binding+` }
+			}`)
+			if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
+				t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
+			}
+		})
+	}
+}
