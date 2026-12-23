@@ -539,6 +539,7 @@ func (ctx *Context) reindexFeatureValue(inst *Instance, fv *FeatureValue, prev *
 	if prevSym == nextSym {
 		return
 	}
+	ctx.featureSlotScans++
 	if prevSym != nil {
 		ctx.unindexFeatureSlot(inst, fv, prevSym)
 	}

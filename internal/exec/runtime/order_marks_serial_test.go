@@ -790,7 +790,7 @@ func TestOrderMarkIndexAliasReplacementNoRetention(t *testing.T) {
 }
 
 func TestOrderMarkIndexWideRedefinitionLinearCost(t *testing.T) {
-	const width = 3000
+	const width = 5000
 	var b strings.Builder
 	b.WriteString("package WideRedef {\n")
 	b.WriteString("\tprivate import ScalarValues::*;\n")
@@ -808,23 +808,134 @@ func TestOrderMarkIndexWideRedefinitionLinearCost(t *testing.T) {
 	baseSym := oneSymbol(t, idx, "WideRedef::Base")
 	refinedSym := oneSymbol(t, idx, "WideRedef::Refined")
 
-	coldHost := mustInstantiate(t, ctx, baseSym)
-	coldStart := time.Now()
-	if err := ctx.classify(coldHost, refinedSym); err != nil {
-		t.Fatalf("cold classify(host, Refined): %v", err)
+	median3 := func(d [3]time.Duration) time.Duration {
+		if d[0] > d[1] {
+			d[0], d[1] = d[1], d[0]
+		}
+		if d[1] > d[2] {
+			d[1], d[2] = d[2], d[1]
+		}
+		if d[0] > d[1] {
+			d[0], d[1] = d[1], d[0]
+		}
+		return d[1]
 	}
-	coldElapsed := time.Since(coldStart)
 
-	warmHost := mustInstantiate(t, ctx, baseSym)
-	ctx.ensureFeatureSlotsBySymbol()
-	warmStart := time.Now()
-	if err := ctx.classify(warmHost, refinedSym); err != nil {
-		t.Fatalf("warm classify(host, Refined): %v", err)
+	var coldRuns [3]time.Duration
+	for i := range coldRuns {
+		host := mustInstantiate(t, ctx, baseSym)
+		ctx.featureSlotsBySymbol = nil
+		start := time.Now()
+		if err := ctx.classify(host, refinedSym); err != nil {
+			t.Fatalf("cold classify %d(host, Refined): %v", i, err)
+		}
+		coldRuns[i] = time.Since(start)
 	}
-	warmElapsed := time.Since(warmStart)
+	coldMedian := median3(coldRuns)
 
-	limit := max(10*coldElapsed, 500*time.Millisecond)
-	if warmElapsed > limit {
-		t.Fatalf("classifying %d-feature object with warm index took %v (cold=%v, limit=%v); reindex must be O(1) per slot, not O(N)", width, warmElapsed, coldElapsed, limit)
+	var warmRuns [3]time.Duration
+	for i := range warmRuns {
+		host := mustInstantiate(t, ctx, baseSym)
+		ctx.ensureFeatureSlotsBySymbol()
+		scansBefore := ctx.featureSlotScans
+		start := time.Now()
+		if err := ctx.classify(host, refinedSym); err != nil {
+			t.Fatalf("warm classify %d(host, Refined): %v", i, err)
+		}
+		warmRuns[i] = time.Since(start)
+		scans := ctx.featureSlotScans - scansBefore
+		if scans < width || scans > 2*width {
+			t.Fatalf("warm classify %d reindexed %d slots for %d features, want in [%d, %d]", i, scans, width, width, 2*width)
+		}
+	}
+	warmMedian := median3(warmRuns)
+
+	limit := max(10*coldMedian, 30*time.Millisecond)
+	if warmMedian > limit {
+		t.Fatalf("classifying %d-feature object with warm index took median %v (cold median=%v, limit=%v); reindex must be O(1) per slot, not O(N)", width, warmMedian, coldMedian, limit)
+	}
+}
+
+func TestOrderMarkIndexSurvivingAliasRetained(t *testing.T) {
+	const src = `package SurvivingAlias {
+	private import ScalarValues::*;
+	part def Leaf { attribute x : Integer = 1; }
+	part def A {
+		part a : Leaf;
+		part b :>> a : Leaf;
+		part c : Leaf;
+		part d :>> c : Leaf;
+		ref part refA : Leaf = a;
+		ref part refD : Leaf = d;
+	}
+	part def B {
+		part b : Leaf;
+		part c :>> b : Leaf;
+	}
+}`
+	ctx, idx := libraryShapeContext(t, src)
+	aType := oneSymbol(t, idx, "SurvivingAlias::A")
+	bType := oneSymbol(t, idx, "SurvivingAlias::B")
+	host := mustInstantiate(t, ctx, aType)
+	for _, name := range []string{"a", "b", "c", "d", "refA", "refD"} {
+		if _, err := host.GetFeatureValue(ctx, name); err != nil {
+			t.Fatalf("GetFeatureValue(%s): %v", name, err)
+		}
+	}
+	if host.FeatureValues["a"] != host.FeatureValues["b"] {
+		t.Fatalf("precondition: a and b should share a FeatureValue")
+	}
+	if host.FeatureValues["c"] != host.FeatureValues["d"] {
+		t.Fatalf("precondition: c and d should share a FeatureValue")
+	}
+	if host.FeatureValues["a"] == host.FeatureValues["c"] {
+		t.Fatalf("precondition: a and c should be distinct FeatureValues")
+	}
+
+	// Warm the index before classify replaces one name of one of the two shared pairs.
+	aSym := host.FeatureValues["a"].Feature.Symbol
+	dSym := host.FeatureValues["d"].Feature.Symbol
+	refASym := host.FeatureValues["refA"].Feature.Symbol
+	refDSym := host.FeatureValues["refD"].Feature.Symbol
+	if !ctx.partsKnownToShareObject(aSym, refASym) || !ctx.partsKnownToShareObject(dSym, refDSym) {
+		t.Fatalf("before classify: expected a/refA and d/refD to share objects")
+	}
+
+	if err := ctx.classify(host, bType); err != nil {
+		t.Fatalf("classify(host, B): %v", err)
+	}
+	if host.FeatureValues["b"] != host.FeatureValues["c"] {
+		t.Fatalf("after classify: b and c should share a FeatureValue")
+	}
+	if host.FeatureValues["a"] == host.FeatureValues["d"] {
+		t.Fatalf("after classify: a and d should still be distinct FeatureValues")
+	}
+
+	// Whichever of (a,b) or (c,d) had one name replaced, its surviving alias must stay indexed.
+	aSym = host.FeatureValues["a"].Feature.Symbol
+	dSym = host.FeatureValues["d"].Feature.Symbol
+	if !ctx.partsKnownToShareObject(aSym, refASym) {
+		t.Fatalf("after classify: partsKnownToShareObject(a, refA) = false, want true (surviving alias unindexed)")
+	}
+	if !ctx.partsKnownToShareObject(dSym, refDSym) {
+		t.Fatalf("after classify: partsKnownToShareObject(d, refD) = false, want true (surviving alias unindexed)")
+	}
+	for _, pair := range []struct {
+		name                string
+		partPlace, refPlace lower.Place
+	}{
+		{"a", lower.Place{Name: "x", Via: aSym}, lower.Place{Name: "x", Via: refASym}},
+		{"d", lower.Place{Name: "x", Via: dSym}, lower.Place{Name: "x", Via: refDSym}},
+	} {
+		marks := orderMarks{
+			seeds: map[int64]markSeed{
+				42: {at: 0, clocked: true, touched: []lower.Place{pair.refPlace}},
+			},
+		}
+		marks.rewriteWithActive(pair.partPlace, []int64{42}, 0, nil, ctx.rewriteAlikeFor(pair.partPlace))
+		kept := marks.rewriteWithActive(pair.refPlace, nil, 0, nil, ctx.rewriteAlikeFor(pair.refPlace))
+		if len(kept) != 1 || kept[0] != 42 {
+			t.Fatalf("after classify: rewriteWithActive(ref for %s) kept %v, want [42]", pair.name, kept)
+		}
 	}
 }
