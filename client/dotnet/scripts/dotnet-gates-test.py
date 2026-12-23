@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import queue
 import stat
 import sys
 import tempfile
@@ -15,6 +16,7 @@ import textwrap
 import threading
 import time
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 from unittest import mock
 
@@ -934,29 +936,47 @@ class AdjacentReleasesTest(unittest.TestCase):
 
 
 class _Releases(http.server.BaseHTTPRequestHandler):
-    """Serves /endless without end, /drip a byte at a time, /to?<url> as a redirect and anything else as a short body."""
+    """Serves what the path names, else a short body; a path ending in to?<url> is a redirect there with that body.
+    /endless is 64 MiB, /drip and /slow-headers come a byte at a time, /stall sends nothing for a while."""
 
     def do_GET(self):
-        if self.path.startswith("/to?"):
-            self.send_response(302)
-            self.send_header("Location", self.path[len("/to?"):])
-            self.end_headers()
-            return
-        self.send_response(200)
-        self.end_headers()
+        kind, redirect, location = self.path.partition("to?")
+        kind = kind.strip("/-")
         try:
-            if self.path == "/endless":
-                while True:
-                    self.wfile.write(b"x" * 4096)
-            elif self.path == "/drip":
-                while True:
-                    self.wfile.write(b"x")
-                    self.wfile.flush()
-                    time.sleep(0.02)
+            self.send_response(302 if redirect else 200)
+            if redirect:
+                self.send_header("Location", location)
+            if kind == "slow-headers":
+                self.flush_headers()
+                self.drip(b"X-Slow: " + b"x" * 300 + b"\r\n", 0.02)
+            self.end_headers()
+            if kind == "endless":
+                self.server.drained.put(self.drain())
+            elif kind == "drip":
+                self.drip(b"x" * (150 if redirect else 1 << 20), 0.02)
+            elif kind == "stall":
+                self.connection.settimeout(6)
+                self.connection.recv(1)
             else:
                 self.wfile.write(b"a release")
         except OSError:
             pass
+
+    def drain(self):
+        """Whether the client read the whole 64 MiB."""
+        try:
+            for _ in range(1 << 10):
+                self.wfile.write(b"x" * (1 << 16))
+            self.wfile.flush()
+            return True
+        except OSError:
+            return False
+
+    def drip(self, data, pause):
+        for i in range(len(data)):
+            self.wfile.write(data[i:i + 1])
+            self.wfile.flush()
+            time.sleep(pause)
 
     def log_message(self, format, *args):
         pass
@@ -969,6 +989,7 @@ class FetchTest(unittest.TestCase):
         self.target = os.path.join(self.tmp.name, "download")
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Releases)
         self.server.daemon_threads = True
+        self.server.drained = queue.Queue()
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -991,6 +1012,7 @@ class FetchTest(unittest.TestCase):
         with self.assertRaisesRegex(gates.GateError, "/endless: it is larger than the 65536 bytes allowed"):
             self.fetch("/endless", DOWNLOAD_LIMIT=1 << 16)
         self.assertLessEqual(os.path.getsize(self.target), 1 << 16)
+        self.assertFalse(self.server.drained.get(timeout=5))
 
     def test_a_slow_drip_is_refused_at_the_deadline_though_no_read_stalls(self):
         started = time.monotonic()
@@ -1011,9 +1033,50 @@ class FetchTest(unittest.TestCase):
             f.write("local file")
         with self.assertRaisesRegex(gates.GateError, "refusing to download ftp://127.0.0.1/asset: only http is allowed"):
             self.fetch("/to?ftp://127.0.0.1/asset")
-        with self.assertRaisesRegex(gates.GateError, "Redirection to url 'file://.*' is not allowed"):
+        with self.assertRaisesRegex(gates.GateError, f"refusing to download file://{secret}: only http is allowed"):
             self.fetch("/to?file://" + secret)
         self.assertFalse(os.path.exists(self.target))
+
+    def test_a_redirect_from_https_to_http_is_refused(self):
+        redirect = urllib.error.HTTPError("https://releases.test/asset", 302, "Found", {"Location": self.url + "/asset"}, io.BytesIO(b"unread"))
+        opener = mock.Mock(open=mock.Mock(side_effect=redirect))
+        with self.assertRaisesRegex(gates.GateError, f"refusing to download {self.url}/asset: only https is allowed"):
+            gates._fetch("https://releases.test/asset", self.target, opener)
+        self.assertEqual([call.args[0] for call in opener.open.call_args_list], ["https://releases.test/asset"])
+        self.assertTrue(redirect.fp.closed)
+        self.assertFalse(os.path.exists(self.target))
+
+    def test_an_endless_or_oversized_redirect_body_is_left_unread(self):
+        self.fetch(f"/endless-to?{self.url}/asset", DOWNLOAD_LIMIT=1 << 20)
+        self.assertFalse(self.server.drained.get(timeout=5))
+        with open(self.target, "rb") as f:
+            self.assertEqual(f.read(), b"a release")
+
+    def test_a_slow_drip_redirect_body_is_left_unread(self):
+        started = time.monotonic()
+        self.fetch(f"/drip-to?{self.url}/asset")
+        self.assertLess(time.monotonic() - started, 1)
+        with open(self.target, "rb") as f:
+            self.assertEqual(f.read(), b"a release")
+
+    def test_the_deadline_is_one_wall_clock_over_headers_redirects_and_a_stalled_body(self):
+        for path in ("/slow-headers", f"/slow-headers-to?{self.url}/asset", "/stall", f"/to?{self.url}/stall"):
+            started = time.monotonic()
+            with self.assertRaisesRegex(gates.GateError, "it took longer than the 0.5 seconds allowed"):
+                self.fetch(path, DOWNLOAD_DEADLINE=0.5)
+            self.assertLess(time.monotonic() - started, 2, path)
+
+    def test_redirects_are_followed_a_bounded_number_of_times_and_relative_to_the_last(self):
+        self.fetch("/to?/to?asset")
+        with open(self.target, "rb") as f:
+            self.assertEqual(f.read(), b"a release")
+        with self.assertRaisesRegex(gates.GateError, "/to\\?/to\\?/to\\?/asset: it redirects more than 2 times"):
+            self.fetch("/to?/to?/to?/asset", DOWNLOAD_REDIRECTS=2)
+
+    def test_an_http_error_is_reported(self):
+        failure = urllib.error.HTTPError("https://releases.test/asset", 404, "Not Found", {}, io.BytesIO())
+        with self.assertRaisesRegex(gates.GateError, "cannot download https://releases.test/asset: HTTP Error 404: Not Found"):
+            gates._fetch("https://releases.test/asset", self.target, mock.Mock(open=mock.Mock(side_effect=failure)))
 
 
 class GoldensTest(unittest.TestCase):

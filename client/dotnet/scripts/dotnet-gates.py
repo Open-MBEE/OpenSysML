@@ -59,11 +59,12 @@ that digest is not fetched again.
 import argparse
 import glob
 import hashlib
+import http.client
 import json
 import os
 import platform
 import re
-import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,7 @@ DOWNLOAD_SCHEMES = ("https",)
 DOWNLOAD_TIMEOUT = 30
 DOWNLOAD_DEADLINE = 240
 DOWNLOAD_LIMIT = 512 << 20
+DOWNLOAD_REDIRECTS = 5
 RELEASE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 RELEASE_SYSTEMS = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
 RELEASE_MACHINES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
@@ -800,30 +802,108 @@ def _require_download_scheme(url):
         raise GateError(f"refusing to download {url}: only {', '.join(DOWNLOAD_SCHEMES)} is allowed, not {scheme or 'no scheme'}")
 
 
-class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+class _UnfollowedRedirects(urllib.request.HTTPRedirectHandler):
+    """Leaves a redirect to _fetch as an HTTPError: urllib would read the redirect's whole body before following it."""
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        _require_download_scheme(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return None
 
 
-def _fetch(url, target):
-    """Download a URL to a path, within DOWNLOAD_SCHEMES, DOWNLOAD_LIMIT bytes and DOWNLOAD_DEADLINE seconds."""
-    _require_download_scheme(url)
-    deadline = time.monotonic() + DOWNLOAD_DEADLINE
+class _Deadline:
+    """The one wall-clock limit of a download: at it, every socket the download opened is shut, whatever it waits in."""
+
+    def __init__(self, seconds):
+        self.seconds = seconds
+        self.at = time.monotonic() + seconds
+        self.expired = False
+        self.connections = []
+        self.sockets = []
+        self.timer = threading.Timer(seconds, self._expire)
+        self.timer.daemon = True
+
+    def remaining(self):
+        return self.at - time.monotonic()
+
+    def over(self):
+        return self.expired or self.remaining() <= 0
+
+    def _expire(self):
+        self.expired = True
+        for sock in self.sockets + [connection.sock for connection in self.connections]:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except (OSError, AttributeError):
+                pass
+
+    def watch(self, http_class):
+        """The connection class, registering each connection before it connects and its socket once it has."""
+        deadline = self
+
+        class Watched(http_class):
+            def connect(self):
+                deadline.connections.append(self)
+                super().connect()
+                deadline.sockets.append(self.sock)
+                if deadline.expired:
+                    raise TimeoutError("the download deadline passed")
+
+        return Watched
+
+
+def _deadline_handler(handler, deadline):
+    class Handler(handler):
+        def do_open(self, http_class, req, **args):
+            return super().do_open(deadline.watch(http_class), req, **args)
+
+    return Handler()
+
+
+def _open_download(url, opener, deadline):
+    """Open a URL, following at most DOWNLOAD_REDIRECTS redirects within DOWNLOAD_SCHEMES and closing each one unread."""
+    at = url
+    for _ in range(DOWNLOAD_REDIRECTS + 1):
+        _require_download_scheme(at)
+        if deadline.over():
+            raise TimeoutError("the download deadline passed")
+        try:
+            return opener.open(at, timeout=min(DOWNLOAD_TIMEOUT, deadline.remaining()))
+        except urllib.error.HTTPError as e:
+            location = e.headers.get("Location") if e.code in (301, 302, 303, 307, 308) else None
+            e.close()
+            if not location:
+                raise
+            at = urllib.parse.urljoin(at, location)
+    raise GateError(f"cannot download {url}: it redirects more than {DOWNLOAD_REDIRECTS} times")
+
+
+def _fetch(url, target, opener=None):
+    """Download a URL to a path, within DOWNLOAD_SCHEMES, DOWNLOAD_LIMIT bytes and DOWNLOAD_DEADLINE seconds in all."""
+    deadline = _Deadline(DOWNLOAD_DEADLINE)
+    if opener is None:
+        watched = [_deadline_handler(h, deadline) for h in (urllib.request.HTTPHandler, urllib.request.HTTPSHandler)]
+        opener = urllib.request.build_opener(_UnfollowedRedirects, *watched)
+    late = GateError(f"cannot download {url}: it took longer than the {DOWNLOAD_DEADLINE} seconds allowed")
     written = 0
+    deadline.timer.start()
     try:
-        opener = urllib.request.build_opener(_CheckedRedirects)
-        with opener.open(url, timeout=DOWNLOAD_TIMEOUT) as response, open(target, "wb") as f:
+        with _open_download(url, opener, deadline) as response, open(target, "wb") as f:
             # read1 returns what one read of the socket gave, so a slow drip still reaches the deadline check.
             for block in iter(lambda: response.read1(1 << 16), b""):
                 written += len(block)
                 if written > DOWNLOAD_LIMIT:
                     raise GateError(f"cannot download {url}: it is larger than the {DOWNLOAD_LIMIT} bytes allowed")
-                if time.monotonic() > deadline:
-                    raise GateError(f"cannot download {url}: it took longer than the {DOWNLOAD_DEADLINE} seconds allowed")
+                if deadline.over():
+                    raise late
                 f.write(block)
-    except (OSError, urllib.error.URLError) as e:
+        # A socket shut at the deadline reads as an end of the body.
+        if deadline.over():
+            raise late
+    except (OSError, urllib.error.URLError, http.client.HTTPException) as e:
+        if deadline.over():
+            raise late from e
         raise GateError(f"cannot download {url}: {e}") from e
+    finally:
+        deadline.timer.cancel()
 
 
 def adjacent_releases(directory=None, count=ADJACENT_COUNT, digests=None, asset=None, fetch=None):
