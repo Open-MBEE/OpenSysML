@@ -260,21 +260,29 @@ func TestJudgeBindingJudgesAValueAgainstEachParameter(t *testing.T) {
 // disjoint from another type of the argument is an invocation-argument error, as it is without the union.
 func TestW9CArgumentBindingsUnionMember(t *testing.T) {
 	src := `package Test {
-	classifier A1; classifier A2; classifier W;
-	classifier U unions A1, A2;
+	classifier A1; classifier A2; classifier W; classifier B; classifier C0;
+	classifier U unions A1, A2; classifier UExcl unions B, C0;
 	classifier DisjFromW :> A1 disjoint from W;
 	classifier A1NoW :> A1 differences A1, W;
+	classifier IntersectDisj :> A1 intersects A1, DisjFromW;
+	classifier A1NoUExcl :> A1 differences A1, UExcl;
 	function Disj { in p : DisjFromW; return : ScalarValues::Boolean; }
 	function NoW { in p : A1NoW; return : ScalarValues::Boolean; }
+	function Inter { in p : IntersectDisj; return : ScalarValues::Boolean; }
+	function NoUExcl { in p : A1NoUExcl; return : ScalarValues::Boolean; }
 	function Member { in p : A1; return : ScalarValues::Boolean; }
 	classifier C {
-		feature xw : U, W; feature xu : U;
+		feature xw : U, W; feature xu : U; feature xb : U, B; feature xw_seq [*] : U, W;
 		feature r1 = Disj(xw);
 		feature r2 = NoW(xw);
-		feature r3 = Member(xu);
-		feature r4 = Disj(xu);
+		feature r3 = Disj(p = xw);
+		feature r4 = Disj(xw_seq#(1));
+		feature r5 = Inter(xw);
+		feature r6 = NoUExcl(xb);
+		feature r7 = Member(xu);
+		feature r8 = Disj(xu);
 	}
 }`
-	w9cKerMLWantLines(t, src, "invocation-argument", 11, 12)
+	w9cKerMLWantLines(t, src, "invocation-argument", 15, 16, 17, 18, 19, 20)
 	w9cKerMLWantLines(t, src, "bound-feature-types")
 }
