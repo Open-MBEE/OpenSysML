@@ -454,7 +454,7 @@ pushes the graph to the branch
 .TP
 .BR \-migration\-report " \fIfile\fP"
 With \-migrate, write the element\-by\-element migration report to this file:
-JSON when it ends in .json, text otherwise
+JSON when it ends in .json in any letter case, text otherwise
 .TP
 .BR \-migration\-results " \fIfile\fP"
 With \-migrate, write the run configurations and the result snapshots the
@@ -1193,8 +1193,8 @@ to), approximated (written as the nearest v2 construct, with a note saying
 what differs) or unmapped (left behind, with the reason); profile, library and
 notation content nothing refers to is skipped. The one\-line summary of the
 verdicts goes to stderr; \-migration\-report writes the element\-by\-element
-ledger to a file, JSON when it ends in .json, text otherwise. \-convert
-refuses a v1 model for this reason.
+ledger to a file, JSON when it ends in .json in any letter case, text
+otherwise. \-convert refuses a v1 model for this reason.
 .PP
 \-from names the v1 form (xmi, uml or mdzip) when the extension does not;
 \-migrate writes sysml, kerml, ttl, turtle, rdf or api\-json, and refuses an

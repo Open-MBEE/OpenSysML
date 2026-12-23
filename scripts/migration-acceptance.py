@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import posixpath
+import re
 import stat
 import subprocess
 import sys
@@ -20,6 +21,9 @@ LAYOUT_LOSS_COUNTS = (
     "routesUnexposed", "routesDangling", "malformed", "picturesUndrawn",
 )
 LAYOUT_LOSS_TALLIES = ("unsupported", "dropped")
+# The names Windows reserves for devices, whatever directory or extension they are given.
+WINDOWS_DEVICES = frozenset(["con", "prn", "aux", "nul", "conin$", "conout$"]
+                            + [f"{port}{digit}" for port in ("com", "lpt") for digit in "0123456789\u00b9\u00b2\u00b3"])
 
 
 def is_count(value):
@@ -65,8 +69,8 @@ def validate_report(report):
         if not name or posixpath.isabs(name) or ".." in name.split("/") or "\\" in name:
             raise ValueError(f"report file {json.dumps(name)} is not a path beside the model")
         validate_fingerprint(fingerprint, f"report file {json.dumps(name)}")
-    layout = report.get("layout")
-    if layout is not None:
+    if "layout" in report:
+        layout = report["layout"]
         if not isinstance(layout, dict):
             raise ValueError("report layout is not an object")
         for field in LAYOUT_LOSS_COUNTS:
@@ -81,7 +85,7 @@ def validate_report(report):
 
 def layout_loss(report):
     """Return the validated report's nonzero layout loss counts, by field."""
-    layout = report.get("layout") or {}
+    layout = report.get("layout", {})
     loss = {field: layout[field] for field in LAYOUT_LOSS_COUNTS if layout.get(field)}
     for field in LAYOUT_LOSS_TALLIES:
         total = sum(layout.get(field, {}).values())
@@ -90,11 +94,28 @@ def layout_loss(report):
     return loss
 
 
+def is_device_name(name):
+    """Report whether a name is one Windows opens as a device or a pipe rather than a file."""
+    if name.replace("/", "\\").startswith(("\\\\.\\", "\\\\?\\")):
+        return True
+    stem = re.split(r"[\\/]", name)[-1].split(".")[0].split(":")[0].rstrip(" ").lower()
+    return stem in WINDOWS_DEVICES
+
+
+def open_regular(name):
+    """Open a file to read its bytes without waiting on a pipe or a device."""
+    if hasattr(os, "O_NONBLOCK"):
+        # A pipe opens at once, and is refused by its kind once open.
+        return os.open(name, os.O_RDONLY | os.O_NONBLOCK)
+    # Without a non-blocking open, as on Windows, the kind is asked before opening.
+    if is_device_name(name) or not stat.S_ISREG(os.stat(name).st_mode):
+        raise ValueError(f"{name} is not a regular file")
+    return os.open(name, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+
+
 def matches(name, expected):
     """Report whether the regular file named has the size and digest expected."""
-    # A pipe is refused once opened rather than waited on.
-    descriptor = os.open(name, os.O_RDONLY | os.O_NONBLOCK)
-    with open(descriptor, "rb") as source:
+    with open(open_regular(name), "rb") as source:
         status = os.fstat(source.fileno())
         if not stat.S_ISREG(status.st_mode):
             raise ValueError(f"{name} is not a regular file")
@@ -201,7 +222,7 @@ def main(argv=None):
             print(f"{what}: {name} is the {what} the report was written for")
     if args.reject_layout_loss:
         print("layout loss: " + (json.dumps(loss, sort_keys=True) if loss else
-                                 "none recorded" if report.get("layout") is not None else
+                                 "none recorded" if "layout" in report else
                                  "the report has no layout summary"))
     if args.validate_with:
         print(f"validation: {args.validate_with} -validate " +

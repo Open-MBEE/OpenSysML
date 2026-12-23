@@ -194,6 +194,30 @@ class AcceptanceTest(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("is not a regular file", result.stderr)
 
+    def test_binding_without_a_non_blocking_open(self):
+        # Python on Windows has no os.O_NONBLOCK; the checker must not need it, nor wait on a pipe.
+        without = ("import os, runpy, sys; del os.O_NONBLOCK; sys.argv = sys.argv[1:]; "
+                   "runpy.run_path(sys.argv[0], run_name='__main__')")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.bound(directory, files={"images/a.png": b"png"})
+            pipe = directory / "pipe"
+            os.mkfifo(pipe)
+
+            def run(*args):
+                return subprocess.run([sys.executable, "-c", without, str(SCRIPT), str(directory / "report.json"), *args],
+                                      capture_output=True, text=True, check=False, timeout=30)
+            accepted = run("--model", str(directory / "model.sysml"), "--source", str(directory / "source.xmi"))
+            self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+            (directory / "images" / "a.png").write_bytes(b"gif")
+            self.assertEqual(run("--model", str(directory / "model.sysml")).returncode, 2)
+            for option in ("--model", "--source"):
+                for name in (str(pipe), "\\\\.\\pipe\\report", "\\\\?\\C:\\model.sysml", "NUL", "dir/com1.sysml"):
+                    with self.subTest(option=option, name=name):
+                        refused = run(option, name)
+                        self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+                        self.assertIn("is not a regular file", refused.stderr)
+
     def test_unbound_report_cannot_be_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -241,7 +265,7 @@ class AcceptanceTest(unittest.TestCase):
         self.assertIn("migration acceptance: rejected", result.stdout)
         self.assertIn('layout loss: {"diagramsUnmatched": 1, "dropped": 1, "routesDangling": 2, "unsupported": 3}',
                       result.stdout)
-        for layout in ([], {"malformed": "1"}, {"malformed": -1}, {"malformed": True},
+        for layout in (None, [], {"malformed": "1"}, {"malformed": -1}, {"malformed": True},
                        {"unsupported": 1}, {"dropped": {"a": "1"}}):
             with self.subTest(layout=layout):
                 report["layout"] = layout
