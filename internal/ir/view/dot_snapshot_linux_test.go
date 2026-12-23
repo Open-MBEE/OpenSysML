@@ -6,10 +6,49 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/processtest"
 )
+
+func TestDOTSwimlanePlacementTimeoutKeepsDiagnosticsInComments(t *testing.T) {
+	dot := installedDot(t)
+	r := render(t, "action-swimlanes.sysml", "LaneShapes::assembleView")
+	t.Setenv("TEST_GRAPHVIZ_DOT", dot)
+	t.Setenv(layout.EnvVar, processtest.Script(t, `if [ "$*" != "-Tjson0" ]; then
+	exec "$TEST_GRAPHVIZ_DOT" "$@"
+fi
+printf '%s\n' 'placement diagnostic' 'placement diagnostic continuation' >&2
+exec sleep 30
+`))
+	defer func(d time.Duration) { layeredTimeout = d }(layeredTimeout)
+	layeredTimeout = time.Second
+	for _, style := range []DrawingStyle{"", StylePilot, StyleBlueprint, StyleEditorial} {
+		name := string(style)
+		if name == "" {
+			name = "default"
+		}
+		t.Run(name, func(t *testing.T) {
+			opts := Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight, Ports: PortsFull}
+			source, err := r.dotContext(t.Context(), opts)
+			if err != nil {
+				t.Fatalf("placement timeout aborted export: %v", err)
+			}
+			cmd := exec.CommandContext(t.Context(), dot, "-Tsvg")
+			cmd.Stdin = strings.NewReader(source)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("Graphviz rejected the fallback DOT: %v\n%s", err, output)
+			}
+			for _, want := range []string{"laid out on a grid", context.DeadlineExceeded.Error(),
+				"placement diagnostic\n// not represented: placement diagnostic continuation\n"} {
+				if !strings.Contains(source, want) {
+					t.Errorf("expected fallback notice to contain %q", want)
+				}
+			}
+		})
+	}
+}
 
 func TestDOTSwimlaneSnapshotTimeoutFallsBack(t *testing.T) {
 	dot := installedDot(t)
