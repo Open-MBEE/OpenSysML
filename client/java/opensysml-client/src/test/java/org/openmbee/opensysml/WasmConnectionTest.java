@@ -312,9 +312,9 @@ class WasmConnectionTest {
   }
 
   @Test
-  void oldWasiReleaseRefusesExplicitExecutionAndLintOptions(@TempDir Path directory)
+  void wasiModuleWithoutRunLintCapabilityRefusesExplicitOptions(@TempDir Path directory)
       throws IOException {
-    try (var connection = openVersionedGuest(directory, "v0.14.1")) {
+    try (var connection = openHeaderOnlyGuest(directory, '8', Duration.ofSeconds(5), true)) {
       assertLegacyOptionsRefused(connection);
       assertEquals(List.of(), connection.model("test").diagnostics());
     }
@@ -354,39 +354,11 @@ class WasmConnectionTest {
         combined.serviceMessage());
   }
 
-  @Test
-  void oldWasiVersionsRefuseExtendedOptions(@TempDir Path directory)
-      throws IOException {
-    for (String version : List.of("0.13.9", "v0.9", "v0.14", " v0.14.0-0-gabc ",
-        "v0.14.1-rc1", "v0.14.1+build")) {
-      try (var connection = openVersionedGuest(directory, version)) {
-        assertUnsupportedOption("enableLint", () -> connection.model("test")
-            .diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal")));
-      }
-    }
-  }
-
-  @Test
-  void devNewerAndPostTagWasiModulesAcceptExplicitOptions(@TempDir Path directory) throws IOException {
-    for (String version : List.of("", "dev", "v0.14.2", " V0.15 ", "custom",
-        "v0.14.1-514-g898ce04cb9", "v0.13.0-5-gAbC-dirty")) {
-      try (var connection = openVersionedGuest(directory, version)) {
-        var model = connection.model("test");
-        assertEquals(List.of(),
-            model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal")));
-      }
-    }
-  }
-
   private static void assertUnsupportedOption(
       String option, org.junit.jupiter.api.function.Executable call) {
     var failure = assertThrows(ServiceException.class, call);
     assertEquals(StatusCode.UNIMPLEMENTED, failure.status());
     assertTrue(failure.serviceMessage().contains(option), failure::getMessage);
-  }
-
-  private static Connection openVersionedGuest(Path directory, String version) throws IOException {
-    return openHeaderOnlyGuest(directory, '8', Duration.ofSeconds(5), version);
   }
 
   @Test
@@ -446,11 +418,11 @@ class WasmConnectionTest {
 
   private static Connection openHeaderOnlyGuest(Path directory, char lastDigit, Duration timeout)
       throws IOException {
-    return openHeaderOnlyGuest(directory, lastDigit, timeout, null);
+    return openHeaderOnlyGuest(directory, lastDigit, timeout, false);
   }
 
   private static Connection openHeaderOnlyGuest(
-      Path directory, char lastDigit, Duration timeout, String version) throws IOException {
+      Path directory, char lastDigit, Duration timeout, boolean replyToSecondCall) throws IOException {
     // The WASI guest reads each of two requests through the closing braces of params and envelope.
     // It answers GetServerInfo normally, writes only the next header, then waits on stdin.
     var module = directory.resolve("header-only.wasm");
@@ -467,8 +439,8 @@ class WasmConnectionTest {
         226964223a312c22726573756c74223a7b2276657273696f6e223a2274657374227d7d
         00418a010b1d436f6e74656e742d4c656e6774683a203133343231373732
         """.replace("\n", "") + Integer.toHexString(lastDigit) + "0d0a0d0a";
-    if (version != null) {
-      String info = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"version\":\"" + version + "\"}}";
+    if (replyToSecondCall) {
+      String info = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"version\":\"dev\"}}";
       String start = rpcFrame(info);
       String next = rpcFrame("{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{}}");
       var format = HexFormat.of();
@@ -486,7 +458,7 @@ class WasmConnectionTest {
     var connection = Connection.open(ConnectionOptions.builder().inProcess(module)
         .startupTimeout(Duration.ofSeconds(10)).requestTimeout(timeout)
         .maxQueuedWasmCalls(1).build());
-    assertEquals(version == null ? "test" : version, connection.capabilities().serviceVersion());
+    assertEquals(replyToSecondCall ? "dev" : "test", connection.capabilities().serviceVersion());
     return connection;
   }
 

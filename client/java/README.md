@@ -179,15 +179,10 @@ port or starting a child process. Service address, token, and download
 environment variables do not apply. An injected HTTP client and the cleartext
 token override are service-only options. The available methods depend on the
 module's reported capabilities.
-The current WASI engine supports execution seeds, draw policies, and clock steps
-for actions and states, as well as per-request lint selection for diagnostics.
-Released modules through `v0.14.1` silently ignore these options, so Java refuses
-explicit use with `UNIMPLEMENTED` when the module reports one of those releases.
-As in Rust, the check compares `major.minor[.patch]` (a missing patch is zero),
-ignoring an optional `v` or `V` prefix and prerelease or build metadata. It allows
-newer releases, `dev`, unrecognized versions, and `git describe` builds with a
-positive commit count after their tag (`-<N>-g<hex>[-dirty]`), even after older tags.
-A post-tag build from before option support (for example, `v0.14.0-239-g<hex>`) is allowed and silently ignores these options.
+Execution seeds, draw policies, clock steps, and per-request lint selection
+require a WASI module that advertises `run_lint_options` in `GetServerInfo`.
+Without it, explicit use returns `UNIMPLEMENTED`, regardless of the module's
+version. Calls that leave these options unset still work.
 
 Use a trusted module. The engine does not inherit the host environment or
 filesystem. For file-based operations, explicitly expose a directory with

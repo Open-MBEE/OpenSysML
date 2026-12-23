@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -276,6 +277,21 @@ public sealed class WasmModuleTests(WasmEngineFixture engine) : IClassFixture<Wa
 
         Assert.True(model.HasErrors);
         Assert.All(model.Errors, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+    }
+
+    [Fact]
+    public async Task ItAdvertisesRunLintOptionsAndHonorsTheLintSelection()
+    {
+        var connection = await engine.ConnectionAsync();
+        var model = await connection.LoadContentAsync(
+            await File.ReadAllTextAsync(Repository.PathOf("conformance", "fixtures", "lints.sysml"), Token), cancellationToken: Token);
+
+        var enabled = await model.GetDiagnosticsAsync(new DiagnosticsOptions { EnableLint = ["rounded-real-literal"] }, Token);
+        var disabled = await model.GetDiagnosticsAsync(new DiagnosticsOptions { DisableLint = ["undeclared-signal"] }, Token);
+
+        Assert.True(connection.Capabilities.Has("run_lint_options"));
+        Assert.Equal(["rounded-real-literal", "undeclared-signal"], enabled.Select(diagnostic => diagnostic.Code).Order(StringComparer.Ordinal));
+        Assert.Empty(disabled);
     }
 
     [Fact]
