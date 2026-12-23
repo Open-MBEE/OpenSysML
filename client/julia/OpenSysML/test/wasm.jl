@@ -229,7 +229,16 @@ end
             script = """
                 using OpenSysML, Wasmtime_jll
                 Base.exit_on_sigint(false)
-                println("READY"); flush(stdout)
+                ext = Base.get_extension(OpenSysML, :OpenSysMLWasmtimeExt)
+                # SIGINT is delivered on thread 1, not to the readiness watcher.
+                ready = Threads.@spawn :default begin
+                    @assert timedwait(300; pollint=0.01) do
+                        lock(ext.WORK_LOCK) do
+                            any(done -> done !== nothing && !(@atomic done.finished), ext.WORK_COMPLETIONS)
+                        end
+                    end === :ok
+                    println("READY"); flush(stdout)
+                end
                 caught = try
                     conn = connect_wasm(; workspace=nothing)
                     close(conn)
@@ -237,13 +246,7 @@ end
                 catch err
                     err
                 end
-                for _ in 1:4
-                    try
-                        sleep(0.5)
-                    catch err
-                        err isa InterruptException || rethrow()
-                    end
-                end
+                fetch(ready)
                 println("CAUGHT=", typeof(caught)); flush(stdout)
                 @assert caught isa InterruptException
                 GC.gc()
@@ -253,14 +256,11 @@ end
                 println("RECOVERED"); flush(stdout)
                 """
             out = Pipe()
-            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $script`,
+            cmd = addenv(`$(Base.julia_cmd()) --threads=1,1 --project=$project -e $script`,
                          "OPENSYSML_WASM_WASIP1" => wasm)
             proc = run(pipeline(cmd; stdout=out, stderr=stderr); wait=false)
             close(out.in)
             @test readline(out) == "READY"
-            sleep(1.0)
-            kill(proc, Base.SIGINT)
-            sleep(1.0)
             kill(proc, Base.SIGINT)
             lines = readlines(out)
             wait(proc)
