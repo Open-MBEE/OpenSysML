@@ -1,3 +1,34 @@
+struct DiagnosticSpan
+    file::String
+    start_line::Int
+    start_col::Int
+    end_line::Int
+    end_col::Int
+end
+
+struct DiagnosticEdit
+    span::Union{Nothing,DiagnosticSpan}
+    new_text::String
+end
+
+struct DiagnosticFix
+    title::String
+    preferred::Bool
+    edits::Vector{DiagnosticEdit}
+end
+
+function DiagnosticEdit(raw::AbstractDict)
+    span = get(raw, "span", nothing)
+    location = isnothing(span) ? nothing : DiagnosticSpan(get(span, "file", ""),
+        get(span, "startLine", 0), get(span, "startCol", 0),
+        get(span, "endLine", 0), get(span, "endCol", 0))
+    DiagnosticEdit(location, get(raw, "newText", ""))
+end
+
+DiagnosticFix(raw::AbstractDict) =
+    DiagnosticFix(get(raw, "title", ""), get(raw, "preferred", false),
+                  DiagnosticEdit[DiagnosticEdit(edit) for edit in get(raw, "edits", ())])
+
 struct Diagnostic
     severity::String
     message::String
@@ -7,16 +38,20 @@ struct Diagnostic
     code::String
     order_dependent::Vector{String}
     independent::Bool
+    fixes::Vector{DiagnosticFix}
 end
 Diagnostic(severity, message, file, line, col, code) =
     Diagnostic(severity, message, file, line, col, code, String[], false)
+Diagnostic(severity, message, file, line, col, code, order_dependent, independent) =
+    Diagnostic(severity, message, file, line, col, code, order_dependent, independent, DiagnosticFix[])
 
 function Diagnostic(d::AbstractDict)
     span = get(d, "span", Dict{String,Any}())
     Diagnostic(String(get(d, "severity", "")), String(get(d, "message", "")),
                String(get(span, "file", "")), Int(get(span, "startLine", 0)),
                Int(get(span, "startCol", 0)), String(get(d, "code", "")),
-               String[get(d, "orderDependent", ())...], get(d, "independent", false))
+               String[get(d, "orderDependent", ())...], get(d, "independent", false),
+               DiagnosticFix[DiagnosticFix(fix) for fix in get(d, "fixes", ())])
 end
 
 Base.show(io::IO, d::Diagnostic) =

@@ -2316,20 +2316,40 @@ class UnitFactor(_message.Message):
     def __init__(self, unit_id: _Optional[str] = ..., exponent: _Optional[float] = ...) -> None: ...
 
 class Diagnostic(_message.Message):
-    __slots__ = ("severity", "message", "span", "code", "order_dependent", "independent")
+    __slots__ = ("severity", "message", "span", "code", "order_dependent", "independent", "fixes")
     SEVERITY_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     SPAN_FIELD_NUMBER: _ClassVar[int]
     CODE_FIELD_NUMBER: _ClassVar[int]
     ORDER_DEPENDENT_FIELD_NUMBER: _ClassVar[int]
     INDEPENDENT_FIELD_NUMBER: _ClassVar[int]
+    FIXES_FIELD_NUMBER: _ClassVar[int]
     severity: str
     message: str
     span: Span
     code: str
     order_dependent: _containers.RepeatedScalarFieldContainer[str]
     independent: bool
-    def __init__(self, severity: _Optional[str] = ..., message: _Optional[str] = ..., span: _Optional[_Union[Span, _Mapping]] = ..., code: _Optional[str] = ..., order_dependent: _Optional[_Iterable[str]] = ..., independent: _Optional[bool] = ...) -> None: ...
+    fixes: _containers.RepeatedCompositeFieldContainer[DiagnosticFix]
+    def __init__(self, severity: _Optional[str] = ..., message: _Optional[str] = ..., span: _Optional[_Union[Span, _Mapping]] = ..., code: _Optional[str] = ..., order_dependent: _Optional[_Iterable[str]] = ..., independent: _Optional[bool] = ..., fixes: _Optional[_Iterable[_Union[DiagnosticFix, _Mapping]]] = ...) -> None: ...
+
+class DiagnosticFix(_message.Message):
+    __slots__ = ("title", "preferred", "edits")
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    PREFERRED_FIELD_NUMBER: _ClassVar[int]
+    EDITS_FIELD_NUMBER: _ClassVar[int]
+    title: str
+    preferred: bool
+    edits: _containers.RepeatedCompositeFieldContainer[DiagnosticEdit]
+    def __init__(self, title: _Optional[str] = ..., preferred: _Optional[bool] = ..., edits: _Optional[_Iterable[_Union[DiagnosticEdit, _Mapping]]] = ...) -> None: ...
+
+class DiagnosticEdit(_message.Message):
+    __slots__ = ("span", "new_text")
+    SPAN_FIELD_NUMBER: _ClassVar[int]
+    NEW_TEXT_FIELD_NUMBER: _ClassVar[int]
+    span: Span
+    new_text: str
+    def __init__(self, span: _Optional[_Union[Span, _Mapping]] = ..., new_text: _Optional[str] = ...) -> None: ...
 
 class Span(_message.Message):
     __slots__ = ("file", "start_line", "start_col", "end_line", "end_col")

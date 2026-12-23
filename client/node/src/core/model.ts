@@ -1510,7 +1510,7 @@ function decodeFeatureValue(value: PbFeatureValue): FeatureValue {
 }
 
 /** Reads a wire `Diagnostic` into this client's own {@link ModelDiagnostic}. */
-export function decodeDiagnostic(diagnostic: Diagnostic): ModelDiagnostic {
+export function decodeDiagnostic(diagnostic: Omit<Diagnostic, "fixes"> & Partial<Pick<Diagnostic, "fixes">>): ModelDiagnostic {
   const span = diagnostic.span;
   return {
     severity: diagnostic.severity,
@@ -1518,6 +1518,22 @@ export function decodeDiagnostic(diagnostic: Diagnostic): ModelDiagnostic {
     code: diagnostic.code,
     orderDependent: [...diagnostic.orderDependent],
     independent: diagnostic.independent,
+    fixes: (diagnostic.fixes ?? []).map((fix) => ({
+      title: fix.title,
+      preferred: fix.preferred,
+      edits: fix.edits.map((edit) => ({
+        newText: edit.newText,
+        ...(edit.span === undefined ? {} : {
+          span: {
+            file: edit.span.file,
+            startLine: edit.span.startLine,
+            startColumn: edit.span.startCol,
+            endLine: edit.span.endLine,
+            endColumn: edit.span.endCol,
+          },
+        }),
+      })),
+    })),
     ...(span === undefined
       ? {}
       : {

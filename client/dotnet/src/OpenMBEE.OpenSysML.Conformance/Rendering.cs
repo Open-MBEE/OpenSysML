@@ -34,21 +34,31 @@ internal static class Rendering
             Code = diagnostic.Code,
             OrderDependent = { diagnostic.OrderDependent },
             Independent = diagnostic.Independent,
+            Span = DiagnosticSpan(diagnostic.Span),
         };
-        if (diagnostic.Span is { } span)
+        foreach (var fix in diagnostic.Fixes)
         {
-            rendered.Span = new Wire.Span
+            var wireFix = new Wire.DiagnosticFix { Title = fix.Title, Preferred = fix.Preferred };
+            foreach (var edit in fix.Edits)
             {
-                File = span.File,
-                StartLine = span.StartLine,
-                StartCol = span.StartColumn,
-                EndLine = span.EndLine,
-                EndCol = span.EndColumn,
-            };
+                wireFix.Edits.Add(new Wire.DiagnosticEdit { Span = DiagnosticSpan(edit.Span), NewText = edit.NewText });
+            }
+
+            rendered.Fixes.Add(wireFix);
         }
 
         return rendered;
     }
+
+    private static Wire.Span? DiagnosticSpan(SourceSpan? span) =>
+        span is null ? null : new Wire.Span
+        {
+            File = span.File,
+            StartLine = span.StartLine,
+            StartCol = span.StartColumn,
+            EndLine = span.EndLine,
+            EndCol = span.EndColumn,
+        };
 
     /// <summary>A symbol with every fact the API reports of it.</summary>
     internal static Wire.SymbolInfo Symbol(Symbol symbol)

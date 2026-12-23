@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.openmbee.opensysml.Diagnostic;
 import org.openmbee.opensysml.ElementProperties;
 import org.openmbee.opensysml.ElementRef;
 import org.openmbee.opensysml.Instance;
@@ -18,9 +19,12 @@ import org.openmbee.opensysml.Value;
 import org.openmbee.opensysml.proto.Array;
 import org.openmbee.opensysml.proto.AttributeInfo;
 import org.openmbee.opensysml.proto.Complex;
+import org.openmbee.opensysml.proto.DiagnosticEdit;
+import org.openmbee.opensysml.proto.DiagnosticFix;
 import org.openmbee.opensysml.proto.FeatureValue;
 import org.openmbee.opensysml.proto.Function;
 import org.openmbee.opensysml.proto.MeasurementRef;
+import org.openmbee.opensysml.proto.Span;
 import org.openmbee.opensysml.proto.SymbolInfo;
 import org.openmbee.opensysml.proto.TensorQuantity;
 import org.openmbee.opensysml.proto.UnitFactor;
@@ -35,6 +39,36 @@ import org.junit.jupiter.api.Test;
 
 /** Reading the wire into the client's own types, including what a future service may send. */
 class ProtosTest {
+
+  @Test
+  void readsDiagnosticFixesInOrderAndDefaultsToEmpty() {
+    var wire =
+        org.openmbee.opensysml.proto.Diagnostic.newBuilder()
+            .addFixes(
+                DiagnosticFix.newBuilder()
+                    .setTitle("Declare a type")
+                    .setPreferred(true)
+                    .addEdits(
+                        DiagnosticEdit.newBuilder()
+                            .setSpan(Span.newBuilder().setFile("a.sysml")
+                                .setStartLine(2).setStartCol(5).setEndLine(2).setEndCol(5))
+                            .setNewText(" : Vehicle"))
+                    .addEdits(DiagnosticEdit.newBuilder().setNewText(";")))
+            .addFixes(DiagnosticFix.newBuilder().setTitle("Alternative"))
+            .build();
+    var diagnostic = Protos.diagnostics(List.of(wire)).get(0);
+    var expected = List.of(
+        new Diagnostic.Fix("Declare a type", true, List.of(
+            new Diagnostic.Edit(Optional.of(new Diagnostic.Span("a.sysml", 2, 5, 2, 5)), " : Vehicle"),
+            new Diagnostic.Edit(Optional.empty(), ";"))),
+        new Diagnostic.Fix("Alternative", false, List.of()));
+    assertEquals(expected, diagnostic.fixes());
+    assertEquals(wire.getFixesList(), diagnostic.fixes().stream().map(Protos::proto).toList());
+    assertThrows(UnsupportedOperationException.class, () -> diagnostic.fixes().clear());
+    assertThrows(UnsupportedOperationException.class, () -> diagnostic.fixes().get(0).edits().clear());
+    assertTrue(Protos.diagnostics(List.of(wire.toBuilder().clearFixes().build())).get(0).fixes().isEmpty());
+    assertTrue(new Diagnostic(Diagnostic.Severity.WARNING, "m", "", Optional.empty()).fixes().isEmpty());
+  }
 
   @Test
   void aScalarValuedEnumLiteralKeepsTheScalarItEquals() {
