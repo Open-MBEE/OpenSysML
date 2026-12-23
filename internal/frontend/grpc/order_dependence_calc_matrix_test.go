@@ -671,6 +671,7 @@ package Test {
   part def Host {
     attribute x : Integer = 0;
     attribute condNoElseLive : Integer = 0;
+    attribute condNoElseEarlyReturnOverMark : Integer = 0;
     attribute condNoElseConst : Integer = 0;
     attribute bothArmsReturnConst : Integer = 0;
     attribute bothArmsOneLive : Integer = 0;
@@ -678,6 +679,11 @@ package Test {
     attribute nestedBothReturnConst : Integer = 0;
     attribute loopFallthroughLive : Integer = 0;
     attribute forLoopFallthroughLive : Integer = 0;
+    attribute postTestLoopAlwaysReturnConst : Integer = 0;
+    attribute postTestLoopIfElseReturnConst : Integer = 0;
+    attribute postTestLoopFallthroughLive : Integer = 0;
+    attribute postTestLoopLiveReturn : Integer = 0;
+    attribute readAfterUnconditionalReturn : Integer = 0;
     attribute inheritedFallthroughLive : Integer = 0;
     calc def CondNoElseLive {
       in n : Integer = 0;
@@ -749,6 +755,48 @@ package Test {
         }
       }
     }
+    calc def PostTestLoopAlwaysReturnConst {
+      out aux : Integer = x + 1;
+      loop {
+        return : Integer = 7;
+      } until true;
+    }
+    calc def PostTestLoopIfElseReturnConst {
+      in n : Integer = 0;
+      out aux : Integer = x + 1;
+      loop {
+        if n > 0 {
+          return : Integer = 7;
+        } else {
+          return : Integer = 8;
+        }
+      } until true;
+    }
+    calc def PostTestLoopFallthroughLive {
+      in n : Integer = 0;
+      out aux : Integer = x + 1;
+      loop {
+        if n > 0 {
+          return : Integer = 7;
+        }
+      } until true;
+    }
+    calc def PostTestLoopLiveReturn {
+      out aux : Integer = 7;
+      loop {
+        return : Integer = x + 1;
+      } until true;
+    }
+    calc def ReadAfterUnconditionalReturn {
+      in n : Integer = 0;
+      attribute t : Integer = 0;
+      if n > 0 {
+        return : Integer = 7;
+        assign t := x + 1;
+      } else {
+        return : Integer = 8;
+      }
+    }
     calc def BaseLiveOut {
       out aux : Integer = x + 1;
     }
@@ -766,6 +814,7 @@ package Test {
       transition first split do assign x := 2 then s1b;
       transition first s1a accept Step do action {
         assign condNoElseLive := CondNoElseLive(0);
+        assign condNoElseEarlyReturnOverMark := CondNoElseLive(2);
         assign condNoElseConst := CondNoElseConst(0);
         assign bothArmsReturnConst := BothArmsReturnConst(0);
         assign bothArmsOneLive := BothArmsOneLive(0);
@@ -773,10 +822,16 @@ package Test {
         assign nestedBothReturnConst := NestedBothReturnConst(0);
         assign loopFallthroughLive := LoopFallthroughLive(0);
         assign forLoopFallthroughLive := ForLoopFallthroughLive();
+        assign postTestLoopAlwaysReturnConst := PostTestLoopAlwaysReturnConst();
+        assign postTestLoopIfElseReturnConst := PostTestLoopIfElseReturnConst(0);
+        assign postTestLoopFallthroughLive := PostTestLoopFallthroughLive(0);
+        assign postTestLoopLiveReturn := PostTestLoopLiveReturn();
+        assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
         assign inheritedFallthroughLive := InheritedFallthroughLive(0);
       } then done;
       transition first s1b accept Step do action {
         assign condNoElseLive := CondNoElseLive(0);
+        assign condNoElseEarlyReturnOverMark := CondNoElseLive(2);
         assign condNoElseConst := CondNoElseConst(0);
         assign bothArmsReturnConst := BothArmsReturnConst(0);
         assign bothArmsOneLive := BothArmsOneLive(0);
@@ -784,6 +839,11 @@ package Test {
         assign nestedBothReturnConst := NestedBothReturnConst(0);
         assign loopFallthroughLive := LoopFallthroughLive(0);
         assign forLoopFallthroughLive := ForLoopFallthroughLive();
+        assign postTestLoopAlwaysReturnConst := PostTestLoopAlwaysReturnConst();
+        assign postTestLoopIfElseReturnConst := PostTestLoopIfElseReturnConst(0);
+        assign postTestLoopFallthroughLive := PostTestLoopFallthroughLive(0);
+        assign postTestLoopLiveReturn := PostTestLoopLiveReturn();
+        assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
         assign inheritedFallthroughLive := InheritedFallthroughLive(0);
       } then done;
     }
@@ -797,6 +857,9 @@ package Test {
 			checks: []orderMatrixCheck{
 				{root: 0, path: "x", wantCount: 1},
 				{root: 0, path: "condNoElseLive", wantCount: 1},
+				// Documented static over-mark: CondNoElseLive(2) takes the constant early return,
+				// but static call-site footprints cannot evaluate `n > 0` and keep the live fallback.
+				{root: 0, path: "condNoElseEarlyReturnOverMark", wantCount: 1},
 				{root: 0, path: "condNoElseConst", wantCount: 0},
 				{root: 0, path: "bothArmsReturnConst", wantCount: 0},
 				{root: 0, path: "bothArmsOneLive", wantCount: 1},
@@ -804,6 +867,11 @@ package Test {
 				{root: 0, path: "nestedBothReturnConst", wantCount: 0},
 				{root: 0, path: "loopFallthroughLive", wantCount: 1},
 				{root: 0, path: "forLoopFallthroughLive", wantCount: 1},
+				{root: 0, path: "postTestLoopAlwaysReturnConst", wantCount: 0},
+				{root: 0, path: "postTestLoopIfElseReturnConst", wantCount: 0},
+				{root: 0, path: "postTestLoopFallthroughLive", wantCount: 1},
+				{root: 0, path: "postTestLoopLiveReturn", wantCount: 1},
+				{root: 0, path: "readAfterUnconditionalReturn", wantCount: 0},
 				{root: 0, path: "inheritedFallthroughLive", wantCount: 1},
 			},
 		},

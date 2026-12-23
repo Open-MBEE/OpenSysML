@@ -1129,19 +1129,24 @@ func readMatchesCalcOutput(r Place, out program.CalcOutput, aliases map[string]s
 	return r.Name != "" && out.Name != "" && program.Canonical(aliases, r.Name) == out.Name
 }
 
+func statementAlwaysReturns(stmt Statement) bool {
+	switch s := stmt.(type) {
+	case Return:
+		return true
+	case Block:
+		return alwaysReturns(s.Steps())
+	case If:
+		return alwaysReturns(s.Then.Steps()) && s.Else != nil && alwaysReturns(s.Else.Steps())
+	case Loop:
+		return s.Kind == ast.LoopUntil && alwaysReturns(s.Body.Steps())
+	}
+	return false
+}
+
 func alwaysReturns(stmts []Statement) bool {
 	for _, stmt := range stmts {
-		switch s := stmt.(type) {
-		case Return:
+		if statementAlwaysReturns(stmt) {
 			return true
-		case Block:
-			if alwaysReturns(s.Steps()) {
-				return true
-			}
-		case If:
-			if alwaysReturns(s.Then.Steps()) && s.Else != nil && alwaysReturns(s.Else.Steps()) {
-				return true
-			}
 		}
 	}
 	return false
@@ -1169,7 +1174,8 @@ func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
 	return program.CalcOutput{}, false
 }
 
-// invokedCalcFootprint projects reads from ToCalc's resolved body, parameters, and redefinitions.
+// invokedCalcFootprint is static per call site: never misses a read, over-marking constant results
+// only when a reachable untaken arm, loop, unused local/output write, or fallthrough reads live state.
 func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
 	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
 	if !ok || defScope == nil || !IsCalcDecl(decl) {
@@ -1255,6 +1261,9 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 
 	for _, stmt := range trees.Steps {
 		sub.statement(stmt)
+		if statementAlwaysReturns(stmt) {
+			break
+		}
 	}
 	walkedOutput := make(map[string]bool)
 	if !alwaysReturns(trees.Steps) {
@@ -1355,6 +1364,9 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
+		if statementAlwaysReturns(stmt) {
+			break
+		}
 	}
 }
 
