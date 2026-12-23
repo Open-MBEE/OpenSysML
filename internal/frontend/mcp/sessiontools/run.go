@@ -132,7 +132,7 @@ func sweep(_ context.Context, sess *repl.Session, in SweepInput) (Verdict, error
 }
 
 // renderRun draws the run the session recorded in the form asked for.
-func renderRun(_ context.Context, sess *repl.Session, in RenderRunInput) (RenderedRun, error) {
+func renderRun(ctx context.Context, sess *repl.Session, in RenderRunInput) (RenderedRun, error) {
 	kind, ok := runtrace.ParseKind(strings.TrimSpace(in.Kind))
 	if !ok {
 		return RenderedRun{}, fmt.Errorf("kind %q is unknown; want timeline or sequence", in.Kind)
@@ -151,7 +151,7 @@ func renderRun(_ context.Context, sess *repl.Session, in RenderRunInput) (Render
 	if err != nil {
 		return RenderedRun{}, err
 	}
-	drawn, err := rendering.WriteWith(form, view.Options{})
+	drawn, err := rendering.WriteWithContext(ctx, form, view.Options{})
 	if err != nil {
 		return RenderedRun{}, err
 	}

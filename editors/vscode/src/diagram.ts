@@ -28,7 +28,7 @@ import {
   validName,
   nameSegments,
 } from "./edits";
-import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
+import { ExportHost, exportRendering, exportStyle, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
 import {
   IMPORT_SCOPES,
   authoredSummary,
@@ -521,8 +521,7 @@ export class DiagramPanels implements vscode.Disposable {
         await vscode.workspace.fs.writeFile(vscode.Uri.parse(location), new TextEncoder().encode(artifact));
       },
     };
-    const drawing = drawingStyleOf(diagramStyle(resolved.uri));
-    const style = drawing !== undefined && supportsStyle(client, drawing) ? drawing : undefined;
+    const style = exportStyle(diagramStyle(resolved.uri), experimental(client));
     const outcome = await exportRendering(host, {
       uri, documentName, view, forms: serverForms(experimental(client)), style,
       show: supportedShown(client, diagramShown(resolved.uri)),

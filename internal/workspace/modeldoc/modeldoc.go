@@ -3,6 +3,7 @@
 package modeldoc
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docir"
@@ -20,6 +21,11 @@ import (
 // queries against the workspace model, and renders the result as Markdown,
 // linking the other documents by the files a Markdown set writes them to.
 func RenderDocumentMarkdown(ws *model.Workspace, fqn string, opts docrender.MarkdownOptions) (string, error) {
+	return RenderDocumentMarkdownContext(context.Background(), ws, fqn, opts)
+}
+
+// RenderDocumentMarkdownContext renders with cancellation for diagram layout and drawing.
+func RenderDocumentMarkdownContext(ctx context.Context, ws *model.Workspace, fqn string, opts docrender.MarkdownOptions) (string, error) {
 	var out string
 	err := ws.Read(func(r *model.Reading) error {
 		idx := r.Index()
@@ -45,7 +51,7 @@ func RenderDocumentMarkdown(ws *model.Workspace, fqn string, opts docrender.Mark
 			if opts.Files, err = docset.Files(docset.Names(idx, sem), ".md"); err != nil {
 				return
 			}
-			out, err = docrender.Markdown(document, opts)
+			out, err = docrender.MarkdownContext(ctx, document, opts)
 		})
 		return err
 	})

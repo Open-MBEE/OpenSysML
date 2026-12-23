@@ -186,7 +186,7 @@ func TestVizMisuseShowsUsage(t *testing.T) {
 		"%viz --view nope P::Car":                     `unknown view "nope"; the views are DEFAULT, TREE, INTERCONNECTION, STATE, ACTION, SEQUENCE, MIXED, CASE`,
 		"%viz --view=TABLE P::Car":                    `unknown view "TABLE"`,
 		"%viz --view TREE --view TREE P::Car":         "--view is given twice",
-		"%viz --style nosuch P::Car":                  `unknown style "nosuch"; the styles are TB, LR, RL, BT, pilot, cameo, `,
+		"%viz --style nosuch P::Car":                  `unknown style "nosuch"; the styles are TB, LR, RL, BT, blueprint, editorial, pilot, cameo, `,
 		"%viz --style LR --style TB P::Car":           "style LR and style TB both set the direction",
 		"%viz --style pilot --style cameo P::Car":     "both set the drawing style",
 		"%viz --style minimal --style full P::Car":    "both set the port display",

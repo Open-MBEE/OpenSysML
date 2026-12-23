@@ -7,6 +7,10 @@ produced. Markdown and HTML are backends of equal standing, each reading the sam
 (`internal/doc/docpdf`) converts the Markdown through external converter subprocesses, so the binary
 links no PDF renderer and the IR stays presentation-neutral.
 
+DOT diagrams use the shared Blueprint default and semantic Okabe–Ito palette.
+Editorial, Pilot and Cameo are selectable through the existing rendering options;
+these are presentation choices, not changes to SysML notation.
+
 | Rule | Implementation (file:function) | Tests | Status |
 |---|---|---|---|
 | A Mermaid flowchart picture with a readable local image is inlined as a `data:` URL before document rendering; relative paths resolve from the document process's working directory, image type and text ceiling are checked after reading, a data URL's declared media type must match its recognized bytes case-insensitively, and an unreadable, unsupported or over-ceiling picture is removed with a precise Mermaid notice | `view/mermaid.go` `InlineMermaidImages`; `docrender/html.go` `writeFigure`; `docpdf/mermaid.go` `mermaidRasterizer.draw` | `view/mermaid_test.go:TestInlineMermaidImages`; `docrender/html_diagram_test.go:TestHTMLDiagramMermaidInlinesLocalPictures`; `docpdf/diagrams_test.go:TestMermaidDrawInlinesLocalPicturesBeforeSizing`; `view/mermaid_test.go:TestMermaidRendersWithInstalledMMDC` | 🧩 Extension (OpenSysML) |

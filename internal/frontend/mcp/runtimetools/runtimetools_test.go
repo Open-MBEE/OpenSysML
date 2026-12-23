@@ -766,8 +766,8 @@ func TestQueriesAndRenderings(t *testing.T) {
 	_, out = h.ok("render_model_view", map[string]any{
 		"modelHash": hash, "view": "#tree:Demo", "form": "dot", "palette": "okabe-ito", "lines": "ortho", "direction": "LR",
 	}, &view)
-	if !strings.Contains(view.GetText(), "\ndigraph {\n") || !strings.Contains(view.GetText(), "rankdir=LR, splines=ortho") ||
-		!strings.Contains(view.GetText(), `fillcolor="#`) || len(view.GetNodes()) == 0 || !strings.Contains(out, strings.TrimRight(view.GetText(), "\n")) {
+	if !strings.Contains(view.GetText(), "\ndigraph {\n") || !strings.Contains(view.GetText(), "rankdir=LR") || !strings.Contains(view.GetText(), "splines=ortho") ||
+		!strings.Contains(view.GetText(), `sides="L" color="#0072B2"`) || len(view.GetNodes()) == 0 || !strings.Contains(out, strings.TrimRight(view.GetText(), "\n")) {
 		t.Errorf("dot form: text %q\n%s", view.GetText(), out)
 	}
 	for form, args := range map[string]map[string]any{

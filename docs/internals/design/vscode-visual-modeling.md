@@ -584,8 +584,9 @@ render in the new style. A palette is that look plus the `fill` and `border`
 the server puts on each node when the render request names one; the canvas sets
 each it is given as a custom property on the node's shape (a sequence participant
 comes with the fill alone) and computes no colour itself, so
-the panel, DOT, PlantUML and D2 of one view agree hex for hex and the contrast rule
-lives in one place. The server advertises `openSysmlRenderPalette`; without it the
+the panel, Pilot and Cameo DOT, PlantUML and D2 share the same palette fill
+colours. Blueprint and Editorial DOT use semantic title accents instead, not
+node `fill` and `border` fields. The server advertises `openSysmlRenderPalette`; without it the
 panel asks for no palette, draws `pilot`, and says why under the diagram.
 
 ### Test contract

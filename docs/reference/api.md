@@ -1474,8 +1474,8 @@ named as its CLI flag names it and each refused with `INVALID_ARGUMENT` when it 
 
 | Field | CLI flag | Values |
 |---|---|---|
-| `palette` | `-render-palette` | a palette name; empty draws in black and white |
-| `style` | `-render-style` | `pilot` (the default) or `cameo` |
+| `palette` | `-render-palette` | a palette name (including `carbon`, `tableau`, and `none`); Blueprint and Editorial DOT default to `okabe-ito` |
+| `style` | `-render-style` | `blueprint` (DOT default), `editorial` (DOT), `pilot` (Mermaid default), or `cameo` (DOT and Mermaid) |
 | `lines` | `-render-lines` | `splines` (the default), `ortho` or `polyline` |
 | `direction` | — | `TB`, `LR`, `RL` or `BT`; empty leaves each kind's default, as the CLI does |
 | `link` | `-render-link` | a source link template over `{file}`, `{line}`, `{col}`, `{qname}`, `{id}` |

@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sort"
@@ -20,7 +21,7 @@ import (
 // renderDocumentUsage is what %render-document accepts: a document's name,
 // then optionally the form its graph-shaped diagrams are written in and the
 // drawing style the DOT or Mermaid form draws them in.
-const renderDocumentUsage = "usage: %render-document <name> [mermaid|dot|plantuml|d2] [pilot|cameo] [show=<elements>]"
+const renderDocumentUsage = "usage: %render-document <name> [mermaid|dot|plantuml|d2] [blueprint|editorial|pilot|cameo] [show=<elements>]"
 
 // RenderDocumentMarkdown compiles the named document definition, evaluates its
 // queries against the session's model, and renders the result as Markdown. A
@@ -28,34 +29,49 @@ const renderDocumentUsage = "usage: %render-document <name> [mermaid|dot|plantum
 // the document's name alone. Its cross-document links point at the files a
 // set of the model's documents writes.
 func (s *Session) RenderDocumentMarkdown(invocation string, opts docrender.MarkdownOptions) (string, error) {
+	return s.RenderDocumentMarkdownContext(context.Background(), invocation, opts)
+}
+
+// RenderDocumentMarkdownContext renders Markdown with cancellation for diagram layout and drawing.
+func (s *Session) RenderDocumentMarkdownContext(ctx context.Context, invocation string, opts docrender.MarkdownOptions) (string, error) {
 	defer s.enter()()
-	return s.renderDocumentMarkdown(invocation, opts)
+	return s.renderDocumentMarkdown(ctx, invocation, opts)
 }
 
 // RenderDocumentHTML compiles the named document definition, evaluates its
 // queries against the session's model, and renders the result as HTML, its
 // cross-document links pointing at the files a set of the model's documents writes.
 func (s *Session) RenderDocumentHTML(invocation string, opts docrender.HTMLOptions) (string, error) {
+	return s.RenderDocumentHTMLContext(context.Background(), invocation, opts)
+}
+
+// RenderDocumentHTMLContext renders HTML with cancellation for diagram layout and drawing.
+func (s *Session) RenderDocumentHTMLContext(ctx context.Context, invocation string, opts docrender.HTMLOptions) (string, error) {
 	defer s.enter()()
 	document, files, err := s.evaluateDocument(invocation, ".html")
 	if err != nil {
 		return "", err
 	}
 	opts.Files = files
-	return docrender.HTML(document, opts)
+	return docrender.HTMLContext(ctx, document, opts)
 }
 
 // RenderDocumentAsciiDoc compiles the named document definition, evaluates its
 // queries against the session's model, and renders the result as AsciiDoc, its
 // cross-document references pointing at the files a set of the model's documents writes.
 func (s *Session) RenderDocumentAsciiDoc(invocation string, opts docrender.AsciiDocOptions) (string, error) {
+	return s.RenderDocumentAsciiDocContext(context.Background(), invocation, opts)
+}
+
+// RenderDocumentAsciiDocContext renders AsciiDoc with cancellation for diagram layout and drawing.
+func (s *Session) RenderDocumentAsciiDocContext(ctx context.Context, invocation string, opts docrender.AsciiDocOptions) (string, error) {
 	defer s.enter()()
 	document, files, err := s.evaluateDocument(invocation, ".adoc")
 	if err != nil {
 		return "", err
 	}
 	opts.Files = files
-	return docrender.AsciiDoc(document, opts)
+	return docrender.AsciiDocContext(ctx, document, opts)
 }
 
 // EvaluateDocument compiles the named document definition and evaluates its
@@ -66,13 +82,13 @@ func (s *Session) EvaluateDocument(invocation string) (*docir.Document, error) {
 	return document, err
 }
 
-func (s *Session) renderDocumentMarkdown(invocation string, opts docrender.MarkdownOptions) (string, error) {
+func (s *Session) renderDocumentMarkdown(ctx context.Context, invocation string, opts docrender.MarkdownOptions) (string, error) {
 	document, files, err := s.evaluateDocument(invocation, ".md")
 	if err != nil {
 		return "", err
 	}
 	opts.Files = files
-	return docrender.Markdown(document, opts)
+	return docrender.MarkdownContext(ctx, document, opts)
 }
 
 // evaluateDocument compiles the named document and evaluates it against the
@@ -141,27 +157,42 @@ type RenderedDocument struct {
 // document that cannot be rendered is a page stating why, under Err, so the
 // links into it land on the reason; the others are rendered whole.
 func (s *Session) RenderDocumentSetMarkdown(opts docrender.MarkdownOptions) ([]RenderedDocument, error) {
+	return s.RenderDocumentSetMarkdownContext(context.Background(), opts)
+}
+
+// RenderDocumentSetMarkdownContext renders the document set with cancellation for diagram layout and drawing.
+func (s *Session) RenderDocumentSetMarkdownContext(ctx context.Context, opts docrender.MarkdownOptions) ([]RenderedDocument, error) {
 	return s.renderDocumentSet(".md", func(document *docir.Document, files map[string]string) (string, error) {
 		opts.Files = files
-		return docrender.Markdown(document, opts)
+		return docrender.MarkdownContext(ctx, document, opts)
 	})
 }
 
 // RenderDocumentSetHTML renders the same set as linked HTML files, each
 // referring to the others by their .html file names.
 func (s *Session) RenderDocumentSetHTML(opts docrender.HTMLOptions) ([]RenderedDocument, error) {
+	return s.RenderDocumentSetHTMLContext(context.Background(), opts)
+}
+
+// RenderDocumentSetHTMLContext renders the document set with cancellation for diagram layout and drawing.
+func (s *Session) RenderDocumentSetHTMLContext(ctx context.Context, opts docrender.HTMLOptions) ([]RenderedDocument, error) {
 	return s.renderDocumentSet(".html", func(document *docir.Document, files map[string]string) (string, error) {
 		opts.Files = files
-		return docrender.HTML(document, opts)
+		return docrender.HTMLContext(ctx, document, opts)
 	})
 }
 
 // RenderDocumentSetAsciiDoc renders the same set as linked AsciiDoc files,
 // each referring to the others by their .adoc file names.
 func (s *Session) RenderDocumentSetAsciiDoc(opts docrender.AsciiDocOptions) ([]RenderedDocument, error) {
+	return s.RenderDocumentSetAsciiDocContext(context.Background(), opts)
+}
+
+// RenderDocumentSetAsciiDocContext renders the document set with cancellation for diagram layout and drawing.
+func (s *Session) RenderDocumentSetAsciiDocContext(ctx context.Context, opts docrender.AsciiDocOptions) ([]RenderedDocument, error) {
 	return s.renderDocumentSet(".adoc", func(document *docir.Document, files map[string]string) (string, error) {
 		opts.Files = files
-		return docrender.AsciiDoc(document, opts)
+		return docrender.AsciiDocContext(ctx, document, opts)
 	})
 }
 
@@ -256,7 +287,7 @@ func (s *Session) doRenderDocument(invocation string) ([]string, bool, error) {
 	if usage != nil {
 		return usage, false, nil
 	}
-	markdown, err := s.renderDocumentMarkdown(name, opts)
+	markdown, err := s.renderDocumentMarkdown(s.command.context(), name, opts)
 	if err != nil {
 		return []string{errPrefix + err.Error()}, false, nil
 	}
@@ -326,7 +357,7 @@ func (s *Session) RenderDocumentForm(invocation, form string) (lines []string, r
 	var text string
 	switch form {
 	case "", "markdown":
-		text, err = s.renderDocumentMarkdown(name, opts)
+		text, err = s.renderDocumentMarkdown(s.command.context(), name, opts)
 	case "html":
 		text, err = s.renderDocumentHTMLFragment(name, opts)
 	case "asciidoc":
@@ -349,7 +380,7 @@ func (s *Session) renderDocumentAsciiDoc(name string, opts docrender.MarkdownOpt
 	}
 	adocOpts := docrender.AsciiDocOptions(opts)
 	adocOpts.Files = files
-	return docrender.AsciiDoc(document, adocOpts)
+	return docrender.AsciiDocContext(s.command.context(), document, adocOpts)
 }
 
 // renderDocumentHTMLFragment renders the named document as an HTML fragment,
@@ -359,7 +390,7 @@ func (s *Session) renderDocumentHTMLFragment(name string, opts docrender.Markdow
 	if err != nil {
 		return "", err
 	}
-	return docrender.HTML(document, docrender.HTMLOptions{
+	return docrender.HTMLContext(s.command.context(), document, docrender.HTMLOptions{
 		Fragment:        true,
 		DiagramForm:     opts.DiagramForm,
 		WithoutGraphviz: opts.WithoutGraphviz,
