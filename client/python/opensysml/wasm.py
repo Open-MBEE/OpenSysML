@@ -499,6 +499,10 @@ class WasmChannel:
                 if self._running is None and self._waiting:
                     ident, (frame, deadline) = self._waiting.popitem(last=False)
                     self._waiting_bytes -= len(frame)
+                    slot = self._pending.get(ident)
+                    # Failed already, by a close interrupted before it dropped the queue.
+                    if slot is None or slot.done.is_set():
+                        continue
                     # Its caller, not yet awake, drops it as never sent.
                     if deadline is not None and time.monotonic() >= deadline:
                         continue
