@@ -19,7 +19,6 @@ from opensysml.model import Model
 from opensysml.action_run import ActionOutputs
 from opensysml.binary import ensure_binary, resolve_latest_version
 from opensysml.capabilities import (
-    CAPABILITY_RUN_LINT_OPTIONS,
     CAPABILITY_ELEMENT_PROPERTIES,
     CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
     CAPABILITY_INLINE_DOCUMENT_QUERY,
@@ -152,7 +151,6 @@ from opensysml.errors import (
     ServiceTimeoutError,
     StaleServiceError,
     SymbolNotFoundError,
-    UnsupportedOperationError,
     UnsupportedValueError,
     ViewNotFoundError,
     WrongKindError,
@@ -4615,11 +4613,10 @@ class Connection:
             return None
 
         def refused(details):
-            capability = next((name for name in capabilities if name in details), None)
-            if capability is None and CAPABILITY_RUN_LINT_OPTIONS in details:
-                # connect_wasm refused a run or lint option, not one of this call's capabilities.
-                return UnsupportedOperationError(details, code=grpc.StatusCode.UNIMPLEMENTED)
-            capability = capability or capabilities[0]
+            capability = next(
+                (name for name in capabilities if name in details),
+                capabilities[0],
+            )
             return MissingCapabilityError(
                 capability,
                 self.server_info(),

@@ -30,7 +30,7 @@ import grpc
 from google.protobuf import descriptor_pool, json_format, message_factory
 
 from opensysml.capabilities import CAPABILITY_RUN_LINT_OPTIONS
-from opensysml.errors import ConnectionError
+from opensysml.errors import ConnectionError, LocalRpcRefusal
 
 #: Names the ``wasip1`` module connect_wasm() runs when none is passed.
 WASM_ENV = "OPENSYSML_WASM_WASIP1"
@@ -110,6 +110,10 @@ class WasmCallError(grpc.RpcError, grpc.Call):
 
     def __str__(self):
         return f"{self._code.name}: {self._details}"
+
+
+class WasmOptionRefusal(WasmCallError, LocalRpcRefusal):
+    """An option the module does not report honoring, refused before it was sent."""
 
 
 _STATUS_BY_CODE = {code.value[0]: code for code in grpc.StatusCode}
@@ -330,13 +334,6 @@ class WasmChannel:
                 f"{method}: the sysml-wasm module runs in the process that started it "
                 f"and is not inherited across fork(): connect again in this process",
             )
-        option = None if self._run_lint_options else _run_lint_option(request)
-        if option is not None:
-            raise WasmCallError(
-                grpc.StatusCode.UNIMPLEMENTED,
-                f"{method}: the sysml-wasm module does not report run_lint_options, so it "
-                f"may ignore {option}: use a newer module or sysml-grpc",
-            )
         params = json.dumps(
             json_format.MessageToDict(request), separators=(",", ":"), ensure_ascii=False)
         ident = None
@@ -346,6 +343,13 @@ class WasmChannel:
                     raise self._closed_error(method)
                 if self._ended is not None:
                     raise self._ended_error(method)
+                option = None if self._run_lint_options else _run_lint_option(request)
+                if option is not None:
+                    raise WasmOptionRefusal(
+                        grpc.StatusCode.UNIMPLEMENTED,
+                        f"{method}: the sysml-wasm module does not report run_lint_options, so it "
+                        f"may ignore {option}: use a newer module or sysml-grpc",
+                    )
                 ident = next(self._ids)
                 body = (
                     f'{{"jsonrpc":"2.0","id":{ident},"method":{json.dumps(method)},'

@@ -1326,6 +1326,13 @@ _RUN_LINT_OPTIONS = [
 ]
 
 
+_SUPPORTED_RUN_CAPABILITIES = [
+    *((run, supported) for run in ("execute_action", "execute_state")
+      for supported in ({"schedule": "reverse"}, {"performer": "P::p"}, {"trace": True})),
+    ("execute_action", {"unit_system": "SI"}),
+]
+
+
 def _reporting(capabilities):
     def answer(request):
         if request["method"] == "GetServerInfo":
@@ -1413,14 +1420,25 @@ class TestRunAndLintOptions:
             conn.diagnostics("h")
         assert [r["method"] for r in fake.requests] == ["GetServerInfo", "GetDiagnostics"]
 
-    @pytest.mark.parametrize("run", ["execute_action", "execute_state"])
-    def test_a_refused_seed_is_named_beside_a_schedule_the_module_supports(self, fake, run):
-        fake.answer = _reporting(["parse_sources", "schedule"])
+    @pytest.mark.parametrize("run,supported", _SUPPORTED_RUN_CAPABILITIES)
+    @pytest.mark.parametrize("option,value", [("seed", 0), ("draws", "max"), ("clock_step", 0.5)])
+    def test_a_refused_option_is_named_beside_a_capability_the_module_reports(
+            self, fake, run, supported, option, value):
+        fake.answer = _reporting(["parse_sources", "schedule", "performer", "action_trace",
+                                  "state_trace", "unit_system"])
         with connect_wasm(b"module") as conn:
-            with pytest.raises(UnsupportedOperationError, match="seed") as refused:
-                getattr(conn, run)("A", "h", schedule="reverse", seed=1)
+            with pytest.raises(UnsupportedOperationError, match=option) as refused:
+                getattr(conn, run)("A", "h", **supported, **{option: value})
         assert not isinstance(refused.value, MissingCapabilityError)
         assert [r["method"] for r in fake.requests] == ["GetServerInfo"]
+
+    def test_a_closed_channel_is_unavailable_before_an_option_is_refused(self, fake):
+        fake.answer = _reporting(["parse_sources"])
+        channel = WasmChannel(b"module")
+        channel.close()
+        with pytest.raises(WasmCallError) as refused:
+            _stub(channel).ExecuteAction(sysml_pb2.ExecuteActionRequest(seed=0))
+        assert refused.value.code() == grpc.StatusCode.UNAVAILABLE
 
     def test_a_connection_to_a_module_reporting_it_sends_the_lint_selection(self, fake):
         fake.answer = _reporting(["parse_sources", "run_lint_options"])
