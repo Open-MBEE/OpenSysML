@@ -26,6 +26,8 @@ from typing import Any, Dict, Optional
 import grpc
 from google.protobuf import descriptor_pool, json_format, message_factory
 
+from opensysml.errors import ConnectionError
+
 #: Names the ``wasip1`` module connect_wasm() runs when none is passed.
 WASM_ENV = "OPENSYSML_WASM_WASIP1"
 
@@ -153,10 +155,17 @@ class WasmChannel:
         self._waiting: "collections.OrderedDict[int, tuple]" = collections.OrderedDict()
         self._waiting_bytes = 0
         self._running: Optional[int] = None
+        # The monotonic time the call the module is running stops being awaited.
+        self._running_deadline: Optional[float] = None
         self._closed = False
         self._ended: Optional[str] = None
         self._pid = os.getpid()
         self._label = module_label(source)
+        self._exit: Optional[str] = None
+        # A thread whose start raised may still run: none works until the connect
+        # decides, once and under the lock, whether all of them go or none does.
+        self._go = threading.Event()
+        self._fate: Optional[str] = None
         self._null = _null_fd()
         to_module, self._to_module = os.pipe()
         try:
@@ -186,10 +195,6 @@ class WasmChannel:
             _close_fd(self._to_module)
             self._from_module.close()
             raise
-        self._exit: Optional[str] = None
-        # A thread whose start raised may still run: none works until all have started.
-        self._go = threading.Event()
-        self._undone = False
         try:
             self._runner = threading.Thread(
                 target=self._gated, args=(self._run, run), name="sysml-wasm module", daemon=True)
@@ -200,22 +205,30 @@ class WasmChannel:
             for thread in (self._runner, self._reader, self._writer):
                 thread.start()
             _open_channels.add(self)
+            with self._lock:
+                self._fate = "go"
+            self._go.set()
         except BaseException:
             _open_channels.discard(self)
             self._undo_connect(run)
             raise
-        self._go.set()
 
     def _gated(self, work, *args):
         """Do a thread's work once every thread has started, or none if the connect was undone."""
         self._go.wait()
-        if not self._undone:
+        if self._fate == "go":
             work(*args)
 
     def _undo_connect(self, run):
-        """Undo a connect that failed before its threads began work, which none of them now does."""
-        self._undone = True
+        """Undo a failed connect: close it if its threads were let go, else free what none uses."""
+        with self._lock:
+            went = self._fate == "go"
+            if not went:
+                self._fate = "undone"
         self._go.set()
+        if went:
+            self.close()
+            return
         self._stop()
         _close_fd(self._to_module)
         run()  # stopped, it ends at once and lets go of the module's descriptors
@@ -288,54 +301,57 @@ class WasmChannel:
             )
         params = json.dumps(
             json_format.MessageToDict(request), separators=(",", ":"), ensure_ascii=False)
-        with self._lock:
-            if self._closed:
-                raise self._closed_error(method)
-            if self._ended is not None:
-                raise self._ended_error(method)
-            ident = next(self._ids)
-            body = (
-                f'{{"jsonrpc":"2.0","id":{ident},"method":{json.dumps(method)},'
-                f'"params":{params}}}'
-            ).encode("utf-8")
-            if len(body) > MAX_FRAME_BYTES:
-                raise WasmCallError(
-                    grpc.StatusCode.RESOURCE_EXHAUSTED,
-                    f"{method}: the call is {len(body)} bytes, more than the "
-                    f"{MAX_FRAME_BYTES} the sysml-wasm module reads",
-                )
-            frame = b"Content-Length: %d\r\n\r\n%s" % (len(body), body)
-            if self._waiting and (
-                len(self._waiting) >= MAX_WAITING_CALLS
-                or self._waiting_bytes + len(frame) > MAX_WAITING_BYTES
-            ):
-                raise WasmCallError(
-                    grpc.StatusCode.RESOURCE_EXHAUSTED,
-                    f"{method}: {len(self._waiting)} calls of {self._waiting_bytes} bytes "
-                    f"already wait for the sysml-wasm module, which runs one at a time; "
-                    f"at most {MAX_WAITING_CALLS} calls of {MAX_WAITING_BYTES} bytes wait",
-                )
-            slot = _Pending()
-            self._pending[ident] = slot
-            deadline = None if timeout is None else time.monotonic() + timeout
-            self._waiting[ident] = (frame, deadline)
-            self._waiting_bytes += len(frame)
-            self._turn.notify_all()
+        ident = None
         try:
+            with self._lock:
+                if self._closed:
+                    raise self._closed_error(method)
+                if self._ended is not None:
+                    raise self._ended_error(method)
+                ident = next(self._ids)
+                body = (
+                    f'{{"jsonrpc":"2.0","id":{ident},"method":{json.dumps(method)},'
+                    f'"params":{params}}}'
+                ).encode("utf-8")
+                if len(body) > MAX_FRAME_BYTES:
+                    raise WasmCallError(
+                        grpc.StatusCode.RESOURCE_EXHAUSTED,
+                        f"{method}: the call is {len(body)} bytes, more than the "
+                        f"{MAX_FRAME_BYTES} the sysml-wasm module reads",
+                    )
+                frame = b"Content-Length: %d\r\n\r\n%s" % (len(body), body)
+                if self._waiting and (
+                    len(self._waiting) >= MAX_WAITING_CALLS
+                    or self._waiting_bytes + len(frame) > MAX_WAITING_BYTES
+                ):
+                    raise WasmCallError(
+                        grpc.StatusCode.RESOURCE_EXHAUSTED,
+                        f"{method}: {len(self._waiting)} calls of {self._waiting_bytes} bytes "
+                        f"already wait for the sysml-wasm module, which runs one at a time; "
+                        f"at most {MAX_WAITING_CALLS} calls of {MAX_WAITING_BYTES} bytes wait",
+                    )
+                slot = _Pending()
+                self._pending[ident] = slot
+                deadline = None if timeout is None else time.monotonic() + timeout
+                self._waiting[ident] = (frame, deadline)
+                self._waiting_bytes += len(frame)
+                self._turn.notify_all()
             answered = slot.done.wait(timeout)
+            if not answered:
+                ran = self._abandon(ident, f"{method} ran past its deadline of {timeout:g}s")
+                if not slot.done.is_set():
+                    raise WasmCallError(
+                        grpc.StatusCode.DEADLINE_EXCEEDED,
+                        f"{method}: the sysml-wasm module did not answer within {timeout:g}s"
+                        + ("; it was running the call, so it was stopped: connect again"
+                           if ran else
+                           "; the call waited behind others and never reached it"),
+                    )
         except BaseException:
-            self._abandon(ident, f"{method} was interrupted")
+            # Wherever it was interrupted, the call is withdrawn; withdrawing twice does nothing.
+            if ident is not None:
+                self._abandon(ident, f"{method} was interrupted")
             raise
-        if not answered:
-            ran = self._abandon(ident, f"{method} ran past its deadline of {timeout:g}s")
-            if not slot.done.is_set():
-                raise WasmCallError(
-                    grpc.StatusCode.DEADLINE_EXCEEDED,
-                    f"{method}: the sysml-wasm module did not answer within {timeout:g}s"
-                    + ("; it was running the call, so it was stopped: connect again"
-                       if ran else
-                       "; the call waited behind others and never reached it"),
-                )
         if slot.error is not None:
             raise slot.error
         envelope = slot.envelope or {}
@@ -364,9 +380,9 @@ class WasmChannel:
         with self._lock:
             if self._pending.pop(ident, None) is None:
                 return False
-            waiting = self._waiting.pop(ident, None)
-            if waiting is not None:
-                self._waiting_bytes -= len(waiting[0])
+            if self._waiting.pop(ident, None) is not None:
+                # Counted again: an interrupted call may have been queued but not yet counted.
+                self._waiting_bytes = sum(len(frame) for frame, _ in self._waiting.values())
                 return False
             if self._running != ident:
                 return False
@@ -463,6 +479,7 @@ class WasmChannel:
                     if deadline is not None and time.monotonic() >= deadline:
                         continue
                     self._running = ident
+                    self._running_deadline = deadline
                     return ident, frame
                 self._turn.wait()
 
@@ -487,11 +504,16 @@ class WasmChannel:
                 envelope = json.loads(body)
                 ident = envelope.get("id") if isinstance(envelope, dict) else None
                 with self._lock:
-                    running, self._running = self._running, None
-                    self._turn.notify_all()
+                    running = self._running
                     if ident != running or isinstance(ident, bool):
                         raise _Garbled(
                             f"answered call {ident!r} while running call {running!r}")
+                    deadline = self._running_deadline
+                    if deadline is not None and time.monotonic() >= deadline:
+                        # Ran past its deadline: its caller stops the module, so none is sent.
+                        continue
+                    self._running = None
+                    self._turn.notify_all()
                     slot = self._pending.pop(ident, None)
                 if slot is not None:
                     slot.answer(envelope)

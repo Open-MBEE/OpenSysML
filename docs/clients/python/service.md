@@ -263,7 +263,8 @@ It answers one call at a time, so calls from several threads wait their turn, an
 call's deadline counts that wait. At most 1,024 calls, of 256 MiB together, wait; one
 past that raises `ServiceError` with `RESOURCE_EXHAUSTED`. A call that times out or is
 interrupted while it waits is dropped and never reaches the module. One the module is
-running stops the module, since nothing else stops its work: the call raises
+running stops the module, since nothing else stops its work, even when its answer comes
+in after its deadline but before the caller wakes: the call raises
 `ServiceTimeoutError`, and the calls waiting behind it and every later call raise
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
 the middle of a call. Every `connect_wasm()` compiles the module before its first call, which
