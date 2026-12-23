@@ -1311,6 +1311,83 @@ func TestFootprintDynamicDispatchThroughResolveInvokedDecl(t *testing.T) {
 			forbidDynamic: true,
 		},
 		{
+			name: "package_helper_does_not_borrow_action_const_override",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent { calc c : Live; }
+				alias BaseC for Parent::c;
+				calc def Helper { return : Integer = BaseC(); }
+				action def Run :> Parent {
+					calc :>> c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := Helper(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_helper_does_not_borrow_action_const_override",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent {
+					calc c : Live;
+					calc helper { return : Integer = Parent::c(); }
+				}
+				action def Run :> Parent {
+					calc :>> c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := helper(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_helper_does_not_borrow_action_live_override",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent {
+					calc c : Const;
+					calc helper { return : Integer = Parent::c(); }
+				}
+				action def Run :> Parent {
+					calc :>> c : Live;
+					out y : Integer;
+					first step;
+					action step { assign y := helper(); }
+				}
+			`,
+			forbidRead:    "shared",
+			forbidDynamic: true,
+		},
+		{
+			name: "base_qualified_member_alias_const_redefinition",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent {
+					calc c : Live;
+					alias a for c;
+				}
+				action def Run :> Parent {
+					calc :>> c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := Parent::a(); }
+				}
+			`,
+			forbidRead:    "shared",
+			forbidDynamic: true,
+		},
+		{
 			name: "base_qualified_direct_live_redefinition",
 			src: `
 				attribute shared : Integer = 0;
@@ -1448,6 +1525,21 @@ func TestFootprintLibraryCallbackBodies(t *testing.T) {
 		{name: "minimize_bare_live", expr: "minimize((1, 2), MapLive)", wantRead: "shared"},
 		{name: "maximize_bare_live", expr: "maximize((1, 2), MapLive)", wantRead: "shared"},
 		{name: "collect_fn_param_dynamic", expr: "collect((10, 20), cb)#(1)", wantDynamic: true},
+		{name: "control_if_arithmetic_branch_static", expr: "ControlFunctions::'if'(true, 3 + 4, 0)", forbidDynamic: true},
+		{name: "control_if_live_deferred_body_live", expr: "ControlFunctions::'if'(true, { shared + 1 }, { 0 })", wantRead: "shared"},
+		{name: "control_coalesce_plain_expr_static", expr: "ControlFunctions::'??'(null, 3 + 4)", forbidDynamic: true},
+		{name: "control_coalesce_live_deferred_body_live", expr: "ControlFunctions::'??'(null, { shared })", wantRead: "shared"},
+		{name: "control_and_plain_expr_static", expr: "ControlFunctions::'and'(true, false)", forbidDynamic: true},
+		{name: "control_or_plain_expr_static", expr: "ControlFunctions::'or'(false, true)", forbidDynamic: true},
+		{name: "control_implies_plain_expr_static", expr: "ControlFunctions::'implies'(true, false)", forbidDynamic: true},
+		{name: "empty_collection_collect_static", expr: "size(collect((), MapLive))", forbidRead: "shared", forbidDynamic: true},
+		{name: "user_wrapper_calc_applying_fn_param_dynamic", expr: "ApplyFn(MapLive)", wantDynamic: true},
+		{name: "sampled_functions_sample_modeled_calc_dynamic", expr: "SampledFunctions::Sample(MapLive, (1, 2))", wantDynamic: true},
+		{name: "non_callback_library_isDuring_action_arg_static", expr: "isDuring(step, step)", forbidDynamic: true},
+		{name: "non_callback_library_includes_expr_arg_static", expr: "includes((1, 2), 1 + 1)", forbidDynamic: true},
+		{name: "collect_mapper_unused_default_static", expr: "collect((10, 20), MapDefault)#(1)", forbidRead: "shared", forbidDynamic: true},
+		{name: "reduce_folder_unused_two_defaults_static", expr: "reduce((10, 20), FoldDefault)", forbidRead: "shared", forbidDynamic: true},
+		{name: "collect_mapper_unsupplied_second_default_live", expr: "collect((10, 20), MapExtraDefault)#(1)", wantRead: "shared"},
 		{name: "wildcard_import_sum_static", expr: "sum((1, 2))", forbidDynamic: true},
 		{name: "wildcard_import_size_static", expr: "size((1, 2))", forbidDynamic: true},
 		{name: "no_stdlib_unresolved_dynamic", noStdlib: true, expr: "sum((1, 2))", wantDynamic: true},
@@ -1460,11 +1552,17 @@ package Test {
   private import ControlFunctions::*;
   private import NumericalFunctions::*;
   private import SequenceFunctions::*;
+  private import OccurrenceFunctions::*;
+  private import SampledFunctions::*;
   attribute shared : Integer = 0;
+  calc def ApplyFn { in calc f; return : Integer = f(1); }
   calc def MapLive { in v : Integer; return : Integer = v + shared; }
   calc def MapConst { in v : Integer; return : Integer = v + 7; }
+  calc def MapDefault { in v : Integer default shared; return : Integer = v + 7; }
+  calc def MapExtraDefault { in v : Integer; in bias : Integer default shared; return : Integer = v + bias; }
   calc def FoldLive { in a : Integer; in b : Integer; return : Integer = a + b + shared; }
   calc def FoldConst { in a : Integer; in b : Integer; return : Integer = a + b; }
+  calc def FoldDefault { in a : Integer default shared; in b : Integer default shared; return : Integer = a + b; }
   calc def PredLive { in v : Integer; return : Boolean = v == shared; }
   action def Run {
     in calc cb;

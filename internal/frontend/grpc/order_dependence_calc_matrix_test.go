@@ -1644,6 +1644,219 @@ package Test {
 				{root: 0, path: "fromExistsInline", wantCount: 1},
 			},
 		},
+		{
+			name: "qa_redefinition_and_callback_edge_cases",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  private import ControlFunctions::*;
+  private import SequenceFunctions::*;
+  attribute def Go;
+  attribute def Step;
+
+  // 1 & 2: Qualified callback (runs BASE) vs unqualified callback (runs OVERRIDE)
+  part def BaseCB {
+    attribute x : Integer = 0;
+    calc Read { in v : Integer; return : Integer = v + x; }
+  }
+  part def SubQualCBConstOverride :> BaseCB {
+    calc :>> Read { in v : Integer; return : Integer = v + 7; }
+    attribute qualResult : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do assign qualResult := collect((10), BaseCB::Read)#(1) - 10 then b;
+      }
+    }
+  }
+  part def BaseCBConst {
+    attribute x : Integer = 0;
+    calc Read { in v : Integer; return : Integer = v + 7; }
+  }
+  part def SubQualCBLiveOverride :> BaseCBConst {
+    calc :>> Read { in v : Integer; return : Integer = v + x; }
+    attribute qualResult : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do assign qualResult := collect((10), BaseCBConst::Read)#(1) - 10 then b;
+      }
+    }
+  }
+  part def SubUnqualCBLiveOverride :> BaseCBConst {
+    calc :>> Read { in v : Integer; return : Integer = v + x; }
+    attribute unqualResult : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do assign unqualResult := collect((10), Read)#(1) - 10 then b;
+      }
+    }
+  }
+
+  // 3 & 4: Inherited helper & package-level helper do NOT borrow caller override (both directions)
+  part def BaseHelperLive {
+    attribute x : Integer = 0;
+    calc sample { return : Integer = x; }
+    alias a for sample;
+    calc inhHelper { return : Integer = BaseHelperLive::sample(); }
+  }
+  calc def PkgHelperLive { return : Integer = BaseHelperLive::sample(); }
+  part def SubHelperConstOverride :> BaseHelperLive {
+    calc :>> sample { return : Integer = 7; }
+    attribute viaInh : Integer = 0;
+    attribute viaPkg : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign viaInh := inhHelper();
+          assign viaPkg := PkgHelperLive();
+        } then b;
+      }
+    }
+  }
+  part def SubMemberAliasConst :> BaseHelperLive {
+    calc :>> sample { return : Integer = 7; }
+    attribute viaMemberAlias : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do assign viaMemberAlias := BaseHelperLive::a() then b;
+      }
+    }
+  }
+  part def BaseHelperConst {
+    attribute x : Integer = 0;
+    calc sample { return : Integer = 7; }
+    calc inhHelper { return : Integer = BaseHelperConst::sample(); }
+  }
+  calc def PkgHelperConst { return : Integer = BaseHelperConst::sample(); }
+  part def SubHelperLiveOverride :> BaseHelperConst {
+    calc :>> sample { return : Integer = x; }
+    attribute viaInh : Integer = 0;
+    attribute viaPkg : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign viaInh := inhHelper();
+          assign viaPkg := PkgHelperConst();
+        } then b;
+      }
+    }
+  }
+
+  // 5, 6, 7: ControlFunctions plain deferred exprs, live deferred bodies, callback defaults, empty collect
+  part def ControlAndDefaultsConst {
+    attribute x : Integer = 0;
+    attribute ifConst : Integer = 0;
+    attribute coalConst : Integer = 0;
+    attribute andConst : Boolean = false;
+    attribute orConst : Boolean = false;
+    attribute impConst : Boolean = false;
+    attribute mapDef : Integer = 0;
+    attribute foldDef : Integer = 0;
+    attribute emptyCol : Integer = 0;
+    calc def MapLive { in v : Integer; return : Integer = v + x; }
+    calc def MapDefault { in v : Integer default x; return : Integer = v; }
+    calc def FoldDefault { in a : Integer default x; in b : Integer default x; return : Integer = a + b; }
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign ifConst := ControlFunctions::'if'(true, 3 + 4, 0);
+          assign coalConst := ControlFunctions::'??'(null, 3 + 4);
+          assign andConst := ControlFunctions::'and'(true, false);
+          assign orConst := ControlFunctions::'or'(false, true);
+          assign impConst := ControlFunctions::'implies'(true, false);
+          assign mapDef := collect((10), MapDefault)#(1);
+          assign foldDef := reduce((10, 20), FoldDefault);
+          assign emptyCol := size(collect((), MapLive));
+        } then b;
+      }
+    }
+  }
+  part def ControlLiveDeferred {
+    attribute x : Integer = 0;
+    attribute ifLive : Integer = 0;
+    attribute coalLive : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign ifLive := ControlFunctions::'if'(true, { x + 1 }, { 0 });
+          assign coalLive := ControlFunctions::'??'(null, { x });
+        } then b;
+      }
+    }
+  }
+}`,
+			roots: []string{
+				"Test::SubQualCBConstOverride",
+				"Test::SubQualCBLiveOverride",
+				"Test::SubUnqualCBLiveOverride",
+				"Test::SubHelperConstOverride",
+				"Test::SubMemberAliasConst",
+				"Test::SubHelperLiveOverride",
+				"Test::ControlAndDefaultsConst",
+				"Test::ControlLiveDeferred",
+			},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+				{target: 1, signal: "Test::Go", advance: 0},
+				{target: 1, signal: "Test::Step", advance: 1},
+				{target: 2, signal: "Test::Go", advance: 0},
+				{target: 2, signal: "Test::Step", advance: 1},
+				{target: 3, signal: "Test::Go", advance: 0},
+				{target: 3, signal: "Test::Step", advance: 1},
+				{target: 4, signal: "Test::Go", advance: 0},
+				{target: 4, signal: "Test::Step", advance: 1},
+				{target: 5, signal: "Test::Go", advance: 0},
+				{target: 5, signal: "Test::Step", advance: 1},
+				{target: 6, signal: "Test::Go", advance: 0},
+				{target: 6, signal: "Test::Step", advance: 1},
+				{target: 7, signal: "Test::Go", advance: 0},
+				{target: 7, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "qualResult", wantCount: 1},
+				{root: 1, path: "qualResult", wantCount: 0},
+				{root: 2, path: "unqualResult", wantCount: 1},
+				{root: 3, path: "viaInh", wantCount: 1},
+				{root: 3, path: "viaPkg", wantCount: 1},
+				{root: 4, path: "viaMemberAlias", wantCount: 0},
+				{root: 5, path: "viaInh", wantCount: 0},
+				{root: 5, path: "viaPkg", wantCount: 0},
+				{root: 6, path: "ifConst", wantCount: 0},
+				{root: 6, path: "coalConst", wantCount: 0},
+				{root: 6, path: "andConst", wantCount: 0},
+				{root: 6, path: "orConst", wantCount: 0},
+				{root: 6, path: "impConst", wantCount: 0},
+				{root: 6, path: "mapDef", wantCount: 0},
+				{root: 6, path: "foldDef", wantCount: 0},
+				{root: 6, path: "emptyCol", wantCount: 0},
+				{root: 7, path: "ifLive", wantCount: 1},
+				{root: 7, path: "coalLive", wantCount: 1},
+			},
+		},
 	}
 }
 
