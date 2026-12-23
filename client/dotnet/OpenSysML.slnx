@@ -4,6 +4,7 @@
     <Project Path="src/OpenMBEE.OpenSysML.Conformance/OpenMBEE.OpenSysML.Conformance.csproj" />
     <Project Path="src/OpenMBEE.OpenSysML.Generate/OpenMBEE.OpenSysML.Generate.csproj" />
     <Project Path="src/OpenMBEE.OpenSysML.Metamodel/OpenMBEE.OpenSysML.Metamodel.csproj" />
+    <Project Path="src/OpenMBEE.OpenSysML.Wasm/OpenMBEE.OpenSysML.Wasm.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/FakeService/FakeService.csproj" />
