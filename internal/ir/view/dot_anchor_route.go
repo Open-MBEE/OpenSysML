@@ -124,6 +124,9 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 				headerObstacles = append(headerObstacles, anchorExpandedBox(w.pins[id], anchorRunClearance))
 			}
 		}
+		if w.skin.modern() {
+			headerObstacles = outerAnchorObstacles(headerObstacles)
+		}
 		y := container.low.Y + min(height/2, maxHeaderInset)
 		x := body.centre().X
 		candidates := []float64{x}
@@ -155,6 +158,22 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 	}
 	path := routeDOTAnchor(anchor, target, portSide, obstacles, bounds, false)
 	return w.separateAnchorLanes(path, edges, container, obstacles), false
+}
+
+// Libavoid can route through a filled cluster when it also sees the obstacles inside it.
+func outerAnchorObstacles(boxes []nodeBox) []nodeBox {
+	outer := make([]nodeBox, 0, len(boxes))
+next:
+	for i, box := range boxes {
+		for j, other := range boxes {
+			if i != j && other.holds(box.low) && other.holds(box.high) &&
+				(j < i || other.low != box.low || other.high != box.high) {
+				continue next
+			}
+		}
+		outer = append(outer, box)
+	}
+	return outer
 }
 
 func routeDOTAnchor(from Point, target nodeBox, portSide route.Side, obstacles []nodeBox, bounds route.Box, header bool) []Point {

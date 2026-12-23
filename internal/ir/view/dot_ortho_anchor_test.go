@@ -192,6 +192,20 @@ func TestModernDOTOrthoContainerBindingKeepsRoute(t *testing.T) {
 							t.Errorf("binding route %v–%v crosses Mix", path[i-1], path[i])
 						}
 					}
+					gain := mixedViewDOTPath(t, source, "n1.1")
+					header := regexp.MustCompile(`(?s)subgraph "cluster_n0" \{[^{}]*?\bbb="([^"]+)"`).FindStringSubmatch(source)
+					if header == nil {
+						t.Fatal("missing Amplifier bounding box")
+					}
+					top := graphvizAnchorNumber(t, strings.Split(header[1], ",")[3])
+					if gain[0].Y < top-64 || gain[0].Y > top {
+						t.Errorf("gainIn route starts at %v, outside the Amplifier header strip at y=%g", gain[0], top)
+					}
+					for i := 1; i < len(gain); i++ {
+						if mix.crossing(gain[i-1], gain[i]) > 0 {
+							t.Errorf("gainIn route %v–%v crosses unrelated Mix", gain[i-1], gain[i])
+						}
+					}
 				})
 			}
 		}
