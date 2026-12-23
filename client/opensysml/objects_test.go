@@ -95,7 +95,7 @@ func TestRunDocumentQueryBindsAHeldObjectByID(t *testing.T) {
 func TestRunDocumentQueryBindsAHeldObjectByPath(t *testing.T) {
 	client := newClient(t)
 	model := parse(t, client, objectQuerySource)
-	holdCar(t, client, model)
+	held := holdCar(t, client, model)
 
 	rows, err := client.RunDocumentQuery(context.Background(), model, "Garage::Drive",
 		opensysml.Bind("root", opensysml.ObjectByPath("car")))
@@ -106,7 +106,7 @@ func TestRunDocumentQueryBindsAHeldObjectByPath(t *testing.T) {
 		t.Fatalf("rows = %d, want the bound car itself", len(rows.Rows))
 	}
 	row := rows.Rows[0]
-	want := opensysml.Object{ID: 1, Path: "Garage::car", Element: opensysml.Element{ID: "Garage::car", Type: "PartUsage"}}
+	want := opensysml.Object{ID: 1, Path: "Garage::car", Element: opensysml.Element{ID: "Garage::car", Type: "PartUsage"}, Generation: held.Root.Generation}
 	if row.Object == nil || *row.Object != want {
 		t.Errorf("row object = %+v, want %+v", row.Object, want)
 	}
@@ -220,5 +220,32 @@ func TestObjectStringNamesTheObjectAsASessionDoes(t *testing.T) {
 	}
 	if got := opensysml.CellText(opensysml.Object{ID: 3, Path: "Garage::car.wheels[2]"}); got != "Garage::car.wheels[2]" {
 		t.Errorf("CellText = %q", got)
+	}
+}
+
+// An object a query answered, kept across an eviction and reload of the same
+// source, is refused when bound again rather than resolved to another object.
+func TestRunDocumentQueryRefusesAnObjectFromAnEvictedPopulation(t *testing.T) {
+	client := dialClient(t, startServiceHolding(t, 1))
+	model := parse(t, client, objectQuerySource)
+	held := holdCar(t, client, model)
+	rows, err := client.RunDocumentQuery(context.Background(), model, "Garage::Drive",
+		opensysml.Bind("root", opensysml.ObjectByPath("car")))
+	if err != nil || len(rows.Rows) != 1 {
+		t.Fatalf("RunDocumentQuery = %+v, %v; want the car", rows, err)
+	}
+	kept := *rows.Rows[0].Object
+	if kept.Generation == 0 || kept.Generation != held.Root.Generation {
+		t.Fatalf("answered object generation %d, want the held car's %d", kept.Generation, held.Root.Generation)
+	}
+
+	parse(t, client, "package Other;")
+	model = parse(t, client, objectQuerySource)
+	if _, err := client.Instantiate(context.Background(), model, "Garage::spare"); err != nil {
+		t.Fatalf("Instantiate spare: %v", err)
+	}
+	_, err = client.RunDocumentQuery(context.Background(), model, "Garage::Drive", opensysml.Bind("root", kept))
+	if !hasCode(err, opensysml.CodeFailedPrecondition) || !strings.Contains(err.Error(), "stale object reference") {
+		t.Fatalf("binding the kept object after a reload = %v, want a stale object reference", err)
 	}
 }

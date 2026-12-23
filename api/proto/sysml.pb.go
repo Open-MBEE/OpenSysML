@@ -5707,12 +5707,8 @@ type Instance struct {
 	// connector end referencing it are one object), and InstancePaths lists every
 	// path to it.
 	ReachedBy *InstanceReach `protobuf:"bytes,5,opt,name=reached_by,json=reachedBy,proto3" json:"reached_by,omitempty"`
-	// The held population the object belongs to: the generation the service
-	// issued the model's population when it built it, the same for every object
-	// the population holds and different for a population built after the model
-	// left the cache and was loaded again. 0 for an object a request made and
-	// dropped (a validation's, an analysis's), which no later call reaches.
-	// Naming it in a DocumentObject makes a lookup refuse a stale reference.
+	// The held population the object belongs to, new each time the model is loaded
+	// again; 0 for an object a request made and dropped. See DocumentObject.generation.
 	Generation    int64 `protobuf:"varint,6,opt,name=generation,proto3" json:"generation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -16744,11 +16740,8 @@ type DocumentObject struct {
 	// object Instantiate created — as an element value with its qualified name
 	// and metamodel type. Answered, ignored when bound.
 	Element *DocumentValue `protobuf:"bytes,3,opt,name=element,proto3" json:"element,omitempty"`
-	// The generation of the population holding the object, as Instance.generation
-	// answers it. Answered; when bound and nonzero, a population of another
-	// generation — the model evicted and loaded again since the object was
-	// answered — refuses the reference with FAILED_PRECONDITION ("stale object
-	// reference") rather than resolving its id or path to another object.
+	// The object's Instance.generation. Bound and nonzero, another population's
+	// generation is refused with FAILED_PRECONDITION ("stale object reference").
 	Generation    int64 `protobuf:"varint,4,opt,name=generation,proto3" json:"generation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

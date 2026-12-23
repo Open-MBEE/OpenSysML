@@ -551,6 +551,7 @@ _population_ref(path::AbstractString) = ObjectRef(0, path)
 
 # The population an Instance was answered in, so the service refuses it once that population is gone.
 _population_generation(inst::Instance) = population_generation(inst)
+_population_generation(ref::ObjectRef) = ref.generation
 _population_generation(_) = 0
 
 function _population_call(f, model, method, capability, object)

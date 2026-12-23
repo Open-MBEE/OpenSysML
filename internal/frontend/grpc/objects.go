@@ -80,9 +80,8 @@ type heldObjects struct {
 	// runner binds the cached runtime's tool runner to the request under lock,
 	// so a request's end ends the tool it started through a held feature value.
 	runner func(context.Context) runtime.ToolRunner
-	// generation tells this population from any other built for a model of the
-	// same hash, before an eviction or by another service: nonzero, answered with
-	// every object it holds, and checked when a reference names one.
+	// generation tells this population from any other of the same model hash,
+	// before an eviction or in another service; references naming one are checked.
 	generation int64
 }
 

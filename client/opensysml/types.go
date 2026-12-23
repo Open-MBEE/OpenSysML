@@ -415,9 +415,8 @@ type Instance struct {
 	// root. Nil for the root, and under a service without the instance_paths
 	// capability.
 	ReachedBy *Reach
-	// Generation is the held population the object belongs to, nonzero for an
-	// object the service holds and 0 for one a request made and dropped. An
-	// ObjectRef carrying it is refused once that population is gone.
+	// Generation is the held population the object belongs to; 0 for an object
+	// a request made and dropped. A reference carrying it fails once it is gone.
 	Generation int64
 }
 
@@ -448,10 +447,8 @@ type Reach struct {
 type ObjectRef struct {
 	InstanceID int64
 	Path       string
-	// Generation, when nonzero, is the held population the object was answered
-	// in (Instance.Generation): a lookup in a population of another generation,
-	// the model evicted and loaded again since, fails with CodeFailedPrecondition
-	// instead of resolving the id or path to another object.
+	// Generation, when nonzero, is the Instance.Generation the object was answered
+	// in; another population's fails with CodeFailedPrecondition.
 	Generation int64
 }
 

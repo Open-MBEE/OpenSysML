@@ -8,9 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -2750,6 +2754,54 @@ class ApiIntegrationTest {
             VEHICLE + "package Scope { private import Demo::*; attribute increment = 10.0; }");
     assertEquals(
         new Value.RealValue(1210.0), model.evalWithSubject("mass + increment", "Scope", "Demo::sedan"));
+  }
+
+  @Test
+  void refusesObjectsKeptAcrossAnEvictionAndReload() throws Exception {
+    // A service holding one model, so the next parse evicts the last one.
+    Process service =
+        new ProcessBuilder(
+                ServiceBinary.required().toString(),
+                "-port", "0", "-cache-size", "1", "-report-address")
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start();
+    try (BufferedReader out =
+            new BufferedReader(
+                new InputStreamReader(service.getInputStream(), StandardCharsets.UTF_8));
+        Connection holdingOne =
+            Connection.open(
+                ConnectionOptions.builder()
+                    .service(URI.create("http://" + out.readLine().trim()))
+                    .build())) {
+      String source =
+          Files.readString(
+              ServiceBinary.repositoryRoot()
+                  .orElseThrow()
+                  .resolve("tests/grpc/testdata/conformance/document_query_object_by_path.sysml"));
+      Model model = holdingOne.parse(source);
+      Instance car = model.instantiate("Garage::car").root();
+      DocumentValue.ObjectRef kept =
+          model
+              .runDocumentQuery(
+                  "Garage::Drive",
+                  Map.of("root", List.of(new DocumentValue.ObjectRef(0, "car", Optional.empty()))))
+              .rows()
+              .get(0)
+              .object()
+              .orElseThrow();
+      assertNotEquals(0, kept.generation());
+      assertEquals(car.generation(), kept.generation());
+
+      holdingOne.parse("package Other;");
+      Model reloaded = holdingOne.parse(source);
+      reloaded.instantiate("Garage::spare");
+      assertThrows(StaleInstanceException.class, () -> reloaded.getInstance(car));
+      assertThrows(
+          StaleInstanceException.class,
+          () -> reloaded.runDocumentQuery("Garage::Drive", Map.of("root", List.of(kept))));
+    } finally {
+      service.destroy();
+    }
   }
 
   @Test

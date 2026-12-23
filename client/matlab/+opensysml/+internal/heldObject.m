@@ -1,7 +1,6 @@
 function object = heldObject(model, ref)
 %HELDOBJECT Encode an instance id, object path, or object reference.
 
-    generation = int64(0);
     if ischar(ref) || (isstring(ref) && isscalar(ref))
         ref = opensysml.objectRef('path', ref);
     elseif isnumeric(ref)
@@ -18,16 +17,13 @@ function object = heldObject(model, ref)
             opensysml.internal.raise('opensysml:argument', ...
                 'the decoded instance is not held by this model on this service');
         end
+        generation = int64(0);
         if isfield(ref, 'generation'), generation = int64(ref.generation); end
-        ref = opensysml.objectRef('id', ref.id);
+        ref = opensysml.objectRef('id', ref.id, 'generation', generation);
     end
     if ~isstruct(ref) || ~isscalar(ref) || ~isfield(ref, 'type') || ~strcmp(ref.type, 'object')
         opensysml.internal.raise('opensysml:argument', 'expected an object id, path, or reference');
     end
     bindings = opensysml.buildDocumentBindings(struct('object', ref));
     object = bindings{1}.values{1}.object;
-    % The service refuses the reference once the population that answered it is gone.
-    if generation ~= 0
-        object.generation = sprintf('%d', generation);
-    end
 end

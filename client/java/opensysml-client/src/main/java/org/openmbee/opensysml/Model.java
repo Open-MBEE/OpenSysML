@@ -929,7 +929,11 @@ public final class Model {
    */
   public Instantiation getInstance(Instance instance) {
     Objects.requireNonNull(instance, "instance");
-    return getInstance(instance.id());
+    return getInstance(
+        DocumentObject.newBuilder()
+            .setInstanceId(instance.id())
+            .setGeneration(instance.generation())
+            .build());
   }
 
   /**

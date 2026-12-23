@@ -223,9 +223,11 @@ Each held instance record carries the `generation` of the population the
 service issued it from, and `instancePaths` results carry it too. Passing a
 record back sends that generation, so if the service evicted the model and you
 reparsed identical sources, the call fails with `opensysml:connect:staleInstance`
-instead of addressing another object that reuses the ID. A numeric ID or
-`opensysml.objectRef` carries no generation and is not checked; after eviction,
-instantiate again rather than reusing old IDs.
+instead of addressing another object that reuses the ID. Object values a query
+answers carry the generation as well, and binding one back is checked the same
+way; `opensysml.objectRef` takes it with `'generation'`. A numeric ID or a
+reference without a generation is not checked; after eviction, instantiate
+again rather than reusing old IDs.
 Graphs report cutoff warnings and completeness when the service supplies them.
 
 `model.query('oslc.where=...')` sends an OSLC query. For the standard

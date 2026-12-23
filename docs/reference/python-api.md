@@ -436,6 +436,10 @@ with Connection() as conn:
     options:
       heading_level: 3
 
+::: opensysml.population_generation
+    options:
+      heading_level: 3
+
 ::: opensysml.InstancePath
     options:
       heading_level: 3

@@ -593,6 +593,30 @@ const GRPC_BINARY = get(ENV, "OPENSYSML_GRPC_BINARY",
                 end
             end
 
+            # A service holding one model, so the next parse evicts the last one: an object
+            # a query answered before is refused once the model is loaded again.
+            withenv("OPENSYSML_GRPC_CACHE_SIZE" => "1") do
+                holding_one = OpenSysML.private(binary=GRPC_BINARY)
+                try
+                    source = read(joinpath(@__DIR__, "..", "..", "..", "..", "tests", "grpc", "testdata",
+                                           "conformance", "document_query_object_by_path.sysml"), String)
+                    garage = parse_source(holding_one, source)
+                    car = instantiate(garage, "Garage::car")
+                    kept = run_document_query(garage, "Garage::Drive";
+                                              bindings=Dict("root" => ObjectRef(0, "car"))).rows[1].object
+                    @test kept.generation != 0
+                    @test kept.generation == population_generation(car)
+                    parse_source(holding_one, "package Other;")
+                    garage = parse_source(holding_one, source)
+                    instantiate(garage, "Garage::spare")
+                    @test_throws StaleInstanceError run_document_query(garage, "Garage::Drive";
+                                                                       bindings=Dict("root" => kept))
+                    @test_throws StaleInstanceError get_instance(garage, kept)
+                finally
+                    close(holding_one)
+                end
+            end
+
             model = parse_source(conn, read(joinpath(FIXTURES, "simple_part.sysml"), String);
                                  name="simple_part.sysml")
             @test !isempty(model.hash)

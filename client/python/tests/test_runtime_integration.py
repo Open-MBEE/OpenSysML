@@ -4,7 +4,7 @@ Without a service they skip, as a developer with no binary wants; with
 $OPENSYSML_REQUIRE_SERVICE set, as CI sets it, an absent service fails instead.
 """
 import pytest
-from opensysml import Connection
+from opensysml import Connection, population_generation
 from opensysml.errors import ExecutionError, SymbolNotFoundError
 from tests.service_gate import skip_or_fail_without_service
 
@@ -142,10 +142,18 @@ class TestRuntimeIntegration:
         """
         model = self.conn.load_from_content(src)
         car = model.instantiate("car")
-        assert car.population_generation != 0
-        assert {wheel.population_generation for wheel in car.wheels} == {car.population_generation}
-        assert model.get_instance(car).population_generation == car.population_generation
-        assert self.conn.validate_instance("Probe", model.hash).instances[0].population_generation == 0
+        assert population_generation(car) != 0
+        assert {population_generation(wheel) for wheel in car.wheels} == {population_generation(car)}
+        assert population_generation(model.get_instance(car)) == population_generation(car)
+        assert population_generation(self.conn.validate_instance("Probe", model.hash).instances[0]) == 0
+
+    def test_a_feature_named_population_generation_stays_reachable(self):
+        model = self.conn.load_from_content(
+            "part def Tally { attribute population_generation = 7; } part tally : Tally;"
+        )
+        tally = model.instantiate("tally")
+        assert tally.population_generation == 7
+        assert population_generation(tally) not in (0, 7)
 
     def test_instantiate_reports_a_graph_cut_short(self):
         """A recursive type stops the graph, and the instance says where."""

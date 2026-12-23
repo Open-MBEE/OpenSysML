@@ -1435,12 +1435,8 @@ pub struct Instance {
     /// path to it.
     #[prost(message, optional, tag="5")]
     pub reached_by: ::core::option::Option<InstanceReach>,
-    /// The held population the object belongs to: the generation the service
-    /// issued the model's population when it built it, the same for every object
-    /// the population holds and different for a population built after the model
-    /// left the cache and was loaded again. 0 for an object a request made and
-    /// dropped (a validation's, an analysis's), which no later call reaches.
-    /// Naming it in a DocumentObject makes a lookup refuse a stale reference.
+    /// The held population the object belongs to, new each time the model is loaded
+    /// again; 0 for an object a request made and dropped. See DocumentObject.generation.
     #[prost(int64, tag="6")]
     pub generation: i64,
 }
@@ -4358,11 +4354,8 @@ pub struct DocumentObject {
     /// and metamodel type. Answered, ignored when bound.
     #[prost(message, optional, boxed, tag="3")]
     pub element: ::core::option::Option<::prost::alloc::boxed::Box<DocumentValue>>,
-    /// The generation of the population holding the object, as Instance.generation
-    /// answers it. Answered; when bound and nonzero, a population of another
-    /// generation — the model evicted and loaded again since the object was
-    /// answered — refuses the reference with FAILED_PRECONDITION ("stale object
-    /// reference") rather than resolving its id or path to another object.
+    /// The object's Instance.generation. Bound and nonzero, another population's
+    /// generation is refused with FAILED_PRECONDITION ("stale object reference").
     #[prost(int64, tag="4")]
     pub generation: i64,
 }

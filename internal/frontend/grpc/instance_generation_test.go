@@ -46,9 +46,8 @@ func TestInstantiate_AnswersThePopulationGeneration(t *testing.T) {
 	}
 }
 
-// An object kept across an eviction and reload of the same source names a
-// population that no longer exists: its id, now another object's, is refused
-// rather than resolved to that object.
+// An object kept across an eviction and reload of the same source is refused,
+// not resolved to the object that now has its id.
 func TestHeldLookups_RefuseAReferenceFromAnEvictedPopulation(t *testing.T) {
 	srv := mustNewService(t, 1)
 	hash, left := parseAndInstantiate(t, srv, twoWheelsModel, "left")
@@ -101,8 +100,7 @@ func TestValidateInstance_AnswersTransientObjectsWithoutAGeneration(t *testing.T
 }
 
 // At the held-objects bound, where fetching an object's graph fails, its paths
-// are still listed by id and generation: the service checks the generation
-// itself, so a typed lookup needs no fetch to prove which object it names.
+// are still listed by id and generation, with no fetch to prove the object.
 func TestInstancePaths_ByGenerationAtTheHeldBound(t *testing.T) {
 	unbounded := mustNewService(t, 10)
 	hash, _ := parseAndInstantiate(t, unbounded, nestedLeavesModel, "graphRoot")

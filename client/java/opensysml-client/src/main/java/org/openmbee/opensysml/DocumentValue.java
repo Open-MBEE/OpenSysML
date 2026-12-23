@@ -50,8 +50,11 @@ public sealed interface DocumentValue {
    *     values of either ({@code "Garage::car.wheels[2]"}; indexes count from 1)
    * @param element the usage the object is held under, its definition or usage; reported when
    *     answered, ignored when bound
+   * @param generation the held population the service answered the object in; bound, the service
+   *     refuses the object once that population is gone
    */
-  record ObjectRef(long id, String path, Optional<ElementRef> element) implements DocumentValue {
+  record ObjectRef(long id, String path, Optional<ElementRef> element, long generation)
+      implements DocumentValue {
 
     /**
      * Creates an object reference.
@@ -63,6 +66,17 @@ public sealed interface DocumentValue {
     public ObjectRef {
       Objects.requireNonNull(path, "path");
       Objects.requireNonNull(element, "element");
+    }
+
+    /**
+     * Creates an object reference outside any held population, which the service does not check.
+     *
+     * @param id the object's id
+     * @param path the object's path, empty rather than {@code null} when unnamed
+     * @param element the holding usage, when reported
+     */
+    public ObjectRef(long id, String path, Optional<ElementRef> element) {
+      this(id, path, element, 0);
     }
   }
 
