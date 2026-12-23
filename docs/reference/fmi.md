@@ -16,7 +16,8 @@ $ sysml -convert sysml -o bouncingball.sysml bouncingball.fmu
 ```
 
 The archive's model description (FMI 1.0, 2.0 or 3.0) is read and each variable becomes a
-parameter, in document order:
+parameter, in document order. A `modelDescription.xml` larger than 64 MiB uncompressed is
+refused (`modelDescription.xml exceeds the 67108864-byte bound`, exit `2`) rather than read:
 
 ```sysml
 package BouncingBall {
@@ -89,9 +90,10 @@ variable that resolves no unit is refused.
 
 FMI 3.0 one-dimensional arrays with a **fixed** `start` dimension import as ordered
 collections — `in u : Real[3] nonunique = (1.0, 2.0, 3.0)` (`nonunique` because an FMU
-array may hold repeated values); without a start value the `=` clause is left off. Array
-elements type as plain `Real`: a sequence of measured values has no SysML literal, so an
-array variable's unit stays a comment. Dimensions declared by `valueReference`
+array may hold repeated values); without a start value the `=` clause is left off. Elements
+take the scalar type of the variable, so an `Int32` array imports as `Integer[2]`; a
+real-valued array types as plain `Real` rather than an ISQ quantity: a sequence of measured
+values has no SysML literal, so an array variable's unit stays a comment. Dimensions declared by `valueReference`
 (structural) and multi-dimensional arrays are skipped with a comment. In the protocol,
 `start` sends the array as a JSON list and `outputs` answers one the same way; a reply of
 the wrong length is a protocol break.
