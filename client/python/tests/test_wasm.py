@@ -984,6 +984,54 @@ class TestTheHost:
         assert "is closed" in caught.value.details()
         channel.close()
 
+    def test_a_close_interrupted_at_any_line_never_sends_a_call_it_failed(self, fake):
+        release = threading.Event()
+
+        def answer(request):
+            if len(fake.requests) == 1:
+                release.wait(30)
+            return FakeModule.server_info(request)
+
+        fake.answer = answer
+        interrupted = 0
+        for at in itertools.count(1):
+            release.clear()
+            fake.requests.clear()
+            channel = WasmChannel(b"module")
+            try:
+                running, _ = _in_thread(lambda: _stub(channel).GetServerInfo(
+                    sysml_pb2.ServerInfoRequest()))
+                while not fake.requests:
+                    time.sleep(0.005)
+                queued, outcome = _in_thread(lambda: _stub(channel).GetServerInfo(
+                    sysml_pb2.ServerInfoRequest()))
+                while not channel._waiting:
+                    time.sleep(0.005)
+                trace, lines = _interrupting(WasmChannel.close.__code__, at)
+                sys.settrace(trace)
+                try:
+                    channel.close()
+                except KeyboardInterrupt:
+                    interrupted += 1
+                finally:
+                    sys.settrace(None)
+                release.set()
+                queued.join(5)
+                assert not queued.is_alive(), lines
+                while channel._running is not None and channel._reader.is_alive():
+                    time.sleep(0.005)
+                time.sleep(0.2)
+                if "error" in outcome:
+                    assert outcome["error"].code() == grpc.StatusCode.UNAVAILABLE, lines
+                    assert len(fake.requests) == 1, lines
+                running.join(5)
+            finally:
+                release.set()
+                channel.close()
+            if len(lines) < at:
+                break
+        assert interrupted > 3
+
     def test_close_stops_a_module_in_the_middle_of_a_call(self, fake):
         def answer(request):
             fake.stopped.wait(30)
