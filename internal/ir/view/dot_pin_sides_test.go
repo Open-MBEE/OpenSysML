@@ -2,6 +2,33 @@ package view
 
 import "testing"
 
+func TestDOTOrthoPinLabelFallbackKeepsSideTogether(t *testing.T) {
+	pin := func(name, owner string, side boundarySide, x float64, fits bool) orthoLabel {
+		at := Point{X: x}
+		label := orthoLabel{
+			orthoLabelID: orthoLabelID{pin: name},
+			pinSide:      pinLabelSide{owner, side},
+			pinRoom:      labelBox(at, 40, 20),
+		}
+		if fits {
+			box := labelBox(at, 10, 10)
+			label.spots = []orthoLabelSpot{{at, box, box}}
+		}
+		return label
+	}
+	labels := []orthoLabel{
+		pin("blocked", "owner", rightSide, 0, false),
+		pin("sibling", "owner", rightSide, 80, true),
+		pin("neighbor", "adjacent", leftSide, 100, true),
+		pin("distant", "owner", leftSide, 160, true),
+	}
+	for i, spot := range fitOrthoLabelSides(labels) {
+		if (spot != nil) != (labels[i].pin == "distant") {
+			t.Errorf("unexpected placement for pin %s: %v", labels[i].pin, spot)
+		}
+	}
+}
+
 func TestDOTOrthoLabelCanSitAboveSidePin(t *testing.T) {
 	r := &Rendering{
 		Kind:   KindInterconnection,

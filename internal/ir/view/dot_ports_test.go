@@ -176,7 +176,7 @@ func graphvizPinLabels(t *testing.T, dot, source string) map[string]nodeBox {
 	}
 	var graph struct {
 		Objects []struct {
-			Name, XLabel, XLP string
+			Name, XLabel, XLP, Label, Pos string
 		}
 	}
 	if err := json.Unmarshal(out, &graph); err != nil {
@@ -187,6 +187,12 @@ func graphvizPinLabels(t *testing.T, dot, source string) map[string]nodeBox {
 		if x, y, ok := strings.Cut(object.XLP, ","); ok && object.XLabel != "" {
 			width, height := dotTextExtent([]string{object.XLabel}, dotPinPts)
 			labels[object.Name] = labelBox(Point{X: dotNumber(t, x), Y: dotNumber(t, y)}, width, height)
+		}
+		if pin, ok := strings.CutSuffix(object.Name, ":label"); ok && object.Label != "" {
+			if x, y, ok := strings.Cut(object.Pos, ","); ok {
+				width, height := dotTextExtent([]string{object.Label}, dotPinPts)
+				labels[pin] = labelBox(Point{X: dotNumber(t, x), Y: dotNumber(t, y)}, width, height)
+			}
 		}
 	}
 	return labels

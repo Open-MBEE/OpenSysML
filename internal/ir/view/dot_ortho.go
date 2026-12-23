@@ -200,7 +200,12 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 				width := dotPinLabelWidth(text)
 				height := max(dotPinPts*dotLineEm, dotLineHeight(dotPinPts))
 				points := w.pinLabelSpots(node, port, width, height)
-				label := orthoLabel{orthoLabelID: orthoLabelID{pin: id}, text: text, width: width, height: height, first: labelBox(points[0], width, height)}
+				label := orthoLabel{
+					orthoLabelID: orthoLabelID{pin: id},
+					pinSide:      pinLabelSide{node.ID, w.pinNodeSide(node, port)},
+					pinRoom:      labelBox(w.pins[id].centre(), 2*width+3*dotPinSize, 2*height+3*dotPinSize),
+					text:         text, width: width, height: height, first: labelBox(points[0], width, height),
+				}
 				stripped := w.stated != nil && !w.stated[node.ID]
 				var bounds []nodeBox
 				for _, owner := range w.enclosing[node.ID] {
@@ -257,7 +262,7 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			labels = append(labels, label)
 		}
 	}
-	for i, spot := range fitOrthoLabels(labels) {
+	for i, spot := range fitOrthoLabelSides(labels) {
 		label := labels[i]
 		if spot == nil {
 			blocked = append(blocked, label)
@@ -417,10 +422,67 @@ func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeigh
 
 type orthoLabel struct {
 	orthoLabelID
+	pinSide       pinLabelSide
+	pinRoom       nodeBox
 	text          string
 	width, height float64
 	spots         []orthoLabelSpot
 	first         nodeBox
+}
+
+type pinLabelSide struct {
+	node string
+	side boundarySide
+}
+
+func fitOrthoLabelSides(labels []orthoLabel) []*orthoLabelSpot {
+	spots := fitOrthoLabels(labels)
+	fallback := make(map[pinLabelSide]bool)
+	var bySide map[pinLabelSide][]int
+	for {
+		var pending []pinLabelSide
+		fallBack := func(side pinLabelSide) {
+			if !fallback[side] {
+				fallback[side] = true
+				pending = append(pending, side)
+			}
+		}
+		for i, label := range labels {
+			if label.pin != "" && spots[i] == nil {
+				fallBack(label.pinSide)
+			}
+		}
+		if len(pending) == 0 {
+			return spots
+		}
+		if bySide == nil {
+			bySide = make(map[pinLabelSide][]int)
+			for i, label := range labels {
+				if label.pin != "" {
+					bySide[label.pinSide] = append(bySide[label.pinSide], i)
+				}
+			}
+		}
+		for len(pending) != 0 {
+			side := pending[0]
+			pending = pending[1:]
+			// Automatic labels can also crowd an adjacent side, including one across the same wire.
+			for _, member := range bySide[side] {
+				for _, neighbor := range labels {
+					if neighbor.pin != "" && !fallback[neighbor.pinSide] && labels[member].pinRoom.overlap(neighbor.pinRoom) > 0 {
+						fallBack(neighbor.pinSide)
+					}
+				}
+			}
+		}
+		remaining := slices.Clone(labels)
+		for i, label := range remaining {
+			if label.pin != "" && fallback[label.pinSide] {
+				remaining[i].spots = nil
+			}
+		}
+		spots = fitOrthoLabels(remaining)
+	}
 }
 
 type orthoLabelSpot struct {
