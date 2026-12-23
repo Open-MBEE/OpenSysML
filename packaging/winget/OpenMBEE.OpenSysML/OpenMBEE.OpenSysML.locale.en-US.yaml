@@ -15,7 +15,7 @@ ShortDescription: SysML v2 and KerML toolchain (REPL/CLI and language server)
 Description: |-
   OpenSysML is an implementation of SysML v2 and KerML in Go. This package installs
   the sysml REPL/CLI and the sysml-lsp language server. The Z3 SMT solver is installed
-  as a dependency for the experimental %check and %explain commands; set OPENSYSML_SMT
+  as a dependency for the %check and %explain commands; set OPENSYSML_SMT
   to use a different solver.
 Moniker: opensysml
 Tags:

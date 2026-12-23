@@ -2205,7 +2205,7 @@ crosses gRPC as `RunAnalysisResponse.evaluations`/`SweepRow.evaluations` under t
 (`AnalysisResult.evaluations`/`.selected`), Node, Java and Rust clients. What it leaves, by
 design: an alternative whose evaluation fails, an `evaluationFunction` without a body and a
 subject listing no alternative are typed errors that leave the objective undecided, never a
-fabricated pick; and `%optimize <case>` (**experimental**, the z3 `(minimize …)`/`(maximize …)`
+fabricated pick; and `%optimize <case>` (the z3 `(minimize …)`/`(maximize …)`
 search over the *constraint* model) now refuses an objective whose `eval` is bound to the case's
 own calc and points at the analysis run — a study whose alternatives are enumerated by a solver
 rather than a list stays `%optimize`'s.

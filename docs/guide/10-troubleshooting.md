@@ -16,9 +16,9 @@ in [reference/environment.md](../reference/environment.md).
 - If the model never terminates, the budget is reporting a real defect, and raising it only delays the error
 
 **`%check`/`%explain` report "no SMT solver found":**
-- Solving is an experimental extension and no solver is bundled; install z3 (or cvc5) for your platform, as described in [1. Install: installing a solver](01-install.md#installing-a-solver-optional). `brew install Open-MBEE/tap/opensysml` installs z3 as a dependency
+- Solving is an OpenSysML extension and no solver is bundled, except by the Windows MSI, whose optional "SMT solver (Z3)" feature installs the z3 release pinned in `packaging/msi/z3.pin` (not the verified 4.8.12); elsewhere install z3 (or cvc5) for your platform, as described in [1. Install: installing a solver](01-install.md#installing-a-solver-optional). `brew install Open-MBEE/tap/opensysml` installs z3 as a dependency
 - Point `OPENSYSML_SMT` at a solver installed outside `PATH`; a value that names no executable is reported, not ignored
-- No other command needs a solver: `%constraint`, `%requirement` and `%satisfy` evaluate without one
+- Besides the solving commands, only their MCP tools, the `holds` and `satisfiable` verification questions and the `smt` engine (`-engine smt`) need a solver: `%constraint`, `%requirement` and `%satisfy` evaluate without one. `-engine smt` is not covered under cvc5, which leaves some of its questions undecided (`not covered`): use z3 for it
 
 **`%check`/`%explain`/`%configure` report "does not support a feature this query needs":**
 - The solver named by `OPENSYSML_SMT` rejected a feature the query needs; the message names the feature, the solver and the operation attempted. No result is reported from a script the solver would not accept

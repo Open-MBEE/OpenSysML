@@ -22,7 +22,7 @@ class Opensysml < Formula
   homepage "https://github.com/Open-MBEE/OpenSysML"
   license "Apache-2.0"
 
-  # z3 makes the experimental %check/%explain solver path work out of the box;
+  # z3 makes the %check/%explain solver path work out of the box;
   # the solver stays optional at runtime, discovered on PATH or via OPENSYSML_SMT.
   depends_on "z3"
 

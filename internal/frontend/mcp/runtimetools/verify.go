@@ -178,7 +178,7 @@ func (g *group) registerVerification(s *mcp.Server) {
 		Description: "Ask whether a constraint holds (the VerifyConstraint RPC, the REPL's %constraint): against its declared values, or " +
 			"against an object of subjectSymbolId built for the call. The answer is a Verdict: `holds`, the violated `condition`, or an " +
 			"`error` when nothing was decided, with the engine and strength of evidence. The question holds or satisfiable puts it to a " +
-			"solver over the free variables and answers with a witness assignment. The result is the VerifyConstraintResponse as " +
+			"solver over the free variables: a witness assignment where it finds one, undecided where it cannot answer. The result is the VerifyConstraintResponse as " +
 			"protojson writes it.",
 		Annotations: toolkit.ReadOnly("Verify constraint"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in VerifyInput) (*mcp.CallToolResult, Result, error) {

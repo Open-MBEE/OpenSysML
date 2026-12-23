@@ -973,7 +973,8 @@ external engine from OPENSYSML_ENGINES. \-engine explore is \-schedule
 explore; \-engine check searches every schedule of each \-action for a
 violation, deadlock, failure or divergence; \-engine smt decides each
 \-check\-property over every schedule and every value of the action's free
-inputs through an SMT solver.
+inputs through an SMT solver; it is verified against z3 only and is not
+covered under cvc5, which leaves some checks undecided.
 .SH CHECKING EVERY SCHEDULE
 .RS 2
 .nf
@@ -1622,8 +1623,9 @@ Unset, only the bundled release is answered and no network is used.
 .TP
 .B OPENSYSML_SMT
 Executable the %check, %explain, %solve, %configure and %optimize commands
-drive as their SMT solver, speaking SMT\-LIB2 on standard input
-(experimental). Unset looks for z3, then cvc5, on PATH.
+drive as their SMT solver, speaking SMT\-LIB2 on standard input. Unset looks
+for z3, then cvc5, on PATH. The smt engine (\-engine smt) reads it too, and is
+verified against z3 only: it is not covered under cvc5.
 .TP
 .B OPENSYSML_SMT_DIALECT
 How the solver is started to read SMT\-LIB2 from standard input: z3, cvc5, or
