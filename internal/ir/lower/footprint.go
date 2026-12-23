@@ -767,6 +767,11 @@ func (b *footprintBuilder) place(scope *symbols.Scope, segments []string, each f
 	}
 	name := segments[len(segments)-1]
 	sym, _ := resolve.FeatureSymbolInScope(scope, segments)
+	if sym == nil && len(segments) == 1 && b.resolver != nil {
+		if resolved, ok := b.resolver.ReadQualified(scope, &ast.QualifiedName{Parts: []ast.NameSegment{{Text: segments[0]}}}).Symbol(); ok && resolved != nil {
+			sym = resolved
+		}
+	}
 	local := sym != nil && b.declaredByNode(sym)
 	direct := len(segments) == 1
 	var via *symbols.Symbol
@@ -1004,14 +1009,14 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		}
 	case *ast.CollectExpr:
 		b.reads(scope, e.Operand)
-		b.reads(scope, e.Body)
 		if !isLiteralEmptyCollection(e.Operand) {
+			b.reads(scope, e.Body)
 			b.libraryCallbackArg(scope, e.Body, 1)
 		}
 	case *ast.SelectExpr:
 		b.reads(scope, e.Operand)
-		b.reads(scope, e.Body)
 		if !isLiteralEmptyCollection(e.Operand) {
+			b.reads(scope, e.Body)
 			b.libraryCallbackArg(scope, e.Body, 1)
 		}
 	case *ast.ConstructorExpr:
@@ -1028,20 +1033,31 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 			b.reads(scope, arg.Value)
 		}
 	case *ast.InvocationExpr:
+		cbArity := b.controlCallbackArity(scope, e.Type)
+		skipCallbacks := cbArity > 0 && callbackNeverInvoked(cbArity, invocationCollectionArg(e))
 		b.reads(scope, e.Operand)
-		for _, arg := range e.Args {
+		for i, arg := range e.Args {
+			if skipCallbacks && (e.Operand != nil || i > 0) {
+				continue
+			}
 			b.reads(scope, arg)
 		}
 		for _, arg := range e.NamedArgs {
+			isCollection := arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection"
+			if skipCallbacks && !isCollection {
+				continue
+			}
 			b.reads(scope, arg.Value)
 		}
 		if b.invokedCalcFootprint(scope, e) {
 			// Semantic library calcs return early from invokedCalcFootprint; still inspect callback args.
-			if b.isPureLibraryInvocation(scope, e.Type) {
+			if !skipCallbacks && b.isPureLibraryInvocation(scope, e.Type) {
 				b.libraryCallbackArgs(scope, e)
 			}
 		} else if b.isPureLibraryInvocation(scope, e.Type) {
-			b.libraryCallbackArgs(scope, e)
+			if !skipCallbacks {
+				b.libraryCallbackArgs(scope, e)
+			}
 		} else if !plainType(scope, e.Type) {
 			b.footprint.Dynamic = true
 		}
@@ -1077,13 +1093,51 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 	}
 	name := qn.Parts[len(qn.Parts)-1].Text
 	if b.resolver != nil {
+		// Mirror runtime eval_name.go calcUsageQualifier: any calc usage prefix
+		// (e.g. measure::reading, outer::inner::reading, Base::measure::reading)
+		// evaluates that calc usage to compute its outputs. Follow its calc body
+		// precisely so constant-body calcs stay static while live ones record reads.
+		for i := 1; i < len(qn.Parts); i++ {
+			prefix := &ast.QualifiedName{Global: qn.Global, Parts: qn.Parts[:i]}
+			if part, ok := b.resolver.ReadQualified(scope, prefix).Symbol(); ok && part != nil && IsCalcUsageSymbol(part) {
+				if !b.invokedCalcFootprintWithDispatch(scope, &ast.InvocationExpr{Type: prefix}, len(prefix.Parts) == 1) {
+					if usage, ok := part.Decl.(*ast.Usage); ok {
+						b.calcUsage(part, usage)
+					}
+				}
+			}
+		}
 		if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
 			b.read(Place{Sym: sym, Name: name, Local: b.declaredByNode(sym), Direct: len(qn.Parts) == 1})
 			b.boundValue(sym, len(qn.Parts) == 1)
+			if usage, ok := sym.Decl.(*ast.Usage); ok && b.isZeroArgCalcUsage(sym, usage) {
+				b.calcUsage(sym, usage)
+			}
 			return
 		}
 	}
 	b.read(Place{Name: name})
+}
+
+// isZeroArgCalcUsage reports whether sym is a calc/analysis/verification usage with no
+// input parameters, which runtime evaluates immediately on a bare name read (as opposed
+// to a calc usage awaiting arguments, which evaluates to a function value).
+func (b *footprintBuilder) isZeroArgCalcUsage(sym *symbols.Symbol, usage *ast.Usage) bool {
+	if !IsCalcUsageSymbol(sym) || usage == nil {
+		return false
+	}
+	sem := b.semantics()
+	if sem == nil {
+		return false
+	}
+	calc, _ := ToCalc(sym, CalcEnv{
+		Semantics: sem,
+		Resolver:  b.resolver,
+		Realized: func(s *symbols.Symbol) bool {
+			return b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(s).Semantic()
+		},
+	})
+	return len(calc.Params) == 0
 }
 
 type calcAttrBinding struct {
@@ -1602,33 +1656,86 @@ func (b *footprintBuilder) controlCallbackArity(scope *symbols.Scope, qn *ast.Qu
 	return 0
 }
 
-func isLiteralEmptyCollection(n ast.Node) bool {
-	switch e := n.(type) {
-	case *ast.NullExpr:
+func isScalarLiteral(n ast.Node) bool {
+	switch n.(type) {
+	case *ast.LiteralInteger, *ast.LiteralReal, *ast.LiteralString, *ast.LiteralBool, *ast.LiteralInfinity:
 		return true
-	case *ast.SequenceExpr:
-		return len(e.Elements) == 0
 	default:
 		return false
 	}
 }
 
-func (b *footprintBuilder) libraryCallbackArgs(scope *symbols.Scope, e *ast.InvocationExpr) {
-	arity := b.controlCallbackArity(scope, e.Type)
-	if arity == 0 {
-		return
-	}
-	if e.Operand != nil {
-		if isLiteralEmptyCollection(e.Operand) {
-			return
+func isLiteralEmptyCollection(n ast.Node) bool {
+	switch e := n.(type) {
+	case *ast.NullExpr:
+		return true
+	case *ast.SequenceExpr:
+		for _, elem := range e.Elements {
+			if !isLiteralEmptyCollection(elem) {
+				return false
+			}
 		}
-	} else if len(e.Args) > 0 && isLiteralEmptyCollection(e.Args[0]) {
-		return
+		return true
+	default:
+		return false
+	}
+}
+
+// isLiteralSingleton reports whether n is guaranteed to evaluate to at most one scalar value
+// (used for reduce, which returns a singleton element without invoking its reducer).
+func isLiteralSingleton(n ast.Node) bool {
+	if isLiteralEmptyCollection(n) || isScalarLiteral(n) {
+		return true
+	}
+	seq, ok := n.(*ast.SequenceExpr)
+	if !ok {
+		return false
+	}
+	nonEmpty := 0
+	for _, elem := range seq.Elements {
+		if isLiteralEmptyCollection(elem) {
+			continue
+		}
+		if !isScalarLiteral(elem) {
+			return false
+		}
+		nonEmpty++
+		if nonEmpty > 1 {
+			return false
+		}
+	}
+	return true
+}
+
+func invocationCollectionArg(e *ast.InvocationExpr) ast.Node {
+	if e.Operand != nil {
+		return e.Operand
+	}
+	if len(e.Args) > 0 {
+		return e.Args[0]
 	}
 	for _, arg := range e.NamedArgs {
-		if arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection" && isLiteralEmptyCollection(arg.Value) {
-			return
+		if arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection" {
+			return arg.Value
 		}
+	}
+	return nil
+}
+
+func callbackNeverInvoked(arity int, collection ast.Node) bool {
+	if collection == nil {
+		return false
+	}
+	if arity == 2 {
+		return isLiteralSingleton(collection)
+	}
+	return isLiteralEmptyCollection(collection)
+}
+
+func (b *footprintBuilder) libraryCallbackArgs(scope *symbols.Scope, e *ast.InvocationExpr) {
+	arity := b.controlCallbackArity(scope, e.Type)
+	if arity == 0 || callbackNeverInvoked(arity, invocationCollectionArg(e)) {
+		return
 	}
 	for i, arg := range e.Args {
 		if e.Operand != nil || i > 0 {
@@ -1651,8 +1758,12 @@ func (b *footprintBuilder) libraryCallbackArg(scope *symbols.Scope, arg ast.Node
 	}
 	switch e := arg.(type) {
 	case *ast.BodyExpr, *ast.LiteralInteger, *ast.LiteralReal, *ast.LiteralString, *ast.LiteralBool,
-		*ast.LiteralInfinity, *ast.NullExpr, *ast.SequenceExpr:
+		*ast.LiteralInfinity, *ast.NullExpr:
 		return
+	case *ast.SequenceExpr:
+		for _, elem := range e.Elements {
+			b.libraryCallbackArg(scope, elem, arity)
+		}
 	case *ast.FeatureReference:
 		b.libraryCallbackName(scope, e.Name, arity)
 	case *ast.QualifiedName:

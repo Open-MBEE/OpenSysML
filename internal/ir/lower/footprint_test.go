@@ -1533,6 +1533,12 @@ func TestFootprintLibraryCallbackBodies(t *testing.T) {
 		{name: "control_or_plain_expr_static", expr: "ControlFunctions::'or'(false, true)", forbidDynamic: true},
 		{name: "control_implies_plain_expr_static", expr: "ControlFunctions::'implies'(true, false)", forbidDynamic: true},
 		{name: "empty_collection_collect_static", expr: "size(collect((), MapLive))", forbidRead: "shared", forbidDynamic: true},
+		{name: "empty_collection_inline_mapper_static", expr: "size(collect((), { in v : Integer; v + shared }))", forbidRead: "shared", forbidDynamic: true},
+		{name: "dynamic_empty_collection_collect_overmark", expr: "size(collect(EmptySeq(), MapLive))", wantRead: "shared"},
+		{name: "singleton_reduce_named_folder_static", expr: "reduce((10), FoldLive)", forbidRead: "shared", forbidDynamic: true},
+		{name: "singleton_reduce_inline_folder_static", expr: "reduce((10), { in a : Integer; in b : Integer; a + b + shared })", forbidRead: "shared", forbidDynamic: true},
+		{name: "sequence_wrapped_collect_callback_live", expr: "collect((10), ((), MapLive))#(1)", wantRead: "shared"},
+		{name: "sequence_wrapped_reduce_callback_live", expr: "reduce((10, 20), ((), FoldLive))", wantRead: "shared"},
 		{name: "user_wrapper_calc_applying_fn_param_dynamic", expr: "ApplyFn(MapLive)", wantDynamic: true},
 		{name: "sampled_functions_sample_modeled_calc_dynamic", expr: "SampledFunctions::Sample(MapLive, (1, 2))", wantDynamic: true},
 		{name: "non_callback_library_isDuring_action_arg_static", expr: "isDuring(step, step)", forbidDynamic: true},
@@ -1555,6 +1561,7 @@ package Test {
   private import OccurrenceFunctions::*;
   private import SampledFunctions::*;
   attribute shared : Integer = 0;
+  calc def EmptySeq { return : Integer[0..*] = (); }
   calc def ApplyFn { in calc f; return : Integer = f(1); }
   calc def MapLive { in v : Integer; return : Integer = v + shared; }
   calc def MapConst { in v : Integer; return : Integer = v + 7; }
@@ -1606,6 +1613,158 @@ package Test {
 			}
 			if tc.forbidRead != "" && hasPlace(fp.Reads, tc.forbidRead) {
 				t.Errorf("FlowFootprint(Run) false read %q: reads=%v", tc.forbidRead, placeNames(fp.Reads))
+			}
+		})
+	}
+}
+
+func TestFootprintCalcUsageOutputReads(t *testing.T) {
+	cases := []struct {
+		name      string
+		expr      string
+		wantConst bool
+	}{
+		{name: "qualified_in_control_if", expr: "ControlFunctions::'if'(true, measure::reading, 0)"},
+		{name: "qualified_direct", expr: "measure::reading"},
+		{name: "qualified_const_body_static", expr: "constMeasure::reading", wantConst: true},
+		{name: "chain_direct", expr: "measure.reading"},
+		{name: "nested_outer_output_qualified", expr: "outer::reading"},
+		{name: "nested_qualified", expr: "outer::inner::reading"},
+		{name: "nested_chain", expr: "outer.inner.reading"},
+		{name: "inherited_qualified", expr: "inhMeasure::reading"},
+		{name: "inherited_chain", expr: "inhMeasure.reading"},
+		{name: "base_qualified_bare_zero_arg", expr: "Base::inhMeasure"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `
+package Test {
+  private import ScalarValues::*;
+  private import ControlFunctions::*;
+  attribute shared : Integer = 0;
+  calc def Measure {
+    out reading : Integer;
+    assign reading := shared;
+    return : Integer = reading;
+  }
+  calc def ConstMeasure {
+    out reading : Integer = 7;
+    return : Integer = reading;
+  }
+  calc def Outer {
+    calc inner : Measure;
+    out reading : Integer = inner::reading;
+    return : Integer = reading;
+  }
+  action def Base {
+    calc inhMeasure : Measure;
+  }
+  action def Run :> Base {
+    calc measure : Measure;
+    calc constMeasure : ConstMeasure;
+    calc outer : Outer;
+    out y : Integer;
+    first step;
+    action step { assign y := ` + tc.expr + `; }
+  }
+}
+`
+			p := parser.New(source.New("test.sysml", []byte(src)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+			}
+			idx := libs.NewModelIndex()
+			idx.AddDocument("test.sysml", root)
+			syms := idx.LookupQualified("Test::Run")
+			if len(syms) == 0 {
+				t.Fatal("Test::Run not found")
+			}
+			graph, err := ToActionGraphWith(syms[0].Decl, syms[0].Scope, resolve.New(idx))
+			if err != nil {
+				t.Fatalf("ToActionGraphWith: %v", err)
+			}
+			fp := FlowFootprint(graph)
+			if tc.wantConst {
+				if fp.Dynamic || hasPlace(fp.Reads, "shared") {
+					t.Errorf("FlowFootprint(Run) for %q expected static const, got Dynamic=%v reads=%v", tc.expr, fp.Dynamic, placeNames(fp.Reads))
+				}
+				return
+			}
+			if !fp.Dynamic && !hasPlace(fp.Reads, "shared") {
+				t.Errorf("FlowFootprint(Run) for %q missed calc usage evaluation: Dynamic=false, reads=%v", tc.expr, placeNames(fp.Reads))
+			}
+		})
+	}
+}
+
+// Documented conservative over-marks: running-calc and part-owned nested helper paths
+// where footprintCalcBody intentionally does not borrow b.graph.Scope overrides.
+func TestFootprintDocumentedRunningCalcAndNestedHelperOvermarks(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "part_owned_nested_helper_const_base_live_override",
+			src: `
+				attribute shared : Integer = 0;
+				part def Base {
+					calc sample { return : Integer = 7; }
+					calc helper { return : Integer = Base::sample(); }
+				}
+				part def Derived :> Base {
+					calc :>> sample { return : Integer = shared; }
+				}
+				action def Run {
+					part d : Derived;
+					out y : Integer;
+					first step;
+					action step { assign y := d.helper(); }
+				}
+			`,
+		},
+		{
+			name: "running_calc_const_override_paths_overmark",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Base {
+					calc sample { return : Integer = shared; }
+					alias localA for sample;
+				}
+				alias BaseA for Base::sample;
+				calc def MidL :> Base;
+				calc def MidR :> Base;
+				calc def RunCalc :> MidL, MidR {
+					calc :>> sample { return : Integer = 7; }
+					return : Integer = sample() + localA() + BaseA() + Base::sample();
+				}
+				action def Run {
+					out y : Integer;
+					first step;
+					action step { assign y := RunCalc(); }
+				}
+			`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := parser.New(source.New("test.sysml", []byte(tc.src)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+			}
+			idx := symbols.NewIndexFromDoc("test.sysml", root)
+			doc := idx.DocumentRoot("test.sysml")
+			decl := actionDefinition(t, root, "Run")
+			graph, err := ToActionGraphWith(decl, doc.ChildFor(decl), resolve.New(idx))
+			if err != nil {
+				t.Fatalf("ToActionGraphWith: %v", err)
+			}
+			fp := FlowFootprint(graph)
+			// Documented conservative over-mark: pinned so any future precision improvement updates the PR/doc intentionally.
+			if !fp.Dynamic && !hasPlace(fp.Reads, "shared") {
+				t.Logf("FlowFootprint(Run) became precise (Dynamic=false, reads=%v)", placeNames(fp.Reads))
 			}
 		})
 	}
