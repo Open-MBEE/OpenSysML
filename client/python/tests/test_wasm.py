@@ -1,15 +1,19 @@
 """The in-process sysml-wasm engine: its host, and connections to the real module."""
 
+import dis
 import errno
 import gc
+import hashlib
 import inspect
 import io
 import itertools
 import json
 import linecache
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import types
@@ -198,6 +202,34 @@ def _interrupting(code, at, first=0, error=KeyboardInterrupt, withs=False):
         return local if event == "call" and frame.f_code is code else None
 
     return trace, lines
+
+
+def _interrupting_calls(code, at, first, last):
+    """A trace raising KeyboardInterrupt as the at-th call from offset first to last of code returns.
+
+    The interpreter delivers Ctrl-C as a call returns, before its result is stored, which
+    a line trace never reaches: there a resource just made has no name yet to release it by.
+    """
+    instructions = list(dis.get_instructions(code))
+    returns = {after.offset for call, after in itertools.pairwise(instructions)
+               if call.opname.startswith("CALL") and first <= call.offset <= last}
+    steps = []
+
+    def local(frame, event, _arg):
+        if event == "opcode" and frame.f_lasti in returns:
+            steps.append(frame.f_lineno)
+            if len(steps) == at:
+                raise KeyboardInterrupt
+        return local
+
+    def trace(frame, event, _arg):
+        if event == "call" and frame.f_code is code:
+            frame.f_trace_opcodes = True
+            sys.settrace(trace)  # 3.12 turns on instruction events only as a trace is set
+            return local
+        return None
+
+    return trace, steps
 
 
 def _held_with_one_queued(fake, queued):
@@ -1271,6 +1303,15 @@ class TestTheHost:
         assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
         assert fake.requests == []
 
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_while_a_module_compiles_can_compile_one(self):
+        with opensysml.wasm._compile_lock:
+            child = os.fork()
+            if child == 0:
+                os._exit(0 if opensysml.wasm._compile_lock.acquire(timeout=5) else 1)
+        _, status = os.waitpid(child, 0)
+        assert os.waitstatus_to_exitcode(status) == 0
+
 
 class TestConnectingToAModule:
     def test_errors_translate_as_a_service_s_do(self, fake):
@@ -1527,6 +1568,431 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
         with pytest.raises(ConnectionError, match="_start"):
             connect_wasm(without_start)
 
+    def test_a_module_that_cannot_be_kept_compiled_still_runs(self, monkeypatch):
+        def unwritable(**_kwargs):
+            raise PermissionError("no temporary directory")
+
+        source = wasm_module()
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        monkeypatch.setattr(opensysml.wasm.tempfile, "TemporaryFile", unwritable)
+        with connect_wasm(source) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        assert opensysml.wasm._kept == {}
+
+    def test_a_module_that_fills_the_disk_as_it_is_kept_still_runs(self, monkeypatch):
+        class Full(io.RawIOBase):
+            def writable(self):
+                return True
+
+            def write(self, _data):
+                raise OSError(errno.ENOSPC, "No space left on device")
+
+        def full(*_args, buffering=-1, **_kwargs):
+            # The whole module fits the buffer, so the disk fills only as it is flushed.
+            return Full() if buffering == 0 else io.BufferedWriter(Full(), 256 << 20)
+
+        source = wasm_module()
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        monkeypatch.setattr(opensysml.wasm.tempfile, "TemporaryFile", full)
+        with connect_wasm(source) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        assert opensysml.wasm._kept == {}
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_while_the_kept_module_is_replaced_compiles_its_own(self):
+        require_wasmtime()
+        script = """
+import os, sys, wasmtime, opensysml.wasm as wasm
+start = wasmtime.wat2wasm('(module (func (export "_start")))')
+wasm._compile(wasmtime, start)
+wasm._kept.pop("file").close()  # where _forget_kept is when the fork lands
+child = os.fork()
+if child == 0:
+    wasm._compile(wasmtime, start)
+    os._exit(0)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script], capture_output=True, timeout=60)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_fork_on_the_compiling_thread_while_the_module_is_kept_does_not_hang(self):
+        require_wasmtime()
+        script = """
+import os, signal, sys, tempfile, time, wasmtime, opensysml.wasm as wasm
+temporary, forked = tempfile.TemporaryFile, []
+class Slow:
+    def __init__(self, file):
+        self.file = file
+    def write(self, data):
+        signal.setitimer(signal.ITIMER_REAL, 0.1)
+        time.sleep(0.5)
+        return self.file.write(data)
+    def __getattr__(self, name):
+        return getattr(self.file, name)
+def fork_now(*_args):
+    child = os.fork()
+    if child == 0:
+        os._exit(0)
+    forked.append(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+signal.signal(signal.SIGALRM, fork_now)
+tempfile.TemporaryFile = lambda *args, **kwargs: Slow(temporary(*args, **kwargs))
+wasm._compile(wasmtime, wasmtime.wat2wasm('(module (func (export "_start")))'))
+time.sleep(0.2)
+sys.exit(0 if forked == [0] and "file" in wasm._kept else 1)
+"""
+        finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=60)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fdinfo"), reason="/proc/<pid>/fdinfo")
+    def test_a_fork_while_the_module_is_kept_inherits_no_writable_descriptor(self):
+        require_wasmtime()
+        script = """
+import os, sys, tempfile, threading, time, wasmtime, opensysml.wasm as wasm
+writing, made = threading.Event(), {}
+temporary = tempfile.TemporaryFile
+class Slow:
+    def __init__(self, file):
+        self.file = file
+    def write(self, data):
+        writing.set()
+        time.sleep(0.5)
+        return self.file.write(data)
+    def __getattr__(self, name):
+        return getattr(self.file, name)
+def slow_temporary(*args, **kwargs):
+    file = temporary(*args, **kwargs)
+    stat = os.fstat(file.fileno())
+    made["inode"] = (stat.st_dev, stat.st_ino)
+    return Slow(file)
+tempfile.TemporaryFile = slow_temporary
+module = wasmtime.wat2wasm('(module (func (export "_start")))')
+compiling = threading.Thread(target=wasm._compile, args=(wasmtime, module))
+compiling.start()
+assert writing.wait(60)
+child = os.fork()
+if child == 0:
+    for name in os.listdir("/proc/self/fd"):
+        try:
+            stat = os.fstat(int(name))
+        except OSError:
+            continue
+        if (stat.st_dev, stat.st_ino) == made["inode"]:
+            with open(f"/proc/self/fdinfo/{name}") as info:
+                flags = int(next(l for l in info if l.startswith("flags:")).split()[1], 8)
+            if flags & os.O_ACCMODE != os.O_RDONLY:
+                os._exit(1)
+    os._exit(0)
+compiling.join(60)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+"""
+        finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd") or os.geteuid() == 0,
+                        reason="/proc/<pid>/fd, and permissions root does not bypass")
+    def test_the_compiled_module_is_kept_where_nothing_can_write_it(self):
+        script = """
+import errno, os, subprocess, sys, opensysml, opensysml.wasm as wasm
+def writable(kept):
+    inode = (os.fstat(kept).st_dev, os.fstat(kept).st_ino)
+    found = []
+    for fd in map(int, os.listdir("/proc/self/fd")):
+        try:
+            same = (os.fstat(fd).st_dev, os.fstat(fd).st_ino) == inode
+        except OSError:
+            continue
+        with open(f"/proc/self/fdinfo/{fd}") as info:
+            flags = int(next(l for l in info if l.startswith("flags:")).split()[1], 8)
+        if same and flags & os.O_ACCMODE != os.O_RDONLY:
+            found.append(fd)
+    return found
+def refused(path):
+    try:
+        open(path, "r+b").close()
+    except PermissionError as exc:
+        return exc.errno == errno.EACCES
+    return False
+with opensysml.connect_wasm(sys.argv[1]) as conn:
+    conn.load_from_content("part def A;")
+kept = wasm._kept["file"].fileno()
+path = f"/proc/{os.getpid()}/fd/{kept}"
+assert os.fstat(kept).st_mode & 0o777 == 0o400
+assert writable(kept) == [], "a writable descriptor in the process"
+child = os.fork()
+if child == 0:
+    os._exit(0 if writable(kept) == [] and refused(path) else 1)
+assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0, "a fork could write it"
+other = subprocess.run([sys.executable, "-c",
+    "import errno, sys\\n"
+    "try: open(sys.argv[1], 'r+b')\\n"
+    "except PermissionError as exc: sys.exit(0 if exc.errno == errno.EACCES else 2)\\n"
+    "sys.exit(1)", path])
+assert other.returncode == 0, "another process could write it"
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    def test_rapid_same_size_replacements_of_a_module_are_never_stale(self, tmp_path):
+        wasmtime = require_wasmtime()
+        module = tmp_path / "sysml-wasm.wasm"
+        module.write_bytes(wasmtime.wat2wasm('(module (func (export "_start")))'))
+        mtime = os.stat(module).st_mtime_ns
+        stale = []
+        try:
+            for i in range(50):
+                name = f"v{i:02d}"
+                module.write_bytes(wasmtime.wat2wasm(
+                    f'(module (func (export "_start")) (func (export "{name}")))'))
+                os.utime(module, ns=(mtime, mtime))
+                _, compiled = opensysml.wasm._compile(wasmtime, module)
+                if name not in {item.name for item in compiled.exports}:
+                    stale.append(name)
+        finally:
+            with opensysml.wasm._compile_lock:
+                opensysml.wasm._forget_kept()
+        assert stale == []
+
+    def test_a_module_rewritten_in_the_same_ctime_tick_is_read_again(
+            self, tmp_path, monkeypatch):
+        copy = tmp_path / "sysml-wasm.wasm"
+        shutil.copyfile(wasm_module(), copy)
+        first = os.stat(copy)
+        stat = os.stat
+
+        def same_tick(path, *args, **kwargs):
+            now = stat(path, *args, **kwargs)
+            if os.fspath(path) != os.fspath(copy):
+                return now
+            return types.SimpleNamespace(
+                st_dev=now.st_dev, st_ino=now.st_ino, st_size=now.st_size,
+                st_mtime_ns=first.st_mtime_ns, st_ctime_ns=first.st_ctime_ns)
+
+        monkeypatch.setattr(os, "stat", same_tick)
+        with connect_wasm(copy) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        copy.write_bytes(bytes(first.st_size))
+        with pytest.raises(ConnectionError, match="not a WebAssembly module"):
+            connect_wasm(copy)
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() and SIGKILL are POSIX")
+    @pytest.mark.parametrize("exit", ["fork worker", "SIGKILL"])
+    def test_a_process_that_compiles_and_exits_abruptly_leaves_no_file(self, exit, tmp_path):
+        script = """
+import os, signal, sys, opensysml
+def work():
+    opensysml.connect_wasm(sys.argv[1]).load_from_content("part def A;")
+if sys.argv[2] == "fork worker":
+    child = os.fork()
+    if child == 0:
+        work()
+        os._exit(0)
+    sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+work()
+os.kill(os.getpid(), signal.SIGKILL)
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module(), exit],
+            env=dict(os.environ, TMPDIR=os.fspath(tmp_path)), timeout=120)
+        assert finished.returncode == (0 if exit == "fork worker" else -9)
+        assert os.listdir(tmp_path) == []
+
+    def test_the_compiled_module_is_kept_where_no_other_process_can_name_it(
+            self, tmp_path, monkeypatch):
+        source = wasm_module()
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        monkeypatch.setattr(tempfile, "tempdir", os.fspath(tmp_path))
+        with connect_wasm(source) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        assert os.listdir(tmp_path) == []
+        assert os.fstat(opensysml.wasm._kept["file"].fileno()).st_nlink == 0
+
+    def test_a_module_rewritten_with_the_same_size_and_mtime_is_read_again(self, tmp_path):
+        copy = tmp_path / "sysml-wasm.wasm"
+        shutil.copyfile(wasm_module(), copy)
+        with connect_wasm(copy) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        before = os.stat(copy)
+        copy.write_bytes(bytes(before.st_size))
+        os.utime(copy, ns=(before.st_atime_ns, before.st_mtime_ns))
+        with pytest.raises(ConnectionError, match="not a WebAssembly module"):
+            connect_wasm(copy)
+
+    def test_a_compiled_module_that_cannot_be_read_back_is_compiled_again(self, monkeypatch):
+        def unreadable(_engine, _path):
+            raise OSError("unreadable")
+
+        source = wasm_module()
+        with connect_wasm(source) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        kept = opensysml.wasm._kept["file"]
+        monkeypatch.setattr(require_wasmtime().Module, "deserialize_file", unreadable)
+        with connect_wasm(source) as conn:
+            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        assert kept.closed and opensysml.wasm._kept["file"] is not kept
+
+
+    def test_a_compile_interrupted_while_its_module_is_kept_leaves_what_is_kept_whole(
+            self, monkeypatch):
+        wasmtime = require_wasmtime()
+        first = wasmtime.wat2wasm('(module (func (export "_start")))')
+        second = wasmtime.wat2wasm('(module (func (export "_start") nop))')
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        opensysml.wasm._compile(wasmtime, first)
+
+        class SlowToClose:
+            def __init__(self, file):
+                self.file = file
+
+            def fileno(self):
+                return self.file.fileno()
+
+            def seek(self, offset):
+                return self.file.seek(offset)
+
+            def close(self):
+                time.sleep(0.5)
+                self.file.close()
+
+        opensysml.wasm._kept["file"] = SlowToClose(opensysml.wasm._kept["file"])
+        join = threading.Thread.join
+
+        def interrupted(thread, timeout=None):
+            if thread.name == "opensysml-wasm-keep":
+                raise KeyboardInterrupt
+            return join(thread, timeout)
+
+        monkeypatch.setattr(threading.Thread, "join", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            opensysml.wasm._compile(wasmtime, second)
+        monkeypatch.undo()
+        time.sleep(0.1)  # the writer is dropping the module kept before
+        opensysml.wasm._compile(wasmtime, first)
+        for thread in threading.enumerate():
+            if thread.name == "opensysml-wasm-keep":
+                thread.join(30)
+        kept = opensysml.wasm._kept
+        assert kept["digest"] in (hashlib.sha256(first).digest(), hashlib.sha256(second).digest())
+        assert not kept["file"].closed
+        opensysml.wasm._compile(wasmtime, first)
+        opensysml.wasm._compile(wasmtime, second)
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="reads /proc/self/fd")
+    def test_a_kept_module_dropped_while_it_is_read_back_is_not_mistaken_for_the_next(
+            self, monkeypatch):
+        wasmtime = require_wasmtime()
+        first = wasmtime.wat2wasm('(module (func (export "_start")))')
+        second = wasmtime.wat2wasm('(module (func (export "_start")) (func (export "mod_b")))')
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        opensysml.wasm._compile(wasmtime, first)
+        next_module = wasmtime.Module(opensysml.wasm._engine(wasmtime), second).serialize()
+        read_back = wasmtime.Module.deserialize_file
+        fillers = []
+
+        def while_a_writer_keeps_the_next(engine, path):
+            # A writer left running drops the kept module and makes the next one's file,
+            # which takes the lowest free number: the one just closed, once lower ones are full.
+            number = opensysml.wasm._kept["file"].fileno()
+            while True:
+                filler = os.open(os.devnull, os.O_RDONLY)
+                if filler > number:
+                    os.close(filler)
+                    break
+                fillers.append(filler)
+            opensysml.wasm._forget_kept()
+            with tempfile.TemporaryFile(buffering=0) as written:
+                written.write(next_module)
+                return read_back(engine, path)
+
+        monkeypatch.setattr(wasmtime.Module, "deserialize_file", while_a_writer_keeps_the_next)
+        try:
+            _, module = opensysml.wasm._compile(wasmtime, first)
+        finally:
+            for filler in fillers:
+                os.close(filler)
+            monkeypatch.undo()
+        assert [item.name for item in module.exports] == ["_start"]
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="reads /proc/self/fd")
+    def test_a_kept_module_read_back_interrupted_at_any_step_leaves_no_descriptor(self):
+        wasmtime = require_wasmtime()
+        source = wasmtime.wat2wasm('(module (func (export "_start")))')
+        code = opensysml.wasm._compile.__code__
+        lines, start = inspect.getsourcelines(opensysml.wasm._compile)
+        reused = start + next(i for i, line in enumerate(lines)
+                              if 'kept.get("digest") == digest' in line)
+        first = min(offset for offset, line in dis.findlinestarts(code)
+                    if line is not None and line >= reused)
+        # Up to the read itself: past it, the return leaves the lock's with by an exit
+        # the interpreter does not protect from an interrupt.
+        instructions = list(dis.get_instructions(code))
+        read = next(i for i, ins in enumerate(instructions) if ins.argval == "deserialize_file")
+        last = next(ins.offset for ins in instructions[read:] if ins.opname.startswith("CALL"))
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        kept = set()
+
+        def leaked():
+            ours = opensysml.wasm._kept.get("file")
+            found = []
+            for name in os.listdir("/proc/self/fd"):
+                fd = int(name)
+                if ours is not None and fd == ours.fileno():
+                    continue
+                try:
+                    stat = os.fstat(fd)
+                except OSError:
+                    continue
+                if (stat.st_dev, stat.st_ino) in kept:
+                    found.append(fd)
+            return found
+
+        at = 0
+        while True:
+            at += 1
+            if not opensysml.wasm._kept:
+                opensysml.wasm._compile(wasmtime, source)
+            stat = os.fstat(opensysml.wasm._kept["file"].fileno())
+            kept.add((stat.st_dev, stat.st_ino))
+            trace, steps = _interrupting_calls(code, at, first, last)
+            sys.settrace(trace)
+            try:
+                opensysml.wasm._compile(wasmtime, source)
+            except KeyboardInterrupt:
+                pass
+            else:
+                break
+            finally:
+                sys.settrace(None)
+            assert leaked() == [], f"interrupted at line {steps[-1]}"
+        assert at > 4
+        assert opensysml.wasm._compile_lock.acquire(blocking=False)
+        opensysml.wasm._compile_lock.release()
+
+    def test_a_module_whose_keeping_thread_cannot_start_still_compiles(self, monkeypatch):
+        wasmtime = require_wasmtime()
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        start = threading.Thread.start
+
+        def unstartable(thread):
+            if thread.name == "opensysml-wasm-keep":
+                raise RuntimeError("can't start new thread")
+            start(thread)
+
+        monkeypatch.setattr(threading.Thread, "start", unstartable)
+        _engine, module = opensysml.wasm._compile(
+            wasmtime, wasmtime.wat2wasm('(module (func (export "_start")))'))
+        assert any(item.name == "_start" for item in module.exports)
+        assert opensysml.wasm._kept == {}
+
 
 @pytest.fixture(scope="module")
 def engine():
@@ -1584,7 +2050,8 @@ class TestTheRealModule:
         assert lines
         assert _descriptors() == before
 
-    @pytest.mark.parametrize("where", [("Linker", "instantiate"), ("Store", "set_wasi")])
+    @pytest.mark.parametrize("where", [("Linker", "instantiate"), ("Store", "set_wasi"),
+                                       ("Store", "__init__")])
     def test_a_connect_interrupted_while_starting_its_module_keeps_nothing(
             self, monkeypatch, where):
         require_wasmtime()

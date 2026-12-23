@@ -75,6 +75,8 @@ export type NotFoundSubject = "model" | "file" | "instance";
  */
 export type UnimplementedMapping = (details: string) => OpenSysMLError;
 
+export class LocalRpcRefusal extends Error {}
+
 /** Translates a failed call into the error for its status. */
 export function fromRpcError(
   error: unknown,
@@ -98,7 +100,8 @@ export function fromRpcError(
   if (connectError.code === Code.NotFound) {
     return notFoundError(message, status, notFound, connectError);
   }
-  if (connectError.code === Code.Unimplemented && unimplemented !== undefined) {
+  if (connectError.code === Code.Unimplemented && unimplemented !== undefined &&
+      !(connectError.cause instanceof LocalRpcRefusal)) {
     const refusal = unimplemented(connectError.rawMessage);
     refusal.cause = connectError;
     return refusal;

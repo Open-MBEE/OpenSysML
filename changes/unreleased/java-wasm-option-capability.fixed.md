@@ -1,0 +1,1 @@
+- **Java in-process execution and diagnostics options.** Java now checks the WASI module's `run_lint_options` capability instead of its version. Modules that advertise it receive execution and lint options; other modules return `UNIMPLEMENTED` when those options are explicitly set.

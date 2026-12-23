@@ -1,6 +1,8 @@
 package view
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"html"
 	"math"
@@ -42,29 +44,19 @@ const (
 // `pos` splines, pinned canvas corners); docs/project/view-rendering-forms.md#geometry
 // has the rules. A drawing some Layout positions leaves the nodes none does
 // undrawn, or sets them in a strip below it when asked (Options.Unplaced).
-//
-// The drawing is in the Standard B&W style of the SysML v2 Pilot visualizer
-// (docs/project/view-rendering-forms.md#style): Helvetica, white fills, thin
-// #181818 lines, square definitions and rounded usages, the keyword line in
-// italics. Defaults are written once as `graph`, `node` and `edge` statements;
-// a node or edge states only what it deviates in, its style before its geometry.
-// Options.Style draws the Cameo look instead (StyleCameo); a node's or edge's
-// own Style annotation wins over either, and notes are `shape=note` nodes with
-// a dashed anchor edge.
-//
-// A kind with no DOT counterpart — sequence, table — is a *WrongFormError.
 func (r *Rendering) DOT() (string, error) {
 	return r.DOTWith(Options{})
 }
 
-// DOTWith is the DOT form written with options: laid out in the stated
-// direction, as `rankdir` (the empty direction leaves the engine's default and
-// writes no `rankdir`), filled from the stated palette by keyword family (the
-// empty palette draws in black and white), and with the nodes a positioned
-// drawing leaves unplaced undrawn or set in a strip below it; left undrawn, the
-// control nodes a migration made up are elided (withoutStandIns). The layout is
-// the same whatever the palette: it changes fills and borders alone.
+// DOTWith writes DOT with the selected style, palette, direction and placement options.
 func (r *Rendering) DOTWith(options Options) (string, error) {
+	return r.dotContext(context.Background(), options)
+}
+
+func (r *Rendering) dotContext(ctx context.Context, options Options) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if !r.supportsForm(FormDot) {
 		return "", r.wrongFormError(FormDot)
 	}
@@ -77,6 +69,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if err := options.Style.check(); err != nil {
 		return "", err
 	}
+	options.Style = StyleFor(FormDot, options.Style)
 	if err := options.Ports.check(); err != nil {
 		return "", err
 	}
@@ -95,18 +88,64 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if options.Unplaced != UnplacedStrip || options.Compartments.automatic() {
 		r = foldCompartments(withoutStandIns(r), options.Compartments)
 	}
-	arranged := r
+	original, arranged := r, r
 	var notices []string
+	placementOptions := options
+	pilotLanes := options.Style.modern() && hasDOTSwimlanes(r)
+	if pilotLanes {
+		placementOptions.Style, placementOptions.Palette = StylePilot, PaletteNone
+	}
 	if options.Lines == LinesOrtho {
 		var err error
-		if arranged, notices, err = r.arranged(options, direction); err != nil {
+		if arranged, notices, err = r.arranged(ctx, placementOptions, direction); err != nil {
 			return "", err
 		}
 	}
-	w, laidOut, edges, blocked := orthoLabelLayout(arranged, options, arranged != r)
+	w, laidOut, edges, blocked := orthoLabelLayout(arranged, placementOptions, arranged != original)
 	w.placeBlockedEdgeLabels(edges, blocked)
 	w.notices = append(w.notices, notices...)
-	r = laidOut
+	if !pilotLanes {
+		return w.writeDOT(laidOut, edges, direction), nil
+	}
+	positioned := w.placement.positioned()
+	snapshot, err := snapshotDOT(ctx, w.writeDOT(laidOut, edges, direction), positioned, w.routed > 0)
+	if gone := ctx.Err(); gone != nil {
+		return "", gone
+	}
+	if err != nil {
+		if !errors.Is(err, context.DeadlineExceeded) {
+			return "", err
+		}
+		if options.Lines == LinesOrtho && arranged != original {
+			arranged, notices, err = original.arrangeOrtho(ctx, placementOptions, direction, err)
+			if err != nil {
+				return "", err
+			}
+			w, laidOut, edges, blocked = orthoLabelLayout(arranged, placementOptions, arranged != original)
+			w.placeBlockedEdgeLabels(edges, blocked)
+			positioned = w.placement.positioned()
+		}
+	}
+	if snapshot == nil && !positioned {
+		w, laidOut, edges, blocked = orthoLabelLayout(arranged, options, arranged != original)
+		w.placeBlockedEdgeLabels(edges, blocked)
+		w.notices = append(w.notices, notices...)
+		return w.writeDOT(laidOut, edges, direction), nil
+	}
+	w = newDOTWriter(laidOut, placementOptions, arranged != original)
+	w.notices = append(w.notices, notices...)
+	edges = w.settleEdges(laidOut, options.Unplaced)
+	if arranged != original {
+		edges = w.routeObstructedAnchorPins(edges)
+	}
+	w.placeBlockedEdgeLabels(edges, w.prepareOrthoLabels(edges))
+	w.snapshot = snapshot
+	w.applySwimlaneStyle(options, edges)
+	dot := w.writeDOT(laidOut, edges, direction)
+	return dot, w.snapshotError
+}
+
+func (w *dotWriter) writeDOT(r *Rendering, edges []Edge, direction Direction) string {
 	paired := w.reciprocalTransitions(edges)
 	b := &w.b
 	w.writeHeader(r)
@@ -121,7 +160,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	w.writeCanvas()
 	if r.Empty() && len(w.notes) == 0 {
 		w.writeEmpty(r, edges)
-		return b.String(), nil
+		return b.String()
 	}
 	depth := 1
 	framed := w.skin.cameo || r.Frame != nil || r.ExpansionFoldNotice != ""
@@ -155,14 +194,14 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 			// An edge against the ranks ranks nothing, or it would undo the rank links.
 			attrs = append(attrs, "constraint=false")
 		}
-		w.writeEdge(edge, attrs)
+		w.writeEdge(w.anchorPinEdge(edge, i), attrs)
 	}
 	for _, link := range w.rankLinks {
 		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
-	return b.String(), nil
+	return b.String()
 }
 
 // writeEmpty writes the placeholder of a rendering with nothing to draw, inside
@@ -175,7 +214,7 @@ func (w *dotWriter) writeEmpty(r *Rendering, edges []Edge) {
 		w.writeFrameCompartments(r)
 		indent = "    "
 	}
-	fmt.Fprintf(&w.b, "%s\"empty\" [shape=plaintext, label=%s];\n", indent, dotQuote(r.EmptyReason()))
+	w.writeDOTNode("empty", indent, []string{"shape=plaintext", "label=" + dotQuote(r.EmptyReason())})
 	if framed {
 		w.b.WriteString("  }\n")
 	}
@@ -241,7 +280,7 @@ func (w *dotWriter) writeHeader(r *Rendering) {
 		fmt.Fprintf(b, "// stated: %s\n", r.Stated)
 	}
 	for _, notice := range slices.Concat(r.notices(), w.notices) {
-		fmt.Fprintf(b, "// not represented: %s\n", notice)
+		writeDOTNotice(b, notice)
 	}
 	if c := r.Canvas; c != nil {
 		b.WriteString("// canvas:")
@@ -254,6 +293,27 @@ func (w *dotWriter) writeHeader(r *Rendering) {
 		b.WriteString("\n")
 	}
 	fmt.Fprintf(b, "// layout: %s\n", w.engine())
+}
+
+func writeDOTNotice(b *strings.Builder, notice string) {
+	const prefix = "// not represented: "
+	// Leave room below Graphviz's physical-line limit, including the prefix.
+	const maxContent = 8<<10 - len(prefix) - 1
+	for line := range strings.SplitSeq(strings.ToValidUTF8(notice, "\uFFFD"), "\n") {
+		for len(line) > maxContent {
+			end := maxContent
+			for !utf8.RuneStart(line[end]) {
+				end--
+			}
+			b.WriteString(prefix)
+			b.WriteString(line[:end])
+			b.WriteByte('\n')
+			line = line[end:]
+		}
+		b.WriteString(prefix)
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
 }
 
 // openFrame opens the Cameo diagram frame: a cluster round the whole drawing,
@@ -287,9 +347,31 @@ func (w *dotWriter) openFrame(r *Rendering, edges []Edge) {
 	for _, attr := range append(attrs, "margin="+formatCoord(dotFrameMargin)) {
 		fmt.Fprintf(&w.b, "    %s;\n", attr)
 	}
+	if bb := w.snapshotCluster(dotFrameCluster); bb != "" {
+		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(bb))
+		if !w.placement.positioned() {
+			if lp := w.snapshot.nodes[dotFrameCluster].LP; lp != "" {
+				fmt.Fprintf(&w.b, "    lp=%s;\n", dotQuote(lp))
+			}
+		}
+	}
 	if w.placement.positioned() {
+		styling := w.labels
+		if w.swimlaneStyle != nil {
+			w.labels = w.swimlaneStyle.legacy
+			header = w.viewFrameName(r.Frame)
+			if r.ExpansionFoldNotice != "" {
+				if header != "" {
+					header += "<br align=\"left\"/>"
+				}
+				header += dotEscape(r.ExpansionFoldNotice)
+			}
+		}
 		w.frame = w.layoutFrame(r, edges, header)
-		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(w.frame.box)))
+		w.labels = styling
+		if w.snapshot == nil {
+			fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(w.frame.box)))
+		}
 		w.writeCorners(dotFrameCorner, w.frame.box, "    ")
 	}
 }
@@ -474,14 +556,14 @@ func (w *dotWriter) writeFrameCompartments(r *Rendering) {
 			attrs = append(attrs, w.dotPin(cell.centre()), dotWidthAttr(width), dotHeightAttr(height))
 		}
 		if w.placement.positioned() {
-			fmt.Fprintf(&w.b, "    %s [%s];\n", dotQuote(id), strings.Join(attrs, ", "))
+			w.writeDOTNode(id, "    ", attrs)
 			continue
 		}
 		rank := "max"
 		if c.Corner == FrameTopRight {
 			rank = "min"
 		}
-		fmt.Fprintf(&w.b, "    { rank=%s; %s [%s]; }\n", rank, dotQuote(id), strings.Join(attrs, ", "))
+		fmt.Fprintf(&w.b, "    { rank=%s; %s [%s]; }\n", rank, dotQuote(id), strings.Join(w.snapshotNode(id, attrs), ", "))
 	}
 }
 
@@ -552,6 +634,9 @@ func (w *dotWriter) dotBB(box nodeBox) string {
 // its nodes keep the names an unpositioned drawing gives them.
 func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	skin := skinOf(options.Style)
+	if skin.modern() && options.Palette == "" {
+		options.Palette = PaletteOkabeIto
+	}
 	w := &dotWriter{kind: r.Kind, tree: r.Kind == KindTree, nesting: r.nestingEdges(), nodes: r.nodeTree(), action: r.Kind == KindAction, clusters: map[string]bool{}, enclosing: map[string][]string{}, canvas: r.Canvas,
 		placement: placeRendering(r), drawn: map[string]bool{}, boxes: map[string]nodeBox{}, spread: map[string]boundarySide{}, pins: map[string]nodeBox{}, ported: map[string]*Node{}, omitted: map[string]bool{},
 		held: map[Point]string{}, edgePoints: map[string]Point{},
@@ -571,9 +656,14 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	}
 	w.ports = r.portViewOver(options.Ports, edges)
 	w.lines = options.Lines
+	w.fullArrangedLabels = arranged && skin.modern()
 	w.direction = r.flow(options.Direction)
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
+	if skin.modern() {
+		w.labels.dotPalette = options.Palette
+		w.fills.palette = PaletteNone
+	}
 	w.labels.nested = r.nestedFeatures()
 	w.frameRoot = w.framedRoot(r.Roots)
 	w.placeNodes(r.Roots, r.Edges)
@@ -596,6 +686,9 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 // noticeClippedRows notices the compartment rows the stated boxes under nodes
 // have no room for, which their labels leave unwritten.
 func (w *dotWriter) noticeClippedRows(nodes []*Node) {
+	if w.fullArrangedLabels {
+		return
+	}
 	clipped := 0
 	var walk func(nodes []*Node)
 	walk = func(nodes []*Node) {
@@ -802,57 +895,62 @@ func (w *dotWriter) stripBox(node *Node, corner Point, across float64) nodeBox {
 
 // dotWriter holds what one rendering's DOT form needs across nodes and edges.
 type dotWriter struct {
-	b               strings.Builder
-	kind            Kind
-	direction       Direction
-	pinLabelBoxes   []nodeBox
-	fallbackPins    map[string]bool
-	tree            bool                    // containment as edges, not clusters
-	nesting         map[[2]string]bool      // the tree's children whose membership is an edge of its own
-	nodes           nodeTree                // every node by ID with its parent, for the memberships a cluster draws
-	action          bool                    // the pins name what a flow carries
-	sources         map[string]bool         // port IDs an edge leaves from
-	clusters        map[string]bool         // node IDs drawn as clusters
-	enclosing       map[string][]string     // node ID -> the cluster IDs around it
-	compound        bool                    // an edge is clipped at a cluster
-	rankLinks       []rankLink              // the unseen edges ranking siblings
-	lines           Lines                   // the edge routing asked for
-	canvas          *Canvas                 // the surface positions are flipped against
-	placement       *placement              // which nodes have a place, shared with every form
-	drawn           map[string]bool         // node ID -> in the rendering's trees
-	frame           dotFrameLayout          // where a positioned drawing's frame and its compartments are drawn
-	boxes           map[string]nodeBox      // node ID -> the box it is drawn in, for every node that has one
-	spread          map[string]boundarySide // node ID -> the side of its cluster a port member was spread along, its routes ending on it
-	pins            map[string]nodeBox      // port ID -> the box its pin is drawn in, for every port of a boxed node
-	ported          map[string]*Node        // port ID -> the node it is a port of
-	ports           portView                // the ports drawn of each node, and how they are named
-	stated          map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
-	held            map[Point]string        // the sizeless points pinned so far, by position
-	edgePoints      map[string]Point        // positions of cluster anchors and notes, by ID
-	borderPoints    int                     // number of edge border points declared
-	omitted         map[string]bool         // node IDs left undrawn for want of a box
-	edges           []Edge                  // the rendering's edges, each route led on to the ends it stopped short of
-	routed          int                     // edges with a route to write
-	notices         []string                // geometry the form cannot draw
-	fills           familyFills             // the palette fills, by keyword family
-	labels          labeller                // the node labels, headed relative to the roots' namespace
-	skin            dotSkin                 // the drawing style's defaults
-	links           Links
-	notes           []Note       // the notes the drawing keeps, those of the nodes it draws
-	noteBoxes       []nodeBox    // where each positioned note is drawn, by index in notes
-	placer          *labelPlacer // where the routed edges' labels went, once one is placed
-	pinLabels       map[string]Point
-	pinLabelNodes   strings.Builder
-	orthoLabels     map[int][3]Point
-	segments        [][2]Point // the routed edges' segments, which a label's cover counts crossing
-	segmentStrokes  []float64
-	noteShown       []int     // note index -> the index of the note drawn for it, itself unless a twin at the same place is
-	pictures        []Picture // the pictures drawn, each at its stated bounds
-	pictureRefusals []error
-
+	b                strings.Builder
+	kind             Kind
+	direction        Direction
+	pinLabelBoxes    []nodeBox
+	fallbackPins     map[string]bool
+	tree             bool                    // containment as edges, not clusters
+	nesting          map[[2]string]bool      // the tree's children whose membership is an edge of its own
+	nodes            nodeTree                // every node by ID with its parent, for the memberships a cluster draws
+	action           bool                    // the pins name what a flow carries
+	sources          map[string]bool         // port IDs an edge leaves from
+	clusters         map[string]bool         // node IDs drawn as clusters
+	enclosing        map[string][]string     // node ID -> the cluster IDs around it
+	compound         bool                    // an edge is clipped at a cluster
+	rankLinks        []rankLink              // the unseen edges ranking siblings
+	lines            Lines                   // the edge routing asked for
+	canvas           *Canvas                 // the surface positions are flipped against
+	placement        *placement              // which nodes have a place, shared with every form
+	drawn            map[string]bool         // node ID -> in the rendering's trees
+	frame            dotFrameLayout          // where a positioned drawing's frame and its compartments are drawn
+	boxes            map[string]nodeBox      // node ID -> the box it is drawn in, for every node that has one
+	spread           map[string]boundarySide // node ID -> the side of its cluster a port member was spread along, its routes ending on it
+	pins             map[string]nodeBox      // port ID -> the box its pin is drawn in, for every port of a boxed node
+	ported           map[string]*Node        // port ID -> the node it is a port of
+	ports            portView                // the ports drawn of each node, and how they are named
+	stated           map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
+	held             map[Point]string        // the sizeless points pinned so far, by position
+	edgePoints       map[string]Point        // positions of cluster anchors and notes, by ID
+	headerPins       map[int]bool            // which routed edge ends have a separate header pin and whether it is the head
+	borderPoints     int                     // number of edge border points declared
+	omitted          map[string]bool         // node IDs left undrawn for want of a box
+	edges            []Edge                  // the rendering's edges, each route led on to the ends it stopped short of
+	routed           int                     // edges with a route to write
+	notices          []string                // geometry the form cannot draw
+	fills            familyFills             // the palette fills, by keyword family
+	labels           labeller                // the node labels, headed relative to the roots' namespace
+	skin             dotSkin                 // the drawing style's defaults
+	links            Links
+	notes            []Note       // the notes the drawing keeps, those of the nodes it draws
+	noteBoxes        []nodeBox    // where each positioned note is drawn, by index in notes
+	placer           *labelPlacer // where the routed edges' labels went, once one is placed
+	pinLabels        map[string]Point
+	pinLabelNodes    strings.Builder
+	orthoLabels      map[int][3]Point
+	segments         [][2]Point // the routed edges' segments, which a label's cover counts crossing
+	segmentStrokes   []float64
+	noteShown        []int     // note index -> the index of the note drawn for it, itself unless a twin at the same place is
+	pictures         []Picture // the pictures drawn, each at its stated bounds
+	pictureRefusals  []error
 	stripLabelBounds nodeBox
 	frameRoot        string   // the root the Cameo frame header names, drawn untitled
 	titles           []string // the title attributes a positioned frame's clusters would take from it were they inside
+
+	fullArrangedLabels bool
+	swimlaneStyle      *dotSwimlaneStyle
+	snapshot           *dotLayoutSnapshot
+	snapshotError      error
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -879,6 +977,7 @@ const (
 // dotSkin is a drawing style's defaults: what the `node` and `edge` statements
 // open the digraph with, and what a node or edge is measured against.
 type dotSkin struct {
+	style    DrawingStyle
 	cameo    bool    // the Cameo look; false is the Pilot Standard B&W
 	font     string  // the text font
 	fontSize float64 // node text, in points
@@ -887,8 +986,18 @@ type dotSkin struct {
 	text     string  // the default text colour; empty is black
 }
 
-// skinOf is the skin of a drawing style; the empty style is the Pilot's.
+func (s dotSkin) modern() bool { return s.style.modern() }
+
+func (s dotSkin) editorial() bool { return s.style == StyleEditorial }
+
+// skinOf is the skin of an already selected drawing style.
 func skinOf(style DrawingStyle) dotSkin {
+	switch style {
+	case StyleBlueprint:
+		return dotSkin{style: style, font: "Liberation Sans", fontSize: 12, edgePts: 10, line: "#5B789D", text: "#142740"}
+	case StyleEditorial:
+		return dotSkin{style: style, font: "DejaVu Sans", fontSize: 12, edgePts: 10, line: "#656F6C", text: "#202B2A"}
+	}
 	if style == StyleCameo {
 		return dotSkin{cameo: true, font: cameoFontName, fontSize: cameoFontSize, edgePts: cameoSmallPts, line: cameoLineColor, text: cameoTextColor}
 	}
@@ -898,6 +1007,10 @@ func skinOf(style DrawingStyle) dotSkin {
 // nodeDefaults is the `node` statement the digraph opens with; a node lists only
 // what it deviates in. The Cameo skin fills with a block's orange gradient.
 func (s dotSkin) nodeDefaults() []string {
+	if s.modern() {
+		return []string{shapeBox, dotStyleFilled, dotFillWhite, dotColorAttr(s.line),
+			dotFontAttr(s.font), dotFontSizeAttr(s.fontSize), dotFontColorAttr(s.text), dotPenWidthOne}
+	}
 	if s.cameo {
 		return []string{shapeBox, dotStyleFilled, dotFillAttr(cameoBlockFill), "gradientangle=0", dotColorAttr(cameoBlockLine),
 			dotFontAttr(s.font), dotFontSizeAttr(s.fontSize), dotFontColorAttr(s.text), dotPenWidthOne}
@@ -909,6 +1022,10 @@ func (s dotSkin) nodeDefaults() []string {
 // edgeDefaults is the `edge` statement the digraph opens with. Cameo draws
 // open arrowheads, which a connection or containment edge then takes off.
 func (s dotSkin) edgeDefaults() []string {
+	if s.modern() {
+		return []string{dotColorAttr(s.line), dotFontAttr(s.font), dotFontSizeAttr(s.edgePts),
+			dotFontColorAttr(s.text), dotPenWidthOne}
+	}
 	if s.cameo {
 		return []string{dotColorAttr(cameoEdgeColor), dotFontAttr(s.font), dotFontSizeAttr(s.edgePts),
 			dotFontColorAttr(s.text), dotPenWidthOne, "arrowhead=open"}
@@ -932,7 +1049,7 @@ func (s dotSkin) fill(kind string) []string {
 // rounded reports whether the skin rounds a plain node of the kind: the Pilot
 // rounds usages, Cameo states and actions.
 func (s dotSkin) rounded(kind string) bool {
-	if controlKinds[kind] || kind == swimlaneKind {
+	if s.modern() || controlKinds[kind] || kind == swimlaneKind {
 		return false
 	}
 	if s.cameo {
@@ -969,20 +1086,41 @@ func dotStyleAttributes(style *Style, coloured bool) []string {
 	return attrs
 }
 
-// dotStyledLabel wraps an HTML-like `label=<…>` attribute in `<b>` or `<i>`
-// as a Style asks; a quoted label and a label of no style are left alone.
-func dotStyledLabel(attr string, style *Style) string {
+// styledLabel applies the requested emphasis to HTML-like label text.
+func (s dotSkin) styledLabel(attr string, style *Style) string {
 	if style == nil || !(style.Bold || style.Italic) || !strings.HasPrefix(attr, dotHTMLLabel) {
 		return attr
 	}
 	inner := strings.TrimSuffix(strings.TrimPrefix(attr, dotHTMLLabel), ">")
+	if s.modern() && strings.HasPrefix(inner, "<table ") {
+		var styled strings.Builder
+		for cell := range strings.SplitAfterSeq(inner, "</td>") {
+			if start := strings.LastIndex(cell, "<td"); start >= 0 && strings.HasSuffix(cell, "</td>") {
+				if end := strings.IndexByte(cell[start:], '>'); end >= 0 {
+					end += start + 1
+					styled.WriteString(cell[:end])
+					if content := strings.TrimSuffix(cell[end:], "</td>"); content != "" {
+						styled.WriteString(dotStyledText(content, style))
+					}
+					styled.WriteString("</td>")
+					continue
+				}
+			}
+			styled.WriteString(cell)
+		}
+		return dotHTMLLabel + styled.String() + ">"
+	}
+	return dotHTMLLabel + dotStyledText(inner, style) + ">"
+}
+
+func dotStyledText(inner string, style *Style) string {
 	if style.Italic && !dotWrapped(inner, "i") {
 		inner = "<i>" + inner + "</i>"
 	}
 	if style.Bold && !dotWrapped(inner, "b") {
 		inner = "<b>" + inner + "</b>"
 	}
-	return dotHTMLLabel + inner + ">"
+	return inner
 }
 
 // dotWrapped reports whether an HTML-like label is one element of the tag.
@@ -1404,6 +1542,8 @@ func dotReach(round bool, width, height, ux, uy float64) float64 {
 // Every node drawn in a positioned drawing is pinned, so plain `neato` is never named.
 func (w *dotWriter) engine() string {
 	switch {
+	case w.snapshot != nil:
+		return "nop2"
 	case !w.placement.positioned():
 		return "dot"
 	case w.routed > 0:
@@ -1414,7 +1554,7 @@ func (w *dotWriter) engine() string {
 
 // graphvizEngines are the layout engines a `// layout:` header may name.
 var graphvizEngines = map[string]bool{
-	"dot": true, "neato": true, "fdp": true, "sfdp": true, "circo": true, "twopi": true, "osage": true, "patchwork": true,
+	"dot": true, "neato": true, "nop2": true, "fdp": true, "sfdp": true, "circo": true, "twopi": true, "osage": true, "patchwork": true,
 }
 
 // DOTLayout reads the `// layout:` header among the comment lines ahead of a
@@ -1503,13 +1643,22 @@ func (w *dotWriter) graphAttributes(direction Direction) []string {
 	if direction != "" {
 		attrs = append(attrs, "rankdir="+string(direction))
 	}
+	if w.skin.modern() {
+		background := "#F5F8FC"
+		if w.skin.editorial() {
+			background = "#FAF9F6"
+		}
+		attrs = append(attrs, "bgcolor="+dotQuote(background))
+	}
 	if w.compound && !w.placement.positioned() {
 		attrs = append(attrs, "compound=true")
 	}
 	if attr := w.lines.dotAttribute(); attr != "" {
 		attrs = append(attrs, attr)
 	}
-	if w.placement.positioned() {
+	if w.snapshot != nil {
+		attrs = append(attrs, "layout=nop2", "inputscale=72", "dpi=72")
+	} else if w.placement.positioned() {
 		attrs = append(attrs, "layout=neato", "inputscale=72", "dpi=72")
 	}
 	return attrs
@@ -1582,7 +1731,7 @@ func (w *dotWriter) writeNode(node *Node, depth int) {
 		return
 	}
 	if len(node.Children) == 0 || w.tree {
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(node.ID), strings.Join(w.dotNodeAttributes(node), ", "))
+		w.writeDOTNode(node.ID, indent, w.dotNodeAttributes(node))
 		w.writePins(node, indent)
 		for _, child := range w.drawOrder(node.Children) {
 			w.writeNode(child, depth)
@@ -1596,7 +1745,7 @@ func (w *dotWriter) writeNode(node *Node, depth int) {
 	for _, attr := range w.dotClusterAttributes(node) {
 		fmt.Fprintf(&w.b, "%s  %s;\n", indent, attr)
 	}
-	fmt.Fprintf(&w.b, "%s  %s [%s];\n", indent, dotQuote(node.ID), strings.Join(w.dotAnchorAttributes(node), ", "))
+	w.writeDOTNode(node.ID, indent+"  ", w.dotAnchorAttributes(node))
 	box, boxed := w.boxes[node.ID]
 	if boxed = boxed && box.low != box.high; boxed {
 		w.writeCorners(dotClusterCorner(node.ID), box, indent+"  ")
@@ -1690,6 +1839,7 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 		if clipTo {
 			attrs = append(attrs, "lhead="+dotQuote(dotClusterName(edge.To)))
 		}
+		attrs = w.splineTitleClearance(edge, to, attrs)
 	}
 	if from == "" {
 		from = dotQuote(edge.From)
@@ -1700,6 +1850,7 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 	if from == to && edge.From != edge.To {
 		from, to = dotQuote(edge.From), dotQuote(edge.To)
 	}
+	attrs = w.snapshotEdge(from, to, attrs)
 	if len(attrs) == 0 {
 		fmt.Fprintf(&w.b, "  %s -> %s;\n", from, to)
 		return
@@ -1713,6 +1864,28 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 		}
 	}
 	fmt.Fprintf(&w.b, "  %s -> %s [%s];\n", from, to, strings.Join(attrs, ", "))
+}
+
+// A vertically ranked succession flow into a nested member uses a side attachment
+// rather than running through the centered title of the receiving container.
+func (w *dotWriter) splineTitleClearance(edge Edge, to string, attrs []string) []string {
+	if !w.skin.modern() || w.lines.routed() || w.swimlaneStyle != nil || edge.Kind != EdgeSuccessionFlow {
+		return attrs
+	}
+	switch w.direction {
+	case "", DirectionTopBottom, DirectionBottomTop:
+	default:
+		return attrs
+	}
+	if to != "" || w.clusters[edge.To] {
+		return attrs
+	}
+	for _, cluster := range w.enclosing[edge.To] {
+		if !w.nodes.within(cluster, edge.From) {
+			return append(attrs, "headport=e")
+		}
+	}
+	return attrs
 }
 
 func (w *dotWriter) edgeCentre(id, port string) (Point, bool) {
@@ -1780,7 +1953,7 @@ func (w *dotWriter) borderPoint(box nodeBox, point Point) string {
 
 func (w *dotWriter) writeInvisiblePoint(id string, point Point, indent string) {
 	w.held[point] = id
-	fmt.Fprintf(&w.b, "%s%s [%s, %s];\n", indent, dotQuote(id), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(point))
+	w.writeDOTNode(id, indent, append(slices.Clone(dotInvisibleAttributes), w.dotPin(point)))
 }
 
 // dotAnnotationAttributes draws an annotation node (§8.2.3.4) as the note
@@ -1839,14 +2012,16 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 			attrs = append(attrs, `style="rounded,filled"`)
 		}
 		attrs = append(attrs, w.fillAttributes(node)...)
-		if stated {
+		if stated && !w.fullArrangedLabels {
 			attrs = append(attrs, w.dotStatedLabel(node)...)
+		} else if w.fullArrangedLabels {
+			attrs = append(attrs, w.labels.dotLabel(node), dotMarginZero)
 		} else {
 			attrs = append(attrs, w.labels.dotLabel(node))
 		}
 	}
 	for i, attr := range attrs {
-		attrs[i] = dotStyledLabel(attr, node.Style)
+		attrs[i] = w.skin.styledLabel(attr, node.Style)
 	}
 	attrs = dotOverridden(append(attrs, dotStyleAttributes(node.Style, w.fills.filled(node))...))
 	if box, ok := w.boxes[node.ID]; ok {
@@ -2125,26 +2300,37 @@ func (l labeller) dotBox(node *Node) (width, height float64) {
 // dotLabelExtent is a label's text extent in points: its widest line by its
 // lines' summed heights, the head in bold glyphs and the keyword line at 10pt.
 func (l labeller) dotLabelExtent(node *Node) (width, height float64) {
-	line := func(text string, size, glyph float64) {
-		width = math.Max(width, float64(utf8.RuneCountInString(text))*size*glyph)
-		height += size * dotLineEm
+	return l.measureDOTLabel(node, func(text string, size float64, bold bool) (float64, float64) {
+		glyph := dotGlyphEm
+		if bold {
+			glyph = dotBoldGlyphEm
+		}
+		return float64(utf8.RuneCountInString(text)) * size * glyph, size * dotLineEm
+	})
+}
+
+func (l labeller) measureDOTLabel(node *Node, measure func(string, float64, bool) (float64, float64)) (width, height float64) {
+	line := func(text string, size float64, bold bool) {
+		w, h := measure(text, size, bold)
+		width = math.Max(width, w)
+		height += h
 	}
 	base := l.sizeOf(node)
 	if keyword := l.keyword(node); keyword != "" {
-		line(keyword, l.keywordSize(), dotGlyphEm)
+		line(keyword, l.keywordSize(), false)
 	}
 	for _, head := range l.headLines(node) {
-		line(head, base, dotBoldGlyphEm)
+		line(head, base, true)
 	}
 	for _, detail := range l.details(node) {
-		line(detail, base, dotGlyphEm)
+		line(detail, base, false)
 	}
 	if compartments := l.compartments(node); len(compartments) > 0 {
 		for _, compartment := range compartments {
-			line(compartment.Name, l.keywordSize(), dotGlyphEm)
+			line(compartment.Name, l.keywordSize(), false)
 			for _, row := range compartment.Rows {
 				for _, text := range strings.Split(l.rowText(row), "\n") {
-					line(text, base, dotGlyphEm)
+					line(text, base, false)
 				}
 			}
 			height += dotCompartmentChrome
@@ -2152,7 +2338,7 @@ func (l labeller) dotLabelExtent(node *Node) (width, height float64) {
 		width += dotCompartmentPadding
 	}
 	if l.elided(node) {
-		line(ellipsisMark, base, dotGlyphEm)
+		line(ellipsisMark, base, false)
 	}
 	return width, height
 }
@@ -2220,6 +2406,20 @@ const (
 // so it is fitted to the box less the table's chrome; when no detail line fits
 // there, no table is written and the title alone is fitted to the whole box.
 func (l labeller) dotFittedLabel(node *Node, width, height float64) (label string, clipped int) {
+	parts := l.fitUnaccentedLabel(node, width, height)
+	if accent := l.labelAccent(node); accent != "" {
+		band := l.fitParts(node, width-dotCompartmentPadding-dotTitleAccentBorder, height-dotCompartmentChrome-dotTitleAccentBorder, l.elided(node))
+		if band.headFits && band.head != "<b></b>" && band.head != "" &&
+			(band.keyword != "" || parts.keyword == "") && len(band.details) >= len(parts.details) &&
+			band.clipped <= parts.clipped && (band.elided || !parts.elided) {
+			band.accent = accent
+			parts = band
+		}
+	}
+	return dotLabelAttribute(l.assemble(parts)), parts.clipped
+}
+
+func (l labeller) fitUnaccentedLabel(node *Node, width, height float64) labelParts {
 	if l.compartmented(node) {
 		parts := l.fitParts(node, width-dotCompartmentPadding, height-dotCompartmentChrome, l.elided(node))
 		if len(parts.details) == 0 && len(parts.compartments) == 0 {
@@ -2227,10 +2427,9 @@ func (l labeller) dotFittedLabel(node *Node, width, height float64) (label strin
 			parts.details, parts.compartments = nil, nil
 			parts.clipped = l.rowCount(node)
 		}
-		return dotLabelAttribute(l.assemble(parts)), parts.clipped
+		return parts
 	}
-	parts := l.fitTitle(node, width, height)
-	return dotLabelAttribute(l.assemble(parts)), parts.clipped
+	return l.fitTitle(node, width, height)
 }
 
 // fitTitle fits a label without compartments: in the padded table the ellipsis
@@ -2249,7 +2448,7 @@ func (l labeller) fitTitle(node *Node, width, height float64) labelParts {
 func (l labeller) fitParts(node *Node, width, height float64, mark bool) labelParts {
 	base := l.sizeOf(node)
 	size, head, keyword, fits := l.fitHead(node, width, height, base)
-	var parts labelParts
+	parts := labelParts{headFits: fits}
 	parts.head = l.sized(base, size, "<b>"+dotEscapeLines(head)+"</b>")
 	left := height - float64(len(head))*dotLineHeight(size)
 	if len(keyword) > 0 {
@@ -2348,15 +2547,19 @@ func (l labeller) fittedKeywordSize(size, base float64) float64 {
 // when it has compartments of member rows, or detail lines under its title in
 // Cameo's skin.
 func (l labeller) compartmented(node *Node) bool {
-	return len(l.compartments(node)) > 0 || l.skin.cameo && len(l.details(node)) > 0
+	return len(l.compartments(node)) > 0 || l.ruledDetails() && len(l.details(node)) > 0
 }
+
+func (l labeller) ruledDetails() bool { return l.skin.cameo || l.skin.modern() }
 
 // labelParts is a node's label as HTML-like content, by part: the keyword line
 // when the node has one, the bold head, its detail lines, then its
 // compartments; clipped counts the compartment rows a stated box had no room
 // for.
 type labelParts struct {
+	accent        string
 	head, keyword string
+	headFits      bool
 	mark          string
 	details       []string
 	compartments  []labelCompartment
@@ -2392,8 +2595,8 @@ func (l labeller) assemble(parts labelParts) string {
 	if parts.mark != "" {
 		title = l.sized(l.size(), l.keywordSize(), parts.mark) + `<br align="left"/>` + title
 	}
-	if len(parts.compartments) == 0 && !parts.elided {
-		if !l.skin.cameo {
+	if len(parts.compartments) == 0 && !parts.elided && parts.accent == "" {
+		if !l.ruledDetails() {
 			return "<" + strings.Join(append([]string{title}, parts.details...), "<br/>") + ">"
 		}
 		if len(parts.details) == 0 {
@@ -2406,9 +2609,9 @@ func (l labeller) assemble(parts labelParts) string {
 	fmt.Fprintf(&b, `<<table border="0" cellborder="0" cellspacing="0" cellpadding="%d">`, dotCellPadding)
 	switch {
 	case len(parts.details) == 0:
-		fmt.Fprintf(&b, "<tr><td>%s</td></tr>", title)
-	case l.skin.cameo:
-		fmt.Fprintf(&b, `<tr><td>%s</td></tr><hr/><tr><td align="left">%s</td></tr>`, title, strings.Join(parts.details, "<br/>"))
+		fmt.Fprintf(&b, "<tr>%s</tr>", modernTitleCell(title, parts.accent))
+	case l.ruledDetails():
+		fmt.Fprintf(&b, `<tr>%s</tr><hr/><tr><td align="left">%s</td></tr>`, modernTitleCell(title, parts.accent), strings.Join(parts.details, "<br/>"))
 	default:
 		fmt.Fprintf(&b, "<tr><td>%s</td></tr>", strings.Join(append([]string{title}, parts.details...), "<br/>"))
 	}
@@ -2603,16 +2806,28 @@ var dotInvisibleAttributes = []string{"shape=point", "style=invis", "width=0", "
 // element's), and its box as `bb` when it has an extent.
 func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	label := w.labels.dotLabel(node)
+	heading, fitted := w.swimlaneHeading(node)
 	switch g := node.Geometry; {
+	case fitted:
+		label = heading
 	case node.ID == w.frameRoot:
 		label = w.labels.dotFramedLabel(node)
-	case g != nil && g.HasSize && w.placement.placed[node.ID]:
+	case g != nil && g.HasSize && w.placement.placed[node.ID] && !w.fullArrangedLabels:
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
-	attrs := append([]string{dotStyledLabel(label, node.Style)}, w.titles...)
+	attrs := append([]string{w.skin.styledLabel(label, node.Style)}, w.titles...)
+	if w.skin.modern() && (w.swimlaneStyle == nil || fitted || node.Kind != swimlaneKind) {
+		attrs = append(attrs, "labeljust=c", dotLabelTop)
+	}
 	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
-	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
+	if bb := w.snapshotCluster(dotClusterName(node.ID)); bb != "" {
+		attrs = append(attrs, "bb="+dotQuote(bb))
+		if lp := w.snapshot.nodes[dotClusterName(node.ID)].LP; lp != "" &&
+			(!w.placement.positioned() || w.swimlaneStyle.pilotPosition[node.ID]) {
+			attrs = append(attrs, "lp="+dotQuote(lp))
+		}
+	} else if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
 		attrs = append(attrs, "bb="+dotQuote(w.dotBB(box)))
 	}
 	if g := node.Geometry; g != nil && g.Collapsed {
@@ -2625,6 +2840,19 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 // clusterStyle is a cluster's border and fill under the skin: the Pilot's black
 // border, dashed for a region; Cameo's rounded, gradient-filled state or action.
 func (w *dotWriter) clusterStyle(node *Node) []string {
+	if w.skin.modern() {
+		attrs := []string{dotColorAttr(w.skin.line), dotPenWidthOne}
+		if dashedFrameKind(node.Kind) {
+			if w.swimlaneStyle != nil {
+				attrs = append(attrs, "bgcolor=transparent")
+			}
+			return append(attrs, dotStyleDashed)
+		}
+		if w.skin.editorial() {
+			return attrs
+		}
+		return append(attrs, dotStyleFilled, dotFillWhite)
+	}
 	if !w.skin.cameo {
 		attrs := []string{}
 		if dashedFrameKind(node.Kind) {
@@ -2683,6 +2911,10 @@ func (w *dotWriter) titleExtent(node *Node) (width, height float64) {
 		width, height = w.labels.dotFramedExtent(node)
 	} else {
 		width, height = w.labels.dotLabelExtent(node)
+		if w.labels.labelAccent(node) != "" {
+			width += dotCompartmentPadding + dotTitleAccentBorder
+			height += dotCompartmentPadding + dotTitleAccentBorder
+		}
 	}
 	return math.Ceil(width), math.Ceil(height)
 }
@@ -2832,6 +3064,13 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge, index int, paired map[[2]string
 	case EdgeDependencyClient:
 		attrs = append(attrs, dirNone, dotStyleDashed)
 	}
+	palette := w.labels.dotPalette
+	if w.swimlaneStyle != nil {
+		palette = w.swimlaneStyle.palette
+	}
+	if accent := semanticAccent(palette, semanticEdgeFamily(edge.Kind)); accent != "" {
+		attrs = append(attrs, dotColorAttr(modernInk(accent)))
+	}
 	attrs = dotStyled(attrs, edge.Style)
 	if len(edge.Route) > 1 {
 		route := w.pinnedRoute(edge)
@@ -2934,7 +3173,15 @@ func dotArrowBase(route []Point) Point {
 		return tip
 	}
 	back := math.Min(dotArrowLength, d/2)
-	return Point{X: halfPixel(tip.X - (tip.X-from.X)/d*back), Y: halfPixel(tip.Y - (tip.Y-from.Y)/d*back)}
+	x, y := tip.X-(tip.X-from.X)/d*back, tip.Y-(tip.Y-from.Y)/d*back
+	switch {
+	case from.X == tip.X:
+		return Point{X: tip.X, Y: y}
+	case from.Y == tip.Y:
+		return Point{X: x, Y: tip.Y}
+	default:
+		return Point{X: halfPixel(x), Y: halfPixel(y)}
+	}
 }
 
 // placeLabel is where a routed edge's text, drawn at pts points, is centred,
@@ -2983,6 +3230,9 @@ func (w *dotWriter) edgeStroke(edge Edge) float64 {
 func (w *dotWriter) edgePts(edge Edge) float64 {
 	if edge.Style != nil && edge.Style.FontSize > 0 {
 		return edge.Style.FontSize
+	}
+	if w.swimlaneStyle != nil {
+		return skinOf(StylePilot).edgePts
 	}
 	return w.skin.edgePts
 }
@@ -3146,7 +3396,7 @@ func (w *dotWriter) writePictures(depth int, above bool) {
 		if p.Alt != "" {
 			attrs = append(attrs, "tooltip="+dotQuote(p.Alt))
 		}
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", strings.Repeat("  ", depth), dotQuote(dotPictureID(i)), strings.Join(attrs, ", "))
+		w.writeDOTNode(dotPictureID(i), strings.Repeat("  ", depth), attrs)
 	}
 }
 
@@ -3273,7 +3523,7 @@ func (w *dotWriter) writeNotes(indices []int, depth int, top bool) {
 				attrs = append(attrs, dotFixedSize)
 			}
 		}
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(id), strings.Join(attrs, ", "))
+		w.writeDOTNode(id, indent, attrs)
 	}
 }
 
@@ -3332,7 +3582,7 @@ func (w *dotWriter) writeAnchors(notes []Note, edges []Edge) {
 				continue
 			}
 			point := dotNoteID(i) + ":on"
-			fmt.Fprintf(&w.b, "  %s [shape=point, width=0, height=0, style=invis, %s];\n", dotQuote(point), w.dotPin(routeMidpoint(route)))
+			w.writeDOTNode(point, "  ", []string{"shape=point", "width=0", "height=0", "style=invis", w.dotPin(routeMidpoint(route))})
 			w.writeEdge(Edge{From: id, To: point}, attrs)
 		}
 	}
@@ -3379,6 +3629,7 @@ func (l labeller) dotLabel(node *Node) string {
 		return dotLabelAttribute("<" + l.sized(l.sizeOf(node), l.keywordSize(), dotEscape(l.head(node))) + ">")
 	}
 	var parts labelParts
+	parts.accent = l.labelAccent(node)
 	if head := l.head(node); head != "" {
 		parts.head = "<b>" + dotEscape(head) + "</b>"
 	}

@@ -269,14 +269,25 @@ in after its deadline but before the caller wakes: the call raises
 `ServiceTimeoutError`, and the calls waiting behind it and every later call raise
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
 the middle of a call, and so does a failure of one of the connection's own threads, out
-of memory say, which fails its calls with `ConnectionError`. Every `connect_wasm()` compiles the module before its first call, which
-takes about 6 to 7 s on an 8-core x86-64 Linux machine, and no `timeout` covers it;
-eight threads connecting at once took 47 s together. The first connection in a process adds
-about 825 MiB of resident memory, most of it the compiler's working memory, and each later
-one about 240 MiB (170 to 250), its compiled module in an engine of its own, so stopping
-one connection's module stops no other. A process forked before its parent loads Wasmtime,
-as its first `connect_wasm()` does, compiles as fast as the parent; one forked after that
-compiles on one thread, which takes about 37 to 39 s.
+of memory say, which fails its calls with `ConnectionError`.
+
+The first `connect_wasm()` of a module in a process compiles it, and no `timeout` covers it:
+on 8-core x86-64 Linux machines a first connect took about 5 to 15 s, with or without the cache.
+Keeping the compiled module adds about 0.35 s to it, to hash, serialize and write the module,
+less than a first connect varies from run to run; later connects then took 0.3 to 4 s where
+compiling again took 5 to 15 s.
+The compiled module is kept, serialized to an unlinked, read-only
+temporary file, keyed by a SHA-256 digest of the module's bytes; a file module is read and
+hashed again only when its path, size, mtime or ctime changes, or when its ctime is under 2 s
+old, since a write in the same timestamp tick may not move it. Later connections to the same
+bytes load the kept module into an engine of their own, so stopping one connection's module
+stops no other: 0.3 to 4 s, nearly all of it the module starting. Only the module compiled last
+is kept; a full disk or an unwritable temporary directory keeps none, and every connection then
+compiles. The first connection in a process adds about 800 to 950 MiB of resident memory with or
+without the cache, most of it the compiler's working memory, and each later one about 100 to
+240 MiB, where one that compiles again adds about 150 to 430 MiB. A process forked before its parent loads Wasmtime, as its first `connect_wasm()`
+does, compiles as fast as the parent. One forked after that loads a module its parent kept, in
+0.3 to 7 s, but compiles any other on one thread, which takes about 34 to 39 s.
 A process forked after a `connect_wasm()` in it began starting a module, even a
 connect that then failed, cannot run one, since Wasmtime's threads stay in the parent: `connect_wasm()` there raises `ConnectionError`,
 so fork before the first `connect_wasm()`, or start workers with the `spawn` or

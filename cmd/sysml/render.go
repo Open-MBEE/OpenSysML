@@ -12,6 +12,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/filename"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/envvar"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -53,7 +54,9 @@ func runRender(files []string) error {
 			return err
 		}
 	}
-	artifact, err := rendering.WriteWith(form, options)
+	ctx, done := stopping.toolContext()
+	defer done()
+	artifact, err := rendering.WriteWithContext(ctx, form, options)
 	if err != nil {
 		return err
 	}
@@ -103,6 +106,8 @@ func runRenderAll(files []string) error {
 	if err != nil {
 		return err
 	}
+	ctx, done := stopping.toolContext()
+	defer done()
 	for _, info := range views {
 		if !info.Supported {
 			reportRenderSkip(info.Name, info.Reason)
@@ -125,7 +130,7 @@ func runRenderAll(files []string) error {
 		for _, notice := range slices.Concat(rendering.LaneNotices(options), omissionNotices(rendering, writtenForm, options)) {
 			fmt.Fprintf(os.Stderr, "%s: note: %s\n", info.Name, notice)
 		}
-		artifact, err := rendering.WriteWith(writtenForm, options)
+		artifact, err := rendering.WriteWithContext(ctx, writtenForm, options)
 		if err != nil {
 			if errors.Is(err, view.ErrWrongForm) {
 				reportRenderSkip(info.Name, err.Error())
@@ -176,10 +181,10 @@ func renderOptions(width int) (view.Options, error) {
 		}
 		options.Links.Template = renderLink
 	}
-	if renderPalette != "" {
-		palette, ok := view.ParsePalette(renderPalette)
+	if name := renderPreference(renderPalette, "OPENSYSML_RENDER_PALETTE"); name != "" {
+		palette, ok := view.ParsePalette(name)
 		if !ok {
-			return view.Options{}, fmt.Errorf("-render-palette: %w", &view.UnknownPaletteError{Name: renderPalette})
+			return view.Options{}, fmt.Errorf("-render-palette: %w", &view.UnknownPaletteError{Name: name})
 		}
 		options.Palette = palette
 	}
@@ -238,15 +243,21 @@ func showOption() (view.Shown, error) {
 	return shown, nil
 }
 
-// styleOption is the drawing style -render-style names for a DOT or Mermaid drawing,
-// which must be one there is; none named is the default, the Pilot look.
+func renderPreference(flag, variable string) string {
+	if flag != "" {
+		return flag
+	}
+	return envvar.Lookup(variable)
+}
+
 func styleOption() (view.DrawingStyle, error) {
-	if renderStyle == "" {
+	name := renderPreference(renderStyle, "OPENSYSML_RENDER_STYLE")
+	if name == "" {
 		return "", nil
 	}
-	style, ok := view.ParseDrawingStyle(renderStyle)
+	style, ok := view.ParseDrawingStyle(name)
 	if !ok {
-		return "", fmt.Errorf("-render-style: %w", &view.UnknownDrawingStyleError{Name: renderStyle})
+		return "", fmt.Errorf("-render-style: %w", &view.UnknownDrawingStyleError{Name: name})
 	}
 	return style, nil
 }

@@ -15,7 +15,9 @@ namespace OpenMBEE.OpenSysML.Wasm;
 /// calls, errors, deadlines, version and capability checks are those of a service connection. The module serves
 /// what <see cref="Connection.ServerInfo"/> lists, which is parsing, symbol facts, evaluation, execution and
 /// rendering; a call it does not serve fails with <see cref="CapabilityException"/> before it is sent, or with
-/// <see cref="ServiceException"/> of <see cref="StatusCode.Unimplemented"/> naming <c>sysml-grpc</c>.
+/// <see cref="ServiceException"/> of <see cref="StatusCode.Unimplemented"/> naming <c>sysml-grpc</c>. A module
+/// that does not advertise <c>run_lint_options</c> would ignore a run's seed, draw policy or clock step and a
+/// lint selection, so a call setting one fails the same way before it is sent.
 /// </para>
 /// <para>
 /// Each connection runs its own instance of the module, on a thread of its own, one call at a time; a compiled

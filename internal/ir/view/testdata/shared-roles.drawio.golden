@@ -116,10 +116,10 @@
           </mxCell>
         </object>
         <object id="e6" label="" kind="reference" view="UseCasePkg::caseView" render="depth=0 roles=shared">
-          <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=1;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=0;endArrow=none;" edge="1" parent="frame" source="n7" target="n3">
+          <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=1;entryY=0.4595;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=0;endArrow=none;" edge="1" parent="frame" source="n7" target="n3">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="558" y="238"/>
+                <mxPoint x="558" y="246"/>
               </Array>
             </mxGeometry>
           </mxCell>

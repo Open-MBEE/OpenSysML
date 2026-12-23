@@ -144,7 +144,7 @@ func TestMarkdownTelescopeReportDotGolden(t *testing.T) {
 		"```dot\n// view: Observatory::interconnectView\n// kind: interconnection\n",
 		"// layout: dot\ndigraph \"Observatory::interconnectView\" {\n",
 		"```dot\n// kind: state\n",
-		"// layout: dot\ndigraph {\n  graph [fontname=\"Helvetica\", rankdir=LR];\n",
+		"// layout: dot\ndigraph {\n  graph [fontname=\"Liberation Sans\", fontcolor=\"#142740\", rankdir=LR, bgcolor=\"#F5F8FC\"];\n",
 		"| name | mass |\n| --- | --- |\n",
 	} {
 		if !strings.Contains(got, want) {

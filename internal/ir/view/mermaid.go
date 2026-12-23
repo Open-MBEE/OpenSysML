@@ -71,7 +71,7 @@ func (r *Rendering) MermaidWith(options Options) string {
 		fmt.Fprintf(&b, "%%%% not represented: %s\n", notice)
 	}
 	var fills familyFills
-	if options.Palette != "" && options.Palette.check() == nil {
+	if options.Palette != "" && options.Palette != PaletteNone && options.Palette.check() == nil {
 		fills = familyFills{palette: options.Palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence}
 		for _, root := range r.Roots {
 			fills.collect(root)
@@ -125,7 +125,7 @@ func (r *Rendering) mermaidNotices(options Options, labels labeller) []string {
 				len(pins), strings.Join(pins, ", ")))
 		}
 	}
-	if r.Kind == KindSequence && options.Palette != "" {
+	if r.Kind == KindSequence && options.Palette != "" && options.Palette != PaletteNone {
 		notices = append(notices, fmt.Sprintf("palette %s; Mermaid's sequence diagram cannot fill individual participants (the PlantUML form fills them)", options.Palette))
 	}
 	switch r.Kind {
@@ -182,7 +182,7 @@ func (r *Rendering) mermaidStyleNotices(options Options) []string {
 		notices = append(notices, fmt.Sprintf("%d style field(s) not represented", unsupportedStyles))
 	}
 	if options.Style == StyleCameo {
-		if options.Palette == "" && r.hasCameoGradient() {
+		if (options.Palette == "" || options.Palette == PaletteNone) && r.hasCameoGradient() {
 			notices = append(notices, "Cameo gradients are drawn flat")
 		}
 		if r.Kind != KindSequence {
