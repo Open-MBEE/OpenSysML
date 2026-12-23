@@ -136,6 +136,10 @@ def _descriptors():
     Collected first: a module's memory image goes with the last object holding it.
     """
     opensysml.wasm._null_fd()
+    # A closed connection's threads may still be letting go of their pipes.
+    for thread in threading.enumerate():
+        if thread.name.startswith("sysml-wasm"):
+            thread.join(5)
     gc.collect()
     return sorted(os.listdir("/proc/self/fd"))
 
@@ -190,6 +194,39 @@ def _interrupting(code, at, first=0, error=KeyboardInterrupt):
         return local if event == "call" and frame.f_code is code else None
 
     return trace, lines
+
+
+def _held_with_one_queued(fake, queued):
+    """An answer that holds the call till the module stops, with one more call queued behind it.
+
+    The queued call has no deadline, so only a failure ends it; queued[-1] is
+    [channel, what that call raised, its thread].
+    """
+    def answer(request):
+        channel, failed = queued[-1][:2]
+
+        def wait():
+            try:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            except WasmCallError as exc:
+                failed.append(exc)
+
+        caller = threading.Thread(target=wait, daemon=True)
+        queued[-1].append(caller)
+        caller.start()
+        while not channel._waiting and caller.is_alive():
+            time.sleep(0.005)
+        fake.stopped.wait(30)
+        return None
+
+    return answer
+
+
+def _assert_the_queued_call_failed(queued, lines):
+    _, failed, caller = queued
+    caller.join(5)
+    assert not caller.is_alive(), lines
+    assert [exc.code() for exc in failed] == [grpc.StatusCode.UNAVAILABLE], lines
 
 
 def _stub(channel):
@@ -565,14 +602,12 @@ class TestTheHost:
 
     def test_a_call_past_its_deadline_whose_withdrawal_is_interrupted_still_stops_the_module(
             self, fake):
-        def answer(request):
-            fake.stopped.wait(30)
-            return None
-
-        fake.answer = answer
+        queued = []
+        fake.answer = _held_with_one_queued(fake, queued)
         interrupted = 0
         for at in itertools.count(1):
             channel = WasmChannel(b"module")
+            queued.append([channel, []])
             trace, lines = _interrupting(WasmChannel._abandon.__code__, at)
             try:
                 sys.settrace(trace)
@@ -590,6 +625,7 @@ class TestTheHost:
                 assert later.value.code() == grpc.StatusCode.UNAVAILABLE
             finally:
                 channel.close()
+            _assert_the_queued_call_failed(queued[-1], lines)
             if len(lines) < at:
                 break
         assert interrupted > 3
@@ -738,6 +774,35 @@ class TestTheHost:
                 assert not thread.is_alive(), thread.name
         assert _descriptors() == before
 
+    def test_a_forked_child_dropping_its_input_twice_closes_nothing_else(self, monkeypatch):
+        close = opensysml.wasm._close_fd
+        reader, writer = os.pipe()
+        channel = WasmChannel.__new__(WasmChannel)
+        channel._to_module = writer
+        reused = []
+
+        def close_then_interrupt(fd):
+            close(fd)
+            if reused or fd < 0:
+                return
+            other = os.open(os.devnull, os.O_RDONLY)
+            if other != fd:
+                os.dup2(other, fd)
+                os.close(other)
+            reused.append(fd)
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr("opensysml.wasm._close_fd", close_then_interrupt)
+        try:
+            with pytest.raises(KeyboardInterrupt):
+                channel._drop_in_child()
+            channel._drop_in_child()
+            os.fstat(reused[0])
+        finally:
+            monkeypatch.undo()
+            for fd in (reader, *reused):
+                close(fd)
+
     def test_a_call_interrupted_at_any_line_while_answered_leaves_the_connection_serving(
             self, fake):
         before = _descriptors()
@@ -771,14 +836,12 @@ class TestTheHost:
 
     def test_a_call_past_its_deadline_interrupted_at_any_line_never_leaves_the_module_running_it(
             self, fake):
-        def answer(request):
-            fake.stopped.wait(30)
-            return None
-
-        fake.answer = answer
+        queued = []
+        fake.answer = _held_with_one_queued(fake, queued)
         interrupted = 0
         for at in itertools.count(1):
             channel = WasmChannel(b"module")
+            queued.append([channel, []])
             trace, lines = _interrupting(WasmChannel._call.__code__, at)
             try:
                 sys.settrace(trace)
@@ -798,6 +861,8 @@ class TestTheHost:
                     assert fake.stopped.wait(5), lines
             finally:
                 channel.close()
+            if len(queued[-1]) > 2:
+                _assert_the_queued_call_failed(queued[-1], lines)
             if len(lines) < at:
                 break
         assert interrupted > 10
