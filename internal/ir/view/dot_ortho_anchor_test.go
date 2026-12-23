@@ -42,7 +42,7 @@ func TestDOTOrthoContainerPinsReachHeader(t *testing.T) {
 
 func TestDOTOrthoContainerPinRoutesSeparate(t *testing.T) {
 	checkMixedViewDOT(t, func(t *testing.T, source string) {
-		for _, pair := range [][2]string{{"n2.0", "n2.1"}, {"n1.0", "n1.1"}} {
+		for _, pair := range [][2]string{{"n2.0", "n2.1"}, {"n1.0", "n1.1"}, {"n1.0", "n2.1"}} {
 			a, b := mixedViewDOTPath(t, source, pair[0]), mixedViewDOTPath(t, source, pair[1])
 			for i := 1; i < len(a); i++ {
 				for j := 1; j < len(b); j++ {

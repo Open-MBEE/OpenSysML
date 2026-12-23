@@ -120,6 +120,7 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 						len(w.anchorLaneObstacles(alternate, edges)) < len(blocked) {
 						path = alternate
 					}
+					path = w.separateAnchorLanes(path, edges, container, headerObstacles)
 				}
 				return path, true
 			}
@@ -189,6 +190,44 @@ func (w *dotWriter) anchorLaneObstacles(path []Point, edges []Edge) []nodeBox {
 		}
 	}
 	return blocked
+}
+
+func (w *dotWriter) separateAnchorLanes(path []Point, edges []Edge, bounds nodeBox, obstacles []nodeBox) []Point {
+	conflicts := len(w.anchorLaneObstacles(path, edges))
+	for i := 1; i+2 < len(path) && conflicts > 0; i++ {
+		for _, offset := range [...]float64{route.Nudging, -route.Nudging, route.Nudging / 2, -route.Nudging / 2} {
+			candidate := shiftedAnchorLane(path, i, offset)
+			if candidate == nil || !bounds.holds(candidate[i]) || !bounds.holds(candidate[i+1]) ||
+				anchorPathBlocked(obstacles, candidate[i-1:i+3]) {
+				continue
+			}
+			if count := len(w.anchorLaneObstacles(candidate, edges)); count < conflicts {
+				path, conflicts = candidate, count
+				break
+			}
+		}
+	}
+	return path
+}
+
+func shiftedAnchorLane(path []Point, i int, offset float64) []Point {
+	prev, a, b, next := path[i-1], path[i], path[i+1], path[i+2]
+	if a.X == b.X && a.Y != b.Y && prev.Y == a.Y && b.Y == next.Y {
+		if (a.X-prev.X)*(a.X+offset-prev.X) <= 0 || (next.X-b.X)*(next.X-b.X-offset) <= 0 {
+			return nil
+		}
+		a.X, b.X = a.X+offset, b.X+offset
+	} else if a.Y == b.Y && a.X != b.X && prev.X == a.X && b.X == next.X {
+		if (a.Y-prev.Y)*(a.Y+offset-prev.Y) <= 0 || (next.Y-b.Y)*(next.Y-b.Y-offset) <= 0 {
+			return nil
+		}
+		a.Y, b.Y = a.Y+offset, b.Y+offset
+	} else {
+		return nil
+	}
+	shifted := slices.Clone(path)
+	shifted[i], shifted[i+1] = a, b
+	return shifted
 }
 
 func anchorLanesTooClose(a, b, c, d Point) bool {
