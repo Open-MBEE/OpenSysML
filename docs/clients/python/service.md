@@ -247,7 +247,8 @@ with opensysml.connect_wasm("bin/wasm/wasip1/sysml-wasm.wasm") as conn:
 ```
 
 The module is the `wasm=` argument, a path or the module's bytes, or the file
-`$OPENSYSML_WASM_WASIP1` names. The connection is a `Connection` like any other: its
+`$OPENSYSML_WASM_WASIP1` names. A module file over 256 MiB (`opensysml.wasm.MAX_MODULE_BYTES`)
+is refused with `ConnectionError` before it is read in full. The connection is a `Connection` like any other: its
 typed calls, errors, deadlines, `call_timeout()` and capability checks work unchanged,
 and `version=` and `require_capabilities=` are checked against what the module reports.
 It serves parsing, diagnostics, symbol lookup, evaluation, instantiation, action and

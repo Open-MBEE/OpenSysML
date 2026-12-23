@@ -38,6 +38,9 @@ WASM_ENV = "OPENSYSML_WASM_WASIP1"
 #: (``jsonrpc.MaxBodyBytes``).
 MAX_FRAME_BYTES = 128 << 20
 
+#: The largest module file connect_wasm() reads, the bound the other clients' hosts keep.
+MAX_MODULE_BYTES = 256 << 20
+
 #: How long closing waits for a stopped module to exit.
 CLOSE_WAIT_SECONDS = 5.0
 
@@ -300,14 +303,14 @@ class WasmChannel:
         Waits up to CLOSE_WAIT_SECONDS for it to exit.
         """
         with self._lock:
-            if self._closed:
-                return
-            self._fail_pending_locked(closed=True)
-            self._forget_waiting()
-            self._cut_input_locked()
-            self._turn.notify_all()
-            # Set last, so a close interrupted before it is done again in full.
-            self._closed = True
+            # Set last, so an interrupted close runs again in full; once it is set, a close
+            # again still stops the module and waits for it, as stopping twice is harmless.
+            if not self._closed:
+                self._fail_pending_locked(closed=True)
+                self._forget_waiting()
+                self._cut_input_locked()
+                self._turn.notify_all()
+                self._closed = True
         _open_channels.discard(self)
         if os.getpid() != self._pid:
             return
@@ -739,9 +742,15 @@ def _keep(serialized, digest, stamp):
 def _read_module(file) -> bytes:
     try:
         with open(file, "rb") as module:
-            return module.read()
+            # Bounded before it is buffered, and as read: a device's size reads 0.
+            size = os.fstat(module.fileno()).st_size
+            data = b"" if size > MAX_MODULE_BYTES else module.read(MAX_MODULE_BYTES + 1)
     except OSError as exc:
         raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
+    if size > MAX_MODULE_BYTES or len(data) > MAX_MODULE_BYTES:
+        raise ConnectionError(
+            f"the sysml-wasm module at {file} exceeds the {MAX_MODULE_BYTES}-byte limit")
+    return data
 
 
 def _forget_kept(kept=None):

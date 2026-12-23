@@ -1075,6 +1075,37 @@ class TestTheHost:
         source, first = inspect.getsourcelines(WasmChannel.close)
         assert {first + i for i, text in enumerate(source) if text.strip().startswith("with ")} <= reached
 
+    def test_a_close_interrupted_at_any_line_and_called_again_stops_the_module(self, fake):
+        def answer(request):
+            fake.stopped.wait(30)
+            return None
+
+        fake.answer = answer
+        missed = []
+        for at in itertools.count(1):
+            fake.requests.clear()
+            channel = WasmChannel(b"module")
+            running, _ = _in_thread(lambda channel=channel: _stub(channel).GetServerInfo(
+                sysml_pb2.ServerInfoRequest(), timeout=30))
+            while not fake.requests:
+                time.sleep(0.005)
+            trace, lines = _interrupting(WasmChannel.close.__code__, at, withs=True)
+            sys.settrace(trace)
+            try:
+                channel.close()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                sys.settrace(None)
+            channel.close()
+            if not (fake.stopped.is_set() and not channel._runner.is_alive()):
+                missed.append(lines[-1])
+            fake.stopped.set()
+            running.join(5)
+            if len(lines) < at:
+                break
+        assert not missed
+
     def test_close_stops_a_module_in_the_middle_of_a_call(self, fake):
         def answer(request):
             fake.stopped.wait(30)
@@ -1499,6 +1530,22 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
         missing = tmp_path / "sysml-wasm.wasm"
         with pytest.raises(ConnectionError, match="no sysml-wasm module can be read"):
             connect_wasm(missing)
+
+    def test_a_module_file_over_the_limit_is_refused_unread(self, tmp_path):
+        require_wasmtime()
+        oversized = tmp_path / "sysml-wasm.wasm"
+        with open(oversized, "wb") as file:
+            file.truncate(opensysml.wasm.MAX_MODULE_BYTES + 1)  # sparse: nothing is written
+        with pytest.raises(ConnectionError, match="exceeds the 268435456-byte limit"):
+            connect_wasm(oversized)
+
+    @pytest.mark.skipif(not os.path.exists("/dev/zero"), reason="reads /dev/zero")
+    def test_a_module_longer_than_its_size_says_is_refused_once_read_past_the_limit(
+            self, monkeypatch):
+        require_wasmtime()
+        monkeypatch.setattr(opensysml.wasm, "MAX_MODULE_BYTES", 1 << 10)
+        with pytest.raises(ConnectionError, match="exceeds the 1024-byte limit"):
+            connect_wasm("/dev/zero")
 
     def test_bytes_that_are_not_webassembly_are_refused(self):
         require_wasmtime()
