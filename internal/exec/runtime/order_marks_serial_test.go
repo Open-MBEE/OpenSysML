@@ -371,3 +371,115 @@ func TestOrderCalcChainTailDistinctPartOvermark(t *testing.T) {
 		}
 	}
 }
+
+func TestOrderNestedReceiverCalcDistinctWrapperOvermark(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		target   string
+		expr     string
+		wantMark bool
+	}{
+		{name: "distinct_nested_child_conservative_overmark", target: "other.child.x", expr: "wrapper.child.measure.reading", wantMark: true},
+		{name: "real_nested_child_write_marked", target: "wrapper.child.x", expr: "wrapper.child.measure.reading", wantMark: true},
+		{name: "unrelated_feature_static", target: "u", expr: "wrapper.child.measure.reading", wantMark: false},
+		{name: "one_hop_distinct_child_control_static", target: "otherChild.x", expr: "child.measure.reading", wantMark: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `package P {
+	part def Base {
+		attribute x : Integer := 0;
+		calc measure {
+			out reading : Integer = x;
+			return : Integer = x;
+		}
+	}
+	part def Child :> Base;
+	part def Wrapper {
+		part child : Child;
+	}
+	action def Host {
+		part wrapper : Wrapper;
+		part other : Wrapper;
+		part child : Child;
+		part otherChild : Child;
+		attribute u : Integer := 0;
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then w1;
+		first f then w2;
+		action w1 { assign ` + tc.target + ` := 1; }
+		action w2 { assign ` + tc.target + ` := 2; }
+		join j;
+		first w1 then j;
+		first w2 then j;
+		first j then r;
+		action r { assign y := ` + tc.expr + `; }
+		first r then done;
+	}
+}`
+			ctx, idx := libraryShapeContext(t, src)
+			matches := idx.LookupQualified("P::Host")
+			if len(matches) != 1 {
+				t.Fatalf("LookupQualified(P::Host) returned %d matches, want 1", len(matches))
+			}
+			if _, err := ctx.ExecuteAction(matches[0]); err != nil {
+				t.Fatalf("ExecuteAction: %v", err)
+			}
+			got := ctx.OrderDependent("y")
+			if tc.wantMark && got == 0 {
+				t.Fatalf("%s: OrderDependent(y) = 0, want > 0", tc.name)
+			}
+			if !tc.wantMark && got != 0 {
+				t.Fatalf("%s: OrderDependent(y) = %d, want 0", tc.name, got)
+			}
+		})
+	}
+}
+
+func TestOrderShadowingMachineQualifiedPerformerWriteContract(t *testing.T) {
+	const src = `package test {
+	private import ScalarValues::*;
+	attribute def Go;
+	part def Holder {
+		attribute x : Integer = 7;
+		exhibit state machine {
+			attribute x : Integer = 0;
+			entry; then idle;
+			state idle;
+			junction split;
+			state left;
+			state right;
+			transition first idle accept Go then split;
+			transition first split do assign Holder::x := 1 then left;
+			transition first split do assign Holder::x := 2 then right;
+		}
+	}
+	part holder : Holder;
+}
+`
+	m := parseExploreModel(t, src)
+	ctx, err := m.fresh()
+	if err != nil {
+		t.Fatal(err)
+	}
+	self, err := ctx.Instantiate(oneSymbol(t, m.idx, "test::holder"))
+	if err != nil {
+		t.Fatalf("Instantiate: %v", err)
+	}
+	if _, err := ctx.performStateWithEvents(m.state(t, "Holder::machine"), self, []QueuedEvent{{Signal: "Go"}}); err != nil {
+		t.Fatalf("PerformState: %v", err)
+	}
+	if n := ctx.OrderDependent("x"); n != 0 {
+		t.Errorf("OrderDependent(x) = %d, want 0 (bare x is the shadowing machine's own feature)", n)
+	}
+	if n := ctx.OrderDependent("this.x"); n != 1 {
+		t.Errorf("OrderDependent(this.x) = %d, want 1 (this.x is the performing Holder's feature)", n)
+	}
+	if n := ctx.OrderDependent("Holder::x"); n != 0 {
+		t.Errorf("OrderDependent(Holder::x) = %d, want 0 (qualified :: name is not a placeNamed lookup key)", n)
+	}
+	if n := ctx.OrderDependentFeature(self, self.FeatureValues["x"]); n != 1 {
+		t.Errorf("OrderDependentFeature(holder, x) = %d, want 1", n)
+	}
+}
