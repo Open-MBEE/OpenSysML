@@ -741,6 +741,29 @@ public sealed class WasmEngineTests
         Assert.Equal("v1.2.3", (await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token)).Version);
     }
 
+    [Fact]
+    public async Task AnOptionAnEndedModuleWithoutRunLintOptionsWouldIgnoreFailsAsTheEndedConnectionDoes()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                module.Stop("exited with status 2");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+        await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token));
+
+        var ended = await Assert.ThrowsAsync<TransportException>(() => CallWithAsync(connection, "ExecuteAction", "seed"));
+
+        Assert.Equal(StatusCode.Unavailable, ended.StatusCode);
+        Assert.Contains("exited with status 2; open another connection", ended.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("ExecuteAction")]
     [InlineData("ExecuteState")]

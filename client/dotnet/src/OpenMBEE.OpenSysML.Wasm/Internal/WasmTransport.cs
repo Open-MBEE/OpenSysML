@@ -148,6 +148,11 @@ internal sealed partial class WasmTransport : ITransport
 
         if (Volatile.Read(ref runLintOptions) == 0 && RunLintOption(request) is { } option)
         {
+            if (Volatile.Read(ref ended) is { } closed)
+            {
+                throw Ended(name, closed);
+            }
+
             throw new ServiceException(
                 StatusCode.Unimplemented, $"{method.Untyped.Name}: sysml-wasm does not support {option}; use a newer module or sysml-grpc", name);
         }
