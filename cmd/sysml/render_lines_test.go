@@ -47,7 +47,7 @@ func TestRenderLines(t *testing.T) {
 	for _, want := range []string{
 		"// not represented: lines ortho laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot\n",
 		"// layout: neato -n2\n",
-		`"n0.0" -> "n1.0" [label="wire", arrowhead=none, penwidth=3, pos="`,
+		`"n0.0" -> "n1.0" [label="wire", arrowhead=none, penwidth=3, color="#0C5855", pos="`,
 		`"n0.0" [shape=box, label="", fontsize=8`,
 		`"n1.0" [shape=box, label="", fontsize=8`,
 		`"n0.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^out1", fontsize=8, pos="`,

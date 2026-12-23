@@ -121,7 +121,7 @@ func TestExposedNestedFeaturesAreNoSecondRoots(t *testing.T) {
 // box level with the Layout's centre, or centred on it, an unboxed owner boxed round it.
 func TestExposedNestedFeaturesKeepTheirLayout(t *testing.T) {
 	rendering := render(t, "interconnection-exposed.sysml", "FixtureViews::dupIBD")
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}

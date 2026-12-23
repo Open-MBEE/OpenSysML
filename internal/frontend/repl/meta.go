@@ -40,7 +40,7 @@ const (
 // renderUsage is how %render is written: a view, the form to write it in, text
 // when none is named, then a palette, style and port display the form draws.
 const (
-	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
+	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [blueprint|editorial|pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
 	renderRunUsage = "usage: %render-run <timeline|sequence> [text|mermaid|plantuml|svg|svg-animated|dot] [link=<template>] [limit=<count>]"
 )
 
@@ -271,8 +271,8 @@ var metaCommandTable = []metaCommand{
 	{name: "%builtins", effect: Reads, group: groupLibrary, desc: "list the library functions this build implements directly"},
 	{name: "%view", effect: Reads, group: groupLibrary, args: argName, desc: "show what a view exposes, and the views nested in it"},
 	{name: "%graphs", effect: Reads, group: groupLibrary, args: argName, desc: "export the lowered graph of an action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external engine is sent"},
-	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
-	{name: "%viz", effect: Reads, group: groupLibrary, args: "[--view=<VIEW>] [--style=<STYLE>...] [form] <name> [<name>...]", desc: "draw the named elements on demand, with no view declared, as the pilot kernel's %viz does: VIEW is DEFAULT, TREE, INTERCONNECTION, STATE, ACTION, SEQUENCE, MIXED or CASE in any letter case, DEFAULT (the view when none is named) choosing the kind from what the names resolve to; each --style is a direction (TB, LR, RL, BT), a drawing style (pilot or cameo), a palette, a port display, or a pilot style that is accepted and noted as not drawn; the form is any %render form, text when none is named"},
+	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, coloured from a named palette and drawn in a supported style, with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template. " + diagramStyleHelp},
+	{name: "%viz", effect: Reads, group: groupLibrary, args: "[--view=<VIEW>] [--style=<STYLE>...] [form] <name> [<name>...]", desc: "draw the named elements on demand, with no view declared, as the pilot kernel's %viz does: VIEW is DEFAULT, TREE, INTERCONNECTION, STATE, ACTION, SEQUENCE, MIXED or CASE in any letter case, DEFAULT (the view when none is named) choosing the kind from what the names resolve to; each --style is a direction (TB, LR, RL, BT), a drawing style, a palette, a port display, or a pilot style that is accepted and noted as not drawn; the form is any %render form, text when none is named. " + diagramStyleHelp},
 
 	{name: "%instantiate", effect: Executes, group: groupRuntime, args: argName, desc: "create an instance of a part def"},
 	{name: "%eval", effect: Executes, group: groupRuntime, args: "[in <name>|<path>|#<id> :] <expr>", desc: "evaluate an expression, in the named element or object when one is named"},
@@ -293,7 +293,7 @@ var metaCommandTable = []metaCommand{
 	{name: cmdRuns, effect: Executes, group: groupBehavioral, args: "<n> [<seed>] <action> [<observable>...]", desc: "run an action <n> times, each run's modeled randomness seeded from the given seed — left out under %draws min, max or average — and print the table of the observables with each one's distribution"},
 	{name: cmdRunQuery, effect: Reads, group: groupBehavioral, args: "<name> [<p>=<expr>...] | inline <expr>", desc: "execute a document query and print its rows, with each binding written as <parameter>=<expression>; inline runs a query expression written in place of a name (a query named inline is run by its qualified name, or with its bindings)"},
 	{name: "%render-run", effect: Reads, group: groupBehavioral, args: "<timeline|sequence> [form] [link=<template>] [limit=<count>]", desc: "render the recorded run as a state timeline or message sequence, optionally linking declarations to their source and bounding how many spans or messages are drawn (200 by default)"},
-	{name: cmdRenderDocument, effect: Reads, group: groupBehavioral, args: "<name> [mermaid|dot|plantuml|d2 [pilot|cameo]]", desc: "compile a document definition, run its queries and print the rendered Markdown, its graph-shaped diagrams as Mermaid, Graphviz DOT, PlantUML or D2"},
+	{name: cmdRenderDocument, effect: Reads, group: groupBehavioral, args: "<name> [mermaid|dot|plantuml|d2 [blueprint|editorial|pilot|cameo]]", desc: "compile a document definition, run its queries and print the rendered Markdown, its graph-shaped diagrams as Mermaid, Graphviz DOT, PlantUML or D2"},
 	{name: constraintCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a constraint definition, with arguments for its parameters and an object as its subject"},
 	{name: requirementCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a requirement definition, with arguments for its parameters and an object as its subject"},
 	{name: "%satisfy", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate the satisfaction assertions of the model, or of one element"},
@@ -320,6 +320,9 @@ var metaCommandTable = []metaCommand{
 	{name: "%current", effect: Reads, group: groupState, desc: "show current state and configuration"},
 	{name: "%advance", effect: Executes, group: groupState, args: "<time>", desc: "advance simulation time by <time> units, processing every event due"},
 }
+
+var diagramStyleHelp = "Drawing styles: blueprint (DOT default), editorial (DOT), pilot (Mermaid default and legacy DOT), or cameo (DOT and Mermaid). Palettes: " +
+	view.PaletteNames() + ". Blueprint and Editorial DOT default to okabe-ito; none disables palette colour."
 
 // helpText renders the command table, one line per command under its heading.
 func helpText() []string {

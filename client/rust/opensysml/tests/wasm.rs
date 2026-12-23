@@ -108,6 +108,7 @@ fn wasm_serves_parse_eval_symbol_diagnostics_files_execution_and_service_only_re
     assert!(!conn.server_info().version.is_empty());
     assert!(conn.capabilities().has("parse_sources"));
     assert!(conn.capabilities().has("render_view"));
+    assert!(conn.capabilities().has("run_lint_options"));
     assert!(conn.private_service_pid().is_none());
 
     let source = r#"

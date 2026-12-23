@@ -66,7 +66,7 @@ func registerImporting(s *mcp.Server, h *Host) {
 			}
 			file = res.Real
 		}
-		result, err := h.Server.ImportDiagram(&lsp.ImportDiagramParams{
+		result, err := h.Server.ImportDiagramContext(ctx, &lsp.ImportDiagramParams{
 			TextDocument: protocol.TextDocumentIdentifier{URI: ref.uri()},
 			Path:         file, Content: in.Content, View: in.View, Inline: in.Inline, DryRun: !in.Apply, Structure: in.Structure,
 		})

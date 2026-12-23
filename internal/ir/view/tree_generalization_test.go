@@ -2,6 +2,7 @@ package view
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -14,6 +15,13 @@ func TestGoldenTreeGeneralization(t *testing.T) {
 		out, err := rendering.Write(form)
 		if err != nil {
 			t.Fatalf("write %s: %v", form, err)
+		}
+		if form == FormDot {
+			for _, line := range strings.Split(out, "\n") {
+				if strings.Contains(line, `"n4" [label=`) && !strings.Contains(line, "«part def»") {
+					t.Fatalf("the fitted microscope label lost its definition keyword: %s", line)
+				}
+			}
 		}
 		checkGolden(t, filepath.Join("testdata", "tree-generalization."+string(form)+".golden"), out)
 	}

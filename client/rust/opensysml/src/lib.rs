@@ -38,12 +38,13 @@ pub use check::{
 };
 pub use connection::{Connection, TlsOptions, TOKEN_ENV};
 pub use domain::{
-    Annotation, Array, BigInteger, Capabilities, Complex, DeclaredValue, Diagnostic, ElementRead,
-    EnumLiteral, EvalOptions, Evaluation, FeatureValue, Function, Instance, InstancePath,
-    InstancePathStep, InstancePaths, InstanceReach, InstanceRoot, Instantiation, Language, Lookup,
-    Magnitude, MeasurementRef, Member, Metaobject, Model, ModelResponse, ParseOptions, Quantity,
-    ServerInfo, Set, Span, Symbol, SymbolOptions, TensorQuantity, Undetermined, UnitFactor,
-    UnitTerm, Value, Vector, VectorQuantity, GRAPH_CUTOFF_CODES,
+    Annotation, Array, BigInteger, Capabilities, Complex, DeclaredValue, Diagnostic,
+    DiagnosticEdit, DiagnosticFix, ElementRead, EnumLiteral, EvalOptions, Evaluation, FeatureValue,
+    Function, Instance, InstancePath, InstancePathStep, InstancePaths, InstanceReach, InstanceRoot,
+    Instantiation, Language, Lookup, Magnitude, MeasurementRef, Member, Metaobject, Model,
+    ModelResponse, ParseOptions, Quantity, ServerInfo, Set, Span, Symbol, SymbolOptions,
+    TensorQuantity, Undetermined, UnitFactor, UnitTerm, Value, Vector, VectorQuantity,
+    GRAPH_CUTOFF_CODES,
 };
 pub use error::{Error, QueryViewError, Status};
 pub use frame::{

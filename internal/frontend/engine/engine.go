@@ -359,7 +359,7 @@ func (e *Engine) Call(ctx context.Context, method string, params []byte) (result
 		if err := decode(params, &req); err != nil {
 			return nil, err
 		}
-		return e.renderView(&req)
+		return e.renderView(ctx, &req)
 	case "RenderDocument":
 		// RenderDocument is served by both sysml-engine and sysml-grpc.
 		var req JRenderDocumentRequest
@@ -373,7 +373,7 @@ func (e *Engine) Call(ctx context.Context, method string, params []byte) (result
 
 // renderView builds the data a diagram client draws from a declared view or a
 // targeted pseudo-view, without requiring a current-document context.
-func (e *Engine) renderView(req *JRenderViewRequest) ([]byte, error) {
+func (e *Engine) renderView(ctx context.Context, req *JRenderViewRequest) ([]byte, error) {
 	cached, ok := e.get(req.ModelHash)
 	if !ok {
 		return nil, statusErrorf(codeNotFound, msgModelNotFound, req.ModelHash)
@@ -416,7 +416,10 @@ func (e *Engine) renderView(req *JRenderViewRequest) ([]byte, error) {
 				return nil
 			}))
 		}
-		written, err := rendering.WriteViewWith(form, options)
+		written, err := rendering.WriteViewWith(ctx, form, options)
+		if gone := ctx.Err(); gone != nil {
+			return nil, contextError(gone)
+		}
 		if err != nil {
 			return nil, statusError(codeInvalidArgument, err.Error())
 		}

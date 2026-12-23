@@ -164,6 +164,26 @@ impl From<wire::Span> for Span {
     }
 }
 
+/// A source replacement in a diagnostic quick fix.
+#[derive(Clone, Debug)]
+pub struct DiagnosticEdit {
+    /// The range to replace; a zero-length range is an insertion.
+    pub span: Option<Span>,
+    /// The replacement text.
+    pub new_text: String,
+}
+
+/// One suggested way to resolve a diagnostic.
+#[derive(Clone, Debug)]
+pub struct DiagnosticFix {
+    /// Human-readable description of the fix.
+    pub title: String,
+    /// Whether the service recommends this fix.
+    pub preferred: bool,
+    /// The edits to apply together.
+    pub edits: Vec<DiagnosticEdit>,
+}
+
 /// A parser or semantic diagnostic.
 #[derive(Clone, Debug)]
 pub struct Diagnostic {
@@ -176,6 +196,8 @@ pub struct Diagnostic {
     pub code: String,
     /// Optional source location.
     pub span: Option<Span>,
+    /// Suggested source edits, empty when the service supplied none.
+    pub fixes: Vec<DiagnosticFix>,
     /// Names of values that depended on the choice this diagnostic reports (`order_dependence`).
     pub order_dependent: Vec<String>,
     /// Whether every schedule agrees despite the choice point (`order_dependence`).
@@ -186,11 +208,28 @@ pub struct Diagnostic {
 impl From<wire::Diagnostic> for Diagnostic {
     fn from(wire: wire::Diagnostic) -> Self {
         let span = wire.span.clone().map(Span::from);
+        let fixes = wire
+            .fixes
+            .iter()
+            .map(|fix| DiagnosticFix {
+                title: fix.title.clone(),
+                preferred: fix.preferred,
+                edits: fix
+                    .edits
+                    .iter()
+                    .map(|edit| DiagnosticEdit {
+                        span: edit.span.clone().map(Span::from),
+                        new_text: edit.new_text.clone(),
+                    })
+                    .collect(),
+            })
+            .collect();
         Self {
             severity: wire.severity.clone(),
             message: wire.message.clone(),
             code: wire.code.clone(),
             span,
+            fixes,
             order_dependent: wire.order_dependent.clone(),
             independent: wire.independent,
             wire,
@@ -2265,6 +2304,7 @@ mod tests {
             span: None,
             order_dependent: vec![],
             independent: false,
+            fixes: vec![],
         });
         assert_eq!(coded.code, "choice-point");
         assert_eq!(coded.wire().code, "choice-point");
@@ -2275,6 +2315,62 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(uncoded.code, "");
+    }
+
+    #[test]
+    fn a_diagnostic_carries_its_quick_fixes() {
+        let diagnostic = Diagnostic::from(wire::Diagnostic {
+            fixes: vec![
+                wire::DiagnosticFix {
+                    title: "Declare a type".to_owned(),
+                    preferred: true,
+                    edits: vec![
+                        wire::DiagnosticEdit {
+                            span: Some(wire::Span {
+                                file: "a.sysml".to_owned(),
+                                start_line: 2,
+                                start_col: 5,
+                                end_line: 2,
+                                end_col: 5,
+                            }),
+                            new_text: " : Vehicle".to_owned(),
+                        },
+                        wire::DiagnosticEdit {
+                            span: None,
+                            new_text: ";".to_owned(),
+                        },
+                    ],
+                },
+                wire::DiagnosticFix {
+                    title: "Alternative".to_owned(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        });
+        let [first, second] = diagnostic.fixes.as_slice() else {
+            panic!("expected two fixes")
+        };
+        assert_eq!(first.title, "Declare a type");
+        assert!(first.preferred);
+        let [located, unlocated] = first.edits.as_slice() else {
+            panic!("expected two edits")
+        };
+        let span = located.span.as_ref().unwrap();
+        assert_eq!(span.file, "a.sysml");
+        assert_eq!(
+            (span.start_line, span.start_col, span.end_line, span.end_col),
+            (2, 5, 2, 5)
+        );
+        assert_eq!(located.new_text, " : Vehicle");
+        assert!(unlocated.span.is_none());
+        assert_eq!(unlocated.new_text, ";");
+        assert_eq!(second.title, "Alternative");
+        assert!(!second.preferred);
+        assert!(second.edits.is_empty());
+        assert!(Diagnostic::from(wire::Diagnostic::default())
+            .fixes
+            .is_empty());
     }
 
     #[test]

@@ -7,6 +7,8 @@
     <RootNamespace>OpenMBEE.OpenSysML.Tests</RootNamespace>
     <!-- Test classes are public for xUnit, not API: no XML documentation is required of them. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- LibraryImport, for FakeModule's Windows pipe-handle duplication. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

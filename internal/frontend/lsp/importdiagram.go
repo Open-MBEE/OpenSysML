@@ -76,13 +76,22 @@ func (s *Server) importDiagramHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 		if err != nil {
 			return nil, err
 		}
-		return s.ImportDiagram(params)
+		result, err := s.ImportDiagramContext(ctx, params)
+		if ctx.Err() != nil {
+			return nil, protocol.ErrRequestCancelled
+		}
+		return result, err
 	}
 }
 
 // ImportDiagram answers opensysml/importDiagram: the file is read, the view it
 // draws rendered as the export rendered it, and what differs becomes edits.
 func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResult, error) {
+	return s.ImportDiagramContext(context.Background(), params)
+}
+
+// ImportDiagramContext imports a diagram with cancellation for baseline layout.
+func (s *Server) ImportDiagramContext(ctx context.Context, params *ImportDiagramParams) (*ImportDiagramResult, error) {
 	name := uriToName(params.TextDocument.URI)
 	if s.ws.Document(name) == nil {
 		return nil, fmt.Errorf("%s: no such document", name)
@@ -110,7 +119,7 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	if params.Seed == "" {
 		var out *ImportDiagramResult
 		return out, s.ws.Read(func(r *model.Reading) (err error) {
-			out, err = s.importDiagram(r, params, name, file, nil)
+			out, err = s.importDiagram(ctx, r, params, name, file, nil)
 			return err
 		})
 	}
@@ -120,24 +129,20 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	}
 	var out *ImportDiagramResult
 	return out, s.ws.Supposing(held, []byte(params.Seed), func(r *model.Reading) (err error) {
-		out, err = s.importDiagram(r, params, name, file, held)
+		out, err = s.importDiagram(ctx, r, params, name, file, held)
 		return err
 	})
 }
 
 // importDiagram plans the import of file over the documents as r reads them. A held document is the
 // one the workspace holds where r reads a seed, and the edit is of its text.
-func (s *Server) importDiagram(r *model.Reading, params *ImportDiagramParams, name string, file *view.DrawioFile, held *model.Document) (*ImportDiagramResult, error) {
+func (s *Server) importDiagram(ctx context.Context, r *model.Reading, params *ImportDiagramParams, name string, file *view.DrawioFile, held *model.Document) (*ImportDiagramResult, error) {
 	rendering, snapshot, err := r.RenderOverlaidView(name, file.View, "", nil, 0, nil)
 	if err != nil {
 		return nil, err
 	}
 	r.LinkSites(rendering, snapshot)
-	read := rendering.ImportDrawio
-	if params.Structure {
-		read = rendering.AuthorDrawio
-	}
-	imp, err := read(file, view.Options{Links: view.Links{Sites: snapshot.Sites()}})
+	imp, err := rendering.ImportDrawioContext(ctx, file, view.Options{Links: view.Links{Sites: snapshot.Sites()}}, params.Structure)
 	if err != nil {
 		return nil, err
 	}

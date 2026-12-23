@@ -24,7 +24,11 @@ func (r *Rendering) Drawio() (string, error) { return r.DrawioWith(Options{}) }
 // DrawioWith writes the rendering as a draw.io file under options; every semantic
 // cell is an <object> carrying the element's qualified name, kind, view and declaration.
 func (r *Rendering) DrawioWith(options Options) (string, error) {
-	r, w, err := r.drawioPrepare(options, nil)
+	return r.drawioContext(context.Background(), options)
+}
+
+func (r *Rendering) drawioContext(ctx context.Context, options Options) (string, error) {
+	r, w, err := r.drawioPrepare(ctx, options, nil)
 	if err != nil {
 		return "", err
 	}
@@ -35,7 +39,7 @@ func (r *Rendering) DrawioWith(options Options) (string, error) {
 // shows it — shown elements, folded compartments, stand-ins dropped, partial
 // placement omitted — and settles every box, so that the rendering returned is
 // the one whose node ids and edge indices the file's cell ids name.
-func (r *Rendering) drawioPrepare(options Options, unpolished map[int][]Point) (*Rendering, *drawioWriter, error) {
+func (r *Rendering) drawioPrepare(ctx context.Context, options Options, unpolished map[int][]Point) (*Rendering, *drawioWriter, error) {
 	if !r.supportsForm(FormDrawio) {
 		return nil, nil, r.wrongFormError(FormDrawio)
 	}
@@ -75,7 +79,10 @@ func (r *Rendering) drawioPrepare(options Options, unpolished map[int][]Point) (
 		w.fills.collect(root)
 		w.collectItems(root)
 	}
-	w.layer(r, options)
+	w.layer(ctx, r, options)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	w.layout(r)
 	w.render = drawioRenderOptions(r, options, w.layered)
 	if w.layered != "" && options.Direction != "" {
@@ -106,7 +113,7 @@ const placingGrid placing = "grid"
 
 // layer takes the box Graphviz's layered layout gives every node of a rendering nothing places,
 // ahead of the grid; a Layout, a Route, a picture or a placed note or swimlane keeps the grid.
-func (w *drawioWriter) layer(r *Rendering, options Options) {
+func (w *drawioWriter) layer(ctx context.Context, r *Rendering, options Options) {
 	nodes := drawioNodes(r.Roots)
 	if options.placing == placingGrid || len(nodes) == 0 || placeRendering(r).positioned() ||
 		slices.ContainsFunc(r.Notes, func(note Note) bool { return note.HasSize }) ||
@@ -117,12 +124,12 @@ func (w *drawioWriter) layer(r *Rendering, options Options) {
 		w.gridded = "the layered layout sets no swimlanes side by side"
 		return
 	}
-	version, err := graphvizVersion()
+	version, err := graphvizVersion(ctx)
 	if err != nil {
 		w.gridded = err.Error()
 		return
 	}
-	positions, err := r.layered(&w.arranger, r.flow(options.Direction), true)
+	positions, err := r.layeredContext(ctx, &w.arranger, r.flow(options.Direction), true)
 	if err != nil {
 		w.gridded = err.Error()
 		return
@@ -138,7 +145,7 @@ func (w *drawioWriter) layer(r *Rendering, options Options) {
 var graphvizVersions sync.Map
 
 // graphvizVersion is the version of the dot the layered layout runs, asked of each dot once.
-func graphvizVersion() (string, error) {
+func graphvizVersion(ctx context.Context) (string, error) {
 	path, err := layout.Locate()
 	if err != nil {
 		return "", err
@@ -151,7 +158,7 @@ func graphvizVersion() (string, error) {
 	if version, ok := graphvizVersions.Load(key); ok {
 		return version.(string), nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), layeredTimeout)
+	ctx, cancel := context.WithTimeout(ctx, layeredTimeout)
 	defer cancel()
 	version, err := layout.VersionContext(ctx, path)
 	if err != nil {
@@ -448,7 +455,7 @@ func (r *Rendering) LaneNotices(options Options) []string {
 	if r.Kind != KindAction || !slices.ContainsFunc(drawioNodes(r.Roots), func(n *Node) bool { return n.Kind == swimlaneKind && n.Geometry.placed() }) {
 		return nil
 	}
-	_, w, err := r.drawioPrepare(options, nil)
+	_, w, err := r.drawioPrepare(context.Background(), options, nil)
 	if err != nil {
 		return nil
 	}

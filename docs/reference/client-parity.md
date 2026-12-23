@@ -240,6 +240,11 @@ does not expose held-instance fetch, result-view queries, user-library diagnosti
 external engines. The Go-only interactive `OpenSession` is not exposed over an RPC or
 by the WebAssembly engine.
 
+The Node WASM client terminates the worker if a dispatched call is cancelled or times out;
+queued and later calls fail and callers must reconnect. Inline WASM calls cannot be
+cancelled or time out while they run. JavaScript can only process the deadline once
+the call returns control.
+
 ## User-library diagnostics (Python, Node, Julia, .NET)
 
 The Python client can start a private service with `Connection(user_library_path=...)` or

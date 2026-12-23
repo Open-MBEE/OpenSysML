@@ -3,9 +3,9 @@
 // stated: render asMixedDiagram
 // layout: dot
 digraph "MixedMemberships::memberships" {
-  graph [fontname="Helvetica"];
-  node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
-  edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
+  graph [fontname="Liberation Sans", fontcolor="#142740", bgcolor="#F5F8FC"];
+  node [shape=box, style=filled, fillcolor=white, color="#5B789D", fontname="Liberation Sans", fontsize=12, fontcolor="#142740", penwidth=1];
+  edge [color="#5B789D", fontname="Liberation Sans", fontsize=10, fontcolor="#142740", penwidth=1];
   subgraph "cluster_frame" {
     label=<<font point-size="10"><i>«view»</i></font> <b>MixedMemberships::memberships</b>>;
     labeljust=l;
@@ -14,44 +14,60 @@ digraph "MixedMemberships::memberships" {
     margin=8;
     subgraph "cluster_n0" {
       label=<<font point-size="10"><i>«package»</i></font><br/><b>MixedMemberships</b>>;
-      color=black;
-      penwidth=1.5;
+      labeljust=c;
+      labelloc=t;
+      color="#5B789D";
+      penwidth=1;
+      style=filled;
+      fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
       subgraph "cluster_n1" {
         label=<<font point-size="10"><i>«package»</i></font><br/><b>Library</b>>;
-        color=black;
-        penwidth=1.5;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
+        style=filled;
+        fillcolor=white;
         "n1" [shape=point, style=invis, width=0, height=0, label=""];
-        "n2" [label=<<font point-size="10"><i>«attribute def»</i></font><br/><b>Pressure</b>>];
-        "n8" [label=<<font point-size="10"><i>«port def»</i></font><br/><b>FluidPort</b>>];
+        "n2" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute def»</i></font><br/><b>Pressure</b></td></tr></table>>];
+        "n8" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#009E73" bgcolor="#D1EEE6"><font point-size="10"><i>«port def»</i></font><br/><b>FluidPort</b></td></tr></table>>];
       }
-      "n9" [label=<<font point-size="10"><i>«part def»</i></font><br/><b>Impeller</b>>];
+      "n9" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Impeller</b></td></tr></table>>];
       subgraph "cluster_n10" {
-        label=<<font point-size="10"><i>«part def»</i></font><br/><b>Pump</b>>;
-        color=black;
-        penwidth=0.5;
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Pump</b></td></tr></table>>;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
+        style=filled;
+        fillcolor=white;
         "n10" [shape=point, style=invis, width=0, height=0, label=""];
-        "n18" [style="rounded,filled", label=<<font point-size="10"><i>«attribute»</i></font><br/><b>pressure</b>>];
-        "n11" [style="rounded,filled", label=<<font point-size="10"><i>«port»</i></font><br/><b>outlet</b>>];
-        "n12" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>impeller</b>>];
-        "n13" [style="rounded,filled", label=<<font point-size="10"><i>«ref part»</i></font><br/><b>spare</b>>];
-        "n19" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>prime</b><br/>declares no nodes>];
-        "n20" [style="rounded,filled", label=<<font point-size="10"><i>«state»</i></font><br/><b>armed</b><br/>declares no states>];
-        "n14" [label=<<font point-size="10"><i>«part def»</i></font><br/><b>Seal</b>>];
+        "n18" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«attribute»</i></font><br/><b>pressure</b></td></tr></table>>];
+        "n11" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#009E73" bgcolor="#D1EEE6"><font point-size="10"><i>«port»</i></font><br/><b>outlet</b></td></tr></table>>];
+        "n12" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part»</i></font><br/><b>impeller</b></td></tr></table>>];
+        "n13" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«ref part»</i></font><br/><b>spare</b></td></tr></table>>];
+        "n19" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>prime</b></td></tr><hr/><tr><td align="left">declares no nodes</td></tr></table>>];
+        "n20" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«state»</i></font><br/><b>armed</b></td></tr><hr/><tr><td align="left">declares no states</td></tr></table>>];
+        "n14" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Seal</b></td></tr></table>>];
       }
       "n3" [label=<<font point-size="10"><i>«concern def»</i></font><br/><b>Containment</b>>];
       subgraph "cluster_n4" {
-        label=<<font point-size="10"><i>«requirement def»</i></font><br/><b>Safety</b>>;
-        color=black;
-        penwidth=0.5;
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#CC79A7" bgcolor="#F6E7EF"><font point-size="10"><i>«requirement def»</i></font><br/><b>Safety</b></td></tr></table>>;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
+        style=filled;
+        fillcolor=white;
         "n4" [shape=point, style=invis, width=0, height=0, label=""];
-        "n15" [style="rounded,filled", label=<<font point-size="10"><i>«require constraint»</i></font><br/><b>minPressure</b>>];
-        "n16" [style="rounded,filled", label=<<font point-size="10"><i>«assume constraint»</i></font><br/><b>primedPump</b>>];
-        "n17" [style="rounded,filled", label=<<font point-size="10"><i>«assert constraint»</i></font><br/><b>sealed</b>>];
-        "n5" [style="rounded,filled", label=<<font point-size="10"><i>«frame concern»</i></font><br/><b>contained</b>>];
+        "n15" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#CC79A7" bgcolor="#F6E7EF"><font point-size="10"><i>«require constraint»</i></font><br/><b>minPressure</b></td></tr></table>>];
+        "n16" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#CC79A7" bgcolor="#F6E7EF"><font point-size="10"><i>«assume constraint»</i></font><br/><b>primedPump</b></td></tr></table>>];
+        "n17" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#CC79A7" bgcolor="#F6E7EF"><font point-size="10"><i>«assert constraint»</i></font><br/><b>sealed</b></td></tr></table>>];
+        "n5" [label=<<font point-size="10"><i>«frame concern»</i></font><br/><b>contained</b>>];
       }
-      "n6" [style="rounded,filled", label=<<font point-size="10"><i>«view»</i></font><br/><b>memberships</b>>];
-      "n7" [style="rounded,filled", label=<<font point-size="10"><i>«view»</i></font><br/><b>membershipsLayout</b>>];
+      "n6" [label=<<font point-size="10"><i>«view»</i></font><br/><b>memberships</b>>];
+      "n7" [label=<<font point-size="10"><i>«view»</i></font><br/><b>membershipsLayout</b>>];
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose MixedMemberships</font>>]; }
   }

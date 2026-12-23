@@ -318,7 +318,7 @@ func TestCompileDiagramRejectsInvalidPalette(t *testing.T) {
 	if planning.Kind != ErrorInvalidPalette || planning.Actual != "rainbow" {
 		t.Fatalf("error = %+v", planning)
 	}
-	want := `document Observatory::Report diagram Observatory::Report::imaging palette must be one of okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, got "rainbow"`
+	want := `document Observatory::Report diagram Observatory::Report::imaging palette must be one of okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, none, got "rainbow"`
 	if planning.Error() != want {
 		t.Fatalf("error = %q, want %q", planning.Error(), want)
 	}
