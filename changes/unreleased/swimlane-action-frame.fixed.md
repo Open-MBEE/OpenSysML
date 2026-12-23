@@ -1,0 +1,1 @@
+- Action frames now enclose their swimlanes when an authored lane extends beyond the automatic layout.

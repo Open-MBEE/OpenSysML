@@ -167,6 +167,16 @@ func (a *arranger) settle(node *Node, at drawioBox) {
 	box := drawioBox{X: at.X, Y: at.Y, Width: size.Width, Height: size.Height}
 	a.boxes[node.ID] = box
 	a.settleChildren(node, box)
+	for _, child := range node.Children {
+		lane, settled := a.boxes[child.ID]
+		if child.Kind != swimlaneKind || !settled || box.contains(lane) {
+			continue
+		}
+		right, bottom := max(box.right(), lane.right()), max(box.bottom(), lane.bottom())
+		box.X, box.Y = min(box.X, lane.X), min(box.Y, lane.Y)
+		box.Width, box.Height = right-box.X, bottom-box.Y
+		a.boxes[node.ID] = box
+	}
 }
 
 // settleChildren places a container's children: placed ones keep their stated offset,

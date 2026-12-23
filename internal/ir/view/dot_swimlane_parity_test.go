@@ -114,21 +114,47 @@ func TestDOTSwimlaneStylesPreservePilotLayout(t *testing.T) {
 			view := fixture.pkg + "::" + name
 			t.Run(view, func(t *testing.T) {
 				drawing := render(t, fixture.file, view)
-				for _, lines := range []Lines{LinesOrtho, LinesSplines} {
+				for _, lines := range LinesChoices() {
 					for _, direction := range []Direction{DirectionTopBottom, DirectionBottomTop, DirectionLeftRight, DirectionRightLeft} {
 						t.Run(string(lines)+"/"+string(direction), func(t *testing.T) {
 							opts := Options{Style: StylePilot, Lines: lines, Direction: direction}
 							pilot := renderLaneParity(t, dot, drawing, opts)
-							for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+							checkLaneFrames(t, drawing, pilot)
+							for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial, StyleCameo} {
 								t.Run(string(style), func(t *testing.T) {
 									opts.Style = style
-									checkLaneParity(t, drawing, pilot, renderLaneParity(t, dot, drawing, opts))
+									styled := renderLaneParity(t, dot, drawing, opts)
+									checkLaneFrames(t, drawing, styled)
+									if style != StyleCameo && lines != LinesPolyline {
+										checkLaneParity(t, drawing, pilot, styled)
+									}
 								})
 							}
 						})
 					}
 				}
 			})
+		}
+	}
+}
+
+func checkLaneFrames(t *testing.T, drawing *Rendering, graph laneParityGraph) {
+	t.Helper()
+	boxes := map[string]nodeBox{}
+	for _, object := range graph.Objects {
+		if object.BB != "" {
+			boxes[object.Name] = graphvizBox(t, strings.Split(object.BB, ","))
+		}
+	}
+	tree := drawing.nodeTree()
+	for id, node := range tree.nodes {
+		if node.Kind != swimlaneKind {
+			continue
+		}
+		lane, visible := boxes[dotClusterName(id)]
+		frame, framed := boxes[dotClusterName(tree.parents[id])]
+		if visible && framed && !frame.encloses(lane) {
+			t.Errorf("lane %q bounds %v extend beyond its action frame %v", node.Name, lane, frame)
 		}
 	}
 }
