@@ -190,13 +190,13 @@ class WasmChannel:
         # A thread whose start raised may still run: none works until all have started.
         self._go = threading.Event()
         self._undone = False
-        self._runner = threading.Thread(
-            target=self._gated, args=(self._run, run), name="sysml-wasm module", daemon=True)
-        self._reader = threading.Thread(
-            target=self._gated, args=(self._read,), name="sysml-wasm answers", daemon=True)
-        self._writer = threading.Thread(
-            target=self._gated, args=(self._write,), name="sysml-wasm calls", daemon=True)
         try:
+            self._runner = threading.Thread(
+                target=self._gated, args=(self._run, run), name="sysml-wasm module", daemon=True)
+            self._reader = threading.Thread(
+                target=self._gated, args=(self._read,), name="sysml-wasm answers", daemon=True)
+            self._writer = threading.Thread(
+                target=self._gated, args=(self._write,), name="sysml-wasm calls", daemon=True)
             for thread in (self._runner, self._reader, self._writer):
                 thread.start()
         except BaseException:
@@ -645,33 +645,36 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
         linker = wasmtime.Linker(engine)
         linker.define_wasi()
         store = wasmtime.Store(engine)
-        # Traps once the engine's epoch advances: the engine is this module's alone.
-        store.set_epoch_deadline(1)
-        wasi = wasmtime.WasiConfig()
-        wasi.argv = ["sysml-wasm"]
-        # The module resolves relative paths against PWD, as the service does
-        # against the directory it is started in.
-        wasi.env = [("PWD", os.getcwd())]
-        wasi.preopen_dir("/", "/")
-        # Handing a module its input starts the WASI threads a fork does not copy.
-        _ran = True
-        wasi.stdin_file = f"/dev/fd/{stdin_fd}"
-        wasi.stdout_file = f"/dev/fd/{stdout_fd}"
-        wasi.inherit_stderr()
-        store.set_wasi(wasi)
         try:
-            instance = linker.instantiate(store, module)
-        except (wasmtime.WasmtimeError, wasmtime.Trap) as exc:
+            # Traps once the engine's epoch advances: the engine is this module's alone.
+            store.set_epoch_deadline(1)
+            wasi = wasmtime.WasiConfig()
+            wasi.argv = ["sysml-wasm"]
+            # The module resolves relative paths against PWD, as the service does
+            # against the directory it is started in.
+            wasi.env = [("PWD", os.getcwd())]
+            wasi.preopen_dir("/", "/")
+            # Handing a module its input starts the WASI threads a fork does not copy.
+            _ran = True
+            wasi.stdin_file = f"/dev/fd/{stdin_fd}"
+            wasi.stdout_file = f"/dev/fd/{stdout_fd}"
+            wasi.inherit_stderr()
+            store.set_wasi(wasi)
+            try:
+                instance = linker.instantiate(store, module)
+            except (wasmtime.WasmtimeError, wasmtime.Trap) as exc:
+                raise ConnectionError(f"{module_label(source)} could not be started: {exc}") from exc
+            start = instance.exports(store).get("_start")
+            if not isinstance(start, wasmtime.Func):
+                raise ConnectionError(
+                    f"{module_label(source)} does not export a WASI _start function: "
+                    f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
+                    f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
+                )
+        except BaseException:
+            # The store holds descriptors on both pipes, as long as a traceback holds it.
             store.close()
-            raise ConnectionError(f"{module_label(source)} could not be started: {exc}") from exc
-        start = instance.exports(store).get("_start")
-        if not isinstance(start, wasmtime.Func):
-            store.close()
-            raise ConnectionError(
-                f"{module_label(source)} does not export a WASI _start function: "
-                f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
-                f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
-            )
+            raise
     finally:
         # Wasmtime holds descriptors of its own on both pipes now.
         _close_fd(stdin_fd)

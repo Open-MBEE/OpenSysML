@@ -655,6 +655,28 @@ class TestTheHost:
         assert _descriptors() == before
 
     @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    @pytest.mark.parametrize("failing", [0, 1, 2])
+    def test_a_connect_that_cannot_make_its_threads_stops_the_module_and_keeps_nothing(
+            self, fake, monkeypatch, failing):
+        before = _descriptors()
+        init = threading.Thread.__init__
+        made = []
+
+        def make_or_fail(thread, *args, **kwargs):
+            if kwargs.get("name", "").startswith("sysml-wasm"):
+                if len(made) == failing:
+                    raise MemoryError
+                made.append(thread)
+            init(thread, *args, **kwargs)
+
+        monkeypatch.setattr(threading.Thread, "__init__", make_or_fail)
+        with pytest.raises(MemoryError):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        assert fake.stopped.is_set()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
     def test_a_connect_whose_module_thread_starts_late_runs_the_module_once(
             self, fake, monkeypatch):
         launch = fake.launch
@@ -972,6 +994,25 @@ class TestTheRealModule:
         with pytest.raises(RuntimeError, match="can't start new thread"):
             WasmChannel(module)
         monkeypatch.undo()
+        assert _descriptors() == before
+
+    def test_a_connect_interrupted_while_starting_its_module_keeps_nothing(
+            self, monkeypatch):
+        require_wasmtime()
+        import wasmtime
+        module = wasm_module()
+        connect_wasm(module).close()
+        before = _descriptors()
+
+        def interrupted(*_args):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(wasmtime.Linker, "instantiate", interrupted)
+        with pytest.raises(KeyboardInterrupt) as raised:
+            WasmChannel(module)
+        monkeypatch.undo()
+        # Its traceback, still held, holds every frame of the connect.
+        assert raised.value is not None
         assert _descriptors() == before
 
     def test_it_reports_its_release_and_the_capabilities_it_serves(self, engine):
