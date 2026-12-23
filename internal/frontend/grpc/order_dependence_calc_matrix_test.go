@@ -704,6 +704,10 @@ package Test {
     attribute declBarrierInterveningAssign : Integer = 0;
     attribute nestedIfDeclBarrier : Integer = 0;
     attribute nestedLoopDeclBarrier : Integer = 0;
+    attribute recThenSelf : Integer = 0;
+    attribute recThenMutual : Integer = 0;
+    attribute analysisThenConst : Integer = 0;
+    attribute analysisThenLive : Integer = 0;
     attribute ifTrueReturnConst : Integer = 0;
     attribute ifFalseElseReturnConst : Integer = 0;
     attribute whileFalseDeadLiveBody : Integer = 0;
@@ -967,6 +971,59 @@ package Test {
         assign q := x;
       } until x > 0;
     }
+    calc def RecThenSelf {
+      in n : Integer = 0;
+      attribute t : Integer := 0;
+      if n > 0 {
+        assign t := 1;
+        then assign t := RecThenSelf(n - 1);
+      } else {
+        assign t := x;
+      }
+      return : Integer = t;
+    }
+    calc def MutAThen {
+      in n : Integer = 0;
+      attribute t : Integer := 0;
+      if n > 0 {
+        assign t := 1;
+        then assign t := MutBThen(n - 1);
+      } else {
+        assign t := x;
+      }
+      return : Integer = t;
+    }
+    calc def MutBThen {
+      in n : Integer = 0;
+      attribute t : Integer := 0;
+      if n > 0 {
+        assign t := 1;
+        then assign t := MutAThen(n - 1);
+      } else {
+        assign t := 7;
+      }
+      return : Integer = t;
+    }
+    analysis def AnalysisThenConst {
+      attribute t : Integer := 0;
+      if true {
+        assign t := 1;
+        then if false {
+          assign t := x + 1;
+        }
+      }
+      return : Integer = 7;
+    }
+    analysis def AnalysisThenLive {
+      attribute t : Integer := 0;
+      if true {
+        assign t := 1;
+        then if true {
+          assign t := x + 1;
+        }
+      }
+      return : Integer = t;
+    }
     calc def IfTrueReturnConst {
       out aux : Integer = x + 1;
       if true {
@@ -1051,6 +1108,10 @@ package Test {
         assign declBarrierInterveningAssign := DeclBarrierInterveningAssign();
         assign nestedIfDeclBarrier := NestedIfDeclBarrier();
         assign nestedLoopDeclBarrier := NestedLoopDeclBarrier();
+        assign recThenSelf := RecThenSelf(1);
+        assign recThenMutual := MutAThen(2);
+        assign analysisThenConst := AnalysisThenConst();
+        assign analysisThenLive := AnalysisThenLive();
         assign ifTrueReturnConst := IfTrueReturnConst();
         assign ifFalseElseReturnConst := IfFalseElseReturnConst();
         assign whileFalseDeadLiveBody := WhileFalseDeadLiveBody();
@@ -1089,6 +1150,10 @@ package Test {
         assign declBarrierInterveningAssign := DeclBarrierInterveningAssign();
         assign nestedIfDeclBarrier := NestedIfDeclBarrier();
         assign nestedLoopDeclBarrier := NestedLoopDeclBarrier();
+        assign recThenSelf := RecThenSelf(1);
+        assign recThenMutual := MutAThen(2);
+        assign analysisThenConst := AnalysisThenConst();
+        assign analysisThenLive := AnalysisThenLive();
         assign ifTrueReturnConst := IfTrueReturnConst();
         assign ifFalseElseReturnConst := IfFalseElseReturnConst();
         assign whileFalseDeadLiveBody := WhileFalseDeadLiveBody();
@@ -1142,6 +1207,12 @@ package Test {
 				{root: 0, path: "declBarrierInterveningAssign", wantCount: 0},
 				{root: 0, path: "nestedIfDeclBarrier", wantCount: 0},
 				{root: 0, path: "nestedLoopDeclBarrier", wantCount: 0},
+				// Self- and mutually-recursive calcs inside `then`-sequenced branches terminate and stay marked (1).
+				{root: 0, path: "recThenSelf", wantCount: 1},
+				{root: 0, path: "recThenMutual", wantCount: 1},
+				// Invoked analysis defs (`PerformsSteps`, nil block.Order) with `then`-sequenced branches prune dead bare-bool reads (0) and keep live ones (1).
+				{root: 0, path: "analysisThenConst", wantCount: 0},
+				{root: 0, path: "analysisThenLive", wantCount: 1},
 				// Bare boolean literal conditions are folded without evaluating expressions (0).
 				{root: 0, path: "ifTrueReturnConst", wantCount: 0},
 				{root: 0, path: "ifFalseElseReturnConst", wantCount: 0},

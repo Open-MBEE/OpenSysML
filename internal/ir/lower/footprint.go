@@ -1617,11 +1617,23 @@ func (b *footprintBuilder) block(block Block) {
 		b.orderedStatements(block.Statements, block.Order)
 		return
 	}
-	if b.calcBody && block.Stated && block.Order != nil {
+	if b.calcBody {
+		if block.Stated {
+			if steps, ok := block.Graph.StatementList(); ok {
+				b.orderedStatements(steps, block.Order)
+				return
+			}
+		}
+		b.footprint.Dynamic = true
+		return
+	}
+	if b.resolver == nil && b.node == nil {
 		if steps, ok := block.Graph.StatementList(); ok {
 			b.orderedStatements(steps, block.Order)
 			return
 		}
+		b.orderedStatements(block.Steps(), nil)
+		return
 	}
 	b.merge(FlowFootprint(block.Graph))
 }
