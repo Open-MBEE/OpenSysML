@@ -140,7 +140,7 @@ func (ctx *Context) kernelMemberHolding(owner *Instance, fqn string) (*FeatureVa
 	feat := ctx.effectiveFeature(name, sym, owner.Type)
 	fv := &FeatureValue{Feature: &feat, Values: ctx.collectionOf(&feat, nil), Materialized: true, Written: true}
 	owner.FeatureValues[name] = fv
-	ctx.indexFeatureSlot(owner, name, fv)
+	ctx.indexFeatureSlot(owner, fv)
 	ctx.noteProbeUndo(func() { delete(owner.FeatureValues, name) })
 	return fv, nil
 }
@@ -225,7 +225,7 @@ func (ctx *Context) holdLoopBodyFeatures(body *Instance, stmt lower.Loop) {
 		if _, held := body.FeatureValues[feat.Name]; !held {
 			fv := ctx.newFeatureValue(body, feat)
 			body.FeatureValues[feat.Name] = fv
-			ctx.indexFeatureSlot(body, feat.Name, fv)
+			ctx.indexFeatureSlot(body, fv)
 		}
 	}
 }

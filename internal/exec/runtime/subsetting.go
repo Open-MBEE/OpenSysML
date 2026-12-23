@@ -249,9 +249,13 @@ func (ctx *Context) aliasRedefinedFeatureValuesOf(inst *Instance, types []*symbo
 			}
 		}
 		for _, name := range names {
+			prev := inst.FeatureValues[name]
 			inst.FeatureValues[name] = fv
-			ctx.indexFeatureSlot(inst, name, fv)
+			if prev != nil && prev != fv && prev.Feature != nil {
+				ctx.unindexFeatureSlot(inst, prev, prev.Feature.Symbol)
+			}
 		}
+		ctx.indexFeatureSlot(inst, fv)
 	}
 	return nil
 }

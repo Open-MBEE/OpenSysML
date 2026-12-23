@@ -747,3 +747,78 @@ func TestOrderMarkIndexReindexesNestedRedefinition(t *testing.T) {
 		t.Fatalf("rewriteWithActive(alias) after nested redefinition kept %v, want [42]", kept)
 	}
 }
+
+func TestOrderMarkIndexAliasReplacementNoRetention(t *testing.T) {
+	const src = `package AliasReplace {
+	private import ScalarValues::*;
+	part def Leaf { attribute x : Integer = 1; }
+	part def Base { part leaf : Leaf; }
+	part def Refined :> Base { part renamed :>> leaf : Leaf; }
+}`
+	ctx, idx := libraryShapeContext(t, src)
+	ctx.ensureFeatureSlotsBySymbol()
+
+	baseSym := oneSymbol(t, idx, "AliasReplace::Base")
+	refinedSym := oneSymbol(t, idx, "AliasReplace::Refined")
+
+	for i := range 100 {
+		mark := len(ctx.created)
+		host := mustInstantiate(t, ctx, baseSym)
+		if err := ctx.classify(host, refinedSym); err != nil {
+			t.Fatalf("iteration %d classify(host, Refined): %v", i, err)
+		}
+		ctx.forgetAbandoned(ctx.dropInstances(mark, len(ctx.created), func(*Instance) bool { return true }))
+	}
+	var total, dead int
+	for _, slots := range ctx.featureSlotsBySymbol {
+		total += len(slots)
+		for slot := range slots {
+			if slot.inst == nil || ctx.instances[slot.inst.ID] != slot.inst {
+				dead++
+			}
+		}
+	}
+	if total != 0 || dead != 0 {
+		t.Fatalf("after 100 classify+alias+drop cycles with 0 live instances: retained %d slots (%d dead), want 0", total, dead)
+	}
+}
+
+func TestOrderMarkIndexWideRedefinitionLinearCost(t *testing.T) {
+	const width = 3000
+	var b strings.Builder
+	b.WriteString("package WideRedef {\n")
+	b.WriteString("\tprivate import ScalarValues::*;\n")
+	b.WriteString("\tpart def Base {\n")
+	for i := range width {
+		fmt.Fprintf(&b, "\t\tattribute a%d : Integer = %d;\n", i, i)
+	}
+	b.WriteString("\t}\n\tpart def Refined :> Base {\n")
+	for i := range width {
+		fmt.Fprintf(&b, "\t\tattribute :>> a%d = %d;\n", i, i+1)
+	}
+	b.WriteString("\t}\n}\n")
+
+	ctx, idx := libraryShapeContext(t, b.String())
+	baseSym := oneSymbol(t, idx, "WideRedef::Base")
+	refinedSym := oneSymbol(t, idx, "WideRedef::Refined")
+
+	coldHost := mustInstantiate(t, ctx, baseSym)
+	coldStart := time.Now()
+	if err := ctx.classify(coldHost, refinedSym); err != nil {
+		t.Fatalf("cold classify(host, Refined): %v", err)
+	}
+	coldElapsed := time.Since(coldStart)
+
+	warmHost := mustInstantiate(t, ctx, baseSym)
+	ctx.ensureFeatureSlotsBySymbol()
+	warmStart := time.Now()
+	if err := ctx.classify(warmHost, refinedSym); err != nil {
+		t.Fatalf("warm classify(host, Refined): %v", err)
+	}
+	warmElapsed := time.Since(warmStart)
+
+	limit := max(5*coldElapsed, 50*time.Millisecond)
+	if warmElapsed > limit {
+		t.Fatalf("classifying %d-feature object with warm index took %v (cold=%v, limit=%v); reindex must be O(1) per slot, not O(N)", width, warmElapsed, coldElapsed, limit)
+	}
+}

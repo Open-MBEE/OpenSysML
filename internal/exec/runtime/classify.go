@@ -399,7 +399,7 @@ func (ctx *Context) classify(inst *Instance, typ *symbols.Symbol) error {
 		if !carried[feat.Name] {
 			fv := ctx.newFeatureValue(inst, feat)
 			inst.FeatureValues[feat.Name] = fv
-			ctx.indexFeatureSlot(inst, feat.Name, fv)
+			ctx.indexFeatureSlot(inst, fv)
 			continue
 		}
 		if err := ctx.refineFeatureValue(inst, inst.FeatureValues[feat.Name], feat, typ); err != nil {
