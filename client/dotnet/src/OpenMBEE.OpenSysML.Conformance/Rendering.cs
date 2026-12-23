@@ -718,6 +718,7 @@ internal static class Rendering
             ToFormat = conversion.ToFormat,
             Diagnostics = { Diagnostics(conversion.Diagnostics) },
             Experimental = conversion.Experimental,
+            Stability = Stability(conversion.Experimental),
             ExperimentalNotice = conversion.ExperimentalNotice,
             LibraryReferences =
             {
@@ -737,9 +738,14 @@ internal static class Rendering
             Error = failure.Message,
             Diagnostics = { Diagnostics(failure.Diagnostics) },
             Experimental = failure.Experimental,
+            Stability = Stability(failure.Experimental),
             ExperimentalNotice = failure.ExperimentalNotice,
         };
     }
+
+    // A conversion read is one or the other: the client has already settled what an older service left unstated.
+    private static Wire.StabilityStatus Stability(bool experimental) =>
+        experimental ? Wire.StabilityStatus.Experimental : Wire.StabilityStatus.Stable;
 
     /// <summary>A migration, with its report, results and files.</summary>
     internal static Wire.MigrateResponse Migration(Migration migration)

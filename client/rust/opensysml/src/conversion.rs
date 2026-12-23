@@ -241,6 +241,9 @@ pub(crate) fn request_of(
 
 pub(crate) fn conversion_of(response: wire::ConvertResponse) -> Result<Conversion, Error> {
     let wire = response.clone();
+    // The service's stated status decides; one too old to state it, or stating one this
+    // client does not know (read as unspecified), is judged from the formats.
+    let stability = response.stability();
     let diagnostics: Vec<Diagnostic> = response
         .diagnostics
         .into_iter()
@@ -252,8 +255,13 @@ pub(crate) fn conversion_of(response: wire::ConvertResponse) -> Result<Conversio
             diagnostics,
         });
     }
-    let experimental =
-        response.experimental || is_experimental(&response.from_format, &response.to_format);
+    let experimental = match stability {
+        wire::StabilityStatus::Stable => false,
+        wire::StabilityStatus::Experimental => true,
+        wire::StabilityStatus::Unspecified => {
+            response.experimental || is_experimental(&response.from_format, &response.to_format)
+        }
+    };
     let experimental_notice = if !response.experimental_notice.is_empty() {
         response.experimental_notice
     } else if experimental {
@@ -408,5 +416,26 @@ mod tests {
         .unwrap();
         assert!(converted.experimental);
         assert_eq!(converted.experimental_notice, EXPERIMENTAL_NOTICE);
+    }
+
+    #[test]
+    fn the_stated_stability_decides_over_the_formats() {
+        let answer = |stability: wire::StabilityStatus| {
+            conversion_of(wire::ConvertResponse {
+                content: "x".to_owned(),
+                from_format: "sysml".to_owned(),
+                to_format: "ttl".to_owned(),
+                stability: stability as i32,
+                ..Default::default()
+            })
+            .unwrap()
+        };
+        let stable = answer(wire::StabilityStatus::Stable);
+        assert!(!stable.experimental);
+        assert_eq!(stable.experimental_notice, "");
+        let experimental = answer(wire::StabilityStatus::Experimental);
+        assert!(experimental.experimental);
+        assert_eq!(experimental.experimental_notice, EXPERIMENTAL_NOTICE);
+        assert!(answer(wire::StabilityStatus::Unspecified).experimental);
     }
 }

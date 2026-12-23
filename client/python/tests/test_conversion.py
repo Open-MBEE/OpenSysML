@@ -65,12 +65,14 @@ class FakeService(sysml_pb2_grpc.SysMLServiceServicer):
     """A sysml-grpc whose Convert records the request and answers as told."""
 
     def __init__(self, capabilities=(CAPABILITY_CONVERT,), error="", diagnostics=0,
-                 experimental_notice="", refuse=False):
+                 experimental_notice="", refuse=False,
+                 stability=sysml_pb2.STABILITY_STATUS_UNSPECIFIED):
         self._capabilities = list(capabilities)
         self._error = error
         self._diagnostics = diagnostics
         self._experimental_notice = experimental_notice
         self._refuse = refuse
+        self._stability = stability
         self.requests = []
 
     def GetServerInfo(self, request, context):
@@ -109,6 +111,7 @@ class FakeService(sysml_pb2_grpc.SysMLServiceServicer):
             diagnostics=diagnostics,
             experimental=bool(self._experimental_notice),
             experimental_notice=self._experimental_notice,
+            stability=self._stability,
         )
 
 
@@ -179,6 +182,37 @@ def test_rdf_conversion_is_experimental_even_against_an_older_service(fake_servi
     """The mapping's status is the mapping's, so a silent service is read from
     the formats it reports rather than taken as stable."""
     port, _ = fake_service()
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.warns(ExperimentalFeatureWarning, match="rdf-mapping.md"):
+            result = conn.convert("ttl", content=MODEL, from_format="sysml")
+    assert result.experimental is True
+
+
+def test_a_stated_stable_status_overrides_the_formats(fake_service):
+    """A service that says the conversion is stable is believed, whatever the
+    formats are: the status is the service's to state, not the client's to infer."""
+    port, _ = fake_service(stability=sysml_pb2.STABILITY_STATUS_STABLE)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ExperimentalFeatureWarning)
+        with Connection(port=port, auto_start=False) as conn:
+            result = conn.convert("ttl", content=MODEL, from_format="sysml")
+    assert result.experimental is False
+    assert result.experimental_notice == ""
+
+
+def test_a_stated_experimental_status_warns_whatever_the_formats(fake_service):
+    """A stated experimental status is warned about even where the formats
+    alone would read as stable."""
+    port, _ = fake_service(stability=sysml_pb2.STABILITY_STATUS_EXPERIMENTAL)
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.warns(ExperimentalFeatureWarning):
+            result = conn.convert("sysml", content=MODEL, from_format="sysml")
+    assert result.experimental is True
+
+
+def test_an_unknown_status_falls_back_to_the_formats(fake_service):
+    """A status this client does not know is not read as stable."""
+    port, _ = fake_service(stability=99)
     with Connection(port=port, auto_start=False) as conn:
         with pytest.warns(ExperimentalFeatureWarning, match="rdf-mapping.md"):
             result = conn.convert("ttl", content=MODEL, from_format="sysml")

@@ -114,6 +114,7 @@ import {
   VerifyRequirementRequestSchema,
   VerifySatisfactionRequestSchema,
   FailureReason,
+  StabilityStatus,
   SysMLService,
   type Diagnostic as PbDiagnostic,
   type EditOperation,
@@ -583,11 +584,15 @@ export class Connection {
       "path" in source ? "file" : "model",
       capabilityRefusal(this.info, [CAPABILITY_CONVERT]),
     );
-    // Judged from the response, so an inferred format counts and a service too
-    // old to mark the conversion is still read as experimental.
+    // The service's stated status decides. A service too old to state one, or
+    // stating one this client does not know, is judged from the formats, so its
+    // conversion is still read as experimental.
     const experimental =
-      response.experimental ||
-      isExperimental(response.fromFormat, response.toFormat);
+      response.stability === StabilityStatus.STABLE
+        ? false
+        : response.stability === StabilityStatus.EXPERIMENTAL ||
+          response.experimental ||
+          isExperimental(response.fromFormat, response.toFormat);
     let notice = response.experimentalNotice;
     if (notice === "" && experimental) {
       notice = EXPERIMENTAL_NOTICE;

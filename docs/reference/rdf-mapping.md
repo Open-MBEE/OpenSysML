@@ -64,7 +64,30 @@ Every surface reports this status where it is used: the command line writes a
 `note:` to stderr, `%save` prints one, and `ConvertResponse` carries `experimental`
 and `experimental_notice`, which the Python client raises as an
 `ExperimentalFeatureWarning`. The wording is a single constant,
-`convert.ExperimentalNotice`.
+`convert.ExperimentalNotice`. `ConvertResponse` also states the status outright as
+`stability`, which a client believes ahead of `experimental` and of the formats
+([wire contract](wire-contract.md)), so the day this mapping is stable the service says so and
+no client has to be told separately.
+
+### What stands between this mapping and a stable one
+
+The label stays until each of the following is true by a run, and this section records where
+each stands rather than what is intended.
+
+| Commitment a stable mapping makes | Where it stands |
+|---|---|
+| The service states the status and every client believes it | Done: `ConvertResponse.stability`, read by all eight maintained clients, with the fallback against an older service tested in each. |
+| A graph an earlier release wrote still reads | Gated for one structural model written by 0.11.0, 0.12.1, 0.13.0 and 0.14.1 (`TestPriorReleaseGraphsStillRead`, as written and with the kept source removed). Measured over the 77 committed examples, the reader reads every graph 0.14.1 wrote, 76 of 0.13.0's, and 52 (Turtle) and 53 (API JSON) of 0.12.1's and of 0.11.0's. The refusals are graphs whose `ReferenceSubsetting` and reference spellings predate the current ones; they are not yet read. |
+| A graph that carries no `sysx:` property reads back, which is what another tool sends | Not met. Of the 908 corpus files of the interchange read-back gate, 206 read back to the same graph, 120 to a different one, and 544 are refused ([rdf-corpus-roundtrip.md](../project/rdf-corpus-roundtrip.md)). |
+| The vocabulary is versioned, and a change to it comes with a reader for the old form | Not met. The readers kept for earlier shapes are listed under [Limitations](#limitations); nothing yet obliges a change to add one. |
+| Another implementation exchanges models through it | Partly measured. A Flexo MMS stack returns every element and standard property of the reference fixture and drops the `sysx:` ones (above); no other reader or writer has been measured. |
+
+What a consumer can rely on today, label notwithstanding: the `sysml:` properties are the
+standard metamodel's and are complete enough to carry the model wherever the gate above says
+`stable`; every `sysx:` property is private to this project and safe for another tool to
+discard, at the cost of the notation's own spelling and of the constructs the read-back gate
+refuses; element ids are derived as [Element IRIs](#element-iris) describes; and a
+conversion that cannot be done faithfully is refused by name rather than done in part.
 
 ## The RDF mapping
 

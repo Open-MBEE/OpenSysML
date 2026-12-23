@@ -16,6 +16,7 @@ internal static class CompleteConversionWire
         ToFormat = "ttl",
         Diagnostics = { CompleteWire.Diagnostic, CompleteWire.BareDiagnostic },
         Experimental = true,
+        Stability = Wire.StabilityStatus.Experimental,
         ExperimentalNotice = "RDF conversion is experimental",
     };
 
@@ -26,6 +27,7 @@ internal static class CompleteConversionWire
         FromFormat = "sysml",
         ToFormat = "api-json",
         Experimental = true,
+        Stability = Wire.StabilityStatus.Experimental,
         ExperimentalNotice = "API JSON conversion is experimental",
         LibraryReferences =
         {
@@ -43,6 +45,7 @@ internal static class CompleteConversionWire
         Error = "cannot write feature declaration",
         Diagnostics = { CompleteWire.Diagnostic },
         Experimental = true,
+        Stability = Wire.StabilityStatus.Experimental,
         ExperimentalNotice = "RDF conversion is experimental",
     };
 

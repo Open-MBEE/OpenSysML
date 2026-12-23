@@ -606,6 +606,15 @@ function test_surface_offline()
     warningState = warning;
     warning('off', 'opensysml:experimental');
     warningCleanup = onCleanup(@() warning(warningState));
+    stated = opensysml.Conversion('x', 'sysml', 'ttl', {}, '', {}, 'STABILITY_STATUS_STABLE');
+    assert_equal(stated.experimental, false, 'a stated stable status decides over the formats');
+    assert_equal(stated.experimentalNotice, '', 'a stable conversion carries no notice');
+    stated = opensysml.Conversion('x', 'sysml', 'sysml', {}, '', {}, 'STABILITY_STATUS_EXPERIMENTAL');
+    assert_equal(stated.experimental, true, 'a stated experimental status decides over the formats');
+    stated = opensysml.Conversion('x', 'sysml', 'ttl', {}, '', {}, 'STABILITY_STATUS_UNSPECIFIED');
+    assert_equal(stated.experimental, true, 'an unstated status is read from the formats');
+    stated = opensysml.Conversion('x', 'sysml', 'ttl', {}, '', {}, 'STABILITY_STATUS_LATER');
+    assert_equal(stated.experimental, true, 'an unknown status is read from the formats');
     answer = struct('content', 'package Vehicle;', 'fromFormat', 'xmi', 'toFormat', 'sysml', ...
         'experimental', true, 'results', '{}', ...
         'report', struct('source', 'Vehicle.xmi', 'exporter', 'Cameo', 'summary', 's', ...

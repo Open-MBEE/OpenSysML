@@ -132,14 +132,17 @@ func TestConvertMarksRDFExperimental(t *testing.T) {
 	if !strings.Contains(turtle.ExperimentalNotice, "experimental") {
 		t.Errorf("experimental_notice = %q, want it to state the status", turtle.ExperimentalNotice)
 	}
+	if turtle.Stability != pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL {
+		t.Errorf("stability = %s, want EXPERIMENTAL for a conversion to RDF", turtle.Stability)
+	}
 
 	back := mustConvert(t, srv, &pb.ConvertRequest{
 		Source:     &pb.ConvertRequest_Content{Content: turtle.Content},
 		FromFormat: "ttl",
 		ToFormat:   "sysml",
 	})
-	if !back.Experimental {
-		t.Error("reading RDF is experimental too, but was not marked")
+	if !back.Experimental || back.Stability != pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL {
+		t.Errorf("reading RDF is experimental too, but was marked %t %s", back.Experimental, back.Stability)
 	}
 
 	notation := mustConvert(t, srv, &pb.ConvertRequest{
@@ -150,6 +153,9 @@ func TestConvertMarksRDFExperimental(t *testing.T) {
 	if notation.Experimental || notation.ExperimentalNotice != "" {
 		t.Errorf("a notation conversion is stable, but was marked: %t %q",
 			notation.Experimental, notation.ExperimentalNotice)
+	}
+	if notation.Stability != pb.StabilityStatus_STABILITY_STATUS_STABLE {
+		t.Errorf("stability = %s, want STABLE stated outright for a notation conversion", notation.Stability)
 	}
 
 	refused, err := srv.Convert(context.Background(), &pb.ConvertRequest{
@@ -169,8 +175,8 @@ func TestConvertMarksRDFExperimental(t *testing.T) {
 	if refused.Error == "" {
 		t.Fatalf("expected the mapping to refuse a non-constant ElementId:\n%s", refused.Content)
 	}
-	if !refused.Experimental {
-		t.Error("a refusal is the experimental behavior, but was not marked")
+	if !refused.Experimental || refused.Stability != pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL {
+		t.Errorf("a refusal is the experimental behavior, but was marked %t %s", refused.Experimental, refused.Stability)
 	}
 
 	const positionalName = "package P { part def A; part def '@2'; part def A; }"

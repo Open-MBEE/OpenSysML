@@ -393,7 +393,7 @@ public sealed class ConformanceAdapterTests
             CompleteConversionWire.ApiJsonConversion),
         ["Convert from a file"] = (
             new Wire.ConvertRequest { FilePath = "/models/a.ttl", ToFormat = "sysml", IdForm = "qualified" },
-            new Wire.ConvertResponse { Content = "package P;\n", FromFormat = "ttl", ToFormat = "sysml", Experimental = true, ExperimentalNotice = "n" }),
+            new Wire.ConvertResponse { Content = "package P;\n", FromFormat = "ttl", ToFormat = "sysml", Experimental = true, Stability = Wire.StabilityStatus.Experimental, ExperimentalNotice = "n" }),
         ["Convert a model"] = (
             new Wire.ConvertRequest { ModelHash = Hash, ToFormat = "ttl", Documents = { "a.sysml" }, FromFormat = "sysml" },
             CompleteConversionWire.Conversion),

@@ -1358,4 +1358,28 @@ class ProtosTest {
     assertEquals(
         new InstancePaths.Path(5, Optional.empty(), "", List.of()), paths.paths().get(1));
   }
+
+  @Test
+  void theStatusTheServiceStatesDecidesWhetherAConversionIsExperimental() {
+    var stable = org.openmbee.opensysml.proto.StabilityStatus.STABILITY_STATUS_STABLE;
+    var experimental = org.openmbee.opensysml.proto.StabilityStatus.STABILITY_STATUS_EXPERIMENTAL;
+    var unstated = org.openmbee.opensysml.proto.StabilityStatus.STABILITY_STATUS_UNSPECIFIED;
+    var unknown = org.openmbee.opensysml.proto.StabilityStatus.UNRECOGNIZED;
+    assertFalse(Protos.experimental(stable, false));
+    assertFalse(Protos.experimental(stable, true));
+    assertTrue(Protos.experimental(experimental, true));
+    assertTrue(Protos.experimental(experimental, false));
+    assertTrue(Protos.experimental(unstated, true));
+    assertFalse(Protos.experimental(unstated, false));
+    assertTrue(Protos.experimental(unknown, true));
+
+    var read =
+        Protos.conversion(
+            org.openmbee.opensysml.proto.ConvertResponse.newBuilder()
+                .setFromFormat("sysml")
+                .setToFormat("ttl")
+                .setStability(stable)
+                .build());
+    assertFalse(read.experimental());
+  }
 }

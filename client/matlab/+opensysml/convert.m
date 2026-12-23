@@ -145,7 +145,8 @@ function conversion = convert(conn, toFormat, varargin)
     end
     conversion = opensysml.Conversion(fieldOr(answer, 'content', ''), ...
         fieldOr(answer, 'fromFormat', fromFormat), ...
-        fieldOr(answer, 'toFormat', toFormat), diagnostics, notice, references);
+        fieldOr(answer, 'toFormat', toFormat), diagnostics, notice, references, ...
+        fieldOr(answer, 'stability', ''));
 end
 
 function value = textOption(raw, name)

@@ -179,8 +179,9 @@ type Conversion struct {
 	// inferred learns what it was inferred as.
 	From Format
 	To   Format
-	// Experimental is set when either format is RDF or the API's JSON form, or the
-	// source is SysML v1: mappings that may change without a compatibility path.
+	// Experimental is the service's own word that the conversion may change
+	// without a compatibility path, as one to or from RDF or the API's JSON form
+	// does. A service too old to state a status is read from the mark it set.
 	Experimental bool
 	// ExperimentalNotice says what is experimental about the conversion, empty
 	// when it is not.
@@ -326,7 +327,7 @@ func (c *client) convert(ctx context.Context, req *pb.ConvertRequest) (*Conversi
 		Content:            resp.Content,
 		From:               Format(resp.FromFormat),
 		To:                 Format(resp.ToFormat),
-		Experimental:       resp.Experimental,
+		Experimental:       experimentalOf(resp.Stability, resp.Experimental),
 		ExperimentalNotice: resp.ExperimentalNotice,
 		Diagnostics:        diagnostics,
 		LibraryReferences:  libraryReferencesFromProto(resp.LibraryReferences),
@@ -1281,4 +1282,18 @@ func addSequenceToProto(operation AddSequence, depth int) (*pb.AddSequenceEdit, 
 		sequence.ElseBody = append(sequence.ElseBody, child)
 	}
 	return sequence, nil
+}
+
+// experimentalOf reads whether a result is experimental: the status the service
+// stated decides, and the mark alone where the service is too old to state one
+// or states one this client does not know.
+func experimentalOf(stability pb.StabilityStatus, marked bool) bool {
+	switch stability {
+	case pb.StabilityStatus_STABILITY_STATUS_STABLE:
+		return false
+	case pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL:
+		return true
+	default:
+		return marked
+	}
 }

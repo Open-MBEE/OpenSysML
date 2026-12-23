@@ -36,18 +36,45 @@ public sealed class ConformanceConversionRenderingTests
     [Fact]
     public void AConversionIsRenderedWithItsFormatsDiagnosticsNoticeAndLibraryReferences()
     {
-        var notation = new Wire.ConvertResponse { Content = "package P;\n", FromFormat = "sysml", ToFormat = "sysml" };
-        foreach (var sample in new[] { CompleteConversionWire.Conversion, CompleteConversionWire.ApiJsonConversion, notation, new Wire.ConvertResponse { FromFormat = "sysml", ToFormat = "sysml" } })
+        var notation = new Wire.ConvertResponse { Content = "package P;\n", FromFormat = "sysml", ToFormat = "sysml", Stability = Wire.StabilityStatus.Stable };
+        foreach (var sample in new[] { CompleteConversionWire.Conversion, CompleteConversionWire.ApiJsonConversion, notation, new Wire.ConvertResponse { FromFormat = "sysml", ToFormat = "sysml", Stability = Wire.StabilityStatus.Stable } })
         {
             Assert.Equal(sample, Rendering.Conversion(ConversionWire.Conversion(sample, Connection.ConvertMethod)));
         }
     }
 
     [Fact]
+    public void TheStatusTheServiceStatesDecidesAndAnOlderServiceIsReadFromItsMark()
+    {
+        Wire.ConvertResponse Answer(Wire.StabilityStatus stability, bool marked) => new()
+        {
+            Content = "c",
+            FromFormat = "sysml",
+            ToFormat = "ttl",
+            Stability = stability,
+            Experimental = marked,
+        };
+
+        bool Read(Wire.StabilityStatus stability, bool marked) =>
+            ConversionWire.Conversion(Answer(stability, marked), Connection.ConvertMethod).Experimental;
+
+        Assert.False(Read(Wire.StabilityStatus.Stable, marked: false));
+        Assert.False(Read(Wire.StabilityStatus.Stable, marked: true));
+        Assert.True(Read(Wire.StabilityStatus.Experimental, marked: true));
+        Assert.True(Read(Wire.StabilityStatus.Experimental, marked: false));
+        Assert.True(Read(Wire.StabilityStatus.Unspecified, marked: true));
+        Assert.False(Read(Wire.StabilityStatus.Unspecified, marked: false));
+        Assert.True(Read((Wire.StabilityStatus)99, marked: true));
+
+        var older = Answer(Wire.StabilityStatus.Unspecified, marked: true);
+        Assert.Equal(Wire.StabilityStatus.Experimental, Rendering.Conversion(ConversionWire.Conversion(older, Connection.ConvertMethod)).Stability);
+    }
+
+    [Fact]
     public void AConversionNotMadeIsRenderedWithWhatItsFailureKept()
     {
-        var unreadable = new Wire.ConvertResponse { Error = "1 syntax error", FromFormat = "sysml", ToFormat = "sysml", Diagnostics = { CompleteWire.BareDiagnostic } };
-        foreach (var sample in new[] { CompleteConversionWire.FailedConversion, unreadable, new Wire.ConvertResponse { Error = "e" } })
+        var unreadable = new Wire.ConvertResponse { Error = "1 syntax error", FromFormat = "sysml", ToFormat = "sysml", Diagnostics = { CompleteWire.BareDiagnostic }, Stability = Wire.StabilityStatus.Stable };
+        foreach (var sample in new[] { CompleteConversionWire.FailedConversion, unreadable, new Wire.ConvertResponse { Error = "e", Stability = Wire.StabilityStatus.Stable } })
         {
             var failure = Assert.Throws<ConversionException>(() => ConversionWire.Conversion(sample, Connection.ConvertMethod));
             Assert.Equal(sample, Rendering.Conversion(failure));

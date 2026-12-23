@@ -147,8 +147,13 @@ function _convert(conn::Connection, to_format::AbstractString; file_path=nothing
     message = String(get(answer, "error", ""))
     from_format_answer = String(get(answer, "fromFormat", ""))
     to_format_answer = String(get(answer, "toFormat", ""))
-    experimental = Bool(get(answer, "experimental", false)) ||
-                   is_experimental(from_format_answer, to_format_answer)
+    # The service's stated status decides; one too old to state it, or stating one this
+    # client does not know, is judged from the formats.
+    stability = get(answer, "stability", nothing)
+    experimental = stability == "STABILITY_STATUS_STABLE" ? false :
+        stability == "STABILITY_STATUS_EXPERIMENTAL" ||
+        Bool(get(answer, "experimental", false)) ||
+        is_experimental(from_format_answer, to_format_answer)
     notice = String(get(answer, "experimentalNotice", ""))
     experimental && isempty(notice) && (notice = EXPERIMENTAL_NOTICE)
     references = LibraryReference[LibraryReference(_render_string(ref, "id"),

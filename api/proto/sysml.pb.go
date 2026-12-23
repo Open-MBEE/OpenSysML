@@ -78,6 +78,60 @@ func (FailureReason) EnumDescriptor() ([]byte, []int) {
 	return file_sysml_proto_rawDescGZIP(), []int{0}
 }
 
+// StabilityStatus is the service's own word on whether what it did is covered
+// by a compatibility commitment, so a client reads the status rather than
+// inferring it from the formats.
+type StabilityStatus int32
+
+const (
+	// The service predates the field. A client falls back to `experimental` and,
+	// where that is unset too, to what it knows of the formats.
+	StabilityStatus_STABILITY_STATUS_UNSPECIFIED  StabilityStatus = 0
+	StabilityStatus_STABILITY_STATUS_STABLE       StabilityStatus = 1 // covered by a compatibility commitment
+	StabilityStatus_STABILITY_STATUS_EXPERIMENTAL StabilityStatus = 2 // may change without a compatibility path
+)
+
+// Enum value maps for StabilityStatus.
+var (
+	StabilityStatus_name = map[int32]string{
+		0: "STABILITY_STATUS_UNSPECIFIED",
+		1: "STABILITY_STATUS_STABLE",
+		2: "STABILITY_STATUS_EXPERIMENTAL",
+	}
+	StabilityStatus_value = map[string]int32{
+		"STABILITY_STATUS_UNSPECIFIED":  0,
+		"STABILITY_STATUS_STABLE":       1,
+		"STABILITY_STATUS_EXPERIMENTAL": 2,
+	}
+)
+
+func (x StabilityStatus) Enum() *StabilityStatus {
+	p := new(StabilityStatus)
+	*p = x
+	return p
+}
+
+func (x StabilityStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (StabilityStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_sysml_proto_enumTypes[1].Descriptor()
+}
+
+func (StabilityStatus) Type() protoreflect.EnumType {
+	return &file_sysml_proto_enumTypes[1]
+}
+
+func (x StabilityStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use StabilityStatus.Descriptor instead.
+func (StabilityStatus) EnumDescriptor() ([]byte, []int) {
+	return file_sysml_proto_rawDescGZIP(), []int{1}
+}
+
 // LookupKind states what the one string naming an element is, as the SysML v2 API keeps
 // an element's "@id" apart from its qualifiedName (KerML 8.3.2.1).
 type LookupKind int32
@@ -118,11 +172,11 @@ func (x LookupKind) String() string {
 }
 
 func (LookupKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_sysml_proto_enumTypes[1].Descriptor()
+	return file_sysml_proto_enumTypes[2].Descriptor()
 }
 
 func (LookupKind) Type() protoreflect.EnumType {
-	return &file_sysml_proto_enumTypes[1]
+	return &file_sysml_proto_enumTypes[2]
 }
 
 func (x LookupKind) Number() protoreflect.EnumNumber {
@@ -131,7 +185,7 @@ func (x LookupKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LookupKind.Descriptor instead.
 func (LookupKind) EnumDescriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{1}
+	return file_sysml_proto_rawDescGZIP(), []int{2}
 }
 
 // EditFailure says why edits were refused. Every refusal is one of these: an
@@ -220,11 +274,11 @@ func (x EditFailure) String() string {
 }
 
 func (EditFailure) Descriptor() protoreflect.EnumDescriptor {
-	return file_sysml_proto_enumTypes[2].Descriptor()
+	return file_sysml_proto_enumTypes[3].Descriptor()
 }
 
 func (EditFailure) Type() protoreflect.EnumType {
-	return &file_sysml_proto_enumTypes[2]
+	return &file_sysml_proto_enumTypes[3]
 }
 
 func (x EditFailure) Number() protoreflect.EnumNumber {
@@ -233,7 +287,7 @@ func (x EditFailure) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EditFailure.Descriptor instead.
 func (EditFailure) EnumDescriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{2}
+	return file_sysml_proto_rawDescGZIP(), []int{3}
 }
 
 // PrimitiveOperator is the standard's PrimitiveConstraint.operator, the seven
@@ -290,11 +344,11 @@ func (x PrimitiveOperator) String() string {
 }
 
 func (PrimitiveOperator) Descriptor() protoreflect.EnumDescriptor {
-	return file_sysml_proto_enumTypes[3].Descriptor()
+	return file_sysml_proto_enumTypes[4].Descriptor()
 }
 
 func (PrimitiveOperator) Type() protoreflect.EnumType {
-	return &file_sysml_proto_enumTypes[3]
+	return &file_sysml_proto_enumTypes[4]
 }
 
 func (x PrimitiveOperator) Number() protoreflect.EnumNumber {
@@ -303,7 +357,7 @@ func (x PrimitiveOperator) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PrimitiveOperator.Descriptor instead.
 func (PrimitiveOperator) EnumDescriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{3}
+	return file_sysml_proto_rawDescGZIP(), []int{4}
 }
 
 // CompositeOperator is the standard's CompositeConstraint.operator.
@@ -340,11 +394,11 @@ func (x CompositeOperator) String() string {
 }
 
 func (CompositeOperator) Descriptor() protoreflect.EnumDescriptor {
-	return file_sysml_proto_enumTypes[4].Descriptor()
+	return file_sysml_proto_enumTypes[5].Descriptor()
 }
 
 func (CompositeOperator) Type() protoreflect.EnumType {
-	return &file_sysml_proto_enumTypes[4]
+	return &file_sysml_proto_enumTypes[5]
 }
 
 func (x CompositeOperator) Number() protoreflect.EnumNumber {
@@ -353,7 +407,7 @@ func (x CompositeOperator) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CompositeOperator.Descriptor instead.
 func (CompositeOperator) EnumDescriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{4}
+	return file_sysml_proto_rawDescGZIP(), []int{5}
 }
 
 // Verdict is one verification's answer: whether the condition held, and, when
@@ -7451,8 +7505,13 @@ type ConvertResponse struct {
 	// Referenced standard-library names, outside the element array. Populated
 	// for successful api-json conversions, including compact output.
 	LibraryReferences []*LibraryReference `protobuf:"bytes,8,rep,name=library_references,json=libraryReferences,proto3" json:"library_references,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The status of the conversion asked for, set on every response, a failed
+	// one included. It is authoritative: STABLE means the conversion is stable
+	// whatever the formats are, which an unset `experimental` alone cannot say
+	// since a service that predates that field leaves it unset as well.
+	Stability     StabilityStatus `protobuf:"varint,9,opt,name=stability,proto3,enum=sysml.StabilityStatus" json:"stability,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConvertResponse) Reset() {
@@ -7539,6 +7598,13 @@ func (x *ConvertResponse) GetLibraryReferences() []*LibraryReference {
 		return x.LibraryReferences
 	}
 	return nil
+}
+
+func (x *ConvertResponse) GetStability() StabilityStatus {
+	if x != nil {
+		return x.Stability
+	}
+	return StabilityStatus_STABILITY_STATUS_UNSPECIFIED
 }
 
 // LibraryReference names a referenced standard-library element, not a model root.
@@ -21891,7 +21957,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\n" +
 	"projection\x18\x0f \x01(\v2\x18.sysml.ConvertProjectionR\n" +
 	"projectionB\b\n" +
-	"\x06source\"\xd1\x02\n" +
+	"\x06source\"\x87\x03\n" +
 	"\x0fConvertResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent\x12\x1f\n" +
 	"\vfrom_format\x18\x02 \x01(\tR\n" +
@@ -21901,7 +21967,8 @@ const file_sysml_proto_rawDesc = "" +
 	"\vdiagnostics\x18\x05 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\"\n" +
 	"\fexperimental\x18\x06 \x01(\bR\fexperimental\x12/\n" +
 	"\x13experimental_notice\x18\a \x01(\tR\x12experimentalNotice\x12F\n" +
-	"\x12library_references\x18\b \x03(\v2\x17.sysml.LibraryReferenceR\x11libraryReferences\"\x80\x01\n" +
+	"\x12library_references\x18\b \x03(\v2\x17.sysml.LibraryReferenceR\x11libraryReferences\x124\n" +
+	"\tstability\x18\t \x01(\x0e2\x16.sysml.StabilityStatusR\tstability\"\x80\x01\n" +
 	"\x10LibraryReference\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0equalified_name\x18\x02 \x01(\tR\rqualifiedName\x12\x12\n" +
@@ -23064,7 +23131,11 @@ const file_sysml_proto_rawDesc = "" +
 	"\x19FAILURE_REASON_EVALUATION\x10\x01\x12\x1d\n" +
 	"\x19FAILURE_REASON_WRONG_KIND\x10\x02\x12$\n" +
 	" FAILURE_REASON_AMBIGUOUS_SUBJECT\x10\x03\x12\x1c\n" +
-	"\x18FAILURE_REASON_UNDECIDED\x10\x04*e\n" +
+	"\x18FAILURE_REASON_UNDECIDED\x10\x04*s\n" +
+	"\x0fStabilityStatus\x12 \n" +
+	"\x1cSTABILITY_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17STABILITY_STATUS_STABLE\x10\x01\x12!\n" +
+	"\x1dSTABILITY_STATUS_EXPERIMENTAL\x10\x02*e\n" +
 	"\n" +
 	"LookupKind\x12\x1b\n" +
 	"\x17LOOKUP_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
@@ -23157,681 +23228,683 @@ func file_sysml_proto_rawDescGZIP() []byte {
 	return file_sysml_proto_rawDescData
 }
 
-var file_sysml_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_sysml_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_sysml_proto_msgTypes = make([]protoimpl.MessageInfo, 239)
 var file_sysml_proto_goTypes = []any{
 	(FailureReason)(0),                   // 0: sysml.FailureReason
-	(LookupKind)(0),                      // 1: sysml.LookupKind
-	(EditFailure)(0),                     // 2: sysml.EditFailure
-	(PrimitiveOperator)(0),               // 3: sysml.PrimitiveOperator
-	(CompositeOperator)(0),               // 4: sysml.CompositeOperator
-	(*Verdict)(nil),                      // 5: sysml.Verdict
-	(*VerdictNote)(nil),                  // 6: sysml.VerdictNote
-	(*WitnessAssignment)(nil),            // 7: sysml.WitnessAssignment
-	(*Bound)(nil),                        // 8: sysml.Bound
-	(*VerifyConstraintRequest)(nil),      // 9: sysml.VerifyConstraintRequest
-	(*VerifyConstraintResponse)(nil),     // 10: sysml.VerifyConstraintResponse
-	(*VerifyRequirementRequest)(nil),     // 11: sysml.VerifyRequirementRequest
-	(*VerificationVerdict)(nil),          // 12: sysml.VerificationVerdict
-	(*VerifyRequirementResponse)(nil),    // 13: sysml.VerifyRequirementResponse
-	(*VerifySatisfactionRequest)(nil),    // 14: sysml.VerifySatisfactionRequest
-	(*VerifySatisfactionResponse)(nil),   // 15: sysml.VerifySatisfactionResponse
-	(*ValidateInstanceRequest)(nil),      // 16: sysml.ValidateInstanceRequest
-	(*ValidateInstanceResponse)(nil),     // 17: sysml.ValidateInstanceResponse
-	(*EvaluateCalcRequest)(nil),          // 18: sysml.EvaluateCalcRequest
-	(*EvaluateCalcResponse)(nil),         // 19: sysml.EvaluateCalcResponse
-	(*CalcOutput)(nil),                   // 20: sysml.CalcOutput
-	(*CaseEvaluation)(nil),               // 21: sysml.CaseEvaluation
-	(*RunAnalysisRequest)(nil),           // 22: sysml.RunAnalysisRequest
-	(*ToolDryRun)(nil),                   // 23: sysml.ToolDryRun
-	(*ToolDryRunFile)(nil),               // 24: sysml.ToolDryRunFile
-	(*ToolDryRunInput)(nil),              // 25: sysml.ToolDryRunInput
-	(*ToolDryRunOutput)(nil),             // 26: sysml.ToolDryRunOutput
-	(*RunAnalysisResponse)(nil),          // 27: sysml.RunAnalysisResponse
-	(*ProbabilityRange)(nil),             // 28: sysml.ProbabilityRange
-	(*Outcome)(nil),                      // 29: sysml.Outcome
-	(*ExplorationStatus)(nil),            // 30: sysml.ExplorationStatus
-	(*Coverage)(nil),                     // 31: sysml.Coverage
-	(*CoverageEntry)(nil),                // 32: sysml.CoverageEntry
-	(*CheckBehaviorRequest)(nil),         // 33: sysml.CheckBehaviorRequest
-	(*CheckWitness)(nil),                 // 34: sysml.CheckWitness
-	(*CheckViolation)(nil),               // 35: sysml.CheckViolation
-	(*CheckDivergentValue)(nil),          // 36: sysml.CheckDivergentValue
-	(*CheckDivergence)(nil),              // 37: sysml.CheckDivergence
-	(*CheckFinal)(nil),                   // 38: sysml.CheckFinal
-	(*CheckSearch)(nil),                  // 39: sysml.CheckSearch
-	(*CheckBehaviorResponse)(nil),        // 40: sysml.CheckBehaviorResponse
-	(*ListEnginesRequest)(nil),           // 41: sysml.ListEnginesRequest
-	(*EngineInfo)(nil),                   // 42: sysml.EngineInfo
-	(*ListEnginesResponse)(nil),          // 43: sysml.ListEnginesResponse
-	(*ParseFileRequest)(nil),             // 44: sysml.ParseFileRequest
-	(*SourceDocument)(nil),               // 45: sysml.SourceDocument
-	(*ParseSourcesRequest)(nil),          // 46: sysml.ParseSourcesRequest
-	(*ParseSourcesResponse)(nil),         // 47: sysml.ParseSourcesResponse
-	(*ParseFileResponse)(nil),            // 48: sysml.ParseFileResponse
-	(*GetSymbolRequest)(nil),             // 49: sysml.GetSymbolRequest
-	(*SymbolResponse)(nil),               // 50: sysml.SymbolResponse
-	(*GetElementPropertiesRequest)(nil),  // 51: sysml.GetElementPropertiesRequest
-	(*GetElementPropertiesResponse)(nil), // 52: sysml.GetElementPropertiesResponse
-	(*ExcludedDocument)(nil),             // 53: sysml.ExcludedDocument
-	(*ElementRef)(nil),                   // 54: sysml.ElementRef
-	(*ElementProperty)(nil),              // 55: sysml.ElementProperty
-	(*ElementPropertyValue)(nil),         // 56: sysml.ElementPropertyValue
-	(*DiagnosticsRequest)(nil),           // 57: sysml.DiagnosticsRequest
-	(*DiagnosticsResponse)(nil),          // 58: sysml.DiagnosticsResponse
-	(*EvaluateRequest)(nil),              // 59: sysml.EvaluateRequest
-	(*EvaluateResponse)(nil),             // 60: sysml.EvaluateResponse
-	(*Instance)(nil),                     // 61: sysml.Instance
-	(*InstanceReach)(nil),                // 62: sysml.InstanceReach
-	(*FeatureValue)(nil),                 // 63: sysml.FeatureValue
-	(*InstantiateRequest)(nil),           // 64: sysml.InstantiateRequest
-	(*InstantiateResponse)(nil),          // 65: sysml.InstantiateResponse
-	(*GetInstanceRequest)(nil),           // 66: sysml.GetInstanceRequest
-	(*GetInstanceResponse)(nil),          // 67: sysml.GetInstanceResponse
-	(*InstancePathsRequest)(nil),         // 68: sysml.InstancePathsRequest
-	(*InstancePathsResponse)(nil),        // 69: sysml.InstancePathsResponse
-	(*InstancePath)(nil),                 // 70: sysml.InstancePath
-	(*InstanceRoot)(nil),                 // 71: sysml.InstanceRoot
-	(*InstancePathStep)(nil),             // 72: sysml.InstancePathStep
-	(*ExecuteActionRequest)(nil),         // 73: sysml.ExecuteActionRequest
-	(*ExecuteActionResponse)(nil),        // 74: sysml.ExecuteActionResponse
-	(*ExecuteStateRequest)(nil),          // 75: sysml.ExecuteStateRequest
-	(*ExecuteStateResponse)(nil),         // 76: sysml.ExecuteStateResponse
-	(*ConvertProjection)(nil),            // 77: sysml.ConvertProjection
-	(*ConvertRequest)(nil),               // 78: sysml.ConvertRequest
-	(*ConvertResponse)(nil),              // 79: sysml.ConvertResponse
-	(*LibraryReference)(nil),             // 80: sysml.LibraryReference
-	(*MigrateRequest)(nil),               // 81: sysml.MigrateRequest
-	(*MigrateResponse)(nil),              // 82: sysml.MigrateResponse
-	(*MigrationReport)(nil),              // 83: sysml.MigrationReport
-	(*MigrationEntry)(nil),               // 84: sysml.MigrationEntry
-	(*MigrationFile)(nil),                // 85: sysml.MigrationFile
-	(*ApplyEditsRequest)(nil),            // 86: sysml.ApplyEditsRequest
-	(*EditOperation)(nil),                // 87: sysml.EditOperation
-	(*AddMemberEdit)(nil),                // 88: sysml.AddMemberEdit
-	(*AddSatisfyEdit)(nil),               // 89: sysml.AddSatisfyEdit
-	(*AddRequirementConstraintEdit)(nil), // 90: sysml.AddRequirementConstraintEdit
-	(*AddTransitionEdit)(nil),            // 91: sysml.AddTransitionEdit
-	(*AddVerifyEdit)(nil),                // 92: sysml.AddVerifyEdit
-	(*MetadataFeatureValue)(nil),         // 93: sysml.MetadataFeatureValue
-	(*AddMetadataEdit)(nil),              // 94: sysml.AddMetadataEdit
-	(*AddMetadataPrefixEdit)(nil),        // 95: sysml.AddMetadataPrefixEdit
-	(*AddImportEdit)(nil),                // 96: sysml.AddImportEdit
-	(*AddDocumentationEdit)(nil),         // 97: sysml.AddDocumentationEdit
-	(*AddCommentEdit)(nil),               // 98: sysml.AddCommentEdit
-	(*AddNoteEdit)(nil),                  // 99: sysml.AddNoteEdit
-	(*AddSequenceEdit)(nil),              // 100: sysml.AddSequenceEdit
-	(*AddConnectionEdit)(nil),            // 101: sysml.AddConnectionEdit
-	(*DeleteEdit)(nil),                   // 102: sysml.DeleteEdit
-	(*MoveEdit)(nil),                     // 103: sysml.MoveEdit
-	(*SetValueEdit)(nil),                 // 104: sysml.SetValueEdit
-	(*RenameEdit)(nil),                   // 105: sysml.RenameEdit
-	(*ApplyEditsResponse)(nil),           // 106: sysml.ApplyEditsResponse
-	(*EditedDocument)(nil),               // 107: sysml.EditedDocument
-	(*Referrer)(nil),                     // 108: sysml.Referrer
-	(*AppliedEdit)(nil),                  // 109: sysml.AppliedEdit
-	(*SymbolInfo)(nil),                   // 110: sysml.SymbolInfo
-	(*FeatureValueInfo)(nil),             // 111: sysml.FeatureValueInfo
-	(*AnnotationInfo)(nil),               // 112: sysml.AnnotationInfo
-	(*MemberInfo)(nil),                   // 113: sysml.MemberInfo
-	(*Specialization)(nil),               // 114: sysml.Specialization
-	(*TypeInfo)(nil),                     // 115: sysml.TypeInfo
-	(*TypeRef)(nil),                      // 116: sysml.TypeRef
-	(*MultiplicityInfo)(nil),             // 117: sysml.MultiplicityInfo
-	(*AttributeInfo)(nil),                // 118: sysml.AttributeInfo
-	(*Value)(nil),                        // 119: sysml.Value
-	(*CoordinateFrame)(nil),              // 120: sysml.CoordinateFrame
-	(*MeasurementScale)(nil),             // 121: sysml.MeasurementScale
-	(*QuantityValueMapping)(nil),         // 122: sysml.QuantityValueMapping
-	(*CoordinateTransformation)(nil),     // 123: sysml.CoordinateTransformation
-	(*FramePose)(nil),                    // 124: sysml.FramePose
-	(*FramePlacement)(nil),               // 125: sysml.FramePlacement
-	(*TranslationRotationSequence)(nil),  // 126: sysml.TranslationRotationSequence
-	(*FrameStep)(nil),                    // 127: sysml.FrameStep
-	(*FrameRotation)(nil),                // 128: sysml.FrameRotation
-	(*AffineTransformation3D)(nil),       // 129: sysml.AffineTransformation3d
-	(*Rational)(nil),                     // 130: sysml.Rational
-	(*Metaobject)(nil),                   // 131: sysml.Metaobject
-	(*Undetermined)(nil),                 // 132: sysml.Undetermined
-	(*Function)(nil),                     // 133: sysml.Function
-	(*ValueSet)(nil),                     // 134: sysml.ValueSet
-	(*TensorQuantity)(nil),               // 135: sysml.TensorQuantity
-	(*Array)(nil),                        // 136: sysml.Array
-	(*Vector)(nil),                       // 137: sysml.Vector
-	(*VectorQuantity)(nil),               // 138: sysml.VectorQuantity
-	(*Complex)(nil),                      // 139: sysml.Complex
-	(*EnumLiteral)(nil),                  // 140: sysml.EnumLiteral
-	(*ValueSequence)(nil),                // 141: sysml.ValueSequence
-	(*Quantity)(nil),                     // 142: sysml.Quantity
-	(*MeasurementRef)(nil),               // 143: sysml.MeasurementRef
-	(*UnitTerm)(nil),                     // 144: sysml.UnitTerm
-	(*UnitFactor)(nil),                   // 145: sysml.UnitFactor
-	(*Diagnostic)(nil),                   // 146: sysml.Diagnostic
-	(*Span)(nil),                         // 147: sysml.Span
-	(*ServerInfoRequest)(nil),            // 148: sysml.ServerInfoRequest
-	(*ServerInfoResponse)(nil),           // 149: sysml.ServerInfoResponse
-	(*QueryRequest)(nil),                 // 150: sysml.QueryRequest
-	(*QueryResponse)(nil),                // 151: sysml.QueryResponse
-	(*Query)(nil),                        // 152: sysml.Query
-	(*Constraint)(nil),                   // 153: sysml.Constraint
-	(*PrimitiveConstraint)(nil),          // 154: sysml.PrimitiveConstraint
-	(*CompositeConstraint)(nil),          // 155: sysml.CompositeConstraint
-	(*QueryResultElement)(nil),           // 156: sysml.QueryResultElement
-	(*SweepRange)(nil),                   // 157: sysml.SweepRange
-	(*RunSweepRequest)(nil),              // 158: sysml.RunSweepRequest
-	(*SweepRow)(nil),                     // 159: sysml.SweepRow
-	(*RunSweepResponse)(nil),             // 160: sysml.RunSweepResponse
-	(*RunRunsRequest)(nil),               // 161: sysml.RunRunsRequest
-	(*RunDistribution)(nil),              // 162: sysml.RunDistribution
-	(*RunPercentile)(nil),                // 163: sysml.RunPercentile
-	(*RunHistogramBin)(nil),              // 164: sysml.RunHistogramBin
-	(*RunCountedValue)(nil),              // 165: sysml.RunCountedValue
-	(*SelfCheckRequest)(nil),             // 166: sysml.SelfCheckRequest
-	(*SelfCheckFinding)(nil),             // 167: sysml.SelfCheckFinding
-	(*SelfCheckApplication)(nil),         // 168: sysml.SelfCheckApplication
-	(*SelfCheckResponse)(nil),            // 169: sysml.SelfCheckResponse
-	(*RecordRunRequest)(nil),             // 170: sysml.RecordRunRequest
-	(*RecordRunResponse)(nil),            // 171: sysml.RecordRunResponse
-	(*RunRunsResponse)(nil),              // 172: sysml.RunRunsResponse
-	(*RunDocumentQueryRequest)(nil),      // 173: sysml.RunDocumentQueryRequest
-	(*DocumentQueryBinding)(nil),         // 174: sysml.DocumentQueryBinding
-	(*DocumentValue)(nil),                // 175: sysml.DocumentValue
-	(*DocumentObject)(nil),               // 176: sysml.DocumentObject
-	(*DocumentVerdict)(nil),              // 177: sysml.DocumentVerdict
-	(*DocumentState)(nil),                // 178: sysml.DocumentState
-	(*DocumentEvent)(nil),                // 179: sysml.DocumentEvent
-	(*DocumentQueryColumn)(nil),          // 180: sysml.DocumentQueryColumn
-	(*DocumentQueryCell)(nil),            // 181: sysml.DocumentQueryCell
-	(*DocumentQueryRow)(nil),             // 182: sysml.DocumentQueryRow
-	(*RunDocumentQueryResponse)(nil),     // 183: sysml.RunDocumentQueryResponse
-	(*QueryResultView)(nil),              // 184: sysml.QueryResultView
-	(*QueryOutcome)(nil),                 // 185: sysml.QueryOutcome
-	(*QueryFailure)(nil),                 // 186: sysml.QueryFailure
-	(*QueryFrontier)(nil),                // 187: sysml.QueryFrontier
-	(*QueryFrontierMember)(nil),          // 188: sysml.QueryFrontierMember
-	(*QueryFrontierFeature)(nil),         // 189: sysml.QueryFrontierFeature
-	(*QueryFinding)(nil),                 // 190: sysml.QueryFinding
-	(*RenderDocumentRequest)(nil),        // 191: sysml.RenderDocumentRequest
-	(*RenderDocumentResponse)(nil),       // 192: sysml.RenderDocumentResponse
-	(*RenderViewRequest)(nil),            // 193: sysml.RenderViewRequest
-	(*RenderViewResponse)(nil),           // 194: sysml.RenderViewResponse
-	(*RenderHeaderField)(nil),            // 195: sysml.RenderHeaderField
-	(*RenderFrame)(nil),                  // 196: sysml.RenderFrame
-	(*RenderNode)(nil),                   // 197: sysml.RenderNode
-	(*RenderPort)(nil),                   // 198: sysml.RenderPort
-	(*RenderEdge)(nil),                   // 199: sysml.RenderEdge
-	(*RenderGeometry)(nil),               // 200: sysml.RenderGeometry
-	(*RenderCanvas)(nil),                 // 201: sysml.RenderCanvas
-	(*RenderStyle)(nil),                  // 202: sysml.RenderStyle
-	(*RenderPoint)(nil),                  // 203: sysml.RenderPoint
-	(*RenderRow)(nil),                    // 204: sysml.RenderRow
-	(*RenderNote)(nil),                   // 205: sysml.RenderNote
-	(*ExportGraphsRequest)(nil),          // 206: sysml.ExportGraphsRequest
-	(*ExportGraphsResponse)(nil),         // 207: sysml.ExportGraphsResponse
-	(*ImportDataRequest)(nil),            // 208: sysml.ImportDataRequest
-	(*DataImport)(nil),                   // 209: sysml.DataImport
-	(*ImportDataResponse)(nil),           // 210: sysml.ImportDataResponse
-	(*ImportedFile)(nil),                 // 211: sysml.ImportedFile
-	(*ImportedValue)(nil),                // 212: sysml.ImportedValue
-	(*ImportDiagramRequest)(nil),         // 213: sysml.ImportDiagramRequest
-	(*ImportDiagramResponse)(nil),        // 214: sysml.ImportDiagramResponse
-	(*DiagramEdit)(nil),                  // 215: sysml.DiagramEdit
-	(*CompareResultsRequest)(nil),        // 216: sysml.CompareResultsRequest
-	(*ObservablePair)(nil),               // 217: sysml.ObservablePair
-	(*CompareResultsResponse)(nil),       // 218: sysml.CompareResultsResponse
-	(*ConfigurationComparison)(nil),      // 219: sysml.ConfigurationComparison
-	(*ObservableComparison)(nil),         // 220: sysml.ObservableComparison
-	(*ComparedDistribution)(nil),         // 221: sysml.ComparedDistribution
-	(*StatisticDifference)(nil),          // 222: sysml.StatisticDifference
-	(*CaseStatistics)(nil),               // 223: sysml.CaseStatistics
-	(*CaseStatistic)(nil),                // 224: sysml.CaseStatistic
-	nil,                                  // 225: sysml.VerifyConstraintRequest.NamedArgumentsEntry
-	nil,                                  // 226: sysml.VerifyRequirementRequest.NamedArgumentsEntry
-	nil,                                  // 227: sysml.RunAnalysisRequest.NamedArgumentsEntry
-	nil,                                  // 228: sysml.Outcome.OutputsEntry
-	nil,                                  // 229: sysml.CheckBehaviorRequest.InputsEntry
-	nil,                                  // 230: sysml.CheckFinal.ValuesEntry
-	nil,                                  // 231: sysml.Instance.FeatureValuesEntry
-	nil,                                  // 232: sysml.ExecuteActionRequest.InputsEntry
-	nil,                                  // 233: sysml.ExecuteActionResponse.OutputsEntry
-	nil,                                  // 234: sysml.ExecuteActionResponse.PerformerAttributesEntry
-	nil,                                  // 235: sysml.ExecuteActionResponse.OrderDependentEntry
-	nil,                                  // 236: sysml.ExecuteStateResponse.FinalContextEntry
-	nil,                                  // 237: sysml.ExecuteStateResponse.OrderDependentEntry
-	nil,                                  // 238: sysml.SymbolInfo.MetadataEntry
-	nil,                                  // 239: sysml.QueryResultElement.PropertiesEntry
-	nil,                                  // 240: sysml.RunSweepRequest.NamedArgumentsEntry
-	nil,                                  // 241: sysml.RunRunsRequest.InputsEntry
-	nil,                                  // 242: sysml.RunRunsRequest.NamedArgumentsEntry
-	nil,                                  // 243: sysml.RecordRunRequest.NamedArgumentsEntry
+	(StabilityStatus)(0),                 // 1: sysml.StabilityStatus
+	(LookupKind)(0),                      // 2: sysml.LookupKind
+	(EditFailure)(0),                     // 3: sysml.EditFailure
+	(PrimitiveOperator)(0),               // 4: sysml.PrimitiveOperator
+	(CompositeOperator)(0),               // 5: sysml.CompositeOperator
+	(*Verdict)(nil),                      // 6: sysml.Verdict
+	(*VerdictNote)(nil),                  // 7: sysml.VerdictNote
+	(*WitnessAssignment)(nil),            // 8: sysml.WitnessAssignment
+	(*Bound)(nil),                        // 9: sysml.Bound
+	(*VerifyConstraintRequest)(nil),      // 10: sysml.VerifyConstraintRequest
+	(*VerifyConstraintResponse)(nil),     // 11: sysml.VerifyConstraintResponse
+	(*VerifyRequirementRequest)(nil),     // 12: sysml.VerifyRequirementRequest
+	(*VerificationVerdict)(nil),          // 13: sysml.VerificationVerdict
+	(*VerifyRequirementResponse)(nil),    // 14: sysml.VerifyRequirementResponse
+	(*VerifySatisfactionRequest)(nil),    // 15: sysml.VerifySatisfactionRequest
+	(*VerifySatisfactionResponse)(nil),   // 16: sysml.VerifySatisfactionResponse
+	(*ValidateInstanceRequest)(nil),      // 17: sysml.ValidateInstanceRequest
+	(*ValidateInstanceResponse)(nil),     // 18: sysml.ValidateInstanceResponse
+	(*EvaluateCalcRequest)(nil),          // 19: sysml.EvaluateCalcRequest
+	(*EvaluateCalcResponse)(nil),         // 20: sysml.EvaluateCalcResponse
+	(*CalcOutput)(nil),                   // 21: sysml.CalcOutput
+	(*CaseEvaluation)(nil),               // 22: sysml.CaseEvaluation
+	(*RunAnalysisRequest)(nil),           // 23: sysml.RunAnalysisRequest
+	(*ToolDryRun)(nil),                   // 24: sysml.ToolDryRun
+	(*ToolDryRunFile)(nil),               // 25: sysml.ToolDryRunFile
+	(*ToolDryRunInput)(nil),              // 26: sysml.ToolDryRunInput
+	(*ToolDryRunOutput)(nil),             // 27: sysml.ToolDryRunOutput
+	(*RunAnalysisResponse)(nil),          // 28: sysml.RunAnalysisResponse
+	(*ProbabilityRange)(nil),             // 29: sysml.ProbabilityRange
+	(*Outcome)(nil),                      // 30: sysml.Outcome
+	(*ExplorationStatus)(nil),            // 31: sysml.ExplorationStatus
+	(*Coverage)(nil),                     // 32: sysml.Coverage
+	(*CoverageEntry)(nil),                // 33: sysml.CoverageEntry
+	(*CheckBehaviorRequest)(nil),         // 34: sysml.CheckBehaviorRequest
+	(*CheckWitness)(nil),                 // 35: sysml.CheckWitness
+	(*CheckViolation)(nil),               // 36: sysml.CheckViolation
+	(*CheckDivergentValue)(nil),          // 37: sysml.CheckDivergentValue
+	(*CheckDivergence)(nil),              // 38: sysml.CheckDivergence
+	(*CheckFinal)(nil),                   // 39: sysml.CheckFinal
+	(*CheckSearch)(nil),                  // 40: sysml.CheckSearch
+	(*CheckBehaviorResponse)(nil),        // 41: sysml.CheckBehaviorResponse
+	(*ListEnginesRequest)(nil),           // 42: sysml.ListEnginesRequest
+	(*EngineInfo)(nil),                   // 43: sysml.EngineInfo
+	(*ListEnginesResponse)(nil),          // 44: sysml.ListEnginesResponse
+	(*ParseFileRequest)(nil),             // 45: sysml.ParseFileRequest
+	(*SourceDocument)(nil),               // 46: sysml.SourceDocument
+	(*ParseSourcesRequest)(nil),          // 47: sysml.ParseSourcesRequest
+	(*ParseSourcesResponse)(nil),         // 48: sysml.ParseSourcesResponse
+	(*ParseFileResponse)(nil),            // 49: sysml.ParseFileResponse
+	(*GetSymbolRequest)(nil),             // 50: sysml.GetSymbolRequest
+	(*SymbolResponse)(nil),               // 51: sysml.SymbolResponse
+	(*GetElementPropertiesRequest)(nil),  // 52: sysml.GetElementPropertiesRequest
+	(*GetElementPropertiesResponse)(nil), // 53: sysml.GetElementPropertiesResponse
+	(*ExcludedDocument)(nil),             // 54: sysml.ExcludedDocument
+	(*ElementRef)(nil),                   // 55: sysml.ElementRef
+	(*ElementProperty)(nil),              // 56: sysml.ElementProperty
+	(*ElementPropertyValue)(nil),         // 57: sysml.ElementPropertyValue
+	(*DiagnosticsRequest)(nil),           // 58: sysml.DiagnosticsRequest
+	(*DiagnosticsResponse)(nil),          // 59: sysml.DiagnosticsResponse
+	(*EvaluateRequest)(nil),              // 60: sysml.EvaluateRequest
+	(*EvaluateResponse)(nil),             // 61: sysml.EvaluateResponse
+	(*Instance)(nil),                     // 62: sysml.Instance
+	(*InstanceReach)(nil),                // 63: sysml.InstanceReach
+	(*FeatureValue)(nil),                 // 64: sysml.FeatureValue
+	(*InstantiateRequest)(nil),           // 65: sysml.InstantiateRequest
+	(*InstantiateResponse)(nil),          // 66: sysml.InstantiateResponse
+	(*GetInstanceRequest)(nil),           // 67: sysml.GetInstanceRequest
+	(*GetInstanceResponse)(nil),          // 68: sysml.GetInstanceResponse
+	(*InstancePathsRequest)(nil),         // 69: sysml.InstancePathsRequest
+	(*InstancePathsResponse)(nil),        // 70: sysml.InstancePathsResponse
+	(*InstancePath)(nil),                 // 71: sysml.InstancePath
+	(*InstanceRoot)(nil),                 // 72: sysml.InstanceRoot
+	(*InstancePathStep)(nil),             // 73: sysml.InstancePathStep
+	(*ExecuteActionRequest)(nil),         // 74: sysml.ExecuteActionRequest
+	(*ExecuteActionResponse)(nil),        // 75: sysml.ExecuteActionResponse
+	(*ExecuteStateRequest)(nil),          // 76: sysml.ExecuteStateRequest
+	(*ExecuteStateResponse)(nil),         // 77: sysml.ExecuteStateResponse
+	(*ConvertProjection)(nil),            // 78: sysml.ConvertProjection
+	(*ConvertRequest)(nil),               // 79: sysml.ConvertRequest
+	(*ConvertResponse)(nil),              // 80: sysml.ConvertResponse
+	(*LibraryReference)(nil),             // 81: sysml.LibraryReference
+	(*MigrateRequest)(nil),               // 82: sysml.MigrateRequest
+	(*MigrateResponse)(nil),              // 83: sysml.MigrateResponse
+	(*MigrationReport)(nil),              // 84: sysml.MigrationReport
+	(*MigrationEntry)(nil),               // 85: sysml.MigrationEntry
+	(*MigrationFile)(nil),                // 86: sysml.MigrationFile
+	(*ApplyEditsRequest)(nil),            // 87: sysml.ApplyEditsRequest
+	(*EditOperation)(nil),                // 88: sysml.EditOperation
+	(*AddMemberEdit)(nil),                // 89: sysml.AddMemberEdit
+	(*AddSatisfyEdit)(nil),               // 90: sysml.AddSatisfyEdit
+	(*AddRequirementConstraintEdit)(nil), // 91: sysml.AddRequirementConstraintEdit
+	(*AddTransitionEdit)(nil),            // 92: sysml.AddTransitionEdit
+	(*AddVerifyEdit)(nil),                // 93: sysml.AddVerifyEdit
+	(*MetadataFeatureValue)(nil),         // 94: sysml.MetadataFeatureValue
+	(*AddMetadataEdit)(nil),              // 95: sysml.AddMetadataEdit
+	(*AddMetadataPrefixEdit)(nil),        // 96: sysml.AddMetadataPrefixEdit
+	(*AddImportEdit)(nil),                // 97: sysml.AddImportEdit
+	(*AddDocumentationEdit)(nil),         // 98: sysml.AddDocumentationEdit
+	(*AddCommentEdit)(nil),               // 99: sysml.AddCommentEdit
+	(*AddNoteEdit)(nil),                  // 100: sysml.AddNoteEdit
+	(*AddSequenceEdit)(nil),              // 101: sysml.AddSequenceEdit
+	(*AddConnectionEdit)(nil),            // 102: sysml.AddConnectionEdit
+	(*DeleteEdit)(nil),                   // 103: sysml.DeleteEdit
+	(*MoveEdit)(nil),                     // 104: sysml.MoveEdit
+	(*SetValueEdit)(nil),                 // 105: sysml.SetValueEdit
+	(*RenameEdit)(nil),                   // 106: sysml.RenameEdit
+	(*ApplyEditsResponse)(nil),           // 107: sysml.ApplyEditsResponse
+	(*EditedDocument)(nil),               // 108: sysml.EditedDocument
+	(*Referrer)(nil),                     // 109: sysml.Referrer
+	(*AppliedEdit)(nil),                  // 110: sysml.AppliedEdit
+	(*SymbolInfo)(nil),                   // 111: sysml.SymbolInfo
+	(*FeatureValueInfo)(nil),             // 112: sysml.FeatureValueInfo
+	(*AnnotationInfo)(nil),               // 113: sysml.AnnotationInfo
+	(*MemberInfo)(nil),                   // 114: sysml.MemberInfo
+	(*Specialization)(nil),               // 115: sysml.Specialization
+	(*TypeInfo)(nil),                     // 116: sysml.TypeInfo
+	(*TypeRef)(nil),                      // 117: sysml.TypeRef
+	(*MultiplicityInfo)(nil),             // 118: sysml.MultiplicityInfo
+	(*AttributeInfo)(nil),                // 119: sysml.AttributeInfo
+	(*Value)(nil),                        // 120: sysml.Value
+	(*CoordinateFrame)(nil),              // 121: sysml.CoordinateFrame
+	(*MeasurementScale)(nil),             // 122: sysml.MeasurementScale
+	(*QuantityValueMapping)(nil),         // 123: sysml.QuantityValueMapping
+	(*CoordinateTransformation)(nil),     // 124: sysml.CoordinateTransformation
+	(*FramePose)(nil),                    // 125: sysml.FramePose
+	(*FramePlacement)(nil),               // 126: sysml.FramePlacement
+	(*TranslationRotationSequence)(nil),  // 127: sysml.TranslationRotationSequence
+	(*FrameStep)(nil),                    // 128: sysml.FrameStep
+	(*FrameRotation)(nil),                // 129: sysml.FrameRotation
+	(*AffineTransformation3D)(nil),       // 130: sysml.AffineTransformation3d
+	(*Rational)(nil),                     // 131: sysml.Rational
+	(*Metaobject)(nil),                   // 132: sysml.Metaobject
+	(*Undetermined)(nil),                 // 133: sysml.Undetermined
+	(*Function)(nil),                     // 134: sysml.Function
+	(*ValueSet)(nil),                     // 135: sysml.ValueSet
+	(*TensorQuantity)(nil),               // 136: sysml.TensorQuantity
+	(*Array)(nil),                        // 137: sysml.Array
+	(*Vector)(nil),                       // 138: sysml.Vector
+	(*VectorQuantity)(nil),               // 139: sysml.VectorQuantity
+	(*Complex)(nil),                      // 140: sysml.Complex
+	(*EnumLiteral)(nil),                  // 141: sysml.EnumLiteral
+	(*ValueSequence)(nil),                // 142: sysml.ValueSequence
+	(*Quantity)(nil),                     // 143: sysml.Quantity
+	(*MeasurementRef)(nil),               // 144: sysml.MeasurementRef
+	(*UnitTerm)(nil),                     // 145: sysml.UnitTerm
+	(*UnitFactor)(nil),                   // 146: sysml.UnitFactor
+	(*Diagnostic)(nil),                   // 147: sysml.Diagnostic
+	(*Span)(nil),                         // 148: sysml.Span
+	(*ServerInfoRequest)(nil),            // 149: sysml.ServerInfoRequest
+	(*ServerInfoResponse)(nil),           // 150: sysml.ServerInfoResponse
+	(*QueryRequest)(nil),                 // 151: sysml.QueryRequest
+	(*QueryResponse)(nil),                // 152: sysml.QueryResponse
+	(*Query)(nil),                        // 153: sysml.Query
+	(*Constraint)(nil),                   // 154: sysml.Constraint
+	(*PrimitiveConstraint)(nil),          // 155: sysml.PrimitiveConstraint
+	(*CompositeConstraint)(nil),          // 156: sysml.CompositeConstraint
+	(*QueryResultElement)(nil),           // 157: sysml.QueryResultElement
+	(*SweepRange)(nil),                   // 158: sysml.SweepRange
+	(*RunSweepRequest)(nil),              // 159: sysml.RunSweepRequest
+	(*SweepRow)(nil),                     // 160: sysml.SweepRow
+	(*RunSweepResponse)(nil),             // 161: sysml.RunSweepResponse
+	(*RunRunsRequest)(nil),               // 162: sysml.RunRunsRequest
+	(*RunDistribution)(nil),              // 163: sysml.RunDistribution
+	(*RunPercentile)(nil),                // 164: sysml.RunPercentile
+	(*RunHistogramBin)(nil),              // 165: sysml.RunHistogramBin
+	(*RunCountedValue)(nil),              // 166: sysml.RunCountedValue
+	(*SelfCheckRequest)(nil),             // 167: sysml.SelfCheckRequest
+	(*SelfCheckFinding)(nil),             // 168: sysml.SelfCheckFinding
+	(*SelfCheckApplication)(nil),         // 169: sysml.SelfCheckApplication
+	(*SelfCheckResponse)(nil),            // 170: sysml.SelfCheckResponse
+	(*RecordRunRequest)(nil),             // 171: sysml.RecordRunRequest
+	(*RecordRunResponse)(nil),            // 172: sysml.RecordRunResponse
+	(*RunRunsResponse)(nil),              // 173: sysml.RunRunsResponse
+	(*RunDocumentQueryRequest)(nil),      // 174: sysml.RunDocumentQueryRequest
+	(*DocumentQueryBinding)(nil),         // 175: sysml.DocumentQueryBinding
+	(*DocumentValue)(nil),                // 176: sysml.DocumentValue
+	(*DocumentObject)(nil),               // 177: sysml.DocumentObject
+	(*DocumentVerdict)(nil),              // 178: sysml.DocumentVerdict
+	(*DocumentState)(nil),                // 179: sysml.DocumentState
+	(*DocumentEvent)(nil),                // 180: sysml.DocumentEvent
+	(*DocumentQueryColumn)(nil),          // 181: sysml.DocumentQueryColumn
+	(*DocumentQueryCell)(nil),            // 182: sysml.DocumentQueryCell
+	(*DocumentQueryRow)(nil),             // 183: sysml.DocumentQueryRow
+	(*RunDocumentQueryResponse)(nil),     // 184: sysml.RunDocumentQueryResponse
+	(*QueryResultView)(nil),              // 185: sysml.QueryResultView
+	(*QueryOutcome)(nil),                 // 186: sysml.QueryOutcome
+	(*QueryFailure)(nil),                 // 187: sysml.QueryFailure
+	(*QueryFrontier)(nil),                // 188: sysml.QueryFrontier
+	(*QueryFrontierMember)(nil),          // 189: sysml.QueryFrontierMember
+	(*QueryFrontierFeature)(nil),         // 190: sysml.QueryFrontierFeature
+	(*QueryFinding)(nil),                 // 191: sysml.QueryFinding
+	(*RenderDocumentRequest)(nil),        // 192: sysml.RenderDocumentRequest
+	(*RenderDocumentResponse)(nil),       // 193: sysml.RenderDocumentResponse
+	(*RenderViewRequest)(nil),            // 194: sysml.RenderViewRequest
+	(*RenderViewResponse)(nil),           // 195: sysml.RenderViewResponse
+	(*RenderHeaderField)(nil),            // 196: sysml.RenderHeaderField
+	(*RenderFrame)(nil),                  // 197: sysml.RenderFrame
+	(*RenderNode)(nil),                   // 198: sysml.RenderNode
+	(*RenderPort)(nil),                   // 199: sysml.RenderPort
+	(*RenderEdge)(nil),                   // 200: sysml.RenderEdge
+	(*RenderGeometry)(nil),               // 201: sysml.RenderGeometry
+	(*RenderCanvas)(nil),                 // 202: sysml.RenderCanvas
+	(*RenderStyle)(nil),                  // 203: sysml.RenderStyle
+	(*RenderPoint)(nil),                  // 204: sysml.RenderPoint
+	(*RenderRow)(nil),                    // 205: sysml.RenderRow
+	(*RenderNote)(nil),                   // 206: sysml.RenderNote
+	(*ExportGraphsRequest)(nil),          // 207: sysml.ExportGraphsRequest
+	(*ExportGraphsResponse)(nil),         // 208: sysml.ExportGraphsResponse
+	(*ImportDataRequest)(nil),            // 209: sysml.ImportDataRequest
+	(*DataImport)(nil),                   // 210: sysml.DataImport
+	(*ImportDataResponse)(nil),           // 211: sysml.ImportDataResponse
+	(*ImportedFile)(nil),                 // 212: sysml.ImportedFile
+	(*ImportedValue)(nil),                // 213: sysml.ImportedValue
+	(*ImportDiagramRequest)(nil),         // 214: sysml.ImportDiagramRequest
+	(*ImportDiagramResponse)(nil),        // 215: sysml.ImportDiagramResponse
+	(*DiagramEdit)(nil),                  // 216: sysml.DiagramEdit
+	(*CompareResultsRequest)(nil),        // 217: sysml.CompareResultsRequest
+	(*ObservablePair)(nil),               // 218: sysml.ObservablePair
+	(*CompareResultsResponse)(nil),       // 219: sysml.CompareResultsResponse
+	(*ConfigurationComparison)(nil),      // 220: sysml.ConfigurationComparison
+	(*ObservableComparison)(nil),         // 221: sysml.ObservableComparison
+	(*ComparedDistribution)(nil),         // 222: sysml.ComparedDistribution
+	(*StatisticDifference)(nil),          // 223: sysml.StatisticDifference
+	(*CaseStatistics)(nil),               // 224: sysml.CaseStatistics
+	(*CaseStatistic)(nil),                // 225: sysml.CaseStatistic
+	nil,                                  // 226: sysml.VerifyConstraintRequest.NamedArgumentsEntry
+	nil,                                  // 227: sysml.VerifyRequirementRequest.NamedArgumentsEntry
+	nil,                                  // 228: sysml.RunAnalysisRequest.NamedArgumentsEntry
+	nil,                                  // 229: sysml.Outcome.OutputsEntry
+	nil,                                  // 230: sysml.CheckBehaviorRequest.InputsEntry
+	nil,                                  // 231: sysml.CheckFinal.ValuesEntry
+	nil,                                  // 232: sysml.Instance.FeatureValuesEntry
+	nil,                                  // 233: sysml.ExecuteActionRequest.InputsEntry
+	nil,                                  // 234: sysml.ExecuteActionResponse.OutputsEntry
+	nil,                                  // 235: sysml.ExecuteActionResponse.PerformerAttributesEntry
+	nil,                                  // 236: sysml.ExecuteActionResponse.OrderDependentEntry
+	nil,                                  // 237: sysml.ExecuteStateResponse.FinalContextEntry
+	nil,                                  // 238: sysml.ExecuteStateResponse.OrderDependentEntry
+	nil,                                  // 239: sysml.SymbolInfo.MetadataEntry
+	nil,                                  // 240: sysml.QueryResultElement.PropertiesEntry
+	nil,                                  // 241: sysml.RunSweepRequest.NamedArgumentsEntry
+	nil,                                  // 242: sysml.RunRunsRequest.InputsEntry
+	nil,                                  // 243: sysml.RunRunsRequest.NamedArgumentsEntry
+	nil,                                  // 244: sysml.RecordRunRequest.NamedArgumentsEntry
 }
 var file_sysml_proto_depIdxs = []int32{
 	0,   // 0: sysml.Verdict.failure_reason:type_name -> sysml.FailureReason
-	8,   // 1: sysml.Verdict.bounds:type_name -> sysml.Bound
-	7,   // 2: sysml.Verdict.witness:type_name -> sysml.WitnessAssignment
-	6,   // 3: sysml.Verdict.notes:type_name -> sysml.VerdictNote
-	119, // 4: sysml.WitnessAssignment.value:type_name -> sysml.Value
-	119, // 5: sysml.VerifyConstraintRequest.arguments:type_name -> sysml.Value
-	225, // 6: sysml.VerifyConstraintRequest.named_arguments:type_name -> sysml.VerifyConstraintRequest.NamedArgumentsEntry
-	5,   // 7: sysml.VerifyConstraintResponse.verdict:type_name -> sysml.Verdict
-	61,  // 8: sysml.VerifyConstraintResponse.instances:type_name -> sysml.Instance
-	146, // 9: sysml.VerifyConstraintResponse.diagnostics:type_name -> sysml.Diagnostic
-	119, // 10: sysml.VerifyRequirementRequest.arguments:type_name -> sysml.Value
-	226, // 11: sysml.VerifyRequirementRequest.named_arguments:type_name -> sysml.VerifyRequirementRequest.NamedArgumentsEntry
-	5,   // 12: sysml.VerifyRequirementResponse.verdict:type_name -> sysml.Verdict
-	61,  // 13: sysml.VerifyRequirementResponse.instances:type_name -> sysml.Instance
-	146, // 14: sysml.VerifyRequirementResponse.diagnostics:type_name -> sysml.Diagnostic
-	12,  // 15: sysml.VerifyRequirementResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
-	5,   // 16: sysml.VerifySatisfactionResponse.verdicts:type_name -> sysml.Verdict
-	61,  // 17: sysml.VerifySatisfactionResponse.instances:type_name -> sysml.Instance
-	146, // 18: sysml.VerifySatisfactionResponse.diagnostics:type_name -> sysml.Diagnostic
+	9,   // 1: sysml.Verdict.bounds:type_name -> sysml.Bound
+	8,   // 2: sysml.Verdict.witness:type_name -> sysml.WitnessAssignment
+	7,   // 3: sysml.Verdict.notes:type_name -> sysml.VerdictNote
+	120, // 4: sysml.WitnessAssignment.value:type_name -> sysml.Value
+	120, // 5: sysml.VerifyConstraintRequest.arguments:type_name -> sysml.Value
+	226, // 6: sysml.VerifyConstraintRequest.named_arguments:type_name -> sysml.VerifyConstraintRequest.NamedArgumentsEntry
+	6,   // 7: sysml.VerifyConstraintResponse.verdict:type_name -> sysml.Verdict
+	62,  // 8: sysml.VerifyConstraintResponse.instances:type_name -> sysml.Instance
+	147, // 9: sysml.VerifyConstraintResponse.diagnostics:type_name -> sysml.Diagnostic
+	120, // 10: sysml.VerifyRequirementRequest.arguments:type_name -> sysml.Value
+	227, // 11: sysml.VerifyRequirementRequest.named_arguments:type_name -> sysml.VerifyRequirementRequest.NamedArgumentsEntry
+	6,   // 12: sysml.VerifyRequirementResponse.verdict:type_name -> sysml.Verdict
+	62,  // 13: sysml.VerifyRequirementResponse.instances:type_name -> sysml.Instance
+	147, // 14: sysml.VerifyRequirementResponse.diagnostics:type_name -> sysml.Diagnostic
+	13,  // 15: sysml.VerifyRequirementResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
+	6,   // 16: sysml.VerifySatisfactionResponse.verdicts:type_name -> sysml.Verdict
+	62,  // 17: sysml.VerifySatisfactionResponse.instances:type_name -> sysml.Instance
+	147, // 18: sysml.VerifySatisfactionResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 19: sysml.VerifySatisfactionResponse.failure_reason:type_name -> sysml.FailureReason
-	12,  // 20: sysml.VerifySatisfactionResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
-	5,   // 21: sysml.ValidateInstanceResponse.verdicts:type_name -> sysml.Verdict
-	5,   // 22: sysml.ValidateInstanceResponse.summary:type_name -> sysml.Verdict
-	61,  // 23: sysml.ValidateInstanceResponse.instances:type_name -> sysml.Instance
-	146, // 24: sysml.ValidateInstanceResponse.diagnostics:type_name -> sysml.Diagnostic
+	13,  // 20: sysml.VerifySatisfactionResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
+	6,   // 21: sysml.ValidateInstanceResponse.verdicts:type_name -> sysml.Verdict
+	6,   // 22: sysml.ValidateInstanceResponse.summary:type_name -> sysml.Verdict
+	62,  // 23: sysml.ValidateInstanceResponse.instances:type_name -> sysml.Instance
+	147, // 24: sysml.ValidateInstanceResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 25: sysml.ValidateInstanceResponse.failure_reason:type_name -> sysml.FailureReason
-	12,  // 26: sysml.ValidateInstanceResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
-	119, // 27: sysml.EvaluateCalcRequest.arguments:type_name -> sysml.Value
-	119, // 28: sysml.EvaluateCalcResponse.result:type_name -> sysml.Value
-	20,  // 29: sysml.EvaluateCalcResponse.outputs:type_name -> sysml.CalcOutput
-	146, // 30: sysml.EvaluateCalcResponse.diagnostics:type_name -> sysml.Diagnostic
+	13,  // 26: sysml.ValidateInstanceResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
+	120, // 27: sysml.EvaluateCalcRequest.arguments:type_name -> sysml.Value
+	120, // 28: sysml.EvaluateCalcResponse.result:type_name -> sysml.Value
+	21,  // 29: sysml.EvaluateCalcResponse.outputs:type_name -> sysml.CalcOutput
+	147, // 30: sysml.EvaluateCalcResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 31: sysml.EvaluateCalcResponse.failure_reason:type_name -> sysml.FailureReason
-	8,   // 32: sysml.EvaluateCalcResponse.bounds:type_name -> sysml.Bound
-	119, // 33: sysml.CalcOutput.value:type_name -> sysml.Value
-	119, // 34: sysml.CaseEvaluation.arguments:type_name -> sysml.Value
-	119, // 35: sysml.CaseEvaluation.result:type_name -> sysml.Value
-	119, // 36: sysml.RunAnalysisRequest.arguments:type_name -> sysml.Value
-	227, // 37: sysml.RunAnalysisRequest.named_arguments:type_name -> sysml.RunAnalysisRequest.NamedArgumentsEntry
-	24,  // 38: sysml.ToolDryRun.input_file:type_name -> sysml.ToolDryRunFile
-	25,  // 39: sysml.ToolDryRun.inputs:type_name -> sysml.ToolDryRunInput
-	26,  // 40: sysml.ToolDryRun.outputs:type_name -> sysml.ToolDryRunOutput
-	20,  // 41: sysml.RunAnalysisResponse.outputs:type_name -> sysml.CalcOutput
-	5,   // 42: sysml.RunAnalysisResponse.verdicts:type_name -> sysml.Verdict
-	61,  // 43: sysml.RunAnalysisResponse.instances:type_name -> sysml.Instance
-	146, // 44: sysml.RunAnalysisResponse.diagnostics:type_name -> sysml.Diagnostic
+	9,   // 32: sysml.EvaluateCalcResponse.bounds:type_name -> sysml.Bound
+	120, // 33: sysml.CalcOutput.value:type_name -> sysml.Value
+	120, // 34: sysml.CaseEvaluation.arguments:type_name -> sysml.Value
+	120, // 35: sysml.CaseEvaluation.result:type_name -> sysml.Value
+	120, // 36: sysml.RunAnalysisRequest.arguments:type_name -> sysml.Value
+	228, // 37: sysml.RunAnalysisRequest.named_arguments:type_name -> sysml.RunAnalysisRequest.NamedArgumentsEntry
+	25,  // 38: sysml.ToolDryRun.input_file:type_name -> sysml.ToolDryRunFile
+	26,  // 39: sysml.ToolDryRun.inputs:type_name -> sysml.ToolDryRunInput
+	27,  // 40: sysml.ToolDryRun.outputs:type_name -> sysml.ToolDryRunOutput
+	21,  // 41: sysml.RunAnalysisResponse.outputs:type_name -> sysml.CalcOutput
+	6,   // 42: sysml.RunAnalysisResponse.verdicts:type_name -> sysml.Verdict
+	62,  // 43: sysml.RunAnalysisResponse.instances:type_name -> sysml.Instance
+	147, // 44: sysml.RunAnalysisResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 45: sysml.RunAnalysisResponse.failure_reason:type_name -> sysml.FailureReason
-	12,  // 46: sysml.RunAnalysisResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
-	29,  // 47: sysml.RunAnalysisResponse.outcomes:type_name -> sysml.Outcome
-	30,  // 48: sysml.RunAnalysisResponse.exploration:type_name -> sysml.ExplorationStatus
-	21,  // 49: sysml.RunAnalysisResponse.evaluations:type_name -> sysml.CaseEvaluation
-	8,   // 50: sysml.RunAnalysisResponse.bounds:type_name -> sysml.Bound
-	23,  // 51: sysml.RunAnalysisResponse.tool_dry_run:type_name -> sysml.ToolDryRun
-	228, // 52: sysml.Outcome.outputs:type_name -> sysml.Outcome.OutputsEntry
-	146, // 53: sysml.Outcome.diagnostics:type_name -> sysml.Diagnostic
-	28,  // 54: sysml.Outcome.probability_range:type_name -> sysml.ProbabilityRange
-	31,  // 55: sysml.ExplorationStatus.coverage:type_name -> sysml.Coverage
-	32,  // 56: sysml.Coverage.states:type_name -> sysml.CoverageEntry
-	32,  // 57: sysml.Coverage.transitions:type_name -> sysml.CoverageEntry
-	229, // 58: sysml.CheckBehaviorRequest.inputs:type_name -> sysml.CheckBehaviorRequest.InputsEntry
-	34,  // 59: sysml.CheckViolation.witness:type_name -> sysml.CheckWitness
-	34,  // 60: sysml.CheckDivergentValue.witness:type_name -> sysml.CheckWitness
-	36,  // 61: sysml.CheckDivergence.values:type_name -> sysml.CheckDivergentValue
-	230, // 62: sysml.CheckFinal.values:type_name -> sysml.CheckFinal.ValuesEntry
-	34,  // 63: sysml.CheckFinal.witness:type_name -> sysml.CheckWitness
-	31,  // 64: sysml.CheckSearch.coverage:type_name -> sysml.Coverage
-	39,  // 65: sysml.CheckBehaviorResponse.search:type_name -> sysml.CheckSearch
-	35,  // 66: sysml.CheckBehaviorResponse.violations:type_name -> sysml.CheckViolation
-	37,  // 67: sysml.CheckBehaviorResponse.divergences:type_name -> sysml.CheckDivergence
-	38,  // 68: sysml.CheckBehaviorResponse.finals:type_name -> sysml.CheckFinal
-	34,  // 69: sysml.CheckBehaviorResponse.witness:type_name -> sysml.CheckWitness
-	34,  // 70: sysml.CheckBehaviorResponse.contrast:type_name -> sysml.CheckWitness
-	8,   // 71: sysml.CheckBehaviorResponse.bounds:type_name -> sysml.Bound
-	42,  // 72: sysml.ListEnginesResponse.engines:type_name -> sysml.EngineInfo
-	45,  // 73: sysml.ParseSourcesRequest.documents:type_name -> sysml.SourceDocument
-	110, // 74: sysml.ParseSourcesResponse.roots:type_name -> sysml.SymbolInfo
-	146, // 75: sysml.ParseSourcesResponse.diagnostics:type_name -> sysml.Diagnostic
-	110, // 76: sysml.ParseFileResponse.root:type_name -> sysml.SymbolInfo
-	146, // 77: sysml.ParseFileResponse.diagnostics:type_name -> sysml.Diagnostic
-	1,   // 78: sysml.GetSymbolRequest.lookup:type_name -> sysml.LookupKind
-	110, // 79: sysml.SymbolResponse.symbol:type_name -> sysml.SymbolInfo
-	53,  // 80: sysml.SymbolResponse.excluded_documents:type_name -> sysml.ExcludedDocument
-	1,   // 81: sysml.GetElementPropertiesRequest.lookup:type_name -> sysml.LookupKind
-	54,  // 82: sysml.GetElementPropertiesResponse.element:type_name -> sysml.ElementRef
-	55,  // 83: sysml.GetElementPropertiesResponse.properties:type_name -> sysml.ElementProperty
-	53,  // 84: sysml.GetElementPropertiesResponse.excluded_documents:type_name -> sysml.ExcludedDocument
-	56,  // 85: sysml.ElementProperty.values:type_name -> sysml.ElementPropertyValue
-	54,  // 86: sysml.ElementPropertyValue.element:type_name -> sysml.ElementRef
-	146, // 87: sysml.DiagnosticsResponse.diagnostics:type_name -> sysml.Diagnostic
-	119, // 88: sysml.EvaluateResponse.result:type_name -> sysml.Value
-	146, // 89: sysml.EvaluateResponse.diagnostics:type_name -> sysml.Diagnostic
-	231, // 90: sysml.Instance.feature_values:type_name -> sysml.Instance.FeatureValuesEntry
-	62,  // 91: sysml.Instance.reached_by:type_name -> sysml.InstanceReach
-	119, // 92: sysml.FeatureValue.value:type_name -> sysml.Value
-	119, // 93: sysml.FeatureValue.values:type_name -> sysml.Value
-	61,  // 94: sysml.InstantiateResponse.instance:type_name -> sysml.Instance
-	146, // 95: sysml.InstantiateResponse.diagnostics:type_name -> sysml.Diagnostic
-	61,  // 96: sysml.InstantiateResponse.instances:type_name -> sysml.Instance
-	176, // 97: sysml.GetInstanceRequest.object:type_name -> sysml.DocumentObject
-	61,  // 98: sysml.GetInstanceResponse.instance:type_name -> sysml.Instance
-	61,  // 99: sysml.GetInstanceResponse.instances:type_name -> sysml.Instance
-	146, // 100: sysml.GetInstanceResponse.diagnostics:type_name -> sysml.Diagnostic
-	176, // 101: sysml.InstancePathsRequest.object:type_name -> sysml.DocumentObject
-	70,  // 102: sysml.InstancePathsResponse.paths:type_name -> sysml.InstancePath
-	146, // 103: sysml.InstancePathsResponse.diagnostics:type_name -> sysml.Diagnostic
-	71,  // 104: sysml.InstancePath.root:type_name -> sysml.InstanceRoot
-	72,  // 105: sysml.InstancePath.steps:type_name -> sysml.InstancePathStep
-	232, // 106: sysml.ExecuteActionRequest.inputs:type_name -> sysml.ExecuteActionRequest.InputsEntry
-	233, // 107: sysml.ExecuteActionResponse.outputs:type_name -> sysml.ExecuteActionResponse.OutputsEntry
-	146, // 108: sysml.ExecuteActionResponse.diagnostics:type_name -> sysml.Diagnostic
-	29,  // 109: sysml.ExecuteActionResponse.outcomes:type_name -> sysml.Outcome
-	30,  // 110: sysml.ExecuteActionResponse.exploration:type_name -> sysml.ExplorationStatus
-	234, // 111: sysml.ExecuteActionResponse.performer_attributes:type_name -> sysml.ExecuteActionResponse.PerformerAttributesEntry
-	235, // 112: sysml.ExecuteActionResponse.order_dependent:type_name -> sysml.ExecuteActionResponse.OrderDependentEntry
-	179, // 113: sysml.ExecuteActionResponse.trace:type_name -> sysml.DocumentEvent
-	236, // 114: sysml.ExecuteStateResponse.final_context:type_name -> sysml.ExecuteStateResponse.FinalContextEntry
-	146, // 115: sysml.ExecuteStateResponse.diagnostics:type_name -> sysml.Diagnostic
-	29,  // 116: sysml.ExecuteStateResponse.outcomes:type_name -> sysml.Outcome
-	30,  // 117: sysml.ExecuteStateResponse.exploration:type_name -> sysml.ExplorationStatus
-	179, // 118: sysml.ExecuteStateResponse.trace:type_name -> sysml.DocumentEvent
-	237, // 119: sysml.ExecuteStateResponse.order_dependent:type_name -> sysml.ExecuteStateResponse.OrderDependentEntry
-	77,  // 120: sysml.ConvertRequest.projection:type_name -> sysml.ConvertProjection
-	146, // 121: sysml.ConvertResponse.diagnostics:type_name -> sysml.Diagnostic
-	80,  // 122: sysml.ConvertResponse.library_references:type_name -> sysml.LibraryReference
-	83,  // 123: sysml.MigrateResponse.report:type_name -> sysml.MigrationReport
-	85,  // 124: sysml.MigrateResponse.files:type_name -> sysml.MigrationFile
-	84,  // 125: sysml.MigrationReport.entries:type_name -> sysml.MigrationEntry
-	87,  // 126: sysml.ApplyEditsRequest.operations:type_name -> sysml.EditOperation
-	104, // 127: sysml.EditOperation.set_value:type_name -> sysml.SetValueEdit
-	105, // 128: sysml.EditOperation.rename:type_name -> sysml.RenameEdit
-	88,  // 129: sysml.EditOperation.add_member:type_name -> sysml.AddMemberEdit
-	102, // 130: sysml.EditOperation.delete:type_name -> sysml.DeleteEdit
-	103, // 131: sysml.EditOperation.move:type_name -> sysml.MoveEdit
-	101, // 132: sysml.EditOperation.add_connection:type_name -> sysml.AddConnectionEdit
-	89,  // 133: sysml.EditOperation.add_satisfy:type_name -> sysml.AddSatisfyEdit
-	90,  // 134: sysml.EditOperation.add_requirement_constraint:type_name -> sysml.AddRequirementConstraintEdit
-	91,  // 135: sysml.EditOperation.add_transition:type_name -> sysml.AddTransitionEdit
-	96,  // 136: sysml.EditOperation.add_import:type_name -> sysml.AddImportEdit
-	97,  // 137: sysml.EditOperation.add_documentation:type_name -> sysml.AddDocumentationEdit
-	92,  // 138: sysml.EditOperation.add_verify:type_name -> sysml.AddVerifyEdit
-	94,  // 139: sysml.EditOperation.add_metadata:type_name -> sysml.AddMetadataEdit
-	100, // 140: sysml.EditOperation.add_sequence:type_name -> sysml.AddSequenceEdit
-	95,  // 141: sysml.EditOperation.add_metadata_prefix:type_name -> sysml.AddMetadataPrefixEdit
-	98,  // 142: sysml.EditOperation.add_comment:type_name -> sysml.AddCommentEdit
-	99,  // 143: sysml.EditOperation.add_note:type_name -> sysml.AddNoteEdit
-	93,  // 144: sysml.AddMetadataEdit.values:type_name -> sysml.MetadataFeatureValue
-	100, // 145: sysml.AddSequenceEdit.body:type_name -> sysml.AddSequenceEdit
-	100, // 146: sysml.AddSequenceEdit.else_body:type_name -> sysml.AddSequenceEdit
-	109, // 147: sysml.ApplyEditsResponse.applied:type_name -> sysml.AppliedEdit
-	2,   // 148: sysml.ApplyEditsResponse.failure:type_name -> sysml.EditFailure
-	146, // 149: sysml.ApplyEditsResponse.diagnostics:type_name -> sysml.Diagnostic
-	107, // 150: sysml.ApplyEditsResponse.documents:type_name -> sysml.EditedDocument
-	108, // 151: sysml.ApplyEditsResponse.referrers:type_name -> sysml.Referrer
-	238, // 152: sysml.SymbolInfo.metadata:type_name -> sysml.SymbolInfo.MetadataEntry
-	118, // 153: sysml.SymbolInfo.attributes:type_name -> sysml.AttributeInfo
-	115, // 154: sysml.SymbolInfo.type_info:type_name -> sysml.TypeInfo
-	117, // 155: sysml.SymbolInfo.multiplicity:type_name -> sysml.MultiplicityInfo
-	114, // 156: sysml.SymbolInfo.specializations:type_name -> sysml.Specialization
-	113, // 157: sysml.SymbolInfo.members:type_name -> sysml.MemberInfo
-	111, // 158: sysml.SymbolInfo.value:type_name -> sysml.FeatureValueInfo
-	112, // 159: sysml.SymbolInfo.documentation:type_name -> sysml.AnnotationInfo
-	112, // 160: sysml.SymbolInfo.comments:type_name -> sysml.AnnotationInfo
-	112, // 161: sysml.SymbolInfo.textual_representations:type_name -> sysml.AnnotationInfo
-	55,  // 162: sysml.SymbolInfo.properties:type_name -> sysml.ElementProperty
-	116, // 163: sysml.SymbolInfo.all_supertypes:type_name -> sysml.TypeRef
-	116, // 164: sysml.TypeInfo.types:type_name -> sysml.TypeRef
-	119, // 165: sysml.AttributeInfo.value:type_name -> sysml.Value
-	141, // 166: sysml.Value.sequence:type_name -> sysml.ValueSequence
-	142, // 167: sysml.Value.quantity:type_name -> sysml.Quantity
-	140, // 168: sysml.Value.enum_literal:type_name -> sysml.EnumLiteral
-	139, // 169: sysml.Value.complex:type_name -> sysml.Complex
-	136, // 170: sysml.Value.array:type_name -> sysml.Array
-	137, // 171: sysml.Value.vector:type_name -> sysml.Vector
-	138, // 172: sysml.Value.vector_quantity:type_name -> sysml.VectorQuantity
-	143, // 173: sysml.Value.measurement_ref:type_name -> sysml.MeasurementRef
-	133, // 174: sysml.Value.function:type_name -> sysml.Function
-	134, // 175: sysml.Value.set:type_name -> sysml.ValueSet
-	135, // 176: sysml.Value.tensor_quantity:type_name -> sysml.TensorQuantity
-	131, // 177: sysml.Value.metaobject:type_name -> sysml.Metaobject
-	132, // 178: sysml.Value.undetermined:type_name -> sysml.Undetermined
-	130, // 179: sysml.Value.rational_value:type_name -> sysml.Rational
-	120, // 180: sysml.Value.coordinate_frame:type_name -> sysml.CoordinateFrame
-	123, // 181: sysml.Value.coordinate_transformation:type_name -> sysml.CoordinateTransformation
-	143, // 182: sysml.CoordinateFrame.axes:type_name -> sysml.MeasurementRef
-	123, // 183: sysml.CoordinateFrame.transformation:type_name -> sysml.CoordinateTransformation
-	121, // 184: sysml.CoordinateFrame.scale:type_name -> sysml.MeasurementScale
-	143, // 185: sysml.MeasurementScale.unit:type_name -> sysml.MeasurementRef
-	122, // 186: sysml.MeasurementScale.mapping:type_name -> sysml.QuantityValueMapping
-	142, // 187: sysml.QuantityValueMapping.mapped:type_name -> sysml.Quantity
-	142, // 188: sysml.QuantityValueMapping.reference:type_name -> sysml.Quantity
-	120, // 189: sysml.CoordinateTransformation.source:type_name -> sysml.CoordinateFrame
-	120, // 190: sysml.CoordinateTransformation.target:type_name -> sysml.CoordinateFrame
-	125, // 191: sysml.CoordinateTransformation.placement:type_name -> sysml.FramePlacement
-	126, // 192: sysml.CoordinateTransformation.sequence:type_name -> sysml.TranslationRotationSequence
-	129, // 193: sysml.CoordinateTransformation.affine:type_name -> sysml.AffineTransformation3d
-	124, // 194: sysml.CoordinateTransformation.pose:type_name -> sysml.FramePose
-	119, // 195: sysml.FramePlacement.origin:type_name -> sysml.Value
-	119, // 196: sysml.FramePlacement.basis_directions:type_name -> sysml.Value
-	127, // 197: sysml.TranslationRotationSequence.steps:type_name -> sysml.FrameStep
-	119, // 198: sysml.FrameStep.translation:type_name -> sysml.Value
-	128, // 199: sysml.FrameStep.rotation:type_name -> sysml.FrameRotation
-	119, // 200: sysml.FrameRotation.axis_direction:type_name -> sysml.Value
-	142, // 201: sysml.FrameRotation.angle:type_name -> sysml.Quantity
-	117, // 202: sysml.Undetermined.count:type_name -> sysml.MultiplicityInfo
-	119, // 203: sysml.ValueSet.elements:type_name -> sysml.Value
-	142, // 204: sysml.TensorQuantity.components:type_name -> sysml.Quantity
-	119, // 205: sysml.Array.elements:type_name -> sysml.Value
-	119, // 206: sysml.Vector.components:type_name -> sysml.Value
-	142, // 207: sysml.VectorQuantity.components:type_name -> sysml.Quantity
-	119, // 208: sysml.EnumLiteral.value:type_name -> sysml.Value
-	119, // 209: sysml.ValueSequence.elements:type_name -> sysml.Value
-	130, // 210: sysml.Quantity.rational_magnitude:type_name -> sysml.Rational
-	144, // 211: sysml.Quantity.unit_term:type_name -> sysml.UnitTerm
-	144, // 212: sysml.MeasurementRef.unit_term:type_name -> sysml.UnitTerm
-	145, // 213: sysml.UnitTerm.factors:type_name -> sysml.UnitFactor
-	147, // 214: sysml.Diagnostic.span:type_name -> sysml.Span
-	152, // 215: sysml.QueryRequest.query:type_name -> sysml.Query
-	156, // 216: sysml.QueryResponse.elements:type_name -> sysml.QueryResultElement
-	153, // 217: sysml.Query.where:type_name -> sysml.Constraint
-	154, // 218: sysml.Constraint.primitive:type_name -> sysml.PrimitiveConstraint
-	155, // 219: sysml.Constraint.composite:type_name -> sysml.CompositeConstraint
-	3,   // 220: sysml.PrimitiveConstraint.operator:type_name -> sysml.PrimitiveOperator
-	4,   // 221: sysml.CompositeConstraint.operator:type_name -> sysml.CompositeOperator
-	153, // 222: sysml.CompositeConstraint.constraint:type_name -> sysml.Constraint
-	239, // 223: sysml.QueryResultElement.properties:type_name -> sysml.QueryResultElement.PropertiesEntry
-	119, // 224: sysml.SweepRange.start:type_name -> sysml.Value
-	119, // 225: sysml.SweepRange.end:type_name -> sysml.Value
-	119, // 226: sysml.SweepRange.step:type_name -> sysml.Value
-	119, // 227: sysml.RunSweepRequest.arguments:type_name -> sysml.Value
-	240, // 228: sysml.RunSweepRequest.named_arguments:type_name -> sysml.RunSweepRequest.NamedArgumentsEntry
-	157, // 229: sysml.RunSweepRequest.ranges:type_name -> sysml.SweepRange
-	20,  // 230: sysml.SweepRow.inputs:type_name -> sysml.CalcOutput
-	20,  // 231: sysml.SweepRow.outputs:type_name -> sysml.CalcOutput
-	5,   // 232: sysml.SweepRow.verdicts:type_name -> sysml.Verdict
-	0,   // 233: sysml.SweepRow.failure_reason:type_name -> sysml.FailureReason
-	21,  // 234: sysml.SweepRow.evaluations:type_name -> sysml.CaseEvaluation
-	159, // 235: sysml.RunSweepResponse.rows:type_name -> sysml.SweepRow
-	146, // 236: sysml.RunSweepResponse.diagnostics:type_name -> sysml.Diagnostic
-	0,   // 237: sysml.RunSweepResponse.failure_reason:type_name -> sysml.FailureReason
-	61,  // 238: sysml.RunSweepResponse.instances:type_name -> sysml.Instance
-	8,   // 239: sysml.RunSweepResponse.bounds:type_name -> sysml.Bound
-	241, // 240: sysml.RunRunsRequest.inputs:type_name -> sysml.RunRunsRequest.InputsEntry
-	119, // 241: sysml.RunRunsRequest.arguments:type_name -> sysml.Value
-	242, // 242: sysml.RunRunsRequest.named_arguments:type_name -> sysml.RunRunsRequest.NamedArgumentsEntry
-	119, // 243: sysml.RunDistribution.min:type_name -> sysml.Value
-	119, // 244: sysml.RunDistribution.max:type_name -> sysml.Value
-	119, // 245: sysml.RunDistribution.mean:type_name -> sysml.Value
-	163, // 246: sysml.RunDistribution.percentiles:type_name -> sysml.RunPercentile
-	164, // 247: sysml.RunDistribution.histogram:type_name -> sysml.RunHistogramBin
-	165, // 248: sysml.RunDistribution.values:type_name -> sysml.RunCountedValue
-	119, // 249: sysml.RunPercentile.value:type_name -> sysml.Value
-	119, // 250: sysml.RunHistogramBin.low:type_name -> sysml.Value
-	119, // 251: sysml.RunHistogramBin.high:type_name -> sysml.Value
-	119, // 252: sysml.RunCountedValue.value:type_name -> sysml.Value
-	167, // 253: sysml.SelfCheckResponse.findings:type_name -> sysml.SelfCheckFinding
-	168, // 254: sysml.SelfCheckResponse.applications:type_name -> sysml.SelfCheckApplication
-	146, // 255: sysml.SelfCheckResponse.diagnostics:type_name -> sysml.Diagnostic
-	119, // 256: sysml.RecordRunRequest.arguments:type_name -> sysml.Value
-	243, // 257: sysml.RecordRunRequest.named_arguments:type_name -> sysml.RecordRunRequest.NamedArgumentsEntry
-	157, // 258: sysml.RecordRunRequest.ranges:type_name -> sysml.SweepRange
-	27,  // 259: sysml.RecordRunResponse.run:type_name -> sysml.RunAnalysisResponse
-	160, // 260: sysml.RecordRunResponse.sweep:type_name -> sysml.RunSweepResponse
-	172, // 261: sysml.RecordRunResponse.sample:type_name -> sysml.RunRunsResponse
-	107, // 262: sysml.RecordRunResponse.documents:type_name -> sysml.EditedDocument
-	0,   // 263: sysml.RecordRunResponse.failure_reason:type_name -> sysml.FailureReason
-	146, // 264: sysml.RecordRunResponse.diagnostics:type_name -> sysml.Diagnostic
-	159, // 265: sysml.RunRunsResponse.rows:type_name -> sysml.SweepRow
-	162, // 266: sysml.RunRunsResponse.distributions:type_name -> sysml.RunDistribution
-	20,  // 267: sysml.RunRunsResponse.outputs:type_name -> sysml.CalcOutput
-	5,   // 268: sysml.RunRunsResponse.verdicts:type_name -> sysml.Verdict
-	146, // 269: sysml.RunRunsResponse.diagnostics:type_name -> sysml.Diagnostic
-	0,   // 270: sysml.RunRunsResponse.failure_reason:type_name -> sysml.FailureReason
-	61,  // 271: sysml.RunRunsResponse.instances:type_name -> sysml.Instance
-	8,   // 272: sysml.RunRunsResponse.bounds:type_name -> sysml.Bound
-	174, // 273: sysml.RunDocumentQueryRequest.bindings:type_name -> sysml.DocumentQueryBinding
-	175, // 274: sysml.DocumentQueryBinding.values:type_name -> sysml.DocumentValue
-	142, // 275: sysml.DocumentValue.quantity:type_name -> sysml.Quantity
-	177, // 276: sysml.DocumentValue.verdict:type_name -> sysml.DocumentVerdict
-	176, // 277: sysml.DocumentValue.object:type_name -> sysml.DocumentObject
-	178, // 278: sysml.DocumentValue.state:type_name -> sysml.DocumentState
-	179, // 279: sysml.DocumentValue.event:type_name -> sysml.DocumentEvent
-	130, // 280: sysml.DocumentValue.rational_value:type_name -> sysml.Rational
-	175, // 281: sysml.DocumentObject.element:type_name -> sysml.DocumentValue
-	175, // 282: sysml.DocumentVerdict.assertion:type_name -> sysml.DocumentValue
-	176, // 283: sysml.DocumentState.object:type_name -> sysml.DocumentObject
-	175, // 284: sysml.DocumentState.state:type_name -> sysml.DocumentValue
-	175, // 285: sysml.DocumentEvent.time:type_name -> sysml.DocumentValue
-	176, // 286: sysml.DocumentEvent.object:type_name -> sysml.DocumentObject
-	176, // 287: sysml.DocumentEvent.target:type_name -> sysml.DocumentObject
-	119, // 288: sysml.DocumentEvent.value:type_name -> sysml.Value
-	175, // 289: sysml.DocumentQueryCell.values:type_name -> sysml.DocumentValue
-	175, // 290: sysml.DocumentQueryRow.element:type_name -> sysml.DocumentValue
-	181, // 291: sysml.DocumentQueryRow.cells:type_name -> sysml.DocumentQueryCell
-	180, // 292: sysml.RunDocumentQueryResponse.columns:type_name -> sysml.DocumentQueryColumn
-	182, // 293: sysml.RunDocumentQueryResponse.rows:type_name -> sysml.DocumentQueryRow
-	186, // 294: sysml.QueryOutcome.failures:type_name -> sysml.QueryFailure
-	190, // 295: sysml.QueryOutcome.findings:type_name -> sysml.QueryFinding
-	186, // 296: sysml.QueryOutcome.path_failures:type_name -> sysml.QueryFailure
-	187, // 297: sysml.QueryFailure.frontier:type_name -> sysml.QueryFrontier
-	188, // 298: sysml.QueryFrontier.members:type_name -> sysml.QueryFrontierMember
-	189, // 299: sysml.QueryFrontier.features:type_name -> sysml.QueryFrontierFeature
-	197, // 300: sysml.RenderViewResponse.nodes:type_name -> sysml.RenderNode
-	199, // 301: sysml.RenderViewResponse.edges:type_name -> sysml.RenderEdge
-	204, // 302: sysml.RenderViewResponse.rows:type_name -> sysml.RenderRow
-	201, // 303: sysml.RenderViewResponse.canvas:type_name -> sysml.RenderCanvas
-	205, // 304: sysml.RenderViewResponse.notes:type_name -> sysml.RenderNote
-	196, // 305: sysml.RenderViewResponse.frame:type_name -> sysml.RenderFrame
-	195, // 306: sysml.RenderViewResponse.header:type_name -> sysml.RenderHeaderField
-	198, // 307: sysml.RenderNode.ports:type_name -> sysml.RenderPort
-	147, // 308: sysml.RenderNode.origin:type_name -> sysml.Span
-	200, // 309: sysml.RenderNode.geometry:type_name -> sysml.RenderGeometry
-	202, // 310: sysml.RenderNode.style:type_name -> sysml.RenderStyle
-	147, // 311: sysml.RenderEdge.origin:type_name -> sysml.Span
-	203, // 312: sysml.RenderEdge.route:type_name -> sysml.RenderPoint
-	202, // 313: sysml.RenderEdge.style:type_name -> sysml.RenderStyle
-	147, // 314: sysml.RenderRow.origin:type_name -> sysml.Span
-	147, // 315: sysml.RenderNote.origin:type_name -> sysml.Span
-	209, // 316: sysml.ImportDataRequest.imports:type_name -> sysml.DataImport
-	211, // 317: sysml.ImportDataResponse.files:type_name -> sysml.ImportedFile
-	107, // 318: sysml.ImportDataResponse.documents:type_name -> sysml.EditedDocument
-	146, // 319: sysml.ImportDataResponse.diagnostics:type_name -> sysml.Diagnostic
-	212, // 320: sysml.ImportedFile.assignments:type_name -> sysml.ImportedValue
-	215, // 321: sysml.ImportDiagramResponse.edits:type_name -> sysml.DiagramEdit
-	107, // 322: sysml.ImportDiagramResponse.documents:type_name -> sysml.EditedDocument
-	146, // 323: sysml.ImportDiagramResponse.diagnostics:type_name -> sysml.Diagnostic
-	217, // 324: sysml.CompareResultsRequest.observe:type_name -> sysml.ObservablePair
-	219, // 325: sysml.CompareResultsResponse.configurations:type_name -> sysml.ConfigurationComparison
-	146, // 326: sysml.CompareResultsResponse.diagnostics:type_name -> sysml.Diagnostic
-	0,   // 327: sysml.CompareResultsResponse.failure_reason:type_name -> sysml.FailureReason
-	8,   // 328: sysml.CompareResultsResponse.bounds:type_name -> sysml.Bound
-	159, // 329: sysml.ConfigurationComparison.rows:type_name -> sysml.SweepRow
-	61,  // 330: sysml.ConfigurationComparison.instances:type_name -> sysml.Instance
-	220, // 331: sysml.ConfigurationComparison.observables:type_name -> sysml.ObservableComparison
-	221, // 332: sysml.ObservableComparison.tool:type_name -> sysml.ComparedDistribution
-	221, // 333: sysml.ObservableComparison.run:type_name -> sysml.ComparedDistribution
-	222, // 334: sysml.ObservableComparison.difference:type_name -> sysml.StatisticDifference
-	223, // 335: sysml.ObservableComparison.declared:type_name -> sysml.CaseStatistics
-	224, // 336: sysml.CaseStatistics.rows:type_name -> sysml.CaseStatistic
-	119, // 337: sysml.VerifyConstraintRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	119, // 338: sysml.VerifyRequirementRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	119, // 339: sysml.RunAnalysisRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	119, // 340: sysml.Outcome.OutputsEntry.value:type_name -> sysml.Value
-	119, // 341: sysml.CheckBehaviorRequest.InputsEntry.value:type_name -> sysml.Value
-	63,  // 342: sysml.Instance.FeatureValuesEntry.value:type_name -> sysml.FeatureValue
-	119, // 343: sysml.ExecuteActionRequest.InputsEntry.value:type_name -> sysml.Value
-	119, // 344: sysml.ExecuteActionResponse.OutputsEntry.value:type_name -> sysml.Value
-	119, // 345: sysml.ExecuteActionResponse.PerformerAttributesEntry.value:type_name -> sysml.Value
-	119, // 346: sysml.ExecuteStateResponse.FinalContextEntry.value:type_name -> sysml.Value
-	119, // 347: sysml.RunSweepRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	119, // 348: sysml.RunRunsRequest.InputsEntry.value:type_name -> sysml.Value
-	119, // 349: sysml.RunRunsRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	119, // 350: sysml.RecordRunRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	148, // 351: sysml.SysMLService.GetServerInfo:input_type -> sysml.ServerInfoRequest
-	44,  // 352: sysml.SysMLService.ParseFile:input_type -> sysml.ParseFileRequest
-	46,  // 353: sysml.SysMLService.ParseSources:input_type -> sysml.ParseSourcesRequest
-	49,  // 354: sysml.SysMLService.GetSymbol:input_type -> sysml.GetSymbolRequest
-	57,  // 355: sysml.SysMLService.GetDiagnostics:input_type -> sysml.DiagnosticsRequest
-	59,  // 356: sysml.SysMLService.Evaluate:input_type -> sysml.EvaluateRequest
-	64,  // 357: sysml.SysMLService.Instantiate:input_type -> sysml.InstantiateRequest
-	68,  // 358: sysml.SysMLService.InstancePaths:input_type -> sysml.InstancePathsRequest
-	66,  // 359: sysml.SysMLService.GetInstance:input_type -> sysml.GetInstanceRequest
-	73,  // 360: sysml.SysMLService.ExecuteAction:input_type -> sysml.ExecuteActionRequest
-	75,  // 361: sysml.SysMLService.ExecuteState:input_type -> sysml.ExecuteStateRequest
-	78,  // 362: sysml.SysMLService.Convert:input_type -> sysml.ConvertRequest
-	81,  // 363: sysml.SysMLService.Migrate:input_type -> sysml.MigrateRequest
-	86,  // 364: sysml.SysMLService.ApplyEdits:input_type -> sysml.ApplyEditsRequest
-	9,   // 365: sysml.SysMLService.VerifyConstraint:input_type -> sysml.VerifyConstraintRequest
-	11,  // 366: sysml.SysMLService.VerifyRequirement:input_type -> sysml.VerifyRequirementRequest
-	14,  // 367: sysml.SysMLService.VerifySatisfaction:input_type -> sysml.VerifySatisfactionRequest
-	16,  // 368: sysml.SysMLService.ValidateInstance:input_type -> sysml.ValidateInstanceRequest
-	18,  // 369: sysml.SysMLService.EvaluateCalc:input_type -> sysml.EvaluateCalcRequest
-	22,  // 370: sysml.SysMLService.RunAnalysis:input_type -> sysml.RunAnalysisRequest
-	33,  // 371: sysml.SysMLService.CheckBehavior:input_type -> sysml.CheckBehaviorRequest
-	158, // 372: sysml.SysMLService.RunSweep:input_type -> sysml.RunSweepRequest
-	161, // 373: sysml.SysMLService.RunRuns:input_type -> sysml.RunRunsRequest
-	166, // 374: sysml.SysMLService.SelfCheck:input_type -> sysml.SelfCheckRequest
-	170, // 375: sysml.SysMLService.RecordRun:input_type -> sysml.RecordRunRequest
-	41,  // 376: sysml.SysMLService.ListEngines:input_type -> sysml.ListEnginesRequest
-	150, // 377: sysml.SysMLService.Query:input_type -> sysml.QueryRequest
-	51,  // 378: sysml.SysMLService.GetElementProperties:input_type -> sysml.GetElementPropertiesRequest
-	173, // 379: sysml.SysMLService.RunDocumentQuery:input_type -> sysml.RunDocumentQueryRequest
-	191, // 380: sysml.SysMLService.RenderDocument:input_type -> sysml.RenderDocumentRequest
-	193, // 381: sysml.SysMLService.RenderView:input_type -> sysml.RenderViewRequest
-	206, // 382: sysml.SysMLService.ExportGraphs:input_type -> sysml.ExportGraphsRequest
-	208, // 383: sysml.SysMLService.ImportData:input_type -> sysml.ImportDataRequest
-	213, // 384: sysml.SysMLService.ImportDiagram:input_type -> sysml.ImportDiagramRequest
-	216, // 385: sysml.SysMLService.CompareResults:input_type -> sysml.CompareResultsRequest
-	149, // 386: sysml.SysMLService.GetServerInfo:output_type -> sysml.ServerInfoResponse
-	48,  // 387: sysml.SysMLService.ParseFile:output_type -> sysml.ParseFileResponse
-	47,  // 388: sysml.SysMLService.ParseSources:output_type -> sysml.ParseSourcesResponse
-	50,  // 389: sysml.SysMLService.GetSymbol:output_type -> sysml.SymbolResponse
-	58,  // 390: sysml.SysMLService.GetDiagnostics:output_type -> sysml.DiagnosticsResponse
-	60,  // 391: sysml.SysMLService.Evaluate:output_type -> sysml.EvaluateResponse
-	65,  // 392: sysml.SysMLService.Instantiate:output_type -> sysml.InstantiateResponse
-	69,  // 393: sysml.SysMLService.InstancePaths:output_type -> sysml.InstancePathsResponse
-	67,  // 394: sysml.SysMLService.GetInstance:output_type -> sysml.GetInstanceResponse
-	74,  // 395: sysml.SysMLService.ExecuteAction:output_type -> sysml.ExecuteActionResponse
-	76,  // 396: sysml.SysMLService.ExecuteState:output_type -> sysml.ExecuteStateResponse
-	79,  // 397: sysml.SysMLService.Convert:output_type -> sysml.ConvertResponse
-	82,  // 398: sysml.SysMLService.Migrate:output_type -> sysml.MigrateResponse
-	106, // 399: sysml.SysMLService.ApplyEdits:output_type -> sysml.ApplyEditsResponse
-	10,  // 400: sysml.SysMLService.VerifyConstraint:output_type -> sysml.VerifyConstraintResponse
-	13,  // 401: sysml.SysMLService.VerifyRequirement:output_type -> sysml.VerifyRequirementResponse
-	15,  // 402: sysml.SysMLService.VerifySatisfaction:output_type -> sysml.VerifySatisfactionResponse
-	17,  // 403: sysml.SysMLService.ValidateInstance:output_type -> sysml.ValidateInstanceResponse
-	19,  // 404: sysml.SysMLService.EvaluateCalc:output_type -> sysml.EvaluateCalcResponse
-	27,  // 405: sysml.SysMLService.RunAnalysis:output_type -> sysml.RunAnalysisResponse
-	40,  // 406: sysml.SysMLService.CheckBehavior:output_type -> sysml.CheckBehaviorResponse
-	160, // 407: sysml.SysMLService.RunSweep:output_type -> sysml.RunSweepResponse
-	172, // 408: sysml.SysMLService.RunRuns:output_type -> sysml.RunRunsResponse
-	169, // 409: sysml.SysMLService.SelfCheck:output_type -> sysml.SelfCheckResponse
-	171, // 410: sysml.SysMLService.RecordRun:output_type -> sysml.RecordRunResponse
-	43,  // 411: sysml.SysMLService.ListEngines:output_type -> sysml.ListEnginesResponse
-	151, // 412: sysml.SysMLService.Query:output_type -> sysml.QueryResponse
-	52,  // 413: sysml.SysMLService.GetElementProperties:output_type -> sysml.GetElementPropertiesResponse
-	183, // 414: sysml.SysMLService.RunDocumentQuery:output_type -> sysml.RunDocumentQueryResponse
-	192, // 415: sysml.SysMLService.RenderDocument:output_type -> sysml.RenderDocumentResponse
-	194, // 416: sysml.SysMLService.RenderView:output_type -> sysml.RenderViewResponse
-	207, // 417: sysml.SysMLService.ExportGraphs:output_type -> sysml.ExportGraphsResponse
-	210, // 418: sysml.SysMLService.ImportData:output_type -> sysml.ImportDataResponse
-	214, // 419: sysml.SysMLService.ImportDiagram:output_type -> sysml.ImportDiagramResponse
-	218, // 420: sysml.SysMLService.CompareResults:output_type -> sysml.CompareResultsResponse
-	386, // [386:421] is the sub-list for method output_type
-	351, // [351:386] is the sub-list for method input_type
-	351, // [351:351] is the sub-list for extension type_name
-	351, // [351:351] is the sub-list for extension extendee
-	0,   // [0:351] is the sub-list for field type_name
+	13,  // 46: sysml.RunAnalysisResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
+	30,  // 47: sysml.RunAnalysisResponse.outcomes:type_name -> sysml.Outcome
+	31,  // 48: sysml.RunAnalysisResponse.exploration:type_name -> sysml.ExplorationStatus
+	22,  // 49: sysml.RunAnalysisResponse.evaluations:type_name -> sysml.CaseEvaluation
+	9,   // 50: sysml.RunAnalysisResponse.bounds:type_name -> sysml.Bound
+	24,  // 51: sysml.RunAnalysisResponse.tool_dry_run:type_name -> sysml.ToolDryRun
+	229, // 52: sysml.Outcome.outputs:type_name -> sysml.Outcome.OutputsEntry
+	147, // 53: sysml.Outcome.diagnostics:type_name -> sysml.Diagnostic
+	29,  // 54: sysml.Outcome.probability_range:type_name -> sysml.ProbabilityRange
+	32,  // 55: sysml.ExplorationStatus.coverage:type_name -> sysml.Coverage
+	33,  // 56: sysml.Coverage.states:type_name -> sysml.CoverageEntry
+	33,  // 57: sysml.Coverage.transitions:type_name -> sysml.CoverageEntry
+	230, // 58: sysml.CheckBehaviorRequest.inputs:type_name -> sysml.CheckBehaviorRequest.InputsEntry
+	35,  // 59: sysml.CheckViolation.witness:type_name -> sysml.CheckWitness
+	35,  // 60: sysml.CheckDivergentValue.witness:type_name -> sysml.CheckWitness
+	37,  // 61: sysml.CheckDivergence.values:type_name -> sysml.CheckDivergentValue
+	231, // 62: sysml.CheckFinal.values:type_name -> sysml.CheckFinal.ValuesEntry
+	35,  // 63: sysml.CheckFinal.witness:type_name -> sysml.CheckWitness
+	32,  // 64: sysml.CheckSearch.coverage:type_name -> sysml.Coverage
+	40,  // 65: sysml.CheckBehaviorResponse.search:type_name -> sysml.CheckSearch
+	36,  // 66: sysml.CheckBehaviorResponse.violations:type_name -> sysml.CheckViolation
+	38,  // 67: sysml.CheckBehaviorResponse.divergences:type_name -> sysml.CheckDivergence
+	39,  // 68: sysml.CheckBehaviorResponse.finals:type_name -> sysml.CheckFinal
+	35,  // 69: sysml.CheckBehaviorResponse.witness:type_name -> sysml.CheckWitness
+	35,  // 70: sysml.CheckBehaviorResponse.contrast:type_name -> sysml.CheckWitness
+	9,   // 71: sysml.CheckBehaviorResponse.bounds:type_name -> sysml.Bound
+	43,  // 72: sysml.ListEnginesResponse.engines:type_name -> sysml.EngineInfo
+	46,  // 73: sysml.ParseSourcesRequest.documents:type_name -> sysml.SourceDocument
+	111, // 74: sysml.ParseSourcesResponse.roots:type_name -> sysml.SymbolInfo
+	147, // 75: sysml.ParseSourcesResponse.diagnostics:type_name -> sysml.Diagnostic
+	111, // 76: sysml.ParseFileResponse.root:type_name -> sysml.SymbolInfo
+	147, // 77: sysml.ParseFileResponse.diagnostics:type_name -> sysml.Diagnostic
+	2,   // 78: sysml.GetSymbolRequest.lookup:type_name -> sysml.LookupKind
+	111, // 79: sysml.SymbolResponse.symbol:type_name -> sysml.SymbolInfo
+	54,  // 80: sysml.SymbolResponse.excluded_documents:type_name -> sysml.ExcludedDocument
+	2,   // 81: sysml.GetElementPropertiesRequest.lookup:type_name -> sysml.LookupKind
+	55,  // 82: sysml.GetElementPropertiesResponse.element:type_name -> sysml.ElementRef
+	56,  // 83: sysml.GetElementPropertiesResponse.properties:type_name -> sysml.ElementProperty
+	54,  // 84: sysml.GetElementPropertiesResponse.excluded_documents:type_name -> sysml.ExcludedDocument
+	57,  // 85: sysml.ElementProperty.values:type_name -> sysml.ElementPropertyValue
+	55,  // 86: sysml.ElementPropertyValue.element:type_name -> sysml.ElementRef
+	147, // 87: sysml.DiagnosticsResponse.diagnostics:type_name -> sysml.Diagnostic
+	120, // 88: sysml.EvaluateResponse.result:type_name -> sysml.Value
+	147, // 89: sysml.EvaluateResponse.diagnostics:type_name -> sysml.Diagnostic
+	232, // 90: sysml.Instance.feature_values:type_name -> sysml.Instance.FeatureValuesEntry
+	63,  // 91: sysml.Instance.reached_by:type_name -> sysml.InstanceReach
+	120, // 92: sysml.FeatureValue.value:type_name -> sysml.Value
+	120, // 93: sysml.FeatureValue.values:type_name -> sysml.Value
+	62,  // 94: sysml.InstantiateResponse.instance:type_name -> sysml.Instance
+	147, // 95: sysml.InstantiateResponse.diagnostics:type_name -> sysml.Diagnostic
+	62,  // 96: sysml.InstantiateResponse.instances:type_name -> sysml.Instance
+	177, // 97: sysml.GetInstanceRequest.object:type_name -> sysml.DocumentObject
+	62,  // 98: sysml.GetInstanceResponse.instance:type_name -> sysml.Instance
+	62,  // 99: sysml.GetInstanceResponse.instances:type_name -> sysml.Instance
+	147, // 100: sysml.GetInstanceResponse.diagnostics:type_name -> sysml.Diagnostic
+	177, // 101: sysml.InstancePathsRequest.object:type_name -> sysml.DocumentObject
+	71,  // 102: sysml.InstancePathsResponse.paths:type_name -> sysml.InstancePath
+	147, // 103: sysml.InstancePathsResponse.diagnostics:type_name -> sysml.Diagnostic
+	72,  // 104: sysml.InstancePath.root:type_name -> sysml.InstanceRoot
+	73,  // 105: sysml.InstancePath.steps:type_name -> sysml.InstancePathStep
+	233, // 106: sysml.ExecuteActionRequest.inputs:type_name -> sysml.ExecuteActionRequest.InputsEntry
+	234, // 107: sysml.ExecuteActionResponse.outputs:type_name -> sysml.ExecuteActionResponse.OutputsEntry
+	147, // 108: sysml.ExecuteActionResponse.diagnostics:type_name -> sysml.Diagnostic
+	30,  // 109: sysml.ExecuteActionResponse.outcomes:type_name -> sysml.Outcome
+	31,  // 110: sysml.ExecuteActionResponse.exploration:type_name -> sysml.ExplorationStatus
+	235, // 111: sysml.ExecuteActionResponse.performer_attributes:type_name -> sysml.ExecuteActionResponse.PerformerAttributesEntry
+	236, // 112: sysml.ExecuteActionResponse.order_dependent:type_name -> sysml.ExecuteActionResponse.OrderDependentEntry
+	180, // 113: sysml.ExecuteActionResponse.trace:type_name -> sysml.DocumentEvent
+	237, // 114: sysml.ExecuteStateResponse.final_context:type_name -> sysml.ExecuteStateResponse.FinalContextEntry
+	147, // 115: sysml.ExecuteStateResponse.diagnostics:type_name -> sysml.Diagnostic
+	30,  // 116: sysml.ExecuteStateResponse.outcomes:type_name -> sysml.Outcome
+	31,  // 117: sysml.ExecuteStateResponse.exploration:type_name -> sysml.ExplorationStatus
+	180, // 118: sysml.ExecuteStateResponse.trace:type_name -> sysml.DocumentEvent
+	238, // 119: sysml.ExecuteStateResponse.order_dependent:type_name -> sysml.ExecuteStateResponse.OrderDependentEntry
+	78,  // 120: sysml.ConvertRequest.projection:type_name -> sysml.ConvertProjection
+	147, // 121: sysml.ConvertResponse.diagnostics:type_name -> sysml.Diagnostic
+	81,  // 122: sysml.ConvertResponse.library_references:type_name -> sysml.LibraryReference
+	1,   // 123: sysml.ConvertResponse.stability:type_name -> sysml.StabilityStatus
+	84,  // 124: sysml.MigrateResponse.report:type_name -> sysml.MigrationReport
+	86,  // 125: sysml.MigrateResponse.files:type_name -> sysml.MigrationFile
+	85,  // 126: sysml.MigrationReport.entries:type_name -> sysml.MigrationEntry
+	88,  // 127: sysml.ApplyEditsRequest.operations:type_name -> sysml.EditOperation
+	105, // 128: sysml.EditOperation.set_value:type_name -> sysml.SetValueEdit
+	106, // 129: sysml.EditOperation.rename:type_name -> sysml.RenameEdit
+	89,  // 130: sysml.EditOperation.add_member:type_name -> sysml.AddMemberEdit
+	103, // 131: sysml.EditOperation.delete:type_name -> sysml.DeleteEdit
+	104, // 132: sysml.EditOperation.move:type_name -> sysml.MoveEdit
+	102, // 133: sysml.EditOperation.add_connection:type_name -> sysml.AddConnectionEdit
+	90,  // 134: sysml.EditOperation.add_satisfy:type_name -> sysml.AddSatisfyEdit
+	91,  // 135: sysml.EditOperation.add_requirement_constraint:type_name -> sysml.AddRequirementConstraintEdit
+	92,  // 136: sysml.EditOperation.add_transition:type_name -> sysml.AddTransitionEdit
+	97,  // 137: sysml.EditOperation.add_import:type_name -> sysml.AddImportEdit
+	98,  // 138: sysml.EditOperation.add_documentation:type_name -> sysml.AddDocumentationEdit
+	93,  // 139: sysml.EditOperation.add_verify:type_name -> sysml.AddVerifyEdit
+	95,  // 140: sysml.EditOperation.add_metadata:type_name -> sysml.AddMetadataEdit
+	101, // 141: sysml.EditOperation.add_sequence:type_name -> sysml.AddSequenceEdit
+	96,  // 142: sysml.EditOperation.add_metadata_prefix:type_name -> sysml.AddMetadataPrefixEdit
+	99,  // 143: sysml.EditOperation.add_comment:type_name -> sysml.AddCommentEdit
+	100, // 144: sysml.EditOperation.add_note:type_name -> sysml.AddNoteEdit
+	94,  // 145: sysml.AddMetadataEdit.values:type_name -> sysml.MetadataFeatureValue
+	101, // 146: sysml.AddSequenceEdit.body:type_name -> sysml.AddSequenceEdit
+	101, // 147: sysml.AddSequenceEdit.else_body:type_name -> sysml.AddSequenceEdit
+	110, // 148: sysml.ApplyEditsResponse.applied:type_name -> sysml.AppliedEdit
+	3,   // 149: sysml.ApplyEditsResponse.failure:type_name -> sysml.EditFailure
+	147, // 150: sysml.ApplyEditsResponse.diagnostics:type_name -> sysml.Diagnostic
+	108, // 151: sysml.ApplyEditsResponse.documents:type_name -> sysml.EditedDocument
+	109, // 152: sysml.ApplyEditsResponse.referrers:type_name -> sysml.Referrer
+	239, // 153: sysml.SymbolInfo.metadata:type_name -> sysml.SymbolInfo.MetadataEntry
+	119, // 154: sysml.SymbolInfo.attributes:type_name -> sysml.AttributeInfo
+	116, // 155: sysml.SymbolInfo.type_info:type_name -> sysml.TypeInfo
+	118, // 156: sysml.SymbolInfo.multiplicity:type_name -> sysml.MultiplicityInfo
+	115, // 157: sysml.SymbolInfo.specializations:type_name -> sysml.Specialization
+	114, // 158: sysml.SymbolInfo.members:type_name -> sysml.MemberInfo
+	112, // 159: sysml.SymbolInfo.value:type_name -> sysml.FeatureValueInfo
+	113, // 160: sysml.SymbolInfo.documentation:type_name -> sysml.AnnotationInfo
+	113, // 161: sysml.SymbolInfo.comments:type_name -> sysml.AnnotationInfo
+	113, // 162: sysml.SymbolInfo.textual_representations:type_name -> sysml.AnnotationInfo
+	56,  // 163: sysml.SymbolInfo.properties:type_name -> sysml.ElementProperty
+	117, // 164: sysml.SymbolInfo.all_supertypes:type_name -> sysml.TypeRef
+	117, // 165: sysml.TypeInfo.types:type_name -> sysml.TypeRef
+	120, // 166: sysml.AttributeInfo.value:type_name -> sysml.Value
+	142, // 167: sysml.Value.sequence:type_name -> sysml.ValueSequence
+	143, // 168: sysml.Value.quantity:type_name -> sysml.Quantity
+	141, // 169: sysml.Value.enum_literal:type_name -> sysml.EnumLiteral
+	140, // 170: sysml.Value.complex:type_name -> sysml.Complex
+	137, // 171: sysml.Value.array:type_name -> sysml.Array
+	138, // 172: sysml.Value.vector:type_name -> sysml.Vector
+	139, // 173: sysml.Value.vector_quantity:type_name -> sysml.VectorQuantity
+	144, // 174: sysml.Value.measurement_ref:type_name -> sysml.MeasurementRef
+	134, // 175: sysml.Value.function:type_name -> sysml.Function
+	135, // 176: sysml.Value.set:type_name -> sysml.ValueSet
+	136, // 177: sysml.Value.tensor_quantity:type_name -> sysml.TensorQuantity
+	132, // 178: sysml.Value.metaobject:type_name -> sysml.Metaobject
+	133, // 179: sysml.Value.undetermined:type_name -> sysml.Undetermined
+	131, // 180: sysml.Value.rational_value:type_name -> sysml.Rational
+	121, // 181: sysml.Value.coordinate_frame:type_name -> sysml.CoordinateFrame
+	124, // 182: sysml.Value.coordinate_transformation:type_name -> sysml.CoordinateTransformation
+	144, // 183: sysml.CoordinateFrame.axes:type_name -> sysml.MeasurementRef
+	124, // 184: sysml.CoordinateFrame.transformation:type_name -> sysml.CoordinateTransformation
+	122, // 185: sysml.CoordinateFrame.scale:type_name -> sysml.MeasurementScale
+	144, // 186: sysml.MeasurementScale.unit:type_name -> sysml.MeasurementRef
+	123, // 187: sysml.MeasurementScale.mapping:type_name -> sysml.QuantityValueMapping
+	143, // 188: sysml.QuantityValueMapping.mapped:type_name -> sysml.Quantity
+	143, // 189: sysml.QuantityValueMapping.reference:type_name -> sysml.Quantity
+	121, // 190: sysml.CoordinateTransformation.source:type_name -> sysml.CoordinateFrame
+	121, // 191: sysml.CoordinateTransformation.target:type_name -> sysml.CoordinateFrame
+	126, // 192: sysml.CoordinateTransformation.placement:type_name -> sysml.FramePlacement
+	127, // 193: sysml.CoordinateTransformation.sequence:type_name -> sysml.TranslationRotationSequence
+	130, // 194: sysml.CoordinateTransformation.affine:type_name -> sysml.AffineTransformation3d
+	125, // 195: sysml.CoordinateTransformation.pose:type_name -> sysml.FramePose
+	120, // 196: sysml.FramePlacement.origin:type_name -> sysml.Value
+	120, // 197: sysml.FramePlacement.basis_directions:type_name -> sysml.Value
+	128, // 198: sysml.TranslationRotationSequence.steps:type_name -> sysml.FrameStep
+	120, // 199: sysml.FrameStep.translation:type_name -> sysml.Value
+	129, // 200: sysml.FrameStep.rotation:type_name -> sysml.FrameRotation
+	120, // 201: sysml.FrameRotation.axis_direction:type_name -> sysml.Value
+	143, // 202: sysml.FrameRotation.angle:type_name -> sysml.Quantity
+	118, // 203: sysml.Undetermined.count:type_name -> sysml.MultiplicityInfo
+	120, // 204: sysml.ValueSet.elements:type_name -> sysml.Value
+	143, // 205: sysml.TensorQuantity.components:type_name -> sysml.Quantity
+	120, // 206: sysml.Array.elements:type_name -> sysml.Value
+	120, // 207: sysml.Vector.components:type_name -> sysml.Value
+	143, // 208: sysml.VectorQuantity.components:type_name -> sysml.Quantity
+	120, // 209: sysml.EnumLiteral.value:type_name -> sysml.Value
+	120, // 210: sysml.ValueSequence.elements:type_name -> sysml.Value
+	131, // 211: sysml.Quantity.rational_magnitude:type_name -> sysml.Rational
+	145, // 212: sysml.Quantity.unit_term:type_name -> sysml.UnitTerm
+	145, // 213: sysml.MeasurementRef.unit_term:type_name -> sysml.UnitTerm
+	146, // 214: sysml.UnitTerm.factors:type_name -> sysml.UnitFactor
+	148, // 215: sysml.Diagnostic.span:type_name -> sysml.Span
+	153, // 216: sysml.QueryRequest.query:type_name -> sysml.Query
+	157, // 217: sysml.QueryResponse.elements:type_name -> sysml.QueryResultElement
+	154, // 218: sysml.Query.where:type_name -> sysml.Constraint
+	155, // 219: sysml.Constraint.primitive:type_name -> sysml.PrimitiveConstraint
+	156, // 220: sysml.Constraint.composite:type_name -> sysml.CompositeConstraint
+	4,   // 221: sysml.PrimitiveConstraint.operator:type_name -> sysml.PrimitiveOperator
+	5,   // 222: sysml.CompositeConstraint.operator:type_name -> sysml.CompositeOperator
+	154, // 223: sysml.CompositeConstraint.constraint:type_name -> sysml.Constraint
+	240, // 224: sysml.QueryResultElement.properties:type_name -> sysml.QueryResultElement.PropertiesEntry
+	120, // 225: sysml.SweepRange.start:type_name -> sysml.Value
+	120, // 226: sysml.SweepRange.end:type_name -> sysml.Value
+	120, // 227: sysml.SweepRange.step:type_name -> sysml.Value
+	120, // 228: sysml.RunSweepRequest.arguments:type_name -> sysml.Value
+	241, // 229: sysml.RunSweepRequest.named_arguments:type_name -> sysml.RunSweepRequest.NamedArgumentsEntry
+	158, // 230: sysml.RunSweepRequest.ranges:type_name -> sysml.SweepRange
+	21,  // 231: sysml.SweepRow.inputs:type_name -> sysml.CalcOutput
+	21,  // 232: sysml.SweepRow.outputs:type_name -> sysml.CalcOutput
+	6,   // 233: sysml.SweepRow.verdicts:type_name -> sysml.Verdict
+	0,   // 234: sysml.SweepRow.failure_reason:type_name -> sysml.FailureReason
+	22,  // 235: sysml.SweepRow.evaluations:type_name -> sysml.CaseEvaluation
+	160, // 236: sysml.RunSweepResponse.rows:type_name -> sysml.SweepRow
+	147, // 237: sysml.RunSweepResponse.diagnostics:type_name -> sysml.Diagnostic
+	0,   // 238: sysml.RunSweepResponse.failure_reason:type_name -> sysml.FailureReason
+	62,  // 239: sysml.RunSweepResponse.instances:type_name -> sysml.Instance
+	9,   // 240: sysml.RunSweepResponse.bounds:type_name -> sysml.Bound
+	242, // 241: sysml.RunRunsRequest.inputs:type_name -> sysml.RunRunsRequest.InputsEntry
+	120, // 242: sysml.RunRunsRequest.arguments:type_name -> sysml.Value
+	243, // 243: sysml.RunRunsRequest.named_arguments:type_name -> sysml.RunRunsRequest.NamedArgumentsEntry
+	120, // 244: sysml.RunDistribution.min:type_name -> sysml.Value
+	120, // 245: sysml.RunDistribution.max:type_name -> sysml.Value
+	120, // 246: sysml.RunDistribution.mean:type_name -> sysml.Value
+	164, // 247: sysml.RunDistribution.percentiles:type_name -> sysml.RunPercentile
+	165, // 248: sysml.RunDistribution.histogram:type_name -> sysml.RunHistogramBin
+	166, // 249: sysml.RunDistribution.values:type_name -> sysml.RunCountedValue
+	120, // 250: sysml.RunPercentile.value:type_name -> sysml.Value
+	120, // 251: sysml.RunHistogramBin.low:type_name -> sysml.Value
+	120, // 252: sysml.RunHistogramBin.high:type_name -> sysml.Value
+	120, // 253: sysml.RunCountedValue.value:type_name -> sysml.Value
+	168, // 254: sysml.SelfCheckResponse.findings:type_name -> sysml.SelfCheckFinding
+	169, // 255: sysml.SelfCheckResponse.applications:type_name -> sysml.SelfCheckApplication
+	147, // 256: sysml.SelfCheckResponse.diagnostics:type_name -> sysml.Diagnostic
+	120, // 257: sysml.RecordRunRequest.arguments:type_name -> sysml.Value
+	244, // 258: sysml.RecordRunRequest.named_arguments:type_name -> sysml.RecordRunRequest.NamedArgumentsEntry
+	158, // 259: sysml.RecordRunRequest.ranges:type_name -> sysml.SweepRange
+	28,  // 260: sysml.RecordRunResponse.run:type_name -> sysml.RunAnalysisResponse
+	161, // 261: sysml.RecordRunResponse.sweep:type_name -> sysml.RunSweepResponse
+	173, // 262: sysml.RecordRunResponse.sample:type_name -> sysml.RunRunsResponse
+	108, // 263: sysml.RecordRunResponse.documents:type_name -> sysml.EditedDocument
+	0,   // 264: sysml.RecordRunResponse.failure_reason:type_name -> sysml.FailureReason
+	147, // 265: sysml.RecordRunResponse.diagnostics:type_name -> sysml.Diagnostic
+	160, // 266: sysml.RunRunsResponse.rows:type_name -> sysml.SweepRow
+	163, // 267: sysml.RunRunsResponse.distributions:type_name -> sysml.RunDistribution
+	21,  // 268: sysml.RunRunsResponse.outputs:type_name -> sysml.CalcOutput
+	6,   // 269: sysml.RunRunsResponse.verdicts:type_name -> sysml.Verdict
+	147, // 270: sysml.RunRunsResponse.diagnostics:type_name -> sysml.Diagnostic
+	0,   // 271: sysml.RunRunsResponse.failure_reason:type_name -> sysml.FailureReason
+	62,  // 272: sysml.RunRunsResponse.instances:type_name -> sysml.Instance
+	9,   // 273: sysml.RunRunsResponse.bounds:type_name -> sysml.Bound
+	175, // 274: sysml.RunDocumentQueryRequest.bindings:type_name -> sysml.DocumentQueryBinding
+	176, // 275: sysml.DocumentQueryBinding.values:type_name -> sysml.DocumentValue
+	143, // 276: sysml.DocumentValue.quantity:type_name -> sysml.Quantity
+	178, // 277: sysml.DocumentValue.verdict:type_name -> sysml.DocumentVerdict
+	177, // 278: sysml.DocumentValue.object:type_name -> sysml.DocumentObject
+	179, // 279: sysml.DocumentValue.state:type_name -> sysml.DocumentState
+	180, // 280: sysml.DocumentValue.event:type_name -> sysml.DocumentEvent
+	131, // 281: sysml.DocumentValue.rational_value:type_name -> sysml.Rational
+	176, // 282: sysml.DocumentObject.element:type_name -> sysml.DocumentValue
+	176, // 283: sysml.DocumentVerdict.assertion:type_name -> sysml.DocumentValue
+	177, // 284: sysml.DocumentState.object:type_name -> sysml.DocumentObject
+	176, // 285: sysml.DocumentState.state:type_name -> sysml.DocumentValue
+	176, // 286: sysml.DocumentEvent.time:type_name -> sysml.DocumentValue
+	177, // 287: sysml.DocumentEvent.object:type_name -> sysml.DocumentObject
+	177, // 288: sysml.DocumentEvent.target:type_name -> sysml.DocumentObject
+	120, // 289: sysml.DocumentEvent.value:type_name -> sysml.Value
+	176, // 290: sysml.DocumentQueryCell.values:type_name -> sysml.DocumentValue
+	176, // 291: sysml.DocumentQueryRow.element:type_name -> sysml.DocumentValue
+	182, // 292: sysml.DocumentQueryRow.cells:type_name -> sysml.DocumentQueryCell
+	181, // 293: sysml.RunDocumentQueryResponse.columns:type_name -> sysml.DocumentQueryColumn
+	183, // 294: sysml.RunDocumentQueryResponse.rows:type_name -> sysml.DocumentQueryRow
+	187, // 295: sysml.QueryOutcome.failures:type_name -> sysml.QueryFailure
+	191, // 296: sysml.QueryOutcome.findings:type_name -> sysml.QueryFinding
+	187, // 297: sysml.QueryOutcome.path_failures:type_name -> sysml.QueryFailure
+	188, // 298: sysml.QueryFailure.frontier:type_name -> sysml.QueryFrontier
+	189, // 299: sysml.QueryFrontier.members:type_name -> sysml.QueryFrontierMember
+	190, // 300: sysml.QueryFrontier.features:type_name -> sysml.QueryFrontierFeature
+	198, // 301: sysml.RenderViewResponse.nodes:type_name -> sysml.RenderNode
+	200, // 302: sysml.RenderViewResponse.edges:type_name -> sysml.RenderEdge
+	205, // 303: sysml.RenderViewResponse.rows:type_name -> sysml.RenderRow
+	202, // 304: sysml.RenderViewResponse.canvas:type_name -> sysml.RenderCanvas
+	206, // 305: sysml.RenderViewResponse.notes:type_name -> sysml.RenderNote
+	197, // 306: sysml.RenderViewResponse.frame:type_name -> sysml.RenderFrame
+	196, // 307: sysml.RenderViewResponse.header:type_name -> sysml.RenderHeaderField
+	199, // 308: sysml.RenderNode.ports:type_name -> sysml.RenderPort
+	148, // 309: sysml.RenderNode.origin:type_name -> sysml.Span
+	201, // 310: sysml.RenderNode.geometry:type_name -> sysml.RenderGeometry
+	203, // 311: sysml.RenderNode.style:type_name -> sysml.RenderStyle
+	148, // 312: sysml.RenderEdge.origin:type_name -> sysml.Span
+	204, // 313: sysml.RenderEdge.route:type_name -> sysml.RenderPoint
+	203, // 314: sysml.RenderEdge.style:type_name -> sysml.RenderStyle
+	148, // 315: sysml.RenderRow.origin:type_name -> sysml.Span
+	148, // 316: sysml.RenderNote.origin:type_name -> sysml.Span
+	210, // 317: sysml.ImportDataRequest.imports:type_name -> sysml.DataImport
+	212, // 318: sysml.ImportDataResponse.files:type_name -> sysml.ImportedFile
+	108, // 319: sysml.ImportDataResponse.documents:type_name -> sysml.EditedDocument
+	147, // 320: sysml.ImportDataResponse.diagnostics:type_name -> sysml.Diagnostic
+	213, // 321: sysml.ImportedFile.assignments:type_name -> sysml.ImportedValue
+	216, // 322: sysml.ImportDiagramResponse.edits:type_name -> sysml.DiagramEdit
+	108, // 323: sysml.ImportDiagramResponse.documents:type_name -> sysml.EditedDocument
+	147, // 324: sysml.ImportDiagramResponse.diagnostics:type_name -> sysml.Diagnostic
+	218, // 325: sysml.CompareResultsRequest.observe:type_name -> sysml.ObservablePair
+	220, // 326: sysml.CompareResultsResponse.configurations:type_name -> sysml.ConfigurationComparison
+	147, // 327: sysml.CompareResultsResponse.diagnostics:type_name -> sysml.Diagnostic
+	0,   // 328: sysml.CompareResultsResponse.failure_reason:type_name -> sysml.FailureReason
+	9,   // 329: sysml.CompareResultsResponse.bounds:type_name -> sysml.Bound
+	160, // 330: sysml.ConfigurationComparison.rows:type_name -> sysml.SweepRow
+	62,  // 331: sysml.ConfigurationComparison.instances:type_name -> sysml.Instance
+	221, // 332: sysml.ConfigurationComparison.observables:type_name -> sysml.ObservableComparison
+	222, // 333: sysml.ObservableComparison.tool:type_name -> sysml.ComparedDistribution
+	222, // 334: sysml.ObservableComparison.run:type_name -> sysml.ComparedDistribution
+	223, // 335: sysml.ObservableComparison.difference:type_name -> sysml.StatisticDifference
+	224, // 336: sysml.ObservableComparison.declared:type_name -> sysml.CaseStatistics
+	225, // 337: sysml.CaseStatistics.rows:type_name -> sysml.CaseStatistic
+	120, // 338: sysml.VerifyConstraintRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	120, // 339: sysml.VerifyRequirementRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	120, // 340: sysml.RunAnalysisRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	120, // 341: sysml.Outcome.OutputsEntry.value:type_name -> sysml.Value
+	120, // 342: sysml.CheckBehaviorRequest.InputsEntry.value:type_name -> sysml.Value
+	64,  // 343: sysml.Instance.FeatureValuesEntry.value:type_name -> sysml.FeatureValue
+	120, // 344: sysml.ExecuteActionRequest.InputsEntry.value:type_name -> sysml.Value
+	120, // 345: sysml.ExecuteActionResponse.OutputsEntry.value:type_name -> sysml.Value
+	120, // 346: sysml.ExecuteActionResponse.PerformerAttributesEntry.value:type_name -> sysml.Value
+	120, // 347: sysml.ExecuteStateResponse.FinalContextEntry.value:type_name -> sysml.Value
+	120, // 348: sysml.RunSweepRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	120, // 349: sysml.RunRunsRequest.InputsEntry.value:type_name -> sysml.Value
+	120, // 350: sysml.RunRunsRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	120, // 351: sysml.RecordRunRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	149, // 352: sysml.SysMLService.GetServerInfo:input_type -> sysml.ServerInfoRequest
+	45,  // 353: sysml.SysMLService.ParseFile:input_type -> sysml.ParseFileRequest
+	47,  // 354: sysml.SysMLService.ParseSources:input_type -> sysml.ParseSourcesRequest
+	50,  // 355: sysml.SysMLService.GetSymbol:input_type -> sysml.GetSymbolRequest
+	58,  // 356: sysml.SysMLService.GetDiagnostics:input_type -> sysml.DiagnosticsRequest
+	60,  // 357: sysml.SysMLService.Evaluate:input_type -> sysml.EvaluateRequest
+	65,  // 358: sysml.SysMLService.Instantiate:input_type -> sysml.InstantiateRequest
+	69,  // 359: sysml.SysMLService.InstancePaths:input_type -> sysml.InstancePathsRequest
+	67,  // 360: sysml.SysMLService.GetInstance:input_type -> sysml.GetInstanceRequest
+	74,  // 361: sysml.SysMLService.ExecuteAction:input_type -> sysml.ExecuteActionRequest
+	76,  // 362: sysml.SysMLService.ExecuteState:input_type -> sysml.ExecuteStateRequest
+	79,  // 363: sysml.SysMLService.Convert:input_type -> sysml.ConvertRequest
+	82,  // 364: sysml.SysMLService.Migrate:input_type -> sysml.MigrateRequest
+	87,  // 365: sysml.SysMLService.ApplyEdits:input_type -> sysml.ApplyEditsRequest
+	10,  // 366: sysml.SysMLService.VerifyConstraint:input_type -> sysml.VerifyConstraintRequest
+	12,  // 367: sysml.SysMLService.VerifyRequirement:input_type -> sysml.VerifyRequirementRequest
+	15,  // 368: sysml.SysMLService.VerifySatisfaction:input_type -> sysml.VerifySatisfactionRequest
+	17,  // 369: sysml.SysMLService.ValidateInstance:input_type -> sysml.ValidateInstanceRequest
+	19,  // 370: sysml.SysMLService.EvaluateCalc:input_type -> sysml.EvaluateCalcRequest
+	23,  // 371: sysml.SysMLService.RunAnalysis:input_type -> sysml.RunAnalysisRequest
+	34,  // 372: sysml.SysMLService.CheckBehavior:input_type -> sysml.CheckBehaviorRequest
+	159, // 373: sysml.SysMLService.RunSweep:input_type -> sysml.RunSweepRequest
+	162, // 374: sysml.SysMLService.RunRuns:input_type -> sysml.RunRunsRequest
+	167, // 375: sysml.SysMLService.SelfCheck:input_type -> sysml.SelfCheckRequest
+	171, // 376: sysml.SysMLService.RecordRun:input_type -> sysml.RecordRunRequest
+	42,  // 377: sysml.SysMLService.ListEngines:input_type -> sysml.ListEnginesRequest
+	151, // 378: sysml.SysMLService.Query:input_type -> sysml.QueryRequest
+	52,  // 379: sysml.SysMLService.GetElementProperties:input_type -> sysml.GetElementPropertiesRequest
+	174, // 380: sysml.SysMLService.RunDocumentQuery:input_type -> sysml.RunDocumentQueryRequest
+	192, // 381: sysml.SysMLService.RenderDocument:input_type -> sysml.RenderDocumentRequest
+	194, // 382: sysml.SysMLService.RenderView:input_type -> sysml.RenderViewRequest
+	207, // 383: sysml.SysMLService.ExportGraphs:input_type -> sysml.ExportGraphsRequest
+	209, // 384: sysml.SysMLService.ImportData:input_type -> sysml.ImportDataRequest
+	214, // 385: sysml.SysMLService.ImportDiagram:input_type -> sysml.ImportDiagramRequest
+	217, // 386: sysml.SysMLService.CompareResults:input_type -> sysml.CompareResultsRequest
+	150, // 387: sysml.SysMLService.GetServerInfo:output_type -> sysml.ServerInfoResponse
+	49,  // 388: sysml.SysMLService.ParseFile:output_type -> sysml.ParseFileResponse
+	48,  // 389: sysml.SysMLService.ParseSources:output_type -> sysml.ParseSourcesResponse
+	51,  // 390: sysml.SysMLService.GetSymbol:output_type -> sysml.SymbolResponse
+	59,  // 391: sysml.SysMLService.GetDiagnostics:output_type -> sysml.DiagnosticsResponse
+	61,  // 392: sysml.SysMLService.Evaluate:output_type -> sysml.EvaluateResponse
+	66,  // 393: sysml.SysMLService.Instantiate:output_type -> sysml.InstantiateResponse
+	70,  // 394: sysml.SysMLService.InstancePaths:output_type -> sysml.InstancePathsResponse
+	68,  // 395: sysml.SysMLService.GetInstance:output_type -> sysml.GetInstanceResponse
+	75,  // 396: sysml.SysMLService.ExecuteAction:output_type -> sysml.ExecuteActionResponse
+	77,  // 397: sysml.SysMLService.ExecuteState:output_type -> sysml.ExecuteStateResponse
+	80,  // 398: sysml.SysMLService.Convert:output_type -> sysml.ConvertResponse
+	83,  // 399: sysml.SysMLService.Migrate:output_type -> sysml.MigrateResponse
+	107, // 400: sysml.SysMLService.ApplyEdits:output_type -> sysml.ApplyEditsResponse
+	11,  // 401: sysml.SysMLService.VerifyConstraint:output_type -> sysml.VerifyConstraintResponse
+	14,  // 402: sysml.SysMLService.VerifyRequirement:output_type -> sysml.VerifyRequirementResponse
+	16,  // 403: sysml.SysMLService.VerifySatisfaction:output_type -> sysml.VerifySatisfactionResponse
+	18,  // 404: sysml.SysMLService.ValidateInstance:output_type -> sysml.ValidateInstanceResponse
+	20,  // 405: sysml.SysMLService.EvaluateCalc:output_type -> sysml.EvaluateCalcResponse
+	28,  // 406: sysml.SysMLService.RunAnalysis:output_type -> sysml.RunAnalysisResponse
+	41,  // 407: sysml.SysMLService.CheckBehavior:output_type -> sysml.CheckBehaviorResponse
+	161, // 408: sysml.SysMLService.RunSweep:output_type -> sysml.RunSweepResponse
+	173, // 409: sysml.SysMLService.RunRuns:output_type -> sysml.RunRunsResponse
+	170, // 410: sysml.SysMLService.SelfCheck:output_type -> sysml.SelfCheckResponse
+	172, // 411: sysml.SysMLService.RecordRun:output_type -> sysml.RecordRunResponse
+	44,  // 412: sysml.SysMLService.ListEngines:output_type -> sysml.ListEnginesResponse
+	152, // 413: sysml.SysMLService.Query:output_type -> sysml.QueryResponse
+	53,  // 414: sysml.SysMLService.GetElementProperties:output_type -> sysml.GetElementPropertiesResponse
+	184, // 415: sysml.SysMLService.RunDocumentQuery:output_type -> sysml.RunDocumentQueryResponse
+	193, // 416: sysml.SysMLService.RenderDocument:output_type -> sysml.RenderDocumentResponse
+	195, // 417: sysml.SysMLService.RenderView:output_type -> sysml.RenderViewResponse
+	208, // 418: sysml.SysMLService.ExportGraphs:output_type -> sysml.ExportGraphsResponse
+	211, // 419: sysml.SysMLService.ImportData:output_type -> sysml.ImportDataResponse
+	215, // 420: sysml.SysMLService.ImportDiagram:output_type -> sysml.ImportDiagramResponse
+	219, // 421: sysml.SysMLService.CompareResults:output_type -> sysml.CompareResultsResponse
+	387, // [387:422] is the sub-list for method output_type
+	352, // [352:387] is the sub-list for method input_type
+	352, // [352:352] is the sub-list for extension type_name
+	352, // [352:352] is the sub-list for extension extendee
+	0,   // [0:352] is the sub-list for field type_name
 }
 
 func init() { file_sysml_proto_init() }
@@ -23960,7 +24033,7 @@ func file_sysml_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sysml_proto_rawDesc), len(file_sysml_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   239,
 			NumExtensions: 0,
 			NumServices:   1,
