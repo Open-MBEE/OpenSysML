@@ -919,3 +919,38 @@ func TestValueSubsettedUnionStillRejectsUnrelatedType(t *testing.T) {
 		}`, "cannot bind a value of type U to a feature typed by Target")
 	}
 }
+
+const unionTypesPrelude = `package P {
+	part def T;
+	part def A1 :> T;
+	part def A2 :> T;
+	part def W;
+	part def U unions A1, A2;
+	part def Target :> T;
+	part def Base { part items [*] : U; }
+	part def D :> Base {
+`
+
+// A value typed by a union may be one of a type the union is composed of, whatever type the feature states beside it.
+func TestValueUnionMemberBinds(t *testing.T) {
+	for _, body := range []string{
+		`part x [*] : U; part w : A1 = x;`,
+		`part x [*] : U; part w : A1 = x#(1);`,
+		`part x [*] : T :> items; part w : A1 = x;`,
+		`part x [*] : T :> items; part w : A1 = x#(1);`,
+		`part mid1 [*] :> items; part mid2 [*] :> items; part x [*] : T :> mid1, mid2; part w : A1 = x;`,
+		`part mid1 [*] :> items; part mid2 [*] :> items; part x [*] : T :> mid1, mid2; part w : A1 = x#(1);`,
+		`part :>> items : T; part w : A1 = items;`,
+		`part :>> items : T; part w : A1 = items#(1);`,
+		`part x [*] : W :> items; part w : A1 = x;`,
+		`part x [*] : W :> items; part w : A1 = x#(1);`,
+	} {
+		wantNoValueDiags(t, unionTypesPrelude+body+"}}")
+	}
+}
+
+// An inherited union still excludes a type no type it is composed of is related to.
+func TestValueInheritedUnionStillRejectsUnrelatedType(t *testing.T) {
+	wantOneValueDiag(t, unionTypesPrelude+`part x [*] : T :> items; part b : Target = x#(1);}}`,
+		"cannot bind a value of type U to a feature typed by Target")
+}

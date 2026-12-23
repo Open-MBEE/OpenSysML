@@ -291,7 +291,7 @@ func (c *w9cBindingChecker) endConforms(end *symbols.Symbol, types []*symbols.Sy
 func w9cTypesConform(model *semantics.Model, left, right []*symbols.Symbol) bool {
 	for _, l := range left {
 		for _, r := range right {
-			if l == r || model.Conforms(l, r) || model.Conforms(r, l) {
+			if l == r || model.Conforms(l, r) || model.Conforms(r, l) || model.ClassifiesDeclared(l, r) {
 				return true
 			}
 		}

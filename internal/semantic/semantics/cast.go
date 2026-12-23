@@ -258,7 +258,8 @@ func (m *Model) classifiesTypes(
 			}
 			return ClassifiesAll
 		}
-		if m.Conforms(target, typ) {
+		// A value of a composed type may be one of a type it is composed of: a `U unions A1, A2` may be an A1.
+		if m.Conforms(target, typ) || m.classifiesDeclared(typ, target, nil) {
 			verdict = ClassifiesSome
 		}
 	}

@@ -621,3 +621,18 @@ func TestCastConformanceUnionOverInheritedType(t *testing.T) {
 	}
 }`, "8:15 cast argument is typed by U, unrelated to the target B")
 }
+
+// An inherited union stands in for the broader type a feature states beside it.
+func TestCastConformanceInheritedUnionOverWrittenType(t *testing.T) {
+	wantOperatorDiags(t, "a.kerml", codeCastConformance, `package P {
+	classifier T; classifier A1 :> T; classifier A2 :> T;
+	classifier U unions A1, A2;
+	classifier B :> T;
+	classifier Base { feature items [*] : U; }
+	classifier D :> Base {
+		feature x [*] : T :> items;
+		feature c = x as B;
+		feature m = x as A1;
+	}
+	}`, "8:15 cast argument is typed by U, unrelated to the target B")
+}
