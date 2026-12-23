@@ -46,22 +46,65 @@ internal sealed class ModuleSource
         return new ModuleSource(full, default, $"at {full}", new Uri(full));
     }
 
+    /// <summary>The largest module read: 256 MiB. A wasip1 build of sysml-wasm is tens of megabytes.</summary>
+    internal const int MaxModuleBytes = 256 * 1024 * 1024;
+
     /// <summary>The module's bytes.</summary>
-    /// <exception cref="ServiceStartException">The file cannot be read.</exception>
-    internal ReadOnlyMemory<byte> Read()
+    /// <exception cref="ServiceStartException">The file cannot be read or exceeds <see cref="MaxModuleBytes"/>.</exception>
+    internal ReadOnlyMemory<byte> Read() => Read(MaxModuleBytes);
+
+    /// <summary>The module's bytes, refused before buffering if larger than <paramref name="maxBytes"/>.</summary>
+    /// <exception cref="ServiceStartException">The file cannot be read or exceeds <paramref name="maxBytes"/>.</exception>
+    internal ReadOnlyMemory<byte> Read(int maxBytes)
     {
         if (path is null)
         {
+            if (bytes.Length > maxBytes)
+            {
+                throw TooLarge(maxBytes);
+            }
+
             return bytes;
         }
 
         try
         {
-            return File.ReadAllBytes(path);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.CanSeek && stream.Length > maxBytes)
+            {
+                throw TooLarge(maxBytes);
+            }
+
+            var capacity = stream.CanSeek && stream.Length > 0 ? (int)stream.Length : 0;
+            using var buffer = new MemoryStream(capacity);
+            var chunk = new byte[81920];
+            var total = 0;
+            while (true)
+            {
+                var limit = (int)Math.Min(chunk.Length, (long)maxBytes - total + 1);
+                var read = stream.Read(chunk, 0, limit);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                total += read;
+                if (total > maxBytes)
+                {
+                    throw TooLarge(maxBytes);
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            return buffer.TryGetBuffer(out var segment) ? segment : buffer.ToArray();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new ServiceStartException($"No sysml-wasm module can be read at {path}: {e.Message}", e);
         }
     }
+
+    private ServiceStartException TooLarge(int maxBytes) =>
+        new($"The sysml-wasm module {Label} exceeds the {maxBytes}-byte limit.");
 }

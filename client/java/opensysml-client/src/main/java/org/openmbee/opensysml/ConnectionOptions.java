@@ -23,6 +23,9 @@ public final class ConnectionOptions {
   /** Default maximum size in bytes of a Connect response body. */
   public static final int DEFAULT_MAX_RESPONSE_BYTES = 128 << 20;
 
+  /** Default maximum number of calls waiting for the in-process engine. */
+  public static final int DEFAULT_MAX_QUEUED_WASM_CALLS = 16;
+
   /** Names an external service as {@code host:port} or an HTTP(S) origin. */
   public static final String SERVICE_ENV = "OPENSYSML_SERVICE";
 
@@ -57,6 +60,7 @@ public final class ConnectionOptions {
   private final boolean allowInsecureTokenTransport;
   private final Optional<HttpClient> httpClient;
   private final int maxResponseBytes;
+  private final int maxQueuedWasmCalls;
   private final boolean autoStart;
   private final Optional<Path> binaryPath;
   private final Optional<String> expectedBinarySha256;
@@ -80,6 +84,7 @@ public final class ConnectionOptions {
     this.allowInsecureTokenTransport = builder.allowInsecureTokenTransport;
     this.httpClient = Optional.ofNullable(builder.httpClient);
     this.maxResponseBytes = builder.maxResponseBytes;
+    this.maxQueuedWasmCalls = builder.maxQueuedWasmCalls;
     this.autoStart = builder.autoStart;
     this.binaryPath = Optional.ofNullable(builder.binaryPath);
     this.expectedBinarySha256 = Optional.ofNullable(builder.expectedBinarySha256);
@@ -236,6 +241,11 @@ public final class ConnectionOptions {
     return maxResponseBytes;
   }
 
+  /** @return the maximum number of calls waiting for the in-process engine */
+  public int maxQueuedWasmCalls() {
+    return maxQueuedWasmCalls;
+  }
+
   /**
    * The body encoding calls use.
    *
@@ -295,6 +305,7 @@ public final class ConnectionOptions {
     private boolean allowInsecureTokenTransport;
     private HttpClient httpClient;
     private int maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES;
+    private int maxQueuedWasmCalls = DEFAULT_MAX_QUEUED_WASM_CALLS;
     private boolean autoStart = true;
     private Path binaryPath;
     private String expectedBinarySha256;
@@ -509,6 +520,18 @@ public final class ConnectionOptions {
      */
     public Builder maxResponseBytes(int bytes) {
       this.maxResponseBytes = bytes > 0 ? bytes : DEFAULT_MAX_RESPONSE_BYTES;
+      return this;
+    }
+
+    /**
+     * Bounds calls waiting for the in-process engine, not counting the active call.
+     * A full queue rejects new calls with {@link StatusCode#RESOURCE_EXHAUSTED}.
+     *
+     * @param calls the bound, or a nonpositive value for the default (16)
+     * @return this builder
+     */
+    public Builder maxQueuedWasmCalls(int calls) {
+      this.maxQueuedWasmCalls = calls > 0 ? calls : DEFAULT_MAX_QUEUED_WASM_CALLS;
       return this;
     }
 

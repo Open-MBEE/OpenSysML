@@ -7,9 +7,10 @@ namespace OpenMBEE.OpenSysML.Wasm.Internal;
 /// <param name="data">The bytes, valid only during the call.</param>
 internal delegate void OutputSink(ReadOnlySpan<byte> data);
 
-/// <summary>Runs a started module until it ends, then releases what it holds.</summary>
-/// <returns>How it ended, as a phrase after "the sysml-wasm module ...": "exited", "trapped: ...".</returns>
-internal delegate string ModuleRun();
+/// <summary>A started module: runs until it ends, and can be interrupted from another thread.</summary>
+/// <param name="Run">Runs the module until it ends, then releases what it holds; returns how it ended ("exited", "trapped: ...", "interrupted").</param>
+/// <param name="Interrupt">Signals the running module to stop promptly; safe to call from any thread and more than once.</param>
+internal sealed record ModuleRun(Func<string> Run, Action Interrupt);
 
 /// <summary>Compiles and instantiates a module reading <paramref name="input"/> and writing to <paramref name="output"/>.</summary>
 /// <param name="source">The module.</param>

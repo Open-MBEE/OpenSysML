@@ -135,7 +135,7 @@ public sealed class WasmEngineTests
     }
 
     [Fact]
-    public async Task ACallPastItsDeadlineTimesOutAndItsLateAnswerIsDropped()
+    public async Task ACallPastItsDeadlineTimesOutAndEndsTheConnection()
     {
         var module = new FakeModule((module, call) =>
         {
@@ -155,9 +155,11 @@ public sealed class WasmEngineTests
         Assert.Equal(StatusCode.DeadlineExceeded, late.StatusCode);
         Assert.Contains("one call at a time", late.Message, StringComparison.Ordinal);
 
-        await Task.Delay(TimeSpan.FromMilliseconds(600), Token);
-        var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
-        Assert.Equal("v1.2.3", info.Version);
+        var unavailable = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>(
+            "GetServerInfo", new Wire.ServerInfoRequest(), Token));
+        Assert.Equal(StatusCode.Unavailable, unavailable.StatusCode);
+        Assert.Contains("interrupted", unavailable.Message, StringComparison.Ordinal);
+        await module.InputClosed.WaitAsync(TimeSpan.FromSeconds(10), Token);
     }
 
     [Fact]
@@ -203,6 +205,53 @@ public sealed class WasmEngineTests
             "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "2" }, cancel.Token));
         release.Set();
         await running;
+        var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
+
+        Assert.Equal("v1.2.3", info.Version);
+        Assert.Equal(["GetServerInfo", "Evaluate", "GetServerInfo"], module.Calls.Select(call => call.Method));
+    }
+
+    [Fact]
+    public async Task ACallCancelledAfterItLeavesTheQueueButBeforeItIsWrittenIsNeverWrittenAndKeepsTheConnection()
+    {
+        using var release = new ManualResetEventSlim();
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                module.Answer(call.Id, "{}");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var armed = 0;
+        var source = ModuleSource.Resolve(Named, _ => null);
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance, beforeWrite: async _ =>
+        {
+            if (Interlocked.Exchange(ref armed, 0) == 1)
+            {
+                taken.TrySetResult();
+                await resume.Task;
+            }
+        });
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+        var running = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token);
+        await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var waiting = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "2" }, cancel.Token);
+        await WaitForAsync(() => transport.QueuedCount == 1);
+        Volatile.Write(ref armed, 1);
+
+        release.Set();
+        await running;
+        await taken.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        resume.SetResult();
         var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
 
         Assert.Equal("v1.2.3", info.Version);
@@ -493,6 +542,187 @@ public sealed class WasmEngineTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WasmEngine.OpenAsync(Named, _ => null, module.Launch, new CancellationToken(canceled: true)));
 
         Assert.Null(module.Source);
+    }
+
+    [Fact]
+    public async Task TheQueueIsBoundedAndCancelledQueuedCallsReleaseTheirMemory()
+    {
+        using var release = new ManualResetEventSlim();
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                module.Answer(call.Id, "{}");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var source = ModuleSource.Resolve(Named, _ => null);
+        const int limit = 32;
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance, maxQueuedCalls: limit);
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+
+        var running = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token);
+        await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+
+        var baseline = MeasureHeapBytes();
+        var (peakQueued, heapWhileQueued) = await QueueOverflowAndCancelAsync(connection, transport, limit);
+
+        Assert.Equal(limit, peakQueued);
+        Assert.Equal(0, transport.QueuedCount);
+        Assert.True(heapWhileQueued >= baseline + (48L << 20), $"Expected queued frames to hold >= 48 MiB above baseline ({baseline}), got {heapWhileQueued}.");
+
+        var heapAfterCancel = MeasureHeapBytes();
+        Assert.True(
+            heapAfterCancel < heapWhileQueued - (40L << 20),
+            $"Expected cancelled queued frames to be released while running call is still active (queued: {heapWhileQueued}, after cancel: {heapAfterCancel}).");
+
+        release.Set();
+        await running;
+        var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
+        Assert.Equal("v1.2.3", info.Version);
+        Assert.Equal(["GetServerInfo", "Evaluate", "GetServerInfo"], module.Calls.Select(call => call.Method));
+    }
+
+    [Fact]
+    public async Task LateAnswerRacingAbandonNeverLeavesAQueuedCallHanging()
+    {
+        for (var iteration = 0; iteration < 200; iteration++)
+        {
+            using var release = new ManualResetEventSlim();
+            var module = new FakeModule((module, call) =>
+            {
+                if (call.Method == "Evaluate")
+                {
+                    release.Wait(TimeSpan.FromSeconds(5));
+                    module.Answer(call.Id, "{}");
+                    return;
+                }
+
+                FakeModule.Default(module, call);
+            });
+            await using var connection = await OpenAsync(module, new WasmEngineOptions { ModulePath = "m.wasm", RequestTimeout = TimeSpan.FromSeconds(2) });
+            using var cancelA = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+            var callA = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+                "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "a" }, cancelA.Token);
+            await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+            var callB = connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
+
+            // Race A's answer against A's cancellation: B must either succeed or fail Unavailable immediately, never time out.
+            release.Set();
+            await cancelA.CancelAsync();
+
+            try
+            {
+                await callA;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (TransportException e) when (e.StatusCode == StatusCode.Unavailable)
+            {
+            }
+
+            try
+            {
+                var info = await callB;
+                Assert.Equal("v1.2.3", info.Version);
+            }
+            catch (TransportException e)
+            {
+                Assert.Equal(StatusCode.Unavailable, e.StatusCode);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ClosingAfterCancelNeverLaunchesASecondInstanceOrLeaks()
+    {
+        using var started = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                started.Set();
+                release.Wait(TimeSpan.FromSeconds(5));
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var source = ModuleSource.Resolve(Named, _ => null);
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance);
+        var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        var running = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, cancel.Token);
+        Assert.True(started.Wait(TimeSpan.FromSeconds(5), Token));
+
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+        release.Set();
+
+        var followup = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>(
+            "GetServerInfo", new Wire.ServerInfoRequest(), Token));
+        Assert.Equal(StatusCode.Unavailable, followup.StatusCode);
+
+        await connection.DisposeAsync();
+        Assert.Equal(1, module.Launches);
+        Assert.True(transport.Exited.IsCompleted);
+    }
+
+    [Fact]
+    public async Task EncodingPastTheDeadlineRefusesBeforeSending()
+    {
+        var module = new FakeModule();
+        await using var connection = await OpenAsync(module, new WasmEngineOptions { ModulePath = "m.wasm", RequestTimeout = TimeSpan.FromMilliseconds(20) });
+        var huge = new string('x', 30 << 20);
+
+        var late = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = huge }, Token));
+
+        Assert.Equal(StatusCode.DeadlineExceeded, late.StatusCode);
+        Assert.DoesNotContain(module.Calls, call => call.Method == "Evaluate");
+    }
+
+    private static async Task<(int PeakQueued, long HeapWhileQueued)> QueueOverflowAndCancelAsync(Connection connection, WasmTransport transport, int limit)
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var queued = new Task[limit];
+        for (var i = 0; i < limit; i++)
+        {
+            var payload = new string((char)('a' + (i % 26)), 2 << 20);
+            queued[i] = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+                "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = payload }, cancel.Token);
+        }
+
+        var peakQueued = transport.QueuedCount;
+        var overflow = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "overflow" }, Token));
+        Assert.Equal(StatusCode.ResourceExhausted, overflow.StatusCode);
+
+        var heapWhileQueued = MeasureHeapBytes();
+        await cancel.CancelAsync();
+        foreach (var task in queued)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        }
+
+        return (peakQueued, heapWhileQueued);
+    }
+
+    private static long MeasureHeapBytes()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        return GC.GetTotalMemory(forceFullCollection: true);
     }
 
     private static string Framed(string body) => $"Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";

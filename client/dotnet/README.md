@@ -473,15 +473,21 @@ is the module's `file:` URI, or `urn:sha256:<digest>` for `ModuleBytes`. The mod
 they mean in `ConnectionOptions`, which refuses `Protocol.Wasm` itself.
 
 The module speaks Content-Length-framed JSON-RPC 2.0 over its standard input and output, in the
-protobuf JSON mapping (see [the wire protocol](../../docs/reference/wasm.md)). A frame is at most
-128 MiB and its header 64 KiB either way; a larger call is refused with `ResourceExhausted` before it
-is sent, and output that is not a frame, an answer naming no call, a trap or an exit ends the module
-and fails every call then and later with `Unavailable`, saying what it wrote or how it ended. The
-module's imports must be `wasi_snapshot_preview1` alone, so a `GOOS=js` build is refused at open.
-It runs on a thread of its own, one call at a time, so a call that times out leaves the module busy
-until it answers; that late answer is dropped. A call is written only once the one before it is answered,
-so a call cancelled or timed out while it waits is never sent. Disposing the connection closes the module's input,
-which ends it. A compiled module is cached by digest for the life of the process.
+protobuf JSON mapping (see [the wire protocol](../../docs/reference/wasm.md)). A module read is
+capped at 256 MiB (`ServiceStartException` if larger), and up to 4 compiled modules are kept in an
+LRU cache by SHA-256 digest (an evicted module is disposed once every connection using it closes).
+A frame is at most 128 MiB and its header 64 KiB either way; a larger call is refused with
+`ResourceExhausted` before it is sent, and output that is not a frame, an answer naming no call, a
+trap or an exit ends the module and fails every call then and later with `Unavailable`, saying what
+it wrote or how it ended. The module's imports must be `wasi_snapshot_preview1` alone, so a `GOOS=js`
+build is refused at open. It runs on a thread of its own, one call at a time, with at most 64 calls
+queued behind the running call (further calls fail immediately with `ResourceExhausted`). A call is
+written only once the one before it is answered, so a queued call cancelled or timed out before then
+is dropped immediately and its frame memory released. Cancelling or timing out the running call
+interrupts the guest via Wasmtime epoch interruption and ends the connection, failing later calls
+(including calls on models already loaded on that connection) with `Unavailable`; open another
+connection and reload to continue. Disposing the connection interrupts the running module, closes
+its input, and waits for it to exit.
 
 The module reads the host's files through a WASI preopen of `/`, with the current directory as its
 own; Wasmtime is handed its input as a `/dev/fd` path, which Windows lacks, so there the open fails
