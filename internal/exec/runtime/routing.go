@@ -48,6 +48,21 @@ func (e *sendTargetValueError) Error() string {
 
 func (e *sendTargetValueError) Unwrap() error { return errSendTargetNotObject }
 
+// unboundViaReferenceError gives the reference feature leading a via or connector-end
+// path that nothing gave a value, so the path names no port.
+type unboundViaReferenceError struct {
+	Path  string // the path as written
+	Name  string // the reference leading it
+	cause error
+}
+
+func (e *unboundViaReferenceError) Error() string {
+	return fmt.Sprintf("%s: reference %q is bound to no object, so %q names no port",
+		errUninitializedFeatureValue, e.Name, e.Path)
+}
+
+func (e *unboundViaReferenceError) Unwrap() error { return e.cause }
+
 // sendReceiverValueError gives a receiver expression that yields no object, and what it yielded.
 type sendReceiverValueError struct {
 	Receiver string // the expression as written

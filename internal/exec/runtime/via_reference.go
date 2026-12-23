@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -87,7 +88,7 @@ func (ec *EvalContext) viaHolder(path string, viaSelf bool, self *Instance) (*In
 		return self, path, err
 	}
 	if len(held) != 1 {
-		value, _, _ := ec.Lookup(root)
+		value, _, _ := ec.boundValue(root, path)
 		return self, path, &sendTargetValueError{Target: path, Name: root, Value: FormatValue(value)}
 	}
 	holder := held[0]
@@ -163,12 +164,9 @@ func (ec *EvalContext) boundEndDeliveries(end string) ([]ownerDelivery, bool, er
 // boundHolders returns the objects a binding of ec holds and whether ec binds the name;
 // a binding holding anything but objects is that error, naming the path it leads.
 func (ec *EvalContext) boundHolders(name, path string) ([]*Instance, bool, error) {
-	value, bound, err := ec.Lookup(name)
-	if err != nil {
+	value, bound, err := ec.boundValue(name, path)
+	if err != nil || !bound {
 		return nil, false, err
-	}
-	if !bound {
-		return nil, false, nil
 	}
 	var out []*Instance
 	for _, held := range heldElements(value) {
@@ -179,4 +177,30 @@ func (ec *EvalContext) boundHolders(name, path string) ([]*Instance, bool, error
 		out = append(out, inst)
 	}
 	return out, true, nil
+}
+
+// boundValue is what ec binds name to, as a local or as a reference of the behavior
+// performed, and whether it binds it at all.
+func (ec *EvalContext) boundValue(name, path string) (Value, bool, error) {
+	value, bound, err := ec.Lookup(name)
+	if err != nil || bound {
+		return value, bound, err
+	}
+	return ec.performanceReference(name, path)
+}
+
+// performanceReference reads a non-port feature of the behavior performed (`ref part owner`)
+// from the performance; one nothing gave a value is that error, naming the path it leads.
+func (ec *EvalContext) performanceReference(name, path string) (Value, bool, error) {
+	if ec.occurrence == nil || ec.occurrence == ec.self {
+		return Value{}, false, nil
+	}
+	if fv, ok := ec.occurrence.FeatureValues[name]; !ok || isPortFeature(fv.Feature) {
+		return Value{}, false, nil
+	}
+	value, bound, err := ec.performanceFeatureValue(name, nil)
+	if errors.Is(err, errUninitializedFeatureValue) {
+		err = &unboundViaReferenceError{Path: path, Name: name, cause: err}
+	}
+	return value, bound, err
 }
