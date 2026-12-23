@@ -744,13 +744,21 @@ def _read_module(file) -> bytes:
         with open(file, "rb") as module:
             # Bounded before it is buffered, and as read: a device's size reads 0.
             size = os.fstat(module.fileno()).st_size
-            data = b"" if size > MAX_MODULE_BYTES else module.read(MAX_MODULE_BYTES + 1)
+            chunks, read = [], 0
+            while size <= MAX_MODULE_BYTES and read <= MAX_MODULE_BYTES:
+                # A read allocates all it asks for, so it asks for what the size says.
+                asked = size + 1 if not chunks else 1 << 20
+                chunk = module.read(min(asked, MAX_MODULE_BYTES + 1 - read))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                read += len(chunk)
     except OSError as exc:
         raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
-    if size > MAX_MODULE_BYTES or len(data) > MAX_MODULE_BYTES:
+    if size > MAX_MODULE_BYTES or read > MAX_MODULE_BYTES:
         raise ConnectionError(
             f"the sysml-wasm module at {file} exceeds the {MAX_MODULE_BYTES}-byte limit")
-    return data
+    return b"".join(chunks)
 
 
 def _forget_kept(kept=None):
