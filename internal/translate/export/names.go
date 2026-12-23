@@ -416,13 +416,17 @@ func (e *encoder) memberOfCandidates(ref resolve.Reference) [][]string {
 }
 
 // memberNameCandidates are the names a graph may key a member's references by:
-// the qualified name the encoder writes, or the one a graph stating no effective names gives it.
+// the qualified name the encoder writes, the one a graph stating no effective names gives it,
+// or the one an earlier release's graph does.
 func (e *encoder) memberNameCandidates(node ast.Node) []string {
-	fqn := e.names.FQN[node]
+	candidates := []string{e.names.FQN[node]}
 	if positional, ok := e.names.Positional[node]; ok {
-		return []string{fqn, positional}
+		candidates = append(candidates, positional)
 	}
-	return []string{fqn}
+	if earlier, ok := e.names.Earlier[node]; ok {
+		candidates = append(candidates, earlier)
+	}
+	return candidates
 }
 
 // writtenKeys indexes the wanted references by the member and the spelling

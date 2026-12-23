@@ -1,0 +1,3663 @@
+[
+  {
+    "@type": "Namespace",
+    "@id": "Lander_ns",
+    "elementId": "Lander_ns",
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "owningRelationship": null,
+    "ownedRelationship": [
+      {
+        "@id": "Lander_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Lander"
+      }
+    ],
+    "sysx:statedDefaults": true
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander_om",
+    "elementId": "Lander_om",
+    "owner": {
+      "@id": "Lander_ns"
+    },
+    "memberElement": {
+      "@id": "Lander"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander_ns"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander_ns"
+    }
+  },
+  {
+    "@type": "Package",
+    "@id": "Lander",
+    "owner": {
+      "@id": "Lander_ns"
+    },
+    "owningNamespace": {
+      "@id": "Lander_ns"
+    },
+    "owningRelationship": {
+      "@id": "Lander_om"
+    },
+    "owningMembership": {
+      "@id": "Lander_om"
+    },
+    "qualifiedName": "Lander",
+    "sysx:sourceLine": 1,
+    "sysx:sourceColumn": 1,
+    "sysx:sourceEndLine": 25,
+    "sysx:sourceEndColumn": 2,
+    "elementId": "Lander",
+    "sysx:memberIndex": 0,
+    "sysx:sourceLanguage": "sysml",
+    "declaredName": "Lander",
+    "sysx:hasBody": true,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander___400"
+      },
+      {
+        "@id": "Lander__Payload_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass_om"
+      },
+      {
+        "@id": "Lander__positivePayload_om"
+      },
+      {
+        "@id": "Lander__lander_om"
+      },
+      {
+        "@id": "Lander__PayloadCheck_om"
+      }
+    ],
+    "ownedImport": [
+      {
+        "@id": "Lander___400"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Lander__Payload"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass"
+      },
+      {
+        "@id": "Lander__positivePayload"
+      },
+      {
+        "@id": "Lander__lander"
+      },
+      {
+        "@id": "Lander__PayloadCheck"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__Payload_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass_om"
+      },
+      {
+        "@id": "Lander__positivePayload_om"
+      },
+      {
+        "@id": "Lander__lander_om"
+      },
+      {
+        "@id": "Lander__PayloadCheck_om"
+      }
+    ],
+    "sysx:sourceText": "package Lander {\n",
+    "sysx:sourceTail": "}\n"
+  },
+  {
+    "@type": "NamespaceImport",
+    "@id": "Lander___400",
+    "sysx:sourceLine": 2,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 2,
+    "sysx:sourceEndColumn": 36,
+    "elementId": "Lander___400",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander"
+    },
+    "owner": {
+      "@id": "Lander"
+    },
+    "owningRelatedElement": {
+      "@id": "Lander"
+    },
+    "importOwningNamespace": {
+      "@id": "Lander"
+    },
+    "visibility": "private",
+    "importedNamespace": {
+      "@id": "40bb440c-5036-58e1-8675-5afccb8b8f1d"
+    },
+    "sysx:hasBody": false,
+    "sysx:sourceText": "    private import ScalarValues::*;\n",
+    "isImportAll": false,
+    "isRecursive": false,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null
+  },
+  {
+    "@type": "PartDefinition",
+    "@id": "Lander__Payload",
+    "qualifiedName": "Lander::Payload",
+    "sysx:sourceLine": 4,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 6,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "Lander__Payload",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "Lander"
+    },
+    "owner": {
+      "@id": "Lander"
+    },
+    "owningRelationship": {
+      "@id": "Lander__Payload_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__Payload_om"
+    },
+    "declaredName": "Payload",
+    "sysx:hasBody": true,
+    "isIndividual": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "Lander__Payload__mass"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__Payload__mass_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__Payload__mass_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__Payload__mass"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__Payload__mass_om"
+      }
+    ],
+    "sysx:sourceText": "\n    part def Payload {\n",
+    "sysx:sourceTail": "    }\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander__Payload_om",
+    "elementId": "Lander__Payload_om",
+    "owner": {
+      "@id": "Lander"
+    },
+    "memberElement": {
+      "@id": "Lander__Payload"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__Payload"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__Payload"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander"
+    }
+  },
+  {
+    "@type": "AttributeUsage",
+    "@id": "Lander__Payload__mass",
+    "qualifiedName": "Lander::Payload::mass",
+    "sysx:sourceLine": 5,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 5,
+    "sysx:sourceEndColumn": 34,
+    "elementId": "Lander__Payload__mass",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander__Payload"
+    },
+    "owner": {
+      "@id": "Lander__Payload"
+    },
+    "owningRelationship": {
+      "@id": "Lander__Payload__mass_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__Payload__mass_om"
+    },
+    "isComposite": false,
+    "declaredName": "mass",
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "14c0aa22-5489-59b5-b438-ded26e83ba31"
+      }
+    ],
+    "multiplicity": {
+      "@id": "Lander__Payload__mass_pmultiplicity"
+    },
+    "ownedRelationship": [
+      {
+        "@id": "Lander__Payload__mass_ft0"
+      },
+      {
+        "@id": "Lander__Payload__mass_pmultiplicity_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__Payload__mass_pmultiplicity_om"
+      }
+    ],
+    "upperBound": {
+      "@id": "Lander__Payload__mass_pupperBound"
+    },
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Lander__Payload__mass_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__Payload__mass_ft0"
+      }
+    ],
+    "sysx:sourceText": "        attribute mass : Real[1];\n"
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "Lander__Payload__mass_om",
+    "elementId": "Lander__Payload__mass_om",
+    "owner": {
+      "@id": "Lander__Payload"
+    },
+    "memberElement": {
+      "@id": "Lander__Payload__mass"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__Payload__mass"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__Payload__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__Payload"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__Payload"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__Payload__mass"
+    },
+    "owningType": {
+      "@id": "Lander__Payload"
+    }
+  },
+  {
+    "@type": "MultiplicityRange",
+    "@id": "Lander__Payload__mass_pmultiplicity",
+    "isComposite": false,
+    "elementId": "Lander__Payload__mass_pmultiplicity",
+    "owner": {
+      "@id": "Lander__Payload__mass"
+    },
+    "owningRelationship": {
+      "@id": "Lander__Payload__mass_pmultiplicity_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__Payload__mass_pmultiplicity_om"
+    },
+    "upperBound": {
+      "@id": "Lander__Payload__mass_pupperBound"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__Payload__mass_pupperBound_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__Payload__mass_pupperBound_om"
+      }
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander__Payload__mass_pmultiplicity_om",
+    "elementId": "Lander__Payload__mass_pmultiplicity_om",
+    "owner": {
+      "@id": "Lander__Payload__mass"
+    },
+    "memberElement": {
+      "@id": "Lander__Payload__mass_pmultiplicity"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__Payload__mass_pmultiplicity"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__Payload__mass_pmultiplicity"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__Payload__mass"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__Payload__mass"
+    }
+  },
+  {
+    "@type": "LiteralInteger",
+    "@id": "Lander__Payload__mass_pupperBound",
+    "sysx:sourceText": "1",
+    "elementId": "Lander__Payload__mass_pupperBound",
+    "isComposite": false,
+    "value": 1,
+    "owner": {
+      "@id": "Lander__Payload__mass_pmultiplicity"
+    },
+    "owningRelationship": {
+      "@id": "Lander__Payload__mass_pupperBound_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__Payload__mass_pupperBound_om"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander__Payload__mass_pupperBound_om",
+    "elementId": "Lander__Payload__mass_pupperBound_om",
+    "owner": {
+      "@id": "Lander__Payload__mass_pmultiplicity"
+    },
+    "memberElement": {
+      "@id": "Lander__Payload__mass_pupperBound"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__Payload__mass_pupperBound"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__Payload__mass_pupperBound"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__Payload__mass_pmultiplicity"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__Payload__mass_pmultiplicity"
+    }
+  },
+  {
+    "@type": "RequirementDefinition",
+    "@id": "Lander__PositivePayloadMass",
+    "qualifiedName": "Lander::PositivePayloadMass",
+    "sysx:sourceLine": 8,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 11,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "Lander__PositivePayloadMass",
+    "sysx:memberIndex": 2,
+    "owningNamespace": {
+      "@id": "Lander"
+    },
+    "owner": {
+      "@id": "Lander"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass_om"
+    },
+    "declaredName": "PositivePayloadMass",
+    "sysx:hasBody": true,
+    "reqId": null,
+    "isIndividual": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401_om"
+      }
+    ],
+    "sysx:sourceText": "\n    requirement def PositivePayloadMass {\n",
+    "sysx:sourceTail": "    }\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander__PositivePayloadMass_om",
+    "elementId": "Lander__PositivePayloadMass_om",
+    "owner": {
+      "@id": "Lander"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander"
+    }
+  },
+  {
+    "@type": "ReferenceUsage",
+    "@id": "Lander__PositivePayloadMass__payload",
+    "isComposite": false,
+    "qualifiedName": "Lander::PositivePayloadMass::payload",
+    "sysx:sourceLine": 9,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 9,
+    "sysx:sourceEndColumn": 35,
+    "elementId": "Lander__PositivePayloadMass__payload",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "owner": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass__payload_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass__payload_om"
+    },
+    "declaredName": "payload",
+    "direction": "in",
+    "isVariation": false,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "Lander__Payload"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload_ft0"
+      }
+    ],
+    "sysx:sourceText": "        subject payload : Payload;\n"
+  },
+  {
+    "@type": "SubjectMembership",
+    "@id": "Lander__PositivePayloadMass__payload_om",
+    "elementId": "Lander__PositivePayloadMass__payload_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "ownedSubjectParameter": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "owningType": {
+      "@id": "Lander__PositivePayloadMass"
+    }
+  },
+  {
+    "@type": "ConstraintUsage",
+    "@id": "Lander__PositivePayloadMass___401",
+    "isComposite": true,
+    "sysx:sourceLine": 10,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 10,
+    "sysx:sourceEndColumn": 50,
+    "elementId": "Lander__PositivePayloadMass___401",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "owner": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401_om"
+    },
+    "sysx:declaredKeyword": "constraint",
+    "sysx:hasBody": true,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_om"
+      }
+    ],
+    "sysx:sourceText": "        require constraint { payload.mass \u003e 0.0 }\n",
+    "sysx:mappingPropertyOrder": [
+      "isComposite",
+      "qualifiedName",
+      "sysx:sourceLine",
+      "sysx:sourceColumn",
+      "sysx:sourceEndLine",
+      "sysx:sourceEndColumn",
+      "elementId",
+      "sysx:memberIndex",
+      "owningNamespace",
+      "owner",
+      "owningRelationship",
+      "owningMembership",
+      "sysx:declaredKeyword",
+      "sysx:hasBody",
+      "ownedMember",
+      "ownedMembership",
+      "ownedRelationship",
+      "ownedFeature",
+      "ownedFeatureMembership",
+      "sysx:sourceText"
+    ]
+  },
+  {
+    "@type": "RequirementConstraintMembership",
+    "@id": "Lander__PositivePayloadMass___401_om",
+    "elementId": "Lander__PositivePayloadMass___401_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "kind": "requirement",
+    "ownedConstraint": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "owningType": {
+      "@id": "Lander__PositivePayloadMass"
+    }
+  },
+  {
+    "@type": "OperatorExpression",
+    "@id": "Lander__PositivePayloadMass___401___400",
+    "isComposite": false,
+    "sysx:sourceLine": 10,
+    "sysx:sourceColumn": 30,
+    "sysx:sourceEndLine": 10,
+    "sysx:sourceEndColumn": 48,
+    "elementId": "Lander__PositivePayloadMass___401___400",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_om"
+    },
+    "operator": "\u003e",
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "argument": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa1"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin0_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin1_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pout_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin0_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin1_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pout_om"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin0_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin1_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pout_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin0"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin1"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pout"
+      }
+    ],
+    "parameter": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin0"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin1"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pout"
+      }
+    ],
+    "input": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin0"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin1"
+      }
+    ],
+    "result": {
+      "@id": "Lander__PositivePayloadMass___401___400_pout"
+    },
+    "sysx:mappingPropertyOrder": [
+      "isComposite",
+      "qualifiedName",
+      "sysx:sourceLine",
+      "sysx:sourceColumn",
+      "sysx:sourceEndLine",
+      "sysx:sourceEndColumn",
+      "elementId",
+      "sysx:memberIndex",
+      "owningNamespace",
+      "owner",
+      "owningRelationship",
+      "owningMembership",
+      "operator",
+      "argument",
+      "ownedRelationship",
+      "ownedMembership",
+      "ownedFeatureMembership",
+      "ownedFeature",
+      "parameter",
+      "input",
+      "result"
+    ]
+  },
+  {
+    "@type": "ResultExpressionMembership",
+    "@id": "Lander__PositivePayloadMass___401___400_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "owningType": {
+      "@id": "Lander__PositivePayloadMass___401"
+    },
+    "ownedResultExpression": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    }
+  },
+  {
+    "@type": "FeatureChainExpression",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0",
+    "sysx:sourceText": "payload.mass",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0",
+    "isComposite": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "argument": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_ptargetFeature"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pout_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_ptargetFeature"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pout_om"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0_om"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pout_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+      }
+    ],
+    "parameter": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+      }
+    ],
+    "input": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+      }
+    ],
+    "targetFeature": {
+      "@id": "Lander__Payload__mass"
+    },
+    "result": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+    },
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_om"
+    }
+  },
+  {
+    "@type": "FeatureReferenceExpression",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0",
+    "sysx:sourceText": "payload",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pa0",
+    "isComposite": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_preferent"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_preferent"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om"
+      }
+    ],
+    "referent": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+      }
+    ],
+    "parameter": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+      }
+    ],
+    "result": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+    },
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_om"
+    }
+  },
+  {
+    "@type": "Membership",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_preferent",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pa0_preferent",
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "memberName": null,
+    "memberShortName": null,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null
+  },
+  {
+    "@type": "Feature",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout",
+    "isComposite": false,
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout",
+    "direction": "out",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "ReturnParameterMembership",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_pout"
+    }
+  },
+  {
+    "@type": "Feature",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0",
+    "isComposite": false,
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pin0",
+    "direction": "in",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_om"
+      }
+    ]
+  },
+  {
+    "@type": "ParameterMembership",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pin0_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    }
+  },
+  {
+    "@type": "FeatureValue",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pa0_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    },
+    "isDefault": false,
+    "isInitial": false,
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "featureWithValue": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pin0"
+    },
+    "value": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pa0"
+    }
+  },
+  {
+    "@type": "Membership",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_ptargetFeature",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_ptargetFeature",
+    "memberElement": {
+      "@id": "Lander__Payload__mass"
+    },
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "memberName": null,
+    "memberShortName": null,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null
+  },
+  {
+    "@type": "Feature",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pout",
+    "isComposite": false,
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pout",
+    "direction": "out",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pout_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pout_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "ReturnParameterMembership",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_pout_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_pout_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0_pout"
+    }
+  },
+  {
+    "@type": "Feature",
+    "@id": "Lander__PositivePayloadMass___401___400_pin0",
+    "isComposite": false,
+    "elementId": "Lander__PositivePayloadMass___401___400_pin0",
+    "direction": "in",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0_om"
+      }
+    ]
+  },
+  {
+    "@type": "ParameterMembership",
+    "@id": "Lander__PositivePayloadMass___401___400_pin0_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pin0_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin0"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    }
+  },
+  {
+    "@type": "FeatureValue",
+    "@id": "Lander__PositivePayloadMass___401___400_pa0_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa0_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    },
+    "isDefault": false,
+    "isInitial": false,
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa0"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "featureWithValue": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin0"
+    },
+    "value": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa0"
+    }
+  },
+  {
+    "@type": "LiteralRational",
+    "@id": "Lander__PositivePayloadMass___401___400_pa1",
+    "sysx:sourceText": "0.0",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa1",
+    "isComposite": false,
+    "value": 0.0,
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa1_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa1_om"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "Feature",
+    "@id": "Lander__PositivePayloadMass___401___400_pin1",
+    "isComposite": false,
+    "elementId": "Lander__PositivePayloadMass___401___400_pin1",
+    "direction": "in",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa1_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa1_om"
+      }
+    ]
+  },
+  {
+    "@type": "ParameterMembership",
+    "@id": "Lander__PositivePayloadMass___401___400_pin1_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pin1_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pin1"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    }
+  },
+  {
+    "@type": "FeatureValue",
+    "@id": "Lander__PositivePayloadMass___401___400_pa1_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pa1_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa1"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa1"
+    },
+    "isDefault": false,
+    "isInitial": false,
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pa1"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "featureWithValue": {
+      "@id": "Lander__PositivePayloadMass___401___400_pin1"
+    },
+    "value": {
+      "@id": "Lander__PositivePayloadMass___401___400_pa1"
+    }
+  },
+  {
+    "@type": "Feature",
+    "@id": "Lander__PositivePayloadMass___401___400_pout",
+    "isComposite": false,
+    "elementId": "Lander__PositivePayloadMass___401___400_pout",
+    "direction": "out",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PositivePayloadMass___401___400_pout_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PositivePayloadMass___401___400_pout_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "ReturnParameterMembership",
+    "@id": "Lander__PositivePayloadMass___401___400_pout_om",
+    "elementId": "Lander__PositivePayloadMass___401___400_pout_om",
+    "owner": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "memberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pout"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PositivePayloadMass___401___400_pout"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass___401___400_pout"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PositivePayloadMass___401___400"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PositivePayloadMass___401___400_pout"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PositivePayloadMass___401___400_pout"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Lander__positivePayload",
+    "qualifiedName": "Lander::positivePayload",
+    "sysx:sourceLine": 12,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 12,
+    "sysx:sourceEndColumn": 55,
+    "elementId": "Lander__positivePayload",
+    "sysx:memberIndex": 3,
+    "owningNamespace": {
+      "@id": "Lander"
+    },
+    "owner": {
+      "@id": "Lander"
+    },
+    "owningRelationship": {
+      "@id": "Lander__positivePayload_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__positivePayload_om"
+    },
+    "isComposite": false,
+    "declaredName": "positivePayload",
+    "reqId": null,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "type": [
+      {
+        "@id": "Lander__PositivePayloadMass"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Lander__positivePayload_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__positivePayload_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__positivePayload_ft0"
+      }
+    ],
+    "sysx:sourceText": "    requirement positivePayload : PositivePayloadMass;\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander__positivePayload_om",
+    "elementId": "Lander__positivePayload_om",
+    "owner": {
+      "@id": "Lander"
+    },
+    "memberElement": {
+      "@id": "Lander__positivePayload"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__positivePayload"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__positivePayload"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander"
+    }
+  },
+  {
+    "@type": "PartUsage",
+    "@id": "Lander__lander",
+    "qualifiedName": "Lander::lander",
+    "sysx:sourceLine": 14,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 19,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "Lander__lander",
+    "sysx:memberIndex": 4,
+    "owningNamespace": {
+      "@id": "Lander"
+    },
+    "owner": {
+      "@id": "Lander"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander_om"
+    },
+    "isComposite": false,
+    "declaredName": "lander",
+    "sysx:hasBody": true,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedMember": [
+      {
+        "@id": "Lander__lander__cabin"
+      },
+      {
+        "@id": "Lander__lander___401"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__lander__cabin_om"
+      },
+      {
+        "@id": "Lander__lander___401_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__lander__cabin_om"
+      },
+      {
+        "@id": "Lander__lander___401_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__lander__cabin"
+      },
+      {
+        "@id": "Lander__lander___401"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__lander__cabin_om"
+      },
+      {
+        "@id": "Lander__lander___401_om"
+      }
+    ],
+    "sysx:sourceText": "\n    part lander {\n",
+    "sysx:sourceTail": "    }\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander__lander_om",
+    "elementId": "Lander__lander_om",
+    "owner": {
+      "@id": "Lander"
+    },
+    "memberElement": {
+      "@id": "Lander__lander"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander"
+    }
+  },
+  {
+    "@type": "PartUsage",
+    "@id": "Lander__lander__cabin",
+    "qualifiedName": "Lander::lander::cabin",
+    "sysx:sourceLine": 15,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 17,
+    "sysx:sourceEndColumn": 10,
+    "elementId": "Lander__lander__cabin",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander__lander"
+    },
+    "owner": {
+      "@id": "Lander__lander"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander__cabin_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander__cabin_om"
+    },
+    "isComposite": true,
+    "declaredName": "cabin",
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "Lander__Payload"
+      }
+    ],
+    "sysx:hasBody": true,
+    "ownedMember": [
+      {
+        "@id": "Lander__lander__cabin__mass"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__lander__cabin__mass_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__lander__cabin_ft0"
+      },
+      {
+        "@id": "Lander__lander__cabin__mass_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__lander__cabin__mass"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__lander__cabin__mass_om"
+      }
+    ],
+    "ownedTyping": [
+      {
+        "@id": "Lander__lander__cabin_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__lander__cabin_ft0"
+      }
+    ],
+    "sysx:sourceText": "        part cabin : Payload {\n",
+    "sysx:sourceTail": "        }\n"
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "Lander__lander__cabin_om",
+    "elementId": "Lander__lander__cabin_om",
+    "owner": {
+      "@id": "Lander__lander"
+    },
+    "memberElement": {
+      "@id": "Lander__lander__cabin"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander__cabin"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander__cabin"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__lander"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__lander__cabin"
+    },
+    "owningType": {
+      "@id": "Lander__lander"
+    }
+  },
+  {
+    "@type": "AttributeUsage",
+    "@id": "Lander__lander__cabin__mass",
+    "name": "mass",
+    "qualifiedName": "Lander::lander::cabin::mass",
+    "sysx:sourceLine": 16,
+    "sysx:sourceColumn": 13,
+    "sysx:sourceEndLine": 16,
+    "sysx:sourceEndColumn": 46,
+    "elementId": "Lander__lander__cabin__mass",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander__lander__cabin"
+    },
+    "owner": {
+      "@id": "Lander__lander__cabin"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander__cabin__mass_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander__cabin__mass_om"
+    },
+    "isComposite": false,
+    "redefines": {
+      "@id": "Lander__Payload__mass"
+    },
+    "value": {
+      "@id": "Lander__lander__cabin__mass_pvalue"
+    },
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__lander__cabin__mass_rd0"
+      },
+      {
+        "@id": "Lander__lander__cabin__mass_pvalue_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__lander__cabin__mass_pvalue_om"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedRedefinition": [
+      {
+        "@id": "Lander__lander__cabin__mass_rd0"
+      }
+    ],
+    "ownedSubsetting": [
+      {
+        "@id": "Lander__lander__cabin__mass_rd0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__lander__cabin__mass_rd0"
+      }
+    ],
+    "sysx:sourceText": "            attribute redefines mass = 320.0;\n"
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "Lander__lander__cabin__mass_om",
+    "elementId": "Lander__lander__cabin__mass_om",
+    "owner": {
+      "@id": "Lander__lander__cabin"
+    },
+    "memberElement": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander__cabin__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander__cabin"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__lander__cabin"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "owningType": {
+      "@id": "Lander__lander__cabin"
+    }
+  },
+  {
+    "@type": "LiteralRational",
+    "@id": "Lander__lander__cabin__mass_pvalue",
+    "sysx:sourceText": "320.0",
+    "elementId": "Lander__lander__cabin__mass_pvalue",
+    "isComposite": false,
+    "value": 320.0,
+    "owner": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander__cabin__mass_pvalue_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander__cabin__mass_pvalue_om"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "FeatureValue",
+    "@id": "Lander__lander__cabin__mass_pvalue_om",
+    "elementId": "Lander__lander__cabin__mass_pvalue_om",
+    "owner": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "memberElement": {
+      "@id": "Lander__lander__cabin__mass_pvalue"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander__cabin__mass_pvalue"
+    },
+    "isDefault": false,
+    "isInitial": false,
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander__cabin__mass_pvalue"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "featureWithValue": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "value": {
+      "@id": "Lander__lander__cabin__mass_pvalue"
+    }
+  },
+  {
+    "@type": "SatisfyRequirementUsage",
+    "@id": "Lander__lander___401",
+    "sysx:sourceLine": 18,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 18,
+    "sysx:sourceEndColumn": 49,
+    "elementId": "Lander__lander___401",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "Lander__lander"
+    },
+    "owner": {
+      "@id": "Lander__lander"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander___401_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander___401_om"
+    },
+    "isComposite": true,
+    "sysx:declaredPrefix": "assert",
+    "subsets": {
+      "@id": "Lander__positivePayload"
+    },
+    "subject": {
+      "@id": "Lander__lander__cabin"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "isNegated": false,
+    "reqId": null,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__lander___401_rs"
+      },
+      {
+        "@id": "Lander__lander___401_subject_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Lander__lander___401_subject"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__lander___401_subject_om"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedReferenceSubsetting": {
+      "@id": "Lander__lander___401_rs"
+    },
+    "ownedSubsetting": [
+      {
+        "@id": "Lander__lander___401_rs"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__lander___401_rs"
+      }
+    ],
+    "sysx:sourceText": "        assert satisfy positivePayload by cabin;\n"
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "Lander__lander___401_om",
+    "elementId": "Lander__lander___401_om",
+    "owner": {
+      "@id": "Lander__lander"
+    },
+    "memberElement": {
+      "@id": "Lander__lander___401"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander___401"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander___401"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__lander"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__lander___401"
+    },
+    "owningType": {
+      "@id": "Lander__lander"
+    }
+  },
+  {
+    "@type": "ReferenceUsage",
+    "@id": "Lander__lander___401_subject",
+    "isComposite": false,
+    "elementId": "Lander__lander___401_subject",
+    "owner": {
+      "@id": "Lander__lander___401"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander___401_subject_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander___401_subject_om"
+    },
+    "value": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_om"
+      }
+    ],
+    "sysx:mappingPropertyOrder": [
+      "isComposite",
+      "elementId",
+      "qualifiedName",
+      "owner",
+      "owningRelationship",
+      "owningMembership",
+      "value",
+      "ownedRelationship",
+      "ownedMembership"
+    ]
+  },
+  {
+    "@type": "SubjectMembership",
+    "@id": "Lander__lander___401_subject_om",
+    "elementId": "Lander__lander___401_subject_om",
+    "owner": {
+      "@id": "Lander__lander___401"
+    },
+    "memberElement": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander___401_subject"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander___401"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__lander___401"
+    },
+    "ownedSubjectParameter": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "owningType": {
+      "@id": "Lander__lander___401"
+    }
+  },
+  {
+    "@type": "FeatureReferenceExpression",
+    "@id": "Lander__lander___401_subject_pvalue",
+    "sysx:sourceText": "cabin",
+    "elementId": "Lander__lander___401_subject_pvalue",
+    "isComposite": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_preferent"
+      },
+      {
+        "@id": "Lander__lander___401_subject_pvalue_pout_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_preferent"
+      },
+      {
+        "@id": "Lander__lander___401_subject_pvalue_pout_om"
+      }
+    ],
+    "referent": {
+      "@id": "Lander__lander__cabin"
+    },
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_pout_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_pout"
+      }
+    ],
+    "parameter": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_pout"
+      }
+    ],
+    "result": {
+      "@id": "Lander__lander___401_subject_pvalue_pout"
+    },
+    "owner": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander___401_subject_pvalue_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander___401_subject_pvalue_om"
+    }
+  },
+  {
+    "@type": "Membership",
+    "@id": "Lander__lander___401_subject_pvalue_preferent",
+    "elementId": "Lander__lander___401_subject_pvalue_preferent",
+    "memberElement": {
+      "@id": "Lander__lander__cabin"
+    },
+    "owner": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "owningRelatedElement": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "memberName": null,
+    "memberShortName": null,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null
+  },
+  {
+    "@type": "Feature",
+    "@id": "Lander__lander___401_subject_pvalue_pout",
+    "isComposite": false,
+    "elementId": "Lander__lander___401_subject_pvalue_pout",
+    "direction": "out",
+    "owner": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "owningRelationship": {
+      "@id": "Lander__lander___401_subject_pvalue_pout_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__lander___401_subject_pvalue_pout_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "ReturnParameterMembership",
+    "@id": "Lander__lander___401_subject_pvalue_pout_om",
+    "elementId": "Lander__lander___401_subject_pvalue_pout_om",
+    "owner": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "memberElement": {
+      "@id": "Lander__lander___401_subject_pvalue_pout"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander___401_subject_pvalue_pout"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue_pout"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__lander___401_subject_pvalue_pout"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__lander___401_subject_pvalue_pout"
+    }
+  },
+  {
+    "@type": "FeatureValue",
+    "@id": "Lander__lander___401_subject_pvalue_om",
+    "elementId": "Lander__lander___401_subject_pvalue_om",
+    "owner": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "memberElement": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    },
+    "isDefault": false,
+    "isInitial": false,
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__lander___401_subject_pvalue"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "featureWithValue": {
+      "@id": "Lander__lander___401_subject"
+    },
+    "value": {
+      "@id": "Lander__lander___401_subject_pvalue"
+    }
+  },
+  {
+    "@type": "VerificationCaseDefinition",
+    "@id": "Lander__PayloadCheck",
+    "qualifiedName": "Lander::PayloadCheck",
+    "sysx:sourceLine": 21,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 24,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "Lander__PayloadCheck",
+    "sysx:memberIndex": 5,
+    "owningNamespace": {
+      "@id": "Lander"
+    },
+    "owner": {
+      "@id": "Lander"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PayloadCheck_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PayloadCheck_om"
+    },
+    "declaredName": "PayloadCheck",
+    "sysx:hasBody": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "Lander__PayloadCheck__tested"
+      },
+      {
+        "@id": "Lander__PayloadCheck___401"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PayloadCheck__tested_om"
+      },
+      {
+        "@id": "Lander__PayloadCheck___401_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PayloadCheck__tested_om"
+      },
+      {
+        "@id": "Lander__PayloadCheck___401_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__PayloadCheck__tested"
+      },
+      {
+        "@id": "Lander__PayloadCheck___401"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__PayloadCheck__tested_om"
+      },
+      {
+        "@id": "Lander__PayloadCheck___401_om"
+      }
+    ],
+    "sysx:sourceText": "\n    verification def PayloadCheck {\n",
+    "sysx:sourceTail": "    }\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Lander__PayloadCheck_om",
+    "elementId": "Lander__PayloadCheck_om",
+    "owner": {
+      "@id": "Lander"
+    },
+    "memberElement": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PayloadCheck"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander"
+    }
+  },
+  {
+    "@type": "ReferenceUsage",
+    "@id": "Lander__PayloadCheck__tested",
+    "qualifiedName": "Lander::PayloadCheck::tested",
+    "sysx:sourceLine": 22,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 22,
+    "sysx:sourceEndColumn": 34,
+    "elementId": "Lander__PayloadCheck__tested",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "owner": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PayloadCheck__tested_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PayloadCheck__tested_om"
+    },
+    "isComposite": false,
+    "declaredName": "tested",
+    "direction": "in",
+    "isVariation": false,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "Lander__Payload"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Lander__PayloadCheck__tested_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__PayloadCheck__tested_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PayloadCheck__tested_ft0"
+      }
+    ],
+    "sysx:sourceText": "        subject tested : Payload;\n"
+  },
+  {
+    "@type": "SubjectMembership",
+    "@id": "Lander__PayloadCheck__tested_om",
+    "elementId": "Lander__PayloadCheck__tested_om",
+    "owner": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "memberElement": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PayloadCheck__tested"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "ownedSubjectParameter": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "owningType": {
+      "@id": "Lander__PayloadCheck"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Lander__PayloadCheck___401",
+    "sysx:sourceLine": 23,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 23,
+    "sysx:sourceEndColumn": 46,
+    "elementId": "Lander__PayloadCheck___401",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "owner": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PayloadCheck___401_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PayloadCheck___401_om"
+    },
+    "isComposite": false,
+    "direction": "in",
+    "sysx:hasBody": true,
+    "reqId": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload_om"
+      }
+    ],
+    "sysx:sourceText": "        objective { verify positivePayload; }\n"
+  },
+  {
+    "@type": "ObjectiveMembership",
+    "@id": "Lander__PayloadCheck___401_om",
+    "elementId": "Lander__PayloadCheck___401_om",
+    "owner": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "memberElement": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PayloadCheck___401"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PayloadCheck"
+    },
+    "ownedObjectiveRequirement": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "ownedMemberParameter": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "owningType": {
+      "@id": "Lander__PayloadCheck"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Lander__PayloadCheck___401__positivePayload",
+    "name": "positivePayload",
+    "sysx:sourceLine": 23,
+    "sysx:sourceColumn": 21,
+    "sysx:sourceEndLine": 23,
+    "sysx:sourceEndColumn": 44,
+    "elementId": "Lander__PayloadCheck___401__positivePayload",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "owner": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "owningRelationship": {
+      "@id": "Lander__PayloadCheck___401__positivePayload_om"
+    },
+    "owningMembership": {
+      "@id": "Lander__PayloadCheck___401__positivePayload_om"
+    },
+    "isComposite": true,
+    "subsets": {
+      "@id": "Lander__positivePayload"
+    },
+    "sysx:endForm": "satisfy",
+    "sysx:declaredKeyword": "verify",
+    "sysx:hasBody": false,
+    "ownedReferenceSubsetting": {
+      "@id": "Lander__PayloadCheck___401__positivePayload_rs"
+    },
+    "reqId": null,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "ownedSubsetting": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload_rs"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload_rs"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload_rs"
+      }
+    ],
+    "sysx:mappingPropertyOrder": [
+      "name",
+      "qualifiedName",
+      "sysx:sourceLine",
+      "sysx:sourceColumn",
+      "sysx:sourceEndLine",
+      "sysx:sourceEndColumn",
+      "elementId",
+      "sysx:memberIndex",
+      "owningNamespace",
+      "owner",
+      "owningRelationship",
+      "owningMembership",
+      "isComposite",
+      "subsets",
+      "sysx:endForm",
+      "sysx:declaredKeyword",
+      "sysx:hasBody",
+      "ownedReferenceSubsetting",
+      "ownedSubsetting",
+      "ownedSpecialization",
+      "ownedRelationship"
+    ]
+  },
+  {
+    "@type": "RequirementVerificationMembership",
+    "@id": "Lander__PayloadCheck___401__positivePayload_om",
+    "elementId": "Lander__PayloadCheck___401__positivePayload_om",
+    "owner": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "memberElement": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "ownedMemberElement": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Lander__PayloadCheck___401"
+    },
+    "kind": "requirement",
+    "ownedRequirement": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "ownedConstraint": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "ownedMemberFeature": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "owningType": {
+      "@id": "Lander__PayloadCheck___401"
+    }
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Lander__Payload__mass_ft0",
+    "elementId": "Lander__Payload__mass_ft0",
+    "typedFeature": {
+      "@id": "Lander__Payload__mass"
+    },
+    "owningFeature": {
+      "@id": "Lander__Payload__mass"
+    },
+    "specific": {
+      "@id": "Lander__Payload__mass"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__Payload__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__Payload__mass"
+    },
+    "type": {
+      "@id": "14c0aa22-5489-59b5-b438-ded26e83ba31"
+    },
+    "general": {
+      "@id": "14c0aa22-5489-59b5-b438-ded26e83ba31"
+    },
+    "target": [
+      {
+        "@id": "14c0aa22-5489-59b5-b438-ded26e83ba31"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__Payload__mass"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__Payload__mass"
+      },
+      {
+        "@id": "14c0aa22-5489-59b5-b438-ded26e83ba31"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Lander__PositivePayloadMass__payload_ft0",
+    "elementId": "Lander__PositivePayloadMass__payload_ft0",
+    "typedFeature": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "owningFeature": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "specific": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "type": {
+      "@id": "Lander__Payload"
+    },
+    "general": {
+      "@id": "Lander__Payload"
+    },
+    "target": [
+      {
+        "@id": "Lander__Payload"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__PositivePayloadMass__payload"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__PositivePayloadMass__payload"
+      },
+      {
+        "@id": "Lander__Payload"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Lander__positivePayload_ft0",
+    "elementId": "Lander__positivePayload_ft0",
+    "typedFeature": {
+      "@id": "Lander__positivePayload"
+    },
+    "owningFeature": {
+      "@id": "Lander__positivePayload"
+    },
+    "specific": {
+      "@id": "Lander__positivePayload"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__positivePayload"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__positivePayload"
+    },
+    "type": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "general": {
+      "@id": "Lander__PositivePayloadMass"
+    },
+    "target": [
+      {
+        "@id": "Lander__PositivePayloadMass"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__positivePayload"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__positivePayload"
+      },
+      {
+        "@id": "Lander__PositivePayloadMass"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Lander__lander__cabin_ft0",
+    "elementId": "Lander__lander__cabin_ft0",
+    "typedFeature": {
+      "@id": "Lander__lander__cabin"
+    },
+    "owningFeature": {
+      "@id": "Lander__lander__cabin"
+    },
+    "specific": {
+      "@id": "Lander__lander__cabin"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__lander__cabin"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander__cabin"
+    },
+    "type": {
+      "@id": "Lander__Payload"
+    },
+    "general": {
+      "@id": "Lander__Payload"
+    },
+    "target": [
+      {
+        "@id": "Lander__Payload"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__lander__cabin"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__lander__cabin"
+      },
+      {
+        "@id": "Lander__Payload"
+      }
+    ]
+  },
+  {
+    "@type": "Redefinition",
+    "@id": "Lander__lander__cabin__mass_rd0",
+    "elementId": "Lander__lander__cabin__mass_rd0",
+    "redefiningFeature": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "subsettingFeature": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "owningFeature": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "specific": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__lander__cabin__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "redefinedFeature": {
+      "@id": "Lander__Payload__mass"
+    },
+    "subsettedFeature": {
+      "@id": "Lander__Payload__mass"
+    },
+    "general": {
+      "@id": "Lander__Payload__mass"
+    },
+    "target": [
+      {
+        "@id": "Lander__Payload__mass"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__lander__cabin__mass"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__lander__cabin__mass"
+      },
+      {
+        "@id": "Lander__Payload__mass"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Lander__lander___401_rs",
+    "elementId": "Lander__lander___401_rs",
+    "referencingFeature": {
+      "@id": "Lander__lander___401"
+    },
+    "subsettingFeature": {
+      "@id": "Lander__lander___401"
+    },
+    "owningFeature": {
+      "@id": "Lander__lander___401"
+    },
+    "specific": {
+      "@id": "Lander__lander___401"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__lander___401"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__lander___401"
+    },
+    "referencedFeature": {
+      "@id": "Lander__positivePayload"
+    },
+    "subsettedFeature": {
+      "@id": "Lander__positivePayload"
+    },
+    "general": {
+      "@id": "Lander__positivePayload"
+    },
+    "target": [
+      {
+        "@id": "Lander__positivePayload"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__lander___401"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__lander___401"
+      },
+      {
+        "@id": "Lander__positivePayload"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Lander__PayloadCheck__tested_ft0",
+    "elementId": "Lander__PayloadCheck__tested_ft0",
+    "typedFeature": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "owningFeature": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "specific": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__PayloadCheck__tested"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "type": {
+      "@id": "Lander__Payload"
+    },
+    "general": {
+      "@id": "Lander__Payload"
+    },
+    "target": [
+      {
+        "@id": "Lander__Payload"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__PayloadCheck__tested"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__PayloadCheck__tested"
+      },
+      {
+        "@id": "Lander__Payload"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Lander__PayloadCheck___401__positivePayload_rs",
+    "elementId": "Lander__PayloadCheck___401__positivePayload_rs",
+    "referencingFeature": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "subsettingFeature": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "owningFeature": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "specific": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "referencedFeature": {
+      "@id": "Lander__positivePayload"
+    },
+    "subsettedFeature": {
+      "@id": "Lander__positivePayload"
+    },
+    "general": {
+      "@id": "Lander__positivePayload"
+    },
+    "target": [
+      {
+        "@id": "Lander__positivePayload"
+      }
+    ],
+    "owner": {
+      "@id": "Lander__PayloadCheck___401__positivePayload"
+    },
+    "relatedElement": [
+      {
+        "@id": "Lander__PayloadCheck___401__positivePayload"
+      },
+      {
+        "@id": "Lander__positivePayload"
+      }
+    ]
+  }
+]

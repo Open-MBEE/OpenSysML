@@ -1,0 +1,25 @@
+package Lander {
+    private import ScalarValues::*;
+
+    part def Payload {
+        attribute mass : Real[1];
+    }
+
+    requirement def PositivePayloadMass {
+        subject payload : Payload;
+        require constraint { payload.mass > 0.0 }
+    }
+    requirement positivePayload : PositivePayloadMass;
+
+    part lander {
+        part cabin : Payload {
+            attribute redefines mass = 320.0;
+        }
+        assert satisfy positivePayload by cabin;
+    }
+
+    verification def PayloadCheck {
+        subject tested : Payload;
+        objective { verify positivePayload; }
+    }
+}

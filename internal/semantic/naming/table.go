@@ -19,6 +19,9 @@ type Table struct {
 	// Positional is the name a graph stating no effective names gives a member
 	// (a declared name claimed among declared names, else its position).
 	Positional map[ast.Node]string
+	// Earlier is the name a graph of a release through 0.12 gives a member where it is
+	// neither of the others: its effective name under its owner's positional name.
+	Earlier map[ast.Node]string
 	// Declared holds every qualified name a member of the document claimed.
 	Declared map[string]bool
 	// Absorbed marks the FinalNode a member-attached `then` introduces: the
@@ -76,6 +79,7 @@ func build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Mo
 		document:          document,
 		FQN:               map[ast.Node]string{},
 		Positional:        map[ast.Node]string{},
+		Earlier:           map[ast.Node]string{},
 		Declared:          map[string]bool{},
 		Absorbed:          map[ast.Node]bool{},
 		Preceding:         map[ast.Node]ast.Node{},
@@ -209,6 +213,9 @@ func (t *Table) collectFrom(members []ast.Node, offset int, owner, position stri
 		t.positionalTaken[positional] = true
 		if positional != fqn {
 			t.Positional[node] = positional
+		}
+		if earlier := t.qualify(position, name, i); earlier != "" && earlier != fqn && earlier != positional {
+			t.Earlier[node] = earlier
 		}
 		t.nameTriggerPayload(node, fqn)
 		t.Declared[fqn] = true

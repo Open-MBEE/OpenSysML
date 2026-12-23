@@ -192,6 +192,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	if err != nil {
 		return nil, "", err
 	}
+	upgradeEarlierGraph(graph)
 	graph.Compact()
 	graph, err = rdf.ReconcileCollectionsWithPolicy(graph, func(subject rdf.Term, key string) bool {
 		metaclass := strings.TrimPrefix(graph.Type(subject), rdf.SysML)
