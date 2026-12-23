@@ -46,5 +46,5 @@ digraph "NotationGlyphs::Diagrams::lineGlyphs" {
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose line</font>>]; }
   }
-  "n2" -> "n4" [label="«succession flow»", style=dashed, color="#0C5855"];
+  "n2" -> "n4" [label="«succession flow»", style=dashed, color="#0C5855", headport=e];
 }

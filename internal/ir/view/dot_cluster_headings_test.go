@@ -97,6 +97,34 @@ func TestModernDOTOrthoRoutesAroundNestedConstraintTitle(t *testing.T) {
 	}
 }
 
+func TestModernDOTSplinesClearNestedTitles(t *testing.T) {
+	dot := installedDot(t)
+	drawing := render(t, "notation-glyphs.sysml", "NotationGlyphs::Diagrams::lineGlyphs")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		for _, direction := range []Direction{DirectionTopBottom, DirectionBottomTop} {
+			t.Run(string(style)+"/"+string(direction), func(t *testing.T) {
+				graph := renderLaneParity(t, dot, drawing, Options{Style: style, Lines: LinesSplines, Direction: direction})
+				for _, obj := range graph.Objects {
+					if obj.Name != "cluster_n3" {
+						continue
+					}
+					label, ok := clusterTitleInk(obj, "^b")
+					if !ok || len(graph.Edges) == 0 {
+						t.Fatal("missing title or spline")
+					}
+					for _, edge := range graph.Edges {
+						if laneHeadingMeetsRoute(label, edge.Pos) {
+							t.Errorf("spline crosses title ^b: %s", edge.Pos)
+						}
+					}
+					return
+				}
+				t.Fatal("missing cluster for ^b")
+			})
+		}
+	}
+}
+
 func TestModernDOTOrthoNestedBottomTopHeadings(t *testing.T) {
 	dot := installedDot(t)
 	t.Setenv(layout.EnvVar, dot)

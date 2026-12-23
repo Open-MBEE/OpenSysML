@@ -1778,6 +1778,7 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 		if clipTo {
 			attrs = append(attrs, "lhead="+dotQuote(dotClusterName(edge.To)))
 		}
+		attrs = w.splineTitleClearance(edge, to, attrs)
 	}
 	if from == "" {
 		from = dotQuote(edge.From)
@@ -1802,6 +1803,28 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 		}
 	}
 	fmt.Fprintf(&w.b, "  %s -> %s [%s];\n", from, to, strings.Join(attrs, ", "))
+}
+
+// A vertically ranked succession flow into a nested member uses a side attachment
+// rather than running through the centered title of the receiving container.
+func (w *dotWriter) splineTitleClearance(edge Edge, to string, attrs []string) []string {
+	if !w.skin.modern() || w.lines.routed() || w.swimlaneStyle != nil || edge.Kind != EdgeSuccessionFlow {
+		return attrs
+	}
+	switch w.direction {
+	case "", DirectionTopBottom, DirectionBottomTop:
+	default:
+		return attrs
+	}
+	if to != "" || w.clusters[edge.To] {
+		return attrs
+	}
+	for _, cluster := range w.enclosing[edge.To] {
+		if !w.nodes.within(cluster, edge.From) {
+			return append(attrs, "headport=e")
+		}
+	}
+	return attrs
 }
 
 func (w *dotWriter) edgeCentre(id, port string) (Point, bool) {
