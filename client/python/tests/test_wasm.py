@@ -1043,6 +1043,37 @@ class TestTheHost:
         source, first = inspect.getsourcelines(WasmChannel.close)
         assert {first + i for i, text in enumerate(source) if text.strip().startswith("with ")} <= reached
 
+    def test_a_close_interrupted_at_any_line_and_called_again_stops_the_module(self, fake):
+        def answer(request):
+            fake.stopped.wait(30)
+            return None
+
+        fake.answer = answer
+        missed = []
+        for at in itertools.count(1):
+            fake.requests.clear()
+            channel = WasmChannel(b"module")
+            running, _ = _in_thread(lambda channel=channel: _stub(channel).GetServerInfo(
+                sysml_pb2.ServerInfoRequest(), timeout=30))
+            while not fake.requests:
+                time.sleep(0.005)
+            trace, lines = _interrupting(WasmChannel.close.__code__, at, withs=True)
+            sys.settrace(trace)
+            try:
+                channel.close()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                sys.settrace(None)
+            channel.close()
+            if not (fake.stopped.is_set() and not channel._runner.is_alive()):
+                missed.append(lines[-1])
+            fake.stopped.set()
+            running.join(5)
+            if len(lines) < at:
+                break
+        assert not missed
+
     def test_close_stops_a_module_in_the_middle_of_a_call(self, fake):
         def answer(request):
             fake.stopped.wait(30)

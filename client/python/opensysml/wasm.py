@@ -293,14 +293,14 @@ class WasmChannel:
         Waits up to CLOSE_WAIT_SECONDS for it to exit.
         """
         with self._lock:
-            if self._closed:
-                return
-            self._fail_pending_locked(closed=True)
-            self._forget_waiting()
-            self._cut_input_locked()
-            self._turn.notify_all()
-            # Set last, so a close interrupted before it is done again in full.
-            self._closed = True
+            # Set last, so an interrupted close runs again in full; once it is set, a close
+            # again still stops the module and waits for it, as stopping twice is harmless.
+            if not self._closed:
+                self._fail_pending_locked(closed=True)
+                self._forget_waiting()
+                self._cut_input_locked()
+                self._turn.notify_all()
+                self._closed = True
         _open_channels.discard(self)
         if os.getpid() != self._pid:
             return
