@@ -1,16 +1,12 @@
 """The in-process sysml-wasm engine: its host, and connections to the real module."""
 
 import errno
-import io
 import json
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
-import types
 
 import grpc
 import pytest
@@ -344,8 +340,9 @@ class TestTheHost:
         finally:
             channel.close()
 
+    @pytest.mark.parametrize("descriptors", ["to spare", "exhausted at the stop"])
     def test_a_call_stopped_while_it_is_being_written_never_reaches_the_module(
-            self, fake, monkeypatch):
+            self, fake, monkeypatch, descriptors):
         write = os.write
         opened = {}
 
@@ -357,8 +354,13 @@ class TestTheHost:
                     time.sleep(0.01)
             return write(fd, data)
 
+        def exhausted(*_args, **_kwargs):
+            raise OSError(errno.EMFILE, "Too many open files")
+
         monkeypatch.setattr(os, "write", write_once_stopped)
         channel = opened["channel"] = WasmChannel(b"module")
+        if descriptors == "exhausted at the stop":
+            monkeypatch.setattr(os, "open", exhausted)
         try:
             with pytest.raises(WasmCallError) as caught:
                 _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
@@ -556,15 +558,6 @@ class TestTheHost:
         _assert_closed(outcome)
 
     @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
-    def test_a_child_forked_while_a_module_compiles_can_compile_one(self):
-        with opensysml.wasm._compile_lock:
-            child = os.fork()
-            if child == 0:
-                os._exit(0 if opensysml.wasm._compile_lock.acquire(timeout=5) else 1)
-        _, status = os.waitpid(child, 0)
-        assert os.waitstatus_to_exitcode(status) == 0
-
-    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
     def test_a_forked_child_neither_calls_the_module_nor_keeps_it_from_ending(self, fake):
         channel = WasmChannel(b"module")
         child = os.fork()
@@ -691,56 +684,6 @@ class TestConnectingToAModule:
 
 
 class TestLoadingAModule:
-    def test_a_module_that_cannot_be_kept_compiled_still_runs(self, monkeypatch):
-        def unwritable(**_kwargs):
-            raise PermissionError("no temporary directory")
-
-        source = wasm_module()
-        with opensysml.wasm._compile_lock:
-            opensysml.wasm._forget_compiled()
-        monkeypatch.setattr(opensysml.wasm.tempfile, "TemporaryFile", unwritable)
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert opensysml.wasm._compiled == {}
-
-    def test_a_module_that_fills_the_disk_as_it_is_kept_still_runs(self, monkeypatch):
-        class Full(io.RawIOBase):
-            def writable(self):
-                return True
-
-            def write(self, _data):
-                raise OSError(errno.ENOSPC, "No space left on device")
-
-        def full(*_args, buffering=-1, **_kwargs):
-            # The whole module fits the buffer, so the disk fills only as it is flushed.
-            return Full() if buffering == 0 else io.BufferedWriter(Full(), 256 << 20)
-
-        source = wasm_module()
-        with opensysml.wasm._compile_lock:
-            opensysml.wasm._forget_compiled()
-        monkeypatch.setattr(opensysml.wasm.tempfile, "TemporaryFile", full)
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert opensysml.wasm._compiled == {}
-
-    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
-    def test_a_child_forked_while_the_kept_module_is_replaced_compiles_its_own(self):
-        require_wasmtime()
-        script = """
-import os, sys, wasmtime, opensysml.wasm as wasm
-start = wasmtime.wat2wasm('(module (func (export "_start")))')
-wasm._compile(wasmtime, start)
-wasm._compiled.pop("file").close()  # where _forget_compiled is when the fork lands
-child = os.fork()
-if child == 0:
-    wasm._compile(wasmtime, start)
-    os._exit(0)
-sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
-"""
-        finished = subprocess.run(
-            [sys.executable, "-c", script], capture_output=True, timeout=60)
-        assert finished.returncode == 0, finished.stderr.decode()
-
     @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
     def test_a_child_forked_after_a_module_ran_is_refused_at_once(self):
         script = """
@@ -771,6 +714,63 @@ assert in_child(refused_here_and_in_a_grandchild), "with the connection closed"
         assert finished.returncode == 0, finished.stderr.decode()
 
     @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_failed_to_start_is_refused_only_if_it_had_input(self):
+        require_wasmtime()
+        script = """
+import os, signal, sys, time, wasmtime, opensysml, opensysml.wasm as wasm
+def child_refused():
+    child = os.fork()
+    if child == 0:
+        signal.alarm(60)
+        began = time.monotonic()
+        try:
+            opensysml.connect_wasm(sys.argv[1])
+        except ConnectionError as exc:
+            os._exit(0 if "forked" in str(exc) and time.monotonic() - began < 5 else 2)
+        os._exit(1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+for refused in ['(module (memory (export "_start") 1))', '(module (import "x" "y" (func)))']:
+    try:
+        opensysml.connect_wasm(wasmtime.wat2wasm(refused))
+    except ConnectionError:
+        pass
+child = os.fork()
+if child == 0:
+    os._exit(1 if wasm._ran_before_fork else 0)
+assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0, "refused before any input"
+unresolved = wasmtime.wat2wasm(
+    '(module (import "wasi_snapshot_preview1" "no_such_call" (func)) (func (export "_start")))')
+try:
+    opensysml.connect_wasm(unresolved)
+except ConnectionError as exc:
+    assert "could not be started" in str(exc), exc
+assert child_refused() == 0, "a module hangs here once one had its input"
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_only_a_child_forked_after_a_module_compiled_compiles_on_one_thread(self):
+        require_wasmtime()
+        script = """
+import os, sys, wasmtime, opensysml.wasm as wasm
+def forked(check):
+    child = os.fork()
+    if child == 0:
+        os._exit(0 if check() else 1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
+def serial():
+    return wasm._compiled_before_fork and forked(lambda: wasm._compiled_before_fork)
+assert forked(lambda: not wasm._compiled_before_fork), "serial before any compile"
+wasm._compile(wasmtime, wasmtime.wat2wasm('(module (func (export "_start")))'))
+assert not wasm._compiled_before_fork, "serial in the process that compiled"
+assert forked(serial), "parallel in a child or grandchild after a compile"
+"""
+        finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=60)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
     def test_a_child_forked_after_a_module_was_only_compiled_runs_it(self):
         require_wasmtime()
         script = """
@@ -778,204 +778,15 @@ import os, signal, sys, wasmtime, opensysml, opensysml.wasm as wasm
 wasm._compile(wasmtime, sys.argv[1])
 child = os.fork()
 if child == 0:
-    signal.alarm(60)
+    signal.alarm(150)  # compiling on one thread takes about 40 s
     with opensysml.connect_wasm(sys.argv[1]) as connection:
         connection.load_from_content("part def A;")
     os._exit(0)
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
 """
         finished = subprocess.run(
-            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=180)
         assert finished.returncode == 0, finished.stderr.decode()
-
-    @pytest.mark.skipif(not os.path.isdir("/proc/self/fdinfo"), reason="/proc/<pid>/fdinfo")
-    def test_a_fork_while_the_module_is_kept_inherits_no_writable_descriptor(self):
-        require_wasmtime()
-        script = """
-import os, sys, tempfile, threading, time, wasmtime, opensysml.wasm as wasm
-writing, made = threading.Event(), {}
-temporary = tempfile.TemporaryFile
-class Slow:
-    def __init__(self, file):
-        self.file = file
-    def write(self, data):
-        writing.set()
-        time.sleep(0.5)
-        return self.file.write(data)
-    def __getattr__(self, name):
-        return getattr(self.file, name)
-def slow_temporary(*args, **kwargs):
-    file = temporary(*args, **kwargs)
-    stat = os.fstat(file.fileno())
-    made["inode"] = (stat.st_dev, stat.st_ino)
-    return Slow(file)
-tempfile.TemporaryFile = slow_temporary
-module = wasmtime.wat2wasm('(module (func (export "_start")))')
-compiling = threading.Thread(target=wasm._compile, args=(wasmtime, module))
-compiling.start()
-assert writing.wait(60)
-child = os.fork()
-if child == 0:
-    for name in os.listdir("/proc/self/fd"):
-        try:
-            stat = os.fstat(int(name))
-        except OSError:
-            continue
-        if (stat.st_dev, stat.st_ino) == made["inode"]:
-            with open(f"/proc/self/fdinfo/{name}") as info:
-                flags = int(next(l for l in info if l.startswith("flags:")).split()[1], 8)
-            if flags & os.O_ACCMODE != os.O_RDONLY:
-                os._exit(1)
-    os._exit(0)
-compiling.join(60)
-sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
-"""
-        finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=120)
-        assert finished.returncode == 0, finished.stderr.decode()
-
-    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd") or os.geteuid() == 0,
-                        reason="/proc/<pid>/fd, and permissions root does not bypass")
-    def test_the_compiled_module_is_kept_where_nothing_can_write_it(self):
-        script = """
-import errno, os, subprocess, sys, opensysml, opensysml.wasm as wasm
-def writable(kept):
-    inode = (os.fstat(kept).st_dev, os.fstat(kept).st_ino)
-    found = []
-    for fd in map(int, os.listdir("/proc/self/fd")):
-        try:
-            same = (os.fstat(fd).st_dev, os.fstat(fd).st_ino) == inode
-        except OSError:
-            continue
-        with open(f"/proc/self/fdinfo/{fd}") as info:
-            flags = int(next(l for l in info if l.startswith("flags:")).split()[1], 8)
-        if same and flags & os.O_ACCMODE != os.O_RDONLY:
-            found.append(fd)
-    return found
-def refused(path):
-    try:
-        open(path, "r+b").close()
-    except PermissionError as exc:
-        return exc.errno == errno.EACCES
-    return False
-with opensysml.connect_wasm(sys.argv[1]) as conn:
-    conn.load_from_content("part def A;")
-kept = wasm._compiled["file"].fileno()
-path = f"/proc/{os.getpid()}/fd/{kept}"
-assert os.fstat(kept).st_mode & 0o777 == 0o400
-assert writable(kept) == [], "a writable descriptor in the process"
-child = os.fork()
-if child == 0:
-    os._exit(0 if writable(kept) == [] and refused(path) else 1)
-assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0, "a fork could write it"
-other = subprocess.run([sys.executable, "-c",
-    "import errno, sys\\n"
-    "try: open(sys.argv[1], 'r+b')\\n"
-    "except PermissionError as exc: sys.exit(0 if exc.errno == errno.EACCES else 2)\\n"
-    "sys.exit(1)", path])
-assert other.returncode == 0, "another process could write it"
-"""
-        finished = subprocess.run(
-            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
-        assert finished.returncode == 0, finished.stderr.decode()
-
-    def test_rapid_same_size_replacements_of_a_module_are_never_stale(self, tmp_path):
-        wasmtime = require_wasmtime()
-        module = tmp_path / "sysml-wasm.wasm"
-        module.write_bytes(wasmtime.wat2wasm('(module (func (export "_start")))'))
-        mtime = os.stat(module).st_mtime_ns
-        stale = []
-        try:
-            for i in range(50):
-                name = f"v{i:02d}"
-                module.write_bytes(wasmtime.wat2wasm(
-                    f'(module (func (export "_start")) (func (export "{name}")))'))
-                os.utime(module, ns=(mtime, mtime))
-                _, compiled = opensysml.wasm._compile(wasmtime, module)
-                if name not in {item.name for item in compiled.exports}:
-                    stale.append(name)
-        finally:
-            with opensysml.wasm._compile_lock:
-                opensysml.wasm._forget_compiled()
-        assert stale == []
-
-    def test_a_module_rewritten_in_the_same_ctime_tick_is_read_again(
-            self, tmp_path, monkeypatch):
-        copy = tmp_path / "sysml-wasm.wasm"
-        shutil.copyfile(wasm_module(), copy)
-        first = os.stat(copy)
-        stat = os.stat
-
-        def same_tick(path, *args, **kwargs):
-            now = stat(path, *args, **kwargs)
-            if os.fspath(path) != os.fspath(copy):
-                return now
-            return types.SimpleNamespace(
-                st_dev=now.st_dev, st_ino=now.st_ino, st_size=now.st_size,
-                st_mtime_ns=first.st_mtime_ns, st_ctime_ns=first.st_ctime_ns)
-
-        monkeypatch.setattr(os, "stat", same_tick)
-        with connect_wasm(copy) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        copy.write_bytes(bytes(first.st_size))
-        with pytest.raises(ConnectionError, match="not a WebAssembly module"):
-            connect_wasm(copy)
-
-    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() and SIGKILL are POSIX")
-    @pytest.mark.parametrize("exit", ["fork worker", "SIGKILL"])
-    def test_a_process_that_compiles_and_exits_abruptly_leaves_no_file(self, exit, tmp_path):
-        script = """
-import os, signal, sys, opensysml
-def work():
-    opensysml.connect_wasm(sys.argv[1]).load_from_content("part def A;")
-if sys.argv[2] == "fork worker":
-    child = os.fork()
-    if child == 0:
-        work()
-        os._exit(0)
-    sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
-work()
-os.kill(os.getpid(), signal.SIGKILL)
-"""
-        finished = subprocess.run(
-            [sys.executable, "-c", script, wasm_module(), exit],
-            env=dict(os.environ, TMPDIR=os.fspath(tmp_path)), timeout=120)
-        assert finished.returncode == (0 if exit == "fork worker" else -9)
-        assert os.listdir(tmp_path) == []
-
-    def test_the_compiled_module_is_kept_where_no_other_process_can_name_it(
-            self, tmp_path, monkeypatch):
-        source = wasm_module()
-        with opensysml.wasm._compile_lock:
-            opensysml.wasm._forget_compiled()
-        monkeypatch.setattr(tempfile, "tempdir", os.fspath(tmp_path))
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert os.listdir(tmp_path) == []
-        assert os.fstat(opensysml.wasm._compiled["file"].fileno()).st_nlink == 0
-
-    def test_a_module_rewritten_with_the_same_size_and_mtime_is_read_again(self, tmp_path):
-        copy = tmp_path / "sysml-wasm.wasm"
-        shutil.copyfile(wasm_module(), copy)
-        with connect_wasm(copy) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        before = os.stat(copy)
-        copy.write_bytes(bytes(before.st_size))
-        os.utime(copy, ns=(before.st_atime_ns, before.st_mtime_ns))
-        with pytest.raises(ConnectionError, match="not a WebAssembly module"):
-            connect_wasm(copy)
-
-    def test_a_compiled_module_that_cannot_be_read_back_is_compiled_again(self, monkeypatch):
-        def unreadable(_engine, _path):
-            raise OSError("unreadable")
-
-        source = wasm_module()
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        kept = opensysml.wasm._compiled["file"]
-        monkeypatch.setattr(require_wasmtime().Module, "deserialize_file", unreadable)
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert kept.closed and opensysml.wasm._compiled["file"] is not kept
 
     def test_a_missing_module_is_named(self, tmp_path):
         require_wasmtime()

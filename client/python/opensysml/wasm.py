@@ -13,12 +13,10 @@ Wasmtime is the optional ``wasm`` extra: ``pip install 'opensysml[wasm]'``.
 
 import atexit
 import collections
-import hashlib
 import io
 import itertools
 import json
 import os
-import tempfile
 import threading
 import time
 import weakref
@@ -44,19 +42,15 @@ MAX_WAITING_BYTES = 2 * MAX_FRAME_BYTES
 
 _WASI_IMPORTS = "wasi_snapshot_preview1"
 
-_compile_lock = threading.Lock()
-# Held while the serialized module is written and across a fork, so no child inherits the writer.
-_publish_lock = threading.Lock()
-#: The module compiled last (compiling takes seconds), serialized to an unlinked file
-#: each connection maps into an engine of its own, so stopping one stops no other.
-_compiled: Dict[str, Any] = {}
-# A file whose ctime is this recent may still be rewritten within the same timestamp tick.
-_SETTLED_NS = 2_000_000_000
-_forked = False
-# Wasmtime's WASI threads exist only in the process that first ran a module: a module
-# run in a process forked after that hangs.
+# Wasmtime's compiler threads stay in the process that first compiled a module, and its
+# WASI threads in the one that first gave a module input: a fork using either hangs.
+_compiled = False
+_compiled_before_fork = False
 _ran = False
 _ran_before_fork = False
+# Stopping a module points its input here: opened at connect, so a stop needs no new descriptor.
+_null_lock = threading.Lock()
+_null = -1
 
 _open_channels: "weakref.WeakSet[WasmChannel]" = weakref.WeakSet()
 
@@ -163,6 +157,7 @@ class WasmChannel:
         self._ended: Optional[str] = None
         self._pid = os.getpid()
         self._label = module_label(source)
+        self._null = _null_fd()
         to_module, self._to_module = os.pipe()
         from_module, of_module = os.pipe()
         try:
@@ -376,16 +371,8 @@ class WasmChannel:
 
         A call the writer is still handing over then never reaches the module.
         """
-        if self._to_module < 0:
-            return
-        try:
-            null = os.open(os.devnull, os.O_WRONLY)
-        except OSError:
-            return
-        try:
-            os.dup2(null, self._to_module, inheritable=False)
-        finally:
-            os.close(null)
+        if self._to_module >= 0:
+            os.dup2(self._null, self._to_module, inheritable=False)
 
     def _fail(self, pending, closed):
         for slot in pending:
@@ -542,119 +529,60 @@ def _engine(wasmtime):
     """An engine whose modules another thread can stop, by advancing its epoch."""
     config = wasmtime.Config()
     config.epoch_interruption = True
-    if _forked:
-        # Wasmtime's compiler threads stayed in the parent: a fork compiling on them hangs.
+    if _compiled_before_fork:
         config.parallel_compilation = False
     return wasmtime.Engine(config)
 
 
 def _compile(wasmtime, source) -> Any:
-    """A new engine, and source's module loaded into it, compiled once per process.
-
-    The cache is keyed by a digest of the module's bytes; a file is read and hashed
-    again only when its stat changes.
-    """
-    data: Optional[bytes] = None
-    stamp = None
-    file = None
+    """A new engine, and source's module compiled into it."""
+    global _compiled
     if isinstance(source, (bytes, bytearray, memoryview)):
         data = bytes(source)
     else:
         file = os.fspath(source)
         try:
-            stat = os.stat(file)
+            with open(file, "rb") as module:
+                data = module.read()
         except OSError as exc:
             raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
-        # Every write moves the ctime, which no caller can set back, but one in the same
-        # tick may not: a ctime that recent is not trusted (git's racy-timestamp rule).
-        if time.time_ns() - stat.st_ctime_ns >= _SETTLED_NS:
-            stamp = (os.path.realpath(file), stat.st_dev, stat.st_ino, stat.st_size,
-                     stat.st_mtime_ns, stat.st_ctime_ns)
-    with _compile_lock:
-        if stamp is not None and stamp == _compiled.get("stamp"):
-            digest = _compiled["digest"]
-        else:
-            if data is None:
-                data = _read_module(file)
-            digest = hashlib.sha256(data).digest()
-        if _compiled.get("digest") == digest:
-            _compiled["stamp"] = stamp
-            engine = _engine(wasmtime)
-            kept = _compiled["file"]
+    engine = _engine(wasmtime)
+    _compiled = True
+    try:
+        module = wasmtime.Module(engine, data)
+    except wasmtime.WasmtimeError as exc:
+        raise ConnectionError(
+            f"{module_label(source)} is not a WebAssembly module Wasmtime can run: {exc}"
+        ) from exc
+    foreign = sorted({item.module for item in module.imports} - {_WASI_IMPORTS})
+    if foreign:
+        raise ConnectionError(
+            f"{module_label(source)} imports {', '.join(foreign)}, so it is not a wasip1 "
+            f"build: build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
+            f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
+        )
+    if not any(
+        item.name == "_start" and isinstance(item.type, wasmtime.FuncType)
+        for item in module.exports
+    ):
+        raise ConnectionError(
+            f"{module_label(source)} does not export a WASI _start function: "
+            f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
+            f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
+        )
+    return engine, module
+
+
+def _null_fd():
+    """A descriptor on the null device, opened once per process."""
+    global _null
+    with _null_lock:
+        if _null < 0:
             try:
-                kept.seek(0)
-                return engine, wasmtime.Module.deserialize_file(engine, f"/dev/fd/{kept.fileno()}")
-            except (wasmtime.WasmtimeError, OSError):
-                _forget_compiled()  # unreadable: compile it again
-                if data is None:
-                    data = _read_module(file)
-        engine = _engine(wasmtime)
-        try:
-            module = wasmtime.Module(engine, data)
-        except wasmtime.WasmtimeError as exc:
-            raise ConnectionError(
-                f"{module_label(source)} is not a WebAssembly module Wasmtime can run: {exc}"
-            ) from exc
-        foreign = sorted({item.module for item in module.imports} - {_WASI_IMPORTS})
-        if foreign:
-            raise ConnectionError(
-                f"{module_label(source)} imports {', '.join(foreign)}, so it is not a wasip1 "
-                f"build: build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
-                f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
-            )
-        if not any(
-            item.name == "_start" and isinstance(item.type, wasmtime.FuncType)
-            for item in module.exports
-        ):
-            raise ConnectionError(
-                f"{module_label(source)} does not export a WASI _start function: "
-                f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
-                f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
-            )
-        with _publish_lock:
-            _publish_compiled(module, digest, stamp)
-        return engine, module
-
-
-def _publish_compiled(module, digest, stamp):
-    """Keep module serialized, read-only, for the next connections to map."""
-    _forget_compiled()
-    # Unlinked as it is made, so no exit leaves it behind and only this process
-    # (and a forked child) reaches it: Wasmtime runs a serialized module as found.
-    kept = None
-    try:
-        # Unbuffered, so close() has nothing to flush again on a full disk.
-        kept = tempfile.TemporaryFile(prefix="opensysml-wasm-", buffering=0)
-        view = memoryview(module.serialize())
-        while view:
-            view = view[kept.write(view):]
-        # Read-only, with no writable descriptor left here or in a fork, so nothing
-        # writes through /proc/<pid>/fd/<n> to what Wasmtime later maps as code.
-        os.fchmod(kept.fileno(), 0o400)
-        sealed = open(f"/dev/fd/{kept.fileno()}", "rb", buffering=0)
-    except OSError:
-        pass  # the next connection compiles again
-    else:
-        _compiled.update(digest=digest, stamp=stamp, file=sealed)
-    finally:
-        if kept is not None:
-            kept.close()
-
-
-def _read_module(file) -> bytes:
-    try:
-        with open(file, "rb") as module:
-            return module.read()
-    except OSError as exc:
-        raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
-
-
-def _forget_compiled():
-    """Release the serialized module."""
-    kept = _compiled.pop("file", None)
-    if kept is not None:
-        kept.close()
-    _compiled.clear()
+                _null = os.open(os.devnull, os.O_WRONLY)
+            except OSError as exc:
+                raise ConnectionError(f"{os.devnull} cannot be opened: {exc}") from exc
+        return _null
 
 
 def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
@@ -686,11 +614,12 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
         # against the directory it is started in.
         wasi.env = [("PWD", os.getcwd())]
         wasi.preopen_dir("/", "/")
+        # Handing a module its input starts the WASI threads a fork does not copy.
+        _ran = True
         wasi.stdin_file = f"/dev/fd/{stdin_fd}"
         wasi.stdout_file = f"/dev/fd/{stdout_fd}"
         wasi.inherit_stderr()
         store.set_wasi(wasi)
-        _ran = True
         try:
             instance = linker.instantiate(store, module)
         except (wasmtime.WasmtimeError, wasmtime.Trap) as exc:
@@ -743,40 +672,23 @@ def resolve_module(wasm=None):
     )
 
 
-def _hold_publication():
-    _publish_lock.acquire()
-
-
-def _release_publication():
-    _publish_lock.release()
-
-
 def _drop_channels_in_child():
-    global _compile_lock, _publish_lock, _forked, _ran_before_fork
-    _forked = True
+    global _compiled_before_fork, _ran_before_fork, _null_lock
+    _compiled_before_fork = _compiled
     _ran_before_fork = _ran
-    # The thread that held it, compiling, is not in the child.
-    _compile_lock = threading.Lock()
-    _publish_lock = threading.Lock()
-    if "file" not in _compiled:  # forked between dropping one module and keeping the next
-        _compiled.clear()
+    # The thread that held it, opening the null device, is not in the child.
+    _null_lock = threading.Lock()
     for channel in list(_open_channels):
         channel._drop_in_child()
     _open_channels.clear()
 
 
 if hasattr(os, "register_at_fork"):
-    os.register_at_fork(before=_hold_publication, after_in_parent=_release_publication,
-                        after_in_child=_drop_channels_in_child)
+    os.register_at_fork(after_in_child=_drop_channels_in_child)
 
 
 @atexit.register
 def _close_open_channels():
-    """Let every module still open end at its end of input before the interpreter does.
-
-    The serialized module is released here too.
-    """
+    """Let every module still open end at its end of input before the interpreter does."""
     for channel in list(_open_channels):
         channel.close()
-    with _compile_lock:
-        _forget_compiled()
