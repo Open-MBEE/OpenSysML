@@ -1413,6 +1413,15 @@ class TestRunAndLintOptions:
             conn.diagnostics("h")
         assert [r["method"] for r in fake.requests] == ["GetServerInfo", "GetDiagnostics"]
 
+    @pytest.mark.parametrize("run", ["execute_action", "execute_state"])
+    def test_a_refused_seed_is_named_beside_a_schedule_the_module_supports(self, fake, run):
+        fake.answer = _reporting(["parse_sources", "schedule"])
+        with connect_wasm(b"module") as conn:
+            with pytest.raises(UnsupportedOperationError, match="seed") as refused:
+                getattr(conn, run)("A", "h", schedule="reverse", seed=1)
+        assert not isinstance(refused.value, MissingCapabilityError)
+        assert [r["method"] for r in fake.requests] == ["GetServerInfo"]
+
     def test_a_connection_to_a_module_reporting_it_sends_the_lint_selection(self, fake):
         fake.answer = _reporting(["parse_sources", "run_lint_options"])
         with connect_wasm(b"module") as conn:

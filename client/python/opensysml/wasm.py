@@ -29,6 +29,7 @@ from typing import Any, Dict, Optional
 import grpc
 from google.protobuf import descriptor_pool, json_format, message_factory
 
+from opensysml.capabilities import CAPABILITY_RUN_LINT_OPTIONS
 from opensysml.errors import ConnectionError
 
 #: Names the ``wasip1`` module connect_wasm() runs when none is passed.
@@ -406,7 +407,7 @@ class WasmChannel:
                 f"{response_type.DESCRIPTOR.name} this client cannot read: {exc}",
             ) from exc
         if method == "GetServerInfo":
-            self._run_lint_options = "run_lint_options" in response.capabilities
+            self._run_lint_options = CAPABILITY_RUN_LINT_OPTIONS in response.capabilities
         return response
 
     def _abandon(self, ident, why):
