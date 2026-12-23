@@ -404,8 +404,10 @@ func (e *encoder) memberOfCandidates(ref resolve.Reference) [][]string {
 	if ref.Within != nil {
 		member = ref.Within
 	}
-	if earlier, ok := e.names.Earlier[member]; ok && e.triggerMembers[member] == "" {
-		groups = append(groups, []string{earlier})
+	if e.triggerMembers[member] == "" {
+		for _, earlier := range e.names.Earlier[member] {
+			groups = append(groups, []string{earlier})
+		}
 	}
 	return groups
 }

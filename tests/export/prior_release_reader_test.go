@@ -14,8 +14,9 @@ import (
 // as Turtle and API JSON, committed as written: the reader is held to what is in the field.
 var priorReleases = []string{"v0.11.0", "v0.12.1", "v0.13.0", "v0.14.1"}
 
-// earlierRequirementReleases wrote requirements.sysml's satisfy, verify and objective otherwise
-// than a release since does, and without source the reader can give back as written.
+// earlierRequirementReleases wrote requirements.sysml's satisfy, verify and objective, and
+// behavior.sysml's send arguments and the names of its unnamed members, otherwise than a
+// release since does, and without source the reader can give back as written.
 var earlierRequirementReleases = []string{"v0.11.0", "v0.12.1"}
 
 // TestPriorReleaseGraphsStillRead reads the graph each prior release wrote of one
@@ -27,6 +28,7 @@ func TestPriorReleaseGraphsStillRead(t *testing.T) {
 	}
 	for _, release := range earlierRequirementReleases {
 		readsPriorRelease(t, "requirements.sysml", "requirements."+release, release, false)
+		readsPriorRelease(t, "behavior.sysml", "behavior."+release, release, false)
 	}
 }
 

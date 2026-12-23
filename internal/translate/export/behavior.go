@@ -86,6 +86,8 @@ const (
 	xBodyMember          = "bodyMember"
 	xAssignOperator      = "assignmentOperator"
 	xPayload             = "payload"
+	xEarlierReceiver     = "receiver"
+	xEarlierIsVia        = "isVia"
 	xTarget              = "target"
 	xTargetParameter     = "targetParameter"
 	xTargetFeature       = "targetFeature"
@@ -1629,6 +1631,9 @@ func (d *decoder) sendHead(el *element) (string, error) {
 		}
 		texts[i] = text
 	}
+	if texts == [3]string{} {
+		texts = d.earlierSendArguments(el)
+	}
 	// A head stating no argument is a bare `send`, owning no parameter of its own: its body
 	// declares them (`action snd send { in :>> payload = s; }`, SysML.xtext SendNode).
 	words, err := nodeDeclaration(d, el)
@@ -1646,6 +1651,18 @@ func (d *decoder) sendHead(el *element) (string, error) {
 		words = append(words, "to", texts[2])
 	}
 	return strings.Join(words, " "), nil
+}
+
+// earlierSendArguments are the arguments of a send as a release through 0.12 stated them, on the
+// send itself: sysx:payload, and sysx:receiver as the `via` sender where sysx:isVia says so.
+func (d *decoder) earlierSendArguments(el *element) (texts [3]string) {
+	texts[0], _ = d.stringOf(el, rdf.OpenSysML+xPayload)
+	slot := 2
+	if d.boolOf(el, rdf.OpenSysML+xEarlierIsVia) {
+		slot = 1
+	}
+	texts[slot], _ = d.stringOf(el, rdf.OpenSysML+xEarlierReceiver)
+	return texts
 }
 
 // pseudostateKinds are the sysx:pseudostateKind values the encoder writes.

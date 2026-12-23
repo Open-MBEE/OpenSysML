@@ -2210,6 +2210,10 @@ func (d *decoder) libraryMetaclassCompatible(subject rdf.Term, lib *identity.Lib
 	if lib.Symbol == nil {
 		return false
 	}
+	// A release through 0.12 typed a KerML type of the library by a name the metamodel lacks.
+	if meant, legacy := legacyKerMLTypeMetaclasses[stated]; legacy {
+		stated = meant
+	}
 	for _, expected := range []string{d.librarySnapshot.orShared().stubMetaclass(lib.Symbol), declaredMetaclass(lib.Symbol.Decl, kermlSymbol(lib.Symbol))} {
 		if expected != "" && ontology.IsAncestorOrSelf(stated, expected) {
 			return true
