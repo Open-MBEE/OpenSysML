@@ -462,6 +462,37 @@ know is ignored, so that a newer service can still be read, and so is an enum va
 a name the client has no number for: it reads as the enum's zero value. Protobuf keeps such a
 value's number, and JSON keeps one the service sends as a number; the service sends names.
 
+### The engine in process
+
+`OpenMBEE.OpenSysML.Wasm` is a package of its own, so that only an application that opts in carries
+Wasmtime and its native libraries. `WasmEngine.OpenAsync(WasmEngineOptions)` runs a wasip1 build of
+`sysml-wasm` in this process and returns a `Connection` whose `Protocol` is `Wasm` and whose `Address`
+is the module's `file:` URI, or `urn:sha256:<digest>` for `ModuleBytes`. The module is
+`ModulePath`, `ModuleBytes` or, with neither, the file `OPENSYSML_WASM_WASIP1` names; build one with
+`make build-wasm-wasip1`. `Version`, `RequireCapabilities`, `RequestTimeout` and `Logger` mean what
+they mean in `ConnectionOptions`, which refuses `Protocol.Wasm` itself.
+
+The module speaks Content-Length-framed JSON-RPC 2.0 over its standard input and output, in the
+protobuf JSON mapping (see [the wire protocol](../../docs/reference/wasm.md)). A module read is
+capped at 256 MiB (`ServiceStartException` if larger), and up to 4 compiled modules are kept in an
+LRU cache by SHA-256 digest (an evicted module is disposed once every connection using it closes).
+A frame is at most 128 MiB and its header 64 KiB either way; a larger call is refused with
+`ResourceExhausted` before it is sent, and output that is not a frame, an answer naming no call, a
+trap or an exit ends the module and fails every call then and later with `Unavailable`, saying what
+it wrote or how it ended. The module's imports must be `wasi_snapshot_preview1` alone, so a `GOOS=js`
+build is refused at open. It runs on a thread of its own, one call at a time, with at most 64 calls
+queued behind the running call (further calls fail immediately with `ResourceExhausted`). A call is
+written only once the one before it is answered, so a queued call cancelled or timed out before then
+is dropped immediately and its frame memory released. Cancelling or timing out the running call
+interrupts the guest via Wasmtime epoch interruption and ends the connection, failing later calls
+(including calls on models already loaded on that connection) with `Unavailable`; open another
+connection and reload to continue. Disposing the connection interrupts the running module, closes
+its input, and waits for it to exit.
+
+The module reads the host's files through a WASI preopen of `/`, with the current directory as its
+own; Wasmtime is handed its input as a `/dev/fd` path, which Windows lacks, so there the open fails
+with `UnsupportedPlatformException`.
+
 ### Raw calls
 
 `Connection.CallAsync<TRequest, TResponse>(method, request)` calls any method of the service

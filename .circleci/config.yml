@@ -923,8 +923,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # One node per race shard and three of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
-    parallelism: 26
+    # One node per race shard and five of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
+    parallelism: 28
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -945,9 +945,9 @@ jobs:
       - run:
           name: Write this shard's coverage profile
           command: |
-            # internal/exec/runtime, cmd/sysml, tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name:
-            # runtime-robustness, cli-exploration and cli-render, which only this job has, run the first two's robustness, exploration and rendering tests.
-            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render)
+            # internal/exec/runtime, cmd/sysml, tests/export, tests/corpus, and the grpc and rest shards whole neared or overran 30 minutes, so make coverage-shard splits them:
+            # runtime-robustness, cli-exploration, cli-render, grpc-reads and rest-lsp, which only this job has, run the runtime's robustness, cmd/sysml's exploration and rendering, grpc's element reads and rendered element-id tests and rest's internal/frontend/lsp.
+            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render grpc-reads rest-lsp)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1
@@ -1368,13 +1368,10 @@ jobs:
 
   # SonarCloud analysis. The `SonarCloud` context supplies SONAR_TOKEN.
   scan:
-    docker:
-      - image: cimg/go:1.27.5
-    # The Go sensor holds a whole directory's parse in memory; internal/exec/runtime
-    # (168 files) overflows the default heap. The 8 GB container, the largest
-    # class in the plan, carries: 4.8 GB analysis heap + Node capped at 1 GB
-    # (sonar-project.properties) + a small launcher JVM; the budget is derived
-    # in docs/project/releasing.md § The SonarCloud scan.
+    # The Go sensor outgrew the 8 GB Docker `large`, the plan's largest Docker class; the Linux VM `large`
+    # has 15 GB for the 9 GB heap, Node and launcher (docs/project/releasing.md § The SonarCloud scan).
+    machine:
+      image: ubuntu-2404:current
     resource_class: large
     environment:
       # sonar-scanner-cli 8 forks the analysis into a second JVM whose arguments
@@ -1382,7 +1379,7 @@ jobs:
       # and carries -D properties appended by later steps. The GC log records
       # the committed heap after every collection, so the next budget change
       # starts from a measurement.
-      SONAR_SCANNER_JAVA_OPTS: -Xmx4800m -Xlog:gc:file=sonar-logs/analysis-gc.log
+      SONAR_SCANNER_JAVA_OPTS: -Xmx9g -Xlog:gc:file=sonar-logs/analysis-gc.log
       SONAR_SCANNER_OPTS: -Xmx256m
     steps:
       # Forked PRs get no context, so the token is absent there: end green
@@ -1506,6 +1503,9 @@ jobs:
             SCANNER_DIRECTORY=/tmp/cache/scanner
             export SONAR_USER_HOME=$SCANNER_DIRECTORY/.sonar
             if ! ls "$SCANNER_DIRECTORY/sonar-scanner-$VERSION-linux-x64/bin/sonar-scanner" >/dev/null 2>&1; then
+              if ! command -v unzip >/dev/null; then
+                sudo apt-get update -qq && sudo apt-get install -y -qq unzip
+              fi
               curl -sSLo /tmp/scanner-cli.zip "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-$VERSION-linux-x64.zip"
               unzip -q -d "$SCANNER_DIRECTORY" /tmp/scanner-cli.zip
               rm /tmp/scanner-cli.zip
@@ -1513,11 +1513,11 @@ jobs:
             fi
             scanner="$SCANNER_DIRECTORY/sonar-scanner-$VERSION-linux-x64/bin/sonar-scanner"
             transient='Failed to query JRE metadata|failed with HTTP 5[0-9][0-9]|Connection reset|Connect timed out|Read timed out|SocketTimeoutException|UnknownHostException'
-            # Sample the container's usage and the largest processes every 5 s
+            # Sample the VM's used memory and the largest processes every 5 s
             # so a kill can be attributed to a process and a phase.
             (
               while true; do
-                echo "== $(date -u +%H:%M:%S) cgroup $(cat /sys/fs/cgroup/memory.current 2>/dev/null || cat /sys/fs/cgroup/memory/memory.usage_in_bytes 2>/dev/null)"
+                echo "== $(date -u +%H:%M:%S) used $(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print (t-a)*1024}' /proc/meminfo)"
                 ps -eo rss=,pid=,comm= --sort=-rss | head -n 6
                 sleep 5
               done
@@ -1538,19 +1538,17 @@ jobs:
               exit "$status"
             done
 
-      # An OOM kill surfaces as a bare exit 3 in the scan's log; the cgroup
-      # counters name it (v2 first, v1 fallback) and the samples say which process grew.
+      # An OOM kill surfaces as a bare exit 3 in the scan's log; the VM's kernel
+      # counts and logs it, and the samples say which process grew.
       - run:
-          name: Report the container's memory events
+          name: Report the VM's memory events
           when: always
           command: |
-            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
-            cat /sys/fs/cgroup/memory.peak 2>/dev/null || true
-            cat /sys/fs/cgroup/memory.events 2>/dev/null || true
-            cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes 2>/dev/null || true
-            cat /sys/fs/cgroup/memory/memory.oom_control 2>/dev/null || true
+            grep -E '^(MemTotal|MemAvailable):' /proc/meminfo
+            grep '^oom_kill ' /proc/vmstat || true
+            sudo dmesg 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process' || true
             if [ -s sonar-logs/memory-samples.log ]; then
-              echo "peak cgroup usage sampled (bytes):"
+              echo "peak used memory sampled (bytes):"
               awk '/^== /{print $4}' sonar-logs/memory-samples.log | sort -n | tail -n 1
               echo "peak RSS per process (KiB, pid, command):"
               awk '!/^== /{if ($1 > peak[$2]) {peak[$2] = $1; name[$2] = $3}} END {for (pid in peak) print peak[pid], pid, name[pid]}' sonar-logs/memory-samples.log | sort -rn | head -n 8
@@ -1833,7 +1831,11 @@ jobs:
           name: Build sysml-grpc
           command: make build-grpc
 
-      # A test that needs the service, a solver or Python fails rather than skips without it.
+      - run:
+          name: Build the wasip1 sysml-wasm
+          command: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
+
+      # A test that needs the service, a solver, Python or the wasip1 module fails rather than skips without it.
       # Root gives up its override of file permissions, which the tests of what they refuse need.
       - run:
           name: Run .NET client tests
@@ -1842,6 +1844,8 @@ jobs:
             OPENSYSML_REQUIRE_SERVICE=1 \
             OPENSYSML_REQUIRE_INTEROP=1 \
             OPENSYSML_REQUIRE_SMT=1 \
+            OPENSYSML_WASM_WASIP1="$PWD/bin/wasm/wasip1/sysml-wasm.wasm" \
+            OPENSYSML_REQUIRE_WASM=1 \
               setpriv --bounding-set -dac_override,-dac_read_search make dotnet-test
 
       - run:

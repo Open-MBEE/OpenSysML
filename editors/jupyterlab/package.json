@@ -1,6 +1,6 @@
 {
   "name": "jupyterlab-opensysml",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "SysML v2 and KerML syntax highlighting for JupyterLab and Notebook, matching the OpenSysML sysml kernel.",
   "keywords": [
     "jupyter",
@@ -77,7 +77,7 @@
     }
   },
   "overrides": {
-    "sanitize-html": "^2.18.1",
+    "sanitize-html": "^2.19.0",
     "minimatch": "11.0.8",
     "glob": "14.0.6"
   }

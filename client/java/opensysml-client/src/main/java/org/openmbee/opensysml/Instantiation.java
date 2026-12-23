@@ -5,12 +5,12 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What {@link Model#instantiate(String)} built: the object asked for, and every object reachable
- * from it, so an {@link Value.InstanceReference} resolves without a further call.
+ * The graph {@link Model#instantiate(String)} builds or {@link Model#getInstance(String)} fetches,
+ * so an {@link Value.InstanceReference} resolves without a further call.
  *
- * @param root the object of the symbol that was instantiated
- * @param reachable every object built, including {@code root}, in the order the service reported
- * @param diagnostics what the service reported while building it
+ * @param root the object asked for
+ * @param reachable every object reached, including {@code root}, in the order the service reported
+ * @param diagnostics what the service reported while reading the graph
  */
 public record Instantiation(Instance root, List<Instance> reachable, List<Diagnostic> diagnostics) {
 

@@ -1,0 +1,1 @@
+- **Orthogonal diagram routes and labels no longer run through nodes or across view frames.** Connectors turn around nested parts, and loops between ports on the same part stay outside the part. Connector labels stay close to their own lines without overlapping other lines or labels, and transition and import labels stay inside the view frame.

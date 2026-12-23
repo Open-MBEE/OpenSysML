@@ -1200,90 +1200,93 @@ func (m *Model) readsValueOf(sym *symbols.Symbol) bool {
 	return EnumerationOwning(sym) == nil && !m.IsMeasurementUnit(sym)
 }
 
-// metaclassOf is the candidate's own metaclass — its reflective metadata: a KerML
-// declaration by its keyword (its kind cannot tell `struct` from `datatype`),
-// anything else by its symbol kind, so a cached element classifies alike.
-func (m *Model) metaclassOf(sym *symbols.Symbol) *symbols.Symbol {
+type metaclassLibrary uint8
+
+const (
+	kerMLMetaclass metaclassLibrary = iota
+	sysMLMetaclass
+	eitherMetaclass
+)
+
+func (m *Model) selectMetaclass(sym *symbols.Symbol, use func(string, metaclassLibrary) bool) {
 	if sym == nil {
-		return nil
+		return
 	}
 	// The feature a relationship's chain target denotes is a KerML Feature in
 	// either language.
 	if sym.Chain != nil {
-		return m.kermlMetaclass("Feature")
+		use("Feature", kerMLMetaclass)
+		return
 	}
 	// An element held for an implied relationship: its connector, or a Feature.
 	if sym.Inclusion != nil {
 		if sym.Inclusion.Role == symbols.InclusionBindingConnector {
-			return m.kermlMetaclass("BindingConnector")
+			use("BindingConnector", kerMLMetaclass)
+		} else {
+			use("Feature", kerMLMetaclass)
 		}
-		return m.kermlMetaclass("Feature")
+		return
 	}
 	// A relationship written as notation is classified by the metaclass its
 	// kind and owner's classification select.
 	if sym.Implicit != nil {
-		return m.implicitRelationshipMetaclass(sym)
+		if m != nil {
+			use(m.implicitMetaclassName(sym), eitherMetaclass)
+		} else {
+			use("Relationship", eitherMetaclass)
+		}
+		return
 	}
 	// `first x;` is the Membership of the member the body starts at (SysML.xtext InitialNodeMember), no feature.
 	if symbols.IsFirstMarker(sym) {
-		return m.kermlMetaclass("Membership")
+		use("Membership", kerMLMetaclass)
+		return
 	}
 	// A relationship written keyword-first is classified by its own kind in
 	// either language, since no symbol kind distinguishes its forms.
-	if rel, ok := sym.RelationshipDecl(); ok {
-		if meta := m.kermlMetaclass(relationshipMetaclassName(rel)); meta != nil {
-			return meta
-		}
+	if rel, ok := sym.RelationshipDecl(); ok && use(relationshipMetaclassName(rel), kerMLMetaclass) {
+		return
 	}
 	// A named multiplicity is a KerML element in either language, and a cached
 	// one keeps the kind without the declaration.
-	if sym.Kind == symbols.SymbolMultiplicity {
-		if meta := m.kermlMetaclass(MultiplicityMetaclassName(sym)); meta != nil {
-			return meta
-		}
+	if sym.Kind == symbols.SymbolMultiplicity && use(MultiplicityMetaclassName(sym), kerMLMetaclass) {
+		return
 	}
 	// A flow's declared payload is a KerML PayloadFeature in either language
 	// (SysML v2.1 textual notation, FlowPayloadFeature: PayloadFeature : Feature).
-	if m.IsFlowPayload(sym) {
-		if meta := m.kermlMetaclass("PayloadFeature"); meta != nil {
-			return meta
-		}
+	if m.IsFlowPayload(sym) && use("PayloadFeature", kerMLMetaclass) {
+		return
 	}
+	isKerML := m.metaclassUsesKerML(sym)
 	if isMetadataBodyFeature(sym) {
-		return m.metadataBodyFeatureMetaclass(m.isKerMLDoc(sym))
+		if isKerML {
+			use("Feature", kerMLMetaclass)
+		} else {
+			use(referenceUsageMetaclassName, sysMLMetaclass)
+		}
+		return
 	}
 	// Annotating elements and dependencies are KerML elements in either language.
 	switch sym.Kind {
-	case symbols.SymbolComment:
-		return m.kermlMetaclass("Comment")
-	case symbols.SymbolDocumentation:
-		return m.kermlMetaclass("Documentation")
-	case symbols.SymbolTextualRepresentation:
-		return m.kermlMetaclass("TextualRepresentation")
-	case symbols.SymbolDependency:
-		return m.kermlMetaclass("Dependency")
-	case symbols.SymbolAlias:
-		// `alias` declares a Membership of the aliased element (KerML 8.2.3.5.2).
-		return m.kermlMetaclass("Membership")
+	case symbols.SymbolComment, symbols.SymbolDocumentation, symbols.SymbolTextualRepresentation,
+		symbols.SymbolDependency, symbols.SymbolAlias:
+		use(metaclassName(sym.Kind), kerMLMetaclass)
+		return
 	case symbols.SymbolPackage:
 		// A `library package` is a KerML LibraryPackage in either language (KerML 1.0 §8.3.4.13.3).
-		if symbols.IsLibraryPackage(sym) {
-			if meta := m.kermlMetaclass("LibraryPackage"); meta != nil {
-				return meta
-			}
+		if symbols.IsLibraryPackage(sym) && use("LibraryPackage", kerMLMetaclass) {
+			return
 		}
 	}
-	if meta := m.kermlMetaclass(kermlMetaclassName(sym, m.isKerMLDoc(sym))); meta != nil {
-		return meta
+	if use(kermlMetaclassName(sym, isKerML), kerMLMetaclass) {
+		return
 	}
 	// An extended definition (`#service def X`) is a SysML Definition however
 	// its extension keywords name it (SysML.xtext).
-	if sym.Kind == symbols.SymbolKerMLType && !m.isKerMLDoc(sym) && extendedDefinition(sym) {
-		if meta := m.sysmlMetaclass("Definition"); meta != nil {
-			return meta
-		}
+	if sym.Kind == symbols.SymbolKerMLType && !isKerML && extendedDefinition(sym) && use("Definition", sysMLMetaclass) {
+		return
 	}
-	return m.sysmlMetaclass(sysmlMetaclassName(sym))
+	use(sysmlMetaclassName(sym), sysMLMetaclass)
 }
 
 // isAssertedConstraint reports a constraint usage written `assert constraint c`
@@ -1592,15 +1595,6 @@ func isMetadataBodyFeature(sym *symbols.Symbol) bool {
 	return false
 }
 
-// metadataBodyFeatureMetaclass is the metaclass of a metadata body's feature:
-// KerML.xtext MetadataBodyFeature is a Feature, SysML.xtext MetadataBodyUsage a ReferenceUsage.
-func (m *Model) metadataBodyFeatureMetaclass(isKerML bool) *symbols.Symbol {
-	if isKerML {
-		return m.kermlMetaclass(kermlMetaclassNames["feature"])
-	}
-	return m.sysmlMetaclass(referenceUsageMetaclassName)
-}
-
 // referenceUsageMetaclassName is the SysML metaclass of a usage written with no kind.
 const referenceUsageMetaclassName = "ReferenceUsage"
 
@@ -1804,6 +1798,60 @@ func (m *Model) MetaclassOf(sym *symbols.Symbol) *symbols.Symbol {
 		return nil
 	}
 	return m.metaclassOf(sym)
+}
+
+func (m *Model) metaclassOf(sym *symbols.Symbol) *symbols.Symbol {
+	meta, _ := m.classifyMetaclass(sym)
+	return meta
+}
+
+// MetaclassNameOf names the reflective metaclass, even when its library is not loaded.
+func (m *Model) MetaclassNameOf(sym *symbols.Symbol) string {
+	meta, name := m.classifyMetaclass(sym)
+	if meta != nil {
+		return meta.Name
+	}
+	if name == "" && sym != nil && sym.Kind == symbols.SymbolKerMLType {
+		return kermlMetaclassNames[sym.Keyword()]
+	}
+	return name
+}
+
+func (m *Model) classifyMetaclass(sym *symbols.Symbol) (meta *symbols.Symbol, name string) {
+	m.selectMetaclass(sym, func(candidate string, library metaclassLibrary) bool {
+		if candidate == "" {
+			return false
+		}
+		if name == "" {
+			name = candidate
+		}
+		if m == nil {
+			return true
+		}
+		switch library {
+		case kerMLMetaclass:
+			meta = m.kermlMetaclass(candidate)
+		case sysMLMetaclass:
+			meta = m.sysmlMetaclass(candidate)
+		case eitherMetaclass:
+			meta = m.Metaclass(candidate)
+		}
+		return meta != nil
+	})
+	return meta, name
+}
+
+func (m *Model) metaclassUsesKerML(sym *symbols.Symbol) bool {
+	if m != nil && m.resolver != nil && m.resolver.Index() != nil {
+		return m.isKerMLDoc(sym)
+	}
+	switch source.KindOf(sym.DocName) {
+	case source.KindKerML:
+		return true
+	case source.KindSysML:
+		return false
+	}
+	return kermlKeyword(keywordOf(sym))
 }
 
 // ReflectiveElements reads an element-valued metaclass feature of sym as the
@@ -3665,6 +3713,13 @@ func stringOrEmpty(s string) symbols.FilterValue {
 var metaclassNames = map[symbols.SymbolKind]string{
 	symbols.SymbolPackage:                 "Package",
 	symbols.SymbolNamespace:               "Namespace",
+	symbols.SymbolAlias:                   "Membership",
+	symbols.SymbolDependency:              "Dependency",
+	symbols.SymbolRelationship:            "Relationship",
+	symbols.SymbolMultiplicity:            "Multiplicity",
+	symbols.SymbolComment:                 "Comment",
+	symbols.SymbolDocumentation:           "Documentation",
+	symbols.SymbolTextualRepresentation:   "TextualRepresentation",
 	symbols.SymbolPartDef:                 "PartDefinition",
 	symbols.SymbolPartUsage:               "PartUsage",
 	symbols.SymbolAttributeDef:            "AttributeDefinition",
@@ -3678,6 +3733,7 @@ var metaclassNames = map[symbols.SymbolKind]string{
 	symbols.SymbolIndividualDef:           "OccurrenceDefinition",
 	symbols.SymbolMetadataDef:             "MetadataDefinition",
 	symbols.SymbolMetadataUsage:           "MetadataUsage",
+	symbols.SymbolMetaclass:               "Metaclass",
 	symbols.SymbolEnumerationDef:          "EnumerationDefinition",
 	symbols.SymbolEnumerationUsage:        "EnumerationUsage",
 	symbols.SymbolViewDef:                 "ViewDefinition",
@@ -3729,12 +3785,58 @@ var metaclassNames = map[symbols.SymbolKind]string{
 	symbols.SymbolUseCaseUsage:            "UseCaseUsage",
 	symbols.SymbolSatisfyRequirementUsage: "SatisfyRequirementUsage",
 	symbols.SymbolCrossFeature:            referenceUsageMetaclassName,
+	symbols.SymbolConnectorEnd:            referenceUsageMetaclassName,
 }
 
 // metaclassName is the reflective SysML metadata type classifying a declaration
 // of the given kind, or "" for a kind the abstract syntax has no metaclass for.
 func metaclassName(kind symbols.SymbolKind) string {
 	return metaclassNames[kind]
+}
+
+// MetaclassNameForKind names the default metaclass of a symbol kind.
+func MetaclassNameForKind(kind symbols.SymbolKind) string {
+	return metaclassName(kind)
+}
+
+var metaclassVocabulary = func() map[string]bool {
+	names := map[string]bool{}
+	addMetaclassNames(names, metaclassNames)
+	addMetaclassNames(names, kermlMetaclassNames)
+	addMetaclassNames(names, usageMetaclassNames)
+	addMetaclassNames(names, relationshipMetaclassNames)
+	addMetaclassNames(names, writtenRelationshipMetaclassNames)
+	for _, name := range []string{
+		"ActorMembership", "Annotation", "AssertConstraintUsage", "AssignmentActionUsage",
+		"CollectExpression", "ConjugatedPortDefinition", "ConjugatedPortTyping", "Conjugation",
+		"ConstructorExpression", "CrossSubsetting", "DecisionNode", "Definition",
+		"ElementFilterMembership", "EndFeatureMembership", "EventOccurrenceUsage", "ExhibitStateUsage",
+		"Expression", "FeatureChainExpression", "FeatureChaining", "FeatureMembership",
+		"FeatureReferenceExpression", "FeatureValue", "FlowEnd", "ForkNode", "FramedConcernMembership",
+		"IncludeUseCaseUsage", "IndexExpression", "InvocationExpression", "JoinNode", "LibraryPackage",
+		"LiteralBoolean", "LiteralInfinity", "LiteralInteger", "LiteralRational", "LiteralString",
+		"MembershipExpose", "MembershipImport", "MergeNode", "MetadataAccessExpression", "MultiplicityRange",
+		"NamespaceExpose", "NamespaceImport", "NullExpression", "ObjectiveMembership", "OperatorExpression",
+		"OwningMembership", "ParameterMembership", "PayloadFeature", "PortConjugation", "ReferenceSubsetting",
+		"RequirementConstraintMembership", "RequirementVerificationMembership", "ResultExpressionMembership",
+		"ReturnParameterMembership", "SelectExpression", "StakeholderMembership", "StateSubactionMembership",
+		"Subclassification", "SubjectMembership", "SuccessionFlow", "TransitionFeatureMembership",
+		"TriggerInvocationExpression", "Usage", "VariantMembership", "ViewRenderingMembership",
+	} {
+		names[name] = true
+	}
+	return names
+}()
+
+func addMetaclassNames[K comparable](names map[string]bool, byKind map[K]string) {
+	for _, name := range byKind {
+		names[name] = true
+	}
+}
+
+// IsMetaclassName reports whether the metaclass classifier recognizes a name.
+func IsMetaclassName(name string) bool {
+	return metaclassVocabulary[name]
 }
 
 // reflectiveNamed is Element::name and whether there is one: the declared name, else the effective

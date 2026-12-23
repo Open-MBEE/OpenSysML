@@ -21,6 +21,8 @@ use crate::domain::{
 };
 use crate::edit::{edit_result_of, EditCapabilities, EditResult};
 use crate::error::{Error, Status};
+#[cfg(feature = "wasm")]
+use crate::wasm::{WasmOptions, WasmSession, WASM_ENV};
 use crate::wire;
 
 const START_TIMEOUT: Duration = Duration::from_millis(2500);
@@ -65,6 +67,8 @@ pub(crate) struct ConnectionInner {
     info: ServerInfo,
     private: Option<Arc<PrivateService>>,
     token: Option<String>,
+    #[cfg(feature = "wasm")]
+    wasm: std::panic::AssertUnwindSafe<Option<Arc<WasmSession>>>,
 }
 
 /// Names the bearer token every call carries when none is given to the connection.
@@ -149,6 +153,77 @@ impl Connection {
         }
     }
 
+    /// Run `sysml-wasm` from `$OPENSYSML_WASM_WASIP1` with a 60s default per-call timeout.
+    /// A timeout closes the session; use [`Self::wasm_with_options`] to raise or disable it.
+    #[cfg(feature = "wasm")]
+    pub fn wasm() -> Result<Self, Error> {
+        Self::wasm_with_options(WasmOptions::default())
+    }
+
+    /// Run `sysml-wasm` from `$OPENSYSML_WASM_WASIP1` with explicit [`WasmOptions`].
+    /// A timeout returns [`Status::DeadlineExceeded`] and closes the session.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_with_options(options: WasmOptions) -> Result<Self, Error> {
+        let path = env::var_os(WASM_ENV)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| {
+                Error::ServiceStart(format!(
+                    "{WASM_ENV} is not set; point it at bin/wasm/wasip1/sysml-wasm.wasm (make build-wasm-wasip1) or pass a path to Connection::wasm_from_file"
+                ))
+            })?;
+        Self::wasm_from_file_with_options(PathBuf::from(path), options)
+    }
+
+    /// Run `sysml-wasm` at `path` in-process with a 60s default per-call timeout.
+    /// A timeout closes the session; use [`Self::wasm_from_file_with_options`] to configure it.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_from_file(path: impl AsRef<Path>) -> Result<Self, Error> {
+        Self::wasm_from_file_with_options(path, WasmOptions::default())
+    }
+
+    /// Run `sysml-wasm` at `path` in-process with explicit [`WasmOptions`].
+    /// A timeout returns [`Status::DeadlineExceeded`] and closes the session.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_from_file_with_options(
+        path: impl AsRef<Path>,
+        options: WasmOptions,
+    ) -> Result<Self, Error> {
+        let session = Arc::new(WasmSession::from_file(path.as_ref(), options)?);
+        Self::from_wasm_session(session)
+    }
+
+    /// Run `sysml-wasm` from `bytes` in-process with a 60s default per-call timeout.
+    /// A timeout closes the session; use [`Self::wasm_from_bytes_with_options`] to configure it.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        Self::wasm_from_bytes_with_options(bytes, WasmOptions::default())
+    }
+
+    /// Run `sysml-wasm` from `bytes` in-process with explicit [`WasmOptions`].
+    /// A timeout returns [`Status::DeadlineExceeded`] and closes the session.
+    #[cfg(feature = "wasm")]
+    pub fn wasm_from_bytes_with_options(bytes: &[u8], options: WasmOptions) -> Result<Self, Error> {
+        let session = Arc::new(WasmSession::from_bytes(bytes, options)?);
+        Self::from_wasm_session(session)
+    }
+
+    #[cfg(feature = "wasm")]
+    fn from_wasm_session(session: Arc<WasmSession>) -> Result<Self, Error> {
+        let info_wire: wire::ServerInfoResponse =
+            session.call("GetServerInfo", wire::ServerInfoRequest {})?;
+        let info = ServerInfo::from_wire(info_wire);
+        session.set_engine_version(&info.version);
+        Ok(Self {
+            inner: Arc::new(ConnectionInner {
+                base_url: "wasm://in-process".to_owned(),
+                info,
+                private: None,
+                token: None,
+                wasm: std::panic::AssertUnwindSafe(Some(session)),
+            }),
+        })
+    }
+
     fn from_target(
         address: String,
         private: Option<Arc<PrivateService>>,
@@ -161,14 +236,53 @@ impl Connection {
             wire::ServerInfoRequest {},
         )?;
         let info = ServerInfo::from_wire(info_wire);
+        if let Some(expected) = binary::env_release_version() {
+            Self::check_target_version(private.is_some(), &address, &info.version, &expected)?;
+        }
         Ok(Self {
             inner: Arc::new(ConnectionInner {
                 base_url: address,
                 info,
                 private,
                 token,
+                #[cfg(feature = "wasm")]
+                wasm: std::panic::AssertUnwindSafe(None),
             }),
         })
+    }
+
+    fn check_target_version(
+        is_private: bool,
+        address: &str,
+        service_version: &str,
+        expected_version: &str,
+    ) -> Result<(), Error> {
+        if is_private {
+            return Ok(());
+        }
+        Self::check_expected_version(address, service_version, expected_version)
+    }
+
+    fn check_expected_version(
+        address: &str,
+        service_version: &str,
+        expected_version: &str,
+    ) -> Result<(), Error> {
+        let expected = expected_version.trim();
+        if expected.is_empty() || expected.eq_ignore_ascii_case("latest") {
+            return Ok(());
+        }
+        let actual = service_version.trim();
+        let norm_expected = expected.strip_prefix('v').unwrap_or(expected);
+        let norm_actual = actual.strip_prefix('v').unwrap_or(actual);
+        if norm_actual != norm_expected {
+            return Err(Error::StaleService {
+                address: address.to_owned(),
+                service_version: actual.to_owned(),
+                expected_version: expected.to_owned(),
+            });
+        }
+        Ok(())
     }
 
     /// The service handshake received at connection time.
@@ -500,6 +614,10 @@ impl Connection {
         T: Message,
         R: Message + Default,
     {
+        #[cfg(feature = "wasm")]
+        if let Some(session) = self.inner.wasm.0.as_ref() {
+            return session.call(method, request);
+        }
         Self::rpc_raw_at(
             &self.inner.base_url,
             self.inner.token.as_deref(),
@@ -948,6 +1066,8 @@ mod tests {
                 info,
                 private: None,
                 token: None,
+                #[cfg(feature = "wasm")]
+                wasm: std::panic::AssertUnwindSafe(None),
             }),
         }
     }
@@ -986,6 +1106,8 @@ mod tests {
                 info,
                 private: None,
                 token: None,
+                #[cfg(feature = "wasm")]
+                wasm: std::panic::AssertUnwindSafe(None),
             }),
         }
     }
@@ -1366,6 +1488,70 @@ mod tests {
             matches!(&error, Error::Transport(message) if message.contains("path")),
             "{error}"
         );
+    }
+
+    #[test]
+    fn stale_service_is_refused_when_env_version_mismatches_loopback_handshake() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let _guard = ENV.lock().unwrap_or_else(PoisonError::into_inner);
+        let restore = Restore::of(&["OPENSYSML_GRPC_VERSION"]);
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let port = listener.local_addr().expect("local addr").port();
+        let payload = wire::ServerInfoResponse {
+            version: "v0.0.1".to_owned(),
+            ..Default::default()
+        }
+        .encode_to_vec();
+
+        let server = thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().expect("accept");
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/proto\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                stream.write_all(header.as_bytes()).expect("write header");
+                stream.write_all(&payload).expect("write body");
+            }
+        });
+
+        env::set_var("OPENSYSML_GRPC_VERSION", "v0.14.1");
+        let err =
+            Connection::external("127.0.0.1", port).expect_err("v0.0.1 service must be refused");
+        assert!(
+            matches!(
+                &err,
+                Error::StaleService {
+                    service_version,
+                    expected_version,
+                    ..
+                } if service_version == "v0.0.1" && expected_version == "v0.14.1"
+            ),
+            "unexpected error: {err:?}"
+        );
+
+        env::set_var("OPENSYSML_GRPC_VERSION", "v0.0.1");
+        let conn = Connection::external("127.0.0.1", port).expect("matching version must succeed");
+        assert_eq!(conn.server_info().version, "v0.0.1");
+
+        server.join().expect("server thread");
+        drop(restore);
+    }
+
+    #[test]
+    fn private_service_is_not_rejected_by_env_release_version() {
+        Connection::check_target_version(true, "127.0.0.1:9000", "dev", "v0.14.1")
+            .expect("private OPENSYSML_GRPC_BINARY reporting dev must connect");
+        Connection::check_target_version(true, "127.0.0.1:9000", "v0.13.0", "v0.14.1")
+            .expect("private cached fallback binary must connect");
+        let err = Connection::check_target_version(false, "127.0.0.1:9000", "dev", "v0.14.1")
+            .expect_err("external service with mismatched version must still be refused");
+        assert!(matches!(err, Error::StaleService { .. }), "got {err:?}");
     }
 
     #[cfg(unix)]

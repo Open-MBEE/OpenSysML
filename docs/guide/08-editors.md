@@ -27,7 +27,7 @@ to VS Code: uninstall it first (`code --uninstall-extension open-mbee.opensysml-
 or one you build yourself from a checkout:
 
 ```bash
-make build                                    # builds bin/sysml-lsp
+make build-lsp                                # builds bin/sysml-lsp
 cd editors/vscode
 npm install
 npm run package                               # -> opensysml.vsix
@@ -70,7 +70,7 @@ extension, start the server in strict mode instead:
 
 Format Document lays the statements out one per line, as `sysml -convert sysml` does. To keep
 the author's line breaks instead — a one-line body such as `enum def Color { red; green; blue; }`
-stays on one line and only indentation and spacing are fixed — turn on the extension's
+stays on one line, while indentation, spacing and blank lines are still fixed — turn on the extension's
 `opensysml.format.keepLineBreaks` setting; the extension sends it to the server as the boolean
 `sysml.keepLineBreaks` ([LSP extensions](../reference/lsp.md#keep-line-breaks-setting)) at
 start and again whenever it changes, with no restart. Another editor sets the same setting, or

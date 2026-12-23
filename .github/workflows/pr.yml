@@ -2202,23 +2202,27 @@ jobs:
           packages: z3
           verify: z3 --version
 
-      # A test that needs the service, a solver or Python fails rather than skips without it;
-      # the interop tests hold the shared cache's lock against the Python client's calls with
-      # the runner's Python.
+      # The in-process engine tests run the wasip1 sysml-wasm, and the reference runner is Go.
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build the wasip1 sysml-wasm
+        run: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
+
+      # A test that needs the service, a solver, Python or the wasip1 module fails rather than skips
+      # without it; the interop tests hold the shared cache's lock against the Python client's calls.
       - name: Run .NET client tests
         env:
           OPENSYSML_GRPC_BINARY: ${{ github.workspace }}/bin/sysml-grpc
           OPENSYSML_REQUIRE_SERVICE: "1"
           OPENSYSML_REQUIRE_INTEROP: "1"
           OPENSYSML_REQUIRE_SMT: "1"
+          OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
+          OPENSYSML_REQUIRE_WASM: "1"
         run: make dotnet-test
-
-      # The reference runner is Go, which this job otherwise does not need.
-      - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version-file: go.mod
-          cache: true
 
       # Every protocol and the withheld configuration, through the public API, against the
       # downloaded binary, beside the reference runner; a skip expected-skips.json does not
@@ -2296,6 +2300,14 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then binary=$(cygpath -w "$binary"); fi
           "$binary" -version
           echo "OPENSYSML_GRPC_BINARY=$binary" >> "$GITHUB_ENV"
+
+      # The in-process engine runs on macOS; Windows refuses it, which a unit test checks there.
+      - name: Build the wasip1 sysml-wasm
+        if: runner.os != 'Windows'
+        run: |
+          make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
+          echo "OPENSYSML_WASM_WASIP1=$PWD/bin/wasm/wasip1/sysml-wasm.wasm" >> "$GITHUB_ENV"
+          echo "OPENSYSML_REQUIRE_WASM=1" >> "$GITHUB_ENV"
 
       # The interop tests hold the shared cache's lock against the Python client's
       # calls, natively here too.

@@ -671,11 +671,11 @@ func TestRunDocumentQueryAnswersVerdictRows(t *testing.T) {
 	}
 	want := []opensysml.DocumentVerdict{
 		{
-			Assertion: opensysml.Element{ID: "Garage::Car::massOk", Type: "ConstraintUsage"},
+			Assertion: opensysml.Element{ID: "Garage::Car::massOk", Type: "AssertConstraintUsage"},
 			Kind:      "constraint", Text: "assert constraint massOk", Path: "Garage::car", Status: "holds",
 		},
 		{
-			Assertion: opensysml.Element{ID: "Garage::Engine::powerLow", Type: "ConstraintUsage"},
+			Assertion: opensysml.Element{ID: "Garage::Engine::powerLow", Type: "AssertConstraintUsage"},
 			Kind:      "constraint", Text: "assert constraint powerLow", Path: "Garage::car.engine", Status: "violated",
 		},
 	}

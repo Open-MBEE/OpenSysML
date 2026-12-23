@@ -27,6 +27,8 @@ const (
 
 	// The go-race-test node that runs the grpc shard's library sweep alone.
 	circleGRPCLibraryNode = "grpc-library"
+	// The coverage shard that runs one package of the rest shard, which that shard drops.
+	coverageRestLSP = "rest-lsp"
 )
 
 var (
@@ -109,10 +111,10 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	if !slices.Equal(race, slices.Sorted(slices.Values(shards))) {
 		t.Errorf("race job nodes %q and the sweep job run shards %v, scripts/race-shard.sh %v", raceNodes, race, shards)
 	}
-	// The coverage job runs one node per race shard, then its own splits of the runtime and cli shards.
-	wantCoverage := append(slices.Clone(shards), "runtime-robustness", "cli-exploration", "cli-render")
+	// The coverage job runs one node per race shard, then its own splits of the runtime, cli, grpc and rest shards.
+	wantCoverage := append(slices.Clone(shards), "runtime-robustness", "cli-exploration", "cli-render", "grpc-reads", coverageRestLSP)
 	if !slices.Equal(coverage, wantCoverage) {
-		t.Errorf("coverage job shards %v, want the race shards and coverage's own three %v", coverage, wantCoverage)
+		t.Errorf("coverage job shards %v, want the race shards and coverage's own five %v", coverage, wantCoverage)
 	}
 	makeCoverage := strings.Fields(firstSubmatch(t, makefileCoverage, makefile, "Makefile COVERAGE_SHARDS"))
 	if !slices.Equal(coverage, makeCoverage) {
@@ -121,7 +123,7 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	// A by-test-name shard and the package shard it is cut from each select their tests in
 	// make coverage-shard; without that both would write the whole package's profile.
 	for _, shard := range coverage {
-		if !isCorpusShard(shard) {
+		if !isCorpusShard(shard) || shard == coverageRestLSP {
 			continue
 		}
 		for _, s := range []string{shard, strings.SplitN(shard, "-", 2)[0]} {
@@ -381,7 +383,7 @@ func TestRuntimeRaceNodeBoundsItsMemory(t *testing.T) {
 	}
 }
 
-// TestCoverageOwnShardsPartitionTheirRaceShards: runtime-robustness, cli-exploration and cli-render are a race shard's packages
+// TestCoverageOwnShardsPartitionTheirRaceShards: runtime-robustness, cli-exploration, cli-render and grpc-reads are a race shard's packages
 // run with -run over a pattern its shard skips, which must leave tests on each side and none to a second by-name shard.
 func TestCoverageOwnShardsPartitionTheirRaceShards(t *testing.T) {
 	makefile := readRepoFile(t, "Makefile")
@@ -395,6 +397,7 @@ func TestCoverageOwnShardsPartitionTheirRaceShards(t *testing.T) {
 		{"runtime-robustness", "runtime", "COVERAGE_RUNTIME_ROBUSTNESS", "$(RACE_RUNTIME_CORPUS)|$(COVERAGE_RUNTIME_ROBUSTNESS)", raceRuntimeDir, runtimeCorpus},
 		{"cli-exploration", "cli", "COVERAGE_CLI_EXPLORATION", "$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)", raceCLIDir, cliRender},
 		{"cli-render", "cli", "COVERAGE_CLI_RENDER", "$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)", raceCLIDir, cliExploration},
+		{"grpc-reads", "grpc", "COVERAGE_GRPC_READS", "$(COVERAGE_GRPC_READS)", raceGRPCDir, nil},
 	} {
 		for _, want := range []string{
 			"\nCOVERAGE_SELECT_" + own.of + " = -skip '" + own.skip + "'\n",
@@ -538,5 +541,29 @@ func TestSweepShardsAreByNameRaceShards(t *testing.T) {
 	}
 	if !strings.Contains(makefile, "OPENSYSML_CORPUS_SUBSET=construct-cover $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE=") {
 		t.Error("Makefile test-queue does not run a sweep shard race-free over the construct-cover subset")
+	}
+}
+
+// TestCoverageRestLSPPartitionsTheRestShard: rest-lsp keeps the one package of the rest shard that rest drops,
+// a package of the module that scripts/race-shard.sh leaves to rest, so every package runs on one node.
+func TestCoverageRestLSPPartitionsTheRestShard(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	for _, want := range []string{
+		"\nCOVERAGE_SHARD_PACKAGES_" + coverageRestLSP + " := rest\n",
+		"\nCOVERAGE_KEEP_" + coverageRestLSP + " := $(COVERAGE_REST_LSP)\n",
+		"\nCOVERAGE_DROP_rest := $(COVERAGE_REST_LSP)\n",
+	} {
+		if !strings.Contains(makefile, want) {
+			t.Errorf("Makefile: no %q", strings.TrimSpace(want))
+		}
+	}
+	const module = "github.com/Open-MBEE/OpenSysML/"
+	pkg := firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_REST_LSP := (.+)$`), makefile, "Makefile COVERAGE_REST_LSP")
+	dir, ok := strings.CutPrefix(pkg, module)
+	if !ok || len(topLevelTests(t, "../../"+dir)) == 0 {
+		t.Fatalf("COVERAGE_REST_LSP %q is not a tested package of this module", pkg)
+	}
+	if script := readRepoFile(t, "scripts/race-shard.sh"); strings.Contains(script, "$module/"+dir+"\"") {
+		t.Errorf("scripts/race-shard.sh names %s, so the rest shard does not run it", pkg)
 	}
 }

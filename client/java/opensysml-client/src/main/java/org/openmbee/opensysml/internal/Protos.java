@@ -72,7 +72,6 @@ import org.openmbee.opensysml.proto.ExecuteActionResponse;
 import org.openmbee.opensysml.proto.ExecuteStateResponse;
 import org.openmbee.opensysml.proto.ExplorationStatus;
 import org.openmbee.opensysml.proto.FeatureValue;
-import org.openmbee.opensysml.proto.InstantiateResponse;
 import org.openmbee.opensysml.proto.MigrateResponse;
 import org.openmbee.opensysml.proto.MigrationFile;
 import org.openmbee.opensysml.proto.MultiplicityInfo;
@@ -868,18 +867,18 @@ public final class Protos {
   }
 
   /**
-   * What an instantiation built.
+   * An object graph, whether built or fetched.
    *
-   * @param response the generated answer
+   * @param root the generated root object
+   * @param reachable the generated list of reachable objects
+   * @param diagnostics the generated diagnostics
    * @return the immutable instantiation
    */
-  public static Instantiation instantiation(InstantiateResponse response) {
-    List<Instance> reachable = new ArrayList<>(response.getInstancesCount());
-    for (org.openmbee.opensysml.proto.Instance instance : response.getInstancesList()) {
-      reachable.add(instance(instance));
-    }
-    return new Instantiation(
-        instance(response.getInstance()), reachable, diagnostics(response.getDiagnosticsList()));
+  public static Instantiation instantiation(
+      org.openmbee.opensysml.proto.Instance root,
+      List<org.openmbee.opensysml.proto.Instance> reachable,
+      List<org.openmbee.opensysml.proto.Diagnostic> diagnostics) {
+    return new Instantiation(instance(root), instances(reachable), diagnostics(diagnostics));
   }
 
   /**

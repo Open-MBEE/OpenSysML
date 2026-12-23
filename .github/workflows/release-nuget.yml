@@ -49,6 +49,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       kind: ${{ steps.version.outputs.kind }}
       version: ${{ steps.version.outputs.version }}
+      packages: ${{ steps.pack.outputs.packages }}
     steps:
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -174,9 +175,10 @@ jobs:
             --certificate-oidc-issuer "$OIDC_ISSUER" \
             --certificate-identity-regexp "$IDENTITY_REGEXP"
 
-      # Stamps the client's pin table from the verified manifest, packs the nine packages and
+      # Stamps the client's pin table from the verified manifest, packs the tag's packages and
       # fails unless each holds the release's bytes and the client pins all five binaries.
       - name: Pack the packages and check what was packed
+        id: pack
         env:
           TAG: ${{ steps.version.outputs.tag }}
           CORE: ${{ steps.version.outputs.core }}
@@ -184,6 +186,18 @@ jobs:
           dotnet restore client/dotnet/OpenSysML.slnx --locked-mode
           python client/dotnet/scripts/pack-nuget.py pack --tag "$TAG" ${CORE:+--core "$CORE"} \
             --binaries release --manifest release/SHA256SUMS.txt --output dist/nuget
+          PACKAGES="$(python -c '
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("pack_nuget", "client/dotnet/scripts/pack-nuget.py")
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          print(" ".join(mod.package_ids()))
+          ')"
+          if [ -z "$PACKAGES" ]; then
+            echo "::error::pack-nuget.py produced no package IDs"
+            exit 1
+          fi
+          echo "packages=${PACKAGES}" >> "$GITHUB_OUTPUT"
 
       # Zero-config smoke: an application referencing the packed client and service packages
       # must start the packaged binary with no cache, no binary on PATH and no download.
@@ -225,24 +239,35 @@ jobs:
           name: ${{ env.PACKAGES_ARTIFACT }}
           path: dist/nuget/
 
-      # A nuget.org version is immutable: with all nine there a re-run of a release fails by
-      # design (a night's, re-run with the nightly's failed jobs, publishes nothing), and with
-      # some, the rest are published, which finishes a run interrupted between pushes.
+      # A nuget.org version is immutable: with every packed package there a re-run of a release
+      # fails by design (a night's, re-run with the nightly's failed jobs, publishes nothing),
+      # and with some, the rest are published, which finishes a run interrupted between pushes.
       - name: Find the packages the index does not have
         id: index
         env:
           VERSION: ${{ needs.pack.outputs.version }}
           KIND: ${{ needs.pack.outputs.kind }}
+          PACKED: ${{ needs.pack.outputs.packages }}
         run: |
           ls -l dist/nuget
+          if [ -z "$PACKED" ]; then
+            echo "::error::the pack job produced no package list"
+            exit 1
+          fi
+          for file in dist/nuget/*.nupkg; do
+            [ -e "$file" ] || continue
+            base="$(basename "$file" ".${VERSION}.nupkg")"
+            case " $PACKED " in
+              *" $base "*) ;;
+              *) echo "::error::unexpected package ${file} not in pack output (${PACKED})"; exit 1 ;;
+            esac
+          done
           lower="$(printf '%s' "$VERSION" | tr '[:upper:]' '[:lower:]')"
           missing=""
           present=""
-          # Dependencies first: a package is never on the index before what it depends on.
-          for id in OpenMBEE.OpenSysML.Service.linux-x64 OpenMBEE.OpenSysML.Service.linux-arm64 \
-                    OpenMBEE.OpenSysML.Service.osx-x64 OpenMBEE.OpenSysML.Service.osx-arm64 \
-                    OpenMBEE.OpenSysML.Service.win-x64 OpenMBEE.OpenSysML.Service \
-                    OpenMBEE.OpenSysML.Metamodel OpenMBEE.OpenSysML OpenMBEE.OpenSysML.Generate; do
+          # Dependencies first, in the order the tag's own packer produced: a package is never on
+          # the index before what it depends on.
+          for id in $PACKED; do
             if [ ! -f "dist/nuget/${id}.${VERSION}.nupkg" ]; then
               echo "::error::the packed release holds no ${id}.${VERSION}.nupkg"
               exit 1

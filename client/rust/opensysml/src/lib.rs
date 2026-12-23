@@ -23,6 +23,8 @@ mod rational;
 mod results;
 mod sources;
 mod typefacts;
+#[cfg(feature = "wasm")]
+mod wasm;
 
 /// Generated protobuf protocol types; this is the protocol layer, not the ergonomic surface.
 #[allow(missing_docs)]
@@ -50,6 +52,8 @@ pub use frame::{
 };
 pub use graphs::Graphs;
 pub use rational::Rational;
+#[cfg(feature = "wasm")]
+pub use wasm::{WasmOptions, DEFAULT_WASM_CALL_TIMEOUT, WASM_ENV};
 pub use wire::FailureReason;
 
 pub use capabilities::*;

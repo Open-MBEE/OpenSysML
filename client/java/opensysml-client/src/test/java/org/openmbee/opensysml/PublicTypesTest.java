@@ -1184,6 +1184,36 @@ class PublicTypesTest {
   }
 
   @Test
+  void writerOptionsRequireTheFormCapabilityEvenWithoutAForm() {
+    try (Connection limited =
+        new Connection(
+            new ConnectTransport(
+                "127.0.0.1:1", Encoding.PROTOBUF, Duration.ofSeconds(1), Optional.empty()),
+            new Capabilities("dev", java.util.Set.of(Capabilities.RENDER_VIEW)))) {
+      RenderViewOptions options =
+          new RenderViewOptions(
+              RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SEPARATE,
+              "", "", "", "", "LR", "", "");
+      CapabilityException refused =
+          assertThrows(CapabilityException.class, () -> limited.model("hash").renderView("v", options));
+      assertEquals(Capabilities.RENDER_VIEW_FORM, refused.capability());
+    }
+  }
+
+  @Test
+  void gettingAnInstanceRequiresTheFetchCapabilityBeforeDispatch() {
+    try (Connection limited =
+        new Connection(
+            new ConnectTransport(
+                "127.0.0.1:1", Encoding.PROTOBUF, Duration.ofSeconds(1), Optional.empty()),
+            new Capabilities("dev", java.util.Set.of(Capabilities.INSTANCE_PATHS)))) {
+      CapabilityException refused =
+          assertThrows(CapabilityException.class, () -> limited.model("hash").getInstance(1));
+      assertEquals(Capabilities.INSTANCE_FETCH, refused.capability());
+    }
+  }
+
+  @Test
   void theCompactFormNeedsConvertCompact() {
     try (Connection limited =
         new Connection(
