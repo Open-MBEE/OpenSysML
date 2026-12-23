@@ -999,11 +999,11 @@ class TestTheHost:
             fake.requests.clear()
             channel = WasmChannel(b"module")
             try:
-                running, _ = _in_thread(lambda: _stub(channel).GetServerInfo(
+                running, _ = _in_thread(lambda channel=channel: _stub(channel).GetServerInfo(
                     sysml_pb2.ServerInfoRequest()))
                 while not fake.requests:
                     time.sleep(0.005)
-                queued, outcome = _in_thread(lambda: _stub(channel).GetServerInfo(
+                queued, outcome = _in_thread(lambda channel=channel: _stub(channel).GetServerInfo(
                     sysml_pb2.ServerInfoRequest()))
                 while not channel._waiting:
                     time.sleep(0.005)
