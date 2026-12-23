@@ -365,6 +365,50 @@ func TestGRPCRobustnessAuthNoTokenOnLoopback(t *testing.T) {
 	wantLog(t, logs.String(), "level=INFO", "peer=127.0.0.1:", "code=ok", "authenticated=false")
 }
 
+// TestAuthRefusalIsTrailersOnly checks that an early gRPC refusal sends a
+// Trailers-Only response (grpc-status in response headers, no trailers or body)
+// so clients never lose Unauthenticated to a post-close RST_STREAM(STREAM_CLOSED).
+func TestAuthRefusalIsTrailersOnly(t *testing.T) {
+	url, _ := guardedServer(t)
+	req, err := http.NewRequestWithContext(
+		callContext(t),
+		http.MethodPost,
+		url+"/sysml.SysMLService/GetServerInfo",
+		bytes.NewReader([]byte{0, 0, 0, 0, 0}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/grpc")
+	res, err := h2cClient().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(res.Body)
+	res.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", res.StatusCode)
+	}
+	if got := res.Header.Get("Grpc-Status"); got != "16" {
+		t.Errorf("Header Grpc-Status = %q, want 16 (trailers = %v)", got, res.Trailer)
+	}
+	if got := res.Header.Get("Grpc-Message"); !strings.Contains(got, "bearer") {
+		t.Errorf("Header Grpc-Message = %q, want bearer-token message", got)
+	}
+	if got := res.Header.Get("Www-Authenticate"); !strings.Contains(got, `Bearer realm="sysml-grpc"`) {
+		t.Errorf("Header Www-Authenticate = %q, want Bearer challenge", got)
+	}
+	if len(res.Trailer) != 0 {
+		t.Errorf("Trailer = %v, want empty for Trailers-Only response", res.Trailer)
+	}
+	if len(body) != 0 {
+		t.Errorf("body length = %d, want 0", len(body))
+	}
+}
+
 func guardedServerWithout(t *testing.T) (string, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer

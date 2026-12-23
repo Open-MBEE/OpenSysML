@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -61,10 +62,103 @@ func connectHandler(svc *sysmlgrpc.Service, ver string, origins map[string]struc
 
 	// Health answers probes, which carry no token; it names the build and no more.
 	mux.Handle("/health", healthHandler(ver))
+	var handler http.Handler = grpcTrailersOnly(mux)
 	if len(origins) == 0 {
-		return mux
+		return handler
 	}
-	return corsMiddleware(mux, origins)
+	return corsMiddleware(handler, origins)
+}
+
+// grpcTrailersOnly promotes gRPC error responses that wrote no body into
+// Trailers-Only HTTP/2 responses (a single HEADERS frame with END_STREAM
+// carrying grpc-status and grpc-message). Without this, connect-go emits
+// response HEADERS followed by HTTP/2 trailers via http.TrailerPrefix; when
+// an early gate rejects before reading the request body, Go's HTTP/2 server
+// closes the stream and answers any in-flight request DATA frame with
+// RST_STREAM(STREAM_CLOSED), which can abort strict clients (such as .NET's
+// SocketsHttpHandler) before they read the trailing grpc-status.
+func grpcTrailersOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isGRPCContentType(r.Header.Get("Content-Type")) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		tw := &grpcTrailersOnlyWriter{ResponseWriter: w}
+		next.ServeHTTP(tw, r)
+		if !tw.wroteHeader && !tw.wroteBody {
+			tw.promoteTrailers()
+		}
+	})
+}
+
+func isGRPCContentType(ct string) bool {
+	if i := strings.IndexByte(ct, ';'); i >= 0 {
+		ct = ct[:i]
+	}
+	ct = strings.TrimSpace(ct)
+	return ct == "application/grpc" || strings.HasPrefix(ct, "application/grpc+")
+}
+
+type grpcTrailersOnlyWriter struct {
+	http.ResponseWriter
+	wroteHeader bool
+	wroteBody   bool
+}
+
+func (w *grpcTrailersOnlyWriter) WriteHeader(code int) {
+	w.wroteHeader = true
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *grpcTrailersOnlyWriter) Write(p []byte) (int, error) {
+	w.wroteHeader = true
+	w.wroteBody = true
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *grpcTrailersOnlyWriter) Flush() {
+	if !w.wroteHeader && !w.wroteBody && w.promoteTrailers() {
+		// Let net/http end the stream on handler return so HTTP/2 emits a
+		// single HEADERS(END_STREAM) frame rather than HEADERS + empty DATA.
+		return
+	}
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (w *grpcTrailersOnlyWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *grpcTrailersOnlyWriter) promoteTrailers() bool {
+	hdr := w.Header()
+	hasStatus := false
+	for k := range hdr {
+		if strings.HasPrefix(k, http.TrailerPrefix) &&
+			strings.EqualFold(strings.TrimPrefix(k, http.TrailerPrefix), "grpc-status") {
+			hasStatus = true
+			break
+		}
+	}
+	if !hasStatus {
+		return false
+	}
+	var keys []string
+	for k := range hdr {
+		if strings.HasPrefix(k, http.TrailerPrefix) {
+			keys = append(keys, k)
+		}
+	}
+	for _, k := range keys {
+		vals := hdr[k]
+		delete(hdr, k)
+		name := strings.TrimPrefix(k, http.TrailerPrefix)
+		for _, v := range vals {
+			hdr.Add(name, v)
+		}
+	}
+	return true
 }
 
 // certificateFiles names the PEM certificate and private key a server serves
