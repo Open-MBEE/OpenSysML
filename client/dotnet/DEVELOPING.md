@@ -336,8 +336,9 @@ scenario the .NET run did not skip as reviewed has the reference's
 outcome, status, missing capabilities and normalized response. Only timing, including the
 wall time each row of a sweep, of runs or of a comparison reports and the time a recording states in the
 records it generates, with the recorded model's hash that follows from it, which compares only
-as present, and what answered are not compared, and the service's capabilities compare as a
-set, which is how the client holds them.
+as present, and what answered are not compared. A held object's `generation`, which each service
+process draws at random, compares only as held (nonzero) or not, and the service's capabilities
+compare as a set, which is how the client holds them.
 
 ## Build policy
 
