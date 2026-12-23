@@ -242,6 +242,7 @@ class AcceptanceTest(unittest.TestCase):
                              ("input", {"sha256": "A" * 64, "bytes": 0}), ("input", {"sha256": "0" * 63, "bytes": 0}),
                              ("output", {"sha256": "0" * 64, "bytes": -1}), ("files", []),
                              ("files", {"../a.png": digest}), ("files", {"/a.png": digest}),
+                             ("files", {"D:a.png": digest}), ("files", {"images/D:/a.png": digest}),
                              ("files", {"a\\b.png": digest}), ("files", {"": digest}), ("files", {"a.png": None})):
             with self.subTest(field=field, value=value):
                 report = self.report("mapped")
@@ -272,6 +273,19 @@ class AcceptanceTest(unittest.TestCase):
             with self.subTest(layout=layout):
                 report["layout"] = layout
                 self.assertEqual(self.run_report(report).returncode, 2)
+
+    @unittest.skipIf(not hasattr(os, "O_PATH") or os.geteuid() == 0, "needs a directory that can be searched but not read")
+    def test_image_file_in_a_directory_that_can_only_be_searched_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "run"
+            directory.mkdir()
+            self.bound(directory, files={"images/a.png": b"png"})
+            (directory / "images").chmod(0o111)
+            try:
+                result = self.check(directory, "--model", str(directory / "model.sysml"))
+            finally:
+                (directory / "images").chmod(0o755)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_image_file_reached_through_a_link_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

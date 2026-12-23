@@ -5,6 +5,7 @@ import argparse
 import errno
 import hashlib
 import json
+import ntpath
 import os
 import posixpath
 import re
@@ -72,7 +73,8 @@ def validate_report(report):
     if not isinstance(files, dict):
         raise ValueError("report files is not an object")
     for name, fingerprint in files.items():
-        if not name or posixpath.isabs(name) or ".." in name.split("/") or "\\" in name:
+        if (not name or posixpath.isabs(name) or ".." in name.split("/") or "\\" in name
+                or any(ntpath.splitdrive(part)[0] for part in name.split("/"))):
             raise ValueError(f"report file {json.dumps(name)} is not a path beside the model")
         validate_fingerprint(fingerprint, f"report file {json.dumps(name)}")
     if "layout" in report:
@@ -153,11 +155,13 @@ def open_beside(directory, parts):
                 raise refused(index + 1)
         return open_regular(path)
     # Each step is opened inside the one before, so no step can be swapped for a link once it is passed.
-    at = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    # A directory is opened to be passed through, which asks only the permission to search it.
+    through = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY
+    at = os.open(directory, through)
     try:
         for index, part in enumerate(parts):
             last = index == len(parts) - 1
-            flags = os.O_RDONLY | os.O_NOFOLLOW | (getattr(os, "O_NONBLOCK", 0) if last else os.O_DIRECTORY)
+            flags = os.O_NOFOLLOW | (os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) if last else through)
             if is_link(os.stat(part, dir_fd=at, follow_symlinks=False)):
                 raise refused(index + 1)
             try:
