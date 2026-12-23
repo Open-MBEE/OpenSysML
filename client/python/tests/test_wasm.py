@@ -1,11 +1,15 @@
 """The in-process sysml-wasm engine: its host, and connections to the real module."""
 
+import errno
+import gc
+import io
 import json
 import os
-import shutil
+import subprocess
 import sys
 import threading
 import time
+import types
 
 import grpc
 import pytest
@@ -116,6 +120,39 @@ def _in_thread(call):
     thread = threading.Thread(target=run)
     thread.start()
     return thread, outcome
+
+
+def _descriptors():
+    """This process's open descriptors, once the null device a stop uses is open.
+
+    Collected first: a module's memory image goes with the last object holding it.
+    """
+    opensysml.wasm._null_fd()
+    gc.collect()
+    return sorted(os.listdir("/proc/self/fd"))
+
+
+def _close_quietly(fd):
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+
+
+def _fail_thread_start(monkeypatch, failing):
+    """Fail starting the failing-th thread a connection starts; return those that started."""
+    start = threading.Thread.start
+    started = []
+
+    def start_or_fail(thread):
+        if thread.name.startswith("sysml-wasm"):
+            if len(started) == failing:
+                raise RuntimeError("can't start new thread")
+            started.append(thread)
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", start_or_fail)
+    return started
 
 
 def _assert_closed(outcome):
@@ -339,6 +376,36 @@ class TestTheHost:
         finally:
             channel.close()
 
+    @pytest.mark.parametrize("descriptors", ["to spare", "exhausted at the stop"])
+    def test_a_call_stopped_while_it_is_being_written_never_reaches_the_module(
+            self, fake, monkeypatch, descriptors):
+        write = os.write
+        opened = {}
+
+        def write_once_stopped(fd, data):
+            channel = opened.get("channel")
+            if channel is not None and fd == channel._to_module and not fake.requests:
+                deadline = time.monotonic() + 5
+                while channel._ended is None and time.monotonic() < deadline:
+                    time.sleep(0.01)
+            return write(fd, data)
+
+        def exhausted(*_args, **_kwargs):
+            raise OSError(errno.EMFILE, "Too many open files")
+
+        monkeypatch.setattr(os, "write", write_once_stopped)
+        channel = opened["channel"] = WasmChannel(b"module")
+        if descriptors == "exhausted at the stop":
+            monkeypatch.setattr(os, "open", exhausted)
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert fake.ended_input.wait(5)
+            assert fake.requests == []
+        finally:
+            channel.close()
+
     def test_a_call_stopped_past_its_deadline_lets_no_later_call_reach_the_module(
             self, fake, monkeypatch):
         end = WasmChannel._end
@@ -527,15 +594,6 @@ class TestTheHost:
         _assert_closed(outcome)
 
     @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
-    def test_a_child_forked_while_a_module_compiles_can_compile_one(self):
-        with opensysml.wasm._compile_lock:
-            child = os.fork()
-            if child == 0:
-                os._exit(0 if opensysml.wasm._compile_lock.acquire(timeout=5) else 1)
-        _, status = os.waitpid(child, 0)
-        assert os.waitstatus_to_exitcode(status) == 0
-
-    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
     def test_a_forked_child_neither_calls_the_module_nor_keeps_it_from_ending(self, fake):
         channel = WasmChannel(b"module")
         child = os.fork()
@@ -573,6 +631,139 @@ class TestTheHost:
         finally:
             for fd in reused:
                 os.close(fd)
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_that_cannot_make_its_second_pipe_keeps_no_descriptor(
+            self, fake, monkeypatch):
+        pipe = os.pipe
+        made = []
+
+        def second_fails():
+            if made:
+                raise OSError(errno.EMFILE, os.strerror(errno.EMFILE))
+            made.append(pipe())
+            return made[-1]
+
+        before = _descriptors()
+        monkeypatch.setattr(os, "pipe", second_fails)
+        for _ in range(3):
+            made.clear()
+            with pytest.raises(OSError) as raised:
+                WasmChannel(b"module")
+            assert raised.value.errno == errno.EMFILE
+        monkeypatch.undo()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    @pytest.mark.parametrize("failing", [0, 1, 2])
+    def test_a_connect_that_cannot_make_its_threads_stops_the_module_and_keeps_nothing(
+            self, fake, monkeypatch, failing):
+        before = _descriptors()
+        init = threading.Thread.__init__
+        made = []
+
+        def make_or_fail(thread, *args, **kwargs):
+            if kwargs.get("name", "").startswith("sysml-wasm"):
+                if len(made) == failing:
+                    raise MemoryError
+                made.append(thread)
+            init(thread, *args, **kwargs)
+
+        monkeypatch.setattr(threading.Thread, "__init__", make_or_fail)
+        with pytest.raises(MemoryError):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        assert fake.stopped.is_set()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_that_cannot_track_its_channel_stops_the_module_and_keeps_nothing(
+            self, fake, monkeypatch):
+        before = _descriptors()
+        started = _fail_thread_start(monkeypatch, 3)
+
+        class Untrackable(set):
+            def add(self, _channel):
+                raise MemoryError
+
+        monkeypatch.setattr("opensysml.wasm._open_channels", Untrackable())
+        with pytest.raises(MemoryError):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        for thread in started:
+            thread.join(5)
+            assert not thread.is_alive()
+        assert fake.stopped.is_set()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_whose_module_thread_starts_late_runs_the_module_once(
+            self, fake, monkeypatch):
+        launch = fake.launch
+        runs = []
+
+        def counting(source, stdin_fd, stdout_fd):
+            run, stop = launch(source, stdin_fd, stdout_fd)
+            return (lambda: runs.append(1) or run()), stop
+
+        monkeypatch.setattr("opensysml.wasm._launch_wasi", counting)
+        before = _descriptors()
+        start = threading.Thread.start
+        late = []
+
+        def interrupted_after_spawning(thread):
+            # Ctrl+C lands in start() once the thread exists but before it runs.
+            if thread.name.startswith("sysml-wasm"):
+                late.append(threading.Timer(0.2, start, (thread,)))
+                start(late[-1])
+                raise KeyboardInterrupt
+            start(thread)
+
+        monkeypatch.setattr(threading.Thread, "start", interrupted_after_spawning)
+        with pytest.raises(KeyboardInterrupt):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        late[0].join(5)
+        late[0].args[0].join(5)
+        assert runs == [1]
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_failing_once_its_answers_own_their_descriptor_closes_it_once(
+            self, fake, monkeypatch):
+        reused = []
+
+        def failing(raw, *args, **kwargs):
+            # As io.open does: it closes what it was handed, which another thread reopens.
+            if not isinstance(raw, io.FileIO):
+                raw = io.FileIO(raw, "rb")
+            raw.close()
+            reused.append(os.open(os.devnull, os.O_RDONLY))
+            raise MemoryError
+
+        monkeypatch.setattr("opensysml.wasm.io", types.SimpleNamespace(
+            open=failing, FileIO=io.FileIO, BufferedReader=failing))
+        try:
+            with pytest.raises(MemoryError):
+                WasmChannel(b"module")
+            os.fstat(reused[0])
+        finally:
+            for fd in reused:
+                _close_quietly(fd)
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    @pytest.mark.parametrize("failing", [0, 1, 2])
+    def test_a_connect_whose_threads_cannot_all_start_keeps_nothing(
+            self, fake, monkeypatch, failing):
+        before = _descriptors()
+        started = _fail_thread_start(monkeypatch, failing)
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        for thread in started:
+            thread.join(5)
+            assert not thread.is_alive(), thread.name
+        assert _descriptors() == before
 
     def test_a_call_larger_than_the_module_reads_is_refused_before_it_is_sent(self, fake):
         channel = WasmChannel(b"module")
@@ -662,27 +853,110 @@ class TestConnectingToAModule:
 
 
 class TestLoadingAModule:
-    def test_a_module_that_cannot_be_kept_compiled_still_runs(self, monkeypatch):
-        def unwritable(**_kwargs):
-            raise PermissionError("no temporary directory")
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_ran_is_refused_at_once(self):
+        script = """
+import os, signal, sys, time, opensysml
+def refused():
+    signal.alarm(60)  # where the module hangs instead
+    began = time.monotonic()
+    try:
+        opensysml.connect_wasm(sys.argv[1])
+    except ConnectionError as exc:
+        return "forked" in str(exc) and time.monotonic() - began < 5
+    return False
+def in_child(check):
+    child = os.fork()
+    if child == 0:
+        os._exit(0 if check() else 1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
+def refused_here_and_in_a_grandchild():
+    return refused() and in_child(refused)
+connection = opensysml.connect_wasm(sys.argv[1])
+connection.load_from_content("part def A;")
+assert in_child(refused_here_and_in_a_grandchild), "with the connection open"
+connection.close()
+assert in_child(refused_here_and_in_a_grandchild), "with the connection closed"
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
 
-        source = wasm_module()
-        with opensysml.wasm._compile_lock:
-            opensysml.wasm._forget_compiled()
-        monkeypatch.setattr(opensysml.wasm.tempfile, "mkdtemp", unwritable)
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert opensysml.wasm._compiled == {}
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_failed_to_start_is_refused_only_if_it_had_input(self):
+        require_wasmtime()
+        script = """
+import os, signal, sys, time, wasmtime, opensysml, opensysml.wasm as wasm
+def child_refused():
+    child = os.fork()
+    if child == 0:
+        signal.alarm(60)
+        began = time.monotonic()
+        try:
+            opensysml.connect_wasm(sys.argv[1])
+        except ConnectionError as exc:
+            os._exit(0 if "forked" in str(exc) and time.monotonic() - began < 5 else 2)
+        os._exit(1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+for refused in ['(module (memory (export "_start") 1))', '(module (import "x" "y" (func)))']:
+    try:
+        opensysml.connect_wasm(wasmtime.wat2wasm(refused))
+    except ConnectionError:
+        pass
+child = os.fork()
+if child == 0:
+    os._exit(1 if wasm._ran_before_fork else 0)
+assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0, "refused before any input"
+unresolved = wasmtime.wat2wasm(
+    '(module (import "wasi_snapshot_preview1" "no_such_call" (func)) (func (export "_start")))')
+try:
+    opensysml.connect_wasm(unresolved)
+except ConnectionError as exc:
+    assert "could not be started" in str(exc), exc
+assert child_refused() == 0, "a module hangs here once one had its input"
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
 
-    def test_a_compiled_module_removed_under_the_process_is_compiled_again(self):
-        source = wasm_module()
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        compiled = opensysml.wasm._compiled["file"]
-        shutil.rmtree(os.path.dirname(compiled))
-        with connect_wasm(source) as conn:
-            assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert os.path.exists(opensysml.wasm._compiled["file"])
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_only_a_child_forked_after_a_module_compiled_compiles_on_one_thread(self):
+        require_wasmtime()
+        script = """
+import os, sys, opensysml.wasm as wasm
+def forked(check):
+    child = os.fork()
+    if child == 0:
+        os._exit(0 if check() else 1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
+def serial():
+    return wasm._compiled_before_fork and forked(lambda: wasm._compiled_before_fork)
+assert forked(lambda: not wasm._compiled_before_fork), "serial before Wasmtime is loaded"
+import wasmtime
+wasmtime.Module(wasmtime.Engine(), wasmtime.wat2wasm('(module (func (export "_start")))'))
+assert not wasm._compiled_before_fork, "serial in the process that compiled"
+assert forked(serial), "parallel in a child or grandchild after a compile, ours or not"
+"""
+        finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=60)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_was_only_compiled_runs_it(self):
+        require_wasmtime()
+        script = """
+import os, signal, sys, wasmtime, opensysml, opensysml.wasm as wasm
+wasm._compile(wasmtime, sys.argv[1])
+child = os.fork()
+if child == 0:
+    signal.alarm(150)  # compiling on one thread takes about 40 s
+    with opensysml.connect_wasm(sys.argv[1]) as connection:
+        connection.load_from_content("part def A;")
+    os._exit(0)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=180)
+        assert finished.returncode == 0, finished.stderr.decode()
 
     def test_a_missing_module_is_named(self, tmp_path):
         require_wasmtime()
@@ -728,6 +1002,39 @@ package P {
 
 
 class TestTheRealModule:
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_whose_module_thread_cannot_start_stops_it_and_keeps_nothing(
+            self, monkeypatch):
+        require_wasmtime()
+        module = wasm_module()
+        # Wasmtime keeps descriptors of its own once a module first runs.
+        connect_wasm(module).close()
+        before = _descriptors()
+        _fail_thread_start(monkeypatch, 0)
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            WasmChannel(module)
+        monkeypatch.undo()
+        assert _descriptors() == before
+
+    def test_a_connect_interrupted_while_starting_its_module_keeps_nothing(
+            self, monkeypatch):
+        require_wasmtime()
+        import wasmtime
+        module = wasm_module()
+        connect_wasm(module).close()
+        before = _descriptors()
+
+        def interrupted(*_args):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(wasmtime.Linker, "instantiate", interrupted)
+        with pytest.raises(KeyboardInterrupt) as raised:
+            WasmChannel(module)
+        monkeypatch.undo()
+        # Its traceback, still held, holds every frame of the connect.
+        assert raised.value is not None
+        assert _descriptors() == before
+
     def test_it_reports_its_release_and_the_capabilities_it_serves(self, engine):
         info = engine.server_info()
         assert info.version
