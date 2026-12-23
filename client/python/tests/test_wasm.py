@@ -2,6 +2,7 @@
 
 import errno
 import gc
+import hashlib
 import inspect
 import io
 import itertools
@@ -1442,6 +1443,70 @@ os.kill(os.getpid(), signal.SIGKILL)
         assert kept.closed and opensysml.wasm._kept["file"] is not kept
 
 
+    def test_a_compile_interrupted_while_its_module_is_kept_leaves_what_is_kept_whole(
+            self, monkeypatch):
+        wasmtime = require_wasmtime()
+        first = wasmtime.wat2wasm('(module (func (export "_start")))')
+        second = wasmtime.wat2wasm('(module (func (export "_start") nop))')
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        opensysml.wasm._compile(wasmtime, first)
+
+        class SlowToClose:
+            def __init__(self, file):
+                self.file = file
+
+            def fileno(self):
+                return self.file.fileno()
+
+            def seek(self, offset):
+                return self.file.seek(offset)
+
+            def close(self):
+                time.sleep(0.5)
+                self.file.close()
+
+        opensysml.wasm._kept["file"] = SlowToClose(opensysml.wasm._kept["file"])
+        join = threading.Thread.join
+
+        def interrupted(thread, timeout=None):
+            if thread.name == "opensysml-wasm-keep":
+                raise KeyboardInterrupt
+            return join(thread, timeout)
+
+        monkeypatch.setattr(threading.Thread, "join", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            opensysml.wasm._compile(wasmtime, second)
+        monkeypatch.undo()
+        time.sleep(0.1)  # the writer is dropping the module kept before
+        opensysml.wasm._compile(wasmtime, first)
+        for thread in threading.enumerate():
+            if thread.name == "opensysml-wasm-keep":
+                thread.join(30)
+        kept = opensysml.wasm._kept
+        assert kept["digest"] in (hashlib.sha256(first).digest(), hashlib.sha256(second).digest())
+        assert not kept["file"].closed
+        opensysml.wasm._compile(wasmtime, first)
+        opensysml.wasm._compile(wasmtime, second)
+
+    def test_a_module_whose_keeping_thread_cannot_start_still_compiles(self, monkeypatch):
+        wasmtime = require_wasmtime()
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        start = threading.Thread.start
+
+        def unstartable(thread):
+            if thread.name == "opensysml-wasm-keep":
+                raise RuntimeError("can't start new thread")
+            start(thread)
+
+        monkeypatch.setattr(threading.Thread, "start", unstartable)
+        _engine, module = opensysml.wasm._compile(
+            wasmtime, wasmtime.wat2wasm('(module (func (export "_start")))'))
+        assert any(item.name == "_start" for item in module.exports)
+        assert opensysml.wasm._kept == {}
+
+
 @pytest.fixture(scope="module")
 def engine():
     require_wasmtime()
@@ -1472,8 +1537,10 @@ class TestTheRealModule:
         monkeypatch.undo()
         assert _descriptors() == before
 
+    @pytest.mark.parametrize("where", [("Linker", "instantiate"), ("Store", "set_wasi"),
+                                       ("Store", "__init__")])
     def test_a_connect_interrupted_while_starting_its_module_keeps_nothing(
-            self, monkeypatch):
+            self, monkeypatch, where):
         require_wasmtime()
         import wasmtime
         module = wasm_module()
@@ -1483,7 +1550,7 @@ class TestTheRealModule:
         def interrupted(*_args):
             raise KeyboardInterrupt
 
-        monkeypatch.setattr(wasmtime.Linker, "instantiate", interrupted)
+        monkeypatch.setattr(getattr(wasmtime, where[0]), where[1], interrupted)
         with pytest.raises(KeyboardInterrupt) as raised:
             WasmChannel(module)
         monkeypatch.undo()

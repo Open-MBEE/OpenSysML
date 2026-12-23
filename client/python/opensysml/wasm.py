@@ -630,21 +630,22 @@ def _compile(wasmtime, source) -> Any:
             stamp = (os.path.realpath(file), stat.st_dev, stat.st_ino, stat.st_size,
                      stat.st_mtime_ns, stat.st_ctime_ns)
     with _compile_lock:
-        if stamp is not None and stamp == _kept.get("stamp"):
-            digest = _kept["digest"]
+        # Read once: a writer still keeping an earlier module replaces it whole.
+        kept = _kept
+        if stamp is not None and stamp == kept.get("stamp"):
+            digest = kept["digest"]
         else:
             if data is None:
                 data = _read_module(file)
             digest = hashlib.sha256(data).digest()
-        if _kept.get("digest") == digest:
-            _kept["stamp"] = stamp
+        if kept.get("digest") == digest:
+            kept["stamp"] = stamp
             engine = _engine(wasmtime)
-            kept = _kept["file"]
             try:
-                kept.seek(0)
-                return engine, wasmtime.Module.deserialize_file(engine, f"/dev/fd/{kept.fileno()}")
-            except (wasmtime.WasmtimeError, OSError):
-                _forget_kept()  # unreadable: compile it again
+                path = f"/dev/fd/{kept['file'].fileno()}"
+                return engine, wasmtime.Module.deserialize_file(engine, path)
+            except (wasmtime.WasmtimeError, OSError, ValueError):
+                _forget_kept(kept)  # unreadable, or replaced since: compile it again
                 if data is None:
                     data = _read_module(file)
         engine = _engine(wasmtime)
@@ -674,13 +675,17 @@ def _compile(wasmtime, source) -> Any:
         # from a signal handler too, then waits for the writer rather than for itself.
         writer = threading.Thread(target=_keep, args=(module.serialize(), digest, stamp),
                                   name="opensysml-wasm-keep", daemon=True)
-        writer.start()
+        try:
+            writer.start()
+        except RuntimeError:
+            return engine, module  # not kept: the next connection compiles again
         writer.join()
         return engine, module
 
 
 def _keep(serialized, digest, stamp):
     """Keep a serialized module, read-only, for the next connections to map."""
+    global _kept
     with _publish_lock:
         _forget_kept()
         # Unlinked as it is made, so no exit leaves it behind and only this process
@@ -699,7 +704,7 @@ def _keep(serialized, digest, stamp):
         except OSError:
             pass  # the next connection compiles again
         else:
-            _kept.update(digest=digest, stamp=stamp, file=sealed)
+            _kept = {"digest": digest, "stamp": stamp, "file": sealed}
         finally:
             if written is not None:
                 written.close()
@@ -713,12 +718,16 @@ def _read_module(file) -> bytes:
         raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
 
 
-def _forget_kept():
-    """Release the serialized module."""
-    kept = _kept.pop("file", None)
-    if kept is not None:
-        kept.close()
-    _kept.clear()
+def _forget_kept(kept=None):
+    """Release the serialized module, or only kept if it is still the one kept."""
+    global _kept
+    current = _kept
+    if kept is not None and kept is not current:
+        return  # replaced, and closed by whoever replaced it
+    _kept = {}
+    file = current.get("file")
+    if file is not None:
+        file.close()
 
 
 def _null_fd():
@@ -752,10 +761,11 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
             )
         wasmtime = _wasmtime()
         engine, module = _compile(wasmtime, source)
-        linker = wasmtime.Linker(engine)
-        linker.define_wasi()
-        store = wasmtime.Store(engine)
+        store = wasi = None
         try:
+            linker = wasmtime.Linker(engine)
+            linker.define_wasi()
+            store = wasmtime.Store(engine)
             # Traps once the engine's epoch advances: the engine is this module's alone.
             store.set_epoch_deadline(1)
             wasi = wasmtime.WasiConfig()
@@ -782,8 +792,13 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
                     f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
                 )
         except BaseException:
-            # The store holds descriptors on both pipes, as long as a traceback holds it.
-            store.close()
+            # The store or the WASI configuration it was not yet handed, and a kept module,
+            # hold descriptors as long as a traceback holds them.
+            if store is not None:
+                store.close()
+            if wasi is not None:
+                wasi.close()
+            module.close()
             raise
     finally:
         # Wasmtime holds descriptors of its own on both pipes now.
