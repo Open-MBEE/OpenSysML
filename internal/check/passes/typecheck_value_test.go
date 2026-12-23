@@ -1049,22 +1049,36 @@ func TestValueSharedDisjoiningUnionsAreReadOnce(t *testing.T) {
 // A binding connector is still reported when the end typed by a type the other end's union unions subtracts, or is
 // disjoint from, another type of that end, whichever end is written first.
 func TestValueUnionMemberBindingConnectorStillExcluded(t *testing.T) {
-	for _, body := range []string{
-		"feature x : U, W; feature a : A1NoW; binding a = x;",
-		"feature x : U, W; feature a : A1NoW; binding x = a;",
-		"feature x : U, W; feature a : DisjFromW; binding a = x;",
-		"feature x : U, W; feature a : DisjFromW; binding x = a;",
+	for _, ends := range [][2]string{
+		{"a_disj", "xw"}, {"a_nob", "xb"}, {"a_inter", "xw"}, {"a_noexcl", "xb"},
+		{"s1.outP.p_uw", "s2.inP.p_disj"},
 	} {
-		t.Run(body, func(t *testing.T) {
-			diags := valueDiags(t, `package P {
-				classifier A1; classifier A2; classifier W; classifier U unions A1, A2;
-				classifier A1NoW :> A1 differences A1, W;
-				classifier DisjFromW :> A1 disjoint from W;
-				classifier D { `+body+` }
-			}`)
-			if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
-				t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
-			}
-		})
+		for _, binding := range []string{
+			"binding " + ends[0] + " = " + ends[1] + ";", "binding " + ends[1] + " = " + ends[0] + ";",
+		} {
+			t.Run(binding, func(t *testing.T) {
+				diags := valueDiags(t, `package P {
+					part def A1; part def A2; part def W; part def B; part def C;
+					part def U unions A1, A2; part def UExcl unions B, C;
+					part def DisjFromW :> A1 disjoint from W;
+					part def A1NoB :> A1 differences A1, B;
+					part def IntersectDisj :> A1 intersects A1, DisjFromW;
+					part def A1NoUExcl :> A1 differences A1, UExcl;
+					port def PUW { out part p_uw : U, W; }
+					port def PDisj { out part p_disj : DisjFromW; }
+					part def S1 { port outP : PUW; }
+					part def S2 { port inP : ~PDisj; }
+					part def Sys {
+						part s1 : S1; part s2 : S2; part xw : U, W; part xb : U, B;
+						part a_disj : DisjFromW; part a_nob : A1NoB; part a_inter : IntersectDisj;
+						part a_noexcl : A1NoUExcl;
+						`+binding+`
+					}
+				}`)
+				if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
+					t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
+				}
+			})
+		}
 	}
 }

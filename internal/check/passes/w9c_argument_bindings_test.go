@@ -255,3 +255,25 @@ func TestJudgeBindingJudgesAValueAgainstEachParameter(t *testing.T) {
 		t.Fatalf("got %d warnings for an A bound to a B parameter twice, want 1", len(ec.bindings))
 	}
 }
+
+// An argument of a union binds to a parameter typed by a type the union unions, unless that type subtracts or
+// is disjoint from another type of the argument.
+func TestW9CArgumentBindingsUnionMember(t *testing.T) {
+	src := `package Test {
+	classifier A1; classifier A2; classifier W;
+	classifier U unions A1, A2;
+	classifier DisjFromW :> A1 disjoint from W;
+	classifier A1NoW :> A1 differences A1, W;
+	function Disj { in p : DisjFromW; return : ScalarValues::Boolean; }
+	function NoW { in p : A1NoW; return : ScalarValues::Boolean; }
+	function Member { in p : A1; return : ScalarValues::Boolean; }
+	classifier C {
+		feature xw : U, W; feature xu : U;
+		feature r1 = Disj(xw);
+		feature r2 = NoW(xw);
+		feature r3 = Member(xu);
+		feature r4 = Disj(xu);
+	}
+}`
+	w9cKerMLWantLines(t, src, "bound-feature-types", 11, 12)
+}
