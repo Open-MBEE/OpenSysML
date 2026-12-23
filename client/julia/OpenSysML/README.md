@@ -106,7 +106,9 @@ the default worker pool and leaves thread 1 in the interactive pool.
 
 This is not a process-wide guarantee. On Julia 1.10.12 and 1.10.14, a single
 Ctrl+C can still terminate Julia in `task_done_hook` when another Julia task
-has just finished, even in a pipe-only program without Wasmtime. Rapidly
+has just finished, even in a pipe-only program without Wasmtime. Interrupting
+Julia while it compiles native code for the first call can also leave Julia
+itself unusable; the same failure occurs without OpenSysML. Rapidly
 repeating Ctrl+C can force an interrupt inside Julia's runtime and cause the
 process to crash or hang.
 
