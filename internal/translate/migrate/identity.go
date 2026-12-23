@@ -31,6 +31,9 @@ func (m *migration) identityNotes() {
 	visit = func(e *sysmlv1.Element) {
 		if m.hiddenMember(e) {
 			// No path from the top level reaches it: its owner's body states its identity.
+			if e.Type == "Variable" && e.Parent != nil && e.Parent.Type != "Activity" && m.written(e) {
+				m.note(e, "its xmi:id is not written as its identity: it is private to "+describe(e.Parent)+", a node no annotation is written in")
+			}
 			return
 		}
 		if name, ok := m.identified(e); ok {
@@ -71,7 +74,13 @@ func (m *migration) hiddenIdentity(owner *sysmlv1.Element) {
 
 // hiddenMember reports whether e is written as a private or protected feature.
 func (m *migration) hiddenMember(e *sysmlv1.Element) bool {
-	return (e.Type == "Property" || e.Type == "Port") && m.written(e) && m.writtenHidden(e)
+	switch e.Type {
+	case "Property", "Port":
+		return m.written(e) && m.writtenHidden(e)
+	case "Variable":
+		return m.adjunctExposure(e) == ""
+	}
+	return false
 }
 
 // identified returns the top-level qualified name of the v2 declaration that takes e's

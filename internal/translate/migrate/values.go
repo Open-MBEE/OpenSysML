@@ -160,7 +160,7 @@ func (m *migration) instanceValue(v, scope *sysmlv1.Element) (expr string, ok bo
 		return "", false, "the instance value refers to nothing in the document"
 	}
 	if inst.Type == "EnumerationLiteral" && inst.Parent != nil {
-		return m.ref(inst.Parent, scope) + "::" + writeName(inst.Name), true, ""
+		return m.ref(inst.Parent, scope) + "::" + writeName(m.nameFor(inst)), true, ""
 	}
 	if cat, _ := m.classify(inst); cat == catInstance && m.written(inst) {
 		return m.ref(inst, scope), true, ""

@@ -154,3 +154,37 @@ func TestIdentityThatCannotBeWrittenIsNoted(t *testing.T) {
 	wantIdentity(t, table, idx, "Model::Mode::unnamed", "_blank", "proj-1")
 	wantIdentity(t, table, idx, "Model::Mode::On", "_on", "proj-1")
 }
+
+// A private activity variable is identified inside its activity, a structured node's is
+// noted, and a default naming an unnamed literal names it as it is declared.
+func TestIdentityReachesPrivateVariablesAndUnnamedLiterals(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Enumeration" xmi:id="_e" name="Mode">
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_on" name="on"/>
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_un"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="mode" type="_e">
+        <defaultValue xmi:type="uml:InstanceValue" xmi:id="_pv" instance="_un"/>
+      </ownedAttribute>
+      <ownedBehavior xmi:type="uml:Activity" xmi:id="_a" name="drive">
+        <variable xmi:type="uml:Variable" xmi:id="_v" name="speed" type="_e"/>
+        <node xmi:type="uml:StructuredActivityNode" xmi:id="_sn" name="inner">
+          <variable xmi:type="uml:Variable" xmi:id="_v3" name="depth" type="_e"/>
+        </node>
+      </ownedBehavior>
+    </packagedElement>`, `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`, migrate.Options{ProjectID: "p"})
+	wantClean(t, "variables.sysml", r)
+	wantLine(t, r.Notation, "attribute mode : Mode default = Mode::unnamed;")
+	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about speed { id = "_v"; }`)
+	if strings.Contains(string(r.Notation), `"_v3"`) {
+		t.Errorf("the node's variable is identified:\n%s", r.Notation)
+	}
+	if es := entriesFor(r, "_v3"); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity: it is private to 'inner'") {
+		t.Errorf("entries for _v3 = %+v", es)
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rover::drive::speed", "_v", "p")
+	wantIdentity(t, table, idx, "Model::Mode::unnamed", "_un", "p")
+}

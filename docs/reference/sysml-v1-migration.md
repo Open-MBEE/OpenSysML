@@ -369,8 +369,8 @@ ties each of its mapping classes to the code that carries it out (or records why
 | The modeling tool's own profiles and their content, by exact namespace path: MagicDraw's SysML customization (`…/spec/Customization/…`), `DSL_Customization.xmi` («Customization» classes, «derivedPropertySpecification» properties and their structured-expression bodies), `UI_Prototyping_Profile.xmi` («Label», «Button», «GroupBox», … mockups), `SimulationProfile.xmi` classes other than run configurations («SequenceDiagramGeneratorConfig», …); a marked model or package, an element marked by a stereotype extending an abstract metaclass, and a marked element that has or owns, at any depth, a standard stereotype, a behavior or a package are model content and migrate as such | — ; the reason names what the content configures | skipped |
 
 The v1 element's `xmi:id` is kept as the reason a report line can be found in the source
-model; the notation itself carries no IDs. Stable identity annotations for a re-migration are
-future work (see [element identity annotations](../project/element-identity-annotations.md)).
+model; the notation itself carries no IDs unless `-project-id` asks for them (see
+[stable identity](#stable-identity-with--project-id)).
 
 Names that are not v2 identifiers — with spaces, punctuation, or starting with a digit — are
 quoted (`'Vehicle Design'`).
@@ -2315,8 +2315,8 @@ metadata : IdentityMetadata::ProjectRef about Model { projectId = "my-project"; 
 metadata : IdentityMetadata::ElementId about Model::Design::Vehicle { id = "_blk_vehicle"; }
 ```
 
-The annotations follow the model at the top level. A member written `private` or `protected`
-cannot be named from there, so its annotation, and those of what it holds, are written in its
+The annotations follow the model at the top level. A member written `private` or `protected`, or an activity's
+variable, cannot be named from there, so its annotation, and those of what it holds, are written in its
 owner's body. Migrating the same v1 model again writes the same bytes; migrating it after a
 rename or a move writes the same `id` about the declaration's new name, which is what lets a
 repository or a diff pair the two versions of the element.
@@ -2330,6 +2330,8 @@ Not every v1 element takes its id along, and the report says which do not:
 | Written without a name (an anonymous private part) | None; the entry's note says no name refers to it |
 | A behavior written as the body of its operation | The operation's; the behavior's entry says so |
 | A pin standing for a parameter of the called definition | The parameter's |
+| A variable of a structured node inside an activity | None; the entry's note says it is private to that node |
+| A diagram, written as a view | None: a diagram is no element of the model, and its view is found again by its name |
 | Mapped onto a relationship or a clause of another declaration, unmapped or skipped | None |
 
 `-strict` writes no identity annotation: `IdentityMetadata` is an OpenSysML library.
