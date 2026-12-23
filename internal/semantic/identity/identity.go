@@ -147,6 +147,15 @@ type Info struct {
 	Scope *Scope
 }
 
+// ProjectKey names the project the element's ids are unique within; "" is the
+// space the unbound elements share.
+func (i *Info) ProjectKey() string {
+	if i.Scope == nil {
+		return ""
+	}
+	return "bound\x00" + i.Scope.Key()
+}
+
 // Normative reports an effective id the norm fixes for the element.
 func (i *Info) Normative() bool { return i.Source == SourceNormative }
 

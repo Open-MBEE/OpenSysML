@@ -97,14 +97,9 @@ func (c *checker) check() {
 	}
 }
 
-// scopeKey groups elements by the project their scope names — org plus
-// projectId — with the absent scope as a group of its own.
-func scopeKey(info *ids.Info) string {
-	if info.Scope == nil {
-		return ""
-	}
-	return "bound\x00" + info.Scope.Key()
-}
+// scopeKey groups elements by the project their scope names, with the absent
+// scope as a group of its own.
+func scopeKey(info *ids.Info) string { return info.ProjectKey() }
 
 // checkShape reports the first byte of each declared id outside [a-zA-Z0-9_-],
 // including the empty id, which has no legal byte at all.

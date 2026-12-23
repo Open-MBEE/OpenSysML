@@ -2,7 +2,9 @@ package migrate
 
 import (
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -49,6 +51,17 @@ func (m *migration) identityNotes() {
 		return
 	}
 	bound := map[string]bool{}
+	bind := func(root string) {
+		if !bound[root] {
+			bound[root] = true
+			m.w.line("metadata : " + m.identityPrefix() + identity.ProjectRefFQN + " about " + root +
+				" { projectId = " + source.StandardStringText(m.projectID) + "; }")
+		}
+	}
+	// A root may hold identities only inside its bodies, which need its binding as well.
+	for _, root := range m.identityRoots {
+		bind(root)
+	}
 	var visit func(e *sysmlv1.Element)
 	visit = func(e *sysmlv1.Element) {
 		if m.hiddenMember(e) {
@@ -56,11 +69,7 @@ func (m *migration) identityNotes() {
 			return
 		}
 		if name, ok := m.identified(e); ok {
-			if root := rootSegment(name); !bound[root] {
-				bound[root] = true
-				m.w.line("metadata : " + m.identityPrefix() + identity.ProjectRefFQN + " about " + root +
-					" { projectId = " + source.StandardStringText(m.projectID) + "; }")
-			}
+			bind(rootSegment(name))
 			m.identityLine(e, name)
 		}
 		for _, c := range e.Children {
@@ -77,8 +86,9 @@ func (m *migration) identityNotes() {
 func (m *migration) hiddenIdentity(owner *sysmlv1.Element) {
 	var visit func(e *sysmlv1.Element)
 	visit = func(e *sysmlv1.Element) {
-		if _, ok := m.identified(e); ok {
+		if top, ok := m.identified(e); ok {
 			m.identityLine(e, m.qualifiedRef(e, owner))
+			m.identityRoot(top)
 		}
 		for _, c := range e.Children {
 			visit(c)
@@ -106,8 +116,16 @@ func (m *migration) localIdentity(v *sysmlv1.Element, name string) {
 	if m.projectID == "" || !m.privateLocals[v] || (v.Type == "Variable" && v.Parent != nil && v.Parent.Type == "Activity") {
 		return
 	}
-	if _, ok := m.identified(v); ok {
+	if top, ok := m.identified(v); ok {
 		m.identityLine(v, name)
+		m.identityRoot(top)
+	}
+}
+
+// identityRoot records the root of a name whose identity a body states, for its project binding.
+func (m *migration) identityRoot(top string) {
+	if root := rootSegment(top); !slices.Contains(m.identityRoots, root) {
+		m.identityRoots = append(m.identityRoots, root)
 	}
 }
 
@@ -191,17 +209,26 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		if len(clashes) == 0 {
 			break
 		}
+		// One that meets only identities taken back in this pass may stand once they are gone.
+		for id, clash := range clashes {
+			clash.waits = len(clash.with) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
+				return other == id || clashes[other] == nil
+			})
+		}
+		if slices.ContainsFunc(slices.Collect(maps.Values(clashes)), func(c *identityClash) bool { return !c.waits }) {
+			maps.DeleteFunc(clashes, func(_ string, c *identityClash) bool { return c.waits })
+		}
 		lines := strings.SplitAfter(string(notation), "\n")
 		kept := lines[:0]
 		for _, line := range lines {
-			if id, ok := m.identityOf(line); ok && clashes[id] != "" {
+			if id, ok := m.identityOf(line); ok && clashes[id] != nil {
 				continue
 			}
 			kept = append(kept, line)
 		}
 		notation = []byte(strings.Join(kept, ""))
-		for id, why := range clashes {
-			m.note(m.identifiedBy[id], "its xmi:id is not written as its identity: "+why)
+		for id, clash := range clashes {
+			m.note(m.identifiedBy[id], "its xmi:id is not written as its identity: "+clash.why)
 			delete(m.identifiedBy, id)
 		}
 	}
@@ -222,9 +249,17 @@ func (m *migration) identityOf(line string) (string, bool) {
 	return "", false
 }
 
+// identityClash is why a written identity cannot stand, and the written identities it meets;
+// with is empty when what it meets is no written identity, or nothing at all.
+type identityClash struct {
+	why   string
+	with  []string
+	waits bool
+}
+
 // identityClashes names, for each written identity the notation's id space cannot hold,
 // what it meets there: another element's id, an id derived under one, or no declaration at all.
-func (m *migration) identityClashes(notation []byte) map[string]string {
+func (m *migration) identityClashes(notation []byte) map[string]*identityClash {
 	const doc = "<migrated>"
 	p := parser.New(source.New(doc, notation))
 	root := p.ParseFile()
@@ -235,16 +270,32 @@ func (m *migration) identityClashes(notation []byte) map[string]string {
 	model := semantics.NewModel(res)
 	res.SetModel(model)
 	table := identity.Build(model, res, idx.DocumentRoot(doc))
-	byID := map[string][]*identity.Info{}
+	// Ids meet only within one project: the unbound elements are a space of their own.
+	type key struct{ project, id string }
+	byID := map[key][]*identity.Info{}
 	for _, sym := range table.Symbols() {
 		if info, ok := table.Info(sym); ok {
-			byID[info.EffectiveID] = append(byID[info.EffectiveID], info)
+			k := key{info.ProjectKey(), info.EffectiveID}
+			byID[k] = append(byID[k], info)
 		}
 	}
-	clashes := map[string]string{}
+	clashes := map[string]*identityClash{}
 	for id := range m.identifiedBy {
 		// Withdrawn below unless a declaration is found to carry it.
-		clashes[id] = "no name written at its annotation reaches the declaration written for it"
+		clashes[id] = &identityClash{why: "no name written at its annotation reaches the declaration written for it"}
+	}
+	meet := func(info, other *identity.Info, why string) {
+		clash := clashes[info.DeclaredID]
+		if clash == nil {
+			clash = &identityClash{why: why, with: []string{}}
+			clashes[info.DeclaredID] = clash
+		}
+		// An element that derives its id keeps it whatever is taken back: this one cannot wait.
+		with := ""
+		if other.Declared && m.identifiedBy[other.DeclaredID] != nil {
+			with = other.DeclaredID
+		}
+		clash.with = append(clash.with, with)
 	}
 	for _, sym := range table.Symbols() {
 		info, _ := table.Info(sym)
@@ -252,15 +303,16 @@ func (m *migration) identityClashes(notation []byte) map[string]string {
 			continue
 		}
 		delete(clashes, info.DeclaredID)
-		for _, other := range byID[info.EffectiveID] {
-			if other.Symbol != info.Symbol && clashes[info.DeclaredID] == "" {
-				clashes[info.DeclaredID] = "it is the id of " + other.FQN + " as well"
+		project := info.ProjectKey()
+		for _, other := range byID[key{project, info.EffectiveID}] {
+			if other.Symbol != info.Symbol {
+				meet(info, other, "it is the id of "+other.FQN+" as well")
 			}
 		}
 		for _, space := range identity.DerivedSpaces(info.DeclaredID) {
-			for _, owner := range byID[space.Base] {
-				if owner.Symbol != info.Symbol && clashes[info.DeclaredID] == "" {
-					clashes[info.DeclaredID] = "it is " + space.Space + " of " + owner.FQN
+			for _, owner := range byID[key{project, space.Base}] {
+				if owner.Symbol != info.Symbol {
+					meet(info, owner, "it is "+space.Space+" of "+owner.FQN)
 				}
 			}
 		}

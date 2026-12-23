@@ -433,7 +433,9 @@ type migration struct {
 	// privateLocals are the variables and loop variables written private in an action body.
 	privateLocals map[*sysmlv1.Element]bool
 	// identifiedBy is the element each written identity is the xmi:id of.
-	identifiedBy map[string]*sysmlv1.Element
+	// identityRoots lists, in the order met, the roots whose bodies state an identity.
+	identityRoots []string
+	identifiedBy  map[string]*sysmlv1.Element
 	// results index the run configurations' result snapshots.
 	results *simresults.Results
 	w       *writer

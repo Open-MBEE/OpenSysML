@@ -281,3 +281,86 @@ func TestProjectIDThatNamesNoProjectIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// migrateRoots migrates a document of the given root elements under project "p".
+func migrateRoots(t *testing.T, roots, applications string) *migrate.Result {
+	t.Helper()
+	r, err := migrate.MigrateOptions("t.xmi", []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
+         xmlns:uml="http://www.omg.org/spec/UML/20161101"
+         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">`+roots+applications+`
+</xmi:XMI>`), migrate.Options{ProjectID: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// A root whose only identities are stated inside its bodies is bound to the project too.
+func TestRootWithOnlyHiddenIdentitiesIsBoundToTheProject(t *testing.T) {
+	for name, tc := range map[string]struct{ members, fqn, id string }{
+		"activity variable": {`
+      <ownedBehavior xmi:type="uml:Activity" name="drive">
+        <variable xmi:type="uml:Variable" xmi:id="_v" name="speed"/>
+      </ownedBehavior>`, "Model::Rover::drive::speed", "_v"},
+		"structured node variable": {`
+      <ownedBehavior xmi:type="uml:Activity" name="drive">
+        <node xmi:type="uml:StructuredActivityNode" name="inner">
+          <variable xmi:type="uml:Variable" xmi:id="_v3" name="depth"/>
+        </node>
+      </ownedBehavior>`, "Model::Rover::drive::inner::depth", "_v3"},
+		"private property": {`
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_pp" name="secret" visibility="private"/>`,
+			"Model::Rover::secret", "_pp"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := migrateRoots(t, `
+  <uml:Model xmi:type="uml:Model" name="Model">
+    <packagedElement xmi:type="uml:Class" name="Rover">`+tc.members+`
+    </packagedElement>
+  </uml:Model>`, "")
+			wantClean(t, "hidden.sysml", r)
+			wantLine(t, r.Notation, `metadata : IdentityMetadata::ProjectRef about Model { projectId = "p"; }`)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, tc.fqn, tc.id, "p")
+		})
+	}
+}
+
+// An id meets only the ids of its own project: a root bound to none is a space apart.
+func TestIdentityMeetsNoIDOfARootOutsideItsProject(t *testing.T) {
+	r := migrateRoots(t, `
+  <uml:Model xmi:type="uml:Model" name="Unbound">
+    <packagedElement xmi:type="uml:Class" name="Foo"/>
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" xmi:id="_bound" name="Bound">
+    <packagedElement xmi:type="uml:Class" xmi:id="Unbound__Foo" name="Bar"/>
+  </uml:Model>`, "")
+	wantClean(t, "scopes.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Bound::Bar", "Unbound__Foo", "p")
+	if es := entriesFor(r, "Unbound__Foo"); len(es) != 1 || strings.Contains(es[0].Note, "identity") {
+		t.Errorf("entries for Unbound__Foo = %+v", es)
+	}
+}
+
+// An identity that meets only one taken back stands once that one is gone.
+func TestIdentityThatMeetsOnlyOneTakenBackIsKept(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="_a" name="Alpha"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_a_om" name="Beta"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_a_om_om" name="Gamma"/>`, "", migrate.Options{ProjectID: "p"})
+	wantClean(t, "chain.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Alpha", "_a", "p")
+	wantIdentity(t, table, idx, "Model::Gamma", "_a_om_om", "p")
+	if strings.Contains(string(r.Notation), `"_a_om"`) {
+		t.Errorf("_a_om is written as an identity:\n%s", r.Notation)
+	}
+	if es := entriesFor(r, "_a_om"); len(es) != 1 || !strings.Contains(es[0].Note, "it is the owning-membership id of Model::Alpha") {
+		t.Errorf("entries for _a_om = %+v", es)
+	}
+	if es := entriesFor(r, "_a_om_om"); len(es) != 1 || strings.Contains(es[0].Note, "identity") {
+		t.Errorf("entries for _a_om_om = %+v", es)
+	}
+}
