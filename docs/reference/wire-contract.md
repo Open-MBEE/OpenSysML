@@ -2675,8 +2675,10 @@ included: `STABILITY_STATUS_EXPERIMENTAL` wherever `experimental` is set, and
 `STABILITY_STATUS_STABLE` stated outright otherwise. It is the authoritative field. A client reads
 it first and believes it whatever the formats are; only where it is absent (a service that
 predates the field) or holds a value the client does not know does the client fall back to
-`experimental` and, where that is unset too, to what it knows of the formats. Every maintained
-client reads it that way, so a service that states `STABILITY_STATUS_STABLE` for a mapping is not
+`experimental`. The Python, Node, Rust, Julia and MATLAB clients, which list the experimental
+formats themselves, fall back to that list where `experimental` is unset too; the Go, Java and
+.NET clients keep no such list and stop at `experimental`. Every maintained client reads
+`stability` first, so a service that states `STABILITY_STATUS_STABLE` for a mapping is not
 warned about by a client that still lists the mapping's formats as experimental.
 
 A conversion that could not be done is HTTP 200 with `error` set and `content` absent; its
