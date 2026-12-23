@@ -413,15 +413,49 @@ func ThroughSupertype(reading map[*symbols.Symbol]bool) func() {
 func (m *Model) excludes(
 	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool,
 ) bool {
-	if _, met := reading[target]; m == nil || target == nil || met || !m.subtracts(target) {
+	return m != nil && m.excludesRead(types, target, reading, &exclusions{settled: make(map[*symbols.Symbol]bool)})
+}
+
+// exclusions is one reading of excludes: the targets it has settled, so a type many paths reach is read once,
+// and whether the reading under way was cut short at a target still being read, which leaves a target found
+// to exclude nothing unsettled.
+type exclusions struct {
+	settled map[*symbols.Symbol]bool
+	cut     bool
+}
+
+func (m *Model) excludesRead(
+	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool, read *exclusions,
+) bool {
+	if target == nil {
+		return false
+	}
+	if settled, ok := read.settled[target]; ok {
+		return settled
+	}
+	if _, met := reading[target]; met {
+		read.cut = true
+		return false
+	}
+	if !m.subtracts(target) {
 		return false
 	}
 	if reading == nil {
 		reading = make(map[*symbols.Symbol]bool)
 	}
 	reading[target] = false
-	defer delete(reading, target)
+	excluded := m.excludesThrough(types, target, reading, read)
+	delete(reading, target)
+	if excluded || !read.cut {
+		read.settled[target] = excluded
+	}
+	return excluded
+}
 
+// excludesThrough answers excludes for a target being read, clause by clause.
+func (m *Model) excludesThrough(
+	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool, read *exclusions,
+) bool {
 	differences := m.DifferencingTypes(target)
 	for _, subtracted := range differences[min(1, len(differences)):] {
 		if m.classifiesTypes(types, subtracted, reading) == ClassifiesAll {
@@ -430,14 +464,14 @@ func (m *Model) excludes(
 	}
 	for _, group := range [][]*symbols.Symbol{m.DirectSupertypes(target), m.IntersectingTypes(target)} {
 		for _, super := range group {
-			if m.excludes(types, super, reading) {
+			if m.excludesRead(types, super, reading, read) {
 				return true
 			}
 		}
 	}
 	unions := m.UnioningTypes(target)
 	for _, operand := range unions {
-		if !m.excludes(types, operand, reading) {
+		if !m.excludesRead(types, operand, reading, read) {
 			return false
 		}
 	}

@@ -1046,6 +1046,20 @@ func TestValueSharedDisjoiningUnionsAreReadOnce(t *testing.T) {
 	wantNoValueDiags(t, src.String())
 }
 
+// A subtracting type shared along many intersection paths is read once when a union member is bound to it.
+func TestValueSharedSubtractingTypesAreReadOnce(t *testing.T) {
+	const depth = 48
+	var src strings.Builder
+	src.WriteString("package P { classifier A1; classifier A2; classifier Other; classifier U unions A1, A2;\n")
+	src.WriteString("classifier M0 :> A1 differences A1, Other;\n")
+	for i := 1; i <= depth; i++ {
+		fmt.Fprintf(&src, "classifier L%d :> A1 intersects M%d, A1; classifier R%d :> A1 intersects M%d, A1; "+
+			"classifier M%d :> A1 intersects L%d, R%d;\n", i, i-1, i, i-1, i, i, i)
+	}
+	fmt.Fprintf(&src, "classifier C { feature x : U; feature y : M%d; binding b of x = y; } }", depth)
+	wantNoValueDiags(t, src.String())
+}
+
 // A binding connector is still reported when the end typed by a type the other end's union unions subtracts, or is
 // disjoint from, another type of that end, whichever end is written first.
 func TestValueUnionMemberBindingConnectorStillExcluded(t *testing.T) {
