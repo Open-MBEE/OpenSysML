@@ -109,7 +109,7 @@ answers ([Analysis engines](../reference/cli.md#analysis-engines)). `-engine che
 every schedule of an action or a state machine — of several named together, run on one clock
 to `-advance` — for a violation, and `-engine smt` decides a property over every
 schedule and every value of the inputs the model leaves unbound — or that `-check-input` frees —
-with an SMT solver, so its *proved* stands for any input in its declared domain where a run's
+with an SMT solver (z3: the engine is [not covered under cvc5](../reference/cli.md#deciding-a-property-over-the-inputs)), so its *proved* stands for any input in its declared domain where a run's
 *observed* stands for the inputs as written
 ([Deciding a property over the inputs](../reference/cli.md#deciding-a-property-over-the-inputs)).
 `-check-diverge <feature>` asks either checker whether the schedule decides a feature's final

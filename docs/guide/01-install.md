@@ -236,7 +236,7 @@ signing and notarizing the releases would take.
 Nothing above needs an SMT solver. The whole guide, and every normative check
 (`%constraint`, `%requirement`, `%satisfy`, `%eval`), runs on the concrete evaluator, which is
 the normative implementation. A solver is needed only by the solving
-commands (`%check`, `%explain`, `%solve`, `%configure`, `%optimize`), the MCP tools of the same names, the `holds` and `satisfiable` verification questions and the `smt` engine (`-engine smt`, `%engine smt`): an OpenSysML extension that asks whether a constraint *can* be satisfied rather than
+commands (`%check`, `%explain`, `%solve`, `%configure`, `%optimize`), the MCP tools of the same names, the `holds` and `satisfiable` verification questions and the `smt` engine (`-engine smt`, `%engine smt`, verified against z3 only and is not covered under cvc5): an OpenSysML extension that asks whether a constraint *can* be satisfied rather than
 whether it holds for a given object (see [reference/repl-commands.md](../reference/repl-commands.md)).
 
 The solver is a separate program. OpenSysML runs it as a child process and talks to it in
@@ -333,7 +333,7 @@ The two columns record what each solver actually answered when probed on the tes
 what its documentation claims. Those two versions, z3 4.8.12 and cvc5 1.3.4, are the supported ones: the
 solver gates run against them and refuse another version, which may work but is not promised. The last two rows are the only things cvc5
 lacks, and `%optimize` is the only command that needs them: on cvc5 it declines and names
-the missing extension. Every other command works on either solver.
+the missing extension. Every other command works on either solver. The `smt` engine (`-engine smt`, `%engine smt`) is not a command of this table: it is verified against z3 only and is not covered under cvc5, where cvc5 1.3.4 answers some of the engine's questions as z3 4.8.12 does and leaves others undecided, reported `not covered`, where z3 decides them.
 
 Apart from the non-standard `ALL`, every logic a script sets is a standard SMT-LIB 2.6 logic
 ([the logic list](https://smt-lib.org/logics.shtml)): `QF_UF`, `QF_LIA`, `QF_NIA`, `QF_LRA`,

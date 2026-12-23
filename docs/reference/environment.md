@@ -19,7 +19,7 @@ run that would never finish into a reported error instead of a hang.
 | `OPENSYSML_RECORD_CACHE` | unset (on) | Set to `0`, `false`, `off` or `no` to hold every file loaded and read or write no interface record — what `-no-record-cache` does for one run of `sysml`, `sysml-lsp`, `sysml-mcp` or `sysml-grpc`, where it also has the service analyze every model it parses, reading and writing no model record ([How long a hash is valid](wire-contract.md#how-long-a-hash-is-valid)). On, a file whose bytes match a record in the cache (the `sysml-ls/libs` directory under `XDG_CACHE_HOME` or the user cache directory, shared with the standard library's) is held as that record until a body of it is asked for, and a file just analyzed writes its record; see [Interface records](../internals/interface-records.md) |
 | `OPENSYSML_REFERENCE_REMOTE` | unset (off) | Set to `1` or `true` to let the `reference_lookup` and `reference_search` tools of `sysml-mcp`, and `-reference-lookup` and `-reference-search` of `sysml` with `-reference-release`, answer about a SysML v2 / KerML release other than the bundled one: the release named is downloaded by its tag from the pilot implementation repository on GitHub (`codeload.github.com`) and cached under the user cache directory (`sysml-ls/reference/<tag>`). Unset, only the bundled release is answered and the tools use no network; see [the runtime tools](sysml-mcp.md#runtime) and [the language reference](cli.md#the-language-reference). |
 | `OPENSYSML_CALC_COMPILE` | unset (on) | Set to `0`, `false`, `off` or `no` to run every `calc` on the reference evaluator, instead of compiling a pure scalar body to a closure fast path on its first invocation; results, errors and step counts are the same either way, so this is a bisecting aid |
-| `OPENSYSML_SMT` | unset (look for `z3`, then `cvc5`, on `PATH`) | Executable the `smt` and `solve` engines (`-engine smt`, `%engine smt`) and `%check`, `%explain`, `%solve`, `%configure` and `%optimize` drive as their SMT solver, speaking SMT-LIB2 on standard input; `%optimize` needs `z3` in particular, as `(minimize …)`/`(maximize …)` is a z3 extension cvc5 does not implement |
+| `OPENSYSML_SMT` | unset (look for `z3`, then `cvc5`, on `PATH`) | Executable the `smt` and `solve` engines (`-engine smt`, `%engine smt`) and `%check`, `%explain`, `%solve`, `%configure` and `%optimize` drive as their SMT solver, speaking SMT-LIB2 on standard input; `%optimize` needs `z3` in particular, as `(minimize …)`/`(maximize …)` is a z3 extension cvc5 does not implement, and the `smt` engine (`-engine smt`, `%engine smt`) is verified against z3 only and is not covered under cvc5: cvc5 1.3.4 answers some of the engine's questions as z3 4.8.12 does and leaves others undecided, reported `not covered`, where z3 decides them |
 | `OPENSYSML_SMT_DIALECT` | unset (the executable's name: one containing `z3` or `cvc5` is started as that solver, any other with no arguments) | How the solver is started to read SMT-LIB2 from standard input: `z3` (`-smt2 -in`), `cvc5` (`--lang=smt2 --incremental`) or `stdin` (no arguments). Set it for a wrapper or a renamed binary whose name does not say which solver it is; any other value is refused, not guessed at |
 | `OPENSYSML_SMT_TIMEOUT` | `10s` | How long one solver query may take, as a Go duration (`5s`, `500ms`), after which the verdict is `unknown`; a check's `-check-timeout` (`%check-bounds timeout=`) takes its place for the `smt` engine's queries |
 | `OPENSYSML_SMT_CORE_BUDGET` | `30s` | How long `%explain` may spend reducing an unsat core to a minimal one, as a Go duration; past it the solver's own core is reported, said not to be necessarily minimal |
@@ -60,8 +60,8 @@ value is non-empty, the `OPENSYSML_` value wins. Setting only the legacy name
 prints a one-time deprecation warning to standard error that names the
 `OPENSYSML_` form to switch to.
 
-The three `OPENSYSML_SMT*` variables belong to the solving extension
-(`%check`/`%explain`) and the `smt` model checker, which need an external z3 or cvc5; `-engines`
+The five `OPENSYSML_SMT*` variables belong to the solving extension
+(`%check`/`%explain`) and the `smt` model checker, which need an external z3 or cvc5 (the `smt` model checker is verified against z3 only and is not covered under cvc5, which leaves some of its questions undecided: use z3 for it); `-engines`
 reports which solver each of the `smt` and `solve` engines found, or that none was. Installing one is covered in
 [1. Install: installing a solver](../guide/01-install.md#installing-a-solver-optional); the
 extension follows the design of OpenMBEE's [HMF](https://github.com/hivecore-dev/hmf)
@@ -69,7 +69,7 @@ extension follows the design of OpenMBEE's [HMF](https://github.com/hivecore-dev
 `OPENSYSML_SMT` takes an executable name or a path and is consulted before `PATH` is searched
 (where `z3` is preferred over `cvc5`); a value that names no executable file is reported rather
 than falling back to the search. It may name **any** solver that speaks SMT-LIB2 on standard
-input, not only those two. The feature subset a backend must support, what z3 and cvc5 were each
+input, not only those two; only z3 4.8.12 and cvc5 1.3.4 are verified, and the `smt` engine against z3 alone. The feature subset a backend must support, what z3 and cvc5 were each
 measured to support, and how a backend that lacks a feature is reported are described in
 [1. Install: solver compatibility](../guide/01-install.md#solver-compatibility--pointing-the-driver-at-another-solver).
 Nothing else in the toolchain reads these variables, and the concrete evaluator needs no solver.

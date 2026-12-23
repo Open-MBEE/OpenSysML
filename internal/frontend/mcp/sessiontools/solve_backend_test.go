@@ -130,9 +130,10 @@ func TestSolverToolsReportATimeout(t *testing.T) {
 }
 
 // A backend that fails to answer is no verdict either, and is told apart from
-// an absent one by the failure it reports.
+// an absent one by the failure it reports. It reads up to the question first.
 func TestSolverToolsReportABackendFailure(t *testing.T) {
-	askEach(t, fakeSolver(t, "#!/bin/sh\nexit 3\n"), func(tool string, res SolveResult) {
+	failing := "#!/bin/sh\nwhile read -r line; do case \"$line\" in *check-sat*) exit 3 ;; esac; done\nexit 3\n"
+	askEach(t, fakeSolver(t, failing), func(tool string, res SolveResult) {
 		wantNoAnswer(t, tool, res, "unavailable", "the SMT solver did not answer", "it stopped without answering")
 	})
 }

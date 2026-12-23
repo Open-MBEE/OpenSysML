@@ -11,7 +11,8 @@ The manifest installs `opensysml-windows-amd64.zip` (`sysml.exe` and `sysml-lsp.
 unsigned CircleCI assets described by `SHA256SUMS.txt`, and shims the three executables onto `PATH`.
 It declares `"depends": "z3"` so the `z3` manifest in Scoop's `main` bucket is installed
 alongside, which gives the `%check`/`%explain` commands a solver on `PATH` without
-configuration; nothing links it and every other command works without it (see
+configuration; nothing links it, and everything but the solving commands, their MCP tools, the `holds` and
+`satisfiable` verification questions and `-engine smt` works without it (see
 [docs/guide/01-install.md](../../docs/guide/01-install.md#installing-a-solver-optional)).
 Users who prefer the signed installer should use the MSI instead ([packaging/msi](../msi/README.md)).
 
