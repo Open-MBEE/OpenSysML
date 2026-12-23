@@ -70,6 +70,35 @@ end
     end
 end
 
+@testset "WASI deadline expires while waiting for an active call" begin
+    request, reply = Pipe(), Pipe()
+    Base.link_pipe!(request; reader_supports_async=true, writer_supports_async=true)
+    Base.link_pipe!(reply; reader_supports_async=true, writer_supports_async=true)
+    stopped = Base.Event()
+    runner = @async wait(stopped)
+    transport = OpenSysML.WasmTransport(request.in, reply.out, runner,
+        () -> notify(stopped), ReentrantLock(), 0)
+    active = @async try
+        OpenSysML.call(transport, "GetServerInfo", Dict(), 5.0)
+    catch error
+        error
+    end
+    try
+        frame = OpenSysML._read_wasm_frame(request.out)
+        @test frame["id"] == 1
+        @test_throws ServiceTimeoutError OpenSysML.call(transport, "GetServerInfo", Dict(), 0.05)
+        @test !istaskdone(active)
+        @test isopen(transport)
+        @test transport.next_id == 1
+        write(reply.in, "Content-Length: 36\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}")
+        @test fetch(active) == Dict()
+    finally
+        close(transport)
+        close(request.out)
+        close(reply.in)
+    end
+end
+
 @testset "WASI request deadline covers writes and incomplete replies" begin
     @testset "$phase" for phase in ("write", "header", "body")
         request, reply = Pipe(), Pipe()

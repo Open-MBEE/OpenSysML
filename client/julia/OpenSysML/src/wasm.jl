@@ -116,8 +116,10 @@ end
 
 struct WasmDeadlineExceeded <: Exception end
 
+_wasm_time_left(deadline::WasmDeadline) = deadline.timeout - (time_ns() - deadline.start) / 1e9
+
 function _wasm_remaining(deadline::WasmDeadline)
-    remaining = deadline.timeout - (time_ns() - deadline.start) / 1e9
+    remaining = _wasm_time_left(deadline)
     remaining > 0 || throw(WasmDeadlineExceeded())
     return remaining
 end
@@ -193,13 +195,26 @@ function _read_wasm_frame(io)
 end
 
 function call(transport::WasmTransport, method::AbstractString, request, timeout)
-    lock(transport.calls) do
+    deadline = WasmDeadline(time_ns(), timeout)
+    unsent_timeout() = ServiceTimeoutError(
+        "deadline_exceeded", "$(method) timed out after $(timeout)s before sending its request", 0)
+    if timeout == Inf
+        lock(transport.calls)
+    else
+        while !trylock(transport.calls)
+            remaining = _wasm_time_left(deadline)
+            remaining > 0 || throw(unsent_timeout())
+            sleep(min(0.001, remaining))
+        end
+    end
+    try
+        _wasm_time_left(deadline) > 0 || throw(unsent_timeout())
         isopen(transport.input) || throw(TransportError("the in-process connection is closed; open a new one"))
         id = (transport.next_id += 1)
         body = JSON.json(Dict("jsonrpc" => "2.0", "id" => id, "method" => method, "params" => request))
         sizeof(body) <= WASM_FRAME_LIMIT || throw(InvalidRequestError(
             "resource_exhausted", "sysml-wasm request exceeds the frame size limit", 0))
-        deadline = WasmDeadline(time_ns(), timeout)
+        _wasm_time_left(deadline) > 0 || throw(unsent_timeout())
         out = try
             _wasm_transfer(_wasm_write, transport.input, "Content-Length: $(sizeof(body))\r\n\r\n", deadline)
             _wasm_transfer(_wasm_write, transport.input, body, deadline)
@@ -236,5 +251,7 @@ function call(transport::WasmTransport, method::AbstractString, request, timeout
             throw(ConnectError(get(WASM_CODES, fault["code"], "unknown"), fault["message"], 0))
         end
         return result
+    finally
+        unlock(transport.calls)
     end
 end
