@@ -1573,7 +1573,7 @@ func (ec *exprChecker) argumentMismatches(scope *symbols.Scope, value ast.Node, 
 	written, held := ec.argumentElements(scope, value)
 	if len(written) > 0 {
 		got := ec.silent().argumentOf(scope, written)
-		if why := ec.argumentMismatch(value, got.Prim, symbolList(got.Type), p); why != "" {
+		if why := ec.argumentMismatch(value, got.Prim, ec.unionArgumentTypes(scope, written, got.Type, p), p); why != "" {
 			out = append(out, misbinding{value.Span(), why})
 		}
 	}
@@ -1583,6 +1583,22 @@ func (ec *exprChecker) argumentMismatches(scope *symbols.Scope, value ast.Node, 
 		}
 	}
 	return out
+}
+
+// unionArgumentTypes is the types the one value written is judged by against p: typ, the type an argument is
+// read as, and beside it the value's other types when typ binds only as a union of a type p wants, which
+// another type of the value may rule out.
+func (ec *exprChecker) unionArgumentTypes(scope *symbols.Scope, written []ast.Node, typ *symbols.Symbol, p parameter) []*symbols.Symbol {
+	types := symbolList(typ)
+	if len(written) != 1 || !slices.ContainsFunc(ec.parameterDeclaredTypes(p), func(want *symbols.Symbol) bool {
+		return ec.model.UnionMemberClassifies(types, want)
+	}) {
+		return types
+	}
+	if all := ec.model.ExprResultTypes(scope, written[0]); slices.Contains(all, typ) {
+		return all
+	}
+	return types
 }
 
 // symbolList is sym as a list, empty for nil.

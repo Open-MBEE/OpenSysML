@@ -256,8 +256,8 @@ func TestJudgeBindingJudgesAValueAgainstEachParameter(t *testing.T) {
 	}
 }
 
-// An argument of a union binds to a parameter typed by a type the union unions, unless that type subtracts or
-// is disjoint from another type of the argument.
+// An argument of a union binds to a parameter typed by a type the union unions; one whose type subtracts or is
+// disjoint from another type of the argument is an invocation-argument error, as it is without the union.
 func TestW9CArgumentBindingsUnionMember(t *testing.T) {
 	src := `package Test {
 	classifier A1; classifier A2; classifier W;
@@ -275,5 +275,6 @@ func TestW9CArgumentBindingsUnionMember(t *testing.T) {
 		feature r4 = Disj(xu);
 	}
 }`
-	w9cKerMLWantLines(t, src, "bound-feature-types", 11, 12)
+	w9cKerMLWantLines(t, src, "invocation-argument", 11, 12)
+	w9cKerMLWantLines(t, src, "bound-feature-types")
 }
