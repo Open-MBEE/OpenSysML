@@ -1046,15 +1046,21 @@ func TestValueSharedDisjoiningUnionsAreReadOnce(t *testing.T) {
 	wantNoValueDiags(t, src.String())
 }
 
-// A binding connector is still reported when the end typed by a type the other end's union unions subtracts
-// another type of that end, whichever end is written first.
+// A binding connector is still reported when the end typed by a type the other end's union unions subtracts, or is
+// disjoint from, another type of that end, whichever end is written first.
 func TestValueUnionMemberBindingConnectorStillExcluded(t *testing.T) {
-	for _, binding := range []string{"binding a = x;", "binding x = a;"} {
-		t.Run(binding, func(t *testing.T) {
+	for _, body := range []string{
+		"feature x : U, W; feature a : A1NoW; binding a = x;",
+		"feature x : U, W; feature a : A1NoW; binding x = a;",
+		"feature x : U, W; feature a : DisjFromW; binding a = x;",
+		"feature x : U, W; feature a : DisjFromW; binding x = a;",
+	} {
+		t.Run(body, func(t *testing.T) {
 			diags := valueDiags(t, `package P {
 				classifier A1; classifier A2; classifier W; classifier U unions A1, A2;
 				classifier A1NoW :> A1 differences A1, W;
-				classifier D { feature x : U, W; feature a : A1NoW; `+binding+` }
+				classifier DisjFromW :> A1 disjoint from W;
+				classifier D { `+body+` }
 			}`)
 			if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
 				t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
