@@ -901,3 +901,19 @@ func TestValueSubsettedTypesStillRejectUnrelatedType(t *testing.T) {
 		t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
 	}
 }
+
+// A union conforming to a written type without specializing it leaves that type in place.
+func TestValueSubsettedUnionKeepsWrittenType(t *testing.T) {
+	wantNoValueDiags(t, `package P {
+		part def T;
+		part def A1 :> T;
+		part def A2 :> T;
+		part def U unions A1, A2;
+		part def Base { part items [*] : U; }
+		part def D :> Base {
+			part x [*] : T :> items;
+			part w : A1 = x#(1);
+			part v : A1 = x;
+		}
+	}`)
+}
