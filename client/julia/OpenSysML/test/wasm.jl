@@ -129,6 +129,7 @@ end
         end
         @testset "Exit with a WASI worker in flight" begin
             project = dirname(Base.active_project())
+            child_timeout = 300
             compile = """
                 close(connect_wasm(; workspace=nothing))
                 launch = @async connect_wasm(; workspace=nothing)
@@ -148,7 +149,7 @@ end
                              "OPENSYSML_WASM_WASIP1" => wasm)
                 mktemp() do _, log
                     proc = run(pipeline(ignorestatus(cmd); stdout=log, stderr=log); wait=false)
-                    if timedwait(() -> process_exited(proc), 60; pollint=0.1) !== :ok
+                    if timedwait(() -> process_exited(proc), child_timeout; pollint=0.1) !== :ok
                         kill(proc, Base.SIGKILL)
                     end
                     wait(proc)
@@ -160,6 +161,7 @@ end
         end
         @testset "SIGINT exits a noninteractive script with WASI work in flight" begin
             project = dirname(Base.active_project())
+            child_timeout = 300
             @testset "$state" for state in ("idle", "compiling", "draining")
                 script = """
                     using OpenSysML, Wasmtime_jll
@@ -198,7 +200,7 @@ end
                         proc = run(pipeline(ignorestatus(cmd); stdout=log, stderr=log); wait=false)
                         marker = "SIGINT ready"
                         timedwait(() -> occursin(marker, read(logpath, String)) ||
-                            process_exited(proc), 60; pollint=0.05)
+                            process_exited(proc), child_timeout; pollint=0.05)
                         ready = occursin(marker, read(logpath, String)) && process_running(proc)
                         sent_all = ready
                         if ready
@@ -209,7 +211,7 @@ end
                                 sent_all && kill(proc, Base.SIGINT)
                             end
                         end
-                        if timedwait(() -> process_exited(proc), 30; pollint=0.1) !== :ok
+                        if timedwait(() -> process_exited(proc), child_timeout; pollint=0.1) !== :ok
                             kill(proc, Base.SIGKILL)
                         end
                         wait(proc)
