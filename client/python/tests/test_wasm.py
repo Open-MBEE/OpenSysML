@@ -344,6 +344,30 @@ class TestTheHost:
         finally:
             channel.close()
 
+    def test_a_call_stopped_while_it_is_being_written_never_reaches_the_module(
+            self, fake, monkeypatch):
+        write = os.write
+        opened = {}
+
+        def write_once_stopped(fd, data):
+            channel = opened.get("channel")
+            if channel is not None and fd == channel._to_module and not fake.requests:
+                deadline = time.monotonic() + 5
+                while channel._ended is None and time.monotonic() < deadline:
+                    time.sleep(0.01)
+            return write(fd, data)
+
+        monkeypatch.setattr(os, "write", write_once_stopped)
+        channel = opened["channel"] = WasmChannel(b"module")
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert fake.ended_input.wait(5)
+            assert fake.requests == []
+        finally:
+            channel.close()
+
     def test_a_call_stopped_past_its_deadline_lets_no_later_call_reach_the_module(
             self, fake, monkeypatch):
         end = WasmChannel._end
@@ -715,6 +739,98 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
 """
         finished = subprocess.run(
             [sys.executable, "-c", script], capture_output=True, timeout=60)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_ran_is_refused_at_once(self):
+        script = """
+import os, signal, sys, time, opensysml
+def refused():
+    signal.alarm(60)  # where the module hangs instead
+    began = time.monotonic()
+    try:
+        opensysml.connect_wasm(sys.argv[1])
+    except ConnectionError as exc:
+        return "forked" in str(exc) and time.monotonic() - began < 5
+    return False
+def in_child(check):
+    child = os.fork()
+    if child == 0:
+        os._exit(0 if check() else 1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
+def refused_here_and_in_a_grandchild():
+    return refused() and in_child(refused)
+connection = opensysml.connect_wasm(sys.argv[1])
+connection.load_from_content("part def A;")
+assert in_child(refused_here_and_in_a_grandchild), "with the connection open"
+connection.close()
+assert in_child(refused_here_and_in_a_grandchild), "with the connection closed"
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_was_only_compiled_runs_it(self):
+        require_wasmtime()
+        script = """
+import os, signal, sys, wasmtime, opensysml, opensysml.wasm as wasm
+wasm._compile(wasmtime, sys.argv[1])
+child = os.fork()
+if child == 0:
+    signal.alarm(60)
+    with opensysml.connect_wasm(sys.argv[1]) as connection:
+        connection.load_from_content("part def A;")
+    os._exit(0)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fdinfo"), reason="/proc/<pid>/fdinfo")
+    def test_a_fork_while_the_module_is_kept_inherits_no_writable_descriptor(self):
+        require_wasmtime()
+        script = """
+import os, sys, tempfile, threading, time, wasmtime, opensysml.wasm as wasm
+writing, made = threading.Event(), {}
+temporary = tempfile.TemporaryFile
+class Slow:
+    def __init__(self, file):
+        self.file = file
+    def write(self, data):
+        writing.set()
+        time.sleep(0.5)
+        return self.file.write(data)
+    def __getattr__(self, name):
+        return getattr(self.file, name)
+def slow_temporary(*args, **kwargs):
+    file = temporary(*args, **kwargs)
+    stat = os.fstat(file.fileno())
+    made["inode"] = (stat.st_dev, stat.st_ino)
+    return Slow(file)
+tempfile.TemporaryFile = slow_temporary
+module = wasmtime.wat2wasm('(module (func (export "_start")))')
+compiling = threading.Thread(target=wasm._compile, args=(wasmtime, module))
+compiling.start()
+assert writing.wait(60)
+child = os.fork()
+if child == 0:
+    for name in os.listdir("/proc/self/fd"):
+        try:
+            stat = os.fstat(int(name))
+        except OSError:
+            continue
+        if (stat.st_dev, stat.st_ino) == made["inode"]:
+            with open(f"/proc/self/fdinfo/{name}") as info:
+                flags = int(next(l for l in info if l.startswith("flags:")).split()[1], 8)
+            if flags & os.O_ACCMODE != os.O_RDONLY:
+                os._exit(1)
+    os._exit(0)
+compiling.join(60)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+"""
+        finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=120)
         assert finished.returncode == 0, finished.stderr.decode()
 
     @pytest.mark.skipif(not os.path.isdir("/proc/self/fd") or os.geteuid() == 0,

@@ -266,14 +266,20 @@ interrupted while it waits is dropped and never reaches the module. One the modu
 running stops the module, since nothing else stops its work: the call raises
 `ServiceTimeoutError`, and the calls waiting behind it and every later call raise
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
-the middle of a call. Compiling the module takes a few seconds, once per process; each
-connection then maps the compiled module into an engine of its own, which takes about
-a quarter of a second, so stopping one connection's module stops no other. The
+the middle of a call. Compiling the module takes several seconds, once per process, and
+no `timeout` covers it: `connect_wasm()` compiles before its first call. A process forked
+after its parent compiled a module without keeping it compiles on one thread, which takes
+about 40 s. Each connection then maps the compiled module into an engine of its own,
+which takes about a quarter of a second, so stopping one connection's module stops no
+other. The
 compiled module is kept in an unlinked, read-only temporary file, so no exit leaves it
 behind and neither the process nor a fork of it can write it by accident; root, or a
 process of the same user that deliberately makes it writable again, can still rewrite
 it, the same trust as the module file itself. A module file that is replaced is
-compiled again. It needs Linux or macOS: Wasmtime is handed
+compiled again. A process forked after it has run a module cannot run one, since
+Wasmtime's threads stay in the parent: `connect_wasm()` there raises `ConnectionError`,
+so fork before the first `connect_wasm()`, or start workers with the `spawn` or
+`forkserver` multiprocessing method. It needs Linux or macOS: Wasmtime is handed
 the module's input and output as `/dev/fd` paths.
 
 ## Latency and real-time behavior

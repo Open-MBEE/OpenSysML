@@ -88,7 +88,10 @@ The module runs one call at a time. At most 1,024 calls, of 256 MiB together, wa
 it; one more raises `ServiceError` with `RESOURCE_EXHAUSTED`. A call that times out or is
 interrupted while it waits never reaches the module. One the module is running stops
 the module, and every later call on that connection raises `ConnectionError`: connect
-again. `close()` stops the module, in the middle of a call too.
+again. `close()` stops the module, in the middle of a call too. A process forked after
+it has run a module cannot run one, and `connect_wasm()` there raises `ConnectionError`:
+fork before the first `connect_wasm()`, or start workers with the `spawn` or
+`forkserver` multiprocessing method.
 
 The [service guide](https://runtime.opensysml.org/clients/python/service/) covers the
 cache, offline use, trust configuration, connecting to an external service and the
