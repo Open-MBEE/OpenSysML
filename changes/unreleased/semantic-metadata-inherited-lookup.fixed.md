@@ -1,0 +1,1 @@
+- **Members inherited through semantic metadata resolve inside the annotated element.** A name written in the body of a definition or usage annotated with a semantic metadata keyword now resolves to a member of the keyword's base type; it was reported as an unresolved reference when the lookup started before the metadata's specialization had been derived.

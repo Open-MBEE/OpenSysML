@@ -43,6 +43,8 @@ dependencies = [
 # The reference FMI runner's simulator: opensysml.fmi_runner is the executable
 # OPENSYSML_FMI_RUNNER names (see docs/reference/fmi.md).
 fmi = ["fmpy>=0.3.32"]
+# Runs the wasip1 sysml-wasm module in this process: opensysml.connect_wasm.
+wasm = ["wasmtime>=51.0.0"]
 dev = [
     "pytest>=7.0.0",
     "pytest-mock>=3.10.0",

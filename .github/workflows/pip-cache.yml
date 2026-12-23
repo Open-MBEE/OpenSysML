@@ -58,7 +58,7 @@ jobs:
             packages: >-
               pytest==9.0.3 pytest-mock==3.15.1 psutil==7.2.2 fmpy==0.3.32 mypy==2.4.0
               types-protobuf==7.35.1.20260906 pyright[nodejs]==1.1.414
-              jupyter_client==8.10.0 build==1.6.1
+              jupyter_client==8.10.0 build==1.6.1 wasmtime==51.0.0
             projects: client/python client/jupyter-kernel
           - name: grpcio-tools (3.11)
             python-version: '3.11'

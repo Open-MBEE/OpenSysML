@@ -11,8 +11,8 @@ import opensysml
 
 PINNED = Path(__file__).resolve().parent / "golden" / "public_api.txt"
 
-# Helpers of opensysml.connection the package's own connect() calls; not exported.
-INTERNAL = {"named_service", "named_target"}
+# Helpers the package's own connect() and connect_wasm() call; not exported.
+INTERNAL = {"named_service", "named_target", "resolve_module"}
 
 
 def test_the_public_names_are_the_pinned_ones():

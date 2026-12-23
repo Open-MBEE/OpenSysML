@@ -253,16 +253,18 @@ func (m *Model) lookupSources(sym *symbols.Symbol) []*symbols.Symbol {
 
 	var order []*symbols.Symbol
 	visited := map[*symbols.Symbol]bool{sym: true}
-	provisional := m.supersUnstable(sym)
+	provisional := false
 	var walk func(cur *symbols.Symbol)
 	walk = func(cur *symbols.Symbol) {
-		for _, next := range m.contributors(cur) {
+		nexts := m.contributors(cur)
+		// Read after the derivation, as MemberSources does: it is what finds cur's supertypes cut short.
+		provisional = provisional || m.supersUnstable(cur)
+		for _, next := range nexts {
 			if next == nil || visited[next] {
 				continue
 			}
 			visited[next] = true
 			order = append(order, next)
-			provisional = provisional || m.supersUnstable(next)
 			walk(next)
 		}
 	}

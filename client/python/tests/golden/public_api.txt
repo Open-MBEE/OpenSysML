@@ -206,6 +206,7 @@ ViewNotFoundError
 WrongKindError
 __version__
 connect
+connect_wasm
 convert
 evaluate
 format_of_path
