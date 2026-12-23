@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -18,9 +21,12 @@ internal sealed record FakeCall(string Header, long Id, string Method, JsonEleme
 /// on the transport's own runner thread, and writes answers through the output sink as Wasmtime would.
 /// </summary>
 /// <param name="handle">Answers each call; null answers GetServerInfo with <see cref="ServerInfo"/> and refuses the rest.</param>
-internal sealed class FakeModule(Action<FakeModule, FakeCall>? handle = null)
+internal sealed partial class FakeModule(Action<FakeModule, FakeCall>? handle = null)
 {
     internal const string ServerInfo = """{"version":"v1.2.3","capabilities":["parse_sources","evaluate"]}""";
+
+    private const uint DuplicateSameAccess = 2;
+    private static readonly IntPtr CurrentProcess = new(-1);
 
     private readonly Action<FakeModule, FakeCall> handle = handle ?? Default;
     private readonly TaskCompletionSource inputClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -55,13 +61,13 @@ internal sealed class FakeModule(Action<FakeModule, FakeCall>? handle = null)
     /// <summary>How many times the transport interrupted an instance of this fake module.</summary>
     internal int Interrupts { get; private set; }
 
-    /// <summary>Starts the fake as Wasmtime starts a module: by opening the pipe's read end by its /dev/fd name.</summary>
+    /// <summary>Starts the fake by duplicating the pipe's read end so the transport can close its own handle.</summary>
     internal ModuleRun Launch(ModuleSource source, SafePipeHandle input, OutputSink sink)
     {
         Launches++;
         Source = source;
         output = sink;
-        var stream = new FileStream($"/dev/fd/{input.DangerousGetHandle().ToInt32()}", FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1);
+        var stream = OpenInput(input);
         return new ModuleRun(
             () =>
             {
@@ -72,6 +78,53 @@ internal sealed class FakeModule(Action<FakeModule, FakeCall>? handle = null)
             },
             () => Interrupts++);
     }
+
+    private static Stream OpenInput(SafePipeHandle input)
+    {
+        var added = false;
+        input.DangerousAddRef(ref added);
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return new FileStream($"/dev/fd/{input.DangerousGetHandle().ToInt32()}", FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 1);
+            }
+
+            if (!DuplicateHandle(CurrentProcess, input.DangerousGetHandle(), CurrentProcess, out var copy, 0, inherit: false, DuplicateSameAccess))
+            {
+                throw new Win32Exception(Marshal.GetLastPInvokeError());
+            }
+
+            var duplicated = new SafePipeHandle(copy, ownsHandle: true);
+            try
+            {
+                return new AnonymousPipeClientStream(PipeDirection.In, duplicated);
+            }
+            catch
+            {
+                duplicated.Dispose();
+                throw;
+            }
+        }
+        finally
+        {
+            if (added)
+            {
+                input.DangerousRelease();
+            }
+        }
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DuplicateHandle(
+        IntPtr sourceProcess,
+        IntPtr source,
+        IntPtr targetProcess,
+        out IntPtr target,
+        uint access,
+        [MarshalAs(UnmanagedType.Bool)] bool inherit,
+        uint options);
 
     /// <summary>Writes a result for call <paramref name="id"/>.</summary>
     internal void Answer(long id, string result) => Write($$"""{"jsonrpc":"2.0","id":{{id}},"result":{{result}}}""");
