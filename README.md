@@ -720,6 +720,6 @@ The project is under active development. See [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 Ask questions or share ideas in [GitHub Discussions](https://github.com/Open-MBEE/OpenSysML/discussions).
 
-### Experimental migration report acceptance
+### Migration report acceptance
 
-The repository includes a Python 3 report checker for trying team acceptance rules without changing migration output. See the [design note](docs/project/migration-acceptance-design.md) for usage, limitations and the proposed direction. Run its focused tests with `python3 scripts/migration-acceptance-test.py`. After `make build-sysml`, run real-model tests with `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml`. Invoke the checker only after migration exits successfully; a migration that fails leaves no report at the path it was given, except an earlier one it could neither remove nor empty, which it names as it exits 2. This experiment is separate from the shipped CLI and clients.
+The repository includes a Python 3 report checker that applies a team's acceptance rule to a migration report without changing migration output. See the [design note](docs/project/migration-acceptance-design.md) for usage, the supported contract and its limits. Run its focused tests with `python3 scripts/migration-acceptance-test.py`. After `make build-sysml`, run real-model tests with `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml`. Invoke the checker only after migration exits successfully; a migration that fails leaves no report at the path it was given, except an earlier one it could neither remove nor empty, which it names as it exits 2. The checker is a repository script, separate from the shipped CLI and clients.

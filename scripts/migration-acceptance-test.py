@@ -104,6 +104,18 @@ class AcceptanceTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     evaluate(report, ["unmapped"])
 
+    def test_fields_outside_the_contract_are_ignored_and_kept(self):
+        report = self.report("mapped", "unmapped")
+        report.update(source="Model.xmi", layout={"diagrams": 1}, later={"added": True})
+        report["entries"][1].update(target="Model::A", note="no counterpart", later=[1])
+        result = self.run_report(report)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout.splitlines()[-1]), report["entries"][1])
+        for entry in report["entries"]:
+            entry["verdict"] = "mapped"
+        self.assertEqual(self.run_report(report).returncode, 0)
+
     def test_malformed_and_missing_report_files(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "report.json"

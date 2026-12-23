@@ -101,3 +101,5 @@ No external products, real SysML migration fixtures, Go gates or target-tool com
 ## Experiment update
 
 The subsequent branch implementation extracts a side-effect-free evaluator and returns invalid assessment for reports with no mapped or approximated entries. The all-skipped acceptance behavior described above was the research starting point and is no longer current. Eleven Python tests now cover these changes; report completeness, migration success and artifact matching remain unverified.
+
+The checker is since supported as an acceptance-policy evaluator over a fixed set of report fields, as the [design note](migration-acceptance-design.md#what-the-checker-promises) states. The recommendations above for a detached gate, artifact binding among them, remain open.

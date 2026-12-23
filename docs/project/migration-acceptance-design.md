@@ -1,6 +1,6 @@
 # Migration acceptance: how it works and what comes next
 
-**Status:** an experiment on the feature branch. The checker is separate from the migrator; it is not built into the shipped CLI or clients.
+**Status:** supported as an acceptance-policy evaluator for a report from a migration that exited successfully, under the [contract below](#what-the-checker-promises). It is not a detached migration gate. The checker is separate from the migrator; it is not built into the shipped CLI or clients.
 
 ## The idea
 
@@ -52,6 +52,17 @@ There is no configuration file. A team can share its command in a script or CI j
 
 Retain the `&&` between commands. A migration that fails leaves no report at the `-migration-report` path: the report is written only once the model is, and a failed rerun removes the report an earlier run left there. The standalone checker then exits 2 for the missing file. An earlier report the run can neither remove nor empty (a read-only file in a read-only directory) is the exception: the migration stops with exit 2 naming that file, the file is still there, and the standalone checker reads it as before. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
 
+## What the checker promises
+
+The checker is a policy evaluator with a fixed command line and a fixed reading of the report:
+
+- **Command.** One report path and a repeatable `--reject` naming `approximated`, `unmapped` or `skipped`; without it, `unmapped`. The exit statuses are the three above, and an invalid report or usage is reported on standard error as one `migration acceptance:` line.
+- **Report fields read.** The top-level `entries` array and, in each entry, the strings `id`, `kind`, `name` and `verdict`, with `verdict` one of `mapped`, `approximated`, `unmapped` and `skipped`. These are the fields `-migration-report` writes for every entry.
+- **Other fields.** Any other field of the report or of an entry is ignored, so a report that gains fields is still read. A rejected entry is printed whole, with the fields the checker does not read.
+- **Unknown input.** A verdict outside the four, a missing field or a report with no mapped or approximated entry exits 2. A report the checker does not understand is never accepted.
+
+The report carries no format version; the promise is the field set above. The checker reads the report only: it does not see the migration's exit status or the model files, which is why it belongs after `&&`.
+
 ## The few concepts we need
 
 | Term | Plain meaning |
@@ -83,7 +94,7 @@ Source + transformation options
               Decision + explanations
 ```
 
-The Go migrator already produces the model and report. The experimental Python checker already applies a verdict rule.
+The Go migrator already produces the model and report. The Python checker already applies a verdict rule.
 
 The checker now separates evaluation from file reading and printing:
 
@@ -93,9 +104,9 @@ evaluate(report, policy) -> decision
 
 That function returns the decision and rejected entries. Command-line code handles files, messages and exit statuses. This makes the same rules easier to test and reuse.
 
-## What “accepted” does not yet tell us
+## What “accepted” does not tell us
 
-Today, acceptance means **“the report records some mapped or approximated content, and none of the selected verdicts appeared.”** This does not independently prove successful migration or useful output. Gaps remain before using it as a dependable gate:
+Today, acceptance means **“the report records some mapped or approximated content, and none of the selected verdicts appeared.”** This does not independently prove successful migration or useful output. Gaps remain before using it as a dependable gate on a report checked apart from its migration:
 
 | Problem | Example | What we need |
 |---|---|---|
@@ -127,7 +138,7 @@ Keep configuration small. We do not yet need team profiles, per-element exceptio
 - Rejected results keep their report and model available for review.
 - Future file matching detects an old, missing or modified artifact.
 
-The focused tests exercise report validation, policy evaluation and command handling. The real-model suite runs a minimal Block and the vehicle fixture under default, strict, portable and combined modes, checks three policies per report, and verifies file fingerprints remain unchanged. It also tests the chained workflow's acceptance and rejection results and its behavior when migration fails.
+The focused tests exercise report validation, policy evaluation, command handling and the fields the checker ignores. The real-model suite runs a minimal Block and the vehicle fixture under default, strict, portable and combined modes, checks three policies per report, and verifies file fingerprints remain unchanged. It also tests the chained workflow's acceptance and rejection results and its behavior when migration fails.
 
 The failure cases have different outcomes:
 
@@ -154,7 +165,7 @@ These checks do not establish report completeness, associate a detached report w
 
 ## Where to look
 
-- [Experimental checker](../../scripts/migration-acceptance.py), [focused tests](../../scripts/migration-acceptance-test.py) and [real-model tests](../../scripts/migration-acceptance-integration-test.py)
+- [Checker](../../scripts/migration-acceptance.py), [focused tests](../../scripts/migration-acceptance-test.py) and [real-model tests](../../scripts/migration-acceptance-integration-test.py)
 - [Go migration entry point](../../internal/translate/convert/migrate.go) and [report definitions](../../internal/translate/migrate/report.go)
 - [OMG research and configuration plan](sysml-v1-migration-configuration-plan.md)
 - [Research on similar tools](migration-policy-patterns-research.md)
