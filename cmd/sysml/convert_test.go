@@ -1125,6 +1125,44 @@ func TestConvertFMUOverTheArchive(t *testing.T) {
 	}
 }
 
+// TestConvertFMUCarriesNoNoticeOfItsOwn: importing an FMU is stable, so only a
+// graph form asked of it brings the RDF mapping's notice.
+func TestConvertFMUCarriesNoNoticeOfItsOwn(t *testing.T) {
+	binary := buildCLI(t)
+	fmu := filepath.Join(t.TempDir(), "model.fmu")
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	entry, err := zw.Create("modelDescription.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := entry.Write([]byte(`<fmiModelDescription fmiVersion="2.0" modelName="M" guid="{m}"><ModelVariables/></fmiModelDescription>`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fmu, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	notation := runCommand(t, exec.Command(binary, fmu, "-convert", "sysml"))
+	if notation.status != 0 || !strings.Contains(notation.stdout, "calc def M") {
+		t.Fatalf("importing the FMU failed: %s%s", notation.stdout, notation.stderr)
+	}
+	if strings.Contains(notation.stderr, "note:") || strings.Contains(notation.stderr, "experimental") {
+		t.Errorf("a stable import wrote a notice:\n%s", notation.stderr)
+	}
+	for _, form := range []string{"ttl", "api-json"} {
+		graph := runCommand(t, exec.Command(binary, fmu, "-convert", form))
+		if graph.status != 0 {
+			t.Fatalf("converting the FMU to %s failed: %s%s", form, graph.stdout, graph.stderr)
+		}
+		if strings.Count(graph.stderr, "note: ") != 1 || !strings.Contains(graph.stderr, "note: "+convert.ExperimentalNotice) {
+			t.Errorf("%s: stderr = %q, want the RDF notice alone", form, graph.stderr)
+		}
+	}
+}
+
 // An FMU is converted through the notation, so its interchange form carries uuid ids.
 func TestConvertFMUInterchangeIDsAreUUIDs(t *testing.T) {
 	binary := buildCLI(t)
