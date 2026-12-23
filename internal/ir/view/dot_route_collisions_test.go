@@ -92,7 +92,7 @@ func TestDOTOrthoPortAndImportLabelsClearOfRoutesAndPins(t *testing.T) {
 	} {
 		t.Run(fixture.view, func(t *testing.T) {
 			r := render(t, fixture.file, fixture.view).showing(fixture.options.Show)
-			arranged, _, err := r.arranged(fixture.options, "")
+			arranged, _, err := r.arranged(t.Context(), fixture.options, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -181,7 +181,7 @@ func TestDOTOrthoPortAndImportLabelsClearOfRoutesAndPins(t *testing.T) {
 func TestDOTOrthoConnectorClearsNestedPart(t *testing.T) {
 	t.Setenv("OPENSYSML_DOT", installedDot(t))
 	r := render(t, "interconnection-ports.sysml", "ToasterViews::rigView")
-	arranged, _, err := r.arranged(orthoOptions, "")
+	arranged, _, err := r.arranged(t.Context(), orthoOptions, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestDOTOrthoConnectorClearsNestedPart(t *testing.T) {
 func TestDOTOrthoTransitionClearsSource(t *testing.T) {
 	t.Setenv("OPENSYSML_DOT", installedDot(t))
 	r := render(t, "state.sysml", "MachineViews::vehicleStates")
-	arranged, _, err := r.arranged(orthoOptions, "")
+	arranged, _, err := r.arranged(t.Context(), orthoOptions, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func coords(t *testing.T, text string) []float64 {
 func TestDOTOrthoRoutesSamePartPorts(t *testing.T) {
 	t.Setenv("OPENSYSML_DOT", installedDot(t))
 	r := render(t, "route-collisions.sysml", "RouteCollisions::wiringView")
-	arranged, _, err := r.arranged(orthoOptions, "")
+	arranged, _, err := r.arranged(t.Context(), orthoOptions, "")
 	if err != nil {
 		t.Fatal(err)
 	}

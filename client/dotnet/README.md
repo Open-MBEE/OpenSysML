@@ -466,7 +466,11 @@ Wasmtime and its native libraries. `WasmEngine.OpenAsync(WasmEngineOptions)` run
 is the module's `file:` URI, or `urn:sha256:<digest>` for `ModuleBytes`. The module is
 `ModulePath`, `ModuleBytes` or, with neither, the file `OPENSYSML_WASM_WASIP1` names; build one with
 `make build-wasm-wasip1`. `Version`, `RequireCapabilities`, `RequestTimeout` and `Logger` mean what
-they mean in `ConnectionOptions`, which refuses `Protocol.Wasm` itself.
+they mean in `ConnectionOptions`, which refuses `Protocol.Wasm` itself. A module whose
+`GetServerInfo` does not list `run_lint_options` ignores `seed`, `draws` and `clockStep` on
+`ExecuteAction` and `ExecuteState` and the lint selection on `GetDiagnostics`, so a call setting one
+is refused before it is sent, with a `ServiceException` of `Unimplemented` naming the option; calls
+without them need no such module.
 
 The engine is experimental until it is declared stable, and a release may change or remove any of
 its API: the assembly is marked `[Experimental("OSML0001")]`, so every use of it is error OSML0001

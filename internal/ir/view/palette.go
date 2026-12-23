@@ -11,7 +11,10 @@ import (
 )
 
 const (
-	useCaseLabel = "use case"
+	PaletteNone    Palette = "none"
+	PaletteCarbon  Palette = "carbon"
+	PaletteTableau Palette = "tableau"
+	useCaseLabel           = "use case"
 )
 
 // Palette names the set of fill colours the DOT, Mermaid, PlantUML and D2 forms
@@ -44,14 +47,15 @@ const (
 // Palettes are the palettes a rendering can be asked for, in the order they
 // are offered.
 func Palettes() []Palette {
-	return []Palette{PaletteOkabeIto, PaletteTolBright, PaletteTolMuted, PaletteTolLight,
+	return []Palette{PaletteOkabeIto, PaletteCarbon, PaletteTableau, PaletteTolBright, PaletteTolMuted, PaletteTolLight,
 		PaletteBrewerSet2, PaletteBrewerDark2, PaletteViridis, PaletteCividis}
 }
 
-// ParsePalette reports the palette name names, and whether it names one. The
-// empty name is no palette: the black-and-white default is asked for by
-// stating none.
+// ParsePalette parses a named palette, including none to disable palette colour.
 func ParsePalette(name string) (Palette, bool) {
+	if name == string(PaletteNone) {
+		return PaletteNone, true
+	}
 	for _, palette := range Palettes() {
 		if string(palette) == name {
 			return palette, true
@@ -66,7 +70,7 @@ func PaletteNames() string {
 	for _, palette := range Palettes() {
 		names = append(names, string(palette))
 	}
-	return strings.Join(names, ", ")
+	return strings.Join(append(names, string(PaletteNone)), ", ")
 }
 
 // ErrUnknownPalette is a palette name that names none. UnknownPaletteError
@@ -140,7 +144,7 @@ type familyFills struct {
 // filled reports whether a node takes a family colour under a palette: a
 // plain node (a container keeps its black border) that is no control node.
 func (f *familyFills) filled(node *Node) bool {
-	return f.palette != "" && f.classable(node)
+	return f.palette != "" && f.palette != PaletteNone && f.classable(node) && f.familyColor(node) != ""
 }
 
 func (f *familyFills) classable(node *Node) bool {
@@ -180,6 +184,11 @@ func (f *familyFills) color(node *Node) string {
 // family's place among those present.
 func (f *familyFills) familyColor(node *Node) string {
 	family := paletteFamily(node.Kind)
+	if f.palette == PaletteCarbon || f.palette == PaletteTableau {
+		if accent := semanticAccent(f.palette, family); accent != "" {
+			return accent
+		}
+	}
 	if f.palette.Sequential() {
 		return f.palette.Color(slices.Index(f.families, family), len(f.families))
 	}
@@ -203,6 +212,17 @@ type Fill struct {
 	Border string
 }
 
+// FillsFor gives the palette's box colours; modern DOT palettes colour titles instead.
+func (r *Rendering) FillsFor(form Form, options Options) (map[string]Fill, error) {
+	if form == FormDot && StyleFor(form, options.Style).modern() {
+		if err := options.Palette.check(); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	}
+	return r.Fills(options.Palette)
+}
+
 // Fills is the fill each node takes under the palette, by node ID, as the DOT, Mermaid, PlantUML
 // and D2 forms fill it; a node left black and white, and every node under no palette, is absent.
 func (r *Rendering) Fills(palette Palette) (map[string]Fill, error) {
@@ -210,7 +230,7 @@ func (r *Rendering) Fills(palette Palette) (map[string]Fill, error) {
 		return nil, err
 	}
 	fills := map[string]Fill{}
-	if palette == "" || !r.Kind.SupportsPalette() {
+	if palette == "" || palette == PaletteNone || !r.Kind.SupportsPalette() {
 		return fills, nil
 	}
 	f := familyFills{palette: palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence}
@@ -250,6 +270,8 @@ func (r *Rendering) Fills(palette Palette) (map[string]Fill, error) {
 // Apache License, Version 2.0.
 var paletteColors = map[Palette][]string{
 	PaletteOkabeIto:    {"#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7", "#999999"},
+	PaletteCarbon:      {"#4589FF", "#009D9A", "#EE5396", "#8A3FFC"},
+	PaletteTableau:     {"#4E79A7", "#59A14F", "#F28E2B", "#B07AA1"},
 	PaletteTolBright:   {"#4477AA", "#EE6677", "#228833", "#CCBB44", "#66CCEE", "#AA3377", "#BBBBBB"},
 	PaletteTolMuted:    {"#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499", "#DDDDDD"},
 	PaletteTolLight:    {"#77AADD", "#99DDFF", "#44BB99", "#BBCC33", "#AAAA00", "#EEDD88", "#EE8866", "#FFAABB", "#DDDDDD"},

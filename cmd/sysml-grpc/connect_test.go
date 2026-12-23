@@ -33,6 +33,66 @@ import (
 
 const connectTestModel = "package T { part def P { attribute a = 7; } }"
 
+func TestRenderViewEndedContextStatus(t *testing.T) {
+	svc, err := sysmlgrpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Close)
+	parsed, err := svc.ParseSources(t.Context(), &pb.ParseSourcesRequest{Documents: []*pb.SourceDocument{{
+		Name: "test.sysml", Source: &pb.SourceDocument_Content{Content: connectTestModel},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, transport := range []string{"connect", "grpc"} {
+		t.Run(transport, func(t *testing.T) {
+			for _, code := range []connect.Code{connect.CodeCanceled, connect.CodeDeadlineExceeded} {
+				t.Run(code.String(), func(t *testing.T) {
+					endContext := func(ctx context.Context) (context.Context, context.CancelFunc) {
+						if code == connect.CodeDeadlineExceeded {
+							return context.WithDeadline(ctx, time.Now().Add(-time.Second))
+						}
+						canceled, cancel := context.WithCancel(ctx)
+						cancel()
+						return canceled, cancel
+					}
+					var handler http.Handler
+					var options []connect.ClientOption
+					if transport == "grpc" {
+						native := grpc.NewServer(grpc.ChainUnaryInterceptor(func(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+							ctx, cancel := endContext(ctx)
+							defer cancel()
+							return next(ctx, req)
+						}, statusInterceptor()))
+						pb.RegisterSysMLServiceServer(native, svc)
+						t.Cleanup(native.Stop)
+						handler, options = native, []connect.ClientOption{connect.WithGRPC()}
+					} else {
+						connectHTTP := connectHandler(svc, "test", nil, nil, defaultMaxRequestBytes)
+						handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+							ctx, cancel := endContext(r.Context())
+							defer cancel()
+							connectHTTP.ServeHTTP(w, r.WithContext(ctx))
+						})
+					}
+					server := httptest.NewUnstartedServer(handler)
+					server.EnableHTTP2 = true
+					server.StartTLS()
+					t.Cleanup(server.Close)
+					client := protoconnect.NewSysMLServiceClient(server.Client(), server.URL, options...)
+					_, err := client.RenderView(t.Context(), connect.NewRequest(&pb.RenderViewRequest{
+						ModelHash: parsed.ModelHash, View: "#tree", Form: "dot",
+					}))
+					if got := connect.CodeOf(err); got != code {
+						t.Fatalf("RenderView = %v (code %s), want %s", err, got, code)
+					}
+				})
+			}
+		})
+	}
+}
+
 // connectServer starts the Connect handler over cleartext HTTP, which is how the
 // prototype serves a deployment that offers no TLS.
 func connectServer(t *testing.T) string {

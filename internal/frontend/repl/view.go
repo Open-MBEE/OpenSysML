@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -142,10 +143,11 @@ func renderForms() []string {
 // renderPalettes are the palette, style, port display, edge routing and
 // overlay values %render accepts after a form.
 func renderPalettes() []string {
-	out := make([]string, 0, len(view.Palettes())+len(view.DrawingStyles())+len(view.PortsChoices())+len(view.LinesChoices())+len(view.Overlays()))
+	out := make([]string, 0, 1+len(view.Palettes())+len(view.DrawingStyles())+len(view.PortsChoices())+len(view.LinesChoices())+len(view.Overlays()))
 	for _, palette := range view.Palettes() {
 		out = append(out, string(palette))
 	}
+	out = append(out, string(view.PaletteNone))
 	for _, style := range view.DrawingStyles() {
 		out = append(out, string(style))
 	}
@@ -184,7 +186,7 @@ func (s *Session) artifact(rendering *view.Rendering, form view.Form, opts view.
 		// %import-diagram reads a draw.io file against this export, so both place what was typed too.
 		opts.Links.Sites = renderer.Sites(s.sessionLocator(form == view.FormDrawio))
 	}
-	return artifactLines(rendering, form, opts)
+	return artifactLines(s.command.context(), rendering, form, opts)
 }
 
 // ViewSites answers source locations in the current session for a rendering.
@@ -240,8 +242,8 @@ func (s *Session) sessionLocator(typed bool) view.Locator {
 
 // artifactLines writes a rendering in form, one line per line, and under a
 // delimited form its notices after the records, which carry none.
-func artifactLines(rendering *view.Rendering, form view.Form, opts view.Options) ([]string, error) {
-	artifact, err := rendering.WriteWith(form, opts)
+func artifactLines(ctx context.Context, rendering *view.Rendering, form view.Form, opts view.Options) ([]string, error) {
+	artifact, err := rendering.WriteWithContext(ctx, form, opts)
 	if err != nil {
 		return nil, err
 	}

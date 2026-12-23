@@ -1114,6 +1114,13 @@ jobs:
             -o bin/wasm/sysml-wasm.wasm ./cmd/sysml-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" bin/wasm/
 
+      # The Python client runs the wasip1 build in process (opensysml.connect_wasm).
+      - name: Build the combined WASI module
+        run: |
+          mkdir -p bin/wasm/wasip1
+          GOOS=wasip1 GOARCH=wasm go build -trimpath -ldflags="-s -w" \
+            -o bin/wasm/wasip1/sysml-wasm.wasm ./cmd/sysml-wasm
+
       - name: Verify binaries
         run: |
           ./bin/sysml --version
@@ -1938,7 +1945,7 @@ jobs:
           packages: >-
             pytest==9.0.3 pytest-mock==3.15.1 psutil==7.2.2 fmpy==0.3.32 mypy==2.4.0
             types-protobuf==7.35.1.20260906 pyright[nodejs]==1.1.414
-            jupyter_client==8.10.0 build==1.6.1
+            jupyter_client==8.10.0 build==1.6.1 wasmtime==51.0.0
           projects: client/python client/jupyter-kernel
 
       # The two packages' build backend and dependencies are among the wheels, so neither asks PyPI.
@@ -2000,12 +2007,13 @@ jobs:
           sys.exit("sysml-grpc never listened on 50051")
           PY
 
-      # OPENSYSML_REQUIRE_SERVICE turns "no service, so skip" into a failure: a
-      # service is provided here, so its absence is the bug, not a pass.
+      # OPENSYSML_REQUIRE_SERVICE fails rather than skips if the service is absent;
+      # OPENSYSML_WASM_WASIP1 points the in-process engine tests at the module built above.
       - name: Run Python client tests
         env:
           OPENSYSML_REQUIRE_SERVICE: 1
           OPENSYSML_REQUIRE_TYPECHECKERS: 1
+          OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
         run: make python-test
 
       # python -m build installs the build backend into an environment of its own, from the wheels.

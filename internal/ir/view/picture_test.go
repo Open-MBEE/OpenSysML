@@ -298,7 +298,7 @@ func TestPictureAloneLeavesNoNodeUndrawn(t *testing.T) {
 	if !rendering.Positioned() {
 		t.Fatal("a pictured view is not positioned")
 	}
-	for _, options := range []Options{fullNotation, {Show: AllShown(), Unplaced: UnplacedStrip}} {
+	for _, options := range []Options{pilotNotation, {Style: StylePilot, Show: AllShown(), Unplaced: UnplacedStrip}} {
 		dot, err := rendering.DOTWith(options)
 		if err != nil {
 			t.Fatalf("DOT %+v: %v", options, err)

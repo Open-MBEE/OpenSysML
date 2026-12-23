@@ -2,6 +2,7 @@
 // offered and saved, and the pick → request → save sequence, kept apart from
 // VS Code so the sequence is testable with a fake host.
 import { RENDER_DEPTH_CAPABILITY, RENDER_ELEMENTS_CAPABILITY, RENDER_FORMS_CAPABILITY, RENDER_STYLES_CAPABILITY, RenderParams, RenderResult } from "./protocol";
+import { DiagramStyle, DrawingStyle, drawingStyleOf } from "./style";
 
 /** The forms `opensysml/render` writes, as the wire contract documents them, for a server that lists none itself. */
 export const DOCUMENTED_FORMS: readonly string[] = ["text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio"];
@@ -51,6 +52,12 @@ export function serverStyles(experimental: Record<string, unknown> | undefined):
     return [...new Set(advertised as string[])];
   }
   return [];
+}
+
+/** exportStyle maps an explicit panel style to an advertised server drawing style. */
+export function exportStyle(style: DiagramStyle, experimental: Record<string, unknown> | undefined): DrawingStyle | undefined {
+  const drawing = style === "pilot" ? "pilot" : drawingStyleOf(style);
+  return drawing !== undefined && serverStyles(experimental).includes(drawing) ? drawing : undefined;
 }
 
 /** serverElements lists the optional notation elements the server advertises, `all` last; empty for a server predating them. */

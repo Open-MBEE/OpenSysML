@@ -191,7 +191,7 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 	for _, p := range paths {
 		exists[filepath.Base(p)] = true
 	}
-	// Crossings already present on develop are not regressions.
+	// The develop baseline records Pilot geometry, independent of the default style.
 	baseline, err := os.ReadFile("testdata/ortho-develop-crossings.golden")
 	if err != nil {
 		t.Fatal(err)
@@ -212,7 +212,7 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 				}
 				views++
 				for _, dir := range []view.Direction{view.DirectionTopBottom, view.DirectionLeftRight, view.DirectionBottomTop, view.DirectionRightLeft} {
-					dot, err := r.DOTWith(view.Options{Lines: view.LinesOrtho, Direction: dir})
+					dot, err := r.DOTWith(view.Options{Style: view.StylePilot, Lines: view.LinesOrtho, Direction: dir})
 					if err != nil {
 						continue
 					}

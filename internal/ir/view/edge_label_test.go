@@ -70,7 +70,7 @@ func TestBindingIsAnInterconnectionEdge(t *testing.T) {
 	if len(rendering.Edges) != 1 || rendering.Edges[0].Kind != EdgeBinding || len(rendering.Edges[0].Route) != 2 {
 		t.Fatalf("edges = %+v, want one routed binding", rendering.Edges)
 	}
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}

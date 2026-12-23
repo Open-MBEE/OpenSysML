@@ -2,6 +2,7 @@ package view
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/imagefile"
 	"html"
@@ -163,11 +164,7 @@ type DrawioImport struct {
 
 // AuthorDrawio is ImportDrawio with the file authoring the model, as DrawioImporter.Author reads it.
 func (r *Rendering) AuthorDrawio(file *DrawioFile, options Options) (*DrawioImport, error) {
-	importer, err := r.DrawioImporter(options)
-	if err != nil {
-		return nil, err
-	}
-	return importer.Author(file)
+	return r.ImportDrawioContext(context.Background(), file, options, true)
 }
 
 // ImportDrawio reads an edited draw.io file of this rendering back as edits:
@@ -175,11 +172,16 @@ func (r *Rendering) AuthorDrawio(file *DrawioFile, options Options) (*DrawioImpo
 // cells that differ from it are imported, so the writer's own geometry — grids,
 // fitted sizes, computed routes — never becomes an annotation.
 func (r *Rendering) ImportDrawio(file *DrawioFile, options Options) (*DrawioImport, error) {
-	importer, err := r.DrawioImporter(options)
+	return r.ImportDrawioContext(context.Background(), file, options, false)
+}
+
+// ImportDrawioContext imports a file with cancellation for baseline layout.
+func (r *Rendering) ImportDrawioContext(ctx context.Context, file *DrawioFile, options Options, author bool) (*DrawioImport, error) {
+	importer, err := r.drawioImporter(ctx, options)
 	if err != nil {
 		return nil, err
 	}
-	return importer.Import(file)
+	return importer.read(ctx, file, author)
 }
 
 // DrawioImporter imports edited draw.io files of one rendering against a baseline
@@ -204,8 +206,12 @@ type DrawioImporter struct {
 // DrawioImporter prepares the baseline that Import diffs edited files of this
 // rendering against: the file the writer would emit now under options.
 func (r *Rendering) DrawioImporter(options Options) (*DrawioImporter, error) {
+	return r.drawioImporter(context.Background(), options)
+}
+
+func (r *Rendering) drawioImporter(ctx context.Context, options Options) (*DrawioImporter, error) {
 	unpolished := make(map[int][]Point)
-	norm, w, err := r.drawioPrepare(options, unpolished)
+	norm, w, err := r.drawioPrepare(ctx, options, unpolished)
 	if err != nil {
 		return nil, err
 	}
@@ -241,36 +247,31 @@ func (i *DrawioImporter) renders(file *DrawioFile) bool {
 // Import reads an edited draw.io file of the rendering back as the edits by
 // which it differs from the baseline, as ImportDrawio does.
 func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
-	if !i.renders(file) {
-		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
-	}
-	if filled, err := i.asExported(file); filled != nil || err != nil {
-		if err != nil {
-			return nil, err
-		}
-		return filled.Import(file)
-	}
-	return i.importing(file, false), nil
+	return i.read(context.Background(), file, false)
 }
 
 // Author is Import with the file authoring the model: the shapes and lines it drew and the cells it deleted
 // become Structure edits and leave Unknown, Unmatched and Deleted; what declares nothing is a notice.
 func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
+	return i.read(context.Background(), file, true)
+}
+
+func (i *DrawioImporter) read(ctx context.Context, file *DrawioFile, author bool) (*DrawioImport, error) {
 	if !i.renders(file) {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
-	if filled, err := i.asExported(file); filled != nil || err != nil {
+	if filled, err := i.asExported(ctx, file); filled != nil || err != nil {
 		if err != nil {
 			return nil, err
 		}
-		return filled.Author(file)
+		return filled.read(ctx, file, author)
 	}
-	return i.importing(file, true), nil
+	return i.importing(file, author), nil
 }
 
 // asExported is the importer whose baseline has the palette and the role drawing the file was written with, so its
 // fills are no edits and the roles it drew as one node are that node's cells; nil when this importer already has both.
-func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
+func (i *DrawioImporter) asExported(ctx context.Context, file *DrawioFile) (*DrawioImporter, error) {
 	options := i.options
 	if file.Palette != "" {
 		options.Palette = file.Palette
@@ -288,7 +289,7 @@ func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
 	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) && options.placing == i.options.placing && options.Direction == i.options.Direction {
 		return nil, nil
 	}
-	return i.source.DrawioImporter(options)
+	return i.source.drawioImporter(ctx, options)
 }
 
 // importing matches the file against the baseline; authoring also reads what the file drew and deleted as
