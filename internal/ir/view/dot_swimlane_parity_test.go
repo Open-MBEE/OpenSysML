@@ -226,6 +226,41 @@ func TestDOTActionFrameGrowthDoesNotOverlapNeighbour(t *testing.T) {
 	}
 }
 
+func TestDOTActionFrameGrowthDoesNotOverlapFetch(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	for _, fixture := range []struct{ file, view string }{
+		{"action-swimlanes.sysml", "LaneShapes::assembleView"},
+		{"action-swimlane-layout.sysml", "PlacedLane::nestedView"},
+	} {
+		drawing := render(t, fixture.file, fixture.view)
+		build := dotClusterName(findNode(t, drawing.Roots, "build").ID)
+		fetch := findNode(t, drawing.Roots, "fetch").ID
+		for _, style := range []DrawingStyle{StylePilot, StyleCameo, StyleBlueprint, StyleEditorial} {
+			t.Run(fixture.view+"/"+string(style), func(t *testing.T) {
+				graph := renderLaneParity(t, dot, drawing, Options{Style: style, Lines: LinesOrtho, Direction: DirectionTopBottom})
+				var frame, leaf *nodeBox
+				for _, obj := range graph.Objects {
+					switch obj.Name {
+					case build:
+						box := graphvizBox(t, strings.Split(obj.BB, ","))
+						frame = &box
+					case fetch:
+						box := obj.bounds(t)
+						leaf = &box
+					}
+				}
+				if frame == nil || leaf == nil {
+					t.Fatal("missing build frame or fetch action")
+				}
+				if area := frame.overlap(*leaf); area > 0 {
+					t.Errorf("build overlaps fetch by %.2f square points", area)
+				}
+			})
+		}
+	}
+}
+
 func checkLaneFrames(t *testing.T, drawing *Rendering, graph laneParityGraph) {
 	t.Helper()
 	boxes := map[string]nodeBox{}

@@ -186,6 +186,7 @@ func (a *arranger) growLaneFrames(nodes []*Node, tree nodeTree) {
 }
 
 func (a *arranger) laneFrame(node *Node, box drawioBox) drawioBox {
+	headroom := a.headroom(node)
 	for _, child := range node.Children {
 		lane, settled := a.boxes[child.ID]
 		if child.Kind != swimlaneKind || !settled {
@@ -194,7 +195,9 @@ func (a *arranger) laneFrame(node *Node, box drawioBox) drawioBox {
 		right, bottom := max(box.right(), lane.right()), max(box.bottom(), lane.bottom())
 		if !node.Geometry.placed() {
 			box.X = min(box.X, lane.X)
-			box.Y = min(box.Y, lane.Y-a.headroom(node)-drawioNestedGap)
+			if lane.Y < box.Y+headroom {
+				box.Y = lane.Y - headroom - drawioNestedGap
+			}
 		}
 		box.Width, box.Height = right-box.X, bottom-box.Y
 	}
@@ -203,12 +206,11 @@ func (a *arranger) laneFrame(node *Node, box drawioBox) drawioBox {
 
 func (a *arranger) frameGrowthCollides(id string, original, grown drawioBox, tree nodeTree) bool {
 	for otherID, other := range tree.nodes {
-		if len(other.Children) == 0 || other.Kind == swimlaneKind ||
+		if other.Kind == swimlaneKind ||
 			tree.within(id, otherID) || tree.within(otherID, id) {
 			continue
 		}
-		neighbour := a.boxes[otherID]
-		if grown.overlaps(neighbour) {
+		if neighbour, settled := a.boxes[otherID]; settled && grown.overlaps(neighbour) {
 			x, y := max(grown.X, neighbour.X), max(grown.Y, neighbour.Y)
 			shared := drawioBox{X: x, Y: y, Width: min(grown.right(), neighbour.right()) - x,
 				Height: min(grown.bottom(), neighbour.bottom()) - y}
