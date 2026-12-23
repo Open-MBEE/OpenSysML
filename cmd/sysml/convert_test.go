@@ -510,6 +510,24 @@ func TestMigrateMigratesXMI(t *testing.T) {
 	if report.Exporter != "Example UML Tool" || len(report.Entries) == 0 {
 		t.Errorf("JSON report is incomplete: exporter %q, %d entries", report.Exporter, len(report.Entries))
 	}
+	// The report is versioned and bound to the run: it names the bytes read and the bytes written.
+	var stamp struct{ FormatVersion int }
+	if err := json.Unmarshal(raw, &stamp); err != nil || stamp.FormatVersion != migrate.ReportFormatVersion {
+		t.Errorf("JSON report format version %d (%v), want %d", stamp.FormatVersion, err, migrate.ReportFormatVersion)
+	}
+	for _, bound := range []struct {
+		what string
+		path string
+		got  *migrate.Fingerprint
+	}{{"input", xmi, report.Input}, {"output", model, report.Output}} {
+		data, err := os.ReadFile(bound.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := migrate.FingerprintOf(data); bound.got == nil || *bound.got != want {
+			t.Errorf("JSON report %s fingerprint %v, want %v of %s", bound.what, bound.got, want, bound.path)
+		}
+	}
 	// The written notation must be what the ttl was built from.
 	run(t, binary, model, "-convert", "ttl")
 

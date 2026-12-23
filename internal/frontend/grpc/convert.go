@@ -154,7 +154,24 @@ func DiagnosticToProto(diag diag.Diagnostic, sf *source.SourceFile) *pb.Diagnost
 		Message:  diag.Message,
 		Code:     diag.Code,
 		Span:     sourceSpanToProto(sf, diag.Span),
+		Fixes:    diagnosticFixesToProto(diag.Fixes, sf),
 	}
+}
+
+func diagnosticFixesToProto(fixes []diag.Fix, sf *source.SourceFile) []*pb.DiagnosticFix {
+	if sf == nil || len(fixes) == 0 {
+		return nil
+	}
+	out := make([]*pb.DiagnosticFix, 0, len(fixes))
+	for _, fix := range fixes {
+		item := &pb.DiagnosticFix{Title: fix.Title, Preferred: fix.Preferred}
+		for _, edit := range fix.Edits {
+			span, text := edit.RenderIn(sf)
+			item.Edits = append(item.Edits, &pb.DiagnosticEdit{Span: sourceSpanToProto(sf, span), NewText: text})
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // RunNoteDiagnosticsToProto converts what a run noted about itself — its choice
@@ -194,5 +211,6 @@ func ParserDiagnosticToProto(diag parser.Diagnostic, sf *source.SourceFile) *pb.
 		Message:  diag.Message,
 		Code:     diag.ErrorCode(),
 		Span:     sourceSpanToProto(sf, diag.Span),
+		Fixes:    diagnosticFixesToProto(diag.Fixes, sf),
 	}
 }
