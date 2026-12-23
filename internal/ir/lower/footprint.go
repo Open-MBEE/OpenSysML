@@ -692,6 +692,7 @@ type footprintBuilder struct {
 	// own declaration to nil: the places the footprint marks local.
 	declared          map[ast.Node]ast.Node
 	localDeclarations bool
+	calcBody          bool
 	footprint         Footprint
 	// expanded is each usage whose binding has been read, and how, so one is read
 	// once however many expressions reach it; the root entry allocates nothing.
@@ -1321,6 +1322,7 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		sem:               sem,
 		declared:          make(map[ast.Node]ast.Node),
 		localDeclarations: true,
+		calcBody:          true,
 		visitedCalcs:      b.visitedCalcs,
 	}
 	for node := range owned {
@@ -1437,13 +1439,16 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 }
 
 func (b *footprintBuilder) orderedStatements(stmts []Statement, order *StatementOrder) {
-	unreachable := unreachableAfterReturns(stmts, order, false)
+	var unreachable []bool
+	if b.calcBody {
+		unreachable = unreachableAfterReturns(stmts, order, false)
+	}
 	for i, stmt := range stmts {
-		if unreachable[i] {
+		if unreachable != nil && unreachable[i] {
 			continue
 		}
 		sub := &footprintBuilder{resolver: b.resolver, graph: b.graph, node: b.node, scope: b.scope,
-			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, visitedCalcs: b.visitedCalcs}
+			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, calcBody: b.calcBody, visitedCalcs: b.visitedCalcs}
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
@@ -1518,12 +1523,12 @@ func (b *footprintBuilder) statement(stmt Statement) {
 	case Block:
 		b.block(s)
 	case Loop:
-		if s.Kind == ast.LoopWhile {
+		if b.calcBody && s.Kind == ast.LoopWhile {
 			if cond, ok := bareBoolLiteral(s.condition); ok && !cond {
 				return
 			}
 		}
-		bodyReturns := alwaysReturns(s.Body.Steps())
+		bodyReturns := b.calcBody && alwaysReturns(s.Body.Steps())
 		if !(s.Kind == ast.LoopUntil && bodyReturns) {
 			b.reads(s.Body.Scope.LoopGuard(), s.condition)
 		}
@@ -1536,13 +1541,15 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		}
 		b.block(s.Body)
 	case If:
-		if cond, ok := bareBoolLiteral(s.condition); ok {
-			if cond {
-				b.block(s.Then)
-			} else if s.Else != nil {
-				b.block(*s.Else)
+		if b.calcBody {
+			if cond, ok := bareBoolLiteral(s.condition); ok {
+				if cond {
+					b.block(s.Then)
+				} else if s.Else != nil {
+					b.block(*s.Else)
+				}
+				return
 			}
-			return
 		}
 		b.reads(s.Scope, s.condition)
 		b.block(s.Then)
@@ -1610,7 +1617,7 @@ func (b *footprintBuilder) block(block Block) {
 		b.orderedStatements(block.Statements, block.Order)
 		return
 	}
-	if block.Stated {
+	if b.calcBody && block.Stated && block.Order != nil {
 		if steps, ok := block.Graph.StatementList(); ok {
 			b.orderedStatements(steps, block.Order)
 			return

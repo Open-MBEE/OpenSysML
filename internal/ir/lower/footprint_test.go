@@ -756,6 +756,67 @@ func TestFootprintStreamingWritesReachTargetPins(t *testing.T) {
 	}
 }
 
+// A `then`-sequenced branch inside a non-calc action node still projects writes
+// to enclosing streamed pins through FlowFootprint(block.Graph).
+func TestFootprintStatedBlockStreamingWritesReachTargetPins(t *testing.T) {
+	graph := scopedActionGraph(t, `
+		action def Stream {
+			attribute total : Integer = 0;
+			first start;
+			fork both;
+			action producer {
+				out value : Integer;
+				attribute i : Integer = 0;
+				first start;
+				action emit {
+					if i >= 0 {
+						assign i := i + 1;
+						then assign value := i;
+					}
+				}
+				done;
+				succession first start then emit;
+				succession first emit then done;
+			}
+			action consumer {
+				in got : Integer;
+				first start;
+				action take { assign total := total + got; }
+				done;
+				succession first start then take;
+				succession first take then done;
+			}
+			join joined;
+			done;
+			succession first start then both;
+			succession first both then producer;
+			succession first both then consumer;
+			succession first producer then joined;
+			succession first consumer then joined;
+			succession first joined then done;
+			flow producer.value to consumer.got;
+		}
+	`, "Stream")
+	producer := graph.at(namedActionNode(t, graph, "producer")).subflow
+	consumer := graph.at(namedActionNode(t, graph, "consumer")).subflow
+	if producer == nil || producer.Graph == nil || consumer == nil || consumer.Graph == nil {
+		t.Fatal("subflows missing")
+	}
+	emit := flowFootprints(producer.Graph)[namedActionNode(t, producer.Graph, "emit")]
+	for _, pin := range []string{"value", "got"} {
+		if !hasPlace(emit.Writes, pin) {
+			t.Errorf("emit footprint:\n%s\nwant a write of %s", emit, pin)
+		}
+	}
+	if len(emit.Flows) == 0 || !hasPlace(emit.Flows[len(emit.Flows)-1].Writes, "got") {
+		t.Errorf("emit statement flow writes = %v, want streamed target pin got", emit.Flows)
+	}
+	take := flowFootprints(consumer.Graph)[namedActionNode(t, consumer.Graph, "take")]
+	if !emit.Dependent(take) || !take.Dependent(emit) {
+		t.Errorf("emit and take commute:\n%s\n%s", emit, take)
+	}
+}
+
 // A flow may name its source pin by the name it redefines: the pin and that name
 // are one, so a write to either streams along the flow, through the first target on.
 func TestFootprintStreamingFollowsRedefinedSourcePins(t *testing.T) {
