@@ -1260,8 +1260,9 @@ class TestTheRealModule:
         monkeypatch.undo()
         assert _descriptors() == before
 
+    @pytest.mark.parametrize("where", [("Linker", "instantiate"), ("Store", "set_wasi")])
     def test_a_connect_interrupted_while_starting_its_module_keeps_nothing(
-            self, monkeypatch):
+            self, monkeypatch, where):
         require_wasmtime()
         import wasmtime
         module = wasm_module()
@@ -1271,7 +1272,7 @@ class TestTheRealModule:
         def interrupted(*_args):
             raise KeyboardInterrupt
 
-        monkeypatch.setattr(wasmtime.Linker, "instantiate", interrupted)
+        monkeypatch.setattr(getattr(wasmtime, where[0]), where[1], interrupted)
         with pytest.raises(KeyboardInterrupt) as raised:
             WasmChannel(module)
         monkeypatch.undo()

@@ -668,6 +668,7 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
         linker = wasmtime.Linker(engine)
         linker.define_wasi()
         store = wasmtime.Store(engine)
+        wasi = None
         try:
             # Traps once the engine's epoch advances: the engine is this module's alone.
             store.set_epoch_deadline(1)
@@ -695,8 +696,11 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
                     f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
                 )
         except BaseException:
-            # The store holds descriptors on both pipes, as long as a traceback holds it.
+            # The store, or the WASI configuration it was not yet handed, holds descriptors
+            # on both pipes as long as a traceback holds it.
             store.close()
+            if wasi is not None:
+                wasi.close()
             raise
     finally:
         # Wasmtime holds descriptors of its own on both pipes now.
