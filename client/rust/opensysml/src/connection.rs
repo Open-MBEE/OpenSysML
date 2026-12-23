@@ -212,7 +212,7 @@ impl Connection {
         let info_wire: wire::ServerInfoResponse =
             session.call("GetServerInfo", wire::ServerInfoRequest {})?;
         let info = ServerInfo::from_wire(info_wire);
-        session.set_engine_version(&info.version);
+        session.set_supports_run_lint_options(info.capabilities.has("run_lint_options"));
         Ok(Self {
             inner: Arc::new(ConnectionInner {
                 base_url: "wasm://in-process".to_owned(),
