@@ -1261,9 +1261,6 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 
 	for _, stmt := range trees.Steps {
 		sub.statement(stmt)
-		if statementAlwaysReturns(stmt) {
-			break
-		}
 	}
 	walkedOutput := make(map[string]bool)
 	if !alwaysReturns(trees.Steps) {
@@ -1364,9 +1361,6 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
-		if statementAlwaysReturns(stmt) {
-			break
-		}
 	}
 }
 
