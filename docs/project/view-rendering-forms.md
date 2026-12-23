@@ -1007,12 +1007,16 @@ label on an orthogonal edge but does place an external one.
 
 ## Style
 
-The DOT and Mermaid forms draw in one of two **drawing styles** (`view.DrawingStyle`, `Options.Style`):
-`pilot`, the default and the one below, or [`cameo`](#the-cameo-style), the look of a diagram drawn
-by Cameo Systems Modeler. A style is chosen at render time — `-render-style`, `%render … mermaid
-[palette] cameo`, `"style"` on `opensysml/render`, the VS Code panel's **Style** list — and is
-independent of the palette, which recolours the plain nodes of whichever style is drawn. Over
-either style a `DiagramLayout::Style` on a member sets that node's or edge's own fill, pen, text
+DOT defaults to **Blueprint**, with a cool canvas and framed containers. **Editorial** uses a
+warm canvas and simpler borders. Both use square box corners to match their compartments,
+center node and container titles, and keep the existing SysML keywords and glyphs. Their
+independent palette layer uses **Okabe–Ito** by default.
+Choose `carbon` (IBM Carbon), `tableau` (Tableau 10), or `none` (no semantic colour).
+Colours distinguish structure, interfaces, behavior, and assurance.
+
+`pilot` preserves the old DOT defaults and remains the Mermaid default; [`cameo`](#the-cameo-style)
+is available in both. Choose a style with `-render-style`, `%render … dot [palette] editorial`,
+or `"style"` on `opensysml/render`. A `DiagramLayout::Style` on a member sets its fill, pen, text
 colour, font, size, weight and slant, written after the skin's attributes so Graphviz takes it, and
 a `DiagramLayout::Note` is drawn beside the member it is about ([the annotations](diagram-layout-annotations.md)).
 Forms that draw no style write a notice (`%% not represented: style cameo; only the DOT and
@@ -1060,7 +1064,7 @@ frontmatter `title`; D2 writes the name and the compartments as `text` shapes `n
 corners (`d2.go` `writeFrame`). The Cameo style keeps Cameo's own frame and header tab. A stated
 `Canvas` sets the frame's bounds as before.
 
-By default the DOT form is drawn in the **Standard B&W style** of the OMG SysML v2 Pilot Implementation's
+The `pilot` DOT style is the **Standard B&W style** of the OMG SysML v2 Pilot Implementation's
 PlantUML visualizer, after the `sysmlbw` PlantUML skin by Hisashi Miyashita (Mgnite Inc.) shipped
 with it — `github.com/himi/plantuml`, branch `psysml`,
 `bundles/net.sourceforge.plantuml.lib/skin/sysmlbw.skin` — and the edge rules of the Pilot's
@@ -1133,13 +1137,16 @@ nodes in all three graphical forms; palette fills take precedence over Cameo.
 
 ### Palettes
 
-A `view.Palette` fills the Mermaid, DOT and PlantUML forms' nodes by **keyword family**, the way the Pilot's
-`STDCOLOR` mode does, so a `part def` and a `part` share a hue. The empty palette is the B&W
-default above. Every named palette is colourblind-safe:
+Blueprint and Editorial DOT use palettes for semantic header accents and related connectors.
+Pilot and Cameo retain the existing keyword-family colouring for the original palettes.
+The `carbon` and `tableau` palettes group colours by meaning in other palette-aware forms as well;
+`none` disables palette colours.
 
 | Name | Source | Colours |
 | --- | --- | --- |
 | `okabe-ito` | Okabe & Ito, *Color Universal Design* (2002, jfly.uni-koeln.de/color) | `#E69F00 #56B4E9 #009E73 #F0E442 #0072B2 #D55E00 #CC79A7 #999999` |
+| `carbon` | IBM Carbon categorical palette | `#4589FF #009D9A #EE5396 #8A3FFC` |
+| `tableau` | Tableau 10 | `#4E79A7 #59A14F #F28E2B #B07AA1` |
 | `tol-bright` | Paul Tol, *Colour Schemes*, SRON technical note 3.2 (2021), personal.sron.nl/~pault | `#4477AA #EE6677 #228833 #CCBB44 #66CCEE #AA3377 #BBBBBB` |
 | `tol-muted` | same note | `#332288 #88CCEE #44AA99 #117733 #999933 #DDCC77 #CC6677 #882255 #AA4499 #DDDDDD` |
 | `tol-light` | same note | `#77AADD #99DDFF #44BB99 #BBCC33 #AAAA00 #EEDD88 #EE8866 #FFAABB #DDDDDD` |
@@ -1817,15 +1824,18 @@ build (`internal/ir/view/route`, `libavoid-js` 0.4.5 under wazero; `scripts/buil
 reproduces the module) with the panel's parameters: a clearance of 16 pixels about every box, bends
 nudged 8 pixels apart, a connector leaving a box through pins along the side it faces and a named
 port through the port's own face — then short jogs are straightened as the panel straightens
-them, so an edge comes out point for point as the panel draws it (the route package checks
-this against routes recorded from the panel's own router). The edges are routed container by container — those two members
+them (the route package checks this against routes recorded from the panel's own router).
+Draw.io and orthogonal DOT then straighten pixel-sized jogs where an endpoint can slide
+along its node border, and separate touching parallel strokes, even across containers,
+when the available space permits. Named ports and stated routes keep their attachment points.
+The edges are routed container by container — those two members
 of one container share stay inside that container, with its header and its other members as
 obstacles and the ancestors an end lies in reduced to their headers; an edge from a container to
 its own member leaves the header's underside above the member. Containers are padded by more than
-twice the clearance so a path fits between neighbours. A stated `Route` is never re-routed, and
-an edge the router finds no path for (two boxes nearer than twice the clearance plus their
-port squares; the grid and the members of a container keep that distance plus a nudging lane,
-50 px) is written without
+twice the clearance so a path fits between neighbours. If the normal clearance blocks an edge,
+the router retries it with 3 pixels, then 8 if needed, keeping its port faces and container bounds
+and rejecting retries that cross a node or a port square the edge does not join.
+A stated `Route` is never re-routed. An edge with no path even at reduced clearance is written without
 waypoints under `edgeStyle=orthogonalEdgeStyle`, for draw.io to route as before, under a notice
 naming the edge and its cells; an end at a port keeps its face as the anchor, the inner face when
 the edge leads into the port's owner. A member drawn outside its container is routed in the
@@ -2145,13 +2155,13 @@ refuse D2:
 | Surface | Where | Documentation |
 | --- | --- | --- |
 | CLI | `-render <view> -render-form mermaid\|dot\|plantuml\|d2`; `-render-all <dir>` writes `.mmd`, `.dot`, `.puml` or `.d2`; `-render-palette <name>` fills nodes in each form where applicable | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view) |
-| REPL | `%render <view> mermaid\|dot\|plantuml\|d2 [palette] [pilot\|cameo]`; `%help` names the options; form, palette and style complete where accepted | [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view) |
+| REPL | `%render <view> mermaid\|dot\|plantuml\|d2 [palette] [style]`; `%help` names the options; form, palette and style complete where accepted | [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view) |
 | CLI run output | `-render-run timeline=<path>` or `sequence=<path>` writes text, Mermaid, PlantUML or SVG (`.svg`; `-render-form svg-animated` for the SMIL replay); `-render-link` links PlantUML and SVG timeline lanes and single-state spans and sequence participants; DOT is refused | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-run) |
 | REPL run output | `%render-run timeline\|sequence [text\|mermaid\|plantuml\|svg\|svg-animated\|dot] [link=<template>]` renders the recorded run without changing the session; links follow the CLI run-rendering rules | [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-run) |
-| LSP | `"form": "mermaid"`, `"dot"`, `"plantuml"` or `"d2"` and `"palette": "<name>"` on `opensysml/render`; `Rendering.Fills` carries each node's fill and border for clients drawing their own SVG | [`docs/reference/lsp.md`](../reference/lsp.md) |
+| LSP | `"form": "mermaid"`, `"dot"`, `"plantuml"` or `"d2"` and `"palette": "<name>"` on `opensysml/render`; an explicit palette can return node `fill` and `border` colours, including for Pilot and Cameo DOT. Blueprint and Editorial DOT use title accents, which are not returned in those fields | [`docs/reference/lsp.md`](../reference/lsp.md) |
 | VS Code | `SysML: Export Diagram` picks among the forms the server lists under its `openSysmlRenderForms` capability (the documented six for a server without it, which predates `csv` and `tsv`), sends the pick as `form`, and saves `.dot`, `.puml` or `.d2` (`.mmd`, `.md`, `.csv`, `.tsv`, `.txt` for the others) | [`docs/guide/08-editors.md`](../guide/08-editors.md#exporting-a-diagram) |
-| CLI, REPL, LSP, documents | `-render-style pilot\|cameo` beside `-render-palette`; `%render <view> mermaid [palette] [pilot\|cameo]`; `"style": "cameo"` on `opensysml/render` and the `openSysmlRenderStyles` capability; `docrender.MarkdownOptions.Style`/`HTMLOptions.Style` and `docpdf.Options.Style`. Unsupported style details receive a `not represented: style …` notice; an unknown name is a typed `*view.UnknownDrawingStyleError` | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md) |
-| CLI, REPL, LSP, documents | `-render-style pilot\|cameo` beside `-render-palette`, on `-render`, `-render-all` and the document renderers; `%render <view> dot [palette] [pilot\|cameo]` and `%render-document <name> dot [style]`; `"style": "cameo"` on `opensysml/render`, the styles listed by the `openSysmlRenderStyles` capability; `docrender.MarkdownOptions.Style`/`HTMLOptions.Style` and `docpdf.Options.Style`. A form that draws no style writes a `not represented: style …` notice; an unknown name is a typed `*view.UnknownDrawingStyleError` naming the styles there are | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md) |
+| CLI, REPL, LSP, documents | `-render-style pilot\|cameo` for Mermaid beside `-render-palette`; `%render <view> mermaid [palette] [pilot\|cameo]`; `"style": "cameo"` on `opensysml/render` and the `openSysmlRenderStyles` capability; `docrender.MarkdownOptions.Style`/`HTMLOptions.Style` and `docpdf.Options.Style`. Unsupported style details receive a `not represented: style …` notice; an unknown name is a typed `*view.UnknownDrawingStyleError` | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md) |
+| CLI, REPL, LSP, documents | `-render-style blueprint\|editorial\|pilot\|cameo` beside `-render-palette`, on `-render`, `-render-all` and the document renderers; `%render <view> dot [palette] [blueprint\|editorial\|pilot\|cameo]` and `%render-document <name> dot [style]`; `"style": "editorial"` on `opensysml/render`, Blueprint is the DOT default; styles are listed by the `openSysmlRenderStyles` capability; `docrender.MarkdownOptions.Style`/`HTMLOptions.Style` and `docpdf.Options.Style`. A form that draws no style writes a `not represented: style …` notice; an unknown name is a typed `*view.UnknownDrawingStyleError` naming the styles there are | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md) |
 | CLI, REPL, LSP, VS Code, documents | `-render-show <elements>` on `-render`, `-render-all`, `-render-document` and `-render-documents`; `%render <view> <form> show=<elements>` and `%render-document <name> <form> show=<elements>`; `"show": [...]` on `opensysml/render`, `opensysml/renderDocument`, the sysml-engine `RenderView` request and the gRPC `RenderView` RPC (`model.render_view(view, show=[...])` in Python), the `openSysmlRenderElements` capability listing the names and the result's `shown` what was drawn; a document diagram's `show` attribute; the `opensysml.diagram.show` setting in the diagram panel and export; a view's rendering chooses its own in the model ([optional notation elements](#optional-notation-elements)) | [`docs/reference/cli.md`](../reference/cli.md), [`docs/reference/repl-commands.md`](../reference/repl-commands.md), [`docs/reference/lsp.md`](../reference/lsp.md), [`editors/vscode/README.md`](../../editors/vscode/README.md) |
 | CLI, REPL, LSP, documents | `-render-ports minimal\|full` on `-render` and `-render-all`; `%render <view> <form> [minimal\|full]` in any order with the palette and style; `"ports": "full"` on `opensysml/render`, the displays listed by the `openSysmlRenderPorts` capability; `Diagram::ports` in a document, carried as `view.Options.Ports` (`invalid-ports`, `unsupported-ports` errors) | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md), [`docs/manual/authoring.md`](../manual/authoring.md#diagrams) |
 | CLI, REPL, LSP | `-render-lines splines\|ortho\|polyline` on `-render` and `-render-all`; `%render <view> dot\|plantuml [splines\|ortho\|polyline]` in any order with the palette, style and port display, and `%viz --style ORTHOLINE\|POLYLINE`; `"lines": "ortho"` on `opensysml/render`, the routings listed by the `openSysmlRenderLines` capability; carried as `view.Options.Lines` (`UnknownLinesError`); `ortho` lays the DOT form out and routes it itself ([Edge routing](#edge-routing)), `OPENSYSML_DOT` naming the Graphviz `dot` it layers with | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md) |

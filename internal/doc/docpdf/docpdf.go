@@ -155,7 +155,7 @@ func RenderContext(ctx context.Context, document *docir.Document, engine string,
 	forms.WithoutGraphviz = opts.DiagramForm == "" && !Graphviz{}.Available()
 	// A document the engine cannot draw and an engine that is not installed are
 	// both reported, so neither cause hides the other.
-	diagrams, err := docrender.Diagrams(document, forms)
+	diagrams, err := docrender.DiagramsContext(ctx, document, forms)
 	if err := errors.Join(err, converter.Available()); err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func RenderContext(ctx context.Context, document *docir.Document, engine string,
 	doc := &Prepared{Dir: dir, MathCSS: math.css, BaseDir: base, Options: opts}
 	switch converter.Capabilities().Input {
 	case InputMarkdown:
-		markdown, err := docrender.Markdown(document, docrender.MarkdownOptions{
+		markdown, err := docrender.MarkdownContext(ctx, document, docrender.MarkdownOptions{
 			DiagramForm: opts.DiagramForm, WithoutGraphviz: forms.WithoutGraphviz, Unplaced: opts.Unplaced, Compartments: opts.Compartments, Roles: opts.Roles, Style: opts.Style, Show: opts.Show, LinkTemplate: opts.LinkTemplate,
 			OutputDir: base, NumberFigures: opts.NumberFigures, TableColumns: tableColumns(opts), TableMeasure: tableMeasure(opts),
 		})
@@ -209,7 +209,7 @@ func RenderContext(ctx context.Context, document *docir.Document, engine string,
 				htmlOpts.DiagramImageNotices[i] = diagram.Notices()
 			}
 		}
-		page, err := docrender.HTML(document, htmlOpts)
+		page, err := docrender.HTMLContext(ctx, document, htmlOpts)
 		if err != nil {
 			return nil, err
 		}

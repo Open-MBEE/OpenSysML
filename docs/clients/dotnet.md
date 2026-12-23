@@ -160,7 +160,9 @@ Without `ModulePath` or `ModuleBytes` it runs the module `OPENSYSML_WASM_WASIP1`
 connection's `Protocol` is `Wasm`, and its `ServerInfo` lists what the module serves: parsing,
 symbol facts, evaluation, execution and rendering. A call it does not serve fails with
 `CapabilityException` before it is sent, or with a `ServiceException` of `Unimplemented` naming
-`sysml-grpc`. Each connection runs its own instance, one call at a time, queuing at most 64 waiting calls before
+`sysml-grpc`. A module whose `ServerInfo` does not list `run_lint_options` would ignore a seed, draw
+policy, clock step or lint selection, so a call setting one fails with a `ServiceException` of
+`Unimplemented` before it is sent. Each connection runs its own instance, one call at a time, queuing at most 64 waiting calls before
 refusing further calls with `ResourceExhausted`; module reads are capped at 256 MiB and up to 4
 compiled modules are cached by SHA-256 digest (LRU). Cancelling or timing out the running call
 interrupts the guest and ends the connection, so later calls — including existing model handles —

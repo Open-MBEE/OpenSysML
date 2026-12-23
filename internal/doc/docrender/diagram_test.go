@@ -27,7 +27,7 @@ func renderedDiagram(t *testing.T, caption string, rendering *view.Rendering, di
 
 func renderedDiagramForm(t *testing.T, caption string, rendering *view.Rendering, direction view.Direction, form view.Form) string {
 	t.Helper()
-	w := &markdownWriter{opts: DiagramOptions{Form: form}}
+	w := &markdownWriter{ctx: t.Context(), opts: DiagramOptions{Form: form}}
 	blocks, err := w.diagramFigure("d", caption, rendering, view.Options{Direction: direction, Show: view.AllShown()})
 	if err != nil {
 		t.Fatalf("diagramFigure: %v", err)
@@ -84,7 +84,7 @@ func TestDiagramDotForm(t *testing.T) {
 		if !strings.HasPrefix(got, "```dot\n// kind: "+string(kind)+"\n") || !strings.HasSuffix(got, "\n}\n```") {
 			t.Errorf("%s: not a dot fence:\n%s", kind, got)
 		}
-		for _, want := range []string{"digraph {", "graph [fontname=\"Helvetica\", rankdir=LR];", `"n0" -> "n1" [arrowhead=none, penwidth=3];`} {
+		for _, want := range []string{"digraph {", `graph [fontname="Liberation Sans", fontcolor="#142740", rankdir=LR, bgcolor="#F5F8FC"];`, `"n0" -> "n1" [arrowhead=none, penwidth=3, color="#0C5855"];`} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: missing %q:\n%s", kind, want, got)
 			}
@@ -184,7 +184,7 @@ func TestDiagramFormResolution(t *testing.T) {
 // table-kind view is a pipe table whichever form is chosen.
 func TestDiagramFormErrors(t *testing.T) {
 	var typed *Error
-	_, err := (&markdownWriter{opts: DiagramOptions{Form: view.FormDot}}).diagramFigure("d", "", graphRendering(view.KindSequence), view.Options{})
+	_, err := (&markdownWriter{ctx: t.Context(), opts: DiagramOptions{Form: view.FormDot}}).diagramFigure("d", "", graphRendering(view.KindSequence), view.Options{})
 	if !errors.As(err, &typed) || typed.Kind != ErrorUnrenderableForm || typed.Actual != "sequence" || typed.DiagramForm != view.FormDot {
 		t.Fatalf("sequence as dot: error = %v", err)
 	}

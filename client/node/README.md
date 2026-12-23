@@ -276,13 +276,15 @@ it is useful when a worker is unavailable, but blocks that thread during a call.
 Closing an inline connection disables its client surface; Go has no exit hook to
 stop the running module.
 
-A WASM call that Go has started runs to completion: `timeoutMs` and `close()`
-settle the caller's promise at once, and a worker never starts a call cancelled
-while it waited its turn, but neither interrupts the evaluation under way.
-A worker-mode deadline rejects the waiting call without interrupting Go, so
-later worker calls queue behind work that outlived its deadline. Inline calls
-run synchronously and cannot be interrupted while they block the JavaScript
-thread.
+Cancellation or a deadline removes a call still waiting in the worker queue
+without closing the connection. If the call has already been sent to the worker,
+the client terminates the worker and reports the cancellation or deadline to
+that caller. Other queued calls and later calls fail with
+`ServiceUnavailableError`; open a new connection to continue.
+
+Inline calls run synchronously. Cancellation, deadlines and `close()` cannot
+interrupt a running call. JavaScript can only process a deadline after the
+call returns control, so an inline call may succeed after `timeoutMs`.
 
 A worker holds at most 1024 unanswered calls: one more is refused with
 `ResourceExhausted` until an answer or a cancellation frees a place, and the

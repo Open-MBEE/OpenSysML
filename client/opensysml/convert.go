@@ -95,19 +95,36 @@ func diagnosticsFromProto(diags []*pb.Diagnostic) []Diagnostic {
 	}
 	out := make([]Diagnostic, 0, len(diags))
 	for _, diag := range diags {
-		converted := Diagnostic{Severity: diag.Severity, Message: diag.Message, Code: diag.Code}
-		if diag.Span != nil {
-			converted.Span = &Span{
-				File:      diag.Span.File,
-				StartLine: int(diag.Span.StartLine),
-				StartCol:  int(diag.Span.StartCol),
-				EndLine:   int(diag.Span.EndLine),
-				EndCol:    int(diag.Span.EndCol),
+		converted := Diagnostic{
+			Severity: diag.Severity, Message: diag.Message, Code: diag.Code, Span: diagnosticSpanFromProto(diag.Span),
+		}
+		if len(diag.Fixes) != 0 {
+			fixes := make([]DiagnosticFix, 0, len(diag.Fixes))
+			for _, fix := range diag.Fixes {
+				item := DiagnosticFix{Title: fix.GetTitle(), Preferred: fix.GetPreferred()}
+				for _, edit := range fix.GetEdits() {
+					item.Edits = append(item.Edits, DiagnosticEdit{Span: diagnosticSpanFromProto(edit.GetSpan()), NewText: edit.GetNewText()})
+				}
+				fixes = append(fixes, item)
 			}
+			converted.fixes = &fixes
 		}
 		out = append(out, converted)
 	}
 	return out
+}
+
+func diagnosticSpanFromProto(span *pb.Span) *Span {
+	if span == nil {
+		return nil
+	}
+	return &Span{
+		File:      span.File,
+		StartLine: int(span.StartLine),
+		StartCol:  int(span.StartCol),
+		EndLine:   int(span.EndLine),
+		EndCol:    int(span.EndCol),
+	}
 }
 
 func valueFromProto(value *pb.Value) Value {

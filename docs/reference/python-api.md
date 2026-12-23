@@ -140,6 +140,10 @@ connecting to models.
     options:
       heading_level: 3
 
+::: opensysml.connect_wasm
+    options:
+      heading_level: 3
+
 ::: opensysml.convert
     options:
       heading_level: 3
@@ -375,6 +379,14 @@ with why, as `ElementProperties.excluded_documents` does.
 Diagnostics report parsing, analysis and execution findings.
 
 ::: opensysml.Diagnostic
+    options:
+      heading_level: 3
+
+::: opensysml.DiagnosticFix
+    options:
+      heading_level: 3
+
+::: opensysml.DiagnosticEdit
     options:
       heading_level: 3
 

@@ -2,19 +2,19 @@ package view
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// The drawing styles: pilot and cameo, the empty name the pilot, anything
-// else a typed error naming the styles there are.
+// The drawing styles and their typed error for an unknown name.
 func TestDrawingStyles(t *testing.T) {
-	if got := DrawingStyleNames(); got != "pilot, cameo" {
+	if got := DrawingStyleNames(); got != "blueprint, editorial, pilot, cameo" {
 		t.Errorf("DrawingStyleNames() = %q", got)
 	}
-	for _, name := range []string{"", "pilot", "cameo"} {
+	for _, name := range []string{"", "blueprint", "editorial", "pilot", "cameo"} {
 		want := DrawingStyle(name)
 		if name == "" {
 			want = StylePilot
@@ -31,7 +31,7 @@ func TestDrawingStyles(t *testing.T) {
 	if !errors.As(err, &unknown) || unknown.Name != "magicdraw" || !errors.Is(err, ErrUnknownDrawingStyle) {
 		t.Fatalf("DOTWith(magicdraw) error = %v; want an UnknownDrawingStyleError", err)
 	}
-	if want := `unknown drawing style "magicdraw"; the styles are pilot, cameo`; err.Error() != want {
+	if want := `unknown drawing style "magicdraw"; the styles are blueprint, editorial, pilot, cameo`; err.Error() != want {
 		t.Errorf("error = %q, want %q", err, want)
 	}
 	for _, form := range Forms() {
@@ -41,9 +41,7 @@ func TestDrawingStyles(t *testing.T) {
 	}
 }
 
-// The empty style and StylePilot write the same DOT, byte for byte, as the
-// style-less call did: the Pilot look is the default and is unchanged.
-func TestDOTPilotIsTheDefault(t *testing.T) {
+func TestDOTDefaultIsBlueprintAndPilotIsOptIn(t *testing.T) {
 	for _, tc := range []struct{ file, view string }{
 		{"tree.sysml", "VehicleViews::vehicleView"},
 		{"interconnection.sysml", "PlantViews::loopView"},
@@ -58,15 +56,26 @@ func TestDOTPilotIsTheDefault(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: DOT: %v", tc.view, err)
 		}
-		pilot, err := rendering.DOTWith(Options{Style: StylePilot})
+		blueprint, err := rendering.DOTWith(Options{Style: StyleBlueprint, Palette: PaletteOkabeIto})
+		if err != nil || blueprint != plain {
+			t.Fatalf("%s: default differs from explicit Blueprint/Okabe–Ito: %v", tc.view, err)
+		}
+		pilot, err := rendering.DOTWith(Options{Style: StylePilot, Palette: PaletteNone})
 		if err != nil {
 			t.Fatalf("%s: DOTWith(pilot): %v", tc.view, err)
 		}
-		if pilot != plain {
-			t.Errorf("%s: the pilot style differs from the default:\n%s\n---\n%s", tc.view, pilot, plain)
+		pilotImplicit, err := rendering.DOTWith(Options{Style: StylePilot})
+		if err != nil || pilot != pilotImplicit {
+			t.Errorf("%s: Pilot differs with explicit and implicit no palette: %v", tc.view, err)
 		}
 		if strings.Contains(plain, cameoFrameColor) || strings.Contains(plain, cameoBlockFill) {
 			t.Errorf("%s: the default DOT carries the Cameo look:\n%s", tc.view, plain)
+		}
+		if tc.file == "interconnection.sysml" {
+			want, err := os.ReadFile(filepath.Join("testdata", "interconnection.pilot.dot.golden"))
+			if err != nil || pilot != string(want) {
+				t.Fatalf("explicit Pilot/none differs from the previous default: %v", err)
+			}
 		}
 	}
 }
@@ -187,7 +196,7 @@ func TestDOTStateBehaviourNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cameo DOT: %v", err)
 	}
-	pilot, err := rendering.DOTWith(fullNotation)
+	pilot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("pilot DOT: %v", err)
 	}
@@ -276,7 +285,7 @@ func TestDOTCameoHonoursStylesAndPalettes(t *testing.T) {
 // Notes are drawn in the Pilot style too, and the forms that draw none say so.
 func TestNotesAcrossForms(t *testing.T) {
 	rendering := render(t, "layout.sysml", "PlantViews::placedView")
-	dot, err := rendering.DOT()
+	dot, err := rendering.DOTWith(Options{Style: StylePilot})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}

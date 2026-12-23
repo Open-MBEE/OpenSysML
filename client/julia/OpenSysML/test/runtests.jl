@@ -9,6 +9,29 @@ include(joinpath(@__DIR__, "..", "conformance", "compare.jl"))
 
 const FIXTURES = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "conformance", "fixtures"))
 
+@testset "diagnostic quick fixes" begin
+    raw = JSON.parse("""{"fixes":[{"title":"Declare a type","preferred":true,"edits":[
+        {"span":{"file":"a.sysml","startLine":2,"startCol":5,"endLine":2,"endCol":5},"newText":" : Vehicle"},
+        {"newText":";"}]},{"title":"Alternative"}]}""")
+    first, second = Diagnostic(raw).fixes
+    @test first isa DiagnosticFix
+    @test first.title == "Declare a type"
+    @test first.preferred
+    located, unlocated = first.edits
+    @test located isa DiagnosticEdit
+    @test located.span.file == "a.sysml"
+    @test (located.span.start_line, located.span.start_col, located.span.end_line, located.span.end_col) == (2, 5, 2, 5)
+    @test located.new_text == " : Vehicle"
+    @test isnothing(unlocated.span)
+    @test unlocated.new_text == ";"
+    @test second.title == "Alternative"
+    @test !second.preferred
+    @test isempty(second.edits)
+    @test isempty(Diagnostic(Dict()).fixes)
+    @test isempty(Diagnostic("warning", "message", "a.sysml", 2, 5, "code").fixes)
+    @test isempty(Diagnostic("warning", "message", "a.sysml", 2, 5, "code", String[], false).fixes)
+end
+
 @testset "rendered view decoder preserves typed fields and message presence" begin
     raw = Dict{String,Any}(
         "view" => "Demo::view", "kind" => "interconnection", "stated" => "rendered",

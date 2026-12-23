@@ -379,7 +379,40 @@ type Diagnostic struct {
 	// validation code, "choice-point", "guard-unevaluable"); empty when none was assigned.
 	Code string
 	// Span locates the finding in its source, nil when it has no location.
-	Span *Span
+	Span  *Span
+	fixes *[]DiagnosticFix
+}
+
+// DiagnosticFix is a suggested set of source edits for a diagnostic.
+type DiagnosticFix struct {
+	Title     string
+	Preferred bool
+	Edits     []DiagnosticEdit
+}
+
+// DiagnosticEdit replaces a source span with NewText. Span is nil if not supplied.
+type DiagnosticEdit struct {
+	Span    *Span
+	NewText string
+}
+
+// Fixes returns a copy of the available fixes, or nil when none were supplied.
+func (d Diagnostic) Fixes() []DiagnosticFix {
+	if d.fixes == nil {
+		return nil
+	}
+	fixes := slices.Clone(*d.fixes)
+	for i := range fixes {
+		fixes[i].Edits = slices.Clone(fixes[i].Edits)
+		for j := range fixes[i].Edits {
+			edit := &fixes[i].Edits[j]
+			if edit.Span != nil {
+				span := *edit.Span
+				edit.Span = &span
+			}
+		}
+	}
+	return fixes
 }
 
 // String renders the finding as a compiler does, locating it when it has a

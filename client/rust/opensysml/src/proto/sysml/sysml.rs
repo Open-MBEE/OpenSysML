@@ -3473,7 +3473,8 @@ pub struct UnitFactor {
     pub exponent: f64,
 }
 /// Diagnostic represents a parse/semantic error or warning
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Eq, Hash)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Diagnostic {
     /// "error", "warning", "info"
     #[prost(string, tag="1")]
@@ -3495,6 +3496,27 @@ pub struct Diagnostic {
     /// run's values stand whichever was taken.
     #[prost(bool, tag="6")]
     pub independent: bool,
+    /// Suggested source edits for resolving this diagnostic.
+    #[prost(message, repeated, tag="7")]
+    pub fixes: ::prost::alloc::vec::Vec<DiagnosticFix>,
+}
+#[derive(Eq, Hash)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DiagnosticFix {
+    #[prost(string, tag="1")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub preferred: bool,
+    #[prost(message, repeated, tag="3")]
+    pub edits: ::prost::alloc::vec::Vec<DiagnosticEdit>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DiagnosticEdit {
+    /// Range to replace; a zero-length range is an insertion.
+    #[prost(message, optional, tag="1")]
+    pub span: ::core::option::Option<Span>,
+    #[prost(string, tag="2")]
+    pub new_text: ::prost::alloc::string::String,
 }
 /// Span represents a source location
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

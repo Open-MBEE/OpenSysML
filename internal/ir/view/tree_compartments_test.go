@@ -145,7 +145,7 @@ func TestTreeCompartmentRows(t *testing.T) {
 // the rows it has no room for are left unwritten in order, each compartment
 // kept only with a row under it, and counted in a notice.
 func TestTreeCompartmentsClipped(t *testing.T) {
-	dot, err := render(t, "tree-compartments.sysml", "AmplifierViews::cramped").Write(FormDot)
+	dot, err := render(t, "tree-compartments.sysml", "AmplifierViews::cramped").DOTWith(Options{Style: StylePilot})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestTreeCompartmentsClipped(t *testing.T) {
 			t.Errorf("%q written though it has no room:\n%s", absent, dot)
 		}
 	}
-	wide, err := render(t, "tree-compartments.sysml", "AmplifierViews::positioned").Write(FormDot)
+	wide, err := render(t, "tree-compartments.sysml", "AmplifierViews::positioned").DOTWith(Options{Style: StylePilot})
 	if err != nil {
 		t.Fatal(err)
 	}

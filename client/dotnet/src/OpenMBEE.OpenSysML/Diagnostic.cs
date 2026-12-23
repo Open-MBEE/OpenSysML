@@ -16,6 +16,11 @@ public sealed record Diagnostic
     /// <exception cref="ArgumentNullException">A string or list is null.</exception>
     /// <exception cref="ArgumentException">An entry of <paramref name="orderDependent"/> is null.</exception>
     internal Diagnostic(string severityName, string message, string code, SourceSpan? span, IEnumerable<string> orderDependent, bool independent)
+        : this(severityName, message, code, span, orderDependent, independent, [])
+    {
+    }
+
+    internal Diagnostic(string severityName, string message, string code, SourceSpan? span, IEnumerable<string> orderDependent, bool independent, IEnumerable<DiagnosticFix> fixes)
     {
         ArgumentNullException.ThrowIfNull(severityName);
         ArgumentNullException.ThrowIfNull(message);
@@ -26,6 +31,7 @@ public sealed record Diagnostic
         Span = span;
         OrderDependent = new ValueList<string>(orderDependent);
         Independent = independent;
+        Fixes = new ValueList<DiagnosticFix>(fixes);
     }
 
     /// <summary>How serious the finding is; <see cref="DiagnosticSeverity.Unknown"/> for a severity this client does not know.</summary>
@@ -60,6 +66,9 @@ public sealed record Diagnostic
 
     /// <summary>On a <c>choice-point</c>, whether the alternatives commute, so the run's values stand whichever was taken.</summary>
     public bool Independent { get; }
+
+    /// <summary>Suggested source edits; empty when the service supplied none.</summary>
+    public ValueList<DiagnosticFix> Fixes { get; }
 
     /// <summary>The finding, as <c>error at a.sysml:3:5: message [code]</c>.</summary>
     /// <returns>The diagnostic's text.</returns>

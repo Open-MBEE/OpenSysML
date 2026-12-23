@@ -121,7 +121,7 @@ func TestFeatureValuesAreBindingEdges(t *testing.T) {
 	if text := r.textWith(fullNotation); strings.Count(text, "==") != 1 {
 		t.Errorf("text draws %d bindings, want one:\n%s", strings.Count(text, "=="), text)
 	}
-	dot, err := r.DOTWith(fullNotation)
+	dot, err := r.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,14 +5,18 @@ package lsp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -22,6 +26,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/engine"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -840,6 +845,107 @@ func TestRenderWritesDotWhenAskedFor(t *testing.T) {
 	}
 }
 
+func TestRenderDOTRequestUsesCallerContext(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "ir", "view", "testdata", "action-swimlanes.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, uri := renderServer(t, "lanes.sysml", string(source))
+	params := RenderParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri},
+		View:         "SwimLanes::actionView",
+		Form:         string(view.FormDot),
+	}
+	handler := s.renderHandler(jsonrpc2.MethodNotFoundHandler)
+	for _, deadline := range []bool{false, true} {
+		d := newDispatcher(t, func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+			if deadline {
+				ctx, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+				defer cancel()
+				return handler(ctx, req)
+			}
+			ctx, cancel := context.WithCancel(ctx)
+			cancel()
+			return handler(ctx, req)
+		})
+		if _, err := d.call(t.Context(), MethodRender, params); err != protocol.ErrRequestCancelled {
+			t.Fatalf("render handler returned %v (deadline=%t), want request cancelled", err, deadline)
+		}
+	}
+}
+
+func TestCancelSplineDOTRenderStopsGraphviz(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the Graphviz stand-in uses a shell script")
+	}
+	source, err := os.ReadFile(filepath.Join("..", "..", "ir", "view", "testdata", "action-swimlanes.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, uri := renderServer(t, "lanes.sysml", string(source))
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "dot")
+	pidFile, finished := filepath.Join(dir, "pid"), filepath.Join(dir, "finished")
+	t.Setenv(layout.EnvVar, fake)
+	t.Setenv("TEST_DOT_PID", pidFile)
+	t.Setenv("TEST_DOT_FINISHED", finished)
+	if err := os.WriteFile(fake, []byte(`#!/bin/sh
+test "$1" = "-Tjson0" || exit 1
+printf '%s\n' "$$" > "$TEST_DOT_PID"
+sleep 4
+touch "$TEST_DOT_FINISHED"
+printf '{}'
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	params, err := json.Marshal(RenderParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri},
+		View:         "SwimLanes::performedView",
+		Form:         string(view.FormDot),
+		Lines:        string(view.LinesSplines),
+		Style:        string(view.StyleBlueprint),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := newOrderedSessionWith(t, func(jsonrpc2.Handler) jsonrpc2.Handler { return runHandler(s) })
+	o.send(1, MethodRender, string(params))
+	startup := time.NewTimer(10 * time.Second)
+	defer startup.Stop()
+	poll := time.NewTicker(10 * time.Millisecond)
+	defer poll.Stop()
+	var pid int
+	for pid == 0 {
+		select {
+		case <-startup.C:
+			t.Fatal("spline request did not start Graphviz")
+		case <-poll.C:
+			if data, err := os.ReadFile(pidFile); err == nil {
+				pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+			} else if !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+		}
+	}
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer process.Release()
+	o.send(0, protocol.MethodCancelRequest, `{"id":1}`)
+	reply := readMessage(t, o.r)
+	failure, _ := reply["error"].(map[string]any)
+	if code, _ := failure["code"].(float64); int64(code) != int64(protocol.ErrRequestCancelled.Code) {
+		t.Errorf("render replied %v, want request cancelled", reply)
+	}
+	if _, err := os.Stat(finished); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Graphviz was not interrupted before completion (completion marker stat: %v)", err)
+	}
+	if err := process.Signal(syscall.Signal(0)); !errors.Is(err, os.ErrProcessDone) {
+		t.Errorf("Graphviz process was not stopped when render replied (signal zero: %v)", err)
+	}
+}
+
 // The PlantUML form is honored for every graph-shaped view, the sequence
 // included, and is refused for a table with the forms it has.
 func TestRenderWritesPlantUMLWhenAskedFor(t *testing.T) {
@@ -923,8 +1029,13 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		t.Fatalf("decode render result: %v", err)
 	}
-	if !strings.Contains(out.Artifact, `fillcolor="#`) || !strings.Contains(out.Artifact, "penwidth=1, label=<") {
+	if !strings.Contains(out.Artifact, `sides="L" color="#0072B2" bgcolor="#D1E6F1"`) {
 		t.Errorf("the DOT artifact is not filled from the palette:\n%s", out.Artifact)
+	}
+	for _, n := range out.Nodes {
+		if n.Fill != "" || n.Border != "" {
+			t.Errorf("Blueprint title accents must not be reported as box colors: %+v", n)
+		}
 	}
 	raw, err = call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -947,15 +1058,14 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 		Form:         string(view.FormDot),
 		Palette:      "rainbow",
 	})
-	want := `unknown palette "rainbow"; the palettes are okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis`
+	want := `unknown palette "rainbow"; the palettes are okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, none`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %v, want it to refuse the palette by name", err)
 	}
 }
 
-// A palette colours the result's nodes as the DOT artifact of the same request
-// does, hex for hex, whatever form is asked for; a control node stays uncoloured,
-// and no node is coloured when no palette is asked for.
+// Palette colours match the Pilot DOT artifact; control nodes stay uncoloured,
+// as do all nodes when no palette is requested.
 func TestRenderNodesCarryThePaletteFills(t *testing.T) {
 	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
@@ -965,6 +1075,7 @@ func TestRenderNodesCarryThePaletteFills(t *testing.T) {
 			TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
 			View:         "KitViews::widgetStates",
 			Form:         string(form),
+			Style:        string(view.StylePilot),
 			Palette:      string(view.PaletteTolBright),
 		})
 		if err != nil {
@@ -1344,8 +1455,8 @@ package StyledViews {
 		t.Fatalf("Initialize err = %v", err)
 	}
 	experimental := experimentalCaps(t, res)
-	if advertised, _ := experimental[RenderStylesCapability].([]string); !slices.Equal(advertised, []string{"pilot", "cameo"}) {
-		t.Fatalf("%s = %#v, want pilot then cameo", RenderStylesCapability, experimental[RenderStylesCapability])
+	if advertised, _ := experimental[RenderStylesCapability].([]string); !slices.Equal(advertised, []string{"blueprint", "editorial", "pilot", "cameo"}) {
+		t.Fatalf("%s = %#v, want blueprint, editorial, pilot, cameo", RenderStylesCapability, experimental[RenderStylesCapability])
 	}
 	render := func(t *testing.T, view, form, style, palette string) RenderResult {
 		t.Helper()
@@ -1367,9 +1478,19 @@ package StyledViews {
 		t.Errorf("cameo result style %q, artifact:\n%s", cameo.Style, cameo.Artifact)
 	}
 	plain := render(t, "KitViews::widgetTree", "dot", "", "")
-	pilot := render(t, "KitViews::widgetTree", "dot", "pilot", "")
-	if plain.Style != "pilot" || pilot.Artifact != plain.Artifact || strings.Contains(plain.Artifact, `color="#5B5B59";`) {
-		t.Errorf("default style %q; the pilot artifact differs from the default or frames the diagram:\n%s", plain.Style, plain.Artifact)
+	explicit := render(t, "KitViews::widgetTree", "dot", "blueprint", "okabe-ito")
+	pilot := render(t, "KitViews::widgetTree", "dot", "pilot", "none")
+	if plain.Style != "blueprint" || explicit.Artifact != plain.Artifact || !strings.Contains(pilot.Artifact, `fontname="Helvetica"`) {
+		t.Errorf("default style %q; default must match explicit Blueprint, and Pilot must remain available:\n%s", plain.Style, plain.Artifact)
+	}
+	editorial := render(t, "KitViews::widgetTree", "dot", "editorial", "carbon")
+	if !strings.Contains(editorial.Artifact, `sides="L" color="#4589FF"`) {
+		t.Errorf("Editorial DOT lacks the Carbon title accent:\n%s", editorial.Artifact)
+	}
+	for _, n := range editorial.Nodes {
+		if n.Fill != "" || n.Border != "" {
+			t.Errorf("Editorial title accents must not be reported as box colors: %s: %s/%s", n.ID, n.Fill, n.Border)
+		}
 	}
 	mermaid := render(t, "KitViews::widgetTree", "mermaid", "cameo", "")
 	if !strings.Contains(mermaid.Artifact, "fontFamily: \"Arial, Helvetica, sans-serif\"") ||
@@ -1380,7 +1501,7 @@ package StyledViews {
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
 		View:         "KitViews::widgetTree", Form: "dot", Style: "magicdraw",
 	})
-	if err == nil || !strings.Contains(err.Error(), `unknown drawing style "magicdraw"; the styles are pilot, cameo`) {
+	if err == nil || !strings.Contains(err.Error(), `unknown drawing style "magicdraw"; the styles are blueprint, editorial, pilot, cameo`) {
 		t.Errorf("err = %v, want it to refuse the style by name", err)
 	}
 
@@ -1763,7 +1884,7 @@ func TestRenderLines(t *testing.T) {
 		t.Errorf("splines states a routing:\n%s", got)
 	}
 	t.Setenv("OPENSYSML_DOT", "no-such-dot")
-	if got := render(t, view.FormDot, "ortho"); !strings.Contains(got, "// layout: neato -n2\n") || !strings.Contains(got, `"n0.0" -> "n1.0" [arrowhead=none, penwidth=3, pos="`) || !strings.Contains(got, "lines ortho laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot") {
+	if got := render(t, view.FormDot, "ortho"); !strings.Contains(got, "// layout: neato -n2\n") || !strings.Contains(got, `"n0.0" -> "n1.0" [arrowhead=none, penwidth=3, color="#0C5855", pos="`) || !strings.Contains(got, "lines ortho laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot") {
 		t.Errorf("ortho is not laid out and routed by the writer, every edge ending on its port:\n%s", got)
 	}
 	for _, c := range []struct {

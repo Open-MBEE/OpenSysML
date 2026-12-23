@@ -562,9 +562,21 @@ public final class Protos {
               Diagnostic.Severity.fromWireName(diagnostic.getSeverity()),
               diagnostic.getMessage(),
               diagnostic.getCode(),
-              diagnostic.hasSpan() ? Optional.of(span(diagnostic.getSpan())) : Optional.empty()));
+              diagnostic.hasSpan() ? Optional.of(span(diagnostic.getSpan())) : Optional.empty(),
+              diagnostic.getFixesList().stream().map(Protos::diagnosticFix).toList()));
     }
     return List.copyOf(read);
+  }
+
+  private static Diagnostic.Fix diagnosticFix(org.openmbee.opensysml.proto.DiagnosticFix fix) {
+    return new Diagnostic.Fix(
+        fix.getTitle(),
+        fix.getPreferred(),
+        fix.getEditsList().stream()
+            .map(edit -> new Diagnostic.Edit(
+                edit.hasSpan() ? Optional.of(span(edit.getSpan())) : Optional.empty(),
+                edit.getNewText()))
+            .toList());
   }
 
   private static Diagnostic.Span span(Span span) {
@@ -574,6 +586,29 @@ public final class Protos {
         span.getStartCol(),
         span.getEndLine(),
         span.getEndCol());
+  }
+
+  public static org.openmbee.opensysml.proto.DiagnosticFix proto(Diagnostic.Fix fix) {
+    var builder = org.openmbee.opensysml.proto.DiagnosticFix.newBuilder()
+        .setTitle(fix.title())
+        .setPreferred(fix.preferred());
+    for (Diagnostic.Edit edit : fix.edits()) {
+      var wireEdit = org.openmbee.opensysml.proto.DiagnosticEdit.newBuilder()
+          .setNewText(edit.newText());
+      edit.span().ifPresent(span -> wireEdit.setSpan(proto(span)));
+      builder.addEdits(wireEdit);
+    }
+    return builder.build();
+  }
+
+  public static Span proto(Diagnostic.Span span) {
+    return Span.newBuilder()
+        .setFile(span.file())
+        .setStartLine(span.startLine())
+        .setStartCol(span.startColumn())
+        .setEndLine(span.endLine())
+        .setEndCol(span.endColumn())
+        .build();
   }
 
   /**

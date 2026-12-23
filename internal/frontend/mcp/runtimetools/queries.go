@@ -45,8 +45,8 @@ type RenderViewInput struct {
 	Roles        string   `json:"roles,omitempty" jsonschema:"how the actors and subjects of cases are drawn: separate (the default, a node for each role of each case) or shared (those with the same name and type in several cases as one node), as sysml -render-roles takes them"`
 	Depth        int32    `json:"depth,omitempty" jsonschema:"how many levels of nested elements to draw below each exposed element, overriding the view's own depth; 0 or absent draws every level"`
 	Form         string   `json:"form,omitempty" jsonschema:"form to write the rendering in besides its data, as sysml -render-form takes them: text, mermaid, markdown, dot, plantuml, d2, drawio, csv or tsv, and for a QVTSView::QueryResult view markdown, html or asciidoc write it as a document (needs the query_result_view capability); absent writes none"`
-	Palette      string   `json:"palette,omitempty" jsonschema:"palette the written form fills nodes from, as sysml -render-palette takes them; absent draws in black and white"`
-	Style        string   `json:"style,omitempty" jsonschema:"drawing style of the dot or mermaid form, as sysml -render-style takes them: pilot (the default) or cameo"`
+	Palette      string   `json:"palette,omitempty" jsonschema:"palette as in sysml -render-palette; Blueprint and Editorial DOT default to okabe-ito, and none disables palette colour"`
+	Style        string   `json:"style,omitempty" jsonschema:"drawing style: blueprint (DOT default), editorial (DOT), pilot (Mermaid default and legacy DOT) or cameo (DOT and Mermaid)"`
 	Lines        string   `json:"lines,omitempty" jsonschema:"edge routing of the dot or plantuml form, as sysml -render-lines takes them: splines (the default), ortho or polyline"`
 	Direction    string   `json:"direction,omitempty" jsonschema:"flow direction of a graph-shaped form: TB, LR, RL or BT; absent leaves each kind's default"`
 	Link         string   `json:"link,omitempty" jsonschema:"source link template each node and edge of the written form carries, as sysml -render-link takes it, with placeholders {file}, {line}, {col}, {qname} and {id}"`

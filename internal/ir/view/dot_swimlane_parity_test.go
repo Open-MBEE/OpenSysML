@@ -1,0 +1,326 @@
+package view
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+)
+
+type laneParityObject struct {
+	dotOrthoHeadingObject
+	BB    string
+	Style string
+	ID    int `json:"_gvid"`
+	Nodes []int
+}
+
+type laneParityGraph struct {
+	Objects []laneParityObject
+	Edges   []struct {
+		Tail, Head int
+		Pos        string
+	}
+}
+
+func TestDOTSwimlaneSnapshotRetainsHeaderPins(t *testing.T) {
+	t.Setenv(layout.EnvVar, installedDot(t))
+	drawing := render(t, "interconnection-constraints.sysml", "ParametricViews::mixedView")
+	drawing.Roots = append(drawing.Roots, &Node{ID: "lane", Kind: swimlaneKind, Name: "Performer"})
+	options := Options{Style: StylePilot, Lines: LinesOrtho, Direction: DirectionLeftRight}
+	pilot, err := drawing.DOTWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	headerEdge := regexp.MustCompile(`(?m)^  "header-pin:[^"]+" -> "[^"]+"`)
+	pins := headerEdge.FindAllString(pilot, -1)
+	if len(pins) == 0 {
+		t.Fatal("Pilot has no header-pin routes")
+	}
+	options.Style = StyleBlueprint
+	modern, err := drawing.DOTWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := headerEdge.FindAllString(modern, -1); !slices.Equal(got, pins) {
+		t.Fatalf("Blueprint header-pin edges = %v, want %v", got, pins)
+	}
+}
+
+func TestDOTSwimlaneExportDrawsClustersWithoutFlags(t *testing.T) {
+	dot := installedDot(t)
+	for _, name := range []string{"SwimLanes::actionView", "SwimLanes::performedView"} {
+		drawing := render(t, "action-swimlanes.sysml", name)
+		for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+			for _, lines := range []Lines{LinesOrtho, LinesSplines} {
+				t.Run(name+"/"+string(style)+"/"+string(lines), func(t *testing.T) {
+					source, err := drawing.DOTWith(Options{Style: style, Lines: lines})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if engine, flags := DOTLayout(source); engine != "nop2" || len(flags) != 0 {
+						t.Errorf("layout = %s %v, want nop2 with no flags", engine, flags)
+					}
+					ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+					defer cancel()
+					cmd := exec.CommandContext(ctx, dot, "-Tsvg")
+					cmd.Stdin = strings.NewReader(source)
+					out, err := cmd.Output()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if count := strings.Count(string(out), `class="cluster"`); count != 4 {
+						t.Errorf("plain dot drew %d clusters, want 4", count)
+					}
+					for id, node := range drawing.nodeTree().nodes {
+						if node.Kind == swimlaneKind && !strings.Contains(string(out), "<title>"+dotClusterName(id)+"</title>") {
+							t.Errorf("plain dot did not draw %s", node.Name)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestDOTSwimlaneStylesPreservePilotLayout(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	for _, fixture := range []struct {
+		file, pkg string
+		views     []string
+	}{
+		{"action-swimlanes.sysml", "SwimLanes", []string{"performedView", "actionView"}},
+		{"action-swimlanes.sysml", "LaneShapes", []string{"assembleView"}},
+		{"action-forms.sysml", "ActionFormViews", []string{"monitorView"}},
+		{"action-swimlanes-placed.sysml", "PlacedLanes", []string{"placedView", "performedView"}},
+		{"action-swimlane-layout.sysml", "PlacedLane", []string{"laneView", "heldView", "nestedView", "subflowView", "subflowLaneView", "laneSubflowView", "sharedView", "pinnedView", "pinnedFirstFoldedView", "pinnedSecondFoldedView", "foldedFlowView", "foldedLaneView"}},
+		{"action-swimlane-layout-alone.sysml", "LaneAlone", []string{"cornerView", "sizedView"}},
+		{"action-swimlane-layout-stacked.sysml", "LaneStacked", []string{"stackedView", "closeView", "oneFlowView"}},
+		{"action-swimlane-headings.sysml", "LaneGrowthReview", []string{"growthView"}},
+		{"action-swimlane-headings.sysml", "SpacedLanes", []string{"sizedView"}},
+		{"action-swimlane-heading-clearance.sysml", "OrthogonalReview", []string{"laneView"}},
+		{"action-swimlane-heading-clearance.sysml", "TightReview", []string{"lowView"}},
+	} {
+		for _, name := range fixture.views {
+			view := fixture.pkg + "::" + name
+			t.Run(view, func(t *testing.T) {
+				drawing := render(t, fixture.file, view)
+				for _, lines := range []Lines{LinesOrtho, LinesSplines} {
+					for _, direction := range []Direction{DirectionTopBottom, DirectionBottomTop, DirectionLeftRight, DirectionRightLeft} {
+						t.Run(string(lines)+"/"+string(direction), func(t *testing.T) {
+							opts := Options{Style: StylePilot, Lines: lines, Direction: direction}
+							pilot := renderLaneParity(t, dot, drawing, opts)
+							for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+								t.Run(string(style), func(t *testing.T) {
+									opts.Style = style
+									checkLaneParity(t, drawing, pilot, renderLaneParity(t, dot, drawing, opts))
+								})
+							}
+						})
+					}
+				}
+			})
+		}
+	}
+}
+
+func renderLaneParity(t *testing.T, dot string, drawing *Rendering, opts Options) laneParityGraph {
+	t.Helper()
+	source, err := drawing.DOTWith(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine, flags := DOTLayout(source)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, dot, append([]string{"-K" + engine, "-Tjson"}, flags...)...)
+	cmd.Stdin = strings.NewReader(source)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var graph laneParityGraph
+	if err := json.Unmarshal(out, &graph); err != nil {
+		t.Fatal(err)
+	}
+	return graph
+}
+
+func checkLaneParity(t *testing.T, drawing *Rendering, pilot, modern laneParityGraph) {
+	t.Helper()
+	index := func(graph laneParityGraph) (map[string]laneParityObject, map[int]string) {
+		byName, byID := map[string]laneParityObject{}, map[int]string{}
+		for _, o := range graph.Objects {
+			byName[o.Name], byID[o.ID] = o, o.Name
+		}
+		return byName, byID
+	}
+	legacy, legacyIDs := index(pilot)
+	styled, styledIDs := index(modern)
+	offset := func(box nodeBox, origin Point) nodeBox {
+		box.low.X, box.high.X = box.low.X-origin.X, box.high.X-origin.X
+		box.low.Y, box.high.Y = box.low.Y-origin.Y, box.high.Y-origin.Y
+		return box
+	}
+	bounds := func(o laneParityObject) nodeBox {
+		if o.BB != "" {
+			return graphvizBox(t, strings.Split(o.BB, ","))
+		}
+		return o.bounds(t)
+	}
+	members := func(o laneParityObject, names map[int]string) []string {
+		out := make([]string, 0, len(o.Nodes))
+		for _, id := range o.Nodes {
+			out = append(out, names[id])
+		}
+		slices.Sort(out)
+		return out
+	}
+	origin := func(objects map[string]laneParityObject) Point {
+		if o, ok := objects[dotFrameCluster]; ok {
+			return bounds(o).low
+		}
+		for _, node := range drawing.Roots {
+			if o, ok := objects[dotClusterName(node.ID)]; ok {
+				return bounds(o).low
+			}
+			if o, ok := objects[node.ID]; ok {
+				return bounds(o).low
+			}
+		}
+		return Point{}
+	}
+	aOrigin, bOrigin := origin(legacy), origin(styled)
+	for name, a := range legacy {
+		b, ok := styled[name]
+		if !ok {
+			t.Errorf("missing Pilot object %s", name)
+			continue
+		}
+		if !slices.Equal(members(a, legacyIDs), members(b, styledIDs)) {
+			t.Errorf("%s cluster membership differs from Pilot", name)
+		}
+		if (a.Pos == "" && a.BB == "") || (b.Pos == "" && b.BB == "") {
+			continue
+		}
+		x, y := offset(bounds(a), aOrigin), offset(bounds(b), bOrigin)
+		if math.Abs(x.low.X-y.low.X) > 0.11 || math.Abs(x.low.Y-y.low.Y) > 0.11 ||
+			math.Abs(x.high.X-y.high.X) > 0.11 || math.Abs(x.high.Y-y.high.Y) > 0.11 {
+			t.Errorf("%s bounds differ from Pilot: %v–%v, want %v–%v", name, y.low, y.high, x.low, x.high)
+		}
+	}
+	for id, node := range drawing.nodeTree().nodes {
+		if node.Kind != swimlaneKind {
+			continue
+		}
+		name := dotClusterName(id)
+		a, b := legacy[name], styled[name]
+		detail := func(o laneParityObject) bool { return strings.Contains(strings.Join(o.text(), " "), "perform actions") }
+		if detail(a) != detail(b) {
+			t.Errorf("%s detail visibility differs from Pilot: %q vs %q", node.Name, b.text(), a.text())
+		}
+		if a.LP == "" || b.LP == "" {
+			continue
+		}
+		aHead, bHead := a.labelBounds(t), b.labelBounds(t)
+		for _, o := range legacy {
+			if o.BB != "" || o.Pos == "" || o.Style == "invis" {
+				continue
+			}
+			if m, ok := styled[o.Name]; ok && m.Pos != "" && bHead.overlap(bounds(m)) > 0.25 && aHead.overlap(bounds(o)) <= 0.25 {
+				t.Errorf("%s heading %q %v newly overlaps %s %q %v (Pilot heading %v)", node.Name, b.text(), bHead, o.Name, m.text(), bounds(m), aHead)
+			}
+		}
+		type edgeKey struct {
+			from, to string
+			index    int
+		}
+		seen := map[edgeKey]bool{}
+		indices := map[[2]string]int{}
+		for _, e := range pilot.Edges {
+			key := [2]string{legacyIDs[e.Tail], legacyIDs[e.Head]}
+			seen[edgeKey{key[0], key[1], indices[key]}] = laneHeadingMeetsRoute(aHead, e.Pos)
+			indices[key]++
+		}
+		clear(indices)
+		for _, e := range modern.Edges {
+			key := [2]string{styledIDs[e.Tail], styledIDs[e.Head]}
+			if !seen[edgeKey{key[0], key[1], indices[key]}] && laneHeadingMeetsRoute(bHead, e.Pos) {
+				t.Errorf("%s heading %v newly intersects route %v (%s); Pilot heading %v", node.Name, bHead, key, e.Pos, aHead)
+			}
+			indices[key]++
+		}
+	}
+}
+
+func laneHeadingMeetsRoute(box nodeBox, pos string) bool {
+	box.low.X += .5
+	box.low.Y += .5
+	box.high.X -= .5
+	box.high.Y -= .5
+	for _, spline := range strings.Split(pos, ";") {
+		var points []Point
+		var start, end []Point
+		for _, field := range strings.Fields(spline) {
+			parts := strings.Split(field, ",")
+			if len(parts) < 2 {
+				continue
+			}
+			x, ex := strconv.ParseFloat(parts[len(parts)-2], 64)
+			y, ey := strconv.ParseFloat(parts[len(parts)-1], 64)
+			if ex != nil || ey != nil {
+				continue
+			}
+			p := Point{X: x, Y: y}
+			switch parts[0] {
+			case "s":
+				start = append(start, p)
+			case "e":
+				end = append(end, p)
+			default:
+				points = append(points, p)
+			}
+		}
+		if len(points) == 0 {
+			continue
+		}
+		if len(start) > 0 && box.crossing(start[0], points[0]) > 0 ||
+			len(end) > 0 && box.crossing(points[len(points)-1], end[0]) > 0 {
+			return true
+		}
+		for i := 0; i+3 < len(points); i += 3 {
+			if laneHeadingMeetsCubic(box, points[i], points[i+1], points[i+2], points[i+3]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func laneHeadingMeetsCubic(box nodeBox, a, b, c, d Point) bool {
+	lo := Point{X: min(a.X, b.X, c.X, d.X), Y: min(a.Y, b.Y, c.Y, d.Y)}
+	hi := Point{X: max(a.X, b.X, c.X, d.X), Y: max(a.Y, b.Y, c.Y, d.Y)}
+	if hi.X <= box.low.X || lo.X >= box.high.X || hi.Y <= box.low.Y || lo.Y >= box.high.Y {
+		return false
+	}
+	if box.holds(a) || box.holds(d) {
+		return true
+	}
+	if hi.X-lo.X <= .125 && hi.Y-lo.Y <= .125 {
+		return box.crossing(a, d) > 0
+	}
+	half := func(p, q Point) Point { return Point{X: (p.X + q.X) / 2, Y: (p.Y + q.Y) / 2} }
+	ab, bc, cd := half(a, b), half(b, c), half(c, d)
+	left, right := half(ab, bc), half(bc, cd)
+	mid := half(left, right)
+	return laneHeadingMeetsCubic(box, a, ab, left, mid) || laneHeadingMeetsCubic(box, mid, right, cd, d)
+}

@@ -12,11 +12,12 @@ import (
 // node by its name under the namespace every root shares, or under the drawn
 // owner that holds it, a type by its own name.
 type labeller struct {
-	context []string         // the shared namespace's names, outermost first
-	owned   map[*Node]string // a node's name relative to the nearest drawn owner
-	simple  map[*Node]string // a node's distinguishing suffix, when names are drawn simple
-	skin    dotSkin          // the DOT skin labels are composed and measured for
-	shown   Shown            // the optional notation elements the labels carry
+	dotPalette Palette
+	context    []string         // the shared namespace's names, outermost first
+	owned      map[*Node]string // a node's name relative to the nearest drawn owner
+	simple     map[*Node]string // a node's distinguishing suffix, when names are drawn simple
+	skin       dotSkin          // the DOT skin labels are composed and measured for
+	shown      Shown            // the optional notation elements the labels carry
 	// nested is what each usage's undrawn membership edge said of it, by node ID
 	// (Rendering.nestedFeatures); nil in a form that draws the edges.
 	nested map[string]featureMembership

@@ -463,7 +463,7 @@ func TestD2PaletteParityWithDOT(t *testing.T) {
 		}
 		rendering := render(t, tc.file, tc.view)
 		for _, palette := range Palettes() {
-			dot, err := rendering.DOTWith(Options{Palette: palette})
+			dot, err := rendering.DOTWith(Options{Style: StylePilot, Palette: palette})
 			if err != nil {
 				t.Fatalf("%s %s DOT: %v", tc.name, palette, err)
 			}

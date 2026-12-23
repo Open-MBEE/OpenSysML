@@ -21,9 +21,15 @@ internal static class ModelWire
             diagnostic.Severity,
             diagnostic.Message,
             diagnostic.Code,
-            diagnostic.Span is { } span ? new SourceSpan(span.File, span.StartLine, span.StartCol, span.EndLine, span.EndCol) : null,
+            DiagnosticSpan(diagnostic.Span),
             diagnostic.OrderDependent,
-            diagnostic.Independent);
+            diagnostic.Independent,
+            diagnostic.Fixes.Select(fix => new DiagnosticFix(
+                fix.Title, fix.Preferred,
+                fix.Edits.Select(edit => new DiagnosticEdit(DiagnosticSpan(edit.Span), edit.NewText)))));
+
+    private static SourceSpan? DiagnosticSpan(Wire.Span? span) =>
+        span is null ? null : new SourceSpan(span.File, span.StartLine, span.StartCol, span.EndLine, span.EndCol);
 
     /// <summary>Reads a symbol.</summary>
     /// <param name="symbol">The message.</param>

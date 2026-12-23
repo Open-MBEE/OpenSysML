@@ -359,7 +359,7 @@ export {
   UnsupportedValueError,
   WrongKindError,
 } from "./errors.js";
-export type { FailureCause, ModelDiagnostic } from "./errors.js";
+export type { DiagnosticEdit, DiagnosticFix, FailureCause, ModelDiagnostic } from "./errors.js";
 export {
   TypedObject,
   asBoolean,

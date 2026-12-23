@@ -7,6 +7,7 @@ import {
   exportFile,
   exportFileName,
   exportRendering,
+  exportStyle,
   formPickItems,
   FormPickItem,
   serverForms,
@@ -90,6 +91,18 @@ test("an export asks the server for the drawing style and source links, and omit
   await exportRendering(plain, { uri: "file:///ws/kit.sysml", documentName: "kit.sysml", view: "", forms: ["dot"] });
   assert.equal(plain.requests[0].style, undefined);
   assert.equal(plain.requests[0].linkTemplate, undefined);
+});
+
+test("a Pilot export asks for Pilot even when the server defaults to Blueprint", async () => {
+  const capabilities = { [RENDER_STYLES_CAPABILITY]: ["blueprint", "editorial", "pilot", "cameo"] };
+  const host = new FakeHost("dot", echoForm);
+  await exportRendering(host, {
+    uri: "file:///ws/kit.sysml", documentName: "kit.sysml", view: "", forms: ["dot"],
+    style: exportStyle("pilot", capabilities),
+  });
+  assert.equal(host.requests[0].style, "pilot");
+  assert.equal(exportStyle("theme", capabilities), undefined);
+  assert.equal(exportStyle("pilot", undefined), undefined);
 });
 
 test("serverForms takes the forms the server advertises, else the documented six", () => {

@@ -226,6 +226,74 @@ slow call and a stuck service look alike. After a `ServiceTimeoutError`,
 is shared, so this fails the calls other connections of the process have in
 flight on it, and each of them moves to the new service at its next call.
 
+## Without a service: the in-process engine
+
+`opensysml.connect_wasm()` runs the engine in this process rather than reaching a
+service: the `wasip1` build of the combined
+[`sysml-wasm` module](../../reference/wasm.md#the-combined-module) runs under
+[Wasmtime](https://wasmtime.dev/), which the `wasm` extra installs.
+
+```bash
+pip install 'opensysml[wasm]'
+make build-wasm-wasip1   # writes bin/wasm/wasip1/sysml-wasm.wasm
+```
+
+```python
+import opensysml
+
+with opensysml.connect_wasm("bin/wasm/wasip1/sysml-wasm.wasm") as conn:
+    model = conn.load_from_content("part def Vehicle { attribute mass = 3 * 4; }")
+    print(model.eval("Vehicle::mass"))
+```
+
+The module is the `wasm=` argument, a path or the module's bytes, or the file
+`$OPENSYSML_WASM_WASIP1` names. A module file over 256 MiB (`opensysml.wasm.MAX_MODULE_BYTES`)
+is refused with `ConnectionError` before it is read in full. The connection is a `Connection` like any other: its
+typed calls, errors, deadlines, `call_timeout()` and capability checks work unchanged,
+and `version=` and `require_capabilities=` are checked against what the module reports.
+It serves parsing, diagnostics, symbol lookup, evaluation, instantiation, action and
+state execution, and view and document rendering. A call only `sysml-grpc` serves
+raises `MissingCapabilityError` when a capability tells it apart, and
+`UnsupportedOperationError` naming `sysml-grpc` otherwise. None of the service's
+environment applies to it: `$OPENSYSML_SERVICE`, `$OPENSYSML_GRPC_VERSION`,
+`$OPENSYSML_GRPC_TOKEN` and `$OPENSYSML_USER_LIBRARY_PATH` are ignored.
+
+The module reads files with this process's access, and resolves a relative path
+against the directory the process was in when it connected, as a private service does.
+It answers one call at a time, so calls from several threads wait their turn, and a
+call's deadline counts that wait. At most 1,024 calls, of 256 MiB together, wait; one
+past that raises `ServiceError` with `RESOURCE_EXHAUSTED`. A call that times out or is
+interrupted while it waits is dropped and never reaches the module. One the module is
+running stops the module, since nothing else stops its work, even when its answer comes
+in after its deadline but before the caller wakes: the call raises
+`ServiceTimeoutError`, and the calls waiting behind it and every later call raise
+`ConnectionError`, so connect again. Closing the connection stops the module too, in
+the middle of a call, and so does a failure of one of the connection's own threads, out
+of memory say, which fails its calls with `ConnectionError`.
+
+The first `connect_wasm()` of a module in a process compiles it, and no `timeout` covers it:
+on 8-core x86-64 Linux machines a first connect took about 5 to 15 s, with or without the cache.
+Keeping the compiled module adds about 0.35 s to it, to hash, serialize and write the module,
+less than a first connect varies from run to run; later connects then took 0.3 to 4 s where
+compiling again took 5 to 15 s.
+The compiled module is kept, serialized to an unlinked, read-only
+temporary file, keyed by a SHA-256 digest of the module's bytes; a file module is read and
+hashed again only when its path, size, mtime or ctime changes, or when its ctime is under 2 s
+old, since a write in the same timestamp tick may not move it. Later connections to the same
+bytes load the kept module into an engine of their own, so stopping one connection's module
+stops no other: 0.3 to 4 s, nearly all of it the module starting. Only the module compiled last
+is kept; a full disk or an unwritable temporary directory keeps none, and every connection then
+compiles. The first connection in a process adds about 800 to 950 MiB of resident memory with or
+without the cache, most of it the compiler's working memory, and each later one about 100 to
+240 MiB, where one that compiles again adds about 150 to 430 MiB. A process forked before its parent loads Wasmtime, as its first `connect_wasm()`
+does, compiles as fast as the parent. One forked after that loads a module its parent kept, in
+0.3 to 7 s, but compiles any other on one thread, which takes about 34 to 39 s.
+A process forked after a `connect_wasm()` in it began starting a module, even a
+connect that then failed, cannot run one, since Wasmtime's threads stay in the parent: `connect_wasm()` there raises `ConnectionError`,
+so fork before the first `connect_wasm()`, or start workers with the `spawn` or
+`forkserver` multiprocessing method. It needs Linux or macOS: Wasmtime is handed
+the module's input and output as `/dev/fd` paths.
+
 ## Latency and real-time behavior
 
 The repository benchmark uses an 8-core x86-64 Linux machine, loopback gRPC,

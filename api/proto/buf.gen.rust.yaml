@@ -2,3 +2,7 @@ version: v2
 plugins:
   - remote: buf.build/community/neoeinstein-prost:v0.5.0
     out: client/rust/opensysml/src/proto
+    opt:
+      # Prost does not infer Eq and Hash through repeated message fields.
+      - 'type_attribute=.sysml.Diagnostic=#[derive(Eq\, Hash)]'
+      - 'type_attribute=.sysml.DiagnosticFix=#[derive(Eq\, Hash)]'

@@ -2,6 +2,7 @@
 
 
 from opensysml._version import VERSION as _declared_version
+from opensysml.wasm import resolve_module
 from opensysml.connection import (
     Connection,
     DEFAULT_CALL_TIMEOUT,
@@ -28,7 +29,7 @@ from opensysml.check import (
     CheckViolation,
     CheckWitness,
 )
-from opensysml.diagnostic import Diagnostic
+from opensysml.diagnostic import Diagnostic, DiagnosticEdit, DiagnosticFix
 from opensysml.enumeration import EnumLiteral
 from opensysml.instance import (
     Instance, InstancePath, InstancePaths, PathStep, population_generation,
@@ -154,7 +155,8 @@ __all__ = [
     "CheckSearch",
     "CheckViolation",
     "CheckWitness",
-    "Connection", "Model", "Symbol", "Diagnostic", "EnumLiteral", "Instance", "InstancePath", "InstancePaths", "PathStep",
+    "Connection", "Model", "Symbol", "Diagnostic", "DiagnosticEdit", "DiagnosticFix",
+    "EnumLiteral", "Instance", "InstancePath", "InstancePaths", "PathStep",
     "population_generation",
     "TypedObject", "TypeFacts", "TypeRef", "Multiplicity", "Specialization", "SymbolFacts",
     "AttributeFacts",
@@ -212,7 +214,7 @@ __all__ = [
     "TypeMismatchError", "UnpinnedReleaseError", "UnsignedReleaseError",
     "UnsupportedOperationError", "UnsupportedValueError",
     "WrongKindError",
-    "load", "loads", "parse_sources", "connect", "convert", "migrate", "read_json",
+    "load", "loads", "parse_sources", "connect", "connect_wasm", "convert", "migrate", "read_json",
     "evaluate", "instantiate",
     "DEFAULT_PORT", "DEFAULT_CALL_TIMEOUT", "split_target",
     "PROTOCOL_GRPC", "PROTOCOL_CONNECT", "ENCODING_PROTOBUF", "ENCODING_JSON",
@@ -415,6 +417,50 @@ def connect(host='localhost', port=None, auto_start=True, version=None,
         require_capabilities=require_capabilities, token=token, timeout=timeout,
         user_library_path=user_library_path, protocol=protocol,
         encoding=encoding, root_certificates=root_certificates,
+    )
+
+
+def connect_wasm(wasm=None, version=None, require_capabilities=None,
+                 timeout=DEFAULT_CALL_TIMEOUT):
+    """Run the combined sysml-wasm engine in this process and connect to it.
+
+    No service is started or reached: a ``wasip1`` build of ``sysml-wasm``
+    runs under Wasmtime (the ``wasm`` extra, ``pip install 'opensysml[wasm]'``)
+    on a thread of this process, and the connection's calls go to it. It serves
+    parsing, diagnostics, symbol lookup, evaluation, instantiation, action and
+    state execution, and view and document rendering; every other call raises
+    UnsupportedOperationError naming sysml-grpc, and capability checks see what
+    the module reports. It reads files with this process's access, relative
+    paths against the current directory. Closing the connection stops it.
+
+    Args:
+        wasm (str, os.PathLike or bytes, optional): The module, as a path or
+            its bytes; defaults to $OPENSYSML_WASM_WASIP1.
+            ``make build-wasm-wasip1`` writes it to
+            ``bin/wasm/wasip1/sysml-wasm.wasm``
+        version (str, optional): Release tag the module must report, or 'latest'
+        require_capabilities (iterable, optional): Capability names the module
+            must report, checked at connect time
+        timeout (float, optional): Seconds any one call may take, waiting behind
+            the calls before it included, before it raises ServiceTimeoutError
+            (default: ten minutes); None sets no deadline
+
+    Returns:
+        Connection: A connection to the module
+
+    Raises:
+        ConnectionError: If Wasmtime is not installed, no module is named, or
+            the module cannot be read, is not a wasip1 build, or cannot start
+        StaleServiceError: If the module is another release
+        MissingCapabilityError: If the module lacks a required capability
+
+    Example:
+        >>> with opensysml.connect_wasm("bin/wasm/wasip1/sysml-wasm.wasm") as conn:
+        ...     model = conn.load_from_content("part def Vehicle;")
+    """
+    return Connection(
+        version=version, require_capabilities=require_capabilities, timeout=timeout,
+        wasm=resolve_module(wasm),
     )
 
 

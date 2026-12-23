@@ -672,8 +672,8 @@ def test_render_view_writes_every_form_the_service_has(real_service):
         styled = model.render_view(
             "FormDemo::structure", form="dot", palette="okabe-ito", lines="ortho", direction="LR",
         )
-        assert "rankdir=LR, splines=ortho" in styled.text
-        assert 'fillcolor="#E69F00"' in styled.text
+        assert 'rankdir=LR, bgcolor="#F5F8FC", splines=ortho' in styled.text
+        assert 'color="#0072B2" bgcolor="#D1E6F1"' in styled.text
 
 
 def test_render_view_refuses_a_form_the_service_cannot_write(real_service):

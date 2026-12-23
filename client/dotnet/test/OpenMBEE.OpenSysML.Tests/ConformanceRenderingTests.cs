@@ -311,6 +311,22 @@ internal static class CompleteWire
         Code = "rounded-real-literal",
         OrderDependent = { "Demo::a", "Demo::b" },
         Independent = true,
+        Fixes =
+        {
+            new Wire.DiagnosticFix
+            {
+                Title = "Replace the literal",
+                Preferred = true,
+                Edits =
+                {
+                    new Wire.DiagnosticEdit
+                    {
+                        Span = new Wire.Span { File = "/models/a.sysml", StartLine = 1, StartCol = 2, EndLine = 3, EndCol = 4 },
+                        NewText = "2.0",
+                    },
+                },
+            },
+        },
     };
 
     /// <summary>A diagnostic of no code and no span, with a severity the client does not name.</summary>

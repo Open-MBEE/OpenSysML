@@ -687,8 +687,8 @@ public final class Connection implements AutoCloseable {
   /** Calls the service. Package-private: generated messages are not part of the public surface. */
   <T extends Message> T call(String method, Message request, T responseDefault) {
     checkOpen();
-    if (inProcess) {
-      WasmTransport.checkOptions(method, request, capabilities.serviceVersion());
+    if (inProcess && !capabilities.has("run_lint_options")) {
+      WasmTransport.rejectExtendedOptions(method, request);
     }
     return transport.call(method, request, responseDefault);
   }

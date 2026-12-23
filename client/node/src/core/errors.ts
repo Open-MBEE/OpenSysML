@@ -158,6 +158,25 @@ export interface ModelLike {
   readonly diagnostics: readonly ModelDiagnostic[];
 }
 
+/** One source replacement, located when the service gave a range. */
+export interface DiagnosticEdit {
+  readonly span?: {
+    readonly file: string;
+    readonly startLine: number;
+    readonly startColumn: number;
+    readonly endLine: number;
+    readonly endColumn: number;
+  };
+  readonly newText: string;
+}
+
+/** One suggested way to resolve a diagnostic. */
+export interface DiagnosticFix {
+  readonly title: string;
+  readonly preferred: boolean;
+  readonly edits: readonly DiagnosticEdit[];
+}
+
 /** One diagnostic about a model, at a source position when the service gave one. */
 export interface ModelDiagnostic {
   severity: string;
@@ -170,6 +189,8 @@ export interface ModelDiagnostic {
   orderDependent: readonly string[];
   /** On a `"choice-point"`: the alternatives commute, so the run's values stand whichever was taken. */
   independent: boolean;
+  /** Suggested fixes. Service responses supply an empty list when there are none. */
+  readonly fixes?: readonly DiagnosticFix[];
   file?: string;
   startLine?: number;
   startColumn?: number;

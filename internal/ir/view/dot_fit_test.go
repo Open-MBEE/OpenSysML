@@ -13,6 +13,39 @@ func stated(node *Node, width, height float64) *Node {
 	return node
 }
 
+func TestModernDOTFittedTitleTakesPriorityOverAccent(t *testing.T) {
+	const name = "Reconfiguration"
+	node := stated(&Node{ID: "n", Kind: "action", Name: name}, 70, 21)
+	node.Geometry.Hidden.Keyword = true
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			r := &Rendering{View: "V", Kind: KindAction, Roots: []*Node{node}}
+			dot, err := r.DOTWith(Options{Style: style})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(strings.ReplaceAll(dot, "<br/>", ""), "<b>"+name+"</b>") || strings.Contains(dot, `sides="L"`) {
+				t.Errorf("full title should fit without the accent band:\n%s", dot)
+			}
+		})
+	}
+}
+
+func TestModernDOTFittedContentTakesPriorityOverAccent(t *testing.T) {
+	const expression = "count := count + 1"
+	node := stated(&Node{ID: "n", Kind: "assign-action-node", Name: "increment", Detail: expression}, 150, 50)
+	r := &Rendering{View: "V", Kind: KindAction, Roots: []*Node{node}}
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		dot, err := r.DOTWith(Options{Style: style, Palette: PaletteOkabeIto, Show: AllShown()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(dot, expression) || strings.Contains(dot, `sides="L"`) {
+			t.Errorf("%s: full assignment should fit without the accent band:\n%s", style, dot)
+		}
+	}
+}
+
 // A label composed for a stated box fits it: the head word-wraps at the box's
 // width and, with its keyword line, keeps 14pt while the lines fit the height
 // and shrinks a point at a time to 8pt when they do not; the keyword is dropped
@@ -56,7 +89,7 @@ func TestDOTFitsTheLabelToAStatedBox(t *testing.T) {
 			`label=<<font point-size="13"><b>doughboundhoundpound</b></font>>, margin=0, pos="97.5,-9!"`},
 	}
 	for _, tc := range cases {
-		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{tc.node}}).DOTWith(fullNotation)
+		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{tc.node}}).DOTWith(pilotNotation)
 		if err != nil {
 			t.Fatalf("%s: DOT: %v", tc.name, err)
 		}
@@ -73,7 +106,7 @@ func TestDOTFitsTheLabelToAStatedBox(t *testing.T) {
 	}
 	// With keywords hidden the head alone is fitted, at the size it holds.
 	hidden := stated(&Node{ID: "n", Kind: "action", Name: "call", Type: "doTracking"}, 200, 24)
-	dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{hidden}, Shown: Shown{ElementTypings: true}}).DOTWith(Options{})
+	dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{hidden}, Shown: Shown{ElementTypings: true}}).DOTWith(Options{Style: StylePilot})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -82,7 +115,7 @@ func TestDOTFitsTheLabelToAStatedBox(t *testing.T) {
 	}
 	// A node with no stated size keeps the label-fitted box and the plain label.
 	loose := &Node{ID: "n", Kind: "action", Name: "Execute Find and Identify Algorithm", Geometry: &Geometry{X: 0, Y: 0}}
-	dot, err = (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{loose}}).DOTWith(fullNotation)
+	dot, err = (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{loose}}).DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -182,7 +215,7 @@ func TestDOTSymbolsInStatedBoxes(t *testing.T) {
 		{"untyped anonymous port", stated(&Node{ID: "n", Kind: "port"}, 12, 12), `"n" [label="", pos=`},
 	}
 	for _, tc := range cases {
-		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{tc.node}}).DOTWith(fullNotation)
+		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{tc.node}}).DOTWith(pilotNotation)
 		if err != nil {
 			t.Fatalf("%s: DOT: %v", tc.name, err)
 		}
@@ -195,7 +228,7 @@ func TestDOTSymbolsInStatedBoxes(t *testing.T) {
 		}
 	}
 	// A port under a palette keeps its family fill, so the square is coloured.
-	dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{stated(&Node{ID: "n", Kind: "port", Name: "p"}, 12, 12)}}).DOTWith(Options{Show: AllShown(), Palette: PaletteOkabeIto})
+	dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{stated(&Node{ID: "n", Kind: "port", Name: "p"}, 12, 12)}}).DOTWith(Options{Style: StylePilot, Show: AllShown(), Palette: PaletteOkabeIto})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -220,7 +253,7 @@ func TestDOTSymbolsInStatedBoxes(t *testing.T) {
 		{"unsized initial with a synthesized name", &Node{ID: "n", Kind: "initial", Name: "start", NameSynthesized: true},
 			`"n" [shape=circle, fillcolor=black, label="", width=0.2];`},
 	} {
-		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{tc.node}}).DOTWith(fullNotation)
+		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{tc.node}}).DOTWith(pilotNotation)
 		if err != nil {
 			t.Fatalf("%s: DOT: %v", tc.name, err)
 		}
@@ -242,7 +275,7 @@ func TestDOTSynthesizedNameOnAPlainNode(t *testing.T) {
 			`label=<<font point-size="10"><i>«action»</i></font><br/><b>: doTracking</b>>`},
 		{"untyped", &Node{ID: "n", Kind: "action", Name: "send2", NameSynthesized: true}, `label=<<b>action</b>>`},
 	} {
-		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{stated(tc.node, 140, 40)}}).DOTWith(fullNotation)
+		dot, err := (&Rendering{View: "V", Kind: KindAction, Roots: []*Node{stated(tc.node, 140, 40)}}).DOTWith(pilotNotation)
 		if err != nil {
 			t.Fatalf("%s: DOT: %v", tc.name, err)
 		}
@@ -294,7 +327,7 @@ func TestDOTHeadsAnEnclosingBoxAboveItsMembers(t *testing.T) {
 	outer := &Node{ID: "outer", Kind: "part", Name: "'summit Installation'", Type: "'Summit Installation'",
 		Geometry: &Geometry{X: 0, Y: 0, Width: 300, Height: 200, HasSize: true}}
 	beside := &Node{ID: "beside", Kind: "part", Name: "rack", Geometry: &Geometry{X: 400, Y: 0, Width: 300, Height: 200, HasSize: true}}
-	dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{outer, member("computer", 20, 60), member("sensor", 120, 40), beside}}).DOTWith(fullNotation)
+	dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{outer, member("computer", 20, 60), member("sensor", 120, 40), beside}}).DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -312,7 +345,7 @@ func TestDOTHeadsAnEnclosingBoxAboveItsMembers(t *testing.T) {
 	}
 	// A node the Layout only places, its box sized to its label, is no member: the title is fitted to the whole box.
 	placed := &Node{ID: "loose", Kind: "action", Name: "spare", Geometry: &Geometry{X: 20, Y: 20}}
-	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{outer, placed}}).DOTWith(fullNotation)
+	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{outer, placed}}).DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -321,7 +354,7 @@ func TestDOTHeadsAnEnclosingBoxAboveItsMembers(t *testing.T) {
 	}
 	// A member 10px below the top leaves the title one 8pt line, cut to the width and ellipsized.
 	narrow := &Node{ID: "outer", Kind: "part", Name: outer.Name, Type: outer.Type, Geometry: &Geometry{X: 0, Y: 0, Width: 150, Height: 200, HasSize: true}}
-	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{narrow, member("computer", 20, 10)}}).DOTWith(fullNotation)
+	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{narrow, member("computer", 20, 10)}}).DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -329,7 +362,7 @@ func TestDOTHeadsAnEnclosingBoxAboveItsMembers(t *testing.T) {
 		t.Errorf("DOT lacks %q:\n%s", want, dot)
 	}
 	// A member 9px below the top leaves no room for a line even at the floor: the head is set outside.
-	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{narrow, member("computer", 20, 9)}}).DOTWith(fullNotation)
+	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{narrow, member("computer", 20, 9)}}).DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -339,7 +372,7 @@ func TestDOTHeadsAnEnclosingBoxAboveItsMembers(t *testing.T) {
 	// A cluster's label is fitted to its stated box the same way: the title wrapped
 	// to the 40px strip above its child, the keyword line left out.
 	framed := &Node{ID: "outer", Kind: "part", Name: outer.Name, Type: outer.Type, Geometry: outer.Geometry, Children: []*Node{member("computer", 20, 40)}}
-	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{framed}}).DOTWith(fullNotation)
+	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{framed}}).DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -349,7 +382,7 @@ func TestDOTHeadsAnEnclosingBoxAboveItsMembers(t *testing.T) {
 	}
 	// A cluster's label has no outside to go to: a strip thinner than a line still gets one line at the floor.
 	framed.Children[0].Geometry.Y = 4
-	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{framed}}).DOTWith(fullNotation)
+	dot, err = (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{framed}}).DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -379,7 +412,7 @@ func TestDOTSetsATinyBoxsHeadOutside(t *testing.T) {
 		{"one line", &Node{ID: "n", Kind: "action", Name: "tick", Geometry: &Geometry{X: 0, Y: 0, Width: 30, Height: 10, HasSize: true}},
 			`"n" [style="rounded,filled", label=<<font point-size="8"><b>tick</b></font>>, margin=0, pos="15,-5!"`},
 	} {
-		dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{tc.node}}).DOTWith(fullNotation)
+		dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{tc.node}}).DOTWith(pilotNotation)
 		if err != nil {
 			t.Fatalf("%s: DOT: %v", tc.name, err)
 		}

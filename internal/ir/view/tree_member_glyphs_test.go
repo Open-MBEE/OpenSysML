@@ -35,7 +35,7 @@ package Views {
 	if nesting := rendering.nestingEdges(); len(nesting) != 4 {
 		t.Errorf("nesting edges = %v, want the four memberships", nesting)
 	}
-	dot, err := rendering.DOT()
+	dot, err := rendering.DOTWith(Options{Style: StylePilot})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}

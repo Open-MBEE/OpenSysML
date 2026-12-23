@@ -1,5 +1,6 @@
 package org.openmbee.opensysml;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -13,8 +14,10 @@ import java.util.Optional;
  *     validation code, {@code "syntax"}, or {@code "choice-point"} / {@code "guard-unevaluable"}
  *     on a run; empty when the service assigned none
  * @param span where in the source it is, absent when the service located none
+ * @param fixes suggested source edits, empty when the service supplied none
  */
-public record Diagnostic(Severity severity, String message, String code, Optional<Span> span) {
+public record Diagnostic(
+    Severity severity, String message, String code, Optional<Span> span, List<Fix> fixes) {
 
   /**
    * Creates a diagnostic.
@@ -23,12 +26,55 @@ public record Diagnostic(Severity severity, String message, String code, Optiona
    * @param message the message, never {@code null}
    * @param code the code, empty rather than {@code null} when there is none
    * @param span the source location, absent when unlocated
+   * @param fixes the suggested source edits, never {@code null}
    */
   public Diagnostic {
     Objects.requireNonNull(severity, "severity");
     Objects.requireNonNull(message, "message");
     Objects.requireNonNull(code, "code");
     Objects.requireNonNull(span, "span");
+    fixes = List.copyOf(fixes);
+  }
+
+  /**
+   * Creates a diagnostic with no suggested fixes.
+   *
+   * @param severity the severity
+   * @param message the message
+   * @param code the stable identifier
+   * @param span the source location, absent when unlocated
+   */
+  public Diagnostic(Severity severity, String message, String code, Optional<Span> span) {
+    this(severity, message, code, span, List.of());
+  }
+
+  /**
+   * One suggested way to resolve a diagnostic.
+   *
+   * @param title the human-readable description
+   * @param preferred whether the service recommends this fix
+   * @param edits the edits to apply together
+   */
+  public record Fix(String title, boolean preferred, List<Edit> edits) {
+    /** Copies the edits of a fix. */
+    public Fix {
+      Objects.requireNonNull(title, "title");
+      edits = List.copyOf(edits);
+    }
+  }
+
+  /**
+   * A source replacement in a diagnostic quick fix.
+   *
+   * @param span the range to replace; zero-length for insertions, absent when unlocated
+   * @param newText the replacement text
+   */
+  public record Edit(Optional<Span> span, String newText) {
+    /** Validates the fields of an edit. */
+    public Edit {
+      Objects.requireNonNull(span, "span");
+      Objects.requireNonNull(newText, "newText");
+    }
   }
 
   /** How serious a diagnostic is. */
