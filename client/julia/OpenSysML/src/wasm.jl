@@ -5,8 +5,8 @@ const WASM_CODES = Dict(1 => "canceled", 2 => "unknown", 3 => "invalid_argument"
     9 => "failed_precondition", 12 => "unimplemented", 13 => "internal")
 
 mutable struct WasmTransport <: ConnectionTransport
-    input::IO
-    output::IO
+    input::Base.PipeEndpoint
+    output::Base.PipeEndpoint
     runner::Task
     interrupt::Function
     calls::ReentrantLock
@@ -109,6 +109,60 @@ function Base.close(transport::WasmTransport)
     return nothing
 end
 
+struct WasmDeadline
+    start::UInt64
+    timeout::Float64
+end
+
+struct WasmDeadlineExceeded <: Exception end
+
+function _wasm_remaining(deadline::WasmDeadline)
+    remaining = deadline.timeout - (time_ns() - deadline.start) / 1e9
+    remaining > 0 || throw(WasmDeadlineExceeded())
+    return remaining
+end
+
+_wasm_read(fd, ptr, len) = ccall(:read, Cssize_t, (Base.RawFD, Ptr{UInt8}, Csize_t), fd, ptr, len)
+_wasm_write(fd, ptr, len) = ccall(:write, Cssize_t, (Base.RawFD, Ptr{UInt8}, Csize_t), fd, ptr, len)
+
+function _wasm_transfer(operation, pipe, data, deadline)
+    offset = 0
+    GC.@preserve data while offset < sizeof(data)
+        _wasm_remaining(deadline)
+        # The client ends are nonblocking; libuv still owns their descriptor lifetime.
+        count = begin
+            Base.iolock_begin()
+            try
+                Base.check_open(pipe)
+                n = operation(Base._fd(pipe), pointer(data) + offset, sizeof(data) - offset)
+                n < 0 ? ccall(:uv_translate_sys_error, Cint, (Cint,), Libc.errno()) : n
+            finally
+                Base.iolock_end()
+            end
+        end
+        if count > 0
+            offset += count
+        elseif count == Base.UV_EAGAIN
+            sleep(min(0.001, _wasm_remaining(deadline)))
+        elseif count != Base.UV_EINTR
+            count == 0 && throw(EOFError())
+            Base.uv_error("sysml-wasm pipe", count)
+        end
+    end
+    return data
+end
+
+struct WasmReply
+    pipe::Base.PipeEndpoint
+    deadline::WasmDeadline
+    byte::Vector{UInt8}
+end
+
+Base.read(reply::WasmReply, ::Type{UInt8}) =
+    only(_wasm_transfer(_wasm_read, reply.pipe, reply.byte, reply.deadline))
+Base.read(reply::WasmReply, len::Integer) =
+    _wasm_transfer(_wasm_read, reply.pipe, Vector{UInt8}(undef, len), reply.deadline)
+
 function _read_wasm_frame(io)
     length_header = nothing
     header_bytes = 0
@@ -145,23 +199,23 @@ function call(transport::WasmTransport, method::AbstractString, request, timeout
         body = JSON.json(Dict("jsonrpc" => "2.0", "id" => id, "method" => method, "params" => request))
         sizeof(body) <= WASM_FRAME_LIMIT || throw(InvalidRequestError(
             "resource_exhausted", "sysml-wasm request exceeds the frame size limit", 0))
-        response = @async try
-            write(transport.input, "Content-Length: $(sizeof(body))\r\n\r\n", body)
-            _read_wasm_frame(transport.output)
+        deadline = WasmDeadline(time_ns(), timeout)
+        out = try
+            _wasm_transfer(_wasm_write, transport.input, "Content-Length: $(sizeof(body))\r\n\r\n", deadline)
+            _wasm_transfer(_wasm_write, transport.input, body, deadline)
+            reply = _read_wasm_frame(WasmReply(transport.output, deadline, Vector{UInt8}(undef, 1)))
+            _wasm_remaining(deadline)
+            reply
         catch error
+            if error isa InterruptException
+                close(transport)
+                rethrow()
+            elseif error isa WasmDeadlineExceeded
+                close(transport)
+                throw(ServiceTimeoutError("deadline_exceeded", "$(method) timed out after $(timeout)s; the in-process connection was closed", 0))
+            end
             error
         end
-        status = try
-            timedwait(() -> istaskdone(response), timeout; pollint=0.01)
-        catch
-            close(transport)
-            rethrow()
-        end
-        if status === :timed_out
-            close(transport)
-            throw(ServiceTimeoutError("deadline_exceeded", "$(method) timed out after $(timeout)s; the in-process connection was closed", 0))
-        end
-        out = fetch(response)
         result = out isa AbstractDict ? get(out, "result", nothing) : nothing
         fault = out isa AbstractDict ? get(out, "error", nothing) : nothing
         valid_result = out isa AbstractDict && !haskey(out, "error") && result isa AbstractDict

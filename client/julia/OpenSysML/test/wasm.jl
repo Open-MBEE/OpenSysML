@@ -1,7 +1,34 @@
 using OpenSysML
 using Test
 
-@testset "Interrupted WASI request closes its connection" begin
+function signal_child(cmd, marker; timeout=300, delay=0)
+    mktemp() do logpath, log
+        start = time_ns()
+        proc = run(pipeline(ignorestatus(cmd); stdout=log, stderr=log); wait=false)
+        exited = false
+        ready = false
+        try
+            timedwait(() -> process_exited(proc) ||
+                marker in readlines(logpath), timeout; pollint=0.05)
+            ready = process_running(proc) && marker in readlines(logpath)
+            if ready
+                delay > 0 && sleep(delay)
+                kill(proc, Base.SIGINT)
+            end
+            remaining = max(0, timeout - (time_ns() - start) / 1e9)
+            exited = timedwait(() -> process_exited(proc), remaining; pollint=0.05) === :ok
+        finally
+            process_running(proc) && kill(proc, Base.SIGKILL)
+            wait(proc)
+        end
+        lines = readlines(logpath)
+        clean = ready && exited && success(proc)
+        clean || println(stderr, join(lines, '\n'))
+        return ready, exited, success(proc), lines
+    end
+end
+
+@testset "InterruptException delivered to a WASI reply waiter closes its connection" begin
     request, response = Pipe(), Pipe()
     Base.link_pipe!(request; reader_supports_async=true, writer_supports_async=true)
     Base.link_pipe!(response; reader_supports_async=true, writer_supports_async=true)
@@ -17,10 +44,22 @@ using Test
     try
         frame = OpenSysML._read_wasm_frame(request.out)
         @test frame["method"] == "GetServerInfo"
+        queued = @async try
+            OpenSysML.call(transport, "GetServerInfo", Dict(), Inf)
+        catch error
+            error
+        end
+        yield()
+        schedule(queued, InterruptException(); error=true)
+        @test fetch(queued) isa InterruptException
+        @test isopen(transport)
+        @test transport.next_id == 1
         schedule(call, InterruptException(); error=true)
         @test fetch(call) isa InterruptException
         @test !isopen(transport)
+        @test !isopen(request.in)
         @test !isopen(response.out)
+        @test stopped.set
         if !isopen(transport)
             @test_throws TransportError OpenSysML.call(transport, "GetServerInfo", Dict(), 0.01)
         end
@@ -28,6 +67,32 @@ using Test
         close(transport)
         close(request.out)
         close(response.in)
+    end
+end
+
+@testset "WASI request deadline covers writes and incomplete replies" begin
+    @testset "$phase" for phase in ("write", "header", "body")
+        request, reply = Pipe(), Pipe()
+        Base.link_pipe!(request; reader_supports_async=true, writer_supports_async=true)
+        Base.link_pipe!(reply; reader_supports_async=true, writer_supports_async=true)
+        stopped = Base.Event()
+        runner = @async wait(stopped)
+        transport = OpenSysML.WasmTransport(request.in, reply.out, runner,
+            () -> notify(stopped), ReentrantLock(), 0)
+        try
+            body = phase == "write" ? repeat("x", 1 << 20) : ""
+            if phase != "write"
+                write(reply.in, phase == "header" ? "Content-Length: " : "Content-Length: 8\r\n\r\n{")
+            end
+            @test_throws ServiceTimeoutError OpenSysML.call(transport, "ParseFile", Dict("content" => body), 0.1)
+            @test stopped.set
+            @test !isopen(request.in) && !isopen(reply.out)
+            @test_throws TransportError OpenSysML.call(transport, "GetServerInfo", Dict(), 1)
+        finally
+            close(transport)
+            close(request.out)
+            close(reply.in)
+        end
     end
 end
 
@@ -255,18 +320,56 @@ end
                 end
                 println("RECOVERED"); flush(stdout)
                 """
-            out = Pipe()
             cmd = addenv(`$(Base.julia_cmd()) --threads=1,1 --project=$project -e $script`,
                          "OPENSYSML_WASM_WASIP1" => wasm)
-            proc = run(pipeline(cmd; stdout=out, stderr=stderr); wait=false)
-            close(out.in)
-            @test readline(out) == "READY"
-            kill(proc, Base.SIGINT)
-            lines = readlines(out)
-            wait(proc)
-            @test success(proc)
+            ready, exited, clean, lines = signal_child(cmd, "READY")
+            @test ready
+            @test exited
+            @test clean
             @test "CAUGHT=InterruptException" in lines
             @test "RECOVERED" in lines
+        end
+        @testset "SIGINT during a WASI request" begin
+            project = dirname(Base.active_project())
+            script = """
+                using OpenSysML, Wasmtime_jll
+                Base.exit_on_sigint(false)
+                function main()
+                    conn = connect_wasm(; workspace=nothing)
+                    parse_source(conn, "package Warmup { part def A; }")
+                    watcher = Threads.@spawn :default begin
+                        @assert timedwait(() -> islocked(conn.transport.calls), 300; pollint=0.001) === :ok
+                        println("READY"); flush(stdout)
+                    end
+                    caught = try
+                        for i in Iterators.countfrom()
+                            parse_source(conn, "package P\$i { part def A; }")
+                        end
+                    catch error
+                        error
+                    end
+                    fetch(watcher)
+                    println("CAUGHT=", typeof(caught))
+                    @assert caught isa InterruptException
+                    GC.gc()
+                    close(conn)
+                    connect_wasm(; workspace=nothing) do conn
+                        @assert !isempty(server_info(conn).version)
+                    end
+                    println("RECOVERED")
+                end
+                main()
+                """
+            cmd = addenv(`$(Base.julia_cmd()) --threads=1,1 --project=$project -e $script`,
+                         "OPENSYSML_WASM_WASIP1" => wasm)
+            @testset "trial $trial" for (trial, delay) in enumerate((0.3, 0.5, 1.0, 2.0, 1.0))
+                ready, exited, clean, lines = signal_child(cmd, "READY"; delay)
+                @test ready
+                @test exited
+                @test clean
+                @test "CAUGHT=InterruptException" in lines
+                @test "RECOVERED" in lines
+            end
         end
         mktempdir() do workspace
             source = "package Demo { private import ScalarValues::*; part def Car { attribute mass : Integer = 5; } }"

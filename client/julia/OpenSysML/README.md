@@ -79,17 +79,23 @@ Omit `wasm=` to use `OPENSYSML_WASM_WASIP1`. The file must be a WASI build,
 not the browser build. File paths are resolved inside the read-only
 `workspace` (the working directory at connection time by default); pass
 `workspace=nothing` for inline sources only. Always close a connection opened
-without a do-block. Calls on one connection are serialized; a timed-out call
-or an interrupt while waiting for a reply closes the connection. Each open
-engine uses one libuv worker, so Julia can host up to three concurrently
+without a do-block. Calls on one connection are serialized; a request deadline
+or an `InterruptException` delivered to the task exchanging a request and
+reply closes the connection. Each open engine uses one libuv worker, so
+Julia can host up to three concurrently
 with the default `UV_THREADPOOL_SIZE=4`.
 
-When Julia is configured to throw on Ctrl+C (as in the REPL), a single
-interrupt during `connect_wasm` raises `InterruptException`. If the module is
+When Julia is configured to throw on Ctrl+C (as in the REPL), an interrupt
+delivered during `connect_wasm` raises `InterruptException`. If the module is
 compiling, it can take a few seconds: startup waits for compilation to finish
-before releasing its resources. Interrupts during a call or while the engine
-is idle are delivered promptly. Rapidly repeating Ctrl+C during startup can
-make Julia force an interrupt inside its runtime and crash the process.
+before releasing its resources. The calling task performs request I/O itself,
+so no per-call helper can intercept Ctrl+C while it waits for the reply. If
+Julia delivers `InterruptException` to that task during request I/O, the
+exception reaches the caller and a new `connect_wasm` can be opened. This is
+not a process-wide guarantee: on Julia 1.10.12 and 1.10.14, a single Ctrl+C
+can still terminate Julia in `task_done_hook` when another Julia task has
+just finished, even in a pipe-only program without Wasmtime. Rapidly repeating
+Ctrl+C can also force an interrupt inside Julia's runtime and crash the process.
 
 The engine advertises only its supported capabilities: text parsing, model
 diagnostics and symbol lookup, evaluation, instantiation, action and state
