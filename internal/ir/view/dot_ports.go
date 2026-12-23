@@ -301,8 +301,16 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 		text := w.ports.pinLabel(port)
 		at, positioned := w.pinLabels[port.ID]
 		if positioned {
-			fmt.Fprintf(&w.pinLabelNodes, "  %s [shape=plaintext, style=\"\", width=0, height=0, margin=0, label=%s, fontsize=%d, %s];\n",
-				dotQuote(port.ID+":label"), dotQuote(text), dotPinPts, w.dotPin(at))
+			id := port.ID + ":label"
+			pin, font := w.dotPin(at), ""
+			if w.snapshot != nil {
+				if pos := w.snapshot.nodes[id].Pos; pos != "" {
+					pin = "pos=" + dotQuote(strings.TrimSuffix(pos, "!")+"!") + ", pin=true"
+				}
+				font = ", " + dotFontAttr(w.swimlaneStyle.legacy.skin.font)
+			}
+			fmt.Fprintf(&w.pinLabelNodes, "  %s [shape=plaintext, style=\"\", width=0, height=0, margin=0, label=%s, fontsize=%d, %s%s];\n",
+				dotQuote(id), dotQuote(text), dotPinPts, pin, font)
 		} else {
 			attrs = append(attrs, "xlabel="+dotQuote(text))
 		}
