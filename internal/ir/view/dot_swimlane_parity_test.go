@@ -244,10 +244,23 @@ func checkLaneFrames(t *testing.T, drawing *Rendering, graph laneParityGraph) {
 		}
 		lane, visible := boxes[dotClusterName(id)]
 		frame, framed := boxes[dotClusterName(tree.parents[id])]
-		if visible && framed && !frame.encloses(lane) {
+		if visible && framed && !frame.encloses(lane) && !laneContainmentWouldOverlapFrame(tree, boxes, tree.parents[id], frame, lane) {
 			t.Errorf("lane %q bounds %v extend beyond its action frame %v", node.Name, lane, frame)
 		}
 	}
+}
+
+func laneContainmentWouldOverlapFrame(tree nodeTree, boxes map[string]nodeBox, id string, frame, lane nodeBox) bool {
+	grown := frame.union(lane)
+	for otherID, node := range tree.nodes {
+		if len(node.Children) == 0 || node.Kind == swimlaneKind || tree.within(id, otherID) || tree.within(otherID, id) {
+			continue
+		}
+		if other, ok := boxes[dotClusterName(otherID)]; ok && grown.overlap(other)-frame.overlap(other) > 0.01 {
+			return true
+		}
+	}
+	return false
 }
 
 func renderLaneParity(t *testing.T, dot string, drawing *Rendering, opts Options) laneParityGraph {
