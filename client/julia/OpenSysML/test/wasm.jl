@@ -110,13 +110,24 @@ end
             () -> notify(stopped), ReentrantLock(), 0)
         try
             body = phase == "write" ? repeat("x", 1 << 20) : ""
-            if phase != "write"
+            params = Dict("content" => body)
+            if phase == "write"
+                drain = @async OpenSysML._read_wasm_frame(request.out)
+                write(reply.in, "Content-Length: 36\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}")
+                @test OpenSysML.call(transport, "ParseFile", params, 60.0) == Dict()
+                fetch(drain)
+            else
                 write(reply.in, phase == "header" ? "Content-Length: " : "Content-Length: 8\r\n\r\n{")
             end
-            @test_throws ServiceTimeoutError OpenSysML.call(transport, "ParseFile", Dict("content" => body), 0.1)
+            timeout = phase == "write" ? 2.0 : 0.1
+            @test_throws ServiceTimeoutError OpenSysML.call(transport, "ParseFile", params, timeout)
             @test stopped.set
             @test !isopen(request.in) && !isopen(reply.out)
             @test_throws TransportError OpenSysML.call(transport, "GetServerInfo", Dict(), 1)
+            if phase == "write"
+                close(request.in)
+                @test 0 < length(read(request.out)) < sizeof(body)
+            end
         finally
             close(transport)
             close(request.out)
