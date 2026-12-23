@@ -166,9 +166,17 @@ class WasmChannel:
             _close_fd(self._to_module)
             raise
         try:
-            self._from_module = io.open(from_module, "rb", buffering=1 << 16)
+            # Failing, FileIO leaves from_module to its caller; once made, it owns it.
+            answers = io.FileIO(from_module, "rb")
         except BaseException:
             for fd in (to_module, self._to_module, from_module, of_module):
+                _close_fd(fd)
+            raise
+        try:
+            self._from_module = io.BufferedReader(answers, 1 << 16)
+        except BaseException:
+            answers.close()
+            for fd in (to_module, self._to_module, of_module):
                 _close_fd(fd)
             raise
         try:
@@ -179,35 +187,38 @@ class WasmChannel:
             self._from_module.close()
             raise
         self._exit: Optional[str] = None
+        # A thread whose start raised may still run: none works until all have started.
+        self._go = threading.Event()
+        self._undone = False
         self._runner = threading.Thread(
-            target=self._run, args=(run,), name="sysml-wasm module", daemon=True)
+            target=self._gated, args=(self._run, run), name="sysml-wasm module", daemon=True)
         self._reader = threading.Thread(
-            target=self._read, name="sysml-wasm answers", daemon=True)
+            target=self._gated, args=(self._read,), name="sysml-wasm answers", daemon=True)
         self._writer = threading.Thread(
-            target=self._write, name="sysml-wasm calls", daemon=True)
+            target=self._gated, args=(self._write,), name="sysml-wasm calls", daemon=True)
         try:
             for thread in (self._runner, self._reader, self._writer):
                 thread.start()
         except BaseException:
             self._undo_connect(run)
             raise
+        self._go.set()
         _open_channels.add(self)
 
+    def _gated(self, work, *args):
+        """Do a thread's work once every thread has started, or none if the connect was undone."""
+        self._go.wait()
+        if not self._undone:
+            work(*args)
+
     def _undo_connect(self, run):
-        """Undo a connect whose threads did not all start; each one started frees its own."""
-        with self._lock:
-            self._closed = True
-            self._turn.notify_all()
-            if self._writer.ident is None:
-                _close_fd(self._to_module)
-                self._to_module = -1
+        """Undo a connect whose threads did not all start, none of which touches the module."""
+        self._undone = True
+        self._go.set()
         self._stop()
-        if self._runner.ident is None:
-            run()  # stopped, it ends at once and lets go of the module's descriptors
-        else:
-            self._runner.join(CLOSE_WAIT_SECONDS)
-        if self._reader.ident is None:
-            self._from_module.close()
+        _close_fd(self._to_module)
+        run()  # stopped, it ends at once and lets go of the module's descriptors
+        self._from_module.close()
 
     # -- the slice of grpc.Channel the generated stub uses --
 

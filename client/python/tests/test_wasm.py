@@ -2,12 +2,14 @@
 
 import errno
 import gc
+import io
 import json
 import os
 import subprocess
 import sys
 import threading
 import time
+import types
 
 import grpc
 import pytest
@@ -128,6 +130,13 @@ def _descriptors():
     opensysml.wasm._null_fd()
     gc.collect()
     return sorted(os.listdir("/proc/self/fd"))
+
+
+def _close_quietly(fd):
+    try:
+        os.close(fd)
+    except OSError:
+        pass
 
 
 def _fail_thread_start(monkeypatch, failing):
@@ -644,6 +653,61 @@ class TestTheHost:
             assert raised.value.errno == errno.EMFILE
         monkeypatch.undo()
         assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_whose_module_thread_starts_late_runs_the_module_once(
+            self, fake, monkeypatch):
+        launch = fake.launch
+        runs = []
+
+        def counting(source, stdin_fd, stdout_fd):
+            run, stop = launch(source, stdin_fd, stdout_fd)
+            return (lambda: runs.append(1) or run()), stop
+
+        monkeypatch.setattr("opensysml.wasm._launch_wasi", counting)
+        before = _descriptors()
+        start = threading.Thread.start
+        late = []
+
+        def interrupted_after_spawning(thread):
+            # Ctrl+C lands in start() once the thread exists but before it runs.
+            if thread.name.startswith("sysml-wasm"):
+                late.append(threading.Timer(0.2, start, (thread,)))
+                start(late[-1])
+                raise KeyboardInterrupt
+            start(thread)
+
+        monkeypatch.setattr(threading.Thread, "start", interrupted_after_spawning)
+        with pytest.raises(KeyboardInterrupt):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        late[0].join(5)
+        late[0].args[0].join(5)
+        assert runs == [1]
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_failing_once_its_answers_own_their_descriptor_closes_it_once(
+            self, fake, monkeypatch):
+        reused = []
+
+        def failing(raw, *args, **kwargs):
+            # As io.open does: it closes what it was handed, which another thread reopens.
+            if not isinstance(raw, io.FileIO):
+                raw = io.FileIO(raw, "rb")
+            raw.close()
+            reused.append(os.open(os.devnull, os.O_RDONLY))
+            raise MemoryError
+
+        monkeypatch.setattr("opensysml.wasm.io", types.SimpleNamespace(
+            open=failing, FileIO=io.FileIO, BufferedReader=failing))
+        try:
+            with pytest.raises(MemoryError):
+                WasmChannel(b"module")
+            os.fstat(reused[0])
+        finally:
+            for fd in reused:
+                _close_quietly(fd)
 
     @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
     @pytest.mark.parametrize("failing", [0, 1, 2])
