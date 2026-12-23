@@ -9,6 +9,8 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <!-- The in-process engine is experimental (OSML0001), which its tests here use knowingly. -->
     <NoWarn>$(NoWarn);OSML0001</NoWarn>
+    <!-- LibraryImport, for FakeModule's Windows pipe-handle duplication. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
