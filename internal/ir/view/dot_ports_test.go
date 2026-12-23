@@ -176,7 +176,7 @@ func graphvizPinLabels(t *testing.T, dot, source string) map[string]nodeBox {
 	}
 	var graph struct {
 		Objects []struct {
-			Name, XLabel, XLP string
+			Name, XLabel, XLP, Label, Pos string
 		}
 	}
 	if err := json.Unmarshal(out, &graph); err != nil {
@@ -187,6 +187,12 @@ func graphvizPinLabels(t *testing.T, dot, source string) map[string]nodeBox {
 		if x, y, ok := strings.Cut(object.XLP, ","); ok && object.XLabel != "" {
 			width, height := dotTextExtent([]string{object.XLabel}, dotPinPts)
 			labels[object.Name] = labelBox(Point{X: dotNumber(t, x), Y: dotNumber(t, y)}, width, height)
+		}
+		if pin, ok := strings.CutSuffix(object.Name, ":label"); ok && object.Label != "" {
+			if x, y, ok := strings.Cut(object.Pos, ","); ok {
+				width, height := dotTextExtent([]string{object.Label}, dotPinPts)
+				labels[pin] = labelBox(Point{X: dotNumber(t, x), Y: dotNumber(t, y)}, width, height)
+			}
 		}
 	}
 	return labels
@@ -457,22 +463,18 @@ func TestDOTCrowdedSideKeepsAuthoredPinsAndNearbyLabels(t *testing.T) {
 	if edge == nil || edge[3] != "160,152 160,152 320,152 320,152" {
 		t.Errorf("authored route changed: %v", edge)
 	}
-	xlp := regexp.MustCompile(`xlp="([^,]+),([^"]+)"`)
 	labels := map[string]nodeBox{}
 	for _, node := range dotPinnedNode.FindAllStringSubmatch(got, -1) {
-		id, attrs := node[1], node[2]
+		id := node[1]
 		if !strings.HasPrefix(id, "n1.") {
 			continue
 		}
-		pos := xlp.FindStringSubmatch(attrs)
-		if pos == nil {
+		name, at, ok := positionedPinLabel(t, got, id, node[2])
+		if !ok {
 			t.Errorf("no explicit label position for %s", id)
 			continue
 		}
-		at := Point{X: dotNumber(t, pos[1]), Y: -dotNumber(t, pos[2])}
 		pin := boxes[id]
-		_, name, _ := strings.Cut(attrs, `xlabel="`)
-		name, _, _ = strings.Cut(name, `"`)
 		width, height := dotTextExtent([]string{name}, dotPinPts)
 		if gap := math.Abs(at.Y - pin.centre().Y); gap-(dotPinSize/2+height/2+labelGap) > 1e-6 {
 			t.Errorf("%s is %.1f points from its pin vertically", name, gap)
@@ -497,26 +499,22 @@ func TestDOTCrowdedSideKeepsAuthoredPinsAndNearbyLabels(t *testing.T) {
 
 func checkCrowdedPinLabels(t *testing.T, dot string, boxes map[string]nodeBox, ports []Port, frame nodeBox) {
 	t.Helper()
-	xlp := regexp.MustCompile(`xlp="([^,]+),([^"]+)"`)
 	attrs := map[string]string{}
 	for _, node := range dotPinnedNode.FindAllStringSubmatch(dot, -1) {
 		attrs[node[1]] = node[2]
 	}
 	labels := map[string]nodeBox{}
 	for _, port := range ports {
-		pos := xlp.FindStringSubmatch(attrs[port.ID])
-		_, name, _ := strings.Cut(attrs[port.ID], `xlabel="`)
-		name, _, _ = strings.Cut(name, `"`)
+		name, at, positioned := positionedPinLabel(t, dot, port.ID, attrs[port.ID])
 		if strings.TrimPrefix(name, "^") != port.Name {
 			t.Errorf("pin %s (%s) lacks its own named label", port.ID, port.Name)
 			continue
 		}
 		pin := boxes[port.ID]
-		if pos == nil {
+		if !positioned {
 			t.Errorf("pin %s (%s) lacks its own named and positioned label", port.ID, port.Name)
 			continue
 		}
-		at := Point{X: dotNumber(t, pos[1]), Y: -dotNumber(t, pos[2])}
 		width, height := dotTextExtent([]string{name}, dotPinPts)
 		label := labelBox(at, width, height)
 		if math.Abs(at.Y-pin.centre().Y) > dotPinSize/2+height/2+labelGap+1e-6 ||
@@ -538,6 +536,28 @@ func checkCrowdedPinLabels(t *testing.T, dot string, boxes map[string]nodeBox, p
 		}
 		labels[name] = label
 	}
+}
+
+var externalPinLabelPosition = regexp.MustCompile(`xlp="([^,]+),([^"]+)"`)
+
+func positionedPinLabel(t *testing.T, dot, id, attrs string) (string, Point, bool) {
+	t.Helper()
+	prefix := dotQuote(id+":label") + " ["
+	for line := range strings.SplitSeq(dot, "\n") {
+		if label, ok := strings.CutPrefix(strings.TrimSpace(line), prefix); ok {
+			_, name, _ := strings.Cut(label, `label="`)
+			name, _, _ = strings.Cut(name, `"`)
+			if pos := orthoPinned.FindStringSubmatch(label); pos != nil {
+				return name, Point{X: dotNumber(t, pos[1]), Y: -dotNumber(t, pos[2])}, true
+			}
+		}
+	}
+	_, name, _ := strings.Cut(attrs, `xlabel="`)
+	name, _, _ = strings.Cut(name, `"`)
+	if pos := externalPinLabelPosition.FindStringSubmatch(attrs); pos != nil {
+		return name, Point{X: dotNumber(t, pos[1]), Y: -dotNumber(t, pos[2])}, true
+	}
+	return name, Point{}, false
 }
 
 func TestDOTAuthoredRouteKeepsItsPinsWhenFreePinsCoincide(t *testing.T) {

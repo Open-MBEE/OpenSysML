@@ -476,7 +476,6 @@ func TestDOTOrthoHorizontalPortLabelsClearNodes(t *testing.T) {
 	dot := installedDot(t)
 	t.Setenv(layout.EnvVar, dot)
 	const view = "ToasterViews::toasterView"
-	pinLabel := regexp.MustCompile(`xlabel="(\^duration(?:In|Out))".*xlp="([^"]+)"`)
 	for _, direction := range []Direction{DirectionLeftRight, DirectionRightLeft} {
 		t.Run(string(direction), func(t *testing.T) {
 			got, err := render(t, "interconnection-ports.sysml", view).DOTWith(Options{Direction: direction, Lines: LinesOrtho})
@@ -497,10 +496,12 @@ func TestDOTOrthoHorizontalPortLabelsClearNodes(t *testing.T) {
 				if id != nil && pos != nil && size != nil {
 					boxes[id[1]] = labelBox(Point{X: number(pos[1]), Y: number(pos[2])}, number(size[1])*72, number(size[2])*72)
 				}
-				if m := pinLabel.FindStringSubmatch(line); m != nil {
-					x, y, _ := strings.Cut(m[2], ",")
-					width, height := dotTextExtent([]string{m[1]}, dotPinPts)
-					labels[m[1]] = labelBox(Point{X: number(x), Y: number(y)}, width, height)
+				if id != nil && orthoPinLine.MatchString(line) {
+					name, at, positioned := positionedPinLabel(t, got, id[1], line)
+					if positioned && (name == "^durationIn" || name == "^durationOut") {
+						width, height := dotTextExtent([]string{name}, dotPinPts)
+						labels[name] = labelBox(Point{X: at.X, Y: -at.Y}, width, height)
+					}
 				}
 			}
 			if len(labels) != 2 || len(boxes) == 0 {
@@ -570,7 +571,7 @@ func drawWithGraphviz(t *testing.T, dot, name, flag, source string) {
 var (
 	orthoNodeLine = regexp.MustCompile(`^\s*"([^"]+)" \[.*width=([0-9.]+), height=([0-9.]+), fixedsize=true, .*?pos="([-0-9.]+),([-0-9.]+)!"`)
 	orthoBBAttr   = regexp.MustCompile(`bb="([-0-9.]+),([-0-9.]+),([-0-9.]+),([-0-9.]+)"`)
-	orthoPinLine  = regexp.MustCompile(`^\s*"([^"]+)" \[shape=box, (?:style="rounded,filled", )?label="[^"]*", xlabel=.*?width=([0-9.]+), height=([0-9.]+), fixedsize=true, .*?pos="([-0-9.]+),([-0-9.]+)!"`)
+	orthoPinLine  = regexp.MustCompile(`^\s*"([^"]+)" \[shape=box, (?:style="rounded,filled", )?label="[^"]*", (?:xlabel=.*?, )?fontsize=8, width=([0-9.]+), height=([0-9.]+), fixedsize=true, .*?pos="([-0-9.]+),([-0-9.]+)!"`)
 	orthoEdgeLine = regexp.MustCompile(`^\s*"([^"]+)" -> "([^"]+)" \[(.*)\];$`)
 	orthoPosAttr  = regexp.MustCompile(`pos="([^"]*)"`)
 	orthoNodeID   = regexp.MustCompile(`^\s*"([^"]+)" \[`)
@@ -631,6 +632,112 @@ func TestDOTOrthoFrameAnchorsOffCanvasCorners(t *testing.T) {
 	}
 	checkAnchorsClear(t, view, got)
 	drawWithGraphviz(t, installedDot(t), "ortho-frame", "-n", got)
+}
+
+func TestDOTOrthoWidePortLabelClearsPin(t *testing.T) {
+	rendering := &Rendering{
+		Kind:   KindInterconnection,
+		Canvas: &Canvas{Width: 400, Height: 300, HasSize: true},
+		Roots: []*Node{{
+			ID: "sensor", Name: "sensor", Kind: "part",
+			Geometry: &Geometry{X: 200, Y: 90, Width: 80, Height: 40, HasSize: true},
+			Ports:    []Port{{ID: "sensor.0", Name: "WWWWWWWWWWWW", Direction: PortIn, Exposed: true}},
+		}},
+	}
+	dot, err := rendering.DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(installedDot(t), "-Kneato", "-n2", "-Tplain")
+	cmd.Stdin = strings.NewReader(dot)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := map[string]nodeBox{}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 || fields[0] != "node" {
+			continue
+		}
+		id := strings.Trim(fields[1], `"`)
+		if id != "sensor.0" && id != "sensor.0:label" {
+			continue
+		}
+		size := coords(t, strings.Join(fields[2:6], ","))
+		boxes[id] = labelBox(Point{X: size[0], Y: size[1]}, size[2], size[3])
+	}
+	pin, pinned := boxes["sensor.0"]
+	label, labelled := boxes["sensor.0:label"]
+	if !pinned || !labelled {
+		t.Fatalf("Graphviz did not draw the port and its label:\n%s", out)
+	}
+	if pin.overlap(label) > 0 {
+		t.Errorf("Graphviz drew the port label %v over the pin %v", label, pin)
+	}
+	cmd = exec.Command(installedDot(t), "-Kneato", "-n2", "-Tsvg")
+	cmd.Stdin = strings.NewReader(dot)
+	svg, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinIndex := strings.Index(string(svg), "<title>sensor.0</title>")
+	labelIndex := strings.Index(string(svg), "<title>sensor.0:label</title>")
+	if pinIndex < 0 || labelIndex <= pinIndex {
+		t.Fatalf("Graphviz must paint the label after its pin:\n%s", svg)
+	}
+}
+
+func TestDOTOrthoWidePortLabelStaysInsideCluster(t *testing.T) {
+	rendering := &Rendering{
+		Kind:   KindInterconnection,
+		Canvas: &Canvas{Width: 580, Height: 260, HasSize: true},
+		Roots: []*Node{{
+			ID: "sensors", Name: "Sensors", Kind: "part def",
+			Children: []*Node{
+				{
+					ID: "west", Name: "west", Kind: "part",
+					Geometry: &Geometry{X: 160, Y: 100, Width: 80, Height: 50, HasSize: true},
+					Ports:    []Port{{ID: "west.0", Name: "WWWWWWWWWWWW", Direction: PortIn, Exposed: true}},
+				},
+				{
+					ID: "east", Name: "east", Kind: "part",
+					Geometry: &Geometry{X: 390, Y: 100, Width: 80, Height: 50, HasSize: true},
+					Ports:    []Port{{ID: "east.0", Name: "MMMMMMMMMMMM", Direction: PortIn, Exposed: true}},
+				},
+			},
+		}},
+	}
+	dot, err := rendering.DOTWith(orthoOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(installedDot(t), "-Kneato", "-n2", "-Tplain")
+	cmd.Stdin = strings.NewReader(dot)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := map[string]nodeBox{}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 6 || fields[0] != "node" {
+			continue
+		}
+		size := coords(t, strings.Join(fields[2:6], ","))
+		boxes[strings.Trim(fields[1], `"`)] = labelBox(Point{X: size[0], Y: size[1]}, size[2], size[3])
+	}
+	for _, id := range []string{"sensors:corner0", "sensors:corner1", "west.0:label", "east.0:label"} {
+		if _, ok := boxes[id]; !ok {
+			t.Fatalf("missing %s in Graphviz output:\n%s", id, out)
+		}
+	}
+	border := boxes["sensors:corner0"].union(boxes["sensors:corner1"])
+	for _, id := range []string{"west.0:label", "east.0:label"} {
+		if !border.encloses(boxes[id]) {
+			t.Errorf("%s at %v is not contained by the part-definition border %v", id, boxes[id], border)
+		}
+	}
 }
 
 // Graphviz routes a drawing the model places, and no right angle once two nodes
