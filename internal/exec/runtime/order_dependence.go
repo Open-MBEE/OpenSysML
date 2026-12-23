@@ -597,6 +597,7 @@ func (ctx *Context) materializedFeatureObjects(sym *symbols.Symbol) map[int64]bo
 		}
 	}
 	for slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
+		ctx.featureSlotScans++
 		if ctx.instances[slot.inst.ID] != slot.inst {
 			continue
 		}
@@ -625,6 +626,7 @@ func (ctx *Context) symbolSharesAnyObjectID(sym *symbols.Symbol, targetIDs map[i
 		}
 	}
 	for slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
+		ctx.featureSlotScans++
 		if ctx.instances[slot.inst.ID] != slot.inst {
 			continue
 		}
