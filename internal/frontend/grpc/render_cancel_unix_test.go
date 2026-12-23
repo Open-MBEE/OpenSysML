@@ -16,6 +16,7 @@ import (
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/engine"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/jsonrpc"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 )
 
@@ -71,6 +72,10 @@ func TestCancelViewExportStopsGraphviz(t *testing.T) {
 				_, err := callEngine(ctx, "RenderView", map[string]string{
 					"modelHash": engineModel.ModelHash, "view": tc.view, "form": tc.form, "lines": tc.lines,
 				})
+				var status *engine.Error
+				if errors.As(err, &status) && status.Code == jsonrpc.CodeCanceled {
+					return context.Canceled
+				}
 				return err
 			})
 		})

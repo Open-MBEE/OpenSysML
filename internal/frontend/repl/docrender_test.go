@@ -1,8 +1,11 @@
 package repl
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
@@ -212,6 +215,23 @@ func TestRenderDocumentMarkdownAPI(t *testing.T) {
 	}
 	if !strings.HasSuffix(markdown, "\n") {
 		t.Errorf("markdown does not end with a newline")
+	}
+}
+
+func TestRenderDocumentMarkdownEndedContext(t *testing.T) {
+	s := docRenderSession(t)
+	if res := s.Submit(docDiagramModel); len(errorDiagnostics(res.Diagnostics)) > 0 {
+		t.Fatalf("model did not analyse cleanly: %v", res.Diagnostics)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	for _, ctx := range []context.Context{canceled, expired} {
+		page, err := s.RenderDocumentMarkdownContext(ctx, "Imaging::ChainReport", docrender.MarkdownOptions{DiagramForm: view.FormDot})
+		if page != "" || !errors.Is(err, ctx.Err()) {
+			t.Errorf("render returned %d bytes and error %v; want no page and %v", len(page), err, ctx.Err())
+		}
 	}
 }
 

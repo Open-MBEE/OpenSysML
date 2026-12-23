@@ -2,13 +2,28 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/processtest"
 )
+
+func TestRenderDocumentsEndedContextStatus(t *testing.T) {
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	for _, ctx := range []context.Context{canceled, expired} {
+		status, err := runRenderDocumentsContext(ctx, nil)
+		if status != exitUnevaluable || !errors.Is(err, ctx.Err()) {
+			t.Errorf("document-set status = %d, error = %v; want %d and %v", status, err, exitUnevaluable, ctx.Err())
+		}
+	}
+}
 
 func TestCancelledDocumentSetKeepsPublishedFiles(t *testing.T) {
 	needs(t, docpdfFeature)

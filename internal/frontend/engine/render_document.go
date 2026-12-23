@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -62,6 +63,9 @@ func (e *Engine) renderDocument(ctx context.Context, req *JRenderDocumentRequest
 // documentError reports a document failure under the code the service reports
 // it, naming the source declaration behind it when the pipeline reports one.
 func documentError(err error) *Error {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return contextError(err)
+	}
 	message := err.Error()
 	if origin := docset.OriginOf(err); origin.Located() {
 		message = fmt.Sprintf("%s (declared in %s)", message, origin.Doc)

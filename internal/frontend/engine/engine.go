@@ -418,7 +418,7 @@ func (e *Engine) renderView(ctx context.Context, req *JRenderViewRequest) ([]byt
 		}
 		written, err := rendering.WriteViewWith(ctx, form, options)
 		if gone := ctx.Err(); gone != nil {
-			return nil, gone
+			return nil, contextError(gone)
 		}
 		if err != nil {
 			return nil, statusError(codeInvalidArgument, err.Error())

@@ -857,13 +857,20 @@ func TestRenderDOTRequestUsesCallerContext(t *testing.T) {
 		Form:         string(view.FormDot),
 	}
 	handler := s.renderHandler(jsonrpc2.MethodNotFoundHandler)
-	d := newDispatcher(t, func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
-		ctx, cancel := context.WithCancel(ctx)
-		cancel()
-		return handler(ctx, req)
-	})
-	if _, err := d.call(t.Context(), MethodRender, params); err != protocol.ErrRequestCancelled {
-		t.Fatalf("render handler returned %v, want request cancelled", err)
+	for _, deadline := range []bool{false, true} {
+		d := newDispatcher(t, func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+			if deadline {
+				ctx, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+				defer cancel()
+				return handler(ctx, req)
+			}
+			ctx, cancel := context.WithCancel(ctx)
+			cancel()
+			return handler(ctx, req)
+		})
+		if _, err := d.call(t.Context(), MethodRender, params); err != protocol.ErrRequestCancelled {
+			t.Fatalf("render handler returned %v (deadline=%t), want request cancelled", err, deadline)
+		}
 	}
 }
 

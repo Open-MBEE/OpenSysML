@@ -33,6 +33,61 @@ import (
 
 const connectTestModel = "package T { part def P { attribute a = 7; } }"
 
+func TestRenderViewEndedContextStatus(t *testing.T) {
+	svc, err := sysmlgrpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Close)
+	parsed, err := svc.ParseSources(t.Context(), &pb.ParseSourcesRequest{Documents: []*pb.SourceDocument{{
+		Name: "test.sysml", Source: &pb.SourceDocument_Content{Content: connectTestModel},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	native := grpc.NewServer(grpc.UnaryInterceptor(statusInterceptor()))
+	pb.RegisterSysMLServiceServer(native, svc)
+	t.Cleanup(native.Stop)
+	for _, transport := range []struct {
+		name    string
+		handler http.Handler
+		options []connect.ClientOption
+	}{
+		{"connect", connectHandler(svc, "test", nil, nil, defaultMaxRequestBytes), nil},
+		{"grpc", native, []connect.ClientOption{connect.WithGRPC()}},
+	} {
+		t.Run(transport.name, func(t *testing.T) {
+			for _, code := range []connect.Code{connect.CodeCanceled, connect.CodeDeadlineExceeded} {
+				t.Run(code.String(), func(t *testing.T) {
+					server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						ctx := r.Context()
+						if code == connect.CodeDeadlineExceeded {
+							expired, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+							defer cancel()
+							ctx = expired
+						} else {
+							canceled, cancel := context.WithCancel(ctx)
+							cancel()
+							ctx = canceled
+						}
+						transport.handler.ServeHTTP(w, r.WithContext(ctx))
+					}))
+					server.EnableHTTP2 = true
+					server.StartTLS()
+					t.Cleanup(server.Close)
+					client := protoconnect.NewSysMLServiceClient(server.Client(), server.URL, transport.options...)
+					_, err := client.RenderView(t.Context(), connect.NewRequest(&pb.RenderViewRequest{
+						ModelHash: parsed.ModelHash, View: "#tree", Form: "dot",
+					}))
+					if got := connect.CodeOf(err); got != code {
+						t.Fatalf("RenderView = %v (code %s), want %s", err, got, code)
+					}
+				})
+			}
+		})
+	}
+}
+
 // connectServer starts the Connect handler over cleartext HTTP, which is how the
 // prototype serves a deployment that offers no TLS.
 func connectServer(t *testing.T) string {
