@@ -8,7 +8,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import venv
 
 import jupyter_client
@@ -17,7 +16,7 @@ import zmq
 
 from jupyter_opensysml_kernel import binary
 
-from .test_wheel import bare_tree, build, built, source_tree, stage  # noqa: F401  (the fixtures)
+from .test_wheel import build, built, copy_source, stage, stage_labextension
 
 REQUIRE_ENV = "OPENSYSML_REQUIRE_KERNEL"
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -102,8 +101,10 @@ def kernel():
 
 
 @pytest.fixture
-def session(kernel, source_tree, tmp_path):
+def session(kernel, tmp_path):
     """What the driver reports from a new environment holding only the wheel and its dependency."""
+    source_tree = copy_source(tmp_path)
+    stage_labextension(source_tree)
     goos, goarch = binary.detect_platform()
     staged = stage(source_tree, goos)
     shutil.copyfile(kernel, staged)
@@ -142,6 +143,7 @@ def session(kernel, source_tree, tmp_path):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert installed.returncode == 0, installed.stdout + installed.stderr
     driven = subprocess.run(
@@ -152,6 +154,7 @@ def session(kernel, source_tree, tmp_path):
         capture_output=True,
         text=True,
         timeout=600,
+        check=False,
     )
     assert driven.returncode == 0, driven.stdout + driven.stderr
     report = json.loads(driven.stdout)
@@ -200,4 +203,3 @@ def test_a_fresh_install_registers_the_kernel_and_runs_a_session(session):
     assert "Missing" in error["evalue"] and error["traceback"]
 
     assert session["matches"] == ["Vehicles::Vehicle", "Vehicles::sedan"]
-

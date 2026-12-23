@@ -35,8 +35,7 @@ LABEXTENSION_FILES = {
 pytest.importorskip("build", reason="the distributions are built as the release builds them, with python -m build")
 
 
-@pytest.fixture
-def bare_tree(tmp_path):
+def copy_source(tmp_path):
     """A copy of the package source without any build of the extension, so staging a
     kernel or an extension never touches the checkout."""
     tree = tmp_path / "src"
@@ -48,6 +47,11 @@ def bare_tree(tmp_path):
         ),
     )
     return tree
+
+
+@pytest.fixture
+def bare_tree(tmp_path):
+    return copy_source(tmp_path)
 
 
 @pytest.fixture

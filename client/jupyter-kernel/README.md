@@ -71,13 +71,16 @@ never picks up on its own; it carries the kernel of the same night's snapshot.
 Production/Stable`. What that covers:
 
 - **Python.** 3.10 and later, with `jupyter_client` 7.0 and later.
-- **Platforms.** The wheels bundle the kernel for Linux x64 and arm64, macOS
-  Intel and Apple Silicon, and Windows x64; elsewhere the source distribution
-  installs the launcher and the kernel is registered with `--binary`.
+- **Platforms.** The release wheels bundle the kernel for Linux x64 and arm64,
+  macOS Intel and Apple Silicon, and Windows x64; elsewhere the source
+  distribution installs the launcher and the kernel is registered with
+  `--binary`.
 - **Front ends.** Any front end that speaks Jupyter messaging protocol 5.3
-  through a kernelspec. A session is tested through `jupyter_client` on every
-  change, from a wheel installed into a new environment: the `sysml`
-  kernelspec, execution, errors, completion and the rich output of `%render`.
+  through a kernelspec, which is a statement of protocol interoperability, not
+  of each front end's features. The project's CI runs a session through
+  `jupyter_client` whenever its Python and kernel job is selected, from a
+  wheel installed into a new environment: the `sysml` kernelspec, execution,
+  errors, completion and the rich output of `%render`.
 - **Rich output.** Every display carries a `text/plain` form beside its rich
   one, so a front end that cannot draw a form still shows it. JupyterLab 4.1
   and later draw Mermaid output; Notebook 7 shows it as its source.
@@ -85,8 +88,9 @@ Production/Stable`. What that covers:
   prebuilt for JupyterLab 4 and Notebook 7. Other front ends run the kernel
   without it.
 - **The language.** What a cell accepts is the `sysml` REPL's notation and `%`
-  commands of the same release; the
-  [changelog](https://github.com/Open-MBEE/OpenSysML/blob/main/CHANGELOG.md)
+  commands of the same release, with the differences a notebook brings:
+  `%quit`, for one, does not shut the kernel down, which the front end does.
+  The [changelog](https://github.com/Open-MBEE/OpenSysML/blob/main/CHANGELOG.md)
   records changes to them.
 
 Report a problem at

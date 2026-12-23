@@ -27,6 +27,7 @@ def test_the_built_wheel_declares_itself_stable(tmp_path):
         cwd=tree,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     with zipfile.ZipFile(tree / "dist" / f"opensysml-{VERSION}-py3-none-any.whl") as wheel:
