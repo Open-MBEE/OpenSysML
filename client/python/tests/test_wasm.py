@@ -677,6 +677,26 @@ class TestTheHost:
         assert _descriptors() == before
 
     @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_that_cannot_track_its_channel_stops_the_module_and_keeps_nothing(
+            self, fake, monkeypatch):
+        before = _descriptors()
+        started = _fail_thread_start(monkeypatch, 3)
+
+        class Untrackable(set):
+            def add(self, _channel):
+                raise MemoryError
+
+        monkeypatch.setattr("opensysml.wasm._open_channels", Untrackable())
+        with pytest.raises(MemoryError):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        for thread in started:
+            thread.join(5)
+            assert not thread.is_alive()
+        assert fake.stopped.is_set()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
     def test_a_connect_whose_module_thread_starts_late_runs_the_module_once(
             self, fake, monkeypatch):
         launch = fake.launch

@@ -199,11 +199,12 @@ class WasmChannel:
                 target=self._gated, args=(self._write,), name="sysml-wasm calls", daemon=True)
             for thread in (self._runner, self._reader, self._writer):
                 thread.start()
+            _open_channels.add(self)
         except BaseException:
+            _open_channels.discard(self)
             self._undo_connect(run)
             raise
         self._go.set()
-        _open_channels.add(self)
 
     def _gated(self, work, *args):
         """Do a thread's work once every thread has started, or none if the connect was undone."""
@@ -212,7 +213,7 @@ class WasmChannel:
             work(*args)
 
     def _undo_connect(self, run):
-        """Undo a connect whose threads did not all start, none of which touches the module."""
+        """Undo a connect that failed before its threads began work, which none of them now does."""
         self._undone = True
         self._go.set()
         self._stop()
