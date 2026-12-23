@@ -94,6 +94,30 @@ impl Status {
         })
     }
 
+    #[cfg(feature = "wasm")]
+    pub(crate) fn from_jsonrpc_code(code: i32) -> Self {
+        match code {
+            0 => Self::Ok,
+            1 => Self::Cancelled,
+            2 => Self::Unknown,
+            3 | -32600 | -32602 | -32700 => Self::InvalidArgument,
+            4 => Self::DeadlineExceeded,
+            5 => Self::NotFound,
+            6 => Self::AlreadyExists,
+            7 => Self::PermissionDenied,
+            8 => Self::ResourceExhausted,
+            9 => Self::FailedPrecondition,
+            10 => Self::Aborted,
+            11 => Self::OutOfRange,
+            12 | -32601 => Self::Unimplemented,
+            13 | -32603 => Self::Internal,
+            14 => Self::Unavailable,
+            15 => Self::DataLoss,
+            16 => Self::Unauthenticated,
+            _ => Self::Unknown,
+        }
+    }
+
     pub(crate) fn from_connect_code(code: &str) -> Self {
         match code.to_ascii_lowercase().as_str() {
             "ok" => Self::Ok,
@@ -143,6 +167,16 @@ pub enum Error {
         capability: String,
         /// Suggested way to obtain the capability.
         remedy: String,
+    },
+    /// The connected service reports a version different from the one requested.
+    #[error("service at {address} reports version {service_version}, but {expected_version} was requested; unset $OPENSYSML_GRPC_VERSION or connect to a matching service")]
+    StaleService {
+        /// Address of the service that answered.
+        address: String,
+        /// Version reported by `GetServerInfo`.
+        service_version: String,
+        /// Version requested via `$OPENSYSML_GRPC_VERSION`.
+        expected_version: String,
     },
     /// A private service could not be started or stopped cleanly.
     #[error("service start failed: {0}")]

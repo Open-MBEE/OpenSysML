@@ -12,6 +12,7 @@ client/rust/opensysml/src/proto/**               linguist-generated=true
 client/dotnet/src/OpenMBEE.OpenSysML/Wire/**     linguist-generated=true
 client/dotnet/src/OpenMBEE.OpenSysML.Metamodel/Generated.cs linguist-generated=true
 client/rust/conformance/*.binpb                  linguist-generated=true -diff
+client/rust/opensysml/src/proto/*.binpb          linguist-generated=true -diff
 
 # Golden files and expected outputs
 client/dotnet/test/OpenMBEE.OpenSysML.Generate.Consumer/Golden/** linguist-generated=true
