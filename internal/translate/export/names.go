@@ -396,7 +396,21 @@ func (e *encoder) memberOf(ref resolve.Reference) string {
 	return e.names.FQN[ref.Member]
 }
 
+// memberOfCandidates are the names a graph may key the member of a reference by, in the order
+// to try them: an earlier release's name for it comes last, so it never contends with today's.
 func (e *encoder) memberOfCandidates(ref resolve.Reference) [][]string {
+	groups := e.currentMemberOfCandidates(ref)
+	member := ref.Member
+	if ref.Within != nil {
+		member = ref.Within
+	}
+	if earlier, ok := e.names.Earlier[member]; ok && e.triggerMembers[member] == "" {
+		groups = append(groups, []string{earlier})
+	}
+	return groups
+}
+
+func (e *encoder) currentMemberOfCandidates(ref resolve.Reference) [][]string {
 	if ref.Within != nil {
 		if member := e.triggerMembers[ref.Within]; member != "" {
 			return [][]string{{member}}
@@ -416,17 +430,13 @@ func (e *encoder) memberOfCandidates(ref resolve.Reference) [][]string {
 }
 
 // memberNameCandidates are the names a graph may key a member's references by:
-// the qualified name the encoder writes, the one a graph stating no effective names gives it,
-// or the one an earlier release's graph does.
+// the qualified name the encoder writes, or the one a graph stating no effective names gives it.
 func (e *encoder) memberNameCandidates(node ast.Node) []string {
-	candidates := []string{e.names.FQN[node]}
+	fqn := e.names.FQN[node]
 	if positional, ok := e.names.Positional[node]; ok {
-		candidates = append(candidates, positional)
+		return []string{fqn, positional}
 	}
-	if earlier, ok := e.names.Earlier[node]; ok {
-		candidates = append(candidates, earlier)
-	}
-	return candidates
+	return []string{fqn}
 }
 
 // writtenKeys indexes the wanted references by the member and the spelling
