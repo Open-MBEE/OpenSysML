@@ -682,6 +682,17 @@ func nodeScopeOf(graph *ActionGraph, node ast.Node) *symbols.Scope {
 	return graph.Scope
 }
 
+type footprintMode uint8
+
+const (
+	// footprintActionState is the default mode: graph-backed blocks delegate to FlowFootprint.
+	footprintActionState footprintMode = iota
+	// footprintCalcBody walks an invoked calc/analysis body with pruning and visitedCalcs intact.
+	footprintCalcBody
+	// footprintCalcOrder builds calc statement order locally without re-entering FlowFootprint.
+	footprintCalcOrder
+)
+
 type footprintBuilder struct {
 	// resolver reads a name the scope tree alone does not reach, nil for none.
 	resolver *resolve.Resolver
@@ -692,7 +703,7 @@ type footprintBuilder struct {
 	// own declaration to nil: the places the footprint marks local.
 	declared          map[ast.Node]ast.Node
 	localDeclarations bool
-	calcBody          bool
+	mode              footprintMode
 	footprint         Footprint
 	// expanded is each usage whose binding has been read, and how, so one is read
 	// once however many expressions reach it; the root entry allocates nothing.
@@ -1253,6 +1264,10 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 	if !ok || defScope == nil || !IsCalcDecl(decl) {
 		return false
 	}
+	// Function-valued parameters and refs are bound at runtime (e.g. closures); keep Dynamic.
+	if usage, ok := decl.(*ast.Usage); ok && (usage.Direction != ast.DirNone || usage.IsReference) {
+		return false
+	}
 	sym := defScope.Owner()
 	sem := b.semantics()
 	if sym == nil || sem == nil {
@@ -1322,7 +1337,7 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		sem:               sem,
 		declared:          make(map[ast.Node]ast.Node),
 		localDeclarations: true,
-		calcBody:          true,
+		mode:              footprintCalcBody,
 		visitedCalcs:      b.visitedCalcs,
 	}
 	for node := range owned {
@@ -1440,7 +1455,7 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 
 func (b *footprintBuilder) orderedStatements(stmts []Statement, order *StatementOrder) {
 	var unreachable []bool
-	if b.calcBody {
+	if b.mode == footprintCalcBody {
 		unreachable = unreachableAfterReturns(stmts, order, false)
 	}
 	for i, stmt := range stmts {
@@ -1448,7 +1463,7 @@ func (b *footprintBuilder) orderedStatements(stmts []Statement, order *Statement
 			continue
 		}
 		sub := &footprintBuilder{resolver: b.resolver, graph: b.graph, node: b.node, scope: b.scope,
-			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, calcBody: b.calcBody, visitedCalcs: b.visitedCalcs}
+			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, mode: b.mode, visitedCalcs: b.visitedCalcs}
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
@@ -1523,12 +1538,12 @@ func (b *footprintBuilder) statement(stmt Statement) {
 	case Block:
 		b.block(s)
 	case Loop:
-		if b.calcBody && s.Kind == ast.LoopWhile {
+		if b.mode == footprintCalcBody && s.Kind == ast.LoopWhile {
 			if cond, ok := bareBoolLiteral(s.condition); ok && !cond {
 				return
 			}
 		}
-		bodyReturns := b.calcBody && alwaysReturns(s.Body.Steps())
+		bodyReturns := b.mode == footprintCalcBody && alwaysReturns(s.Body.Steps())
 		if !(s.Kind == ast.LoopUntil && bodyReturns) {
 			b.reads(s.Body.Scope.LoopGuard(), s.condition)
 		}
@@ -1541,7 +1556,7 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		}
 		b.block(s.Body)
 	case If:
-		if b.calcBody {
+		if b.mode == footprintCalcBody {
 			if cond, ok := bareBoolLiteral(s.condition); ok {
 				if cond {
 					b.block(s.Then)
@@ -1617,7 +1632,8 @@ func (b *footprintBuilder) block(block Block) {
 		b.orderedStatements(block.Statements, block.Order)
 		return
 	}
-	if b.calcBody {
+	switch b.mode {
+	case footprintCalcBody:
 		if block.Stated {
 			if steps, ok := block.Graph.StatementList(); ok {
 				b.orderedStatements(steps, block.Order)
@@ -1625,17 +1641,15 @@ func (b *footprintBuilder) block(block Block) {
 			}
 		}
 		b.footprint.Dynamic = true
-		return
-	}
-	if b.resolver == nil && b.node == nil {
+	case footprintCalcOrder:
 		if steps, ok := block.Graph.StatementList(); ok {
 			b.orderedStatements(steps, block.Order)
 			return
 		}
 		b.orderedStatements(block.Steps(), nil)
-		return
+	default:
+		b.merge(FlowFootprint(block.Graph))
 	}
-	b.merge(FlowFootprint(block.Graph))
 }
 
 // FlowFootprint is what running the flow may touch: every node's footprint and

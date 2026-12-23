@@ -817,6 +817,96 @@ func TestFootprintStatedBlockStreamingWritesReachTargetPins(t *testing.T) {
 	}
 }
 
+// ConstraintBodyFootprint delegates graph-backed blocks to FlowFootprint so
+// nested action parameter defaults keep their reads for watchConditions.
+func TestConstraintBodyFootprintNestedActionParamDefault(t *testing.T) {
+	src := `
+		part def Host {
+			attribute shared : Integer = 0;
+			constraint def Check {
+				if true {
+					action helper {
+						in p : Integer = shared;
+					}
+					then assign p := p;
+				}
+				true
+			}
+		}
+	`
+	p := parser.New(source.New("test.sysml", []byte(src)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+	}
+	idx := symbols.NewIndexFromDoc("test.sysml", root)
+	doc := idx.DocumentRoot("test.sysml")
+	host, ok := doc.LookupLocal("Host")
+	if !ok {
+		t.Fatal("Host not found")
+	}
+	hostScope := doc.ChildFor(host.Decl)
+	check, ok := hostScope.LookupLocal("Check")
+	if !ok {
+		t.Fatal("Check not found")
+	}
+	checkScope := hostScope.ChildFor(check.Decl)
+	stmts, _ := CalcBodyWithOrder(check.Decl, UnwrappedDeclMembers(check.Decl), checkScope, nil, nil)
+	fp := ConstraintBodyFootprint(checkScope, stmts)
+	if !hasPlace(fp.Reads, "shared") {
+		t.Errorf("ConstraintBodyFootprint reads = %v, want shared from nested action parameter default", placeNames(fp.Reads))
+	}
+}
+
+// CalcBodyWithOrder / CalcBodyStatementOrder must terminate on a recursive calc
+// containing a `then`-sequenced branch (footprintCalcOrder never re-enters FlowFootprint).
+func TestCalcBodyStatementOrderRecursiveThenTerminates(t *testing.T) {
+	src := `
+		calc def Rec {
+			in n : Integer = 0;
+			attribute t : Integer := 0;
+			if n > 0 {
+				assign t := 1;
+				then assign t := Rec(n - 1);
+			}
+			return : Integer = t;
+		}
+	`
+	p := parser.New(source.New("test.sysml", []byte(src)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+	}
+	idx := symbols.NewIndexFromDoc("test.sysml", root)
+	doc := idx.DocumentRoot("test.sysml")
+	rec, ok := doc.LookupLocal("Rec")
+	if !ok {
+		t.Fatal("Rec not found")
+	}
+	recScope := doc.ChildFor(rec.Decl)
+	stmts, order := CalcBodyWithOrder(rec.Decl, UnwrappedDeclMembers(rec.Decl), recScope, nil, nil)
+	if len(stmts) == 0 || order == nil {
+		t.Fatalf("CalcBodyWithOrder returned len=%d order=%v", len(stmts), order)
+	}
+}
+
+// Invoking an `in calc` parameter must remain Dynamic because callers can bind any closure.
+func TestFootprintFunctionValuedCalcParameterStaysDynamic(t *testing.T) {
+	graph := scopedActionGraph(t, `
+		calc def Unary { in v : Real; return : Real; }
+		action def Apply {
+			in calc f : Unary;
+			in a : Real;
+			out y : Real;
+			first step;
+			action step { assign y := f(a); }
+		}
+	`, "Apply")
+	if fp := FlowFootprint(graph); !fp.Dynamic {
+		t.Errorf("FlowFootprint(Apply) Dynamic = false, want true for in calc parameter")
+	}
+}
+
 // A flow may name its source pin by the name it redefines: the pin and that name
 // are one, so a write to either streams along the flow, through the first target on.
 func TestFootprintStreamingFollowsRedefinedSourcePins(t *testing.T) {
