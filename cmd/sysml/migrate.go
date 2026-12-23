@@ -25,7 +25,7 @@ import (
 func init() {
 	v1Feature.link(func(fs *flag.FlagSet) {
 		fs.StringVar(&migrateFormat, "migrate", "", "Migrate the SysML v1 model (.xmi, .uml or .mdzip; -from names the format when the extension does not) to SysML v2, written in this format: sysml, kerml, ttl, turtle, rdf or api-json. Ledgered, not lossless: every element is mapped, approximated or left unmapped, and -migration-report says which (experimental)")
-		fs.StringVar(&migrationReport, "migration-report", "", "With -migrate, write the element-by-element migration report to this file: JSON when it ends in .json, text otherwise")
+		fs.StringVar(&migrationReport, "migration-report", "", "With -migrate, write the element-by-element migration report to this file: JSON when it ends in .json in any letter case, text otherwise")
 		fs.StringVar(&migrationResults, "migration-results", "", "With -migrate, write the run configurations and the result snapshots the simulation tool stored for them to this JSON file, for -compare-results to read against the migrated model")
 		fs.StringVar(&layoutPath, "layout", "", "With -migrate, read this MTIP export (HUDS XML) and write the diagram geometry it records as DiagramLayout annotations in the migrated views")
 		fs.StringVar(&imageBaseURL, "image-base-url", "", "With -migrate, the http(s) URL a comment's relative <img src> is resolved against, such as the View Editor server")
