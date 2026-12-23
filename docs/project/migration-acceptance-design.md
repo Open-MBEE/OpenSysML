@@ -148,7 +148,7 @@ Acceptance means **“the report records some mapped or approximated content, no
 
 A file fingerprint, also called a **digest**, can detect that a file changed or was swapped. It does not prove the file is authentic or the migration is correct: whoever can rewrite the model can rewrite the report beside it.
 
-The layout check reads the counts the migrator reports; it does not compare drawings. `--validate-with` shows that the named `sysml` loads the model without errors, not that a different tool does or that the model behaves as the v1 model did. The `-migration-results` file is not bound. Passing the checker is not proof of preserved behavior.
+The layout check reads the counts the migrator reports; it does not compare drawings. `--validate-with` shows that the named `sysml` loads the model without errors, not that a different tool does or that the model behaves as the v1 model did. The `-migration-results` file and the `-layout` export are not bound: a report cannot show which layout export its layout summary was counted from. Passing the checker is not proof of preserved behavior.
 
 ## What to do next
 
