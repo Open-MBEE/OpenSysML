@@ -54,6 +54,8 @@ func (r *Registry) Run(ctx *Context, name string, root *ast.RootNamespace) []dia
 	byLevel := map[PassLevel][]source.Span{}
 	if ctx != nil {
 		byLevel[LevelSyntax] = blockingSpans(ctx.ParseDiagnostics)
+		failed = len(byLevel[LevelSyntax]) > 0
+		failedLevel = LevelSyntax
 	}
 	specification := newSpecificationTyping(ctx, root)
 	for _, p := range ordered {

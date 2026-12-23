@@ -1262,7 +1262,7 @@ func checkDOTAttributes(t *testing.T, tokens []dotToken, i int, dot string, clip
 		if name == "lhead" || name == "ltail" {
 			*clipped = append(*clipped, value.text)
 		}
-		if name == "pos" || name == "bb" || name == "lp" || name == "head_lp" || name == "tail_lp" {
+		if name == "pos" || name == "bb" || name == "lp" || name == "head_lp" || name == "tail_lp" || name == "xlp" {
 			checkDOTGeometry(t, name, value.text, dot)
 		}
 		if name == "width" || name == "height" || name == "inputscale" || name == "dpi" || name == "penwidth" || name == "fontsize" {
@@ -1335,7 +1335,7 @@ func dotTableCellTag(tag string) bool {
 	}
 	for _, attr := range fields[1:] {
 		name, value, ok := strings.Cut(attr, "=")
-		if !ok || !slices.Contains([]string{"align", "port", "border", "style", "fixedsize", "width", "height", "colspan", "bgcolor", "color", "sides"}, name) ||
+		if !ok || !slices.Contains([]string{"align", "port", "border", "style", "fixedsize", "width", "height", "colspan", "rowspan", "bgcolor", "color", "sides"}, name) ||
 			len(value) < 2 || value[0] != '"' || value[len(value)-1] != '"' {
 			return false
 		}

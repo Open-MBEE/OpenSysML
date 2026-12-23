@@ -103,9 +103,8 @@ type elementFilterChecker interface {
 
 // resolution is a memoized lookup outcome.
 type resolution struct {
-	sym            *symbols.Symbol
-	ok             bool
-	featuringTypes []*symbols.Symbol
+	sym *symbols.Symbol
+	ok  bool
 	// unfiltered marks a main-memo answer read with no filter, which the reference's own
 	// site, reading under its filter, does not take and replaces.
 	unfiltered bool

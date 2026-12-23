@@ -955,11 +955,8 @@ func newFeatureWalk(hide *refFilter) featureWalk {
 	return featureWalk{hide: hide, seen: map[*symbols.Symbol]*symbols.Symbol{}}
 }
 
-// featureOf finds the feature named name declared by sym or inherited through
-// its typings, specializations and featurings, walking live-parsed and
-// cache-restored symbols alike. walk makes the search cycle-safe (the standard
-// library holds specialization cycles) and keeps a general reachable along a
-// second path when the first one masked what it offers.
+// featureOf finds a feature sym declares or inherits through typing or specialization.
+// walk handles cycles and revisits a general's answer on a path that does not mask it.
 func (r *Resolver) featureOf(sym *symbols.Symbol, name string, walk featureWalk) (*symbols.Symbol, bool) {
 	if sym == nil {
 		return nil, false
@@ -1037,7 +1034,6 @@ func (r *Resolver) soleReadMember(sym *symbols.Symbol, name string) (memberReadi
 		}
 		sole = candidate
 	}
-	sole.featuringTypes = r.narrowestFeaturingTypes(sole.featuringTypes)
 	return sole, sole.feature != nil
 }
 
@@ -1074,8 +1070,7 @@ func (r *Resolver) GeneralsClosure(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 type memberReading struct {
-	feature        *symbols.Symbol
-	featuringTypes []*symbols.Symbol
+	feature *symbols.Symbol
 }
 
 func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*symbols.Symbol][]memberReading) []memberReading {
@@ -1092,28 +1087,13 @@ func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*sy
 	}
 	model, _ := r.model.(maskChecker)
 	var out []memberReading
-	generals, featuring := r.generalAndFeaturingTargets(sym)
-	for i, general := range append(generals, featuring...) {
+	for _, general := range r.generalsOf(sym) {
 		for _, found := range r.readFeaturesOf(general, name, seen) {
 			if model != nil && model.OwnDirectlyRedefined(sym, found.feature) {
 				continue
 			}
-			at := slices.IndexFunc(out, func(other memberReading) bool { return other.feature == found.feature })
-			if at < 0 {
-				at = len(out)
-				out = append(out, memberReading{feature: found.feature})
-			}
-			if i < len(generals) {
-				for _, typ := range found.featuringTypes {
-					if !slices.Contains(out[at].featuringTypes, typ) {
-						out[at].featuringTypes = append(out[at].featuringTypes, typ)
-					}
-				}
-			}
-			for _, typ := range featuring {
-				if !slices.Contains(out[at].featuringTypes, typ) {
-					out[at].featuringTypes = append(out[at].featuringTypes, typ)
-				}
+			if !slices.Contains(out, found) {
+				out = append(out, found)
 			}
 		}
 	}
@@ -1216,16 +1196,9 @@ func (r *Resolver) inheritedAsFrom(sym, found *symbols.Symbol, hide *refFilter) 
 	return nil, false
 }
 
-// generalsOf returns the symbols sym inherits features from: its supertypes as
-// the semantic model derives them, implicit ones included, else the resolved
-// specialization, subsetting, redefinition and typing targets of its
-// declaration; and the types featuring it either way.
+// generalsOf returns the types sym inherits features from, including implicit
+// supertypes when the semantic model is attached.
 func (r *Resolver) generalsOf(sym *symbols.Symbol) []*symbols.Symbol {
-	generals, featuring := r.generalAndFeaturingTargets(sym)
-	return append(generals, featuring...)
-}
-
-func (r *Resolver) generalAndFeaturingTargets(sym *symbols.Symbol) ([]*symbols.Symbol, []*symbols.Symbol) {
 	var rels []*ast.Relationship
 	if oc, ok := ast.OwnedConstraintOf(sym.Decl); ok {
 		rels = oc.Relationships
@@ -1245,10 +1218,7 @@ func (r *Resolver) generalAndFeaturingTargets(sym *symbols.Symbol) ([]*symbols.S
 	} else if rels != nil {
 		generals = r.findGeneralizationTargets(sym, rels)
 	}
-	if model, ok := r.model.(featuringProvider); ok {
-		return generals, model.FeaturingTypes(sym)
-	}
-	return generals, r.findFeaturedByTargets(sym, rels)
+	return generals
 }
 
 // resolveOwnSibling resolves a subsetting target to a sibling of decl that redefines
@@ -1664,30 +1634,6 @@ func (r *Resolver) findTypingTargets(scope *symbols.Scope, rels []*ast.Relations
 					continue
 				}
 				parents = append(parents, sym)
-			}
-		}
-	}
-	return parents
-}
-
-// findFeaturedByTargets resolves the types rels declare sym featured by, each
-// target read in the scope the document walk reads it in.
-func (r *Resolver) findFeaturedByTargets(sym *symbols.Symbol, rels []*ast.Relationship) []*symbols.Symbol {
-	var parents []*symbols.Symbol
-	for _, rel := range rels {
-		if rel == nil || rel.Kind != ast.RelFeaturedBy || rel.Target == nil {
-			continue
-		}
-		scope := r.relationshipScope(sym.OwnerScope, sym.Scope, rel)
-		target := rel.Target
-		if fr, ok := target.(*ast.FeatureReference); ok {
-			target = fr.Name
-		}
-		if qn, ok := target.(*ast.QualifiedName); ok {
-			if found, ok := r.ResolveQualified(scope, qn); ok && found != nil {
-				if resolved, aliasOK := r.ResolveAliasTarget(found); aliasOK {
-					parents = append(parents, resolved)
-				}
 			}
 		}
 	}

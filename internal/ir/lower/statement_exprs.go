@@ -85,15 +85,10 @@ func valueBindingTarget(binding PinBinding, exprs *ExprTable) (string, *symbols.
 	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
 		return "", nil, nil, nil
 	}
-	var name *ast.QualifiedName
-	switch end := binding.other.(type) {
-	case *ast.QualifiedName:
-		name = end
-	case *ast.FeatureReference:
-		name = end.Name
-	}
-	if holders := exprs.resolver.ReadQualified(binding.Scope, name).FeaturingTypes(); len(holders) > 0 {
-		return expr.Ref.Sym.Name, holders[0], expr.Ref.Sym, holders[1:]
+	if expr.Ref.Sym.IsFeature() {
+		if holders := exprs.resolver.BindingFeaturingTypes(binding.Scope, owner); len(holders) > 0 {
+			return expr.Ref.Sym.Name, holders[0], expr.Ref.Sym, holders[1:]
+		}
 	}
 	return expr.Path[len(expr.Path)-1].Name, owner, expr.Ref.Sym, nil
 }

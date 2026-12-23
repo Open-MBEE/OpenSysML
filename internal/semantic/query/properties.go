@@ -71,7 +71,7 @@ func (r *PropertyReader) Values(sym *symbols.Symbol, property string) ([]string,
 	case PropertyLocale, PropertyLanguage:
 		return presentValues(annotationString(sym, property))
 	case PropertyType:
-		return presentValues(MetamodelTypeNameOf(sym))
+		return presentValues(r.semantics.MetaclassNameOf(sym))
 	case PropertyElementType:
 		return r.elementType(sym)
 	case PropertyGeneral:

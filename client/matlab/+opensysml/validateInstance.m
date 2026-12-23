@@ -18,8 +18,7 @@ function result = validateInstance(model, symbolId, varargin)
     instances = {};
     instanceIndex = containers.Map('KeyType', 'char', 'ValueType', 'any');
     if isfield(raw, 'instances')
-        [instances, instanceIndex] = opensysml.internal.decodeInstances( ...
-            model.connection, raw.instances);
+        [instances, instanceIndex] = opensysml.internal.decodeInstances(model, raw.instances);
     end
     verifications = opensysml.internal.decodeVerificationVerdicts( ...
         fieldOr(raw, 'verificationVerdicts', {}));

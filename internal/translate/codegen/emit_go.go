@@ -157,6 +157,46 @@ func sysmlSizeFail(bits int64) {
 	sysmlFailf("integer size limit exceeded: the result needs at least %d bits, beyond the %d-bit Integer size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
 }
 
+func sysmlScaleNumerator(a, b sysmlInt, k uint) sysmlInt {
+	n := new(big.Int).Mul(a.toBig(), b.toBig())
+	cancel := min(k, n.TrailingZeroBits())
+	if n.Sign() == 0 {
+		cancel = k
+	}
+	bits := int64(n.BitLen()) + int64(k) + 1 - 2*int64(cancel)
+	if bits > sysmlMaxIntegerBits {
+		sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
+	}
+	return sysmlWrap(n)
+}
+
+func sysmlScaleInt(a, d sysmlInt, round bool) sysmlInt {
+	n, den := a.toBig(), d.toBig()
+	if !round {
+		return sysmlWrap(new(big.Int).Div(n, den))
+	}
+	r := new(big.Int)
+	v, _ := new(big.Int).QuoRem(n, den, r)
+	if r.Lsh(r.Abs(r), 1).Cmp(den) >= 0 {
+		v.Add(v, big.NewInt(int64(n.Sign())))
+	}
+	return sysmlWrap(v)
+}
+
+func sysmlCheckedLiteral(value sysmlInt, text string, lower, reduced int64) sysmlInt {
+	bits := reduced
+	if lower > sysmlMaxIntegerBits {
+		bits = lower
+	}
+	if bits > sysmlMaxIntegerBits {
+		if text == "" {
+			sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
+		}
+		sysmlFailf("literal %s: rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", text, bits, sysmlMaxIntegerBits)
+	}
+	return value
+}
+
 func sysmlFloorShift(a, b sysmlInt, minus bool, rem, den sysmlInt, minBits int64) sysmlInt {
 	if minBits > sysmlMaxIntegerBits {
 		sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", minBits, sysmlMaxIntegerBits)
@@ -523,6 +563,36 @@ func sysmlNaturalArg(v sysmlInt) sysmlInt {
 		sysmlFail("type mismatch: requires Natural arguments")
 	}
 	return v
+}
+
+// Format n/2^k as (n*5^k)/10^k without rounding through float64.
+func sysmlScaleString(a sysmlInt, k int) string {
+	n := a.toBig()
+	if n.Sign() == 0 {
+		return "0.0"
+	}
+	sign := ""
+	if n.Sign() < 0 {
+		sign = "-"
+	}
+	scale := new(big.Int).Exp(big.NewInt(5), big.NewInt(int64(k)), nil)
+	digits := scale.Mul(scale, new(big.Int).Abs(n)).String()
+	point := len(digits) - k
+	digits = strings.TrimRight(digits, "0")
+	if point <= -4 || point > 21 {
+		mantissa := digits[:1]
+		if len(digits) > 1 {
+			mantissa += "." + digits[1:]
+		}
+		return sign + mantissa + fmt.Sprintf("e%+03d", point-1)
+	}
+	if point <= 0 {
+		return sign + "0." + strings.Repeat("0", -point) + digits
+	}
+	if point >= len(digits) {
+		return sign + digits + strings.Repeat("0", point-len(digits)) + ".0"
+	}
+	return sign + digits[:point] + "." + digits[point:]
 }
 
 func sysmlNaturalString(v sysmlInt) string {
@@ -1120,6 +1190,10 @@ func (e *goEmitter) stmt(s Stmt) {
 func (e *goEmitter) expr(x Expr) string {
 	switch x := x.(type) {
 	case IntLit:
+		if c := x.check; c != nil {
+			x.check = c.previous
+			return fmt.Sprintf("sysmlCheckedLiteral(%s, %q, %d, %d)", e.expr(x), c.Text, c.Lower, c.Reduced)
+		}
 		if x.Big != nil {
 			e.bigLits = append(e.bigLits, x.Big.String())
 			return fmt.Sprintf("sysmlLit%d", len(e.bigLits)-1)
@@ -1243,6 +1317,18 @@ func (e *goEmitter) call(args []Arg, nParams int, result string, apply func(oper
 }
 
 func (e *goEmitter) binary(x Binary) string {
+	if x.Dyadic != nil {
+		k := x.Dyadic.BitLen() - 1
+		if x.Op == ast.OpMul {
+			return fmt.Sprintf("sysmlScaleNumerator(%s, %s, %d)", e.expr(x.L), e.expr(x.R), k)
+		}
+		switch x.Projection {
+		case LibRealToString:
+			return fmt.Sprintf("sysmlScaleString(%s, %d)", e.expr(x.L), k)
+		case LibFloor, LibRound:
+			return fmt.Sprintf("sysmlScaleInt(%s, %s, %t)", e.expr(x.L), e.expr(x.R), x.Projection == LibRound)
+		}
+	}
 	if x.Fraction != nil {
 		n, d := x.fractionTerms()
 		return fmt.Sprintf("sysmlFloorShift(%s, %s, %t, %s, %s, %d)", e.expr(x.L), e.expr(x.R), x.Op == ast.OpSub, e.expr(n), e.expr(d), x.MinBits)

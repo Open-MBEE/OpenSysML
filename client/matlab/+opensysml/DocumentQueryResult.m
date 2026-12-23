@@ -4,12 +4,14 @@ classdef DocumentQueryResult
     properties
         columns = {}
         rows = {}
+        resultView = ''
     end
 
     methods
-        function obj = DocumentQueryResult(columns, rows)
+        function obj = DocumentQueryResult(columns, rows, resultView)
             if nargin >= 1, obj.columns = textCells(columns); end
             if nargin >= 2, obj.rows = valueCells(rows); end
+            if nargin >= 3, obj.resultView = resultView; end
         end
 
         function n = length(obj)

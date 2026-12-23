@@ -103,19 +103,19 @@ func (m *Model) standaloneFeaturingsOf(sym *symbols.Symbol) []typeFeaturing {
 	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	// A declaration's own ends may read featuring types while the index is built:
-	// that answer is partial, so nothing derived from it is memoized.
 	if m.featuringBuilding != 0 {
+		// A round sees only the previous round's answers; its readers cannot memoize them.
 		m.resolver.CutShort(m.featuringBuilding)
-		return nil
+		return m.standaloneFeaturing.of(sym)
 	}
+	var index *standaloneFeaturing
 	m.shared(sharedFeaturing, func() bool { return m.standaloneFeaturing != nil }, func() {
-		m.standaloneFeaturing = m.indexStandaloneFeaturing()
+		index = m.indexStandaloneFeaturing()
 	}, func() { m.standaloneFeaturing = nil })
-	if sym.Decl != nil {
-		return m.standaloneFeaturing.byDecl[sym.Decl]
+	if index == nil {
+		index = m.standaloneFeaturing
 	}
-	return m.standaloneFeaturing.bySym[sym]
+	return index.of(sym)
 }
 
 // typeFeaturing is one standalone `featuring` declaration and the featuring type it states.
@@ -130,26 +130,80 @@ type standaloneFeaturing struct {
 	byDecl map[ast.Node][]typeFeaturing
 }
 
-// indexStandaloneFeaturing resolves the ends of every gathered `featuring` declaration.
-func (m *Model) indexStandaloneFeaturing() *standaloneFeaturing {
+func (f *standaloneFeaturing) of(sym *symbols.Symbol) []typeFeaturing {
+	if sym.Decl != nil {
+		return f.byDecl[sym.Decl]
+	}
+	return f.bySym[sym]
+}
+
+type typeFeaturingEnds struct {
+	featured, featuring *symbols.Symbol
+}
+
+func newStandaloneFeaturing(rels []*symbols.Symbol, ends []typeFeaturingEnds) *standaloneFeaturing {
 	index := &standaloneFeaturing{bySym: map[*symbols.Symbol][]typeFeaturing{}, byDecl: map[ast.Node][]typeFeaturing{}}
-	m.featuringBuilding = m.resolver.Enter()
-	defer func() {
-		m.featuringBuilding = 0
-		m.resolver.Leave()
-	}()
+	for i, end := range ends {
+		if end.featured == nil {
+			continue
+		}
+		f := typeFeaturing{rel: rels[i], typ: end.featuring}
+		index.bySym[end.featured] = append(index.bySym[end.featured], f)
+		if end.featured.Decl != nil {
+			index.byDecl[end.featured.Decl] = append(index.byDecl[end.featured.Decl], f)
+		}
+	}
+	return index
+}
+
+// indexStandaloneFeaturing resolves each round against the previous round's index.
+func (m *Model) indexStandaloneFeaturing() *standaloneFeaturing {
+	var rels []*symbols.Symbol
 	gathers := m.gathers()
 	for _, doc := range m.gatheredDocs() {
-		for _, rel := range gathers[doc].featuring {
-			featured, featuring := m.relationshipMemberEnds(rel)
-			if featured == nil || featuring == nil {
+		rels = append(rels, gathers[doc].featuring...)
+	}
+	ground := make([]typeFeaturingEnds, len(rels))
+	previous := make([]typeFeaturingEnds, len(rels))
+	next := make([]typeFeaturingEnds, len(rels))
+	settled := make([]bool, len(rels))
+	m.resolver.Enter()
+	m.standaloneFeaturing = newStandaloneFeaturing(rels, previous)
+	// Give each relationship a round to propagate, then one round to verify stability.
+	for range len(rels) + 1 {
+		m.featuringBuilding = m.resolver.Enter()
+		for i, rel := range rels {
+			if settled[i] {
+				next[i] = ground[i]
 				continue
 			}
-			index.bySym[featured] = append(index.bySym[featured], typeFeaturing{rel: rel, typ: featuring})
-			if featured.Decl != nil {
-				index.byDecl[featured.Decl] = append(index.byDecl[featured.Decl], typeFeaturing{rel: rel, typ: featuring})
+			m.resolver.Enter()
+			featured, featuring := m.relationshipMemberEnds(rel)
+			next[i] = typeFeaturingEnds{}
+			if featured != nil && featured.IsFeature() && featuring != nil && (featuring.IsFeature() || featuring.Kind.IsDefinition()) {
+				next[i] = typeFeaturingEnds{featured, featuring}
+			}
+			if m.resolver.Leave() {
+				settled[i] = true
+				ground[i] = next[i]
 			}
 		}
+		m.resolver.Leave()
+		if slices.Equal(next, previous) {
+			return m.finishStandaloneFeaturing(m.standaloneFeaturing)
+		}
+		m.standaloneFeaturing = newStandaloneFeaturing(rels, next)
+		previous, next = next, previous
+	}
+	// If competing lookups do not converge, keep only the independent relationships.
+	return m.finishStandaloneFeaturing(newStandaloneFeaturing(rels, ground))
+}
+
+func (m *Model) finishStandaloneFeaturing(index *standaloneFeaturing) *standaloneFeaturing {
+	m.featuringBuilding = 0
+	m.standaloneFeaturing = nil
+	if m.resolver.Leave() {
+		m.standaloneFeaturing = index
 	}
 	return index
 }
