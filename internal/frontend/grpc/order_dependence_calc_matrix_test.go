@@ -661,5 +661,270 @@ package Test {
 				{root: 0, path: "fixed", wantCount: 0},
 			},
 		},
+		{
+			name: "calc_output_selection_fallthrough_table",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute condNoElseLive : Integer = 0;
+    attribute condNoElseConst : Integer = 0;
+    attribute bothArmsReturnConst : Integer = 0;
+    attribute bothArmsOneLive : Integer = 0;
+    attribute oneArmFallthroughLive : Integer = 0;
+    attribute nestedBothReturnConst : Integer = 0;
+    attribute loopFallthroughLive : Integer = 0;
+    attribute forLoopFallthroughLive : Integer = 0;
+    attribute inheritedFallthroughLive : Integer = 0;
+    calc def CondNoElseLive {
+      in n : Integer = 0;
+      out aux : Integer = x + 1;
+      if n > 0 {
+        return : Integer = 7;
+      }
+    }
+    calc def CondNoElseConst {
+      in n : Integer = 0;
+      out aux : Integer = 7;
+      if n > 0 {
+        return : Integer = 8;
+      }
+    }
+    calc def BothArmsReturnConst {
+      in n : Integer = 0;
+      out aux : Integer = x + 1;
+      if n > 0 {
+        return : Integer = 7;
+      } else {
+        return : Integer = 8;
+      }
+    }
+    calc def BothArmsOneLive {
+      in n : Integer = 0;
+      out aux : Integer = 7;
+      if n > 0 {
+        return : Integer = 7;
+      } else {
+        return : Integer = x + 1;
+      }
+    }
+    calc def OneArmFallthroughLive {
+      in n : Integer = 0;
+      attribute t : Integer = 0;
+      out aux : Integer = x + 1;
+      if n > 0 {
+        return : Integer = 7;
+      } else {
+        assign t := 1;
+      }
+    }
+    calc def NestedBothReturnConst {
+      in n : Integer = 0;
+      out aux : Integer = x + 1;
+      if n > 0 {
+        if n > 1 {
+          return : Integer = 7;
+        } else {
+          return : Integer = 8;
+        }
+      } else {
+        return : Integer = 9;
+      }
+    }
+    calc def LoopFallthroughLive {
+      in n : Integer = 0;
+      out aux : Integer = x + 1;
+      while n > 0 {
+        return : Integer = 7;
+      }
+    }
+    calc def ForLoopFallthroughLive {
+      out aux : Integer = x + 1;
+      for i in (1, 2) {
+        if i > 10 {
+          return : Integer = 7;
+        }
+      }
+    }
+    calc def BaseLiveOut {
+      out aux : Integer = x + 1;
+    }
+    calc def InheritedFallthroughLive :> BaseLiveOut {
+      in n : Integer = 0;
+      if n > 0 {
+        return : Integer = 7;
+      }
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do action {
+        assign condNoElseLive := CondNoElseLive(0);
+        assign condNoElseConst := CondNoElseConst(0);
+        assign bothArmsReturnConst := BothArmsReturnConst(0);
+        assign bothArmsOneLive := BothArmsOneLive(0);
+        assign oneArmFallthroughLive := OneArmFallthroughLive(0);
+        assign nestedBothReturnConst := NestedBothReturnConst(0);
+        assign loopFallthroughLive := LoopFallthroughLive(0);
+        assign forLoopFallthroughLive := ForLoopFallthroughLive();
+        assign inheritedFallthroughLive := InheritedFallthroughLive(0);
+      } then done;
+      transition first s1b accept Step do action {
+        assign condNoElseLive := CondNoElseLive(0);
+        assign condNoElseConst := CondNoElseConst(0);
+        assign bothArmsReturnConst := BothArmsReturnConst(0);
+        assign bothArmsOneLive := BothArmsOneLive(0);
+        assign oneArmFallthroughLive := OneArmFallthroughLive(0);
+        assign nestedBothReturnConst := NestedBothReturnConst(0);
+        assign loopFallthroughLive := LoopFallthroughLive(0);
+        assign forLoopFallthroughLive := ForLoopFallthroughLive();
+        assign inheritedFallthroughLive := InheritedFallthroughLive(0);
+      } then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "condNoElseLive", wantCount: 1},
+				{root: 0, path: "condNoElseConst", wantCount: 0},
+				{root: 0, path: "bothArmsReturnConst", wantCount: 0},
+				{root: 0, path: "bothArmsOneLive", wantCount: 1},
+				{root: 0, path: "oneArmFallthroughLive", wantCount: 1},
+				{root: 0, path: "nestedBothReturnConst", wantCount: 0},
+				{root: 0, path: "loopFallthroughLive", wantCount: 1},
+				{root: 0, path: "forLoopFallthroughLive", wantCount: 1},
+				{root: 0, path: "inheritedFallthroughLive", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_output_selection_unbound_result_ordering_table",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute liveBeforeUnbound : Integer = 0;
+    attribute constBeforeUnbound : Integer = 0;
+    attribute liveBeforeBoundConst : Integer = 0;
+    attribute constBeforeBoundLive : Integer = 0;
+    attribute boundConstBeforeLive : Integer = 0;
+    attribute boundLiveBeforeConst : Integer = 0;
+    attribute bodyLiveBeforeUnbound : Integer = 0;
+    attribute bodyConstBeforeUnbound : Integer = 0;
+    attribute transitiveOutputChain : Integer = 0;
+    attribute soleConstOut : Integer = 0;
+    calc def LiveBeforeUnbound {
+      out a : Integer = x + 1;
+      return result : Integer;
+      out b : Integer = 7;
+    }
+    calc def ConstBeforeUnbound {
+      out a : Integer = 7;
+      return result : Integer;
+      out b : Integer = x + 1;
+    }
+    calc def LiveBeforeBoundConst {
+      out a : Integer = x + 1;
+      return result : Integer = 7;
+      out b : Integer = x + 2;
+    }
+    calc def ConstBeforeBoundLive {
+      out a : Integer = 7;
+      return result : Integer = x + 1;
+      out b : Integer = 8;
+    }
+    calc def BoundConstBeforeLive {
+      return result : Integer = 7;
+      out a : Integer = x + 1;
+    }
+    calc def BoundLiveBeforeConst {
+      return result : Integer = x + 1;
+      out a : Integer = 7;
+    }
+    calc def BodyLiveBeforeUnbound {
+      out a : Integer;
+      return result : Integer;
+      out b : Integer = 7;
+      assign a := x + 1;
+    }
+    calc def BodyConstBeforeUnbound {
+      out a : Integer;
+      return result : Integer;
+      out b : Integer = x + 1;
+      assign a := 7;
+    }
+    calc def TransitiveOutputChain {
+      out b : Integer = x + 1;
+      out a : Integer = b + 1;
+      return result : Integer = a;
+    }
+    calc def SoleConstOut {
+      out a : Integer = 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do action {
+        assign liveBeforeUnbound := LiveBeforeUnbound();
+        assign constBeforeUnbound := ConstBeforeUnbound();
+        assign liveBeforeBoundConst := LiveBeforeBoundConst();
+        assign constBeforeBoundLive := ConstBeforeBoundLive();
+        assign boundConstBeforeLive := BoundConstBeforeLive();
+        assign boundLiveBeforeConst := BoundLiveBeforeConst();
+        assign bodyLiveBeforeUnbound := BodyLiveBeforeUnbound();
+        assign bodyConstBeforeUnbound := BodyConstBeforeUnbound();
+        assign transitiveOutputChain := TransitiveOutputChain();
+        assign soleConstOut := SoleConstOut();
+      } then done;
+      transition first s1b accept Step do action {
+        assign liveBeforeUnbound := LiveBeforeUnbound();
+        assign constBeforeUnbound := ConstBeforeUnbound();
+        assign liveBeforeBoundConst := LiveBeforeBoundConst();
+        assign constBeforeBoundLive := ConstBeforeBoundLive();
+        assign boundConstBeforeLive := BoundConstBeforeLive();
+        assign boundLiveBeforeConst := BoundLiveBeforeConst();
+        assign bodyLiveBeforeUnbound := BodyLiveBeforeUnbound();
+        assign bodyConstBeforeUnbound := BodyConstBeforeUnbound();
+        assign transitiveOutputChain := TransitiveOutputChain();
+        assign soleConstOut := SoleConstOut();
+      } then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "liveBeforeUnbound", wantCount: 1},
+				{root: 0, path: "constBeforeUnbound", wantCount: 0},
+				{root: 0, path: "liveBeforeBoundConst", wantCount: 0},
+				{root: 0, path: "constBeforeBoundLive", wantCount: 1},
+				{root: 0, path: "boundConstBeforeLive", wantCount: 0},
+				{root: 0, path: "boundLiveBeforeConst", wantCount: 1},
+				{root: 0, path: "bodyLiveBeforeUnbound", wantCount: 1},
+				{root: 0, path: "bodyConstBeforeUnbound", wantCount: 0},
+				{root: 0, path: "transitiveOutputChain", wantCount: 1},
+				{root: 0, path: "soleConstOut", wantCount: 0},
+			},
+		},
 	}
 }

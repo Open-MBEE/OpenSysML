@@ -1129,6 +1129,24 @@ func readMatchesCalcOutput(r Place, out program.CalcOutput, aliases map[string]s
 	return r.Name != "" && out.Name != "" && program.Canonical(aliases, r.Name) == out.Name
 }
 
+func alwaysReturns(stmts []Statement) bool {
+	for _, stmt := range stmts {
+		switch s := stmt.(type) {
+		case Return:
+			return true
+		case Block:
+			if alwaysReturns(s.Steps()) {
+				return true
+			}
+		case If:
+			if alwaysReturns(s.Then.Steps()) && s.Else != nil && alwaysReturns(s.Else.Steps()) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
 	if calc.Result != 0 {
 		return program.CalcOutput{Name: program.ResultOutputName, Value: calc.Result, Owner: calc.Sym, IsResult: true}, true
@@ -1137,7 +1155,7 @@ func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
 	for _, out := range calc.Outputs {
 		if out.IsResult {
 			if out.Value == 0 {
-				continue
+				break
 			}
 			return out, true
 		}
@@ -1172,7 +1190,13 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 	b.visitedCalcs[decl] = true
 	defer delete(b.visitedCalcs, decl)
 
-	env := CalcEnv{Semantics: sem, Resolver: b.resolver}
+	env := CalcEnv{
+		Semantics: sem,
+		Resolver:  b.resolver,
+		Realized: func(s *symbols.Symbol) bool {
+			return b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(s).Semantic()
+		},
+	}
 	calc, trees := ToCalc(sym, env)
 	if calc.FlowBody || calc.PerformsActions || calc.StatesFlow {
 		b.footprint.Dynamic = true
@@ -1232,8 +1256,12 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 	for _, stmt := range trees.Steps {
 		sub.statement(stmt)
 	}
-	if !Returns(trees.Steps) {
+	walkedOutput := make(map[string]bool)
+	if !alwaysReturns(trees.Steps) {
 		if out, ok := designatedCalcOutput(calc); ok && out.Value != 0 {
+			if out.Name != "" {
+				walkedOutput[out.Name] = true
+			}
 			sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
 		}
 	}
@@ -1241,7 +1269,6 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 	supplied := suppliedCalcParams(calc, e)
 	walkedAttr := make(map[*ast.Usage]bool)
 	walkedParam := make(map[string]bool)
-	walkedOutput := make(map[string]bool)
 	for progress := true; progress; {
 		progress = false
 		reads := slices.Clone(sub.footprint.Reads)
@@ -1254,7 +1281,7 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 				}
 			}
 			for _, out := range calc.Outputs {
-				if out.Value == 0 || out.IsResult || walkedOutput[out.Name] {
+				if out.Value == 0 || walkedOutput[out.Name] {
 					continue
 				}
 				if readMatchesCalcOutput(r, out, calc.Aliases) {
