@@ -1,7 +1,9 @@
 package passes
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -953,4 +955,41 @@ func TestValueUnionMemberBinds(t *testing.T) {
 func TestValueInheritedUnionStillRejectsUnrelatedType(t *testing.T) {
 	wantOneValueDiag(t, unionTypesPrelude+`part x [*] : T :> items; part b : Target = x#(1);}}`,
 		"cannot bind a value of type U to a feature typed by Target")
+}
+
+// A target subtracting a type the value is of excludes it, though it specializes a type the value's union unions.
+func TestValueUnionMemberStillExcludedByDifference(t *testing.T) {
+	wantOneValueDiag(t, `package P {
+		classifier T; classifier A1 :> T; classifier A2 :> T; classifier W;
+		classifier U unions A1, A2;
+		classifier X :> A1 differences A1, W;
+		classifier Base { feature items [*] : U; }
+		classifier D :> Base {
+			feature x [*] : W :> items;
+			feature b : X = x#(1);
+		}
+	}`, "cannot bind a value of type W, U to a feature typed by X")
+}
+
+// A binding connector between a union and a type it unions conforms whichever end is written first.
+func TestValueUnionMemberBindingConnectorEitherOrder(t *testing.T) {
+	for _, binding := range []string{"binding of x = a;", "binding of a = x;"} {
+		wantNoValueDiags(t, `package P {
+			classifier A1; classifier A2;
+			classifier U unions A1, A2;
+			classifier D { feature x : U; feature a : A1; `+binding+` }
+		}`)
+	}
+}
+
+// Unions shared along many paths are each read once, so the check stays linear in them.
+func TestValueSharedUnionsAreReadOnce(t *testing.T) {
+	const depth = 48
+	var src strings.Builder
+	fmt.Fprintf(&src, "package P { classifier Z; classifier Leaf; classifier U%da unions Leaf; classifier U%db unions Leaf;\n", depth, depth)
+	for i := depth - 1; i >= 0; i-- {
+		fmt.Fprintf(&src, "classifier U%da unions U%da, U%db; classifier U%db unions U%da, U%db;\n", i, i+1, i+1, i, i+1, i+1)
+	}
+	src.WriteString("classifier D { feature x [*] : U0a; feature w : Z = x#(1); } }")
+	wantOneValueDiag(t, src.String(), "cannot bind a value of type U0a to a feature typed by Z")
 }

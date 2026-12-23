@@ -258,8 +258,8 @@ func (m *Model) classifiesTypes(
 			}
 			return ClassifiesAll
 		}
-		// A value of a composed type may be one of a type it is composed of: a `U unions A1, A2` may be an A1.
-		if m.Conforms(target, typ) || m.classifiesDeclared(typ, target, nil) {
+		// A value of a union may be one of a type it unions, unless the target subtracts a type the value is of.
+		if m.Conforms(target, typ) || (m.UnionsSupertypeOf(typ, target) && !m.excludes(types, target, composing)) {
 			verdict = ClassifiesSome
 		}
 	}
@@ -271,6 +271,28 @@ func (m *Model) classifiesTypes(
 		return composed
 	}
 	return verdict
+}
+
+// UnionsSupertypeOf reports whether typ unions, directly or through the unions it unions, a type target conforms to.
+func (m *Model) UnionsSupertypeOf(typ, target *symbols.Symbol) bool {
+	return m != nil && typ != nil && target != nil && m.unionsSupertypeOf(typ, target, nil)
+}
+
+// unionsSupertypeOf answers UnionsSupertypeOf; seen holds the unions already read.
+func (m *Model) unionsSupertypeOf(typ, target *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
+	for _, member := range m.UnioningTypes(typ) {
+		if member == nil || seen[member] {
+			continue
+		}
+		if seen == nil {
+			seen = make(map[*symbols.Symbol]bool)
+		}
+		seen[member] = true
+		if m.Conforms(target, member) || m.unionsSupertypeOf(member, target, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 // unionOnlyByKind reports whether a union conforms to target only through the base its kind implies, which
