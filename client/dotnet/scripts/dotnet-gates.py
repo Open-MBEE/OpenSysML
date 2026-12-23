@@ -842,10 +842,17 @@ class _Deadline:
         class Watched(http_class):
             def connect(self):
                 deadline.connections.append(self)
-                super().connect()
+                http.client.HTTPConnection.connect(self)
+                if isinstance(self, http.client.HTTPSConnection):
+                    # wrap_socket detaches the plain socket, so the handshake waits on one the deadline can shut.
+                    name = self._tunnel_host or self.host
+                    self.sock = self._context.wrap_socket(self.sock, server_hostname=name, do_handshake_on_connect=False)
                 deadline.sockets.append(self.sock)
-                if deadline.expired:
+                if deadline.over():
                     raise TimeoutError("the download deadline passed")
+                if isinstance(self, http.client.HTTPSConnection):
+                    self.sock.settimeout(min(DOWNLOAD_TIMEOUT, deadline.remaining()))
+                    self.sock.do_handshake()
 
         return Watched
 
@@ -877,7 +884,8 @@ def _open_download(url, opener, deadline):
 
 
 def _fetch(url, target, opener=None):
-    """Download a URL to a path, within DOWNLOAD_SCHEMES, DOWNLOAD_LIMIT bytes and DOWNLOAD_DEADLINE seconds in all."""
+    """Download a URL to a path, within DOWNLOAD_SCHEMES and DOWNLOAD_LIMIT bytes.
+    DOWNLOAD_DEADLINE seconds bound it from the first connection on; name resolution is outside that deadline."""
     deadline = _Deadline(DOWNLOAD_DEADLINE)
     if opener is None:
         watched = [_deadline_handler(h, deadline) for h in (urllib.request.HTTPHandler, urllib.request.HTTPSHandler)]

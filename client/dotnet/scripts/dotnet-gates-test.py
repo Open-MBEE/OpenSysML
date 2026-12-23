@@ -9,6 +9,7 @@ import io
 import json
 import os
 import queue
+import socket
 import stat
 import sys
 import tempfile
@@ -1036,6 +1037,23 @@ class FetchTest(unittest.TestCase):
         with self.assertRaisesRegex(gates.GateError, f"refusing to download file://{secret}: only http is allowed"):
             self.fetch("/to?file://" + secret)
         self.assertFalse(os.path.exists(self.target))
+
+    def test_a_stalled_tls_handshake_after_a_slow_connect_ends_at_the_deadline(self):
+        listener = socket.socket()
+        self.addCleanup(listener.close)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        connect = socket.create_connection
+
+        def slow_connect(*args, **kwargs):
+            time.sleep(0.8)
+            return connect(*args, **kwargs)
+
+        started = time.monotonic()
+        with mock.patch.object(socket, "create_connection", slow_connect), mock.patch.object(gates, "DOWNLOAD_DEADLINE", 1):
+            with self.assertRaisesRegex(gates.GateError, "it took longer than the 1 seconds allowed"):
+                gates._fetch(f"https://127.0.0.1:{listener.getsockname()[1]}/asset", self.target)
+        self.assertLess(time.monotonic() - started, 1.5)
 
     def test_a_redirect_from_https_to_http_is_refused(self):
         redirect = urllib.error.HTTPError("https://releases.test/asset", 302, "Found", {"Location": self.url + "/asset"}, io.BytesIO(b"unread"))
