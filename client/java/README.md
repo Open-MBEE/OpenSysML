@@ -39,6 +39,8 @@ try (Connection connection = Connection.open()) {      // starts a private sysml
   engine.reachedBy();                                  // owner, feature, index and path from the root
   built.owner(engine);                                 // the holding object
   InstancePaths paths = model.instancePaths(engine);   // every root-relative path to it
+  Instantiation fetched = model.getInstance(engine);   // read its graph without creating a root
+  RenderedView view = model.renderView("#tree:Demo::Vehicle", new RenderViewOptions("dot"));
 
   ActionRun run = model.executeAction("Test::addFive");           // outputs, final time, diagnostics, performer
   Verification v = model.verifyConstraint("Demo::Vehicle::massLight");
@@ -78,7 +80,7 @@ documents (`DocumentValue`, `DocumentRow`, `DocumentQueryResult`,
 `RenderedDocument` in a `DocumentForm`, Markdown or HTML) and `EngineInfo`. `SourceDocument` names a document a
 `parseSources` call reads; `Edit` is sealed over `SetValue`, `Rename`,
 `AddMember`, `AddConnection`, `AddSequence`, `Delete`, `Move` and the other authoring kinds.
-Every service RPC except `GetInstance` has a public wrapper.
+Every service RPC has a public wrapper.
 No generated protobuf message or builder appears in the public API. A `Diagnostic`
 is `(severity, message, code, span)`; `code()` is the identifier to branch on
 (`"syntax"`, a validation code such as `"unresolved"`, `"choice-point"`,
@@ -103,7 +105,7 @@ call, and `AutoCloseable`'s `close()` here throws nothing.
 | `MigrationException`   | a `ModelException` from a SysML v1 model the service could not migrate at all; an element it has no v2 form for is reported, not thrown |
 | `AnalysisException`    | a `ModelException` from `runAnalysis` whose `partial()` holds what the run computed before it stopped |
 | `EditException`        | a `ModelException` from `applyEdits` whose `failure()` names the `EditFailure` kind and whose `referringElements()`/`referrers()` name what a refused delete or move is referenced from |
-| `TransportException`   | HTTP or IO failure; the service was not reached or answered. `UNAVAILABLE`, except `DEADLINE_EXCEEDED` for a call that outlived its `requestTimeout` |
+| `TransportException`   | HTTP or IO failure (`UNAVAILABLE`), an expired `requestTimeout` (`DEADLINE_EXCEEDED`), or an oversized response (`RESOURCE_EXHAUSTED`) |
 | `CapabilityException`  | the service does not advertise a capability the call needs; `remedy()` says how to reach one that does |
 | `ServiceStartException`| no binary, a digest mismatch, or a child that would not start      |
 | `ChecksumMismatchException` | a binary's bytes are not the digest required of them ([the service binary](#the-service-binary)) |
@@ -174,22 +176,49 @@ try (var connection = Connection.open(options)) {
 Use `inProcess()` to read the module path from `OPENSYSML_WASM_WASIP1`.
 This uses WASI preview 1 and JSON-RPC over Java streams, without opening a
 port or starting a child process. Service address, token, and download
-environment variables do not apply. The available methods depend on the
+environment variables do not apply. An injected HTTP client and the cleartext
+token override are service-only options. The available methods depend on the
 module's reported capabilities.
-The WASI frontend does not support explicit execution seeds, draw policies,
-clock steps, or lint selection. Those options return `UNIMPLEMENTED` rather
-than being silently ignored; use the service to apply them.
+The current WASI engine supports execution seeds, draw policies, and clock steps
+for actions and states, as well as per-request lint selection for diagnostics.
+Released modules through `v0.14.1` silently ignore these options, so Java refuses
+explicit use with `UNIMPLEMENTED` when the module reports one of those releases.
+As in Rust, the check compares `major.minor[.patch]` (a missing patch is zero),
+ignoring an optional `v` or `V` prefix and prerelease or build metadata. It allows
+newer releases, `dev`, unrecognized versions, and `git describe` builds with a
+positive commit count after their tag (`-<N>-g<hex>[-dirty]`), even after older tags.
+A post-tag build from before option support (for example, `v0.14.0-239-g<hex>`) is allowed and silently ignores these options.
 
 Use a trusted module. The engine does not inherit the host environment or
 filesystem. For file-based operations, explicitly expose a directory with
 `wasmDirectory(Path)` and use paths relative to it as seen by the module.
 Startup compiles the module to JVM bytecode and may take several minutes; the default
-`startupTimeout` is five minutes in this mode. A timeout or interruption while
-waiting for a request closes the engine transport; open a new connection to
-make further calls. This does not roll back work the module already performed.
+`startupTimeout` is five minutes in this mode. `requestTimeout` bounds each
+subsequent RPC, including time in the queue. `maxResponseBytes(n)` bounds each reply
+including its JSON-RPC envelope and cannot raise the protocol's 128 MiB frame limit.
+`maxQueuedWasmCalls(n)` limits the number of waiting calls (16 by default, excluding
+the active call). When the queue is full, new calls fail with `RESOURCE_EXHAUSTED`.
+A timeout or interruption removes a still-queued call without closing the engine.
+If the worker has already taken the call, the transport closes; open a new connection
+to make further calls. This does not roll back work the module already performed.
 
 Set `OPENSYSML_WASM_WASIP1` to the absolute path of the built module when
 running Maven tests to include the real engine and its conformance run.
+
+## Connect transport options
+
+Responses are limited to 128 MiB per call. Set `maxResponseBytes(n)` on the
+connection builder to change the limit; nonpositive values select the default.
+An oversized response is rejected while reading it, for either body encoding.
+Use `httpClient(client)` to supply a caller-owned `java.net.http.HttpClient`
+for custom TLS, proxy, or connection settings. The connection keeps its
+per-request timeout and does not shut down the supplied client or its executor.
+With the bearer-token guard enabled, the supplied client must use
+`HttpClient.Redirect.NEVER` (the default) so redirects cannot bypass the guard.
+For loopback HTTP with a bearer token, the built-in client connects directly;
+a supplied client must explicitly use `HttpClient.Builder.NO_PROXY`.
+A supplied client cannot use an `Authenticator` with a bearer token because
+Java 17 does not send the explicit `Authorization` header in that configuration.
 
 ## Service ownership
 
@@ -216,11 +245,16 @@ A connection uses a service of its own and never stops one it did not start.
   `ServletContextListener`, since unloading a classloader does not by itself stop
   a child (below).
 - Reaching a service the client did not start is explicit: `service(host, port)`,
-  `$OPENSYSML_SERVICE=host:port`, or `autoStart(false)` to require one. A service
+  `service(URI.create("https://sysml.example.com"))`, or `$OPENSYSML_SERVICE`
+  (host:port or an HTTP(S) origin). Use `autoStart(false)` to require one. HTTPS
+  uses the JVM's normal trust store and hostname verification. A service
   other machines reach requires a bearer token: `token(...)` (or
   `$OPENSYSML_GRPC_TOKEN`) puts `Authorization: Bearer` on every call; a wrong or
-  missing one is a `ServiceException` with status `UNAUTHENTICATED`. Closing
-  such a connection leaves it running, always. A private child needs no token
+  missing one is a `ServiceException` with status `UNAUTHENTICATED`. With a token
+  configured, opening a non-loopback HTTP endpoint fails with `INVALID_ARGUMENT`.
+  Use HTTPS, or opt in with `allowInsecureTokenTransport(true)` only if a proxy
+  or tunnel encrypts the connection. Closing such a connection leaves it running,
+  always. A private child needs no token
   and is started without `$OPENSYSML_GRPC_TOKEN` in its environment.
 
 ### No orphans
@@ -401,7 +435,6 @@ model-ergonomics types** — no code generation from a model into Java classes
 reads the same answers through `Symbol` and `Value`), and **no FMI runner** (the
 Python `opensysml.fmi_runner` is the process the service's `tool:fmi` engine starts
 through `$OPENSYSML_FMI_RUNNER`, built on `fmpy`; it is a separate program, not a client call).
-There is no public wrapper or raw call for `GetInstance`.
 
 ## Generated messages
 
