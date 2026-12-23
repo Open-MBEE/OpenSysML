@@ -1,0 +1,1 @@
+- **Java in-process execution and diagnostics options.** Java returns `UNIMPLEMENTED` for explicit seeds, draw policies, clock steps, and lint selections on WASI releases through `v0.14.1`, which silently ignore these options. Newer releases, `dev`, unrecognized versions, and `git describe` builds a positive number of commits past a tag allow them.

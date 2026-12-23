@@ -198,7 +198,7 @@ public final class Connection implements AutoCloseable {
     }
     RpcTransport transport =
         WasmTransport.open(module, options.wasmDirectory(), options.startupTimeout(),
-            options.requestTimeout(), options.maxResponseBytes());
+            options.requestTimeout(), options.maxResponseBytes(), options.maxQueuedWasmCalls());
     try {
       Connection connection = new Connection(transport, module.toString(), Optional.empty(), true);
       connection.requireOptions(options);
@@ -687,6 +687,9 @@ public final class Connection implements AutoCloseable {
   /** Calls the service. Package-private: generated messages are not part of the public surface. */
   <T extends Message> T call(String method, Message request, T responseDefault) {
     checkOpen();
+    if (inProcess) {
+      WasmTransport.checkOptions(method, request, capabilities.serviceVersion());
+    }
     return transport.call(method, request, responseDefault);
   }
 

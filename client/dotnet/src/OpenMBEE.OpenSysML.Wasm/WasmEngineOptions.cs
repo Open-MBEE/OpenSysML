@@ -25,11 +25,14 @@ public sealed class WasmEngineOptions
 
     /// <summary>
     /// The path of the module, relative to the current directory or absolute, or null for <see cref="ModuleBytes"/>
-    /// or else the path <see cref="ModuleVariable"/> names.
+    /// or else the path <see cref="ModuleVariable"/> names. Modules larger than 256 MiB are refused before
+    /// compilation; up to four compiled modules are cached by SHA-256 digest (least recently used evicted).
     /// </summary>
     public string? ModulePath { get; init; }
 
-    /// <summary>The module itself, or null for <see cref="ModulePath"/>. Setting both fails the open.</summary>
+    /// <summary>
+    /// The module itself (at most 256 MiB), or null for <see cref="ModulePath"/>. Setting both fails the open.
+    /// </summary>
     public ReadOnlyMemory<byte>? ModuleBytes { get; init; }
 
     /// <summary>
@@ -59,7 +62,10 @@ public sealed class WasmEngineOptions
 
     /// <summary>
     /// How long a call may take, <see cref="ConnectionOptions.DefaultRequestTimeout"/> by default. The module runs
-    /// one call at a time, so a call also waits for the ones sent before it.
+    /// one call at a time and queues at most 64 waiting calls before refusing further calls with
+    /// <see cref="StatusCode.ResourceExhausted"/>; cancelling or timing out the running call interrupts the guest
+    /// and ends the connection so subsequent calls (including existing model handles) fail with
+    /// <see cref="StatusCode.Unavailable"/>.
     /// </summary>
     public TimeSpan RequestTimeout { get; init; } = ConnectionOptions.DefaultRequestTimeout;
 

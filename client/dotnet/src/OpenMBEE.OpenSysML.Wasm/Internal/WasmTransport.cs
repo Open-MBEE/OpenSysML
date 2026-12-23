@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Text.Json;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Google.Protobuf;
 using Microsoft.Extensions.Logging;
@@ -16,12 +17,17 @@ namespace OpenMBEE.OpenSysML.Wasm.Internal;
 /// Content-Length-framed JSON-RPC 2.0 with a module this process runs: calls are written to the module's
 /// standard input through a pipe, answers read from its standard output as Wasmtime hands it over, and each
 /// answer finds its call by id. The module answers one call at a time, so a call is written only once the one
-/// before it is answered, and a call abandoned before then is never written.
+/// before it is answered; a queued call cancelled before then is dropped immediately, and cancelling or timing
+/// out the running call interrupts the module and ends the connection so work stops promptly without silently
+/// losing loaded models.
 /// </summary>
 internal sealed partial class WasmTransport : ITransport
 {
     /// <summary>The largest frame either side may write, as the Python client bounds it.</summary>
     internal const int MaxFrameBytes = 128 << 20;
+
+    /// <summary>The most calls allowed to wait behind the running call before new calls are refused.</summary>
+    internal const int MaxQueuedCalls = 64;
 
     // The Go runtime of the module runs on this thread's stack while it is in a host call.
     private const int RunnerStackBytes = 8 << 20;
@@ -29,28 +35,36 @@ internal sealed partial class WasmTransport : ITransport
     private readonly string label;
     private readonly ILogger logger;
     private readonly AnonymousPipeServerStream input = new(PipeDirection.Out, HandleInheritability.None);
-    private readonly Channel<Outgoing> frames = Channel.CreateUnbounded<Outgoing>(new UnboundedChannelOptions { SingleReader = true });
-    private readonly ConcurrentDictionary<long, Call> calls = new();
     private readonly int maxFrameBytes;
+    private readonly int maxQueuedCalls;
+    private readonly Func<long, Task>? beforeWrite;
     private readonly FrameReader reader;
     private readonly Lock reading = new();
+    private readonly Lock queueGate = new();
+    private readonly LinkedList<QueuedCall> queue = new();
+    private readonly SemaphoreSlim queueSignal = new(0);
+    private readonly ConcurrentDictionary<long, Call> calls = new();
     private readonly TaskCompletionSource exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private ModuleRun? runHandle;
     private Task writing = Task.CompletedTask;
     private Sent? current;
     private long lastId;
     private string? ended;
     private bool garbled;
+    private int interrupted;
     private int disposed;
 
-    private WasmTransport(string label, ILogger logger, int maxFrameBytes)
+    private WasmTransport(string label, ILogger logger, int maxFrameBytes, int maxQueuedCalls, Func<long, Task>? beforeWrite)
     {
+        this.beforeWrite = beforeWrite;
         this.label = label;
         this.logger = logger;
         this.maxFrameBytes = maxFrameBytes;
+        this.maxQueuedCalls = maxQueuedCalls;
         reader = new FrameReader(maxFrameBytes);
     }
 
-    /// <summary>How long disposing waits for the module to exit once its input is closed.</summary>
+    /// <summary>How long disposing waits for the module to exit once interrupted and its input closed.</summary>
     internal static TimeSpan CloseWait { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <inheritdoc/>
@@ -62,15 +76,35 @@ internal sealed partial class WasmTransport : ITransport
     /// <summary>Whether the module has run to its end.</summary>
     internal Task Exited => exited.Task;
 
+    /// <summary>The number of calls currently queued behind the running call.</summary>
+    internal int QueuedCount
+    {
+        get
+        {
+            lock (queueGate)
+            {
+                return queue.Count;
+            }
+        }
+    }
+
     /// <summary>Starts the module on a thread of its own, reading from a pipe this transport writes.</summary>
     /// <inheritdoc cref="ModuleLauncher" path="/exception"/>
     /// <param name="source">The module.</param>
     /// <param name="launch">What starts it.</param>
     /// <param name="logger">Where the transport logs.</param>
     /// <param name="maxFrameBytes">The largest frame either side may write.</param>
-    internal static WasmTransport Start(ModuleSource source, ModuleLauncher launch, ILogger logger, int maxFrameBytes = MaxFrameBytes)
+    /// <param name="maxQueuedCalls">The most calls allowed to wait behind the running call.</param>
+    /// <param name="beforeWrite">Awaited with a call's id after it leaves the queue and before its frame is written.</param>
+    internal static WasmTransport Start(
+        ModuleSource source,
+        ModuleLauncher launch,
+        ILogger logger,
+        int maxFrameBytes = MaxFrameBytes,
+        int maxQueuedCalls = MaxQueuedCalls,
+        Func<long, Task>? beforeWrite = null)
     {
-        var transport = new WasmTransport(source.Label, logger, maxFrameBytes);
+        var transport = new WasmTransport(source.Label, logger, maxFrameBytes, maxQueuedCalls, beforeWrite);
         ModuleRun run;
         try
         {
@@ -79,9 +113,11 @@ internal sealed partial class WasmTransport : ITransport
         catch
         {
             transport.input.Dispose();
+            transport.queueSignal.Dispose();
             throw;
         }
 
+        transport.runHandle = run;
         transport.input.DisposeLocalCopyOfClientHandle();
         transport.writing = Task.Run(transport.WriteAsync);
         var thread = new Thread(() => transport.Run(run), RunnerStackBytes) { IsBackground = true, Name = "sysml-wasm" };
@@ -100,20 +136,15 @@ internal sealed partial class WasmTransport : ITransport
         where TResponse : class, IMessage<TResponse>
     {
         var name = method.Untyped.QualifiedName;
-        var id = Interlocked.Increment(ref lastId);
-        var frame = Frame(name, id, method.Untyped.Name, JsonBodies.Serialize(request));
-        var remaining = deadline - DateTime.UtcNow;
-        if (remaining <= TimeSpan.Zero)
+        if (deadline <= DateTime.UtcNow)
         {
             throw Late(name);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = Interlocked.Increment(ref lastId);
         var call = new Call(name, new TaskCompletionSource<JsonDocument>(TaskCreationOptions.RunContinuationsAsynchronously));
-        calls[id] = call;
-        if ((Volatile.Read(ref ended) is not null || !frames.Writer.TryWrite(new Outgoing(id, frame))) && calls.TryRemove(id, out _))
-        {
-            throw Ended(name, Volatile.Read(ref ended) ?? "was closed");
-        }
+        var (node, remaining) = EnqueueCall(name, id, method.Untyped.Name, request, call, deadline, cancellationToken);
 
         JsonDocument answer;
         try
@@ -122,12 +153,12 @@ internal sealed partial class WasmTransport : ITransport
         }
         catch (TimeoutException)
         {
-            calls.TryRemove(id, out _);
+            Abandon(id, node, "was interrupted after a call timed out");
             throw Late(name);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            calls.TryRemove(id, out _);
+            Abandon(id, node, "was interrupted after a call was cancelled");
             throw;
         }
 
@@ -137,7 +168,7 @@ internal sealed partial class WasmTransport : ITransport
         }
     }
 
-    /// <summary>Closes the module's input, so it exits once it has answered, and waits a while for it to.</summary>
+    /// <summary>Interrupts the running module, closes its input, and waits for it to exit.</summary>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0)
@@ -146,11 +177,21 @@ internal sealed partial class WasmTransport : ITransport
         }
 
         End("was closed");
+        var moduleExited = await WaitForModuleExitAsync(CloseWait).ConfigureAwait(false);
         try
         {
-            await Task.WhenAll(writing, exited.Task).WaitAsync(CloseWait).ConfigureAwait(false);
+            await writing.WaitAsync(CloseWait).ConfigureAwait(false);
         }
         catch (TimeoutException)
+        {
+            moduleExited = false;
+        }
+
+        if (moduleExited)
+        {
+            queueSignal.Dispose();
+        }
+        else
         {
             LogStillRunning(logger, label, CloseWait);
         }
@@ -195,6 +236,102 @@ internal sealed partial class WasmTransport : ITransport
         return (status, message);
     }
 
+    private async Task<bool> WaitForModuleExitAsync(TimeSpan timeout)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (!exited.Task.IsCompleted)
+        {
+            runHandle?.Interrupt();
+            var remaining = timeout - stopwatch.Elapsed;
+            if (remaining <= TimeSpan.Zero)
+            {
+                return false;
+            }
+
+            var slice = remaining < TimeSpan.FromMilliseconds(10) ? remaining : TimeSpan.FromMilliseconds(10);
+            await Task.WhenAny(exited.Task, Task.Delay(slice)).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    private (LinkedListNode<QueuedCall> Node, TimeSpan Remaining) EnqueueCall<TRequest>(
+        string name,
+        long id,
+        string method,
+        TRequest request,
+        Call call,
+        DateTime deadline,
+        CancellationToken cancellationToken)
+        where TRequest : class, IMessage<TRequest>
+    {
+        lock (queueGate)
+        {
+            if (Volatile.Read(ref ended) is { } closed)
+            {
+                throw Ended(name, closed);
+            }
+
+            if (queue.Count >= maxQueuedCalls)
+            {
+                throw QueueFull(name);
+            }
+        }
+
+        var frame = Frame(name, id, method, JsonBodies.Serialize(request));
+        cancellationToken.ThrowIfCancellationRequested();
+        var remaining = deadline - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            throw Late(name);
+        }
+
+        lock (queueGate)
+        {
+            if (Volatile.Read(ref ended) is { } closed)
+            {
+                throw Ended(name, closed);
+            }
+
+            if (queue.Count >= maxQueuedCalls)
+            {
+                throw QueueFull(name);
+            }
+
+            calls[id] = call;
+            var node = queue.AddLast(new QueuedCall(id, frame));
+            queueSignal.Release();
+            return (node, remaining);
+        }
+    }
+
+    private void Abandon(long id, LinkedListNode<QueuedCall> node, string reason)
+    {
+        calls.TryRemove(id, out _);
+        Sent? toInterrupt = null;
+        var won = false;
+        lock (queueGate)
+        {
+            if (node.List is not null)
+            {
+                node.Value.Frame = null;
+                queue.Remove(node);
+                return;
+            }
+
+            if (current is { } sent && sent.Id == id && Volatile.Read(ref ended) is null && !sent.TryWithdraw())
+            {
+                won = true;
+                toInterrupt = MarkEndedLocked(reason);
+            }
+        }
+
+        if (won)
+        {
+            FinishEnd(reason, toInterrupt);
+        }
+    }
+
     private byte[] Frame(string name, long id, string method, byte[] parameters)
     {
         var prefix = System.Text.Encoding.UTF8.GetBytes($"{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"{method}\",\"params\":");
@@ -218,7 +355,10 @@ internal sealed partial class WasmTransport : ITransport
 
     private TransportException Late(string name) =>
         new(StatusCode.DeadlineExceeded, $"{name} did not complete before its deadline; the sysml-wasm module {label} runs one call at a time "
-            + "and may still be running it, holding back the calls after it.", name);
+            + "and was interrupted.", name);
+
+    private TransportException QueueFull(string name) =>
+        new(StatusCode.ResourceExhausted, $"{name} was not queued: the sysml-wasm module {label} already has {maxQueuedCalls} calls waiting.", name);
 
     private TransportException Ended(string name, string how) =>
         new(StatusCode.Unavailable, $"{name} failed: the sysml-wasm module {label} {how}; open another connection to run it again.", name);
@@ -228,7 +368,7 @@ internal sealed partial class WasmTransport : ITransport
         string how;
         try
         {
-            how = run();
+            how = run.Run();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -244,23 +384,65 @@ internal sealed partial class WasmTransport : ITransport
     {
         try
         {
-            await foreach (var (id, frame) in frames.Reader.ReadAllAsync().ConfigureAwait(false))
+            while (true)
             {
-                if (!calls.ContainsKey(id))
+                await queueSignal.WaitAsync().ConfigureAwait(false);
+                Sent? sent;
+                byte[]? frame;
+                lock (queueGate)
                 {
+                    if (Volatile.Read(ref ended) is not null)
+                    {
+                        return;
+                    }
+
+                    if (queue.First is not { } first)
+                    {
+                        continue;
+                    }
+
+                    var next = first.Value;
+                    frame = next.Frame;
+                    next.Frame = null;
+                    queue.RemoveFirst();
+                    if (frame is null || !calls.ContainsKey(next.Id))
+                    {
+                        continue;
+                    }
+
+                    sent = new Sent(next.Id);
+                    current = sent;
+                }
+
+                if (beforeWrite is not null)
+                {
+                    await beforeWrite(sent.Id).ConfigureAwait(false);
+                }
+
+                if (!sent.TryStartWriting())
+                {
+                    lock (queueGate)
+                    {
+                        if (ReferenceEquals(current, sent))
+                        {
+                            current = null;
+                        }
+                    }
+
                     continue;
                 }
 
-                var sent = new Sent(id, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-                Interlocked.Exchange(ref current, sent);
-                if (Volatile.Read(ref ended) is not null)
-                {
-                    return;
-                }
-
                 await input.WriteAsync(frame).ConfigureAwait(false);
+                frame = null;
                 await input.FlushAsync().ConfigureAwait(false);
                 await sent.Answered.Task.ConfigureAwait(false);
+                lock (queueGate)
+                {
+                    if (ReferenceEquals(current, sent))
+                    {
+                        current = null;
+                    }
+                }
             }
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
@@ -273,7 +455,7 @@ internal sealed partial class WasmTransport : ITransport
     {
         lock (reading)
         {
-            if (garbled)
+            if (garbled || Volatile.Read(ref interrupted) != 0)
             {
                 return;
             }
@@ -327,10 +509,21 @@ internal sealed partial class WasmTransport : ITransport
             throw new InvalidDataException($"an answer with the id {named}, which names no call");
         }
 
-        if (Volatile.Read(ref current) is not { } sent || sent.Id != number)
+        Sent? sent;
+        lock (queueGate)
         {
-            document.Dispose();
-            throw new InvalidDataException($"an answer with the id {number}, which names no call");
+            if (Volatile.Read(ref ended) is not null)
+            {
+                document.Dispose();
+                return;
+            }
+
+            sent = current;
+            if (sent is null || sent.Id != number)
+            {
+                document.Dispose();
+                throw new InvalidDataException($"an answer with the id {number}, which names no call");
+            }
         }
 
         sent.Answered.TrySetResult();
@@ -347,13 +540,42 @@ internal sealed partial class WasmTransport : ITransport
 
     private void End(string how)
     {
-        if (Interlocked.CompareExchange(ref ended, how, null) is not null)
+        Sent? sent;
+        bool won;
+        lock (queueGate)
         {
-            return;
+            won = Volatile.Read(ref ended) is null;
+            sent = won ? MarkEndedLocked(how) : null;
         }
 
-        frames.Writer.TryComplete();
-        Volatile.Read(ref current)?.Answered.TrySetResult();
+        if (won)
+        {
+            FinishEnd(how, sent);
+        }
+    }
+
+    private Sent? MarkEndedLocked(string how)
+    {
+        if (Interlocked.CompareExchange(ref ended, how, null) is not null)
+        {
+            return null;
+        }
+
+        Volatile.Write(ref interrupted, 1);
+        foreach (var queued in queue)
+        {
+            queued.Frame = null;
+        }
+
+        queue.Clear();
+        queueSignal.Release();
+        return current;
+    }
+
+    private void FinishEnd(string how, Sent? sent)
+    {
+        runHandle?.Interrupt();
+        sent?.Answered.TrySetResult();
         input.Dispose();
         foreach (var id in calls.Keys)
         {
@@ -378,7 +600,29 @@ internal sealed partial class WasmTransport : ITransport
 
     private sealed record Call(string Method, TaskCompletionSource<JsonDocument> Answer);
 
-    private readonly record struct Outgoing(long Id, byte[] Frame);
+    private sealed class QueuedCall(long id, byte[] frame)
+    {
+        internal long Id { get; } = id;
 
-    private sealed record Sent(long Id, TaskCompletionSource Answered);
+        internal byte[]? Frame { get; set; } = frame;
+    }
+
+    /// <summary>The call the writer took off the queue: abandoning it before its frame is started withdraws it unwritten.</summary>
+    private sealed class Sent(long id)
+    {
+        private const int Taken = 0;
+        private const int Writing = 1;
+        private const int Withdrawn = 2;
+        private int state;
+
+        internal long Id { get; } = id;
+
+        internal TaskCompletionSource Answered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Commits the call to the module unless it was withdrawn first.</summary>
+        internal bool TryStartWriting() => Interlocked.CompareExchange(ref state, Writing, Taken) == Taken;
+
+        /// <summary>Withdraws the call unless its frame was already started.</summary>
+        internal bool TryWithdraw() => Interlocked.CompareExchange(ref state, Withdrawn, Taken) == Taken;
+    }
 }

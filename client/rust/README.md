@@ -90,6 +90,12 @@ There are three connection modes.
   or `Connection::wasm_from_bytes_with_options` with
   `WasmOptions::default().with_call_timeout(Some(...))` or
   `WasmOptions::default().without_timeout()` to raise or disable the limit.
+  Diagnostic lint filters (`disable_lint`, `enable_lint`) and execution options
+  (`seed`, `draws`, nonzero `clock_step`) are refused with `Status::Unimplemented`
+  when the loaded module's `GetServerInfo.version` is a release `<= v0.14.1`
+  (including short `v0.9`/`v0.14` and `+build`/`-rc` stamps on `<= v0.14.1`), and
+  allowed for `dev`, git-describe builds past a tag (`vX.Y.Z-N-g<sha>` with
+  `N > 0`), and releases `> v0.14.1`.
 
 `Drop` gives deterministic cleanup rather than relying on Python garbage
 collection or JVM finalizers. `Drop` does not run for `std::process::exit`,

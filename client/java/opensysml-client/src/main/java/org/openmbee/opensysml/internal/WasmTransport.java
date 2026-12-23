@@ -24,13 +24,16 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.StringJoiner;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import org.openmbee.opensysml.ServiceException;
 import org.openmbee.opensysml.ServiceStartException;
 import org.openmbee.opensysml.StatusCode;
@@ -43,41 +46,50 @@ import org.openmbee.opensysml.proto.ExecuteStateRequest;
 public final class WasmTransport implements RpcTransport {
   private static final int MAX_FRAME_BYTES = 128 << 20;
   private static final int MAX_HEADER_BYTES = 8192;
+  private static final Pattern RELEASE_VERSION =
+      Pattern.compile("\\p{IsWhite_Space}*[vV]?([0-9]+)\\.([0-9]+)(?:\\.([0-9]+))?"
+          + "([-+].*?)?\\p{IsWhite_Space}*", Pattern.DOTALL);
+  private static final Pattern GIT_DESCRIBE =
+      Pattern.compile("-([+]?[0-9]+)-g[0-9a-fA-F]+(?:-dirty)?");
 
   private final Duration timeout;
   private final Duration startupTimeout;
   private final int maxResponseBytes;
+  private final int maxQueuedCalls;
   private final AtomicBoolean starting = new AtomicBoolean(true);
   private final PipedInputStream guestStdin = new PipedInputStream(65536);
   private final PipedInputStream hostInput = new PipedInputStream(65536);
   private final BufferedInputStream replies = new BufferedInputStream(hostInput);
   private final PipedOutputStream requests = new PipedOutputStream(guestStdin);
   private final PipedOutputStream guestStdout = new PipedOutputStream(hostInput);
-  private final ExecutorService calls =
-      Executors.newSingleThreadExecutor(task -> daemon(task, "opensysml-wasm-rpc"));
+  private final ThreadPoolExecutor calls;
   private final AtomicBoolean closed = new AtomicBoolean();
   private final Thread engine;
   private volatile Throwable engineFailure;
   private long nextId;
 
   public static WasmTransport open(Path module, Optional<Path> directory, Duration startupTimeout,
-      Duration timeout, int maxResponseBytes) {
+      Duration timeout, int maxResponseBytes, int maxQueuedCalls) {
     if (!Files.isRegularFile(module)) {
       throw new ServiceStartException("no wasip1 module at " + module);
     }
     JsonBodies.requireOnClasspath();
     try {
-      return new WasmTransport(module, directory, startupTimeout, timeout, maxResponseBytes);
+      return new WasmTransport(module, directory, startupTimeout, timeout, maxResponseBytes,
+          maxQueuedCalls);
     } catch (IOException e) {
       throw new ServiceStartException("could not open streams for " + module, e);
     }
   }
 
   private WasmTransport(Path module, Optional<Path> directory, Duration startupTimeout,
-      Duration timeout, int maxResponseBytes) throws IOException {
+      Duration timeout, int maxResponseBytes, int maxQueuedCalls) throws IOException {
     this.startupTimeout = startupTimeout;
     this.timeout = timeout;
     this.maxResponseBytes = maxResponseBytes;
+    this.maxQueuedCalls = maxQueuedCalls;
+    this.calls = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+        new LinkedBlockingQueue<>(maxQueuedCalls), task -> daemon(task, "opensysml-wasm-rpc"));
     engine = daemon(() -> run(module, directory), "opensysml-wasm-engine");
     engine.start();
   }
@@ -142,35 +154,110 @@ public final class WasmTransport implements RpcTransport {
     }
     boolean first = starting.getAndSet(false);
     Duration deadline = first ? startupTimeout : timeout;
+    var pending = new FutureTask<>(() -> exchange(method, request, responseDefault));
     try {
-      var pending = calls.submit(() -> exchange(method, request, responseDefault));
-      try {
-        long millis = deadline.compareTo(Duration.ofMillis(Long.MAX_VALUE)) >= 0
-            ? Long.MAX_VALUE : deadline.toMillis();
-        return pending.get(Math.max(1, millis), TimeUnit.MILLISECONDS);
-      } catch (TimeoutException e) {
-        pending.cancel(true);
-        close();
-        throw new TransportException(StatusCode.DEADLINE_EXCEEDED,
-            method + " did not answer within " + deadline + " in sysml-wasm", e);
-      } catch (InterruptedException e) {
-        pending.cancel(true);
-        close();
-        Thread.currentThread().interrupt();
-        throw new TransportException(method + " was interrupted", e);
-      } catch (ExecutionException e) {
-        if (first && e.getCause() instanceof TransportException failure
-            && failure.status() != StatusCode.RESOURCE_EXHAUSTED) {
-          throw new ServiceStartException("could not start sysml-wasm: " + failure.getMessage(),
-              failure);
-        }
-        if (e.getCause() instanceof ServiceException failure) {
-          throw failure;
-        }
-        throw new TransportException(method + " failed in sysml-wasm", e.getCause());
-      }
+      calls.execute(pending);
     } catch (RejectedExecutionException e) {
-      throw new TransportException("the WebAssembly connection is closed", e);
+      if (closed.get()) {
+        throw new TransportException("the WebAssembly connection is closed", e);
+      }
+      throw new TransportException(StatusCode.RESOURCE_EXHAUSTED,
+          method + ": the sysml-wasm call queue is full (limit " + maxQueuedCalls + ")", e);
+    }
+    try {
+      long millis = deadline.compareTo(Duration.ofMillis(Long.MAX_VALUE)) >= 0
+          ? Long.MAX_VALUE : deadline.toMillis();
+      return pending.get(Math.max(1, millis), TimeUnit.MILLISECONDS);
+    } catch (TimeoutException e) {
+      abandon(pending);
+      throw new TransportException(StatusCode.DEADLINE_EXCEEDED,
+          method + " did not answer within " + deadline + " in sysml-wasm", e);
+    } catch (InterruptedException e) {
+      abandon(pending);
+      Thread.currentThread().interrupt();
+      throw new TransportException(method + " was interrupted", e);
+    } catch (ExecutionException e) {
+      if (first && e.getCause() instanceof TransportException failure
+          && failure.status() != StatusCode.RESOURCE_EXHAUSTED) {
+        throw new ServiceStartException("could not start sysml-wasm: " + failure.getMessage(),
+            failure);
+      }
+      if (e.getCause() instanceof ServiceException failure) {
+        throw failure;
+      }
+      throw new TransportException(method + " failed in sysml-wasm", e.getCause());
+    }
+  }
+
+  private void abandon(FutureTask<?> pending) {
+    boolean queued = calls.remove(pending);
+    if (pending.cancel(true) && !queued) {
+      close();
+    }
+  }
+
+  public static void checkOptions(String method, Message request, String version) {
+    if (!isLegacyRelease(version)) {
+      return;
+    }
+    var unsupported = new StringJoiner(", ");
+    if (request instanceof ExecuteActionRequest action) {
+      addExecutionOptions(unsupported, action.hasSeed(), action.getDraws(), action.getClockStep());
+    } else if (request instanceof ExecuteStateRequest state) {
+      addExecutionOptions(unsupported, state.hasSeed(), state.getDraws(), state.getClockStep());
+    } else if (request instanceof DiagnosticsRequest diagnostics) {
+      if (diagnostics.getDisableLintCount() != 0) {
+        unsupported.add("disableLint");
+      }
+      if (diagnostics.getEnableLintCount() != 0) {
+        unsupported.add("enableLint");
+      }
+    }
+    if (unsupported.length() != 0) {
+      throw new ServiceException(StatusCode.UNIMPLEMENTED,
+          "sysml-wasm " + method + " does not support field(s): " + unsupported);
+    }
+  }
+
+  private static void addExecutionOptions(
+      StringJoiner unsupported, boolean seeded, String draws, double clockStep) {
+    if (clockStep != 0) {
+      unsupported.add("clockStep");
+    }
+    if (!draws.isEmpty()) {
+      unsupported.add("draws");
+    }
+    if (seeded) {
+      unsupported.add("seed");
+    }
+  }
+
+  private static boolean isLegacyRelease(String version) {
+    var release = RELEASE_VERSION.matcher(version);
+    if (!release.matches()) {
+      return false;
+    }
+    try {
+      long major = Long.parseUnsignedLong(release.group(1));
+      long minor = Long.parseUnsignedLong(release.group(2));
+      long patch = release.group(3) == null ? 0 : Long.parseUnsignedLong(release.group(3));
+      return major == 0 && (Long.compareUnsigned(minor, 14) < 0
+          || minor == 14 && Long.compareUnsigned(patch, 1) <= 0)
+          && !isPostTagBuild(release.group(4));
+    } catch (NumberFormatException e) {
+      return false;
+    }
+  }
+
+  private static boolean isPostTagBuild(String suffix) {
+    if (suffix == null) {
+      return false;
+    }
+    var describe = GIT_DESCRIBE.matcher(suffix);
+    try {
+      return describe.matches() && Long.parseUnsignedLong(describe.group(1)) != 0;
+    } catch (NumberFormatException e) {
+      return false;
     }
   }
 
@@ -179,7 +266,6 @@ public final class WasmTransport implements RpcTransport {
       throw new TransportException("the WebAssembly connection is closed; reconnect to call again",
           null);
     }
-    checkOptions(method, request);
     long id = ++nextId;
     byte[] body = ("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method
         + "\",\"params\":" + JsonBodies.serialize(request) + "}").getBytes(StandardCharsets.UTF_8);
@@ -213,39 +299,6 @@ public final class WasmTransport implements RpcTransport {
       throw new TransportException(method + " could not be completed in sysml-wasm",
           failure == null ? e : failure);
     }
-  }
-
-  private static void checkOptions(String method, Message request) {
-    if (request instanceof ExecuteActionRequest action) {
-      checkExecutionOptions(method, action.hasSeed(), action.getDraws(), action.getClockStep());
-    } else if (request instanceof ExecuteStateRequest state) {
-      checkExecutionOptions(method, state.hasSeed(), state.getDraws(), state.getClockStep());
-    } else if (request instanceof DiagnosticsRequest diagnostics) {
-      if (diagnostics.getDisableLintCount() != 0) {
-        throw unsupportedOption(method, "disable_lint");
-      }
-      if (diagnostics.getEnableLintCount() != 0) {
-        throw unsupportedOption(method, "enable_lint");
-      }
-    }
-  }
-
-  private static void checkExecutionOptions(
-      String method, boolean seeded, String draws, double clockStep) {
-    if (seeded) {
-      throw unsupportedOption(method, "seed");
-    }
-    if (!draws.isEmpty()) {
-      throw unsupportedOption(method, "draws");
-    }
-    if (clockStep != 0) {
-      throw unsupportedOption(method, "clock_step");
-    }
-  }
-
-  private static ServiceException unsupportedOption(String method, String option) {
-    return new ServiceException(StatusCode.UNIMPLEMENTED,
-        method + ": sysml-wasm does not support " + option + "; use sysml-grpc for this option");
   }
 
   private String readFrame() throws IOException {

@@ -212,6 +212,7 @@ impl Connection {
         let info_wire: wire::ServerInfoResponse =
             session.call("GetServerInfo", wire::ServerInfoRequest {})?;
         let info = ServerInfo::from_wire(info_wire);
+        session.set_engine_version(&info.version);
         Ok(Self {
             inner: Arc::new(ConnectionInner {
                 base_url: "wasm://in-process".to_owned(),
@@ -235,6 +236,9 @@ impl Connection {
             wire::ServerInfoRequest {},
         )?;
         let info = ServerInfo::from_wire(info_wire);
+        if let Some(expected) = binary::env_release_version() {
+            Self::check_target_version(private.is_some(), &address, &info.version, &expected)?;
+        }
         Ok(Self {
             inner: Arc::new(ConnectionInner {
                 base_url: address,
@@ -245,6 +249,40 @@ impl Connection {
                 wasm: std::panic::AssertUnwindSafe(None),
             }),
         })
+    }
+
+    fn check_target_version(
+        is_private: bool,
+        address: &str,
+        service_version: &str,
+        expected_version: &str,
+    ) -> Result<(), Error> {
+        if is_private {
+            return Ok(());
+        }
+        Self::check_expected_version(address, service_version, expected_version)
+    }
+
+    fn check_expected_version(
+        address: &str,
+        service_version: &str,
+        expected_version: &str,
+    ) -> Result<(), Error> {
+        let expected = expected_version.trim();
+        if expected.is_empty() || expected.eq_ignore_ascii_case("latest") {
+            return Ok(());
+        }
+        let actual = service_version.trim();
+        let norm_expected = expected.strip_prefix('v').unwrap_or(expected);
+        let norm_actual = actual.strip_prefix('v').unwrap_or(actual);
+        if norm_actual != norm_expected {
+            return Err(Error::StaleService {
+                address: address.to_owned(),
+                service_version: actual.to_owned(),
+                expected_version: expected.to_owned(),
+            });
+        }
+        Ok(())
     }
 
     /// The service handshake received at connection time.
@@ -1450,6 +1488,70 @@ mod tests {
             matches!(&error, Error::Transport(message) if message.contains("path")),
             "{error}"
         );
+    }
+
+    #[test]
+    fn stale_service_is_refused_when_env_version_mismatches_loopback_handshake() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let _guard = ENV.lock().unwrap_or_else(PoisonError::into_inner);
+        let restore = Restore::of(&["OPENSYSML_GRPC_VERSION"]);
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let port = listener.local_addr().expect("local addr").port();
+        let payload = wire::ServerInfoResponse {
+            version: "v0.0.1".to_owned(),
+            ..Default::default()
+        }
+        .encode_to_vec();
+
+        let server = thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().expect("accept");
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/proto\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                stream.write_all(header.as_bytes()).expect("write header");
+                stream.write_all(&payload).expect("write body");
+            }
+        });
+
+        env::set_var("OPENSYSML_GRPC_VERSION", "v0.14.1");
+        let err =
+            Connection::external("127.0.0.1", port).expect_err("v0.0.1 service must be refused");
+        assert!(
+            matches!(
+                &err,
+                Error::StaleService {
+                    service_version,
+                    expected_version,
+                    ..
+                } if service_version == "v0.0.1" && expected_version == "v0.14.1"
+            ),
+            "unexpected error: {err:?}"
+        );
+
+        env::set_var("OPENSYSML_GRPC_VERSION", "v0.0.1");
+        let conn = Connection::external("127.0.0.1", port).expect("matching version must succeed");
+        assert_eq!(conn.server_info().version, "v0.0.1");
+
+        server.join().expect("server thread");
+        drop(restore);
+    }
+
+    #[test]
+    fn private_service_is_not_rejected_by_env_release_version() {
+        Connection::check_target_version(true, "127.0.0.1:9000", "dev", "v0.14.1")
+            .expect("private OPENSYSML_GRPC_BINARY reporting dev must connect");
+        Connection::check_target_version(true, "127.0.0.1:9000", "v0.13.0", "v0.14.1")
+            .expect("private cached fallback binary must connect");
+        let err = Connection::check_target_version(false, "127.0.0.1:9000", "dev", "v0.14.1")
+            .expect_err("external service with mismatched version must still be refused");
+        assert!(matches!(err, Error::StaleService { .. }), "got {err:?}");
     }
 
     #[cfg(unix)]
