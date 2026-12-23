@@ -103,10 +103,11 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 			return "", err
 		}
 	}
-	w := newDOTWriter(arranged, options, arranged != r)
+	w, laidOut, edges, blocked := orthoLabelLayout(arranged, options, arranged != r)
+	w.placeBlockedEdgeLabels(edges, blocked)
 	w.notices = append(w.notices, notices...)
-	r = arranged
-	edges := w.settleEdges(r, options.Unplaced)
+	r = laidOut
+	paired := w.reciprocalTransitions(edges)
 	b := &w.b
 	w.writeHeader(r)
 	if r.View == "" {
@@ -141,14 +142,15 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	for _, root := range w.drawOrder(r.Roots) {
 		w.writeNode(root, depth)
 	}
+	b.WriteString(w.pinLabelNodes.String())
 	w.writeNotes(over, depth, false)
 	w.writePictures(depth, true)
 	if around {
 		w.closeFrame(r)
 	}
 	order := r.rankOrder()
-	for _, edge := range edges {
-		attrs := w.dotEdgeAttributes(edge)
+	for i, edge := range edges {
+		attrs := w.dotEdgeAttributes(edge, i, paired)
 		if len(w.rankLinks) > 0 && order.against(edge.From, edge.To) {
 			// An edge against the ranks ranks nothing, or it would undo the rank links.
 			attrs = append(attrs, "constraint=false")
@@ -377,8 +379,7 @@ func (w *dotWriter) layoutFrame(r *Rendering, edges []Edge, header string) dotFr
 	return layout
 }
 
-// drawnOver reports whether anything placed (a node, a note, a picture or an
-// edge's route) is drawn over any of the cells.
+// drawnOver reports whether a box, picture, label or route covers any of the cells.
 func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
 	for _, cell := range cells {
 		if width, height := cell.size(); width <= 0 || height <= 0 {
@@ -398,6 +399,11 @@ func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
 			if cell.overlap(pictureBox(picture)) > 0 {
 				return true
 			}
+		}
+		if w.placer != nil && slices.ContainsFunc(w.placer.placed, func(label nodeBox) bool {
+			return cell.overlap(label) > 0
+		}) {
+			return true
 		}
 		for _, edge := range edges {
 			for i := 1; i < len(edge.Route); i++ {
@@ -696,7 +702,11 @@ func (w *dotWriter) stripUnplaced(roots []*Node, edges []Edge) {
 	}
 	extent := w.extent(edges)
 	corner := Point{X: extent.low.X, Y: extent.high.Y + dotStripGap}
-	w.packRows(w.unplacedTops(roots), corner, extent.high.X-extent.low.X)
+	packed := w.packRows(w.unplacedTops(roots), corner, extent.high.X-extent.low.X)
+	w.stripLabelBounds = nodeBox{
+		low:  Point{X: extent.low.X, Y: extent.high.Y},
+		high: Point{X: max(extent.high.X, packed.high.X), Y: packed.high.Y + dotStripGap},
+	}
 	w.placeAllPorts(roots, edges)
 }
 
@@ -726,6 +736,11 @@ func (w *dotWriter) extent(edges []Edge) nodeBox {
 	for _, edge := range edges {
 		for _, p := range edge.Route {
 			add(nodeBox{low: p, high: p})
+		}
+	}
+	if w.placer != nil {
+		for _, box := range w.placer.placed {
+			add(box)
 		}
 	}
 	return *extent
@@ -826,12 +841,18 @@ type dotWriter struct {
 	notes           []Note       // the notes the drawing keeps, those of the nodes it draws
 	noteBoxes       []nodeBox    // where each positioned note is drawn, by index in notes
 	placer          *labelPlacer // where the routed edges' labels went, once one is placed
-	segments        [][2]Point   // the routed edges' segments, which a label's cover counts crossing
-	noteShown       []int        // note index -> the index of the note drawn for it, itself unless a twin at the same place is
-	pictures        []Picture    // the pictures drawn, each at its stated bounds
+	pinLabels       map[string]Point
+	pinLabelNodes   strings.Builder
+	orthoLabels     map[int][3]Point
+	segments        [][2]Point // the routed edges' segments, which a label's cover counts crossing
+	segmentStrokes  []float64
+	noteShown       []int     // note index -> the index of the note drawn for it, itself unless a twin at the same place is
+	pictures        []Picture // the pictures drawn, each at its stated bounds
 	pictureRefusals []error
-	frameRoot       string   // the root the Cameo frame header names, drawn untitled
-	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
+
+	stripLabelBounds nodeBox
+	frameRoot        string   // the root the Cameo frame header names, drawn untitled
+	titles           []string // the title attributes a positioned frame's clusters would take from it were they inside
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -2737,14 +2758,17 @@ func (b nodeBox) union(other nodeBox) nodeBox {
 		high: Point{X: math.Max(b.high.X, other.high.X), Y: math.Max(b.high.Y, other.high.Y)}}
 }
 
-// dotEdgeAttributes is an edge's attribute list: its label, its kind's style (a
-// connection drawn heavy, as the Pilot draws connectors), and its route as a
-// `pos` spline when a Route gives waypoints.
-func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
+// dotEdgeAttributes writes an edge's labels, line style and explicit route.
+func (w *dotWriter) dotEdgeAttributes(edge Edge, index int, paired map[[2]string]bool) []string {
 	var attrs []string
 	from, label, to := w.edgeTexts(edge)
 	if label != "" {
-		attrs = append(attrs, dotLabelAttribute(dotQuote(label)))
+		value := dotQuote(label)
+		if edge.Kind == EdgeTransition && paired[[2]string{edge.To, edge.From}] {
+			value = fmt.Sprintf(`<<table border="0" cellborder="0" cellspacing="0" cellpadding="%d"><tr><td>%s</td></tr></table>>`,
+				labelGap, dotEscape(label))
+		}
+		attrs = append(attrs, dotLabelAttribute(value))
 	}
 	if from != "" {
 		attrs = append(attrs, "taillabel="+dotQuote(from))
@@ -2756,7 +2780,7 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 	case EdgeConnection:
 		attrs = append(attrs, dotArrowheadNone)
 		if !w.skin.cameo {
-			attrs = append(attrs, "penwidth=3")
+			attrs = append(attrs, dotPenWidthAttr(pilotConnectionStroke))
 		}
 	case EdgeTransition:
 		attrs = append(attrs, dotArrowheadVee)
@@ -2812,18 +2836,38 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 	if len(edge.Route) > 1 {
 		route := w.pinnedRoute(edge)
 		attrs = append(attrs, "pos="+dotQuote(w.dotSpline(route, dotArrowtailed(attrs), dotArrowheaded(attrs))))
+		at, prepared := w.orthoLabels[index]
+		position := func(text string, end labelEnd) string {
+			if prepared {
+				return dotQuote(w.dotPoint(at[end]))
+			}
+			return dotQuote(w.dotPoint(w.placeLabel(route, text, w.edgePts(edge), end)))
+		}
 		if label != "" {
-			attrs = append(attrs, "lp="+dotQuote(w.dotPoint(w.placeLabel(route, label, w.edgePts(edge), labelMid))))
+			attrs = append(attrs, "lp="+position(label, labelMid))
 		}
 		if from != "" {
-			attrs = append(attrs, "tail_lp="+dotQuote(w.dotPoint(w.placeLabel(route, from, w.edgePts(edge), labelFrom))))
+			attrs = append(attrs, "tail_lp="+position(from, labelFrom))
 		}
 		if to != "" {
-			attrs = append(attrs, "head_lp="+dotQuote(w.dotPoint(w.placeLabel(route, to, w.edgePts(edge), labelTo))))
+			attrs = append(attrs, "head_lp="+position(to, labelTo))
 		}
 	}
 	attrs = append(attrs, w.dotLinkAttributes(edge.Origin, edge.ElementID)...)
 	return attrs
+}
+
+func (w *dotWriter) reciprocalTransitions(edges []Edge) map[[2]string]bool {
+	if w.placement.positioned() || w.lines == LinesOrtho {
+		return nil
+	}
+	pairs := map[[2]string]bool{}
+	for _, edge := range edges {
+		if _, label, _ := w.edgeTexts(edge); label != "" && edge.Kind == EdgeTransition && edge.From != edge.To {
+			pairs[[2]string{edge.From, edge.To}] = true
+		}
+	}
+	return pairs
 }
 
 // dotArrowheaded reports whether an edge with these attributes draws a head at
@@ -2899,21 +2943,39 @@ func dotArrowBase(route []Point) Point {
 // drawing's labels are placed in the order its edges are written.
 func (w *dotWriter) placeLabel(route []Point, text string, pts float64, end labelEnd) Point {
 	if w.placer == nil {
-		w.placer = &labelPlacer{
-			extent: func(text string, pts float64) (width, height float64) { return dotTextExtent([]string{text}, pts) },
-			cover:  w.labelCover,
-		}
-		for _, edge := range w.edges {
-			if len(edge.Route) < 2 {
-				continue
-			}
-			route := w.pinnedRoute(edge)
-			for i := 1; i < len(route); i++ {
-				w.segments = append(w.segments, [2]Point{route[i-1], route[i]})
-			}
-		}
+		w.initLabelPlacer(w.edges)
 	}
 	return w.placer.place(route, text, pts, end)
+}
+
+func (w *dotWriter) initLabelPlacer(edges []Edge) {
+	w.placer = &labelPlacer{
+		extent: func(text string, pts float64) (width, height float64) { return dotTextExtent([]string{text}, pts) },
+		cover:  w.labelCover,
+	}
+	for _, edge := range edges {
+		if len(edge.Route) < 2 {
+			continue
+		}
+		route := w.pinnedRoute(edge)
+		stroke := w.edgeStroke(edge)
+		for i := 1; i < len(route); i++ {
+			w.segments = append(w.segments, [2]Point{route[i-1], route[i]})
+			w.segmentStrokes = append(w.segmentStrokes, stroke)
+		}
+	}
+}
+
+const pilotConnectionStroke = 3
+
+func (w *dotWriter) edgeStroke(edge Edge) float64 {
+	if edge.Style != nil && edge.Style.LineWidth > 0 {
+		return edge.Style.LineWidth
+	}
+	if edge.Kind == EdgeConnection && !w.skin.cameo {
+		return pilotConnectionStroke
+	}
+	return 1
 }
 
 // edgePts is the size an edge's texts are drawn in: its Style's font size, else
@@ -2929,14 +2991,46 @@ func (w *dotWriter) edgePts(edge Edge) float64 {
 // the canvas, as an area in whole square pixels, and how much of the routed
 // edges' lines run through it, as a length in whole pixels.
 func (w *dotWriter) labelCover(label nodeBox) (area, lines float64) {
+	return w.labelCoverIn(label, w.canvasLabelBounds())
+}
+
+func (w *dotWriter) canvasLabelBounds() nodeBox {
+	if w.canvas != nil && w.canvas.Width > 0 && w.canvas.Height > 0 {
+		return nodeBox{high: Point{X: w.canvas.Width, Y: w.canvas.Height}}
+	}
+	return nodeBox{}
+}
+
+func (w *dotWriter) labelCoverIn(label, region nodeBox) (area, lines float64) {
+	return w.labelCoverage(label, region, w.orthoLabels != nil)
+}
+
+func (w *dotWriter) labelCoverage(label, region nodeBox, strict bool) (area, lines float64) {
 	width, height := label.high.X-label.low.X, label.high.Y-label.low.Y
-	for _, segment := range w.segments {
-		lines += label.crossing(segment[0], segment[1])
+	for i, segment := range w.segments {
+		box := label
+		if strict {
+			stroke := w.segmentStrokes[i]
+			box = labelBox(label.centre(), width+stroke, height+stroke)
+		}
+		crossing := box.crossing(segment[0], segment[1])
+		lines += crossing
+		if strict && crossing > 0 {
+			lines += labelGap
+		}
 	}
 	cover := 0.0
 	for id, box := range w.boxes {
 		if !w.clusters[id] {
 			cover += label.overlap(box)
+		}
+	}
+	if strict {
+		if w.placer.bounds != (nodeBox{}) {
+			cover += width*height - label.overlap(w.placer.bounds)
+		}
+		for _, pin := range w.pins {
+			cover += label.overlap(pin)
 		}
 	}
 	for _, box := range w.noteBoxes {
@@ -2945,9 +3039,12 @@ func (w *dotWriter) labelCover(label nodeBox) (area, lines float64) {
 	for _, box := range w.pinLabelBoxes {
 		cover += label.overlap(box)
 	}
-	if w.canvas != nil && w.canvas.Width > 0 && w.canvas.Height > 0 {
-		canvas := nodeBox{high: Point{X: w.canvas.Width, Y: w.canvas.Height}}
-		cover += width*height - label.overlap(canvas)
+	if region != (nodeBox{}) {
+		cover += width*height - label.overlap(region)
+	}
+	if strict {
+		const roundingNoise = 1e-8
+		return max(0, cover-roundingNoise), max(0, lines-roundingNoise)
 	}
 	return math.Round(cover), math.Round(lines)
 }

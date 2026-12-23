@@ -48,8 +48,10 @@ func TestRenderLines(t *testing.T) {
 		"// not represented: lines ortho laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot\n",
 		"// layout: neato -n2\n",
 		`"n0.0" -> "n1.0" [label="wire", arrowhead=none, penwidth=3, pos="`,
-		`"n0.0" [shape=box, label="", xlabel="^out1"`,
-		`"n1.0" [shape=box, label="", xlabel="^in1"`,
+		`"n0.0" [shape=box, label="", fontsize=8`,
+		`"n1.0" [shape=box, label="", fontsize=8`,
+		`"n0.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^out1", fontsize=8, pos="`,
+		`"n1.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^in1", fontsize=8, pos="`,
 	} {
 		if !strings.Contains(ortho.stdout, want) {
 			t.Errorf("-render-lines ortho is missing %q:\n%s", want, ortho.stdout)

@@ -299,14 +299,21 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 			attrs = append(attrs, `label=""`)
 		}
 		text := w.ports.pinLabel(port)
-		attrs = append(attrs, "xlabel="+dotQuote(text), "fontsize="+strconv.Itoa(dotPinPts),
+		at, positioned := w.pinLabels[port.ID]
+		if positioned {
+			fmt.Fprintf(&w.pinLabelNodes, "  %s [shape=plaintext, style=\"\", width=0, height=0, margin=0, label=%s, fontsize=%d, %s];\n",
+				dotQuote(port.ID+":label"), dotQuote(text), dotPinPts, w.dotPin(at))
+		} else {
+			attrs = append(attrs, "xlabel="+dotQuote(text))
+		}
+		attrs = append(attrs, "fontsize="+strconv.Itoa(dotPinPts),
 			"width="+dotInches(dotPinSize), "height="+dotInches(dotPinSize), "fixedsize=true")
 		if w.skin.cameo {
 			attrs = append(attrs, "fillcolor="+dotQuote(cameoNoteFill), dotColorAttr(cameoActionLine))
 		}
 		if box, ok := w.pins[port.ID]; ok {
 			attrs = append(attrs, w.dotPin(box.centre()))
-			if text != "" && !w.fallbackPins[port.ID] && w.lines == LinesOrtho && w.routed > 0 &&
+			if !positioned && text != "" && !w.fallbackPins[port.ID] && w.lines == LinesOrtho && w.routed > 0 &&
 				(w.direction == DirectionLeftRight || w.direction == DirectionRightLeft) {
 				side := w.pinNodeSide(node, port)
 				if !side.across() {
