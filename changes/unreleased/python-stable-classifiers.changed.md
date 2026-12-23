@@ -1,0 +1,1 @@
+- **The Python client and the Jupyter kernel are no longer published as Alpha.** `opensysml` and `jupyter-opensysml-kernel` declare the `Development Status :: 5 - Production/Stable` classifier on PyPI in place of `3 - Alpha`. The classifier is package metadata only: nothing about installing or using either package changes.

@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Open-MBEE" }]
 keywords = ["jupyter", "kernel", "sysml", "sysmlv2", "kerml", "mbse", "systems-engineering"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Framework :: Jupyter",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
