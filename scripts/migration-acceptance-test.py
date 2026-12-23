@@ -1,6 +1,7 @@
 """Exercise policy evaluation and the command process interface."""
 
 import copy
+import hashlib
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import runpy
@@ -115,6 +116,146 @@ class AcceptanceTest(unittest.TestCase):
         for entry in report["entries"]:
             entry["verdict"] = "mapped"
         self.assertEqual(self.run_report(report).returncode, 0)
+
+    def test_report_format_versions(self):
+        for version, expected in ((None, 0), (1, 0), (2, 2), (0, 2), ("1", 2), (1.0, 2), (True, 2)):
+            with self.subTest(version=version):
+                report = self.report("mapped")
+                if version is not None:
+                    report["formatVersion"] = version
+                result = self.run_report(report)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                if expected:
+                    self.assertIn("migration acceptance: report format version", result.stderr)
+                    self.assertIn("is not supported", result.stderr)
+        explicit_null = self.report("mapped")
+        explicit_null["formatVersion"] = None
+        self.assertEqual(self.run_report(explicit_null).returncode, 2)
+
+    def bound(self, directory, model=b"part def A;\n", source=b"<xmi/>", files=None):
+        """Write a model, its source and its files, and the versioned report bound to them."""
+        def fingerprint(data):
+            return {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+        (directory / "model.sysml").write_bytes(model)
+        (directory / "source.xmi").write_bytes(source)
+        report = self.report("mapped")
+        report.update(formatVersion=1, input=fingerprint(source), output=fingerprint(model))
+        if files:
+            report["files"] = {}
+            for name, data in files.items():
+                (directory / name).parent.mkdir(parents=True, exist_ok=True)
+                (directory / name).write_bytes(data)
+                report["files"][name] = fingerprint(data)
+        (directory / "report.json").write_text(json.dumps(report))
+        return report
+
+    def check(self, directory, *options):
+        return subprocess.run([sys.executable, str(SCRIPT), str(directory / "report.json"), *options],
+                              capture_output=True, text=True, check=False)
+
+    def test_bound_report_accepts_only_its_own_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            model, source = str(directory / "model.sysml"), str(directory / "source.xmi")
+            self.bound(directory, files={"images/a.png": b"png"})
+            result = self.check(directory, "--model", model, "--source", source)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("output: " + model, result.stdout)
+            self.assertIn("input: " + source, result.stdout)
+            for path, option, changed in (
+                    (directory / "model.sysml", "--model", "is not the output this report was written for"),
+                    (directory / "source.xmi", "--source", "is not the input this report was written for"),
+                    (directory / "images/a.png", "--model", "is not the file this report was written for")):
+                with self.subTest(path=path.name):
+                    original = path.read_bytes()
+                    path.write_bytes(original + b" ")
+                    result = self.check(directory, "--model", model, "--source", source)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(changed, result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    path.write_bytes(original)
+            (directory / "images/a.png").unlink()
+            self.assertEqual(self.check(directory, "--model", model).returncode, 2)
+            # Without --model the files beside it are not read.
+            self.assertEqual(self.check(directory, "--source", source).returncode, 0)
+
+    def test_unbound_report_cannot_be_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            report = self.bound(directory)
+            for field, option, name in (("output", "--model", "model.sysml"), ("input", "--source", "source.xmi")):
+                with self.subTest(field=field):
+                    unbound = {key: value for key, value in report.items() if key != field}
+                    (directory / "report.json").write_text(json.dumps(unbound))
+                    result = self.check(directory, option, str(directory / name))
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(f"report records no {field} digest", result.stderr)
+                    self.assertEqual(self.check(directory).returncode, 0)
+            (directory / "report.json").write_text(json.dumps(report))
+            self.assertEqual(self.check(directory, "--model", str(directory)).returncode, 2)
+            self.assertEqual(self.check(directory, "--model", str(directory / "absent")).returncode, 2)
+
+    def test_invalid_binding_fields_fail_closed(self):
+        digest = {"sha256": "0" * 64, "bytes": 0}
+        for field, value in (("output", "0" * 64), ("output", {"sha256": "0" * 64}),
+                             ("input", {"sha256": "A" * 64, "bytes": 0}), ("input", {"sha256": "0" * 63, "bytes": 0}),
+                             ("output", {"sha256": "0" * 64, "bytes": -1}), ("files", []),
+                             ("files", {"../a.png": digest}), ("files", {"/a.png": digest}),
+                             ("files", {"a\\b.png": digest}), ("files", {"": digest}), ("files", {"a.png": None})):
+            with self.subTest(field=field, value=value):
+                report = self.report("mapped")
+                report[field] = value
+                result = self.run_report(report)
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_layout_loss_is_rejected_only_when_asked(self):
+        report = self.report("mapped")
+        self.assertIn("layout loss: the report has no layout summary",
+                      self.run_report(report, "--reject-layout-loss").stdout)
+        report["layout"] = {"diagrams": 2, "diagramsJoined": 2, "diagramsUnmatched": 0, "notesFreed": 3,
+                            "viewsWithoutLayout": 1, "unsupported": {}}
+        result = self.run_report(report, "--reject-layout-loss")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("layout loss: none recorded", result.stdout)
+        report["layout"].update(diagramsUnmatched=1, routesDangling=2, unsupported={"fillColor": 1, "font": 2},
+                                dropped={"TextBox": 1})
+        self.assertEqual(self.run_report(report).returncode, 0)
+        result = self.run_report(report, "--reject-layout-loss")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("migration acceptance: rejected", result.stdout)
+        self.assertIn('layout loss: {"diagramsUnmatched": 1, "dropped": 1, "routesDangling": 2, "unsupported": 3}',
+                      result.stdout)
+        for layout in ([], {"malformed": "1"}, {"malformed": -1}, {"malformed": True},
+                       {"unsupported": 1}, {"dropped": {"a": "1"}}):
+            with self.subTest(layout=layout):
+                report["layout"] = layout
+                self.assertEqual(self.run_report(report).returncode, 2)
+
+    def test_validation_tool_decides_and_must_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.bound(directory)
+            model = str(directory / "model.sysml")
+            tool = directory / "tool"
+            for status, expected, line in ((0, 0, "-validate passed"), (2, 1, "-validate exited 2")):
+                with self.subTest(status=status):
+                    tool.write_text(f'#!/bin/sh\n[ "$1" = -validate ] && [ "$2" = "{model}" ] || exit 9\nexit {status}\n')
+                    tool.chmod(0o755)
+                    result = self.check(directory, "--model", model, "--validate-with", str(tool))
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    self.assertIn(line, result.stdout)
+            result = self.check(directory, "--model", model, "--validate-with", str(directory / "absent"))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("migration acceptance:", result.stderr)
+            # The tool is not run on a model the report does not account for.
+            tool.write_text(f'#!/bin/sh\ntouch "{directory}/ran"\n')
+            (directory / "model.sysml").write_bytes(b"other")
+            self.assertEqual(self.check(directory, "--model", model, "--validate-with", str(tool)).returncode, 2)
+            self.assertFalse((directory / "ran").exists())
+            result = self.check(directory, "--validate-with", str(tool))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--validate-with needs --model", result.stderr)
 
     def test_malformed_and_missing_report_files(self):
         with tempfile.TemporaryDirectory() as directory:

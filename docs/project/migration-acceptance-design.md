@@ -1,6 +1,6 @@
 # Migration acceptance: how it works and what comes next
 
-**Status:** supported as an acceptance-policy evaluator for a report from a migration that exited successfully, under the [contract below](#what-the-checker-promises). It is not a detached migration gate. The checker is separate from the migrator; it is not built into the shipped CLI or clients.
+**Status:** supported as an acceptance-policy evaluator for a migration report, under the [contract below](#what-the-checker-promises). Given the migrated model, it also verifies that the report was written for that model, so a report can be checked apart from the run that wrote it. It does not establish that the report is authentic or that the migration preserved meaning. The checker is separate from the migrator; it is not built into the shipped CLI or clients.
 
 ## The idea
 
@@ -36,15 +36,30 @@ python3 scripts/migration-acceptance.py Model.report.json \
   --reject unmapped --reject approximated
 ```
 
-The migration command produces the files. The checker only reads the report: it does not change the model or how migration works.
+The migration command produces the files. The checker only reads: it does not change the model, the report or how migration works.
+
+Three further checks are opt-in, and each is named on the command line:
+
+```bash
+python3 scripts/migration-acceptance.py Model.report.json \
+  --model Model.sysml --source Model.xmi \
+  --reject-layout-loss --validate-with sysml
+```
+
+| Option | What it checks | When it fails |
+|---|---|---|
+| `--model FILE` | The file's SHA-256 digest and size are the ones the report records for the model the run wrote, and so are those of each image file the report lists, read beside the model | Exit 2: the report is not this model's |
+| `--source FILE` | The file's digest and size are the ones the report records for the SysML v1 input | Exit 2: the report is not this input's |
+| `--reject-layout-loss` | The report's layout summary counts no diagram content left unwritten | Exit 1, printing the nonzero counts |
+| `--validate-with SYSML` | `SYSML -validate FILE` exits 0 for the `--model` file, which the option requires | Exit 1, printing the tool's exit status |
 
 The checker prints the verdict counts and the entries that break the chosen rule. Its exit status lets a script or CI job act on the result:
 
 | Exit status | Meaning |
 |---|---|
-| 0 | No selected verdict occurred and the report records mapped or approximated content |
-| 1 | At least one selected verdict occurred |
-| 2 | The report or command arguments were invalid |
+| 0 | No selected verdict occurred, the report records mapped or approximated content, and every check asked for passed |
+| 1 | At least one selected verdict occurred, or `--reject-layout-loss` or `--validate-with` rejected |
+| 2 | The report or command arguments were invalid, or the report was not written for the `--model` or `--source` file |
 
 Without `--reject`, only unmapped entries cause rejection. Explicit selections replace that default: `--reject approximated` alone allows unmapped entries. To reject both, name both as in the example above.
 
@@ -61,18 +76,21 @@ As an illustration, not a contract, this is what the migration does in the commo
 
 Other cases differ. Where the report path also names the output, the run is refused with exit 2 and the file there, which may be an earlier report, is left untouched. A migration pushed to a repository branch (`-o` naming a branch URL) that has nothing mapped or approximated to push writes its report, pushes nothing and exits 2.
 
-The checker cannot see the migration's exit status or tie a report to the model beside it, so only `&&` applies the rule, and a report moved or copied elsewhere needs stronger verification.
+The checker cannot see the migration's exit status, so without `--model` only `&&` applies the rule. With `--model`, a report left by an earlier run, or one moved or copied beside another model, is refused, because its digest is not that model's. What `--model` does not show is that the run exited 0: a run that wrote its model and report and then failed to write its `-migration-results` file leaves a report that matches its model.
 
 ## What the checker promises
 
 The checker is a policy evaluator with a fixed command line and a fixed reading of the report:
 
-- **Command.** One report path and a repeatable `--reject` naming `approximated`, `unmapped` or `skipped`; without it, `unmapped`. The exit statuses are the three above. A report that is missing, unreadable or invalid is reported on standard error as one `migration acceptance:` line. A command line the checker cannot parse (an unknown `--reject` value, a missing or extra report path) is reported by Python's argument parser instead: its usage text and an error line, without that prefix.
+- **Command.** One report path and a repeatable `--reject` naming `approximated`, `unmapped` or `skipped`; without it, `unmapped`. The options `--model FILE`, `--source FILE`, `--reject-layout-loss` and `--validate-with SYSML` add the checks tabulated above; `--validate-with` without `--model` is a command line the checker cannot parse. The exit statuses are the three above. A report that is missing, unreadable or invalid is reported on standard error as one `migration acceptance:` line. A command line the checker cannot parse (an unknown `--reject` value, a missing or extra report path) is reported by Python's argument parser instead: its usage text and an error line, without that prefix.
 - **Report fields read.** The top-level `entries` array and, in each entry, the strings `id`, `kind`, `name` and `verdict`, with `verdict` one of `mapped`, `approximated`, `unmapped` and `skipped`. These are the fields `-migration-report` writes for every entry of a report whose name ends in `.json`.
-- **Other fields.** Any other field of the report or of an entry is ignored, so a report that gains fields is still read. A rejected entry is printed whole, with the fields the checker does not read.
-- **Unknown input.** A verdict outside the four, a missing field or a report with no mapped or approximated entry exits 2. A report the checker does not understand is never accepted.
+- **Format version.** `formatVersion` is `1` in every report this release writes. The checker reads version 1 and reports without the field, which earlier releases wrote; any other value exits 2. The version moves when a field read here is removed or changes meaning, not when a field is added.
+- **Binding fields.** `input` and `output`, each `{sha256, bytes}`: the lowercase hexadecimal SHA-256 digest and the size of the v1 document read and of the model written. `files` maps each image file the run wrote, by its `/`-separated path relative to the model's directory, to the same pair. `--model` and `--source` exit 2 on a report without the field they compare, which is every report of an earlier release. A migration pushed to a repository branch records the digest of the bytes it pushed; there is no file to give `--model`.
+- **Layout fields.** With `--reject-layout-loss`, these counts of the `layout` summary reject when any is nonzero: `diagramsUnmatched`, `geometryOmitted`, `placementsUnexposed`, `placementsDangling`, `routesUnexposed`, `routesDangling`, `malformed`, `picturesUndrawn`, and the totals of `unsupported` and `dropped`. A report with no `layout` summary, written when the migration read no layout, records no loss and is not rejected for it; the output says which case applied.
+- **Other fields.** Any other field of the report, of an entry or of the layout summary is ignored, so a report that gains fields is still read. A rejected entry is printed whole, with the fields the checker does not read.
+- **Unknown input.** A verdict outside the four, a missing field, a binding or layout field of the wrong shape, or a report with no mapped or approximated entry exits 2, whether or not the option that reads the field was given. A report the checker does not understand is never accepted.
 
-The report carries no format version; the promise is the field set above. The checker reads the report only: it does not see the migration's exit status or the model files, which is why it belongs after `&&`.
+Without `--model`, the checker reads the report only: it sees neither the migration's exit status nor the model files, which is why it belongs after `&&`.
 
 ## The few concepts we need
 
@@ -113,29 +131,31 @@ The checker now separates evaluation from file reading and printing:
 evaluate(report, policy) -> decision
 ```
 
-That function returns the decision and rejected entries. Command-line code handles files, messages and exit statuses. This makes the same rules easier to test and reuse.
+That function returns the decision and rejected entries. `check_binding`, `layout_loss` and `validate_model` are separate functions beside it, one per opt-in check. Command-line code handles files, messages and exit statuses. This makes the same rules easier to test and reuse.
 
 ## What “accepted” does not tell us
 
-Today, acceptance means **“the report records some mapped or approximated content, and none of the selected verdicts appeared.”** This does not independently prove successful migration or useful output. Gaps remain before using it as a dependable gate on a report checked apart from its migration:
+Acceptance means **“the report records some mapped or approximated content, none of the selected verdicts appeared, and each check asked for passed.”** This does not independently prove a successful migration. What each problem needs, and what the checker does about it:
 
 | Problem | Example | What we need |
 |---|---|---|
 | Nothing useful was produced | Every entry was skipped or unmapped | The checker now refuses this report; migration completion and actual output are still unverified |
 | Migration did not succeed but a report is at the path | A failed rerun left an earlier report in place, or the run failed after writing its report | Stop on the migration's nonzero exit; a report alone cannot establish success |
-| The report belongs to another run | Yesterday's report is checked against today's model | A way to connect the report to the exact files reviewed |
+| The report belongs to another run | Yesterday's report is checked against today's model | `--model` and `--source` refuse it: the report records the digests of the input, the model and the image files of its run |
+| Diagram content was not written | An export's diagram matches no view, or a route is pinned to nothing | `--reject-layout-loss` rejects on the layout summary's counts |
+| The output does not load | The written notation has an unresolved reference | `--validate-with` rejects unless the named `sysml` validates the model |
 | A verdict is too broad | Inventing a name and changing behavior can both be approximations | More specific reasons, when a team needs to distinguish them |
 
-A file fingerprint, also called a **digest**, can detect that a file changed or was swapped. It does not prove the file is authentic or the migration is correct.
+A file fingerprint, also called a **digest**, can detect that a file changed or was swapped. It does not prove the file is authentic or the migration is correct: whoever can rewrite the model can rewrite the report beside it.
 
-The checker also does not independently assess layout-summary losses or prove that another tool can load the output. Passing it is not proof of preserved behavior.
+The layout check reads the counts the migrator reports; it does not compare drawings. `--validate-with` shows that the named `sysml` loads the model without errors, not that a different tool does or that the model behaves as the v1 model did. The `-migration-results` file is not bound. Passing the checker is not proof of preserved behavior.
 
 ## What to do next
 
 1. **Exercise the evaluator.** A separate function now applies the policy; verify it against real reports.
-2. **Verify detached reports.** The chained workflow checks the migration's exit status. A report checked later needs evidence of completion and its connection to the output files.
+2. **Verify detached reports.** Done for the model, its image files and the input, with `--model` and `--source`. Evidence that the run exited 0, and a binding for the results file, remain open.
 3. **Try real models.** Use a fully mapped Block model and a model with known losses, under default, strict and portable migration modes.
-4. **Add detail only when needed.** Introduce more specific reasons or file fingerprints when a real workflow requires them. Version the report format before promising a stable shared format.
+4. **Add detail only when needed.** Introduce more specific reasons when a real workflow requires them. The report format is versioned; move the version rather than change the meaning of a field.
 
 Keep configuration small. We do not yet need team profiles, per-element exceptions, custom mapping plugins or a policy language. Loading external model dependencies would be a separate migration feature.
 
@@ -147,9 +167,11 @@ Keep configuration small. We do not yet need team profiles, per-element exceptio
 - The chained workflow stops on a failed migration. In the cases the suite runs, an output-write failure and a failed rerun in a writable directory leave no report for the standalone checker to accept.
 - Reports with no mapped or approximated entry cannot pass checking.
 - Rejected results keep their report and model available for review.
-- Future file matching detects an old, missing or modified artifact.
+- File matching detects an old, missing or modified model, image file or input.
+- An unsupported report format version cannot pass; an unversioned report passes the verdict policy and cannot be bound.
+- Layout loss rejects only when asked, and a model the validating tool refuses is rejected.
 
-The focused tests exercise report validation, policy evaluation, command handling and the fields the checker ignores. The real-model suite runs a minimal Block and the vehicle fixture under default, strict, portable and combined modes, checks three policies per report, and verifies file fingerprints remain unchanged. It also tests the chained workflow's acceptance and rejection results and its behavior when migration fails.
+The focused tests exercise report validation, policy evaluation, command handling, the fields the checker ignores, format versions, binding, layout loss and the validation tool's verdict. The real-model suite runs a minimal Block and the vehicle fixture under default, strict, portable and combined modes, checks three policies per report, and verifies file fingerprints remain unchanged. It also tests the chained workflow's acceptance and rejection results and its behavior when migration fails, binds real reports to their models and inputs, checks that a report of another run and a model edited after its run are refused, rejects the layout loss of a real MTIP export, and validates real output with the binary under test.
 
 The failure cases the suite runs, each with a local output file and a report path of its own, have these outcomes:
 
@@ -157,7 +179,17 @@ The failure cases the suite runs, each with a local output file and a report pat
 - An output-write failure leaves no report.
 - A failed rerun in a writable directory removes the earlier run's report and keeps its model.
 
-The `&&` workflow does not start the checker after a migration failure, and in these three cases the standalone checker exits 2 for the missing report. Cases that do leave a file are described under [What works today](#what-works-today). These tests do not implement report-to-output verification.
+The `&&` workflow does not start the checker after a migration failure, and in these three cases the standalone checker exits 2 for the missing report.
+
+The suite also runs the failures that do leave a file at the report path:
+
+- A report path that also names the output is refused, and the earlier report stays byte-identical. The checker accepts it alone and refuses it against the input of the refused run.
+- In a directory that lets no file be removed, a failed rerun empties the earlier report, which the checker refuses.
+- In the same directory, a run whose results cannot be written exits 2 after writing a complete report. The checker accepts it with `--model`: it is that model's report.
+- A report the run can neither remove nor empty stays as the earlier run wrote it. The checker accepts it alone and refuses it against the failed run's input.
+- A migration with nothing mapped or approximated exits 3 and leaves a report the checker refuses.
+
+The Go suite covers the remaining one: a migration pushed to a repository branch with nothing to push writes its report and exits 2 (`TestMigratePushRefusesAMigrationThatWroteNothing`). The permission cases are skipped when the suite runs as the superuser, who writes through a read-only directory.
 
 ```bash
 make build-sysml
@@ -167,7 +199,7 @@ python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
 
 The integration command requires an existing binary and a POSIX shell (`sh`) and fails rather than skipping when either is absent. The migration shard in `.github/workflows/pr.yml` runs both suites against a freshly built binary. The focused suite is also included in `make scripts-coverage`.
 
-These checks do not establish report completeness, associate a detached report with output bytes, or prove equivalent behavior. Current validation results and review status are recorded on [pull request #2899](https://github.com/Open-MBEE/OpenSysML/pull/2899).
+These checks do not establish report completeness or authenticity, or prove equivalent behavior. Current validation results and review status are recorded on [pull request #2899](https://github.com/Open-MBEE/OpenSysML/pull/2899).
 
 ## Tracking
 
