@@ -13,6 +13,7 @@ Wasmtime is the optional ``wasm`` extra: ``pip install 'opensysml[wasm]'``.
 
 import atexit
 import collections
+import functools
 import io
 import itertools
 import json
@@ -118,8 +119,9 @@ class _Pending:
         self.done.set()
 
     def fail(self, error):
-        self.error = error
-        self.done.set()
+        if not self.done.is_set():  # an answer already given stands
+            self.error = error
+            self.done.set()
 
 
 class WasmChannel:
@@ -137,7 +139,7 @@ class WasmChannel:
         source (str, os.PathLike or bytes): Path of a ``wasip1`` build of
             ``sysml-wasm``, or its bytes
         launch (callable, optional): Starts a module on the given stdin and
-            stdout descriptors, taking ownership of both, and returns what runs
+            stdout descriptors, which stay the caller's to close, and returns what runs
             it to its exit and what stops it from any thread; Wasmtime by default
 
     Raises:
@@ -167,41 +169,29 @@ class WasmChannel:
         self._go = threading.Event()
         self._fate: Optional[str] = None
         self._null = _null_fd()
-        to_module, self._to_module = os.pipe()
+        # What the connect holds so far, freed by one handler wherever it is interrupted.
+        self._to_module = to_module = from_module = of_module = -1
+        answers = self._from_module = run = None
         try:
+            to_module, self._to_module = os.pipe()
             from_module, of_module = os.pipe()
-        except BaseException:
-            _close_fd(to_module)
-            _close_fd(self._to_module)
-            raise
-        try:
             # Failing, FileIO leaves from_module to its caller; once made, it owns it.
             answers = io.FileIO(from_module, "rb")
-        except BaseException:
-            for fd in (to_module, self._to_module, from_module, of_module):
-                _close_fd(fd)
-            raise
-        try:
             self._from_module = io.BufferedReader(answers, 1 << 16)
-        except BaseException:
-            answers.close()
-            for fd in (to_module, self._to_module, of_module):
-                _close_fd(fd)
-            raise
-        try:
+            # The module opens its own ends of the pipes from these.
             run, self._stop = (launch or _launch_wasi)(source, to_module, of_module)
-        except BaseException:
-            # The launcher owns to_module and of_module, raising or not.
-            _close_fd(self._to_module)
-            self._from_module.close()
-            raise
-        try:
+            run = _only_once(run)
+            to_module = _close_fd(to_module)
+            of_module = _close_fd(of_module)
             self._runner = threading.Thread(
-                target=self._gated, args=(self._run, run), name="sysml-wasm module", daemon=True)
+                target=self._gated, args=(functools.partial(self._run, run), run),
+                name="sysml-wasm module", daemon=True)
             self._reader = threading.Thread(
-                target=self._gated, args=(self._read,), name="sysml-wasm answers", daemon=True)
+                target=self._gated, args=(self._read, self._from_module.close),
+                name="sysml-wasm answers", daemon=True)
             self._writer = threading.Thread(
-                target=self._gated, args=(self._write,), name="sysml-wasm calls", daemon=True)
+                target=self._gated, args=(self._write, self._release_input),
+                name="sysml-wasm calls", daemon=True)
             for thread in (self._runner, self._reader, self._writer):
                 thread.start()
             _open_channels.add(self)
@@ -210,17 +200,35 @@ class WasmChannel:
             self._go.set()
         except BaseException:
             _open_channels.discard(self)
-            self._undo_connect(run)
+            if answers is not None:
+                from_module = -1
+            self._undo_connect(run, (to_module, from_module, of_module), answers)
             raise
 
-    def _gated(self, work, *args):
-        """Do a thread's work once every thread has started, or none if the connect was undone."""
-        self._go.wait()
-        if self._fate == "go":
-            work(*args)
+    def _gated(self, work, release):
+        """Do a thread's work once every thread has started, or none if the connect was undone.
 
-    def _undo_connect(self, run):
-        """Undo a failed connect: close it if its threads were let go, else free what none uses."""
+        A thread that fails ends the connection, failing its calls, stops the module and
+        releases what its work holds, done or not.
+        """
+        try:
+            self._go.wait()
+            if self._fate == "go":
+                work()
+        except BaseException as exc:  # reported to the calls, never lost on this thread
+            self._end(f"was stopped because its {threading.current_thread().name} thread "
+                      f"failed: {exc!r}")
+            self._stop()
+            release()
+
+    def _undo_connect(self, run, fds, answers):
+        """Undo a failed connect: close it if its threads were let go, else free what it holds.
+
+        Args:
+            run (callable or None): What runs the module, once launched
+            fds (tuple): The pipe descriptors the connect still owns, -1 for each it does not
+            answers (io.FileIO or None): The module's answers, once opened
+        """
         with self._lock:
             went = self._fate == "go"
             if not went:
@@ -229,10 +237,15 @@ class WasmChannel:
         if went:
             self.close()
             return
-        self._stop()
-        _close_fd(self._to_module)
-        run()  # stopped, it ends at once and lets go of the module's descriptors
-        self._from_module.close()
+        if run is not None:
+            self._stop()
+        self._release_input()
+        for fd in fds:
+            _close_fd(fd)
+        if run is not None:
+            run()  # stopped, it ends at once and lets go of the module's descriptors
+        if answers is not None:
+            (self._from_module or answers).close()
 
     # -- the slice of grpc.Channel the generated stub uses --
 
@@ -438,13 +451,9 @@ class WasmChannel:
     # -- the module's threads --
 
     def _run(self, run):
-        try:
-            self._exit = run()
-        except BaseException as exc:  # reported to the calls, never lost on this thread
-            self._exit = f"stopped: {exc}"
+        self._exit = run()
 
     def _write(self):
-        fd = self._to_module
         try:
             while True:
                 call = self._next_call()
@@ -457,14 +466,17 @@ class WasmChannel:
                         # Stopped since it was handed over: the module never sees it.
                         if self._closed or self._ended is not None or self._running != ident:
                             return
-                    view = view[os.write(fd, view):]
+                    view = view[os.write(self._to_module, view):]
         except OSError:
             pass
         finally:
-            # End of input is what ends the module.
-            with self._lock:
-                self._to_module = -1
-            _close_fd(fd)
+            self._release_input()
+
+    def _release_input(self):
+        """Close the module's input, whose end is what ends the module."""
+        with self._lock:
+            fd, self._to_module = self._to_module, -1
+        _close_fd(fd)
 
     def _next_call(self):
         """The next call still awaited, once the module answered the last; None once it ends."""
@@ -512,11 +524,13 @@ class WasmChannel:
                     if deadline is not None and time.monotonic() >= deadline:
                         # Ran past its deadline: its caller stops the module, so none is sent.
                         continue
+                    # Answered before it leaves the pending calls, which a failure fails.
+                    slot = self._pending.get(ident)
+                    if slot is not None:
+                        slot.answer(envelope)
+                    self._pending.pop(ident, None)
                     self._running = None
                     self._turn.notify_all()
-                    slot = self._pending.pop(ident, None)
-                if slot is not None:
-                    slot.answer(envelope)
         except _Garbled as exc:
             reason = str(exc)
         except (ValueError, OSError) as exc:
@@ -564,10 +578,12 @@ class _Garbled(Exception):
 
 
 def _close_fd(fd):
+    """Close fd, if open; returns -1, what a closed descriptor is kept as."""
     try:
         os.close(fd)
     except OSError:
         pass
+    return -1
 
 
 def module_label(source):
@@ -634,6 +650,18 @@ def _compile(wasmtime, source) -> Any:
     return engine, module
 
 
+def _only_once(run):
+    """run, doing nothing when called again: a connection that fails may call it twice."""
+    once = threading.Lock()
+
+    def run_once():
+        if once.acquire(blocking=False):
+            return run()
+        return None
+
+    return run_once
+
+
 def _null_fd():
     """A descriptor on the null device, opened once per process."""
     global _null
@@ -647,65 +675,63 @@ def _null_fd():
 
 
 def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
-    """Instantiate a wasip1 module on these descriptors, returning what runs it and what stops it."""
+    """Instantiate a wasip1 module on these descriptors, returning what runs it and what stops it.
+
+    Wasmtime opens descriptors of its own from them: they stay the caller's.
+    """
     global _ran
+    if os.name == "nt":
+        raise ConnectionError(
+            "running sysml-wasm in this process needs a POSIX system: Wasmtime is "
+            "handed the module's stdin and stdout as /dev/fd paths"
+        )
+    if _ran_before_fork:
+        raise ConnectionError(
+            "this process was forked after its connect_wasm() began starting a "
+            "sysml-wasm module, even one that failed to start, and Wasmtime's "
+            "threads stayed in the parent, so a module here would hang: "
+            "fork before the first connect_wasm(), or start workers with the "
+            "'spawn' or 'forkserver' multiprocessing method"
+        )
+    wasmtime = _wasmtime()
+    engine, module = _compile(wasmtime, source)
+    linker = wasmtime.Linker(engine)
+    linker.define_wasi()
+    store = wasmtime.Store(engine)
+    wasi = None
     try:
-        if os.name == "nt":
-            raise ConnectionError(
-                "running sysml-wasm in this process needs a POSIX system: Wasmtime is "
-                "handed the module's stdin and stdout as /dev/fd paths"
-            )
-        if _ran_before_fork:
-            raise ConnectionError(
-                "this process was forked after its connect_wasm() began starting a "
-                "sysml-wasm module, even one that failed to start, and Wasmtime's "
-                "threads stayed in the parent, so a module here would hang: "
-                "fork before the first connect_wasm(), or start workers with the "
-                "'spawn' or 'forkserver' multiprocessing method"
-            )
-        wasmtime = _wasmtime()
-        engine, module = _compile(wasmtime, source)
-        linker = wasmtime.Linker(engine)
-        linker.define_wasi()
-        store = wasmtime.Store(engine)
-        wasi = None
+        # Traps once the engine's epoch advances: the engine is this module's alone.
+        store.set_epoch_deadline(1)
+        wasi = wasmtime.WasiConfig()
+        wasi.argv = ["sysml-wasm"]
+        # The module resolves relative paths against PWD, as the service does
+        # against the directory it is started in.
+        wasi.env = [("PWD", os.getcwd())]
+        wasi.preopen_dir("/", "/")
+        # Handing a module its input starts the WASI threads a fork does not copy.
+        _ran = True
+        wasi.stdin_file = f"/dev/fd/{stdin_fd}"
+        wasi.stdout_file = f"/dev/fd/{stdout_fd}"
+        wasi.inherit_stderr()
+        store.set_wasi(wasi)
         try:
-            # Traps once the engine's epoch advances: the engine is this module's alone.
-            store.set_epoch_deadline(1)
-            wasi = wasmtime.WasiConfig()
-            wasi.argv = ["sysml-wasm"]
-            # The module resolves relative paths against PWD, as the service does
-            # against the directory it is started in.
-            wasi.env = [("PWD", os.getcwd())]
-            wasi.preopen_dir("/", "/")
-            # Handing a module its input starts the WASI threads a fork does not copy.
-            _ran = True
-            wasi.stdin_file = f"/dev/fd/{stdin_fd}"
-            wasi.stdout_file = f"/dev/fd/{stdout_fd}"
-            wasi.inherit_stderr()
-            store.set_wasi(wasi)
-            try:
-                instance = linker.instantiate(store, module)
-            except (wasmtime.WasmtimeError, wasmtime.Trap) as exc:
-                raise ConnectionError(f"{module_label(source)} could not be started: {exc}") from exc
-            start = instance.exports(store).get("_start")
-            if not isinstance(start, wasmtime.Func):
-                raise ConnectionError(
-                    f"{module_label(source)} does not export a WASI _start function: "
-                    f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
-                    f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
-                )
-        except BaseException:
-            # The store, or the WASI configuration it was not yet handed, holds descriptors
-            # on both pipes as long as a traceback holds it.
-            store.close()
-            if wasi is not None:
-                wasi.close()
-            raise
-    finally:
-        # Wasmtime holds descriptors of its own on both pipes now.
-        _close_fd(stdin_fd)
-        _close_fd(stdout_fd)
+            instance = linker.instantiate(store, module)
+        except (wasmtime.WasmtimeError, wasmtime.Trap) as exc:
+            raise ConnectionError(f"{module_label(source)} could not be started: {exc}") from exc
+        start = instance.exports(store).get("_start")
+        if not isinstance(start, wasmtime.Func):
+            raise ConnectionError(
+                f"{module_label(source)} does not export a WASI _start function: "
+                f"build sysml-wasm with GOOS=wasip1 GOARCH=wasm (make "
+                f"build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
+            )
+    except BaseException:
+        # The store, or the WASI configuration it was not yet handed, holds descriptors
+        # on both pipes as long as a traceback holds it.
+        store.close()
+        if wasi is not None:
+            wasi.close()
+        raise
 
     def run():
         try:

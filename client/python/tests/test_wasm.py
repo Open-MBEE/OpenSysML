@@ -76,6 +76,8 @@ class FakeModule:
 
     def launch(self, source, stdin_fd, stdout_fd):
         stopped = self.stopped = threading.Event()
+        # Its own descriptors, as Wasmtime opens: the caller closes the ones it lent.
+        stdin_fd, stdout_fd = os.dup(stdin_fd), os.dup(stdout_fd)
 
         def run():
             with os.fdopen(stdin_fd, "rb") as calls, os.fdopen(stdout_fd, "wb") as answers:
@@ -164,19 +166,21 @@ def _assert_closed(outcome):
     assert error.code() == grpc.StatusCode.UNAVAILABLE
 
 
-def _interrupting(code, at, first=0):
-    """A trace raising KeyboardInterrupt, as Ctrl-C does, at the at-th line from first run in code.
+def _interrupting(code, at, first=0, error=KeyboardInterrupt):
+    """A trace raising error, KeyboardInterrupt as Ctrl-C does, at the at-th line from first run in code.
 
-    It skips ``with`` lines, whose exit the interpreter does not protect from an interrupt.
+    It skips ``with`` lines, whose exit the interpreter does not protect from an interrupt,
+    and for any other error ``try:`` lines, which raise nothing of themselves.
     """
     lines = []
+    skipped = ("with ",) if error is KeyboardInterrupt else ("with ", "try:")
 
     def local(frame, event, _arg):
         if event == "line" and frame.f_lineno >= first and not linecache.getline(
-                frame.f_code.co_filename, frame.f_lineno).strip().startswith("with "):
+                frame.f_code.co_filename, frame.f_lineno).strip().startswith(skipped):
             lines.append(frame.f_lineno)
             if len(lines) == at:
-                raise KeyboardInterrupt
+                raise error
         return local
 
     def trace(frame, event, _arg):
@@ -513,7 +517,8 @@ class TestTheHost:
         finally:
             channel.close()
 
-    def test_a_call_interrupted_at_any_line_is_withdrawn_and_never_sent(self, fake):
+    @pytest.mark.parametrize("traced", ["_call", "_abandon"])
+    def test_a_call_interrupted_at_any_line_is_withdrawn_and_never_sent(self, fake, traced):
         release = threading.Event()
 
         def answer(request):
@@ -530,7 +535,7 @@ class TestTheHost:
                 time.sleep(0.01)
             interrupted = 0
             for at in itertools.count(1):
-                trace, lines = _interrupting(WasmChannel._call.__code__, at)
+                trace, lines = _interrupting(getattr(WasmChannel, traced).__code__, at)
                 sys.settrace(trace)
                 try:
                     _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
@@ -544,7 +549,7 @@ class TestTheHost:
                 assert len(channel._pending) == 1, lines
                 if len(lines) < at:
                     break
-            assert interrupted > 10
+            assert interrupted > (10 if traced == "_call" else 2)
             release.set()
             running.join(30)
             assert "value" in running_outcome, running_outcome
@@ -672,16 +677,12 @@ class TestTheHost:
             woke.set()
             channel.close()
 
-    def test_a_connect_interrupted_at_any_line_once_its_threads_exist_keeps_nothing(
-            self, fake):
+    def test_a_connect_interrupted_at_any_line_keeps_nothing(self, fake):
         code = WasmChannel.__init__.__code__
-        source = inspect.getsource(WasmChannel.__init__).splitlines()
-        first = code.co_firstlineno + next(
-            n for n, line in enumerate(source) if "self._runner = threading.Thread(" in line)
         before = _descriptors()
         interrupted = 0
         for at in itertools.count(1):
-            trace, lines = _interrupting(code, at, first)
+            trace, lines = _interrupting(code, at)
             sys.settrace(trace)
             channel = None
             try:
@@ -697,10 +698,108 @@ class TestTheHost:
                 if thread.name.startswith("sysml-wasm"):
                     thread.join(5)
                     assert not thread.is_alive(), (lines, thread.name)
+            assert _descriptors() == before, lines[-1:]
+            if len(lines) < at:
+                break
+        assert interrupted > 20
+
+    def test_a_call_interrupted_at_any_line_while_answered_leaves_the_connection_serving(
+            self, fake):
+        before = _descriptors()
+        interrupted = 0
+        for at in itertools.count(1):
+            channel = WasmChannel(b"module")
+            trace, lines = _interrupting(WasmChannel._call.__code__, at)
+            try:
+                sys.settrace(trace)
+                try:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                except KeyboardInterrupt:
+                    interrupted += 1
+                finally:
+                    sys.settrace(None)
+                with channel._lock:
+                    assert (channel._waiting, channel._waiting_bytes) == ({}, 0), lines
+                    assert channel._pending == {}, lines
+                if fake.stopped.is_set():
+                    with pytest.raises(WasmCallError) as later:
+                        _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                    assert later.value.code() == grpc.StatusCode.UNAVAILABLE, lines
+                else:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+            finally:
+                channel.close()
+            if len(lines) < at:
+                break
+        assert interrupted > 10
+        assert _descriptors() == before
+
+    def test_a_call_past_its_deadline_interrupted_at_any_line_never_leaves_the_module_running_it(
+            self, fake):
+        def answer(request):
+            fake.stopped.wait(30)
+            return None
+
+        fake.answer = answer
+        interrupted = 0
+        for at in itertools.count(1):
+            channel = WasmChannel(b"module")
+            trace, lines = _interrupting(WasmChannel._call.__code__, at)
+            try:
+                sys.settrace(trace)
+                try:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+                except KeyboardInterrupt:
+                    interrupted += 1
+                except WasmCallError as exc:
+                    assert exc.code() == grpc.StatusCode.DEADLINE_EXCEEDED, exc
+                finally:
+                    sys.settrace(None)
+                time.sleep(0.1)
+                with channel._lock:
+                    assert (channel._waiting, channel._waiting_bytes) == ({}, 0), lines
+                    assert channel._pending == {}, lines
+                if fake.requests:
+                    assert fake.stopped.wait(5), lines
+            finally:
+                channel.close()
+            if len(lines) < at:
+                break
+        assert interrupted > 10
+
+    @pytest.mark.parametrize(
+        "work", ["_gated", "_run", "_write", "_next_call", "_read", "_read_header"])
+    def test_a_connection_whose_thread_fails_at_any_line_fails_its_calls_and_keeps_nothing(
+            self, fake, work):
+        before = _descriptors()
+        failed = 0
+        for at in itertools.count(1):
+            trace, lines = _interrupting(getattr(WasmChannel, work).__code__, at, error=MemoryError)
+            # Kept until the threads end: a thread takes the hook once it runs, not at start().
+            threading.settrace(trace)
+            try:
+                channel = WasmChannel(b"module")
+                try:
+                    for _ in range(2):
+                        started = time.monotonic()
+                        try:
+                            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                        except WasmCallError as exc:
+                            assert exc.code() == grpc.StatusCode.UNAVAILABLE, (lines, exc)
+                        assert time.monotonic() - started < 5, lines
+                finally:
+                    channel.close()
+                for thread in threading.enumerate():
+                    if thread.name.startswith("sysml-wasm"):
+                        thread.join(5)
+                        assert not thread.is_alive(), (lines, thread.name)
+            finally:
+                threading.settrace(None)
             assert _descriptors() == before, lines
             if len(lines) < at:
                 break
-        assert interrupted > 5
+            failed += 1
+        assert failed >= (1 if work == "_run" else 3)
 
     def test_the_calls_waiting_are_bounded(self, fake, monkeypatch):
         monkeypatch.setattr(opensysml.wasm, "MAX_WAITING_CALLS", 2)
@@ -827,23 +926,19 @@ class TestTheHost:
             _, status = os.waitpid(child, 0)
         assert os.waitstatus_to_exitcode(status) == 0
 
-    def test_a_launch_that_fails_closes_only_the_descriptors_it_was_not_handed(self):
-        reused = []
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_launch_that_fails_leaves_no_descriptor_it_was_lent(self):
+        lent = []
 
         def launch(source, stdin_fd, stdout_fd):
-            os.close(stdin_fd)
-            os.close(stdout_fd)
-            reused.extend(os.open(os.devnull, os.O_RDONLY) for _ in range(2))
+            lent.extend((stdin_fd, stdout_fd))
             raise ConnectionError("cannot start")
 
-        try:
-            with pytest.raises(ConnectionError, match="cannot start"):
-                WasmChannel(b"module", launch=launch)
-            for fd in reused:
-                os.fstat(fd)
-        finally:
-            for fd in reused:
-                os.close(fd)
+        before = _descriptors()
+        with pytest.raises(ConnectionError, match="cannot start"):
+            WasmChannel(b"module", launch=launch)
+        assert _descriptors() == before
+        assert len(lent) == 2
 
     @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
     def test_a_connect_that_cannot_make_its_second_pipe_keeps_no_descriptor(
@@ -1258,6 +1353,32 @@ class TestTheRealModule:
         with pytest.raises(RuntimeError, match="can't start new thread"):
             WasmChannel(module)
         monkeypatch.undo()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_module_thread_that_fails_before_running_it_frees_it_and_fails_the_calls(self):
+        require_wasmtime()
+        module = wasm_module()
+        connect_wasm(module).close()
+        before = _descriptors()
+        trace, lines = _interrupting(WasmChannel._run.__code__, 1, error=MemoryError)
+        threading.settrace(trace)
+        try:
+            channel = WasmChannel(module)
+            try:
+                with pytest.raises(WasmCallError) as caught:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=60)
+                assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
+                assert "MemoryError" in caught.value.details()
+            finally:
+                channel.close()
+            for thread in threading.enumerate():
+                if thread.name.startswith("sysml-wasm"):
+                    thread.join(10)
+                    assert not thread.is_alive(), thread.name
+        finally:
+            threading.settrace(None)
+        assert lines
         assert _descriptors() == before
 
     @pytest.mark.parametrize("where", [("Linker", "instantiate"), ("Store", "set_wasi")])

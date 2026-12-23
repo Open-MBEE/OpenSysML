@@ -267,7 +267,8 @@ running stops the module, since nothing else stops its work, even when its answe
 in after its deadline but before the caller wakes: the call raises
 `ServiceTimeoutError`, and the calls waiting behind it and every later call raise
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
-the middle of a call. Every `connect_wasm()` compiles the module before its first call, which
+the middle of a call, and so does a failure of one of the connection's own threads, out
+of memory say, which fails its calls with `ConnectionError`. Every `connect_wasm()` compiles the module before its first call, which
 takes about 6 to 7 s on an 8-core x86-64 Linux machine, and no `timeout` covers it;
 eight threads connecting at once took 47 s together. The first connection in a process adds
 about 825 MiB of resident memory, most of it the compiler's working memory, and each later
