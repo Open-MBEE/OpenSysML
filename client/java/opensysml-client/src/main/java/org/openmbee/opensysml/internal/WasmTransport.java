@@ -33,6 +33,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.openmbee.opensysml.ServiceException;
 import org.openmbee.opensysml.ServiceStartException;
@@ -65,7 +66,7 @@ public final class WasmTransport implements RpcTransport {
   private final ThreadPoolExecutor calls;
   private final AtomicBoolean closed = new AtomicBoolean();
   private final Thread engine;
-  private volatile Throwable engineFailure;
+  private final AtomicReference<Throwable> engineFailure = new AtomicReference<>();
   private long nextId;
 
   public static WasmTransport open(Path module, Optional<Path> directory, Duration startupTimeout,
@@ -137,10 +138,10 @@ public final class WasmTransport implements RpcTransport {
       }
     } catch (WasiExitException e) {
       if (e.exitCode() != 0) {
-        engineFailure = e;
+        engineFailure.set(e);
       }
     } catch (RuntimeException | LinkageError | StackOverflowError e) {
-      engineFailure = e;
+      engineFailure.set(e);
     } finally {
       closeStream(guestStdout);
       closeStream(guestStdin);
@@ -295,7 +296,7 @@ public final class WasmTransport implements RpcTransport {
       throw e;
     } catch (IOException | RuntimeException e) {
       close();
-      Throwable failure = engineFailure;
+      Throwable failure = engineFailure.get();
       throw new TransportException(method + " could not be completed in sysml-wasm",
           failure == null ? e : failure);
     }
