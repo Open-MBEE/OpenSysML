@@ -38,7 +38,7 @@ sysml: Model.mdzip is a SysML v1 model, which is migrated, not converted: every 
 ```
 
 and `-migrate` refuses v2 input the same way, pointing at `-convert`. The companion flags —
-`-migration-report`, `-migration-results`, `-layout`, `-image-base-url`, `-portable` and `-strict` — accompany
+`-migration-report`, `-migration-results`, `-layout`, `-image-base-url`, `-portable`, `-project-id` and `-strict` — accompany
 `-migrate`.
 
 The same migration is available over gRPC (`Migrate`, with `from_format: "xmi"`, `"uml"` or
@@ -2299,6 +2299,40 @@ Every migrated model is gated in the test suite to:
 
 A model the reader cannot make sense of — not XMI, a zipped project container, a document
 without a model — is refused with an error naming the reason rather than migrated partially.
+
+### Stable identity with `-project-id`
+
+A migration names v2 declarations after their v1 elements, so by default a v2 element is
+identified by its qualified name: rename a block in the v1 tool, migrate again, and the result
+holds a different element. `-project-id <id>` carries the v1 identity over instead. Each root
+package is bound to the project by an `IdentityMetadata::ProjectRef` annotation, and every v1
+element that has a v2 declaration of its own states its `xmi:id` in an
+`IdentityMetadata::ElementId` annotation about that declaration (see
+[element identity annotations](../project/element-identity-annotations.md)):
+
+```sysml
+metadata : IdentityMetadata::ProjectRef about Model { projectId = "my-project"; }
+metadata : IdentityMetadata::ElementId about Model::Design::Vehicle { id = "_blk_vehicle"; }
+```
+
+The annotations follow the model at the top level. A member written `private` or `protected`
+cannot be named from there, so its annotation, and those of what it holds, are written in its
+owner's body. Migrating the same v1 model again writes the same bytes; migrating it after a
+rename or a move writes the same `id` about the declaration's new name, which is what lets a
+repository or a diff pair the two versions of the element.
+
+Not every v1 element takes its id along, and the report says which do not:
+
+| v1 element | Identity |
+|---|---|
+| Written as a declaration of its own, under a name | Its `xmi:id` |
+| An `xmi:id` holding anything but letters, digits, `_` and `-` | None; the entry's note says the id is not an element id |
+| Written without a name (an anonymous private part) | None; the entry's note says no name refers to it |
+| A behavior written as the body of its operation | The operation's; the behavior's entry says so |
+| A pin standing for a parameter of the called definition | The parameter's |
+| Mapped onto a relationship or a clause of another declaration, unmapped or skipped | None |
+
+`-strict` writes no identity annotation: `IdentityMetadata` is an OpenSysML library.
 
 ### Portable output with `-portable`
 

@@ -189,6 +189,7 @@ var (
 	htmlTheme                string
 	strictMode               bool
 	portableMode             bool
+	migrateProjectID         string
 	disabledLints            lintList
 	enabledLints             lintList
 	libraryRoots             pathList
@@ -823,6 +824,10 @@ func runCLI() int {
 	}
 	if portableMode && migrateFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -portable accompanies -migrate of a SysML v1 model; write `sysml Model.mdzip -migrate sysml -portable -o Model.sysml`")
+		return 2
+	}
+	if migrateProjectID != "" && migrateFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -project-id accompanies -migrate of a SysML v1 model; write `sysml Model.mdzip -migrate sysml -project-id my-project -o Model.sysml`")
 		return 2
 	}
 	if message := importMisuse(); message != "" {

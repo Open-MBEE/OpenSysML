@@ -324,6 +324,19 @@ operation, or the v2 action, if the pilot's silence matters. From this point `%s
 LSP and the clients all take the file as they take any other; nothing remembers that it was
 migrated.
 
+## Migrating again: `-project-id`
+
+A v1 model keeps changing while its migration is reviewed. Pass `-project-id` and every
+declaration takes the `xmi:id` of the v1 element it came from as its identity, so the next
+migration of the edited model identifies the same elements even where they were renamed:
+
+```console
+$ sysml Project.xmi -migrate sysml -project-id my-project -o Project.sysml
+```
+
+The reference lists [which elements carry their id and which do
+not](../reference/sysml-v1-migration.md#stable-identity-with--project-id).
+
 ## Portable output: `-portable` and `-strict`
 
 A migrated model refers to OpenSysML's own library packages where v1 has no standard v2

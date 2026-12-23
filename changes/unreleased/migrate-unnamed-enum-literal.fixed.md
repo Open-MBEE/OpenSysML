@@ -1,0 +1,1 @@
+- `sysml -migrate` declares an unnamed SysML v1 enumeration literal under the name its report entry gives it, instead of writing an empty name the entry's target did not match.

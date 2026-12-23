@@ -29,6 +29,7 @@ func init() {
 		fs.StringVar(&migrationResults, "migration-results", "", "With -migrate, write the run configurations and the result snapshots the simulation tool stored for them to this JSON file, for -compare-results to read against the migrated model")
 		fs.StringVar(&layoutPath, "layout", "", "With -migrate, read this MTIP export (HUDS XML) and write the diagram geometry it records as DiagramLayout annotations in the migrated views")
 		fs.StringVar(&imageBaseURL, "image-base-url", "", "With -migrate, the http(s) URL a comment's relative <img src> is resolved against, such as the View Editor server")
+		fs.StringVar(&migrateProjectID, "project-id", "", "With -migrate, bind the migrated model to this repository project and write each v1 element's xmi:id as the identity of its v2 declaration, so a later migration of the edited v1 model identifies the same elements; -strict writes none")
 		fs.BoolVar(&portableMode, "portable", false, "With -migrate, append the OpenSysML library packages the output refers to, so the one file loads in a tool that ships only the standard library; the report names them")
 	})
 }
@@ -205,7 +206,7 @@ func migrateInput(name string, data []byte, _, to convert.Format) (produced, err
 // options; none were given when the flag was not passed.
 func migrationOptions() (convert.MigrateOptions, error) {
 	if layoutPath == "" {
-		return convert.MigrateOptions{ImageBaseURL: imageBaseURL, Strict: strictMode, Portable: portableMode}, nil
+		return convert.MigrateOptions{ImageBaseURL: imageBaseURL, Strict: strictMode, Portable: portableMode, ProjectID: migrateProjectID}, nil
 	}
 	data, err := os.ReadFile(layoutPath)
 	if err != nil {
@@ -215,7 +216,7 @@ func migrationOptions() (convert.MigrateOptions, error) {
 	if err != nil {
 		return convert.MigrateOptions{}, fmt.Errorf("%s: %w", layoutPath, err)
 	}
-	return convert.MigrateOptions{Layout: layout, LayoutSource: layoutPath, ImageBaseURL: imageBaseURL, Strict: strictMode, Portable: portableMode}, nil
+	return convert.MigrateOptions{Layout: layout, LayoutSource: layoutPath, ImageBaseURL: imageBaseURL, Strict: strictMode, Portable: portableMode, ProjectID: migrateProjectID}, nil
 }
 
 // stageMigrationReport stages the report for the -migration-report file (JSON

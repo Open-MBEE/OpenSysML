@@ -1077,6 +1077,7 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("layout", fileArg),
 			usage.Opt("image-base-url", "<url>"),
 			usage.Opt("portable", ""),
+			usage.Opt("project-id", nameArg),
 			usage.Opt("compare-results", fileArg),
 		},
 	}, {

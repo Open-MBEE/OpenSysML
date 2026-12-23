@@ -261,6 +261,9 @@ func (m *migration) views(host *sysmlv1.Element) {
 	for _, v := range m.hosted[host] {
 		m.w.hole(func() { m.writeView(v) })
 	}
+	if m.projectID != "" && host != nil {
+		m.w.holeLast(func() { m.hiddenIdentity(host) })
+	}
 	if m.privateAliasOwners[host] && !m.privateAliasHoles[host] {
 		m.w.holeLast(func() { m.writePrivateLayoutAliases(host) })
 		m.privateAliasHoles[host] = true
