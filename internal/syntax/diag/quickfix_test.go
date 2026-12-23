@@ -64,6 +64,17 @@ func TestRenderOwnLineKeepsTheDocumentsLineEnding(t *testing.T) {
 	}
 }
 
+func TestRenderInPreservesDominantNewlineAcrossEdits(t *testing.T) {
+	sf := source.New("test.sysml", []byte("package P {\r\n    part a;\n    part b;\r\n}\r\n"))
+	for _, offset := range []int{17, 29} {
+		edit := InsertLine(offset, "import A::*;")
+		span, text := edit.RenderIn(sf)
+		if span != (source.Span{Offset: offset}) || text != "import A::*;\r\n    " {
+			t.Errorf("offset %d: rendered %v %q", offset, span, text)
+		}
+	}
+}
+
 // An edit whose span reaches outside the document renders the part inside it, so
 // a caller slicing the document by the span stays in bounds.
 func TestRenderKeepsTheSpanInsideTheDocument(t *testing.T) {

@@ -110,11 +110,10 @@ func diagnosticFixes(fixes []diag.Fix, sf *source.SourceFile) []DiagnosticFix {
 		return nil
 	}
 	out := make([]DiagnosticFix, 0, len(fixes))
-	content := sf.Bytes()
 	for _, fix := range fixes {
 		item := DiagnosticFix{Title: fix.Title, Preferred: fix.Preferred}
 		for _, edit := range fix.Edits {
-			span, text := edit.Render(content)
+			span, text := edit.RenderIn(sf)
 			item.Edits = append(item.Edits, DiagnosticEdit{Span: SpanOf(sf, span), NewText: text})
 		}
 		out = append(out, item)
