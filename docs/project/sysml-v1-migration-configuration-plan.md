@@ -134,7 +134,7 @@ python3 scripts/migration-acceptance.py "$run_dir/vehicle.report.json" \
   --reject unmapped --reject approximated
 ```
 
-The vehicle fixture contains reported losses, so the checker is expected to reject it. The `&&` operators prevent checking if the build, directory creation or migration fails. A migration that fails leaves no report at the path it was given, except an earlier one it could neither remove nor empty, which it names as it exits 2.
+The vehicle fixture contains reported losses, so the checker is expected to reject it. The `&&` operators prevent checking if the build, directory creation or migration fails. A migration that fails (exit 2) writes no report. A report an earlier run left at that path is removed; in a read-only directory it is emptied to a zero-byte file instead, and if it cannot be emptied either it stays as it was and the migration names it. A migration that writes its files but no element of the model exits 3 and does write its report, every entry skipped, which the checker refuses with exit 2. The [design note](migration-acceptance-design.md#what-works-today) tabulates what the checker makes of each.
 
 By default, unmapped entries reject the report. Repeating `--reject` selects the exact set of rejected verdicts, replacing the default. Available choices are `unmapped`, `approximated` and `skipped`. Teams wanting both unmapped and approximated entries rejected must name both. Rejecting skipped entries includes routine profile/library content; it does not distinguish semantic loss. No mode certifies semantic equivalence or target-tool compatibility, and layout-summary losses are not independently checked.
 
@@ -146,4 +146,4 @@ Initial validation was limited to Python tests. The real-model and CI integratio
 
 ### Real-model validation
 
-Run `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml` against a branch-built binary. An unparseable source in a fresh directory, an output-write failure and a failed rerun each leave no report for standalone checking. The suite verifies that the chained workflow does not invoke the checker after a nonzero migration exit. The migration CI shard runs this suite and the focused Python tests. This provides no pilot or cross-tool equivalence claim and does not add artifact binding to detached reports.
+Run `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml` against a branch-built binary. An unparseable source in a fresh directory, an output-write failure and a failed rerun in a writable directory each leave no report for standalone checking. The suite verifies that the chained workflow does not invoke the checker after a nonzero migration exit. The migration CI shard runs this suite and the focused Python tests. This provides no pilot or cross-tool equivalence claim and does not add artifact binding to detached reports.

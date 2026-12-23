@@ -4,9 +4,11 @@
 
 ## Conclusion
 
-Keep transformation choices separate from a completed report's acceptance. The current verdict-set checker is a useful experiment. Before promoting it to a reusable gate, establish report completeness and artifact identity, and decide which omissions users actually need to reject. Structured reasons are the next useful reporting abstraction when verdicts prove too coarse. The evidence does not justify profiles, severity hierarchies, a policy language or configurable mappings now.
+Keep transformation choices separate from a completed report's acceptance. The verdict-set checker is useful as an acceptance-policy evaluator after a successful migration, and is [supported as that](migration-acceptance-design.md#what-the-checker-promises). Before promoting it to a reusable gate on a detached report, establish report completeness and artifact identity, and decide which omissions users actually need to reject. Structured reasons are the next useful reporting abstraction when verdicts prove too coarse. The evidence does not justify profiles, severity hierarchies, a policy language or configurable mappings now.
 
-## Current repository contract
+## Repository contract when this research was done
+
+This section records the checker as inspected on the date above. [Later changes](#later-changes) lists what has moved since; the design note holds the current contract.
 
 Inspected [the checker](../../scripts/migration-acceptance.py), [its subprocess tests](../../scripts/migration-acceptance-test.py), [the configuration plan](sysml-v1-migration-configuration-plan.md), and [report types](../../internal/translate/migrate/report.go).
 
@@ -14,7 +16,7 @@ Inspected [the checker](../../scripts/migration-acceptance.py), [its subprocess 
 - Exit 0 means the selected verdict policy passed, 1 means rejection, and 2 means invalid input/usage. Unknown verdicts, malformed entries and an empty entry list produce 2. Additive unknown object fields are tolerated.
 - It checks entry `id`, `kind` and `name` types, but does not establish unique/nonempty IDs, completeness, successful migration, output existence, source identity or correspondence to output bytes. Those are separate proposed contracts, not existing guarantees; valid exporter ID behavior needs investigation before imposing uniqueness requirements.
 - The report has four outcomes and explanatory prose, without a schema version or structured reason field. `Unreferenced()` recognizes a note prefix. `skipped` includes routine profile/library/notation content and unreferenced user elements. Layout losses and unresolved portable libraries have separate summaries that the checker does not assess.
-- Consequently, an all-skipped nonempty report can pass the default check even when `Report.NothingWritten()` would report that nothing was written. Acceptance currently means only “no selected verdict occurred.” It does not mean useful output, completeness, equivalence or portability.
+- Consequently, an all-skipped nonempty report could pass the default check even when `Report.NothingWritten()` would report that nothing was written; the checker has since refused such a report with exit 2. Acceptance then meant only “no selected verdict occurred.” It does not mean useful output, completeness, equivalence or portability.
 
 ## Comparison
 
@@ -50,7 +52,7 @@ DMS selects available checks from task configuration; all available checks are s
 
 A separate `ignoreMigrationPatterns` setting excludes migration type/status combinations during validation and repair, with only missing migrations ignored during repair. Its default is `*:future`, which can be cleared explicitly. See [ignoreMigrationPatterns](https://documentation.red-gate.com/fd/flyway-ignore-migration-patterns-setting-277579002.html).
 
-**Inference:** retain factual outcomes while changing acceptance separately. Checksums detect content drift; they do not certify correctness. Broad wildcard exceptions and multiple configuration sources are unnecessary for the present experiment.
+**Inference:** retain factual outcomes while changing acceptance separately. Checksums detect content drift; they do not certify correctness. Broad wildcard exceptions and multiple configuration sources are unnecessary for the present checker.
 
 ### 4. Terraform: versioned evidence, unknowns and an exact reviewed artifact
 
@@ -74,7 +76,7 @@ These are recommendations derived from the comparison and repository inspection,
 
 | Timing | Minimum decision | Reason |
 |---|---|---|
-| Now, experiment | Keep the explicit rejected-verdict set, effective-policy output and 0/1/2 distinction. Document replacement semantics and that the default permits approximation. | Existing behavior supports discovering actual rejection needs without transformation knobs. |
+| Now | Keep the explicit rejected-verdict set, effective-policy output and 0/1/2 distinction. Document replacement semantics and that the default permits approximation. | Existing behavior supports discovering actual rejection needs without transformation knobs. |
 | Now, before any production gate claim | Define whether useful output and complete migration are prerequisites. Until verifiable, retain the documented fresh-directory workflow and require successful migration before checking. | A well-formed report alone cannot establish either prerequisite. |
 | First shared report contract | Introduce a report format version and explicit compatibility rules; record producer version and effective transformation options. | Consumers need to recognize incompatible evidence. Versioning must be introduced in the producer and consumer together. |
 | When detached acceptance is needed | Bind the report to source and output digests, including relevant layout inputs, libraries and generated images; bind the decision to report bytes and effective acceptance settings. | Names and timestamps alone do not detect swapped/stale artifacts. Digests detect mismatch, not authenticity. No signing service is proposed. |
@@ -85,7 +87,7 @@ If exceptions become necessary, first require a real rejected example. A possibl
 
 ## Concrete verification contract for a later implementation
 
-1. **Existing policy:** preserve default rejection and explicit replacement; test every verdict alone and mixed, duplicate flags, counts and rejected IDs. Explicitly test that `--reject approximated` permits unmapped and that all-skipped passes today's default. Any change to those behaviors requires an intentional contract decision.
+1. **Existing policy:** preserve default rejection and explicit replacement; test every verdict alone and mixed, duplicate flags, counts and rejected IDs. Explicitly test that `--reject approximated` permits unmapped and that an all-skipped report is refused as invalid (exit 2) under every policy. Any change to those behaviors requires an intentional contract decision.
 2. **Input validity:** malformed/truncated JSON, wrong field types, empty entries and unknown verdicts return 2, distinct from rejection. Verify additive metadata is tolerated. If versioning is added, test supported minor additions, unsupported majors and a deliberate legacy-report policy.
 3. **Evidence integrity:** test failed migration with a stale prior report, missing output, swapped source/output and a one-byte artifact change. A future bound gate must refuse these; the current script cannot detect them. Cover image and portable-library artifacts, not only notation.
 4. **Reason coverage:** distinguish profile skip, unreferenced user content, unsupported semantic construct, strict-mode geometry omission and library not inlined. Translate the same human note differently without changing a structured-reason decision. Unknown reasons and incomplete assessments must follow explicit contracts.
@@ -98,8 +100,8 @@ Research used first-party online documentation and Context7 lookups for Flyway, 
 
 No external products, real SysML migration fixtures, Go gates or target-tool compatibility checks were run. The existing Python subprocess suite was run during this research; its result is reported with the delivery. Proposed tests above are not claimed as passing. This work changes only this research note and does not establish team acceptance criteria, completeness of the current ledger or semantic equivalence.
 
-## Experiment update
+## Later changes
 
-The subsequent branch implementation extracts a side-effect-free evaluator and returns invalid assessment for reports with no mapped or approximated entries. The all-skipped acceptance behavior described above was the research starting point and is no longer current. Eleven Python tests now cover these changes; report completeness, migration success and artifact matching remain unverified.
+The subsequent branch implementation extracts a side-effect-free evaluator and returns invalid assessment for reports with no mapped or approximated entries. The all-skipped acceptance behavior described above was the research starting point and is no longer current. The checker's Python tests cover these changes; report completeness, migration success and artifact matching remain unverified.
 
 The checker is since supported as an acceptance-policy evaluator over a fixed set of report fields, as the [design note](migration-acceptance-design.md#what-the-checker-promises) states. The recommendations above for a detached gate, artifact binding among them, remain open.

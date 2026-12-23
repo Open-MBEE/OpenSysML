@@ -50,13 +50,23 @@ Without `--reject`, only unmapped entries cause rejection. Explicit selections r
 
 There is no configuration file. A team can share its command in a script or CI job. Existing migration options such as `-strict` and `-portable` still control the generated output separately.
 
-Retain the `&&` between commands. A migration that fails leaves no report at the `-migration-report` path: the report is written only once the model is, and a failed rerun removes the report an earlier run left there. The standalone checker then exits 2 for the missing file. An earlier report the run can neither remove nor empty (a read-only file in a read-only directory) is the exception: the migration stops with exit 2 naming that file, the file is still there, and the standalone checker reads it as before. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
+Retain the `&&` between commands. What a migration that does not exit 0 leaves at the `-migration-report` path depends on how it stopped:
+
+| Migration | At the report path | Standalone checker |
+|---|---|---|
+| Fails (exit 2), nothing was at the path | No file | Exits 2: the file is missing |
+| Fails (exit 2), an earlier report it can remove | No file | Exits 2: the file is missing |
+| Fails (exit 2), an earlier report it cannot remove but can empty (a writable file in a read-only directory) | A zero-byte file | Exits 2: the file is not JSON |
+| Fails (exit 2), an earlier report it can neither remove nor empty (a read-only file in a read-only directory); the migration names the file | The earlier report, unchanged | Reads the earlier report as it would any other |
+| Writes its files but no element of the model (exit 3) | A new report whose entries are all skipped | Exits 2: no mapped or approximated entry |
+
+Only the fourth row leaves something the checker could accept, and only `&&` stops it there. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
 
 ## What the checker promises
 
 The checker is a policy evaluator with a fixed command line and a fixed reading of the report:
 
-- **Command.** One report path and a repeatable `--reject` naming `approximated`, `unmapped` or `skipped`; without it, `unmapped`. The exit statuses are the three above, and an invalid report or usage is reported on standard error as one `migration acceptance:` line.
+- **Command.** One report path and a repeatable `--reject` naming `approximated`, `unmapped` or `skipped`; without it, `unmapped`. The exit statuses are the three above. A report that is missing, unreadable or invalid is reported on standard error as one `migration acceptance:` line. A command line the checker cannot parse (an unknown `--reject` value, a missing or extra report path) is reported by Python's argument parser instead: its usage text and an error line, without that prefix.
 - **Report fields read.** The top-level `entries` array and, in each entry, the strings `id`, `kind`, `name` and `verdict`, with `verdict` one of `mapped`, `approximated`, `unmapped` and `skipped`. These are the fields `-migration-report` writes for every entry.
 - **Other fields.** Any other field of the report or of an entry is ignored, so a report that gains fields is still read. A rejected entry is printed whole, with the fields the checker does not read.
 - **Unknown input.** A verdict outside the four, a missing field or a report with no mapped or approximated entry exits 2. A report the checker does not understand is never accepted.
@@ -111,7 +121,7 @@ Today, acceptance means **“the report records some mapped or approximated cont
 | Problem | Example | What we need |
 |---|---|---|
 | Nothing useful was produced | Every entry was skipped | The checker now refuses this report; migration completion and actual output are still unverified |
-| Migration failed after writing its report | The model's output directory does not exist, but the report was written elsewhere | Stop on the migration's nonzero exit; a report alone cannot establish success |
+| Migration did not succeed but a report is at the path | A failed rerun could not remove a read-only earlier report | Stop on the migration's nonzero exit; a report alone cannot establish success |
 | The report belongs to another run | Yesterday's report is checked against today's model | A way to connect the report to the exact files reviewed |
 | A verdict is too broad | Inventing a name and changing behavior can both be approximations | More specific reasons, when a team needs to distinguish them |
 
