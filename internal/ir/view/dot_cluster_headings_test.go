@@ -1,0 +1,177 @@
+package view
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+)
+
+func TestModernDOTOrthoTopContainerPortRoutesAroundTitle(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "interconnection-ports.sysml", "ToasterViews::rigView")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			opts := Options{Style: style, Lines: LinesOrtho, Direction: DirectionBottomTop, Ports: PortsFull}
+			source, err := drawing.DOTWith(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pos := regexp.MustCompile(`(?m)^  "n4\.0" -> "n5\.0" \[[^\n]*\bpos="([^"]+)"`).FindStringSubmatch(source)
+			if pos == nil {
+				t.Fatal("reading -> durationIn has no explicit route")
+			}
+			points, _, _ := dotPosPoints(t, pos[1])
+			if len(points) < 2 || !orthogonalSegments(points) {
+				t.Errorf("reading -> durationIn is not orthogonal: %s", pos[1])
+			}
+			graph := renderLaneParity(t, dot, drawing, opts)
+			objects := map[string]laneParityObject{}
+			for _, obj := range graph.Objects {
+				objects[obj.Name] = obj
+			}
+			sensor, pin := objects["cluster_n4"], objects["n4.0"]
+			label, ok := clusterTitleInk(sensor, "sensor")
+			if !ok || pin.Pos == "" {
+				t.Fatal("missing sensor title or reading port")
+			}
+			frame := graphvizBox(t, strings.Split(sensor.BB, ","))
+			port := pin.bounds(t)
+			if delta := port.low.Y - frame.high.Y; delta < -.1 || delta > .1 {
+				t.Errorf("reading port is not on the top border: delta %g", delta)
+			}
+			member := objects["n5.0"]
+			if member.Pos == "" {
+				t.Fatal("missing durationIn port")
+			}
+			for _, edge := range graph.Edges {
+				if edge.Tail != pin.ID || edge.Head != member.ID {
+					continue
+				}
+				if edge.Pos == "" || laneHeadingMeetsRoute(label, edge.Pos) {
+					t.Errorf("missing route or route crosses sensor title: %s", edge.Pos)
+				}
+				return
+			}
+			t.Error("reading -> durationIn was not drawn")
+		})
+	}
+}
+
+func orthogonalSegments(points []Point) bool {
+	for i := 1; i < len(points); i++ {
+		if points[i-1].X != points[i].X && points[i-1].Y != points[i].Y {
+			return false
+		}
+	}
+	return true
+}
+
+func TestModernDOTOrthoRoutesAroundNestedConstraintTitle(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "interconnection-constraints.sysml", "ParametricViews::mixedView")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			opts := Options{Style: style, Lines: LinesOrtho, Direction: DirectionBottomTop, Ports: PortsFull}
+			graph := renderLaneParity(t, dot, drawing, opts)
+			var title nodeBox
+			names := map[int]string{}
+			for _, obj := range graph.Objects {
+				names[obj.ID] = obj.Name
+				if obj.Name == "cluster_n2" {
+					title, _ = clusterTitleInk(obj, "mix")
+				}
+			}
+			if title.low == title.high {
+				t.Fatal("missing mix title")
+			}
+			for _, edge := range graph.Edges {
+				if laneHeadingMeetsRoute(title, edge.Pos) {
+					t.Errorf("%s -> %s crosses mix title: %s", names[edge.Tail], names[edge.Head], edge.Pos)
+				}
+			}
+		})
+	}
+}
+
+func TestModernDOTOrthoNestedBottomTopHeadings(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "ortho-nested-flow.sysml", "NestedFlow::structure")
+	tree := drawing.nodeTree()
+	opts := Options{Lines: LinesOrtho, Direction: DirectionBottomTop, Ports: PortsFull}
+	for _, style := range []DrawingStyle{StylePilot, StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			opts.Style = style
+			graph := renderLaneParity(t, dot, drawing, opts)
+			for _, title := range []string{"Station", "bay"} {
+				var id string
+				var label nodeBox
+				for _, obj := range graph.Objects {
+					cluster, ok := strings.CutPrefix(obj.Name, "cluster_")
+					if !ok || tree.nodes[cluster] == nil {
+						continue
+					}
+					if bounds, found := clusterTitleInk(obj, title); found {
+						id, label = cluster, bounds
+						break
+					}
+				}
+				if id == "" {
+					t.Errorf("missing %s heading", title)
+					continue
+				}
+				for _, obj := range graph.Objects {
+					if obj.Name == dotClusterName(id) || obj.Style == "invis" {
+						continue
+					}
+					var box nodeBox
+					switch {
+					case obj.BB != "":
+						obstacle, ok := strings.CutPrefix(obj.Name, "cluster_")
+						if !ok || tree.nodes[obstacle] == nil || tree.within(obstacle, id) {
+							continue
+						}
+						box = graphvizBox(t, strings.Split(obj.BB, ","))
+					case obj.Pos != "":
+						box = obj.bounds(t)
+					default:
+						continue
+					}
+					if label.overlap(box) > .25 {
+						t.Errorf("%s heading overlaps %s (%q)", title, obj.Name, obj.text())
+					}
+				}
+				for _, edge := range graph.Edges {
+					if laneHeadingMeetsRoute(label, edge.Pos) {
+						t.Errorf("%s heading overlaps route %s", title, edge.Pos)
+					}
+				}
+			}
+		})
+	}
+}
+
+func clusterTitleInk(obj laneParityObject, title string) (nodeBox, bool) {
+	var size float64
+	for _, op := range obj.Label {
+		if op.Op == "F" {
+			size = op.Size
+		}
+		if op.Op != "T" || op.Text != title || size == 0 {
+			continue
+		}
+		x, y := op.Pt[0], op.Pt[1]
+		switch op.Align {
+		case "c":
+			x -= op.Width / 2
+		case "r":
+			x -= op.Width
+		}
+		return nodeBox{low: Point{X: x, Y: y}, high: Point{X: x + op.Width, Y: y + .7*size}}, true
+	}
+	return nodeBox{}, false
+}

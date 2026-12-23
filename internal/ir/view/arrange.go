@@ -17,23 +17,24 @@ import (
 // deterministic grid; the edges left unrouted are then routed by libavoid
 // around the settled boxes, inside the container both ends lie in.
 type arranger struct {
-	labels     labeller
-	ports      portView
-	boxes      map[string]drawioBox  // node ID -> its box in canvas coordinates
-	positions  map[string]drawioBox  // node ID -> the box a layered layout gave it, taken ahead of the grid
-	side       func(Port) route.Side // the border a drawn port sits on; nil is the draw.io form's
-	portRoom   func(Port) float64    // the border length a drawn port and its name take; nil takes none
-	pixelPins  bool                  // pins sit on half pixels, where the DOT form centres its pin squares
-	unrouted   bool                  // this build has no router; the form routes on opening
-	routed     map[int]bool          // the edges (by index) the router gave their route
-	unroutable []int                 // the edges (by index) the router found no path for
-	crowded    []string              // what a flow drawn around its placed swimlanes covers of another's, each a notice
-	inward     map[int]drawioEnds    // per edge, the ends that lead into the port's owner
-	beside     map[string]bool       // the flows whose free nodes sit beside their placed swimlanes, not under
-	grid       int                   // nodes and notes laid on the grid for want of a position
-	extent     drawioBox             // the bounds of everything placed
-	between    map[string]bool       // the steps with no name the nodes their edges reach place
-	edges      []Edge                // the rendering's edges, which place those steps
+	labels       labeller
+	ports        portView
+	boxes        map[string]drawioBox  // node ID -> its box in canvas coordinates
+	positions    map[string]drawioBox  // node ID -> the box a layered layout gave it, taken ahead of the grid
+	side         func(Port) route.Side // the border a drawn port sits on; nil is the draw.io form's
+	portRoom     func(Port) float64    // the border length a drawn port and its name take; nil takes none
+	pixelPins    bool                  // pins sit on half pixels, where the DOT form centres its pin squares
+	unrouted     bool                  // this build has no router; the form routes on opening
+	routed       map[int]bool          // the edges (by index) the router gave their route
+	unroutable   []int                 // the edges (by index) the router found no path for
+	crowded      []string              // what a flow drawn around its placed swimlanes covers of another's, each a notice
+	inward       map[int]drawioEnds    // per edge, the ends that lead into the port's owner
+	beside       map[string]bool       // the flows whose free nodes sit beside their placed swimlanes, not under
+	grid         int                   // nodes and notes laid on the grid for want of a position
+	extent       drawioBox             // the bounds of everything placed
+	between      map[string]bool       // the steps with no name the nodes their edges reach place
+	edges        []Edge                // the rendering's edges, which place those steps
+	headerInlets map[string]int        // top-side ports on containers with an inward connection
 }
 
 // newArranger is an arranger with nothing settled yet, sizing boxes by labels
@@ -649,7 +650,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 	width, height := a.labels.dotBox(node)
 	if a.pixelPins && a.labels.skin.modern() {
 		labelWidth, labelHeight := a.orthoLabelExtent(node)
-		width, height = max(width, labelWidth), max(height, labelHeight)
+		width, height = max(width, a.inletWidth(node, labelWidth)), max(height, labelHeight)
 	}
 	if len(a.labels.compartments(node)) > 0 || len(node.Children) > 0 {
 		width = math.Max(width, drawioMinWidth)
@@ -677,7 +678,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 // probe is an arranger sizing and placing as a does, with nothing settled,
 // for measuring a container's children before they are settled under it.
 func (a *arranger) probe() *arranger {
-	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, between: a.between, edges: a.edges, boxes: map[string]drawioBox{}}
+	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, between: a.between, edges: a.edges, headerInlets: a.headerInlets, boxes: map[string]drawioBox{}}
 }
 
 // headroom is the height of a node's header and compartments, under which its
@@ -864,7 +865,7 @@ func (g routeGroup) headersOnly() map[string]bool {
 func (a *arranger) routeOneGroup(g routeGroup) ([]route.Route, error) {
 	header := a.boxes[g.key]
 	if g.key != "" {
-		header.Height = a.headroom(g.tree.nodes[g.key])
+		header = a.routingHeader(g.tree.nodes[g.key], header)
 	}
 	asked, memberPins, portShapes := a.routeGroupEnds(g, header)
 	shapes := a.routeGroupShapes(g, header, memberPins, portShapes)
@@ -913,7 +914,19 @@ func (a *arranger) routeGroupEnds(g routeGroup, header drawioBox) (asked []route
 		}
 		pin := route.Port{ID: fmt.Sprintf("\x00member/%d", i), Side: route.South, Flush: true}
 		pin.Offset = min(1, max(0, (a.boxes[member].X+a.boxes[member].Width/2-header.X)/header.Width))
-		memberPins = append(memberPins, pin)
+		shared := false
+		if a.pixelPins && a.labels.skin.modern() {
+			for _, existing := range memberPins {
+				if pin.Offset == existing.Offset {
+					pin.ID = existing.ID
+					shared = true
+					break
+				}
+			}
+		}
+		if !shared {
+			memberPins = append(memberPins, pin)
+		}
 		if edge.From == g.key {
 			asked[j].FromPort = pin.ID
 		} else {
@@ -931,10 +944,31 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 	for _, id := range g.tree.order {
 		node := g.tree.nodes[id]
 		box := a.boxes[id]
-		if exempt[id] {
-			box.Height = a.headroom(node)
+		if a.pixelPins && a.labels.skin.modern() && a.insideSolidContainer(g, id, exempt) {
+			continue
 		}
-		ports, placed := a.routePorts(node, box)
+		if exempt[id] {
+			box = a.routingHeader(node, box)
+		}
+		portBox := box
+		if a.headerInlets[id] != 0 {
+			portBox = a.boxes[id]
+			portBox.Height = box.Height
+		}
+		ports, placed := a.routePorts(node, portBox)
+		if a.headerInlets[id] != 0 {
+			var kept []route.Port
+			for _, pin := range ports {
+				if pin.Side == route.North {
+					if cell, ok := a.portShape(node, a.boxes[id], pin.ID, false); ok {
+						placed = append(placed, cell)
+					}
+				} else {
+					kept = append(kept, pin)
+				}
+			}
+			ports = kept
+		}
 		if exempt[id] && a.pixelPins && a.labels.skin.modern() {
 			full := a.boxes[id]
 			if full.Height != box.Height {
@@ -970,6 +1004,33 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 		shapes = append(shapes, portShapes[id])
 	}
 	return shapes
+}
+
+func (a *arranger) insideSolidContainer(g routeGroup, id string, exempt map[string]bool) bool {
+	for parent := g.tree.parents[id]; parent != ""; parent = g.tree.parents[parent] {
+		if !exempt[parent] && parent != g.key && a.boxes[parent].contains(a.boxes[id]) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *arranger) routingHeader(node *Node, box drawioBox) drawioBox {
+	box.Height = a.headroom(node)
+	if a.headerInlets[node.ID] != 0 {
+		width, _ := a.orthoLabelExtent(node)
+		box.X += (box.Width - width) / 2
+		box.Width = width
+	}
+	return box
+}
+
+func (a *arranger) inletWidth(node *Node, title float64) float64 {
+	count := a.headerInlets[node.ID]
+	if count == 0 {
+		return title
+	}
+	return title + 2*(3*route.Clearance+float64(count)*(dotPinSize+route.Nudging))
 }
 
 // routeGroupFound copies the routes found onto the group's edges and notes
@@ -1112,6 +1173,12 @@ func (a *arranger) portShape(node *Node, box drawioBox, portID string, inward bo
 			continue
 		}
 		face, fraction := a.portPlace(node, port)
+		if face == route.North && a.headerInlets[node.ID] != 0 && !port.Geometry.placed() {
+			title, _ := a.orthoLabelExtent(node)
+			verge := (box.Width - title) / 2
+			pad := route.Clearance + dotPinSize/2
+			fraction = (pad + fraction*(verge-2*pad)) / box.Width
+		}
 		cell := portCellBox(box, face, fraction, port.Geometry)
 		if port.Geometry.placed() {
 			face, _ = placedPortSide(box, port.Geometry)

@@ -18,6 +18,8 @@ type Graph struct {
 	// Direction is the rank direction, Graphviz's rankdir: TB, LR, RL or BT;
 	// empty leaves dot's top-to-bottom.
 	Direction string
+	// TopHeaders reserves header space at the physical top in every direction.
+	TopHeaders bool
 	// Nodes are the drawing's roots; a node with children is a container.
 	Nodes []Node
 	// Edges are the edges laid out; an end naming no node is skipped.
@@ -131,6 +133,9 @@ func (g Graph) dot() string {
 	if g.Direction != "" {
 		b.WriteString(", rankdir=" + g.Direction)
 	}
+	if g.TopHeaders && g.Direction == "BT" {
+		b.WriteString(", newrank=true")
+	}
 	b.WriteString("];\n  node [shape=box, fixedsize=true, label=\"\"];\n")
 	known := map[string]bool{}
 	var collect func(nodes []Node)
@@ -180,6 +185,9 @@ func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings 
 		indent += "  "
 	}
 	fmt.Fprintf(b, "%ssubgraph %s {\n", indent, quote("cluster_"+node.ID))
+	if g.TopHeaders && g.Direction == "BT" {
+		fmt.Fprintf(b, "%s  labelloc=b;\n", indent)
+	}
 	fmt.Fprintf(b, "%s  label=<<table border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"0\"><tr><td fixedsize=\"true\" width=\"%s\" height=\"%s\"></td></tr></table>>;\n", indent, points(node.Width), points(node.Height))
 	fmt.Fprintf(b, "%s  margin=%s;\n", indent, points(g.Pad))
 	if anchored[node.ID] {

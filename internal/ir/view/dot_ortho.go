@@ -102,6 +102,9 @@ func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction 
 		return [...]route.Side{leftSide: route.West, rightSide: route.East, topSide: route.North, bottomSide: route.South}[dotPortSide(port, sources, direction)]
 	}
 	a.pixelPins = true
+	if skin.modern() {
+		a.headerInlets = a.topContainerInlets(r)
+	}
 	a.portRoom = func(port Port) float64 {
 		width, _ := dotTextExtent([]string{a.ports.pinLabel(port)}, dotPinPts)
 		return dotPinSize + width + 2*dotMarginWidth
@@ -117,6 +120,32 @@ func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction 
 	a.positions = positions
 	a.layout(r)
 	return a, notices
+}
+
+func (a *arranger) topContainerInlets(r *Rendering) map[string]int {
+	top := map[string]int{}
+	tree := r.nodeTree()
+	for _, edge := range r.Edges {
+		for _, end := range [][3]string{{edge.From, edge.FromPort, edge.To}, {edge.To, edge.ToPort, edge.From}} {
+			owner := tree.nodes[end[0]]
+			if owner == nil || end[1] == "" || end[0] == end[2] || !tree.within(end[0], end[2]) {
+				continue
+			}
+			ports := a.ports.of(owner)
+			for _, pin := range ports {
+				if pin.ID == end[1] && !pin.Geometry.placed() && a.portSide(pin) == route.North {
+					top[owner.ID] = 0
+					for _, peer := range ports {
+						if a.portSide(peer) == route.North {
+							top[owner.ID]++
+						}
+					}
+					break
+				}
+			}
+		}
+	}
+	return top
 }
 
 func (a *arranger) positionedRendering(r *Rendering, edges []Edge) *Rendering {
@@ -165,6 +194,10 @@ func (r *Rendering) layeredContext(ctx context.Context, a *arranger, direction D
 		g.Room, g.Pad = drawioGridGap, drawioNestedGap
 		g.Edges = append(g.Edges, r.wrapLinks(g.Edges)...)
 	}
+	g.TopHeaders = a.pixelPins && a.labels.skin.modern()
+	if g.TopHeaders {
+		g.Pad = max(g.Pad, drawioNestedGap)
+	}
 	ctx, cancel := context.WithTimeout(ctx, layeredTimeout)
 	defer cancel()
 	placed, err := layout.PlaceContext(ctx, path, g)
@@ -209,7 +242,7 @@ func (a *arranger) layoutNode(node *Node) layout.Node {
 	width, _ := a.labels.dotBox(node)
 	if a.labels.skin.modern() {
 		labelWidth, _ := a.orthoLabelExtent(node)
-		width = max(width, labelWidth)
+		width = max(width, a.inletWidth(node, labelWidth))
 	}
 	out.Width, out.Height = math.Max(width, drawioMinWidth), a.headroom(node)
 	if a.labels.skin.modern() {

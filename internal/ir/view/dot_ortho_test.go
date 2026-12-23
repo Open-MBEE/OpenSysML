@@ -227,10 +227,14 @@ func TestModernDOTOrthoMatchesPilotCompactSwimlane(t *testing.T) {
 
 type dotOrthoHeadingObject struct {
 	Name, Pos, Width, Height string
-	LP                       string                  `json:"lp"`
-	LWidth                   string                  `json:"lwidth"`
-	LHeight                  string                  `json:"lheight"`
-	Label                    []struct{ Text string } `json:"_ldraw_"`
+	LP                       string `json:"lp"`
+	LWidth                   string `json:"lwidth"`
+	LHeight                  string `json:"lheight"`
+	Label                    []struct {
+		Text, Op, Align string
+		Size, Width     float64
+		Pt              [2]float64
+	} `json:"_ldraw_"`
 }
 
 func (o dotOrthoHeadingObject) text() []string {
