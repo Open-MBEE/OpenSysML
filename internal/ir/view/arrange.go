@@ -167,6 +167,9 @@ func (a *arranger) settle(node *Node, at drawioBox) {
 	box := drawioBox{X: at.X, Y: at.Y, Width: size.Width, Height: size.Height}
 	a.boxes[node.ID] = box
 	a.settleChildren(node, box)
+	if node.Geometry != nil && node.Geometry.HasSize {
+		return
+	}
 	for _, child := range node.Children {
 		lane, settled := a.boxes[child.ID]
 		if child.Kind != swimlaneKind || !settled {
