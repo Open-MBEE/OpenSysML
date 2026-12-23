@@ -308,3 +308,66 @@ func TestOrderPartOwnedRedefinitionOnSpecializingHost(t *testing.T) {
 		})
 	}
 }
+
+func TestOrderCalcChainTailDistinctPartOvermark(t *testing.T) {
+	for _, form := range []struct {
+		name string
+		expr string
+	}{
+		{name: "qualified", expr: "Host::measure.target.level"},
+		{name: "unqualified", expr: "measure.target.level"},
+	} {
+		for _, tc := range []struct {
+			name     string
+			target   string
+			wantMark bool
+		}{
+			{name: "writes_to_box_level_marked", target: "box.level", wantMark: true},
+			{name: "writes_to_other_level_conservative_overmark", target: "other.level", wantMark: true},
+			{name: "writes_to_unrelated_x_static", target: "x", wantMark: false},
+		} {
+			t.Run(form.name+"/"+tc.name, func(t *testing.T) {
+				src := `package P {
+	part def Box { attribute level : Integer := 7; }
+	action def Host {
+		part box : Box;
+		part other : Box;
+		attribute x : Integer := 0;
+		calc measure {
+			out target : Box = box;
+			return : Integer = 7;
+		}
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then w1;
+		first f then w2;
+		action w1 { assign ` + tc.target + ` := 1; }
+		action w2 { assign ` + tc.target + ` := 2; }
+		join j;
+		first w1 then j;
+		first w2 then j;
+		first j then r;
+		action r { assign y := ` + form.expr + `; }
+		first r then done;
+	}
+}`
+				ctx, idx := libraryShapeContext(t, src)
+				matches := idx.LookupQualified("P::Host")
+				if len(matches) != 1 {
+					t.Fatalf("LookupQualified(P::Host) returned %d matches, want 1", len(matches))
+				}
+				if _, err := ctx.ExecuteAction(matches[0]); err != nil {
+					t.Fatalf("ExecuteAction: %v", err)
+				}
+				got := ctx.OrderDependent("y")
+				if tc.wantMark && got == 0 {
+					t.Fatalf("%s/%s: OrderDependent(y) = 0, want > 0", form.name, tc.name)
+				}
+				if !tc.wantMark && got != 0 {
+					t.Fatalf("%s/%s: OrderDependent(y) = %d, want 0", form.name, tc.name, got)
+				}
+			})
+		}
+	}
+}

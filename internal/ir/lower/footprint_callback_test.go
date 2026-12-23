@@ -627,6 +627,21 @@ func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 	}
 }`,
 			wantRead: "level",
+			wantVia:  "target",
+		},
+		{
+			name: "review_unqualified_calc_chain_multi_segment_via_target",
+			src: `package P {
+	part def Box { attribute level : Integer := 0; }
+	part def Run {
+		part box : Box;
+		calc measure { out target : Box = box; return : Integer = 7; }
+		attribute outv : Integer := 0;
+		action work { assign outv := measure.target.level; }
+	}
+}`,
+			wantRead: "level",
+			wantVia:  "target",
 		},
 		{
 			name: "review_qualified_calc_chain_constant_control_static",
@@ -638,6 +653,20 @@ func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 		calc measure { out target : Box = box; return : Integer = 7; }
 		attribute outv : Integer := 0;
 		action work { assign outv := Run::measure.target.level; }
+	}
+}`,
+			wantStatic: true,
+		},
+		{
+			name: "review_unqualified_calc_chain_constant_control_static",
+			src: `package P {
+	attribute shared : Integer := 0;
+	part def Box { attribute level : Integer := 7; }
+	part def Run {
+		part box : Box;
+		calc measure { out target : Box = box; return : Integer = 7; }
+		attribute outv : Integer := 0;
+		action work { assign outv := measure.target.level; }
 	}
 }`,
 			wantStatic: true,
