@@ -98,6 +98,10 @@ connecting to models.
 
 ::: opensysml.CAPABILITY_RENDER_DOCUMENT_FILE_NAME
 
+::: opensysml.CAPABILITY_RENDER_NODE_SHAPE
+
+::: opensysml.CAPABILITY_RENDER_VIEW_ROLES
+
 ::: opensysml.CAPABILITY_IMPORT_DATA
 
 ::: opensysml.CAPABILITY_IMPORT_DIAGRAM

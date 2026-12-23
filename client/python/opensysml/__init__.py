@@ -202,6 +202,8 @@ __all__ = [
     "CAPABILITY_PARSE_SOURCES_AFFECTED", "CAPABILITY_PARSE_SOURCES_KEEP",
     "CAPABILITY_USER_LIBRARY",
     "CAPABILITY_RENDER_DOCUMENT_FILE_NAME",
+    "CAPABILITY_RENDER_NODE_SHAPE",
+    "CAPABILITY_RENDER_VIEW_ROLES",
     "ModelError", "ModelFileNotFoundError", "ModelNotFoundError",
     "ServiceError", "ServiceTimeoutError", "SigstoreUnavailableError", "StaleServiceError",
     "SymbolNotFoundError",

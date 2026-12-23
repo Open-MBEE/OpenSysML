@@ -398,8 +398,8 @@ has each command's grammar.
   `SHA256SUMS.txt`, and register it with `--binary`.
 - **A cell hangs.** Interrupt it. A run runs until it ends or its step budget is spent; set
   `OPENSYSML_MAX_ACTION_STEPS` lower, or use `%step` to drive it a step at a time.
-- **Diagrams show as source.** Mermaid is drawn by JupyterLab 4.1 and later, and by Notebook
-  7.1 and later; DOT is drawn only where Graphviz is installed on the kernel's machine.
+- **Diagrams show as source.** Mermaid output is drawn by JupyterLab 4.1 and later; Notebook 7
+  shows it as its source. DOT is drawn only where Graphviz is installed on the kernel's machine.
 - **Cells are not highlighted.** `jupyter labextension list` must show `jupyterlab-opensysml`
   enabled; it is shared data of the package, so it is found under the prefix of the Python
   that runs JupyterLab or Notebook — install the package with that Python. A notebook server

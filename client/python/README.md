@@ -79,6 +79,38 @@ model = opensysml.connect("localhost:50051").load("model.sysml")
 The [service guide](https://runtime.opensysml.org/clients/python/service/) covers the
 cache, offline use, trust configuration and connecting to an external service.
 
+## Support and compatibility
+
+`opensysml` is published as `Development Status :: 5 - Production/Stable`. What
+that covers:
+
+- **Python.** 3.10 and later, on Linux, macOS and Windows.
+- **Public API.** The names `import opensysml` exports, which are
+  `opensysml.__all__` and the entries of the [API
+  reference](https://runtime.opensysml.org/reference/python-api/). The
+  submodules (`opensysml.connection`, `opensysml.proto`, ...) and names with a
+  leading underscore are implementation and may change in any release. The
+  exported names are pinned by a test, so removing or renaming one is a
+  deliberate change that the
+  [changelog](https://github.com/Open-MBEE/OpenSysML/blob/main/CHANGELOG.md)
+  records.
+- **Service.** By default the client starts the `sysml-grpc` of the release it
+  was built against, pinned by digest, and that pairing is what every release
+  is tested with. Against any other service (an older or newer release, a
+  development build, a fork) compatibility is decided per operation by the
+  capabilities the service reports, never by comparing version strings: an
+  operation the service cannot serve raises `MissingCapabilityError` naming the
+  capability, and everything else works. `connection.server_info()` lists
+  what the connected service reports.
+- **Older services.** An option that makes the client start its private service
+  with a flag the chosen release predates (`user_library_path` before the
+  `user_library` capability) stops that service from starting; the connection
+  fails with `ConnectionError` carrying the service's own message rather than
+  with `MissingCapabilityError`.
+
+Report a problem at
+[Open-MBEE/OpenSysML issues](https://github.com/Open-MBEE/OpenSysML/issues).
+
 ## Documentation
 
 - [Python client guide](https://runtime.opensysml.org/clients/python/)
