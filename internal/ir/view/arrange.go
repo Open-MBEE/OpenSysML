@@ -1173,13 +1173,16 @@ func (a *arranger) portShape(node *Node, box drawioBox, portID string, inward bo
 			continue
 		}
 		face, fraction := a.portPlace(node, port)
-		if face == route.North && a.headerInlets[node.ID] != 0 && !port.Geometry.placed() {
+		cell := portCellBox(box, face, fraction, port.Geometry)
+		if count := a.headerInlets[node.ID]; face == route.North && count != 0 && !port.Geometry.placed() {
 			title, _ := a.orthoLabelExtent(node)
 			verge := (box.Width - title) / 2
 			pad := route.Clearance + dotPinSize/2
-			fraction = (pad + fraction*(verge-2*pad)) / box.Width
+			slots := float64(count + 1)
+			step := max(math.Floor(2*(verge-2*pad)/slots)/2, dotPinSize+dotBoundaryGap)
+			first := halfPixel(box.X + (verge-step*float64(count-1))/2)
+			cell.X = first + step*(math.Round(fraction*slots)-1) - cell.Width/2
 		}
-		cell := portCellBox(box, face, fraction, port.Geometry)
 		if port.Geometry.placed() {
 			face, _ = placedPortSide(box, port.Geometry)
 		}

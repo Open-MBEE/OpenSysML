@@ -60,6 +60,60 @@ func TestModernDOTOrthoTopContainerPortRoutesAroundTitle(t *testing.T) {
 	}
 }
 
+func TestModernDOTOrthoKeepsMultipleTopPortRoutesAligned(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	const model = `
+package InwardPorts {
+	private import Views::*;
+	port def Signal;
+	part def Sensor {
+		port primary : Signal;
+		port secondary : Signal;
+	}
+	part def Rig {
+		part sensor : Sensor {
+			part probe {
+				port sense : ~Signal;
+			}
+			connection primaryFeed connect primary to probe.sense;
+			connection secondaryFeed connect secondary to probe.sense;
+		}
+	}
+	view structure {
+		expose Sensor;
+		expose Rig;
+		render asInterconnectionDiagram;
+	}
+}`
+	r, idx := loadSources(t, []string{"inward-ports.sysml"}, [][]byte{[]byte(model)})
+	drawing, err := r.Render(lookup(t, idx, "InwardPorts::structure"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	positions := regexp.MustCompile(`(?m)^  "n[0-9]+\.[01]" -> "n[0-9]+\.0" \[[^\n]*\bpos="([^"]+)"`)
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			source, err := drawing.DOTWith(Options{
+				Style: style, Lines: LinesOrtho, Direction: DirectionBottomTop, Ports: PortsFull,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			routes := positions.FindAllStringSubmatch(source, -1)
+			if len(routes) != 2 {
+				t.Fatalf("got %d explicit inward routes, want 2", len(routes))
+			}
+			for _, route := range routes {
+				points, _, _ := dotPosPoints(t, route[1])
+				if len(points) < 2 || !orthogonalSegments(points) {
+					t.Errorf("inward route is not orthogonal: %s", route[1])
+				}
+			}
+		})
+	}
+}
+
 func orthogonalSegments(points []Point) bool {
 	for i := 1; i < len(points); i++ {
 		if points[i-1].X != points[i].X && points[i-1].Y != points[i].Y {
