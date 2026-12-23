@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"math"
@@ -108,8 +109,22 @@ func (r *Rendering) dotContext(ctx context.Context, options Options) (string, er
 	}
 	positioned := w.placement.positioned()
 	snapshot, err := snapshotDOT(ctx, w.writeDOT(laidOut, edges, direction), positioned, w.routed > 0)
+	if gone := ctx.Err(); gone != nil {
+		return "", gone
+	}
 	if err != nil {
-		return "", err
+		if !errors.Is(err, context.DeadlineExceeded) {
+			return "", err
+		}
+		if options.Lines == LinesOrtho && arranged != original {
+			arranged, notices, err = original.arrangeOrtho(ctx, placementOptions, direction, err)
+			if err != nil {
+				return "", err
+			}
+			w, laidOut, edges, blocked = orthoLabelLayout(arranged, placementOptions, arranged != original)
+			w.placeBlockedEdgeLabels(edges, blocked)
+			positioned = w.placement.positioned()
+		}
 	}
 	if snapshot == nil && !positioned {
 		w, laidOut, edges, blocked = orthoLabelLayout(arranged, options, arranged != original)

@@ -1,0 +1,70 @@
+package view
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/processtest"
+)
+
+func TestDOTSwimlaneSnapshotTimeoutFallsBack(t *testing.T) {
+	dot := installedDot(t)
+	r := render(t, "action-swimlanes.sysml", "LaneShapes::assembleView")
+	for _, style := range []DrawingStyle{"", StyleBlueprint, StyleEditorial} {
+		name := string(style)
+		if name == "" {
+			name = "default"
+		}
+		t.Run(name, func(t *testing.T) {
+			wrapper := slowSwimlaneSnapshot(t, dot)
+			opts := Options{Style: style, Lines: LinesOrtho, Direction: DirectionLeftRight, Ports: PortsFull}
+			t.Setenv(layout.EnvVar, "no-such-dot")
+			want, err := r.dotContext(t.Context(), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(layout.EnvVar, wrapper)
+			got, err := r.dotContext(t.Context(), opts)
+			if err != nil {
+				t.Fatalf("snapshot timeout aborted export: %v", err)
+			}
+			if _, err := os.Stat(wrapper + ".pid"); err != nil {
+				t.Fatalf("positioned snapshot was not invoked: %v", err)
+			}
+			if !strings.Contains(got, "laid out on a grid") || !strings.Contains(got, context.DeadlineExceeded.Error()) {
+				t.Fatalf("missing grid fallback notice: %s", got)
+			}
+			_, gotGraph, gotOK := strings.Cut(got, "\ndigraph ")
+			_, wantGraph, wantOK := strings.Cut(want, "\ndigraph ")
+			if !gotOK || !wantOK || gotGraph != wantGraph {
+				t.Fatal("snapshot fallback did not render the same graph as grid placement")
+			}
+		})
+	}
+}
+
+func TestDOTSwimlaneSnapshotHonorsCallerCancellation(t *testing.T) {
+	wrapper := slowSwimlaneSnapshot(t, installedDot(t))
+	r := render(t, "action-swimlanes.sysml", "LaneShapes::assembleView")
+	t.Setenv(layout.EnvVar, wrapper)
+	opts := Options{Lines: LinesOrtho, Direction: DirectionLeftRight, Ports: PortsFull}
+	processtest.CheckCancellation(t, wrapper, func(ctx context.Context) error {
+		dot, err := r.dotContext(ctx, opts)
+		if dot != "" {
+			t.Error("caller cancellation returned DOT")
+		}
+		return err
+	})
+}
+
+func slowSwimlaneSnapshot(t *testing.T, dot string) string {
+	t.Helper()
+	t.Setenv("TEST_GRAPHVIZ_DOT", dot)
+	return processtest.Script(t, `if [ "$*" != "-Tjson0 -Kneato -n2" ]; then
+	exec "$TEST_GRAPHVIZ_DOT" "$@"
+fi
+`+processtest.Hanging)
+}

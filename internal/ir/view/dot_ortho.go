@@ -65,10 +65,14 @@ func (w *dotWriter) clearBorderPoint(box nodeBox, point Point) (Point, bool) {
 // the model positions, a tree (whose edges meet no port) and a build with no
 // router keep Graphviz routing them, as the other routings do.
 func (r *Rendering) arranged(ctx context.Context, options Options, direction Direction) (*Rendering, []string, error) {
+	return r.arrangeOrtho(ctx, options, direction, nil)
+}
+
+func (r *Rendering) arrangeOrtho(ctx context.Context, options Options, direction Direction, layeredErr error) (*Rendering, []string, error) {
 	if r.Kind == KindTree || len(r.Edges) == 0 || placeRendering(r).positioned() {
 		return r, nil, nil
 	}
-	a, notices := r.orthoLayout(ctx, options, direction)
+	a, notices := r.orthoLayout(ctx, options, direction, layeredErr)
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
@@ -82,7 +86,7 @@ func (r *Rendering) arranged(ctx context.Context, options Options, direction Dir
 	return a.positionedRendering(r, edges), notices, nil
 }
 
-func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction Direction) (arranger, []string) {
+func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction Direction, layeredErr error) (arranger, []string) {
 	skin := skinOf(options.Style)
 	labels := labelsOf(r.Roots, skin.cameo, nil, r.Shown)
 	labels.skin = skin
@@ -111,14 +115,15 @@ func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction 
 		return dotPinSize + dotPinLabelWidth(a.ports.pinLabel(port)) + 2*dotMarginWidth
 	}
 	var notices []string
-	positions, err := r.layeredContext(ctx, &a, direction, false)
+	if layeredErr == nil {
+		a.positions, layeredErr = r.layeredContext(ctx, &a, direction, false)
+	}
 	if ctx.Err() != nil {
 		return a, nil
 	}
-	if err != nil {
-		notices = append(notices, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err))
+	if layeredErr != nil {
+		notices = append(notices, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", layeredErr))
 	}
-	a.positions = positions
 	a.layout(r)
 	return a, notices
 }
