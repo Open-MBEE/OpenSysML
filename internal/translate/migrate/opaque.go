@@ -146,6 +146,9 @@ type wanted struct {
 	object []string
 	single bool
 	holder string
+	// quantity names the quantity value wanted; unit is the unit a number
+	// literal of it is stated in, "" when the type's own unit was refused.
+	quantity, unit string
 }
 
 // oneOf wants one value of scalar ("" for any scalar or object) for holder.

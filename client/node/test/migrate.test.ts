@@ -44,11 +44,11 @@ test("a v1 model migrates from its path, with the summary and the counts", async
   );
   assert.match(
     migration.report.summary,
-    /^migrated 95 element\(s\): 77 mapped, 15 approximated, 3 unmapped/,
+    /^migrated 95 element\(s\): 80 mapped, 14 approximated, 1 unmapped/,
   );
-  assert.equal(migration.report.mapped, 77);
-  assert.equal(migration.report.approximated, 15);
-  assert.equal(migration.report.unmapped, 3);
+  assert.equal(migration.report.mapped, 80);
+  assert.equal(migration.report.approximated, 14);
+  assert.equal(migration.report.unmapped, 1);
   assert.equal(migration.report.skipped, 2);
   assert.notEqual(migration.report.source, "");
   assert.equal(
@@ -83,7 +83,7 @@ test("the full report and the results index come back when asked for", async () 
   );
   assert.equal(migration.toFormat, "ttl");
   assert.equal(migration.report.entries.length, 97);
-  assert.equal(migration.report.byVerdict("unmapped").length, 3);
+  assert.equal(migration.report.byVerdict("unmapped").length, 1);
   assert.equal(migration.report.byVerdict("skipped").length, 2);
   const entry = migration.report.entries[0];
   assert.notEqual(entry.id, "");

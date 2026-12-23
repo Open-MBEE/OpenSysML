@@ -460,29 +460,6 @@ func TestInstanceDefaultOfAnotherTypeIsNotADefault(t *testing.T) {
 	wantClean(t, "kinds-default.sysml", r)
 }
 
-// A value type with a unit or quantity kind and no base is a magnitude,
-// written over ScalarValues::Real so its values can be numbers.
-func TestQuantityValueTypeIsReal(t *testing.T) {
-	r := migrateDocument(t, `
-    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
-    <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
-    <packagedElement xmi:type="uml:DataType" xmi:id="_plain" name="Plain"/>
-    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
-      <ownedAttribute xmi:type="uml:Property" xmi:id="_m_prop" name="m" type="_mass">
-        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_mv" value="900.0"/>
-      </ownedAttribute>
-    </packagedElement>`, `
-  <sysml:Unit xmi:id="_su" base_InstanceSpecification="_kg"/>
-  <sysml:ValueType xmi:id="_s1" base_DataType="_mass" unit="_kg"/>
-  <sysml:ValueType xmi:id="_s2" base_DataType="_plain"/>
-  <sysml:Block xmi:id="_s3" base_Class="_b"/>`)
-	wantLine(t, r.Notation, "attribute def Mass :> ScalarValues::Real {")
-	wantLine(t, r.Notation, "attribute def Plain;")
-	wantLine(t, r.Notation, "attribute m : Mass default = 900.0;")
-	wantNote(t, r, "_mass", migrate.Approximated, "a value type with a unit or quantity kind and no base type is written as ScalarValues::Real")
-	wantClean(t, "quantity.sysml", r)
-}
-
 // An interface block's undirected item is written as a reference, as a port's
 // nested usages other than ports cannot be composite; a directed flow property
 // stays a plain item.

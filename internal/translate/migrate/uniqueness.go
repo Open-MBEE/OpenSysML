@@ -94,13 +94,7 @@ func (m *migration) libraryUnique(fqn string) bool {
 	if len(syms) != 1 {
 		return false
 	}
-	if m.library == nil {
-		return library().IsUnique(syms[0])
-	}
-	if m.librarySemantics == nil {
-		m.librarySemantics = newLibrarySemantics(m.library)
-	}
-	return m.librarySemantics.IsUnique(syms[0])
+	return m.librarySem().IsUnique(syms[0])
 }
 
 // writtenUnique is why the usage written for p must be unique, "" when it may

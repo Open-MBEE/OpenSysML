@@ -52,13 +52,36 @@ func (m *migration) valueExprAs(v, scope *sysmlv1.Element, want wanted) (expr st
 	}
 	kind, text := literalKind(v, expr)
 	if kind == "" {
+		if want.quantity != "" && hasBareNumber(expr) {
+			note = joinNotes(note, "the numbers in "+expr+" are copied without a unit of "+want.quantity)
+		}
 		return expr, ok, note
 	}
 	value, ok, lnote := literalAs(kind, expr, text, want)
 	if !ok {
 		return "", false, lnote
 	}
+	if want.quantity != "" {
+		if want.unit == "" {
+			return "", false, "the number " + value + notValueOf + want.quantity + " without a unit, and the unit of its type is not kept"
+		}
+		value = inUnit(value, m.libraryRef(want.unit, scope))
+	}
 	return value, true, joinNotes(note, lnote)
+}
+
+// numberInExpr finds the number literals of an expression, each with the
+// character before it.
+var numberInExpr = regexp.MustCompile(`(?:^|[^\w.'])\d[\w.]*`)
+
+// hasBareNumber reports whether expr holds a number literal stated in no unit.
+func hasBareNumber(expr string) bool {
+	for _, at := range numberInExpr.FindAllStringIndex(expr, -1) {
+		if !strings.HasPrefix(strings.TrimSpace(expr[at[1]:]), "[") {
+			return true
+		}
+	}
+	return false
 }
 
 // literalKind names the literal kind of v — integer, real, boolean or string, as

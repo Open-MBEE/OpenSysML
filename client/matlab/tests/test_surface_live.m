@@ -143,14 +143,14 @@ function test_surface_live()
     assert_equal(~isempty(strfind(migrated.content, 'part def Vehicle')), true, 'migrate');
     assert_equal(migrated.fromFormat, 'xmi', 'migrate from format');
     assert_equal([migrated.report.mapped, migrated.report.approximated, ...
-        migrated.report.unmapped, migrated.report.skipped], [77 15 3 2], 'migration counts');
+        migrated.report.unmapped, migrated.report.skipped], [80 14 1 2], 'migration counts');
     assert_equal(numel(migrated.report.entries), 97, 'migration entries');
-    assert_equal(numel(migrated.byVerdict('unmapped')), 3, 'migration unmapped entries');
+    assert_equal(numel(migrated.byVerdict('unmapped')), 1, 'migration unmapped entries');
     assert_equal(migrated.sourcePath, opensysml.internal.absolutePath(vehicle), 'migration source path');
     fid = fopen(vehicle, 'rb'); vehicleBytes = fread(fid, Inf, 'uint8=>uint8')'; fclose(fid);
     inlineMigration = opensysml.migrate(conn, 'ttl', 'content', vehicleBytes, 'fromFormat', ' XMI ');
     assert_equal(inlineMigration.toFormat, 'ttl', 'inline migration to Turtle');
-    assert_equal(inlineMigration.report.mapped, 77, 'inline migration counts');
+    assert_equal(inlineMigration.report.mapped, 80, 'inline migration counts');
     assert_equal(isempty(inlineMigration.report.entries), true, 'inline migration summary only');
     assert_equal(isempty(inlineMigration.sourcePath), true, 'inline migration has no source path');
     migratedPath = [tempname '.sysml'];

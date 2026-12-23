@@ -412,7 +412,7 @@ func boundsNote(f *sysmlv1.Element) string {
 // unless f is known to hold several (an unreadable multiplicity is written as one value).
 func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	t := m.typedAs(f)
-	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}
+	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
 }
 
 // nonScalar names t, then every type generalizing it, when its values are
@@ -608,12 +608,7 @@ func (m *migration) symbolicDuration(text, lang string, scope *sysmlv1.Element) 
 // inSeconds writes expr as one quantity in seconds: `[SI::s]` binds to the primary
 // before it, so a compound expression is parenthesized first.
 func inSeconds(expr string) string {
-	if v, ok := parseExpr(expr + siSeconds); ok {
-		if ix, isIndex := v.(*ast.IndexExpr); isIndex && ix.Bracket {
-			return expr + siSeconds
-		}
-	}
-	return "(" + expr + ")" + siSeconds
+	return inUnit(expr, "SI::s")
 }
 
 // parseStatement reports whether line parses, without diagnostics, as one

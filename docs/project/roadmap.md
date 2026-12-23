@@ -1127,12 +1127,19 @@ simulation verdicts stored in constraint slots, and views. It still ships **expe
 lifting that is closing the items below and then measuring, not a documentation change. Each is
 its own pull request:
 
-1. **Units and quantity kinds.** `«Unit»` and `«QuantityKind»` instance specifications, and the
-   `unit`/`quantityKind` tags of a `«ValueType»`, are reported as unmapped and left as comments;
-   the value type is written over `ScalarValues::Real`. Map a value type whose unit resolves to a
-   known SI or ISQ symbol onto `ISQ` quantity values with `SI` units (`attribute def Mass :>
-   ISQ::MassValue`, defaults as `1200 [SI::kg]`), and keep the comment for a unit that does not
-   resolve. L5's unit canonicalization supplies the symbol table.
+1. **Units and quantity kinds.** **Landed** for the units a document declares: a `«ValueType»`
+   whose `«Unit»` is one the `SI` or `USCustomaryUnits` library declares is written over the
+   `ISQ` quantity value that unit measures (`attribute def Mass :> ISQ::MassValue`, defaults as
+   `1200.0 [SI::kg]`), the unit and quantity kind map to the library's own, and a unit that does
+   not resolve keeps its comment with the reason in the report
+   ([reference](../reference/sysml-v1-migration.md#mapping)). **Open:** a value type of a
+   quantity library the document only references (`ISO-80000::…::mass[kilogram]`) is still
+   `ScalarValues::Real`, its unit named only by the type's name; and a non-literal expression
+   bound to a quantity-typed feature is copied as written, the feature approximated with a
+   note when the expression holds a number in no unit, so a plain `Real` bound to a mass is a
+   type error the v2 checker reports. Over the TMT model no declared unit resolves
+   (`km/hr`, and a unit the export only references), so its notation is unchanged and the two
+   value types' notes now name the unit that was refused.
 2. **The report and the results over gRPC and in the clients.** The report and the results
    sidecar exist only where the CLI writes them; `Convert` answers the migrated content, the
    canonical format names and the experimental notice, nothing more. Add the report to
@@ -1160,9 +1167,7 @@ service a `Migrate` RPC whose `MigrateResponse` carries the element-by-element `
 the stored results and the migrated files beside the content and the experimental notice; the
 Python client's `migrate()` answers it, and the other clients read the field from the generated
 code. `-portable` makes the migration one self-contained file (`CHANGELOG.md` **0.10.0**). Items
-1, 3 and 4 are **not started** at `v0.11.0`: a `«Unit»` or `«QuantityKind»` is still a comment
-over `ScalarValues::Real` (`internal/translate/migrate` resolves no unit symbol onto `ISQ`/`SI`),
-the notation carries no identity, and the notice stands. What the migration gained from `v0.9.0`
+3 and 4 are **not started**: the notation carries no identity, and the notice stands. What the migration gained from `v0.9.0`
 to `v0.11.0` — every diagram as a view, the `-layout` augment, Cameo tables and documents,
 conforming SysML v2 under `-strict`, standard deferred signals, the collapsed compartments of a
 Cameo symbol, owned rules as `constraint def`s asserted by a usage, operations in generic tables
