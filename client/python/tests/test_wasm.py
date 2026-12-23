@@ -555,6 +555,73 @@ class TestTheHost:
             release.set()
             channel.close()
 
+    def test_a_call_past_its_deadline_whose_withdrawal_is_interrupted_still_stops_the_module(
+            self, fake):
+        def answer(request):
+            fake.stopped.wait(30)
+            return None
+
+        fake.answer = answer
+        interrupted = 0
+        for at in itertools.count(1):
+            channel = WasmChannel(b"module")
+            trace, lines = _interrupting(WasmChannel._abandon.__code__, at)
+            try:
+                sys.settrace(trace)
+                try:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+                except KeyboardInterrupt:
+                    interrupted += 1
+                except WasmCallError as exc:
+                    assert exc.code() == grpc.StatusCode.DEADLINE_EXCEEDED, exc
+                finally:
+                    sys.settrace(None)
+                assert fake.stopped.wait(5), lines
+                with pytest.raises(WasmCallError) as later:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                assert later.value.code() == grpc.StatusCode.UNAVAILABLE
+            finally:
+                channel.close()
+            if len(lines) < at:
+                break
+        assert interrupted > 3
+
+    def test_a_caller_that_starts_waiting_past_its_deadline_waits_no_longer(self, fake):
+        def answer(request):
+            if request["id"] == 1:
+                time.sleep(0.4)
+            return FakeModule.server_info(request)
+
+        fake.answer = answer
+        code = WasmChannel._call.__code__
+        waits = [n for n, line in enumerate(inspect.getsource(WasmChannel._call).splitlines())
+                 if "slot.done.wait(" in line]
+        at_wait = code.co_firstlineno + waits[0]
+
+        resumed = []
+
+        def late(frame, event, _arg):
+            if event == "line" and frame.f_lineno == at_wait and not resumed:
+                resumed.append(True)
+                time.sleep(0.6)  # a caller the scheduler resumes late
+            return late
+
+        channel = WasmChannel(b"module")
+        try:
+            sys.settrace(lambda frame, event, _arg:
+                         late if event == "call" and frame.f_code is code else None)
+            started = time.monotonic()
+            try:
+                with pytest.raises(WasmCallError) as caught:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.3)
+            finally:
+                sys.settrace(None)
+            assert time.monotonic() - started < 0.8
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert "it was stopped" in caught.value.details()
+        finally:
+            channel.close()
+
     def test_an_answer_read_past_its_deadline_before_its_caller_wakes_stops_the_module(
             self, fake, monkeypatch):
         woke = threading.Event()
