@@ -114,6 +114,32 @@ package InwardPorts {
 	}
 }
 
+func TestModernDOTOrthoKeepsGridFallbackTopPortRouteAligned(t *testing.T) {
+	t.Setenv(layout.EnvVar, "no-such-dot")
+	drawing := render(t, "typed-usage-inherited.sysml", "TypedUsageViews::rocketLinks")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			source, err := drawing.DOTWith(Options{
+				Style: style, Lines: LinesOrtho, Direction: DirectionTopBottom, Ports: PortsFull,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(source, "lines ortho laid out on a grid, not layered:") {
+				t.Fatal("expected grid fallback")
+			}
+			pos := regexp.MustCompile(`(?m)^  "n2\.0" -> "n0\.0" \[[^\n]*\bpos="([^"]+)"`).FindStringSubmatch(source)
+			if pos == nil {
+				t.Fatal("status -> telemetry has no explicit route")
+			}
+			points, _, _ := dotPosPoints(t, pos[1])
+			if len(points) < 2 || !orthogonalSegments(points) {
+				t.Errorf("status -> telemetry is not orthogonal: %s", pos[1])
+			}
+		})
+	}
+}
+
 func orthogonalSegments(points []Point) bool {
 	for i := 1; i < len(points); i++ {
 		if points[i-1].X != points[i].X && points[i-1].Y != points[i].Y {
