@@ -515,12 +515,7 @@ func (m *Model) declaredTypes(sym *symbols.Symbol, seen map[*symbols.Symbol]bool
 			}
 		}
 	}
-	// Only a specialization makes a type redundant: a union conforming to a written type keeps that type beside it.
-	return slices.DeleteFunc(slices.Clone(defs), func(def *symbols.Symbol) bool {
-		return slices.ContainsFunc(defs, func(other *symbols.Symbol) bool {
-			return !symbols.SameElement(other, def) && m.conformsBySpecializing(other, def)
-		})
-	})
+	return m.mostSpecificTypes(defs)
 }
 
 // ImplicitBaseParameter returns the parameter sym implicitly redefines in the
