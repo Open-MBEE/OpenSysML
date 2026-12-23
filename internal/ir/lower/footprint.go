@@ -1174,35 +1174,49 @@ func alwaysReturns(stmts []Statement) bool {
 
 func unreachableAfterReturns(stmts []Statement, order *StatementOrder, skipOutputBindings bool) []bool {
 	unreachable := make([]bool, len(stmts))
-	for i, stmt := range stmts {
+	isSkipped := func(idx int) bool {
 		if skipOutputBindings {
-			if ret, ok := stmt.(Return); ok && isOutputBinding(ret.node) {
-				continue
+			if ret, ok := stmts[idx].(Return); ok && isOutputBinding(ret.node) {
+				return true
 			}
 		}
-		if unreachable[i] {
+		return order != nil && order.Skipped(idx)
+	}
+	isFixed := func(idx int) bool {
+		if isSkipped(idx) {
+			return false
+		}
+		if order != nil && idx < len(order.fixed) {
+			return order.fixed[idx]
+		}
+		return keepsPlace(stmts[idx])
+	}
+	for i, stmt := range stmts {
+		if isSkipped(i) || unreachable[i] {
 			continue
 		}
-		if _, isReturn := stmt.(Return); isReturn {
+		if !statementAlwaysReturns(stmt) {
+			continue
+		}
+		if isFixed(i) || (order != nil && order.Sequenced()) {
 			for j := i + 1; j < len(stmts); j++ {
 				unreachable[j] = true
 			}
 			continue
 		}
-		if !statementAlwaysReturns(stmt) || order == nil {
-			continue
-		}
-		if order.Sequenced() {
-			for j := i + 1; j < len(stmts); j++ {
-				unreachable[j] = true
-			}
-			continue
-		}
-		if i < len(order.before) {
+		if order != nil && i < len(order.before) {
 			for j, after := range order.before[i] {
 				if after && j < len(stmts) {
 					unreachable[j] = true
 				}
+			}
+		}
+		for k := i + 1; k < len(stmts); k++ {
+			if isFixed(k) {
+				for j := k; j < len(stmts); j++ {
+					unreachable[j] = true
+				}
+				break
 			}
 		}
 	}
@@ -1595,6 +1609,12 @@ func (b *footprintBuilder) block(block Block) {
 	if block.Graph == nil {
 		b.orderedStatements(block.Statements, block.Order)
 		return
+	}
+	if block.Stated {
+		if steps, ok := block.Graph.StatementList(); ok {
+			b.orderedStatements(steps, block.Order)
+			return
+		}
 	}
 	b.merge(FlowFootprint(block.Graph))
 }

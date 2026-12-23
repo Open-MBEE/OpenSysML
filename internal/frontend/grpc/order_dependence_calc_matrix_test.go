@@ -694,6 +694,16 @@ package Test {
     attribute readAfterUnconditionalReturn : Integer = 0;
     attribute unorderedCompoundReturnRead : Integer = 0;
     attribute sequencedCompoundReturnRead : Integer = 0;
+    attribute nestedIfThenSequenced : Integer = 0;
+    attribute nestedElseThenSequenced : Integer = 0;
+    attribute nestedWhileThenSequenced : Integer = 0;
+    attribute nestedForThenSequenced : Integer = 0;
+    attribute nestedLoopUntilThenSequenced : Integer = 0;
+    attribute deepNestedThenSequenced : Integer = 0;
+    attribute declBarrierDirectLive : Integer = 0;
+    attribute declBarrierInterveningAssign : Integer = 0;
+    attribute nestedIfDeclBarrier : Integer = 0;
+    attribute nestedLoopDeclBarrier : Integer = 0;
     attribute ifTrueReturnConst : Integer = 0;
     attribute ifFalseElseReturnConst : Integer = 0;
     attribute whileFalseDeadLiveBody : Integer = 0;
@@ -844,6 +854,119 @@ package Test {
       }
       then assign q := x;
     }
+    calc def NestedIfThenSequenced {
+      attribute q : Integer := 0;
+      if true {
+        if q > 0 {
+          return : Integer = q;
+        } else {
+          return : Integer = 7;
+        }
+        then assign q := x;
+      }
+    }
+    calc def NestedElseThenSequenced {
+      attribute q : Integer := 0;
+      if false {
+        return : Integer = 0;
+      } else {
+        if q > 0 {
+          return : Integer = q;
+        } else {
+          return : Integer = 7;
+        }
+        then assign q := x;
+      }
+    }
+    calc def NestedWhileThenSequenced {
+      attribute q : Integer := 0;
+      while true {
+        if q > 0 {
+          return : Integer = q;
+        } else {
+          return : Integer = 7;
+        }
+        then assign q := x;
+      }
+    }
+    calc def NestedForThenSequenced {
+      attribute q : Integer := 0;
+      for i in 1..1 {
+        if q > 0 {
+          return : Integer = q;
+        } else {
+          return : Integer = 7;
+        }
+        then assign q := x;
+      }
+      return : Integer = 7;
+    }
+    calc def NestedLoopUntilThenSequenced {
+      attribute q : Integer := 0;
+      loop {
+        if q > 0 {
+          return : Integer = q;
+        } else {
+          return : Integer = 7;
+        }
+        then assign q := x;
+      } until x > 0;
+    }
+    calc def DeepNestedThenSequenced {
+      attribute q : Integer := 0;
+      if true {
+        while true {
+          if q > 0 {
+            return : Integer = q;
+          } else {
+            return : Integer = 7;
+          }
+          then assign q := x;
+        }
+      }
+    }
+    calc def DeclBarrierDirectLive {
+      attribute q : Integer := 0;
+      if q > 0 {
+        return : Integer = q;
+      } else {
+        return : Integer = 7;
+      }
+      attribute dead : Integer := x;
+    }
+    calc def DeclBarrierInterveningAssign {
+      attribute q : Integer := 0;
+      if q > 0 {
+        return : Integer = q;
+      } else {
+        return : Integer = 7;
+      }
+      attribute barrier : Integer := 0;
+      assign q := x;
+    }
+    calc def NestedIfDeclBarrier {
+      attribute q : Integer := 0;
+      if true {
+        if q > 0 {
+          return : Integer = q;
+        } else {
+          return : Integer = 7;
+        }
+        attribute dead : Integer := x;
+      }
+    }
+    calc def NestedLoopDeclBarrier {
+      attribute q : Integer := 0;
+      loop {
+        if q > 0 {
+          return : Integer = q;
+        } else {
+          return : Integer = 7;
+        }
+        attribute barrier : Integer := 0;
+        assign q := x;
+      } until x > 0;
+    }
     calc def IfTrueReturnConst {
       out aux : Integer = x + 1;
       if true {
@@ -918,6 +1041,16 @@ package Test {
         assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
         assign unorderedCompoundReturnRead := UnorderedCompoundReturnRead();
         assign sequencedCompoundReturnRead := SequencedCompoundReturnRead();
+        assign nestedIfThenSequenced := NestedIfThenSequenced();
+        assign nestedElseThenSequenced := NestedElseThenSequenced();
+        assign nestedWhileThenSequenced := NestedWhileThenSequenced();
+        assign nestedForThenSequenced := NestedForThenSequenced();
+        assign nestedLoopUntilThenSequenced := NestedLoopUntilThenSequenced();
+        assign deepNestedThenSequenced := DeepNestedThenSequenced();
+        assign declBarrierDirectLive := DeclBarrierDirectLive();
+        assign declBarrierInterveningAssign := DeclBarrierInterveningAssign();
+        assign nestedIfDeclBarrier := NestedIfDeclBarrier();
+        assign nestedLoopDeclBarrier := NestedLoopDeclBarrier();
         assign ifTrueReturnConst := IfTrueReturnConst();
         assign ifFalseElseReturnConst := IfFalseElseReturnConst();
         assign whileFalseDeadLiveBody := WhileFalseDeadLiveBody();
@@ -946,6 +1079,16 @@ package Test {
         assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
         assign unorderedCompoundReturnRead := UnorderedCompoundReturnRead();
         assign sequencedCompoundReturnRead := SequencedCompoundReturnRead();
+        assign nestedIfThenSequenced := NestedIfThenSequenced();
+        assign nestedElseThenSequenced := NestedElseThenSequenced();
+        assign nestedWhileThenSequenced := NestedWhileThenSequenced();
+        assign nestedForThenSequenced := NestedForThenSequenced();
+        assign nestedLoopUntilThenSequenced := NestedLoopUntilThenSequenced();
+        assign deepNestedThenSequenced := DeepNestedThenSequenced();
+        assign declBarrierDirectLive := DeclBarrierDirectLive();
+        assign declBarrierInterveningAssign := DeclBarrierInterveningAssign();
+        assign nestedIfDeclBarrier := NestedIfDeclBarrier();
+        assign nestedLoopDeclBarrier := NestedLoopDeclBarrier();
         assign ifTrueReturnConst := IfTrueReturnConst();
         assign ifFalseElseReturnConst := IfFalseElseReturnConst();
         assign whileFalseDeadLiveBody := WhileFalseDeadLiveBody();
@@ -986,8 +1129,19 @@ package Test {
 				{root: 0, path: "readAfterUnconditionalReturn", wantCount: 0},
 				// Unordered sibling after a compound always-returning statement can run first under explore (1).
 				{root: 0, path: "unorderedCompoundReturnRead", wantCount: 1},
-				// Explicitly `then`-sequenced successor of a compound always-returning statement is unreachable (0).
+				// Explicitly `then`-sequenced successor of a compound always-returning statement is unreachable (0), at root and nested in every block/loop form.
 				{root: 0, path: "sequencedCompoundReturnRead", wantCount: 0},
+				{root: 0, path: "nestedIfThenSequenced", wantCount: 0},
+				{root: 0, path: "nestedElseThenSequenced", wantCount: 0},
+				{root: 0, path: "nestedWhileThenSequenced", wantCount: 0},
+				{root: 0, path: "nestedForThenSequenced", wantCount: 0},
+				{root: 0, path: "nestedLoopUntilThenSequenced", wantCount: 0},
+				{root: 0, path: "deepNestedThenSequenced", wantCount: 0},
+				// Fixed-position declaration barriers after an always-returning statement make the barrier and tail unreachable (0).
+				{root: 0, path: "declBarrierDirectLive", wantCount: 0},
+				{root: 0, path: "declBarrierInterveningAssign", wantCount: 0},
+				{root: 0, path: "nestedIfDeclBarrier", wantCount: 0},
+				{root: 0, path: "nestedLoopDeclBarrier", wantCount: 0},
 				// Bare boolean literal conditions are folded without evaluating expressions (0).
 				{root: 0, path: "ifTrueReturnConst", wantCount: 0},
 				{root: 0, path: "ifFalseElseReturnConst", wantCount: 0},
