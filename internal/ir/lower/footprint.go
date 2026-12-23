@@ -1005,9 +1005,11 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 	case *ast.CollectExpr:
 		b.reads(scope, e.Operand)
 		b.reads(scope, e.Body)
+		b.libraryCallbackArg(scope, e.Body, true)
 	case *ast.SelectExpr:
 		b.reads(scope, e.Operand)
 		b.reads(scope, e.Body)
+		b.libraryCallbackArg(scope, e.Body, true)
 	case *ast.ConstructorExpr:
 		// Constructing an object extends its type's extent and may start classifier behaviors.
 		if plainType(scope, e.Type) {
@@ -1029,7 +1031,14 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		for _, arg := range e.NamedArgs {
 			b.reads(scope, arg.Value)
 		}
-		if !b.invokedCalcFootprint(scope, e) && !b.isPureLibraryInvocation(scope, e.Type) && !plainType(scope, e.Type) {
+		if b.invokedCalcFootprint(scope, e) {
+			// Semantic library calcs return early from invokedCalcFootprint; still inspect callback args.
+			if b.isPureLibraryInvocation(scope, e.Type) {
+				b.libraryCallbackArgs(scope, e)
+			}
+		} else if b.isPureLibraryInvocation(scope, e.Type) {
+			b.libraryCallbackArgs(scope, e)
+		} else if !plainType(scope, e.Type) {
 			b.footprint.Dynamic = true
 		}
 	case *ast.BodyExpr:
@@ -1258,15 +1267,65 @@ func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
 }
 
 func (b *footprintBuilder) resolveInvokedDecl(scope *symbols.Scope, qn *ast.QualifiedName) (ast.Node, *symbols.Scope, bool) {
-	if decl, defScope, ok := resolve.TypeDeclInScope(scope, qn); ok {
-		return decl, defScope, true
+	if qn == nil {
+		return nil, nil, false
 	}
-	if b.resolver != nil {
-		if sym, ok := b.resolver.ResolveInvocationName(scope, qn); ok && sym != nil && sym.Decl != nil {
-			return sym.Decl, sym.Scope, true
+	if b.resolver != nil && len(b.resolver.InvocationCandidates(scope, qn)) > 1 {
+		return nil, nil, false
+	}
+	var sym *symbols.Symbol
+	if decl, defScope, ok := resolve.TypeDeclInScope(scope, qn); ok {
+		if defScope != nil {
+			sym = defScope.Owner()
+		}
+		if sym == nil {
+			return decl, defScope, true
+		}
+	} else if b.resolver != nil {
+		if s, ok := b.resolver.ResolveInvocationName(scope, qn); ok && s != nil {
+			sym = s
 		}
 	}
-	return nil, nil, false
+	if sym == nil || sym.Decl == nil {
+		return nil, nil, false
+	}
+	sym, ok := b.inheritedInvocationTarget(scope, sym)
+	if !ok || sym == nil || sym.Decl == nil {
+		return nil, nil, false
+	}
+	return sym.Decl, sym.Scope, true
+}
+
+// inheritedInvocationTarget mirrors runtime Context.inheritedFeature: when the innermost
+// enclosing behavior (scope, then b.graph.Scope) masks sym via inheritance and has a
+// NamingRedefiner, dispatch to that redefiner; a named override (NamingRedefiner == nil)
+// does not dispatch through the base alias and keeps walking.
+func (b *footprintBuilder) inheritedInvocationTarget(scope *symbols.Scope, sym *symbols.Symbol) (*symbols.Symbol, bool) {
+	sem := b.semantics()
+	if sem == nil || sym == nil {
+		return sym, true
+	}
+	dispatch := func(start *symbols.Scope) *symbols.Symbol {
+		for sc := start; sc != nil; sc = sc.Parent() {
+			owner := sc.Owner()
+			if owner == nil || !sem.InheritanceMasked(owner, sym) {
+				continue
+			}
+			if redefiner := sem.NamingRedefiner(owner, sym); redefiner != nil {
+				return redefiner
+			}
+		}
+		return nil
+	}
+	if target := dispatch(scope); target != nil {
+		return target, true
+	}
+	if b.graph != nil && b.graph.Scope != nil {
+		if target := dispatch(b.graph.Scope); target != nil {
+			return target, true
+		}
+	}
+	return sym, true
 }
 
 // invokedCalcFootprint is per definition (not per call site): never misses a read; folds only bare
@@ -1470,7 +1529,135 @@ func (b *footprintBuilder) isPureLibraryInvocation(scope *symbols.Scope, qn *ast
 	if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
 		return idx.LibraryTier(sym).Semantic()
 	}
-	return !idx.HasLibrary()
+	return false
+}
+
+// isControlCallbackLibraryInvocation reports whether qn resolves to a ControlFunctions
+// higher-order library function whose non-initial arguments are applied as callbacks.
+func (b *footprintBuilder) isControlCallbackLibraryInvocation(scope *symbols.Scope, qn *ast.QualifiedName) bool {
+	if qn == nil || b.resolver == nil {
+		return false
+	}
+	check := func(sym *symbols.Symbol) bool {
+		if sym == nil || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
+			return false
+		}
+		if sym.OwnerScope.Owner().Name != "ControlFunctions" {
+			return false
+		}
+		switch sym.Name {
+		case "allTrue", "anyTrue":
+			return false
+		}
+		return true
+	}
+	for _, sym := range b.resolver.InvocationCandidates(scope, qn) {
+		if check(sym) {
+			return true
+		}
+	}
+	if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok {
+		return check(sym)
+	}
+	return false
+}
+
+func (b *footprintBuilder) libraryCallbackArgs(scope *symbols.Scope, e *ast.InvocationExpr) {
+	higherOrder := b.isControlCallbackLibraryInvocation(scope, e.Type)
+	for i, arg := range e.Args {
+		b.libraryCallbackArg(scope, arg, higherOrder && (e.Operand != nil || i > 0))
+	}
+	for _, arg := range e.NamedArgs {
+		isCollection := arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection"
+		b.libraryCallbackArg(scope, arg.Value, higherOrder && !isCollection)
+	}
+}
+
+// libraryCallbackArg follows a concrete user calc passed as a callback argument to a
+// pure library function, or marks Dynamic for any other invocable/function-valued callback.
+func (b *footprintBuilder) libraryCallbackArg(scope *symbols.Scope, arg ast.Node, alwaysCallback bool) {
+	if arg == nil {
+		return
+	}
+	switch e := arg.(type) {
+	case *ast.BodyExpr, *ast.LiteralInteger, *ast.LiteralReal, *ast.LiteralString, *ast.LiteralBool,
+		*ast.LiteralInfinity, *ast.NullExpr, *ast.SequenceExpr:
+		return
+	case *ast.FeatureReference:
+		b.libraryCallbackName(scope, e.Name, alwaysCallback)
+	case *ast.QualifiedName:
+		b.libraryCallbackName(scope, e, alwaysCallback)
+	default:
+		if alwaysCallback {
+			b.footprint.Dynamic = true
+		}
+	}
+}
+
+func (b *footprintBuilder) libraryCallbackName(scope *symbols.Scope, qn *ast.QualifiedName, alwaysCallback bool) {
+	if qn == nil || b.isPureLibraryInvocation(scope, qn) {
+		return
+	}
+	if b.invokedCalcFootprint(scope, &ast.InvocationExpr{Type: qn}) {
+		return
+	}
+	if alwaysCallback || b.isInvocableOrFunctionTyped(scope, qn) {
+		b.footprint.Dynamic = true
+	}
+}
+
+// isInvocableOrFunctionTyped reports whether qn denotes a behavior/predicate/constraint/
+// requirement/state/action or a feature typed by one (e.g. a function-valued parameter).
+func (b *footprintBuilder) isInvocableOrFunctionTyped(scope *symbols.Scope, qn *ast.QualifiedName) bool {
+	if qn == nil {
+		return false
+	}
+	var sym *symbols.Symbol
+	if decl, defScope, ok := resolve.TypeDeclInScope(scope, qn); ok {
+		if isInvocableDecl(decl) {
+			return true
+		}
+		if defScope != nil {
+			sym = defScope.Owner()
+		}
+	} else if b.resolver != nil {
+		if s, ok := b.resolver.ResolveInvocationName(scope, qn); ok && s != nil {
+			sym = s
+		}
+	}
+	if sym == nil {
+		return false
+	}
+	if isInvocableDecl(sym.Decl) {
+		return true
+	}
+	if sem := b.semantics(); sem != nil {
+		for _, t := range sem.DeclaredTypes(sym) {
+			if t != nil && (isInvocableDecl(t.Decl) || t.Name == "Function" || t.Name == "Behavior" || t.Name == "Expression" || t.Name == "Predicate") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isInvocableDecl(decl ast.Node) bool {
+	if IsCalcDecl(decl) || IsPredicateDecl(decl) {
+		return true
+	}
+	switch d := decl.(type) {
+	case *ast.Definition:
+		switch d.Kind {
+		case ast.DefAction, ast.DefState, ast.DefCase, ast.DefUseCase:
+			return true
+		}
+	case *ast.Usage:
+		switch d.Kind {
+		case ast.UsageAction, ast.UsageState, ast.UsageCase, ast.UsageUseCase:
+			return true
+		}
+	}
+	return false
 }
 
 // statements adds a body's statements, each built apart so its own flow is kept.

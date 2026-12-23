@@ -1345,6 +1345,305 @@ package Test {
 				{root: 0, path: "soleConstOut", wantCount: 0},
 			},
 		},
+		{
+			name: "redefinition_alias_and_diamond_dispatch",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+
+  part def BaseConst {
+    attribute x : Integer = 0;
+    calc sample { return : Integer = 7; }
+  }
+  part def BaseLive {
+    attribute x : Integer = 0;
+    calc sample { return : Integer = x; }
+  }
+
+  alias QualBaseConst for BaseConst::sample;
+  alias QualBaseLive for BaseLive::sample;
+
+  // Unnamed redefinition: live over const (all 3 call forms -> 1)
+  part def SubLive :> BaseConst {
+    calc :>> sample { return : Integer = x; }
+    alias LocalSample for BaseConst::sample;
+    attribute byLocal : Integer = 0;
+    attribute byQualAlias : Integer = 0;
+    attribute byBaseQual : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign byLocal := LocalSample();
+          assign byQualAlias := QualBaseConst();
+          assign byBaseQual := BaseConst::sample();
+        } then b;
+      }
+    }
+  }
+
+  // Unnamed redefinition: const over live (all 3 call forms -> 0)
+  part def SubConst :> BaseLive {
+    calc :>> sample { return : Integer = 7; }
+    alias LocalSample for BaseLive::sample;
+    attribute byLocal : Integer = 0;
+    attribute byQualAlias : Integer = 0;
+    attribute byBaseQual : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign byLocal := LocalSample();
+          assign byQualAlias := QualBaseLive();
+          assign byBaseQual := BaseLive::sample();
+        } then b;
+      }
+    }
+  }
+
+  // Named redefinition: does NOT dispatch through base alias (runs base: BaseLive -> 1, BaseConst -> 0)
+  part def SubNamedOverLive :> BaseLive {
+    calc mySample :>> sample { return : Integer = 7; }
+    attribute byQualAlias : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do assign byQualAlias := QualBaseLive() then b;
+      }
+    }
+  }
+
+  // Part-owned diamond: live over const (-> 1) and const over live (-> 0)
+  part def MidConstLeft :> BaseConst;
+  part def MidConstRight :> BaseConst;
+  part def DiamondLive :> MidConstLeft, MidConstRight {
+    calc :>> sample { return : Integer = x; }
+    calc helper { return : Integer = QualBaseConst(); }
+    attribute outVal : Integer = 0;
+    attribute viaCalc : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign outVal := QualBaseConst();
+          assign viaCalc := helper();
+        } then b;
+      }
+    }
+  }
+
+  part def MidLiveLeft :> BaseLive;
+  part def MidLiveRight :> BaseLive;
+  part def DiamondConst :> MidLiveLeft, MidLiveRight {
+    calc :>> sample { return : Integer = 7; }
+    calc helper { return : Integer = QualBaseLive(); }
+    attribute outVal : Integer = 0;
+    attribute viaCalc : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign outVal := QualBaseLive();
+          assign viaCalc := helper();
+        } then b;
+      }
+    }
+  }
+
+  // Named redefinition over const: does NOT dispatch through alias (runs const base -> 0)
+  part def SubNamedOverConst :> BaseConst {
+    calc mySample :>> sample { return : Integer = x; }
+    attribute byQualAlias : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do assign byQualAlias := QualBaseConst() then b;
+      }
+    }
+  }
+
+  // Part-owned multilevel (and nested running-calc multilevel): both directions
+  part def LeafLive :> MidConstLeft {
+    calc :>> sample { return : Integer = x; }
+    calc helper { return : Integer = QualBaseConst(); }
+    attribute outVal : Integer = 0;
+    attribute viaCalc : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign outVal := QualBaseConst();
+          assign viaCalc := helper();
+        } then b;
+      }
+    }
+  }
+
+  part def LeafConst :> MidLiveLeft {
+    calc :>> sample { return : Integer = 7; }
+    calc helper { return : Integer = QualBaseLive(); }
+    attribute outVal : Integer = 0;
+    attribute viaCalc : Integer = 0;
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign outVal := QualBaseLive();
+          assign viaCalc := helper();
+        } then b;
+      }
+    }
+  }
+}`,
+			roots: []string{
+				"Test::SubLive",
+				"Test::SubConst",
+				"Test::SubNamedOverLive",
+				"Test::DiamondLive",
+				"Test::DiamondConst",
+				"Test::SubNamedOverConst",
+				"Test::LeafLive",
+				"Test::LeafConst",
+			},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+				{target: 1, signal: "Test::Go", advance: 0},
+				{target: 1, signal: "Test::Step", advance: 1},
+				{target: 2, signal: "Test::Go", advance: 0},
+				{target: 2, signal: "Test::Step", advance: 1},
+				{target: 3, signal: "Test::Go", advance: 0},
+				{target: 3, signal: "Test::Step", advance: 1},
+				{target: 4, signal: "Test::Go", advance: 0},
+				{target: 4, signal: "Test::Step", advance: 1},
+				{target: 5, signal: "Test::Go", advance: 0},
+				{target: 5, signal: "Test::Step", advance: 1},
+				{target: 6, signal: "Test::Go", advance: 0},
+				{target: 6, signal: "Test::Step", advance: 1},
+				{target: 7, signal: "Test::Go", advance: 0},
+				{target: 7, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "byLocal", wantCount: 1},
+				{root: 0, path: "byQualAlias", wantCount: 1},
+				{root: 0, path: "byBaseQual", wantCount: 1},
+				{root: 1, path: "byLocal", wantCount: 0},
+				{root: 1, path: "byQualAlias", wantCount: 0},
+				{root: 1, path: "byBaseQual", wantCount: 0},
+				{root: 2, path: "byQualAlias", wantCount: 1},
+				{root: 3, path: "outVal", wantCount: 1},
+				{root: 3, path: "viaCalc", wantCount: 1},
+				{root: 4, path: "outVal", wantCount: 0},
+				{root: 4, path: "viaCalc", wantCount: 0},
+				{root: 5, path: "byQualAlias", wantCount: 0},
+				{root: 6, path: "outVal", wantCount: 1},
+				{root: 6, path: "viaCalc", wantCount: 1},
+				{root: 7, path: "outVal", wantCount: 0},
+				{root: 7, path: "viaCalc", wantCount: 0},
+			},
+		},
+		{
+			name: "library_callback_user_calc_bodies",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  private import ControlFunctions::*;
+  attribute def Go;
+  attribute def Step;
+
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fromCollectLive : Integer = 0;
+    attribute fromReduceLive : Integer = 0;
+    attribute fromMinimizeLive : Integer = 0;
+    attribute fromMaximizeLive : Integer = 0;
+    attribute fromSelectInline : Integer = 0;
+    attribute fromRejectInline : Integer = 0;
+    attribute fromSelectOneInline : Integer = 0;
+    attribute fromForAllInline : Boolean = false;
+    attribute fromExistsInline : Boolean = false;
+
+    calc def MapLive { in v : Integer; return : Integer = v + x; }
+    calc def FoldLive { in a : Integer; in b : Integer; return : Integer = a + b + x; }
+
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state r {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign fromCollectLive := collect((10, 20), MapLive)#(1);
+          assign fromReduceLive := reduce((10, 20), FoldLive);
+          assign fromMinimizeLive := minimize((1, 2), { in v; v + x });
+          assign fromMaximizeLive := maximize((1, 2), { in v; v + x });
+          assign fromSelectInline := select((1, 2), { in v; v == x })#(1);
+          assign fromRejectInline := reject((1, 2), { in v; v == x })#(1);
+          assign fromSelectOneInline := selectOne((1, 2), { in v; v == x });
+          assign fromForAllInline := forAll((1, 2), { in v; v == x });
+          assign fromExistsInline := exists((1, 2), { in v; v == x });
+        } then b;
+      }
+    }
+  }
+
+  part def HostConst {
+    attribute x : Integer = 0;
+    attribute fromCollectConst : Integer = 0;
+    attribute fromReduceConst : Integer = 0;
+    calc def MapConst { in v : Integer; return : Integer = v + 7; }
+    calc def FoldConst { in a : Integer; in b : Integer; return : Integer = a + b; }
+    exhibit state machine parallel {
+      state w1 { entry; then a; state a; state b; transition first a accept Go do assign x := 1 then b; }
+      state w2 { entry; then a; state a; state b; transition first a accept Go do assign x := 2 then b; }
+      state rConst {
+        entry; then a; state a; state b;
+        transition first a accept Step do action {
+          assign fromCollectConst := collect((10, 20), MapConst)#(1);
+          assign fromReduceConst := reduce((10, 20), FoldConst);
+        } then b;
+      }
+    }
+  }
+}`,
+			roots: []string{"Test::Host", "Test::HostConst"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+				{target: 1, signal: "Test::Go", advance: 0},
+				{target: 1, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "fromCollectLive", wantCount: 1},
+				{root: 1, path: "fromCollectConst", wantCount: 0},
+				{root: 1, path: "fromReduceConst", wantCount: 0},
+				{root: 0, path: "fromReduceLive", wantCount: 1},
+				{root: 0, path: "fromMinimizeLive", wantCount: 1},
+				{root: 0, path: "fromMaximizeLive", wantCount: 1},
+				{root: 0, path: "fromSelectInline", wantCount: 1},
+				{root: 0, path: "fromRejectInline", wantCount: 1},
+				{root: 0, path: "fromSelectOneInline", wantCount: 1},
+				{root: 0, path: "fromForAllInline", wantCount: 1},
+				{root: 0, path: "fromExistsInline", wantCount: 1},
+			},
+		},
 	}
 }
 
