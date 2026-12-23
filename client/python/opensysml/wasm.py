@@ -174,6 +174,8 @@ class WasmChannel:
         self._running_deadline: Optional[float] = None
         self._closed = False
         self._ended: Optional[str] = None
+        # Whether the module last reported run_lint_options: one that does not may ignore them.
+        self._run_lint_options = False
         self._pid = os.getpid()
         self._label = module_label(source)
         self._exit: Optional[str] = None
@@ -327,6 +329,13 @@ class WasmChannel:
                 f"{method}: the sysml-wasm module runs in the process that started it "
                 f"and is not inherited across fork(): connect again in this process",
             )
+        option = None if self._run_lint_options else _run_lint_option(request)
+        if option is not None:
+            raise WasmCallError(
+                grpc.StatusCode.UNIMPLEMENTED,
+                f"{method}: the sysml-wasm module does not report run_lint_options, so it "
+                f"may ignore {option}: use a newer module or sysml-grpc",
+            )
         params = json.dumps(
             json_format.MessageToDict(request), separators=(",", ":"), ensure_ascii=False)
         ident = None
@@ -388,7 +397,7 @@ class WasmChannel:
         if error is not None:
             raise WasmCallError(_status(error.get("code")), str(error.get("message", "")))
         try:
-            return json_format.ParseDict(
+            response = json_format.ParseDict(
                 envelope.get("result") or {}, response_type(), ignore_unknown_fields=True)
         except json_format.ParseError as exc:
             raise WasmCallError(
@@ -396,6 +405,9 @@ class WasmChannel:
                 f"{method}: the sysml-wasm module answered with a "
                 f"{response_type.DESCRIPTOR.name} this client cannot read: {exc}",
             ) from exc
+        if method == "GetServerInfo":
+            self._run_lint_options = "run_lint_options" in response.capabilities
+        return response
 
     def _abandon(self, ident, why):
         """Withdraw a call its caller no longer waits for.
@@ -589,6 +601,24 @@ class WasmChannel:
             raise _Garbled(
                 f"wrote an answer of {length} bytes, more than {MAX_FRAME_BYTES}")
         return length
+
+
+def _run_lint_option(request):
+    """The option a request sets that a module honors only if it reports run_lint_options."""
+    name = request.DESCRIPTOR.name
+    if name in ("ExecuteActionRequest", "ExecuteStateRequest"):
+        if request.HasField("seed"):
+            return "seed"
+        if request.draws:
+            return "draws"
+        if request.clock_step:
+            return "clock_step"
+    elif name == "DiagnosticsRequest":
+        if request.disable_lint:
+            return "disable_lint"
+        if request.enable_lint:
+            return "enable_lint"
+    return None
 
 
 class _Garbled(Exception):
