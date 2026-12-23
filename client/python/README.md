@@ -89,11 +89,11 @@ it; one more raises `ServiceError` with `RESOURCE_EXHAUSTED`. A call that times 
 interrupted while it waits never reaches the module. One the module is running stops
 the module, and every later call on that connection raises `ConnectionError`: connect
 again. `close()` stops the module, in the middle of a call too. A process forked after
-it has run a module cannot run one, and `connect_wasm()` there raises `ConnectionError`:
+a `connect_wasm()` in it began starting a module, even one that failed, cannot run one, and `connect_wasm()` there raises `ConnectionError`:
 fork before the first `connect_wasm()`, or start workers with the `spawn` or
 `forkserver` multiprocessing method.
-Every `connect_wasm()` compiles the module, which takes about 6 to 7 s, and each open
-connection holds about 185 MiB; a process forked after its parent loaded Wasmtime
+Every `connect_wasm()` compiles the module, which takes about 6 to 7 s, and the first connection in a
+process adds about 825 MiB of resident memory, each later one about 240 MiB; a process forked after its parent loaded Wasmtime
 compiles on one thread, in about 37 to 39 s.
 
 The [service guide](https://runtime.opensysml.org/clients/python/service/) covers the

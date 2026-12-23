@@ -1,6 +1,7 @@
 """The in-process sysml-wasm engine: its host, and connections to the real module."""
 
 import errno
+import gc
 import json
 import os
 import subprocess
@@ -117,6 +118,32 @@ def _in_thread(call):
     thread = threading.Thread(target=run)
     thread.start()
     return thread, outcome
+
+
+def _descriptors():
+    """This process's open descriptors, once the null device a stop uses is open.
+
+    Collected first: a module's memory image goes with the last object holding it.
+    """
+    opensysml.wasm._null_fd()
+    gc.collect()
+    return sorted(os.listdir("/proc/self/fd"))
+
+
+def _fail_thread_start(monkeypatch, failing):
+    """Fail starting the failing-th thread a connection starts; return those that started."""
+    start = threading.Thread.start
+    started = []
+
+    def start_or_fail(thread):
+        if thread.name.startswith("sysml-wasm"):
+            if len(started) == failing:
+                raise RuntimeError("can't start new thread")
+            started.append(thread)
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", start_or_fail)
+    return started
 
 
 def _assert_closed(outcome):
@@ -596,6 +623,42 @@ class TestTheHost:
             for fd in reused:
                 os.close(fd)
 
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_that_cannot_make_its_second_pipe_keeps_no_descriptor(
+            self, fake, monkeypatch):
+        pipe = os.pipe
+        made = []
+
+        def second_fails():
+            if made:
+                raise OSError(errno.EMFILE, os.strerror(errno.EMFILE))
+            made.append(pipe())
+            return made[-1]
+
+        before = _descriptors()
+        monkeypatch.setattr(os, "pipe", second_fails)
+        for _ in range(3):
+            made.clear()
+            with pytest.raises(OSError) as raised:
+                WasmChannel(b"module")
+            assert raised.value.errno == errno.EMFILE
+        monkeypatch.undo()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    @pytest.mark.parametrize("failing", [0, 1, 2])
+    def test_a_connect_whose_threads_cannot_all_start_keeps_nothing(
+            self, fake, monkeypatch, failing):
+        before = _descriptors()
+        started = _fail_thread_start(monkeypatch, failing)
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        for thread in started:
+            thread.join(5)
+            assert not thread.is_alive(), thread.name
+        assert _descriptors() == before
+
     def test_a_call_larger_than_the_module_reads_is_refused_before_it_is_sent(self, fake):
         channel = WasmChannel(b"module")
         try:
@@ -833,6 +896,20 @@ package P {
 
 
 class TestTheRealModule:
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_whose_module_thread_cannot_start_stops_it_and_keeps_nothing(
+            self, monkeypatch):
+        require_wasmtime()
+        module = wasm_module()
+        # Wasmtime keeps descriptors of its own once a module first runs.
+        connect_wasm(module).close()
+        before = _descriptors()
+        _fail_thread_start(monkeypatch, 0)
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            WasmChannel(module)
+        monkeypatch.undo()
+        assert _descriptors() == before
+
     def test_it_reports_its_release_and_the_capabilities_it_serves(self, engine):
         info = engine.server_info()
         assert info.version

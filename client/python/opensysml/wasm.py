@@ -159,15 +159,25 @@ class WasmChannel:
         self._label = module_label(source)
         self._null = _null_fd()
         to_module, self._to_module = os.pipe()
-        from_module, of_module = os.pipe()
+        try:
+            from_module, of_module = os.pipe()
+        except BaseException:
+            _close_fd(to_module)
+            _close_fd(self._to_module)
+            raise
+        try:
+            self._from_module = io.open(from_module, "rb", buffering=1 << 16)
+        except BaseException:
+            for fd in (to_module, self._to_module, from_module, of_module):
+                _close_fd(fd)
+            raise
         try:
             run, self._stop = (launch or _launch_wasi)(source, to_module, of_module)
         except BaseException:
             # The launcher owns to_module and of_module, raising or not.
             _close_fd(self._to_module)
-            _close_fd(from_module)
+            self._from_module.close()
             raise
-        self._from_module = io.open(from_module, "rb", buffering=1 << 16)
         self._exit: Optional[str] = None
         self._runner = threading.Thread(
             target=self._run, args=(run,), name="sysml-wasm module", daemon=True)
@@ -175,10 +185,29 @@ class WasmChannel:
             target=self._read, name="sysml-wasm answers", daemon=True)
         self._writer = threading.Thread(
             target=self._write, name="sysml-wasm calls", daemon=True)
-        self._runner.start()
-        self._reader.start()
-        self._writer.start()
+        try:
+            for thread in (self._runner, self._reader, self._writer):
+                thread.start()
+        except BaseException:
+            self._undo_connect(run)
+            raise
         _open_channels.add(self)
+
+    def _undo_connect(self, run):
+        """Undo a connect whose threads did not all start; each one started frees its own."""
+        with self._lock:
+            self._closed = True
+            self._turn.notify_all()
+            if self._writer.ident is None:
+                _close_fd(self._to_module)
+                self._to_module = -1
+        self._stop()
+        if self._runner.ident is None:
+            run()  # stopped, it ends at once and lets go of the module's descriptors
+        else:
+            self._runner.join(CLOSE_WAIT_SECONDS)
+        if self._reader.ident is None:
+            self._from_module.close()
 
     # -- the slice of grpc.Channel the generated stub uses --
 
@@ -594,8 +623,9 @@ def _launch_wasi(source, stdin_fd, stdout_fd) -> Any:
             )
         if _ran_before_fork:
             raise ConnectionError(
-                "this process was forked after it had run a sysml-wasm module, and "
-                "Wasmtime's threads stayed in the parent, so a module here would hang: "
+                "this process was forked after its connect_wasm() began starting a "
+                "sysml-wasm module, even one that failed to start, and Wasmtime's "
+                "threads stayed in the parent, so a module here would hang: "
                 "fork before the first connect_wasm(), or start workers with the "
                 "'spawn' or 'forkserver' multiprocessing method"
             )
