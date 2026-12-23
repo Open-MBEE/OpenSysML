@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -715,6 +716,121 @@ public sealed class WasmEngineTests
         }
 
         return (peakQueued, heapWhileQueued);
+    }
+
+    [Theory]
+    [InlineData("ExecuteAction", "seed")]
+    [InlineData("ExecuteAction", "draws")]
+    [InlineData("ExecuteAction", "clockStep")]
+    [InlineData("ExecuteState", "seed")]
+    [InlineData("ExecuteState", "draws")]
+    [InlineData("ExecuteState", "clockStep")]
+    [InlineData("GetDiagnostics", "disableLint")]
+    [InlineData("GetDiagnostics", "enableLint")]
+    public async Task AnOptionAModuleWithoutRunLintOptionsWouldIgnoreIsRefusedBeforeItIsSent(string method, string option)
+    {
+        var module = new FakeModule(AnswerEveryCall(FakeModule.ServerInfo));
+        await using var connection = await OpenAsync(module);
+
+        var refused = await Assert.ThrowsAsync<ServiceException>(() => CallWithAsync(connection, method, option));
+
+        Assert.Equal(StatusCode.Unimplemented, refused.StatusCode);
+        Assert.Equal($"sysml.SysMLService/{method}", refused.Method);
+        Assert.Equal($"{method}: sysml-wasm does not support {option}; use a newer module or sysml-grpc", refused.ServiceMessage);
+        Assert.Equal(["GetServerInfo"], module.Calls.Select(call => call.Method));
+        Assert.Equal("v1.2.3", (await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token)).Version);
+    }
+
+    [Theory]
+    [InlineData("ExecuteAction")]
+    [InlineData("ExecuteState")]
+    [InlineData("GetDiagnostics")]
+    public async Task ACallWithoutThoseOptionsIsSentToAModuleWithoutRunLintOptions(string method)
+    {
+        var module = new FakeModule(AnswerEveryCall(FakeModule.ServerInfo));
+        await using var connection = await OpenAsync(module);
+
+        await CallWithAsync(connection, method, option: null);
+
+        Assert.Equal(["GetServerInfo", method], module.Calls.Select(call => call.Method));
+    }
+
+    [Theory]
+    [InlineData("ExecuteAction", "seed", "\"42\"")]
+    [InlineData("ExecuteAction", "draws", "\"average\"")]
+    [InlineData("ExecuteAction", "clockStep", "0.5")]
+    [InlineData("ExecuteState", "seed", "\"42\"")]
+    [InlineData("ExecuteState", "draws", "\"average\"")]
+    [InlineData("ExecuteState", "clockStep", "0.5")]
+    [InlineData("GetDiagnostics", "disableLint", "[\"undeclared-signal\"]")]
+    [InlineData("GetDiagnostics", "enableLint", "[\"rounded-real-literal\"]")]
+    public async Task AModuleAdvertisingRunLintOptionsIsSentThem(string method, string option, string sent)
+    {
+        var module = new FakeModule(AnswerEveryCall("""{"version":"v1.2.3","capabilities":["parse_sources","run_lint_options"]}"""));
+        await using var connection = await OpenAsync(module);
+
+        await CallWithAsync(connection, method, option);
+
+        var call = module.Calls.Last();
+        Assert.Equal(method, call.Method);
+        Assert.Equal(sent, JsonSerializer.Serialize(call.Params.GetProperty(option)));
+    }
+
+    private static Action<FakeModule, FakeCall> AnswerEveryCall(string serverInfo) =>
+        (module, call) => module.Answer(call.Id, call.Method == "GetServerInfo" ? serverInfo : "{}");
+
+    // Calls the method with the one option set, or with none.
+    private static Task CallWithAsync(Connection connection, string method, string? option)
+    {
+        if (method == "GetDiagnostics")
+        {
+            var diagnostics = new Wire.DiagnosticsRequest { ModelHash = "h" };
+            if (option == "disableLint")
+            {
+                diagnostics.DisableLint.Add("undeclared-signal");
+            }
+            else if (option == "enableLint")
+            {
+                diagnostics.EnableLint.Add("rounded-real-literal");
+            }
+
+            return connection.CallAsync<Wire.DiagnosticsRequest, Wire.DiagnosticsResponse>(method, diagnostics, Token);
+        }
+
+        if (method == "ExecuteState")
+        {
+            var state = new Wire.ExecuteStateRequest { ModelHash = "h", StateMachineSymbolId = "P::s" };
+            if (option == "seed")
+            {
+                state.Seed = 42;
+            }
+            else if (option == "draws")
+            {
+                state.Draws = "average";
+            }
+            else if (option == "clockStep")
+            {
+                state.ClockStep = 0.5;
+            }
+
+            return connection.CallAsync<Wire.ExecuteStateRequest, Wire.ExecuteStateResponse>(method, state, Token);
+        }
+
+        var action = new Wire.ExecuteActionRequest { ModelHash = "h", ActionSymbolId = "P::a" };
+        if (option == "seed")
+        {
+            action.Seed = 42;
+        }
+        else if (option == "draws")
+        {
+            action.Draws = "average";
+        }
+        else if (option == "clockStep")
+        {
+            action.ClockStep = 0.5;
+        }
+
+        return connection.CallAsync<Wire.ExecuteActionRequest, Wire.ExecuteActionResponse>(method, action, Token);
     }
 
     private static long MeasureHeapBytes()
