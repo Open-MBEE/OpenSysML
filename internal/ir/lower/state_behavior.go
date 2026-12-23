@@ -118,7 +118,7 @@ func (b StateBehavior) ownFlow() *ActionGraph {
 
 // bodyOrder is the order of stmts, statements of the behavior's body or of a block
 // within it: that of the behavior's node in its own flow, where its body states one.
-func (b StateBehavior) bodyOrder(stmts []Statement) *StatementOrder {
+func (b StateBehavior) bodyOrder(g *StateGraph, stmts []Statement) *StatementOrder {
 	flow := b.ownFlow()
 	if flow != nil {
 		id, _ := flow.NodeIDOf(b.Node)
@@ -127,6 +127,10 @@ func (b StateBehavior) bodyOrder(stmts []Statement) *StatementOrder {
 		}
 	} else if b.Scope != nil {
 		flow = &ActionGraph{Scope: b.Scope}
+		if g != nil {
+			flow.resolver = g.resolver
+			flow.sem = g.Semantics()
+		}
 	}
 	return BodyStatementOrder(flow, b.Node, stmts)
 }

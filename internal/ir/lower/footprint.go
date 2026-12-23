@@ -841,6 +841,9 @@ func (b *footprintBuilder) semantics() *semantics.Model {
 	if b.sem == nil && b.graph != nil {
 		b.sem = b.graph.Semantics()
 	}
+	if b.sem == nil && b.resolver != nil {
+		b.sem = semantics.NewModel(b.resolver)
+	}
 	return b.sem
 }
 
@@ -1058,258 +1061,125 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 	b.read(Place{Name: name})
 }
 
-type calcChainLink struct {
-	decl    ast.Node
-	scope   *symbols.Scope
-	members []ast.Node
-}
-
-type deferredCalcMember struct {
+type calcAttrBinding struct {
 	usage *ast.Usage
 	scope *symbols.Scope
-	names []string
 }
 
-func calcDeclParts(decl ast.Node) (members []ast.Node, rels []*ast.Relationship, isUsage bool, ok bool) {
-	switch d := decl.(type) {
-	case *ast.Definition:
-		if d.Kind != ast.DefCalc {
-			return nil, nil, false, false
-		}
-		return d.Members, d.Relationships, false, true
-	case *ast.Usage:
-		if d.Kind != ast.UsageCalc {
-			return nil, nil, false, false
-		}
-		return d.Members, d.Relationships, true, true
-	default:
-		return nil, nil, false, false
-	}
+func isDynamicCalcMember(u *ast.Usage) bool {
+	return u.Kind.IsAction() || u.Kind == ast.UsageState ||
+		u.Kind == ast.UsagePart || u.Kind == ast.UsageItem ||
+		u.Kind == ast.UsageOccurrence || u.Kind == ast.UsageConnection ||
+		u.Kind == ast.UsageAllocation || u.Kind == ast.UsagePort ||
+		u.Kind == ast.UsageInterface || u.Kind == ast.UsageFlow
 }
 
-func calcUsageNames(u *ast.Usage) []string {
-	var names []string
-	add := func(n string) {
-		if n == "" || slices.Contains(names, n) {
-			return
-		}
-		names = append(names, n)
-	}
-	if eff, _ := ast.EffectiveName(u); eff != "" {
-		add(eff)
-	}
-	for _, rel := range u.Relationships {
-		if rel != nil && rel.Kind == ast.RelRedefines {
-			if target, _ := ast.TargetName(rel.Target); target != "" {
-				add(target)
-			}
-		}
-	}
-	return names
-}
-
-func calcSuperRelAllowed(kind ast.RelationshipKind, isUsage bool) bool {
-	if kind == ast.RelSpecializes || kind == ast.RelSubsets {
-		return true
-	}
-	return isUsage && (kind == ast.RelTyping || kind == ast.RelRedefines)
-}
-
-// buildCalcChain collects the calc and its calc supertypes in most-specific-first
-// topological order: every subtype precedes every supertype (even across diamonds),
-// and direct parents keep their declared left-to-right priority.
-func buildCalcChain(rootDecl ast.Node, rootScope *symbols.Scope) (chain []calcChainLink, cyclic bool, ok bool) {
-	var postOrder []calcChainLink
-	visiting := make(map[ast.Node]bool)
-	visited := make(map[ast.Node]bool)
-
-	var visit func(decl ast.Node, scope *symbols.Scope) bool
-	visit = func(decl ast.Node, scope *symbols.Scope) bool {
-		if scope == nil {
-			return false
-		}
-		if visiting[decl] {
-			cyclic = true
-			return true
-		}
-		if visited[decl] {
-			return true
-		}
-		members, rels, isUsage, isCalc := calcDeclParts(decl)
-		if !isCalc {
-			return false
-		}
-		visiting[decl] = true
-		for i := len(rels) - 1; i >= 0; i-- {
-			rel := rels[i]
-			if rel == nil {
+func suppliedCalcParams(calc *program.Calc, e *ast.InvocationExpr) map[string]bool {
+	supplied := make(map[string]bool)
+	if len(e.NamedArgs) > 0 {
+		for _, arg := range e.NamedArgs {
+			if arg.Name == nil || len(arg.Name.Parts) == 0 {
 				continue
 			}
-			if !calcSuperRelAllowed(rel.Kind, isUsage) {
-				delete(visiting, decl)
-				return false
-			}
-			targetQN, isQN := rel.Target.(*ast.QualifiedName)
-			if !isQN {
-				delete(visiting, decl)
-				return false
-			}
-			superDecl, superScope, found := resolve.TypeDeclInScope(scope, targetQN)
-			if !found || superScope == nil {
-				delete(visiting, decl)
-				return false
-			}
-			if _, _, _, superIsCalc := calcDeclParts(superDecl); !superIsCalc {
-				delete(visiting, decl)
-				return false
-			}
-			if !visit(superDecl, superScope) {
-				delete(visiting, decl)
-				return false
-			}
-			if cyclic {
-				delete(visiting, decl)
-				return true
-			}
-		}
-		delete(visiting, decl)
-		visited[decl] = true
-		postOrder = append(postOrder, calcChainLink{decl: decl, scope: scope, members: members})
-		return true
-	}
-
-	if !visit(rootDecl, rootScope) {
-		return nil, false, false
-	}
-	if cyclic {
-		return nil, true, true
-	}
-	slices.Reverse(postOrder)
-	return postOrder, false, true
-}
-
-func subReadsCalcMember(sub *footprintBuilder, u *ast.Usage, names []string, owned map[ast.Node]bool) bool {
-	for _, r := range sub.footprint.Reads {
-		if r.Sym != nil && r.Sym.Decl == u {
-			return true
-		}
-		if len(names) == 0 {
-			continue
-		}
-		if r.Sym == nil {
-			if slices.Contains(names, r.Name) {
-				return true
-			}
-			continue
-		}
-		if !owned[r.Sym.Decl] {
-			continue
-		}
-		if slices.Contains(names, r.Name) {
-			return true
-		}
-		if ru, ok := r.Sym.Decl.(*ast.Usage); ok {
-			for _, rn := range calcUsageNames(ru) {
-				if slices.Contains(names, rn) {
-					return true
+			raw := arg.Name.Parts[len(arg.Name.Parts)-1].Text
+			canon := program.Canonical(calc.Aliases, raw)
+			supplied[canon] = true
+			for _, p := range calc.Params {
+				if p.Name == raw || p.Name == canon {
+					supplied[p.Name] = true
+					continue
+				}
+				for _, d := range p.Declarations {
+					if d.Feature != nil && (d.Feature.Name == raw || d.Feature.ShortName == raw) {
+						supplied[p.Name] = true
+						break
+					}
 				}
 			}
 		}
+		return supplied
 	}
-	return false
+	positional := len(e.Args)
+	if e.Operand != nil {
+		positional++
+	}
+	for i := 0; i < positional && i < len(calc.Params); i++ {
+		supplied[calc.Params[i].Name] = true
+	}
+	return supplied
 }
 
-// invokedCalcFootprint walks a pure calc def or calc usage's body (including
-// inherited calc supertypes) so a call reading no order-dependent feature stays
-// non-dynamic.
-func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
-	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
-	if !ok || defScope == nil {
-		return false
-	}
-	if _, _, _, isCalc := calcDeclParts(decl); !isCalc {
-		return false
-	}
-	chain, cyclic, ok := buildCalcChain(decl, defScope)
-	if !ok {
-		return false
-	}
-	if cyclic {
-		b.footprint.Dynamic = true
-		return true
-	}
-	for _, link := range chain {
-		if b.visitedCalcs[link.decl] {
-			b.footprint.Dynamic = true
+func readMatchesCalcParam(r Place, p program.CalcParam, aliases map[string]string) bool {
+	if r.Sym != nil {
+		if r.Sym == p.Sym {
 			return true
 		}
+		for _, d := range p.Declarations {
+			if d.Feature == r.Sym {
+				return true
+			}
+		}
+	}
+	return r.Name != "" && program.Canonical(aliases, r.Name) == p.Name
+}
+
+// invokedCalcFootprint projects reads from ToCalc's resolved body, parameters, and redefinitions.
+func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
+	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
+	if !ok || defScope == nil || !IsCalcDecl(decl) {
+		return false
+	}
+	sym := defScope.Owner()
+	sem := b.semantics()
+	if sym == nil || sem == nil {
+		return false
+	}
+	if b.visitedCalcs[decl] {
+		b.footprint.Dynamic = true
+		return true
 	}
 	if b.visitedCalcs == nil {
 		b.visitedCalcs = make(map[ast.Node]bool)
 	}
-	for _, link := range chain {
-		b.visitedCalcs[link.decl] = true
-		defer delete(b.visitedCalcs, link.decl)
+	b.visitedCalcs[decl] = true
+	defer delete(b.visitedCalcs, decl)
+
+	env := CalcEnv{Semantics: sem, Resolver: b.resolver}
+	calc, trees := ToCalc(sym, env)
+	if calc.FlowBody || calc.PerformsActions || calc.StatesFlow {
+		b.footprint.Dynamic = true
+		return true
 	}
 
 	owned := make(map[ast.Node]bool)
-	var inputSlots [][]string
-	for i := len(chain) - 1; i >= 0; i-- {
-		for _, m := range chain[i].members {
-			inner, isUsage := unwrapMembership(m).(*ast.Usage)
+	effectiveAttr := make(map[*symbols.Symbol]calcAttrBinding)
+	for _, link := range calc.Chain {
+		if libraryDeclared(link, env) {
+			continue
+		}
+		linkScope := declScope(link)
+		for _, member := range UnwrappedDeclMembers(link.Decl) {
+			inner, isUsage := member.(*ast.Usage)
 			if !isUsage {
 				continue
 			}
-			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
-				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
-				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
-				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
-				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
+			if isDynamicCalcMember(inner) {
 				b.footprint.Dynamic = true
 				return true
 			}
 			owned[inner] = true
-			if !inner.IsResult && (inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut) {
-				names := calcUsageNames(inner)
-				merged := false
-				for si := range inputSlots {
-					for _, n := range names {
-						if slices.Contains(inputSlots[si], n) {
-							for _, addName := range names {
-								if !slices.Contains(inputSlots[si], addName) {
-									inputSlots[si] = append(inputSlots[si], addName)
-								}
-							}
-							merged = true
-							break
-						}
-					}
-					if merged {
-						break
-					}
-				}
-				if !merged {
-					inputSlots = append(inputSlots, names)
-				}
+			if inner.Kind != ast.UsageAttribute || inner.Value == nil || inner.IsResult ||
+				inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut {
+				continue
 			}
-		}
-	}
-
-	suppliedParams := make(map[string]bool)
-	if len(e.NamedArgs) > 0 {
-		for _, arg := range e.NamedArgs {
-			if arg.Name != nil && len(arg.Name.Parts) > 0 {
-				suppliedParams[arg.Name.Parts[len(arg.Name.Parts)-1].Text] = true
+			memberSym := memberSymbol(linkScope, inner)
+			if memberSym == nil {
+				continue
 			}
-		}
-	} else {
-		positional := len(e.Args)
-		if e.Operand != nil {
-			positional++
-		}
-		for i := 0; i < positional && i < len(inputSlots); i++ {
-			for _, n := range inputSlots[i] {
-				suppliedParams[n] = true
+			binding := calcAttrBinding{usage: inner, scope: linkScope}
+			effectiveAttr[memberSym] = binding
+			for _, redefined := range sem.AllRedefinedFeatures(memberSym) {
+				effectiveAttr[redefined] = binding
 			}
 		}
 	}
@@ -1319,102 +1189,45 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		graph:        b.graph,
 		node:         b.node,
 		scope:        defScope,
+		sem:          sem,
 		visitedCalcs: b.visitedCalcs,
 	}
-
-	resultOverridden := false
-	seenValue := make(map[string]bool)
-	var deferred []deferredCalcMember
-	for _, link := range chain {
-		providesResult := false
-		for _, m := range link.members {
-			switch inner := unwrapMembership(m).(type) {
-			case *ast.Usage:
-				if inner.IsResult {
-					if resultOverridden {
-						sub.enter(inner, true)
-						sub.enter(inner, false)
-						continue
-					}
-					if inner.Value != nil {
-						sub.reads(link.scope, inner.Value)
-						if !inner.ValueIsInitial {
-							providesResult = true
-						}
-					}
-					continue
-				}
-				names := calcUsageNames(inner)
-				alreadySeen := false
-				for _, n := range names {
-					if seenValue[n] {
-						alreadySeen = true
-						break
-					}
-				}
-				if alreadySeen {
-					sub.enter(inner, true)
-					sub.enter(inner, false)
-					continue
-				}
-				if inner.Value == nil {
-					continue
-				}
-				for _, n := range names {
-					seenValue[n] = true
-				}
-				sub.enter(inner, true)
-				sub.enter(inner, false)
-				if inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut {
-					supplied := false
-					for _, n := range names {
-						if suppliedParams[n] {
-							supplied = true
-							break
-						}
-					}
-					if supplied {
-						continue
-					}
-				}
-				deferred = append(deferred, deferredCalcMember{
-					usage: inner,
-					scope: link.scope,
-					names: names,
-				})
-			case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import,
-				*ast.Alias, *ast.PrefixMetadata, *ast.Definition:
-			default:
-				if resultOverridden {
-					continue
-				}
-				sub.reads(link.scope, inner)
-				if ast.IsExpression(inner) {
-					providesResult = true
-				}
-			}
-		}
-		if providesResult {
-			resultOverridden = true
+	for node := range owned {
+		if u, isUsage := node.(*ast.Usage); isUsage {
+			sub.enter(u, true)
+			sub.enter(u, false)
 		}
 	}
 
-	if len(deferred) > 0 {
-		if !resultOverridden {
-			for _, d := range deferred {
-				sub.reads(d.scope, d.usage.Value)
-			}
-		} else {
-			walked := make(map[*ast.Usage]bool, len(deferred))
-			for progress := true; progress; {
-				progress = false
-				for _, d := range deferred {
-					if walked[d.usage] || !subReadsCalcMember(sub, d.usage, d.names, owned) {
-						continue
-					}
-					walked[d.usage] = true
+	for _, stmt := range trees.Steps {
+		sub.statement(stmt)
+	}
+	if len(trees.Steps) == 0 && calc.Result != 0 {
+		sub.reads(defScope, trees.Exprs.Tree(calc.Result))
+	}
+
+	supplied := suppliedCalcParams(calc, e)
+	walkedAttr := make(map[*ast.Usage]bool)
+	walkedParam := make(map[string]bool)
+	for progress := true; progress; {
+		progress = false
+		reads := slices.Clone(sub.footprint.Reads)
+		for _, r := range reads {
+			if r.Sym != nil {
+				if attr, found := effectiveAttr[r.Sym]; found && !walkedAttr[attr.usage] {
+					walkedAttr[attr.usage] = true
 					progress = true
-					sub.reads(d.scope, d.usage.Value)
+					sub.reads(attr.scope, attr.usage.Value)
+				}
+			}
+			for _, p := range calc.Params {
+				if p.Default == 0 || supplied[p.Name] || walkedParam[p.Name] {
+					continue
+				}
+				if readMatchesCalcParam(r, p, calc.Aliases) {
+					walkedParam[p.Name] = true
+					progress = true
+					sub.reads(declScope(p.Owner), trees.Exprs.Tree(p.Default))
 				}
 			}
 		}
@@ -1461,7 +1274,7 @@ func (b *footprintBuilder) invokesDeclaredBehavior(scope *symbols.Scope, qn *ast
 func (b *footprintBuilder) statements(stmts []Statement) {
 	for _, stmt := range stmts {
 		sub := &footprintBuilder{resolver: b.resolver, graph: b.graph, node: b.node, scope: b.scope,
-			declared: b.declared, localDeclarations: b.localDeclarations}
+			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations}
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})

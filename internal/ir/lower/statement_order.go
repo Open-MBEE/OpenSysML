@@ -2,6 +2,7 @@ package lower
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -170,9 +171,13 @@ func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node
 	}
 	footprints := make([]Footprint, n)
 	chained := chainsStatements(graph, node, stmts)
+	var resolver *resolve.Resolver
+	if graph != nil {
+		resolver = graph.resolver
+	}
 	for i, stmt := range stmts {
 		o.fixed[i] = chained || keepsPlace(stmt)
-		b := &footprintBuilder{graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
+		b := &footprintBuilder{resolver: resolver, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
 		b.statement(stmt)
 		footprints[i] = b.footprint
 		o.dependent[i], o.shared[i] = make([]bool, n), make([]bool, n)

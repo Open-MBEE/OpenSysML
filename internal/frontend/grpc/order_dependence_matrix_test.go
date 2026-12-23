@@ -1400,6 +1400,7 @@ package Test {
 			},
 		},
 	}
+	cases = append(cases, calcFootprintMatrixCases()...)
 
 	srv := mustNewService(t, len(cases)+4)
 	path, handler := protoconnect.NewSysMLServiceHandler(NewConnectAdapter(srv))
