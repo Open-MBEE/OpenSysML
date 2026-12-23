@@ -923,8 +923,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # One node per race shard and three of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
-    parallelism: 26
+    # One node per race shard and five of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
+    parallelism: 28
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -945,9 +945,9 @@ jobs:
       - run:
           name: Write this shard's coverage profile
           command: |
-            # internal/exec/runtime, cmd/sysml, tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name:
-            # runtime-robustness, cli-exploration and cli-render, which only this job has, run the first two's robustness, exploration and rendering tests.
-            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render)
+            # internal/exec/runtime, cmd/sysml, tests/export, tests/corpus, and the grpc and rest shards whole neared or overran 30 minutes, so make coverage-shard splits them:
+            # runtime-robustness, cli-exploration, cli-render, grpc-reads and rest-lsp, which only this job has, run the runtime's robustness, cmd/sysml's exploration and rendering, grpc's element reads and rendered element-id tests and rest's internal/frontend/lsp.
+            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render grpc-reads rest-lsp)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1
