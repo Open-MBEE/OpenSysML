@@ -16,7 +16,7 @@ in [reference/environment.md](../reference/environment.md).
 - If the model never terminates, the budget is reporting a real defect, and raising it only delays the error
 
 **`%check`/`%explain` report "no SMT solver found":**
-- Solving is an experimental extension and no solver is bundled; install z3 (or cvc5) for your platform, as described in [1. Install: installing a solver](01-install.md#installing-a-solver-optional). `brew install Open-MBEE/tap/opensysml` installs z3 as a dependency
+- Solving is an OpenSysML extension and no solver is bundled; install z3 (or cvc5) for your platform, as described in [1. Install: installing a solver](01-install.md#installing-a-solver-optional). `brew install Open-MBEE/tap/opensysml` installs z3 as a dependency
 - Point `OPENSYSML_SMT` at a solver installed outside `PATH`; a value that names no executable is reported, not ignored
 - No other command needs a solver: `%constraint`, `%requirement` and `%satisfy` evaluate without one
 

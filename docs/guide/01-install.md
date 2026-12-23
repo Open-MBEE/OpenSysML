@@ -134,7 +134,7 @@ lets you pick the destination folder and the optional components; by default it 
 `sysml.exe`, `sysml-lsp.exe`, `sysml-grpc.exe` and `sysml-mcp.exe` into `C:\Program Files\OpenSysML`, puts that
 directory on the system `PATH`, and installs the [Z3](https://github.com/Z3Prover/z3) SMT solver
 under `C:\Program Files\OpenSysML\z3` (also on `PATH`) as the optional *SMT solver (Z3)*
-feature, so the experimental `%check`/`%explain` commands work out of the box. Deselect the
+feature, so the `%check`/`%explain` commands work out of the box. Deselect the
 bundled solver or the gRPC service on the wizard's *Choose components* page, or from an elevated
 prompt with `msiexec /i opensysml-<x.y.z>-windows-amd64.msi REMOVE=Z3` (or `REMOVE=Z3,GrpcService`); to use
 another solver, point `OPENSYSML_SMT` at it (see [Installing a solver](#installing-a-solver-optional)).
@@ -235,8 +235,8 @@ signing and notarizing the releases would take.
 
 Nothing above needs an SMT solver. The whole guide, and every normative check
 (`%constraint`, `%requirement`, `%satisfy`, `%eval`), runs on the concrete evaluator, which is
-the normative implementation. A solver is needed only by the **experimental**
-`%check` and `%explain` commands, which ask whether a constraint *can* be satisfied rather than
+the normative implementation. A solver is needed only by the solving
+commands (`%check`, `%explain`, `%solve`, `%configure`, `%optimize`), an OpenSysML extension that asks whether a constraint *can* be satisfied rather than
 whether it holds for a given object (see [reference/repl-commands.md](../reference/repl-commands.md)).
 
 The solver is a separate program. OpenSysML runs it as a child process and talks to it in

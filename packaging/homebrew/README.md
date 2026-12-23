@@ -12,7 +12,7 @@ notarized; see [docs/project/macos-distribution.md](../../docs/project/macos-dis
 `scripts/render-homebrew-formula.sh` substitutes them from a release's `SHA256SUMS.txt` and
 strips the maintainer-facing header comment.
 
-The formula `depends_on "z3"`, so `brew install` gives the experimental `%check`/`%explain`
+The formula `depends_on "z3"`, so `brew install` gives the `%check`/`%explain`
 solver path a solver out of the box (`z3` is in `homebrew/core`, MIT, bottled). The dependency
 is a convenience only: the solver is discovered at runtime on `PATH` or via `OPENSYSML_SMT`,
 nothing links it, and every other command works without it — see

@@ -10,9 +10,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
 )
 
-// OptimizeSolve asks a solver for the best values an analysis case's objectives
-// admit, over the conditions the case requires or assumes. Experimental: SysML v2
-// defines no solving, and the runtime evaluator remains normative.
+// OptimizeSolve asks a solver for the best values an analysis case's objectives admit
+// over its conditions. An extension: the runtime evaluator remains normative.
 func (s *Session) OptimizeSolve(name string) []SolveReport {
 	defer s.enter()()
 	return s.optimizeSolve(name)

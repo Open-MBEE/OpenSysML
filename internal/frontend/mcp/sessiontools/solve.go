@@ -41,24 +41,24 @@ func solverTool(s *mcp.Server, m *Manager, name, title, description string, ask 
 	}))
 }
 
-// registerSolve adds the SMT solver tools. They are experimental, as the
-// prompt's commands are: SysML v2 defines no solving.
+// registerSolve adds the SMT solver tools. They are an OpenSysML extension,
+// as the prompt's commands are: SysML v2 defines no solving.
 func registerSolve(s *mcp.Server, m *Manager) {
 	solverTool(s, m, "check", "Check satisfiability",
-		"Ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied at all (%check, experimental), with a satisfying assignment when it can. Needs z3 or cvc5 installed; the status is unavailable otherwise.",
+		"Ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied at all (%check), with a satisfying assignment when it can. Needs z3 or cvc5 installed; the status is unavailable otherwise.",
 		(*repl.Session).CheckSolve)
 	solverTool(s, m, "explain", "Explain a conflict",
-		"Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain, experimental): a minimal set of conditions, each with the element declaring it and its location.",
+		"Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain): a minimal set of conditions, each with the element declaring it and its location.",
 		(*repl.Session).ExplainSolve)
 	solverTool(s, m, "solve", "Solve for values",
-		"Ask an SMT solver for values satisfying an element's conditions (%solve, experimental), keeping the values the model already fixes; reports the conflict when the fixed values admit none.",
+		"Ask an SMT solver for values satisfying an element's conditions (%solve), keeping the values the model already fixes; reports the conflict when the fixed values admit none.",
 		(*repl.Session).SolveValues)
 	solverTool(s, m, "optimize", "Optimize objectives",
-		"Ask an SMT solver for the best values an analysis case's objectives admit (%optimize, experimental), each objective improved as its trade-study definition says, within the case's conditions.",
+		"Ask an SMT solver for the best values an analysis case's objectives admit (%optimize), each objective improved as its trade-study definition says, within the case's conditions.",
 		(*repl.Session).OptimizeSolve)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "configure",
-		Description: "Ask an SMT solver which variants an element's conditions permit (%configure, experimental): a consistent selection, the check of the selections given, or every consistent selection up to a limit. A part or definition is configured over every assertion about its objects. Read-only: no variant is bound.",
+		Description: "Ask an SMT solver which variants an element's conditions permit (%configure): a consistent selection, the check of the selections given, or every consistent selection up to a limit. A part or definition is configured over every assertion about its objects. Read-only: no variant is bound.",
 		Annotations: toolkit.ReadOnly("Configure variants"),
 	}, handler(m, func(_ context.Context, sess *repl.Session, in ConfigureInput) (SolveResult, error) {
 		if strings.TrimSpace(in.Name) == "" {
