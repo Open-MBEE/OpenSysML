@@ -287,27 +287,38 @@ func TestW9CArgumentBindingsUnionMember(t *testing.T) {
 	w9cKerMLWantLines(t, src, "bound-feature-types")
 }
 
-// A union argument is judged against every type of its parameter, so a later parameter type the argument is
-// disjoint from, or does not bind to, is still an invocation-argument error.
+// A union argument is judged against every type of its parameter, so a parameter type the argument does not bind
+// to, is disjoint from or has subtracted is still an invocation-argument error, wherever the union's member stands
+// among the parameter's types.
 func TestW9CArgumentBindingsUnionMemberEveryParameterType(t *testing.T) {
-	src := `package Test {
-	classifier A1; classifier A2; classifier W;
+	const prelude = `package Test {
+	classifier A1; classifier A2; classifier W; classifier Z;
 	classifier U unions A1, A2;
 	classifier SubW :> W;
 	classifier XD :> W disjoint from U;
-	function F1 { in p : SubW, A1; return : ScalarValues::Boolean; }
-	function F2 { in p : XD, A1; return : ScalarValues::Boolean; }
-	function F3 { in p : A1, XD; return : ScalarValues::Boolean; }
-	function F4 { in p : A1, W; return : ScalarValues::Boolean; }
-	classifier C {
-		feature xw : U, W; feature xu : U;
-		feature r1 = F1(xw);
-		feature r2 = F2(xw);
-		feature r3 = F3(xw);
-		feature r4 = F1(xu);
-		feature r5 = F3(xu);
-		feature r6 = F4(xw);
+	classifier WNoU :> W differences W, U;
+	classifier DisjW :> A1 disjoint from W;
+	classifier A1NoW :> A1 differences A1, W;
+	classifier C { feature xw : U, W; feature xwz : U, W, Z; }
+`
+	for _, tc := range []struct {
+		parameter string
+		binds     bool
+	}{
+		{"XD, A1", false}, {"SubW, A1", false}, {"WNoU, A1", false}, {"SubW, A1, Z", false}, {"SubW, Z, A1", false},
+		{"A1, XD", false}, {"A1, WNoU", false}, {"A1, DisjW", false}, {"A1, A1NoW", false},
+		{"A1, Z, XD", false}, {"A1, Z, WNoU", false},
+		{"A1, W", true},
+	} {
+		for _, argument := range []string{"xw", "xwz"} {
+			t.Run(tc.parameter+"/"+argument, func(t *testing.T) {
+				src := prelude + "\tfunction F { in p : " + tc.parameter + "; return : ScalarValues::Boolean; }\n" +
+					"\tclassifier D :> C { feature r = F(" + argument + "); }\n}"
+				got := len(only(kermlLibraryDiags(t, src), "invocation-argument"))
+				if want := map[bool]int{true: 0, false: 1}[tc.binds]; got != want {
+					t.Fatalf("got %d invocation-argument errors, want %d", got, want)
+				}
+			})
+		}
 	}
-}`
-	w9cKerMLWantLines(t, src, "invocation-argument", 12, 13, 14, 15, 16)
 }
