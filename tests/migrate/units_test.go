@@ -262,3 +262,56 @@ func TestUnitSpellingConflictsAndShadowedLibraries(t *testing.T) {
 	wantNote(t, r, "_mix", migrate.Unmapped, "units and quantity kinds")
 	wantClean(t, "quantity.sysml", r)
 }
+
+// A unit is refused when one of its spellings names another unit; a number of a quantity is
+// stated in its unit as a negated opaque literal, a behavior's result and a redefinition's value.
+func TestUnitSpellingsMustAgreeAndEveryNumberTakesItsUnit(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_ig" name="imperial gallon"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_vol" name="Vol"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_m_prop" name="m" type="_mass"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_o_prop" name="o" type="_mass">
+        <defaultValue xmi:type="uml:OpaqueExpression" xmi:id="_ov"><body>-3.0</body></defaultValue>
+      </ownedAttribute>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_v_prop" name="v" type="_vol">
+        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_vv" value="2.0"/>
+      </ownedAttribute>
+      <ownedBehavior xmi:type="uml:OpaqueBehavior" xmi:id="_ob" name="weigh">
+        <ownedParameter xmi:type="uml:Parameter" xmi:id="_obp" name="w" type="_mass" direction="in">
+          <defaultValue xmi:type="uml:LiteralReal" xmi:id="_obv" value="4.0"/>
+        </ownedParameter>
+        <ownedParameter xmi:type="uml:Parameter" xmi:id="_obr" name="r" type="_mass" direction="return"/>
+        <body>5.0</body>
+      </ownedBehavior>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c" name="Sub">
+      <generalization xmi:type="uml:Generalization" xmi:id="_g" general="_b"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_m2" name="m" redefinedProperty="_m_prop">
+        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_m2v" value="7.0"/>
+      </ownedAttribute>
+    </packagedElement>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_r" name="sub" classifier="_c">
+      <slot xmi:type="uml:Slot" xmi:id="_slot" definingFeature="_m2">
+        <value xmi:type="uml:LiteralReal" xmi:id="_sv" value="950.5"/>
+      </slot>
+    </packagedElement>`, `
+  <sysml:Unit xmi:id="_su" base_InstanceSpecification="_kg" symbol="kg"/>
+  <sysml:Unit xmi:id="_su2" base_InstanceSpecification="_ig" symbol="gal"/>
+  <sysml:ValueType xmi:id="_s1" base_DataType="_mass" unit="_kg"/>
+  <sysml:ValueType xmi:id="_s4" base_DataType="_vol" unit="_ig"/>
+  <sysml:Block xmi:id="_s3" base_Class="_b"/>
+  <sysml:Block xmi:id="_s5" base_Class="_c"/>`)
+	wantLine(t, r.Notation, "attribute def Vol :> ScalarValues::Real {")
+	wantNote(t, r, "_vol", migrate.Approximated, "the unit 'imperial gallon' is USCustomaryUnits::gallon (US) by gal, but imperial gallon names no unit of the SI or USCustomaryUnits library, so which unit it is cannot be told")
+	wantUnitTarget(t, r, "_ig", migrate.Unmapped, "")
+	wantLine(t, r.Notation, "attribute v : Vol default = 2.0;")
+	wantLine(t, r.Notation, "attribute o : Mass default = (-3.0) [SI::kg];")
+	wantLine(t, r.Notation, "in w : Mass[1] default = 4.0 [SI::kg];")
+	wantLine(t, r.Notation, "5.0 [SI::kg]")
+	wantLine(t, r.Notation, "attribute m :>> m default = 7.0 [SI::kg];")
+	wantLine(t, r.Notation, "attribute :>> m = 950.5 [SI::kg];")
+	wantClean(t, "spellings.sysml", r)
+}

@@ -51,23 +51,30 @@ func (m *migration) valueExprAs(v, scope *sysmlv1.Element, want wanted) (expr st
 		return "", false, "the " + kind + " " + qualifiedName(inst) + notValueOf + want.scalar + whichNote + want.holder
 	}
 	kind, text := literalKind(v, expr)
-	if kind == "" {
-		if want.quantity != "" && hasBareNumber(expr) {
-			note = joinNotes(note, "the numbers in "+expr+" are copied without a unit of "+want.quantity)
-		}
-		return expr, ok, note
-	}
-	value, ok, lnote := literalAs(kind, expr, text, want)
+	value, ok, lnote := m.literalAs(kind, expr, text, scope, want)
 	if !ok {
 		return "", false, lnote
 	}
-	if want.quantity != "" {
-		if want.unit == "" {
-			return "", false, "the number " + value + notValueOf + want.quantity + " without a unit, and the unit of its type is not kept"
-		}
-		value = inUnit(value, m.libraryRef(want.unit, scope))
-	}
 	return value, true, joinNotes(note, lnote)
+}
+
+// literalAs is literalAs stating a number of a wanted quantity in its unit; an expression
+// that is no literal (kind "") is kept, and noted when it holds a number in no unit.
+func (m *migration) literalAs(kind, expr, text string, scope *sysmlv1.Element, want wanted) (value string, ok bool, note string) {
+	if kind == "" {
+		if want.quantity != "" && hasBareNumber(expr) {
+			note = "the numbers in " + expr + " are copied without a unit of " + want.quantity
+		}
+		return expr, true, note
+	}
+	value, ok, note = literalAs(kind, expr, text, want)
+	if !ok || want.quantity == "" {
+		return value, ok, note
+	}
+	if want.unit == "" {
+		return "", false, "the number " + value + notValueOf + want.quantity + " without a unit, and the unit of its type is not kept"
+	}
+	return inUnit(value, m.libraryRef(want.unit, scope)), true, note
 }
 
 // numberInExpr finds the number literals of an expression, each with the
@@ -514,6 +521,16 @@ func exprLiteral(text string) (kind, value string) {
 		return "string", strings.Trim(lit.Value, `"`)
 	case *ast.LiteralBool:
 		return "boolean", strconv.FormatBool(lit.Value)
+	case *ast.OperatorExpr:
+		// A negated number is one literal, as a LiteralReal of value -3.0 is.
+		if lit.Operator == ast.OpNeg && len(lit.Operands) == 1 {
+			switch n := lit.Operands[0].(type) {
+			case *ast.LiteralInteger:
+				return "integer", "-" + n.Value
+			case *ast.LiteralReal:
+				return "real", "-" + n.Value
+			}
+		}
 	}
 	return "", ""
 }
