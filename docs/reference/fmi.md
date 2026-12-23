@@ -109,6 +109,75 @@ the wrong length is a protocol break.
 when the calc runs. `fmu` is input-only — it is read and imported, never written — so
 `-convert fmu` names the same refusal every read-only format does.
 
+## The stable import subset
+
+Importing an FMU to notation (`-convert sysml`, `-convert kerml`, and the gRPC `Convert`
+call with an `fmu` source) is a stable feature. What is stable is the projection this
+section states; everything it leaves out is refused or skipped as written, not imported
+approximately.
+
+| Model description holds | Imported as |
+|---|---|
+| FMI 1.0, 2.0 or 3.0 `modelDescription.xml` of at most 64 MiB, in an archive on disk | one package holding one `calc def`, both named for `modelName` |
+| `parameter`, `input` variable | `in` parameter, with the `start` attribute as its value |
+| `output`, `calculatedParameter` variable | `out` parameter, the first one the `return`; no value |
+| no imported output | `return time : Real` bound to `fmi:time` |
+| `DefaultExperiment` | `startTime` (default `0.0`) and `stopTime` (default `1.0`) always; `stepSize` and `tolerance` only where declared |
+| `Real` and the FMI 3.0 `Float32`/`Float64` types, no coherent unit | `Real`; a unit name that does not resolve stays a `//` comment |
+| the same, with a coherent unit | the ISQ value type of the [Units](#units) list, else `ScalarQuantityValue`; a start value is written in the unit expression |
+| `Integer` and the FMI 3.0 integer types, `Enumeration` | `Integer` |
+| `Boolean` | `Boolean` |
+| `String` | `String` |
+| FMI 3.0 array of one fixed `start` dimension | `T[n] nonunique` of the scalar type above, a real one always plain `Real` |
+
+Deliberately outside the subset:
+
+- **Skipped with a `//` comment, the import still succeeding:** structural parameters,
+  arrays of more than one dimension, arrays dimensioned by a `valueReference`, `Binary` and
+  `Clock` variables.
+- **Read but not bound:** `local` and `independent` variables.
+- **Not read:** FMI 3.0 `String` start values written as `<Start>` child elements.
+- **Refused, exit `2`:** an archive with no `modelDescription.xml` or one beyond the 64 MiB
+  bound; an FMI version other than 1.0, 2.0 and 3.0; a description that is not well-formed,
+  or that holds a variable with no name, a repeated name, no value reference, an unknown
+  causality or type, or a dimension that declares neither a count nor a reference; an FMU
+  read from standard input.
+
+The other output forms are not part of it: an FMU converted to `ttl` or `api-json` goes
+through the experimental RDF mapping and carries its notice.
+
+### Compatibility
+
+A model keeps an imported declaration, so what the importer writes for a description inside
+the subset is held fixed between releases:
+
+- **Names.** The package and calc take `modelName`, and each parameter its variable's name,
+  with every character outside `A-Z a-z 0-9 _` replaced by `_`, a leading digit prefixed
+  `_`, and a SysML reserved word suffixed `_`. A name already taken in the calc — by an
+  earlier variable or by one of the four experiment parameters — gets `_2`, `_3`, … in
+  document order.
+- **Order.** Parameters and inputs in document order, then the experiment parameters, then
+  outputs in document order.
+- **Types.** The table above, and the dimension-to-type list under [Units](#units).
+- **Units.** The unit expression spelling under [Units](#units), and which of
+  `ISQ`, `SI` and `Quantities` the package imports.
+- **Bindings.** Every parameter's `@ToolVariable` `name` is the variable's name exactly as
+  the description spells it, whatever the parameter was renamed to; the experiment
+  parameters bind `fmi:startTime`, `fmi:stopTime`, `fmi:stepSize` and `fmi:tolerance`, and
+  the fallback return `fmi:time`.
+
+A change to any of these for a description that imports today is a behavior change, not a
+fix: it is listed under **Changed** in the changelog and makes the release that carries it a
+MINOR one under the rule in `CONTRIBUTING.md`. Importing something the subset skips or
+refuses today — a `<Start>` child, a multi-dimensional array — adds parameters or values to
+a later import and is not such a change; a declaration imported earlier keeps working
+against the same FMU, because the runner binds by `@ToolVariable` name. The formatting of
+the generated text (indentation, comments, blank lines) is not part of the promise.
+
+The contract is pinned by `internal/translate/fmi/contract_test.go` and the goldens beside
+it (projection), `internal/exec/fmi/units_test.go` (unit resolution) and
+`internal/exec/fmi/read_test.go` (refusals).
+
 ## The `tool:fmi` engine
 
 The imported `calc def` is a `ToolExecution` performance like any
