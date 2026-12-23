@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenMBEE.OpenSysML.Internal.Transport;
 using OpenMBEE.OpenSysML.Wasm;
 using OpenMBEE.OpenSysML.Wasm.Internal;
 using Xunit;
@@ -680,12 +681,23 @@ public sealed class WasmEngineTests
     [Fact]
     public async Task EncodingPastTheDeadlineRefusesBeforeSending()
     {
-        var module = new FakeModule();
-        await using var connection = await OpenAsync(module, new WasmEngineOptions { ModulePath = "m.wasm", RequestTimeout = TimeSpan.FromMilliseconds(20) });
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "GetServerInfo")
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(100));
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var source = ModuleSource.Resolve(Named, _ => null);
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance);
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+        Assert.True(RpcMethods.TryResolve<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", out var evaluate, out _));
         var huge = new string('x', 30 << 20);
 
-        var late = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
-            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = huge }, Token));
+        var late = await Assert.ThrowsAsync<TransportException>(() => transport.UnaryAsync(
+            evaluate, new Wire.EvaluateRequest { ModelHash = "h", Expression = huge }, DateTime.UtcNow + TimeSpan.FromMilliseconds(20), Token));
 
         Assert.Equal(StatusCode.DeadlineExceeded, late.StatusCode);
         Assert.DoesNotContain(module.Calls, call => call.Method == "Evaluate");
