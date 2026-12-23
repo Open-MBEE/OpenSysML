@@ -412,7 +412,30 @@ func boundsNote(f *sysmlv1.Element) string {
 // unless f is known to hold several (an unreadable multiplicity is written as one value).
 func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	t := m.typedAs(f)
+	if t == nil {
+		t = m.redefinedType(f, map[*sysmlv1.Element]bool{})
+	}
 	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
+}
+
+// redefinedType is the type an untyped property holds by the redefinitions written for it.
+func (m *migration) redefinedType(f *sysmlv1.Element, seen map[*sysmlv1.Element]bool) *sysmlv1.Element {
+	if f.Type != "Property" && f.Type != "Port" {
+		return nil
+	}
+	seen[f] = true
+	for _, r := range m.model.Refs(f, "redefinedProperty") {
+		if seen[r] || !m.written(r) || r.Parent == f.Parent {
+			continue
+		}
+		if t := m.model.Ref(r, "type"); t != nil {
+			return t
+		}
+		if t := m.redefinedType(r, seen); t != nil {
+			return t
+		}
+	}
+	return nil
 }
 
 // nonScalar names t, then every type generalizing it, when its values are
