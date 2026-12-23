@@ -397,7 +397,7 @@ func (s *Server) renderHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 			if err != nil {
 				return nil, err
 			}
-			result, err := s.renderContext(ctx, params)
+			result, err := s.RenderContext(ctx, params)
 			if ctx.Err() != nil {
 				return nil, protocol.ErrRequestCancelled
 			}
@@ -421,7 +421,11 @@ func (s *Server) renderHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 			if err != nil {
 				return nil, err
 			}
-			return s.RenderDocument(params)
+			result, err := s.RenderDocumentContext(ctx, params)
+			if ctx.Err() != nil {
+				return nil, protocol.ErrRequestCancelled
+			}
+			return result, err
 		}
 		return inner(ctx, req)
 	}
@@ -454,10 +458,11 @@ func (s *Server) Views(params *ViewsParams) *ViewsResult {
 // version, node FQNs, ranges and digests all come from the one read of the
 // workspace the rendering was made under.
 func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
-	return s.renderContext(context.Background(), params)
+	return s.RenderContext(context.Background(), params)
 }
 
-func (s *Server) renderContext(ctx context.Context, params *RenderParams) (*RenderResult, error) {
+// RenderContext renders the requested view with cancellation.
+func (s *Server) RenderContext(ctx context.Context, params *RenderParams) (*RenderResult, error) {
 	name := uriToName(params.TextDocument.URI)
 	overlay, ok := view.ParseOverlay(params.Overlay)
 	if !ok {

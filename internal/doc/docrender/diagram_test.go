@@ -27,7 +27,7 @@ func renderedDiagram(t *testing.T, caption string, rendering *view.Rendering, di
 
 func renderedDiagramForm(t *testing.T, caption string, rendering *view.Rendering, direction view.Direction, form view.Form) string {
 	t.Helper()
-	w := &markdownWriter{opts: DiagramOptions{Form: form}}
+	w := &markdownWriter{ctx: t.Context(), opts: DiagramOptions{Form: form}}
 	blocks, err := w.diagramFigure("d", caption, rendering, view.Options{Direction: direction, Show: view.AllShown()})
 	if err != nil {
 		t.Fatalf("diagramFigure: %v", err)
@@ -184,7 +184,7 @@ func TestDiagramFormResolution(t *testing.T) {
 // table-kind view is a pipe table whichever form is chosen.
 func TestDiagramFormErrors(t *testing.T) {
 	var typed *Error
-	_, err := (&markdownWriter{opts: DiagramOptions{Form: view.FormDot}}).diagramFigure("d", "", graphRendering(view.KindSequence), view.Options{})
+	_, err := (&markdownWriter{ctx: t.Context(), opts: DiagramOptions{Form: view.FormDot}}).diagramFigure("d", "", graphRendering(view.KindSequence), view.Options{})
 	if !errors.As(err, &typed) || typed.Kind != ErrorUnrenderableForm || typed.Actual != "sequence" || typed.DiagramForm != view.FormDot {
 		t.Fatalf("sequence as dot: error = %v", err)
 	}

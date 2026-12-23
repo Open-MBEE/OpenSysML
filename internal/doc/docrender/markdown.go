@@ -3,6 +3,7 @@
 package docrender
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -103,6 +104,11 @@ func (o MarkdownOptions) diagramOptions() DiagramOptions {
 // Metacharacters in content are escaped so no value can corrupt the document
 // structure; LaTeX is written verbatim, since math is not prose.
 func Markdown(document *docir.Document, opts MarkdownOptions) (string, error) {
+	return MarkdownContext(context.Background(), document, opts)
+}
+
+// MarkdownContext renders Markdown with cancellation for diagram layout and drawing.
+func MarkdownContext(ctx context.Context, document *docir.Document, opts MarkdownOptions) (string, error) {
 	if document == nil {
 		return "", &Error{Kind: ErrorNilDocument}
 	}
@@ -113,13 +119,14 @@ func Markdown(document *docir.Document, opts MarkdownOptions) (string, error) {
 	if err := diagrams.check(); err != nil {
 		return "", err
 	}
-	if err := drawAutomatic(document, &diagrams, opts.Drawer, &opts.DiagramSVG); err != nil {
+	if err := drawAutomatic(ctx, document, &diagrams, opts.Drawer, &opts.DiagramSVG); err != nil {
 		return "", err
 	}
 	if err := checkInert(nil, opts.DiagramSVG); err != nil {
 		return "", err
 	}
 	w := &markdownWriter{
+		ctx:  ctx,
 		opts: diagrams, files: opts.Files, svg: opts.DiagramSVG, outputDir: opts.OutputDir,
 		numbers: captionNumbering{on: opts.NumberFigures}, tableColumns: opts.TableColumns, tableMeasure: opts.TableMeasure,
 		names: document.ElementName, labels: refLabels(document, false, opts.NumberFigures),
@@ -150,6 +157,7 @@ func checkStyle(style view.DrawingStyle) error {
 // markdownWriter carries the choices one Markdown render applies to every
 // node it writes.
 type markdownWriter struct {
+	ctx          context.Context
 	opts         DiagramOptions
 	files        map[string]string
 	svg          []string
@@ -319,7 +327,7 @@ func (w *markdownWriter) diagramFigure(name, caption string, rendering *view.Ren
 		blocks = append(blocks, delimited("*", fallback))
 	}
 	if w.diagrams < len(w.svg) && w.svg[w.diagrams] != "" {
-		notices, err := drawnDiagramNotices(name, rendering, options, form)
+		notices, err := drawnDiagramNotices(w.ctx, name, rendering, options, form)
 		if err != nil {
 			return nil, err
 		}
@@ -328,7 +336,7 @@ func (w *markdownWriter) diagramFigure(name, caption string, rendering *view.Ren
 		}
 		blocks = append(blocks, "<figure class=\"sysml-diagram\">\n"+svgBlock(w.svg[w.diagrams])+"\n</figure>")
 	} else {
-		source, err := diagramSource(name, rendering, options, form)
+		source, err := diagramSource(w.ctx, name, rendering, options, form)
 		if err != nil {
 			return nil, err
 		}
@@ -366,8 +374,8 @@ func renderableForm(name string, rendering *view.Rendering, form view.Form) erro
 // with the diagram's direction, palette and placement of unplaced nodes,
 // without its trailing newline. A Mermaid chart past the size a chart is drawn
 // under is refused, not written.
-func diagramSource(name string, rendering *view.Rendering, options view.Options, form view.Form) (string, error) {
-	source, err := diagramCommentedSource(name, rendering, options, form)
+func diagramSource(ctx context.Context, name string, rendering *view.Rendering, options view.Options, form view.Form) (string, error) {
+	source, err := diagramCommentedSource(ctx, name, rendering, options, form)
 	if err == nil && form == view.FormMermaid && !view.MermaidFits(source) {
 		textSize, edges := view.MermaidSize(source)
 		return "", &Error{Kind: ErrorOversizedDiagram, Content: name, DiagramForm: form, TextSize: textSize, Edges: edges}
@@ -375,15 +383,15 @@ func diagramSource(name string, rendering *view.Rendering, options view.Options,
 	return source, err
 }
 
-func drawnDiagramNotices(name string, rendering *view.Rendering, options view.Options, form view.Form) ([]string, error) {
-	source, err := diagramCommentedSource(name, rendering, options, form)
+func drawnDiagramNotices(ctx context.Context, name string, rendering *view.Rendering, options view.Options, form view.Form) ([]string, error) {
+	source, err := diagramCommentedSource(ctx, name, rendering, options, form)
 	if err != nil {
 		return nil, err
 	}
 	return (Diagram{Form: form, Source: source}).Notices(), nil
 }
 
-func diagramCommentedSource(name string, rendering *view.Rendering, options view.Options, form view.Form) (string, error) {
+func diagramCommentedSource(ctx context.Context, name string, rendering *view.Rendering, options view.Options, form view.Form) (string, error) {
 	if err := renderableForm(name, rendering, form); err != nil {
 		return "", err
 	}
@@ -391,7 +399,7 @@ func diagramCommentedSource(name string, rendering *view.Rendering, options view
 	case view.FormMermaid:
 		return strings.TrimRight(rendering.MermaidWith(options), "\n"), nil
 	case view.FormDot:
-		dot, err := rendering.DOTWith(options)
+		dot, err := rendering.WriteViewWith(ctx, view.FormDot, options)
 		if err != nil {
 			return "", err
 		}

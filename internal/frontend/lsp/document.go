@@ -3,6 +3,8 @@
 package lsp
 
 import (
+	"context"
+
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/modeldoc"
@@ -61,6 +63,11 @@ func (s *Server) Documents() *DocumentsResult {
 // RenderDocument answers opensysml/renderDocument: the named document compiled,
 // evaluated and rendered as Markdown, or the typed error stopping it.
 func (s *Server) RenderDocument(params *RenderDocumentParams) (*RenderDocumentResult, error) {
+	return s.RenderDocumentContext(context.Background(), params)
+}
+
+// RenderDocumentContext renders a document with cancellation for diagram layout and drawing.
+func (s *Server) RenderDocumentContext(ctx context.Context, params *RenderDocumentParams) (*RenderDocumentResult, error) {
 	shown, err := view.ShownOf(params.Show)
 	if err != nil {
 		return nil, err
@@ -68,7 +75,7 @@ func (s *Server) RenderDocument(params *RenderDocumentParams) (*RenderDocumentRe
 	opts := docrender.MarkdownOptions{
 		DiagramForm: view.Form(params.DiagramForm), Show: shown, Drawer: documentDrawer(), LinkTemplate: params.LinkTemplate,
 	}
-	markdown, err := modeldoc.RenderDocumentMarkdown(s.ws, params.Name, opts)
+	markdown, err := modeldoc.RenderDocumentMarkdownContext(ctx, s.ws, params.Name, opts)
 	if err != nil {
 		return nil, err
 	}

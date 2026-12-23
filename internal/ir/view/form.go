@@ -255,7 +255,7 @@ func (r *Rendering) WriteWith(form Form, options Options) (string, error) {
 	return r.WriteWithContext(context.Background(), form, options)
 }
 
-// WriteWithContext is WriteWith with cancellation for DOT layout.
+// WriteWithContext is WriteWith with cancellation for Graphviz layout.
 func (r *Rendering) WriteWithContext(ctx context.Context, form Form, options Options) (string, error) {
 	if form != FormSVG && form != FormSVGAnimated {
 		return r.writeView(ctx, form, options, Forms())
@@ -269,10 +269,10 @@ func (r *Rendering) WriteWithContext(ctx context.Context, form Form, options Opt
 	return r.SVGWith(options, form == FormSVGAnimated), nil
 }
 
-// WriteViewWith is WriteWith over ViewForms alone: a run-only SVG form is an
+// WriteViewWith is WriteWithContext over ViewForms alone: a run-only SVG form is an
 // *UnknownFormError, so a caller that draws no run links no SVG writer.
-func (r *Rendering) WriteViewWith(form Form, options Options) (string, error) {
-	return r.writeView(context.Background(), form, options, ViewForms())
+func (r *Rendering) WriteViewWith(ctx context.Context, form Form, options Options) (string, error) {
+	return r.writeView(ctx, form, options, ViewForms())
 }
 
 func (o Options) check() error {
@@ -316,7 +316,7 @@ func (r *Rendering) writeView(ctx context.Context, form Form, options Options, k
 		case FormPlantUML:
 			return r.PlantUMLWith(options)
 		case FormDrawio:
-			return r.DrawioWith(options)
+			return r.drawioContext(ctx, options)
 		case FormD2:
 			return r.D2With(options)
 		case FormMermaid:

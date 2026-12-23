@@ -174,12 +174,8 @@ func (a *arranger) positionedRendering(r *Rendering, edges []Edge) *Rendering {
 // layeredTimeout is how long Graphviz is given to place a rendering before the grid lays it out instead.
 var layeredTimeout = 15 * time.Second
 
-// layered is the box Graphviz's layered layout settles every node in, or why the grid lays the
-// drawing out instead; wrapped, the siblings no edge reaches fill rows and containers keep a router's room apart and about their members.
-func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map[string]drawioBox, error) {
-	return r.layeredContext(context.Background(), a, direction, wrapped)
-}
-
+// layeredContext returns the Graphviz boxes or the reason the grid lays them out instead.
+// Wrapped siblings no edge reaches fill rows and containers keep routing room around their members.
 func (r *Rendering) layeredContext(ctx context.Context, a *arranger, direction Direction, wrapped bool) (map[string]drawioBox, error) {
 	path, err := layout.Locate()
 	if err != nil {

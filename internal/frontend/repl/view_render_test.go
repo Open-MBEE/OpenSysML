@@ -326,7 +326,7 @@ func TestRenderOfADelimitedTableListsItsNotices(t *testing.T) {
 		Notices: []string{"nested view Demo::odd is nested in itself; listed once"},
 	}
 	for form, sep := range map[view.Form]string{view.FormCSV: ",", view.FormTSV: "\t"} {
-		lines, err := artifactLines(rendering, form, view.Options{})
+		lines, err := artifactLines(t.Context(), rendering, form, view.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -337,7 +337,7 @@ func TestRenderOfADelimitedTableListsItsNotices(t *testing.T) {
 		}
 	}
 	rendering.Notices = nil
-	if lines, err := artifactLines(rendering, view.FormCSV, view.Options{}); err != nil || len(lines) != 2 {
+	if lines, err := artifactLines(t.Context(), rendering, view.FormCSV, view.Options{}); err != nil || len(lines) != 2 {
 		t.Errorf("csv without a notice = %q, %v, want the two records alone", lines, err)
 	}
 }

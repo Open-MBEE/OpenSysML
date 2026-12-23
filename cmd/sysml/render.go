@@ -54,7 +54,9 @@ func runRender(files []string) error {
 			return err
 		}
 	}
-	artifact, err := rendering.WriteWith(form, options)
+	ctx, done := stopping.toolContext()
+	defer done()
+	artifact, err := rendering.WriteWithContext(ctx, form, options)
 	if err != nil {
 		return err
 	}
@@ -104,6 +106,8 @@ func runRenderAll(files []string) error {
 	if err != nil {
 		return err
 	}
+	ctx, done := stopping.toolContext()
+	defer done()
 	for _, info := range views {
 		if !info.Supported {
 			reportRenderSkip(info.Name, info.Reason)
@@ -126,7 +130,7 @@ func runRenderAll(files []string) error {
 		for _, notice := range slices.Concat(rendering.LaneNotices(options), omissionNotices(rendering, writtenForm, options)) {
 			fmt.Fprintf(os.Stderr, "%s: note: %s\n", info.Name, notice)
 		}
-		artifact, err := rendering.WriteWith(writtenForm, options)
+		artifact, err := rendering.WriteWithContext(ctx, writtenForm, options)
 		if err != nil {
 			if errors.Is(err, view.ErrWrongForm) {
 				reportRenderSkip(info.Name, err.Error())

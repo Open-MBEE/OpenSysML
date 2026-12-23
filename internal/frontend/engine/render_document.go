@@ -43,7 +43,7 @@ func (e *Engine) renderDocument(ctx context.Context, req *JRenderDocumentRequest
 		ElementID:  cached.elementIDs(),
 		Properties: queryexec.OpenProperties(cached.Index, cached.elementIDDocuments(), cached.sourceText()),
 	}
-	rendered, err := docset.Render(qctx, syms[0], cached.sourceText(), docset.Options{Form: form, WithoutGraphviz: true})
+	rendered, err := docset.RenderContext(ctx, qctx, syms[0], cached.sourceText(), docset.Options{Form: form, WithoutGraphviz: true})
 	if err != nil {
 		return nil, documentError(err)
 	}

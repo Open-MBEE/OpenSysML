@@ -116,7 +116,7 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		}
 		options.Links.Sites = renderer.Sites(locate)
 	}
-	written, err := rendering.WriteViewWith(form, options)
+	written, err := rendering.WriteViewWith(ctx, form, options)
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}

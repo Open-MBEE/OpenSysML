@@ -55,7 +55,7 @@ func registerRendering(s *mcp.Server, h *Host) {
 		if _, err := h.content(ref); err != nil {
 			return nil, nil, err
 		}
-		res, err := h.Server.Render(&lsp.RenderParams{
+		res, err := h.Server.RenderContext(ctx, &lsp.RenderParams{
 			TextDocument: protocol.TextDocumentIdentifier{URI: ref.uri()},
 			View:         in.View, Form: in.Form, Palette: in.Palette, Style: in.Style, Ports: in.Ports, Lines: in.Lines, Compartments: in.Compartments, Roles: in.Roles, Show: in.Show, Depth: in.Depth, Overlay: in.Overlay, LinkTemplate: in.LinkTemplate,
 		})
@@ -112,7 +112,7 @@ func registerRendering(s *mcp.Server, h *Host) {
 			return nil, nil, fmt.Errorf("name is required")
 		}
 		h.Refresh(ctx)
-		res, err := h.Server.RenderDocument(&lsp.RenderDocumentParams{Name: in.Name, DiagramForm: in.DiagramForm, Show: in.Show, LinkTemplate: in.LinkTemplate})
+		res, err := h.Server.RenderDocumentContext(ctx, &lsp.RenderDocumentParams{Name: in.Name, DiagramForm: in.DiagramForm, Show: in.Show, LinkTemplate: in.LinkTemplate})
 		if err != nil {
 			return nil, nil, err
 		}

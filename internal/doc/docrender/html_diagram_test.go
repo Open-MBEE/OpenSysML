@@ -25,7 +25,7 @@ func renderedFigureForm(t *testing.T, caption string, rendering *view.Rendering,
 
 func renderedFigureOptions(t *testing.T, caption string, rendering *view.Rendering, options view.Options, form view.Form) string {
 	t.Helper()
-	w := &htmlWriter{forms: DiagramOptions{Form: form}}
+	w := &htmlWriter{ctx: t.Context(), forms: DiagramOptions{Form: form}}
 	if err := w.writeFigure("", "d", captionOf(caption), rendering, options); err != nil {
 		t.Fatalf("writeFigure: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestHTMLDiagramDotForm(t *testing.T) {
 	if !strings.Contains(mermaid, `data-palette="okabe-ito"`) || !strings.Contains(mermaid, "classDef palette0 ") {
 		t.Errorf("Mermaid palette not carried into the figure:\n%s", mermaid)
 	}
-	w := &htmlWriter{forms: DiagramOptions{Form: view.FormDot}}
+	w := &htmlWriter{ctx: t.Context(), forms: DiagramOptions{Form: view.FormDot}}
 	var typed *Error
 	if err := w.writeFigure("", "d", caption{}, graphRendering(view.KindSequence), view.Options{}); !errors.As(err, &typed) || typed.Kind != ErrorUnrenderableForm {
 		t.Fatalf("sequence as dot: error = %v", err)
