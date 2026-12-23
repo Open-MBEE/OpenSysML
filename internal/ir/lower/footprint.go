@@ -1129,6 +1129,13 @@ func readMatchesCalcOutput(r Place, out program.CalcOutput, aliases map[string]s
 	return r.Name != "" && out.Name != "" && program.Canonical(aliases, r.Name) == out.Name
 }
 
+func bareBoolLiteral(node ast.Node) (bool, bool) {
+	if lit, ok := node.(*ast.LiteralBool); ok {
+		return lit.Value, true
+	}
+	return false, false
+}
+
 func statementAlwaysReturns(stmt Statement) bool {
 	switch s := stmt.(type) {
 	case Return:
@@ -1136,9 +1143,22 @@ func statementAlwaysReturns(stmt Statement) bool {
 	case Block:
 		return alwaysReturns(s.Steps())
 	case If:
+		if cond, ok := bareBoolLiteral(s.condition); ok {
+			if cond {
+				return alwaysReturns(s.Then.Steps())
+			}
+			return s.Else != nil && alwaysReturns(s.Else.Steps())
+		}
 		return alwaysReturns(s.Then.Steps()) && s.Else != nil && alwaysReturns(s.Else.Steps())
 	case Loop:
-		return s.Kind == ast.LoopUntil && alwaysReturns(s.Body.Steps())
+		if s.Kind == ast.LoopUntil {
+			return alwaysReturns(s.Body.Steps())
+		}
+		if s.Kind == ast.LoopWhile {
+			if cond, ok := bareBoolLiteral(s.condition); ok && cond {
+				return alwaysReturns(s.Body.Steps())
+			}
+		}
 	}
 	return false
 }
@@ -1150,6 +1170,43 @@ func alwaysReturns(stmts []Statement) bool {
 		}
 	}
 	return false
+}
+
+func unreachableAfterReturns(stmts []Statement, order *StatementOrder, skipOutputBindings bool) []bool {
+	unreachable := make([]bool, len(stmts))
+	for i, stmt := range stmts {
+		if skipOutputBindings {
+			if ret, ok := stmt.(Return); ok && isOutputBinding(ret.node) {
+				continue
+			}
+		}
+		if unreachable[i] {
+			continue
+		}
+		if _, isReturn := stmt.(Return); isReturn {
+			for j := i + 1; j < len(stmts); j++ {
+				unreachable[j] = true
+			}
+			continue
+		}
+		if !statementAlwaysReturns(stmt) || order == nil {
+			continue
+		}
+		if order.Sequenced() {
+			for j := i + 1; j < len(stmts); j++ {
+				unreachable[j] = true
+			}
+			continue
+		}
+		if i < len(order.before) {
+			for j, after := range order.before[i] {
+				if after && j < len(stmts) {
+					unreachable[j] = true
+				}
+			}
+		}
+	}
+	return unreachable
 }
 
 func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
@@ -1174,8 +1231,8 @@ func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
 	return program.CalcOutput{}, false
 }
 
-// invokedCalcFootprint is static per call site: never misses a read; prunes only after a direct
-// Return (keeps place), over-marking untaken arms, loops, unused writes, fallthrough, or unordered siblings.
+// invokedCalcFootprint is per definition (not per call site): never misses a read; folds only bare
+// boolean literals and prunes direct-Return or BodyOrder-sequenced successors of returning steps.
 func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
 	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
 	if !ok || defScope == nil || !IsCalcDecl(decl) {
@@ -1259,11 +1316,15 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		}
 	}
 
-	for _, stmt := range trees.Steps {
-		sub.statement(stmt)
-		if _, isReturn := stmt.(Return); isReturn {
-			break
+	unreachable := unreachableAfterReturns(trees.Body, trees.BodyOrder, true)
+	for i, stmt := range trees.Body {
+		if unreachable[i] {
+			continue
 		}
+		if ret, ok := stmt.(Return); ok && isOutputBinding(ret.node) {
+			continue
+		}
+		sub.statement(stmt)
 	}
 	walkedOutput := make(map[string]bool)
 	if !alwaysReturns(trees.Steps) {
@@ -1358,15 +1419,20 @@ func (b *footprintBuilder) invokesDeclaredBehavior(scope *symbols.Scope, qn *ast
 
 // statements adds a body's statements, each built apart so its own flow is kept.
 func (b *footprintBuilder) statements(stmts []Statement) {
-	for _, stmt := range stmts {
+	b.orderedStatements(stmts, nil)
+}
+
+func (b *footprintBuilder) orderedStatements(stmts []Statement, order *StatementOrder) {
+	unreachable := unreachableAfterReturns(stmts, order, false)
+	for i, stmt := range stmts {
+		if unreachable[i] {
+			continue
+		}
 		sub := &footprintBuilder{resolver: b.resolver, graph: b.graph, node: b.node, scope: b.scope,
 			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, visitedCalcs: b.visitedCalcs}
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
-		if _, isReturn := stmt.(Return); isReturn {
-			break
-		}
 	}
 }
 
@@ -1438,14 +1504,32 @@ func (b *footprintBuilder) statement(stmt Statement) {
 	case Block:
 		b.block(s)
 	case Loop:
-		b.reads(s.Body.Scope.LoopGuard(), s.condition)
-		b.reads(s.Body.Scope.LoopGuard(), s.until)
+		if s.Kind == ast.LoopWhile {
+			if cond, ok := bareBoolLiteral(s.condition); ok && !cond {
+				return
+			}
+		}
+		bodyReturns := alwaysReturns(s.Body.Steps())
+		if !(s.Kind == ast.LoopUntil && bodyReturns) {
+			b.reads(s.Body.Scope.LoopGuard(), s.condition)
+		}
+		if !bodyReturns {
+			b.reads(s.Body.Scope.LoopGuard(), s.until)
+		}
 		b.reads(s.Scope, s.collection)
 		if s.Bound {
 			b.write(Place{Name: s.Variable})
 		}
 		b.block(s.Body)
 	case If:
+		if cond, ok := bareBoolLiteral(s.condition); ok {
+			if cond {
+				b.block(s.Then)
+			} else if s.Else != nil {
+				b.block(*s.Else)
+			}
+			return
+		}
 		b.reads(s.Scope, s.condition)
 		b.block(s.Then)
 		if s.Else != nil {
@@ -1509,7 +1593,7 @@ func (b *footprintBuilder) conditions(scope *symbols.Scope, members []ast.Node) 
 // nodes, which run within the enclosing node's atomic step.
 func (b *footprintBuilder) block(block Block) {
 	if block.Graph == nil {
-		b.statements(block.Statements)
+		b.orderedStatements(block.Statements, block.Order)
 		return
 	}
 	b.merge(FlowFootprint(block.Graph))

@@ -689,8 +689,18 @@ package Test {
     attribute postTestLoopIfElseReturnConst : Integer = 0;
     attribute postTestLoopFallthroughLive : Integer = 0;
     attribute postTestLoopLiveReturn : Integer = 0;
+    attribute postTestLoopUnreachableUntilGuard : Integer = 0;
+    attribute postTestLoopLiveUntilGuard : Integer = 0;
     attribute readAfterUnconditionalReturn : Integer = 0;
     attribute unorderedCompoundReturnRead : Integer = 0;
+    attribute sequencedCompoundReturnRead : Integer = 0;
+    attribute ifTrueReturnConst : Integer = 0;
+    attribute ifFalseElseReturnConst : Integer = 0;
+    attribute whileFalseDeadLiveBody : Integer = 0;
+    attribute whileTrueReturnConst : Integer = 0;
+    attribute ifConstExprOverMark : Integer = 0;
+    attribute liveLocalInitUnusedOverMark : Integer = 0;
+    attribute liveLocalInitUsed : Integer = 0;
     attribute inheritedFallthroughLive : Integer = 0;
     calc def CondNoElseLive {
       in n : Integer = 0;
@@ -794,6 +804,18 @@ package Test {
         return : Integer = x + 1;
       } until true;
     }
+    calc def PostTestLoopUnreachableUntilGuard {
+      loop {
+        return : Integer = 7;
+      } until x > 0;
+    }
+    calc def PostTestLoopLiveUntilGuard {
+      attribute i : Integer := 0;
+      loop {
+        assign i := i + 1;
+      } until i >= x;
+      return : Integer = i;
+    }
     calc def ReadAfterUnconditionalReturn {
       in n : Integer = 0;
       attribute t : Integer = 0;
@@ -812,6 +834,55 @@ package Test {
         return : Integer = 7;
       }
       assign q := x;
+    }
+    calc def SequencedCompoundReturnRead {
+      attribute q : Integer := 0;
+      if q > 0 {
+        return : Integer = q;
+      } else {
+        return : Integer = 7;
+      }
+      then assign q := x;
+    }
+    calc def IfTrueReturnConst {
+      out aux : Integer = x + 1;
+      if true {
+        return : Integer = 7;
+      }
+    }
+    calc def IfFalseElseReturnConst {
+      if false {
+        return : Integer = x + 1;
+      } else {
+        return : Integer = 7;
+      }
+    }
+    calc def WhileFalseDeadLiveBody {
+      attribute t : Integer := 0;
+      while false {
+        assign t := x + 1;
+      }
+      return : Integer = 7;
+    }
+    calc def WhileTrueReturnConst {
+      out aux : Integer = x + 1;
+      while true {
+        return : Integer = 7;
+      }
+    }
+    calc def IfConstExprOverMark {
+      out aux : Integer = x + 1;
+      if 1 > 0 {
+        return : Integer = 7;
+      }
+    }
+    calc def LiveLocalInitUnusedOverMark {
+      attribute q : Integer := x + 1;
+      return : Integer = 7;
+    }
+    calc def LiveLocalInitUsed {
+      attribute q : Integer := x + 1;
+      return : Integer = q;
     }
     calc def BaseLiveOut {
       out aux : Integer = x + 1;
@@ -842,8 +913,18 @@ package Test {
         assign postTestLoopIfElseReturnConst := PostTestLoopIfElseReturnConst(0);
         assign postTestLoopFallthroughLive := PostTestLoopFallthroughLive(0);
         assign postTestLoopLiveReturn := PostTestLoopLiveReturn();
+        assign postTestLoopUnreachableUntilGuard := PostTestLoopUnreachableUntilGuard();
+        assign postTestLoopLiveUntilGuard := PostTestLoopLiveUntilGuard();
         assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
         assign unorderedCompoundReturnRead := UnorderedCompoundReturnRead();
+        assign sequencedCompoundReturnRead := SequencedCompoundReturnRead();
+        assign ifTrueReturnConst := IfTrueReturnConst();
+        assign ifFalseElseReturnConst := IfFalseElseReturnConst();
+        assign whileFalseDeadLiveBody := WhileFalseDeadLiveBody();
+        assign whileTrueReturnConst := WhileTrueReturnConst();
+        assign ifConstExprOverMark := IfConstExprOverMark();
+        assign liveLocalInitUnusedOverMark := LiveLocalInitUnusedOverMark();
+        assign liveLocalInitUsed := LiveLocalInitUsed();
         assign inheritedFallthroughLive := InheritedFallthroughLive(0);
       } then done;
       transition first s1b accept Step do action {
@@ -860,8 +941,18 @@ package Test {
         assign postTestLoopIfElseReturnConst := PostTestLoopIfElseReturnConst(0);
         assign postTestLoopFallthroughLive := PostTestLoopFallthroughLive(0);
         assign postTestLoopLiveReturn := PostTestLoopLiveReturn();
+        assign postTestLoopUnreachableUntilGuard := PostTestLoopUnreachableUntilGuard();
+        assign postTestLoopLiveUntilGuard := PostTestLoopLiveUntilGuard();
         assign readAfterUnconditionalReturn := ReadAfterUnconditionalReturn(1);
         assign unorderedCompoundReturnRead := UnorderedCompoundReturnRead();
+        assign sequencedCompoundReturnRead := SequencedCompoundReturnRead();
+        assign ifTrueReturnConst := IfTrueReturnConst();
+        assign ifFalseElseReturnConst := IfFalseElseReturnConst();
+        assign whileFalseDeadLiveBody := WhileFalseDeadLiveBody();
+        assign whileTrueReturnConst := WhileTrueReturnConst();
+        assign ifConstExprOverMark := IfConstExprOverMark();
+        assign liveLocalInitUnusedOverMark := LiveLocalInitUnusedOverMark();
+        assign liveLocalInitUsed := LiveLocalInitUsed();
         assign inheritedFallthroughLive := InheritedFallthroughLive(0);
       } then done;
     }
@@ -889,10 +980,24 @@ package Test {
 				{root: 0, path: "postTestLoopIfElseReturnConst", wantCount: 0},
 				{root: 0, path: "postTestLoopFallthroughLive", wantCount: 1},
 				{root: 0, path: "postTestLoopLiveReturn", wantCount: 1},
+				{root: 0, path: "postTestLoopUnreachableUntilGuard", wantCount: 0},
+				{root: 0, path: "postTestLoopLiveUntilGuard", wantCount: 1},
 				// Direct Return keeps its place, so dead reads after it stay exact (0).
 				{root: 0, path: "readAfterUnconditionalReturn", wantCount: 0},
 				// Unordered sibling after a compound always-returning statement can run first under explore (1).
 				{root: 0, path: "unorderedCompoundReturnRead", wantCount: 1},
+				// Explicitly `then`-sequenced successor of a compound always-returning statement is unreachable (0).
+				{root: 0, path: "sequencedCompoundReturnRead", wantCount: 0},
+				// Bare boolean literal conditions are folded without evaluating expressions (0).
+				{root: 0, path: "ifTrueReturnConst", wantCount: 0},
+				{root: 0, path: "ifFalseElseReturnConst", wantCount: 0},
+				{root: 0, path: "whileFalseDeadLiveBody", wantCount: 0},
+				{root: 0, path: "whileTrueReturnConst", wantCount: 0},
+				// Documented static over-mark: non-literal condition expressions (`1 > 0`) are not evaluated (1).
+				{root: 0, path: "ifConstExprOverMark", wantCount: 1},
+				// Documented static over-mark: live calc-local declaration initializer reads stay marked (1).
+				{root: 0, path: "liveLocalInitUnusedOverMark", wantCount: 1},
+				{root: 0, path: "liveLocalInitUsed", wantCount: 1},
 				{root: 0, path: "inheritedFallthroughLive", wantCount: 1},
 			},
 		},
