@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -97,17 +98,22 @@ func TestParseSourcesFromARecordEqualsAFreshParse(t *testing.T) {
 	t.Parallel()
 	for _, strict := range []bool{false, true} {
 		for i, named := range recordedModels {
-			request := &pb.ParseSourcesRequest{Documents: inlineDocuments(named...), StrictConformance: strict}
-			want := answersOf(t, mustNewService(t, 10), request)
-			if i == len(recordedModels)-1 && len(want.diagnostics.Diagnostics) < 2 {
-				t.Fatalf("the model meant to carry several diagnostics carries %d", len(want.diagnostics.Diagnostics))
-			}
-			cache, dir := recordCacheIn(t)
-			requireSameAnswers(t, "writing the record", answersOf(t, recordingService(t, cache), request), want)
-			if n := len(recordFiles(t, dir)); n != 1 {
-				t.Fatalf("strict=%v model %d: %d records written, want 1", strict, i, n)
-			}
-			requireSameAnswers(t, "reading the record", answersOf(t, recordingService(t, cache), request), want)
+			// A subtest each, so the services of one model are closed and let go of before the next model's start.
+			t.Run(fmt.Sprintf("strict=%v/model %d", strict, i), func(t *testing.T) {
+				request := &pb.ParseSourcesRequest{Documents: inlineDocuments(named...), StrictConformance: strict}
+				fresh := mustNewService(t, 10)
+				closeAtEnd(t, fresh)
+				want := answersOf(t, fresh, request)
+				if i == len(recordedModels)-1 && len(want.diagnostics.Diagnostics) < 2 {
+					t.Fatalf("the model meant to carry several diagnostics carries %d", len(want.diagnostics.Diagnostics))
+				}
+				cache, dir := recordCacheIn(t)
+				requireSameAnswers(t, "writing the record", answersOf(t, recordingService(t, cache), request), want)
+				if n := len(recordFiles(t, dir)); n != 1 {
+					t.Fatalf("%d records written, want 1", n)
+				}
+				requireSameAnswers(t, "reading the record", answersOf(t, recordingService(t, cache), request), want)
+			})
 		}
 	}
 }
@@ -251,22 +257,25 @@ func TestAMissingOrCorruptRecordFallsBackToAnalysis(t *testing.T) {
 		"other documents": func(t *testing.T, srv *Service, _ string) { plantRecord(t, srv, request, "lib.sysml", "other.sysml") },
 	}
 	for label, damageRecord := range damage {
-		cache, dir := recordCacheIn(t)
-		answersOf(t, recordingService(t, cache), request)
-		files := recordFiles(t, dir)
-		if len(files) != 1 {
-			t.Fatalf("%s: %d records written, want 1", label, len(files))
-		}
-		srv := recordingService(t, cache)
-		damageRecord(t, srv, files[0])
-		requireSameAnswers(t, label, answersOf(t, srv, request), want)
-		// The analysis that answered is on record again, for the next process.
-		requireSameAnswers(t, label+", read again", answersOf(t, recordingService(t, cache), request), want)
-		idx, _ := srv.libIndexes.get()
-		key, _ := srv.modelRecordKey(want.parse.ModelHash, idx)
-		if rec, ok := cache.LoadModel(key); !ok || len(rec.Documents) != 2 || rec.Documents[1].Name != "top.sysml" {
-			t.Errorf("%s: the model was not recorded again", label)
-		}
+		// A subtest each, so the three services of one damage are closed and let go of before the next's start.
+		t.Run(label, func(t *testing.T) {
+			cache, dir := recordCacheIn(t)
+			answersOf(t, recordingService(t, cache), request)
+			files := recordFiles(t, dir)
+			if len(files) != 1 {
+				t.Fatalf("%d records written, want 1", len(files))
+			}
+			srv := recordingService(t, cache)
+			damageRecord(t, srv, files[0])
+			requireSameAnswers(t, "the damaged record", answersOf(t, srv, request), want)
+			// The analysis that answered is on record again, for the next process.
+			requireSameAnswers(t, "read again", answersOf(t, recordingService(t, cache), request), want)
+			idx, _ := srv.libIndexes.get()
+			key, _ := srv.modelRecordKey(want.parse.ModelHash, idx)
+			if rec, ok := cache.LoadModel(key); !ok || len(rec.Documents) != 2 || rec.Documents[1].Name != "top.sysml" {
+				t.Error("the model was not recorded again")
+			}
+		})
 	}
 }
 
