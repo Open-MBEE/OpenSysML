@@ -12,7 +12,7 @@ import (
 // Every palette is offered by name, parsed back to itself, and spelled in the
 // list a help text or an error carries; the empty name and a stranger are none.
 func TestPaletteRegistry(t *testing.T) {
-	want := []Palette{PaletteOkabeIto, PaletteTolBright, PaletteTolMuted, PaletteTolLight,
+	want := []Palette{PaletteOkabeIto, PaletteCarbon, PaletteTableau, PaletteTolBright, PaletteTolMuted, PaletteTolLight,
 		PaletteBrewerSet2, PaletteBrewerDark2, PaletteViridis, PaletteCividis}
 	if got := Palettes(); !slices.Equal(got, want) {
 		t.Errorf("Palettes() = %v, want %v", got, want)
@@ -34,7 +34,10 @@ func TestPaletteRegistry(t *testing.T) {
 			t.Errorf("ParsePalette(%q) = %q, %v; want none", name, got, ok)
 		}
 	}
-	if got := PaletteNames(); got != "okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis" {
+	if got, ok := ParsePalette("none"); !ok || got != PaletteNone {
+		t.Errorf("ParsePalette(none) = %q, %v", got, ok)
+	}
+	if got := PaletteNames(); got != "okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, none" {
 		t.Errorf("PaletteNames() = %q", got)
 	}
 }
@@ -50,7 +53,7 @@ func TestUnknownPaletteError(t *testing.T) {
 	if !errors.As(err, &unknown) || unknown.Name != "rainbow" {
 		t.Errorf("errors.As = %v, %+v", errors.As(err, &unknown), unknown)
 	}
-	want := `unknown palette "rainbow"; the palettes are okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis`
+	want := `unknown palette "rainbow"; the palettes are okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, none`
 	if err.Error() != want {
 		t.Errorf("Error() = %q, want %q", err, want)
 	}
@@ -246,7 +249,7 @@ func TestFillsMatchDOT(t *testing.T) {
 			if !tc.kind.SupportsForm(FormDot) {
 				continue
 			}
-			dot, err := rendering.DOTWith(Options{Palette: palette})
+			dot, err := rendering.DOTWith(Options{Style: StylePilot, Palette: palette})
 			if err != nil {
 				t.Fatalf("%s %s DOT: %v", tc.name, palette, err)
 			}

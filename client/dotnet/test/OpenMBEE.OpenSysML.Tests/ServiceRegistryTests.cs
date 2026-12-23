@@ -285,6 +285,50 @@ public sealed class ServiceRegistryTests
     }
 
     [Fact]
+    public async Task AnAcquirerArrivingAfterAServiceExitsWaitsForItsCleanupBeforeStartingAnother()
+    {
+        var stopGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new SlowStop(101, stopGate.Task);
+        var second = new SlowStop(102, Task.CompletedTask);
+        var launches = 0;
+        var registry = new ServiceRegistry((_, _, _) =>
+            Task.FromResult<IServiceProcess>(Interlocked.Increment(ref launches) == 1 ? first : second));
+
+        var lease = await registry.AcquireAsync(FakeLauncher.Identity(), isolated: false, NullLogger.Instance, Token);
+        first.Die(1);
+        await WaitUntilAsync(() => registry.Entries() is [{ State: "Failed" }]);
+
+        var next = registry.AcquireAsync(FakeLauncher.Identity(), isolated: false, NullLogger.Instance, Token);
+        await Task.Delay(50, Token);
+
+        Assert.False(next.IsCompleted);
+        Assert.Equal(1, Volatile.Read(ref launches));
+
+        stopGate.SetResult();
+        var replacement = await next;
+
+        Assert.Equal(2, Volatile.Read(ref launches));
+        Assert.NotEqual(lease.ProcessId, replacement.ProcessId);
+        Assert.Equal(1, Assert.Single(registry.Entries()).Holders);
+    }
+
+    [Fact]
+    public async Task AFailedEntryWhoseWatcherThrowsStillForgetsAndUnblocksWaiters()
+    {
+        var launcher = new FakeLauncher();
+        var registry = launcher.Registry;
+        var lease = await registry.AcquireAsync(FakeLauncher.Identity(), isolated: false, new ThrowingLogger(), Token);
+
+        launcher.Launches[0].Process!.Die(1);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var next = await registry.AcquireAsync(FakeLauncher.Identity(), isolated: false, NullLogger.Instance, timeout.Token);
+
+        Assert.Equal(2, launcher.Launches.Count);
+        Assert.NotEqual(lease.ProcessId, next.ProcessId);
+        Assert.Equal(1, Assert.Single(registry.Entries()).Holders);
+    }
+
+    [Fact]
     public async Task StoppingAllEndsEverySharedLeaseLeavesIsolatedOnesAndLetsALaterAcquirerStartAfresh()
     {
         var launcher = new FakeLauncher();
@@ -515,5 +559,17 @@ public sealed class ServiceRegistryTests
         }
 
         public string DescribeTail() => string.Empty;
+
+        internal void Die(int code) => exited.TrySetResult($"exited with code {code}");
+    }
+
+    private sealed class ThrowingLogger : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            throw new InvalidOperationException("logger failed");
     }
 }

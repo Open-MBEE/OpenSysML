@@ -98,10 +98,10 @@
           </mxCell>
         </object>
         <object id="e7" label="" kind="typing" view="VariationViews::familyMixed" render="depth=0" link="variation.sysml:21">
-          <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=0;entryY=0.5034;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n1" target="n5">
+          <mxCell style="edgeStyle=none;exitX=0.6111;exitY=0;exitPerimeter=0;entryX=0;entryY=0.5034;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="frame" source="n1" target="n5">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="102" y="123"/>
+                <mxPoint x="110" y="123"/>
               </Array>
             </mxGeometry>
           </mxCell>

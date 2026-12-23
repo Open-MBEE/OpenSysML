@@ -1,6 +1,7 @@
 package docrender
 
 import (
+	"context"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -72,8 +73,7 @@ type DiagramOptions struct {
 	// its own or the roles cases share one node; view.RolesSeparate when empty.
 	Roles view.Roles
 
-	// Style is the drawing style every DOT or Mermaid diagram is drawn in, the
-	// Pilot look when empty; the other forms draw one look.
+	// Style defaults to Blueprint for DOT and Pilot for Mermaid.
 	Style view.DrawingStyle
 
 	// Show is the optional notation elements every diagram draws besides the
@@ -125,7 +125,7 @@ type DiagramDrawer interface {
 // Graphviz at hand, every positioned diagram's SVG; without one, the Mermaid
 // fallback. An explicit form, SVG drawn already, or no drawer (a caller that
 // drew the diagrams itself and set WithoutGraphviz) is left as it is.
-func drawAutomatic(document *docir.Document, opts *DiagramOptions, drawer DiagramDrawer, svg *[]string) error {
+func drawAutomatic(ctx context.Context, document *docir.Document, opts *DiagramOptions, drawer DiagramDrawer, svg *[]string) error {
 	if opts.Form != "" || *svg != nil || drawer == nil {
 		return nil
 	}
@@ -133,14 +133,20 @@ func drawAutomatic(document *docir.Document, opts *DiagramOptions, drawer Diagra
 		opts.WithoutGraphviz = true
 		return nil
 	}
-	diagrams, err := Diagrams(document, *opts)
+	diagrams, err := DiagramsContext(ctx, document, *opts)
 	if err != nil {
 		return err
 	}
 	if len(diagrams) == 0 {
 		return nil
 	}
-	*svg, err = drawer.Draw(diagrams)
+	if contextual, ok := drawer.(interface {
+		DrawContext(context.Context, []Diagram) ([]string, error)
+	}); ok {
+		*svg, err = contextual.DrawContext(ctx, diagrams)
+	} else {
+		*svg, err = drawer.Draw(diagrams)
+	}
 	return err
 }
 
@@ -148,6 +154,11 @@ func drawAutomatic(document *docir.Document, opts *DiagramOptions, drawer Diagra
 // with the source the backends write for it as opts says. A tabular view
 // is a table, not a diagram, and is left out.
 func Diagrams(document *docir.Document, opts DiagramOptions) ([]Diagram, error) {
+	return DiagramsContext(context.Background(), document, opts)
+}
+
+// DiagramsContext lists the source of each diagram with cancellation for layout.
+func DiagramsContext(ctx context.Context, document *docir.Document, opts DiagramOptions) ([]Diagram, error) {
 	if document == nil {
 		return nil, &Error{Kind: ErrorNilDocument}
 	}
@@ -175,7 +186,7 @@ func Diagrams(document *docir.Document, opts DiagramOptions) ([]Diagram, error) 
 				return &Error{Kind: ErrorUnrenderableDiagram, Content: node.Name(), Actual: string(rendering.Kind)}
 			}
 			form, fallback := opts.formFor(rendering)
-			source, err := diagramSource(node.Name(), rendering, figureOptions(node, opts), form)
+			source, err := diagramSource(ctx, node.Name(), rendering, figureOptions(node, opts), form)
 			if err != nil {
 				return err
 			}

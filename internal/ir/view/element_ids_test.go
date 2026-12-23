@@ -99,7 +99,7 @@ func TestRenderedElementsCarryTheLinkIdentity(t *testing.T) {
 			dataNodes, dataPorts, dataEdges, nodes, ports, edges)
 	}
 
-	written, err := rendering.WriteViewWith(FormD2, Options{Links: Links{Template: "https://example.com/{id}", Sites: sites}})
+	written, err := rendering.WriteViewWith(t.Context(), FormD2, Options{Links: Links{Template: "https://example.com/{id}", Sites: sites}})
 	if err != nil {
 		t.Fatal(err)
 	}

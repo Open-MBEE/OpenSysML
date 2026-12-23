@@ -209,11 +209,11 @@ func RenderContext(ctx context.Context, qctx queryexec.Context, sym *symbols.Sym
 	markdown := docrender.MarkdownOptions{Files: files, WithoutGraphviz: opts.WithoutGraphviz}
 	switch form {
 	case FormHTML:
-		rendered.Text, err = docrender.HTML(document, docrender.HTMLOptions{Files: files, WithoutGraphviz: opts.WithoutGraphviz})
+		rendered.Text, err = docrender.HTMLContext(ctx, document, docrender.HTMLOptions{Files: files, WithoutGraphviz: opts.WithoutGraphviz})
 	case FormAsciiDoc:
-		rendered.Text, err = docrender.AsciiDoc(document, docrender.AsciiDocOptions(markdown))
+		rendered.Text, err = docrender.AsciiDocContext(ctx, document, docrender.AsciiDocOptions(markdown))
 	default:
-		rendered.Text, err = docrender.Markdown(document, markdown)
+		rendered.Text, err = docrender.MarkdownContext(ctx, document, markdown)
 	}
 	if err != nil {
 		return Rendered{}, err

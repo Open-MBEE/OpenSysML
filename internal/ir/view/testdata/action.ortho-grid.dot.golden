@@ -54,9 +54,9 @@ digraph "FlowViews::driveView" {
   "n2.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^fuel", fontsize=8, pos="154.5,-136!", pin=true];
   "n2.1:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="^torque", fontsize=8, pos="149.5,-185!", pin=true];
   "n3.0:label" [shape=plaintext, style="", width=0, height=0, margin=0, label="reading", fontsize=8, pos="327.2,-136!", pin=true];
-  "n4" -> "n5" [style=dashed, arrowhead=vee, pos="e,353,-268 303,-269 303,-269 328,-269 328,-269 328,-269 328,-268 328,-268 328,-268 343,-268 343,-268"];
+  "n4" -> "n5" [style=dashed, arrowhead=vee, pos="e,353,-269 303,-269 303,-269 343,-269 343,-269"];
   "n1" -> "n7" [style=dashed, arrowhead=vee, pos="e,284,-365 76,-162 76,-162 76,-273 76,-273 76,-273 250,-273 250,-273 250,-273 250,-365 250,-365 250,-365 274,-365 274,-365"];
-  "n2" -> "n8" [style=dashed, arrowhead=vee, pos="e,454,-365 177,-179 177,-179 177,-337 177,-337 177,-337 429,-337 429,-337 429,-337 429,-365 429,-365 429,-365 444,-365 444,-365"];
+  "n2" -> "n8" [style=dashed, arrowhead=vee, pos="e,454,-365 185,-179 185,-179 185,-337 185,-337 185,-337 429,-337 429,-337 429,-337 429,-365 429,-365 429,-365 444,-365 444,-365"];
   "n2.1" -> "n3.0" [pos="e,354,-137 176.5,-184 176.5,-184 176.5,-200 176.5,-200 176.5,-200 242,-200 242,-200 242,-200 242,-121 242,-121 242,-121 354,-121 354,-121 354,-121 354,-129 354,-129"];
   "edge-border:0" [shape=point, style=invis, width=0, height=0, label="", pos="441,-227!", pin=true];
   "edge-border:0" -> "n8" [style=dashed, arrowhead=vee, pos="e,484,-362 441,-227 441,-227 484,-227 484,-227 484,-227 484,-352 484,-352"];
@@ -68,5 +68,5 @@ digraph "FlowViews::driveView" {
   "n8" -> "n11" [style=dashed, arrowhead=vee, pos="e,300,-476 514,-372 514,-372 514,-476 514,-476 514,-476 310,-476 310,-476"];
   "n10" -> "n9" [style=dashed, arrowhead=vee, pos="e,96,-481 146,-485 146,-485 121,-485 121,-485 121,-485 121,-481 121,-481 121,-481 106,-481 106,-481"];
   "n11" -> "n9" [label="[speed > 0]", style=dashed, arrowhead=vee, pos="e,89,-466 280,-466 280,-466 280,-450 280,-450 280,-450 89,-450 89,-450 89,-450 89,-458 89,-458", lp="184.5,-438"];
-  "n11" -> "n10" [label="else", style=dashed, arrowhead=vee, pos="e,210,-485 260,-486 260,-486 235,-486 235,-486 235,-486 235,-485 235,-485 235,-485 220,-485 220,-485", lp="241.5,-498"];
+  "n11" -> "n10" [label="else", style=dashed, arrowhead=vee, pos="e,210,-486 260,-486 260,-486 220,-486 220,-486", lp="235,-498"];
 }

@@ -1,5 +1,6 @@
 import {
   fromJson,
+  isMessage,
   toJson,
   type DescMessage,
   type DescMethodUnary,
@@ -14,9 +15,16 @@ import {
   type UnaryResponse,
 } from "@connectrpc/connect";
 import { getAbortSignalReason, runUnaryCall } from "@connectrpc/connect/protocol";
+import {
+  DiagnosticsRequestSchema,
+  ExecuteActionRequestSchema,
+  ExecuteStateRequestSchema,
+  ServerInfoResponseSchema,
+} from "../generated/sysml_pb.js";
 import { Connection } from "./connection.js";
 import type { TransportOptions } from "./connection.js";
 import { ClosedConnectionError, OpenSysMLError } from "./errors.js";
+import { LocalRpcRefusal } from "./status.js";
 import { encodingOf, interceptors, timeoutOf } from "./transport.js";
 
 /** A host surface implemented by an inline Go runtime or a worker. */
@@ -210,6 +218,7 @@ async function instantiateInlineNow(
  * Creates a Connect transport for the JSON envelope served by sysml-wasm.
  */
 export function createWasmTransport(host: WasmHost, options: TransportOptions): Transport {
+  let supportsRunLintOptions = false;
   const callUnary = <I extends DescMessage, O extends DescMessage>(
     method: DescMethodUnary<I, O>,
     signal: AbortSignal | undefined,
@@ -242,18 +251,31 @@ export function createWasmTransport(host: WasmHost, options: TransportOptions): 
         if (request.signal.aborted) {
           throw abortError(request.signal);
         }
+        if (!supportsRunLintOptions) {
+          const option = runLintOption(request.message);
+          if (option !== undefined) {
+            const message =
+              `${method.name}: sysml-wasm does not support ${option}; use a newer module or sysml-grpc`;
+            throw new ConnectError(message, Code.Unimplemented, undefined, undefined,
+              new LocalRpcRefusal(message));
+          }
+        }
         const params = JSON.stringify(toJson(method.input, request.message));
         const answer = host.call(method.name, params, request.signal);
         const envelope = await withAbort(answer, request.signal);
         const body = readEnvelope(envelope);
+        const message = fromJson(method.output, body as JsonValue, {
+          ignoreUnknownFields: true,
+        });
+        if (isMessage(message, ServerInfoResponseSchema)) {
+          supportsRunLintOptions = message.capabilities.includes("run_lint_options");
+        }
         return {
           stream: false,
           service: method.parent,
           method,
           header: new Headers(),
-          message: fromJson(method.output, body as JsonValue, {
-            ignoreUnknownFields: true,
-          }),
+          message,
           trailer: new Headers(),
         };
       },
@@ -268,6 +290,29 @@ export function createWasmTransport(host: WasmHost, options: TransportOptions): 
       );
     },
   };
+}
+
+function runLintOption(request: unknown): string | undefined {
+  if (isMessage(request, ExecuteActionRequestSchema) || isMessage(request, ExecuteStateRequestSchema)) {
+    if (request.seed !== undefined) {
+      return "seed";
+    }
+    if (request.draws !== "") {
+      return "draws";
+    }
+    if (request.clockStep !== 0) {
+      return "clockStep";
+    }
+  }
+  if (isMessage(request, DiagnosticsRequestSchema)) {
+    if (request.disableLint.length !== 0) {
+      return "disableLint";
+    }
+    if (request.enableLint.length !== 0) {
+      return "enableLint";
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -325,10 +370,12 @@ export class WorkerWasmHost implements WasmHost {
   private resolveReady!: () => void;
   private rejectReady!: (error: unknown) => void;
   private nextId = 1;
+  private active: number | undefined;
   // Calls not yet settled, those still waiting for the worker to start included.
   private held = 0;
   private failure: ConnectError | undefined;
-  private closed = false;
+  private closed: ConnectError | undefined;
+  private termination: Promise<void> | undefined;
 
   constructor(private readonly endpoint: WasmWorkerEndpoint) {
     this.ready = new Promise<void>((resolve, reject) => {
@@ -356,10 +403,6 @@ export class WorkerWasmHost implements WasmHost {
     if (signal?.aborted) {
       throw abortError(signal);
     }
-    this.throwIfFailed();
-    if (this.closed) {
-      throw new ConnectError("the sysml-wasm worker is closed", Code.Unavailable);
-    }
     const refusal = this.refusal();
     if (refusal !== undefined) {
       throw refusal;
@@ -373,6 +416,10 @@ export class WorkerWasmHost implements WasmHost {
   }
 
   refusal(): ConnectError | undefined {
+    const unavailable = this.failure ?? this.closed;
+    if (unavailable !== undefined) {
+      return unavailable;
+    }
     return this.held < MAX_PENDING_WASM_CALLS
       ? undefined
       : new ConnectError(
@@ -390,59 +437,94 @@ export class WorkerWasmHost implements WasmHost {
     if (signal?.aborted) {
       throw abortError(signal);
     }
-    this.throwIfFailed();
-    this.throwIfClosed();
+    const unavailable = this.failure ?? this.closed;
+    if (unavailable !== undefined) {
+      throw unavailable;
+    }
     const id = this.nextId++;
+    const request = { type: "call", id, method, params } as const;
     return new Promise<string>((resolve, reject) => {
       if (signal === undefined) {
-        this.pending.set(id, { resolve, reject });
+        this.pending.set(id, { request, resolve, reject });
       } else {
         const onAbort = (): void => {
-          this.removePending(id)?.reject(abortError(signal));
-          this.abandon(id);
+          const reason = abortError(signal);
+          const pending = this.removePending(id);
+          if (pending === undefined) {
+            return;
+          }
+          pending.reject(reason);
+          if (id === this.active) {
+            const closed = new ConnectError(
+              "the sysml-wasm worker was terminated after a call was cancelled or timed out; open a new connection",
+              Code.Unavailable,
+              undefined,
+              undefined,
+              reason,
+            );
+            void this.end(closed).catch(() => undefined);
+          }
         };
-        this.pending.set(id, { resolve, reject, signal, onAbort });
+        this.pending.set(id, { request, resolve, reject, signal, onAbort });
         signal.addEventListener("abort", onAbort, { once: true });
         if (signal.aborted) {
           onAbort();
           return;
         }
       }
-      try {
-        this.endpoint.post({ type: "call", id, method, params }, []);
-      } catch (error) {
-        this.removePending(id)?.reject(ConnectError.from(error, Code.Unavailable));
-      }
+      this.dispatch();
     });
   }
 
-  async close(): Promise<void> {
-    if (this.closed) {
-      return;
+  // Only one call leaves the host, so a call still in the queue can be withdrawn safely.
+  private dispatch(): void {
+    while (this.active === undefined && this.closed === undefined && this.failure === undefined) {
+      const next = this.pending.values().next().value;
+      if (next === undefined) {
+        return;
+      }
+      const { request } = next;
+      this.active = request.id;
+      try {
+        this.endpoint.post(request, []);
+      } catch (error) {
+        this.removePending(request.id)?.reject(ConnectError.from(error, Code.Unavailable));
+        if (this.active === request.id) {
+          this.active = undefined;
+        }
+      }
     }
-    this.closed = true;
+  }
+
+  close(): Promise<void> {
+    return this.end(new ConnectError("the sysml-wasm worker was closed", Code.Unavailable));
+  }
+
+  private end(closed: ConnectError): Promise<void> {
+    if (this.termination !== undefined) {
+      return this.termination;
+    }
+    this.closed = closed;
+    for (const id of this.pending.keys()) {
+      this.removePending(id)?.reject(closed);
+    }
+    this.termination = this.terminate();
+    return this.termination;
+  }
+
+  private async terminate(): Promise<void> {
     try {
       this.endpoint.post({ type: "close" }, []);
     } catch {
       // A worker that has already failed has no message loop to close.
     }
-    const closed = new ConnectError("the sysml-wasm worker was closed", Code.Unavailable);
-    for (const id of this.pending.keys()) {
-      this.removePending(id)?.reject(closed);
-    }
     await this.endpoint.terminate();
   }
 
-  // Tells the worker not to start a call nobody waits for; one under way runs on.
-  private abandon(id: number): void {
-    try {
-      this.endpoint.post({ type: "cancel", id }, []);
-    } catch {
-      // A worker that has already failed has no queue to withdraw the call from.
-    }
-  }
-
   private receive(message: WasmWorkerResponse): void {
+    if (this.closed !== undefined || this.failure !== undefined) {
+      return;
+    }
     if (message.type === "ready") {
       this.version = message.version;
       this.resolveReady();
@@ -452,14 +534,15 @@ export class WorkerWasmHost implements WasmHost {
       this.fail(new Error(message.message));
       return;
     }
-    const pending = this.removePending(message.id);
-    if (pending !== undefined) {
-      pending.resolve(message.envelope);
+    if (message.id === this.active) {
+      this.active = undefined;
+      this.removePending(message.id)?.resolve(message.envelope);
+      this.dispatch();
     }
   }
 
   private fail(reason: Error): void {
-    if (this.failure !== undefined || this.closed) {
+    if (this.failure !== undefined || this.closed !== undefined) {
       return;
     }
     this.failure = ConnectError.from(reason, Code.Unavailable);
@@ -479,22 +562,10 @@ export class WorkerWasmHost implements WasmHost {
     }
     return pending;
   }
-
-  private throwIfFailed(): void {
-    const failure = this.failure;
-    if (failure !== undefined) {
-      throw failure;
-    }
-  }
-
-  private throwIfClosed(): void {
-    if (this.closed) {
-      throw new ConnectError("the sysml-wasm worker is closed", Code.Unavailable);
-    }
-  }
 }
 
 interface PendingWorkerCall {
+  request: Extract<WasmWorkerRequest, { type: "call" }>;
   resolve: (envelope: string) => void;
   reject: (error: unknown) => void;
   signal?: AbortSignal;

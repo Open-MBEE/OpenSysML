@@ -1,0 +1,1 @@
+- DOT diagrams now default to Blueprint with the Okabe–Ito semantic palette. Editorial is an alternative style, and IBM Carbon and Tableau 10 are available as palette options. To keep the previous DOT output, pass `-render-style pilot -render-palette none` or set `OPENSYSML_RENDER_STYLE=pilot` and `OPENSYSML_RENDER_PALETTE=none`.

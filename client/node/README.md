@@ -44,7 +44,8 @@ const wheel = tree.byId(2n);
 wheel?.reachedBy;                            // how the traversal reached it: owner, feature, index, path
 wheel?.path;                                 // "wheels[2]"
 tree.owner(wheel!);                          // the holding object, the root here
-await model.instancePaths(wheel!);           // every root-relative path to it, aliases included
+await model.instancePaths(wheel!.id);        // every root-relative path to it, aliases included
+await model.getInstance(wheel!.id);          // fetch that held object and its reachable graph
 ```
 
 `members`, `withLibraryMembers()` and `includeLibraryMembers` need the `symbol_members`
@@ -52,6 +53,11 @@ capability, `elementProperties` needs `element_properties` and `instancePaths` n
 `instance_paths`; each is refused with a `MissingCapabilityError` before asking a service
 that lacks it, and a symbol from a service without `symbol_members` enumerates no members
 (its `childIds` still name the owned ones).
+
+`getInstance` requires `instance_fetch` and takes a bigint ID or a string path.
+For either method, use an ID or path you have verified names the intended
+object in the current held population. IDs from transient results or other
+populations are not held-object references.
 
 `annotatingMetadataIds` names the metadata usages annotating a symbol: its own `#M` prefixes and
 body `@M` usages, then the ones naming it in an `about` clause elsewhere, which `childIds` and
@@ -215,6 +221,9 @@ combined `sysml-wasm` module. It serves `ParseFile`, `ParseSources`,
 other capability-gated operations fail with `MissingCapabilityError`, and a
 direct unsupported RPC fails with `UNIMPLEMENTED`.
 The adapter uses JSON encoding; requesting protobuf encoding is refused.
+Execution seeds, draw policies, clock steps, and lint selections require a module
+advertising `run_lint_options`. Without it the client refuses those options with
+`UNIMPLEMENTED`; use a newer module or the service.
 The module answers `RenderView` as the service's protojson `RenderViewResponse` and
 advertises `render_view`, so `connection.renderView()` returns the same `RenderedView`
 over either (`renderView(name, { compartments: "most" })` folds a tree's owned members into
@@ -264,13 +273,15 @@ it is useful when a worker is unavailable, but blocks that thread during a call.
 Closing an inline connection disables its client surface; Go has no exit hook to
 stop the running module.
 
-A WASM call that Go has started runs to completion: `timeoutMs` and `close()`
-settle the caller's promise at once, and a worker never starts a call cancelled
-while it waited its turn, but neither interrupts the evaluation under way.
-A worker-mode deadline rejects the waiting call without interrupting Go, so
-later worker calls queue behind work that outlived its deadline. Inline calls
-run synchronously and cannot be interrupted while they block the JavaScript
-thread.
+Cancellation or a deadline removes a call still waiting in the worker queue
+without closing the connection. If the call has already been sent to the worker,
+the client terminates the worker and reports the cancellation or deadline to
+that caller. Other queued calls and later calls fail with
+`ServiceUnavailableError`; open a new connection to continue.
+
+Inline calls run synchronously. Cancellation, deadlines and `close()` cannot
+interrupt a running call. JavaScript can only process a deadline after the
+call returns control, so an inline call may succeed after `timeoutMs`.
 
 A worker holds at most 1024 unanswered calls: one more is refused with
 `ResourceExhausted` until an answer or a cancellation frees a place, and the
@@ -376,7 +387,9 @@ one naming no element is a `MalformedValueError`.
 
 ## Failures are typed
 
-Every failure is an `OpenSysMLError`. A call the service refused is a
+Client and service failures are reported as `OpenSysMLError`, except that
+client-side argument checks can throw `TypeError` or `RangeError` (for example,
+an instance ID outside the signed 64-bit range). A call the service refused is a
 `ServiceError` whose `code` is the RPC status it came back with (`"NOT_FOUND"`,
 `"INVALID_ARGUMENT"`, …), and the statuses worth catching by themselves have a
 subclass: `ModelNotFoundError` (the service no longer holds that hash),

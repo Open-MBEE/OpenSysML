@@ -149,13 +149,15 @@ func finishRunCheck(rep *reporter, sess *repl.Session) int {
 			return 2
 		}
 	}
+	ctx, done := stopping.toolContext()
+	defer done()
 	for _, target := range targets {
 		rendering, err := sess.RunTraceRendering(target.kind, renderLimit)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, errPrefix, err)
 			return 2
 		}
-		artifact, err := rendering.WriteWith(target.form, view.Options{
+		artifact, err := rendering.WriteWithContext(ctx, target.form, view.Options{
 			Width: artifactWidth(target.path, terminalWidth()),
 			Links: view.Links{Template: renderLink, Sites: sites},
 		})

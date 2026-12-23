@@ -11,14 +11,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
-import { Worker as NodeWorker } from "node:worker_threads";
+import { BroadcastChannel, Worker as NodeWorker } from "node:worker_threads";
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import {
   ClosedConnectionError,
   MissingCapabilityError,
   OpenSysMLError,
+  ServiceUnavailableError,
   SourceDocument,
   StaleServiceError,
+  UnsupportedOperationError,
   connect,
   connectWasm,
 } from "../src/node/index.js";
@@ -123,6 +125,88 @@ test("invalid WASM connection settings close the host before handshake", async (
     await assert.rejects(() => connectWasmHost(host, options), OpenSysMLError);
     assert.equal(closed, true);
   }
+});
+
+for (const supported of [false, true]) {
+  test(`WASM run and lint options are ${supported ? "forwarded when advertised" : "refused without a capability"}`, async () => {
+    const calls: Array<{ method: string; params: unknown }> = [];
+    await using connection = await connectWasmHost({
+      ...fixedHost(""),
+      call: (method, params) => {
+        calls.push({ method, params: JSON.parse(params) });
+        const result = method === "GetServerInfo"
+          ? { version: "dev", ...(supported ? { capabilities: ["run_lint_options"] } : {}) }
+          : {};
+        return Promise.resolve(JSON.stringify({ jsonrpc: "2.0", id: null, result }));
+      },
+    });
+    calls.length = 0;
+    const { rpc } = connection;
+    const action = { modelHash: "model", actionSymbolId: "P::a" };
+    const state = { modelHash: "model", stateMachineSymbolId: "P::s" };
+    const diagnostics = { modelHash: "model" };
+    await rpc.executeAction(action);
+    await rpc.executeState(state);
+    await rpc.getDiagnostics(diagnostics);
+    assert.deepEqual(calls.splice(0), [
+      { method: "ExecuteAction", params: action },
+      { method: "ExecuteState", params: state },
+      { method: "GetDiagnostics", params: diagnostics },
+    ]);
+
+    const check = async (call: () => Promise<unknown>, method: string, option: string, params: object) => {
+      if (supported) {
+        await call();
+        assert.deepEqual(calls.splice(0), [{ method, params }]);
+      } else {
+        await assert.rejects(call, (error: unknown) =>
+          error instanceof ConnectError && error.code === Code.Unimplemented &&
+          error.message.includes(option));
+        assert.deepEqual(calls, []);
+      }
+    };
+    for (const [option, input, wire] of [
+      ["seed", { seed: 0n }, { seed: "0" }],
+      ["draws", { draws: "min" }, { draws: "min" }],
+      ["clockStep", { clockStep: 4 }, { clockStep: 4 }],
+    ] as const) {
+      await check(() => rpc.executeAction({ ...action, ...input }),
+        "ExecuteAction", option, { ...action, ...wire });
+      await check(() => rpc.executeState({ ...state, ...input }),
+        "ExecuteState", option, { ...state, ...wire });
+    }
+    for (const [option, lint] of [
+      ["disableLint", "undeclared-signal"],
+      ["enableLint", "rounded-real-literal"],
+    ] as const) {
+      const params = { ...diagnostics, [option]: [lint] };
+      await check(() => rpc.getDiagnostics(params), "GetDiagnostics", option, params);
+    }
+  });
+}
+
+test("a seeded traced run reports the unsupported seed on legacy WASM", async () => {
+  const calls: string[] = [];
+  await using connection = await connectWasmHost({
+    ...fixedHost(""),
+    call: (method) => {
+      calls.push(method);
+      const result = method === "GetServerInfo"
+        ? { version: "dev", capabilities: ["action_trace"] }
+        : {};
+      return Promise.resolve(JSON.stringify({ jsonrpc: "2.0", id: null, result }));
+    },
+  });
+  await connection.executeAction("model", "P::a", { trace: true });
+  await assert.rejects(
+    () => connection.executeAction("model", "P::a", { trace: true, seed: 0n }),
+    {
+      name: UnsupportedOperationError.name,
+      code: "UNIMPLEMENTED",
+      message: "ExecuteAction: sysml-wasm does not support seed; use a newer module or sysml-grpc",
+    },
+  );
+  assert.deepEqual(calls, ["GetServerInfo", "ExecuteAction"]);
 });
 
 test("inline hosts capture the Go surface and reject calls after close", async () => {
@@ -411,7 +495,7 @@ test("Node WASM resolution requires wasmExec with a supplied module", () => {
   );
 });
 
-test("worker calls remove aborted pending entries and ignore late answers", async () => {
+test("worker calls remove cancelled waiting calls and ignore late answers", async () => {
   const posted: WasmWorkerRequest[] = [];
   let onMessage: ((message: WasmWorkerResponse) => void) | undefined;
   const endpoint: WasmWorkerEndpoint = {
@@ -430,6 +514,7 @@ test("worker calls remove aborted pending entries and ignore late answers", asyn
   const host = new WorkerWasmHost(endpoint);
   await host.start({ type: "init", wasm: emptyWasm }, []);
 
+  const blocker = host.call("Blocker", "{}");
   const controllers = Array.from({ length: 100 }, () => new AbortController());
   const calls = controllers.map((controller) =>
     host.call("NeverAnswers", "{}", controller.signal),
@@ -439,7 +524,7 @@ test("worker calls remove aborted pending entries and ignore late answers", asyn
     (message): message is Extract<WasmWorkerRequest, { type: "call" }> =>
       message.type === "call",
   );
-  assert.equal(requests.length, 100);
+  assert.deepEqual(requests.map((request) => request.method), ["Blocker"]);
 
   for (const controller of controllers) {
     controller.abort(new ConnectError("cancelled", Code.Canceled));
@@ -454,11 +539,8 @@ test("worker calls remove aborted pending entries and ignore late answers", asyn
     ),
   );
   const pending = (host as unknown as { pending: Map<number, unknown> }).pending;
-  assert.equal(pending.size, 0);
-  assert.deepEqual(
-    posted.filter((message) => message.type === "cancel").map((message) => message.id),
-    requests.map((request) => request.id),
-  );
+  assert.equal(pending.size, 1);
+  assert.equal(posted.some((message) => message.type === "cancel"), false);
 
   const alreadyAborted = new AbortController();
   alreadyAborted.abort(new ConnectError("cancelled", Code.Canceled));
@@ -470,7 +552,8 @@ test("worker calls remove aborted pending entries and ignore late answers", asyn
 
   const firstRequest = requests[0];
   assert.ok(firstRequest);
-  onMessage?.({ type: "answer", id: firstRequest.id, envelope: "late answer" });
+  onMessage?.({ type: "answer", id: firstRequest.id, envelope: "blocker answer" });
+  assert.equal(await blocker, "blocker answer");
   assert.equal(pending.size, 0);
 
   const normalCall = host.call("AfterCancel", "{}");
@@ -480,6 +563,8 @@ test("worker calls remove aborted pending entries and ignore late answers", asyn
       message.type === "call" && message.method === "AfterCancel",
   );
   assert.ok(normalRequest);
+  onMessage?.({ type: "answer", id: firstRequest.id, envelope: "late answer" });
+  assert.equal(pending.size, 1);
   onMessage?.({ type: "answer", id: normalRequest.id, envelope: "normal answer" });
   assert.equal(await normalCall, "normal answer");
   assert.equal(pending.size, 0);
@@ -511,16 +596,18 @@ test("a worker host refuses a call past its bound on unanswered calls", async ()
   await assert.rejects(host.call("OneTooMany", "{}"), { code: Code.ResourceExhausted });
   await new Promise<void>((resolve) => setImmediate(resolve));
   const calls = posted.filter((message) => message.type === "call");
-  assert.equal(calls.length, MAX_PENDING_WASM_CALLS);
+  assert.equal(calls.length, 1);
 
   // An answer frees a place for the next call.
   onMessage?.({ type: "answer", id: calls[0].id, envelope: "{}" });
   assert.equal(await held[0], "{}");
   void host.call("Fits", "{}").catch(() => undefined);
   await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.equal(posted.filter((message) => message.type === "call").length, MAX_PENDING_WASM_CALLS + 1);
+  const active = posted.filter((message) => message.type === "call")[1];
+  assert.ok(active);
+  assert.equal(posted.filter((message) => message.type === "call").length, 2);
   assert.equal(host.refusal()?.code, Code.ResourceExhausted);
-  onMessage?.({ type: "answer", id: calls[1].id, envelope: "{}" });
+  onMessage?.({ type: "answer", id: active.id, envelope: "{}" });
   assert.equal(await held[1], "{}");
   assert.equal(host.refusal(), undefined);
   for (const call of held.slice(2)) {
@@ -853,6 +940,7 @@ for (const thread of ["worker", "inline"] as const) {
       "render_node_shape",
       "symbol_written_facts",
       "render_view_roles",
+      "run_lint_options",
     ]);
 
     const wasmModel = await wasm.loads(SAMPLE);
@@ -886,10 +974,11 @@ for (const thread of ["worker", "inline"] as const) {
       await wasmModel.eval("Sample::Car::mass"),
       await nativeModel.eval("Sample::Car::mass"),
     );
-    assert.deepEqual(
-      await wasmModel.instantiate("Sample::Car"),
-      await nativeModel.instantiate("Sample::Car"),
-    );
+    const { complete: wasmComplete, ...wasmTree } = await wasmModel.instantiate("Sample::Car");
+    const { complete: nativeComplete, ...nativeTree } = await nativeModel.instantiate("Sample::Car");
+    assert.equal(wasmComplete, undefined);
+    assert.equal(nativeComplete, true);
+    assert.deepEqual(wasmTree, nativeTree);
 
     const validationText = await readFile(
       join(repoRoot, "tests", "wasm", "testdata", "core-validation.sysml"),
@@ -992,6 +1081,75 @@ test("Node connectWasm resolves real assets from the optional package", { skip: 
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+for (const reason of ["cancellation", "deadline"] as const) {
+  test(`a Node WASM worker terminates on an in-flight ${reason}`, { timeout: 15_000 }, async (t) => {
+    const directory = mkdtempSync(join(tmpdir(), "opensysml-wasm-cancel-"));
+    t.after(() => {
+      rmSync(directory, { recursive: true, force: true });
+    });
+    const channel = new BroadcastChannel(directory);
+    t.after(() => {
+      channel.close();
+    });
+    const started = new Promise<void>((resolve) => {
+      channel.onmessage = () => {
+        resolve();
+      };
+    });
+    const wasmExec = join(directory, "runtime.mjs");
+    writeFileSync(wasmExec, `
+      import { BroadcastChannel } from "node:worker_threads";
+      globalThis.Go = class {
+        importObject = {};
+        async run() {
+          globalThis.sysmlWasm = {
+            version: "fake-wasm",
+            call(method) {
+              if (method === "ParseSources") {
+                const channel = new BroadcastChannel(${JSON.stringify(directory)});
+                channel.postMessage("started");
+                channel.close();
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3_000);
+              }
+              return JSON.stringify({ jsonrpc: "2.0", id: null,
+                result: { version: "fake-wasm", capabilities: [] } });
+            },
+          };
+        }
+      };
+    `);
+
+    let termination: Promise<number> | undefined;
+    const terminate = Object.getOwnPropertyDescriptor(WorkerPrototype, "terminate")
+      ?.value as ((this: NodeWorker) => Promise<number>) | undefined;
+    assert.ok(terminate);
+    const mock = t.mock.method(WorkerPrototype, "terminate", function (this: NodeWorker) {
+      return (termination = terminate.call(this));
+    });
+    await using connection = await connectWasm({ wasm: emptyWasm, wasmExec });
+    const controller = new AbortController();
+    const timed = reason === "deadline";
+    const active = assert.rejects(
+      connection.rpc.parseSources({}, timed ? { timeoutMs: 500 } : { signal: controller.signal }),
+      { code: timed ? Code.DeadlineExceeded : Code.Canceled },
+    );
+    await started;
+    const queued = connection.loads(SAMPLE);
+    // Capture a rejection immediately, including if the timer fires before we get to await it.
+    void queued.catch(() => undefined);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    if (!timed) {
+      controller.abort();
+    }
+    await active;
+    await assert.rejects(queued, ServiceUnavailableError);
+    await assert.rejects(connection.loads(SAMPLE), ServiceUnavailableError);
+    await awaitTermination(termination);
+    await connection.close();
+    assert.equal(mock.mock.callCount(), 1);
+  });
+}
 
 test("Node WASM workers terminate on close and stale-version refusal", { skip: wasmSkip }, async () => {
   const originalTerminate = Object.getOwnPropertyDescriptor(WorkerPrototype, "terminate")
@@ -1238,4 +1396,3 @@ async function waitFor(
   }
   throw new Error("timed out waiting for a WASM worker message");
 }
-

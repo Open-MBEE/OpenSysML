@@ -6,15 +6,14 @@ import (
 	"strings"
 )
 
-// DrawingStyle names the look the DOT and Mermaid forms draw a diagram in: the Pilot
-// "Standard B&W" default, or the look of a diagram drawn by Cameo Systems
-// Modeler, for a document migrated from one. A style is independent of the
-// palette: a palette recolours the nodes of whichever style is drawn.
+// DrawingStyle names a drawing's visual treatment independently of its palette.
 type DrawingStyle string
 
 const (
+	StyleBlueprint DrawingStyle = "blueprint"
+	StyleEditorial DrawingStyle = "editorial"
 	// StylePilot is the Pilot "Standard B&W" look: Helvetica text, white
-	// fills, thin #181818 lines, no diagram frame. The empty style is this one.
+	// fills, thin #181818 lines and no diagram frame.
 	StylePilot DrawingStyle = "pilot"
 	// StyleCameo is the look of a Cameo Systems Modeler diagram: a frame with
 	// the `kind [Type] Owner [ Name ]` header tab, Arial text, the pale yellow,
@@ -25,7 +24,22 @@ const (
 
 // DrawingStyles are the styles the DOT and Mermaid forms can be asked for, in the order
 // they are offered.
-func DrawingStyles() []DrawingStyle { return []DrawingStyle{StylePilot, StyleCameo} }
+func DrawingStyles() []DrawingStyle {
+	return []DrawingStyle{StyleBlueprint, StyleEditorial, StylePilot, StyleCameo}
+}
+
+func (s DrawingStyle) modern() bool { return s == StyleBlueprint || s == StyleEditorial }
+
+// StyleFor resolves an omitted style without changing the defaults of other forms.
+func StyleFor(form Form, style DrawingStyle) DrawingStyle {
+	if style != "" {
+		return style
+	}
+	if form == FormDot {
+		return StyleBlueprint
+	}
+	return StylePilot
+}
 
 // ParseDrawingStyle reports the style name names, and whether it names one.
 // The empty name is the default, StylePilot.
@@ -78,6 +92,9 @@ func (s DrawingStyle) check() error {
 // styleNotice is the notice a form that draws no style writes for one asked
 // for, so the request is not dropped silently.
 func styleNotice(style DrawingStyle) string {
+	if style.modern() {
+		return fmt.Sprintf("style %s; only the DOT form draws this style", style)
+	}
 	return fmt.Sprintf("style %s; only the DOT and Mermaid forms draw a diagram in a style", style)
 }
 

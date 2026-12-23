@@ -14,7 +14,7 @@ import (
 // point smaller than node text.
 func TestDOTStandardDefaults(t *testing.T) {
 	rendering := render(t, "interconnection.sysml", "PlantViews::loopView")
-	dot, err := rendering.DOT()
+	dot, err := rendering.DOTWith(Options{Style: StylePilot, Palette: PaletteNone})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestDOTDefinitionsSquareUsagesRounded(t *testing.T) {
 			t.Errorf("isDefinitionKind(%q) = %v, want %v", kind, got, definition)
 		}
 		node := &Node{ID: "n", Kind: kind, Name: "x"}
-		dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{node}}).DOT()
+		dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{node}}).DOTWith(Options{Style: StylePilot})
 		if err != nil {
 			t.Fatalf("DOT: %v", err)
 		}
@@ -136,7 +136,7 @@ func TestDOTClusterBorders(t *testing.T) {
 	}}
 	// body is placed, so the rest is drawn only when asked for, in the strip.
 	for _, palette := range []Palette{"", PaletteTolBright} {
-		dot, err := rendering.DOTWith(Options{Show: AllShown(), Palette: palette, Unplaced: UnplacedStrip})
+		dot, err := rendering.DOTWith(Options{Style: StylePilot, Show: AllShown(), Palette: palette, Unplaced: UnplacedStrip})
 		if err != nil {
 			t.Fatalf("DOT: %v", err)
 		}
@@ -176,7 +176,7 @@ func TestDOTConnectionPenwidth(t *testing.T) {
 			{From: "a", To: "b", Kind: EdgeSuccession},
 			{From: "a", To: "b", Kind: EdgeTransition},
 		}}
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -211,11 +211,11 @@ func TestDOTPaletteFills(t *testing.T) {
 		}},
 	}, Edges: []Edge{{From: "n1", To: "n2", Kind: EdgeConnection}}}
 	// p is placed, so the rest is drawn only when asked for, in the strip.
-	plain, err := rendering.DOTWith(Options{Show: AllShown(), Unplaced: UnplacedStrip})
+	plain, err := rendering.DOTWith(Options{Style: StylePilot, Show: AllShown(), Unplaced: UnplacedStrip})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
-	dot, err := rendering.DOTWith(Options{Show: AllShown(), Palette: PaletteOkabeIto, Unplaced: UnplacedStrip})
+	dot, err := rendering.DOTWith(Options{Style: StylePilot, Show: AllShown(), Palette: PaletteOkabeIto, Unplaced: UnplacedStrip})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -248,7 +248,7 @@ func TestDOTPaletteFills(t *testing.T) {
 		t.Errorf("palette changes more than fills:\n%s\nblack and white:\n%s", dot, plain)
 	}
 	// A tree fills the nodes that an interconnection draws as clusters.
-	tree, err := (&Rendering{View: "V", Kind: KindTree, Roots: rendering.Roots}).DOTWith(Options{Show: AllShown(), Palette: PaletteOkabeIto, Unplaced: UnplacedStrip})
+	tree, err := (&Rendering{View: "V", Kind: KindTree, Roots: rendering.Roots}).DOTWith(Options{Style: StylePilot, Show: AllShown(), Palette: PaletteOkabeIto, Unplaced: UnplacedStrip})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -267,7 +267,7 @@ func TestDOTSequentialPaletteSpansFamiliesPresent(t *testing.T) {
 		{ID: "c", Kind: "part", Name: "q"},
 		{ID: "d", Kind: "state", Name: "s"},
 	}
-	dot, err := (&Rendering{View: "V", Kind: KindTree, Roots: roots}).DOTWith(Options{Palette: PaletteViridis})
+	dot, err := (&Rendering{View: "V", Kind: KindTree, Roots: roots}).DOTWith(Options{Style: StylePilot, Palette: PaletteViridis})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -284,14 +284,14 @@ func TestDOTSequentialPaletteSpansFamiliesPresent(t *testing.T) {
 			t.Errorf("viridis DOT lacks %q:\n%s", want, dot)
 		}
 	}
-	one, err := (&Rendering{View: "V", Kind: KindTree, Roots: roots[1:2]}).DOTWith(Options{Palette: PaletteCividis})
+	one, err := (&Rendering{View: "V", Kind: KindTree, Roots: roots[1:2]}).DOTWith(Options{Style: StylePilot, Palette: PaletteCividis})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
 	if darkest := paletteColors[PaletteCividis][0]; !strings.Contains(one, `color="`+darkest+`"`) {
 		t.Errorf("a lone family is not the darkest stop %s:\n%s", darkest, one)
 	}
-	fixed, err := (&Rendering{View: "V", Kind: KindTree, Roots: roots[1:2]}).DOTWith(Options{Palette: PaletteOkabeIto})
+	fixed, err := (&Rendering{View: "V", Kind: KindTree, Roots: roots[1:2]}).DOTWith(Options{Style: StylePilot, Palette: PaletteOkabeIto})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -350,7 +350,7 @@ func TestPaletteOnOtherForms(t *testing.T) {
 	if err != nil || markdown != table.Markdown() {
 		t.Errorf("markdown form under a palette differs: %v\n%s", err, markdown)
 	}
-	dot, err := rendering.DOTWith(Options{Palette: PaletteBrewerSet2})
+	dot, err := rendering.DOTWith(Options{Style: StylePilot, Palette: PaletteBrewerSet2})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -363,7 +363,7 @@ func TestPaletteOnOtherForms(t *testing.T) {
 // italic keyword line, each character an entity and each newline a break.
 func TestDOTEscapesNamesInStyledLabels(t *testing.T) {
 	node := &Node{ID: "n", Kind: "part", Name: "a & b <c> \"d\" 'e'\nf", Type: "T<'x'>", Detail: "g > h\n'i'"}
-	dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{node}}).DOTWith(Options{Show: AllShown(), Palette: PaletteOkabeIto})
+	dot, err := (&Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{node}}).DOTWith(Options{Style: StylePilot, Show: AllShown(), Palette: PaletteOkabeIto})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -405,7 +405,7 @@ func TestMermaidPaletteParityWithDOT(t *testing.T) {
 		}
 		rendering := render(t, tc.file, tc.view)
 		for _, palette := range Palettes() {
-			dot, err := rendering.DOTWith(Options{Palette: palette})
+			dot, err := rendering.DOTWith(Options{Style: StylePilot, Palette: palette})
 			if err != nil {
 				t.Fatalf("%s %s DOT: %v", tc.name, palette, err)
 			}
@@ -493,13 +493,13 @@ func TestGoldenDOTPalettes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name+"-"+string(tc.palette), func(t *testing.T) {
 			rendering := render(t, tc.file, tc.view)
-			dot, err := rendering.WriteWith(FormDot, Options{Palette: tc.palette})
+			dot, err := rendering.WriteWith(FormDot, Options{Style: StylePilot, Palette: tc.palette})
 			if err != nil {
 				t.Fatalf("write dot: %v", err)
 			}
 			checkGolden(t, filepath.Join("testdata", tc.name+"."+string(tc.palette)+".dot.golden"), dot)
 			checkDOTSyntax(t, dot)
-			plain, err := rendering.DOT()
+			plain, err := rendering.DOTWith(Options{Style: StylePilot})
 			if err != nil {
 				t.Fatalf("DOT: %v", err)
 			}

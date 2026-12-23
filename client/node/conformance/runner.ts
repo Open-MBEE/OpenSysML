@@ -44,6 +44,7 @@ export const COVERED_RPCS = [
   "GetElementProperties",
   "ExecuteState",
   "GetDiagnostics",
+  "GetInstance",
   "GetServerInfo",
   "GetSymbol",
   "ImportData",
@@ -58,7 +59,10 @@ export const COVERED_RPCS = [
   "RenderView",
   "RunAnalysis",
   "RunDocumentQuery",
+  "RunRuns",
   "RunSweep",
+  "SelfCheck",
+  "RecordRun",
   "ValidateInstance",
   "VerifyConstraint",
   "VerifyRequirement",
@@ -414,13 +418,21 @@ export class Runner {
         ...stringOption(call.request, "subject_symbol_id", "subject"),
       }),
     Instantiate: (call) => this.model(call).instantiate(String(call.request["symbol_id"])),
-    InstancePaths: (call) => this.model(call).instancePaths(instancePathsObject(call.request["object"])),
+    InstancePaths: (call) => this.model(call).instancePaths(instanceObject(call.request["object"])),
+    GetInstance: (call) => this.model(call).getInstance(instanceObject(call.request["object"])),
     ParseSources: ({ request }) => this.parseSources(request),
-    GetDiagnostics: (call) =>
-      this.model(call).refreshDiagnostics({
+    GetDiagnostics: (call) => {
+      const options = {
         ...stringListOption(call.request, "disable_lint", "disableLint"),
         ...stringListOption(call.request, "enable_lint", "enableLint"),
-      }),
+      };
+      return call.request["user_library"] === true
+        ? this.connection.userLibraryDiagnostics({
+            ...options,
+            ...flagOption(call.request, "strict_conformance", "strictConformance"),
+          })
+        : this.model(call).refreshDiagnostics(options);
+    },
     ExecuteAction: (call) =>
       this.model(call).executeAction(String(call.request["action_symbol_id"]), {
         inputs: valueMap(call.request["inputs"]),
@@ -464,22 +476,27 @@ export class Runner {
         elementLookup(call.request),
         ...stringList(call.request["properties"]),
       ),
-    Query: (call) =>
-      this.model(call).query({
+    Query: (call) => {
+      const options = {
         ...(call.request["query"] !== undefined
           ? { query: fromJson(QuerySchema, call.request["query"] as Record<string, JsonValue>) }
           : {}),
         ...stringOption(call.request, "oslc_query", "oslc"),
-      }),
+      };
+      const model = this.model(call);
+      return call.request["as_view"] === true ? model.queryAsView(options) : model.query(options);
+    },
     RunDocumentQuery: (call) =>
       typeof call.request["inline_query"] === "string" && call.request["inline_query"] !== ""
         ? this.model(call).runInlineDocumentQuery(
             call.request["inline_query"],
             documentBindings(call.request["bindings"]),
+            flagOption(call.request, "as_view", "asView"),
           )
         : this.model(call).runDocumentQuery(
             String(call.request["query_id"]),
             documentBindings(call.request["bindings"]),
+            flagOption(call.request, "as_view", "asView"),
           ),
     RenderDocument: (call) => this.model(call).renderDocument(String(call.request["document_id"])),
     RenderView: (call) =>
@@ -549,6 +566,34 @@ export class Runner {
         arguments: valueList(call.request["arguments"]),
         ...numberOption(call.request, "samples", "samples"),
         ...numberOption(call.request, "seed", "seed"),
+      }),
+    RunRuns: (call) =>
+      this.model(call).runRuns({
+        runs: bigIntOption(call.request, "runs", "runs").runs ?? 0n,
+        ...bigIntOption(call.request, "seed", "seed"),
+        ...stringOption(call.request, "action_symbol_id", "action"),
+        ...stringOption(call.request, "analysis_symbol_id", "analysis"),
+        ...stringOption(call.request, "performer_symbol_id", "performer"),
+        ...stringOption(call.request, "subject_symbol_id", "subject"),
+        ...stringOption(call.request, "draws", "draws"),
+        ...stringOption(call.request, "engine", "engine"),
+        ...numberOption(call.request, "clock_step", "clockStep"),
+        observe: stringList(call.request["observe"]),
+        inputs: valueMap(call.request["inputs"]),
+        arguments: valueList(call.request["arguments"]),
+        namedArguments: valueMap(call.request["named_arguments"]),
+      }),
+    SelfCheck: (call) => this.model(call).selfCheck(stringList(call.request["self_check_package"])),
+    RecordRun: (call) =>
+      this.model(call).recordRun(stringOf(call.request["analysis_symbol_id"]), {
+        ...bigIntOption(call.request, "seed", "seed"),
+        ...bigIntOption(call.request, "runs", "runs"),
+        ...stringOption(call.request, "subject_symbol_id", "subject"),
+        ...stringOption(call.request, "record_into", "into"),
+        ...stringOption(call.request, "engine", "engine"),
+        arguments: valueList(call.request["arguments"]),
+        namedArguments: valueMap(call.request["named_arguments"]),
+        ranges: sweepRanges(call.request["ranges"]),
       }),
     ListEngines: ({ request }) => this.connection.listEngines(flagOption(request, "probe", "probe")),
   };
@@ -757,8 +802,8 @@ function dataImports(value: unknown): { name: string; content: string; format?: 
   });
 }
 
-/** An InstancePaths request's object: by id, or by path; the id when it names neither. */
-function instancePathsObject(value: unknown): bigint | string {
+/** An object requested by id or path; zero when the request names neither. */
+function instanceObject(value: unknown): bigint | string {
   const object = (value ?? {}) as Record<string, unknown>;
   if (typeof object["path"] === "string" && object["path"] !== "") {
     return object["path"];
@@ -806,6 +851,16 @@ function boolOption<K extends string>(
 ): { [P in K]?: boolean } {
   const value = request[key];
   return typeof value === "boolean" ? ({ [name]: value } as { [P in K]?: boolean }) : {};
+}
+
+function bigIntOption<K extends string>(
+  request: Record<string, unknown>,
+  field: string,
+  option: K,
+): Partial<Record<K, bigint>> {
+  const value = request[field];
+  return typeof value === "number" || typeof value === "string"
+    ? { [option]: BigInt(value) } as Record<K, bigint> : {};
 }
 
 /** The option `name` taken from a request's number field `key`; nothing when the field is not a number. */
