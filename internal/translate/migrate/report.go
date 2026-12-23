@@ -89,7 +89,7 @@ type Report struct {
 	// Libraries accounts for the OpenSysML library packages a portable
 	// migration appended to the output; nil when the migration was not portable.
 	Libraries *LibrarySummary `json:"libraries,omitempty"`
-	// Input, Output and Files bind the report to the run that wrote it: the
+	// Input, Output and Files bind the report to bytes, not to a run: the
 	// digests of the v1 document read, of the model written from it, and of
 	// each image file written beside the model, by its relative path. Nil
 	// until Bind sets them.
