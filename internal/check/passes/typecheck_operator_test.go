@@ -607,3 +607,17 @@ func TestOperatorRulesInMultiplicityAndRelationshipBodies(t *testing.T) {
 		"6:60 cast argument is typed by Integer, unrelated to the target C",
 		"6:109 cast argument is typed by Integer, unrelated to the target C")
 }
+
+// A union a feature is typed by stands alone beside an inherited type it conforms to.
+func TestCastConformanceUnionOverInheritedType(t *testing.T) {
+	wantOperatorDiags(t, "a.kerml", codeCastConformance, `package P {
+	classifier T; classifier A1 :> T; classifier A2 :> T;
+	classifier U unions A1, A2;
+	classifier B :> T disjoint from U;
+	classifier Base { feature items [*] : T; }
+	classifier D :> Base {
+		feature x [*] : U :> items;
+		feature c = x as B;
+	}
+}`, "8:15 cast argument is typed by U, unrelated to the target B")
+}

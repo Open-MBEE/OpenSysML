@@ -901,3 +901,21 @@ func TestValueSubsettedTypesStillRejectUnrelatedType(t *testing.T) {
 		t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
 	}
 }
+
+// A union a feature is typed by stands alone beside an inherited type it conforms to.
+func TestValueSubsettedUnionStillRejectsUnrelatedType(t *testing.T) {
+	for _, value := range []string{"x", "x#(1)"} {
+		wantOneValueDiag(t, `package P {
+			part def T;
+			part def A1 :> T;
+			part def A2 :> T;
+			part def U unions A1, A2;
+			part def Target :> T;
+			part def Base { part items [*] : T; }
+			part def D :> Base {
+				part x [*] : U :> items;
+				part b : Target = `+value+`;
+			}
+		}`, "cannot bind a value of type U to a feature typed by Target")
+	}
+}
