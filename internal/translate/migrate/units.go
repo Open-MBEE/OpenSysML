@@ -88,7 +88,7 @@ func (m *migration) resolveUnit(u *sysmlv1.Element) (*standardUnit, string) {
 			" names no one unit of the " + libs + " library"
 	}
 	// The name must be that same unit's, in full: a qualifier tells units of one name apart.
-	if symbol != "" && u.Name != "" && u.Name != symbol && !strings.EqualFold(u.Name, found.Name) {
+	if symbol != "" && u.Name != "" && u.Name != symbol && unitNameKey(u.Name) != unitNameKey(found.Name) {
 		why := "the unit " + describe(u) + " is " + symbols.FQNOf(found) + " by its " + foundAs + ", but "
 		if other := m.unitNamed(u.Name); other != nil && other != found {
 			return nil, why + symbols.FQNOf(other) + " by its name, so which unit it is cannot be told"
@@ -104,6 +104,14 @@ func (m *migration) resolveUnit(u *sysmlv1.Element) (*standardUnit, string) {
 		return nil, "the library declares no quantity value measured in " + unit.ref
 	}
 	return unit, ""
+}
+
+// usSpelling maps the US spelling of a unit's name onto the library's: meter, liter.
+var usSpelling = strings.NewReplacer("meter", "metre", "liter", "litre")
+
+// unitNameKey is a unit's name as two spellings of it agree: in any case, US or not.
+func unitNameKey(name string) string {
+	return usSpelling.Replace(strings.ToLower(name))
 }
 
 // unitNamed is the one measurement unit the unit libraries declare under

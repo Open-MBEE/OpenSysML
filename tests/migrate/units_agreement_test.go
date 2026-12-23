@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
@@ -54,6 +55,13 @@ func TestUnitIsALibraryUnitOnlyWhenSymbolAndNameAgree(t *testing.T) {
 		{"horsepower", "hp", "its name is not that unit's name 'horsepower (550 ft*lbf/s)'"},
 		{"pound", "lb", "its name is not that unit's name 'pound (avoirdupois)'"},
 		{"horsepower", "", "its name horsepower names no one unit"},
+		// Known limits: a name or symbol the library spells otherwise is refused, and named.
+		{"square metre", "m²", "is SI::metre squared by its symbol m², but its name is not that unit's name 'metre squared'"},
+		{"cubic metre", "m³", "is SI::metre cubed by its symbol m³, but its name is not that unit's name 'metre cubed'"},
+		{"newton metre", "N·m", "its symbol N·m names no one unit"},
+		{"tonne", "t", "its symbol t names no one unit"},
+		{"degree", "deg", "its symbol deg names no one unit"},
+		{"liter", "m", "is SI::metre by its symbol m, but its name is not that unit's name metre"},
 	} {
 		t.Run(tc.name+" "+tc.symbol, func(t *testing.T) {
 			r := unitDocument(t, tc.name, strings.ReplaceAll(tc.symbol, `"`, "&quot;"), "")
@@ -72,6 +80,15 @@ func TestUnitIsALibraryUnitOnlyWhenSymbolAndNameAgree(t *testing.T) {
 		{"kilogram", "", "SI::kg"},
 		{"pound (avoirdupois)", "lb", "USCustomaryUnits::lb"},
 		{"gallon (US)", "gal", "USCustomaryUnits::gal"},
+		// The US spelling of a unit's name is that unit's name.
+		{"meter", "m", "SI::m"},
+		{"liter", "L", "SI::L"},
+		{"kilometer", "km", "SI::km"},
+		{"millimeter", "mm", "SI::mm"},
+		{"centimeter", "cm", "SI::cm"},
+		{"kilometer per hour", "km/h", "SI::'km/h'"},
+		{"meter per second", "m/s", "SI::'m/s'"},
+		{"Meter", "m", "SI::m"},
 	} {
 		t.Run("agreeing "+tc.name+" "+tc.symbol, func(t *testing.T) {
 			r := unitDocument(t, tc.name, tc.symbol, "")
@@ -176,27 +193,35 @@ func TestUntypedSubsettingOfDifferentUnitsTakesNone(t *testing.T) {
 	}
 }
 
-// An untyped chain of any length is walked without a call per link.
-func TestLongUntypedSubsettingChainKeepsTheUnit(t *testing.T) {
-	const links = 20000
+// An untyped chain is read once per property, and one longer than the cap takes no unit.
+func TestLongUntypedSubsettingChainIsReadOnceAndCapped(t *testing.T) {
+	const links = 10000
 	var props strings.Builder
 	for i := 1; i <= links; i++ {
 		fmt.Fprintf(&props, `
-      <ownedAttribute xmi:type="uml:Property" xmi:id="_p%d" name="p%d" subsettedProperty="_p%d"/>`, i, i, i-1)
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p%d" name="p%d" subsettedProperty="_p%d">
+        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_v%d" value="1.0"/>
+      </ownedAttribute>`, i, i, i-1, i)
 	}
+	started := time.Now()
 	r := migrateDocument(t, `
     <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
     <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
     <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
       <ownedAttribute xmi:type="uml:Property" xmi:id="_p0" name="p0" type="_mass"/>`+props.String()+`
-      <ownedAttribute xmi:type="uml:Property" xmi:id="_last" name="last" subsettedProperty="_p`+fmt.Sprint(links)+`">
-        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_lv" value="1.0"/>
-      </ownedAttribute>
     </packagedElement>`, `
   <sysml:Unit xmi:id="_su" base_InstanceSpecification="_kg" symbol="kg"/>
   <sysml:ValueType xmi:id="_s1t" base_DataType="_mass" unit="_kg"/>
   <sysml:Block xmi:id="_sb" base_Class="_b"/>`)
-	wantLine(t, r.Notation, fmt.Sprintf("attribute last :> p%d default = 1.0 [SI::kg];", links))
+	// A walk per property of the whole chain takes minutes; one read of it, seconds.
+	if took := time.Since(started); took > 45*time.Second {
+		t.Errorf("the chain took %s", took)
+	}
+	wantLine(t, r.Notation, "attribute p1000 :> p999 default = 1.0 [SI::kg];")
+	wantLine(t, r.Notation, "attribute p1001 :> p1000 default = 1.0;")
+	wantLine(t, r.Notation, fmt.Sprintf("attribute p%d :> p%d default = 1.0;", links, links-1))
+	wantNote(t, r, "_p1001", migrate.Approximated,
+		"more than 1000 redefinitions or subsettings lie between it and a typed feature, so its value is written as it stands, without a unit")
 }
 
 // A negated number is a number: every spelling of one an opaque default takes

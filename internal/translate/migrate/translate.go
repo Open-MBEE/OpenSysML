@@ -413,56 +413,122 @@ func boundsNote(f *sysmlv1.Element) string {
 func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	t := m.typedAs(f)
 	if t == nil {
-		t, _ = m.inheritedType(f)
+		t = m.inheritedType(f)
 	}
 	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
 }
 
-// inheritedType is the one type an untyped property holds by the redefinitions and
-// subsettings written for it; several names them, nearest first, when they disagree.
-func (m *migration) inheritedType(f *sysmlv1.Element) (t *sysmlv1.Element, several []*sysmlv1.Element) {
-	if f.Type != "Property" && f.Type != "Port" {
-		return nil, nil
+// inheritedDepth caps the redefinitions and subsettings read between an untyped
+// property and the typed features it takes its type from.
+const inheritedDepth = 1000
+
+// inheritance is the types an untyped property reaches through what it redefines or
+// subsets, nearest first, and how many of those lie on the longest way to one.
+type inheritance struct {
+	types []*sysmlv1.Element
+	depth int
+}
+
+func (in *inheritance) take(from inheritance) {
+	for _, t := range from.types {
+		if !slices.Contains(in.types, t) {
+			in.types = append(in.types, t)
+		}
 	}
-	var found []*sysmlv1.Element
-	seen := map[*sysmlv1.Element]bool{f: true}
-	for queue := []*sysmlv1.Element{f}; len(queue) > 0; queue = queue[1:] {
-		at := queue[0]
-		for _, role := range []string{"redefinedProperty", "subsettedProperty"} {
-			for _, r := range m.model.Refs(at, role) {
-				if seen[r] || !m.written(r) || role == "redefinedProperty" && r.Parent == at.Parent {
-					continue
-				}
-				seen[r] = true
-				if typ := m.model.Ref(r, "type"); typ == nil {
-					queue = append(queue, r)
-				} else if !slices.Contains(found, typ) {
-					found = append(found, typ)
-				}
+	in.depth = max(in.depth, from.depth+1)
+}
+
+// inherited reads f's inheritance once: each property on the way is answered from
+// what it redefines or subsets, and remembered, so a chain costs its length.
+func (m *migration) inherited(f *sysmlv1.Element) inheritance {
+	if got, ok := m.inheritances[f]; ok {
+		return got
+	}
+	if m.inheritances == nil {
+		m.inheritances = map[*sysmlv1.Element]inheritance{}
+	}
+	type step struct {
+		at   *sysmlv1.Element
+		next []*sysmlv1.Element
+		got  inheritance
+		cut  bool
+	}
+	path := []step{{at: f, next: m.inheritsFrom(f)}}
+	open := map[*sysmlv1.Element]bool{f: true}
+	for {
+		top := &path[len(path)-1]
+		if len(top.next) == 0 {
+			done := *top
+			path = path[:len(path)-1]
+			delete(open, done.at)
+			// What a cycle cut short is the whole answer only for the property asked about.
+			if !done.cut || len(path) == 0 {
+				m.inheritances[done.at] = done.got
+			}
+			if len(path) == 0 {
+				return done.got
+			}
+			under := &path[len(path)-1]
+			under.got.take(done.got)
+			under.cut = under.cut || done.cut
+			continue
+		}
+		r := top.next[0]
+		top.next = top.next[1:]
+		if open[r] {
+			top.cut = true
+		} else if typ := m.model.Ref(r, "type"); typ != nil {
+			top.got.take(inheritance{types: []*sysmlv1.Element{typ}})
+		} else if got, ok := m.inheritances[r]; ok {
+			top.got.take(got)
+		} else {
+			open[r] = true
+			path = append(path, step{at: r, next: m.inheritsFrom(r)})
+		}
+	}
+}
+
+// inheritsFrom is the written features f redefines, then those it subsets.
+func (m *migration) inheritsFrom(f *sysmlv1.Element) []*sysmlv1.Element {
+	var out []*sysmlv1.Element
+	for _, role := range []string{"redefinedProperty", "subsettedProperty"} {
+		for _, r := range m.model.Refs(f, role) {
+			if m.written(r) && !(role == "redefinedProperty" && r.Parent == f.Parent) && !slices.Contains(out, r) {
+				out = append(out, r)
 			}
 		}
 	}
-	switch len(found) {
-	case 0:
-		return nil, nil
-	case 1:
-		return found[0], nil
+	return out
+}
+
+// inheritedType is the one type an untyped property holds by the redefinitions and
+// subsettings written for it: none when they disagree or lie too deep.
+func (m *migration) inheritedType(f *sysmlv1.Element) *sysmlv1.Element {
+	if f.Type != "Property" && f.Type != "Port" {
+		return nil
 	}
-	return nil, found
+	if in := m.inherited(f); len(in.types) == 1 && in.depth <= inheritedDepth {
+		return in.types[0]
+	}
+	return nil
 }
 
 // mixedTypesNote says why a value of untyped f is written without the type of what f
-// redefines or subsets: those are of different types; "" when they are not.
+// redefines or subsets: those are of different types, or too far away; "" otherwise.
 func (m *migration) mixedTypesNote(f *sysmlv1.Element) string {
-	if m.typedAs(f) != nil {
+	if m.typedAs(f) != nil || (f.Type != "Property" && f.Type != "Port") {
 		return ""
 	}
-	_, several := m.inheritedType(f)
-	if len(several) == 0 {
+	in := m.inherited(f)
+	if in.depth > inheritedDepth && len(in.types) > 0 {
+		return describe(f) + " has no type of its own and more than " + strconv.Itoa(inheritedDepth) +
+			" redefinitions or subsettings lie between it and a typed feature, so its value is written as it stands, without a unit"
+	}
+	if len(in.types) < 2 {
 		return ""
 	}
-	names := make([]string, len(several))
-	for i, t := range several {
+	names := make([]string, len(in.types))
+	for i, t := range in.types {
 		names[i] = qualifiedName(t)
 	}
 	sort.Strings(names)

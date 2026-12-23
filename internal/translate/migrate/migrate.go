@@ -403,6 +403,8 @@ func (m *migration) extensions() {
 
 // migration holds the state of one run.
 type migration struct {
+	// inheritances remembers what each untyped property takes from what it redefines or subsets.
+	inheritances     map[*sysmlv1.Element]inheritance
 	model            *sysmlv1.Model
 	report           *Report
 	library          *symbols.Index
