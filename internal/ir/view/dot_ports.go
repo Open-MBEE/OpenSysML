@@ -301,8 +301,16 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 		text := w.ports.pinLabel(port)
 		at, positioned := w.pinLabels[port.ID]
 		if positioned {
-			fmt.Fprintf(&w.pinLabelNodes, "  %s [shape=plaintext, style=\"\", width=0, height=0, margin=0, label=%s, fontsize=%d, %s];\n",
-				dotQuote(port.ID+":label"), dotQuote(text), dotPinPts, w.dotPin(at))
+			id := port.ID + ":label"
+			pin, font := w.dotPin(at), ""
+			if w.snapshot != nil {
+				if pos := w.snapshot.nodes[id].Pos; pos != "" {
+					pin = "pos=" + dotQuote(strings.TrimSuffix(pos, "!")+"!") + ", pin=true"
+				}
+				font = ", " + dotFontAttr(w.swimlaneStyle.legacy.skin.font)
+			}
+			fmt.Fprintf(&w.pinLabelNodes, "  %s [shape=plaintext, style=\"\", width=0, height=0, margin=0, label=%s, fontsize=%d, %s%s];\n",
+				dotQuote(id), dotQuote(text), dotPinPts, pin, font)
 		} else {
 			attrs = append(attrs, "xlabel="+dotQuote(text))
 		}
@@ -310,6 +318,9 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 			"width="+dotInches(dotPinSize), "height="+dotInches(dotPinSize), "fixedsize=true")
 		if w.skin.cameo {
 			attrs = append(attrs, "fillcolor="+dotQuote(cameoNoteFill), dotColorAttr(cameoActionLine))
+		}
+		if accent := semanticAccent(w.labels.dotPalette, "port"); accent != "" {
+			attrs = append(attrs, dotFillAttr(modernTint(accent)), dotColorAttr(modernInk(accent)))
 		}
 		if box, ok := w.pins[port.ID]; ok {
 			attrs = append(attrs, w.dotPin(box.centre()))
@@ -322,7 +333,7 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 				}
 			}
 		}
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(port.ID), strings.Join(attrs, ", "))
+		w.writeDOTNode(port.ID, indent, attrs)
 	}
 }
 
@@ -631,6 +642,9 @@ const dotPinArrowPts = 7
 
 // pinFill is the fill of a pin's square: white, Cameo's note fill in its skin.
 func (w *dotWriter) pinFill() string {
+	if accent := semanticAccent(w.labels.dotPalette, "port"); accent != "" {
+		return modernTint(accent)
+	}
 	if w.skin.cameo {
 		return cameoNoteFill
 	}

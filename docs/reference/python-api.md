@@ -386,6 +386,14 @@ Diagnostics report parsing, analysis and execution findings.
     options:
       heading_level: 3
 
+::: opensysml.DiagnosticFix
+    options:
+      heading_level: 3
+
+::: opensysml.DiagnosticEdit
+    options:
+      heading_level: 3
+
 ## opensysml.enumeration
 
 An enum literal carries its declaration identity and any scalar value.

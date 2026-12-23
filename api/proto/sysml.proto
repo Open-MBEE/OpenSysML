@@ -2787,6 +2787,20 @@ message Diagnostic {
   // On a "choice-point": the alternatives commute by their footprints, so the
   // run's values stand whichever was taken.
   bool independent = 6;
+  // Suggested source edits for resolving this diagnostic.
+  repeated DiagnosticFix fixes = 7;
+}
+
+message DiagnosticFix {
+  string title = 1;
+  bool preferred = 2;
+  repeated DiagnosticEdit edits = 3;
+}
+
+message DiagnosticEdit {
+  // Range to replace; a zero-length range is an insertion.
+  Span span = 1;
+  string new_text = 2;
 }
 
 // Span represents a source location

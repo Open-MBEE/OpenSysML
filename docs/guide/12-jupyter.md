@@ -157,7 +157,8 @@ connection, binding or flow an interconnection diagram, and a definition, a pack
 with nothing to connect a tree; names calling for different diagrams draw a mixed one. Several
 names draw in one diagram. Names resolve as `%render`'s do: qualified, or simple and in scope.
 
-Each `--style` is a direction (`TB`, `LR`, `RL`, `BT`), a drawing style (`pilot`, `cameo`), a
+Each `--style` is a direction (`TB`, `LR`, `RL`, `BT`), a drawing style (`blueprint` or
+`editorial` for DOT, `pilot` or `cameo` for DOT and Mermaid), a
 palette (`okabe-ito`, `viridis`, …) or a port display (`minimal`, `full`); `ORTHOLINE` and
 `POLYLINE` route the edges, and `COMPMOST` and `COMPTREE` fold a tree's owned members — every owned
 usage, or the ports alone — into compartment rows of their owner instead of boxes of their own. The

@@ -60,6 +60,8 @@ DEFAULT_CALL_TIMEOUT
 DEFAULT_PORT
 DeleteReferencedError
 Diagnostic
+DiagnosticEdit
+DiagnosticFix
 DiagramEdit
 DiagramImportResult
 DocumentEvent

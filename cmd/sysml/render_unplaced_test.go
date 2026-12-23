@@ -32,7 +32,7 @@ func TestRenderUnplaced(t *testing.T) {
 		if strings.Contains(got, spare) != strip {
 			t.Errorf("%s: spare drawn = %v, want %v:\n%s", path, !strip, strip, got)
 		}
-		if strings.Contains(got, "neato -n\n") && strings.Contains(got, `pos="82,-42.5!"`) != strip {
+		if strings.Contains(got, "neato -n\n") && strings.Contains(got, `pos="71.5,-42!"`) != strip {
 			t.Errorf("%s: the strip pins spare below the canvas only when asked:\n%s", path, got)
 		}
 	}

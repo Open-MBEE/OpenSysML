@@ -40,8 +40,8 @@ func runRenderDocument(files []string) error {
 		}
 		ctx, done := stopping.toolContext()
 		defer done()
-		opts.Drawer = documentDrawer(ctx)
-		rendered, err := sess.RenderDocumentHTML(renderDoc, opts)
+		opts.Drawer = replext.Drawer()
+		rendered, err := sess.RenderDocumentHTMLContext(ctx, renderDoc, opts)
 		if cancelled := ctx.Err(); cancelled != nil {
 			return cancelled
 		}
@@ -56,9 +56,9 @@ func runRenderDocument(files []string) error {
 	ctx, done := stopping.toolContext()
 	defer done()
 	opts := markdownOptions(artifactDir())
-	opts.Drawer = documentDrawer(ctx)
+	opts.Drawer = replext.Drawer()
 	if form == docFormAsciiDoc {
-		rendered, err := sess.RenderDocumentAsciiDoc(renderDoc, docrender.AsciiDocOptions(opts))
+		rendered, err := sess.RenderDocumentAsciiDocContext(ctx, renderDoc, docrender.AsciiDocOptions(opts))
 		if cancelled := ctx.Err(); cancelled != nil {
 			return cancelled
 		}
@@ -67,7 +67,7 @@ func runRenderDocument(files []string) error {
 		}
 		return writeArtifact(rendered, formAsciiDoc)
 	}
-	markdown, err := sess.RenderDocumentMarkdown(renderDoc, opts)
+	markdown, err := sess.RenderDocumentMarkdownContext(ctx, renderDoc, opts)
 	if cancelled := ctx.Err(); cancelled != nil {
 		return cancelled
 	}
@@ -132,7 +132,7 @@ func renderDocumentSet(ctx context.Context, files []string) ([]repl.RenderedDocu
 	// downloads each once and edits it in one place.
 	var sheets []repl.RenderedDocument
 	var documents []repl.RenderedDocument
-	drawer := documentDrawer(ctx)
+	drawer := replext.Drawer()
 	if form == docFormHTML {
 		links, assets, styleErr := setStylesheets()
 		if styleErr != nil {
@@ -144,15 +144,15 @@ func renderDocumentSet(ctx context.Context, files []string) ([]repl.RenderedDocu
 		opts.Stylesheets = links
 		// The set links its sheets rather than inlining them in each page.
 		opts.NoDefaultStylesheet = true
-		documents, err = sess.RenderDocumentSetHTML(opts)
+		documents, err = sess.RenderDocumentSetHTMLContext(ctx, opts)
 	} else if form == docFormAsciiDoc {
 		opts := markdownOptions(renderDocsDir)
 		opts.Drawer = drawer
-		documents, err = sess.RenderDocumentSetAsciiDoc(docrender.AsciiDocOptions(opts))
+		documents, err = sess.RenderDocumentSetAsciiDocContext(ctx, docrender.AsciiDocOptions(opts))
 	} else {
 		opts := markdownOptions(renderDocsDir)
 		opts.Drawer = drawer
-		documents, err = sess.RenderDocumentSetMarkdown(opts)
+		documents, err = sess.RenderDocumentSetMarkdownContext(ctx, opts)
 	}
 	if cancelled := ctx.Err(); cancelled != nil {
 		return nil, "", cancelled
@@ -164,27 +164,6 @@ func renderDocumentSet(ctx context.Context, files []string) ([]repl.RenderedDocu
 		return nil, "", errors.New("the model declares no documents; nothing was rendered")
 	}
 	return append(documents, sheets...), form, nil
-}
-
-type contextualDrawer struct {
-	docrender.DiagramDrawer
-	draw func([]docrender.Diagram) ([]string, error)
-}
-
-func (d contextualDrawer) Draw(diagrams []docrender.Diagram) ([]string, error) {
-	return d.draw(diagrams)
-}
-
-func documentDrawer(ctx context.Context) docrender.DiagramDrawer {
-	drawer := replext.Drawer()
-	if contextual, ok := drawer.(interface {
-		DrawContext(context.Context, []docrender.Diagram) ([]string, error)
-	}); ok {
-		return contextualDrawer{drawer, func(diagrams []docrender.Diagram) ([]string, error) {
-			return contextual.DrawContext(ctx, diagrams)
-		}}
-	}
-	return drawer
 }
 
 // documentOptions carries the flags shaping the document itself, leaving its
@@ -205,7 +184,7 @@ func documentOptions(outputDir string) docrender.HTMLOptions {
 		Unplaced:            view.Unplaced(renderUnplaced),
 		Compartments:        view.Compartments(renderCompartments),
 		Roles:               view.Roles(renderRoles),
-		Style:               view.DrawingStyle(renderStyle),
+		Style:               view.DrawingStyle(renderPreference(renderStyle, "OPENSYSML_RENDER_STYLE")),
 		Show:                shownOrNone(),
 		LinkTemplate:        renderLink,
 		Drawer:              replext.Drawer(),
@@ -218,7 +197,7 @@ func documentOptions(outputDir string) docrender.HTMLOptions {
 // outputDir, "" for standard output.
 func markdownOptions(outputDir string) docrender.MarkdownOptions {
 	return docrender.MarkdownOptions{
-		DiagramForm: view.Form(diagramForm), Unplaced: view.Unplaced(renderUnplaced), Compartments: view.Compartments(renderCompartments), Roles: view.Roles(renderRoles), Style: view.DrawingStyle(renderStyle), Show: shownOrNone(), LinkTemplate: renderLink,
+		DiagramForm: view.Form(diagramForm), Unplaced: view.Unplaced(renderUnplaced), Compartments: view.Compartments(renderCompartments), Roles: view.Roles(renderRoles), Style: view.DrawingStyle(renderPreference(renderStyle, "OPENSYSML_RENDER_STYLE")), Show: shownOrNone(), LinkTemplate: renderLink,
 		Drawer: replext.Drawer(), WithoutGraphviz: replext.Drawer() == nil,
 		OutputDir: outputDir, NumberFigures: docNumberFigures,
 	}

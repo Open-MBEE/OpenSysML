@@ -230,3 +230,22 @@ func TestPlaceContextStopsDot(t *testing.T) {
 		t.Errorf("PlaceContext() answered after %v, not when its caller gave up", waited)
 	}
 }
+
+func TestSnapshotStopsDotWhenCallerCancels(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake dot is a shell script")
+	}
+	fake := filepath.Join(t.TempDir(), "dot")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	if _, err := Snapshot(ctx, fake, "digraph G { a }", false, false); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Snapshot error = %v, want deadline exceeded", err)
+	}
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("Snapshot returned after %v rather than the caller deadline", elapsed)
+	}
+}

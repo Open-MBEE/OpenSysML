@@ -3,9 +3,9 @@
 // stated: render asTreeDiagram
 // layout: dot
 digraph "NaryViews::definitions" {
-  graph [fontname="Helvetica"];
-  node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
-  edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
+  graph [fontname="Liberation Sans", fontcolor="#142740", bgcolor="#F5F8FC"];
+  node [shape=box, style=filled, fillcolor=white, color="#5B789D", fontname="Liberation Sans", fontsize=12, fontcolor="#142740", penwidth=1];
+  edge [color="#5B789D", fontname="Liberation Sans", fontsize=10, fontcolor="#142740", penwidth=1];
   subgraph "cluster_frame" {
     label=<<font point-size="10"><i>«view»</i></font> <b>NaryViews::definitions</b>>;
     labeljust=l;
@@ -13,8 +13,8 @@ digraph "NaryViews::definitions" {
     penwidth=0.5;
     margin=8;
     "n0" [shape=circle, fillcolor=black, width=0.2, height=0.2, fixedsize=true, label="", xlabel="Triad"];
-    "n4" [label=<<font point-size="10"><i>«part def»</i></font><br/><b>Hub</b>>];
-    "n5" [label=<<font point-size="10"><i>«part def»</i></font><br/><b>Spoke</b>>];
+    "n4" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Hub</b></td></tr></table>>];
+    "n5" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Spoke</b></td></tr></table>>];
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Nary::Triad<br/>expose Nary::Hub<br/>expose Nary::Spoke</font>>]; }
   }
   "n0" -> "n4" [headlabel="hub", dir=none];

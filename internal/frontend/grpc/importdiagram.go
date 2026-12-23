@@ -147,12 +147,8 @@ func importedDiagram(ctx context.Context, cached *CachedModel, file *view.Drawio
 		}
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
-	read := rendering.ImportDrawio
-	if structure {
-		read = rendering.AuthorDrawio
-	}
 	sites := renderer.Sites(documentLocator(cached, worker.Model.Semantics()))
-	imp, err := read(file, view.Options{Links: view.Links{Sites: sites}})
+	imp, err := rendering.ImportDrawioContext(ctx, file, view.Options{Links: view.Links{Sites: sites}}, structure)
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}

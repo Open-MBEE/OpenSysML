@@ -60,7 +60,7 @@ func TestTheMinimalDisplayDrawsTheConnectedPortsAlone(t *testing.T) {
 	if got := rendering.portView(PortsFull).of(primary); len(got) != 1 || got[0].ID != idle.ID {
 		t.Errorf("the full display draws %v of primary, want its pin %s", got, idle.ID)
 	}
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestTheMinimalDisplayDrawsTheConnectedPortsAlone(t *testing.T) {
 			}
 		}
 	}
-	full, err := rendering.WriteWith(FormDot, Options{Show: AllShown(), Ports: PortsFull})
+	full, err := rendering.WriteWith(FormDot, Options{Style: StylePilot, Show: AllShown(), Ports: PortsFull})
 	if err != nil {
 		t.Fatalf("full DOT: %v", err)
 	}
@@ -168,7 +168,7 @@ func TestPortedAndPinlessEdgesMixUnderTheMinimalDisplay(t *testing.T) {
 	if waterOut == nil || waterIn == nil {
 		t.Fatalf("the parts hold no items: %+v %+v", pump.Children, tank.Children)
 	}
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
