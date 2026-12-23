@@ -89,16 +89,26 @@ uses one libuv worker, so Julia can host up to three concurrently with the defau
 When Julia is configured to throw on Ctrl+C (as in the REPL), an interrupt
 delivered during `connect_wasm` raises `InterruptException`. If the module is
 compiling, it can take a few seconds: startup waits for compilation to finish
-before releasing its resources. The calling task performs request I/O itself,
-so no per-call helper can intercept Ctrl+C while it waits for the reply. If
-Julia delivers `InterruptException` to that task during request I/O, the
-exception reaches the caller and a new `connect_wasm` can be opened. This is
-not a process-wide guarantee: on Julia 1.10.12 and 1.10.14, a single Ctrl+C
-can interrupt a different runnable Julia task, leaving the request pending
-until it receives a reply or times out. It can also terminate Julia in
-`task_done_hook` when another Julia task has just finished, even in a pipe-only
-program without Wasmtime. Rapidly repeating Ctrl+C can also force an interrupt
-inside Julia's runtime and crash the process.
+before releasing its resources.
+
+The calling task performs request I/O itself. If Julia delivers
+`InterruptException` to that task during I/O, the exception reaches the caller
+and a new `connect_wasm` can be opened. Ctrl+C targets whichever Julia task is
+running on thread 1 at delivery, not the call itself. If another task is
+runnable there, it can receive the exception instead (without a visible error,
+for example, in an unwatched `@async` task). The request then continues until
+it receives a reply or reaches its deadline.
+
+To keep background work off the caller's thread, start Julia with
+`--threads=N,1` (for example, `--threads=2,1`), call from thread 1, and launch
+background work with `Threads.@spawn :default`. That puts background work on
+the default worker pool and leaves thread 1 in the interactive pool.
+
+This is not a process-wide guarantee. On Julia 1.10.12 and 1.10.14, a single
+Ctrl+C can still terminate Julia in `task_done_hook` when another Julia task
+has just finished, even in a pipe-only program without Wasmtime. Rapidly
+repeating Ctrl+C can force an interrupt inside Julia's runtime and cause the
+process to crash or hang.
 
 The engine advertises only its supported capabilities: text parsing, model
 diagnostics and symbol lookup, evaluation, instantiation, action and state
