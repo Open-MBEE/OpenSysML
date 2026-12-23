@@ -3,6 +3,7 @@ package resolve_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -12,9 +13,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// w5gLibrary exercises the shapes the inherited-feature walk must follow
-// through library symbols: a multi-hop specialization chain, a specialization
-// cycle, and a `featured by` edge.
+// w5gLibrary exercises a specialization chain, a specialization cycle,
+// and a featuring type that must not contribute inherited members.
 const w5gLibrary = `standard library package Rigs {
 	classifier Base {
 		feature anchor;
@@ -115,8 +115,7 @@ func TestW5GWalkIsCycleSafe(t *testing.T) {
 	}
 }
 
-// A `featured by` edge contributes inherited features identically cold and warm.
-func TestW5GFeaturedByEdgeSurvivesRestore(t *testing.T) {
+func TestW5GFeaturedByDoesNotContributeInheritedMembers(t *testing.T) {
 	const user = `package App {
 	private import Rigs::*;
 	feature gadget specializes widget {
@@ -124,10 +123,12 @@ func TestW5GFeaturedByEdgeSurvivesRestore(t *testing.T) {
 	}
 }`
 	cold, warm := w5gLibraryIndexes(t)
-	if msgs := resolveW5GUser(t, cold, user); len(msgs) != 0 {
-		t.Fatalf("a cold library reports %v, want clean", msgs)
-	}
-	if msgs := resolveW5GUser(t, warm, user); len(msgs) != 0 {
-		t.Fatalf("a warm library reports %v, cold was clean", msgs)
+	for _, library := range []struct {
+		name string
+		idx  *symbols.Index
+	}{{"cold", cold}, {"warm", warm}} {
+		if msgs := resolveW5GUser(t, library.idx, user); len(msgs) != 1 || !strings.HasPrefix(msgs[0], "unresolved reference: slot") {
+			t.Errorf("%s library reports %v, want unresolved slot", library.name, msgs)
+		}
 	}
 }

@@ -830,6 +830,9 @@ func (a *arranger) routeGroups(edges []Edge, tree drawioTree, lines map[Origin]i
 			continue
 		}
 		key := tree.commonContainer(edge.From, edge.To)
+		if a.pixelPins && edge.From == edge.To {
+			key = tree.parents[edge.From]
+		}
 		// A member drawn outside its container is not held by it.
 		for key != "" && !(a.boxes[key].contains(a.boxes[edge.From]) && a.boxes[key].contains(a.boxes[edge.To])) {
 			key = tree.parents[key]
@@ -888,12 +891,38 @@ func (a *arranger) routeGroupScene(g routeGroup) ([]route.Edge, []route.Shape, *
 			asked[j].To += ":" + asked[j].ToPort
 		}
 	}
+	if a.pixelPins {
+		addLoopPins(shapes, asked)
+	}
 	var bounds *route.Box
 	if g.key != "" {
 		b := route.Box(a.boxes[g.key])
 		bounds = &b
 	}
 	return asked, shapes, bounds
+}
+
+func addLoopPins(shapes []route.Shape, edges []route.Edge) {
+	byID := make(map[string]*route.Shape, len(shapes))
+	for i := range shapes {
+		byID[shapes[i].ID] = &shapes[i]
+	}
+	for i := range edges {
+		edge := &edges[i]
+		if edge.From != edge.To || edge.FromPort != "" || edge.ToPort != "" {
+			continue
+		}
+		shape := byID[edge.From]
+		if shape == nil {
+			continue
+		}
+		edge.FromPort, edge.ToPort = "\x00loop/from", "\x00loop/to"
+		if !slices.ContainsFunc(shape.Ports, func(port route.Port) bool { return port.ID == edge.FromPort }) {
+			shape.Ports = append(shape.Ports,
+				route.Port{ID: edge.FromPort, Side: route.East, Offset: 0.25, Flush: true},
+				route.Port{ID: edge.ToPort, Side: route.East, Offset: 0.75, Flush: true})
+		}
+	}
 }
 
 // routeGroupEnds is the group's edges as asked of the router: container-to-member
@@ -955,7 +984,11 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 		shape := route.Shape{ID: id, Box: route.Box(box), Ports: ports}
 		if id == g.key {
 			shape.Box = route.Box(header)
-			shape.Ports = append(shape.Ports, memberPins...)
+			if a.pixelPins {
+				shape.Ports = memberPins
+			} else {
+				shape.Ports = append(shape.Ports, memberPins...)
+			}
 		}
 		shapes = append(shapes, shape)
 	}
@@ -1002,13 +1035,22 @@ func (a *arranger) portsRoom(node *Node, sides ...route.Side) float64 {
 		return 0
 	}
 	room := map[route.Side]float64{}
+	widths := map[route.Side]float64{}
+	counts := map[route.Side]int{}
 	for _, port := range a.ports.of(node) {
 		if !port.Geometry.placed() {
-			room[a.portSide(port)] += a.portRoom(port)
+			side := a.portSide(port)
+			width := a.portRoom(port)
+			room[side] += width
+			widths[side] = max(widths[side], width)
+			counts[side]++
 		}
 	}
 	longest := 0.0
 	for _, side := range sides {
+		if a.pixelPins && counts[side] > 1 {
+			room[side] = widths[side] * float64(counts[side]+1)
+		}
 		longest = math.Max(longest, room[side])
 	}
 	return longest

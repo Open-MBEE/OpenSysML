@@ -35,7 +35,11 @@ every protocol shares run over all three wires too. They skip without a binary; 
 `OPENSYSML_REQUIRE_SERVICE=1` to turn that skip into a failure, as CI does. The one test that
 needs a solver's answer (the notes a `holds` verdict carries) asks the service whether its
 `solve` engine is ready, and skips when it is not, with the engine's reason; set
-`OPENSYSML_REQUIRE_SMT=1`, as CI does with z3 installed, to make that a failure too. `make
+`OPENSYSML_REQUIRE_SMT=1`, as CI does with z3 installed, to make that a failure too. The
+in-process engine's tests run the wasip1 `sysml-wasm` that `OPENSYSML_WASM_WASIP1` names, or build
+one once with Go into `client/dotnet/build/wasm`, and skip without either (or on Windows); set
+`OPENSYSML_REQUIRE_WASM=1`, as CI does after `make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm`, to make
+that a failure. `make
 dotnet-test` also runs the Vehicle sample against such a service, and with the binary alone,
 which it starts privately, under the same rule; the MetamodelReader sample it runs over the Python
 client's sysml-toolkit fixture with neither named, since it needs no service:

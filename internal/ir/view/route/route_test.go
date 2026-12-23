@@ -132,6 +132,13 @@ func TestCleanRouteDropsDoubledAndCollinearPoints(t *testing.T) {
 	}
 }
 
+func TestCleanRouteKeepsReversals(t *testing.T) {
+	path := []Point{{0, 0}, {10, 0}, {10, 10}, {10, 5}}
+	if got := cleanRoute(path, true); !reflect.DeepEqual(got, path) {
+		t.Errorf("cleanRoute = %v, want %v", got, path)
+	}
+}
+
 func onBorder(p Point, box Box) bool {
 	const eps = 1e-6
 	onX := p.X >= box.X-PortSize && p.X <= box.X+box.Width+PortSize

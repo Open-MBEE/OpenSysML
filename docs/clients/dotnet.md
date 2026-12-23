@@ -143,6 +143,31 @@ another protocol:
 | `Connect` | `Protobuf` | one HTTP/1.1 `POST` per call, `application/proto` |
 | `Connect` | `Json` | the same, `application/json`, for reading the traffic |
 
+### The engine in process
+
+The `OpenMBEE.OpenSysML.Wasm` package runs the engine inside the application, with no service to
+start or reach: a wasip1 build of `sysml-wasm` (`make build-wasm-wasip1`) under Wasmtime, behind the
+same `Connection` and typed API.
+
+```csharp
+using OpenMBEE.OpenSysML.Wasm;
+
+await using var engine = await WasmEngine.OpenAsync(new WasmEngineOptions { ModulePath = "bin/wasm/wasip1/sysml-wasm.wasm" });
+var model = await engine.LoadContentAsync("package P { part def Vehicle { attribute mass = 3 * 4; } part car : Vehicle; }");
+```
+
+Without `ModulePath` or `ModuleBytes` it runs the module `OPENSYSML_WASM_WASIP1` names. The
+connection's `Protocol` is `Wasm`, and its `ServerInfo` lists what the module serves: parsing,
+symbol facts, evaluation, execution and rendering. A call it does not serve fails with
+`CapabilityException` before it is sent, or with a `ServiceException` of `Unimplemented` naming
+`sysml-grpc`. Each connection runs its own instance, one call at a time, queuing at most 64 waiting calls before
+refusing further calls with `ResourceExhausted`; module reads are capped at 256 MiB and up to 4
+compiled modules are cached by SHA-256 digest (LRU). Cancelling or timing out the running call
+interrupts the guest and ends the connection, so later calls — including existing model handles —
+fail with `Unavailable` until a new connection is opened and reloaded; disposing interrupts the
+guest and closes its input. Files are read from the host, a relative path against the current
+directory. It runs on Linux and macOS; Windows reports `UnsupportedPlatformException`.
+
 ## Service source
 
 The private service's binary is `ConnectionOptions.BinaryPath`, else `OPENSYSML_GRPC_BINARY`,
@@ -218,7 +243,10 @@ is a complete program, and the
 
 ## Limitations
 
-- The NuGet packages carry `sysml-grpc` only: not `sysml`, `sysml-lsp`, `sysml-mcp` or Z3.
+- The NuGet packages carry `sysml-grpc` only: not `sysml`, `sysml-lsp`, `sysml-mcp`, Z3 or the
+  wasip1 `sysml-wasm` the in-process engine runs.
+- The in-process engine runs on Linux and macOS only, and serves what the module serves: no
+  conversion, verification, analysis or editing.
 - `net10.0` only. Native AOT and trimming are not supported, and nothing is claimed for
   browsers or Blazor: a platform that cannot start a process fails a private start with
   `UnsupportedPlatformException`.

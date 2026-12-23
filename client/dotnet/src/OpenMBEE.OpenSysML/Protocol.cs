@@ -13,4 +13,12 @@ public enum Protocol
     /// not by its gRPC-only <c>grpc</c> transport.
     /// </summary>
     Connect = 1,
+
+    /// <summary>
+    /// Content-Length-framed JSON-RPC over the standard input and output of a <c>sysml-wasm</c> module
+    /// this process runs itself, with JSON bodies: the in-process engine, which <c>WasmEngine.OpenAsync</c>
+    /// of the <c>OpenMBEE.OpenSysML.Wasm</c> package opens. <see cref="ConnectionOptions.Protocol"/> refuses it,
+    /// since no service speaks it.
+    /// </summary>
+    Wasm = 2,
 }

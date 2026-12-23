@@ -11,8 +11,6 @@ BindingConnectorAsUsage::mayTimeVary	16	symbol-44
 BindingConnectorAsUsage::nestedReference	16	symbol-43
 BindingConnectorAsUsage::nestedUsage	16	symbol-43
 BindingConnectorAsUsage::usage	16	symbol-43
-FeatureMembership::ownedMemberFeature	1	export-27
-FeatureMembership::owningType	1	export-27
 FlowUsage::directedUsage	6	symbol-43
 FlowUsage::isIndividual	6	symbol-43
 FlowUsage::isReference	6	symbol-44
