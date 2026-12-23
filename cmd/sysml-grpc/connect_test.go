@@ -45,37 +45,42 @@ func TestRenderViewEndedContextStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	native := grpc.NewServer(grpc.UnaryInterceptor(statusInterceptor()))
-	pb.RegisterSysMLServiceServer(native, svc)
-	t.Cleanup(native.Stop)
-	for _, transport := range []struct {
-		name    string
-		handler http.Handler
-		options []connect.ClientOption
-	}{
-		{"connect", connectHandler(svc, "test", nil, nil, defaultMaxRequestBytes), nil},
-		{"grpc", native, []connect.ClientOption{connect.WithGRPC()}},
-	} {
-		t.Run(transport.name, func(t *testing.T) {
+	for _, transport := range []string{"connect", "grpc"} {
+		t.Run(transport, func(t *testing.T) {
 			for _, code := range []connect.Code{connect.CodeCanceled, connect.CodeDeadlineExceeded} {
 				t.Run(code.String(), func(t *testing.T) {
-					server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-						ctx := r.Context()
+					endContext := func(ctx context.Context) (context.Context, context.CancelFunc) {
 						if code == connect.CodeDeadlineExceeded {
-							expired, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
-							defer cancel()
-							ctx = expired
-						} else {
-							canceled, cancel := context.WithCancel(ctx)
-							cancel()
-							ctx = canceled
+							return context.WithDeadline(ctx, time.Now().Add(-time.Second))
 						}
-						transport.handler.ServeHTTP(w, r.WithContext(ctx))
-					}))
+						canceled, cancel := context.WithCancel(ctx)
+						cancel()
+						return canceled, cancel
+					}
+					var handler http.Handler
+					var options []connect.ClientOption
+					if transport == "grpc" {
+						native := grpc.NewServer(grpc.ChainUnaryInterceptor(func(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+							ctx, cancel := endContext(ctx)
+							defer cancel()
+							return next(ctx, req)
+						}, statusInterceptor()))
+						pb.RegisterSysMLServiceServer(native, svc)
+						t.Cleanup(native.Stop)
+						handler, options = native, []connect.ClientOption{connect.WithGRPC()}
+					} else {
+						connectHTTP := connectHandler(svc, "test", nil, nil, defaultMaxRequestBytes)
+						handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+							ctx, cancel := endContext(r.Context())
+							defer cancel()
+							connectHTTP.ServeHTTP(w, r.WithContext(ctx))
+						})
+					}
+					server := httptest.NewUnstartedServer(handler)
 					server.EnableHTTP2 = true
 					server.StartTLS()
 					t.Cleanup(server.Close)
-					client := protoconnect.NewSysMLServiceClient(server.Client(), server.URL, transport.options...)
+					client := protoconnect.NewSysMLServiceClient(server.Client(), server.URL, options...)
 					_, err := client.RenderView(t.Context(), connect.NewRequest(&pb.RenderViewRequest{
 						ModelHash: parsed.ModelHash, View: "#tree", Form: "dot",
 					}))
