@@ -136,6 +136,24 @@ func TestInstancePaths_ListsEveryAlias(t *testing.T) {
 	}
 }
 
+func TestInstancePaths_UnnamedRoot(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	hash, resp := parseAndInstantiate(t, srv, "part;", "@0")
+	id := resp.GetInstance().GetId()
+	paths, err := srv.InstancePaths(context.Background(), &pb.InstancePathsRequest{
+		ModelHash: hash,
+		Object:    &pb.DocumentObject{InstanceId: id},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := paths.GetPaths(); len(got) != 1 || got[0].GetRoot().GetInstanceId() != id ||
+		got[0].GetRoot().GetSymbolId() != "" || got[0].GetPath() != "" {
+		t.Fatalf("paths = %v, want one empty path from unnamed root #%d", got, id)
+	}
+}
+
 // A second root reaches an object by its own paths too, listed after the
 // first root's in id order.
 func TestInstancePaths_ListsEveryRoot(t *testing.T) {

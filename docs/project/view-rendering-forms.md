@@ -1817,15 +1817,18 @@ build (`internal/ir/view/route`, `libavoid-js` 0.4.5 under wazero; `scripts/buil
 reproduces the module) with the panel's parameters: a clearance of 16 pixels about every box, bends
 nudged 8 pixels apart, a connector leaving a box through pins along the side it faces and a named
 port through the port's own face — then short jogs are straightened as the panel straightens
-them, so an edge comes out point for point as the panel draws it (the route package checks
-this against routes recorded from the panel's own router). The edges are routed container by container — those two members
+them (the route package checks this against routes recorded from the panel's own router).
+Draw.io and orthogonal DOT then straighten pixel-sized jogs where an endpoint can slide
+along its node border, and separate touching parallel strokes, even across containers,
+when the available space permits. Named ports and stated routes keep their attachment points.
+The edges are routed container by container — those two members
 of one container share stay inside that container, with its header and its other members as
 obstacles and the ancestors an end lies in reduced to their headers; an edge from a container to
 its own member leaves the header's underside above the member. Containers are padded by more than
-twice the clearance so a path fits between neighbours. A stated `Route` is never re-routed, and
-an edge the router finds no path for (two boxes nearer than twice the clearance plus their
-port squares; the grid and the members of a container keep that distance plus a nudging lane,
-50 px) is written without
+twice the clearance so a path fits between neighbours. If the normal clearance blocks an edge,
+the router retries it with 3 pixels, then 8 if needed, keeping its port faces and container bounds
+and rejecting retries that cross a node or a port square the edge does not join.
+A stated `Route` is never re-routed. An edge with no path even at reduced clearance is written without
 waypoints under `edgeStyle=orthogonalEdgeStyle`, for draw.io to route as before, under a notice
 naming the edge and its cells; an end at a port keeps its face as the anchor, the inner face when
 the edge leads into the port's owner. A member drawn outside its container is routed in the

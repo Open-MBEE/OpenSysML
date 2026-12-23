@@ -24,7 +24,7 @@ func (r *Rendering) Drawio() (string, error) { return r.DrawioWith(Options{}) }
 // DrawioWith writes the rendering as a draw.io file under options; every semantic
 // cell is an <object> carrying the element's qualified name, kind, view and declaration.
 func (r *Rendering) DrawioWith(options Options) (string, error) {
-	r, w, err := r.drawioPrepare(options)
+	r, w, err := r.drawioPrepare(options, nil)
 	if err != nil {
 		return "", err
 	}
@@ -35,7 +35,7 @@ func (r *Rendering) DrawioWith(options Options) (string, error) {
 // shows it — shown elements, folded compartments, stand-ins dropped, partial
 // placement omitted — and settles every box, so that the rendering returned is
 // the one whose node ids and edge indices the file's cell ids name.
-func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, error) {
+func (r *Rendering) drawioPrepare(options Options, unpolished map[int][]Point) (*Rendering, *drawioWriter, error) {
 	if !r.supportsForm(FormDrawio) {
 		return nil, nil, r.wrongFormError(FormDrawio)
 	}
@@ -86,7 +86,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 			w.steered[drawioSteered{edge.Origin, edge.InheritedBy, edge.Kind}] = true
 		}
 	}
-	edges, err := w.routeEdges(r)
+	edges, err := w.routeEdges(r, unpolished)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -448,7 +448,7 @@ func (r *Rendering) LaneNotices(options Options) []string {
 	if r.Kind != KindAction || !slices.ContainsFunc(drawioNodes(r.Roots), func(n *Node) bool { return n.Kind == swimlaneKind && n.Geometry.placed() }) {
 		return nil
 	}
-	_, w, err := r.drawioPrepare(options)
+	_, w, err := r.drawioPrepare(options, nil)
 	if err != nil {
 		return nil
 	}

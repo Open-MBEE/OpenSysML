@@ -342,15 +342,21 @@ export class DocumentRow {
 }
 
 /** A document query's answer: projected columns and typed rows, in the engine's order. */
+export interface DocumentQueryOptions {
+  readonly asView?: boolean;
+}
+
 export class DocumentQueryResult {
   /** Projected property names, in projection order. */
   readonly columns: readonly string[];
   /** The selected rows, in the engine's order. */
   readonly rows: readonly DocumentRow[];
+  readonly resultView: string;
 
-  constructor(init: { columns: readonly string[]; rows: readonly DocumentRow[] }) {
+  constructor(init: { columns: readonly string[]; rows: readonly DocumentRow[]; resultView?: string }) {
     this.columns = init.columns;
     this.rows = init.rows;
+    this.resultView = init.resultView ?? "";
   }
 
   get length(): number {
@@ -483,6 +489,7 @@ export function documentResult(response: RunDocumentQueryResponse): DocumentQuer
   return new DocumentQueryResult({
     columns: response.columns.map((column) => column.name),
     rows: response.rows.map(rowOf),
+    resultView: response.resultView,
   });
 }
 

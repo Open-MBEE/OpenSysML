@@ -37,6 +37,7 @@ internal sealed partial class WasmTransport : ITransport
     private readonly AnonymousPipeServerStream input = new(PipeDirection.Out, HandleInheritability.None);
     private readonly int maxFrameBytes;
     private readonly int maxQueuedCalls;
+    private readonly Func<long, Task>? beforeWrite;
     private readonly FrameReader reader;
     private readonly Lock reading = new();
     private readonly Lock queueGate = new();
@@ -53,8 +54,9 @@ internal sealed partial class WasmTransport : ITransport
     private int interrupted;
     private int disposed;
 
-    private WasmTransport(string label, ILogger logger, int maxFrameBytes, int maxQueuedCalls)
+    private WasmTransport(string label, ILogger logger, int maxFrameBytes, int maxQueuedCalls, Func<long, Task>? beforeWrite)
     {
+        this.beforeWrite = beforeWrite;
         this.label = label;
         this.logger = logger;
         this.maxFrameBytes = maxFrameBytes;
@@ -93,14 +95,16 @@ internal sealed partial class WasmTransport : ITransport
     /// <param name="logger">Where the transport logs.</param>
     /// <param name="maxFrameBytes">The largest frame either side may write.</param>
     /// <param name="maxQueuedCalls">The most calls allowed to wait behind the running call.</param>
+    /// <param name="beforeWrite">Awaited with a call's id after it leaves the queue and before its frame is written.</param>
     internal static WasmTransport Start(
         ModuleSource source,
         ModuleLauncher launch,
         ILogger logger,
         int maxFrameBytes = MaxFrameBytes,
-        int maxQueuedCalls = MaxQueuedCalls)
+        int maxQueuedCalls = MaxQueuedCalls,
+        Func<long, Task>? beforeWrite = null)
     {
-        var transport = new WasmTransport(source.Label, logger, maxFrameBytes, maxQueuedCalls);
+        var transport = new WasmTransport(source.Label, logger, maxFrameBytes, maxQueuedCalls, beforeWrite);
         ModuleRun run;
         try
         {
@@ -315,7 +319,7 @@ internal sealed partial class WasmTransport : ITransport
                 return;
             }
 
-            if (current is { } sent && sent.Id == id && Volatile.Read(ref ended) is null)
+            if (current is { } sent && sent.Id == id && Volatile.Read(ref ended) is null && !sent.TryWithdraw())
             {
                 won = true;
                 toInterrupt = MarkEndedLocked(reason);
@@ -406,8 +410,26 @@ internal sealed partial class WasmTransport : ITransport
                         continue;
                     }
 
-                    sent = new Sent(next.Id, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+                    sent = new Sent(next.Id);
                     current = sent;
+                }
+
+                if (beforeWrite is not null)
+                {
+                    await beforeWrite(sent.Id).ConfigureAwait(false);
+                }
+
+                if (!sent.TryStartWriting())
+                {
+                    lock (queueGate)
+                    {
+                        if (ReferenceEquals(current, sent))
+                        {
+                            current = null;
+                        }
+                    }
+
+                    continue;
                 }
 
                 await input.WriteAsync(frame).ConfigureAwait(false);
@@ -585,5 +607,22 @@ internal sealed partial class WasmTransport : ITransport
         internal byte[]? Frame { get; set; } = frame;
     }
 
-    private sealed record Sent(long Id, TaskCompletionSource Answered);
+    /// <summary>The call the writer took off the queue: abandoning it before its frame is started withdraws it unwritten.</summary>
+    private sealed class Sent(long id)
+    {
+        private const int Taken = 0;
+        private const int Writing = 1;
+        private const int Withdrawn = 2;
+        private int state;
+
+        internal long Id { get; } = id;
+
+        internal TaskCompletionSource Answered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Commits the call to the module unless it was withdrawn first.</summary>
+        internal bool TryStartWriting() => Interlocked.CompareExchange(ref state, Writing, Taken) == Taken;
+
+        /// <summary>Withdraws the call unless its frame was already started.</summary>
+        internal bool TryWithdraw() => Interlocked.CompareExchange(ref state, Withdrawn, Taken) == Taken;
+    }
 }

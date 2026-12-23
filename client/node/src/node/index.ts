@@ -40,7 +40,7 @@ import {
   timeoutOf,
 } from "../core/transport.js";
 import { resolveLatestVersion, VERSION_ENV } from "./binary.js";
-import { acquirePrivateService, TOKEN_ENV } from "./service.js";
+import { acquirePrivateService, TOKEN_ENV, USER_LIBRARY_ENV } from "./service.js";
 
 export * from "../core/index.js";
 export {
@@ -111,13 +111,15 @@ export interface ConnectOptions extends TransportOptions {
   version?: string;
   /** Capabilities the service must report for the connection to be returned. */
   requireCapabilities?: readonly string[];
+  /** Local user library for a private service; defaults to OPENSYSML_USER_LIBRARY_PATH. */
+  userLibraryPath?: string;
 }
 
 /**
  * Connects to a sysml-grpc service.
  *
- * With no address, this starts a private child of this process — one per thread,
- * shared by every connection, stopped when the last one closes. With an address,
+ * With no address, this starts a private child of this thread, shared by connections
+ * with the same configuration and stopped when the last one closes. With an address,
  * or with `$OPENSYSML_SERVICE` set, it connects to a service someone else runs and
  * closing the connection leaves that service running.
  */
@@ -131,6 +133,9 @@ export async function connect(
       : given;
   const address = options.address ?? process.env[SERVICE_ENV];
   if (address !== undefined && address !== "") {
+    if (options.userLibraryPath !== undefined) {
+      throw new OpenSysMLError("userLibraryPath applies only to a private service");
+    }
     return connectExternal(address, options);
   }
   return connectPrivate(options);
@@ -417,7 +422,8 @@ async function connectPrivate(options: ConnectOptions): Promise<Connection> {
   const encoding = encodingOf(options);
   const timeoutMs = timeoutOf(options);
   const required = await requiredRelease(options);
-  const service = await acquirePrivateService(required);
+  const library = options.userLibraryPath ?? process.env[USER_LIBRARY_ENV];
+  const service = await acquirePrivateService(required, undefined, library ? resolve(library) : undefined);
   const backend: ConnectionBackend = {
     origin: `${service.binary.path}, started by this client`,
     release: () => service.release(),
@@ -430,7 +436,7 @@ async function connectPrivate(options: ConnectOptions): Promise<Connection> {
   // releases exactly once, so a refusal cannot drop another connection's hold.
   let transport: Transport;
   try {
-    transport = transportFor(baseUrl(service.address), options);
+    transport = transportFor(baseUrl(service.address), service.authenticate(options));
   } catch (error) {
     await service.release();
     throw error;

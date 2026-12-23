@@ -59,6 +59,7 @@ var capabilities = []string{
 	"render_node_shape",
 	"symbol_written_facts",
 	"render_view_roles",
+	"run_lint_options",
 }
 
 // Server combines the parsing/validation and execution JSON surfaces.
