@@ -2331,7 +2331,7 @@ Not every v1 element takes its id along, and the report says which do not:
 | A behavior written as the body of its operation | The operation's; the behavior's entry says so |
 | A pin standing for a parameter of the called definition | The parameter's |
 | A variable of a structured node inside an activity | None; the entry's note says it is private to that node |
-| A diagram, written as a view | None: a diagram is no element of the model, and its view is found again by its name |
+| A diagram, written as a view | None: a view written for a diagram carries no identity, so a renamed diagram reads as a view removed and another added |
 | Mapped onto a relationship or a clause of another declaration, unmapped or skipped | None |
 
 `-strict` writes no identity annotation: `IdentityMetadata` is an OpenSysML library.
