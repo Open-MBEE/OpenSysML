@@ -53,7 +53,8 @@ package BouncingBall {
   variable's `<Start value="…"/>` child elements are not read, so it imports with no value.
 - **The experiment** is four reserved parameters: `startTime` and `stopTime` always, `stepSize`
   and `tolerance` where the description's `DefaultExperiment` declares them. They take the
-  reserved `fmi:` variable names below; a model variable of the same name is suffixed.
+  reserved `fmi:` variable names below; a model variable named as one that is written, or
+  `time`, is suffixed.
 - **Outputs** — `output` and `calculatedParameter` causality — are `out` parameters; the first
   is the `return`. A description with no imported outputs — none declared, or only `Binary`
   and `Clock` ones — gets `return time : Real` bound to `fmi:time`.
@@ -153,9 +154,14 @@ the subset is held fixed between releases:
 
 - **Names.** The package and calc take `modelName`, and each parameter its variable's name,
   with every character outside `A-Z a-z 0-9 _` replaced by `_`, a leading digit prefixed
-  `_`, and a SysML reserved word suffixed `_`. A name already taken in the calc — by an
-  earlier variable or by one of the four experiment parameters — gets `_2`, `_3`, … in
-  document order.
+  `_`, and a SysML reserved word suffixed `_`. A name already taken in the calc gets
+  the first free suffix of `_2`, `_3`, …. Names are claimed in this order, not in the
+  description's: the calc's own name; the reserved names — `startTime`, `stopTime` and
+  `time` in every import, `stepSize` and `tolerance` only where `DefaultExperiment`
+  declares them; parameters and inputs in document order; then outputs in document order.
+  So an output `a.b` declared before an input `a_b` imports as `in a_b` and
+  `return a_b_2`, and with no `DefaultExperiment` a variable named `stepSize` keeps its
+  name while one named `time` becomes `time_2`.
 - **Order.** Parameters and inputs in document order, then the experiment parameters, then
   outputs in document order.
 - **Types.** The table above, and the dimension-to-type list under [Units](#units).
@@ -168,11 +174,22 @@ the subset is held fixed between releases:
 
 A change to any of these for a description that imports today is a behavior change, not a
 fix: it is listed under **Changed** in the changelog and makes the release that carries it a
-MINOR one under the rule in `CONTRIBUTING.md`. Importing something the subset skips or
-refuses today — a `<Start>` child, a multi-dimensional array — adds parameters or values to
-a later import and is not such a change; a declaration imported earlier keeps working
-against the same FMU, because the runner binds by `@ToolVariable` name. The formatting of
-the generated text (indentation, comments, blank lines) is not part of the promise.
+MINOR one under the rule in `CONTRIBUTING.md`.
+
+Importing something the subset skips or refuses today — a `<Start>` child, a
+multi-dimensional array — falls on one side of that line or the other:
+
+- **Purely additive** — a new parameter or value beside the ones an FMU imports as today,
+  every existing name, position, type, unit and binding unchanged — is not a change under
+  the promise. A declaration imported earlier keeps working against the same FMU, because
+  the runner binds by `@ToolVariable` name.
+- **Altering an existing projection** is one, with the same **Changed** entry and MINOR
+  release: a newly imported output that replaces the `fmi:time` fallback or becomes the
+  `return` in place of another, or a newly imported variable that renames (by taking a
+  name first) or reorders anything the FMU imports as today.
+
+The formatting of the generated text (indentation, comments, blank lines) is not part of
+the promise.
 
 The contract is pinned by `internal/translate/fmi/contract_test.go` and the goldens beside
 it (projection), `internal/exec/fmi/units_test.go` (unit resolution) and

@@ -229,3 +229,60 @@ func TestExperimentParameters(t *testing.T) {
 		`in stepSize : Real[1] = 0.5 { @ToolVariable { name = "fmi:stepSize"; } }`,
 		`in tolerance : Real[1] = 1e-06 { @ToolVariable { name = "fmi:tolerance"; } }`)
 }
+
+// TestNameClaimOrder: the calc claims its name, then the reserved names,
+// then inputs, then outputs, so an output declared first yields to an input.
+func TestNameClaimOrder(t *testing.T) {
+	real := func(name string, c execfmi.Causality) execfmi.Variable {
+		return execfmi.Variable{Name: name, Causality: c, Kind: execfmi.KindReal}
+	}
+	text := imported(t, &execfmi.Description{
+		FMIVersion: execfmi.Version2, ModelName: "M",
+		Variables: []execfmi.Variable{
+			real("a.b", execfmi.CausalityOutput),
+			real("a_b", execfmi.CausalityInput),
+			real("a b", execfmi.CausalityParameter),
+			real("M", execfmi.CausalityInput),
+			real("a-b", execfmi.CausalityOutput),
+		},
+	})
+	requireLines(t, text,
+		"calc def M {",
+		`in a_b : Real[1] { @ToolVariable { name = "a_b"; } }`,
+		`in a_b_2 : Real[1] { @ToolVariable { name = "a b"; } }`,
+		`in M_2 : Real[1] { @ToolVariable { name = "M"; } }`,
+		`return a_b_3 : Real[1] { @ToolVariable { name = "a.b"; } }`,
+		`out a_b_4 : Real[1] { @ToolVariable { name = "a-b"; } }`)
+}
+
+// TestReservedNames: startTime, stopTime and time are reserved in every
+// import; stepSize and tolerance only where the experiment declares them.
+func TestReservedNames(t *testing.T) {
+	variables := []execfmi.Variable{
+		{Name: "startTime", Causality: execfmi.CausalityInput, Kind: execfmi.KindReal},
+		{Name: "stopTime", Causality: execfmi.CausalityInput, Kind: execfmi.KindReal},
+		{Name: "stepSize", Causality: execfmi.CausalityInput, Kind: execfmi.KindReal},
+		{Name: "tolerance", Causality: execfmi.CausalityInput, Kind: execfmi.KindReal},
+		{Name: "time", Causality: execfmi.CausalityInput, Kind: execfmi.KindReal},
+	}
+	bare := imported(t, &execfmi.Description{FMIVersion: execfmi.Version2, ModelName: "R", Variables: variables})
+	requireLines(t, bare,
+		`in startTime_2 : Real[1] { @ToolVariable { name = "startTime"; } }`,
+		`in stopTime_2 : Real[1] { @ToolVariable { name = "stopTime"; } }`,
+		`in stepSize : Real[1] { @ToolVariable { name = "stepSize"; } }`,
+		`in tolerance : Real[1] { @ToolVariable { name = "tolerance"; } }`,
+		`in time_2 : Real[1] { @ToolVariable { name = "time"; } }`,
+		`return time : Real[1] { @ToolVariable { name = "fmi:time"; } }`)
+
+	// time stays reserved where an output takes the return.
+	full := imported(t, &execfmi.Description{FMIVersion: execfmi.Version2, ModelName: "R",
+		DefaultExperiment: &execfmi.Experiment{StepSize: 0.5, HasStepSize: true, Tolerance: 0.1, HasTolerance: true},
+		Variables:         append(variables[2:], execfmi.Variable{Name: "y", Causality: execfmi.CausalityOutput, Kind: execfmi.KindReal})})
+	requireLines(t, full,
+		`in stepSize_2 : Real[1] { @ToolVariable { name = "stepSize"; } }`,
+		`in tolerance_2 : Real[1] { @ToolVariable { name = "tolerance"; } }`,
+		`in time_2 : Real[1] { @ToolVariable { name = "time"; } }`,
+		`in stepSize : Real[1] = 0.5 { @ToolVariable { name = "fmi:stepSize"; } }`,
+		`in tolerance : Real[1] = 0.1 { @ToolVariable { name = "fmi:tolerance"; } }`,
+		`return y : Real[1] { @ToolVariable { name = "y"; } }`)
+}
