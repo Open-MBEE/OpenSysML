@@ -170,21 +170,28 @@ def _assert_closed(outcome):
     assert error.code() == grpc.StatusCode.UNAVAILABLE
 
 
-def _interrupting(code, at, first=0, error=KeyboardInterrupt):
+def _interrupting(code, at, first=0, error=KeyboardInterrupt, withs=False):
     """A trace raising error, KeyboardInterrupt as Ctrl-C does, at the at-th line from first run in code.
 
     It skips ``with`` lines, whose exit the interpreter does not protect from an interrupt,
-    and for any other error ``try:`` lines, which raise nothing of themselves.
+    or with withs only their exit, and for any other error ``try:`` lines, which raise nothing
+    of themselves.
     """
     lines = []
     skipped = ("with ",) if error is KeyboardInterrupt else ("with ", "try:")
+    entered = set()
 
     def local(frame, event, _arg):
-        if event == "line" and frame.f_lineno >= first and not linecache.getline(
-                frame.f_code.co_filename, frame.f_lineno).strip().startswith(skipped):
-            lines.append(frame.f_lineno)
-            if len(lines) == at:
-                raise error
+        if event != "line" or frame.f_lineno < first:
+            return local
+        text = linecache.getline(frame.f_code.co_filename, frame.f_lineno).strip()
+        if withs and text.startswith("with ") and frame.f_lineno not in entered:
+            entered.add(frame.f_lineno)
+        elif text.startswith(skipped):
+            return local
+        lines.append(frame.f_lineno)
+        if len(lines) == at:
+            raise error
         return local
 
     def trace(frame, event, _arg):
@@ -994,6 +1001,7 @@ class TestTheHost:
 
         fake.answer = answer
         interrupted = 0
+        reached = set()
         for at in itertools.count(1):
             release.clear()
             fake.requests.clear()
@@ -1007,7 +1015,7 @@ class TestTheHost:
                     sysml_pb2.ServerInfoRequest()))
                 while not channel._waiting:
                     time.sleep(0.005)
-                trace, lines = _interrupting(WasmChannel.close.__code__, at)
+                trace, lines = _interrupting(WasmChannel.close.__code__, at, withs=True)
                 sys.settrace(trace)
                 try:
                     channel.close()
@@ -1028,9 +1036,12 @@ class TestTheHost:
             finally:
                 release.set()
                 channel.close()
+            reached.update(lines)
             if len(lines) < at:
                 break
         assert interrupted > 3
+        source, first = inspect.getsourcelines(WasmChannel.close)
+        assert {first + i for i, text in enumerate(source) if text.strip().startswith("with ")} <= reached
 
     def test_close_stops_a_module_in_the_middle_of_a_call(self, fake):
         def answer(request):
