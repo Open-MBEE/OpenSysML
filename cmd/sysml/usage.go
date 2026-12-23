@@ -386,7 +386,7 @@ func doc() usage.Doc {
 					"library and notation content nothing refers to is skipped. The " +
 					"one-line summary of the verdicts goes to stderr; -migration-report " +
 					"writes the element-by-element ledger to a file, JSON when it ends " +
-					"in .json, text otherwise. -convert refuses a v1 model for this reason.",
+					"in .json in any letter case, text otherwise. -convert refuses a v1 model for this reason.",
 				"-from names the v1 form (xmi, uml or mdzip) when the extension does " +
 					"not; -migrate writes sysml, kerml, ttl, turtle, rdf or api-json, " +
 					"and refuses an input that is not v1, which -convert handles. " +

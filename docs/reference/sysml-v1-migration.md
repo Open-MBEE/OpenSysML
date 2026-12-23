@@ -2275,8 +2275,11 @@ one of four verdicts:
 
 The text form (default) groups by verdict, unmapped first, one line per element: kind with its
 stereotypes, qualified v1 name, `xmi:id`, the v2 name it became, and a note. The JSON form
-(`-migration-report x.json`) is the same content as `{source, exporter, entries: [{id, kind,
-name, target, verdict, note}]}` for tooling. Without `-migration-report`, the one-line summary
+(`-migration-report x.json`) is the same content as `{formatVersion, source, exporter, entries: [{id, kind,
+name, target, verdict, note}], input, output, files}` for tooling. `formatVersion` is `1`; it moves when a
+field is removed or changes meaning, not when one is added. `input` and `output` are `{sha256, bytes}` of the
+document read and of the model written, and `files` maps each image file written beside the model, by its
+relative path, to the same pair, so a reader can tell whether a model it holds is the one the report accounts for. Without `-migration-report`, the one-line summary
 goes to stderr. The report and the results are written once the model is, and a run that fails
 leaves neither: what an earlier run wrote at those paths is removed when the run starts, so a
 report found there is the report of the last run and of a model that was written. The one exception is an

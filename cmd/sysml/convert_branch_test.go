@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/interop/flexo"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
 // branchCommand runs the binary against the fake stack like syncCommand, with
@@ -288,11 +290,25 @@ func TestMigratePushRefusesAMigrationThatWroteNothing(t *testing.T) {
 	needs(t, syncFeature, v1Feature)
 	binary := buildCLI(t)
 	stack := newFakeStack(t, liveGraph(t, syncedModel))
-	xmi := writeModel(t, t.TempDir(), "mockup.xmi", toolOnlyXMI)
+	dir := t.TempDir()
+	xmi := writeModel(t, dir, "mockup.xmi", toolOnlyXMI)
+	report := filepath.Join(dir, "report.json")
 
-	out, code := exitCode(t, branchCommand(stack, binary, xmi, "-migrate", "ttl", "-o", "flexo://proj-1/main"))
+	out, code := exitCode(t, branchCommand(stack, binary, xmi, "-migrate", "ttl", "-o", "flexo://proj-1/main", "-migration-report", report))
 	if code != 2 || !strings.Contains(out, "nothing of the model was written") || !strings.Contains(out, "the branch is left as it was") || len(stack.puts) != 0 {
 		t.Fatalf("pushing an empty migration: exit %d, %d write(s):\n%s", code, len(stack.puts), out)
+	}
+	// The run failed, yet its report is written: it says why nothing was pushed.
+	raw, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatalf("the refused push left no report: %v", err)
+	}
+	var written migrate.Report
+	if err := json.Unmarshal(raw, &written); err != nil {
+		t.Fatalf("the report does not decode: %v\n%s", err, raw)
+	}
+	if counts := written.Count(); len(written.Entries) == 0 || counts[migrate.Mapped]+counts[migrate.Approximated] != 0 {
+		t.Errorf("the report of a migration that wrote nothing: %d entries, %v", len(written.Entries), counts)
 	}
 }
 

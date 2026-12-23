@@ -70,6 +70,7 @@ func MigrateWithConversion(ctx context.Context, name string, data []byte, to For
 	if err != nil {
 		return nil, fmt.Errorf("the migrated notation could not be written: %w", err)
 	}
+	result.Report.Bind(data, out, result.Files)
 	return &Migration{Output: out, Report: result.Report, Results: result.Results, Files: result.Files}, nil
 }
 
