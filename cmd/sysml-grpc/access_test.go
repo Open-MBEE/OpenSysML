@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/reflection/grpc_reflection_v1"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/api/proto/protoconnect"
@@ -407,6 +408,104 @@ func TestAuthRefusalIsTrailersOnly(t *testing.T) {
 	if len(body) != 0 {
 		t.Errorf("body length = %d, want 0", len(body))
 	}
+}
+
+type failingMarshalProtoCodec struct{}
+
+func (failingMarshalProtoCodec) Name() string { return "proto" }
+
+func (failingMarshalProtoCodec) Marshal(any) ([]byte, error) {
+	return nil, errors.New("marshal failed")
+}
+
+func (failingMarshalProtoCodec) Unmarshal(data []byte, msg any) error {
+	m, ok := msg.(proto.Message)
+	if !ok {
+		return errors.New("not a proto.Message")
+	}
+	return proto.Unmarshal(data, m)
+}
+
+// TestTrailersOnlyKeepsTrailersAfterPreStatusFlush checks that when Connect-Go
+// flushes headers before writing error trailers (such as a response marshalling
+// failure), grpcTrailersOnly leaves http.TrailerPrefix intact so the error
+// status and message arrive once across gRPC, gRPC-Web, and Connect.
+func TestTrailersOnlyKeepsTrailersAfterPreStatusFlush(t *testing.T) {
+	svc, err := sysmlgrpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	path, service := protoconnect.NewSysMLServiceHandler(
+		sysmlgrpc.NewConnectAdapter(svc),
+		connect.WithCodec(failingMarshalProtoCodec{}),
+	)
+	mux.Handle(path, service)
+
+	srv := httptest.NewUnstartedServer(grpcTrailersOnly(mux))
+	srv.Config.Protocols = new(http.Protocols)
+	srv.Config.Protocols.SetHTTP1(true)
+	srv.Config.Protocols.SetUnencryptedHTTP2(true)
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	protocols := []struct {
+		name    string
+		client  *http.Client
+		options []connect.ClientOption
+	}{
+		{"grpc", h2cClient(), []connect.ClientOption{connect.WithGRPC()}},
+		{"grpc-web", http.DefaultClient, []connect.ClientOption{connect.WithGRPCWeb()}},
+		{"connect", h2cClient(), nil},
+	}
+	for _, protocol := range protocols {
+		t.Run(protocol.name, func(t *testing.T) {
+			client := protoconnect.NewSysMLServiceClient(protocol.client, srv.URL, protocol.options...)
+			_, err := client.GetServerInfo(callContext(t), connect.NewRequest(&pb.ServerInfoRequest{}))
+			if err == nil {
+				t.Fatal("expected marshal failure, got nil")
+			}
+			if got := connect.CodeOf(err); got != connect.CodeInternal {
+				t.Errorf("code = %v, want %v (err = %v)", got, connect.CodeInternal, err)
+			}
+			if !strings.Contains(err.Error(), "marshal failed") {
+				t.Errorf("error = %q, want %q", err.Error(), "marshal failed")
+			}
+		})
+	}
+
+	t.Run("grpc-wire-trailers-once", func(t *testing.T) {
+		body := []byte{0, 0, 0, 0, 0}
+		req, err := http.NewRequestWithContext(
+			callContext(t),
+			http.MethodPost,
+			srv.URL+protoconnect.SysMLServiceGetServerInfoProcedure,
+			bytes.NewReader(body),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/grpc")
+		res, err := h2cClient().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.ReadAll(res.Body)
+		res.Body.Close()
+
+		if got := res.Header.Values("Grpc-Status"); len(got) != 0 {
+			t.Errorf("Header Grpc-Status = %v, want empty after pre-status Flush", got)
+		}
+		if got := res.Header.Values("Grpc-Message"); len(got) != 0 {
+			t.Errorf("Header Grpc-Message = %v, want empty after pre-status Flush", got)
+		}
+		if got := res.Trailer.Values("Grpc-Status"); len(got) != 1 || got[0] != "13" {
+			t.Errorf("Trailer Grpc-Status = %v, want [13]", got)
+		}
+		if got := res.Trailer.Values("Grpc-Message"); len(got) != 1 || !strings.Contains(got[0], "marshal") {
+			t.Errorf("Trailer Grpc-Message = %v, want one value containing marshal", got)
+		}
+	})
 }
 
 func guardedServerWithout(t *testing.T) (string, *bytes.Buffer) {

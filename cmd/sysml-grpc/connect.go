@@ -123,6 +123,7 @@ func (w *grpcTrailersOnlyWriter) Flush() {
 		return
 	}
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		w.wroteHeader = true
 		f.Flush()
 	}
 }
