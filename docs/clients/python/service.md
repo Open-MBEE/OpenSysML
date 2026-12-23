@@ -259,12 +259,26 @@ environment applies to it: `$OPENSYSML_SERVICE`, `$OPENSYSML_GRPC_VERSION`,
 
 The module reads files with this process's access, and resolves a relative path
 against the directory the process was in when it connected, as a private service does.
-It answers one call at a time, so calls from several threads wait their turn; a call's
-deadline counts that wait, and a call that times out leaves the module to finish it, so
-the next call waits for that. Compiling the module takes a few seconds, once per
-process; each connection then runs a module of its own. Closing the connection ends the
-module's input, and it exits once it finishes the call it is running. It needs Linux or
-macOS: Wasmtime is handed the module's input and output as `/dev/fd` paths.
+It answers one call at a time, so calls from several threads wait their turn, and a
+call's deadline counts that wait. At most 1,024 calls, of 256 MiB together, wait; one
+past that raises `ServiceError` with `RESOURCE_EXHAUSTED`. A call that times out or is
+interrupted while it waits is dropped and never reaches the module. One the module is
+running stops the module, since nothing else stops its work: the call raises
+`ServiceTimeoutError`, and the calls waiting behind it and every later call raise
+`ConnectionError`, so connect again. Closing the connection stops the module too, in
+the middle of a call. Every `connect_wasm()` compiles the module before its first call, which
+takes about 6 to 7 s on an 8-core x86-64 Linux machine, and no `timeout` covers it;
+eight threads connecting at once took 47 s together. The first connection in a process adds
+about 825 MiB of resident memory, most of it the compiler's working memory, and each later
+one about 240 MiB (170 to 250), its compiled module in an engine of its own, so stopping
+one connection's module stops no other. A process forked before its parent loads Wasmtime,
+as its first `connect_wasm()` does, compiles as fast as the parent; one forked after that
+compiles on one thread, which takes about 37 to 39 s.
+A process forked after a `connect_wasm()` in it began starting a module, even a
+connect that then failed, cannot run one, since Wasmtime's threads stay in the parent: `connect_wasm()` there raises `ConnectionError`,
+so fork before the first `connect_wasm()`, or start workers with the `spawn` or
+`forkserver` multiprocessing method. It needs Linux or macOS: Wasmtime is handed
+the module's input and output as `/dev/fd` paths.
 
 ## Latency and real-time behavior
 

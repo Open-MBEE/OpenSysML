@@ -1,10 +1,15 @@
 """The in-process sysml-wasm engine: its host, and connections to the real module."""
 
+import errno
+import gc
+import io
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
+import types
 
 import grpc
 import pytest
@@ -50,6 +55,8 @@ class FakeModule:
     ``answer(request)`` returns the envelope to write, bytes to write as they
     are, a tuple of bytes to write before exiting, None to answer nothing, or an
     int to exit with that status. ``exit`` is what the module's run reports.
+    Stopping it sets ``stopped``, which an answer still working waits on, and
+    its run then ends as Wasmtime's does at an interrupt; each launch has its own.
     """
 
     def __init__(self, answer=None, exit="exited"):
@@ -57,6 +64,7 @@ class FakeModule:
         self.exit = exit
         self.requests = []
         self.ended_input = threading.Event()
+        self.stopped = threading.Event()
 
     @staticmethod
     def server_info(request):
@@ -64,6 +72,8 @@ class FakeModule:
                 "result": {"version": "fake", "capabilities": ["parse_sources"]}}
 
     def launch(self, source, stdin_fd, stdout_fd):
+        stopped = self.stopped = threading.Event()
+
         def run():
             with os.fdopen(stdin_fd, "rb") as calls, os.fdopen(stdout_fd, "wb") as answers:
                 while True:
@@ -73,6 +83,8 @@ class FakeModule:
                         return self.exit
                     self.requests.append(request)
                     answer = self.answer(request)
+                    if stopped.is_set():
+                        return "trapped: wasm trap: interrupt"
                     if answer is None:
                         continue
                     if isinstance(answer, int):
@@ -85,7 +97,7 @@ class FakeModule:
                         answers.flush()
                     except BrokenPipeError:
                         return self.exit
-        return run
+        return run, stopped.set
 
 
 @pytest.fixture
@@ -93,6 +105,60 @@ def fake(monkeypatch):
     module = FakeModule()
     monkeypatch.setattr("opensysml.wasm._launch_wasi", module.launch)
     return module
+
+
+def _in_thread(call):
+    """Run call on a thread, keeping what it raised for the test to check."""
+    outcome = {}
+
+    def run():
+        try:
+            outcome["value"] = call()
+        except BaseException as exc:  # handed to the test thread
+            outcome["error"] = exc
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    return thread, outcome
+
+
+def _descriptors():
+    """This process's open descriptors, once the null device a stop uses is open.
+
+    Collected first: a module's memory image goes with the last object holding it.
+    """
+    opensysml.wasm._null_fd()
+    gc.collect()
+    return sorted(os.listdir("/proc/self/fd"))
+
+
+def _close_quietly(fd):
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+
+
+def _fail_thread_start(monkeypatch, failing):
+    """Fail starting the failing-th thread a connection starts; return those that started."""
+    start = threading.Thread.start
+    started = []
+
+    def start_or_fail(thread):
+        if thread.name.startswith("sysml-wasm"):
+            if len(started) == failing:
+                raise RuntimeError("can't start new thread")
+            started.append(thread)
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", start_or_fail)
+    return started
+
+
+def _assert_closed(outcome):
+    error = outcome.get("error")
+    assert isinstance(error, WasmCallError), outcome
+    assert error.code() == grpc.StatusCode.UNAVAILABLE
 
 
 def _stub(channel):
@@ -136,16 +202,11 @@ class TestTheHost:
         assert caught.value.details() == "no such model"
         assert isinstance(caught.value, grpc.RpcError)
 
-    def test_concurrent_calls_get_their_own_answers_whatever_order_they_come_in(self, fake):
-        held = []
-
+    def test_concurrent_calls_get_their_own_answers_and_reach_the_module_one_at_a_time(self, fake):
         def answer(request):
-            held.append(request)
-            if len(held) < 4:
-                return None
-            # Answers the four in reverse.
-            return b"".join(_frame({"jsonrpc": "2.0", "id": r["id"], "result": {
-                "modelHash": r["params"]["filePath"]}}) for r in reversed(held))
+            time.sleep(0.02)
+            return {"jsonrpc": "2.0", "id": request["id"],
+                    "result": {"modelHash": request["params"]["filePath"]}}
 
         fake.answer = answer
         channel = WasmChannel(b"module")
@@ -165,12 +226,10 @@ class TestTheHost:
             channel.close()
         assert results == {f"f{i}": f"f{i}" for i in range(4)}
 
-    def test_a_call_past_its_deadline_times_out_and_its_late_answer_is_dropped(self, fake):
+    def test_a_call_past_its_deadline_stops_the_module_and_the_next_call_fails_at_once(self, fake):
         def answer(request):
-            if request["id"] == 1:
-                time.sleep(0.5)
-            return {"jsonrpc": "2.0", "id": request["id"],
-                    "result": {"version": f"call {request['id']}"}}
+            fake.stopped.wait(30)
+            return None
 
         fake.answer = answer
         channel = WasmChannel(b"module")
@@ -178,10 +237,287 @@ class TestTheHost:
             with pytest.raises(WasmCallError) as caught:
                 _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.1)
             assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
-            later = _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+            assert "it was stopped" in caught.value.details()
+            assert fake.stopped.is_set()
+            started = time.monotonic()
+            with pytest.raises(WasmCallError) as later:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+            assert time.monotonic() - started < 1
+            assert later.value.code() == grpc.StatusCode.UNAVAILABLE
+            assert "ran past its deadline" in later.value.details()
+            channel._runner.join(5)
+            assert not channel._runner.is_alive()
         finally:
             channel.close()
-        assert later.version == "call 2"
+
+    def test_a_call_past_its_deadline_while_waiting_never_reaches_the_module(self, fake):
+        release = threading.Event()
+
+        def answer(request):
+            if request["id"] == 1:
+                release.wait(30)
+            return {"jsonrpc": "2.0", "id": request["id"],
+                    "result": {"version": f"call {request['id']}"}}
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        first = []
+        running = threading.Thread(target=lambda: first.append(
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)))
+        try:
+            running.start()
+            while not fake.requests:
+                time.sleep(0.01)
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).ParseFile(
+                    sysml_pb2.ParseFileRequest(content="x" * (1 << 20)), timeout=0.1)
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert "never reached it" in caught.value.details()
+            assert (len(channel._waiting), channel._waiting_bytes) == (0, 0)
+            release.set()
+            running.join(30)
+            later = _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+        finally:
+            release.set()
+            channel.close()
+        assert first[0].version == "call 1" and later.version == "call 3"
+        assert [r["method"] for r in fake.requests] == ["GetServerInfo", "GetServerInfo"]
+
+    @staticmethod
+    def _interrupt_the_next_call(monkeypatch):
+        """Make the next call's wait raise KeyboardInterrupt, as Ctrl-C does."""
+        class Interrupted(opensysml.wasm._Pending):
+            def __init__(self):
+                super().__init__()
+                wait = self.done.wait
+
+                def interrupted(timeout=None):
+                    wait(0.05)
+                    raise KeyboardInterrupt
+
+                self.done.wait = interrupted
+
+        monkeypatch.setattr(opensysml.wasm, "_Pending", Interrupted)
+
+    def test_a_waiting_call_whose_caller_has_not_woken_past_its_deadline_is_never_sent(
+            self, fake, monkeypatch):
+        woke = threading.Event()
+
+        class LateWaking(threading.Event):
+            def wait(self, timeout=None):
+                if timeout is not None and timeout < 1:
+                    woke.wait(30)
+                    return self.is_set()
+                return super().wait(timeout)
+
+        class Pending(opensysml.wasm._Pending):
+            def __init__(self):
+                super().__init__()
+                self.done = LateWaking()
+
+        monkeypatch.setattr(opensysml.wasm, "_Pending", Pending)
+        release = threading.Event()
+
+        def answer(request):
+            if len(fake.requests) == 1:
+                release.wait(30)
+            return FakeModule.server_info(request)
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        try:
+            first, first_outcome = _in_thread(lambda: _stub(channel).GetServerInfo(
+                sysml_pb2.ServerInfoRequest(), timeout=30))
+            while not fake.requests:
+                time.sleep(0.01)
+            late, late_outcome = _in_thread(lambda: _stub(channel).GetServerInfo(
+                sysml_pb2.ServerInfoRequest(), timeout=0.01))
+            while not channel._waiting:
+                time.sleep(0.01)
+            time.sleep(0.05)
+            release.set()
+            first.join(30)
+            assert "value" in first_outcome, first_outcome
+            while channel._waiting or channel._running is not None:
+                time.sleep(0.01)
+            time.sleep(0.05)
+            assert len(fake.requests) == 1
+            woke.set()
+            late.join(30)
+            error = late_outcome.get("error")
+            assert isinstance(error, WasmCallError), late_outcome
+            assert error.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert "never reached it" in error.details()
+            assert not fake.stopped.is_set()
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+            assert len(fake.requests) == 2
+        finally:
+            channel.close()
+
+    def test_a_call_stopped_after_it_is_handed_over_is_never_written(self, fake, monkeypatch):
+        next_call = WasmChannel._next_call
+
+        def handed_over_then_stopped(channel):
+            call = next_call(channel)
+            while call is not None and channel._ended is None:
+                time.sleep(0.01)
+            return call
+
+        monkeypatch.setattr(WasmChannel, "_next_call", handed_over_then_stopped)
+        channel = WasmChannel(b"module")
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert "it was stopped" in caught.value.details()
+            channel._runner.join(5)
+            assert not channel._runner.is_alive()
+            assert fake.requests == []
+        finally:
+            channel.close()
+
+    @pytest.mark.parametrize("descriptors", ["to spare", "exhausted at the stop"])
+    def test_a_call_stopped_while_it_is_being_written_never_reaches_the_module(
+            self, fake, monkeypatch, descriptors):
+        write = os.write
+        opened = {}
+
+        def write_once_stopped(fd, data):
+            channel = opened.get("channel")
+            if channel is not None and fd == channel._to_module and not fake.requests:
+                deadline = time.monotonic() + 5
+                while channel._ended is None and time.monotonic() < deadline:
+                    time.sleep(0.01)
+            return write(fd, data)
+
+        def exhausted(*_args, **_kwargs):
+            raise OSError(errno.EMFILE, "Too many open files")
+
+        monkeypatch.setattr(os, "write", write_once_stopped)
+        channel = opened["channel"] = WasmChannel(b"module")
+        if descriptors == "exhausted at the stop":
+            monkeypatch.setattr(os, "open", exhausted)
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert fake.ended_input.wait(5)
+            assert fake.requests == []
+        finally:
+            channel.close()
+
+    def test_a_call_stopped_past_its_deadline_lets_no_later_call_reach_the_module(
+            self, fake, monkeypatch):
+        end = WasmChannel._end
+
+        def slow_end(channel, reason):
+            time.sleep(0.3)
+            end(channel, reason)
+
+        monkeypatch.setattr(WasmChannel, "_end", slow_end)
+
+        def answer(request):
+            if len(fake.requests) == 1:
+                time.sleep(0.15)
+            return FakeModule.server_info(request)
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        try:
+            first, first_outcome = _in_thread(lambda: _stub(channel).GetServerInfo(
+                sysml_pb2.ServerInfoRequest(), timeout=0.05))
+            while not fake.requests:
+                time.sleep(0.01)
+            later, later_outcome = _in_thread(lambda: _stub(channel).GetServerInfo(
+                sysml_pb2.ServerInfoRequest(), timeout=30))
+            first.join(30)
+            later.join(30)
+            error = first_outcome.get("error")
+            assert isinstance(error, WasmCallError), first_outcome
+            assert error.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            _assert_closed(later_outcome)
+            assert len(fake.requests) == 1
+        finally:
+            channel.close()
+
+    def test_an_interrupted_call_still_waiting_leaves_the_queue_unsent(self, fake, monkeypatch):
+        release = threading.Event()
+
+        def answer(request):
+            release.wait(30)
+            return {"jsonrpc": "2.0", "id": request["id"], "result": {"version": "first"}}
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        first = []
+        running = threading.Thread(target=lambda: first.append(
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)))
+        try:
+            running.start()
+            while not fake.requests:
+                time.sleep(0.01)
+            self._interrupt_the_next_call(monkeypatch)
+            with pytest.raises(KeyboardInterrupt):
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            monkeypatch.undo()
+            assert (len(channel._waiting), channel._waiting_bytes) == (0, 0)
+            release.set()
+            running.join(30)
+        finally:
+            release.set()
+            channel.close()
+        assert first[0].version == "first"
+        assert len(fake.requests) == 1
+
+    def test_an_interrupted_call_the_module_is_running_stops_it(self, fake, monkeypatch):
+        def answer(request):
+            fake.stopped.wait(30)
+            return None
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        try:
+            self._interrupt_the_next_call(monkeypatch)
+            with pytest.raises(KeyboardInterrupt):
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            monkeypatch.undo()
+            assert fake.stopped.is_set()
+            with pytest.raises(WasmCallError) as later:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+            assert later.value.code() == grpc.StatusCode.UNAVAILABLE
+            assert "was interrupted" in later.value.details()
+        finally:
+            channel.close()
+
+    def test_the_calls_waiting_are_bounded(self, fake, monkeypatch):
+        monkeypatch.setattr(opensysml.wasm, "MAX_WAITING_CALLS", 2)
+
+        def answer(request):
+            fake.stopped.wait(30)
+            return None
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        waiting = []
+        try:
+            waiting.append(_in_thread(lambda: _stub(channel).GetServerInfo(
+                sysml_pb2.ServerInfoRequest(), timeout=30)))
+            while not fake.requests:
+                time.sleep(0.01)
+            for _ in range(2):
+                waiting.append(_in_thread(lambda: _stub(channel).GetServerInfo(
+                    sysml_pb2.ServerInfoRequest(), timeout=30)))
+            while len(channel._waiting) < 2:
+                time.sleep(0.01)
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+            assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+            assert "already wait" in caught.value.details()
+        finally:
+            channel.close()
+            for thread, outcome in waiting:
+                thread.join(30)
+                _assert_closed(outcome)
 
     def test_a_module_that_exits_fails_the_call_waiting_and_every_later_one(self, fake):
         fake.answer = lambda request: 3
@@ -239,6 +575,24 @@ class TestTheHost:
         assert "is closed" in caught.value.details()
         channel.close()
 
+    def test_close_stops_a_module_in_the_middle_of_a_call(self, fake):
+        def answer(request):
+            fake.stopped.wait(30)
+            return None
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        waiting, outcome = _in_thread(lambda: _stub(channel).GetServerInfo(
+            sysml_pb2.ServerInfoRequest(), timeout=30))
+        while not fake.requests:
+            time.sleep(0.01)
+        started = time.monotonic()
+        channel.close()
+        assert time.monotonic() - started < 2
+        assert fake.stopped.is_set() and not channel._runner.is_alive()
+        waiting.join(30)
+        _assert_closed(outcome)
+
     @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
     def test_a_forked_child_neither_calls_the_module_nor_keeps_it_from_ending(self, fake):
         channel = WasmChannel(b"module")
@@ -277,6 +631,139 @@ class TestTheHost:
         finally:
             for fd in reused:
                 os.close(fd)
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_that_cannot_make_its_second_pipe_keeps_no_descriptor(
+            self, fake, monkeypatch):
+        pipe = os.pipe
+        made = []
+
+        def second_fails():
+            if made:
+                raise OSError(errno.EMFILE, os.strerror(errno.EMFILE))
+            made.append(pipe())
+            return made[-1]
+
+        before = _descriptors()
+        monkeypatch.setattr(os, "pipe", second_fails)
+        for _ in range(3):
+            made.clear()
+            with pytest.raises(OSError) as raised:
+                WasmChannel(b"module")
+            assert raised.value.errno == errno.EMFILE
+        monkeypatch.undo()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    @pytest.mark.parametrize("failing", [0, 1, 2])
+    def test_a_connect_that_cannot_make_its_threads_stops_the_module_and_keeps_nothing(
+            self, fake, monkeypatch, failing):
+        before = _descriptors()
+        init = threading.Thread.__init__
+        made = []
+
+        def make_or_fail(thread, *args, **kwargs):
+            if kwargs.get("name", "").startswith("sysml-wasm"):
+                if len(made) == failing:
+                    raise MemoryError
+                made.append(thread)
+            init(thread, *args, **kwargs)
+
+        monkeypatch.setattr(threading.Thread, "__init__", make_or_fail)
+        with pytest.raises(MemoryError):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        assert fake.stopped.is_set()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_that_cannot_track_its_channel_stops_the_module_and_keeps_nothing(
+            self, fake, monkeypatch):
+        before = _descriptors()
+        started = _fail_thread_start(monkeypatch, 3)
+
+        class Untrackable(set):
+            def add(self, _channel):
+                raise MemoryError
+
+        monkeypatch.setattr("opensysml.wasm._open_channels", Untrackable())
+        with pytest.raises(MemoryError):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        for thread in started:
+            thread.join(5)
+            assert not thread.is_alive()
+        assert fake.stopped.is_set()
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_whose_module_thread_starts_late_runs_the_module_once(
+            self, fake, monkeypatch):
+        launch = fake.launch
+        runs = []
+
+        def counting(source, stdin_fd, stdout_fd):
+            run, stop = launch(source, stdin_fd, stdout_fd)
+            return (lambda: runs.append(1) or run()), stop
+
+        monkeypatch.setattr("opensysml.wasm._launch_wasi", counting)
+        before = _descriptors()
+        start = threading.Thread.start
+        late = []
+
+        def interrupted_after_spawning(thread):
+            # Ctrl+C lands in start() once the thread exists but before it runs.
+            if thread.name.startswith("sysml-wasm"):
+                late.append(threading.Timer(0.2, start, (thread,)))
+                start(late[-1])
+                raise KeyboardInterrupt
+            start(thread)
+
+        monkeypatch.setattr(threading.Thread, "start", interrupted_after_spawning)
+        with pytest.raises(KeyboardInterrupt):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        late[0].join(5)
+        late[0].args[0].join(5)
+        assert runs == [1]
+        assert _descriptors() == before
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_failing_once_its_answers_own_their_descriptor_closes_it_once(
+            self, fake, monkeypatch):
+        reused = []
+
+        def failing(raw, *args, **kwargs):
+            # As io.open does: it closes what it was handed, which another thread reopens.
+            if not isinstance(raw, io.FileIO):
+                raw = io.FileIO(raw, "rb")
+            raw.close()
+            reused.append(os.open(os.devnull, os.O_RDONLY))
+            raise MemoryError
+
+        monkeypatch.setattr("opensysml.wasm.io", types.SimpleNamespace(
+            open=failing, FileIO=io.FileIO, BufferedReader=failing))
+        try:
+            with pytest.raises(MemoryError):
+                WasmChannel(b"module")
+            os.fstat(reused[0])
+        finally:
+            for fd in reused:
+                _close_quietly(fd)
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    @pytest.mark.parametrize("failing", [0, 1, 2])
+    def test_a_connect_whose_threads_cannot_all_start_keeps_nothing(
+            self, fake, monkeypatch, failing):
+        before = _descriptors()
+        started = _fail_thread_start(monkeypatch, failing)
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        for thread in started:
+            thread.join(5)
+            assert not thread.is_alive(), thread.name
+        assert _descriptors() == before
 
     def test_a_call_larger_than_the_module_reads_is_refused_before_it_is_sent(self, fake):
         channel = WasmChannel(b"module")
@@ -366,6 +853,111 @@ class TestConnectingToAModule:
 
 
 class TestLoadingAModule:
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_ran_is_refused_at_once(self):
+        script = """
+import os, signal, sys, time, opensysml
+def refused():
+    signal.alarm(60)  # where the module hangs instead
+    began = time.monotonic()
+    try:
+        opensysml.connect_wasm(sys.argv[1])
+    except ConnectionError as exc:
+        return "forked" in str(exc) and time.monotonic() - began < 5
+    return False
+def in_child(check):
+    child = os.fork()
+    if child == 0:
+        os._exit(0 if check() else 1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
+def refused_here_and_in_a_grandchild():
+    return refused() and in_child(refused)
+connection = opensysml.connect_wasm(sys.argv[1])
+connection.load_from_content("part def A;")
+assert in_child(refused_here_and_in_a_grandchild), "with the connection open"
+connection.close()
+assert in_child(refused_here_and_in_a_grandchild), "with the connection closed"
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_failed_to_start_is_refused_only_if_it_had_input(self):
+        require_wasmtime()
+        script = """
+import os, signal, sys, time, wasmtime, opensysml, opensysml.wasm as wasm
+def child_refused():
+    child = os.fork()
+    if child == 0:
+        signal.alarm(60)
+        began = time.monotonic()
+        try:
+            opensysml.connect_wasm(sys.argv[1])
+        except ConnectionError as exc:
+            os._exit(0 if "forked" in str(exc) and time.monotonic() - began < 5 else 2)
+        os._exit(1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+for refused in ['(module (memory (export "_start") 1))', '(module (import "x" "y" (func)))']:
+    try:
+        opensysml.connect_wasm(wasmtime.wat2wasm(refused))
+    except ConnectionError:
+        pass
+child = os.fork()
+if child == 0:
+    os._exit(1 if wasm._ran_before_fork else 0)
+assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0, "refused before any input"
+unresolved = wasmtime.wat2wasm(
+    '(module (import "wasi_snapshot_preview1" "no_such_call" (func)) (func (export "_start")))')
+try:
+    opensysml.connect_wasm(unresolved)
+except ConnectionError as exc:
+    assert "could not be started" in str(exc), exc
+assert child_refused() == 0, "a module hangs here once one had its input"
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=120)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_only_a_child_forked_after_a_module_compiled_compiles_on_one_thread(self):
+        require_wasmtime()
+        script = """
+import os, sys, opensysml.wasm as wasm
+def forked(check):
+    child = os.fork()
+    if child == 0:
+        os._exit(0 if check() else 1)
+    return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
+def serial():
+    return wasm._compiled_before_fork and forked(lambda: wasm._compiled_before_fork)
+assert forked(lambda: not wasm._compiled_before_fork), "serial before Wasmtime is loaded"
+import wasmtime
+wasmtime.Module(wasmtime.Engine(), wasmtime.wat2wasm('(module (func (export "_start")))'))
+assert not wasm._compiled_before_fork, "serial in the process that compiled"
+assert forked(serial), "parallel in a child or grandchild after a compile, ours or not"
+"""
+        finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=60)
+        assert finished.returncode == 0, finished.stderr.decode()
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_child_forked_after_a_module_was_only_compiled_runs_it(self):
+        require_wasmtime()
+        script = """
+import os, signal, sys, wasmtime, opensysml, opensysml.wasm as wasm
+wasm._compile(wasmtime, sys.argv[1])
+child = os.fork()
+if child == 0:
+    signal.alarm(150)  # compiling on one thread takes about 40 s
+    with opensysml.connect_wasm(sys.argv[1]) as connection:
+        connection.load_from_content("part def A;")
+    os._exit(0)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, wasm_module()], capture_output=True, timeout=180)
+        assert finished.returncode == 0, finished.stderr.decode()
+
     def test_a_missing_module_is_named(self, tmp_path):
         require_wasmtime()
         missing = tmp_path / "sysml-wasm.wasm"
@@ -410,6 +1002,39 @@ package P {
 
 
 class TestTheRealModule:
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="lists /proc/self/fd")
+    def test_a_connect_whose_module_thread_cannot_start_stops_it_and_keeps_nothing(
+            self, monkeypatch):
+        require_wasmtime()
+        module = wasm_module()
+        # Wasmtime keeps descriptors of its own once a module first runs.
+        connect_wasm(module).close()
+        before = _descriptors()
+        _fail_thread_start(monkeypatch, 0)
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            WasmChannel(module)
+        monkeypatch.undo()
+        assert _descriptors() == before
+
+    def test_a_connect_interrupted_while_starting_its_module_keeps_nothing(
+            self, monkeypatch):
+        require_wasmtime()
+        import wasmtime
+        module = wasm_module()
+        connect_wasm(module).close()
+        before = _descriptors()
+
+        def interrupted(*_args):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(wasmtime.Linker, "instantiate", interrupted)
+        with pytest.raises(KeyboardInterrupt) as raised:
+            WasmChannel(module)
+        monkeypatch.undo()
+        # Its traceback, still held, holds every frame of the connect.
+        assert raised.value is not None
+        assert _descriptors() == before
+
     def test_it_reports_its_release_and_the_capabilities_it_serves(self, engine):
         info = engine.server_info()
         assert info.version
@@ -463,6 +1088,43 @@ class TestTheRealModule:
         with opensysml.connect() as native:
             expected = native.load_from_content(VEHICLE)
             assert engine.load_from_content(VEHICLE).hash == expected.hash
+
+    def test_a_call_past_its_deadline_stops_the_module_and_the_next_answers_at_once(self):
+        big = "package Big {\n" + "".join(
+            f"    part def D{i} {{ attribute a{i} = {i} * 2; }}\n" for i in range(4000)) + "}\n"
+        conn = connect_wasm(wasm_module())
+        channel = conn._channel
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                conn._stub.ParseFile(sysml_pb2.ParseFileRequest(content=big), timeout=0.005)
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            assert "it was stopped" in caught.value.details()
+            started = time.monotonic()
+            with pytest.raises(WasmCallError) as later:
+                conn._stub.GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.005)
+            assert time.monotonic() - started < 0.5
+            assert later.value.code() == grpc.StatusCode.UNAVAILABLE
+            channel._runner.join(5)
+            assert not channel._runner.is_alive()
+        finally:
+            conn.close()
+
+    def test_closing_stops_the_module_in_the_middle_of_a_call(self):
+        big = "package Big {\n" + "".join(
+            f"    part def D{i} {{ attribute a{i} = {i} * 2; }}\n" for i in range(20000)) + "}\n"
+        conn = connect_wasm(wasm_module())
+        channel = conn._channel
+        parsing, outcome = _in_thread(lambda: conn._stub.ParseFile(
+            sysml_pb2.ParseFileRequest(content=big), timeout=120))
+        while channel._running is None:
+            time.sleep(0.001)
+        time.sleep(0.05)
+        started = time.monotonic()
+        conn.close()
+        assert time.monotonic() - started < 2
+        assert not channel._runner.is_alive()
+        parsing.join(30)
+        _assert_closed(outcome)
 
     def test_closing_stops_the_module(self):
         conn = connect_wasm(wasm_module())
