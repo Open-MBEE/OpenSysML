@@ -7,11 +7,7 @@ import (
 	"testing"
 )
 
-// TestRenderStyle checks -render-style on every path that writes a DOT
-// figure: the Pilot look by default and the Cameo frame under `cameo`, the
-// same on -render, -render-all, -render-document and -render-documents, with
-// the pinned layout kept; a style there is none of and a style with nothing
-// to render are refused, and a form that draws no style says so.
+// TestRenderStyle checks styles and flag validation across CLI rendering paths.
 func TestRenderStyle(t *testing.T) {
 	binary := buildCLI(t)
 	fixture := filepath.Join("..", "..", "internal", "doc", "docrender", "testdata", "placed_report.sysml")
@@ -83,7 +79,7 @@ func TestRenderStyle(t *testing.T) {
 	}
 
 	unknown := runFiles(t, binary, []string{fixture}, "-render", "Placed::placedView", "-render-form", "dot", "-render-style", "magicdraw")
-	if unknown.status != exitUnevaluable || !strings.Contains(unknown.stderr, `-render-style: unknown drawing style "magicdraw"; the styles are pilot, cameo`) {
+	if unknown.status != exitUnevaluable || !strings.Contains(unknown.stderr, `-render-style: unknown drawing style "magicdraw"; the styles are blueprint, editorial, pilot, cameo`) {
 		t.Errorf("an unknown style = %d\n%s", unknown.status, unknown.output())
 	}
 	if unknown.stdout != "" {
@@ -97,5 +93,23 @@ func TestRenderStyle(t *testing.T) {
 	alone := runFiles(t, binary, []string{fixture}, "-render-style", "cameo")
 	if alone.status != 2 || !strings.Contains(alone.stderr, "-render-style is the drawing style of a DOT or Mermaid diagram") {
 		t.Errorf("a style without a view = %d\n%s", alone.status, alone.output())
+	}
+}
+
+func TestRenderStylePreferences(t *testing.T) {
+	binary := buildCLI(t)
+	t.Setenv("OPENSYSML_RENDER_STYLE", "pilot")
+	t.Setenv("OPENSYSML_RENDER_PALETTE", "none")
+	args := []string{"-render", "Platform::plain", "-render-form", "dot"}
+	configured := runStreams(t, binary, layeredModel, args...)
+	explicit := runStreams(t, binary, layeredModel, append(args, "-render-style", "pilot", "-render-palette", "none")...)
+	if configured.status != exitHolds || explicit.status != exitHolds || configured.stdout != explicit.stdout ||
+		!strings.Contains(configured.stdout, `fontname="Helvetica"`) {
+		t.Fatalf("configured Pilot:\n%s\nexplicit Pilot:\n%s", configured.output(), explicit.output())
+	}
+	override := runStreams(t, binary, layeredModel, append(args, "-render-style", "editorial", "-render-palette", "carbon")...)
+	if override.status != exitHolds || !strings.Contains(override.stdout, `fontname="DejaVu Sans"`) ||
+		!strings.Contains(override.stdout, `color="#4589FF"`) {
+		t.Fatalf("explicit Editorial/Carbon did not override preferences:\n%s", override.output())
 	}
 }

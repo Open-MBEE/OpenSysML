@@ -2,9 +2,11 @@
 // test supplies per method. Lets capability gates and decoders run without a
 // process to spawn.
 
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import type { Transport } from "@connectrpc/connect";
 import * as capabilities from "../../src/core/capabilities.js";
 import { Connection } from "../../src/core/connection.js";
+import { ServerInfoResponseSchema, SymbolInfoSchema } from "../../src/generated/sysml_pb.js";
 
 /** The ServerInfo the fake service reports. */
 export interface FakeInfo {
@@ -23,9 +25,8 @@ export function capabilitiesWithout(...absent: string[]): string[] {
 }
 
 /**
- * A transport whose `unary` answers GetServerInfo with `info` and every other
- * method with whatever `answer` returns (or throws). Messages pass through
- * untouched: decoders under test read the same wire objects the service sends.
+ * A transport with a canned handshake and test-supplied responses.
+ * Symbol fixtures get the same protobuf defaults as decoded wire messages.
  */
 export function fakeTransport(
   info: FakeInfo,
@@ -35,8 +36,8 @@ export function fakeTransport(
     unary(method: { name: string }, _signal: unknown, _timeoutMs: unknown, _header: unknown, input: unknown) {
       const message =
         method.name === "GetServerInfo"
-          ? { version: info.version, capabilities: info.capabilities }
-          : answer(method.name, input);
+          ? create(ServerInfoResponseSchema, info)
+          : withSymbolDefaults(method.name, answer(method.name, input));
       return Promise.resolve({
         stream: false,
         method,
@@ -49,6 +50,22 @@ export function fakeTransport(
       return Promise.reject(new Error("the fake transport serves no streaming calls"));
     },
   } as unknown as Transport;
+}
+
+function withSymbolDefaults(method: string, answer: unknown): unknown {
+  if (method === "GetSymbol") {
+    const response = answer as { symbol?: MessageInitShape<typeof SymbolInfoSchema> };
+    return response.symbol === undefined ? response : { ...response, symbol: create(SymbolInfoSchema, response.symbol) };
+  }
+  if (method === "ParseFile") {
+    const response = answer as { root?: MessageInitShape<typeof SymbolInfoSchema> };
+    return response.root === undefined ? response : { ...response, root: create(SymbolInfoSchema, response.root) };
+  }
+  if (method === "ParseSources") {
+    const response = answer as { roots?: MessageInitShape<typeof SymbolInfoSchema>[] };
+    return response.roots === undefined ? response : { ...response, roots: response.roots.map((root) => create(SymbolInfoSchema, root)) };
+  }
+  return answer;
 }
 
 /** A connection over `fakeTransport`, for gate and decoder tests. */

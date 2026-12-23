@@ -416,7 +416,7 @@ func TestGoldenControlNodeLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dot, err := rendering.DOT()
+	dot, err := rendering.DOTWith(view.Options{Style: view.StylePilot})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +450,7 @@ func TestGoldenControlNodeLayout(t *testing.T) {
 func TestMigratedRoutesRenderPinned(t *testing.T) {
 	r := migrateLaidOut(t, "diagram_edges")
 	s := session(t, r)
-	everything := view.Options{Show: view.AllShown()}
+	everything := view.Options{Show: view.AllShown(), Style: view.StylePilot}
 	for view, wants := range map[string][]string{
 		"Structure::Vehicle::Drive::Driving": {
 			`"n4" -> "n1" [style=dashed, arrowhead=vee, pos="e,60,180 60,210 60,210 60,190 60,190"];`,

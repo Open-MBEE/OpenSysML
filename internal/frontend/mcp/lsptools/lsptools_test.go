@@ -72,7 +72,7 @@ func newFixture(t *testing.T) *fixture {
 }
 
 // newFixtureOver serves the files under root through ws.
-func newFixtureOver(t *testing.T, root string, ws *model.Workspace) *fixture {
+func newFixtureOver(t *testing.T, root string, ws *model.Workspace, middleware ...mcp.Middleware) *fixture {
 	t.Helper()
 	ctx := context.Background()
 	host, err := NewHost(ctx, root, ws, "test")
@@ -82,6 +82,7 @@ func newFixtureOver(t *testing.T, root string, ws *model.Workspace) *fixture {
 	t.Cleanup(func() { _ = host.Close(ctx) })
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 	Register(server, host)
+	server.AddReceivingMiddleware(middleware...)
 	st, ct := mcp.NewInMemoryTransports()
 	if _, err := server.Connect(ctx, st, nil); err != nil {
 		t.Fatal(err)
@@ -563,6 +564,37 @@ func TestApplyModelEdit(t *testing.T) {
 		t.Errorf("unknown target = %+v", res)
 	}
 	f.fails("apply_model_edit", map[string]any{"path": "a.sysml", "operations": []map[string]any{}})
+}
+
+func TestRenderViewEndedContextIsToolError(t *testing.T) {
+	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
+		t.Run(cause.Error(), func(t *testing.T) {
+			root := t.TempDir()
+			write(t, root, "a.sysml", vehicles)
+			f := newFixtureOver(t, root, model.NewWorkspace(), func(next mcp.MethodHandler) mcp.MethodHandler {
+				return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+					if method != "tools/call" {
+						return next(ctx, method, req)
+					}
+					if cause == context.DeadlineExceeded {
+						ctx, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+						defer cancel()
+						return next(ctx, method, req)
+					}
+					ctx, cancel := context.WithCancel(ctx)
+					cancel()
+					return next(ctx, method, req)
+				}
+			})
+			if err := f.host.Start(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			res := f.call("render_view", map[string]string{"path": "a.sysml", "view": "#tree", "form": "dot"}, nil)
+			if !res.IsError || !strings.Contains(textOf(res), cause.Error()) {
+				t.Fatalf("render_view = IsError:%t, text:%q; want tool error %v", res.IsError, textOf(res), cause)
+			}
+		})
+	}
 }
 
 func TestRendering(t *testing.T) {

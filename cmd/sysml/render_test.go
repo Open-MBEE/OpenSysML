@@ -244,7 +244,7 @@ func TestRenderDotForm(t *testing.T) {
 	if got.status != exitHolds {
 		t.Fatalf("exit status = %d, want %d\n%s", got.status, exitHolds, got.output())
 	}
-	for _, want := range []string{"// view: Demo::overview", "// layout: dot", `digraph "Demo::overview" {`, `label=<<font point-size="10"><i>«part def»</i></font><br/><b>Vehicle</b>>`, `"n0" -> "n1" [dir=back, arrowtail=diamond];`} {
+	for _, want := range []string{"// view: Demo::overview", "// layout: dot", `digraph "Demo::overview" {`, `<td align="center" border="2" sides="L" color="#0072B2" bgcolor="#D1E6F1"><font point-size="10"><i>«part def»</i></font><br/><b>Vehicle</b></td>`, `"n0" -> "n1" [dir=back, arrowtail=diamond];`} {
 		if !strings.Contains(got.stdout, want) {
 			t.Errorf("stdout is missing %q:\n%s", want, got.stdout)
 		}
@@ -272,10 +272,13 @@ func TestRenderDotForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`digraph "Demo::stateView" {`, "shape=point", `style="rounded,filled"`} {
+	for _, want := range []string{`digraph "Demo::stateView" {`, "shape=point", "style=filled;"} {
 		if !strings.Contains(string(state), want) {
 			t.Errorf("state artifact is missing %q:\n%s", want, state)
 		}
+	}
+	if strings.Contains(string(state), `style="rounded,filled"`) {
+		t.Errorf("the default DOT state boxes should be square:\n%s", state)
 	}
 
 	table := runStreams(t, binary, renderModel, "-render", "Demo::parts", "-render-form", "dot")
@@ -445,7 +448,7 @@ func TestRenderD2Form(t *testing.T) {
 func TestRenderPalette(t *testing.T) {
 	binary := buildCLI(t)
 
-	got := runStreams(t, binary, renderModel, "-render", "Demo::overview", "-render-form", "dot", "-render-palette", "okabe-ito", "-render-show", "keywords,typings")
+	got := runStreams(t, binary, renderModel, "-render", "Demo::overview", "-render-form", "dot", "-render-style", "pilot", "-render-palette", "okabe-ito", "-render-show", "keywords,typings")
 	if got.status != exitHolds {
 		t.Fatalf("exit status = %d, want %d\n%s", got.status, exitHolds, got.output())
 	}
@@ -464,7 +467,7 @@ func TestRenderPalette(t *testing.T) {
 	}
 
 	unknown := runStreams(t, binary, renderModel, "-render", "Demo::overview", "-render-form", "dot", "-render-palette", "rainbow")
-	if unknown.status != exitUnevaluable || !strings.Contains(unknown.stderr, `-render-palette: unknown palette "rainbow"; the palettes are okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis`) {
+	if unknown.status != exitUnevaluable || !strings.Contains(unknown.stderr, `-render-palette: unknown palette "rainbow"; the palettes are okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis, none`) {
 		t.Errorf("an unknown palette = %d\n%s", unknown.status, unknown.output())
 	}
 	if unknown.stdout != "" {
@@ -485,8 +488,8 @@ func TestRenderPalette(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(tree), `fillcolor="#`) {
-		t.Errorf("-render-all did not fill from the palette:\n%s", tree)
+	if !strings.Contains(string(tree), `color="#4477AA" bgcolor="#DDE7F0"`) {
+		t.Errorf("-render-all did not accent the structure title from Tol Bright:\n%s", tree)
 	}
 }
 
@@ -1193,7 +1196,7 @@ func TestRenderPorts(t *testing.T) {
 	if minimal.status != exitHolds {
 		t.Fatalf("exit status = %d, want %d\n%s", minimal.status, exitHolds, minimal.output())
 	}
-	for _, want := range []string{`<font point-size="8">^out1</font>`, `<font point-size="8">^in1</font>`, `[label="wire", arrowhead=none, penwidth=3];`} {
+	for _, want := range []string{`<font point-size="8">^out1</font>`, `<font point-size="8">^in1</font>`, `[label="wire", arrowhead=none, penwidth=3, color="#0C5855"];`} {
 		if !strings.Contains(minimal.stdout, want) {
 			t.Errorf("stdout is missing %q:\n%s", want, minimal.stdout)
 		}

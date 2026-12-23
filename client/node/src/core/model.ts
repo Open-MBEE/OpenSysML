@@ -4,6 +4,8 @@
 import {
   CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_EVALUATE_SUBJECT,
+  CAPABILITY_GRAPH_CUTOFF_WARNINGS,
+  CAPABILITY_INSTANCE_FETCH,
   CAPABILITY_INLINE_LANGUAGE,
   CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_STRICT_CONFORMANCE,
@@ -15,10 +17,11 @@ import {
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
   CAPABILITY_UNIT_SYSTEM,
   type ServerInfo,
+  capabilityRefusal,
   requireCapability,
   upgradeRemedy,
 } from "./capabilities.js";
-import type { Connection, VerifyOptions } from "./connection.js";
+import type { Connection, DiagnosticsOptions, VerifyOptions } from "./connection.js";
 import { requireString, requireSourceText } from "./arguments.js";
 import { EvaluationError, OpenSysMLError, ParseError, SymbolNotFoundError } from "./errors.js";
 import { isGraphLanguage, isGraphPath, requireLanguage } from "./sources.js";
@@ -27,9 +30,9 @@ import type { Conversion, ConvertOptions } from "./conversion.js";
 import { ExcludedDocument, elementPropertyOf } from "./element-properties.js";
 import type { ElementLookup, ElementProperties, ElementProperty } from "./element-properties.js";
 import type { InstancePaths } from "./instance-paths.js";
-import type { QueryForm, QueryElement, QueryPayload } from "./query.js";
-import type { BindingValues, DocumentQueryResult } from "./document.js";
-import type { RenderedView } from "./render-view.js";
+import type { QueryAnswer, QueryElement, QueryOptions } from "./query.js";
+import type { BindingValues, DocumentQueryOptions, DocumentQueryResult } from "./document.js";
+import type { RenderedView, RenderViewOptions } from "./render-view.js";
 import type { CheckOptions, CheckResult } from "./check.js";
 import type { Graphs } from "./graphs.js";
 import type { Editor } from "./edit.js";
@@ -60,7 +63,7 @@ import {
   type SymbolInfo,
 } from "../generated/sysml_pb.js";
 import { callRpc } from "./status.js";
-import { decodeValue, type SysMLValue, type ValueInput } from "./values.js";
+import { decodeValue, fitsInt64, type SysMLValue, type ValueInput } from "./values.js";
 
 /** How alike two names must be for one to be suggested for the other. */
 const NEAR_ENOUGH = 0.6;
@@ -486,8 +489,13 @@ export class Model {
   }
 
   /** Runs a SysML v2 API & Services Query over this model. */
-  query(options: { payload?: QueryPayload } & QueryForm = {}): Promise<QueryElement[]> {
+  query(options: QueryOptions = {}): Promise<QueryElement[]> {
     return this.connection.query(this.hash, options);
+  }
+
+  /** Runs a query and requests its result as a SysML QueryResult view as well. */
+  queryAsView(options: QueryOptions = {}): Promise<QueryAnswer> {
+    return this.connection.queryAsView(this.hash, options);
   }
 
   /**
@@ -520,20 +528,37 @@ export class Model {
     return this.connection.instancePaths(this.hash, { path: object });
   }
 
+  /** Fetches a held object and its graph by ID or path. */
+  async getInstance(object: bigint | string): Promise<InstanceTree> {
+    const ref = instanceRef(object);
+    requireCapability(this.connection.info, CAPABILITY_INSTANCE_FETCH, upgradeRemedy(CAPABILITY_INSTANCE_FETCH));
+    const response = await callRpc(
+      this.connection.rpc.getInstance(
+        { modelHash: this.hash, object: ref },
+        this.connection.callOptions(),
+      ),
+      "instance",
+      capabilityRefusal(this.connection.info, [CAPABILITY_INSTANCE_FETCH]),
+    );
+    return instanceTreeOf(response, this.connection, "the service returned no object for GetInstance");
+  }
+
   /** Runs a named document query against this model. */
   runDocumentQuery(
     queryId: string,
     bindings?: Readonly<Record<string, BindingValues>>,
+    options: DocumentQueryOptions = {},
   ): Promise<DocumentQueryResult> {
-    return this.connection.runDocumentQuery(this.hash, queryId, bindings);
+    return this.connection.runDocumentQuery(this.hash, queryId, bindings, options);
   }
 
   /** Runs a query expression written in place of a named query against this model. */
   runInlineDocumentQuery(
     expression: string,
     bindings?: Readonly<Record<string, BindingValues>>,
+    options: DocumentQueryOptions = {},
   ): Promise<DocumentQueryResult> {
-    return this.connection.runInlineDocumentQuery(this.hash, expression, bindings);
+    return this.connection.runInlineDocumentQuery(this.hash, expression, bindings, options);
   }
 
   /** Renders a named document of this model to Markdown, HTML or AsciiDoc. */
@@ -547,12 +572,7 @@ export class Model {
   /** Renders a named view or targeted pseudo-view as diagram data. */
   renderView(
     viewName: string,
-    options: {
-      ports?: "minimal" | "full";
-      show?: readonly string[];
-      compartments?: "positioned" | "most" | "ports";
-      roles?: "separate" | "shared";
-    } = {},
+    options: RenderViewOptions = {},
   ): Promise<RenderedView> {
     return this.connection.renderView(this.hash, viewName, options);
   }
@@ -785,20 +805,8 @@ export class Model {
    * several documents, or one parsed before later edits changed it. `disableLint`
    * leaves those lints out and `enableLint` keeps opt-in ones in, as
    * `sysml -disable-lint`/`-enable-lint` select them. */
-  async refreshDiagnostics(
-    options: { disableLint?: readonly string[]; enableLint?: readonly string[] } = {},
-  ): Promise<ModelDiagnostic[]> {
-    const response = await callRpc(
-      this.connection.rpc.getDiagnostics(
-        {
-          modelHash: this.hash,
-          disableLint: [...(options.disableLint ?? [])],
-          enableLint: [...(options.enableLint ?? [])],
-        },
-        this.connection.callOptions(),
-      ),
-    );
-    return response.diagnostics.map(decodeDiagnostic);
+  refreshDiagnostics(options: DiagnosticsOptions = {}): Promise<ModelDiagnostic[]> {
+    return this.connection.diagnostics(this.hash, options);
   }
 
   /**
@@ -927,17 +935,7 @@ export class Model {
         this.connection.callOptions(),
       ),
     );
-    if (response.error !== "") {
-      throw new EvaluationError(response.error, "unspecified", response.diagnostics.map(decodeDiagnostic));
-    }
-    if (response.instance === undefined) {
-      throw new EvaluationError(`the service instantiated ${id} but returned no object`);
-    }
-    return new InstanceTree(
-      new Instance(response.instance),
-      response.instances.map((instance) => new Instance(instance)),
-      response.diagnostics.map(decodeDiagnostic),
-    );
+    return instanceTreeOf(response, this.connection, `the service instantiated ${id} but returned no object`);
   }
 
   /** Releases the model. Closes the connection only when this model opened it. */
@@ -1035,6 +1033,20 @@ export interface SpecializationFacts {
   targetKind: string;
 }
 
+/** The value a feature declares. */
+export interface DeclaredValue {
+  readonly isDefault: boolean;
+  readonly isInitial: boolean;
+  readonly expressionId: string;
+}
+
+export interface Annotation {
+  readonly id: string;
+  readonly body: string;
+  readonly locale: string;
+  readonly language: string;
+}
+
 /** A symbol of a loaded model. */
 export class ModelSymbol {
   readonly id: string;
@@ -1064,6 +1076,20 @@ export class ModelSymbol {
    * `symbol_annotating_metadata`.
    */
   readonly annotatingMetadataIds: readonly string[];
+  /** Written declaration facts; older services leave them at their wire defaults. */
+  readonly shortName: string;
+  readonly ownerId: string;
+  readonly metaclass: string;
+  readonly isIndividual: boolean | undefined;
+  readonly isComposite: boolean | undefined;
+  readonly isReference: boolean | undefined;
+  readonly isEnd: boolean | undefined;
+  readonly value: DeclaredValue | undefined;
+  readonly documentation: readonly Annotation[];
+  readonly comments: readonly Annotation[];
+  readonly textualRepresentations: readonly Annotation[];
+  readonly annotatedElementIds: readonly string[];
+  readonly annotating: boolean;
   readonly attributes: readonly AttributeFacts[];
   /** Written typing (`declared`) and derived `Feature::type` (`types`). */
   readonly type: TypeFacts | undefined;
@@ -1109,6 +1135,23 @@ export class ModelSymbol {
     }));
     this.withheldLibraryMembers = info.withheldLibraryMembers;
     this.annotatingMetadataIds = [...info.annotatingMetadataIds];
+    this.shortName = info.shortName;
+    this.ownerId = info.ownerId;
+    this.metaclass = info.metaclass;
+    this.isIndividual = info.isIndividual;
+    this.isComposite = info.isComposite;
+    this.isReference = info.isReference;
+    this.isEnd = info.isEnd;
+    this.value = info.value === undefined ? undefined : {
+      isDefault: info.value.isDefault,
+      isInitial: info.value.isInitial,
+      expressionId: info.value.expressionId,
+    };
+    this.documentation = info.documentation.map(annotationOf);
+    this.comments = info.comments.map(annotationOf);
+    this.textualRepresentations = info.textualRepresentations.map(annotationOf);
+    this.annotatedElementIds = [...info.annotatedElementIds];
+    this.annotating = info.annotating;
     this.attributes = info.attributes.map((attribute) => ({
       name: attribute.name,
       type: attribute.type,
@@ -1378,11 +1421,17 @@ export class InstanceTree {
   /** Every object the instantiation produced, the root included when the service sent it. */
   readonly all: readonly Instance[];
   readonly diagnostics: readonly ModelDiagnostic[];
+  readonly cutoffs: readonly ModelDiagnostic[];
+  /** Whether the server reported the entire graph; undefined when it cannot say. */
+  readonly complete: boolean | undefined;
 
-  constructor(root: Instance, all: readonly Instance[], diagnostics: readonly ModelDiagnostic[]) {
+  constructor(root: Instance, all: readonly Instance[], diagnostics: readonly ModelDiagnostic[], cutoffsReported = false) {
     this.root = root;
     this.all = all;
     this.diagnostics = diagnostics;
+    this.cutoffs = diagnostics.filter(({ code }) =>
+      code === "graph-object-bound" || code === "graph-depth-bound" || code === "graph-recursive-type");
+    this.complete = this.cutoffs.length > 0 ? false : cutoffsReported ? true : undefined;
   }
 
   /** The value of one feature of the root object. */
@@ -1403,6 +1452,41 @@ export class InstanceTree {
     const id = instance.ownerId;
     return id === undefined ? undefined : this.byId(id);
   }
+}
+
+function annotationOf({ id, body, locale, language }: Annotation): Annotation {
+  return { id, body, locale, language };
+}
+
+function instanceRef(object: bigint | string): { instanceId: bigint } | { path: string } {
+  if (typeof object === "bigint") {
+    if (!fitsInt64(object)) {
+      throw new RangeError(`instance id out of signed 64-bit range: ${object.toString()}`);
+    }
+    return { instanceId: object };
+  }
+  requireString("object", object);
+  return { path: object };
+}
+
+function instanceTreeOf(
+  response: { instance?: PbInstance | undefined; instances: PbInstance[]; error: string; diagnostics: Diagnostic[] },
+  connection: Connection,
+  missing: string,
+): InstanceTree {
+  const diagnostics = response.diagnostics.map(decodeDiagnostic);
+  if (response.error !== "") {
+    throw new EvaluationError(response.error, "unspecified", diagnostics);
+  }
+  if (response.instance === undefined) {
+    throw new EvaluationError(missing, "unspecified", diagnostics);
+  }
+  return new InstanceTree(
+    new Instance(response.instance),
+    response.instances.map((instance) => new Instance(instance)),
+    diagnostics,
+    connection.info.has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+  );
 }
 
 function decodeReach(reach: PbInstanceReach): InstanceReach {
@@ -1426,7 +1510,7 @@ function decodeFeatureValue(value: PbFeatureValue): FeatureValue {
 }
 
 /** Reads a wire `Diagnostic` into this client's own {@link ModelDiagnostic}. */
-export function decodeDiagnostic(diagnostic: Diagnostic): ModelDiagnostic {
+export function decodeDiagnostic(diagnostic: Omit<Diagnostic, "fixes"> & Partial<Pick<Diagnostic, "fixes">>): ModelDiagnostic {
   const span = diagnostic.span;
   return {
     severity: diagnostic.severity,
@@ -1434,6 +1518,22 @@ export function decodeDiagnostic(diagnostic: Diagnostic): ModelDiagnostic {
     code: diagnostic.code,
     orderDependent: [...diagnostic.orderDependent],
     independent: diagnostic.independent,
+    fixes: (diagnostic.fixes ?? []).map((fix) => ({
+      title: fix.title,
+      preferred: fix.preferred,
+      edits: fix.edits.map((edit) => ({
+        newText: edit.newText,
+        ...(edit.span === undefined ? {} : {
+          span: {
+            file: edit.span.file,
+            startLine: edit.span.startLine,
+            startColumn: edit.span.startCol,
+            endLine: edit.span.endLine,
+            endColumn: edit.span.endCol,
+          },
+        }),
+      })),
+    })),
     ...(span === undefined
       ? {}
       : {

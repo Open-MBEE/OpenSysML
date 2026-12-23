@@ -100,6 +100,13 @@ export interface QueryForm {
   query?: Query;
 }
 
+export type QueryOptions = { payload?: QueryPayload } & QueryForm;
+
+export interface QueryAnswer {
+  readonly elements: QueryElement[];
+  readonly resultView: string;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

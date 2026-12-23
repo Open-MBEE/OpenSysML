@@ -39,13 +39,8 @@
           </mxCell>
         </object>
         <object id="e0" label="" kind="succession" view="TypedViews::cycleView" render="depth=0" link="typed-behavior.sysml:11">
-          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="frame" source="n1" target="n2">
-            <mxGeometry relative="1" as="geometry">
-              <Array as="points">
-                <mxPoint x="111" y="152"/>
-                <mxPoint x="111" y="151"/>
-              </Array>
-            </mxGeometry>
+          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2703;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="frame" source="n1" target="n2">
+            <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
         <object id="e1" label="" kind="succession" view="TypedViews::cycleView" render="depth=0" link="typed-behavior.sysml:12">

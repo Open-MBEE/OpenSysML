@@ -17,6 +17,7 @@ export const CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction";
 export const CAPABILITY_SYMBOL_NAME_RESOLUTION = "symbol_name_resolution";
 /** Populated `SymbolInfo.annotating_metadata_ids`: the metadata usages annotating a symbol. */
 export const CAPABILITY_SYMBOL_ANNOTATING_METADATA = "symbol_annotating_metadata";
+export const CAPABILITY_SYMBOL_WRITTEN_FACTS = "symbol_written_facts";
 /** The `lookup` of `GetSymbolRequest` and `GetElementPropertiesRequest` honoured: a name read only as a name, an id only as an id. */
 export const CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 /** The `GetElementProperties` RPC: an element's metamodel properties by their specification names. */
@@ -31,6 +32,9 @@ export const CAPABILITY_UNIT_SYSTEM = "unit_system";
 export const CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query";
 /** The `InstancePaths` RPC, and `Instance.reached_by` on every instantiated object. */
 export const CAPABILITY_INSTANCE_PATHS = "instance_paths";
+export const CAPABILITY_INSTANCE_FETCH = "instance_fetch";
+export const CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings";
+export const CAPABILITY_USER_LIBRARY = "user_library";
 /** Evaluating an expression against an instantiated subject. */
 export const CAPABILITY_EVALUATE_SUBJECT = "evaluate_subject";
 /** An object's values as `Instance.feature_values`. */
@@ -83,6 +87,7 @@ export const CAPABILITY_VERIFICATION_ARGUMENTS = "verification_arguments";
 export const CAPABILITY_VERDICT_NOTES = "verdict_notes";
 /** The `Query` RPC. */
 export const CAPABILITY_QUERY = "query";
+export const CAPABILITY_QUERY_RESULT_VIEW = "query_result_view";
 /** `orderBy` on `Query`; a service without it would ignore the field. */
 export const CAPABILITY_QUERY_ORDER_BY = "query_order_by";
 /** `QueryRequest.oslcQuery`: a query written as OSLC Query 3.0 parameter text, in place of the standard's Query object. */
@@ -170,6 +175,7 @@ export const CAPABILITY_STATE_TRACE = "state_trace";
 export const CAPABILITY_ACTION_TRACE = "action_trace";
 /** The `ListEngines` RPC, the `engine` field selecting an analysis engine, and `engine`, `strength` and `bounds` on the answers. */
 export const CAPABILITY_ENGINES = "engines";
+export const CAPABILITY_ENGINES_EXTERNAL = "engines_external";
 /** A model-level result the model leaves open as `Value.undetermined`, read as an `undetermined` value. */
 export const CAPABILITY_UNDETERMINED_VALUE = "undetermined_value";
 
@@ -218,6 +224,7 @@ export class ServerInfo {
   readonly capabilities: ReadonlySet<string>;
   /** Whether the service answered the handshake; false means it predates `GetServerInfo`. */
   readonly answered: boolean;
+  readonly userLibraryConfigured: boolean;
   /** Where the service came from: the binary this client started, or the address it dialled. */
   readonly origin: string;
 
@@ -225,16 +232,23 @@ export class ServerInfo {
     version: string;
     capabilities: Iterable<string>;
     answered: boolean;
+    userLibraryConfigured?: boolean;
     origin: string;
   }) {
     this.version = init.version;
     this.capabilities = new Set(init.capabilities);
     this.answered = init.answered;
+    this.userLibraryConfigured = init.userLibraryConfigured ?? false;
     this.origin = init.origin;
   }
 
   has(capability: string): boolean {
     return this.capabilities.has(capability);
+  }
+
+  /** Whether the service is configured to serve external execution engines. */
+  get servesExternalEngines(): boolean {
+    return this.has(CAPABILITY_ENGINES_EXTERNAL);
   }
 
   /** One-line description of the service, for an error message. */

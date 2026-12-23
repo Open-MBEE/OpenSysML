@@ -280,16 +280,20 @@ func crossesInterior(a, b Point, box Box) bool {
 }
 
 func lanesTooClose(a, b, c, d Point) bool {
+	return lanesWithin(a, b, c, d, Nudging)
+}
+
+func lanesWithin(a, b, c, d Point, distance float64) bool {
 	first, okFirst := orthogonalSegment(a, b)
 	second, okSecond := orthogonalSegment(c, d)
 	if !okFirst || !okSecond || first.axis != second.axis {
 		return false
 	}
 	if first.axis == horizontal {
-		return math.Abs(a.Y-c.Y) < Nudging &&
+		return math.Abs(a.Y-c.Y) < distance &&
 			math.Min(math.Max(a.X, b.X), math.Max(c.X, d.X)) > math.Max(math.Min(a.X, b.X), math.Min(c.X, d.X))
 	}
-	return math.Abs(a.X-c.X) < Nudging &&
+	return math.Abs(a.X-c.X) < distance &&
 		math.Min(math.Max(a.Y, b.Y), math.Max(c.Y, d.Y)) > math.Max(math.Min(a.Y, b.Y), math.Min(c.Y, d.Y))
 }
 

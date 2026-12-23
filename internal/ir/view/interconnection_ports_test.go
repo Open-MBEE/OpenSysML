@@ -94,7 +94,7 @@ func checkToasterPorts(t *testing.T, rendering *Rendering) {
 func TestTypedPartsPinTheirDefinitionsPorts(t *testing.T) {
 	rendering := render(t, "interconnection-ports.sysml", "ToasterViews::toasterView")
 	checkToasterPorts(t, rendering)
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -147,7 +147,7 @@ func TestTypedPartsPinTheirDefinitionsPorts(t *testing.T) {
 // the connectors end at the pins as before.
 func TestTheFullDisplayTypesThePins(t *testing.T) {
 	rendering := render(t, "interconnection-ports.sysml", "ToasterViews::toasterView")
-	full := Options{Show: AllShown(), Ports: PortsFull}
+	full := Options{Style: StylePilot, Show: AllShown(), Ports: PortsFull}
 	dot, err := rendering.DOTWith(full)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)

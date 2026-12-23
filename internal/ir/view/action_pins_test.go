@@ -210,7 +210,7 @@ func wantEdgeEndsDrawn(t *testing.T, r *Rendering) {
 // the frame's cluster, and a binding as an undirected edge pin to pin.
 func TestDOTActionFramePins(t *testing.T) {
 	rendering := renderActionPins(t, "Pins::ToastBread")
-	source, err := rendering.DOTWith(fullNotation)
+	source, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}

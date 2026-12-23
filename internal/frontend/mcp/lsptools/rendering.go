@@ -18,8 +18,8 @@ type RenderViewInput struct {
 	Path         string   `json:"path" jsonschema:"the document, absolute or relative to the workspace root"`
 	View         string   `json:"view,omitempty" jsonschema:"the qualified name of a view the document declares, a pseudo-view such as #tree, #interconnection, #state, #action, #sequence or #tree:Pkg::Part (see the views tool), or omitted for the one view the document declares (a document declaring none needs a pseudo-view)"`
 	Form         string   `json:"form,omitempty" jsonschema:"the artifact's notation: mermaid, dot (Graphviz), plantuml, d2, drawio (an uncompressed diagrams.net file), text, markdown, csv or tsv; omitted, markdown for a table or matrix and mermaid otherwise"`
-	Palette      string   `json:"palette,omitempty" jsonschema:"fill colors by keyword family for dot/mermaid/plantuml/d2/drawio: okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis or cividis; omitted draws black and white"`
-	Style        string   `json:"style,omitempty" jsonschema:"the drawing style of dot/mermaid: pilot (the default, the Pilot visualizer's look) or cameo (Cameo Systems Modeler's)"`
+	Palette      string   `json:"palette,omitempty" jsonschema:"palette for dot/mermaid/plantuml/d2/drawio: okabe-ito, carbon, tableau, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis, cividis or none; Blueprint and Editorial DOT default to semantic Okabe–Ito"`
+	Style        string   `json:"style,omitempty" jsonschema:"drawing style: blueprint (DOT default), editorial (DOT), pilot (Mermaid default and legacy DOT) or cameo (DOT and Mermaid)"`
 	Ports        string   `json:"ports,omitempty" jsonschema:"ports drawn on an interconnection or mixed rendering: minimal (the default, only connected ports) or full (every port, labelled name : Type)"`
 	Lines        string   `json:"lines,omitempty" jsonschema:"how dot and plantuml route edges: splines (the default), ortho or polyline"`
 	Compartments string   `json:"compartments,omitempty" jsonschema:"how a tree rendering folds a node's owned members into compartment rows of its box: positioned (the default, only the layout-less members of a tree some Layout positions), most (every owned usage no Layout, nested definition or package keeps a node) or ports (the port usages with the ports nested under them)"`
@@ -55,7 +55,7 @@ func registerRendering(s *mcp.Server, h *Host) {
 		if _, err := h.content(ref); err != nil {
 			return nil, nil, err
 		}
-		res, err := h.Server.Render(&lsp.RenderParams{
+		res, err := h.Server.RenderContext(ctx, &lsp.RenderParams{
 			TextDocument: protocol.TextDocumentIdentifier{URI: ref.uri()},
 			View:         in.View, Form: in.Form, Palette: in.Palette, Style: in.Style, Ports: in.Ports, Lines: in.Lines, Compartments: in.Compartments, Roles: in.Roles, Show: in.Show, Depth: in.Depth, Overlay: in.Overlay, LinkTemplate: in.LinkTemplate,
 		})
@@ -112,7 +112,7 @@ func registerRendering(s *mcp.Server, h *Host) {
 			return nil, nil, fmt.Errorf("name is required")
 		}
 		h.Refresh(ctx)
-		res, err := h.Server.RenderDocument(&lsp.RenderDocumentParams{Name: in.Name, DiagramForm: in.DiagramForm, Show: in.Show, LinkTemplate: in.LinkTemplate})
+		res, err := h.Server.RenderDocumentContext(ctx, &lsp.RenderDocumentParams{Name: in.Name, DiagramForm: in.DiagramForm, Show: in.Show, LinkTemplate: in.LinkTemplate})
 		if err != nil {
 			return nil, nil, err
 		}

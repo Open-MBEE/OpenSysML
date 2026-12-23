@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -206,13 +207,12 @@ type Options struct {
 	// Direction is the flow direction a graph-shaped form is drawn in; empty
 	// leaves each kind's default.
 	Direction Direction
-	// Palette is the palette the DOT, Mermaid, PlantUML and D2 forms fill nodes
-	// from, by keyword family; empty draws in black and white.
+	// Palette colours diagrams; empty uses the form and style's default.
 	Palette Palette
 	// Ports is how much of a part's ports an interconnection or mixed rendering
 	// draws; empty draws the connected ones, as PortsMinimal does.
 	Ports Ports
-	// Style is the look the DOT and Mermaid forms draw in; empty is the Pilot's, StylePilot.
+	// Style defaults to Blueprint for DOT and Pilot for Mermaid.
 	Style DrawingStyle
 	// Unplaced is what a graph-shaped form does with the nodes a positioned
 	// drawing leaves unplaced; empty leaves them undrawn, as UnplacedOmit does.
@@ -252,8 +252,13 @@ func (r *Rendering) Write(form Form) (string, error) {
 // on every form that fills nodes, and a port display outside it an
 // *UnknownPortsError on every form.
 func (r *Rendering) WriteWith(form Form, options Options) (string, error) {
+	return r.WriteWithContext(context.Background(), form, options)
+}
+
+// WriteWithContext is WriteWith with cancellation for Graphviz layout.
+func (r *Rendering) WriteWithContext(ctx context.Context, form Form, options Options) (string, error) {
 	if form != FormSVG && form != FormSVGAnimated {
-		return r.writeView(form, options, Forms())
+		return r.writeView(ctx, form, options, Forms())
 	}
 	if err := options.check(); err != nil {
 		return "", err
@@ -264,10 +269,10 @@ func (r *Rendering) WriteWith(form Form, options Options) (string, error) {
 	return r.SVGWith(options, form == FormSVGAnimated), nil
 }
 
-// WriteViewWith is WriteWith over ViewForms alone: a run-only SVG form is an
+// WriteViewWith is WriteWithContext over ViewForms alone: a run-only SVG form is an
 // *UnknownFormError, so a caller that draws no run links no SVG writer.
-func (r *Rendering) WriteViewWith(form Form, options Options) (string, error) {
-	return r.writeView(form, options, ViewForms())
+func (r *Rendering) WriteViewWith(ctx context.Context, form Form, options Options) (string, error) {
+	return r.writeView(ctx, form, options, ViewForms())
 }
 
 func (o Options) check() error {
@@ -288,7 +293,7 @@ func (o Options) check() error {
 	return o.Roles.check()
 }
 
-func (r *Rendering) writeView(form Form, options Options, known []Form) (string, error) {
+func (r *Rendering) writeView(ctx context.Context, form Form, options Options, known []Form) (string, error) {
 	if err := options.check(); err != nil {
 		return "", err
 	}
@@ -307,11 +312,11 @@ func (r *Rendering) writeView(form Form, options Options, known []Form) (string,
 		case FormTSV:
 			return r.TSV()
 		case FormDot:
-			return r.DOTWith(options)
+			return r.dotContext(ctx, options)
 		case FormPlantUML:
 			return r.PlantUMLWith(options)
 		case FormDrawio:
-			return r.DrawioWith(options)
+			return r.drawioContext(ctx, options)
 		case FormD2:
 			return r.D2With(options)
 		case FormMermaid:

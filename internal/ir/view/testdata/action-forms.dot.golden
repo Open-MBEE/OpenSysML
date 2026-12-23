@@ -3,9 +3,9 @@
 // stated: render asInterconnectionDiagram, view def ActionFlowView
 // layout: dot
 digraph "ActionFormViews::monitorView" {
-  graph [fontname="Helvetica", compound=true];
-  node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
-  edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
+  graph [fontname="Liberation Sans", fontcolor="#142740", bgcolor="#F5F8FC", compound=true];
+  node [shape=box, style=filled, fillcolor=white, color="#5B789D", fontname="Liberation Sans", fontsize=12, fontcolor="#142740", penwidth=1];
+  edge [color="#5B789D", fontname="Liberation Sans", fontsize=10, fontcolor="#142740", penwidth=1];
   subgraph "cluster_frame" {
     label=<<font point-size="10"><i>«view»</i></font> <b>ActionFormViews::monitorView</b> : ActionFlowView>;
     labeljust=l;
@@ -13,87 +13,123 @@ digraph "ActionFormViews::monitorView" {
     penwidth=0.5;
     margin=8;
     subgraph "cluster_n0" {
-      label=<<font point-size="10"><i>«action def»</i></font><br/><b>Monitor</b>>;
-      color=black;
-      penwidth=0.5;
+      label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action def»</i></font><br/><b>Monitor</b></td></tr></table>>;
+      labeljust=c;
+      labelloc=t;
+      color="#5B789D";
+      penwidth=1;
+      style=filled;
+      fillcolor=white;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
-      "n0.0" [shape=box, style="rounded,filled", label="→", xlabel="sensor", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true];
-      "n0.1" [shape=box, style="rounded,filled", label="→", xlabel="alarm", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true];
+      "n0.0" [shape=box, style="rounded,filled", label="→", xlabel="sensor", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
+      "n0.1" [shape=box, style="rounded,filled", label="→", xlabel="alarm", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor="#D1EEE6", color="#0C5855"];
       "n1" [shape=circle, fillcolor=black, label="", width=0.2];
       subgraph "cluster_n21" {
-        label=<<font point-size="10"><i>«performer»</i></font><br/><b>sensor</b><br/>perform actions>;
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«performer»</i></font><br/><b>sensor</b></td></tr><hr/><tr><td align="left">perform actions</td></tr></table>>;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
         style=dashed;
-        color=black;
-        penwidth=0.5;
         "n21" [shape=point, style=invis, width=0, height=0, label=""];
-        "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n2.1" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="white"><font point-size="7">↓</font></td><td align="left"><font point-size="8">^receiver</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white" style="rounded"><tr><td><font point-size="10">⚑</font><br align="left"/><font point-size="10"><i>«accept action»</i></font><br/><b>acceptReading</b><br/>reading : Reading</td></tr></table></td></tr><tr><td width="6"></td><td port="n2.0" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="white"><font point-size="7">↓</font></td><td align="left"><font point-size="8">reading</font></td><td width="6"></td></tr></table>>];
+        "n2" [shape=plain, style=solid, label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td width="6"></td><td port="n2.1" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"><font point-size="7">↓</font></td><td align="left"><font point-size="8">^receiver</font></td><td width="6"></td></tr><tr><td colspan="4"><table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="white"><tr><td><table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10">⚑</font><br align="left"/><font point-size="10"><i>«accept action»</i></font><br/><b>acceptReading</b></td></tr><hr/><tr><td align="left">reading : Reading</td></tr></table></td></tr></table></td></tr><tr><td width="6"></td><td port="n2.0" border="1" style="rounded" fixedsize="true" width="10" height="10" bgcolor="#D1EEE6"><font point-size="7">↓</font></td><td align="left"><font point-size="8">reading</font></td><td width="6"></td></tr></table>>];
       }
-      "n3" [style="rounded,filled", label=<<font point-size="10">⭓</font><br align="left"/><font point-size="10"><i>«send action»</i></font><br/><b>sendAlarm</b><br/>Alarm to sensor>];
+      "n3" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10">⭓</font><br align="left"/><font point-size="10"><i>«send action»</i></font><br/><b>sendAlarm</b></td></tr><hr/><tr><td align="left">Alarm to sensor</td></tr></table>>];
       subgraph "cluster_n22" {
-        label=<<font point-size="10"><i>«performer»</i></font><br/><b>controller</b><br/>perform actions>;
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«performer»</i></font><br/><b>controller</b></td></tr><hr/><tr><td align="left">perform actions</td></tr></table>>;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
         style=dashed;
-        color=black;
-        penwidth=0.5;
         "n22" [shape=point, style=invis, width=0, height=0, label=""];
-        "n4" [style="rounded,filled", label=<<font point-size="10"><i>«assign»</i></font><br/><b>tally</b><br/>count := count + 1>];
+        "n4" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«assign»</i></font><br/><b>tally</b></td></tr><hr/><tr><td align="left">count := count + 1</td></tr></table>>];
       }
       subgraph "cluster_n5" {
-        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«loop»</i></font><br/><b>wait</b></td></tr><hr/><tr><td><font point-size="10">while condition</font></td></tr><tr><td align="left">count &lt; 10</td></tr></table>>;
-        color=black;
-        penwidth=0.5;
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«loop»</i></font><br/><b>wait</b></td></tr><hr/><tr><td><font point-size="10">while condition</font></td></tr><tr><td align="left">count &lt; 10</td></tr></table>>;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
+        style=filled;
+        fillcolor=white;
         "n5" [shape=point, style=invis, width=0, height=0, label=""];
         subgraph "cluster_n7" {
           label=<<font point-size="10">loop body</font>>;
-          color=black;
-          penwidth=0.5;
+          labeljust=c;
+          labelloc=t;
+          color="#5B789D";
+          penwidth=1;
+          style=filled;
+          fillcolor=white;
           "n7" [shape=point, style=invis, width=0, height=0, label=""];
-          "n8" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>poll</b>>];
-          "n9" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>record</b>>];
+          "n8" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>poll</b></td></tr></table>>];
+          "n9" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>record</b></td></tr></table>>];
         }
       }
       subgraph "cluster_n10" {
-        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«loop»</i></font><br/><b>sweep</b></td></tr><hr/><tr><td><font point-size="10">for iterator</font></td></tr><tr><td align="left">i in 1..3</td></tr></table>>;
-        color=black;
-        penwidth=0.5;
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«loop»</i></font><br/><b>sweep</b></td></tr><hr/><tr><td><font point-size="10">for iterator</font></td></tr><tr><td align="left">i in 1..3</td></tr></table>>;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
+        style=filled;
+        fillcolor=white;
         "n10" [shape=point, style=invis, width=0, height=0, label=""];
         subgraph "cluster_n12" {
           label=<<font point-size="10">loop body</font>>;
-          color=black;
-          penwidth=0.5;
+          labeljust=c;
+          labelloc=t;
+          color="#5B789D";
+          penwidth=1;
+          style=filled;
+          fillcolor=white;
           "n12" [shape=point, style=invis, width=0, height=0, label=""];
-          "n13" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>&#39;step&#39;</b>>];
+          "n13" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>&#39;step&#39;</b></td></tr></table>>];
         }
       }
       subgraph "cluster_n14" {
-        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«if»</i></font><br/><b>choose</b></td></tr><hr/><tr><td><font point-size="10">if condition</font></td></tr><tr><td align="left">count &gt; 5</td></tr></table>>;
-        color=black;
-        penwidth=0.5;
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«if»</i></font><br/><b>choose</b></td></tr><hr/><tr><td><font point-size="10">if condition</font></td></tr><tr><td align="left">count &gt; 5</td></tr></table>>;
+        labeljust=c;
+        labelloc=t;
+        color="#5B789D";
+        penwidth=1;
+        style=filled;
+        fillcolor=white;
         "n14" [shape=point, style=invis, width=0, height=0, label=""];
         subgraph "cluster_n16" {
           label=<<font point-size="10">then body</font>>;
-          color=black;
-          penwidth=0.5;
+          labeljust=c;
+          labelloc=t;
+          color="#5B789D";
+          penwidth=1;
+          style=filled;
+          fillcolor=white;
           "n16" [shape=point, style=invis, width=0, height=0, label=""];
-          "n17" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>raise</b>>];
+          "n17" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>raise</b></td></tr></table>>];
         }
         subgraph "cluster_n18" {
           label=<<font point-size="10">else body</font>>;
-          color=black;
-          penwidth=0.5;
+          labeljust=c;
+          labelloc=t;
+          color="#5B789D";
+          penwidth=1;
+          style=filled;
+          fillcolor=white;
           "n18" [shape=point, style=invis, width=0, height=0, label=""];
-          "n19" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>lower</b>>];
+          "n19" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td align="center" border="2" sides="L" color="#E69F00" bgcolor="#FBEED1"><font point-size="10"><i>«action»</i></font><br/><b>lower</b></td></tr></table>>];
         }
       }
       "n20" [shape=circle, fillcolor=white, label=<<b>✕</b>>, margin=0, width=0.2, fixedsize=true, xlabel="final"];
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose ActionForms::Monitor</font>>]; }
   }
-  "n8" -> "n9" [style=dashed, arrowhead=vee];
-  "n1" -> "n2" [style=dashed, arrowhead=vee];
-  "n2" -> "n4" [style=dashed, arrowhead=vee];
-  "n3" -> "n5" [style=dashed, arrowhead=vee, lhead="cluster_n5"];
-  "n4" -> "n3" [style=dashed, arrowhead=vee];
-  "n5" -> "n10" [style=dashed, arrowhead=vee, ltail="cluster_n5", lhead="cluster_n10"];
-  "n10" -> "n14" [style=dashed, arrowhead=vee, ltail="cluster_n10", lhead="cluster_n14"];
-  "n14" -> "n20" [style=dashed, arrowhead=vee, ltail="cluster_n14"];
+  "n8" -> "n9" [style=dashed, arrowhead=vee, color="#6A5826"];
+  "n1" -> "n2" [style=dashed, arrowhead=vee, color="#6A5826"];
+  "n2" -> "n4" [style=dashed, arrowhead=vee, color="#6A5826"];
+  "n3" -> "n5" [style=dashed, arrowhead=vee, color="#6A5826", lhead="cluster_n5"];
+  "n4" -> "n3" [style=dashed, arrowhead=vee, color="#6A5826"];
+  "n5" -> "n10" [style=dashed, arrowhead=vee, color="#6A5826", ltail="cluster_n5", lhead="cluster_n10"];
+  "n10" -> "n14" [style=dashed, arrowhead=vee, color="#6A5826", ltail="cluster_n10", lhead="cluster_n14"];
+  "n14" -> "n20" [style=dashed, arrowhead=vee, color="#6A5826", ltail="cluster_n14"];
 }

@@ -133,7 +133,7 @@ func TestDOTPlacesConstraintParametersWhereTheirLayoutsSay(t *testing.T) {
 			t.Errorf("amplify.%s geometry = %+v, want its 15x15 Layout", port.Name, port.Geometry)
 		}
 	}
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestConstraintParameterLayoutsResolvePerUsage(t *testing.T) {
 			}
 		}
 	}
-	dot, err := rendering.DOT()
+	dot, err := rendering.DOTWith(Options{Style: StylePilot})
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}

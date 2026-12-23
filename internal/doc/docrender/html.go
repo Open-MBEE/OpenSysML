@@ -1,6 +1,7 @@
 package docrender
 
 import (
+	"context"
 	"embed"
 	"errors"
 	"html"
@@ -199,8 +200,7 @@ type HTMLOptions struct {
 	// its own or the roles cases share one node; view.RolesSeparate when empty.
 	Roles view.Roles
 
-	// Style is the drawing style every DOT diagram is drawn in, the Pilot look
-	// when empty; the other forms draw one look.
+	// Style defaults to Blueprint for DOT and Pilot for Mermaid.
 	Style view.DrawingStyle
 
 	// Show is the optional notation elements every diagram draws besides the
@@ -283,6 +283,11 @@ const mathConfig = `<script>window.MathJax = {tex: {inlineMath: [["\\(", "\\)"]]
 // palette —
 // and every value is escaped so no content can corrupt the structure.
 func HTML(document *docir.Document, opts HTMLOptions) (string, error) {
+	return HTMLContext(context.Background(), document, opts)
+}
+
+// HTMLContext renders HTML with cancellation for diagram layout and drawing.
+func HTMLContext(ctx context.Context, document *docir.Document, opts HTMLOptions) (string, error) {
 	if document == nil {
 		return "", &Error{Kind: ErrorNilDocument}
 	}
@@ -298,7 +303,7 @@ func HTML(document *docir.Document, opts HTMLOptions) (string, error) {
 	if err := diagrams.check(); err != nil {
 		return "", err
 	}
-	if err := drawAutomatic(document, &diagrams, opts.Drawer, &opts.DiagramSVG); err != nil {
+	if err := drawAutomatic(ctx, document, &diagrams, opts.Drawer, &opts.DiagramSVG); err != nil {
 		return "", err
 	}
 	if err := checkInert(opts.Math, opts.DiagramSVG); err != nil {
@@ -312,6 +317,7 @@ func HTML(document *docir.Document, opts HTMLOptions) (string, error) {
 		}
 	}
 	w := &htmlWriter{
+		ctx:  ctx,
 		opts: opts, base: base, forms: diagrams, ids: contentIDs(document),
 		captions: captionNumbering{on: opts.NumberFigures}, names: document.ElementName,
 	}
@@ -350,6 +356,7 @@ func (o HTMLOptions) diagramOptions() DiagramOptions {
 // addressing it, diagrams counts the graph-shaped diagrams written so far,
 // and mermaid holds the Mermaid sources left for a loaded script to draw.
 type htmlWriter struct {
+	ctx      context.Context
 	b        strings.Builder
 	opts     HTMLOptions
 	base     string
@@ -1178,10 +1185,10 @@ func (w *htmlWriter) writeFigure(id, name string, caption caption, rendering *vi
 				err = renderableForm(name, rendering, form)
 				notices = w.opts.DiagramImageNotices[w.diagrams]
 			} else {
-				notices, err = drawnDiagramNotices(name, rendering, options, form)
+				notices, err = drawnDiagramNotices(w.ctx, name, rendering, options, form)
 			}
 		} else {
-			source, err = diagramSource(name, rendering, options, form)
+			source, err = diagramSource(w.ctx, name, rendering, options, form)
 		}
 		if err != nil {
 			return err

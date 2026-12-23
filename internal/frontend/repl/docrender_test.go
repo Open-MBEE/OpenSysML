@@ -1,8 +1,11 @@
 package repl
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
@@ -137,7 +140,7 @@ func TestRenderDocumentUsageAndErrors(t *testing.T) {
 		"error:", `"svg" is not a diagram form (mermaid, dot, plantuml, d2)`)
 	wants(t, run(t, s, "%render-document Reports::MassReport dot cameo extra"), renderDocumentUsage)
 	wants(t, run(t, s, "%render-document Reports::MassReport dot magicdraw"),
-		"error:", `unknown drawing style "magicdraw"; the styles are pilot, cameo`, renderDocumentUsage)
+		"error:", `unknown drawing style "magicdraw"; the styles are blueprint, editorial, pilot, cameo`, renderDocumentUsage)
 }
 
 // TestRenderDocumentDiagramForm writes the document's graph-shaped diagram as
@@ -159,7 +162,7 @@ func TestRenderDocumentDiagramForm(t *testing.T) {
 	wants(t, dot,
 		"```dot\n// view: Imaging::chainView\n// kind: interconnection\n",
 		"digraph \"Imaging::chainView\" {",
-		`"n1.0" -> "n3.0" [label="link", arrowhead=none, penwidth=3];`,
+		`"n1.0" -> "n3.0" [label="link", arrowhead=none, penwidth=3, color="#0C5855"];`,
 		"| camera | 2.5 |",
 		"| name | mass |",
 	)
@@ -215,9 +218,26 @@ func TestRenderDocumentMarkdownAPI(t *testing.T) {
 	}
 }
 
+func TestRenderDocumentMarkdownEndedContext(t *testing.T) {
+	s := docRenderSession(t)
+	if res := s.Submit(docDiagramModel); len(errorDiagnostics(res.Diagnostics)) > 0 {
+		t.Fatalf("model did not analyse cleanly: %v", res.Diagnostics)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	for _, ctx := range []context.Context{canceled, expired} {
+		page, err := s.RenderDocumentMarkdownContext(ctx, "Imaging::ChainReport", docrender.MarkdownOptions{DiagramForm: view.FormDot})
+		if page != "" || !errors.Is(err, ctx.Err()) {
+			t.Errorf("render returned %d bytes and error %v; want no page and %v", len(page), err, ctx.Err())
+		}
+	}
+}
+
 func TestRenderDocumentListedInHelpAndCompletion(t *testing.T) {
 	s := docRenderSession(t)
-	wants(t, run(t, s, "%help"), "%render-document <name> [mermaid|dot|plantuml|d2 [pilot|cameo]]", "Graphviz DOT", "PlantUML")
+	wants(t, run(t, s, "%help"), "%render-document <name> [mermaid|dot|plantuml|d2", "[blueprint|editorial|pilot|cameo]]", "Graphviz DOT", "PlantUML")
 	comp := s.Complete("%render-doc", len("%render-doc"))
 	found := false
 	for _, cand := range comp.Candidates {

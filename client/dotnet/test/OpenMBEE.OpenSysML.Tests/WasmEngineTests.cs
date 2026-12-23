@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenMBEE.OpenSysML.Internal.Transport;
 using OpenMBEE.OpenSysML.Wasm;
 using OpenMBEE.OpenSysML.Wasm.Internal;
 using Xunit;
@@ -205,6 +207,53 @@ public sealed class WasmEngineTests
             "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "2" }, cancel.Token));
         release.Set();
         await running;
+        var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
+
+        Assert.Equal("v1.2.3", info.Version);
+        Assert.Equal(["GetServerInfo", "Evaluate", "GetServerInfo"], module.Calls.Select(call => call.Method));
+    }
+
+    [Fact]
+    public async Task ACallCancelledAfterItLeavesTheQueueButBeforeItIsWrittenIsNeverWrittenAndKeepsTheConnection()
+    {
+        using var release = new ManualResetEventSlim();
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                module.Answer(call.Id, "{}");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var armed = 0;
+        var source = ModuleSource.Resolve(Named, _ => null);
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance, beforeWrite: async _ =>
+        {
+            if (Interlocked.Exchange(ref armed, 0) == 1)
+            {
+                taken.TrySetResult();
+                await resume.Task;
+            }
+        });
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+        var running = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token);
+        await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var waiting = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "2" }, cancel.Token);
+        await WaitForAsync(() => transport.QueuedCount == 1);
+        Volatile.Write(ref armed, 1);
+
+        release.Set();
+        await running;
+        await taken.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        resume.SetResult();
         var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
 
         Assert.Equal("v1.2.3", info.Version);
@@ -633,12 +682,23 @@ public sealed class WasmEngineTests
     [Fact]
     public async Task EncodingPastTheDeadlineRefusesBeforeSending()
     {
-        var module = new FakeModule();
-        await using var connection = await OpenAsync(module, new WasmEngineOptions { ModulePath = "m.wasm", RequestTimeout = TimeSpan.FromMilliseconds(20) });
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "GetServerInfo")
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(100));
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var source = ModuleSource.Resolve(Named, _ => null);
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance);
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+        Assert.True(RpcMethods.TryResolve<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", out var evaluate, out _));
         var huge = new string('x', 30 << 20);
 
-        var late = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
-            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = huge }, Token));
+        var late = await Assert.ThrowsAsync<TransportException>(() => transport.UnaryAsync(
+            evaluate, new Wire.EvaluateRequest { ModelHash = "h", Expression = huge }, DateTime.UtcNow + TimeSpan.FromMilliseconds(20), Token));
 
         Assert.Equal(StatusCode.DeadlineExceeded, late.StatusCode);
         Assert.DoesNotContain(module.Calls, call => call.Method == "Evaluate");
@@ -668,6 +728,144 @@ public sealed class WasmEngineTests
         }
 
         return (peakQueued, heapWhileQueued);
+    }
+
+    [Theory]
+    [InlineData("ExecuteAction", "seed")]
+    [InlineData("ExecuteAction", "draws")]
+    [InlineData("ExecuteAction", "clockStep")]
+    [InlineData("ExecuteState", "seed")]
+    [InlineData("ExecuteState", "draws")]
+    [InlineData("ExecuteState", "clockStep")]
+    [InlineData("GetDiagnostics", "disableLint")]
+    [InlineData("GetDiagnostics", "enableLint")]
+    public async Task AnOptionAModuleWithoutRunLintOptionsWouldIgnoreIsRefusedBeforeItIsSent(string method, string option)
+    {
+        var module = new FakeModule(AnswerEveryCall(FakeModule.ServerInfo));
+        await using var connection = await OpenAsync(module);
+
+        var refused = await Assert.ThrowsAsync<ServiceException>(() => CallWithAsync(connection, method, option));
+
+        Assert.Equal(StatusCode.Unimplemented, refused.StatusCode);
+        Assert.Equal($"sysml.SysMLService/{method}", refused.Method);
+        Assert.Equal($"{method}: sysml-wasm does not support {option}; use a newer module or sysml-grpc", refused.ServiceMessage);
+        Assert.Equal(["GetServerInfo"], module.Calls.Select(call => call.Method));
+        Assert.Equal("v1.2.3", (await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token)).Version);
+    }
+
+    [Fact]
+    public async Task AnOptionAnEndedModuleWithoutRunLintOptionsWouldIgnoreFailsAsTheEndedConnectionDoes()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                module.Stop("exited with status 2");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+        await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token));
+
+        var ended = await Assert.ThrowsAsync<TransportException>(() => CallWithAsync(connection, "ExecuteAction", "seed"));
+
+        Assert.Equal(StatusCode.Unavailable, ended.StatusCode);
+        Assert.Contains("exited with status 2; open another connection", ended.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ExecuteAction")]
+    [InlineData("ExecuteState")]
+    [InlineData("GetDiagnostics")]
+    public async Task ACallWithoutThoseOptionsIsSentToAModuleWithoutRunLintOptions(string method)
+    {
+        var module = new FakeModule(AnswerEveryCall(FakeModule.ServerInfo));
+        await using var connection = await OpenAsync(module);
+
+        await CallWithAsync(connection, method, option: null);
+
+        Assert.Equal(["GetServerInfo", method], module.Calls.Select(call => call.Method));
+    }
+
+    [Theory]
+    [InlineData("ExecuteAction", "seed", "\"42\"")]
+    [InlineData("ExecuteAction", "draws", "\"average\"")]
+    [InlineData("ExecuteAction", "clockStep", "0.5")]
+    [InlineData("ExecuteState", "seed", "\"42\"")]
+    [InlineData("ExecuteState", "draws", "\"average\"")]
+    [InlineData("ExecuteState", "clockStep", "0.5")]
+    [InlineData("GetDiagnostics", "disableLint", "[\"undeclared-signal\"]")]
+    [InlineData("GetDiagnostics", "enableLint", "[\"rounded-real-literal\"]")]
+    public async Task AModuleAdvertisingRunLintOptionsIsSentThem(string method, string option, string sent)
+    {
+        var module = new FakeModule(AnswerEveryCall("""{"version":"v1.2.3","capabilities":["parse_sources","run_lint_options"]}"""));
+        await using var connection = await OpenAsync(module);
+
+        await CallWithAsync(connection, method, option);
+
+        var call = module.Calls.Last();
+        Assert.Equal(method, call.Method);
+        Assert.Equal(sent, JsonSerializer.Serialize(call.Params.GetProperty(option)));
+    }
+
+    private static Action<FakeModule, FakeCall> AnswerEveryCall(string serverInfo) =>
+        (module, call) => module.Answer(call.Id, call.Method == "GetServerInfo" ? serverInfo : "{}");
+
+    // Calls the method with the one option set, or with none.
+    private static Task CallWithAsync(Connection connection, string method, string? option)
+    {
+        if (method == "GetDiagnostics")
+        {
+            var diagnostics = new Wire.DiagnosticsRequest { ModelHash = "h" };
+            if (option == "disableLint")
+            {
+                diagnostics.DisableLint.Add("undeclared-signal");
+            }
+            else if (option == "enableLint")
+            {
+                diagnostics.EnableLint.Add("rounded-real-literal");
+            }
+
+            return connection.CallAsync<Wire.DiagnosticsRequest, Wire.DiagnosticsResponse>(method, diagnostics, Token);
+        }
+
+        if (method == "ExecuteState")
+        {
+            var state = new Wire.ExecuteStateRequest { ModelHash = "h", StateMachineSymbolId = "P::s" };
+            if (option == "seed")
+            {
+                state.Seed = 42;
+            }
+            else if (option == "draws")
+            {
+                state.Draws = "average";
+            }
+            else if (option == "clockStep")
+            {
+                state.ClockStep = 0.5;
+            }
+
+            return connection.CallAsync<Wire.ExecuteStateRequest, Wire.ExecuteStateResponse>(method, state, Token);
+        }
+
+        var action = new Wire.ExecuteActionRequest { ModelHash = "h", ActionSymbolId = "P::a" };
+        if (option == "seed")
+        {
+            action.Seed = 42;
+        }
+        else if (option == "draws")
+        {
+            action.Draws = "average";
+        }
+        else if (option == "clockStep")
+        {
+            action.ClockStep = 0.5;
+        }
+
+        return connection.CallAsync<Wire.ExecuteActionRequest, Wire.ExecuteActionResponse>(method, action, Token);
     }
 
     private static long MeasureHeapBytes()

@@ -44,7 +44,7 @@ func TestDOTClusterEdgeEnds(t *testing.T) {
 					}
 				}
 			}
-			dot, err := rendering.DOTWith(fullNotation)
+			dot, err := rendering.DOTWith(pilotNotation)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +105,7 @@ func TestDOTOrthogonalClusterEdgeEndsKeepClear(t *testing.T) {
 			{From: "n0", To: "n3", Kind: EdgeSuccession},
 		},
 	}
-	options := fullNotation
+	options := pilotNotation
 	options.Lines = LinesOrtho
 	dot, err := rendering.DOTWith(options)
 	if err != nil {
@@ -137,7 +137,7 @@ func TestDOTTouchingContainersDoNotDrawSelfLoop(t *testing.T) {
 		Edges: []Edge{{From: "n0", To: "n2", Kind: EdgeSuccession}},
 	}
 	for _, lines := range []Lines{LinesSplines, LinesOrtho} {
-		options := fullNotation
+		options := pilotNotation
 		options.Lines = lines
 		source, err := rendering.DOTWith(options)
 		if err != nil {

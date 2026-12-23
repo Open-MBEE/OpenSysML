@@ -38,7 +38,7 @@ func TestHTMLRepeatedExpansionFoldNotice(t *testing.T) {
 	rendering.Notices = append(rendering.Notices, ordinary)
 	for _, form := range []view.Form{view.FormMermaid, view.FormDot, view.FormPlantUML, view.FormD2} {
 		for _, svg := range []string{"", `<svg xmlns="http://www.w3.org/2000/svg"><text>drawing</text></svg>`} {
-			w := &htmlWriter{forms: DiagramOptions{Form: form}, opts: HTMLOptions{DiagramSVG: []string{svg}}}
+			w := &htmlWriter{ctx: t.Context(), forms: DiagramOptions{Form: form}, opts: HTMLOptions{DiagramSVG: []string{svg}}}
 			if err := w.writeFigure("", "fold", captionOf(""), rendering, view.Options{}); err != nil {
 				t.Fatal(err)
 			}
