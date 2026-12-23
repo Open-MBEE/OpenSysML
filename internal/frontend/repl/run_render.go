@@ -94,7 +94,7 @@ func (s *Session) renderRun(parsed renderRunArgs) (Rendered, error) {
 		}
 		options.Links.Sites = renderer.Sites(s.sessionLocator(false))
 	}
-	lines, err := artifactLines(rendering, parsed.form, options)
+	lines, err := artifactLines(s.command.context(), rendering, parsed.form, options)
 	if err != nil {
 		return Rendered{}, err
 	}

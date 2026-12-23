@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 )
 
@@ -521,16 +522,11 @@ func doc() usage.Doc {
 					"written as a " +
 					"Markdown table by default, and as comma- or tab-separated values with " +
 					"-render-form csv or tsv: a header record of the columns, then a record " +
-					"per row, quoted as RFC 4180 quotes a field. Graph forms are drawn in the " +
-					"black-and-white style of the SysML v2 Pilot visualizer; -render-palette " +
-					"fills the DOT, Mermaid, PlantUML, D2 and drawio nodes by keyword family from a colourblind-safe palette " +
-					"(okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, " +
-					"viridis or cividis), keeping black text legible on every fill. " +
-					"-render-style names the look the DOT and Mermaid forms draw in: pilot (default), " +
-					"the Pilot visualizer's, or cameo, the look of Cameo Systems Modeler — a " +
-					"diagram frame with a header tab, Arial text, gradient fills, compartments " +
-					"and the UML pseudo-state symbols — for a diagram migrated from Cameo " +
-					"to keep its look. An interconnection or mixed rendering draws on " +
+					"per row, quoted as RFC 4180 quotes a field. DOT defaults to Blueprint with the semantic Okabe–Ito palette. " +
+					"-render-style selects Blueprint, Editorial, Pilot or Cameo for DOT, and Pilot or Cameo for Mermaid. " +
+					"-render-palette selects a separate palette (" + view.PaletteNames() + "). " +
+					"OPENSYSML_RENDER_STYLE and OPENSYSML_RENDER_PALETTE set CLI defaults; explicit flags override them. " +
+					"Use -render-style pilot -render-palette none for the previous DOT default. An interconnection or mixed rendering draws on " +
 					"each part the ports its interconnection edges end at, each a small " +
 					"square on the part's border " +
 					"named beside it; -render-ports full draws every port a part has, " +
@@ -852,9 +848,9 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&dryRun, "dry-run", false, dryRunUsage())
 	fs.StringVar(&graphsSubject, "graphs", "", "Write the lowered graph of this action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external analysis engine is sent, to stdout or -output")
 	fs.StringVar(&renderForm, "render-form", "", "Form -render, -render-all or -render-run writes: text, mermaid, markdown, dot, plantuml, d2, drawio, csv or tsv (csv and tsv for a table or matrix; svg and svg-animated for -render-run); D2 writes tree, interconnection, state, action, sequence, requirement, definition and package renderings, not case or mixed; drawio writes the graph-shaped kinds but sequence as a diagrams.net file; default for -render: text on a terminal, else the kind's machine form whatever the -o extension; for -render-all: each kind's machine form")
-	fs.StringVar(&renderPalette, "render-palette", "", "Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from, by keyword family: okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis or cividis; default black and white")
+	fs.StringVar(&renderPalette, "render-palette", "", "Palette for -render and -render-all: "+view.PaletteNames()+". Blueprint and Editorial DOT default to semantic Okabe–Ito; none switches the palette off. Set OPENSYSML_RENDER_PALETTE for a persistent CLI preference")
 	fs.StringVar(&renderLink, "render-link", "", "Source link template for -render, -render-all, -render-document, -render-documents and -render-run. Placeholders: {file}, {line}, {col}, {qname}, {id}; {file} is the path as loaded (use absolute paths for vscode:// or file:// links)")
-	fs.StringVar(&renderStyle, "render-style", "", "Drawing style of the dot or mermaid form: pilot (default), the Pilot visualizer's black and white, or cameo, the look of Cameo Systems Modeler; applies to -render, -render-all and document diagrams")
+	fs.StringVar(&renderStyle, "render-style", "", "Drawing style for -render, -render-all and document diagrams: blueprint (DOT default), editorial (DOT), pilot (Mermaid default and old DOT look) or cameo (DOT and Mermaid). Set OPENSYSML_RENDER_STYLE for a persistent CLI preference")
 	fs.StringVar(&renderLines, "render-lines", "", "How the dot or plantuml form of -render or -render-all routes its edges: splines (default), each engine's curved routing, ortho, axis-parallel segments (the dot form laid out with Graphviz's dot, OPENSYSML_DOT else PATH, or on a grid, and routed to its ports for neato -n2 to draw), or polyline, straight segments; the Pilot visualizer's ORTHOLINE and POLYLINE styles. Mermaid and D2 note the routing as not represented")
 	fs.StringVar(&renderDirection, "render-direction", "", "Direction a graph-shaped form of -render or -render-all flows in: TB, top to bottom, LR, left to right, RL or BT; unset leaves each kind's default. Mermaid, DOT and D2 draw all four, PlantUML notes RL and BT as not represented, draw.io follows it where Graphviz lays an unplaced view out and otherwise keeps its positions, text and the tables ignore it")
 	fs.StringVar(&renderPorts, "render-ports", "", "How much of a part's ports -render or -render-all draws on an interconnection or mixed rendering: minimal (default), the ports its interconnection edges end at and the ports a part usage declares itself, each a small square on the part's border named beside it, or full, every port, labelled name : Type")

@@ -289,9 +289,17 @@ internal sealed partial class ServiceRegistry(ServiceRegistry.Launcher launch)
         if (!ready)
         {
             // No holder is left, or every service is being stopped: this one goes too.
-            var failure = await StopProcessAsync(entry, entry.Logger).ConfigureAwait(false);
-            entry.Started.TrySetCanceled(entry.StartCancel.Token);
-            entry.Gone.TrySetResult(failure);
+            Exception? failure = null;
+            try
+            {
+                failure = await StopProcessAsync(entry, entry.Logger).ConfigureAwait(false);
+            }
+            finally
+            {
+                entry.Started.TrySetCanceled(entry.StartCancel.Token);
+                entry.Gone.TrySetResult(failure);
+            }
+
             return;
         }
 
@@ -310,16 +318,25 @@ internal sealed partial class ServiceRegistry(ServiceRegistry.Launcher launch)
             }
 
             entry.State = State.Failed;
-            if (entry.IsShared)
-            {
-                shared.Remove(entry.Identity);
-            }
         }
 
-        LogDied(entry.Logger, process.ProcessId, entry.Identity.Path, ending, process.DescribeTail());
-        End(entry, $"The private sysml-grpc (process {process.ProcessId}) {ending} on its own; it is not restarted, so this connection "
-            + "can no longer be used. Open another, which starts a new one.");
-        entry.Gone.TrySetResult(await StopProcessAsync(entry, entry.Logger).ConfigureAwait(false));
+        Exception? failure = null;
+        try
+        {
+            LogDied(entry.Logger, process.ProcessId, entry.Identity.Path, ending, process.DescribeTail());
+            End(entry, $"The private sysml-grpc (process {process.ProcessId}) {ending} on its own; it is not restarted, so this connection "
+                + "can no longer be used. Open another, which starts a new one.");
+            failure = await StopProcessAsync(entry, entry.Logger).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (gate)
+            {
+                Forget(entry);
+            }
+
+            entry.Gone.TrySetResult(failure);
+        }
     }
 
     private async Task ReleaseAsync(Entry entry, ILogger logger)
@@ -349,9 +366,22 @@ internal sealed partial class ServiceRegistry(ServiceRegistry.Launcher launch)
 
     private async Task<Exception?> StopEntryAsync(Entry entry, string reason, ILogger logger)
     {
-        End(entry, reason);
-        var failure = await StopProcessAsync(entry, logger).ConfigureAwait(false);
-        entry.Gone.TrySetResult(failure);
+        Exception? failure = null;
+        try
+        {
+            End(entry, reason);
+            failure = await StopProcessAsync(entry, logger).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (gate)
+            {
+                Forget(entry);
+            }
+
+            entry.Gone.TrySetResult(failure);
+        }
+
         return failure;
     }
 
@@ -382,13 +412,15 @@ internal sealed partial class ServiceRegistry(ServiceRegistry.Launcher launch)
         catch (Exception error)
 #pragma warning restore CA1031
         {
-            LogStopFailed(logger, process.ProcessId, entry.Identity.Path, error);
             failure = error;
+            LogStopFailed(logger, process.ProcessId, entry.Identity.Path, error);
         }
-
-        lock (gate)
+        finally
         {
-            Forget(entry);
+            lock (gate)
+            {
+                Forget(entry);
+            }
         }
 
         return failure;

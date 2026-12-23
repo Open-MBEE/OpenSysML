@@ -45,6 +45,7 @@ func vizStyles() []string {
 	for _, palette := range view.Palettes() {
 		out = append(out, string(palette))
 	}
+	out = append(out, string(view.PaletteNone))
 	for _, ports := range view.PortsChoices() {
 		out = append(out, string(ports))
 	}

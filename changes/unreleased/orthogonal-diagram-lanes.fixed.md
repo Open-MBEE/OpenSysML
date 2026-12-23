@@ -1,0 +1,1 @@
+- **Orthogonal diagram routes stay straighter and clearer.** Automatically routed DOT and draw.io diagrams remove tiny jogs where an endpoint can slide along its node border, separate touching edge strokes when space allows, and retry tight routes with less clearance instead of immediately falling back to the drawing engine.

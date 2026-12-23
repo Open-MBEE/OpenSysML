@@ -373,13 +373,29 @@ struct SessionIo {
     next_id: u64,
 }
 
+/// Error from a WASM RPC call, distinguishing local client-side option refusals
+/// from wire/runtime errors so `Connection::gated_rpc` preserves local refusals
+/// as `Error::Service { status: Status::Unimplemented, .. }`.
+pub(crate) enum WasmCallError {
+    LocalRefusal(Error),
+    Other(Error),
+}
+
+impl WasmCallError {
+    pub(crate) fn into_error(self) -> Error {
+        match self {
+            Self::LocalRefusal(err) | Self::Other(err) => err,
+        }
+    }
+}
+
 pub(crate) struct WasmSession {
     io: Mutex<SessionIo>,
     call_timeout: Option<Duration>,
     stderr: Arc<Mutex<VecDeque<String>>>,
     exit_error: Arc<Mutex<Option<String>>>,
     cancelled: Arc<AtomicBool>,
-    supports_extended_options: AtomicBool,
+    supports_run_lint_options: AtomicBool,
     mount_cwd: Option<String>,
     worker: Mutex<Option<JoinHandle<()>>>,
     _compiled: Arc<CompiledModule>,
@@ -515,18 +531,65 @@ impl WasmSession {
             stderr: stderr_lines,
             exit_error,
             cancelled,
-            supports_extended_options: AtomicBool::new(true),
+            supports_run_lint_options: AtomicBool::new(false),
             mount_cwd,
             worker: Mutex::new(Some(worker)),
             _compiled: compiled,
         })
     }
 
-    pub(crate) fn set_engine_version(&self, version: &str) {
-        self.supports_extended_options.store(
-            version_supports_extended_wasm_options(version),
-            Ordering::Release,
-        );
+    pub(crate) fn set_supports_run_lint_options(&self, supported: bool) {
+        self.supports_run_lint_options
+            .store(supported, Ordering::Release);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn for_test<F>(mut responder: F) -> Self
+    where
+        F: FnMut(&str, &JsonValue) -> JsonValue + Send + 'static,
+    {
+        let compiled = compile_wasip1(b"\0asm\x01\0\0\0").expect("compile empty test wasm module");
+        let (host_writer, guest_stdin) = pipe();
+        let (mut guest_stdout, host_reader) = pipe();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let worker_cancelled = Arc::clone(&cancelled);
+        let worker = thread::spawn(move || {
+            let mut reader = BufReader::new(guest_stdin);
+            while !worker_cancelled.load(Ordering::Acquire) {
+                let Ok(frame) = read_frame(&mut reader) else {
+                    break;
+                };
+                let req: JsonValue = serde_json::from_slice(&frame).expect("valid JSON-RPC frame");
+                let id = req.get("id").cloned().unwrap_or(JsonValue::Null);
+                let method = req.get("method").and_then(JsonValue::as_str).unwrap_or("");
+                let params = req.get("params").unwrap_or(&JsonValue::Null);
+                let mut reply = responder(method, params);
+                if let Some(obj) = reply.as_object_mut() {
+                    obj.insert("jsonrpc".to_owned(), JsonValue::String("2.0".to_owned()));
+                    obj.insert("id".to_owned(), id);
+                }
+                let body = serde_json::to_vec(&reply).expect("encode JSON-RPC reply");
+                if write_frame(&mut guest_stdout, &body).is_err() {
+                    break;
+                }
+            }
+            guest_stdout.close();
+        });
+        Self {
+            io: Mutex::new(SessionIo {
+                writer: host_writer,
+                reader: BufReader::new(host_reader),
+                next_id: 1,
+            }),
+            call_timeout: Some(DEFAULT_WASM_CALL_TIMEOUT),
+            stderr: Arc::new(Mutex::new(VecDeque::new())),
+            exit_error: Arc::new(Mutex::new(None)),
+            cancelled,
+            supports_run_lint_options: AtomicBool::new(false),
+            mount_cwd: None,
+            worker: Mutex::new(Some(worker)),
+            _compiled: compiled,
+        }
     }
 
     pub(crate) fn call<T, R>(&self, method: &str, request: T) -> Result<R, Error>
@@ -535,6 +598,14 @@ impl WasmSession {
         R: Message + Default,
     {
         self.call_with_timeout(method, request, self.call_timeout)
+    }
+
+    pub(crate) fn call_checked<T, R>(&self, method: &str, request: T) -> Result<R, WasmCallError>
+    where
+        T: Message,
+        R: Message + Default,
+    {
+        self.call_with_timeout_checked(method, request, self.call_timeout)
     }
 
     pub(crate) fn call_with_timeout<T, R>(
@@ -547,44 +618,82 @@ impl WasmSession {
         T: Message,
         R: Message + Default,
     {
+        self.call_with_timeout_checked(method, request, timeout)
+            .map_err(WasmCallError::into_error)
+    }
+
+    fn call_with_timeout_checked<T, R>(
+        &self,
+        method: &str,
+        request: T,
+        timeout: Option<Duration>,
+    ) -> Result<R, WasmCallError>
+    where
+        T: Message,
+        R: Message + Default,
+    {
         if self.cancelled.load(Ordering::Acquire) {
-            return Err(Error::Transport(
+            return Err(WasmCallError::Other(Error::Transport(
                 "sysml-wasm session is closed; reconnect to call again".to_owned(),
-            ));
+            )));
         }
         if timeout.is_some_and(|limit| limit.is_zero()) {
-            return Err(Error::Service {
+            return Err(WasmCallError::Other(Error::Service {
                 status: Status::DeadlineExceeded,
                 message: format!("sysml-wasm {method} deadline exceeded"),
-            });
+            }));
         }
 
         let service = descriptor_pool()
             .get_service_by_name("sysml.SysMLService")
             .ok_or_else(|| {
-                Error::Decode("descriptor pool missing sysml.SysMLService".to_owned())
+                WasmCallError::Other(Error::Decode(
+                    "descriptor pool missing sysml.SysMLService".to_owned(),
+                ))
             })?;
         let method_desc = service
             .methods()
             .find(|candidate| candidate.name() == method)
-            .ok_or_else(|| Error::Service {
-                status: Status::Unimplemented,
-                message: format!("unknown method {method}"),
+            .ok_or_else(|| {
+                WasmCallError::Other(Error::Service {
+                    status: Status::Unimplemented,
+                    message: format!("unknown method {method}"),
+                })
             })?;
 
         let req_bytes = request.encode_to_vec();
         let req_dynamic = DynamicMessage::decode(method_desc.input(), req_bytes.as_slice())
-            .map_err(|error| Error::Decode(format!("encode {method} request: {error}")))?;
+            .map_err(|error| {
+                WasmCallError::Other(Error::Decode(format!("encode {method} request: {error}")))
+            })?;
         let mut params_json = req_dynamic
             .serialize_with_options(serde_json::value::Serializer, &SerializeOptions::new())
-            .map_err(|error| Error::Decode(format!("serialize {method} params: {error}")))?;
+            .map_err(|error| {
+                WasmCallError::Other(Error::Decode(format!("serialize {method} params: {error}")))
+            })?;
         reject_unsupported_wasm_fields(
             method,
             &params_json,
-            self.supports_extended_options.load(Ordering::Acquire),
-        )?;
-        normalize_wasm_paths(method, &mut params_json, self.mount_cwd.as_deref())?;
+            self.supports_run_lint_options.load(Ordering::Acquire),
+        )
+        .map_err(WasmCallError::LocalRefusal)?;
+        normalize_wasm_paths(method, &mut params_json, self.mount_cwd.as_deref())
+            .map_err(WasmCallError::Other)?;
 
+        self.send_jsonrpc(method, &method_desc, params_json, timeout)
+            .map_err(WasmCallError::Other)
+    }
+
+    fn send_jsonrpc<R>(
+        &self,
+        method: &str,
+        method_desc: &prost_reflect::MethodDescriptor,
+        params_json: JsonValue,
+        timeout: Option<Duration>,
+    ) -> Result<R, Error>
+    where
+        R: Message + Default,
+    {
         let deadline = timeout
             .map(|limit| {
                 Instant::now().checked_add(limit).ok_or_else(|| {
@@ -770,59 +879,10 @@ struct JsonRpcError {
     message: String,
 }
 
-fn is_git_describe_past_tag(rest: &str) -> bool {
-    let trimmed = rest.strip_suffix("-dirty").unwrap_or(rest);
-    let Some((count_str, hash)) = trimmed.split_once("-g") else {
-        return false;
-    };
-    let Ok(count) = count_str.parse::<u64>() else {
-        return false;
-    };
-    count > 0 && !hash.is_empty() && hash.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-fn version_supports_extended_wasm_options(version: &str) -> bool {
-    let trimmed = version.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("dev") {
-        return true;
-    }
-    let stripped = trimmed
-        .strip_prefix('v')
-        .or_else(|| trimmed.strip_prefix('V'))
-        .unwrap_or(trimmed);
-    let (core, suffix) = match stripped.find(['-', '+']) {
-        Some(idx) => (&stripped[..idx], &stripped[idx..]),
-        None => (stripped, ""),
-    };
-    let mut parts = core.split('.');
-    let (Some(major), Some(minor)) = (
-        parts.next().and_then(|s| s.parse::<u64>().ok()),
-        parts.next().and_then(|s| s.parse::<u64>().ok()),
-    ) else {
-        return true;
-    };
-    let patch = match parts.next() {
-        Some(s) => match s.parse::<u64>() {
-            Ok(v) => v,
-            Err(_) => return true,
-        },
-        None => 0,
-    };
-    if parts.next().is_some() {
-        return true;
-    }
-    if (major, minor, patch) > (0, 14, 1) {
-        return true;
-    }
-    suffix
-        .strip_prefix('-')
-        .is_some_and(is_git_describe_past_tag)
-}
-
 fn reject_unsupported_wasm_fields(
     method: &str,
     params: &JsonValue,
-    supports_extended_options: bool,
+    supports_run_lint_options: bool,
 ) -> Result<(), Error> {
     let allowed: &[&str] = match method {
         "ParseSources" => &["documents", "strictConformance", "keep"],
@@ -840,11 +900,11 @@ fn reject_unsupported_wasm_fields(
             "contextSymbolId",
             "subjectSymbolId",
         ],
-        "GetDiagnostics" if supports_extended_options => {
+        "GetDiagnostics" if supports_run_lint_options => {
             &["modelHash", "disableLint", "enableLint"]
         }
         "GetDiagnostics" => &["modelHash"],
-        "ExecuteAction" if supports_extended_options => &[
+        "ExecuteAction" if supports_run_lint_options => &[
             "modelHash",
             "actionSymbolId",
             "inputs",
@@ -867,7 +927,7 @@ fn reject_unsupported_wasm_fields(
             "events",
             "advance",
         ],
-        "ExecuteState" if supports_extended_options => &[
+        "ExecuteState" if supports_run_lint_options => &[
             "modelHash",
             "stateMachineSymbolId",
             "events",
@@ -1382,7 +1442,7 @@ mod tests {
             }),
             true,
         )
-        .expect("lint filters are supported on wasm newer than v0.14.1");
+        .expect("lint filters are supported when run_lint_options is advertised");
         let diag_err = reject_unsupported_wasm_fields(
             "GetDiagnostics",
             &serde_json::json!({"modelHash": "abc", "unknownField": true}),
@@ -1452,66 +1512,34 @@ mod tests {
     }
 
     #[test]
-    fn v0141_wasm_module_refuses_lint_and_execution_options_while_newer_allows_them() {
-        for old in [
-            "v0.14.1",
-            "0.14.1",
-            "V0.14.1",
-            "v0.14.1+build",
-            "v0.14.1-rc1",
-            "v0.14.0",
-            "v0.14.0-0-g1a2b3c4",
-            "v0.14",
-            "v0.9",
-            "v0.13.9",
-        ] {
-            assert!(
-                !version_supports_extended_wasm_options(old),
-                "{old} must not advertise extended wasm options"
-            );
-        }
-        for newer in [
-            "",
-            "dev",
-            "v0.14.0-501-g1a2b3c4",
-            "v0.14.0-501-g1a2b3c4-dirty",
-            "v0.14.1-1-gabcdef0",
-            "v0.14.2",
-            "0.14.2",
-            "v0.14.2-rc1",
-            "v0.15",
-            "v0.15.0",
-            "v1.0.0",
-        ] {
-            assert!(
-                version_supports_extended_wasm_options(newer),
-                "{newer:?} must allow extended wasm options"
-            );
-        }
+    fn wasm_run_lint_options_gate_follows_capability_flag() {
+        let diag_params =
+            serde_json::json!({"modelHash": "abc", "disableLint": ["L001"], "enableLint": ["X"]});
+        let action_params = serde_json::json!({"modelHash": "abc", "actionSymbolId": "a", "seed": 42, "draws": "fixed", "clockStep": 0.5});
+        let state_params = serde_json::json!({"modelHash": "abc", "stateMachineSymbolId": "s", "seed": 42, "draws": "fixed", "clockStep": 0.5});
 
-        let old_diag = reject_unsupported_wasm_fields(
-            "GetDiagnostics",
-            &serde_json::json!({"modelHash": "abc", "disableLint": ["L001"], "enableLint": ["X"]}),
-            false,
-        )
-        .expect_err("v0.14.1 module must refuse lint filters");
+        let old_diag = reject_unsupported_wasm_fields("GetDiagnostics", &diag_params, false)
+            .expect_err("module without run_lint_options must refuse lint filters");
         assert_eq!(old_diag.status(), Some(Status::Unimplemented));
+        reject_unsupported_wasm_fields("GetDiagnostics", &diag_params, true)
+            .expect("module with run_lint_options must allow lint filters");
 
-        let old_action = reject_unsupported_wasm_fields(
-            "ExecuteAction",
-            &serde_json::json!({"modelHash": "abc", "actionSymbolId": "a", "seed": 42, "draws": "fixed", "clockStep": 0.5}),
-            false,
-        )
-        .expect_err("v0.14.1 module must refuse seed/draws/clockStep on ExecuteAction");
+        let old_action = reject_unsupported_wasm_fields("ExecuteAction", &action_params, false)
+            .expect_err(
+                "module without run_lint_options must refuse seed/draws/clockStep on ExecuteAction",
+            );
         assert_eq!(old_action.status(), Some(Status::Unimplemented));
+        reject_unsupported_wasm_fields("ExecuteAction", &action_params, true).expect(
+            "module with run_lint_options must allow seed/draws/clockStep on ExecuteAction",
+        );
 
-        let old_state = reject_unsupported_wasm_fields(
-            "ExecuteState",
-            &serde_json::json!({"modelHash": "abc", "stateMachineSymbolId": "s", "seed": 42, "draws": "fixed", "clockStep": 0.5}),
-            false,
-        )
-        .expect_err("v0.14.1 module must refuse seed/draws/clockStep on ExecuteState");
+        let old_state = reject_unsupported_wasm_fields("ExecuteState", &state_params, false)
+            .expect_err(
+                "module without run_lint_options must refuse seed/draws/clockStep on ExecuteState",
+            );
         assert_eq!(old_state.status(), Some(Status::Unimplemented));
+        reject_unsupported_wasm_fields("ExecuteState", &state_params, true)
+            .expect("module with run_lint_options must allow seed/draws/clockStep on ExecuteState");
     }
 
     #[test]

@@ -79,10 +79,10 @@
           </mxCell>
         </object>
         <object id="e3" label="" kind="anchor" view="AnnotationViews::tree" render="depth=0" link="annotations.sysml:9">
-          <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=0.2119;entryY=0.1579;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=none;" edge="1" parent="frame" source="n4" target="n0">
+          <mxCell style="edgeStyle=none;exitX=0.4755;exitY=0;exitPerimeter=0;entryX=0.2119;entryY=0.1579;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=none;" edge="1" parent="frame" source="n4" target="n0">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="229.5" y="204"/>
+                <mxPoint x="221.5" y="204"/>
                 <mxPoint x="182" y="204"/>
                 <mxPoint x="182" y="117"/>
                 <mxPoint x="229.5" y="117"/>

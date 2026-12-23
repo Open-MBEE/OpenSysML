@@ -124,7 +124,7 @@ func TestGraphFormViewsFallBackWithoutGraphviz(t *testing.T) {
 // each edge along its recorded points.
 func TestGraphFormViewsHonourLayout(t *testing.T) {
 	path := filepath.Join("testdata", "graph_views.sysml")
-	dot, err := Markdown(fixtureDocument(t, path, "Pump::Handbook"), MarkdownOptions{DiagramForm: view.FormDot})
+	dot, err := Markdown(fixtureDocument(t, path, "Pump::Handbook"), MarkdownOptions{DiagramForm: view.FormDot, Style: view.StylePilot})
 	if err != nil {
 		t.Fatalf("render DOT Markdown: %v", err)
 	}

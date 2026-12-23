@@ -6,6 +6,9 @@ func orthoLabelLayout(r *Rendering, options Options, arranged bool) (*dotWriter,
 	prepare := func(model *Rendering) (*dotWriter, []Edge, blockedOrthoLabels) {
 		w := newDOTWriter(model, options, arranged)
 		edges := w.settleEdges(model, options.Unplaced)
+		if arranged {
+			edges = w.routeObstructedAnchorPins(edges)
+		}
 		return w, edges, w.prepareOrthoLabels(edges)
 	}
 	w, edges, blocked := prepare(r)

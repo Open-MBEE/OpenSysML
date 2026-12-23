@@ -584,9 +584,11 @@ file; default for \-render: text on a terminal, else the kind's machine form
 whatever the \-o extension; for \-render\-all: each kind's machine form
 .TP
 .BR \-render\-palette " \fIpalette\fP"
-Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from, by
-keyword family: okabe\-ito, tol\-bright, tol\-muted, tol\-light, brewer\-set2,
-brewer\-dark2, viridis or cividis; default black and white
+Palette for \-render and \-render\-all: okabe\-ito, carbon, tableau,
+tol\-bright, tol\-muted, tol\-light, brewer\-set2, brewer\-dark2, viridis,
+cividis, none. Blueprint and Editorial DOT default to semantic Okabe\(enIto;
+none switches the palette off. Set OPENSYSML_RENDER_PALETTE for a persistent
+CLI preference
 .TP
 .BR \-render\-link " \fItemplate\fP"
 Source link template for \-render, \-render\-all, \-render\-document,
@@ -616,9 +618,10 @@ that have the same name and type in several cases as one node associated with
 each of them
 .TP
 .BR \-render\-style " \fIstyle\fP"
-Drawing style of the dot or mermaid form: pilot (default), the Pilot
-visualizer's black and white, or cameo, the look of Cameo Systems Modeler;
-applies to \-render, \-render\-all and document diagrams
+Drawing style for \-render, \-render\-all and document diagrams: blueprint
+(DOT default), editorial (DOT), pilot (Mermaid default and old DOT look) or
+cameo (DOT and Mermaid). Set OPENSYSML_RENDER_STYLE for a persistent CLI
+preference
 .TP
 .BR \-render\-ports " \fIdisplay\fP"
 How much of a part's ports \-render or \-render\-all draws on an
@@ -1355,15 +1358,13 @@ graph forms with a typed error. Neither Graphviz, PlantUML, D2 nor draw.io is
 needed to write graph forms. A table or matrix is written as a Markdown table
 by default, and as comma\- or tab\-separated values with \-render\-form csv or
 tsv: a header record of the columns, then a record per row, quoted as RFC 4180
-quotes a field. Graph forms are drawn in the black\-and\-white style of the
-SysML v2 Pilot visualizer; \-render\-palette fills the DOT, Mermaid, PlantUML,
-D2 and drawio nodes by keyword family from a colourblind\-safe palette
-(okabe\-ito, tol\-bright, tol\-muted, tol\-light, brewer\-set2, brewer\-dark2,
-viridis or cividis), keeping black text legible on every fill. \-render\-style
-names the look the DOT and Mermaid forms draw in: pilot (default), the Pilot
-visualizer's, or cameo, the look of Cameo Systems Modeler \(em a diagram frame
-with a header tab, Arial text, gradient fills, compartments and the UML
-pseudo\-state symbols \(em for a diagram migrated from Cameo to keep its look.
+quotes a field. DOT defaults to Blueprint with the semantic Okabe\(enIto
+palette. \-render\-style selects Blueprint, Editorial, Pilot or Cameo for DOT,
+and Pilot or Cameo for Mermaid. \-render\-palette selects a separate palette
+(okabe\-ito, carbon, tableau, tol\-bright, tol\-muted, tol\-light,
+brewer\-set2, brewer\-dark2, viridis, cividis, none). OPENSYSML_RENDER_STYLE
+and OPENSYSML_RENDER_PALETTE set CLI defaults; explicit flags override them.
+Use \-render\-style pilot \-render\-palette none for the previous DOT default.
 An interconnection or mixed rendering draws on each part the ports its
 interconnection edges end at, each a small square on the part's border named
 beside it; \-render\-ports full draws every port a part has, labelled name :

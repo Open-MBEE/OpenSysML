@@ -32,9 +32,11 @@ import {
   CAPABILITY_STATE_TRACE,
   CAPABILITY_ACTION_TRACE,
   CAPABILITY_QUERY,
+  CAPABILITY_QUERY_RESULT_VIEW,
   CAPABILITY_ELEMENT_PROPERTIES,
   CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_UNIT_SYSTEM,
+  CAPABILITY_USER_LIBRARY,
   CAPABILITY_SYMBOL_LOOKUP_KIND,
   CAPABILITY_INLINE_DOCUMENT_QUERY,
   CAPABILITY_QUERY_ORDER_BY,
@@ -43,6 +45,7 @@ import {
   CAPABILITY_RENDER_DOCUMENT_HTML,
   CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
   CAPABILITY_RENDER_VIEW,
+  CAPABILITY_RENDER_VIEW_FORM,
   CAPABILITY_RENDER_VIEW_ROLES,
   CAPABILITY_CHECK,
   CAPABILITY_EXPORT_GRAPHS,
@@ -73,6 +76,7 @@ import {
   SymbolNotFoundError,
   ExecutionError,
   InvalidRequestError,
+  OpenSysMLError,
   MigrationError,
   ParseError,
   StaleServiceError,
@@ -155,6 +159,8 @@ import {
   buildQuery,
   elementsOf,
   type QueryElement,
+  type QueryAnswer,
+  type QueryOptions,
   type QueryForm,
   type QueryPayload,
 } from "./query.js";
@@ -167,9 +173,10 @@ import {
   documentResult,
   DocumentEvent,
   type BindingValues,
+  type DocumentQueryOptions,
   type DocumentQueryResult,
 } from "./document.js";
-import { renderedViewOf, type RenderedView } from "./render-view.js";
+import { renderedViewOf, type RenderedView, type RenderViewOptions } from "./render-view.js";
 import { type CheckOptions, type CheckResult, checkResultOf } from "./check.js";
 import { type Graphs, graphsOf } from "./graphs.js";
 import {
@@ -267,6 +274,15 @@ export interface VerifyArguments {
   arguments?: readonly ValueInput[];
   /** Arguments by parameter name. */
   namedArguments?: Readonly<Record<string, ValueInput>>;
+}
+
+export interface DiagnosticsOptions {
+  disableLint?: readonly string[];
+  enableLint?: readonly string[];
+}
+
+export interface UserLibraryDiagnosticsOptions extends DiagnosticsOptions {
+  strictConformance?: boolean;
 }
 
 /** Options of verifyConstraint and verifyRequirement. */
@@ -692,16 +708,29 @@ export class Connection {
   }
 
   /** Runs a SysML v2 API & Services Query over a loaded model. */
-  async query(
+  async query(modelHash: string, options: QueryOptions = {}): Promise<QueryElement[]> {
+    return (await this.selectElements(modelHash, options, false)).elements;
+  }
+
+  /** Runs a query and requests its result as a SysML QueryResult view as well. */
+  queryAsView(modelHash: string, options: QueryOptions = {}): Promise<QueryAnswer> {
+    return this.selectElements(modelHash, options, true);
+  }
+
+  private async selectElements(
     modelHash: string,
-    options: { payload?: QueryPayload } & QueryForm = {},
-  ): Promise<QueryElement[]> {
+    options: QueryOptions,
+    asView: boolean,
+  ): Promise<QueryAnswer> {
     const query = queryField(options);
     const needed = [CAPABILITY_QUERY];
     if (query.query === undefined) {
       needed.push(CAPABILITY_OSLC_QUERY);
     } else if (query.query.orderBy.length > 0) {
       needed.push(CAPABILITY_QUERY_ORDER_BY);
+    }
+    if (asView) {
+      needed.push(CAPABILITY_QUERY_RESULT_VIEW);
     }
     for (const capability of needed) {
       requireCapability(this.info, capability, upgradeRemedy(capability));
@@ -711,6 +740,7 @@ export class Connection {
         create(QueryRequestSchema, {
           modelHash,
           oslcQuery: options.oslc ?? "",
+          asView,
           ...query,
         }),
         this.callOptions(),
@@ -718,7 +748,7 @@ export class Connection {
       "model",
       capabilityRefusal(this.info, needed),
     );
-    return elementsOf(response);
+    return { elements: elementsOf(response), resultView: response.resultView };
   }
 
   /**
@@ -801,13 +831,54 @@ export class Connection {
     return instancePathsOf(response);
   }
 
+  /** Reads diagnostics for a loaded model. */
+  diagnostics(modelHash: string, options: DiagnosticsOptions = {}): Promise<ModelDiagnostic[]> {
+    return this.readDiagnostics({ modelHash }, options);
+  }
+
+  /** Reads diagnostics for the service's configured user library. */
+  async userLibraryDiagnostics(options: UserLibraryDiagnosticsOptions = {}): Promise<ModelDiagnostic[]> {
+    requireCapability(this.info, CAPABILITY_USER_LIBRARY, upgradeRemedy(CAPABILITY_USER_LIBRARY));
+    if (!this.info.userLibraryConfigured) {
+      throw new InvalidRequestError("the connected service has no configured user library");
+    }
+    return this.readDiagnostics({ userLibrary: true }, options, options.strictConformance ?? false);
+  }
+
+  private async readDiagnostics(
+    target: { modelHash: string } | { userLibrary: true },
+    options: DiagnosticsOptions,
+    strictConformance = false,
+  ): Promise<ModelDiagnostic[]> {
+    const needed = "userLibrary" in target ? [CAPABILITY_USER_LIBRARY] : [];
+    if (strictConformance) {
+      requireCapability(this.info, CAPABILITY_STRICT_CONFORMANCE, upgradeRemedy(CAPABILITY_STRICT_CONFORMANCE));
+      needed.push(CAPABILITY_STRICT_CONFORMANCE);
+    }
+    const response = await callRpc(
+      this.rpc.getDiagnostics({
+        ...target,
+        strictConformance,
+        disableLint: [...(options.disableLint ?? [])],
+        enableLint: [...(options.enableLint ?? [])],
+      }, this.callOptions()),
+      "model",
+      needed.length === 0 ? undefined : capabilityRefusal(this.info, needed),
+    );
+    if (response.error) {
+      throw new OpenSysMLError(response.error);
+    }
+    return response.diagnostics.map(decodeDiagnostic);
+  }
+
   /** Runs a named document query and answers its typed rows. */
   runDocumentQuery(
     modelHash: string,
     queryId: string,
     bindings?: Readonly<Record<string, BindingValues>>,
+    options: DocumentQueryOptions = {},
   ): Promise<DocumentQueryResult> {
-    return this.documentQuery(modelHash, { queryId }, bindings);
+    return this.documentQuery(modelHash, { queryId }, bindings, options);
   }
 
   /** Runs a query expression written in place of a named query — the result
@@ -817,25 +888,35 @@ export class Connection {
     modelHash: string,
     expression: string,
     bindings?: Readonly<Record<string, BindingValues>>,
+    options: DocumentQueryOptions = {},
   ): Promise<DocumentQueryResult> {
     requireCapability(
       this.info,
       CAPABILITY_INLINE_DOCUMENT_QUERY,
       upgradeRemedy(CAPABILITY_INLINE_DOCUMENT_QUERY),
     );
-    return this.documentQuery(modelHash, { inlineQuery: expression }, bindings);
+    return this.documentQuery(modelHash, { inlineQuery: expression }, bindings, options);
   }
 
   private async documentQuery(
     modelHash: string,
     query: { queryId?: string; inlineQuery?: string },
     bindings?: Readonly<Record<string, BindingValues>>,
+    options: DocumentQueryOptions = {},
   ): Promise<DocumentQueryResult> {
     requireCapability(
       this.info,
       CAPABILITY_DOCUMENT_QUERY,
       upgradeRemedy(CAPABILITY_DOCUMENT_QUERY),
     );
+    const needed = [CAPABILITY_DOCUMENT_QUERY];
+    if (query.inlineQuery !== undefined) {
+      needed.push(CAPABILITY_INLINE_DOCUMENT_QUERY);
+    }
+    if (options.asView === true) {
+      requireCapability(this.info, CAPABILITY_QUERY_RESULT_VIEW, upgradeRemedy(CAPABILITY_QUERY_RESULT_VIEW));
+      needed.push(CAPABILITY_QUERY_RESULT_VIEW);
+    }
     const wire = buildBindings(bindings);
     if (wire.some(bindingHoldsBigInt)) {
       requireCapability(this.info, CAPABILITY_BIG_INT_VALUES, upgradeRemedy(CAPABILITY_BIG_INT_VALUES));
@@ -851,12 +932,13 @@ export class Connection {
         create(RunDocumentQueryRequestSchema, {
           modelHash,
           ...query,
+          asView: options.asView ?? false,
           bindings: wire,
         }),
         this.callOptions(),
       ),
       "model",
-      capabilityRefusal(this.info, [CAPABILITY_DOCUMENT_QUERY, CAPABILITY_INLINE_DOCUMENT_QUERY]),
+      capabilityRefusal(this.info, needed),
     );
     return documentResult(response);
   }
@@ -954,13 +1036,7 @@ export class Connection {
   async renderView(
     modelHash: string,
     viewName: string,
-    options: {
-      ports?: "minimal" | "full";
-      show?: readonly string[];
-      depth?: number;
-      compartments?: "positioned" | "most" | "ports";
-      roles?: "separate" | "shared";
-    } = {},
+    options: RenderViewOptions = {},
   ): Promise<RenderedView> {
     const compartments: string = options.compartments ?? "positioned";
     if (compartments !== "positioned" && compartments !== "most" && compartments !== "ports") {
@@ -975,11 +1051,17 @@ export class Connection {
       throw new RangeError("ports must be 'minimal' or 'full'");
     }
     const depth = options.depth ?? 0;
-    if (!Number.isInteger(depth) || depth < 0) {
-      throw new RangeError("depth must be a non-negative integer");
+    if (!Number.isInteger(depth) || depth < 0 || depth > 0x7fffffff) {
+      throw new RangeError("depth must be a non-negative 32-bit integer");
     }
     const show = [...(options.show ?? [])];
     const capabilities = [CAPABILITY_RENDER_VIEW];
+    if ([options.form, options.palette, options.style, options.lines, options.direction, options.link, options.unplaced].some(Boolean)) {
+      capabilities.push(CAPABILITY_RENDER_VIEW_FORM);
+    }
+    if (options.form === "html" || options.form === "asciidoc") {
+      capabilities.push(CAPABILITY_QUERY_RESULT_VIEW);
+    }
     if (roles !== "separate") {
       capabilities.push(CAPABILITY_RENDER_VIEW_ROLES);
     }
@@ -996,6 +1078,13 @@ export class Connection {
           depth,
           compartments: compartments === "positioned" ? "" : compartments,
           roles: roles === "separate" ? "" : roles,
+          form: options.form ?? "",
+          palette: options.palette ?? "",
+          style: options.style ?? "",
+          lines: options.lines ?? "",
+          direction: options.direction ?? "",
+          link: options.link ?? "",
+          unplaced: options.unplaced ?? "",
         }),
         this.callOptions(),
       ),
@@ -2184,6 +2273,7 @@ export class Connection {
       return new ServerInfo({
         version: response.version,
         capabilities: response.capabilities,
+        userLibraryConfigured: response.userLibraryConfigured,
         answered: true,
         origin: this.backend.origin,
       });
@@ -2228,6 +2318,7 @@ async function handshake(
     return new ServerInfo({
       version: info.version,
       capabilities: info.capabilities,
+      userLibraryConfigured: info.userLibraryConfigured,
       answered: true,
       origin,
     });

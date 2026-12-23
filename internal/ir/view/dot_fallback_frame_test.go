@@ -20,7 +20,7 @@ func TestDOTOrthoOversizedFallbackKeepsSizedFrame(t *testing.T) {
 		},
 		Edges: []Edge{{From: "left", To: "right", Kind: EdgeConnection, Label: label, Route: []Point{{60, 60}, {180, 60}}}},
 	}
-	dot, err := r.DOTWith(Options{Lines: LinesOrtho, Show: AllShown()})
+	dot, err := r.DOTWith(Options{Style: StylePilot, Lines: LinesOrtho, Show: AllShown()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestDOTOrthoClampedFallbackClearsOwnRoute(t *testing.T) {
 		}},
 		Edges: []Edge{{From: "idle", To: "active", Kind: EdgeTransition, Label: label, Route: []Point{{60, routeY}, {180, routeY}}}},
 	}
-	dot, err := r.DOTWith(Options{Lines: LinesOrtho, Show: AllShown()})
+	dot, err := r.DOTWith(Options{Style: StylePilot, Lines: LinesOrtho, Show: AllShown()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestDOTOrthoClampedFallbackDoesNotHideBehindObstacle(t *testing.T) {
 		},
 		Edges: []Edge{{From: "a", To: "b", Kind: EdgeTransition, Label: label, Route: []Point{{routeX, 60}, {routeX, 180}}}},
 	}
-	dot, err := r.DOTWith(Options{Lines: LinesOrtho, Show: AllShown()})
+	dot, err := r.DOTWith(Options{Style: StylePilot, Lines: LinesOrtho, Show: AllShown()})
 	if err != nil {
 		t.Fatal(err)
 	}

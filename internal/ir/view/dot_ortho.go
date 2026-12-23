@@ -64,13 +64,39 @@ func (w *dotWriter) clearBorderPoint(box nodeBox, point Point) (Point, bool) {
 // Graphviz's layered one when a dot is found, the grid otherwise. A rendering
 // the model positions, a tree (whose edges meet no port) and a build with no
 // router keep Graphviz routing them, as the other routings do.
-func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, []string, error) {
+func (r *Rendering) arranged(ctx context.Context, options Options, direction Direction) (*Rendering, []string, error) {
+	return r.arrangeOrtho(ctx, options, direction, nil)
+}
+
+func (r *Rendering) arrangeOrtho(ctx context.Context, options Options, direction Direction, layeredErr error) (*Rendering, []string, error) {
 	if r.Kind == KindTree || len(r.Edges) == 0 || placeRendering(r).positioned() {
 		return r, nil, nil
 	}
+	a, notices := r.orthoLayout(ctx, options, direction, layeredErr)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	edges, err := a.routeEdges(r, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	if a.unrouted {
+		return r, []string{"lines ortho routed by Graphviz, which ignores port positions: this build has no router"}, nil
+	}
+	return a.positionedRendering(r, edges), notices, nil
+}
+
+func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction Direction, layeredErr error) (arranger, []string) {
 	skin := skinOf(options.Style)
 	labels := labelsOf(r.Roots, skin.cameo, nil, r.Shown)
 	labels.skin = skin
+	if skin.modern() {
+		labels.nested = r.nestedFeatures()
+		labels.dotPalette = options.Palette
+		if labels.dotPalette == "" {
+			labels.dotPalette = PaletteOkabeIto
+		}
+	}
 	a := newArranger(labels, r.portViewOver(options.Ports, r.Edges))
 	sources := map[string]bool{}
 	for _, edge := range r.Edges {
@@ -82,23 +108,53 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 		return [...]route.Side{leftSide: route.West, rightSide: route.East, topSide: route.North, bottomSide: route.South}[dotPortSide(port, sources, direction)]
 	}
 	a.pixelPins = true
+	if skin.modern() {
+		a.headerInlets = a.topContainerInlets(r)
+	}
 	a.portRoom = func(port Port) float64 {
 		return dotPinSize + dotPinLabelWidth(a.ports.pinLabel(port)) + 2*dotMarginWidth
 	}
 	var notices []string
-	positions, err := r.layered(&a, direction, false)
-	if err != nil {
-		notices = append(notices, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err))
+	if layeredErr == nil {
+		a.positions, layeredErr = r.layeredContext(ctx, &a, direction, false)
 	}
-	a.positions = positions
+	if ctx.Err() != nil {
+		return a, nil
+	}
+	if layeredErr != nil {
+		notices = append(notices, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", layeredErr))
+	}
 	a.layout(r)
-	edges, err := a.routeEdges(r)
-	if err != nil {
-		return nil, nil, err
+	return a, notices
+}
+
+func (a *arranger) topContainerInlets(r *Rendering) map[string]int {
+	top := map[string]int{}
+	tree := r.nodeTree()
+	for _, edge := range r.Edges {
+		for _, end := range [][3]string{{edge.From, edge.FromPort, edge.To}, {edge.To, edge.ToPort, edge.From}} {
+			owner := tree.nodes[end[0]]
+			if owner == nil || end[1] == "" || end[0] == end[2] || !tree.within(end[0], end[2]) {
+				continue
+			}
+			ports := a.ports.of(owner)
+			for _, pin := range ports {
+				if pin.ID == end[1] && !pin.Geometry.placed() && a.portSide(pin) == route.North {
+					top[owner.ID] = 0
+					for _, peer := range ports {
+						if a.portSide(peer) == route.North {
+							top[owner.ID]++
+						}
+					}
+					break
+				}
+			}
+		}
 	}
-	if a.unrouted {
-		return r, []string{"lines ortho routed by Graphviz, which ignores port positions: this build has no router"}, nil
-	}
+	return top
+}
+
+func (a *arranger) positionedRendering(r *Rendering, edges []Edge) *Rendering {
 	out := r.Clone()
 	out.Edges = edges
 	var place func(nodes []*Node)
@@ -118,7 +174,7 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 		}
 	}
 	place(out.Roots)
-	return out, notices, nil
+	return out
 }
 
 type orthoLabelID struct {
@@ -158,6 +214,20 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 	w.orthoLabels = make(map[int][3]Point)
 	w.pinLabels = make(map[string]Point)
 	w.initLabelPlacer(edges)
+	var anchorSegments []nodeBox
+	for i, edge := range edges {
+		if _, header := w.headerPins[i]; !header {
+			continue
+		}
+		path := w.pinnedRoute(edge)
+		for j := 1; j < len(path); j++ {
+			a, b := path[j-1], path[j]
+			anchorSegments = append(anchorSegments, anchorExpandedBox(nodeBox{
+				low:  Point{X: min(a.X, b.X), Y: min(a.Y, b.Y)},
+				high: Point{X: max(a.X, b.X), Y: max(a.Y, b.Y)},
+			}, anchorRunClearance+w.edgeStroke(edge)/2))
+		}
+	}
 	obstacles := w.drawnBoxes()
 	for i, segment := range w.segments {
 		a, b := segment[0], segment[1]
@@ -218,6 +288,9 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 					region = w.stripLabelBounds
 				}
 				add(&label, points, make(map[Point]bool), region, bounds...)
+				label.preferClear(func(box nodeBox) bool {
+					return !slices.ContainsFunc(anchorSegments, func(segment nodeBox) bool { return box.overlap(segment) > 0 })
+				})
 				labels = append(labels, label)
 			}
 			break
@@ -230,6 +303,10 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		from, label, to := w.edgeTexts(edge)
 		path := w.pinnedRoute(edge)
 		gap := max(labelGap, w.edgeStroke(edge)/2+1)
+		_, header := w.headerPins[i]
+		if header {
+			gap = anchorRunClearance + w.edgeStroke(edge)/2 + 1
+		}
 		bounds := w.edgeLabelBounds(edge)
 		for end, text := range [3]string{label, from, to} {
 			if text == "" {
@@ -259,6 +336,9 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			if end == int(labelMid) && len(label.spots) == 0 {
 				add(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height, gap), seen, canvas)
 			}
+			if header {
+				label.preferClear(w.clearAnchorLabel)
+			}
 			labels = append(labels, label)
 		}
 	}
@@ -278,6 +358,22 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		w.placer.placed = append(w.placer.placed, spot.padded)
 	}
 	return blocked
+}
+
+func (w *dotWriter) clearAnchorLabel(box nodeBox) bool {
+	box = anchorExpandedBox(box, anchorRunClearance)
+	for id, cluster := range w.boxes {
+		if w.clusters[id] && !w.omitted[id] && box.overlap(cluster) > 0 && !cluster.encloses(box) {
+			return false
+		}
+	}
+	for i, segment := range w.segments {
+		margin := anchorExpandedBox(box, w.segmentStrokes[i]/2)
+		if margin.crossing(segment[0], segment[1]) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (w *dotWriter) edgeLabelBounds(edge Edge) nodeBox {
@@ -428,6 +524,18 @@ type orthoLabel struct {
 	width, height float64
 	spots         []orthoLabelSpot
 	first         nodeBox
+}
+
+func (l *orthoLabel) preferClear(clear func(nodeBox) bool) {
+	var spots []orthoLabelSpot
+	for _, spot := range l.spots {
+		if clear(spot.box) {
+			spots = append(spots, spot)
+		}
+	}
+	if len(spots) != 0 {
+		l.spots = spots
+	}
 }
 
 type pinLabelSide struct {
@@ -655,9 +763,9 @@ func dotPinLabelWidth(text string) float64 {
 // layeredTimeout is how long Graphviz is given to place a rendering before the grid lays it out instead.
 var layeredTimeout = 15 * time.Second
 
-// layered is the box Graphviz's layered layout settles every node in, or why the grid lays the
-// drawing out instead; wrapped, the siblings no edge reaches fill rows and containers keep a router's room apart and about their members.
-func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map[string]drawioBox, error) {
+// layeredContext returns the Graphviz boxes or the reason the grid lays them out instead.
+// Wrapped siblings no edge reaches fill rows and containers keep routing room around their members.
+func (r *Rendering) layeredContext(ctx context.Context, a *arranger, direction Direction, wrapped bool) (map[string]drawioBox, error) {
 	path, err := layout.Locate()
 	if err != nil {
 		return nil, err
@@ -675,7 +783,11 @@ func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map
 		g.Room, g.Pad = drawioGridGap, drawioNestedGap
 		g.Edges = append(g.Edges, r.wrapLinks(g.Edges)...)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), layeredTimeout)
+	g.TopHeaders = a.pixelPins && a.labels.skin.modern()
+	if g.TopHeaders {
+		g.Pad = max(g.Pad, drawioNestedGap)
+	}
+	ctx, cancel := context.WithTimeout(ctx, layeredTimeout)
 	defer cancel()
 	placed, err := layout.PlaceContext(ctx, path, g)
 	if err != nil {
@@ -761,7 +873,17 @@ func (a *arranger) layoutNode(node *Node, labelRoom, routeRoom map[string]float6
 		return out
 	}
 	width, _ := a.labels.dotBox(node)
+	if a.labels.skin.modern() {
+		labelWidth, _ := a.orthoLabelExtent(node)
+		width = max(width, a.inletWidth(node, labelWidth))
+	}
 	out.Width, out.Height = max(width, drawioMinWidth, labelRoom[node.ID]), a.headroom(node)
+	if a.labels.skin.modern() {
+		reach := max(a.pinReach(node, route.North), a.pinReach(node, route.South))
+		if reach > 0 {
+			out.Beside = reach + route.Clearance
+		}
+	}
 	for _, child := range node.Children {
 		out.Children = append(out.Children, a.layoutNode(child, labelRoom, routeRoom))
 	}

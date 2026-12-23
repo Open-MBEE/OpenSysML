@@ -1,6 +1,7 @@
 package docrender
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"regexp"
@@ -27,6 +28,11 @@ const asciiDocForm = "AsciiDoc"
 // with math declares `:stem: latexmath` in its header so stem macros and
 // blocks read as LaTeX.
 func AsciiDoc(document *docir.Document, opts AsciiDocOptions) (string, error) {
+	return AsciiDocContext(context.Background(), document, opts)
+}
+
+// AsciiDocContext renders AsciiDoc with cancellation for diagram layout and drawing.
+func AsciiDocContext(ctx context.Context, document *docir.Document, opts AsciiDocOptions) (string, error) {
 	if document == nil {
 		return "", &Error{Kind: ErrorNilDocument}
 	}
@@ -37,13 +43,14 @@ func AsciiDoc(document *docir.Document, opts AsciiDocOptions) (string, error) {
 	if err := diagrams.check(); err != nil {
 		return "", err
 	}
-	if err := drawAutomatic(document, &diagrams, opts.Drawer, &opts.DiagramSVG); err != nil {
+	if err := drawAutomatic(ctx, document, &diagrams, opts.Drawer, &opts.DiagramSVG); err != nil {
 		return "", err
 	}
 	if err := checkInert(nil, opts.DiagramSVG); err != nil {
 		return "", err
 	}
 	w := &asciiDocWriter{
+		ctx:  ctx,
 		opts: diagrams, files: opts.Files, svg: opts.DiagramSVG, outputDir: opts.OutputDir,
 		numbers: captionNumbering{on: opts.NumberFigures}, tableColumns: opts.TableColumns, tableMeasure: opts.TableMeasure,
 		names: document.ElementName, labels: refLabels(document, false, opts.NumberFigures),
@@ -74,6 +81,7 @@ func AsciiDoc(document *docir.Document, opts AsciiDocOptions) (string, error) {
 // the graph-shaped diagrams in order, caption numbering, and whether any
 // stem macro or block was written.
 type asciiDocWriter struct {
+	ctx                        context.Context
 	opts                       DiagramOptions
 	files                      map[string]string
 	svg                        []string
@@ -347,7 +355,7 @@ func (w *asciiDocWriter) diagramFigure(name, caption string, rendering *view.Ren
 	}
 	figure := asciiDocBlockTitle(caption)
 	if w.diagrams < len(w.svg) && w.svg[w.diagrams] != "" {
-		notices, err := drawnDiagramNotices(name, rendering, options, form)
+		notices, err := drawnDiagramNotices(w.ctx, name, rendering, options, form)
 		if err != nil {
 			return nil, err
 		}
@@ -356,7 +364,7 @@ func (w *asciiDocWriter) diagramFigure(name, caption string, rendering *view.Ren
 		}
 		figure += asciiDocDelimitedBlock('+', svgBlock(w.svg[w.diagrams]))
 	} else {
-		source, err := diagramSource(name, rendering, options, form)
+		source, err := diagramSource(w.ctx, name, rendering, options, form)
 		if err != nil {
 			return nil, err
 		}

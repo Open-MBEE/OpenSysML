@@ -86,11 +86,8 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 	if err != nil {
 		return fail(err)
 	}
-	read := rendering.ImportDrawio
-	if opts.Structure {
-		read = rendering.AuthorDrawio
-	}
-	imp, err := read(file, view.Options{Links: view.Links{Sites: renderer.Sites(s.sessionLocator(true))}})
+	imp, err := rendering.ImportDrawioContext(s.command.context(), file,
+		view.Options{Links: view.Links{Sites: renderer.Sites(s.sessionLocator(true))}}, opts.Structure)
 	if err != nil {
 		return fail(fmt.Errorf("%s: %w", path, err))
 	}

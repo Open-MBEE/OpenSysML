@@ -104,7 +104,7 @@ func checkNotationRow(t *testing.T, row notationTableRow, kind EdgeKind) {
 	rendering := &Rendering{View: "V", Kind: KindAction,
 		Roots: []*Node{{ID: "a", Kind: "action", Name: "a"}, {ID: "b", Kind: "action", Name: "b"}},
 		Edges: []Edge{{From: "a", To: "b", Label: "k", Kind: kind}}}
-	dot, err := rendering.DOTWith(fullNotation)
+	dot, err := rendering.DOTWith(pilotNotation)
 	if err != nil {
 		t.Fatalf("%s: DOT: %v", kind, err)
 	}

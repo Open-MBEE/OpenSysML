@@ -108,13 +108,8 @@
           </mxCell>
         </object>
         <object id="e0" label="[cold]" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:12">
-          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="frame" source="n12" target="n1">
-            <mxGeometry relative="1" as="geometry">
-              <Array as="points">
-                <mxPoint x="111" y="177"/>
-                <mxPoint x="111" y="176"/>
-              </Array>
-            </mxGeometry>
+          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2703;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="frame" source="n12" target="n1">
+            <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
         <object id="e1" label="[not cold]" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:12">
