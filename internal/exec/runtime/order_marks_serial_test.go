@@ -252,3 +252,59 @@ func TestOrderCyclicCalcOutputsReturnTypedError(t *testing.T) {
 		})
 	}
 }
+
+func TestOrderPartOwnedRedefinitionOnSpecializingHost(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		expr string
+	}{
+		{name: "dotted_output", expr: "child.measure.reading"},
+		{name: "bare_calc", expr: "child.measure"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `package P {
+	private import ScalarValues::*;
+	part def Base {
+		attribute x : Integer := 0;
+		calc measure {
+			out reading : Integer = 7;
+			return : Integer = 7;
+		}
+	}
+	part def Child :> Base {
+		calc :>> measure {
+			out reading : Integer = x;
+			return : Integer = x;
+		}
+	}
+	action def Host :> Base {
+		part child : Child;
+		out y : Integer;
+		fork f;
+		first start then f;
+		first f then w1;
+		first f then w2;
+		action w1 { assign child.x := 1; }
+		action w2 { assign child.x := 2; }
+		join j;
+		first w1 then j;
+		first w2 then j;
+		first j then r;
+		action r { assign y := ` + tc.expr + `; }
+		first r then done;
+	}
+}`
+			ctx, idx := libraryShapeContext(t, src)
+			matches := idx.LookupQualified("P::Host")
+			if len(matches) != 1 {
+				t.Fatalf("LookupQualified(P::Host) returned %d matches, want 1", len(matches))
+			}
+			if _, err := ctx.ExecuteAction(matches[0]); err != nil {
+				t.Fatalf("ExecuteAction: %v", err)
+			}
+			if got := ctx.OrderDependent("y"); got == 0 {
+				t.Fatalf("%s: OrderDependent(y) = 0, want > 0", tc.name)
+			}
+		})
+	}
+}

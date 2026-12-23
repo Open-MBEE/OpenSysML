@@ -405,10 +405,12 @@ func TestFootprintDocumentedRunningCalcAndNestedHelperOvermarks(t *testing.T) {
 
 func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 	cases := []struct {
-		name       string
-		src        string
-		wantRead   string
-		wantStatic bool
+		name        string
+		src         string
+		wantRead    string
+		wantVia     string
+		wantDynamic bool
+		wantStatic  bool
 	}{
 		{
 			name: "3a_alias_via_reading_live_override",
@@ -427,7 +429,7 @@ func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 			wantRead: "shared",
 		},
 		{
-			name: "3b_child_measure_reading_live_redef",
+			name: "3b_child_measure_reading_live_redef_precise",
 			src: `package P {
 	attribute shared : Integer := 0;
 	calc def ConstMeasure { out reading : Integer = 7; return : Integer = 7; }
@@ -443,7 +445,7 @@ func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 			wantRead: "shared",
 		},
 		{
-			name: "3b_child_measure_bare_live_redef",
+			name: "3b_child_measure_bare_live_redef_precise",
 			src: `package P {
 	attribute shared : Integer := 0;
 	calc def ConstMeasure { out reading : Integer = 7; return : Integer = 7; }
@@ -457,6 +459,34 @@ func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 	}
 }`,
 			wantRead: "shared",
+		},
+		{
+			name: "3b_ref_child_measure_reading_dynamic",
+			src: `package P {
+	calc def ConstMeasure { out reading : Integer = 7; return : Integer = 7; }
+	part def Base { calc measure : ConstMeasure; }
+	part def Run {
+		ref part child : Base;
+		attribute outv : Integer := 0;
+		action work { assign outv := child.measure.reading; }
+	}
+}`,
+			wantDynamic: true,
+		},
+		{
+			name: "3b_in_child_measure_reading_dynamic",
+			src: `package P {
+	calc def ConstMeasure { out reading : Integer = 7; return : Integer = 7; }
+	part def Base { calc measure : ConstMeasure; }
+	part def Run {
+		attribute outv : Integer := 0;
+		action work {
+			in child : Base;
+			assign outv := child.measure.reading;
+		}
+	}
+}`,
+			wantDynamic: true,
 		},
 		{
 			name: "3c_default_param_aux_output_qualified",
@@ -521,6 +551,180 @@ func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 }`,
 			wantStatic: true,
 		},
+		{
+			name: "review_output_short_name_dotted",
+			src: `package P {
+	attribute shared : Integer := 0;
+	part def Run {
+		calc measure {
+			out <r> reading : Integer = shared;
+			return : Integer = 7;
+		}
+		attribute outv : Integer := 0;
+		action work { assign outv := measure.r; }
+	}
+}`,
+			wantRead: "shared",
+		},
+		{
+			name: "review_output_short_name_qualified",
+			src: `package P {
+	attribute shared : Integer := 0;
+	part def Run {
+		calc measure {
+			out <r> reading : Integer = shared;
+			return : Integer = 7;
+		}
+		attribute outv : Integer := 0;
+		action work { assign outv := measure::r; }
+	}
+}`,
+			wantRead: "shared",
+		},
+		{
+			name: "review_inherited_output_short_name_dotted",
+			src: `package P {
+	attribute shared : Integer := 0;
+	calc def BaseCalc {
+		out <r> reading : Integer = shared;
+		return : Integer = 7;
+	}
+	calc def SubCalc :> BaseCalc;
+	part def Run {
+		calc measure : SubCalc;
+		attribute outv : Integer := 0;
+		action work { assign outv := measure.r; }
+	}
+}`,
+			wantRead: "shared",
+		},
+		{
+			name: "review_inherited_output_short_name_qualified",
+			src: `package P {
+	attribute shared : Integer := 0;
+	calc def BaseCalc {
+		out <r> reading : Integer = shared;
+		return : Integer = 7;
+	}
+	calc def SubCalc :> BaseCalc;
+	part def Run {
+		calc measure : SubCalc;
+		attribute outv : Integer := 0;
+		action work { assign outv := measure::r; }
+	}
+}`,
+			wantRead: "shared",
+		},
+		{
+			name: "review_qualified_calc_chain_multi_segment_precise",
+			src: `package P {
+	part def Box { attribute level : Integer := 0; }
+	part def Run {
+		part box : Box;
+		calc measure { out target : Box = box; return : Integer = 7; }
+		attribute outv : Integer := 0;
+		action work { assign outv := Run::measure.target.level; }
+	}
+}`,
+			wantRead: "level",
+		},
+		{
+			name: "review_qualified_calc_chain_constant_control_static",
+			src: `package P {
+	attribute shared : Integer := 0;
+	part def Box { attribute level : Integer := 7; }
+	part def Run {
+		part box : Box;
+		calc measure { out target : Box = box; return : Integer = 7; }
+		attribute outv : Integer := 0;
+		action work { assign outv := Run::measure.target.level; }
+	}
+}`,
+			wantStatic: true,
+		},
+		{
+			name: "review_direct_calc_input_default_dotted",
+			src: `package P {
+	attribute shared : Integer := 0;
+	part def Run {
+		calc measure {
+			in v : Integer default = shared;
+			return : Integer = 7;
+		}
+		attribute outv : Integer := 0;
+		action work { assign outv := measure.v; }
+	}
+}`,
+			wantRead: "shared",
+		},
+		{
+			name: "review_direct_calc_input_default_qualified",
+			src: `package P {
+	attribute shared : Integer := 0;
+	part def Run {
+		calc measure {
+			in v : Integer default = shared;
+			return : Integer = 7;
+		}
+		attribute outv : Integer := 0;
+		action work { assign outv := measure::v; }
+	}
+}`,
+			wantRead: "shared",
+		},
+		{
+			name: "review_direct_calc_input_default_host_qualified_dotted",
+			src: `package P {
+	attribute shared : Integer := 0;
+	part def Run {
+		calc measure {
+			in v : Integer default = shared;
+			return : Integer = 7;
+		}
+		attribute outv : Integer := 0;
+		action work { assign outv := Run::measure.v; }
+	}
+}`,
+			wantRead: "shared",
+		},
+		{
+			name: "4_host_specializes_base_child_measure_reading_projects_via_child",
+			src: `package P {
+	part def Base {
+		attribute x : Integer := 0;
+		calc measure { out reading : Integer = 7; return : Integer = 7; }
+	}
+	part def Child :> Base {
+		calc :>> measure { out reading : Integer = x; return : Integer = x; }
+	}
+	part def Run :> Base {
+		part child : Child;
+		attribute outv : Integer := 0;
+		action work { assign outv := child.measure.reading; }
+	}
+}`,
+			wantRead: "x",
+			wantVia:  "child",
+		},
+		{
+			name: "4_host_specializes_base_child_measure_bare_projects_via_child",
+			src: `package P {
+	part def Base {
+		attribute x : Integer := 0;
+		calc measure { out reading : Integer = 7; return : Integer = 7; }
+	}
+	part def Child :> Base {
+		calc :>> measure { out reading : Integer = x; return : Integer = x; }
+	}
+	part def Run :> Base {
+		part child : Child;
+		attribute outv : Integer := 0;
+		action work { assign outv := child.measure; }
+	}
+}`,
+			wantRead: "x",
+			wantVia:  "child",
+		},
 	}
 
 	for _, tc := range cases {
@@ -546,8 +750,30 @@ func TestFootprintCalcOutputNeighboursAndConstants(t *testing.T) {
 				}
 				return
 			}
-			if !fp.Dynamic && !hasPlace(fp.Reads, tc.wantRead) {
+			if tc.wantDynamic {
+				if !fp.Dynamic {
+					t.Errorf("%s expected Dynamic=true, got Dynamic=false reads=%v", tc.name, placeNames(fp.Reads))
+				}
+				return
+			}
+			if fp.Dynamic {
+				t.Errorf("%s expected precise non-Dynamic read %q, got Dynamic=true reads=%v", tc.name, tc.wantRead, placeNames(fp.Reads))
+				return
+			}
+			if !hasPlace(fp.Reads, tc.wantRead) {
 				t.Errorf("%s missed %q read (Dynamic=%v reads=%v)", tc.name, tc.wantRead, fp.Dynamic, placeNames(fp.Reads))
+			}
+			if tc.wantVia != "" {
+				foundVia := false
+				for _, r := range fp.Reads {
+					if r.Name == tc.wantRead && r.Via != nil && r.Via.Name == tc.wantVia {
+						foundVia = true
+						break
+					}
+				}
+				if !foundVia {
+					t.Errorf("%s expected read %q with Via=%q, got reads=%+v", tc.name, tc.wantRead, tc.wantVia, fp.Reads)
+				}
 			}
 		})
 	}

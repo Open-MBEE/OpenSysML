@@ -909,9 +909,7 @@ func TestFootprintFunctionValuedCalcParameterStaysDynamic(t *testing.T) {
 	}
 }
 
-// Every invocable usage kind (ref/directed calc, analysis, verification, case, use case,
-// constraint-typed and function-valued parameters, redefined and inherited usages) must
-// either follow the body's reads or mark Dynamic, never drop the call as silently static.
+// Every invocable usage kind must follow its body's reads or mark Dynamic, never drop the call.
 func TestFootprintInvocableUsageKindsNeverSilentlyStatic(t *testing.T) {
 	cases := []struct {
 		name        string

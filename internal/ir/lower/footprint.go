@@ -1028,13 +1028,20 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 				}
 				return
 			}
-			// Qualified calc-usage chain (e.g. Base::measure.reading): follow base calc directly.
+			// Qualified calc-usage chain (e.g. Base::measure.reading or Run::measure.target.level).
 			if b.resolver != nil {
 				if part, ok := b.resolver.ReadQualified(scope, ref.Name).Symbol(); ok && part != nil {
 					if target := b.calcUsageTarget(part); target != nil {
 						if !b.calcUsageSymbolFootprint(scope, target, nil, segments[0], false) {
 							if usage, ok := target.Decl.(*ast.Usage); ok {
 								b.calcUsage(target, usage)
+							}
+						}
+						if len(segments) > 1 {
+							if targetScope := declScope(target); targetScope != nil {
+								b.boundValue(b.path(targetScope, segments, b.read), false)
+							} else {
+								b.footprint.Dynamic = true
 							}
 						}
 						return
@@ -1480,10 +1487,8 @@ func (b *footprintBuilder) resolveInvokedDecl(scope *symbols.Scope, qn *ast.Qual
 	return sym.Decl, sym.Scope, true
 }
 
-// inheritedInvocationTarget mirrors runtime Context.inheritedFeature: when the innermost
-// enclosing behavior (scope, then b.graph.Scope) masks sym via inheritance and has a
-// NamingRedefiner, dispatch to that redefiner; a named override (NamingRedefiner == nil)
-// does not dispatch through the base alias and keeps walking.
+// inheritedInvocationTarget mirrors runtime Context.inheritedFeature via InheritanceMasked
+// and NamingRedefiner (skipping named overrides where NamingRedefiner is nil).
 func (b *footprintBuilder) inheritedInvocationTarget(scope *symbols.Scope, sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	sem := b.semantics()
 	if sem == nil || sym == nil {
@@ -1523,7 +1528,30 @@ func (b *footprintBuilder) invokedCalcFootprintWithDispatch(scope *symbols.Scope
 	if !ok || defScope == nil || !IsCalcDecl(decl) {
 		return false
 	}
-	return b.calcDeclFootprint(decl, defScope, e, "")
+	return b.calcDeclFootprint(decl, defScope, e, "", nil)
+}
+
+func (b *footprintBuilder) receiverOwnsFeature(receiver, feat *symbols.Symbol) bool {
+	if receiver == nil || feat == nil || feat.OwnerScope == nil {
+		return false
+	}
+	owner := feat.OwnerScope.Owner()
+	if owner == nil || owner.Kind == symbols.SymbolPackage {
+		return false
+	}
+	if owner == receiver {
+		return true
+	}
+	sem := b.semantics()
+	if sem == nil {
+		return false
+	}
+	for _, rt := range sem.FeatureTypes(receiver) {
+		if rt == owner || slices.Contains(sem.AllSupertypes(rt), owner) {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *footprintBuilder) receiverRedefiner(receiver, sym *symbols.Symbol) (*symbols.Symbol, bool) {
@@ -1578,10 +1606,10 @@ func (b *footprintBuilder) calcUsageSymbolFootprint(scope *symbols.Scope, sym, r
 	if defScope == nil {
 		return false
 	}
-	return b.calcDeclFootprint(target.Decl, defScope, &ast.InvocationExpr{}, selectedOutput)
+	return b.calcDeclFootprint(target.Decl, defScope, &ast.InvocationExpr{}, selectedOutput, receiver)
 }
 
-func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Scope, e *ast.InvocationExpr, selectedOutput string) bool {
+func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Scope, e *ast.InvocationExpr, selectedOutput string, receiver *symbols.Symbol) bool {
 	sym := defScope.Owner()
 	if sym != nil && b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(sym).Semantic() {
 		return true
@@ -1688,19 +1716,29 @@ func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Sc
 			sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
 		}
 	}
+	supplied := suppliedCalcParams(calc, e)
+	walkedAttr := make(map[*ast.Usage]bool)
+	walkedParam := make(map[string]bool)
 	if selectedOutput != "" {
+		selected := selectedOutput
+		if alias, ok := calc.Aliases[selectedOutput]; ok {
+			selected = alias
+		}
 		for _, out := range calc.Outputs {
-			if out.Value == 0 || walkedOutput[out.Name] || out.Name != selectedOutput {
+			if out.Value == 0 || walkedOutput[out.Name] || out.Name != selected {
 				continue
 			}
 			walkedOutput[out.Name] = true
 			sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
 		}
+		for _, p := range calc.Params {
+			if p.Default == 0 || supplied[p.Name] || walkedParam[p.Name] || p.Name != selected {
+				continue
+			}
+			walkedParam[p.Name] = true
+			sub.reads(declScope(p.Owner), trees.Exprs.Tree(p.Default))
+		}
 	}
-
-	supplied := suppliedCalcParams(calc, e)
-	walkedAttr := make(map[*ast.Usage]bool)
-	walkedParam := make(map[string]bool)
 	for progress := true; progress; {
 		progress = false
 		reads := slices.Clone(sub.footprint.Reads)
@@ -1750,11 +1788,19 @@ func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Sc
 		if r.Local || (r.Sym != nil && owned[r.Sym.Decl]) {
 			continue
 		}
+		if receiver != nil && r.Via == nil && b.receiverOwnsFeature(receiver, r.Sym) {
+			r.Via = receiver
+			r.Direct = false
+		}
 		b.read(r)
 	}
 	for _, w := range sub.footprint.Writes {
 		if w.Local || (w.Sym != nil && owned[w.Sym.Decl]) || (w.Sym == nil && w.Name == "result") {
 			continue
+		}
+		if receiver != nil && w.Via == nil && b.receiverOwnsFeature(receiver, w.Sym) {
+			w.Via = receiver
+			w.Direct = false
 		}
 		b.write(w)
 	}
@@ -1958,9 +2004,7 @@ func (b *footprintBuilder) libraryCallbackName(scope *symbols.Scope, qn *ast.Qua
 	if qn == nil || b.isPureLibraryInvocation(scope, qn) {
 		return
 	}
-	// Runtime eval_name.go reads a qualified calc reference (e.g. Base::Read) directly as a
-	// function value without inheritedFeature dispatch, whereas an unqualified callback name
-	// resolves through inheritedFeature.
+	// Qualified callbacks resolve directly; unqualified callbacks dispatch via inheritedFeature.
 	dispatchInherited := len(qn.Parts) == 1
 	if b.invokedCalcFootprintWithDispatch(scope, &ast.InvocationExpr{Type: qn, Args: make([]ast.Node, arity)}, dispatchInherited) {
 		return
