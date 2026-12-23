@@ -9,7 +9,11 @@ const MODULE_LIMIT = 128 << 20
 const SLOT_LOCK = ReentrantLock()
 const SLOT_CHANGED = Threads.Condition(SLOT_LOCK)
 const RUNNING = Ref(0)
-const STOP_RUNNERS = Set{Function}()
+mutable struct RunnerStops
+    @atomic callbacks::Vector{Function}
+end
+
+const STOP_RUNNERS = RunnerStops(Function[])
 const EXITING = Ref(false)
 const WORKER_LIMIT = Ref(0)
 const WORK_LOCK = ReentrantLock()
@@ -28,6 +32,7 @@ function __init__()
     WORKER_LIMIT[] = min(Base.max_ccall_threads, max(1, something(configured, 1)))
     resize!(WORK_COMPLETIONS, WORKER_LIMIT[])
     fill!(WORK_COMPLETIONS, nothing)
+    atexit(_interrupt_at_exit)
     atexit(_shutdown)
 end
 
@@ -35,7 +40,12 @@ function _notify_worker(idx::Cint)
     done = WORK_COMPLETIONS[idx]
     if done !== nothing
         @atomic :release done.finished = true
-        ccall(:uv_async_send, Cint, (Ptr{Cvoid},), done.signal)
+        # jl_work_notifier runs under Julia's libuv lock. The same lock serializes
+        # handle teardown, including Julia's uv_walk and drain at exit.
+        handle = @atomic done.signal.handle
+        if handle != C_NULL && ccall(:uv_is_closing, Cint, (Handle,), handle) == 0
+            ccall(:uv_async_send, Cint, (Handle,), handle)
+        end
     end
     return nothing
 end
@@ -110,7 +120,9 @@ function _slot(delta, stop=nothing)
         end
         RUNNING[] += delta
         if delta < 0
-            delete!(STOP_RUNNERS, stop)
+            if stop !== nothing
+                @atomic STOP_RUNNERS.callbacks = filter(f -> f !== stop, STOP_RUNNERS.callbacks)
+            end
             notify(SLOT_CHANGED)
         end
     end
@@ -120,14 +132,25 @@ function _check_not_exiting()
     EXITING[] && throw(TransportError("cannot start sysml-wasm while Julia is exiting"))
 end
 
-function _shutdown()
+function _interrupt_at_exit(exitcode::Cint)
+    exitcode == 128 || return
+    # The forced-exit hook can run on a task already waiting; Julia closes pipes and drains libuv.
+    for stop in (@atomic STOP_RUNNERS.callbacks)
+        stop(true)
+    end
+    return nothing
+end
+
+function _shutdown(exitcode::Cint)
+    # Julia's signal trampoline passes 128 to atexit, even during a normal shutdown already in progress.
+    exitcode == 128 && return
     Base.disable_sigint() do
         runners = lock(SLOT_LOCK) do
             EXITING[] = true
-            collect(STOP_RUNNERS)
+            @atomic STOP_RUNNERS.callbacks
         end
         for stop in runners
-            stop()
+            stop(false)
         end
         # Native compilation cannot be canceled; drain it before libuv closes the worker signals.
         lock(SLOT_CHANGED) do
@@ -317,7 +340,18 @@ function launch(path, workspace)
             ccall((:wasmtime_engine_increment_epoch, libwasmtime), Cvoid, (Handle,), engine[])
         end
     end
-    function stop()
+    function stop(forced)
+        if forced
+            # A held engine lock means an epoch bump or engine deletion is already in progress.
+            if !islocked(engine_lock) && trylock(engine_lock)
+                try
+                    interrupt()
+                finally
+                    unlock(engine_lock)
+                end
+            end
+            return nothing
+        end
         interrupt()
         close(output.out)
         close(input.in)
@@ -354,7 +388,7 @@ function launch(path, workspace)
         start = _load(engine[], ctx, path)
         lock(SLOT_LOCK) do
             _check_not_exiting()
-            push!(STOP_RUNNERS, stop)
+            @atomic STOP_RUNNERS.callbacks = [STOP_RUNNERS.callbacks; stop]
             runner = @async try
                 _run(ctx, start)
             catch error

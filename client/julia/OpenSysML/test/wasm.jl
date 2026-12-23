@@ -158,6 +158,70 @@ end
                 end
             end
         end
+        @testset "SIGINT exits a noninteractive script with WASI work in flight" begin
+            project = dirname(Base.active_project())
+            @testset "$state" for state in ("idle", "compiling", "draining")
+                script = """
+                    using OpenSysML, Wasmtime_jll
+                    ext = Base.get_extension(OpenSysML, :OpenSysMLWasmtimeExt)
+                    state = $(repr(state))
+                    if state == "idle"
+                        conn = connect_wasm(; workspace=nothing)
+                    else
+                        close(connect_wasm(; workspace=nothing))
+                        launch = @async connect_wasm(; workspace=nothing)
+                    end
+                    @assert timedwait(30) do
+                        any(done -> done !== nothing && !(@atomic done.finished), ext.WORK_COMPLETIONS)
+                    end === :ok
+                    ready() = (println("SIGINT ready"); flush(stdout))
+                    if state == "draining"
+                        @async begin
+                            while !ext.EXITING[]
+                                yield()
+                            end
+                            ready()
+                        end
+                        exit(23)
+                    else
+                        ready()
+                        sleep(60)
+                    end
+                    """
+                mktempdir() do dir
+                    path = joinpath(dir, "sigint.jl")
+                    logpath = joinpath(dir, "sigint.log")
+                    write(path, script)
+                    cmd = addenv(`$(Base.julia_cmd()) --threads=1 --project=$project $path`,
+                                 "OPENSYSML_WASM_WASIP1" => wasm)
+                    open(logpath, "w") do log
+                        proc = run(pipeline(ignorestatus(cmd); stdout=log, stderr=log); wait=false)
+                        marker = "SIGINT ready"
+                        timedwait(() -> occursin(marker, read(logpath, String)) ||
+                            process_exited(proc), 60; pollint=0.05)
+                        ready = occursin(marker, read(logpath, String)) && process_running(proc)
+                        sent_all = ready
+                        if ready
+                            kill(proc, Base.SIGINT)
+                            if state == "draining"
+                                sleep(0.1)
+                                sent_all = process_running(proc)
+                                sent_all && kill(proc, Base.SIGINT)
+                            end
+                        end
+                        if timedwait(() -> process_exited(proc), 30; pollint=0.1) !== :ok
+                            kill(proc, Base.SIGKILL)
+                        end
+                        wait(proc)
+                        output = read(logpath, String)
+                        clean = sent_all && !occursin("Segmentation fault", output) &&
+                            (proc.termsignal == Base.SIGINT || proc.exitcode == 130)
+                        clean || print(stderr, output)
+                        @test clean
+                    end
+                end
+            end
+        end
         @testset "SIGINT during startup does not crash" begin
             project = dirname(Base.active_project())
             script = """
