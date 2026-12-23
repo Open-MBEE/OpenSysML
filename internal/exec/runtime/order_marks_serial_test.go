@@ -617,8 +617,7 @@ func TestOrderMarkRewriteFleetCostAndAliasAttribution(t *testing.T) {
 	if len(ctx.featureSlotsBySymbol) == 0 {
 		t.Fatalf("featureSlotsBySymbol was not populated during fleet mark rewrites (entries=%d, u0.heldBy=%v)", len(ctx.run.marks.entries), ctx.instances[fleet.FeatureValues["u0"].Value.Instance].heldBy())
 	}
-	// Each mark rewrite compares against existing entries for the same feature;
-	// indexed lookup inspects O(1) slot per entry (O(fleetParts^2) total, ~525k)
+	// Indexed lookup inspects O(1) slot per entry (O(fleetParts^2) total, ~525k)
 	// rather than rescanning all held instances per entry (O(fleetParts^3), >1e9).
 	const maxFleetSlotScans = fleetParts * fleetParts
 	if ctx.featureSlotScans == 0 {

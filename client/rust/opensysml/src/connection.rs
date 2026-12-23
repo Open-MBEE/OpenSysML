@@ -831,6 +831,7 @@ impl Connection {
             }
         } else {
             Self::rpc_raw_at(
+                self.inner.agent.0.as_ref().unwrap_or_else(|| http_agent()),
                 &self.inner.base_url,
                 self.inner.token.as_deref(),
                 method,
