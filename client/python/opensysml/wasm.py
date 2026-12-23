@@ -346,7 +346,8 @@ class WasmChannel:
                 self._waiting[ident] = (frame, deadline)
                 self._waiting_bytes += len(frame)
                 self._turn.notify_all()
-            answered = slot.done.wait(timeout)
+            answered = slot.done.wait(
+                None if deadline is None else max(0.0, deadline - time.monotonic()))
             if not answered:
                 ran = self._abandon(ident, f"{method} ran past its deadline of {timeout:g}s")
                 if not slot.done.is_set():
@@ -388,15 +389,14 @@ class WasmChannel:
             bool: Whether the module was running it
         """
         with self._lock:
-            if self._pending.pop(ident, None) is None:
-                return False
-            if self._waiting.pop(ident, None) is not None:
-                # Counted again: an interrupted call may have been queued but not yet counted.
+            self._waiting.pop(ident, None)
+            self._pending.pop(ident, None)
+            if self._running != ident:
+                # Counted again: an interrupted call may be queued but not yet counted.
                 self._waiting_bytes = sum(len(frame) for frame, _ in self._waiting.values())
                 return False
-            if self._running != ident:
-                return False
-            # Ended before unlocking, so no later call reaches the module first.
+            # Still running, or answered past its deadline: stopped even if an interrupted
+            # withdrawal got this far. Ended before unlocking, so no later call goes first.
             pending, closed = self._end_locked(f"was stopped because {why}")
         self._fail(pending, closed)
         self._stop()
