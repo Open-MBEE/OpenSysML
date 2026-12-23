@@ -1,5 +1,6 @@
 """The in-process sysml-wasm engine: its host, and connections to the real module."""
 
+import dis
 import errno
 import gc
 import hashlib
@@ -201,6 +202,34 @@ def _interrupting(code, at, first=0, error=KeyboardInterrupt, withs=False):
         return local if event == "call" and frame.f_code is code else None
 
     return trace, lines
+
+
+def _interrupting_calls(code, at, first, last):
+    """A trace raising KeyboardInterrupt as the at-th call from offset first to last of code returns.
+
+    The interpreter delivers Ctrl-C as a call returns, before its result is stored, which
+    a line trace never reaches: there a resource just made has no name yet to release it by.
+    """
+    instructions = list(dis.get_instructions(code))
+    returns = {after.offset for call, after in itertools.pairwise(instructions)
+               if call.opname.startswith("CALL") and first <= call.offset <= last}
+    steps = []
+
+    def local(frame, event, _arg):
+        if event == "opcode" and frame.f_lasti in returns:
+            steps.append(frame.f_lineno)
+            if len(steps) == at:
+                raise KeyboardInterrupt
+        return local
+
+    def trace(frame, event, _arg):
+        if event == "call" and frame.f_code is code:
+            frame.f_trace_opcodes = True
+            sys.settrace(trace)  # 3.12 turns on instruction events only as a trace is set
+            return local
+        return None
+
+    return trace, steps
 
 
 def _held_with_one_queued(fake, queued):
@@ -1843,6 +1872,62 @@ os.kill(os.getpid(), signal.SIGKILL)
                 os.close(filler)
             monkeypatch.undo()
         assert [item.name for item in module.exports] == ["_start"]
+
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="reads /proc/self/fd")
+    def test_a_kept_module_read_back_interrupted_at_any_step_leaves_no_descriptor(self):
+        wasmtime = require_wasmtime()
+        source = wasmtime.wat2wasm('(module (func (export "_start")))')
+        code = opensysml.wasm._compile.__code__
+        lines, start = inspect.getsourcelines(opensysml.wasm._compile)
+        reused = start + next(i for i, line in enumerate(lines)
+                              if 'kept.get("digest") == digest' in line)
+        first = min(offset for offset, line in dis.findlinestarts(code)
+                    if line is not None and line >= reused)
+        # Up to the read itself: past it, the return leaves the lock's with by an exit
+        # the interpreter does not protect from an interrupt.
+        instructions = list(dis.get_instructions(code))
+        read = next(i for i, ins in enumerate(instructions) if ins.argval == "deserialize_file")
+        last = next(ins.offset for ins in instructions[read:] if ins.opname.startswith("CALL"))
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        kept = set()
+
+        def leaked():
+            ours = opensysml.wasm._kept.get("file")
+            found = []
+            for name in os.listdir("/proc/self/fd"):
+                fd = int(name)
+                if ours is not None and fd == ours.fileno():
+                    continue
+                try:
+                    stat = os.fstat(fd)
+                except OSError:
+                    continue
+                if (stat.st_dev, stat.st_ino) in kept:
+                    found.append(fd)
+            return found
+
+        at = 0
+        while True:
+            at += 1
+            if not opensysml.wasm._kept:
+                opensysml.wasm._compile(wasmtime, source)
+            stat = os.fstat(opensysml.wasm._kept["file"].fileno())
+            kept.add((stat.st_dev, stat.st_ino))
+            trace, steps = _interrupting_calls(code, at, first, last)
+            sys.settrace(trace)
+            try:
+                opensysml.wasm._compile(wasmtime, source)
+            except KeyboardInterrupt:
+                pass
+            else:
+                break
+            finally:
+                sys.settrace(None)
+            assert leaked() == [], f"interrupted at line {steps[-1]}"
+        assert at > 4
+        assert opensysml.wasm._compile_lock.acquire(blocking=False)
+        opensysml.wasm._compile_lock.release()
 
     def test_a_module_whose_keeping_thread_cannot_start_still_compiles(self, monkeypatch):
         wasmtime = require_wasmtime()

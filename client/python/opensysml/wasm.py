@@ -661,18 +661,17 @@ def _compile(wasmtime, source) -> Any:
         if kept.get("digest") == digest:
             kept["stamp"] = stamp
             engine = _engine(wasmtime)
-            held = -1
             try:
-                held = os.dup(kept["file"].fileno())
-                # A writer drops a module before closing its file, so a number closed and
-                # reused before the dup shows here as a module no longer kept.
-                if _kept is kept:
-                    return engine, wasmtime.Module.deserialize_file(engine, f"/dev/fd/{held}")
+                # A descriptor of its own, which a writer cannot close or reuse, held by
+                # an object from the start, so no interrupt leaves it a bare number.
+                with open(f"/dev/fd/{kept['file'].fileno()}", "rb", buffering=0) as held:
+                    # A writer drops a module before closing its file, so a number closed
+                    # and reused before the open shows here as a module no longer kept.
+                    if _kept is kept:
+                        path = f"/dev/fd/{held.fileno()}"
+                        return engine, wasmtime.Module.deserialize_file(engine, path)
             except (wasmtime.WasmtimeError, OSError, ValueError):
                 _forget_kept(kept)  # unreadable, or replaced since: compile it again
-            finally:
-                if held >= 0:
-                    os.close(held)
             if data is None:
                 data = _read_module(file)
         engine = _engine(wasmtime)
