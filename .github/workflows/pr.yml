@@ -2212,12 +2212,21 @@ jobs:
       - name: Build the wasip1 sysml-wasm
         run: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
 
-      # A test that needs the service, a solver, Python or the wasip1 module fails rather than skips
-      # without it; the interop tests hold the shared cache's lock against the Python client's calls.
+      # The client is held to the services released before it: the two newest releases
+      # client/release-digests.json pins, each verified against its pin.
+      - name: Install the adjacent releases' sysml-grpc
+        timeout-minutes: 5
+        run: |
+          binaries=$(python3 client/dotnet/scripts/dotnet-gates.py adjacent-releases)
+          echo "OPENSYSML_ADJACENT_GRPC_BINARIES=$binaries" >> "$GITHUB_ENV"
+
+      # A test that needs the service, an adjacent release, a solver, Python or the wasip1 module fails rather
+      # than skips without it; the interop tests hold the shared cache's lock against the Python client's calls.
       - name: Run .NET client tests
         env:
           OPENSYSML_GRPC_BINARY: ${{ github.workspace }}/bin/sysml-grpc
           OPENSYSML_REQUIRE_SERVICE: "1"
+          OPENSYSML_REQUIRE_ADJACENT: "1"
           OPENSYSML_REQUIRE_INTEROP: "1"
           OPENSYSML_REQUIRE_SMT: "1"
           OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm

@@ -93,7 +93,7 @@ DOTNET ?= dotnet
 DOTNET_DIR := client/dotnet
 DOTNET_SLN := $(DOTNET_DIR)/OpenSysML.slnx
 DOTNET_REPORTS := $(BIN_DIR)/dotnet
-DOTNET_MIN_TESTS := 3279
+DOTNET_MIN_TESTS := 3304
 # The typed-code generator, run from its Release build with the arguments a user gives it.
 DOTNET_GENERATE = $(DOTNET) run --project $(DOTNET_DIR)/src/OpenMBEE.OpenSysML.Generate -c Release --no-build --
 # The committed generated code, the buf output and the metamodel types, excluded from coverage by path and refused by its check.
@@ -886,6 +886,8 @@ dotnet-test: dotnet-build ## Check formatting, run the .NET client tests under c
 	mkdir -p $(DOTNET_REPORTS)/coverage
 	mv $(DOTNET_REPORTS)/test/*.cobertura*.xml $(DOTNET_REPORTS)/coverage/
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates.py coverage $(DOTNET_REPORTS)/coverage --generated $(DOTNET_GENERATED)
+	$(DOTNET) pack $(DOTNET_DIR)/src/OpenMBEE.OpenSysML -c Release --no-build -o $(DOTNET_REPORTS)/packages
+	$(DOTNET) pack $(DOTNET_DIR)/src/OpenMBEE.OpenSysML.Metamodel -c Release --no-build -o $(DOTNET_REPORTS)/packages
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates.py sample --dotnet "$(DOTNET)"
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates.py metamodel-sample --dotnet "$(DOTNET)"
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates-test.py

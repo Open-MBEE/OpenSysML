@@ -135,7 +135,23 @@ with `OPENSYSML_REQUIRE_INTEROP=1`, as CI sets, fails instead:
 OPENSYSML_REQUIRE_INTEROP=1 OPENSYSML_GRPC_BINARY="$PWD/bin/sysml-grpc" OPENSYSML_REQUIRE_SERVICE=1 make dotnet-test
 ```
 
-No test reaches the network. Downloads are tested against a release host and releases API of
+The adjacent-release tests, `AdjacentReleaseTests`, run this build of the client against the
+`sysml-grpc` of the releases before it: over gRPC, Connect with protobuf and Connect with JSON
+against each release's default transport, and over gRPC against its `grpc` transport, the client
+opens the released service, holds it to the version it was released as, and parses, looks up and
+evaluates the guide's model; it also starts each released binary as a private service.
+`python3 client/dotnet/scripts/dotnet-gates.py adjacent-releases` installs the binaries they
+need under `build/adjacent-releases/`, the two newest releases
+[`client/release-digests.json`](../release-digests.json) pins, each kept only when its SHA-256
+is the pinned one, and prints the value of `OPENSYSML_ADJACENT_GRPC_BINARIES`. Without it the
+tests skip, and with `OPENSYSML_REQUIRE_ADJACENT=1`, as CI sets, fail instead:
+
+```bash
+OPENSYSML_ADJACENT_GRPC_BINARIES="$(python3 client/dotnet/scripts/dotnet-gates.py adjacent-releases)" \
+  OPENSYSML_REQUIRE_ADJACENT=1 OPENSYSML_GRPC_BINARY="$PWD/bin/sysml-grpc" OPENSYSML_REQUIRE_SERVICE=1 make dotnet-test
+```
+
+No test reaches the network: that gate's download happens before the tests run. Downloads are tested against a release host and releases API of
 the tests' own, [`ReleaseServer`](test/OpenMBEE.OpenSysML.Tests/ReleaseServer.cs), which speaks
 HTTP/1.1 on a loopback port the kernel chooses and misbehaves on purpose: a checksum that
 contradicts its pin, bytes that contradict both, a body that stalls before or after its

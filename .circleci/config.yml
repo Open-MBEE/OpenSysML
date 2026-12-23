@@ -1835,11 +1835,13 @@ jobs:
           name: Build the wasip1 sysml-wasm
           command: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
 
-      # A test that needs the service, a solver, Python or the wasip1 module fails rather than skips without it.
+      # A test that needs the service, an adjacent release, a solver, Python or the wasip1 module fails rather than skips.
       # Root gives up its override of file permissions, which the tests of what they refuse need.
       - run:
           name: Run .NET client tests
           command: |
+            OPENSYSML_ADJACENT_GRPC_BINARIES="$(python3 client/dotnet/scripts/dotnet-gates.py adjacent-releases)" \
+            OPENSYSML_REQUIRE_ADJACENT=1 \
             OPENSYSML_GRPC_BINARY="$PWD/bin/sysml-grpc" \
             OPENSYSML_REQUIRE_SERVICE=1 \
             OPENSYSML_REQUIRE_INTEROP=1 \

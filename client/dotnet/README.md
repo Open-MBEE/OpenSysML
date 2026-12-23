@@ -95,7 +95,10 @@ Reference the project from your own:
 
 The public API of this assembly and of the [metamodel](#metamodel-types) is held to the baselines in
 their `PublicAPI.Shipped.txt`: a release removes or changes a shipped member only as a breaking
-change its changelog names. The in-process engine alone is still experimental.
+change its changelog names, in a MINOR release while the version is `0.MINOR.PATCH` and a MAJOR one
+from 1.0 on, and every pack is validated against the previous release on nuget.org.
+[Stability](../../docs/clients/dotnet.md#stability) states the promise, the services a build is tested
+against and the platforms it is supported on. The in-process engine alone is still experimental.
 
 What the service answers with, a `Symbol`, a `Verdict` or a `RenderedView`, has no public
 constructor, so a release can add to it without breaking a caller. What a caller passes has public

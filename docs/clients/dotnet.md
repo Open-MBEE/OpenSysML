@@ -33,10 +33,29 @@ From a checkout, reference
 instead, built with the .NET SDK the repository-root `global.json` pins or a later patch in the
 same feature band; run `dotnet` from the repository root so that pin applies.
 
+### Stability
+
+`OpenMBEE.OpenSysML` and the standalone `OpenMBEE.OpenSysML.Metamodel` need no opt-in, and their
+public API is supported:
+
+- **What is promised.** Every type and member a release shipped, which is the two packages'
+  `PublicAPI.Shipped.txt`. A release adds to it freely. It removes or changes a shipped member only
+  as a breaking change its changelog names under *Changed* or *Removed*, in a release whose
+  version says so: a MINOR release while the version is `0.MINOR.PATCH`, never a PATCH, and a
+  MAJOR release from 1.0 on. Every pack is checked against the previous release on nuget.org, so a
+  break cannot ship unnamed.
+- **What is not.** The in-process engine, below. The behavior of a member, which follows the
+  service's and the core's [versioning](https://github.com/Open-MBEE/OpenSysML/blob/develop/CONTRIBUTING.md#versioning).
+  Anything not public, and the `OpenMBEE.OpenSysML.Generate` tool's command line and output.
+- **Which service.** A client is released with the service of the same version and starts or
+  downloads that one by default. Each build is also tested, over gRPC and Connect, against the
+  services of the two releases before it.
+- **Where.** `net10.0`, built with the .NET 10 SDK, on Linux, macOS and Windows, x64 and arm64
+  where a `sysml-grpc` is released for it; the whole suite runs on Linux x64, macOS arm64 and
+  Windows x64. Native AOT, trimming, browsers and Blazor are not supported.
+
 ### Experimental
 
-`OpenMBEE.OpenSysML` and the standalone `OpenMBEE.OpenSysML.Metamodel` need no opt-in: a release
-removes or changes a member of their public API only as a breaking change its changelog names.
 [The engine in process](#the-engine-in-process), `OpenMBEE.OpenSysML.Wasm`, is experimental until
 it is declared stable, and a release may change or remove any of its API. It is marked
 `[Experimental("OSML0001")]`, so every use of it is error OSML0001 until the project that uses it

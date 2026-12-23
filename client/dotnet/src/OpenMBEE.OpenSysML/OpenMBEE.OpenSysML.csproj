@@ -6,6 +6,9 @@
     <!-- LibraryImport: the shared cache's lock and links call libc and kernel32 (Internal/Provisioning/CacheNative.cs). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>true</IsPackable>
+    <!-- A pack fails when the package breaks a project built against the last release: a member removed or changed in a way the compiler or runtime would refuse. Releasing names the next baseline (docs/project/releasing.md). -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.14.1</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>

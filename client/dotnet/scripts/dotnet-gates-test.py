@@ -836,6 +836,100 @@ class PromoteApiTest(unittest.TestCase):
         self.assertRegex(stdout.getvalue(), r"\AOK \S*Lib: shipped 1 entries, removed 0\nOK \S*Lib: nothing unshipped\n\Z")
 
 
+class AdjacentReleasesTest(unittest.TestCase):
+    ASSET = "sysml-grpc-linux-amd64"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.directory = os.path.join(self.tmp.name, "releases")
+        self.digests = os.path.join(self.tmp.name, "release-digests.json")
+        self.fetched = []
+
+    def pin(self, **tags):
+        """Pin each tag's asset to the digest of the bytes a fetch of it serves."""
+        self.served = {tag.replace("_", "."): body for tag, body in tags.items()}
+        table = {tag: {self.ASSET: gates.hashlib.sha256(body).hexdigest(), "other": "0" * 64} for tag, body in self.served.items()}
+        with open(self.digests, "w", encoding="utf-8") as f:
+            json.dump({gates.RELEASE_REPO: table}, f)
+
+    def fetch(self, url, target):
+        self.fetched.append(url)
+        with open(target, "wb") as f:
+            f.write(self.served[url.split("/")[-2]])
+
+    def install(self, count=2):
+        return gates.adjacent_releases(self.directory, count, self.digests, self.ASSET, self.fetch)
+
+    def test_installs_the_newest_releases_by_version_not_spelling(self):
+        self.pin(v0_9_2=b"nine", v0_14_0=b"fourteen", v0_14_1=b"fourteen one", v0_2_0=b"two")
+        installed = self.install()
+        self.assertEqual([tag for tag, _ in installed], ["v0.14.1", "v0.14.0"])
+        self.assertEqual(self.fetched, [f"https://github.com/Open-MBEE/OpenSysML/releases/download/{tag}/{self.ASSET}" for tag, _ in installed])
+        for tag, path in installed:
+            self.assertEqual(path, os.path.join(self.directory, tag, self.ASSET))
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), self.served[tag])
+            if os.name != "nt":
+                self.assertTrue(os.stat(path).st_mode & stat.S_IXUSR)
+
+    def test_a_verified_binary_is_not_fetched_again_and_a_changed_one_is(self):
+        self.pin(v1_0_0=b"one", v1_1_0=b"one one")
+        [(_, newest), _] = self.install()
+        self.fetched.clear()
+        self.assertEqual(len(self.install()), 2)
+        self.assertEqual(self.fetched, [])
+        with open(newest, "wb") as f:
+            f.write(b"tampered")
+        self.install()
+        self.assertEqual(len(self.fetched), 1)
+        with open(newest, "rb") as f:
+            self.assertEqual(f.read(), b"one one")
+
+    def test_a_download_with_another_digest_is_refused_and_not_kept(self):
+        self.pin(v1_0_0=b"one")
+        self.served["v1.0.0"] = b"not what was pinned"
+        with self.assertRaisesRegex(gates.GateError, r"v1\.0\.0/sysml-grpc-linux-amd64 has sha256 [0-9a-f]{64}, not the [0-9a-f]{64} that"):
+            self.install(count=1)
+        self.assertEqual(os.listdir(os.path.join(self.directory, "v1.0.0")), [])
+
+    def test_too_few_pinned_releases_a_bad_count_and_an_unreadable_table_fail(self):
+        self.pin(v1_0_0=b"one", latest=b"not a release tag")
+        with self.assertRaisesRegex(gates.GateError, "pins 1 releases of sysml-grpc-linux-amd64, fewer than the 2 asked for"):
+            self.install()
+        with self.assertRaisesRegex(gates.GateError, "--count must be at least 1, not 0"):
+            self.install(count=0)
+        os.remove(self.digests)
+        with self.assertRaisesRegex(gates.GateError, "cannot read the pinned releases of Open-MBEE/OpenSysML"):
+            self.install()
+        self.assertEqual(self.fetched, [])
+
+    def test_names_the_asset_of_each_released_platform_and_refuses_any_other(self):
+        self.assertEqual(gates.release_asset("Linux", "x86_64"), "sysml-grpc-linux-amd64")
+        self.assertEqual(gates.release_asset("Linux", "aarch64"), "sysml-grpc-linux-arm64")
+        self.assertEqual(gates.release_asset("Darwin", "arm64"), "sysml-grpc-darwin-arm64")
+        self.assertEqual(gates.release_asset("Windows", "AMD64"), "sysml-grpc-windows-amd64.exe")
+        with self.assertRaisesRegex(gates.GateError, "no sysml-grpc release is built for FreeBSD amd64"):
+            gates.release_asset("FreeBSD", "amd64")
+
+    def test_the_committed_table_pins_this_platforms_asset_for_the_default_count(self):
+        with open(gates.RELEASE_DIGESTS, encoding="utf-8") as f:
+            table = json.load(f)[gates.RELEASE_REPO]
+        pinned = [tag for tag, assets in table.items() if gates.RELEASE_TAG.fullmatch(tag) and "sysml-grpc-linux-amd64" in assets]
+        self.assertGreaterEqual(len(pinned), gates.ADJACENT_COUNT)
+
+    def test_main_prints_the_paths_as_the_variables_value(self):
+        self.pin(v1_0_0=b"one", v1_1_0=b"one one")
+        stdout = io.StringIO()
+        with mock.patch.object(gates, "RELEASE_DIGESTS", self.digests), mock.patch.object(gates, "_fetch", self.fetch), \
+                mock.patch.object(gates, "release_asset", lambda: self.ASSET), contextlib.redirect_stdout(stdout):
+            self.assertEqual(gates.main(["adjacent-releases", "--directory", self.directory]), 0)
+        self.assertEqual(
+            stdout.getvalue(),
+            os.pathsep.join(os.path.join(self.directory, tag, self.ASSET) for tag in ("v1.1.0", "v1.0.0")) + "\n",
+        )
+
+
 class GoldensTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
