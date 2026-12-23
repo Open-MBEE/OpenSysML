@@ -1116,7 +1116,7 @@ func (ctx *Context) connectedDeliveries(
 // graph does not reach, is delivered to the sender under the path as written.
 func (ctx *Context) endDeliveries(ec *EvalContext, conn lower.Connection, self *Instance, end string) ([]ownerDelivery, error) {
 	if conn.Owner == lower.OwnerBehavior {
-		out, bound, err := ec.boundEndDeliveries(end)
+		out, bound, err := ec.boundEndDeliveries(conn.Scope, end)
 		if err != nil || bound {
 			return out, err
 		}

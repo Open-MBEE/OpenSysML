@@ -150,9 +150,9 @@ func portOwner(inst *Instance) (*Instance, string, bool) {
 
 // boundEndDeliveries resolves a connection end whose root the behavior binds, as a via
 // path is: to the port of each object the binding holds. false where it binds none.
-func (ec *EvalContext) boundEndDeliveries(end string) ([]ownerDelivery, bool, error) {
+func (ec *EvalContext) boundEndDeliveries(scope *symbols.Scope, end string) ([]ownerDelivery, bool, error) {
 	segments := strings.Split(end, ".")
-	if ec == nil || segments[0] == thisName {
+	if ec == nil || segments[0] == thisName || ec.performanceNamesAnother(scope, segments[0]) {
 		return nil, false, nil
 	}
 	held, bound, err := ec.boundHolders(segments[0], end)
@@ -181,6 +181,23 @@ func (ec *EvalContext) boundEndDeliveries(end string) ([]ownerDelivery, bool, er
 		}
 	}
 	return out, true, nil
+}
+
+// performanceNamesAnother reports whether the performance holds, under name and with no local
+// over it, a feature other than the one name denotes in scope, where a connector was declared.
+func (ec *EvalContext) performanceNamesAnother(scope *symbols.Scope, name string) bool {
+	if ec.occurrence == nil || ec.occurrence == ec.self {
+		return false
+	}
+	fv, held := ec.occurrence.FeatureValues[name]
+	if !held || fv.Feature == nil || fv.Feature.Symbol == nil {
+		return false
+	}
+	if _, local, err := ec.Lookup(name); err != nil || local {
+		return false
+	}
+	sym, ok := ec.ctx.pathSymbol(scope, []string{name})
+	return ok && sym != fv.Feature.Symbol && !ec.ctx.redefinesTransitively(fv.Feature.Symbol, sym)
 }
 
 // boundHolders returns the objects a binding of ec holds and whether ec binds the name;

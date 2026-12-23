@@ -16,6 +16,7 @@ func TestRuntimeRobustnessSendViaPerformanceReference(t *testing.T) {
 	t.Run("unbound_reference_is_named_when_delayed", testDelayedSendViaUnboundPerformanceReference)
 	t.Run("reference_holding_several_objects_is_refused_with_its_value", testSendViaPerformanceReferenceHoldingSeveral)
 	t.Run("accept_via_a_reference_holding_no_object_hears_nothing", testAcceptViaPerformanceReferenceHoldingNone)
+	t.Run("inherited_connector_end_is_not_taken_by_a_same_named_reference", testInheritedConnectorEndKeepsItsOwnFeature)
 	t.Run("inline_state_usage_still_delivers", testSendViaInlineStatePortStillDelivers)
 	t.Run("ref_port_bound_at_the_exhibit_still_delivers", testSendViaBoundRefPortStillDelivers)
 }
@@ -246,16 +247,30 @@ func testSendViaPerformanceReferenceHoldingSeveral(t *testing.T) {
 	}
 }
 
-// acceptReferenceModel is a receiver whose machine accepts a command via the port of a unit
-// its reference src, declared with multiplicity, never holds; sys sends one to the receiver.
-func acceptReferenceModel(multiplicity string) string {
+// acceptReferenceModel is a receiver with the members written by receiver beside a unit, in a
+// sys with the members written by sys, which sends the receiver a command.
+func acceptReferenceModel(receiver, sys string) string {
 	return `package test {
 		private import ScalarValues::*;
 		item def Cmd;
 		port def Cp { out item cmd : Cmd; }
 		part def Unit { port ctl : Cp; }
 		part def Receiver {
-			state def N {
+			port inp : ~Cp;
+			` + receiver + `
+		}
+		part sys {
+			part u : Unit;
+			part r : Receiver;
+			` + sys + `
+		}
+	}`
+}
+
+// acceptingMachine is a machine that accepts a command via the port of a unit its reference
+// src, declared with multiplicity, never holds.
+func acceptingMachine(multiplicity string) string {
+	return `state def N {
 				ref part src : Unit` + multiplicity + `;
 				attribute heard : Integer = 0;
 				entry; then waiting;
@@ -264,24 +279,89 @@ func acceptReferenceModel(multiplicity string) string {
 					do assign heard := heard + 1
 					then waiting;
 			}
-			exhibit state n : N;
-		}
-		part sys {
-			part u : Unit;
-			part r : Receiver;
-			perform action tell { send new Cmd() to r; }
-		}
-	}`
+			exhibit state n : N;`
 }
 
+const acceptingAction = `action def Listen {
+				ref part src : Unit;
+				accept c : Cmd via src.ctl;
+			}
+			perform action listen : Listen;`
+
 func testAcceptViaPerformanceReferenceHoldingNone(t *testing.T) {
-	for _, multiplicity := range []string{"", "[0..1]"} {
-		ctx, receiver, err := performanceReferenceRun(t, acceptReferenceModel(multiplicity))
+	cases := []struct {
+		name, receiver, sys string
+		machine             bool
+	}{
+		{"unbound, sent to the receiver", acceptingMachine(""), `perform action tell { send new Cmd() to r; }`, true},
+		{"unbound, sent to self", acceptingMachine("") + `
+			perform action tell { send new Cmd() to self; }`, ``, true},
+		{"unbound, sent over a connection", acceptingMachine(""), `connect u.ctl to r.inp;
+			perform action tell { send new Cmd() via u.ctl; }`, true},
+		{"unbound, accepted by an action", acceptingAction, `perform action tell { send new Cmd() to r; }`, false},
+		{"optional and empty", acceptingMachine("[0..1]"), `perform action tell { send new Cmd() to r; }`, true},
+	}
+	for _, tc := range cases {
+		ctx, receiver, err := performanceReferenceRun(t, acceptReferenceModel(tc.receiver, tc.sys))
 		if err != nil {
-			t.Fatalf("src%s: instantiate: %v, want a command sent to the receiver itself to stop no run", multiplicity, err)
+			t.Errorf("%s: instantiate: %v, want the command to stop no run", tc.name, err)
+			continue
+		}
+		if !tc.machine {
+			continue
 		}
 		if got := heardBy(t, ctx, receiver, "n"); got != 0 {
-			t.Errorf("src%s: n.heard = %d, want 0: no port is named", multiplicity, got)
+			t.Errorf("%s: n.heard = %d, want 0: no port is named", tc.name, got)
 		}
+	}
+}
+
+// shadowedSinkModel is a machine Sub whose own reference sink, bound to the receiver r, shares
+// its name with the part sink the connector inherited from Base ends at.
+const shadowedSinkModel = `package test {
+		private import ScalarValues::*;
+		item def Cmd;
+		port def Cp { out item cmd : Cmd; }
+		part def Unit { port ctl : Cp; }
+		part def Receiver {
+			port inp : ~Cp;
+			exhibit state n {
+				attribute heard : Integer = 0;
+				entry; then waiting;
+				state waiting;
+				transition first waiting accept Cmd via inp
+					do assign heard := heard + 1
+					then waiting;
+			}
+		}
+		state def Base {
+			in ref u : Unit;
+			part sink : Receiver;
+			connect u.ctl to sink.inp;
+			entry; then idle;
+			state idle;
+			state sent;
+		}
+		state def Sub :> Base {
+			ref part sink : Receiver;
+			transition first idle do send new Cmd() via u.ctl then sent;
+		}
+		part sys {
+			part unit : Unit;
+			part r : Receiver;
+			exhibit state m : Sub {
+				in ref u = unit;
+				ref part redefines sink = r;
+			}
+		}
+	}`
+
+func testInheritedConnectorEndKeepsItsOwnFeature(t *testing.T) {
+	ctx, receiver, err := performanceReferenceRun(t, shadowedSinkModel)
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	if got := heardBy(t, ctx, receiver, "n"); got != 0 {
+		t.Fatalf("r.n.heard = %d, want 0: Base's connector ends at Base's sink, not at the reference Sub names alike", got)
 	}
 }
