@@ -1,0 +1,1 @@
+- `scripts/migration-acceptance.py` refuses, with exit 2, an image file beside the model that a symbolic link leads outside the model's directory, instead of reading the file it leads to; and `--validate-with` stops a tool that has not finished within `--validate-timeout` seconds (600 by default) and exits 2, instead of waiting until the job's own deadline.

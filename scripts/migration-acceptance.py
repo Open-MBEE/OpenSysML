@@ -7,6 +7,7 @@ import json
 import os
 import posixpath
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -21,6 +22,8 @@ LAYOUT_LOSS_COUNTS = (
     "routesUnexposed", "routesDangling", "malformed", "picturesUndrawn",
 )
 LAYOUT_LOSS_TALLIES = ("unsupported", "dropped")
+# The seconds --validate-with lets its tool run unless --validate-timeout says otherwise.
+VALIDATE_SECONDS = 600
 # The names Windows reserves for devices, whatever directory or extension they are given.
 WINDOWS_DEVICES = frozenset(["con", "prn", "aux", "nul", "conin$", "conout$"]
                             + [f"{port}{digit}" for port in ("com", "lpt") for digit in "0123456789\u00b9\u00b2\u00b3"])
@@ -145,15 +148,29 @@ def check_binding(report, source, model):
         beside = os.path.dirname(os.path.realpath(model))
         for name, expected in sorted(report.get("files", {}).items()):
             path = os.path.join(beside, *name.split("/"))
+            # A link beside the model must not make the checker read a file outside its tree.
+            if os.path.commonpath([beside, os.path.realpath(path)]) != beside:
+                raise ValueError(f"{path} leads outside {beside}, the directory of the model")
             if not matches(path, expected):
                 raise ValueError(f"{path} is not the file this report was written for")
 
 
-def validate_model(tool, model):
-    """Run the tool's validation of the model; return its exit status."""
+def validate_model(tool, model, seconds):
+    """Run the tool's validation of the model; return its exit status, or fail past the time allowed."""
     # An absolute path cannot be read as an option, whatever the file is named.
-    return subprocess.run([tool, "-validate", os.path.abspath(model)],
-                          stdout=subprocess.DEVNULL, check=False).returncode
+    # The tool leads a process group of its own where there are groups, so what it starts ends with it.
+    with subprocess.Popen([tool, "-validate", os.path.abspath(model)], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL, start_new_session=True) as process:
+        try:
+            return process.wait(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            if hasattr(os, "killpg"):
+                os.killpg(process.pid, signal.SIGKILL)
+            else:
+                process.kill()
+            process.wait()
+            raise ValueError(f"{tool} -validate did not finish within {seconds:g} seconds and was stopped; "
+                             "nothing was validated") from None
 
 
 def evaluate(report, rejected):
@@ -198,15 +215,20 @@ def main(argv=None):
                         help="reject a report whose layout summary counts diagram content left unwritten")
     parser.add_argument("--validate-with", metavar="SYSML",
                         help="reject unless `SYSML -validate` passes the model; needs --model")
+    parser.add_argument("--validate-timeout", metavar="SECONDS", type=float, default=VALIDATE_SECONDS,
+                        help="stop the --validate-with tool and fail when it runs longer "
+                             f"(default: {VALIDATE_SECONDS})")
     args = parser.parse_args(argv)
     if args.validate_with and not args.model:
         parser.error("--validate-with needs --model")
+    if not 0 < args.validate_timeout < float("inf"):
+        parser.error("--validate-timeout needs a positive number of seconds")
     try:
         report = read_report(args.report)
         decision = evaluate(report, args.reject or ["unmapped"])
         check_binding(report, args.source, args.model)
         loss = layout_loss(report) if args.reject_layout_loss else {}
-        invalid = args.validate_with and validate_model(args.validate_with, args.model)
+        invalid = args.validate_with and validate_model(args.validate_with, args.model, args.validate_timeout)
     except (OSError, ValueError, RecursionError) as error:
         print(f"migration acceptance: {error}", file=sys.stderr)
         return 2

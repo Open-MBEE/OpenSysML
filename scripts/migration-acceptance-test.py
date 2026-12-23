@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -270,6 +271,62 @@ class AcceptanceTest(unittest.TestCase):
             with self.subTest(layout=layout):
                 report["layout"] = layout
                 self.assertEqual(self.run_report(report).returncode, 2)
+
+    def test_image_file_linked_from_outside_the_model_tree_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "run"
+            directory.mkdir()
+            self.bound(directory, files={"images/a.png": b"png"})
+            model = str(directory / "model.sysml")
+            outside = Path(tmp) / "outside.png"
+            outside.write_bytes(b"png")
+            image = directory / "images/a.png"
+            image.unlink()
+            image.symlink_to(outside)
+            result = self.check(directory, "--model", model)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("leads outside", result.stderr)
+            self.assertEqual(result.stdout, "")
+            # A linked directory is refused the same way, a link that stays in the tree is read.
+            image.unlink()
+            (directory / "images").rmdir()
+            (Path(tmp) / "elsewhere").mkdir()
+            (Path(tmp) / "elsewhere/a.png").write_bytes(b"png")
+            (directory / "images").symlink_to(Path(tmp) / "elsewhere")
+            result = self.check(directory, "--model", model)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("leads outside", result.stderr)
+            (directory / "images").unlink()
+            (directory / "images").mkdir()
+            (directory / "kept.png").write_bytes(b"png")
+            image.symlink_to(directory / "kept.png")
+            self.assertEqual(self.check(directory, "--model", model).returncode, 0)
+
+    def test_validation_tool_that_stalls_is_stopped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.bound(directory)
+            model = str(directory / "model.sysml")
+            tool = directory / "tool"
+            # The tool's child outlives a kill of the tool alone.
+            tool.write_text(f'#!/bin/sh\nsh -c \'sleep 5; touch "{directory}/survived"\' &\nsleep 60\n')
+            tool.chmod(0o755)
+            started = time.monotonic()
+            result = subprocess.run([sys.executable, str(SCRIPT), str(directory / "report.json"), "--model", model,
+                                     "--validate-with", str(tool), "--validate-timeout", "0.5"],
+                                    capture_output=True, text=True, check=False, timeout=30)
+            self.assertLess(time.monotonic() - started, 10)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("did not finish within 0.5 seconds", result.stderr)
+            self.assertEqual(result.stdout, "")
+            time.sleep(6)
+            self.assertFalse((directory / "survived").exists())
+            for bad in ("0", "-1", "nan", "inf", "soon"):
+                with self.subTest(timeout=bad):
+                    result = self.check(directory, "--model", model, "--validate-with", str(tool),
+                                        f"--validate-timeout={bad}")
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("--validate-timeout", result.stderr)
 
     def test_validation_tool_decides_and_must_run(self):
         with tempfile.TemporaryDirectory() as tmp:
