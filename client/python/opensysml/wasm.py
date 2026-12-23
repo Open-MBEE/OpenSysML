@@ -36,6 +36,9 @@ WASM_ENV = "OPENSYSML_WASM_WASIP1"
 #: (``jsonrpc.MaxBodyBytes``).
 MAX_FRAME_BYTES = 128 << 20
 
+#: The largest module file connect_wasm() reads, the bound the other clients' hosts keep.
+MAX_MODULE_BYTES = 256 << 20
+
 #: How long closing waits for a stopped module to exit.
 CLOSE_WAIT_SECONDS = 5.0
 
@@ -625,9 +628,14 @@ def _compile(wasmtime, source) -> Any:
         file = os.fspath(source)
         try:
             with open(file, "rb") as module:
-                data = module.read()
+                # Bounded before it is buffered, and as read: a device's size reads 0.
+                size = os.fstat(module.fileno()).st_size
+                data = b"" if size > MAX_MODULE_BYTES else module.read(MAX_MODULE_BYTES + 1)
         except OSError as exc:
             raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
+        if size > MAX_MODULE_BYTES or len(data) > MAX_MODULE_BYTES:
+            raise ConnectionError(
+                f"the sysml-wasm module at {file} exceeds the {MAX_MODULE_BYTES}-byte limit")
     engine = _engine(wasmtime)
     try:
         module = wasmtime.Module(engine, data)

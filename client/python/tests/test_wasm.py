@@ -1459,6 +1459,22 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
         with pytest.raises(ConnectionError, match="no sysml-wasm module can be read"):
             connect_wasm(missing)
 
+    def test_a_module_file_over_the_limit_is_refused_unread(self, tmp_path):
+        require_wasmtime()
+        oversized = tmp_path / "sysml-wasm.wasm"
+        with open(oversized, "wb") as file:
+            file.truncate(opensysml.wasm.MAX_MODULE_BYTES + 1)  # sparse: nothing is written
+        with pytest.raises(ConnectionError, match="exceeds the 268435456-byte limit"):
+            connect_wasm(oversized)
+
+    @pytest.mark.skipif(not os.path.exists("/dev/zero"), reason="reads /dev/zero")
+    def test_a_module_longer_than_its_size_says_is_refused_once_read_past_the_limit(
+            self, monkeypatch):
+        require_wasmtime()
+        monkeypatch.setattr(opensysml.wasm, "MAX_MODULE_BYTES", 1 << 10)
+        with pytest.raises(ConnectionError, match="exceeds the 1024-byte limit"):
+            connect_wasm("/dev/zero")
+
     def test_bytes_that_are_not_webassembly_are_refused(self):
         require_wasmtime()
         with pytest.raises(ConnectionError, match="not a WebAssembly module"):
