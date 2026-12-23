@@ -47,7 +47,6 @@ import org.openmbee.opensysml.proto.InstanceRoot;
 import org.openmbee.opensysml.proto.MemberInfo;
 import org.openmbee.opensysml.proto.MultiplicityInfo;
 import org.openmbee.opensysml.proto.QueryResultElement;
-import org.openmbee.opensysml.proto.Span;
 import org.openmbee.opensysml.proto.Specialization;
 import org.openmbee.opensysml.proto.SymbolInfo;
 import org.openmbee.opensysml.proto.TypeInfo;
@@ -481,17 +480,8 @@ final class Rendering {
             .setSeverity(diagnostic.severity().wireName())
             .setMessage(diagnostic.message())
             .setCode(diagnostic.code());
-    diagnostic
-        .span()
-        .ifPresent(
-            span ->
-                builder.setSpan(
-                    Span.newBuilder()
-                        .setFile(span.file())
-                        .setStartLine(span.startLine())
-                        .setStartCol(span.startColumn())
-                        .setEndLine(span.endLine())
-                        .setEndCol(span.endColumn())));
+    diagnostic.span().ifPresent(span -> builder.setSpan(Protos.proto(span)));
+    diagnostic.fixes().forEach(fix -> builder.addFixes(Protos.proto(fix)));
     return builder.build();
   }
 

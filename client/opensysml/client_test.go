@@ -106,6 +106,55 @@ func TestADiagnosticCarriesItsCode(t *testing.T) {
 	}
 }
 
+func TestADiagnosticCarriesItsQuickFix(t *testing.T) {
+	ctx := t.Context()
+	client := newClient(t)
+	model, err := client.ParseSource(ctx, `package P {
+  private import ScalarValues::*;
+  private import ControlFunctions::*;
+  part def Vehicle { attribute mass : Real; }
+  part vs : Vehicle[*];
+  attribute m = vs.{ in v; v.mass };
+}`)
+	if err != nil {
+		t.Fatalf("ParseSource: %v", err)
+	}
+	diagnostics, err := client.Diagnostics(ctx, model)
+	if err != nil {
+		t.Fatalf("Diagnostics: %v", err)
+	}
+	want := opensysml.Span{File: "<content>", StartLine: 6, StartCol: 26, EndLine: 6, EndCol: 26}
+	for _, diagnostic := range diagnostics {
+		fixes := diagnostic.Fixes()
+		if len(fixes) == 0 {
+			continue
+		}
+		if len(fixes) != 1 || fixes[0].Title != "Declare `v : Vehicle`" || fixes[0].Preferred || len(fixes[0].Edits) != 1 {
+			t.Fatalf("fixes = %+v", fixes)
+		}
+		edit := fixes[0].Edits[0]
+		if edit.NewText != " : Vehicle" || edit.Span == nil || *edit.Span != want {
+			t.Fatalf("edit = %+v, want insertion at %+v", edit, want)
+		}
+		fixes[0].Title = ""
+		fixes[0].Edits[0].NewText = ""
+		edit.Span.StartLine = 0
+		again := diagnostic.Fixes()[0]
+		if again.Title != "Declare `v : Vehicle`" || again.Edits[0].NewText != " : Vehicle" || *again.Edits[0].Span != want {
+			t.Errorf("caller mutated the diagnostic's fix: %+v", again)
+		}
+		return
+	}
+	t.Fatalf("diagnostics lack a quick fix: %v", diagnostics)
+}
+
+func TestADiagnosticWithoutQuickFixesRemainsComparable(t *testing.T) {
+	d := opensysml.Diagnostic{Severity: opensysml.SeverityWarning}
+	if d != (opensysml.Diagnostic{Severity: opensysml.SeverityWarning}) || len(d.Fixes()) != 0 {
+		t.Fatalf("diagnostic without fixes: %v, fixes = %v", d, d.Fixes())
+	}
+}
+
 func TestAMissingFileIsNotFound(t *testing.T) {
 	client := newClient(t)
 	_, err := client.ParseFile(context.Background(), "/nonexistent/path/model.sysml")
