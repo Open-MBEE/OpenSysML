@@ -862,3 +862,42 @@ func TestValueUniquenessReportedBesideWarning(t *testing.T) {
 		t.Fatalf("expected the comparison warning beside the uniqueness error, got %v", diags)
 	}
 }
+
+const subsettedTypesPrelude = `package P {
+	part def Alpha;
+	part def Gamma;
+	part def Beta { abstract part children [*] : Beta; }
+	part def Example :> Beta {
+`
+
+// A typed feature keeps the types of the features it subsets or redefines
+// beside its own (KerML 8.3.3.3.4 deriveFeatureType).
+func TestValueTypedFeatureKeepsSubsettedTypes(t *testing.T) {
+	for name, body := range map[string]string{
+		"redefinition bound to subsetting feature": `part :>> children = child;
+			part child : Alpha :> Beta::children;`,
+		"typed feature bound to subsetting feature": `part child : Alpha :> Beta::children;
+			part p : Beta = child;`,
+		"typed feature bound to redefining feature": `part x : Alpha :>> children;
+			part p : Beta = x;`,
+		"through an untyped subsetting feature": `part mid :> children;
+			part child : Alpha :> mid;
+			part p : Beta = child;`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantNoValueDiags(t, subsettedTypesPrelude+body+"}}")
+		})
+	}
+}
+
+func TestValueSubsettedTypesStillRejectUnrelatedType(t *testing.T) {
+	wantOneValueDiag(t, subsettedTypesPrelude+`part child : Alpha :> Beta::children;
+		part g : Gamma = child;}}`, "cannot bind a value of type Alpha to a feature typed by Gamma")
+	wantOneValueDiag(t, subsettedTypesPrelude+`part x : Alpha :>> children;
+		part g : Gamma = x;}}`, "cannot bind a value of type Alpha to a feature typed by Gamma")
+	diags := valueDiags(t, subsettedTypesPrelude+`part :>> children = child;
+		part child : Alpha;}}`)
+	if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
+		t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
+	}
+}
