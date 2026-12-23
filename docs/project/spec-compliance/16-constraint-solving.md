@@ -53,7 +53,34 @@ A solver is run as a process speaking SMT-LIB2 on standard input: `OPENSYSML_SMT
 
 **Not a conformance claim:** satisfiability is not evaluation. `%check` answers `sat` about conditions `%constraint` cannot evaluate at all (an unbound parameter has no value), and `sat` never means a condition holds of any object. A core says which conditions cannot hold together, not that any object violates them. Solving and conflict explanation are an OpenSysML extension, supported over the translated subset this page names: SysML v2 defines no solving semantics, and verdicts about a model remain the evaluator's.
 
-**What is supported:** the translated subset stated above, against z3 and cvc5, which the pull-request solver gate runs with skips refused; any other condition refuses with `ErrNotTranslatable` rather than being approximated, an absent solver, a timeout and `unknown` are reported as such, and optimization is z3's alone (see [Objective optimization](#objective-optimization--opensysml-extension-opt-in)).
+### Support statement — what the extension promises
+
+Solving is supported as an OpenSysML extension within the bounds below, and never as an evaluator: a verdict about a model is the runtime evaluator's.
+
+- **Subset:** the *Translatable subset* stated above and nothing else. Anything in *Deliberately out of subset* refuses with `ErrNotTranslatable` naming the construct; sound refusal is preferred to widening the subset.
+- **Backends:** z3 4.8.12 and cvc5 1.3.4, the versions the gates run. cvc5 is installed pinned by digest (`scripts/cvc5-pin.sh`); z3 is the distribution package, and `solve/verified_backend_test.go:TestPortabilityBackendIsAVerifiedVersion` fails a run that requires a solver (`OPENSYSML_REQUIRE_SMT=1`, which CI sets) against any other version. Another version, or another SMT-LIB2 solver named by `OPENSYSML_SMT`, is probed and may work, but is not what is promised.
+- **Maturity is per command**, so that one command's support implies nothing about another's:
+
+| Surface | z3 4.8.12 | cvc5 1.3.4 | Bounds |
+|---|---|---|---|
+| `%check`, `%explain`, `%solve`, `%configure` and the MCP tools `check`, `explain`, `solve`, `configure` | supported | supported | the translatable subset |
+| `%optimize` and the MCP tool `optimize` | supported | **not supported**: refuses naming the missing extension | linear numeric objectives, lexicographic order only; a trade study over listed alternatives is run as an analysis instead (see [Objective optimization](#objective-optimization--opensysml-extension-opt-in)) |
+| `holds` and `satisfiable` verification questions | supported | supported | need the `verification_questions` capability; `evaluate` stays the default (see [Holds and satisfiable questions](#holds-and-satisfiable-questions-over-verification--opensysml-extension-opt-in)) |
+
+Each way of not answering is a distinct report, pinned by a test at every surface that can meet it:
+
+| Situation | What is reported | Tests |
+|---|---|---|
+| No backend installed | `unavailable` naming what to install; a verification question is `undecided`, and `evaluate` still answers | `solve/capability_test.go:TestCapabilitiesMissingBackend`; `repl/check_test.go:TestCheckReportsAnAbsentSolver`, `repl/explain_test.go:TestExplainReportsAnAbsentSolver`, `repl/synth_test.go:TestSolveReportsAnAbsentSolver`, `:TestConfigureReportsAnAbsentSolver`, `repl/optimize_test.go:TestOptimizeReportsAnAbsentSolver`; `mcp/sessiontools/solve_backend_test.go:TestSolverToolsReportAnAbsentBackend`; `grpc/verify_questions_backend_test.go:TestVerifyQuestionsWithoutABackendAreUndecided` |
+| A backend that fails to answer | `unavailable` with the process failure, apart from `unknown` | `solve/solver_test.go:TestSolverProcessFailures`; `repl/check_test.go:TestCheckReportsASolverProcessFailure`; `mcp/sessiontools/solve_backend_test.go:TestSolverToolsReportABackendFailure` |
+| Input outside the subset | a refusal naming the construct; no script is sent | `solve/translate_test.go:TestRefusals`; `repl/synth_test.go:TestSolveReportsAnUntranslatableElement`; `mcp/sessiontools/solve_backend_test.go:TestSolverToolsRefuseAnElementOutsideTheSubset` |
+| A capability the backend lacks | a refusal naming backend and feature, before the query runs | `solve/capability_test.go:TestUnsupportedCapabilityIsRefused`; `solve/optimize_test.go:TestOptimizeRefusesABackendWithoutOptimization`; `mcp/sessiontools/solve_backend_test.go:TestSolverToolsAnswerOverABackend` (the `optimize` arm on cvc5) |
+| Timeout | a process failure after `OPENSYSML_SMT_TIMEOUT`, never a verdict | `solve/solver_test.go:TestSolverTimeout`; `solve/capability_test.go:TestProbeTimeoutFollowsSolverTimeout`; `repl/smt_test.go:TestEngineSMTRunsUnderTheCheckTimeout` |
+| `unknown` | undecided with the solver's reason: neither satisfiable nor unsatisfiable, neither holds nor violated | `repl/check_test.go:TestCheckReportsAnUndecidedAnswer`, `repl/solve_json_test.go:TestConfigureJSONReportsAnUndecidedAnswer`; `mcp/sessiontools/solve_backend_test.go:TestSolverToolsReportAnUndecidedAnswer`; `grpc/verify_questions_backend_test.go:TestVerifyQuestionsUnknownIsUndecided` |
+| An evaluation error on replay | no verdict: an evaluator error is not a counterexample | `grpc/verify_questions_test.go:TestVerifyQuestionsOverflowIsNoVerdict`; `solve/differential_test.go` (`ErrDivisionByZero` against the guarded query) |
+| Nonlinear translation | `unknown` is an expected answer and stays undecided; a nonlinear objective refuses | `grpc/verify_questions_test.go:TestVerifyQuestionsNonlinearIsUndecided`; `repl/optimize_test.go:TestOptimizeRefusesANonlinearObjective` |
+| A witness or proof under evaluator arithmetic | a witness is replayed by the evaluator before it is reported, and an `unsat` over float-computing conditions is a proof only where rounding is sound; otherwise undecided | `solve/replay_test.go:TestSolvedWitnessRejectedByEvaluatorIsUndecided`, `solve/rounding_test.go:TestRoundingSoundLiteralIsTheFloat64`; `repl/check_test.go:TestCheckLeavesRoundedUnsatUndecided`, `repl/explain_test.go:TestExplainReplaysRoundedWitness`, `repl/decision_replay_test.go:TestOptimizeReplaysFeasibilityAndObjective`, `:TestConfigureAllReplaysBeforeProjecting`; `grpc/verify_questions_test.go:TestVerifyQuestionsAGuardAfterTheReadCertifiesNoProof` |
+
 
 **Known limitations:** a variable divisor sets `Query.Nonlinear`, so `unknown` is an expected verdict there, and `OPENSYSML_SMT` names an executable, not a command line with arguments.
 

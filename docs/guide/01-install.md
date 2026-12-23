@@ -330,7 +330,8 @@ generated scripts use:
 | Objective priority | `:opt.priority`, a z3 extension | yes | **no** — answers `unsupported` |
 
 The two columns record what each solver actually answered when probed on the test machine, not
-what its documentation claims. The last two rows are the only things cvc5
+what its documentation claims. Those two versions, z3 4.8.12 and cvc5 1.3.4, are the supported ones: the
+solver gates run against them and refuse another version, which may work but is not promised. The last two rows are the only things cvc5
 lacks, and `%optimize` is the only command that needs them: on cvc5 it declines and names
 the missing extension. Every other command works on either solver.
 
