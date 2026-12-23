@@ -172,6 +172,7 @@ class WasmChannel:
         # What the connect holds so far, freed by one handler wherever it is interrupted.
         self._to_module = to_module = from_module = of_module = -1
         answers = self._from_module = run = None
+        lent: list = []
         try:
             to_module, self._to_module = os.pipe()
             from_module, of_module = os.pipe()
@@ -181,8 +182,10 @@ class WasmChannel:
             # The module opens its own ends of the pipes from these.
             run, self._stop = (launch or _launch_wasi)(source, to_module, of_module)
             run = _only_once(run)
-            to_module = _close_fd(to_module)
-            of_module = _close_fd(of_module)
+            # Each leaves lent before it is closed, so an interrupted close is never repeated.
+            lent, to_module, of_module = [to_module, of_module], -1, -1
+            while lent:
+                _close_fd(lent.pop())
             self._runner = threading.Thread(
                 target=self._gated, args=(functools.partial(self._run, run), run),
                 name="sysml-wasm module", daemon=True)
@@ -202,7 +205,7 @@ class WasmChannel:
             _open_channels.discard(self)
             if answers is not None:
                 from_module = -1
-            self._undo_connect(run, (to_module, from_module, of_module), answers)
+            self._undo_connect(run, (to_module, from_module, of_module, *lent), answers)
             raise
 
     def _gated(self, work, release):
@@ -578,12 +581,11 @@ class _Garbled(Exception):
 
 
 def _close_fd(fd):
-    """Close fd, if open; returns -1, what a closed descriptor is kept as."""
+    """Close fd, if open."""
     try:
         os.close(fd)
     except OSError:
         pass
-    return -1
 
 
 def module_label(source):

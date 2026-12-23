@@ -703,6 +703,38 @@ class TestTheHost:
                 break
         assert interrupted > 20
 
+    def test_a_connect_interrupted_as_it_closes_a_lent_pipe_end_closes_nothing_else(
+            self, fake, monkeypatch):
+        close = opensysml.wasm._close_fd
+        reused = []
+
+        def close_then_interrupt(fd):
+            close(fd)
+            if reused:
+                return
+            # Another thread's file takes the number just closed.
+            other = os.open(os.devnull, os.O_RDONLY)
+            if other != fd:
+                os.dup2(other, fd)
+                os.close(other)
+            reused.append(fd)
+            raise KeyboardInterrupt
+
+        before = _descriptors()
+        monkeypatch.setattr("opensysml.wasm._close_fd", close_then_interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            WasmChannel(b"module")
+        monkeypatch.undo()
+        try:
+            os.fstat(reused[0])
+        finally:
+            close(reused[0])
+        for thread in threading.enumerate():
+            if thread.name.startswith("sysml-wasm"):
+                thread.join(5)
+                assert not thread.is_alive(), thread.name
+        assert _descriptors() == before
+
     def test_a_call_interrupted_at_any_line_while_answered_leaves_the_connection_serving(
             self, fake):
         before = _descriptors()
