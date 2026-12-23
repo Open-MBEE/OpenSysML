@@ -236,7 +236,10 @@ func dotContainerRoutes(dot string) (int, []string) {
 	anchors := map[string]string{}
 	for _, node := range orthoAnchorNode.FindAllStringSubmatch(dot, -1) {
 		id := node[1]
-		if strings.Contains(dot, `subgraph "cluster_`+id+`"`) {
+		header, hasHeader := strings.CutPrefix(id, "header-pin:")
+		owner, _, isHeaderPin := strings.Cut(header, ":")
+		if strings.Contains(dot, `subgraph "cluster_`+id+`"`) ||
+			hasHeader && isHeaderPin && strings.Contains(dot, `subgraph "cluster_`+owner+`"`) {
 			if pos := orthoAnchorPos.FindStringSubmatch(node[0]); pos != nil {
 				anchors[id] = pos[1]
 			} else {

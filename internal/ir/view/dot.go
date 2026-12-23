@@ -155,7 +155,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 			// An edge against the ranks ranks nothing, or it would undo the rank links.
 			attrs = append(attrs, "constraint=false")
 		}
-		w.writeEdge(edge, attrs)
+		w.writeEdge(w.anchorPinEdge(edge, i), attrs)
 	}
 	for _, link := range w.rankLinks {
 		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
@@ -829,6 +829,7 @@ type dotWriter struct {
 	stated          map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
 	held            map[Point]string        // the sizeless points pinned so far, by position
 	edgePoints      map[string]Point        // positions of cluster anchors and notes, by ID
+	headerPins      map[int]bool            // which routed edge ends have a separate header pin and whether it is the head
 	borderPoints    int                     // number of edge border points declared
 	omitted         map[string]bool         // node IDs left undrawn for want of a box
 	edges           []Edge                  // the rendering's edges, each route led on to the ends it stopped short of

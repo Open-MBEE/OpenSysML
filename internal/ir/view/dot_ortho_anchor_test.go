@@ -3,6 +3,7 @@ package view
 import (
 	"encoding/json"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,8 +15,76 @@ func TestDOTOrthoContainerAnchorClearsAmplify(t *testing.T) {
 	checkMixedViewAnchorEdge(t, "n1.0", "^input", "n1")
 }
 
+func TestDOTOrthoContainerPinClearsUnrelatedCluster(t *testing.T) {
+	checkMixedViewAnchorEdge(t, "n1.0", "^input", "cluster_n2")
+}
+
 func TestDOTOrthoContainerAnchorClearsMix(t *testing.T) {
 	checkMixedViewAnchorEdge(t, "n2.1", "b", "cluster_n2")
+}
+
+func TestDOTOrthoContainerPinsReachHeader(t *testing.T) {
+	checkMixedViewDOT(t, func(t *testing.T, source string) {
+		box := regexp.MustCompile(`(?s)subgraph "cluster_n0" \{[^{}]*?\bbb="([^"]+)"`).FindStringSubmatch(source)
+		if box == nil {
+			t.Fatal("missing Amplifier bounding box")
+		}
+		bounds := strings.Split(box[1], ",")
+		top := graphvizAnchorNumber(t, bounds[3])
+		for _, pin := range []string{"n1.0", "n1.1", "n2.1"} {
+			path := mixedViewDOTPath(t, source, pin)
+			if path[0].Y < top-64 || path[0].Y > top {
+				t.Errorf("route to %s starts at %v, away from header at y=%.2f", pin, path[0], top)
+			}
+		}
+	})
+}
+
+func TestDOTOrthoContainerPinRoutesSeparate(t *testing.T) {
+	checkMixedViewDOT(t, func(t *testing.T, source string) {
+		for _, pair := range [][2]string{{"n2.0", "n2.1"}, {"n1.0", "n1.1"}} {
+			a, b := mixedViewDOTPath(t, source, pair[0]), mixedViewDOTPath(t, source, pair[1])
+			for i := 1; i < len(a); i++ {
+				for j := 1; j < len(b); j++ {
+					if anchorLanesTooClose(a[i-1], a[i], b[j-1], b[j]) {
+						t.Errorf("routes to %s and %s share lanes %v–%v and %v–%v", pair[0], pair[1], a[i-1], a[i], b[j-1], b[j])
+					}
+				}
+			}
+		}
+	})
+}
+
+func checkMixedViewDOT(t *testing.T, check func(*testing.T, string)) {
+	t.Helper()
+	t.Setenv(layout.EnvVar, installedDot(t))
+	r := render(t, "interconnection-constraints.sysml", "ParametricViews::mixedView")
+	for _, dir := range []Direction{DirectionLeftRight, DirectionRightLeft} {
+		t.Run(string(dir), func(t *testing.T) {
+			options := orthoOptions
+			options.Direction = dir
+			source, err := r.DOTWith(options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, source)
+		})
+	}
+}
+
+func mixedViewDOTPath(t *testing.T, source, to string) []Point {
+	t.Helper()
+	for _, line := range strings.Split(source, "\n") {
+		if !strings.Contains(line, " -> "+dotQuote(to)+" [") {
+			continue
+		}
+		if pos := orthoPosAttr.FindStringSubmatch(line); pos != nil {
+			points, _, _ := dotPosPoints(t, pos[1])
+			return points
+		}
+	}
+	t.Fatalf("missing route to %s", to)
+	return nil
 }
 
 func checkMixedViewAnchorEdge(t *testing.T, pin, label, obstacle string) {
@@ -82,7 +151,17 @@ func checkMixedViewAnchorEdge(t *testing.T, pin, label, obstacle string) {
 				hi = Point{X: centre.X + halfWidth, Y: centre.Y + halfHeight}
 			}
 			for _, edge := range graph.Edges {
-				if edge.Tail != graph.Objects[objects["n0"]].ID || edge.Head != graph.Objects[objects[pin]].ID {
+				if edge.Head != graph.Objects[objects[pin]].ID {
+					continue
+				}
+				tail := false
+				for _, obj := range graph.Objects {
+					if obj.ID == edge.Tail && (obj.Name == "n0" || strings.HasPrefix(obj.Name, dotHeaderPinPrefix+"n0:")) {
+						tail = true
+						break
+					}
+				}
+				if !tail {
 					continue
 				}
 				if edge.Pos == "" {
