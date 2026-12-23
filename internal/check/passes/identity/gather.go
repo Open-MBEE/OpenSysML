@@ -29,30 +29,6 @@ type identityHit struct {
 	space string
 }
 
-// derivedTarget is the base id whose derived id space (a membership id, an
-// expression-node id) a declared id lands in.
-type derivedTarget struct{ base, space string }
-
-// derivedTargets lists the derived id spaces a declared id lands in: the
-// owner of `…_om`, and of each `…_p…` tail that is a chain of encoded positions.
-func derivedTargets(id string) []derivedTarget {
-	var out []derivedTarget
-	if base, ok := strings.CutSuffix(id, "_om"); ok {
-		out = append(out, derivedTarget{base, "the owning-membership id"})
-	}
-	for i := strings.Index(id, "_p"); i >= 0; {
-		if expressionPositions(id[i+2:]) {
-			out = append(out, derivedTarget{id[:i], "an expression-node id"})
-		}
-		next := strings.Index(id[i+1:], "_p")
-		if next < 0 {
-			break
-		}
-		i += 1 + next
-	}
-	return out
-}
-
 // identityIndex is a generated id space indexed by effective id: the elements
 // sharing each id, and the declared ids landing in each element's derived ids.
 type identityIndex struct {
@@ -77,9 +53,9 @@ func (x *identityIndex) insert(info *ids.Info) {
 		if !d.Declared || d.ID == "" {
 			continue
 		}
-		for _, t := range derivedTargets(d.ID) {
-			k := identityKey{scope, t.base}
-			x.hits[k] = append(x.hits[k], identityHit{info, d, t.space})
+		for _, t := range ids.DerivedSpaces(d.ID) {
+			k := identityKey{scope, t.Base}
+			x.hits[k] = append(x.hits[k], identityHit{info, d, t.Space})
 		}
 	}
 }
@@ -102,8 +78,8 @@ func (x *identityIndex) remove(info *ids.Info) {
 		if !d.Declared || d.ID == "" {
 			continue
 		}
-		for _, t := range derivedTargets(d.ID) {
-			hk := identityKey{scope, t.base}
+		for _, t := range ids.DerivedSpaces(d.ID) {
+			hk := identityKey{scope, t.Base}
 			hits := x.hits[hk]
 			for i, h := range hits {
 				if h.info == info && h.decl == d {
@@ -126,8 +102,8 @@ func keysOf(info *ids.Info) []identityKey {
 		if !d.Declared || d.ID == "" {
 			continue
 		}
-		for _, t := range derivedTargets(d.ID) {
-			out = append(out, identityKey{scope, t.base})
+		for _, t := range ids.DerivedSpaces(d.ID) {
+			out = append(out, identityKey{scope, t.Base})
 		}
 	}
 	return out

@@ -2315,9 +2315,9 @@ metadata : IdentityMetadata::ProjectRef about Model { projectId = "my-project"; 
 metadata : IdentityMetadata::ElementId about Model::Design::Vehicle { id = "_blk_vehicle"; }
 ```
 
-The annotations follow the model at the top level. A member written `private` or `protected`, or an activity's
-variable, cannot be named from there, so its annotation, and those of what it holds, are written in its
-owner's body. Migrating the same v1 model again writes the same bytes; migrating it after a
+The annotations follow the model at the top level. A member written `private` or `protected`, or a
+variable of an activity, a structured node or a loop, cannot be named from there, so its annotation, and
+those of what it holds, are written in its owner's body. Migrating the same v1 model again writes the same bytes; migrating it after a
 rename or a move writes the same `id` about the declaration's new name, which is what lets a
 repository or a diff pair the two versions of the element.
 
@@ -2330,9 +2330,14 @@ Not every v1 element takes its id along, and the report says which do not:
 | Written without a name (an anonymous private part) | None; the entry's note says no name refers to it |
 | A behavior written as the body of its operation | The operation's; the behavior's entry says so |
 | A pin standing for a parameter of the called definition | The parameter's |
-| A variable of a structured node inside an activity | None; the entry's note says it is private to that node |
-| A diagram, written as a view | None: a view written for a diagram carries no identity, so a renamed diagram reads as a view removed and another added |
+| An `xmi:id` that is another element's id in the migrated model, or an id derived under one (its owning membership, a node of its expressions) | None; the entry's note names what the id meets |
+| A declaration no name written at its annotation reaches (a node inside a part of a loop) | None; the entry's note says so |
+| A diagram, written as a view | None, a known limit: a view written for a diagram carries no identity, so a renamed diagram reads as a view removed and another added; the diagram's entry says so |
 | Mapped onto a relationship or a clause of another declaration, unmapped or skipped | None |
+
+A project id is at least one character that is not a space and holds no control character (a tab,
+a line break). `-project-id` with an empty id, a blank one or one holding a control character is a
+usage error, exit 2, as it is for the library's `Options.ProjectID`.
 
 `-strict` writes no identity annotation: `IdentityMetadata` is an OpenSysML library.
 

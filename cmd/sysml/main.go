@@ -826,6 +826,10 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -portable accompanies -migrate of a SysML v1 model; write `sysml Model.mdzip -migrate sysml -portable -o Model.sysml`")
 		return 2
 	}
+	if message := projectIDMisuse(); message != "" {
+		fmt.Fprintf(os.Stderr, "sysml: %s\n", message)
+		return 2
+	}
 	if migrateProjectID != "" && migrateFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -project-id accompanies -migrate of a SysML v1 model; write `sysml Model.mdzip -migrate sysml -project-id my-project -o Model.sysml`")
 		return 2

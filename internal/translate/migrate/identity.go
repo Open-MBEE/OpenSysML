@@ -1,15 +1,37 @@
 package migrate
 
 import (
+	"errors"
 	"regexp"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
 )
 
 // elementIDShape is the id an ElementId annotation may state.
 var elementIDShape = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+// CheckProjectID refuses a project id that names no project: an empty or blank one, or one
+// holding a control character such as a line break.
+func CheckProjectID(id string) error {
+	blank, control := true, !utf8.ValidString(id)
+	for _, r := range id {
+		blank = blank && unicode.IsSpace(r)
+		control = control || unicode.IsControl(r)
+	}
+	if blank || control {
+		return errors.New("a project id is the repository project's id: at least one character that is not a space, and no control character such as a tab or a line break")
+	}
+	return nil
+}
 
 // identityProject is the project whose identity annotations are written: none under
 // -strict, which admits no annotation the pinned productions do not.
@@ -31,9 +53,6 @@ func (m *migration) identityNotes() {
 	visit = func(e *sysmlv1.Element) {
 		if m.hiddenMember(e) {
 			// No path from the top level reaches it: its owner's body states its identity.
-			if e.Type == "Variable" && e.Parent != nil && e.Parent.Type != "Activity" && m.written(e) {
-				m.note(e, "its xmi:id is not written as its identity: it is private to "+describe(e.Parent)+", a node no annotation is written in")
-			}
 			return
 		}
 		if name, ok := m.identified(e); ok {
@@ -77,16 +96,26 @@ func (m *migration) hiddenMember(e *sysmlv1.Element) bool {
 	switch e.Type {
 	case "Property", "Port":
 		return m.written(e) && m.writtenHidden(e)
-	case "Variable":
-		return m.adjunctExposure(e) == ""
 	}
-	return false
+	return m.privateLocals[e]
+}
+
+// localIdentity writes, beside its declaration in a node's body, the identity of a variable
+// written private there; an activity's own are written with its other hidden members.
+func (m *migration) localIdentity(v *sysmlv1.Element, name string) {
+	if m.projectID == "" || !m.privateLocals[v] || (v.Type == "Variable" && v.Parent != nil && v.Parent.Type == "Activity") {
+		return
+	}
+	if _, ok := m.identified(v); ok {
+		m.identityLine(v, name)
+	}
 }
 
 // identified returns the top-level qualified name of the v2 declaration that takes e's
 // xmi:id as its identity; ok is false, with a note where the id is lost, when none does.
 func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
-	if e.ID == "" || m.surviving(e) != e || !m.written(e) {
+	// A private local is declared by the body that asks, whatever its own kind writes.
+	if e.ID == "" || m.surviving(e) != e || !(m.written(e) || m.privateLocals[e]) {
 		return "", false
 	}
 	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated) {
@@ -124,6 +153,7 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 
 // identityLine writes e's xmi:id as the identity of the declaration name refers to.
 func (m *migration) identityLine(e *sysmlv1.Element, name string) {
+	m.identifiedBy[e.ID] = e
 	m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
 		" { id = " + source.StandardStringText(e.ID) + "; }")
 }
@@ -150,4 +180,90 @@ func rootSegment(qualified string) string {
 		}
 	}
 	return qualified
+}
+
+// distinctIdentities takes back each identity written into notation that the ids the
+// conversion derives for the other elements cannot stand beside, noting the element it leaves.
+func (m *migration) distinctIdentities(notation []byte) []byte {
+	// Taking one identity back gives its element a derived id, which may meet another: once more.
+	for len(m.identifiedBy) > 0 {
+		clashes := m.identityClashes(notation)
+		if len(clashes) == 0 {
+			break
+		}
+		lines := strings.SplitAfter(string(notation), "\n")
+		kept := lines[:0]
+		for _, line := range lines {
+			if id, ok := m.identityOf(line); ok && clashes[id] != "" {
+				continue
+			}
+			kept = append(kept, line)
+		}
+		notation = []byte(strings.Join(kept, ""))
+		for id, why := range clashes {
+			m.note(m.identifiedBy[id], "its xmi:id is not written as its identity: "+why)
+			delete(m.identifiedBy, id)
+		}
+	}
+	return notation
+}
+
+// identityOf is the id a written line states as an element's identity.
+func (m *migration) identityOf(line string) (string, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(line), "metadata : "+m.identityPrefix()+identity.ElementIdFQN+" about ")
+	if !ok {
+		return "", false
+	}
+	if i := strings.LastIndex(rest, ` { id = "`); i >= 0 {
+		if id, ok := strings.CutSuffix(rest[i+len(` { id = "`):], `"; }`); ok && m.identifiedBy[id] != nil {
+			return id, true
+		}
+	}
+	return "", false
+}
+
+// identityClashes names, for each written identity the notation's id space cannot hold,
+// what it meets there: another element's id, an id derived under one, or no declaration at all.
+func (m *migration) identityClashes(notation []byte) map[string]string {
+	const doc = "<migrated>"
+	p := parser.New(source.New(doc, notation))
+	root := p.ParseFile()
+	idx := symbols.NewOverlay(m.libraryIndex())
+	idx.AddDocument(doc, root)
+	idx.ExpandWildcardImports()
+	res := resolve.New(idx)
+	model := semantics.NewModel(res)
+	res.SetModel(model)
+	table := identity.Build(model, res, idx.DocumentRoot(doc))
+	byID := map[string][]*identity.Info{}
+	for _, sym := range table.Symbols() {
+		if info, ok := table.Info(sym); ok {
+			byID[info.EffectiveID] = append(byID[info.EffectiveID], info)
+		}
+	}
+	clashes := map[string]string{}
+	for id := range m.identifiedBy {
+		// Withdrawn below unless a declaration is found to carry it.
+		clashes[id] = "no name written at its annotation reaches the declaration written for it"
+	}
+	for _, sym := range table.Symbols() {
+		info, _ := table.Info(sym)
+		if info == nil || !info.Declared || m.identifiedBy[info.DeclaredID] == nil {
+			continue
+		}
+		delete(clashes, info.DeclaredID)
+		for _, other := range byID[info.EffectiveID] {
+			if other.Symbol != info.Symbol && clashes[info.DeclaredID] == "" {
+				clashes[info.DeclaredID] = "it is the id of " + other.FQN + " as well"
+			}
+		}
+		for _, space := range identity.DerivedSpaces(info.DeclaredID) {
+			for _, owner := range byID[space.Base] {
+				if owner.Symbol != info.Symbol && clashes[info.DeclaredID] == "" {
+					clashes[info.DeclaredID] = "it is " + space.Space + " of " + owner.FQN
+				}
+			}
+		}
+	}
+	return clashes
 }

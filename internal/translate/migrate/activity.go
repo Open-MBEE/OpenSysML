@@ -3257,6 +3257,7 @@ func (a *activity) declareVariable(v *sysmlv1.Element) {
 	a.vars[v] = a.names[v]
 	a.m.w.line(decl + ";")
 	a.m.add(v, verdictFor(note), name, note)
+	a.m.localIdentity(v, name)
 }
 
 // variableFeature is the feature a variable element — an activity's variable
@@ -3282,6 +3283,7 @@ func (a *activity) variableFeature(v *sysmlv1.Element) (name, decl, note string)
 		// v2 lets no path reach a private feature.
 		return name, decl, joinNotes(note, "the variable is not written private: "+by)
 	}
+	a.m.privateLocals[v] = true
 	return name, "private " + decl, note
 }
 

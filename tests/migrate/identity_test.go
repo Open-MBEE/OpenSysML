@@ -178,13 +178,106 @@ func TestIdentityReachesPrivateVariablesAndUnnamedLiterals(t *testing.T) {
 	wantClean(t, "variables.sysml", r)
 	wantLine(t, r.Notation, "attribute mode : Mode default = Mode::unnamed;")
 	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about speed { id = "_v"; }`)
-	if strings.Contains(string(r.Notation), `"_v3"`) {
-		t.Errorf("the node's variable is identified:\n%s", r.Notation)
-	}
-	if es := entriesFor(r, "_v3"); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity: it is private to 'inner'") {
-		t.Errorf("entries for _v3 = %+v", es)
-	}
+	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about depth { id = "_v3"; }`)
 	table, idx := identityTable(t, r.Notation)
 	wantIdentity(t, table, idx, "Model::Rover::drive::speed", "_v", "p")
 	wantIdentity(t, table, idx, "Model::Mode::unnamed", "_un", "p")
+	wantIdentity(t, table, idx, "Model::Rover::drive::inner::depth", "_v3", "p")
+}
+
+// A loop's variables are private to the loop action, where their identities are written.
+func TestIdentityReachesTheVariablesOfALoop(t *testing.T) {
+	data, err := os.ReadFile("testdata/xmi/loops.xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := migrateProject(t, data, "p")
+	wantClean(t, "loops.sysml", r)
+	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about i { id = "_lvI"; }`)
+	// A node of a loop's part is written where no qualified name leads.
+	if es := entriesFor(r, "_zero"); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity: no name written at its annotation reaches") {
+		t.Errorf("entries for the setup node = %+v", es)
+	}
+}
+
+// An unnamed enumeration literal a default names is referred to as it is declared, project or none.
+func TestUnnamedLiteralIsReferredToAsDeclaredWithoutAProject(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:Enumeration" xmi:id="_e" name="Mode">
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_un"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="mode" type="_e">
+        <defaultValue xmi:type="uml:InstanceValue" xmi:id="_pv" instance="_un"/>
+      </ownedAttribute>
+    </packagedElement>`, `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`)
+	wantClean(t, "literal.sysml", r)
+	wantLine(t, r.Notation, "attribute mode : Mode default = Mode::unnamed;")
+}
+
+// A view written for a diagram carries no identity, and its report entry says so.
+func TestDiagramViewSaysItCarriesNoIdentity(t *testing.T) {
+	data, err := os.ReadFile("testdata/xmi/adjunct_layout.xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := migrateProject(t, data, "p")
+	wantClean(t, "adjunct_layout.sysml", r)
+	noted := 0
+	for _, e := range r.Report.Entries {
+		if e.Kind != "Diagram" || e.Target == "" {
+			continue
+		}
+		noted++
+		if !strings.Contains(e.Note, "its id is not written as an identity: a renamed diagram reads as one removed and one added") {
+			t.Errorf("diagram %s: note %q", e.Name, e.Note)
+		}
+		if strings.Contains(string(r.Notation), `id = "`+e.ID+`"`) {
+			t.Errorf("diagram %s is identified", e.Name)
+		}
+	}
+	if noted == 0 {
+		t.Fatal("no diagram is written as a view")
+	}
+}
+
+// An xmi:id that is the id derived for another element, or for a membership, is not written.
+func TestIdentityThatMeetsADerivedIDIsTakenBack(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Class" name="Alpha"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="Model__Alpha" name="Beta"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c" name="Gamma"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c_om" name="Delta"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="Model__Epsilon" name="Epsilon"/>`, "", migrate.Options{ProjectID: "p"})
+	wantClean(t, "clash.sysml", r)
+	for id, why := range map[string]string{
+		"Model__Alpha": "its xmi:id is not written as its identity: it is the id of Model::Alpha as well",
+		"_c_om":        "its xmi:id is not written as its identity: it is the owning-membership id of Model::Gamma",
+	} {
+		if strings.Contains(string(r.Notation), `"`+id+`"`) {
+			t.Errorf("%s is written as an identity:\n%s", id, r.Notation)
+		}
+		if es := entriesFor(r, id); len(es) != 1 || !strings.Contains(es[0].Note, why) {
+			t.Errorf("entries for %s = %+v", id, es)
+		}
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Gamma", "_c", "p")
+	// An id that is the one derived for its own element meets nothing.
+	wantIdentity(t, table, idx, "Model::Epsilon", "Model__Epsilon", "p")
+}
+
+// A project id that names no project fails the migration.
+func TestProjectIDThatNamesNoProjectIsRefused(t *testing.T) {
+	for _, id := range []string{" ", "\t", "a\nb", "a\x00b", "a\u0085b", "\xff"} {
+		if _, err := migrate.MigrateOptions("vehicle.xmi", vehicleXMI(t), migrate.Options{ProjectID: id}); err == nil || !strings.Contains(err.Error(), "no control character") {
+			t.Errorf("project id %q: err = %v", id, err)
+		}
+	}
+	for _, id := range []string{"proj-1", "My Project", "projet-é", `a"b`} {
+		if err := migrate.CheckProjectID(id); err != nil {
+			t.Errorf("project id %q: %v", id, err)
+		}
+	}
 }

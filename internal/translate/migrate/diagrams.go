@@ -1182,6 +1182,9 @@ func (m *migration) diagramEntry(d *sysmlv1.Diagram, v Verdict, target, note str
 	if d.Owner != nil && d.Owner.Parent != nil {
 		name = qualifiedName(d.Owner) + "::" + name
 	}
+	if m.projectID != "" && target != "" {
+		note = joinNotes(note, "its id is not written as an identity: a renamed diagram reads as one removed and one added")
+	}
 	return &Entry{ID: d.ID, Kind: "Diagram", Name: name, Target: target, Verdict: v, Note: note}
 }
 

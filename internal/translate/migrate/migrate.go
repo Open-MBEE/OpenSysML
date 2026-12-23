@@ -131,6 +131,11 @@ func MigrateContext(ctx context.Context, name string, data []byte, opts Options)
 	if _, err := imageBaseURL(opts.ImageBaseURL); err != nil {
 		return nil, err
 	}
+	if opts.ProjectID != "" {
+		if err := CheckProjectID(opts.ProjectID); err != nil {
+			return nil, err
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -280,6 +285,8 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		monteCarlo:        map[*sysmlv1.Element]*monteCarloCase{},
 		strict:            opts.Strict,
 		identities:        map[string]*sysmlv1.Element{},
+		privateLocals:     map[*sysmlv1.Element]bool{},
+		identifiedBy:      map[string]*sysmlv1.Element{},
 		projectID:         identityProject(opts),
 		layout:            opts.Layout,
 		layoutSource:      opts.LayoutSource,
@@ -354,6 +361,9 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 	m.identityNotes()
 	m.report.Images = m.imagesWritten
 	notation := []byte(m.w.String())
+	if m.projectID != "" {
+		notation = m.distinctIdentities(notation)
+	}
 	if opts.Portable {
 		notation, m.report.Libraries = inlineLibraries(notation)
 	}
@@ -420,6 +430,10 @@ type migration struct {
 	// identities is the v1 element identifying each v2 declaration, by qualified name.
 	projectID  string
 	identities map[string]*sysmlv1.Element
+	// privateLocals are the variables and loop variables written private in an action body.
+	privateLocals map[*sysmlv1.Element]bool
+	// identifiedBy is the element each written identity is the xmi:id of.
+	identifiedBy map[string]*sysmlv1.Element
 	// results index the run configurations' result snapshots.
 	results *simresults.Results
 	w       *writer

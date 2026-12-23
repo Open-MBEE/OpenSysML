@@ -272,3 +272,14 @@ func (b *besideOutput) stageSidecar(path string, data []byte, what string) error
 	b.notices = append(b.notices, fmt.Sprintf("wrote %s (%s)", path, what))
 	return nil
 }
+
+// projectIDMisuse says what is wrong with the -project-id the run named, an empty one included.
+func projectIDMisuse() string {
+	if !flagGiven("project-id") {
+		return ""
+	}
+	if err := migrate.CheckProjectID(migrateProjectID); err != nil {
+		return fmt.Sprintf("-project-id %q names no project: %v", migrateProjectID, err)
+	}
+	return ""
+}
