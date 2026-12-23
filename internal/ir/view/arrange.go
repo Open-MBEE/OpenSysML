@@ -111,6 +111,7 @@ func (a *arranger) layout(r *Rendering) {
 		a.settle(gridded[i], box)
 		a.extend(box)
 	}
+	a.growLaneFrames(r.Roots, r.nodeTree())
 	a.crowded = a.crowdedLanes(r.Roots)
 }
 
@@ -167,9 +168,24 @@ func (a *arranger) settle(node *Node, at drawioBox) {
 	box := drawioBox{X: at.X, Y: at.Y, Width: size.Width, Height: size.Height}
 	a.boxes[node.ID] = box
 	a.settleChildren(node, box)
-	if node.Geometry != nil && node.Geometry.HasSize {
-		return
+}
+
+func (a *arranger) growLaneFrames(nodes []*Node, tree nodeTree) {
+	for _, node := range nodes {
+		a.growLaneFrames(node.Children, tree)
+		if node.Geometry != nil && node.Geometry.HasSize {
+			continue
+		}
+		original := a.boxes[node.ID]
+		box := a.laneFrame(node, original)
+		if box != original && !a.frameGrowthCollides(node.ID, original, box, tree) {
+			a.boxes[node.ID] = box
+			a.extend(box)
+		}
 	}
+}
+
+func (a *arranger) laneFrame(node *Node, box drawioBox) drawioBox {
 	for _, child := range node.Children {
 		lane, settled := a.boxes[child.ID]
 		if child.Kind != swimlaneKind || !settled {
@@ -177,15 +193,31 @@ func (a *arranger) settle(node *Node, at drawioBox) {
 		}
 		right, bottom := max(box.right(), lane.right()), max(box.bottom(), lane.bottom())
 		if !node.Geometry.placed() {
-			box.X, box.Y = min(box.X, lane.X), min(box.Y, lane.Y)
+			box.X = min(box.X, lane.X)
+			box.Y = min(box.Y, lane.Y-a.headroom(node)-drawioNestedGap)
 		}
 		box.Width, box.Height = right-box.X, bottom-box.Y
 	}
-	if box.Y < at.Y {
-		header := a.headroom(node) + drawioNestedPad
-		box.Y, box.Height = box.Y-header, box.Height+header
+	return box
+}
+
+func (a *arranger) frameGrowthCollides(id string, original, grown drawioBox, tree nodeTree) bool {
+	for otherID, other := range tree.nodes {
+		if len(other.Children) == 0 || other.Kind == swimlaneKind ||
+			tree.within(id, otherID) || tree.within(otherID, id) {
+			continue
+		}
+		neighbour := a.boxes[otherID]
+		if grown.overlaps(neighbour) {
+			x, y := max(grown.X, neighbour.X), max(grown.Y, neighbour.Y)
+			shared := drawioBox{X: x, Y: y, Width: min(grown.right(), neighbour.right()) - x,
+				Height: min(grown.bottom(), neighbour.bottom()) - y}
+			if !original.contains(shared) {
+				return true
+			}
+		}
 	}
-	a.boxes[node.ID] = box
+	return false
 }
 
 // settleChildren places a container's children: placed ones keep their stated offset,

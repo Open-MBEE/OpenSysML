@@ -156,6 +156,76 @@ func TestPilotDOTActionFrameKeepsLaneBelowHeading(t *testing.T) {
 	}
 }
 
+func TestDOTActionFrameClearsLaneInsideHeadingStrip(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-frame-heading.sysml", "LaneHeading::laneView")
+	frame := findNode(t, drawing.Roots, "LaneHeading::cycle")
+	lane := laneOf(t, drawing, "finish")
+	for _, direction := range []Direction{DirectionTopBottom, DirectionBottomTop, DirectionLeftRight, DirectionRightLeft} {
+		for _, style := range []DrawingStyle{StylePilot, StyleCameo, StyleBlueprint, StyleEditorial} {
+			t.Run(string(direction)+"/"+string(style), func(t *testing.T) {
+				opts := Options{Style: style, Lines: LinesOrtho, Direction: direction}
+				a, _ := drawing.orthoLayout(t.Context(), opts, direction, nil)
+				at, ok := a.aroundLanes(frame)
+				if !ok {
+					t.Fatal("the frame has no lane-defined corner")
+				}
+				// Pin the layered lane's corner just inside the frame's heading strip.
+				laneAt, ok := a.positions[lane.ID]
+				if !ok || a.headroom(frame) <= 1 {
+					t.Fatal("the layout has no layered lane or no frame heading")
+				}
+				laneAt.X, laneAt.Y = at.X, at.Y+1
+				a.positions[lane.ID] = laneAt
+				a = *a.probe()
+				a.layout(drawing)
+				frameBox, laneBox := a.boxes[frame.ID], a.boxes[lane.ID]
+				if laneBox.Y < frameBox.Y+a.headroom(frame)+drawioNestedGap {
+					t.Errorf("lane starts at %g inside action heading clearance ending at %g",
+						laneBox.Y, frameBox.Y+a.headroom(frame)+drawioNestedGap)
+				}
+				graph := renderLaneParity(t, dot, a.positionedRendering(drawing, drawing.Edges), opts)
+				checkLaneFrames(t, drawing, graph)
+				objects := map[string]laneParityObject{}
+				for _, object := range graph.Objects {
+					objects[object.Name] = object
+				}
+				frameObject, laneObject := objects[dotClusterName(frame.ID)], objects[dotClusterName(lane.ID)]
+				if style == StyleCameo && frameObject.LP == "" {
+					// Cameo puts the root action's title in the diagram banner.
+					frameObject = objects[dotFrameCluster]
+				}
+				frameLabel, laneLabel := frameObject.labelBounds(t), laneObject.labelBounds(t)
+				if frameLabel.low.Y < laneLabel.high.Y {
+					t.Errorf("action heading %v overlaps lane heading's vertical band %v", frameLabel, laneLabel)
+				}
+			})
+		}
+	}
+}
+
+func TestDOTActionFrameGrowthDoesNotOverlapNeighbour(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-frame-neighbours.sysml", "LaneFrameNeighbours::flowView")
+	graph := renderLaneParity(t, dot, drawing, Options{Style: StylePilot, Lines: LinesOrtho, Direction: DirectionTopBottom})
+	first := dotClusterName(findNode(t, drawing.Roots, "LaneFrameNeighbours::flowA").ID)
+	second := dotClusterName(findNode(t, drawing.Roots, "LaneFrameNeighbours::flowB").ID)
+	boxes := map[string]nodeBox{}
+	for _, object := range graph.Objects {
+		if object.Name == first || object.Name == second {
+			boxes[object.Name] = graphvizBox(t, strings.Split(object.BB, ","))
+		}
+	}
+	if len(boxes) != 2 {
+		t.Fatal("missing flow frames")
+	}
+	if area := boxes[first].overlap(boxes[second]); area > 0 {
+		t.Errorf("action frames overlap by %g square points", area)
+	}
+}
+
 func checkLaneFrames(t *testing.T, drawing *Rendering, graph laneParityGraph) {
 	t.Helper()
 	boxes := map[string]nodeBox{}
@@ -167,6 +237,9 @@ func checkLaneFrames(t *testing.T, drawing *Rendering, graph laneParityGraph) {
 	tree := drawing.nodeTree()
 	for id, node := range tree.nodes {
 		if node.Kind != swimlaneKind {
+			continue
+		}
+		if parent := tree.nodes[tree.parents[id]]; parent != nil && parent.Geometry != nil && parent.Geometry.HasSize {
 			continue
 		}
 		lane, visible := boxes[dotClusterName(id)]
