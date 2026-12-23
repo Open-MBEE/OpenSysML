@@ -91,6 +91,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if direction == "" && r.Kind == KindCase {
 		direction = DirectionLeftRight
 	}
+	options.Direction = direction
 	if options.Unplaced != UnplacedStrip || options.Compartments.automatic() {
 		r = foldCompartments(withoutStandIns(r), options.Compartments)
 	}
@@ -570,6 +571,7 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	}
 	w.ports = r.portViewOver(options.Ports, edges)
 	w.lines = options.Lines
+	w.direction = r.flow(options.Direction)
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
 	w.labels.nested = r.nestedFeatures()
@@ -622,9 +624,11 @@ func (w *dotWriter) noticeClippedRows(nodes []*Node) {
 // it is run again once a strip boxes the nodes the drawing left unplaced.
 func (w *dotWriter) placeAllPorts(roots []*Node, edges []Edge) {
 	ends := dotPortEnds(edges)
+	plan := newPinPlan()
 	for _, root := range roots {
-		w.placePorts(root, ends)
+		w.placePorts(root, ends, plan)
 	}
+	w.finishPinPlan(plan, edges)
 }
 
 // drawnNotes drops the notes anchored to a node or edge end the drawing
@@ -800,6 +804,9 @@ func (w *dotWriter) stripBox(node *Node, corner Point, across float64) nodeBox {
 type dotWriter struct {
 	b               strings.Builder
 	kind            Kind
+	direction       Direction
+	pinLabelBoxes   []nodeBox
+	fallbackPins    map[string]bool
 	tree            bool                    // containment as edges, not clusters
 	nesting         map[[2]string]bool      // the tree's children whose membership is an edge of its own
 	nodes           nodeTree                // every node by ID with its parent, for the memberships a cluster draws
@@ -3027,6 +3034,9 @@ func (w *dotWriter) labelCoverage(label, region nodeBox, strict bool) (area, lin
 		}
 	}
 	for _, box := range w.noteBoxes {
+		cover += label.overlap(box)
+	}
+	for _, box := range w.pinLabelBoxes {
 		cover += label.overlap(box)
 	}
 	if region != (nodeBox{}) {

@@ -78,7 +78,9 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 			sources[edge.FromPort] = true
 		}
 	}
-	a.side = func(port Port) route.Side { return dotPortSide(port, sources) }
+	a.side = func(port Port) route.Side {
+		return [...]route.Side{leftSide: route.West, rightSide: route.East, topSide: route.North, bottomSide: route.South}[dotPortSide(port, sources, direction)]
+	}
 	a.pixelPins = true
 	a.portRoom = func(port Port) float64 {
 		return dotPinSize + dotPinLabelWidth(a.ports.pinLabel(port)) + 2*dotMarginWidth
@@ -117,15 +119,6 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 	}
 	place(out.Roots)
 	return out, notices, nil
-}
-
-// dotPortSide is the border a port sits on in the DOT form, as portSide ranks
-// it: an output, or an undirected port a connector leaves, below, the rest above.
-func dotPortSide(port Port, sources map[string]bool) route.Side {
-	if port.Direction == PortOut || port.Direction == PortUndirected && sources[port.ID] {
-		return route.South
-	}
-	return route.North
 }
 
 type orthoLabelID struct {
@@ -539,6 +532,12 @@ func (w *dotWriter) pinLabelSpots(node *Node, port Port, width, height float64) 
 	}
 	near := []Point{
 		{X: left, Y: at.Y}, {X: right, Y: at.Y}, {X: at.X, Y: away}, {X: left, Y: away}, {X: right, Y: away},
+	}
+	if !w.pinNodeSide(node, port).across() {
+		close := away - math.Copysign(labelGap/2, away-at.Y)
+		near = append([]Point{{X: at.X, Y: close}, {X: left, Y: close}, {X: right, Y: close}}, near...)
+		near = append(near, Point{X: left, Y: at.Y - labelGap/2}, Point{X: left, Y: at.Y + labelGap/2},
+			Point{X: right, Y: at.Y - labelGap/2}, Point{X: right, Y: at.Y + labelGap/2})
 	}
 	step := math.Copysign(height+labelGap, away-at.Y)
 	for j := 0; j <= 5; j++ {

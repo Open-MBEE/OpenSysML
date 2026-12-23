@@ -21,12 +21,11 @@ make build-wasm-wasip1   # or one
 make build-wasm-js
 ```
 
-The output is one directory per target, seven commands each, stamped with the same version
+The output is one directory per target, with the commands stamped with the same version
 information a native build carries:
 
 ```
-bin/wasm/wasip1/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
-bin/wasm/js/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
+bin/wasm/{js,wasip1}/{sysml,sysml-lsp,sysml-grpc,sysml-jupyter-kernel,sysml-mcp,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
 bin/wasm/js/wasm_exec.js      # the runtime a browser page includes
 bin/wasm/{js,wasip1}/sysml-lsp.wasm.br   # the lean language server, Brotli-compressed
 ```

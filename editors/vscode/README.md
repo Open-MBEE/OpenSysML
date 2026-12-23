@@ -34,7 +34,7 @@ extension reached and, when it is not the build the extension was packaged with,
 ## Build and side-load
 
 ```bash
-make build          # from the repo root: builds bin/sysml-lsp
+make build-lsp      # from the repo root: builds bin/sysml-lsp
 cd editors/vscode
 npm install
 npm run package     # typecheck + bundle + opensysml.vsix

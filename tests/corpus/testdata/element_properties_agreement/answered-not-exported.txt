@@ -326,7 +326,7 @@ Feature::ownedRedefinition	356	symbol-72
 Feature::ownedSpecialization	356	symbol-72
 Feature::ownedSubsetting	356	symbol-72
 Feature::qualifiedName	14	symbol-86
-Feature::type	7428	symbol-19
+Feature::type	7429	symbol-19
 Feature::unioningType	1	symbol-45
 FeatureChainExpression::instantiatedType	437	symbol-29
 FeatureChainExpression::isModelLevelEvaluable	273	symbol-45

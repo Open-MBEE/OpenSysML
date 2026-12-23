@@ -4,7 +4,26 @@ import (
 	"bytes"
 	"sync"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/semtok"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
+
+func TestHighlightTokensUsesExplicitDocumentKind(t *testing.T) {
+	ws := NewWorkspace()
+	const name = "model.sysml"
+	ws.OpenWithKind(name, []byte("feature f : while;\n"), 1, source.KindKerML)
+	content, tokens := ws.HighlightTokens(name)
+	keywords := map[string]bool{}
+	for _, tok := range tokens {
+		if tok.Class == semtok.ClassKeyword {
+			keywords[string(content[tok.Span.Offset:tok.Span.End()])] = true
+		}
+	}
+	if !keywords["feature"] || keywords["while"] {
+		t.Fatalf("KerML keywords = %v, want feature but not while", keywords)
+	}
+}
 
 // Tokens and the content they index are read under one lock, so a concurrent
 // edit never pairs one revision's tokens with another's text. Run with -race.

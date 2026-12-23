@@ -1,0 +1,1 @@
+- DOT diagrams now place inferred input and output ports on the sides that face the drawing’s flow, so left-to-right orthogonal interconnections can route directly between ports without changing explicitly placed ports or routes.
