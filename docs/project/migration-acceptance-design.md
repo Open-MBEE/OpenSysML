@@ -50,17 +50,14 @@ Without `--reject`, only unmapped entries cause rejection. Explicit selections r
 
 There is no configuration file. A team can share its command in a script or CI job. Existing migration options such as `-strict` and `-portable` still control the generated output separately.
 
-Retain the `&&` between commands. What a migration that does not exit 0 leaves at the `-migration-report` path depends on how it stopped:
+Retain the `&&` between commands. Only a migration that exits 0 makes the report at the `-migration-report` path one to check. The migration handles that path in this order:
 
-| Migration | At the report path | Standalone checker |
-|---|---|---|
-| Fails (exit 2), nothing was at the path | No file | Exits 2: the file is missing |
-| Fails (exit 2), an earlier report it can remove | No file | Exits 2: the file is missing |
-| Fails (exit 2), an earlier report it cannot remove but can empty (a writable file in a read-only directory) | A zero-byte file | Exits 2: the file is not JSON |
-| Fails (exit 2), an earlier report it can neither remove nor empty (a read-only file in a read-only directory); the migration names the file | The earlier report, unchanged | Reads the earlier report as it would any other |
-| Writes its files but no element of the model (exit 3) | A new report whose entries are all skipped | Exits 2: no mapped or approximated entry |
+1. **Before it reads the model**, it withdraws a report an earlier run left there: it removes the file; where the directory lets no file be removed, it empties the file to zero bytes; where it can do neither, it exits 2 naming the file, which stays as it was.
+2. **It migrates and writes the model.** A failure up to here (an unreadable or unparseable source, a refused option, a model that cannot be written) exits 2 and writes no report, so the path holds what step 1 left: no file, or a zero-byte one.
+3. **After the model, it writes the report and the `-migration-results` file.** A failure here exits 2 and can leave the report either unwritten or complete. With results that cannot be written, a report that is a new file is not put in place, while one written into the file step 1 emptied already is.
+4. **It exits 0, or 3 when the report has entries and none is mapped or approximated** (every entry is unmapped or skipped).
 
-Only the fourth row leaves something the checker could accept, and only `&&` stops it there. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
+So after a nonzero exit the path can hold no file, a zero-byte file, an earlier run's report or a complete new one. The checker exits 2 on the first two and on an exit-3 report, which has no mapped or approximated entry. It reads the other two as it would any report and can accept them; only `&&` stops it there. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
 
 ## What the checker promises
 
@@ -120,8 +117,8 @@ Today, acceptance means **“the report records some mapped or approximated cont
 
 | Problem | Example | What we need |
 |---|---|---|
-| Nothing useful was produced | Every entry was skipped | The checker now refuses this report; migration completion and actual output are still unverified |
-| Migration did not succeed but a report is at the path | A failed rerun could not remove a read-only earlier report | Stop on the migration's nonzero exit; a report alone cannot establish success |
+| Nothing useful was produced | Every entry was skipped or unmapped | The checker now refuses this report; migration completion and actual output are still unverified |
+| Migration did not succeed but a report is at the path | A failed rerun could not remove a read-only earlier report, or the run failed after writing its report | Stop on the migration's nonzero exit; a report alone cannot establish success |
 | The report belongs to another run | Yesterday's report is checked against today's model | A way to connect the report to the exact files reviewed |
 | A verdict is too broad | Inventing a name and changing behavior can both be approximations | More specific reasons, when a team needs to distinguish them |
 
@@ -143,8 +140,8 @@ Keep configuration small. We do not yet need team profiles, per-element exceptio
 - A faithful model passes; a model containing a rejected verdict fails and identifies the affected element.
 - Changing the acceptance rule changes only the decision, never the generated files.
 - Malformed reports, unknown verdicts and missing required entry fields cannot silently pass. Ledger completeness remains a separate unverified property.
-- The chained workflow stops on a failed migration, and output-write failures and failed reruns leave no report for the standalone checker to accept.
-- All-skipped reports cannot pass checking.
+- The chained workflow stops on a failed migration. An output-write failure and a failed rerun in a writable directory leave no report for the standalone checker to accept.
+- Reports with no mapped or approximated entry cannot pass checking.
 - Rejected results keep their report and model available for review.
 - Future file matching detects an old, missing or modified artifact.
 
@@ -154,9 +151,9 @@ The failure cases have different outcomes:
 
 - An unparseable source in a fresh directory leaves no report.
 - An output-write failure leaves no report.
-- A failed rerun removes the earlier run's report and keeps its model; an earlier report it can neither remove nor empty stays, and the run exits 2 naming it.
+- A failed rerun in a writable directory removes the earlier run's report and keeps its model.
 
-The `&&` workflow does not start the checker after a migration failure, and the standalone checker exits 2 for the missing report. These tests do not implement report-to-output verification.
+The `&&` workflow does not start the checker after a migration failure, and in these three cases the standalone checker exits 2 for the missing report. The cases that do leave a file are set out under [What works today](#what-works-today). These tests do not implement report-to-output verification.
 
 ```bash
 make build-sysml
