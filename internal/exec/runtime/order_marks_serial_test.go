@@ -2,7 +2,10 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 )
 
 func noteSerials(ctx *Context) []int64 {
@@ -562,5 +565,73 @@ func TestOrderShadowingMachineQualifiedPerformerWriteContract(t *testing.T) {
 	}
 	if n := ctx.OrderDependentFeature(self, self.FeatureValues["x"]); n != 1 {
 		t.Errorf("OrderDependentFeature(holder, x) = %d, want 1", n)
+	}
+}
+
+func TestOrderMarkRewriteFleetCostAndAliasAttribution(t *testing.T) {
+	const fleetParts = 1024
+	var b strings.Builder
+	b.WriteString("package FleetCost {\n")
+	b.WriteString("\tprivate import ScalarValues::*;\n")
+	b.WriteString("\tpart def Unit { attribute mass : Real; attribute scale : Real = mass * 2; }\n")
+	b.WriteString("\tpart fleet {\n")
+	for i := range fleetParts {
+		fmt.Fprintf(&b, "\t\tpart u%d : Unit { attribute :>> mass = %d; }\n", i, i)
+	}
+	b.WriteString("\t\tref part alias : Unit = u0;\n")
+	b.WriteString("\t}\n}\n")
+
+	ctx, idx := libraryShapeContext(t, b.String())
+	fleetSym := oneSymbol(t, idx, "FleetCost::fleet")
+	start := time.Now()
+	fleet, err := ctx.Instantiate(fleetSym)
+	if err != nil {
+		t.Fatalf("Instantiate fleet: %v", err)
+	}
+	done := ctx.PreserveRun()
+	defer done()
+	for i := range fleetParts {
+		fv, err := fleet.GetFeatureValue(ctx, fmt.Sprintf("u%d", i))
+		if err != nil {
+			t.Fatalf("GetFeatureValue(u%d): %v", i, err)
+		}
+		id, ok := fv.Value.Object()
+		if !ok {
+			t.Fatalf("u%d did not hold an object: %#v", i, fv.Value)
+		}
+		unit, ok := ctx.instances[id]
+		if !ok {
+			t.Fatalf("u%d object #%d not in ctx.instances", i, id)
+		}
+		if _, err := unit.GetFeatureValue(ctx, "mass"); err != nil {
+			t.Fatalf("GetFeatureValue(u%d.mass): %v", i, err)
+		}
+		if _, err := unit.GetFeatureValue(ctx, "scale"); err != nil {
+			t.Fatalf("GetFeatureValue(u%d.scale): %v", i, err)
+		}
+	}
+	if _, err := fleet.GetFeatureValue(ctx, "alias"); err != nil {
+		t.Fatalf("GetFeatureValue(alias): %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Fatalf("materializing %d-part fleet took %v, want <= 10s (mark rewrite must not rescan all instances)", fleetParts, elapsed)
+	}
+	if len(ctx.featureSlotsBySymbol) == 0 {
+		t.Fatalf("featureSlotsBySymbol was not populated during fleet mark rewrites (entries=%d, u0.heldBy=%v)", len(ctx.run.marks.entries), ctx.instances[fleet.FeatureValues["u0"].Value.Instance].heldBy())
+	}
+	if fleet.FeatureValues["u0"] == nil || fleet.FeatureValues["u1"] == nil || fleet.FeatureValues["alias"] == nil {
+		t.Fatalf("missing expected fleet features u0/u1/alias")
+	}
+	u0Sym := fleet.FeatureValues["u0"].Feature.Symbol
+	u1Sym := fleet.FeatureValues["u1"].Feature.Symbol
+	aliasSym := fleet.FeatureValues["alias"].Feature.Symbol
+	if !ctx.partsKnownToShareObject(u0Sym, aliasSym) {
+		t.Errorf("partsKnownToShareObject(u0, alias) = false, want true")
+	}
+	if ctx.partsKnownToShareObject(u0Sym, u1Sym) {
+		t.Errorf("partsKnownToShareObject(u0, u1) = true, want false")
+	}
+	if n := ctx.OrderDependent("mass"); n != 0 {
+		t.Errorf("OrderDependent(mass) = %d, want 0", n)
 	}
 }

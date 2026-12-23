@@ -250,6 +250,7 @@ func (ctx *Context) aliasRedefinedFeatureValuesOf(inst *Instance, types []*symbo
 		}
 		for _, name := range names {
 			inst.FeatureValues[name] = fv
+			ctx.indexFeatureSlot(inst, name, fv)
 		}
 	}
 	return nil

@@ -382,6 +382,7 @@ func (ctx *Context) classify(inst *Instance, typ *symbols.Symbol) error {
 			ctx.forgetBehaviors(inst.behaviors[running:])
 		}
 		inst.classifiers, inst.FeatureValues = classifiers, values
+		ctx.featureSlotsBySymbol = nil
 	})
 	inst.classifiers = append(inst.classifiers, typ)
 	if inherited {
@@ -396,13 +397,16 @@ func (ctx *Context) classify(inst *Instance, typ *symbols.Symbol) error {
 	for i := range features {
 		feat := &features[i]
 		if !carried[feat.Name] {
-			inst.FeatureValues[feat.Name] = ctx.newFeatureValue(inst, feat)
+			fv := ctx.newFeatureValue(inst, feat)
+			inst.FeatureValues[feat.Name] = fv
+			ctx.indexFeatureSlot(inst, feat.Name, fv)
 			continue
 		}
 		if err := ctx.refineFeatureValue(inst, inst.FeatureValues[feat.Name], feat, typ); err != nil {
 			rollback()
 			return err
 		}
+		ctx.indexFeatureSlot(inst, feat.Name, inst.FeatureValues[feat.Name])
 	}
 	ctx.unfoldSubsettedDefaults(inst, typ, features)
 	if err := ctx.aliasRedefinedFeatureValuesOf(inst, []*symbols.Symbol{typ}, carried, ctx.FeaturesOf(typ)); err != nil {

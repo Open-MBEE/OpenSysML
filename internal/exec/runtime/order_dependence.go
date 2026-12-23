@@ -484,6 +484,43 @@ func (ctx *Context) viaTargetsUnder(owner *Instance, sym *symbols.Symbol) ([]*In
 	return targets, found
 }
 
+type featureSlot struct {
+	inst *Instance
+	name string
+	fv   *FeatureValue
+}
+
+func (ctx *Context) indexFeatureSlot(inst *Instance, name string, fv *FeatureValue) {
+	if ctx.featureSlotsBySymbol == nil || inst == nil || fv == nil || fv.Feature == nil || fv.Feature.Symbol == nil {
+		return
+	}
+	sym := fv.Feature.Symbol
+	ctx.featureSlotsBySymbol[sym] = append(ctx.featureSlotsBySymbol[sym], featureSlot{
+		inst: inst,
+		name: name,
+		fv:   fv,
+	})
+}
+
+func (ctx *Context) indexInstanceFeatureSlots(inst *Instance) {
+	if ctx.featureSlotsBySymbol == nil || inst == nil {
+		return
+	}
+	for name, fv := range inst.FeatureValues {
+		ctx.indexFeatureSlot(inst, name, fv)
+	}
+}
+
+func (ctx *Context) ensureFeatureSlotsBySymbol() map[*symbols.Symbol][]featureSlot {
+	if ctx.featureSlotsBySymbol == nil {
+		ctx.featureSlotsBySymbol = make(map[*symbols.Symbol][]featureSlot)
+		for _, inst := range ctx.instances {
+			ctx.indexInstanceFeatureSlots(inst)
+		}
+	}
+	return ctx.featureSlotsBySymbol
+}
+
 func (ctx *Context) partsKnownToShareObject(a, b *symbols.Symbol) bool {
 	if a == nil || b == nil {
 		return false
@@ -495,12 +532,7 @@ func (ctx *Context) partsKnownToShareObject(a, b *symbols.Symbol) bool {
 	if len(aIDs) == 0 {
 		return false
 	}
-	for id := range ctx.materializedFeatureObjects(b) {
-		if aIDs[id] {
-			return true
-		}
-	}
-	return false
+	return ctx.symbolSharesAnyObjectID(b, aIDs)
 }
 
 func (ctx *Context) materializedFeatureObjects(sym *symbols.Symbol) map[int64]bool {
@@ -511,20 +543,71 @@ func (ctx *Context) materializedFeatureObjects(sym *symbols.Symbol) map[int64]bo
 			ids[obj.ID] = true
 		}
 	}
-	for _, inst := range ctx.instances {
-		for _, fv := range inst.FeatureValues {
-			if fv == nil || !fv.Materialized || fv.Feature == nil || fv.Feature.Symbol != sym {
-				continue
+	for _, slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
+		if ctx.instances[slot.inst.ID] != slot.inst || slot.inst.FeatureValues[slot.name] != slot.fv {
+			continue
+		}
+		if slot.fv == nil || !slot.fv.Materialized || slot.fv.Feature == nil || slot.fv.Feature.Symbol != sym {
+			continue
+		}
+		for _, id := range materializedObjectIDs(slot.fv) {
+			if ids == nil {
+				ids = make(map[int64]bool)
 			}
-			for _, id := range materializedObjectIDs(fv) {
-				if ids == nil {
-					ids = make(map[int64]bool)
-				}
-				ids[id] = true
-			}
+			ids[id] = true
 		}
 	}
 	return ids
+}
+
+func (ctx *Context) symbolSharesAnyObjectID(sym *symbols.Symbol, targetIDs map[int64]bool) bool {
+	if sym == nil || len(targetIDs) == 0 {
+		return false
+	}
+	if objs, ok := ctx.liveOccurrences(sym); ok {
+		for _, obj := range objs {
+			if targetIDs[obj.ID] {
+				return true
+			}
+		}
+	}
+	for _, slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
+		if ctx.instances[slot.inst.ID] != slot.inst || slot.inst.FeatureValues[slot.name] != slot.fv {
+			continue
+		}
+		if slot.fv == nil || !slot.fv.Materialized || slot.fv.Feature == nil || slot.fv.Feature.Symbol != sym {
+			continue
+		}
+		if featureValueHasAnyObjectID(slot.fv, targetIDs) {
+			return true
+		}
+	}
+	return false
+}
+
+func featureValueHasAnyObjectID(fv *FeatureValue, targetIDs map[int64]bool) bool {
+	if id, ok := fv.Value.Object(); ok && targetIDs[id] {
+		return true
+	}
+	switch fv.Values.Kind {
+	case ValSequence:
+		if seq := fv.Values.Sequence(); seq != nil {
+			for _, elem := range seq.elements {
+				if id, ok := elem.Object(); ok && targetIDs[id] {
+					return true
+				}
+			}
+		}
+	case ValSet:
+		if set := fv.Values.Set(); set != nil {
+			for _, elem := range set.order {
+				if id, ok := elem.Object(); ok && targetIDs[id] {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // materializedObjectIDs reads only already-materialized members without

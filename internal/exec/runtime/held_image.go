@@ -941,6 +941,7 @@ func (m *materializing) object(obj imagedObject) error {
 		}
 		for _, name := range f.names {
 			inst.FeatureValues[name] = fv
+			dst.indexFeatureSlot(inst, name, fv)
 		}
 	}
 	for _, kept := range obj.keptConn {

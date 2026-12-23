@@ -94,6 +94,8 @@ type Context struct {
 	// occurrences holds the objects each usage carrying no value of its own denotes, in
 	// declaration order: one for a usage of one occurrence, its lower bound for a collection.
 	occurrences map[*symbols.Symbol][]int64
+	// featureSlotsBySymbol lazily indexes held feature values by declaring symbol.
+	featureSlotsBySymbol map[*symbols.Symbol][]featureSlot
 	// usageOccurrences holds the occurrence a calc or case usage is on each object it
 	// is a feature of, keyed by the usage and that object.
 	usageOccurrences map[calcUsageKey]int64
@@ -1402,6 +1404,7 @@ func (ctx *Context) registerInstance(inst *Instance) {
 	}
 	ctx.instances[inst.ID] = inst
 	ctx.created = append(ctx.created, inst.ID)
+	ctx.indexInstanceFeatureSlots(inst)
 }
 
 // EvaluateConstraint evaluates a constraint definition/usage naming no object:

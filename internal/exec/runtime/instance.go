@@ -1380,6 +1380,7 @@ func (ctx *Context) dropStandIn(standIn *Instance) {
 	ctx.forgetAbandoned(ctx.dropInstances(at, at+1, func(*Instance) bool { return true }))
 	ctx.noteProbeUndo(func() {
 		ctx.instances[id] = standIn
+		ctx.indexInstanceFeatureSlots(standIn)
 		ctx.created = slices.Insert(ctx.created, min(at, len(ctx.created)), id)
 		if lived {
 			ctx.lives[id] = l

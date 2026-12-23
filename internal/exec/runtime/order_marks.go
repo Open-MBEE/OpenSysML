@@ -658,7 +658,7 @@ func (ctx *Context) writeMarksFor(places []lower.Place, by []int64, written []fe
 	}
 	for _, w := range places {
 		p := ctx.placeOf(w)
-		kept := ctx.run.marks.rewriteWithActive(p, by, ctx.clock.now, ctx.activeTransitionChoices, ctx.rewriteAlike)
+		kept := ctx.run.marks.rewriteWithActive(p, by, ctx.clock.now, ctx.activeTransitionChoices, ctx.rewriteAlikeFor(p))
 		for _, key := range written {
 			if key.fv != nil && key.fv.Feature != nil && ctx.featureMatchesPlace(key.fv.Feature, p) {
 				ctx.run.marks.setObject(key, kept)
@@ -719,14 +719,30 @@ func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[No
 	return common
 }
 
-func (ctx *Context) rewriteAlike(p, q lower.Place) bool {
-	if p.Via == q.Via {
-		return true
+func (ctx *Context) rewriteAlikeFor(target lower.Place) func(lower.Place, lower.Place) bool {
+	var (
+		computed bool
+		targetID map[int64]bool
+	)
+	return func(p, q lower.Place) bool {
+		if p.Via == q.Via {
+			return true
+		}
+		if p.Via == nil || q.Via == nil {
+			return false
+		}
+		if q.Via == target.Via {
+			if !computed {
+				computed = true
+				targetID = ctx.materializedFeatureObjects(target.Via)
+			}
+			if len(targetID) == 0 {
+				return false
+			}
+			return ctx.symbolSharesAnyObjectID(p.Via, targetID)
+		}
+		return ctx.partsKnownToShareObject(p.Via, q.Via)
 	}
-	if p.Via == nil || q.Via == nil {
-		return false
-	}
-	return ctx.partsKnownToShareObject(p.Via, q.Via)
 }
 
 // heldAlike reports whether two places of one declaration may hold one value in
