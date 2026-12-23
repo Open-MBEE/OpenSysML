@@ -406,7 +406,6 @@ func (ctx *Context) classify(inst *Instance, typ *symbols.Symbol) error {
 			rollback()
 			return err
 		}
-		ctx.indexFeatureSlot(inst, feat.Name, inst.FeatureValues[feat.Name])
 	}
 	ctx.unfoldSubsettedDefaults(inst, typ, features)
 	if err := ctx.aliasRedefinedFeatureValuesOf(inst, []*symbols.Symbol{typ}, carried, ctx.FeaturesOf(typ)); err != nil {
@@ -462,6 +461,7 @@ func (ctx *Context) installFeatureValue(inst *Instance, fv *FeatureValue, feat *
 	if !fv.Materialized || (!fv.Written && feat.DefaultValue != have.DefaultValue) {
 		ctx.invalidateDependents(fv)
 		ctx.initFeatureValue(inst, fv, feat)
+		ctx.reindexFeatureValue(inst, fv, have)
 		return nil
 	}
 	how := admitDeclared
@@ -483,6 +483,7 @@ func (ctx *Context) installFeatureValue(inst *Instance, fv *FeatureValue, feat *
 	} else {
 		fv.Values = val
 	}
+	ctx.reindexFeatureValue(inst, fv, have)
 	return nil
 }
 

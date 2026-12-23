@@ -495,11 +495,12 @@ func (ctx *Context) indexFeatureSlot(inst *Instance, name string, fv *FeatureVal
 		return
 	}
 	sym := fv.Feature.Symbol
-	ctx.featureSlotsBySymbol[sym] = append(ctx.featureSlotsBySymbol[sym], featureSlot{
-		inst: inst,
-		name: name,
-		fv:   fv,
-	})
+	bucket := ctx.featureSlotsBySymbol[sym]
+	if bucket == nil {
+		bucket = make(map[featureSlot]struct{})
+		ctx.featureSlotsBySymbol[sym] = bucket
+	}
+	bucket[featureSlot{inst: inst, name: name, fv: fv}] = struct{}{}
 }
 
 func (ctx *Context) indexInstanceFeatureSlots(inst *Instance) {
@@ -511,9 +512,68 @@ func (ctx *Context) indexInstanceFeatureSlots(inst *Instance) {
 	}
 }
 
-func (ctx *Context) ensureFeatureSlotsBySymbol() map[*symbols.Symbol][]featureSlot {
+func (ctx *Context) reindexFeatureValue(inst *Instance, fv *FeatureValue, prev *EffectiveFeature) {
+	if ctx.featureSlotsBySymbol == nil || inst == nil || fv == nil {
+		return
+	}
+	var prevSym, nextSym *symbols.Symbol
+	if prev != nil {
+		prevSym = prev.Symbol
+	}
+	if fv.Feature != nil {
+		nextSym = fv.Feature.Symbol
+	}
+	if prevSym == nextSym {
+		return
+	}
+	var prevBucket map[featureSlot]struct{}
+	if prevSym != nil {
+		prevBucket = ctx.featureSlotsBySymbol[prevSym]
+	}
+	for name, cur := range inst.FeatureValues {
+		if cur != fv {
+			continue
+		}
+		if prevBucket != nil {
+			delete(prevBucket, featureSlot{inst: inst, name: name, fv: fv})
+		}
+		if nextSym != nil {
+			ctx.indexFeatureSlot(inst, name, fv)
+		}
+	}
+	if prevBucket != nil && len(prevBucket) == 0 {
+		delete(ctx.featureSlotsBySymbol, prevSym)
+	}
+}
+
+func (ctx *Context) forgetFeatureSlots(abandoned map[int64]bool, gone []*Instance) {
+	if ctx.featureSlotsBySymbol == nil || len(abandoned) == 0 {
+		return
+	}
+	for _, inst := range gone {
+		if inst == nil {
+			continue
+		}
+		for name, fv := range inst.FeatureValues {
+			if fv == nil || fv.Feature == nil || fv.Feature.Symbol == nil {
+				continue
+			}
+			sym := fv.Feature.Symbol
+			bucket := ctx.featureSlotsBySymbol[sym]
+			if bucket == nil {
+				continue
+			}
+			delete(bucket, featureSlot{inst: inst, name: name, fv: fv})
+			if len(bucket) == 0 {
+				delete(ctx.featureSlotsBySymbol, sym)
+			}
+		}
+	}
+}
+
+func (ctx *Context) ensureFeatureSlotsBySymbol() map[*symbols.Symbol]map[featureSlot]struct{} {
 	if ctx.featureSlotsBySymbol == nil {
-		ctx.featureSlotsBySymbol = make(map[*symbols.Symbol][]featureSlot)
+		ctx.featureSlotsBySymbol = make(map[*symbols.Symbol]map[featureSlot]struct{})
 		for _, inst := range ctx.instances {
 			ctx.indexInstanceFeatureSlots(inst)
 		}
@@ -543,7 +603,7 @@ func (ctx *Context) materializedFeatureObjects(sym *symbols.Symbol) map[int64]bo
 			ids[obj.ID] = true
 		}
 	}
-	for _, slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
+	for slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
 		if ctx.instances[slot.inst.ID] != slot.inst || slot.inst.FeatureValues[slot.name] != slot.fv {
 			continue
 		}
@@ -571,7 +631,7 @@ func (ctx *Context) symbolSharesAnyObjectID(sym *symbols.Symbol, targetIDs map[i
 			}
 		}
 	}
-	for _, slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
+	for slot := range ctx.ensureFeatureSlotsBySymbol()[sym] {
 		if ctx.instances[slot.inst.ID] != slot.inst || slot.inst.FeatureValues[slot.name] != slot.fv {
 			continue
 		}

@@ -95,7 +95,7 @@ type Context struct {
 	// declaration order: one for a usage of one occurrence, its lower bound for a collection.
 	occurrences map[*symbols.Symbol][]int64
 	// featureSlotsBySymbol lazily indexes held feature values by declaring symbol.
-	featureSlotsBySymbol map[*symbols.Symbol][]featureSlot
+	featureSlotsBySymbol map[*symbols.Symbol]map[featureSlot]struct{}
 	// usageOccurrences holds the occurrence a calc or case usage is on each object it
 	// is a feature of, keyed by the usage and that object.
 	usageOccurrences map[calcUsageKey]int64

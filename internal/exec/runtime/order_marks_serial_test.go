@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 )
 
 func noteSerials(ctx *Context) []int64 {
@@ -633,5 +635,115 @@ func TestOrderMarkRewriteFleetCostAndAliasAttribution(t *testing.T) {
 	}
 	if n := ctx.OrderDependent("mass"); n != 0 {
 		t.Errorf("OrderDependent(mass) = %d, want 0", n)
+	}
+}
+
+func TestOrderMarkIndexReleasesAbandonedCheckObjects(t *testing.T) {
+	ctx, idx := libraryShapeContext(t, checkObjectsModel)
+	ctx.ensureFeatureSlotsBySymbol()
+
+	countIndexedSlots := func() (total, dead int) {
+		for _, slots := range ctx.featureSlotsBySymbol {
+			total += len(slots)
+			for slot := range slots {
+				if slot.inst == nil || ctx.instances[slot.inst.ID] != slot.inst {
+					dead++
+				}
+			}
+		}
+		return total, dead
+	}
+
+	sym := oneSymbol(t, idx, "test::Constructed")
+	if _, err := ctx.CheckRequirementOn(sym, sym.OwnerScope, nil); err != nil {
+		t.Fatalf("initial CheckRequirementOn(Constructed): %v", err)
+	}
+	baseTotal, baseDead := countIndexedSlots()
+	if baseDead != 0 {
+		t.Fatalf("after first check, featureSlotsBySymbol retained %d dead slots (total=%d), want 0", baseDead, baseTotal)
+	}
+	for i := range 20 {
+		if _, err := ctx.CheckRequirementOn(sym, sym.OwnerScope, nil); err != nil {
+			t.Fatalf("CheckRequirementOn(Constructed) iteration %d: %v", i, err)
+		}
+	}
+	afterTotal, afterDead := countIndexedSlots()
+	if afterDead != 0 {
+		t.Fatalf("after 20 checks, featureSlotsBySymbol retained %d dead slots (total=%d), want 0", afterDead, afterTotal)
+	}
+	if afterTotal != baseTotal {
+		t.Fatalf("featureSlotsBySymbol grew from %d to %d slots across repeated checks, want flat", baseTotal, afterTotal)
+	}
+}
+
+func TestOrderMarkIndexReindexesNestedRedefinition(t *testing.T) {
+	const src = `package NestedRedefIndex {
+	private import ScalarValues::*;
+	part def Leaf { attribute x : Integer = 1; }
+	part def Mid { part leaf : Leaf; }
+	part def Base { part mid : Mid; }
+	part def Refined :> Base { part :>> mid.leaf : Leaf; }
+	part host : Base {
+		ref part alias : Leaf = mid.leaf;
+	}
+}`
+	ctx, idx := libraryShapeContext(t, src)
+	host := mustInstantiate(t, ctx, oneSymbol(t, idx, "NestedRedefIndex::host"))
+	midFV, err := host.GetFeatureValue(ctx, "mid")
+	if err != nil {
+		t.Fatalf("GetFeatureValue(mid): %v", err)
+	}
+	midID, ok := midFV.Value.Object()
+	if !ok {
+		t.Fatalf("mid did not hold an object: %#v", midFV.Value)
+	}
+	mid := ctx.instances[midID]
+	if _, err := mid.GetFeatureValue(ctx, "leaf"); err != nil {
+		t.Fatalf("GetFeatureValue(mid.leaf): %v", err)
+	}
+	if _, err := host.GetFeatureValue(ctx, "alias"); err != nil {
+		t.Fatalf("GetFeatureValue(alias): %v", err)
+	}
+	origLeafSym := mid.FeatureValues["leaf"].Feature.Symbol
+	aliasSym := host.FeatureValues["alias"].Feature.Symbol
+
+	// Warm the index before nested redefinition runs via Classify.
+	if !ctx.partsKnownToShareObject(origLeafSym, aliasSym) {
+		t.Fatalf("before Classify: partsKnownToShareObject(mid.leaf, alias) = false, want true")
+	}
+
+	refinedSym := oneSymbol(t, idx, "NestedRedefIndex::Refined")
+	if err := ctx.classify(host, refinedSym); err != nil {
+		t.Fatalf("classify(host, Refined): %v", err)
+	}
+	newLeafSym := mid.FeatureValues["leaf"].Feature.Symbol
+	if newLeafSym == origLeafSym {
+		t.Fatalf("classify(host, Refined) did not refine mid.leaf symbol (still %v)", origLeafSym)
+	}
+	if len(ctx.featureSlotsBySymbol[origLeafSym]) != 0 {
+		t.Fatalf("after classify: stale entries remained under old symbol %v: %d", origLeafSym, len(ctx.featureSlotsBySymbol[origLeafSym]))
+	}
+	if !ctx.partsKnownToShareObject(newLeafSym, aliasSym) {
+		t.Fatalf("after classify: partsKnownToShareObject(redefined mid.leaf, alias) = false, want true")
+	}
+	if got := ctx.materializedFeatureObjects(newLeafSym); len(got) == 0 {
+		t.Fatalf("after classify: materializedFeatureObjects(redefined mid.leaf) is empty, want leaf object")
+	}
+	// Verify rewriteAlikeFor treats the redefined slot and its alias as the same object
+	// so a mark written through the redefined nested feature is rewritten via the alias.
+	leafPlace := lower.Place{Name: "x", Via: newLeafSym}
+	aliasPlace := lower.Place{Name: "x", Via: aliasSym}
+	if !ctx.rewriteAlikeFor(aliasPlace)(leafPlace, aliasPlace) {
+		t.Fatalf("rewriteAlikeFor(alias)(redefined mid.leaf, alias) = false, want true")
+	}
+	marks := orderMarks{
+		seeds: map[int64]markSeed{
+			42: {at: 0, clocked: true, touched: []lower.Place{aliasPlace}},
+		},
+	}
+	marks.rewriteWithActive(leafPlace, []int64{42}, 0, nil, ctx.rewriteAlikeFor(leafPlace))
+	kept := marks.rewriteWithActive(aliasPlace, nil, 0, nil, ctx.rewriteAlikeFor(aliasPlace))
+	if len(kept) != 1 || kept[0] != 42 {
+		t.Fatalf("rewriteWithActive(alias) after nested redefinition kept %v, want [42]", kept)
 	}
 }
