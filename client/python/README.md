@@ -92,9 +92,11 @@ again. `close()` stops the module, in the middle of a call too. A process forked
 a `connect_wasm()` in it began starting a module, even one that failed, cannot run one, and `connect_wasm()` there raises `ConnectionError`:
 fork before the first `connect_wasm()`, or start workers with the `spawn` or
 `forkserver` multiprocessing method.
-Every `connect_wasm()` compiles the module, which takes about 6 to 7 s, and the first connection in a
-process adds about 825 MiB of resident memory, each later one about 240 MiB; a process forked after its parent loaded Wasmtime
-compiles on one thread, in about 37 to 39 s.
+The first `connect_wasm()` of a module in a process compiles it and keeps the compiled module in
+an unlinked, read-only temporary file: about 9 to 10 s, and about 930 MiB of resident memory. Later
+connections to the same module bytes load it from that file, in about 4 s, nearly all of it the
+module starting, and add about 230 MiB each. A process forked after its parent loaded Wasmtime
+loads a module its parent kept, in about 4 to 7 s, but compiles one on one thread, in about 37 to 39 s.
 
 The [service guide](https://runtime.opensysml.org/clients/python/service/) covers the
 cache, offline use, trust configuration, connecting to an external service and the
