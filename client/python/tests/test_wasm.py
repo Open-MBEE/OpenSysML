@@ -1748,6 +1748,43 @@ os.kill(os.getpid(), signal.SIGKILL)
         opensysml.wasm._compile(wasmtime, first)
         opensysml.wasm._compile(wasmtime, second)
 
+    @pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="reads /proc/self/fd")
+    def test_a_kept_module_dropped_while_it_is_read_back_is_not_mistaken_for_the_next(
+            self, monkeypatch):
+        wasmtime = require_wasmtime()
+        first = wasmtime.wat2wasm('(module (func (export "_start")))')
+        second = wasmtime.wat2wasm('(module (func (export "_start")) (func (export "mod_b")))')
+        with opensysml.wasm._compile_lock:
+            opensysml.wasm._forget_kept()
+        opensysml.wasm._compile(wasmtime, first)
+        next_module = wasmtime.Module(opensysml.wasm._engine(wasmtime), second).serialize()
+        read_back = wasmtime.Module.deserialize_file
+        fillers = []
+
+        def while_a_writer_keeps_the_next(engine, path):
+            # A writer left running drops the kept module and makes the next one's file,
+            # which takes the lowest free number: the one just closed, once lower ones are full.
+            number = opensysml.wasm._kept["file"].fileno()
+            while True:
+                filler = os.open(os.devnull, os.O_RDONLY)
+                if filler > number:
+                    os.close(filler)
+                    break
+                fillers.append(filler)
+            opensysml.wasm._forget_kept()
+            with tempfile.TemporaryFile(buffering=0) as written:
+                written.write(next_module)
+                return read_back(engine, path)
+
+        monkeypatch.setattr(wasmtime.Module, "deserialize_file", while_a_writer_keeps_the_next)
+        try:
+            _, module = opensysml.wasm._compile(wasmtime, first)
+        finally:
+            for filler in fillers:
+                os.close(filler)
+            monkeypatch.undo()
+        assert [item.name for item in module.exports] == ["_start"]
+
     def test_a_module_whose_keeping_thread_cannot_start_still_compiles(self, monkeypatch):
         wasmtime = require_wasmtime()
         with opensysml.wasm._compile_lock:
