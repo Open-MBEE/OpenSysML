@@ -48,18 +48,6 @@ type standardUnit struct {
 	values []*symbols.Symbol
 }
 
-// unitNames are the names a v1 unit may be found under: its symbol, then its name.
-func unitNames(u *sysmlv1.Element) []string {
-	var names []string
-	if s := stereo(u, "Unit"); s != nil && s.Tag("symbol") != "" {
-		names = append(names, s.Tag("symbol"))
-	}
-	if u.Name != "" && !slices.Contains(names, u.Name) {
-		names = append(names, u.Name)
-	}
-	return names
-}
-
 // libraryUnit resolves v1 unit u to the library unit its symbol or name
 // spells; why names the refusal when it spells none or two different ones.
 func (m *migration) libraryUnit(u *sysmlv1.Element) (unit *standardUnit, why string) {
@@ -80,35 +68,36 @@ type resolvedUnit struct {
 }
 
 func (m *migration) resolveUnit(u *sysmlv1.Element) (*standardUnit, string) {
-	names := unitNames(u)
-	if len(names) == 0 {
+	symbol := ""
+	if s := stereo(u, "Unit"); s != nil {
+		symbol = s.Tag("symbol")
+	}
+	libs := strings.Join(unitLibraries, " or ")
+	var found *symbols.Symbol
+	foundAs := ""
+	switch {
+	case symbol != "":
+		found, foundAs = m.unitNamed(symbol), "symbol "+symbol
+	case u.Name != "":
+		found, foundAs = m.unitNamed(u.Name), "name "+u.Name
+	default:
 		return nil, "the unit " + describe(u) + " has neither a symbol nor a name to find a library unit by"
 	}
-	var found *symbols.Symbol
-	var foundAs string
-	var unfound []string
-	for _, n := range names {
-		sym := m.unitNamed(n)
-		switch {
-		case sym == nil:
-			unfound = append(unfound, n)
-		case found == nil:
-			found, foundAs = sym, n
-		case found != sym:
-			return nil, "the unit " + describe(u) + " is " + symbols.FQNOf(found) + " by " + foundAs +
-				" and " + symbols.FQNOf(sym) + " by " + n + ", so which unit it is cannot be told"
-		}
-	}
 	if found == nil {
-		return nil, "the unit " + describe(u) + " (" + strings.Join(names, ", ") + ") is no unit of the " +
-			strings.Join(unitLibraries, " or ") + " library"
+		return nil, "the unit " + describe(u) + " is not migrated as a library unit: its " + foundAs +
+			" names no one unit of the " + libs + " library"
 	}
-	// A spelling that names no library unit may be another unit's: an imperial gallon's gal.
-	for _, n := range unfound {
-		if !spells(n, found.Name) && !spells(n, found.ShortName) {
-			return nil, "the unit " + describe(u) + " is " + symbols.FQNOf(found) + " by " + foundAs + ", but " + n +
-				" names no unit of the " + strings.Join(unitLibraries, " or ") + " library, so which unit it is cannot be told"
+	// The name must be that same unit's, in full: a qualifier tells units of one name apart.
+	if symbol != "" && u.Name != "" && u.Name != symbol && !strings.EqualFold(u.Name, found.Name) {
+		why := "the unit " + describe(u) + " is " + symbols.FQNOf(found) + " by its " + foundAs + ", but "
+		if other := m.unitNamed(u.Name); other != nil && other != found {
+			return nil, why + symbols.FQNOf(other) + " by its name, so which unit it is cannot be told"
 		}
+		return nil, why + "its name is not that unit's name " + writeName(found.Name) + ", so which unit it is cannot be told"
+	}
+	if own := m.definingSlots(u); len(own) != 0 {
+		return nil, "the unit " + describe(u) + " states " + strings.Join(own, ", ") + " of its own, which " +
+			symbols.FQNOf(found) + " is not known to share"
 	}
 	unit := &standardUnit{ref: unitSpelling(found), values: m.valuesMeasuredIn(found)}
 	if len(unit.values) == 0 {
@@ -117,29 +106,26 @@ func (m *migration) resolveUnit(u *sysmlv1.Element) (*standardUnit, string) {
 	return unit, ""
 }
 
-// spells reports whether n is library name full in another case or without its
-// parenthesized qualifier: pound for 'pound (avoirdupois)'.
-func spells(n, full string) bool {
-	if base, _, qualified := strings.Cut(full, " ("); qualified && strings.EqualFold(n, base) {
-		return true
-	}
-	return strings.EqualFold(n, full)
-}
-
-// unitNamed is the measurement unit the unit libraries declare under name n.
+// unitNamed is the one measurement unit the unit libraries declare under
+// name n, by its name or its symbol; nil when none or more than one does.
 func (m *migration) unitNamed(n string) *symbols.Symbol {
 	if strings.Contains(n, "::") {
 		return nil
 	}
 	lib := m.librarySem()
+	var found *symbols.Symbol
 	for _, pkg := range unitLibraries {
 		for _, sym := range m.libraryIndex().LookupDirectChildrenNamed(pkg, n) {
-			if lib.IsMeasurementUnit(sym) {
-				return sym
+			if !lib.IsMeasurementUnit(sym) || sym == found {
+				continue
 			}
+			if found != nil {
+				return nil
+			}
+			found = sym
 		}
 	}
-	return nil
+	return found
 }
 
 // unitSpelling spells library unit sym as a v2 model refers to it: by its
@@ -420,4 +406,26 @@ func (w wanted) measuredAs(ms measure) wanted {
 		w.quantity, w.unit = symbols.FQNOf(ms.value), ms.unit
 	}
 	return w
+}
+
+// unitLabels are the slots of a v1 unit that describe it without defining its size.
+var unitLabels = []string{"symbol", "name", "description", "definitionURI", "quantityKind"}
+
+// definingSlots names the slots of v1 unit u that define it against other
+// units, a conversion factor or a reference unit, which no library unit is checked against.
+func (m *migration) definingSlots(u *sysmlv1.Element) []string {
+	var names []string
+	for _, slot := range u.Owned("slot") {
+		if len(slot.Owned("value")) == 0 {
+			continue
+		}
+		name := "a slot"
+		if f := m.model.Ref(slot, "definingFeature"); f != nil && f.Name != "" {
+			name = "a " + f.Name
+		}
+		if !slices.Contains(unitLabels, strings.TrimPrefix(name, "a ")) && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
 }

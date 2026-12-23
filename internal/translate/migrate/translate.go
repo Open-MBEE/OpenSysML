@@ -413,26 +413,29 @@ func boundsNote(f *sysmlv1.Element) string {
 func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	t := m.typedAs(f)
 	if t == nil {
-		t = m.redefinedType(f, map[*sysmlv1.Element]bool{})
+		t = m.inheritedType(f, map[*sysmlv1.Element]bool{})
 	}
 	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
 }
 
-// redefinedType is the type an untyped property holds by the redefinitions written for it.
-func (m *migration) redefinedType(f *sysmlv1.Element, seen map[*sysmlv1.Element]bool) *sysmlv1.Element {
+// inheritedType is the type an untyped property holds by the redefinitions
+// and subsettings written for it, the nearest first.
+func (m *migration) inheritedType(f *sysmlv1.Element, seen map[*sysmlv1.Element]bool) *sysmlv1.Element {
 	if f.Type != "Property" && f.Type != "Port" {
 		return nil
 	}
 	seen[f] = true
-	for _, r := range m.model.Refs(f, "redefinedProperty") {
-		if seen[r] || !m.written(r) || r.Parent == f.Parent {
-			continue
-		}
-		if t := m.model.Ref(r, "type"); t != nil {
-			return t
-		}
-		if t := m.redefinedType(r, seen); t != nil {
-			return t
+	for _, role := range []string{"redefinedProperty", "subsettedProperty"} {
+		for _, r := range m.model.Refs(f, role) {
+			if seen[r] || !m.written(r) || role == "redefinedProperty" && r.Parent == f.Parent {
+				continue
+			}
+			if t := m.model.Ref(r, "type"); t != nil {
+				return t
+			}
+			if t := m.inheritedType(r, seen); t != nil {
+				return t
+			}
 		}
 	}
 	return nil

@@ -268,13 +268,14 @@ part def Vehicle :> System {
 Each comment is a to-do, and its note says which way to go:
 
 - **Units the libraries do not declare.** A value type whose `«Unit»` is one the `SI` or
-  `USCustomaryUnits` library declares, by its symbol or its name, is written as the `ISQ`
+  `USCustomaryUnits` library declares, by its symbol and its name, is written as the `ISQ`
   quantity value that unit measures, `attribute def Mass :> ISQ::MassValue;`, and its numbers
   are stated in the unit, `mass = 1200.0 [SI::kg]`; the unit and quantity kind are then the
   library's own and the report maps them there. Any other unit stays behind as a comment, the
   value type is written over `ScalarValues::Real`, and the report says why: no library unit
-  of that symbol or name, a symbol and a name that do not agree on one unit (two different units, or a name
-  such as `imperial gallon` that is not the unit its symbol `gal` finds), a unit measuring
+  of that symbol, a name that is not in full the name of the unit its symbol finds (an
+  `imperial gallon` or a plain `gallon` of symbol `gal`, where the library's is `gallon (US)`),
+  a unit stating a conversion factor of its own, a unit measuring
   several quantities with no quantity kind to choose, or a quantity kind the unit does not
   measure. Declare the unit in v2 and retype the attribute, or keep the plain number.
 - **Behavior bodies the subset refused.** A `body not migrated` or `guard not migrated` comment

@@ -80,7 +80,7 @@ func TestValueTypeInAStandardUnitIsItsQuantityValue(t *testing.T) {
 func TestStandardUnitIsFoundByNameAndReplacesARealBase(t *testing.T) {
 	r := migrateDocument(t, `
     <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_n" name="newton"/>
-    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_lb" name="pound"/>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_lb" name="pound (avoirdupois)"/>
     <packagedElement xmi:type="uml:DataType" xmi:id="_force" name="Thrust">
       <generalization xmi:type="uml:Generalization" xmi:id="_g">`+realGeneral+`</generalization>
     </packagedElement>
@@ -128,7 +128,7 @@ func TestUnknownUnitIsRefusedByName(t *testing.T) {
 	wantLine(t, r.Notation, "attribute def Distance :> ScalarValues::Real {")
 	wantLine(t, r.Notation, "attribute d : Distance default = 8.0;")
 	wantLine(t, r.Notation, "attribute def CurbMass :> ScalarValues::Real {")
-	wantNote(t, r, "_dist", migrate.Approximated, "the unit 'furlong' (fur, furlong) is no unit of the SI or USCustomaryUnits library")
+	wantNote(t, r, "_dist", migrate.Approximated, "the unit 'furlong' is not migrated as a library unit: its symbol fur names no one unit of the SI or USCustomaryUnits library")
 	wantNote(t, r, "_dist", migrate.Approximated, "«ValueType» unit = furlong has no v2 form")
 	wantNote(t, r, "_curb", migrate.Approximated, "its quantity kind 'curb mass' comes with no unit to state its numbers in, so it is written as ScalarValues::Real")
 	wantNote(t, r, "_fur", migrate.Unmapped, "units and quantity kinds")
@@ -258,7 +258,7 @@ func TestUnitSpellingConflictsAndShadowedLibraries(t *testing.T) {
 	wantLine(t, r.Notation, "attribute def Mass :> ISQ::MassValue;")
 	wantLine(t, r.Notation, "attribute a : Mass default = 5.0 [$::SI::kg];")
 	wantLine(t, r.Notation, "attribute def Mixed :> ScalarValues::Real {")
-	wantNote(t, r, "_mixed", migrate.Approximated, "the unit 'metre' is SI::second by s and SI::metre by metre, so which unit it is cannot be told")
+	wantNote(t, r, "_mixed", migrate.Approximated, "the unit 'metre' is SI::second by its symbol s, but SI::metre by its name, so which unit it is cannot be told")
 	wantNote(t, r, "_mix", migrate.Unmapped, "units and quantity kinds")
 	wantClean(t, "quantity.sysml", r)
 }
@@ -305,7 +305,7 @@ func TestUnitSpellingsMustAgreeAndEveryNumberTakesItsUnit(t *testing.T) {
   <sysml:Block xmi:id="_s3" base_Class="_b"/>
   <sysml:Block xmi:id="_s5" base_Class="_c"/>`)
 	wantLine(t, r.Notation, "attribute def Vol :> ScalarValues::Real {")
-	wantNote(t, r, "_vol", migrate.Approximated, "the unit 'imperial gallon' is USCustomaryUnits::gallon (US) by gal, but imperial gallon names no unit of the SI or USCustomaryUnits library, so which unit it is cannot be told")
+	wantNote(t, r, "_vol", migrate.Approximated, "the unit 'imperial gallon' is USCustomaryUnits::gallon (US) by its symbol gal, but its name is not that unit's name 'gallon (US)', so which unit it is cannot be told")
 	wantUnitTarget(t, r, "_ig", migrate.Unmapped, "")
 	wantLine(t, r.Notation, "attribute v : Vol default = 2.0;")
 	wantLine(t, r.Notation, "attribute o : Mass default = (-3.0) [SI::kg];")
