@@ -318,7 +318,8 @@ class AcceptanceTest(unittest.TestCase):
                     with self.subTest(link=name, relative=check == self.check):
                         result = check(directory, "--model", model)
                         self.assertEqual(result.returncode, 2)
-                        self.assertIn("is reached through a link", result.stderr)
+                        named = directory / ("images/a.png" if name.startswith("file") else "images")
+                        self.assertIn(f"is reached through a link, {named};", result.stderr)
                         self.assertEqual(result.stdout, "")
             # The model's own directory may be reached through a link: the files are read beside the model itself.
             (directory / "images").unlink()

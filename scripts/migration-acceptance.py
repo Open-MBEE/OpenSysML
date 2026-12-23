@@ -140,14 +140,17 @@ def is_link(status):
 
 def open_beside(directory, parts):
     """Open the file the parts name under the directory, following no link on the way to it."""
-    refused = f"{os.path.join(directory, *parts)} is reached through a link; a file beside the model is read as itself"
+    def refused(steps):
+        link = os.path.join(directory, *parts[:steps])
+        return ValueError(f"{os.path.join(directory, *parts)} is reached through a link, {link}; "
+                          "a file beside the model is read as itself")
     if os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW"):
         # Without an open relative to a directory, as on Windows, each step is asked before opening.
         path = directory
-        for part in parts:
+        for index, part in enumerate(parts):
             path = os.path.join(path, part)
             if is_link(os.lstat(path)):
-                raise ValueError(refused)
+                raise refused(index + 1)
         return open_regular(path)
     # Each step is opened inside the one before, so no step can be swapped for a link once it is passed.
     at = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
@@ -156,13 +159,13 @@ def open_beside(directory, parts):
             last = index == len(parts) - 1
             flags = os.O_RDONLY | os.O_NOFOLLOW | (getattr(os, "O_NONBLOCK", 0) if last else os.O_DIRECTORY)
             if is_link(os.stat(part, dir_fd=at, follow_symlinks=False)):
-                raise ValueError(refused)
+                raise refused(index + 1)
             try:
                 step = os.open(part, flags, dir_fd=at)
             except OSError as err:
                 # The step became a link after it was asked about.
                 if err.errno in (errno.ELOOP, errno.EMLINK, errno.ENOTDIR):
-                    raise ValueError(refused) from None
+                    raise refused(index + 1) from None
                 raise
             os.close(at)
             at = step
