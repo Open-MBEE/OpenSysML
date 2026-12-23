@@ -1114,6 +1114,43 @@ func readMatchesCalcParam(r Place, p program.CalcParam, aliases map[string]strin
 	return r.Name != "" && program.Canonical(aliases, r.Name) == p.Name
 }
 
+func readMatchesCalcOutput(r Place, out program.CalcOutput, aliases map[string]string) bool {
+	if r.Sym != nil {
+		for _, d := range out.Declarations {
+			if d.Feature == r.Sym {
+				return true
+			}
+		}
+		return false
+	}
+	if r.Via != nil {
+		return false
+	}
+	return r.Name != "" && out.Name != "" && program.Canonical(aliases, r.Name) == out.Name
+}
+
+func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
+	if calc.Result != 0 {
+		return program.CalcOutput{Name: program.ResultOutputName, Value: calc.Result, Owner: calc.Sym, IsResult: true}, true
+	}
+	var valued []program.CalcOutput
+	for _, out := range calc.Outputs {
+		if out.IsResult {
+			if out.Value == 0 {
+				continue
+			}
+			return out, true
+		}
+		if out.Value != 0 || calc.BodyOutputs[out.Name] {
+			valued = append(valued, out)
+		}
+	}
+	if len(valued) == 1 && valued[0].Value != 0 {
+		return valued[0], true
+	}
+	return program.CalcOutput{}, false
+}
+
 // invokedCalcFootprint projects reads from ToCalc's resolved body, parameters, and redefinitions.
 func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
 	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
@@ -1176,12 +1213,14 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 	}
 
 	sub := &footprintBuilder{
-		resolver:     b.resolver,
-		graph:        b.graph,
-		node:         b.node,
-		scope:        defScope,
-		sem:          sem,
-		visitedCalcs: b.visitedCalcs,
+		resolver:          b.resolver,
+		graph:             b.graph,
+		node:              decl,
+		scope:             defScope,
+		sem:               sem,
+		declared:          make(map[ast.Node]ast.Node),
+		localDeclarations: true,
+		visitedCalcs:      b.visitedCalcs,
 	}
 	for node := range owned {
 		if u, isUsage := node.(*ast.Usage); isUsage {
@@ -1190,16 +1229,19 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		}
 	}
 
-	for _, stmt := range trees.Body {
+	for _, stmt := range trees.Steps {
 		sub.statement(stmt)
 	}
-	if len(trees.Body) == 0 && calc.Result != 0 {
-		sub.reads(defScope, trees.Exprs.Tree(calc.Result))
+	if !Returns(trees.Steps) {
+		if out, ok := designatedCalcOutput(calc); ok && out.Value != 0 {
+			sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
+		}
 	}
 
 	supplied := suppliedCalcParams(calc, e)
 	walkedAttr := make(map[*ast.Usage]bool)
 	walkedParam := make(map[string]bool)
+	walkedOutput := make(map[string]bool)
 	for progress := true; progress; {
 		progress = false
 		reads := slices.Clone(sub.footprint.Reads)
@@ -1209,6 +1251,16 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 					walkedAttr[attr.usage] = true
 					progress = true
 					sub.reads(attr.scope, attr.usage.Value)
+				}
+			}
+			for _, out := range calc.Outputs {
+				if out.Value == 0 || out.IsResult || walkedOutput[out.Name] {
+					continue
+				}
+				if readMatchesCalcOutput(r, out, calc.Aliases) {
+					walkedOutput[out.Name] = true
+					progress = true
+					sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
 				}
 			}
 			for _, p := range calc.Params {
@@ -1236,13 +1288,13 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		return true
 	}
 	for _, r := range sub.footprint.Reads {
-		if r.Sym != nil && owned[r.Sym.Decl] {
+		if r.Local || (r.Sym != nil && owned[r.Sym.Decl]) {
 			continue
 		}
 		b.read(r)
 	}
 	for _, w := range sub.footprint.Writes {
-		if w.Sym != nil && owned[w.Sym.Decl] || w.Sym == nil && w.Name == "result" {
+		if w.Local || (w.Sym != nil && owned[w.Sym.Decl]) || (w.Sym == nil && w.Name == "result") {
 			continue
 		}
 		b.write(w)
@@ -1335,8 +1387,10 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		if b.localDeclarations {
 			if sym, _ := resolve.FeatureSymbolInScope(s.Scope, []string{s.Name}); sym != nil && sym.Decl != nil {
 				b.declared[sym.Decl] = nil
+				b.place(s.Scope, []string{s.Name}, b.write)
+				return
 			}
-			b.place(s.Scope, []string{s.Name}, b.write)
+			b.write(Place{Name: s.Name, Local: true})
 			return
 		}
 		b.write(Place{Name: s.Name})

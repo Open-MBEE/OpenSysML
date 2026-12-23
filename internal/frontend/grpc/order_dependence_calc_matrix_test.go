@@ -570,5 +570,96 @@ package Test {
 				{root: 0, path: "fixed", wantCount: 0},
 			},
 		},
+		{
+			name: "calc_unused_out_binding_vs_read_and_returned_out",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute unusedOut : Integer = 0;
+    attribute readOut : Integer = 0;
+    attribute soleOut : Integer = 0;
+    calc def ConstUnusedOut {
+      out aux : Integer = x + 1;
+      return result : Integer = 7;
+    }
+    calc def ReadAuxOut {
+      out aux : Integer = x + 1;
+      return result : Integer = aux;
+    }
+    calc def SoleOut {
+      out y : Integer = x + 1;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do action {
+        assign unusedOut := ConstUnusedOut();
+        assign readOut := ReadAuxOut();
+        assign soleOut := SoleOut();
+      } then done;
+      transition first s1b accept Step do action {
+        assign unusedOut := ConstUnusedOut();
+        assign readOut := ReadAuxOut();
+        assign soleOut := SoleOut();
+      } then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "unusedOut", wantCount: 0},
+				{root: 0, path: "readOut", wantCount: 1},
+				{root: 0, path: "soleOut", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_local_write_shadowing_enclosing_feature_no_false_conflict",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def LocalShadow {
+      attribute x : Integer = 0;
+      assign x := 6;
+      return result : Integer = 7;
+    }
+    exhibit state machine parallel {
+      state left {
+        entry; then l0;
+        state l0; state l1;
+        transition first l0 accept Go do assign fixed := LocalShadow() then l1;
+      }
+      state right {
+        entry; then r0;
+        state r0; state r1;
+        transition first r0 accept Go do assign x := 1 then r1;
+      }
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 2},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 0},
+				{root: 0, path: "fixed", wantCount: 0},
+			},
+		},
 	}
 }

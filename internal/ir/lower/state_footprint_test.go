@@ -804,4 +804,41 @@ func TestTransitionFootprintPreservesInvokedCalcWrites(t *testing.T) {
 	if !left.Dependent(right) {
 		t.Fatalf("expected calc-writing transition to conflict with independent x writer:\nleft:\n%s\nright:\n%s", left, right)
 	}
+
+	localGraph, err := ToStateGraph(stateUsageIn(t, `
+		package test {
+			attribute def Go;
+			state Machine parallel {
+				attribute x : Integer = 0;
+				attribute fixed : Integer = 0;
+				calc def LocalShadow {
+					attribute x : Integer = 0;
+					assign x := 6;
+					return result : Integer = 7;
+				}
+				state left {
+					entry; then l0;
+					state l0; state l1;
+					transition first l0 accept Go do assign fixed := LocalShadow() then l1;
+				}
+				state right {
+					entry; then r0;
+					state r0; state r1;
+					transition first r0 accept Go do assign x := 1 then r1;
+				}
+			}
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph(local): %v", err)
+	}
+	localFPs := localGraph.TransitionFootprints()
+	localLeft := localFPs[transitionOut(t, localGraph, "l0", 0)]
+	localRight := localFPs[transitionOut(t, localGraph, "r0", 0)]
+	if hasPlace(localLeft.Writes, "x") {
+		t.Fatalf("calc-local shadowing transition exported write x: %v", placeNames(localLeft.Writes))
+	}
+	if localLeft.Dependent(localRight) {
+		t.Fatalf("calc-local write should not conflict with enclosing x writer:\nleft:\n%s\nright:\n%s", localLeft, localRight)
+	}
 }
