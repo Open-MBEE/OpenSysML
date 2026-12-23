@@ -292,14 +292,13 @@ class WasmChannel:
         with self._lock:
             if self._closed:
                 return
-            self._closed = True
-            pending, self._pending = self._pending, {}
+            self._fail_pending_locked(closed=True)
             self._forget_waiting()
             self._cut_input_locked()
             self._turn.notify_all()
+            # Set last, so a close interrupted before it is done again in full.
+            self._closed = True
         _open_channels.discard(self)
-        for slot in pending.values():
-            slot.fail(self._closed_error())
         if os.getpid() != self._pid:
             return
         self._stop()
@@ -403,8 +402,7 @@ class WasmChannel:
                 return False
             # Still running, or answered past its deadline: stopped even if an interrupted
             # withdrawal got this far. Ended before unlocking, so no later call goes first.
-            pending, closed = self._end_locked(f"was stopped because {why}")
-        self._fail(pending, closed)
+            self._end_locked(f"was stopped because {why}")
         self._stop()
         return True
 
@@ -427,17 +425,22 @@ class WasmChannel:
     def _end(self, reason):
         """Fail every waiting call: the module will answer no more."""
         with self._lock:
-            pending, closed = self._end_locked(reason)
-        self._fail(pending, closed)
+            self._end_locked(reason)
 
     def _end_locked(self, reason):
         if self._ended is None:
             self._ended = reason
-        pending, self._pending = self._pending, {}
+        self._fail_pending_locked(self._closed)
         self._forget_waiting()
         self._cut_input_locked()
         self._turn.notify_all()
-        return list(pending.values()), self._closed
+
+    def _fail_pending_locked(self, closed):
+        """Fail every call awaiting an answer, each leaving only once failed, so none is lost."""
+        while self._pending:
+            ident = next(iter(self._pending))
+            self._pending[ident].fail(self._closed_error() if closed else self._ended_error())
+            del self._pending[ident]
 
     def _cut_input_locked(self):
         """Point the module's input at the null device.
@@ -446,10 +449,6 @@ class WasmChannel:
         """
         if self._to_module >= 0:
             os.dup2(self._null, self._to_module, inheritable=False)
-
-    def _fail(self, pending, closed):
-        for slot in pending:
-            slot.fail(self._closed_error() if closed else self._ended_error())
 
     # -- the module's threads --
 
@@ -501,9 +500,8 @@ class WasmChannel:
     def _drop_in_child(self):
         """Close a forked child's copy of the module's input, which would keep it from ending."""
         self._closed = True
-        if self._to_module >= 0:
-            _close_fd(self._to_module)
-            self._to_module = -1
+        fd, self._to_module = self._to_module, -1
+        _close_fd(fd)
 
     def _read(self):
         reason = None
