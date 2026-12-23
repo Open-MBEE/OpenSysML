@@ -48,7 +48,7 @@ func registerSolve(s *mcp.Server, m *Manager) {
 		"Ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied at all (%check), with a satisfying assignment when it can. Needs z3 or cvc5 installed; the status is unavailable otherwise.",
 		(*repl.Session).CheckSolve)
 	solverTool(s, m, "explain", "Explain a conflict",
-		"Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain): a minimal set of conditions, each with the element declaring it and its location.",
+		"Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain): a set of conditions, minimal where OPENSYSML_SMT_CORE_BUDGET allows, each with the element declaring it and its location.",
 		(*repl.Session).ExplainSolve)
 	solverTool(s, m, "solve", "Solve for values",
 		"Ask an SMT solver for values satisfying an element's conditions (%solve), keeping the values the model already fixes; reports the conflict when the fixed values admit none.",

@@ -236,7 +236,7 @@ signing and notarizing the releases would take.
 Nothing above needs an SMT solver. The whole guide, and every normative check
 (`%constraint`, `%requirement`, `%satisfy`, `%eval`), runs on the concrete evaluator, which is
 the normative implementation. A solver is needed only by the solving
-commands (`%check`, `%explain`, `%solve`, `%configure`, `%optimize`), an OpenSysML extension that asks whether a constraint *can* be satisfied rather than
+commands (`%check`, `%explain`, `%solve`, `%configure`, `%optimize`), the MCP tools of the same names, the `holds` and `satisfiable` verification questions and the `smt` engine (`-engine smt`, `%engine smt`): an OpenSysML extension that asks whether a constraint *can* be satisfied rather than
 whether it holds for a given object (see [reference/repl-commands.md](../reference/repl-commands.md)).
 
 The solver is a separate program. OpenSysML runs it as a child process and talks to it in

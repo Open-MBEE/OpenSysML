@@ -83,36 +83,58 @@ func TestSolverToolsReportAnAbsentBackend(t *testing.T) {
 	}
 }
 
-// A backend answering `unknown` leaves each tool undecided: neither satisfiable
-// nor unsatisfiable is reported for a question the solver did not decide.
-func TestSolverToolsReportAnUndecidedAnswer(t *testing.T) {
-	t.Setenv(solve.SolverEnv, fakeSolver(t, "#!/bin/sh\nprintf 'unknown\\n(:reason-unknown \"incomplete\")\\n'\nwhile read -r line; do :; done\n"))
-	cs := connect(t, t.TempDir())
-	must(t, cs, "session_submit", args("text", backendModel), nil)
-
-	for _, q := range solverQuestions[:3] {
-		var res SolveResult
-		must(t, cs, q.tool, args("name", q.name), &res)
-		if len(res.Reports) != 1 || res.Reports[0].Status != "unknown" || res.Reports[0].Satisfiable {
-			t.Errorf("%s over an undecided backend = %+v, want unknown", q.tool, res)
+// wantNoAnswer checks a tool's one report is the status with no verdict, and that
+// the report and the result both say why.
+func wantNoAnswer(t *testing.T, tool string, res SolveResult, status string, reasons ...string) {
+	t.Helper()
+	if len(res.Reports) != 1 || res.Reports[0].Status != status || res.Reports[0].Satisfiable {
+		t.Errorf("%s = %+v, want one %s report with no verdict", tool, res, status)
+		return
+	}
+	for _, reason := range reasons {
+		if !strings.Contains(res.Reports[0].Text, reason) || !strings.Contains(res.Text, reason) {
+			t.Errorf("%s does not say %q in its report and its result: %+v", tool, reason, res)
 		}
 	}
+}
+
+// askEach submits backendModel and puts every solver tool's question to the solver.
+func askEach(t *testing.T, solver string, check func(tool string, res SolveResult)) {
+	t.Helper()
+	t.Setenv(solve.SolverEnv, solver)
+	cs := connect(t, t.TempDir())
+	must(t, cs, "session_submit", args("text", backendModel), nil)
+	for _, q := range solverQuestions {
+		var res SolveResult
+		must(t, cs, q.tool, args("name", q.name), &res)
+		check(q.tool, res)
+	}
+}
+
+// A backend answering `unknown` leaves each tool undecided with the solver's reason:
+// neither satisfiable nor unsatisfiable is reported for a question it did not decide.
+func TestSolverToolsReportAnUndecidedAnswer(t *testing.T) {
+	undecided := fakeSolver(t, "#!/bin/sh\nprintf 'unknown\\n(:reason-unknown \"incomplete\")\\n'\nwhile read -r line; do :; done\n")
+	askEach(t, undecided, func(tool string, res SolveResult) {
+		wantNoAnswer(t, tool, res, "unknown", "Reason: incomplete")
+	})
+}
+
+// A backend still deciding at OPENSYSML_SMT_TIMEOUT is undecided too, the reason
+// naming the time it was given: running out of time is not a failure to run.
+func TestSolverToolsReportATimeout(t *testing.T) {
+	t.Setenv(solve.TimeoutEnv, "300ms")
+	askEach(t, fakeSolver(t, "#!/bin/sh\nexec sleep 60\n"), func(tool string, res SolveResult) {
+		wantNoAnswer(t, tool, res, "unknown", "Reason: the solver ran out of time after 300ms")
+	})
 }
 
 // A backend that fails to answer is no verdict either, and is told apart from
 // an absent one by the failure it reports.
 func TestSolverToolsReportABackendFailure(t *testing.T) {
-	t.Setenv(solve.SolverEnv, fakeSolver(t, "#!/bin/sh\nexit 3\n"))
-	cs := connect(t, t.TempDir())
-	must(t, cs, "session_submit", args("text", backendModel), nil)
-
-	for _, q := range solverQuestions {
-		var res SolveResult
-		must(t, cs, q.tool, args("name", q.name), &res)
-		if len(res.Reports) != 1 || res.Reports[0].Status != "unavailable" || res.Reports[0].Satisfiable {
-			t.Errorf("%s over a failing backend = %+v, want unavailable", q.tool, res)
-		}
-	}
+	askEach(t, fakeSolver(t, "#!/bin/sh\nexit 3\n"), func(tool string, res SolveResult) {
+		wantNoAnswer(t, tool, res, "unavailable", "the SMT solver did not answer", "it stopped without answering")
+	})
 }
 
 // An element outside the translated subset is refused by name whether or not a

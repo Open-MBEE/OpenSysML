@@ -494,7 +494,7 @@ Models are still analyzed against the bundled release: a fetched one is referenc
 | `debug_start` | Start a debugging session on an action (%action) or a state machine (%state), performed by an object when one is named. | yes |
 | `debug_step` | Advance the debugged action one token step, or the debugged state machine one step (%step): one event dispatched, one change event, one round of do actions. | yes |
 | `debug_stop` | End the debugging session (%stop), letting go of its run; objects the session holds stay. | yes |
-| `explain` | Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain): a minimal set of conditions, each with the element declaring it and its location. | no |
+| `explain` | Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain): a set of conditions, minimal where OPENSYSML_SMT_CORE_BUDGET allows, each with the element declaring it and its location. | no |
 | `features` | Show an object's feature values and what its behaviors are doing (%features): the values its attributes hold, the objects its parts and ports hold, its connectors, and the state of each machine it exhibits and action it performs. | no |
 | `instances` | List the objects a session holds (%instances): each with its id, type and lifetime, the ones a later instantiation displaced included. | no |
 | `optimize` | Ask an SMT solver for the best values an analysis case's objectives admit (%optimize), each objective improved as its trade-study definition says, within the case's conditions. | no |

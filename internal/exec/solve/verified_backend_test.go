@@ -2,9 +2,11 @@ package solve
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +42,9 @@ func TestPortabilityBackendIsAVerifiedVersion(t *testing.T) {
 	solver := requireSolver(t)
 	want, verified := verifiedBackends[solver.Name]
 	if !verified {
+		if testgate.Required(solverRequiredEnv) {
+			t.Fatalf("%s is not a verified backend: a run that requires a solver must use z3 or cvc5", solver.Name)
+		}
 		t.Skipf("%s is not a verified backend, so no version of it is promised", solver.Name)
 	}
 	got := backendVersion(t, solver.Path)
@@ -52,6 +57,13 @@ func TestPortabilityBackendIsAVerifiedVersion(t *testing.T) {
 	t.Logf("%s is %s, not the verified %s: the solver gates ran against an unverified version", solver.Name, got, want)
 }
 
+// statedBackends is the header row each page states support under: the cells a
+// reader takes the versions from, so a version elsewhere on the page is no match.
+var statedBackends = map[string]string{
+	"../../../docs/project/spec-compliance/16-constraint-solving.md": "| Surface | z3 %s | cvc5 %s | Bounds |",
+	"../../../docs/guide/01-install.md":                              "| Feature | What is emitted | z3 %s | cvc5 %s |",
+}
+
 // TestVerifiedBackendsAreTheOnesStated: the pinned cvc5 install and the two pages
 // stating support name exactly the versions verifiedBackends holds.
 func TestVerifiedBackendsAreTheOnesStated(t *testing.T) {
@@ -62,18 +74,14 @@ func TestVerifiedBackendsAreTheOnesStated(t *testing.T) {
 	if want := `CVC5_VERSION="${CVC5_VERSION:-` + verifiedBackends["cvc5"] + `}"`; !strings.Contains(string(pin), want) {
 		t.Errorf("scripts/cvc5-pin.sh does not pin %s", want)
 	}
-	for _, page := range []string{
-		"../../../docs/project/spec-compliance/16-constraint-solving.md",
-		"../../../docs/guide/01-install.md",
-	} {
+	for page, header := range statedBackends {
 		text, err := os.ReadFile(page) // #nosec G304 -- a page of this repository
 		if err != nil {
 			t.Fatalf("read %s: %v", page, err)
 		}
-		for name, version := range verifiedBackends {
-			if want := name + " " + version; !strings.Contains(string(text), want) {
-				t.Errorf("%s does not state the verified backend %q", page, want)
-			}
+		want := fmt.Sprintf(header, verifiedBackends["z3"], verifiedBackends["cvc5"])
+		if !slices.Contains(strings.Split(string(text), "\n"), want) {
+			t.Errorf("%s has no support table headed %q", page, want)
 		}
 	}
 }
