@@ -5,7 +5,7 @@ using HTTP
 using JSON
 using SHA
 
-export Connection, Model, Diagnostic, Instance, InstanceRef, Quantity,
+export Connection, Model, Diagnostic, DiagnosticEdit, DiagnosticFix, DiagnosticSpan, Instance, InstanceRef, Quantity,
        EnumLiteral, Unset, Infinity, FunctionRef, Metaobject, Undetermined,
        CoordinateFrame, CoordinateTransformation, MeasurementScale, FramePlacement,
        FrameStep, FrameRotation, AffineTransformation3d, FramePose,

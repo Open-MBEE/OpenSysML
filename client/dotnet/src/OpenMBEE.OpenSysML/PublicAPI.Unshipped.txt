@@ -18,6 +18,18 @@ OpenMBEE.OpenSysML.ConvertProjection.Metaclasses.get -> System.Collections.Gener
 OpenMBEE.OpenSysML.ConvertProjection.Metaclasses.init -> void
 OpenMBEE.OpenSysML.ConvertProjection.QualifiedNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
 OpenMBEE.OpenSysML.ConvertProjection.QualifiedNames.init -> void
+OpenMBEE.OpenSysML.Diagnostic.Fixes.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.DiagnosticFix!>
+OpenMBEE.OpenSysML.DiagnosticEdit
+OpenMBEE.OpenSysML.DiagnosticEdit.<Clone>$() -> OpenMBEE.OpenSysML.DiagnosticEdit!
+OpenMBEE.OpenSysML.DiagnosticEdit.Equals(OpenMBEE.OpenSysML.DiagnosticEdit? other) -> bool
+OpenMBEE.OpenSysML.DiagnosticEdit.NewText.get -> string!
+OpenMBEE.OpenSysML.DiagnosticEdit.Span.get -> OpenMBEE.OpenSysML.SourceSpan?
+OpenMBEE.OpenSysML.DiagnosticFix
+OpenMBEE.OpenSysML.DiagnosticFix.<Clone>$() -> OpenMBEE.OpenSysML.DiagnosticFix!
+OpenMBEE.OpenSysML.DiagnosticFix.Edits.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.DiagnosticEdit!>
+OpenMBEE.OpenSysML.DiagnosticFix.Equals(OpenMBEE.OpenSysML.DiagnosticFix? other) -> bool
+OpenMBEE.OpenSysML.DiagnosticFix.Preferred.get -> bool
+OpenMBEE.OpenSysML.DiagnosticFix.Title.get -> string!
 OpenMBEE.OpenSysML.DocumentQueryResult.ResultView.get -> string!
 OpenMBEE.OpenSysML.Instantiation.Complete.get -> bool?
 OpenMBEE.OpenSysML.Instantiation.Cutoffs.get -> System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.Diagnostic!>!
@@ -45,9 +57,19 @@ OpenMBEE.OpenSysML.ViewHeaderField.Equals(OpenMBEE.OpenSysML.ViewHeaderField? ot
 OpenMBEE.OpenSysML.ViewHeaderField.Name.get -> string!
 OpenMBEE.OpenSysML.ViewHeaderField.Value.get -> string!
 OpenMBEE.OpenSysML.ViewHeaderField.ViewHeaderField(string! name, string! value) -> void
+override OpenMBEE.OpenSysML.DiagnosticEdit.Equals(object? obj) -> bool
+override OpenMBEE.OpenSysML.DiagnosticEdit.GetHashCode() -> int
+override OpenMBEE.OpenSysML.DiagnosticEdit.ToString() -> string!
+override OpenMBEE.OpenSysML.DiagnosticFix.Equals(object? obj) -> bool
+override OpenMBEE.OpenSysML.DiagnosticFix.GetHashCode() -> int
+override OpenMBEE.OpenSysML.DiagnosticFix.ToString() -> string!
 override OpenMBEE.OpenSysML.ViewHeaderField.Equals(object? obj) -> bool
 override OpenMBEE.OpenSysML.ViewHeaderField.GetHashCode() -> int
 override OpenMBEE.OpenSysML.ViewHeaderField.ToString() -> string!
+static OpenMBEE.OpenSysML.DiagnosticEdit.operator !=(OpenMBEE.OpenSysML.DiagnosticEdit? left, OpenMBEE.OpenSysML.DiagnosticEdit? right) -> bool
+static OpenMBEE.OpenSysML.DiagnosticEdit.operator ==(OpenMBEE.OpenSysML.DiagnosticEdit? left, OpenMBEE.OpenSysML.DiagnosticEdit? right) -> bool
+static OpenMBEE.OpenSysML.DiagnosticFix.operator !=(OpenMBEE.OpenSysML.DiagnosticFix? left, OpenMBEE.OpenSysML.DiagnosticFix? right) -> bool
+static OpenMBEE.OpenSysML.DiagnosticFix.operator ==(OpenMBEE.OpenSysML.DiagnosticFix? left, OpenMBEE.OpenSysML.DiagnosticFix? right) -> bool
 static OpenMBEE.OpenSysML.ViewHeaderField.operator !=(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
 static OpenMBEE.OpenSysML.ViewHeaderField.operator ==(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
 const OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryVariable = "OPENSYSML_USER_LIBRARY_PATH" -> string!

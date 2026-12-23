@@ -164,6 +164,30 @@ public sealed class ServiceModelTests(ServiceFixture services) : IClassFixture<S
 
     [Theory]
     [MemberData(nameof(Wires))]
+    public async Task DiagnosticsIncludeSourceQuickFixes(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await connection.LoadContentAsync("""
+            package P {
+              private import ScalarValues::*;
+              private import ControlFunctions::*;
+              part def Vehicle { attribute mass : Real; }
+              part vs : Vehicle[*];
+              attribute m = vs.{ in v; v.mass };
+            }
+            """, cancellationToken: Token);
+
+        var checkedDiagnostics = await model.GetDiagnosticsAsync(cancellationToken: Token);
+        Assert.Equal(model.ParseDiagnostics, checkedDiagnostics);
+        var fix = Assert.Single(checkedDiagnostics.SelectMany(diagnostic => diagnostic.Fixes));
+        Assert.Equal("Declare `v : Vehicle`", fix.Title);
+        var edit = Assert.Single(fix.Edits);
+        Assert.Equal(new SourceSpan("<content>", 6, 26, 6, 26), edit.Span);
+        Assert.Equal(" : Vehicle", edit.NewText);
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
     public async Task ExpressionsEvaluateInTheirScopeAndAgainstASubject(ClientWire wire)
     {
         await using var connection = await OpenAsync(wire);
