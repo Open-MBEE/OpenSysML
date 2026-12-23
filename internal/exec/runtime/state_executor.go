@@ -5507,8 +5507,8 @@ func (e *StateExecutor) acceptTransitionsAlong(leaf program.StateID) []*lower.Tr
 // `via` names: the performer's port, or the port of an object the machine's
 // data binds the path's root to, as an action's accept resolves its via.
 func (e *StateExecutor) transitionReached(trans *lower.Transition, msg Message) (bool, error) {
-	holder, port, err := e.triggerEval(trans.Scope).viaHolder(trans.Via, trans.ViaSelf, e.self)
-	if err != nil {
+	holder, port, ok, err := e.triggerEval(trans.Scope).acceptHolder(trans.Via, trans.ViaSelf, e.self)
+	if err != nil || !ok {
 		return false, err
 	}
 	if occurrence := e.occurrenceViaPort(holder, port, trans.ViaSelf); occurrence != nil {

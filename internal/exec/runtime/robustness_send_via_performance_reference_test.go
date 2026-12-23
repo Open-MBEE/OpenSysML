@@ -15,6 +15,7 @@ func TestRuntimeRobustnessSendViaPerformanceReference(t *testing.T) {
 	t.Run("unbound_reference_is_named", testSendViaUnboundPerformanceReference)
 	t.Run("unbound_reference_is_named_when_delayed", testDelayedSendViaUnboundPerformanceReference)
 	t.Run("reference_holding_several_objects_is_refused_with_its_value", testSendViaPerformanceReferenceHoldingSeveral)
+	t.Run("accept_via_a_reference_holding_no_object_hears_nothing", testAcceptViaPerformanceReferenceHoldingNone)
 	t.Run("inline_state_usage_still_delivers", testSendViaInlineStatePortStillDelivers)
 	t.Run("ref_port_bound_at_the_exhibit_still_delivers", testSendViaBoundRefPortStillDelivers)
 }
@@ -242,5 +243,45 @@ func testSendViaPerformanceReferenceHoldingSeveral(t *testing.T) {
 	}
 	if refused.Name != "owner" || strings.Count(refused.Value, "instance") != 2 {
 		t.Errorf("refused = %+v, want the two objects owner holds", refused)
+	}
+}
+
+// acceptReferenceModel is a receiver whose machine accepts a command via the port of a unit
+// its reference src, declared with multiplicity, never holds; sys sends one to the receiver.
+func acceptReferenceModel(multiplicity string) string {
+	return `package test {
+		private import ScalarValues::*;
+		item def Cmd;
+		port def Cp { out item cmd : Cmd; }
+		part def Unit { port ctl : Cp; }
+		part def Receiver {
+			state def N {
+				ref part src : Unit` + multiplicity + `;
+				attribute heard : Integer = 0;
+				entry; then waiting;
+				state waiting;
+				transition first waiting accept Cmd via src.ctl
+					do assign heard := heard + 1
+					then waiting;
+			}
+			exhibit state n : N;
+		}
+		part sys {
+			part u : Unit;
+			part r : Receiver;
+			perform action tell { send new Cmd() to r; }
+		}
+	}`
+}
+
+func testAcceptViaPerformanceReferenceHoldingNone(t *testing.T) {
+	for _, multiplicity := range []string{"", "[0..1]"} {
+		ctx, receiver, err := performanceReferenceRun(t, acceptReferenceModel(multiplicity))
+		if err != nil {
+			t.Fatalf("src%s: instantiate: %v, want a command sent to the receiver itself to stop no run", multiplicity, err)
+		}
+		if got := heardBy(t, ctx, receiver, "n"); got != 0 {
+			t.Errorf("src%s: n.heard = %d, want 0: no port is named", multiplicity, got)
+		}
 	}
 }

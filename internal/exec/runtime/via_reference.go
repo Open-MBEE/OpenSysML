@@ -112,6 +112,28 @@ func (ec *EvalContext) viaHolder(path string, viaSelf bool, self *Instance) (*In
 	return holder, segments[len(segments)-1], nil
 }
 
+// acceptHolder is viaHolder for an accept, false where the path leads through a reference of
+// the behavior performed that holds no object: such a port exists nowhere, so nothing arrives.
+func (ec *EvalContext) acceptHolder(path string, viaSelf bool, self *Instance) (*Instance, string, bool, error) {
+	if !viaSelf && ec.holdsNoPerformanceReference(strings.Split(path, ".")[0], path) {
+		return nil, "", false, nil
+	}
+	holder, port, err := ec.viaHolder(path, viaSelf, self)
+	return holder, port, err == nil, err
+}
+
+// holdsNoPerformanceReference reports whether name is a reference of the behavior performed,
+// shadowed by no local, that nothing gave a value or that holds no object.
+func (ec *EvalContext) holdsNoPerformanceReference(name, path string) bool {
+	if _, local, err := ec.Lookup(name); err != nil || local {
+		return false
+	}
+	ec.ctx.notePollReadsData()
+	value, bound, err := ec.performanceReference(name, path)
+	var unbound *unboundViaReferenceError
+	return errors.As(err, &unbound) || err == nil && bound && len(heldElements(value)) == 0
+}
+
 // portOwner answers the object a port object belongs to and the port's name in it,
 // false for an object that is no port.
 func portOwner(inst *Instance) (*Instance, string, bool) {
