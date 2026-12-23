@@ -247,7 +247,8 @@ with opensysml.connect_wasm("bin/wasm/wasip1/sysml-wasm.wasm") as conn:
 ```
 
 The module is the `wasm=` argument, a path or the module's bytes, or the file
-`$OPENSYSML_WASM_WASIP1` names. The connection is a `Connection` like any other: its
+`$OPENSYSML_WASM_WASIP1` names. A module file over 256 MiB (`opensysml.wasm.MAX_MODULE_BYTES`)
+is refused with `ConnectionError` before it is read in full. The connection is a `Connection` like any other: its
 typed calls, errors, deadlines, `call_timeout()` and capability checks work unchanged,
 and `version=` and `require_capabilities=` are checked against what the module reports.
 It serves parsing, diagnostics, symbol lookup, evaluation, instantiation, action and
@@ -263,10 +264,12 @@ It answers one call at a time, so calls from several threads wait their turn, an
 call's deadline counts that wait. At most 1,024 calls, of 256 MiB together, wait; one
 past that raises `ServiceError` with `RESOURCE_EXHAUSTED`. A call that times out or is
 interrupted while it waits is dropped and never reaches the module. One the module is
-running stops the module, since nothing else stops its work: the call raises
+running stops the module, since nothing else stops its work, even when its answer comes
+in after its deadline but before the caller wakes: the call raises
 `ServiceTimeoutError`, and the calls waiting behind it and every later call raise
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
-the middle of a call. Every `connect_wasm()` compiles the module before its first call, which
+the middle of a call, and so does a failure of one of the connection's own threads, out
+of memory say, which fails its calls with `ConnectionError`. Every `connect_wasm()` compiles the module before its first call, which
 takes about 6 to 7 s on an 8-core x86-64 Linux machine, and no `timeout` covers it;
 eight threads connecting at once took 47 s together. The first connection in a process adds
 about 825 MiB of resident memory, most of it the compiler's working memory, and each later
