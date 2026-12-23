@@ -61,6 +61,29 @@ func TestDrawioImportUntouchedGoldenIsNoEdit(t *testing.T) {
 	}
 }
 
+func TestDrawioImportUntouchedPrePolishExportIsNoEdit(t *testing.T) {
+	c := struct {
+		name, file, view string
+		kind             Kind
+	}{"typed-action", "typed-behavior.sysml", "TypedViews::cycleView", KindAction}
+	document, err := os.ReadFile(filepath.Join("testdata", "typed-action.pre-polish.drawio"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	imp := drawioGoldenImport(t, c, string(document))
+	for _, edit := range imp.Edits {
+		t.Errorf("unexpected %s edit on %s: %+v", edit.Kind, edit.Cell, edit.Route)
+	}
+	edited := mutateCell(t, string(document), "e0", func(cell string) string {
+		return strings.ReplaceAll(cell, `x="111"`, `x="113"`)
+	})
+	edit := onlyEdit(t, drawioGoldenImport(t, c, edited), DrawioEditRoute)
+	want := []semantics.Waypoint{{X: 113, Y: 152}, {X: 113, Y: 151}}
+	if edit.Route == nil || !reflect.DeepEqual(edit.Route.Points, want) {
+		t.Errorf("route = %+v, want %v", edit.Route, want)
+	}
+}
+
 // layoutCase is the placed interconnection view with a Layout, a Route, a
 // Canvas, a Style, a note and a picture: every annotation the import writes.
 var layoutCase = plantumlGoldenCases[7]
