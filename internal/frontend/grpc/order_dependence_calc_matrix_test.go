@@ -360,5 +360,215 @@ package Test {
 				{root: 0, path: "supplyInner", wantCount: 0},
 			},
 		},
+		{
+			name: "calc_unrelated_qualified_read_does_not_trigger_unused_default",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Peer {
+    attribute p : Integer = 7;
+  }
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    part peer : Peer;
+    calc def Leaf {
+      in p : Integer default = x + 1;
+      return result : Integer = peer.p;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign fixed := Leaf() then done;
+      transition first s1b accept Step do assign fixed := Leaf() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+			},
+		},
+		{
+			name: "calc_colliding_short_name_does_not_mask_live_default",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute liveNamed : Integer = 0;
+    attribute suppliedNamed : Integer = 0;
+    attribute suppliedBoth : Integer = 0;
+    calc def Base {
+      in <slot> a : Integer default = x + 1;
+      in b : Integer default = 2;
+      return result : Integer = a;
+    }
+    calc def Leaf :> Base {
+      in slot :>> b;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do action {
+        assign liveNamed := Leaf(slot = 5);
+        assign suppliedNamed := Leaf(a = 5);
+        assign suppliedBoth := Leaf(5, 6);
+      } then done;
+      transition first s1b accept Step do action {
+        assign liveNamed := Leaf(slot = 5);
+        assign suppliedNamed := Leaf(a = 5);
+        assign suppliedBoth := Leaf(5, 6);
+      } then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "liveNamed", wantCount: 1},
+				{root: 0, path: "suppliedNamed", wantCount: 0},
+				{root: 0, path: "suppliedBoth", wantCount: 0},
+			},
+		},
+		{
+			name: "calc_recursive_if_branch_does_not_overflow_and_stays_dynamic",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute val : Integer = 0;
+    calc def Walk {
+      in n : Integer = 0;
+      attribute tmp : Integer = 7;
+      if n > 0 {
+        assign tmp := Walk(n - 1);
+      }
+      return result : Integer = tmp;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign val := Walk(0) then done;
+      transition first s1b accept Step do assign val := Walk(0) then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "val", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_bound_out_parameter_keeps_order_dependence",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute outLive : Integer = 0;
+    attribute outConst : Integer = 0;
+    calc def OutLive {
+      out y : Integer = x + 1;
+    }
+    calc def OutConst {
+      out y : Integer = 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do action {
+        assign outLive := OutLive();
+        assign outConst := OutConst();
+      } then done;
+      transition first s1b accept Step do action {
+        assign outLive := OutLive();
+        assign outConst := OutConst();
+      } then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "outLive", wantCount: 1},
+				{root: 0, path: "outConst", wantCount: 0},
+			},
+		},
+		{
+			name: "calc_body_write_to_enclosing_feature_keeps_conflict",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    calc def Mutate {
+      assign x := 2;
+      return result : Integer = 7;
+    }
+    exhibit state machine parallel {
+      state left {
+        entry; then l0;
+        state l0; state l1;
+        transition first l0 accept Go do assign fixed := Mutate() then l1;
+      }
+      state right {
+        entry; then r0;
+        state r0; state r1;
+        transition first r0 accept Go do assign x := 1 then r1;
+      }
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 2},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+			},
+		},
 	}
 }

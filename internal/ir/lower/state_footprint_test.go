@@ -766,3 +766,42 @@ func TestBodyStepsNameTheirBodyByItsFirstStep(t *testing.T) {
 		t.Errorf("the behaviors name the bodies %v, want %v", got, want)
 	}
 }
+
+// Invoking a calc that writes an enclosing feature keeps that write in the transition footprint.
+func TestTransitionFootprintPreservesInvokedCalcWrites(t *testing.T) {
+	graph, err := ToStateGraph(stateUsageIn(t, `
+		package test {
+			attribute def Go;
+			state Machine parallel {
+				attribute x : Integer = 0;
+				attribute fixed : Integer = 0;
+				calc def Mutate {
+					assign x := 2;
+					return result : Integer = 7;
+				}
+				state left {
+					entry; then l0;
+					state l0; state l1;
+					transition first l0 accept Go do assign fixed := Mutate() then l1;
+				}
+				state right {
+					entry; then r0;
+					state r0; state r1;
+					transition first r0 accept Go do assign x := 1 then r1;
+				}
+			}
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph: %v", err)
+	}
+	fps := graph.TransitionFootprints()
+	left := fps[transitionOut(t, graph, "l0", 0)]
+	right := fps[transitionOut(t, graph, "r0", 0)]
+	if !hasPlace(left.Writes, "x") {
+		t.Fatalf("calc-invoking transition writes %v, want x", placeNames(left.Writes))
+	}
+	if !left.Dependent(right) {
+		t.Fatalf("expected calc-writing transition to conflict with independent x writer:\nleft:\n%s\nright:\n%s", left, right)
+	}
+}

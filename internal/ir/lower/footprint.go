@@ -1082,20 +1082,7 @@ func suppliedCalcParams(calc *program.Calc, e *ast.InvocationExpr) map[string]bo
 				continue
 			}
 			raw := arg.Name.Parts[len(arg.Name.Parts)-1].Text
-			canon := program.Canonical(calc.Aliases, raw)
-			supplied[canon] = true
-			for _, p := range calc.Params {
-				if p.Name == raw || p.Name == canon {
-					supplied[p.Name] = true
-					continue
-				}
-				for _, d := range p.Declarations {
-					if d.Feature != nil && (d.Feature.Name == raw || d.Feature.ShortName == raw) {
-						supplied[p.Name] = true
-						break
-					}
-				}
-			}
+			supplied[program.Canonical(calc.Aliases, raw)] = true
 		}
 		return supplied
 	}
@@ -1119,6 +1106,10 @@ func readMatchesCalcParam(r Place, p program.CalcParam, aliases map[string]strin
 				return true
 			}
 		}
+		return false
+	}
+	if r.Via != nil {
+		return false
 	}
 	return r.Name != "" && program.Canonical(aliases, r.Name) == p.Name
 }
@@ -1199,10 +1190,10 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		}
 	}
 
-	for _, stmt := range trees.Steps {
+	for _, stmt := range trees.Body {
 		sub.statement(stmt)
 	}
-	if len(trees.Steps) == 0 && calc.Result != 0 {
+	if len(trees.Body) == 0 && calc.Result != 0 {
 		sub.reads(defScope, trees.Exprs.Tree(calc.Result))
 	}
 
@@ -1250,6 +1241,14 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 		}
 		b.read(r)
 	}
+	for _, w := range sub.footprint.Writes {
+		if w.Sym != nil && owned[w.Sym.Decl] || w.Sym == nil && w.Name == "result" {
+			continue
+		}
+		b.write(w)
+	}
+	b.footprint.Sends = append(b.footprint.Sends, sub.footprint.Sends...)
+	b.footprint.Accepts = append(b.footprint.Accepts, sub.footprint.Accepts...)
 	return true
 }
 
@@ -1269,12 +1268,11 @@ func (b *footprintBuilder) invokesDeclaredBehavior(scope *symbols.Scope, qn *ast
 	return false
 }
 
-// statements adds what a body's statements touch, blocks and their own flows included.
 // statements adds a body's statements, each built apart so its own flow is kept.
 func (b *footprintBuilder) statements(stmts []Statement) {
 	for _, stmt := range stmts {
 		sub := &footprintBuilder{resolver: b.resolver, graph: b.graph, node: b.node, scope: b.scope,
-			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations}
+			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, visitedCalcs: b.visitedCalcs}
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
