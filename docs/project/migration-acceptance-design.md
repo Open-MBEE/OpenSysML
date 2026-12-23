@@ -50,21 +50,25 @@ Without `--reject`, only unmapped entries cause rejection. Explicit selections r
 
 There is no configuration file. A team can share its command in a script or CI job. Existing migration options such as `-strict` and `-portable` still control the generated output separately.
 
-Retain the `&&` between commands. Only a migration that exits 0 makes the report at the `-migration-report` path one to check. The migration handles that path in this order:
+Retain the `&&` between commands. The rule is one, for every kind of output: **a report is one to check only after the migration that wrote it exited 0.** After any other exit, nothing about the file at the `-migration-report` path is promised. It may be absent, empty, an earlier run's report or a complete new one, and the checker can accept the last two.
 
-1. **Before it reads the model**, it withdraws a report an earlier run left there: it removes the file; where the directory lets no file be removed, it empties the file to zero bytes; where it can do neither, it exits 2 naming the file, which stays as it was.
-2. **It migrates and writes the model.** A failure up to here (an unreadable or unparseable source, a refused option, a model that cannot be written) exits 2 and writes no report, so the path holds what step 1 left: no file, or a zero-byte one.
-3. **After the model, it writes the report and the `-migration-results` file.** A failure here exits 2 and can leave the report either unwritten or complete. With results that cannot be written, a report that is a new file is not put in place, while one written into the file step 1 emptied already is.
-4. **It exits 0, or 3 when the report has entries and none is mapped or approximated** (every entry is unmapped or skipped).
+As an illustration, not a contract, this is what the migration does in the common case: `-o` names a local file, and `-migration-report` names a regular file of its own that is not also the model, the output, the results, the layout export or the sync state.
 
-So after a nonzero exit the path can hold no file, a zero-byte file, an earlier run's report or a complete new one. The checker exits 2 on the first two and on an exit-3 report, which has no mapped or approximated entry. It reads the other two as it would any report and can accept them; only `&&` stops it there. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
+1. Before it reads the model, it withdraws a report an earlier run left there: it removes the file; where the directory lets no file be removed, it empties the file to zero bytes; where it can do neither, it exits 2 naming the file, which stays as it was.
+2. It migrates and writes the model. A failure here (an unparseable source, a model that cannot be written) exits 2 before any report is written, so the path holds what step 1 left.
+3. After the model, it writes the report and the `-migration-results` file. A failure here exits 2 and can leave the report either unwritten or complete. With results that cannot be written, a report that is a new file is not put in place, while one written into the file step 1 emptied already is.
+4. It exits 0, or 3 when the report has entries and none is mapped or approximated (every entry is unmapped or skipped). The checker exits 2 on such a report.
+
+Other cases differ. Where the report path also names the output, the run is refused with exit 2 and the file there, which may be an earlier report, is left untouched. A migration pushed to a repository branch (`-o` naming a branch URL) that has nothing mapped or approximated to push writes its report, pushes nothing and exits 2.
+
+The checker cannot see the migration's exit status or tie a report to the model beside it, so only `&&` applies the rule, and a report moved or copied elsewhere needs stronger verification.
 
 ## What the checker promises
 
 The checker is a policy evaluator with a fixed command line and a fixed reading of the report:
 
 - **Command.** One report path and a repeatable `--reject` naming `approximated`, `unmapped` or `skipped`; without it, `unmapped`. The exit statuses are the three above. A report that is missing, unreadable or invalid is reported on standard error as one `migration acceptance:` line. A command line the checker cannot parse (an unknown `--reject` value, a missing or extra report path) is reported by Python's argument parser instead: its usage text and an error line, without that prefix.
-- **Report fields read.** The top-level `entries` array and, in each entry, the strings `id`, `kind`, `name` and `verdict`, with `verdict` one of `mapped`, `approximated`, `unmapped` and `skipped`. These are the fields `-migration-report` writes for every entry.
+- **Report fields read.** The top-level `entries` array and, in each entry, the strings `id`, `kind`, `name` and `verdict`, with `verdict` one of `mapped`, `approximated`, `unmapped` and `skipped`. These are the fields `-migration-report` writes for every entry of a report whose name ends in `.json`.
 - **Other fields.** Any other field of the report or of an entry is ignored, so a report that gains fields is still read. A rejected entry is printed whole, with the fields the checker does not read.
 - **Unknown input.** A verdict outside the four, a missing field or a report with no mapped or approximated entry exits 2. A report the checker does not understand is never accepted.
 
@@ -118,7 +122,7 @@ Today, acceptance means **“the report records some mapped or approximated cont
 | Problem | Example | What we need |
 |---|---|---|
 | Nothing useful was produced | Every entry was skipped or unmapped | The checker now refuses this report; migration completion and actual output are still unverified |
-| Migration did not succeed but a report is at the path | A failed rerun could not remove a read-only earlier report, or the run failed after writing its report | Stop on the migration's nonzero exit; a report alone cannot establish success |
+| Migration did not succeed but a report is at the path | A failed rerun left an earlier report in place, or the run failed after writing its report | Stop on the migration's nonzero exit; a report alone cannot establish success |
 | The report belongs to another run | Yesterday's report is checked against today's model | A way to connect the report to the exact files reviewed |
 | A verdict is too broad | Inventing a name and changing behavior can both be approximations | More specific reasons, when a team needs to distinguish them |
 
@@ -140,20 +144,20 @@ Keep configuration small. We do not yet need team profiles, per-element exceptio
 - A faithful model passes; a model containing a rejected verdict fails and identifies the affected element.
 - Changing the acceptance rule changes only the decision, never the generated files.
 - Malformed reports, unknown verdicts and missing required entry fields cannot silently pass. Ledger completeness remains a separate unverified property.
-- The chained workflow stops on a failed migration. An output-write failure and a failed rerun in a writable directory leave no report for the standalone checker to accept.
+- The chained workflow stops on a failed migration. In the cases the suite runs, an output-write failure and a failed rerun in a writable directory leave no report for the standalone checker to accept.
 - Reports with no mapped or approximated entry cannot pass checking.
 - Rejected results keep their report and model available for review.
 - Future file matching detects an old, missing or modified artifact.
 
 The focused tests exercise report validation, policy evaluation, command handling and the fields the checker ignores. The real-model suite runs a minimal Block and the vehicle fixture under default, strict, portable and combined modes, checks three policies per report, and verifies file fingerprints remain unchanged. It also tests the chained workflow's acceptance and rejection results and its behavior when migration fails.
 
-The failure cases have different outcomes:
+The failure cases the suite runs, each with a local output file and a report path of its own, have these outcomes:
 
 - An unparseable source in a fresh directory leaves no report.
 - An output-write failure leaves no report.
 - A failed rerun in a writable directory removes the earlier run's report and keeps its model.
 
-The `&&` workflow does not start the checker after a migration failure, and in these three cases the standalone checker exits 2 for the missing report. The cases that do leave a file are set out under [What works today](#what-works-today). These tests do not implement report-to-output verification.
+The `&&` workflow does not start the checker after a migration failure, and in these three cases the standalone checker exits 2 for the missing report. Cases that do leave a file are described under [What works today](#what-works-today). These tests do not implement report-to-output verification.
 
 ```bash
 make build-sysml
