@@ -179,6 +179,21 @@ class AcceptanceTest(unittest.TestCase):
             # Without --model the files beside it are not read.
             self.assertEqual(self.check(directory, "--source", source).returncode, 0)
 
+    def test_binding_follows_a_linked_model_and_refuses_a_pipe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "run"
+            directory.mkdir()
+            self.bound(directory, files={"images/a.png": b"png"})
+            link = Path(tmp) / "linked.sysml"
+            link.symlink_to(directory / "model.sysml")
+            self.assertEqual(self.check(directory, "--model", str(link)).returncode, 0)
+            pipe = Path(tmp) / "pipe"
+            os.mkfifo(pipe)
+            result = subprocess.run([sys.executable, str(SCRIPT), str(directory / "report.json"),
+                                     "--model", str(pipe)], capture_output=True, text=True, check=False, timeout=30)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("is not a regular file", result.stderr)
+
     def test_unbound_report_cannot_be_bound(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -245,6 +260,13 @@ class AcceptanceTest(unittest.TestCase):
                     result = self.check(directory, "--model", model, "--validate-with", str(tool))
                     self.assertEqual(result.returncode, expected, result.stderr)
                     self.assertIn(line, result.stdout)
+            # A model named like an option is still passed as a file.
+            (directory / "-help").write_bytes((directory / "model.sysml").read_bytes())
+            tool.write_text('#!/bin/sh\ncase "$2" in /*-help) exit 0;; esac\nexit 9\n')
+            dashed = subprocess.run([sys.executable, str(SCRIPT), "report.json", "--model=-help",
+                                     "--validate-with", str(tool)], cwd=directory,
+                                    capture_output=True, text=True, check=False)
+            self.assertEqual(dashed.returncode, 0, dashed.stdout + dashed.stderr)
             result = self.check(directory, "--model", model, "--validate-with", str(directory / "absent"))
             self.assertEqual(result.returncode, 2)
             self.assertIn("migration acceptance:", result.stderr)

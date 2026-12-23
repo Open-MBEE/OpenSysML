@@ -90,22 +90,27 @@ def layout_loss(report):
     return loss
 
 
-def fingerprint_file(name):
-    digest, size = hashlib.sha256(), 0
-    with open(name, "rb") as source:
-        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+def matches(name, expected):
+    """Report whether the regular file named has the size and digest expected."""
+    # A pipe is refused once opened rather than waited on.
+    descriptor = os.open(name, os.O_RDONLY | os.O_NONBLOCK)
+    with open(descriptor, "rb") as source:
+        status = os.fstat(source.fileno())
+        if not stat.S_ISREG(status.st_mode):
             raise ValueError(f"{name} is not a regular file")
+        if status.st_size != expected["bytes"]:
+            return False
+        digest = hashlib.sha256()
         for block in iter(lambda: source.read(1 << 20), b""):
             digest.update(block)
-            size += len(block)
-    return {"sha256": digest.hexdigest(), "bytes": size}
+    return digest.hexdigest() == expected["sha256"]
 
 
 def check_bound(report, field, name):
     """Fail unless the file named is the one the validated report's field fingerprints."""
     if field not in report:
         raise ValueError(f"report records no {field} digest, so it cannot be bound to {name}")
-    if fingerprint_file(name) != report[field]:
+    if not matches(name, report[field]):
         raise ValueError(f"{name} is not the {field} this report was written for")
 
 
@@ -115,15 +120,19 @@ def check_binding(report, source, model):
         check_bound(report, "input", source)
     if model is not None:
         check_bound(report, "output", model)
+        # The migration writes its files beside the model file itself, not beside a link to it.
+        beside = os.path.dirname(os.path.realpath(model))
         for name, expected in sorted(report.get("files", {}).items()):
-            path = os.path.join(os.path.dirname(model), *name.split("/"))
-            if fingerprint_file(path) != expected:
+            path = os.path.join(beside, *name.split("/"))
+            if not matches(path, expected):
                 raise ValueError(f"{path} is not the file this report was written for")
 
 
 def validate_model(tool, model):
     """Run the tool's validation of the model; return its exit status."""
-    return subprocess.run([tool, "-validate", model], stdout=subprocess.DEVNULL, check=False).returncode
+    # An absolute path cannot be read as an option, whatever the file is named.
+    return subprocess.run([tool, "-validate", os.path.abspath(model)],
+                          stdout=subprocess.DEVNULL, check=False).returncode
 
 
 def evaluate(report, rejected):
