@@ -17,7 +17,9 @@ $ sysml -convert sysml -o bouncingball.sysml bouncingball.fmu
 
 The archive's model description (FMI 1.0, 2.0 or 3.0) is read and each variable becomes a
 parameter, in document order. A `modelDescription.xml` larger than 64 MiB uncompressed is
-refused (`modelDescription.xml exceeds the 67108864-byte bound`, exit `2`) rather than read:
+refused (`modelDescription.xml exceeds the 67108864-byte bound`, exit `2`) rather than read.
+The FMU must be a file on disk, because the generated calc's `uri` names the archive: one
+read from standard input (`sysml -from fmu -convert sysml -`) is refused with exit `2`.
 
 ```sysml
 package BouncingBall {
@@ -47,12 +49,14 @@ package BouncingBall {
 ```
 
 - **Parameters and inputs** — FMU variables of `parameter` or `input` causality — are `in`
-  parameters, carrying their start values where declared.
+  parameters, carrying the start values a `start` attribute declares. An FMI 3.0 `String`
+  variable's `<Start value="…"/>` child elements are not read, so it imports with no value.
 - **The experiment** is four reserved parameters: `startTime` and `stopTime` always, `stepSize`
   and `tolerance` where the description's `DefaultExperiment` declares them. They take the
   reserved `fmi:` variable names below; a model variable of the same name is suffixed.
 - **Outputs** — `output` and `calculatedParameter` causality — are `out` parameters; the first
-  is the `return`. A description with no outputs gets `return time : Real` bound to `fmi:time`.
+  is the `return`. A description with no imported outputs — none declared, or only `Binary`
+  and `Clock` ones — gets `return time : Real` bound to `fmi:time`.
 - **Types** map `Real`→`Real`, `Integer` and `Enumeration`→`Integer`, `Boolean`→`Boolean`,
   `String`→`String` — but a `Real` variable whose unit resolves (below) types as an ISQ
   quantity type instead. Names that are not valid SysML identifiers, or collide with a
@@ -81,7 +85,8 @@ types as the ISQ value type of that dimension when the table holds one (`LengthV
 `ResistanceValue`, `CapacitanceValue`, `InductanceValue`, `MassDensityValue`,
 `AngularVelocityValue`, `MassFlowRateValue`, `VolumeFlowRateValue`), else
 `ScalarQuantityValue` — a quantity fixing no dimension. The generated package adds
-`private import ISQ::*;` and `private import SI::*;` only when a unit typed a parameter.
+`private import ISQ::*;` only when a unit typed a parameter, and `private import SI::*;`
+only when a parameter so typed declares a start value, whose literal names the unit.
 An `in` value sent in another unit of the same dimension is converted to the variable's
 coherent unit before it is sent (`[km]` to metres); a quantity-typed parameter against a
 variable that resolves no unit is refused.
@@ -90,11 +95,13 @@ variable that resolves no unit is refused.
 
 FMI 3.0 one-dimensional arrays with a **fixed** `start` dimension import as ordered
 collections — `in u : Real[3] nonunique = (1.0, 2.0, 3.0)` (`nonunique` because an FMU
-array may hold repeated values); without a start value the `=` clause is left off. Elements
+array may hold repeated values); without a `start` attribute the `=` clause is left off, as
+it is for a `String` array whose values are `<Start>` child elements. Elements
 take the scalar type of the variable, so an `Int32` array imports as `Integer[2]`; a
 real-valued array types as plain `Real` rather than an ISQ quantity: a sequence of measured
-values has no SysML literal, so an array variable's unit stays a comment. Dimensions declared by `valueReference`
-(structural) and multi-dimensional arrays are skipped with a comment. In the protocol,
+values has no SysML literal, so an array variable's unit stays a comment. Dimensions
+declared by `valueReference` (structural) and multi-dimensional arrays are skipped with a
+comment. In the protocol,
 `start` sends the array as a JSON list and `outputs` answers one the same way; a reply of
 the wrong length is a protocol break.
 
@@ -176,7 +183,8 @@ the run the FMU actually simulated — fails the performance as a `*fmi.RunnerEr
 other protocol violation — no reply, a wrong protocol version, a value
 of the wrong shape — fails it as malformed output. A `Real` variable's value is never truncated
 to fit an `Integer` one, and a declared unit on an input is checked: a value measured in
-another unit is refused rather than converted silently.
+another unit of the same dimension is converted to the variable's unit, while one of another
+dimension, or one sent to a variable that resolves no coherent unit, is refused.
 
 ### Reserved `fmi:` variables
 
@@ -348,7 +356,8 @@ $ sysml -calc 'BouncingBall::BouncingBall' bouncing.sysml
   client speaks `fmi/1` only. The whole-run path works with every `fmi/1` runner.
 - Structural parameters, multi-dimensional and structurally dimensioned array variables,
   `Binary` and `Clock` values are not imported; `local` and `independent` variables are
-  read but not bound.
+  read but not bound. FMI 3.0 `String` start values given as `<Start>` child elements are
+  not read.
 - A `Real` variable's unit projects as an ISQ quantity type only when it resolves to
   coherent base exponents; non-coherent units (`km`, `degC`) and array element units stay
   comments, and an input measured in such a unit is refused rather than converted.
