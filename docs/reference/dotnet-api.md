@@ -12,10 +12,6 @@ The client is installed from NuGet, or consumed from a checkout by `ProjectRefer
 <PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
 ```
 
-It is experimental until declared stable, and a release may change any of what this page lists:
-the assembly is marked `[Experimental("OSML0001")]`, which a consuming project suppresses
-(`<NoWarn>$(NoWarn);OSML0001</NoWarn>`) to use it; see [Experimental](../clients/dotnet.md#experimental).
-
 It targets **`net10.0`** alone, built with the SDK the repository-root `global.json` pins. Every
 call is asynchronous, returns a `Task` and takes an optional `CancellationToken`; a cancelled call
 throws `OperationCanceledException` carrying the caller's token. Results are immutable and safe
@@ -272,7 +268,10 @@ and fails a required property; a sequence reads as several values.
 ## The engine in process
 
 The `OpenMBEE.OpenSysML.Wasm` package (`<PackageReference Include="OpenMBEE.OpenSysML.Wasm" Version="X.Y.Z" />`)
-runs a wasip1 `sysml-wasm` build under Wasmtime and returns the client's own `Connection`:
+runs a wasip1 `sysml-wasm` build under Wasmtime and returns the client's own `Connection`. It is
+experimental until declared stable, and a release may change any of what this section lists: the
+assembly is marked `[Experimental("OSML0001")]`, which a consuming project suppresses
+(`<NoWarn>$(NoWarn);OSML0001</NoWarn>`) to use it; see [Experimental](../clients/dotnet.md#experimental).
 
 | Member | What it is |
 | --- | --- |
@@ -291,8 +290,6 @@ at run time, needs no service, and is consumed by its own `ProjectReference`:
 ```xml
 <ProjectReference Include="path/to/OpenSysML/client/dotnet/src/OpenMBEE.OpenSysML.Metamodel/OpenMBEE.OpenSysML.Metamodel.csproj" />
 ```
-
-It is experimental too, under the same OSML0001.
 
 `tools/gen/csmetamodel` generates its types from the repository's metamodel table (`make
 dotnet-metamodel`; `make dotnet-metamodel-check` fails when they are stale):

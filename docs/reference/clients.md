@@ -41,8 +41,7 @@ The protocols and what the service serves on a single port are described in
   dependency tree, and safe to call from inside one.
 - **In a .NET 10 application: `OpenMBEE.OpenSysML`.** Asynchronous and typed, with
   gRPC through `Grpc.Net.Client` by default, or the Connect protocol over .NET's own HTTP stack
-  when a proxy does not carry HTTP/2. It is experimental, with an API a release may change, is
-  installed from NuGet, and makes no Native AOT, trimming
+  when a proxy does not carry HTTP/2. It is installed from NuGet, and makes no Native AOT, trimming
   or browser claim.
 - **In a Julia session or script: `OpenSysML`.** A thin JSON-over-HTTP client that uses
   `HTTP.jl` and `JSON.jl` alongside the `Base64` and `SHA` standard libraries. It parses,

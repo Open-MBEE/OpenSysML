@@ -321,7 +321,6 @@ CONSUMER_PROJECT = """<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <NoWarn>OSML0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="{client}" Version="[{version}]" />
