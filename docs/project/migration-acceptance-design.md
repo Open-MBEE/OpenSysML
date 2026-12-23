@@ -48,13 +48,13 @@ python3 scripts/migration-acceptance.py Model.report.json \
 
 | Option | What it checks | When it fails |
 |---|---|---|
-| `--model FILE` | The file's SHA-256 digest and size are the ones the report records for the model the run wrote, and so are those of each image file the report lists, read beside the model; an image path that a symbolic link leads outside the model's directory is not read | Exit 2: the report is not this model's, or an image file is outside the model's directory |
+| `--model FILE` | The file's SHA-256 digest and size are the ones the report records for the model the run wrote, and so are those of each image file the report lists, read beside the model; an image file reached through a symbolic link, or through a linked directory below the model's, is not read | Exit 2: the report is not this model's, or an image file is reached through a link |
 | `--source FILE` | The file's digest and size are the ones the report records for the SysML v1 input | Exit 2: the report is not this input's |
 | `--reject-layout-loss` | The report's layout summary counts no diagram content left unwritten | Exit 1, printing the nonzero counts |
 | `--validate-with SYSML` | `SYSML -validate FILE` exits 0 for the `--model` file, which the option requires | Exit 1, printing the tool's exit status, when the tool runs and exits otherwise. Exit 2 when the tool cannot be started (no such file, not executable): nothing was validated |
-| `--validate-timeout SECONDS` | The `--validate-with` tool finishes within this many seconds (600 unless given) | Exit 2: the tool, and on POSIX systems every process it started, is stopped, and nothing was validated |
+| `--validate-timeout SECONDS` | The `--validate-with` tool finishes within this many seconds (600 unless given) | Exit 2: the tool, and on POSIX systems every process it started, is stopped, and nothing was validated. The tool is stopped the same way when the checker itself is interrupted |
 
-On Windows, `--model` and `--source` refuse some path forms before opening anything, so the checker never waits on a pipe or a device. A path that begins `\\?\` (`\\?\UNC\` included) or `\\.\`, and a device name such as `CON` or `NUL` in any directory and with any extension, exits 2 with `is not a regular file`, even where the path names an ordinary file. Give the file as an ordinary drive path, a relative path or a plain UNC path (`\\server\share\model.sysml`).
+On Windows, `--model` and `--source` refuse some path forms before opening anything, so the checker never waits on a pipe or a device. A path that begins `\\?\` (`\\?\UNC\` included) or `\\.\`, and a device name such as `CON` or `NUL` in any directory and with any extension, exits 2 with `is not a regular file`, even where the path names an ordinary file. Give the file as an ordinary drive path, a relative path or a plain UNC path (`\\server\share\model.sysml`). On Windows the checker asks whether each step of an image file's path is a link or a junction before opening the file, so a step replaced by a link between the question and the open is not caught there; on POSIX systems each step is opened inside the one before and no such moment exists.
 
 The checker prints the verdict counts and the entries that break the chosen rule. Its exit status lets a script or CI job act on the result:
 

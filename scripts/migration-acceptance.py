@@ -2,6 +2,7 @@
 """Check a JSON migration report without changing the migrated model."""
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -22,6 +23,8 @@ LAYOUT_LOSS_COUNTS = (
     "routesUnexposed", "routesDangling", "malformed", "picturesUndrawn",
 )
 LAYOUT_LOSS_TALLIES = ("unsupported", "dropped")
+# The reparse tag of a Windows junction, a directory that leads elsewhere as a link does.
+JUNCTION = 0xA0000003
 # The seconds --validate-with lets its tool run unless --validate-timeout says otherwise.
 VALIDATE_SECONDS = 600
 # The names Windows reserves for devices, whatever directory or extension they are given.
@@ -116,9 +119,9 @@ def open_regular(name):
     return os.open(name, os.O_RDONLY | getattr(os, "O_BINARY", 0))
 
 
-def matches(name, expected):
+def matches(name, expected, opened=open_regular):
     """Report whether the regular file named has the size and digest expected."""
-    with open(open_regular(name), "rb") as source:
+    with open(opened(name), "rb") as source:
         status = os.fstat(source.fileno())
         if not stat.S_ISREG(status.st_mode):
             raise ValueError(f"{name} is not a regular file")
@@ -128,6 +131,46 @@ def matches(name, expected):
         for block in iter(lambda: source.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest() == expected["sha256"]
+
+
+def is_link(status):
+    """Report whether a file's own status is that of a symbolic link or a Windows junction."""
+    return stat.S_ISLNK(status.st_mode) or getattr(status, "st_reparse_tag", 0) == JUNCTION
+
+
+def open_beside(directory, parts):
+    """Open the file the parts name under the directory, following no link on the way to it."""
+    refused = f"{os.path.join(directory, *parts)} is reached through a link; a file beside the model is read as itself"
+    if os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW"):
+        # Without an open relative to a directory, as on Windows, each step is asked before opening.
+        path = directory
+        for part in parts:
+            path = os.path.join(path, part)
+            if is_link(os.lstat(path)):
+                raise ValueError(refused)
+        return open_regular(path)
+    # Each step is opened inside the one before, so no step can be swapped for a link once it is passed.
+    at = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for index, part in enumerate(parts):
+            last = index == len(parts) - 1
+            flags = os.O_RDONLY | os.O_NOFOLLOW | (getattr(os, "O_NONBLOCK", 0) if last else os.O_DIRECTORY)
+            if is_link(os.stat(part, dir_fd=at, follow_symlinks=False)):
+                raise ValueError(refused)
+            try:
+                step = os.open(part, flags, dir_fd=at)
+            except OSError as err:
+                # The step became a link after it was asked about.
+                if err.errno in (errno.ELOOP, errno.EMLINK, errno.ENOTDIR):
+                    raise ValueError(refused) from None
+                raise
+            os.close(at)
+            at = step
+        opened, at = at, None
+        return opened
+    finally:
+        if at is not None:
+            os.close(at)
 
 
 def check_bound(report, field, name):
@@ -147,12 +190,9 @@ def check_binding(report, source, model):
         # The migration writes its files beside the model file itself, not beside a link to it.
         beside = os.path.dirname(os.path.realpath(model))
         for name, expected in sorted(report.get("files", {}).items()):
-            path = os.path.join(beside, *name.split("/"))
-            # A link beside the model must not make the checker read a file outside its tree.
-            if os.path.commonpath([beside, os.path.realpath(path)]) != beside:
-                raise ValueError(f"{path} leads outside {beside}, the directory of the model")
-            if not matches(path, expected):
-                raise ValueError(f"{path} is not the file this report was written for")
+            parts = name.split("/")
+            if not matches(os.path.join(beside, *parts), expected, lambda _: open_beside(beside, parts)):
+                raise ValueError(f"{os.path.join(beside, *parts)} is not the file this report was written for")
 
 
 def validate_model(tool, model, seconds):
@@ -163,12 +203,15 @@ def validate_model(tool, model, seconds):
                           stdout=subprocess.DEVNULL, start_new_session=True) as process:
         try:
             return process.wait(timeout=seconds)
-        except subprocess.TimeoutExpired:
+        except BaseException as stopped:
+            # An interrupt of the checker does not reach the tool's group, so the tool is stopped here too.
             if hasattr(os, "killpg"):
                 os.killpg(process.pid, signal.SIGKILL)
             else:
                 process.kill()
             process.wait()
+            if not isinstance(stopped, subprocess.TimeoutExpired):
+                raise
             raise ValueError(f"{tool} -validate did not finish within {seconds:g} seconds and was stopped; "
                              "nothing was validated") from None
 

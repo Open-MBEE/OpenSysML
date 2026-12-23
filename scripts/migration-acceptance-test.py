@@ -5,6 +5,7 @@ import hashlib
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import runpy
+import signal
 import json
 import os
 import subprocess
@@ -272,35 +273,97 @@ class AcceptanceTest(unittest.TestCase):
                 report["layout"] = layout
                 self.assertEqual(self.run_report(report).returncode, 2)
 
-    def test_image_file_linked_from_outside_the_model_tree_is_refused(self):
+    def test_image_file_reached_through_a_link_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "run"
             directory.mkdir()
             self.bound(directory, files={"images/a.png": b"png"})
             model = str(directory / "model.sysml")
-            outside = Path(tmp) / "outside.png"
-            outside.write_bytes(b"png")
             image = directory / "images/a.png"
-            image.unlink()
-            image.symlink_to(outside)
-            result = self.check(directory, "--model", model)
-            self.assertEqual(result.returncode, 2)
-            self.assertIn("leads outside", result.stderr)
-            self.assertEqual(result.stdout, "")
-            # A linked directory is refused the same way, a link that stays in the tree is read.
-            image.unlink()
-            (directory / "images").rmdir()
             (Path(tmp) / "elsewhere").mkdir()
             (Path(tmp) / "elsewhere/a.png").write_bytes(b"png")
-            (directory / "images").symlink_to(Path(tmp) / "elsewhere")
-            result = self.check(directory, "--model", model)
-            self.assertEqual(result.returncode, 2)
-            self.assertIn("leads outside", result.stderr)
+            (directory / "kept.png").write_bytes(b"png")
+            (directory / "kept").mkdir()
+            (directory / "kept/a.png").write_bytes(b"png")
+
+            def linked_file(target):
+                image.unlink()
+                image.symlink_to(target)
+
+            def linked_directory(target):
+                images = directory / "images"
+                if images.is_symlink():
+                    images.unlink()
+                else:
+                    image.unlink()
+                    images.rmdir()
+                images.symlink_to(target)
+
+            # Python on Windows opens nothing relative to a directory: the checker asks about each step instead.
+            without = ("import os, runpy, sys; del os.O_NOFOLLOW; sys.argv = sys.argv[1:]; "
+                       "runpy.run_path(sys.argv[0], run_name='__main__')")
+
+            def check_without(*options):
+                return subprocess.run([sys.executable, "-c", without, str(SCRIPT), str(directory / "report.json"),
+                                       *options], capture_output=True, text=True, check=False, timeout=30)
+
+            # Where the link leads does not matter: no link is followed, in the tree or out of it.
+            for name, link, target in (
+                    ("file outside", linked_file, Path(tmp) / "elsewhere/a.png"),
+                    ("file inside", linked_file, directory / "kept.png"),
+                    ("directory outside", linked_directory, Path(tmp) / "elsewhere"),
+                    ("directory inside", linked_directory, directory / "kept")):
+                link(target)
+                for check in (self.check, lambda _, *options: check_without(*options)):
+                    with self.subTest(link=name, relative=check == self.check):
+                        result = check(directory, "--model", model)
+                        self.assertEqual(result.returncode, 2)
+                        self.assertIn("is reached through a link", result.stderr)
+                        self.assertEqual(result.stdout, "")
+            # The model's own directory may be reached through a link: the files are read beside the model itself.
             (directory / "images").unlink()
             (directory / "images").mkdir()
-            (directory / "kept.png").write_bytes(b"png")
-            image.symlink_to(directory / "kept.png")
-            self.assertEqual(self.check(directory, "--model", model).returncode, 0)
+            image.write_bytes(b"png")
+            (Path(tmp) / "alias").symlink_to(directory)
+            aliased = str(Path(tmp) / "alias/model.sysml")
+            self.assertEqual(self.check(directory, "--model", aliased).returncode, 0)
+            self.assertEqual(check_without("--model", aliased).returncode, 0)
+
+    def test_step_that_becomes_a_link_after_it_is_asked_about_is_not_followed(self):
+        open_beside = runpy.run_path(str(SCRIPT))["open_beside"]
+        # The question is answered as it was before the step was swapped for a link.
+        open_beside.__globals__["is_link"] = lambda status: False
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "run"
+            (directory / "images").mkdir(parents=True)
+            (Path(tmp) / "elsewhere").mkdir()
+            (Path(tmp) / "elsewhere/a.png").write_bytes(b"png")
+            (directory / "images/a.png").symlink_to(Path(tmp) / "elsewhere/a.png")
+            (directory / "linked").symlink_to(Path(tmp) / "elsewhere")
+            for parts in (["images", "a.png"], ["linked", "a.png"]):
+                with self.subTest(parts=parts), self.assertRaisesRegex(ValueError, "is reached through a link"):
+                    os.close(open_beside(str(directory), parts))
+
+    def test_validation_tool_is_stopped_with_an_interrupted_checker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.bound(directory)
+            tool = directory / "tool"
+            tool.write_text(f'#!/bin/sh\necho $$ > "{directory}/pid"\nsleep 60\n')
+            tool.chmod(0o755)
+            checker = subprocess.Popen([sys.executable, str(SCRIPT), str(directory / "report.json"), "--model",
+                                        str(directory / "model.sysml"), "--validate-with", str(tool)],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            deadline = time.monotonic() + 20
+            while not (directory / "pid").exists() or not (directory / "pid").read_text().strip():
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.05)
+            pid = int((directory / "pid").read_text())
+            checker.send_signal(signal.SIGINT)
+            self.assertNotEqual(checker.wait(timeout=20), 0)
+            # The tool is gone once the checker is: signal 0 only asks whether the process exists.
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
 
     def test_validation_tool_that_stalls_is_stopped(self):
         with tempfile.TemporaryDirectory() as tmp:
