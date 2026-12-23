@@ -221,6 +221,9 @@ combined `sysml-wasm` module. It serves `ParseFile`, `ParseSources`,
 other capability-gated operations fail with `MissingCapabilityError`, and a
 direct unsupported RPC fails with `UNIMPLEMENTED`.
 The adapter uses JSON encoding; requesting protobuf encoding is refused.
+Execution seeds, draw policies, clock steps, and lint selections require a module
+advertising `run_lint_options`. Without it the client refuses those options with
+`UNIMPLEMENTED`; use a newer module or the service.
 The module answers `RenderView` as the service's protojson `RenderViewResponse` and
 advertises `render_view`, so `connection.renderView()` returns the same `RenderedView`
 over either (`renderView(name, { compartments: "most" })` folds a tree's owned members into
