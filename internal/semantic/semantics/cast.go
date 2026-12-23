@@ -258,8 +258,10 @@ func (m *Model) classifiesTypes(
 			}
 			return ClassifiesAll
 		}
-		// A value of a union may be one of a type it unions, unless the target subtracts a type the value is of.
-		if m.Conforms(target, typ) || (m.UnionsSupertypeOf(typ, target) && !m.excludes(types, target, composing)) {
+		// A value of a union may be one of a type it unions, unless the target subtracts or is disjoint from a
+		// type the value is of.
+		if m.Conforms(target, typ) || (m.UnionsSupertypeOf(typ, target) &&
+			!m.excludes(types, target, composing) && !m.disjointFromAny(types, target, nil)) {
 			verdict = ClassifiesSome
 		}
 	}
@@ -293,6 +295,27 @@ func (m *Model) unionsSupertypeOf(typ, target *symbols.Symbol, seen map[*symbols
 		}
 	}
 	return false
+}
+
+// disjointFromAny reports whether no value of target is of one of types: target, or a type it intersects, is
+// disjoint from it, or every type target unions is; read holds the answer for each target read, false while reading.
+func (m *Model) disjointFromAny(types []*symbols.Symbol, target *symbols.Symbol, read map[*symbols.Symbol]bool) bool {
+	if answer, ok := read[target]; ok || target == nil {
+		return answer
+	}
+	if slices.ContainsFunc(types, func(typ *symbols.Symbol) bool { return m.Disjoint(target, typ) }) {
+		return true
+	}
+	if read == nil {
+		read = make(map[*symbols.Symbol]bool)
+	}
+	read[target] = false
+	disjoint := func(operand *symbols.Symbol) bool { return m.disjointFromAny(types, operand, read) }
+	joint := func(operand *symbols.Symbol) bool { return !disjoint(operand) }
+	unions := m.UnioningTypes(target)
+	read[target] = slices.ContainsFunc(m.IntersectingTypes(target), disjoint) ||
+		(len(unions) > 0 && !slices.ContainsFunc(unions, joint))
+	return read[target]
 }
 
 // unionOnlyByKind reports whether a union conforms to target only through the base its kind implies, which

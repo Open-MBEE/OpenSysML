@@ -100,7 +100,7 @@ func (ec *exprChecker) checkBoundFeature(valueScope *symbols.Scope, wants []*sym
 	// either direction suffices; only unrelated types are rejected. The
 	// feature is judged as a whole: a variant is typed by its variation too.
 	// A typed feature is also of the types it inherits from the features it subsets or redefines.
-	if !ec.boundTypesConform(feature, gots, wants) && !ec.boundTypesConform(feature, ec.inheritedTypes(feature, gots), wants) {
+	if !ec.boundTypesConform(feature, gots, wants) && !ec.boundTypesConform(feature, ec.model.TypedFeatureTypes(feature), wants) {
 		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), msgBoundValueType, typeNames(gots), typeNames(wants))
 	}
 }
@@ -553,17 +553,6 @@ func (ec *exprChecker) anyScalar(types []*symbols.Symbol) bool {
 		}
 	}
 	return false
-}
-
-// inheritedTypes is the types of a feature that are not among stated, which it states.
-func (ec *exprChecker) inheritedTypes(feature *symbols.Symbol, stated []*symbols.Symbol) []*symbols.Symbol {
-	var out []*symbols.Symbol
-	for _, typ := range ec.model.TypedFeatureTypes(feature) {
-		if !slices.ContainsFunc(stated, func(s *symbols.Symbol) bool { return symbols.SameElement(s, typ) }) {
-			out = append(out, typ)
-		}
-	}
-	return out
 }
 
 // boundTypesConform reports whether a value typed by gots may be bound to a feature typed
