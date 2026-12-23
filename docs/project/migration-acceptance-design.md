@@ -48,7 +48,7 @@ python3 scripts/migration-acceptance.py Model.report.json \
 
 | Option | What it checks | When it fails |
 |---|---|---|
-| `--model FILE` | The file's SHA-256 digest and size are the ones the report records for the model the run wrote, and so are those of each image file the report lists, read beside the model; an image file reached through a symbolic link, or through a linked directory below the model's, is not read | Exit 2: the report is not this model's, or an image file is reached through a link |
+| `--model FILE` | The file's SHA-256 digest and size are the ones the report records for the model the run wrote, and so are those of each image file the report lists, read beside the model; an image file reached through a symbolic link, or through a linked directory below the model's, is not read, and a report naming an image file with a Windows drive in it (`D:a.png`) is not a valid report | Exit 2: the report is not this model's, an image file is reached through a link, or the report names a file that is not beside the model |
 | `--source FILE` | The file's digest and size are the ones the report records for the SysML v1 input | Exit 2: the report is not this input's |
 | `--reject-layout-loss` | The report's layout summary counts no diagram content left unwritten | Exit 1, printing the nonzero counts |
 | `--validate-with SYSML` | `SYSML -validate FILE` exits 0 for the `--model` file, which the option requires | Exit 1, printing the tool's exit status, when the tool runs and exits otherwise. Exit 2 when the tool cannot be started (no such file, not executable): nothing was validated |

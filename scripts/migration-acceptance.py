@@ -167,8 +167,9 @@ def open_beside(directory, parts):
             try:
                 step = os.open(part, flags, dir_fd=at)
             except OSError as err:
-                # The step became a link after it was asked about.
-                if err.errno in (errno.ELOOP, errno.EMLINK, errno.ENOTDIR):
+                # The step became a link after it was asked about; a file where a directory is due is not one.
+                if err.errno in (errno.ELOOP, errno.EMLINK) or (
+                        err.errno == errno.ENOTDIR and is_link(os.stat(part, dir_fd=at, follow_symlinks=False))):
                     raise refused(index + 1) from None
                 raise
             os.close(at)

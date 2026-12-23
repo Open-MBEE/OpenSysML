@@ -242,7 +242,8 @@ class AcceptanceTest(unittest.TestCase):
                              ("input", {"sha256": "A" * 64, "bytes": 0}), ("input", {"sha256": "0" * 63, "bytes": 0}),
                              ("output", {"sha256": "0" * 64, "bytes": -1}), ("files", []),
                              ("files", {"../a.png": digest}), ("files", {"/a.png": digest}),
-                             ("files", {"D:a.png": digest}), ("files", {"images/D:/a.png": digest}),
+                             ("files", {"D:a.png": digest}), ("files", {"images/D:a.png": digest}),
+                             ("files", {"C:/Windows/win.ini": digest}),
                              ("files", {"a\\b.png": digest}), ("files", {"": digest}), ("files", {"a.png": None})):
             with self.subTest(field=field, value=value):
                 report = self.report("mapped")
@@ -276,16 +277,30 @@ class AcceptanceTest(unittest.TestCase):
 
     @unittest.skipIf(not hasattr(os, "O_PATH") or os.geteuid() == 0, "needs a directory that can be searched but not read")
     def test_image_file_in_a_directory_that_can_only_be_searched_is_read(self):
+        for searched in ("images", "."):
+            with self.subTest(searched=searched), tempfile.TemporaryDirectory() as tmp:
+                directory = Path(tmp) / "run"
+                directory.mkdir()
+                self.bound(directory, files={"images/a.png": b"png"})
+                (directory / searched).chmod(0o111)
+                try:
+                    result = self.check(directory, "--model", str(directory / "model.sysml"))
+                finally:
+                    (directory / searched).chmod(0o755)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_file_where_an_image_directory_is_due_is_not_called_a_link(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "run"
             directory.mkdir()
             self.bound(directory, files={"images/a.png": b"png"})
-            (directory / "images").chmod(0o111)
-            try:
-                result = self.check(directory, "--model", str(directory / "model.sysml"))
-            finally:
-                (directory / "images").chmod(0o755)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            (directory / "images/a.png").unlink()
+            (directory / "images").rmdir()
+            (directory / "images").write_bytes(b"png")
+            result = self.check(directory, "--model", str(directory / "model.sysml"))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Not a directory", result.stderr)
+            self.assertNotIn("link", result.stderr)
 
     def test_image_file_reached_through_a_link_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -346,8 +361,16 @@ class AcceptanceTest(unittest.TestCase):
 
     def test_step_that_becomes_a_link_after_it_is_asked_about_is_not_followed(self):
         open_beside = runpy.run_path(str(SCRIPT))["open_beside"]
-        # The question is answered as it was before the step was swapped for a link.
-        open_beside.__globals__["is_link"] = lambda status: False
+        is_link, asked = open_beside.__globals__["is_link"], []
+
+        # The first question about the link is answered as it was before the step was swapped for it.
+        def before_the_swap(status):
+            if is_link(status) and not asked:
+                asked.append(status)
+                return False
+            return is_link(status)
+
+        open_beside.__globals__["is_link"] = before_the_swap
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "run"
             (directory / "images").mkdir(parents=True)
@@ -356,8 +379,10 @@ class AcceptanceTest(unittest.TestCase):
             (directory / "images/a.png").symlink_to(Path(tmp) / "elsewhere/a.png")
             (directory / "linked").symlink_to(Path(tmp) / "elsewhere")
             for parts in (["images", "a.png"], ["linked", "a.png"]):
+                asked.clear()
                 with self.subTest(parts=parts), self.assertRaisesRegex(ValueError, "is reached through a link"):
                     os.close(open_beside(str(directory), parts))
+                self.assertEqual(len(asked), 1)
 
     def test_validation_tool_is_stopped_with_an_interrupted_checker(self):
         with tempfile.TemporaryDirectory() as tmp:
