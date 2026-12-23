@@ -22,7 +22,7 @@ use crate::domain::{
 use crate::edit::{edit_result_of, EditCapabilities, EditResult};
 use crate::error::{Error, Status};
 #[cfg(feature = "wasm")]
-use crate::wasm::{WasmOptions, WasmSession, WASM_ENV};
+use crate::wasm::{WasmCallError, WasmOptions, WasmSession, WASM_ENV};
 use crate::wire;
 
 const START_TIMEOUT: Duration = Duration::from_millis(2500);
@@ -580,7 +580,8 @@ impl Connection {
         edit_result_of(response, self.capabilities().has(CAPABILITY_EDIT_DOCUMENTS))
     }
 
-    /// Call `method`, reading an `UNIMPLEMENTED` refusal as the first of `capabilities` it names.
+    /// Call `method`, reading a remote `UNIMPLEMENTED` refusal as the first of `capabilities`
+    /// it names while preserving local WASM field refusals as `Error::Service(Unimplemented)`.
     pub(crate) fn gated_rpc<T, R>(
         &self,
         method: &str,
@@ -591,7 +592,24 @@ impl Connection {
         T: Message,
         R: Message + Default,
     {
-        match self.rpc(method, request) {
+        #[cfg(feature = "wasm")]
+        let result = if let Some(session) = self.inner.wasm.0.as_ref() {
+            match session.call_checked(method, request) {
+                Ok(resp) => Ok(resp),
+                Err(WasmCallError::LocalRefusal(err)) => return Err(err),
+                Err(WasmCallError::Other(err)) => Err(err),
+            }
+        } else {
+            Self::rpc_raw_at(
+                &self.inner.base_url,
+                self.inner.token.as_deref(),
+                method,
+                request,
+            )
+        };
+        #[cfg(not(feature = "wasm"))]
+        let result = self.rpc(method, request);
+        match result {
             Err(Error::Service {
                 status: Status::Unimplemented,
                 message,
@@ -1562,5 +1580,127 @@ mod tests {
         assert!(!ended_by_kill(ExitStatus::from_raw(15)));
         assert!(!ended_by_kill(ExitStatus::from_raw(3 << 8)));
         assert!(!ended_by_kill(ExitStatus::from_raw(0)));
+    }
+
+    #[cfg(feature = "wasm")]
+    #[test]
+    fn wasm_local_option_refusal_survives_gated_rpc() {
+        use std::collections::BTreeMap;
+
+        use crate::operations::RunOptions;
+
+        let session = Arc::new(WasmSession::for_test(|method, _params| {
+            if method == "GetServerInfo" {
+                return serde_json::json!({
+                    "result": {
+                        "version": "v0.14.1-595-g9320536ed0",
+                        "capabilities": [
+                            "action_trace",
+                            "state_trace",
+                            "performer",
+                            "schedule",
+                            "schedule_explore",
+                            "final_time",
+                            "unit_system"
+                        ]
+                    }
+                });
+            }
+            // Genuine remote UNIMPLEMENTED for the control check below.
+            serde_json::json!({
+                "error": {
+                    "code": -32601,
+                    "message": "action_trace is not implemented"
+                }
+            })
+        }));
+        let conn = Connection::from_wasm_session(session).expect("connect fake wasm session");
+        assert!(conn.capabilities().has("action_trace"));
+        assert!(conn.capabilities().has("state_trace"));
+        assert!(!conn.capabilities().has("run_lint_options"));
+
+        let assert_local_unimplemented = |err: Error, field: &str| {
+            assert!(
+                matches!(
+                    &err,
+                    Error::Service {
+                        status: Status::Unimplemented,
+                        message
+                    } if message.contains(field)
+                ),
+                "expected Service(Unimplemented) naming {field:?}, got {err:?}"
+            );
+        };
+
+        // Action trace + seed must report unsupported `seed`, not missing `action_trace`.
+        let opts = RunOptions {
+            trace: true,
+            seed: Some(7),
+            ..RunOptions::default()
+        };
+        let err = conn
+            .execute_action("h", "P::act", &BTreeMap::new(), &opts)
+            .expect_err("seed on pre-capability wasm must be refused locally");
+        assert_local_unimplemented(err, "seed");
+
+        // State trace + seed must report unsupported `seed`, not missing `state_trace`.
+        let err = conn
+            .execute_state("h", "P::sm", &[] as &[&str], &opts)
+            .expect_err("seed on state trace must be refused locally");
+        assert_local_unimplemented(err, "seed");
+
+        // Performer + draws must report unsupported `draws`, not missing `performer`.
+        let opts = RunOptions {
+            performer: Some("P::host".to_owned()),
+            draws: Some("sample".to_owned()),
+            ..RunOptions::default()
+        };
+        let err = conn
+            .execute_action("h", "P::act", &BTreeMap::new(), &opts)
+            .expect_err("draws with performer must be refused locally");
+        assert_local_unimplemented(err, "draws");
+
+        // Explore + clock_step must report unsupported `clockStep`, not missing `schedule_explore`.
+        let opts = RunOptions {
+            clock_step: 1.0,
+            ..RunOptions::default()
+        };
+        let err = conn
+            .explore_state("h", "P::sm", &[] as &[&str], &opts)
+            .expect_err("clock_step with explore_state must be refused locally");
+        assert_local_unimplemented(err, "clockStep");
+
+        // Action unit_system + seed must report unsupported `seed`, not missing `unit_system`.
+        let opts = RunOptions {
+            seed: Some(11),
+            unit_system: Some("si".to_owned()),
+            ..RunOptions::default()
+        };
+        let err = conn
+            .execute_action("h", "P::act", &BTreeMap::new(), &opts)
+            .expect_err("seed with unit_system must be refused locally");
+        assert_local_unimplemented(err, "seed");
+
+        // Diagnostics lint filter must stay Service(Unimplemented) naming `disableLint`.
+        let err = conn
+            .diagnostics_with_lints("h", &["W001"], &[])
+            .expect_err("disable_lint must be refused locally");
+        assert_local_unimplemented(err, "disableLint");
+
+        // Control: a genuine remote UNIMPLEMENTED without unsupported local options still maps to MissingCapability.
+        let opts = RunOptions {
+            trace: true,
+            ..RunOptions::default()
+        };
+        let err = conn
+            .execute_action("h", "P::act", &BTreeMap::new(), &opts)
+            .expect_err("remote UNIMPLEMENTED must map to MissingCapability");
+        assert!(
+            matches!(
+                &err,
+                Error::MissingCapability { capability, .. } if capability == "action_trace"
+            ),
+            "expected MissingCapability(action_trace), got {err:?}"
+        );
     }
 }

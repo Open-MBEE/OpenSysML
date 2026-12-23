@@ -373,6 +373,22 @@ struct SessionIo {
     next_id: u64,
 }
 
+/// Error from a WASM RPC call, distinguishing local client-side option refusals
+/// from wire/runtime errors so `Connection::gated_rpc` preserves local refusals
+/// as `Error::Service { status: Status::Unimplemented, .. }`.
+pub(crate) enum WasmCallError {
+    LocalRefusal(Error),
+    Other(Error),
+}
+
+impl WasmCallError {
+    pub(crate) fn into_error(self) -> Error {
+        match self {
+            Self::LocalRefusal(err) | Self::Other(err) => err,
+        }
+    }
+}
+
 pub(crate) struct WasmSession {
     io: Mutex<SessionIo>,
     call_timeout: Option<Duration>,
@@ -527,12 +543,69 @@ impl WasmSession {
             .store(supported, Ordering::Release);
     }
 
+    #[cfg(test)]
+    pub(crate) fn for_test<F>(mut responder: F) -> Self
+    where
+        F: FnMut(&str, &JsonValue) -> JsonValue + Send + 'static,
+    {
+        let compiled = compile_wasip1(b"\0asm\x01\0\0\0").expect("compile empty test wasm module");
+        let (host_writer, guest_stdin) = pipe();
+        let (mut guest_stdout, host_reader) = pipe();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let worker_cancelled = Arc::clone(&cancelled);
+        let worker = thread::spawn(move || {
+            let mut reader = BufReader::new(guest_stdin);
+            while !worker_cancelled.load(Ordering::Acquire) {
+                let Ok(frame) = read_frame(&mut reader) else {
+                    break;
+                };
+                let req: JsonValue = serde_json::from_slice(&frame).expect("valid JSON-RPC frame");
+                let id = req.get("id").cloned().unwrap_or(JsonValue::Null);
+                let method = req.get("method").and_then(JsonValue::as_str).unwrap_or("");
+                let params = req.get("params").unwrap_or(&JsonValue::Null);
+                let mut reply = responder(method, params);
+                if let Some(obj) = reply.as_object_mut() {
+                    obj.insert("jsonrpc".to_owned(), JsonValue::String("2.0".to_owned()));
+                    obj.insert("id".to_owned(), id);
+                }
+                let body = serde_json::to_vec(&reply).expect("encode JSON-RPC reply");
+                if write_frame(&mut guest_stdout, &body).is_err() {
+                    break;
+                }
+            }
+            guest_stdout.close();
+        });
+        Self {
+            io: Mutex::new(SessionIo {
+                writer: host_writer,
+                reader: BufReader::new(host_reader),
+                next_id: 1,
+            }),
+            call_timeout: Some(DEFAULT_WASM_CALL_TIMEOUT),
+            stderr: Arc::new(Mutex::new(VecDeque::new())),
+            exit_error: Arc::new(Mutex::new(None)),
+            cancelled,
+            supports_run_lint_options: AtomicBool::new(false),
+            mount_cwd: None,
+            worker: Mutex::new(Some(worker)),
+            _compiled: compiled,
+        }
+    }
+
     pub(crate) fn call<T, R>(&self, method: &str, request: T) -> Result<R, Error>
     where
         T: Message,
         R: Message + Default,
     {
         self.call_with_timeout(method, request, self.call_timeout)
+    }
+
+    pub(crate) fn call_checked<T, R>(&self, method: &str, request: T) -> Result<R, WasmCallError>
+    where
+        T: Message,
+        R: Message + Default,
+    {
+        self.call_with_timeout_checked(method, request, self.call_timeout)
     }
 
     pub(crate) fn call_with_timeout<T, R>(
@@ -545,44 +618,82 @@ impl WasmSession {
         T: Message,
         R: Message + Default,
     {
+        self.call_with_timeout_checked(method, request, timeout)
+            .map_err(WasmCallError::into_error)
+    }
+
+    fn call_with_timeout_checked<T, R>(
+        &self,
+        method: &str,
+        request: T,
+        timeout: Option<Duration>,
+    ) -> Result<R, WasmCallError>
+    where
+        T: Message,
+        R: Message + Default,
+    {
         if self.cancelled.load(Ordering::Acquire) {
-            return Err(Error::Transport(
+            return Err(WasmCallError::Other(Error::Transport(
                 "sysml-wasm session is closed; reconnect to call again".to_owned(),
-            ));
+            )));
         }
         if timeout.is_some_and(|limit| limit.is_zero()) {
-            return Err(Error::Service {
+            return Err(WasmCallError::Other(Error::Service {
                 status: Status::DeadlineExceeded,
                 message: format!("sysml-wasm {method} deadline exceeded"),
-            });
+            }));
         }
 
         let service = descriptor_pool()
             .get_service_by_name("sysml.SysMLService")
             .ok_or_else(|| {
-                Error::Decode("descriptor pool missing sysml.SysMLService".to_owned())
+                WasmCallError::Other(Error::Decode(
+                    "descriptor pool missing sysml.SysMLService".to_owned(),
+                ))
             })?;
         let method_desc = service
             .methods()
             .find(|candidate| candidate.name() == method)
-            .ok_or_else(|| Error::Service {
-                status: Status::Unimplemented,
-                message: format!("unknown method {method}"),
+            .ok_or_else(|| {
+                WasmCallError::Other(Error::Service {
+                    status: Status::Unimplemented,
+                    message: format!("unknown method {method}"),
+                })
             })?;
 
         let req_bytes = request.encode_to_vec();
         let req_dynamic = DynamicMessage::decode(method_desc.input(), req_bytes.as_slice())
-            .map_err(|error| Error::Decode(format!("encode {method} request: {error}")))?;
+            .map_err(|error| {
+                WasmCallError::Other(Error::Decode(format!("encode {method} request: {error}")))
+            })?;
         let mut params_json = req_dynamic
             .serialize_with_options(serde_json::value::Serializer, &SerializeOptions::new())
-            .map_err(|error| Error::Decode(format!("serialize {method} params: {error}")))?;
+            .map_err(|error| {
+                WasmCallError::Other(Error::Decode(format!("serialize {method} params: {error}")))
+            })?;
         reject_unsupported_wasm_fields(
             method,
             &params_json,
             self.supports_run_lint_options.load(Ordering::Acquire),
-        )?;
-        normalize_wasm_paths(method, &mut params_json, self.mount_cwd.as_deref())?;
+        )
+        .map_err(WasmCallError::LocalRefusal)?;
+        normalize_wasm_paths(method, &mut params_json, self.mount_cwd.as_deref())
+            .map_err(WasmCallError::Other)?;
 
+        self.send_jsonrpc(method, &method_desc, params_json, timeout)
+            .map_err(WasmCallError::Other)
+    }
+
+    fn send_jsonrpc<R>(
+        &self,
+        method: &str,
+        method_desc: &prost_reflect::MethodDescriptor,
+        params_json: JsonValue,
+        timeout: Option<Duration>,
+    ) -> Result<R, Error>
+    where
+        R: Message + Default,
+    {
         let deadline = timeout
             .map(|limit| {
                 Instant::now().checked_add(limit).ok_or_else(|| {
