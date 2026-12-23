@@ -1573,32 +1573,56 @@ func (ec *exprChecker) argumentMismatches(scope *symbols.Scope, value ast.Node, 
 	written, held := ec.argumentElements(scope, value)
 	if len(written) > 0 {
 		got := ec.silent().argumentOf(scope, written)
-		if why := ec.argumentMismatch(value, got.Prim, ec.unionArgumentTypes(scope, written, got.Type, p), p); why != "" {
+		types, wants := ec.unionArgumentTypes(scope, written, got.Type, p)
+		why := ec.argumentMismatch(value, got.Prim, types, wants, p)
+		if why == "" && len(types) > 1 {
+			why = ec.argumentRuledOut(types, wants)
+		}
+		if why != "" {
 			out = append(out, misbinding{value.Span(), why})
 		}
 	}
 	for _, el := range held {
-		if why := ec.argumentMismatch(el.Node, ec.heldPrim(el), el.Types, p); why != "" {
+		if why := ec.argumentMismatch(el.Node, ec.heldPrim(el), el.Types, ec.parameterWant(p), p); why != "" {
 			out = append(out, misbinding{heldSpan(el, value), why})
 		}
 	}
 	return out
 }
 
-// unionArgumentTypes is the types the one value written is judged by against p: typ, the type an argument is
-// read as, and beside it the value's other types when typ binds only as a union of a type p wants, which
-// another type of the value may rule out.
-func (ec *exprChecker) unionArgumentTypes(scope *symbols.Scope, written []ast.Node, typ *symbols.Symbol, p parameter) []*symbols.Symbol {
-	types := symbolList(typ)
-	if len(written) != 1 || !slices.ContainsFunc(ec.parameterDeclaredTypes(p), func(want *symbols.Symbol) bool {
-		return ec.model.UnionMemberClassifies(types, want)
-	}) {
-		return types
+// parameterWant is the type an argument of p is judged against: the first p declares.
+func (ec *exprChecker) parameterWant(p parameter) []*symbols.Symbol {
+	if types := ec.parameterDeclaredTypes(p); len(types) > 0 {
+		return types[:1]
+	}
+	return nil
+}
+
+// unionArgumentTypes is the types the values written are judged by and the types of p they are judged against:
+// typ, the type an argument is read as, against the first type of p. One value that binds to that type only as
+// a union of it is judged by all of its types against every type of p, since any of them may rule the value out.
+func (ec *exprChecker) unionArgumentTypes(
+	scope *symbols.Scope, written []ast.Node, typ *symbols.Symbol, p parameter,
+) (types, wants []*symbols.Symbol) {
+	types, wants = symbolList(typ), ec.parameterWant(p)
+	if len(written) != 1 || len(wants) == 0 || !ec.model.UnionMemberClassifies(types, wants[0]) {
+		return types, wants
 	}
 	if all := ec.model.ExprResultTypes(scope, written[0]); slices.Contains(all, typ) {
-		return all
+		return all, ec.parameterDeclaredTypes(p)
 	}
-	return types
+	return types, wants
+}
+
+// argumentRuledOut says which of wants holds no value of all of types ("" when each may): a type that conforms
+// to one of them does not bind a value another of its types places outside it.
+func (ec *exprChecker) argumentRuledOut(types, wants []*symbols.Symbol) string {
+	for _, want := range wants {
+		if ec.model.RulesOut(types, want) {
+			return fmt.Sprintf("expects %s, found %s", want.Name, typeNames(types))
+		}
+	}
+	return ""
 }
 
 // symbolList is sym as a list, empty for nil.
@@ -1609,24 +1633,27 @@ func symbolList(sym *symbols.Symbol) []*symbols.Symbol {
 	return []*symbols.Symbol{sym}
 }
 
-// argumentMismatch says why value, of scalar type prim and declared types, does not bind to p (""
-// when it does or a type is unknown); a Collection parameter takes any sequence, Element any element.
-func (ec *exprChecker) argumentMismatch(value ast.Node, prim semantics.PrimType, types []*symbols.Symbol, p parameter) string {
+// argumentMismatch says why value, of scalar type prim and declared types, does not bind to p, each of whose
+// wants it must bind to ("" when it does or a type is unknown); a Collection parameter takes any sequence,
+// Element any element.
+func (ec *exprChecker) argumentMismatch(
+	value ast.Node, prim semantics.PrimType, types, wants []*symbols.Symbol, p parameter,
+) string {
 	if want := ec.parameterPrimType(p); want != semantics.PrimUnknown {
 		if prim == semantics.PrimUnknown || bindable(value, prim, want) {
 			return ""
 		}
 		return fmt.Sprintf("expects %s, found %s", want, prim)
 	}
-	var want *symbols.Symbol
-	if types := ec.parameterDeclaredTypes(p); len(types) > 0 {
-		want = types[0]
-	}
-	if want == nil || len(types) == 0 || semantics.IsCollection(want) || semantics.IsElementType(want) ||
-		ec.boundTypesConform(nil, types, []*symbols.Symbol{want}) {
+	if len(types) == 0 || len(wants) == 0 || semantics.IsCollection(wants[0]) || semantics.IsElementType(wants[0]) {
 		return ""
 	}
-	return fmt.Sprintf("expects %s, found %s", want.Name, typeNames(types))
+	for _, want := range wants {
+		if !ec.boundTypesConform(nil, types, []*symbols.Symbol{want}) {
+			return fmt.Sprintf("expects %s, found %s", want.Name, typeNames(types))
+		}
+	}
+	return ""
 }
 
 // isBehaviorKind reports the behavior kinds whose parameter lists are checked.

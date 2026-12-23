@@ -286,3 +286,28 @@ func TestW9CArgumentBindingsUnionMember(t *testing.T) {
 	w9cKerMLWantLines(t, src, "invocation-argument", 15, 16, 17, 18, 19, 20)
 	w9cKerMLWantLines(t, src, "bound-feature-types")
 }
+
+// A union argument is judged against every type of its parameter, so a later parameter type the argument is
+// disjoint from, or does not bind to, is still an invocation-argument error.
+func TestW9CArgumentBindingsUnionMemberEveryParameterType(t *testing.T) {
+	src := `package Test {
+	classifier A1; classifier A2; classifier W;
+	classifier U unions A1, A2;
+	classifier SubW :> W;
+	classifier XD :> W disjoint from U;
+	function F1 { in p : SubW, A1; return : ScalarValues::Boolean; }
+	function F2 { in p : XD, A1; return : ScalarValues::Boolean; }
+	function F3 { in p : A1, XD; return : ScalarValues::Boolean; }
+	function F4 { in p : A1, W; return : ScalarValues::Boolean; }
+	classifier C {
+		feature xw : U, W; feature xu : U;
+		feature r1 = F1(xw);
+		feature r2 = F2(xw);
+		feature r3 = F3(xw);
+		feature r4 = F1(xu);
+		feature r5 = F3(xu);
+		feature r6 = F4(xw);
+	}
+}`
+	w9cKerMLWantLines(t, src, "invocation-argument", 12, 13, 14, 15, 16)
+}

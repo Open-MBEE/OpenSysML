@@ -280,6 +280,11 @@ func (m *Model) UnionMemberClassifies(types []*symbols.Symbol, target *symbols.S
 	})
 }
 
+// RulesOut reports whether target holds no value of all of types: it subtracts, or is disjoint from, one of them.
+func (m *Model) RulesOut(types []*symbols.Symbol, target *symbols.Symbol) bool {
+	return m != nil && target != nil && (m.excludes(types, target, nil) || m.disjointFromAny(types, target, nil))
+}
+
 // unionMemberClassifies answers UnionMemberClassifies for typ, one of types: a target that subtracts or is disjoint
 // from a type the value is of holds none of its values. composing is as classifiesComposed keeps it.
 func (m *Model) unionMemberClassifies(
