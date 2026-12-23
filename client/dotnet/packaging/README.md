@@ -12,9 +12,6 @@ packages are its .NET 10 client, released with the core at the core's version.
 | `OpenMBEE.OpenSysML.Service` | The `sysml-grpc` binary for every released platform; `OpenMBEE.OpenSysML.Service.<rid>` carries one |
 
 ```xml
-<PropertyGroup>
-  <NoWarn>$(NoWarn);OSML0001</NoWarn>
-</PropertyGroup>
 <ItemGroup>
   <PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
   <PackageReference Include="OpenMBEE.OpenSysML.Service" Version="X.Y.Z" />
@@ -34,9 +31,9 @@ Service package it downloads that release from GitHub, verifies it the same way 
 under `~/.opensysml/bin`. Solver-backed calls need `z3` on `PATH`, which no package carries:
 `winget install Microsoft.Z3`, `brew install z3` or `apt install z3`.
 
-The API is experimental until it is declared stable, and a release may change it:
-`OpenMBEE.OpenSysML`, `OpenMBEE.OpenSysML.Wasm` and `OpenMBEE.OpenSysML.Metamodel` are marked `[Experimental("OSML0001")]`,
-which the `NoWarn` above accepts.
+`OpenMBEE.OpenSysML.Wasm` alone is experimental until it is declared stable, and a release may
+change its API: it is marked `[Experimental("OSML0001")]`, which a project that uses it accepts
+with `<NoWarn>$(NoWarn);OSML0001</NoWarn>`.
 
 - [.NET client guide](https://runtime.opensysml.org/clients/dotnet/)
 - [.NET API reference](https://runtime.opensysml.org/reference/dotnet-api/)

@@ -7,6 +7,8 @@
     <RootNamespace>OpenMBEE.OpenSysML.Tests</RootNamespace>
     <!-- Test classes are public for xUnit, not API: no XML documentation is required of them. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- The in-process engine is experimental (OSML0001), which its tests here use knowingly. -->
+    <NoWarn>$(NoWarn);OSML0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

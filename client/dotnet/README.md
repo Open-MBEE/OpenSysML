@@ -66,9 +66,6 @@ pre-release `X.Y.Z-nightly.<yyyymmdd>.g<commit>`:
 | [`OpenMBEE.OpenSysML.Service`](https://www.nuget.org/packages/OpenMBEE.OpenSysML.Service) | The release's `sysml-grpc` for every platform; `OpenMBEE.OpenSysML.Service.<rid>` carries one of `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`, `win-x64` |
 
 ```xml
-<PropertyGroup>
-  <NoWarn>$(NoWarn);OSML0001</NoWarn>
-</PropertyGroup>
 <ItemGroup>
   <PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
   <PackageReference Include="OpenMBEE.OpenSysML.Service" Version="X.Y.Z" />
@@ -88,21 +85,17 @@ with every other install: `winget install Microsoft.Z3` on Windows, `brew instal
 
 ## Using it from a checkout
 
-Reference the project from your own, and opt into its experimental API:
+Reference the project from your own:
 
 ```xml
-<PropertyGroup>
-  <NoWarn>$(NoWarn);OSML0001</NoWarn>
-</PropertyGroup>
 <ItemGroup>
   <ProjectReference Include="path/to/OpenSysML/client/dotnet/src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
 </ItemGroup>
 ```
 
-The client is experimental until it is declared stable: a release may change or remove any of its
-API. Both assemblies, this one and the [metamodel](#metamodel-types), are marked
-`[Experimental("OSML0001")]`, so without the `NoWarn` every use of them is error OSML0001.
-Every project in this directory opts in through [`Directory.Build.props`](Directory.Build.props).
+The public API of this assembly and of the [metamodel](#metamodel-types) is held to the baselines in
+their `PublicAPI.Shipped.txt`: a release removes or changes a shipped member only as a breaking
+change its changelog names. The in-process engine alone is still experimental.
 
 What the service answers with, a `Symbol`, a `Verdict` or a `RenderedView`, has no public
 constructor, so a release can add to it without breaking a caller. What a caller passes has public
@@ -471,6 +464,10 @@ is the module's `file:` URI, or `urn:sha256:<digest>` for `ModuleBytes`. The mod
 `ModulePath`, `ModuleBytes` or, with neither, the file `OPENSYSML_WASM_WASIP1` names; build one with
 `make build-wasm-wasip1`. `Version`, `RequireCapabilities`, `RequestTimeout` and `Logger` mean what
 they mean in `ConnectionOptions`, which refuses `Protocol.Wasm` itself.
+
+The engine is experimental until it is declared stable, and a release may change or remove any of
+its API: the assembly is marked `[Experimental("OSML0001")]`, so every use of it is error OSML0001
+until the project that uses it adds `<NoWarn>$(NoWarn);OSML0001</NoWarn>`.
 
 The module speaks Content-Length-framed JSON-RPC 2.0 over its standard input and output, in the
 protobuf JSON mapping (see [the wire protocol](../../docs/reference/wasm.md)). A module read is

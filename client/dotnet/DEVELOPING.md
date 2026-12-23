@@ -346,9 +346,9 @@ nullable reference types, deterministic builds, warnings as errors, the recommen
 analyzers, and generated XML documentation, with a public member that has no XML comment
 failing the build. The library and the metamodel each track their handwritten public API in
 `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`; a public symbol missing from them fails the
-build. Both are marked `[Experimental("OSML0001")]` in their project files, so each entry carries
-an `[OSML0001]` prefix, and every project here suppresses OSML0001 in `Directory.Build.props`, as a
-consumer's project must.
+build. The in-process engine tracks its API the same way and is marked
+`[Experimental("OSML0001")]` in its project file, so each of its entries carries an `[OSML0001]`
+prefix, and the library's tests, which use it, suppress OSML0001 as a consumer's project must.
 
 Package versions are pinned once, in [`Directory.Packages.props`](Directory.Packages.props),
 and each project's `packages.lock.json` records the resolved graph: a locked restore
@@ -369,8 +369,8 @@ The core `v<version>` tag publishes the client, the metamodel, the generator and
 release branch, `python3 client/dotnet/scripts/dotnet-gates.py promote-api` moves every entry of
 `PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt`, and the release workflow refuses a tag
 whose public API is still unshipped (`promote-api --check`) or whose `Version` is not the tag's.
-While the two assemblies are experimental, a promotion records what a release had without
-promising it to the next.
+A promotion of the library or the metamodel promises the entries to later releases; while the
+in-process engine is experimental, its promotion records what a release had without promising it.
 [Releasing OpenSysML](../../docs/project/releasing.md#releasing-the-net-client-to-nuget)
 describes the procedure.
 
