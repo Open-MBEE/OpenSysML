@@ -273,7 +273,8 @@ Each comment is a to-do, and its note says which way to go:
   are stated in the unit, `mass = 1200.0 [SI::kg]`; the unit and quantity kind are then the
   library's own and the report maps them there. Any other unit stays behind as a comment, the
   value type is written over `ScalarValues::Real`, and the report says why: no library unit
-  of that symbol or name, a symbol and a name spelling two different units, a unit measuring
+  of that symbol or name, a symbol and a name that do not agree on one unit (two different units, or a name
+  such as `imperial gallon` that is not the unit its symbol `gal` finds), a unit measuring
   several quantities with no quantity kind to choose, or a quantity kind the unit does not
   measure. Declare the unit in v2 and retype the attribute, or keep the plain number.
 - **Behavior bodies the subset refused.** A `body not migrated` or `guard not migrated` comment

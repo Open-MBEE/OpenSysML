@@ -86,10 +86,12 @@ func (m *migration) resolveUnit(u *sysmlv1.Element) (*standardUnit, string) {
 	}
 	var found *symbols.Symbol
 	var foundAs string
+	var unfound []string
 	for _, n := range names {
 		sym := m.unitNamed(n)
 		switch {
 		case sym == nil:
+			unfound = append(unfound, n)
 		case found == nil:
 			found, foundAs = sym, n
 		case found != sym:
@@ -101,11 +103,27 @@ func (m *migration) resolveUnit(u *sysmlv1.Element) (*standardUnit, string) {
 		return nil, "the unit " + describe(u) + " (" + strings.Join(names, ", ") + ") is no unit of the " +
 			strings.Join(unitLibraries, " or ") + " library"
 	}
+	// A spelling that names no library unit may be another unit's: an imperial gallon's gal.
+	for _, n := range unfound {
+		if !spells(n, found.Name) && !spells(n, found.ShortName) {
+			return nil, "the unit " + describe(u) + " is " + symbols.FQNOf(found) + " by " + foundAs + ", but " + n +
+				" names no unit of the " + strings.Join(unitLibraries, " or ") + " library, so which unit it is cannot be told"
+		}
+	}
 	unit := &standardUnit{ref: unitSpelling(found), values: m.valuesMeasuredIn(found)}
 	if len(unit.values) == 0 {
 		return nil, "the library declares no quantity value measured in " + unit.ref
 	}
 	return unit, ""
+}
+
+// spells reports whether n is library name full in another case or without its
+// parenthesized qualifier: pound for 'pound (avoirdupois)'.
+func spells(n, full string) bool {
+	if base, _, qualified := strings.Cut(full, " ("); qualified && strings.EqualFold(n, base) {
+		return true
+	}
+	return strings.EqualFold(n, full)
 }
 
 // unitNamed is the measurement unit the unit libraries declare under name n.
