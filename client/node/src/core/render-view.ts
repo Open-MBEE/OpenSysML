@@ -141,6 +141,26 @@ export interface RenderFrame {
   annotations: readonly string[];
 }
 
+export interface RenderViewOptions {
+  ports?: "minimal" | "full";
+  show?: readonly string[];
+  depth?: number;
+  compartments?: "positioned" | "most" | "ports";
+  roles?: "separate" | "shared";
+  form?: "text" | "mermaid" | "markdown" | "dot" | "plantuml" | "d2" | "drawio" | "csv" | "tsv" | "html" | "asciidoc";
+  palette?: string;
+  style?: "pilot" | "cameo";
+  lines?: "splines" | "ortho" | "polyline";
+  direction?: "TB" | "LR" | "RL" | "BT";
+  link?: string;
+  unplaced?: "omit" | "strip";
+}
+
+export interface RenderHeaderField {
+  name: string;
+  value: string;
+}
+
 export interface RenderedView {
   view: string;
   kind: string;
@@ -156,6 +176,8 @@ export interface RenderedView {
   shown: readonly string[];
   /** The view frame; absent for a frameless rendering. */
   frame?: RenderFrame;
+  text: string;
+  header: readonly RenderHeaderField[];
 }
 
 function spanOf(span: PbSpan | undefined): RenderSpan | undefined {
@@ -314,6 +336,8 @@ export function renderedViewOf(response: RenderViewResponse): RenderedView {
     notes: response.notes.map(noteOf),
     notices: [...response.notices],
     shown: [...response.shown],
+    text: response.text,
+    header: response.header.map(({ name, value }) => ({ name, value })),
     ...(canvas === undefined ? {} : { canvas }),
     ...(frame === undefined ? {} : { frame }),
   };

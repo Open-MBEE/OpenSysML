@@ -44,7 +44,8 @@ const wheel = tree.byId(2n);
 wheel?.reachedBy;                            // how the traversal reached it: owner, feature, index, path
 wheel?.path;                                 // "wheels[2]"
 tree.owner(wheel!);                          // the holding object, the root here
-await model.instancePaths(wheel!);           // every root-relative path to it, aliases included
+await model.instancePaths(wheel!.id);        // every root-relative path to it, aliases included
+await model.getInstance(wheel!.id);          // fetch that held object and its reachable graph
 ```
 
 `members`, `withLibraryMembers()` and `includeLibraryMembers` need the `symbol_members`
@@ -52,6 +53,11 @@ capability, `elementProperties` needs `element_properties` and `instancePaths` n
 `instance_paths`; each is refused with a `MissingCapabilityError` before asking a service
 that lacks it, and a symbol from a service without `symbol_members` enumerates no members
 (its `childIds` still name the owned ones).
+
+`getInstance` requires `instance_fetch` and takes a bigint ID or a string path.
+For either method, use an ID or path you have verified names the intended
+object in the current held population. IDs from transient results or other
+populations are not held-object references.
 
 `annotatingMetadataIds` names the metadata usages annotating a symbol: its own `#M` prefixes and
 body `@M` usages, then the ones naming it in an `about` clause elsewhere, which `childIds` and
@@ -379,7 +385,9 @@ one naming no element is a `MalformedValueError`.
 
 ## Failures are typed
 
-Every failure is an `OpenSysMLError`. A call the service refused is a
+Client and service failures are reported as `OpenSysMLError`, except that
+client-side argument checks can throw `TypeError` or `RangeError` (for example,
+an instance ID outside the signed 64-bit range). A call the service refused is a
 `ServiceError` whose `code` is the RPC status it came back with (`"NOT_FOUND"`,
 `"INVALID_ARGUMENT"`, …), and the statuses worth catching by themselves have a
 subclass: `ModelNotFoundError` (the service no longer holds that hash),

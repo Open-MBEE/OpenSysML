@@ -5,6 +5,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
   AuthenticationError,
   ClosedConnectionError,
+  InstanceNotFoundError,
   InvalidRequestError,
   ModelFileNotFoundError,
   ModelNotFoundError,
@@ -64,7 +65,7 @@ const CODE_ERRORS = new Map<Code, ServiceErrorClass>([
  * What a NOT_FOUND names when the service's message does not say. The call site
  * knows what it asked about: a path, or a model held under a hash.
  */
-export type NotFoundSubject = "model" | "file";
+export type NotFoundSubject = "model" | "file" | "instance";
 
 /**
  * What to make of an UNIMPLEMENTED the service answered with anyway, such as a
@@ -167,7 +168,8 @@ function notFoundError(
   if (lowered.includes("symbol not found")) {
     return new SymbolNotFoundError(symbolNameIn(message), [], { cause });
   }
-  const cls = notFound === "file" ? ModelFileNotFoundError : ModelNotFoundError;
+  const cls = notFound === "file" ? ModelFileNotFoundError
+    : notFound === "instance" ? InstanceNotFoundError : ModelNotFoundError;
   return new cls(message, { cause, code: status });
 }
 

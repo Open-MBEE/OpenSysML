@@ -970,10 +970,11 @@ for (const thread of ["worker", "inline"] as const) {
       await wasmModel.eval("Sample::Car::mass"),
       await nativeModel.eval("Sample::Car::mass"),
     );
-    assert.deepEqual(
-      await wasmModel.instantiate("Sample::Car"),
-      await nativeModel.instantiate("Sample::Car"),
-    );
+    const { complete: wasmComplete, ...wasmTree } = await wasmModel.instantiate("Sample::Car");
+    const { complete: nativeComplete, ...nativeTree } = await nativeModel.instantiate("Sample::Car");
+    assert.equal(wasmComplete, undefined);
+    assert.equal(nativeComplete, true);
+    assert.deepEqual(wasmTree, nativeTree);
 
     const validationText = await readFile(
       join(repoRoot, "tests", "wasm", "testdata", "core-validation.sysml"),
