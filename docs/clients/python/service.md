@@ -270,9 +270,9 @@ the middle of a call. Every `connect_wasm()` compiles the module before its firs
 takes about 6 to 7 s on an 8-core x86-64 Linux machine, and no `timeout` covers it;
 eight threads connecting at once took 47 s together. Each open connection holds about
 185 MiB of resident memory, its compiled module in an engine of its own, so stopping
-one connection's module stops no other. A process forked before its parent's first
-`connect_wasm()` compiles as fast as the parent; one forked after its parent compiled a
-module, even one that failed to start, compiles on one thread, which takes about 37 to 39 s.
+one connection's module stops no other. A process forked before its parent loads Wasmtime,
+as its first `connect_wasm()` does, compiles as fast as the parent; one forked after that
+compiles on one thread, which takes about 37 to 39 s.
 A process forked after it has run a module cannot run one, since
 Wasmtime's threads stay in the parent: `connect_wasm()` there raises `ConnectionError`,
 so fork before the first `connect_wasm()`, or start workers with the `spawn` or

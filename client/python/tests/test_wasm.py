@@ -754,7 +754,7 @@ assert child_refused() == 0, "a module hangs here once one had its input"
     def test_only_a_child_forked_after_a_module_compiled_compiles_on_one_thread(self):
         require_wasmtime()
         script = """
-import os, sys, wasmtime, opensysml.wasm as wasm
+import os, sys, opensysml.wasm as wasm
 def forked(check):
     child = os.fork()
     if child == 0:
@@ -762,10 +762,11 @@ def forked(check):
     return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
 def serial():
     return wasm._compiled_before_fork and forked(lambda: wasm._compiled_before_fork)
-assert forked(lambda: not wasm._compiled_before_fork), "serial before any compile"
-wasm._compile(wasmtime, wasmtime.wat2wasm('(module (func (export "_start")))'))
+assert forked(lambda: not wasm._compiled_before_fork), "serial before Wasmtime is loaded"
+import wasmtime
+wasmtime.Module(wasmtime.Engine(), wasmtime.wat2wasm('(module (func (export "_start")))'))
 assert not wasm._compiled_before_fork, "serial in the process that compiled"
-assert forked(serial), "parallel in a child or grandchild after a compile"
+assert forked(serial), "parallel in a child or grandchild after a compile, ours or not"
 """
         finished = subprocess.run([sys.executable, "-c", script], capture_output=True, timeout=60)
         assert finished.returncode == 0, finished.stderr.decode()

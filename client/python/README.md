@@ -93,7 +93,7 @@ it has run a module cannot run one, and `connect_wasm()` there raises `Connectio
 fork before the first `connect_wasm()`, or start workers with the `spawn` or
 `forkserver` multiprocessing method.
 Every `connect_wasm()` compiles the module, which takes about 6 to 7 s, and each open
-connection holds about 185 MiB; a process forked after its parent compiled a module
+connection holds about 185 MiB; a process forked after its parent loaded Wasmtime
 compiles on one thread, in about 37 to 39 s.
 
 The [service guide](https://runtime.opensysml.org/clients/python/service/) covers the

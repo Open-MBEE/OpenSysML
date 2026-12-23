@@ -17,6 +17,7 @@ import io
 import itertools
 import json
 import os
+import sys
 import threading
 import time
 import weakref
@@ -44,7 +45,6 @@ _WASI_IMPORTS = "wasi_snapshot_preview1"
 
 # Wasmtime's compiler threads stay in the process that first compiled a module, and its
 # WASI threads in the one that first gave a module input: a fork using either hangs.
-_compiled = False
 _compiled_before_fork = False
 _ran = False
 _ran_before_fork = False
@@ -536,7 +536,6 @@ def _engine(wasmtime):
 
 def _compile(wasmtime, source) -> Any:
     """A new engine, and source's module compiled into it."""
-    global _compiled
     if isinstance(source, (bytes, bytearray, memoryview)):
         data = bytes(source)
     else:
@@ -547,7 +546,6 @@ def _compile(wasmtime, source) -> Any:
         except OSError as exc:
             raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
     engine = _engine(wasmtime)
-    _compiled = True
     try:
         module = wasmtime.Module(engine, data)
     except wasmtime.WasmtimeError as exc:
@@ -674,7 +672,8 @@ def resolve_module(wasm=None):
 
 def _drop_channels_in_child():
     global _compiled_before_fork, _ran_before_fork, _null_lock
-    _compiled_before_fork = _compiled
+    # Compiled in the parent, by this module or any other caller, once Wasmtime is loaded.
+    _compiled_before_fork = "wasmtime" in sys.modules
     _ran_before_fork = _ran
     # The thread that held it, opening the null device, is not in the child.
     _null_lock = threading.Lock()
