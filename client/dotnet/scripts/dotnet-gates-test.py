@@ -3,6 +3,7 @@
 
 import contextlib
 import glob
+import http.server
 import importlib.util
 import io
 import json
@@ -11,6 +12,8 @@ import stat
 import sys
 import tempfile
 import textwrap
+import threading
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from unittest import mock
@@ -928,6 +931,89 @@ class AdjacentReleasesTest(unittest.TestCase):
             stdout.getvalue(),
             os.pathsep.join(os.path.join(self.directory, tag, self.ASSET) for tag in ("v1.1.0", "v1.0.0")) + "\n",
         )
+
+
+class _Releases(http.server.BaseHTTPRequestHandler):
+    """Serves /endless without end, /drip a byte at a time, /to?<url> as a redirect and anything else as a short body."""
+
+    def do_GET(self):
+        if self.path.startswith("/to?"):
+            self.send_response(302)
+            self.send_header("Location", self.path[len("/to?"):])
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.end_headers()
+        try:
+            if self.path == "/endless":
+                while True:
+                    self.wfile.write(b"x" * 4096)
+            elif self.path == "/drip":
+                while True:
+                    self.wfile.write(b"x")
+                    self.wfile.flush()
+                    time.sleep(0.02)
+            else:
+                self.wfile.write(b"a release")
+        except OSError:
+            pass
+
+    def log_message(self, format, *args):
+        pass
+
+
+class FetchTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.target = os.path.join(self.tmp.name, "download")
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Releases)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def fetch(self, path, **limits):
+        limits.setdefault("DOWNLOAD_SCHEMES", ("http",))
+        with contextlib.ExitStack() as stack:
+            for name, value in limits.items():
+                stack.enter_context(mock.patch.object(gates, name, value))
+            gates._fetch(self.url + path, self.target)
+
+    def test_downloads_a_body_within_the_bounds_and_follows_an_allowed_redirect(self):
+        for path in ("/asset", f"/to?{self.url}/asset"):
+            self.fetch(path)
+            with open(self.target, "rb") as f:
+                self.assertEqual(f.read(), b"a release")
+
+    def test_a_body_over_the_limit_is_refused_mid_transfer(self):
+        with self.assertRaisesRegex(gates.GateError, "/endless: it is larger than the 65536 bytes allowed"):
+            self.fetch("/endless", DOWNLOAD_LIMIT=1 << 16)
+        self.assertLessEqual(os.path.getsize(self.target), 1 << 16)
+
+    def test_a_slow_drip_is_refused_at_the_deadline_though_no_read_stalls(self):
+        started = time.monotonic()
+        with self.assertRaisesRegex(gates.GateError, "/drip: it took longer than the 0.3 seconds allowed"):
+            self.fetch("/drip", DOWNLOAD_DEADLINE=0.3)
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_only_https_is_fetched_by_default(self):
+        self.assertEqual(gates.DOWNLOAD_SCHEMES, ("https",))
+        for url in (self.url + "/asset", "file:///etc/hostname", "asset"):
+            with self.assertRaisesRegex(gates.GateError, "refusing to download .*: only https is allowed"):
+                gates._fetch(url, self.target)
+        self.assertFalse(os.path.exists(self.target))
+
+    def test_a_redirect_to_another_scheme_is_refused(self):
+        secret = os.path.join(self.tmp.name, "secret")
+        with open(secret, "w", encoding="utf-8") as f:
+            f.write("local file")
+        with self.assertRaisesRegex(gates.GateError, "refusing to download ftp://127.0.0.1/asset: only http is allowed"):
+            self.fetch("/to?ftp://127.0.0.1/asset")
+        with self.assertRaisesRegex(gates.GateError, "Redirection to url 'file://.*' is not allowed"):
+            self.fetch("/to?file://" + secret)
+        self.assertFalse(os.path.exists(self.target))
 
 
 class GoldensTest(unittest.TestCase):

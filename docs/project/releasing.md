@@ -2546,7 +2546,8 @@ what was published. `OpenMBEE.OpenSysML` and `OpenMBEE.OpenSysML.Metamodel` name
 nuget.org as `PackageValidationBaselineVersion` in their projects, and every pack, the release's and
 the one `make dotnet-test` makes, fails when a member that release had is gone or changed in a way a
 project compiled against it would not survive. Once a release is on nuget.org, set both projects'
-`PackageValidationBaselineVersion` to it on `develop`, so the next release is compared with it. A
+`PackageValidationBaselineVersion` to it on `develop`, so the next release is compared with it:
+nothing fails while the baseline is stale, and a pack then compares with an older release. A
 break the release intends is recorded by packing with `-p:ApiCompatGenerateSuppressionFile=true` and
 committing the `CompatibilitySuppressions.xml` it writes, beside the `*REMOVED*` line and the changelog
 entry that name it.

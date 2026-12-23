@@ -68,7 +68,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -97,7 +99,11 @@ RELEASE_DOWNLOADS = "https://github.com/"
 ADJACENT_DIRECTORY = os.path.join(REPO_ROOT, "build", "adjacent-releases")
 ADJACENT_COUNT = 2
 ADJACENT_VARIABLE = "OPENSYSML_ADJACENT_GRPC_BINARIES"
-DOWNLOAD_TIMEOUT = 120
+DOWNLOAD_SCHEMES = ("https",)
+# A read that stalls this long, a transfer this long or a body this large fails: a release binary is under 80 MiB.
+DOWNLOAD_TIMEOUT = 30
+DOWNLOAD_DEADLINE = 240
+DOWNLOAD_LIMIT = 512 << 20
 RELEASE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 RELEASE_SYSTEMS = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
 RELEASE_MACHINES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
@@ -788,10 +794,34 @@ def _sha256(path):
     return digest.hexdigest()
 
 
+def _require_download_scheme(url):
+    scheme = urllib.parse.urlsplit(url).scheme
+    if scheme not in DOWNLOAD_SCHEMES:
+        raise GateError(f"refusing to download {url}: only {', '.join(DOWNLOAD_SCHEMES)} is allowed, not {scheme or 'no scheme'}")
+
+
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _require_download_scheme(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _fetch(url, target):
+    """Download a URL to a path, within DOWNLOAD_SCHEMES, DOWNLOAD_LIMIT bytes and DOWNLOAD_DEADLINE seconds."""
+    _require_download_scheme(url)
+    deadline = time.monotonic() + DOWNLOAD_DEADLINE
+    written = 0
     try:
-        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response, open(target, "wb") as f:
-            shutil.copyfileobj(response, f)
+        opener = urllib.request.build_opener(_CheckedRedirects)
+        with opener.open(url, timeout=DOWNLOAD_TIMEOUT) as response, open(target, "wb") as f:
+            # read1 returns what one read of the socket gave, so a slow drip still reaches the deadline check.
+            for block in iter(lambda: response.read1(1 << 16), b""):
+                written += len(block)
+                if written > DOWNLOAD_LIMIT:
+                    raise GateError(f"cannot download {url}: it is larger than the {DOWNLOAD_LIMIT} bytes allowed")
+                if time.monotonic() > deadline:
+                    raise GateError(f"cannot download {url}: it took longer than the {DOWNLOAD_DEADLINE} seconds allowed")
+                f.write(block)
     except (OSError, urllib.error.URLError) as e:
         raise GateError(f"cannot download {url}: {e}") from e
 
