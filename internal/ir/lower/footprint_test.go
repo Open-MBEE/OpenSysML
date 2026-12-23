@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -904,6 +905,363 @@ func TestFootprintFunctionValuedCalcParameterStaysDynamic(t *testing.T) {
 	`, "Apply")
 	if fp := FlowFootprint(graph); !fp.Dynamic {
 		t.Errorf("FlowFootprint(Apply) Dynamic = false, want true for in calc parameter")
+	}
+}
+
+// Every invocable usage kind (ref/directed calc, analysis, verification, case, use case,
+// constraint-typed and function-valued parameters, redefined and inherited usages) must
+// either follow the body's reads or mark Dynamic, never drop the call as silently static.
+func TestFootprintInvocableUsageKindsNeverSilentlyStatic(t *testing.T) {
+	cases := []struct {
+		name        string
+		src         string
+		wantDynamic bool
+		wantRead    string
+	}{
+		{
+			name: "ref_calc",
+			src: `
+				attribute shared : Integer = 0;
+				calc def C { return : Integer = shared; }
+				action def Run {
+					ref calc c : C;
+					out y : Integer;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "in_calc",
+			src: `
+				calc def C { in v : Integer; return : Integer = v; }
+				action def Run {
+					in calc c : C;
+					out y : Integer;
+					first step;
+					action step { assign y := c(1); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					ref analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "in_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					in analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "out_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					out analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "inout_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					inout analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					ref verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "in_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					in verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "out_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					out verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "inout_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					inout verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "calc_alias",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Live { return : Integer = shared; }
+				alias LiveAlias for Live;
+				action def Run {
+					out y : Integer;
+					first step;
+					action step { assign y := LiveAlias(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "direct_constraint_call",
+			src: `
+				attribute shared : Integer = 0;
+				constraint def Check { shared > 0 }
+				action def Run {
+					out y : Boolean;
+					first step;
+					action step { assign y := Check(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "asserted_constraint_call",
+			src: `
+				attribute shared : Integer = 0;
+				constraint def Check { shared > 0 }
+				action def Run {
+					assert constraint chk : Check;
+					out y : Boolean;
+					first step;
+					action step { assign y := chk(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "requirement_call",
+			src: `
+				attribute shared : Integer = 0;
+				requirement def Req { require constraint { shared > 0 } }
+				action def Run {
+					out y : Boolean;
+					first step;
+					action step { assign y := Req(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "state_call",
+			src: `
+				attribute shared : Integer = 0;
+				state def S { entry; then idle; state idle; }
+				action def Run {
+					out y : Integer;
+					first step;
+					action step { assign y := S(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_case",
+			src: `
+				case def K { return : Integer = 1; }
+				action def Run {
+					ref case k : K;
+					out y : Integer;
+					first step;
+					action step { assign y := k(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_use_case",
+			src: `
+				use case def U { }
+				action def Run {
+					ref use case u : U;
+					out y : Integer;
+					first step;
+					action step { assign y := u(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "constraint_typed_param",
+			src: `
+				attribute shared : Integer = 0;
+				constraint def Check { shared > 0 }
+				action def Run {
+					in c : Check;
+					out y : Boolean;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_feature_typed_by_calc",
+			src: `
+				attribute shared : Integer = 0;
+				calc def C { return : Integer = shared; }
+				action def Run {
+					ref f : C;
+					out y : Integer;
+					first step;
+					action step { assign y := f(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "redefined_calc_usage",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Base { return : Integer = 0; }
+				calc def Live :> Base { return : Integer = shared; }
+				action def Parent { calc c : Base; }
+				action def Run :> Parent {
+					calc :>> c : Live;
+					out y : Integer;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_calc_usage",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Live { return : Integer = shared; }
+				action def Parent { calc c : Live; }
+				action def Run :> Parent {
+					out y : Integer;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_analysis_usage",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def Live { return : Integer = shared; }
+				action def Parent { analysis a : Live; }
+				action def Run :> Parent {
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_verification_usage",
+			src: `
+				attribute shared : Integer = 0;
+				verification def Live { return : Integer = shared; }
+				action def Parent { verification v : Live; }
+				action def Run :> Parent {
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := parser.New(source.New("test.sysml", []byte(tc.src)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+			}
+			idx := symbols.NewIndexFromDoc("test.sysml", root)
+			doc := idx.DocumentRoot("test.sysml")
+			decl := actionDefinition(t, root, "Run")
+			graph, err := ToActionGraphWith(decl, doc.ChildFor(decl), resolve.New(idx))
+			if err != nil {
+				t.Fatalf("ToActionGraphWith: %v", err)
+			}
+			fp := FlowFootprint(graph)
+			if tc.wantDynamic {
+				if !fp.Dynamic {
+					t.Errorf("FlowFootprint(Run) Dynamic = false, want true (reads=%v)", placeNames(fp.Reads))
+				}
+				return
+			}
+			if !fp.Dynamic && !hasPlace(fp.Reads, tc.wantRead) {
+				t.Errorf("FlowFootprint(Run) silently static: Dynamic=false, reads=%v, want Dynamic or read %q", placeNames(fp.Reads), tc.wantRead)
+			}
+		})
 	}
 }
 

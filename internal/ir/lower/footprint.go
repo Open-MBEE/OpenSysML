@@ -1029,7 +1029,7 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		for _, arg := range e.NamedArgs {
 			b.reads(scope, arg.Value)
 		}
-		if !b.invokedCalcFootprint(scope, e) && b.invokesDeclaredBehavior(scope, e.Type) {
+		if !b.invokedCalcFootprint(scope, e) && !b.isPureLibraryInvocation(scope, e.Type) && !plainType(scope, e.Type) {
 			b.footprint.Dynamic = true
 		}
 	case *ast.BodyExpr:
@@ -1257,18 +1257,34 @@ func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
 	return program.CalcOutput{}, false
 }
 
+func (b *footprintBuilder) resolveInvokedDecl(scope *symbols.Scope, qn *ast.QualifiedName) (ast.Node, *symbols.Scope, bool) {
+	if decl, defScope, ok := resolve.TypeDeclInScope(scope, qn); ok {
+		return decl, defScope, true
+	}
+	if b.resolver != nil {
+		if sym, ok := b.resolver.ResolveInvocationName(scope, qn); ok && sym != nil && sym.Decl != nil {
+			return sym.Decl, sym.Scope, true
+		}
+	}
+	return nil, nil, false
+}
+
 // invokedCalcFootprint is per definition (not per call site): never misses a read; folds only bare
 // boolean literals and prunes direct-Return or BodyOrder-sequenced successors of returning steps.
 func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
-	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
+	decl, defScope, ok := b.resolveInvokedDecl(scope, e.Type)
 	if !ok || defScope == nil || !IsCalcDecl(decl) {
 		return false
 	}
+	sym := defScope.Owner()
+	if sym != nil && b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(sym).Semantic() {
+		return true
+	}
 	// Function-valued parameters and refs are bound at runtime (e.g. closures); keep Dynamic.
 	if usage, ok := decl.(*ast.Usage); ok && (usage.Direction != ast.DirNone || usage.IsReference) {
-		return false
+		b.footprint.Dynamic = true
+		return true
 	}
-	sym := defScope.Owner()
 	sem := b.semantics()
 	if sym == nil || sem == nil {
 		return false
@@ -1432,20 +1448,29 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.Inv
 	return true
 }
 
-// invokesDeclaredBehavior reports whether an invocation names a calc or action the
-// model declares, whose body reads beyond its arguments.
-func (b *footprintBuilder) invokesDeclaredBehavior(scope *symbols.Scope, qn *ast.QualifiedName) bool {
-	decl, _, ok := resolve.TypeDeclInScope(scope, qn)
-	if !ok {
+// isPureLibraryInvocation reports whether qn resolves strictly to a semantic standard-library
+// function (never a user behavior, alias, predicate, or unresolved target when stdlib is loaded).
+func (b *footprintBuilder) isPureLibraryInvocation(scope *symbols.Scope, qn *ast.QualifiedName) bool {
+	if qn == nil {
 		return false
 	}
-	switch d := decl.(type) {
-	case *ast.Definition:
-		return d.Kind == ast.DefCalc || d.Kind.IsAction()
-	case *ast.Usage:
-		return d.Kind == ast.UsageCalc || d.Kind.IsAction()
+	if b.resolver == nil || b.resolver.Index() == nil {
+		_, _, ok := resolve.TypeDeclInScope(scope, qn)
+		return !ok
 	}
-	return false
+	idx := b.resolver.Index()
+	if cands := b.resolver.InvocationCandidates(scope, qn); len(cands) > 0 {
+		for _, sym := range cands {
+			if sym == nil || !idx.LibraryTier(sym).Semantic() {
+				return false
+			}
+		}
+		return true
+	}
+	if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
+		return idx.LibraryTier(sym).Semantic()
+	}
+	return !idx.HasLibrary()
 }
 
 // statements adds a body's statements, each built apart so its own flow is kept.
