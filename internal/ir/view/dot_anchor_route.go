@@ -94,7 +94,9 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 		obstacles = append(obstacles, pictureBox(picture))
 	}
 	to := target.centre()
-	if !anchorPathBlocked(obstacles, []Point{anchor, target.toward(anchor)}) {
+	end := target.toward(anchor)
+	modernDiagonal := w.skin.modern() && anchor.X != end.X && anchor.Y != end.Y
+	if !modernDiagonal && !anchorPathBlocked(obstacles, []Point{anchor, end}) {
 		return nil, false
 	}
 	side := body.nearestSide(to, Point{X: to.X - body.centre().X, Y: to.Y - body.centre().Y})
@@ -106,6 +108,11 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 	const minHeader, maxHeaderInset = 24, 42
 	if height, ok := w.headroom(w.nodes.nodes[owner]); ok && height >= minHeader {
 		headerObstacles := slices.Clone(obstacles)
+		headerPortSide := portSide
+		if w.skin.modern() && !blockBody {
+			headerObstacles = append(headerObstacles, body)
+			headerPortSide = opposite(portSide)
+		}
 		for _, id := range slices.Sorted(maps.Keys(w.boxes)) {
 			if id != member && !w.omitted[id] && w.clusters[id] &&
 				slices.Contains(w.enclosing[id], owner) && !slices.Contains(w.enclosing[member], id) {
@@ -134,9 +141,9 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 			if at.X <= container.low.X+dotAnchorClearance || at.X >= container.high.X-dotAnchorClearance || !clearOf(headerObstacles, at) {
 				continue
 			}
-			if path := routeDOTAnchor(at, target, portSide, headerObstacles, bounds, true); len(path) > 0 {
+			if path := routeDOTAnchor(at, target, headerPortSide, headerObstacles, bounds, true); len(path) > 0 {
 				if blocked, conflicts := w.anchorLaneObstacles(path, edges); conflicts > 0 {
-					if alternate := routeDOTAnchor(at, target, portSide, append(slices.Clone(headerObstacles), blocked...), bounds, true); len(alternate) > 0 &&
+					if alternate := routeDOTAnchor(at, target, headerPortSide, append(slices.Clone(headerObstacles), blocked...), bounds, true); len(alternate) > 0 &&
 						w.anchorLaneConflicts(alternate, edges) < conflicts {
 						path = alternate
 					}

@@ -161,6 +161,43 @@ func TestDOTOrthoContainerRunDoesNotCrossMixPinApproach(t *testing.T) {
 	})
 }
 
+func TestModernDOTOrthoContainerBindingKeepsRoute(t *testing.T) {
+	t.Setenv(layout.EnvVar, installedDot(t))
+	r := render(t, "interconnection-constraints.sysml", "ParametricViews::mixedView")
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		for _, dir := range []Direction{DirectionLeftRight, DirectionRightLeft, DirectionTopBottom, DirectionBottomTop} {
+			for _, ports := range []Ports{PortsMinimal, PortsFull} {
+				t.Run(string(style)+"/"+string(dir)+"/"+string(ports), func(t *testing.T) {
+					options := orthoOptions
+					options.Style, options.Direction, options.Ports = style, dir, ports
+					source, err := r.DOTWith(options)
+					if err != nil {
+						t.Fatal(err)
+					}
+					path := mixedViewDOTPath(t, source, "n2.1")
+					for i := 1; i < len(path); i++ {
+						if a, b := path[i-1], path[i]; a.X != b.X && a.Y != b.Y {
+							t.Errorf("binding route segment %v–%v is diagonal", a, b)
+						}
+					}
+					mixedViewDOTAttrPoint(t, mixedViewDOTLine(t, source, ` -> "n2.1" [`), "lp")
+					match := regexp.MustCompile(`(?s)subgraph "cluster_n2" \{[^{}]*?\bbb="([^"]+)"`).FindStringSubmatch(source)
+					if match == nil {
+						t.Fatal("missing mix bounding box")
+					}
+					xy := strings.Split(match[1], ",")
+					mix := nodeBox{low: graphvizAnchorPoint(t, xy[:2]), high: graphvizAnchorPoint(t, xy[2:])}
+					for i := 1; i < len(path); i++ {
+						if mix.crossing(path[i-1], path[i]) > 0 {
+							t.Errorf("binding route %v–%v crosses Mix", path[i-1], path[i])
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
 func mixedViewDOTRunPaths(t *testing.T, source string) [][]Point {
 	t.Helper()
 	var paths [][]Point
