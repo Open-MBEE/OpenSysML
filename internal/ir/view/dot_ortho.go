@@ -158,6 +158,20 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 	w.orthoLabels = make(map[int][3]Point)
 	w.pinLabels = make(map[string]Point)
 	w.initLabelPlacer(edges)
+	var anchorSegments []nodeBox
+	for i, edge := range edges {
+		if _, header := w.headerPins[i]; !header {
+			continue
+		}
+		path := w.pinnedRoute(edge)
+		for j := 1; j < len(path); j++ {
+			a, b := path[j-1], path[j]
+			anchorSegments = append(anchorSegments, anchorExpandedBox(nodeBox{
+				low:  Point{X: min(a.X, b.X), Y: min(a.Y, b.Y)},
+				high: Point{X: max(a.X, b.X), Y: max(a.Y, b.Y)},
+			}, anchorRunClearance+w.edgeStroke(edge)/2))
+		}
+	}
 	obstacles := w.drawnBoxes()
 	for i, segment := range w.segments {
 		a, b := segment[0], segment[1]
@@ -218,6 +232,9 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 					region = w.stripLabelBounds
 				}
 				add(&label, points, make(map[Point]bool), region, bounds...)
+				label.preferClear(func(box nodeBox) bool {
+					return !slices.ContainsFunc(anchorSegments, func(segment nodeBox) bool { return box.overlap(segment) > 0 })
+				})
 				labels = append(labels, label)
 			}
 			break
@@ -230,6 +247,10 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		from, label, to := w.edgeTexts(edge)
 		path := w.pinnedRoute(edge)
 		gap := max(labelGap, w.edgeStroke(edge)/2+1)
+		_, header := w.headerPins[i]
+		if header {
+			gap = anchorRunClearance + w.edgeStroke(edge)/2 + 1
+		}
 		bounds := w.edgeLabelBounds(edge)
 		for end, text := range [3]string{label, from, to} {
 			if text == "" {
@@ -259,6 +280,9 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			if end == int(labelMid) && len(label.spots) == 0 {
 				add(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height, gap), seen, canvas)
 			}
+			if header {
+				label.preferClear(w.clearAnchorLabel)
+			}
 			labels = append(labels, label)
 		}
 	}
@@ -278,6 +302,22 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 		w.placer.placed = append(w.placer.placed, spot.padded)
 	}
 	return blocked
+}
+
+func (w *dotWriter) clearAnchorLabel(box nodeBox) bool {
+	box = anchorExpandedBox(box, anchorRunClearance)
+	for id, cluster := range w.boxes {
+		if w.clusters[id] && !w.omitted[id] && box.overlap(cluster) > 0 && !cluster.encloses(box) {
+			return false
+		}
+	}
+	for i, segment := range w.segments {
+		margin := anchorExpandedBox(box, w.segmentStrokes[i]/2)
+		if margin.crossing(segment[0], segment[1]) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (w *dotWriter) edgeLabelBounds(edge Edge) nodeBox {
@@ -428,6 +468,18 @@ type orthoLabel struct {
 	width, height float64
 	spots         []orthoLabelSpot
 	first         nodeBox
+}
+
+func (l *orthoLabel) preferClear(clear func(nodeBox) bool) {
+	var spots []orthoLabelSpot
+	for _, spot := range l.spots {
+		if clear(spot.box) {
+			spots = append(spots, spot)
+		}
+	}
+	if len(spots) != 0 {
+		l.spots = spots
+	}
 }
 
 type pinLabelSide struct {

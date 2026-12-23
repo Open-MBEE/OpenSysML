@@ -2,6 +2,7 @@ package view
 
 import (
 	"encoding/json"
+	"math"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/route"
 )
 
 func TestDOTOrthoContainerAnchorClearsAmplify(t *testing.T) {
@@ -55,11 +57,172 @@ func TestDOTOrthoContainerPinRoutesSeparate(t *testing.T) {
 	})
 }
 
+func TestDOTOrthoContainerPinLanesHaveRoom(t *testing.T) {
+	checkMixedViewDOTDirections(t, func(t *testing.T, source string) {
+		paths := mixedViewDOTRunPaths(t, source)
+		for aIndex, a := range paths {
+			for bIndex, b := range paths[aIndex+1:] {
+				for i := 1; i < len(a); i++ {
+					for j := 1; j < len(b); j++ {
+						p, q, u, v := a[i-1], a[i], b[j-1], b[j]
+						if p.Y == q.Y && u.Y == v.Y {
+							p, q, u, v = Point{p.Y, p.X}, Point{q.Y, q.X}, Point{u.Y, u.X}, Point{v.Y, v.X}
+						}
+						if p.X == q.X && u.X == v.X {
+							gap := math.Abs(p.X - u.X)
+							overlap := min(max(p.Y, q.Y), max(u.Y, v.Y)) - max(min(p.Y, q.Y), min(u.Y, v.Y))
+							if gap < 8 && overlap >= 8 || gap <= 2.5 && overlap > 2 {
+								t.Errorf("runs %d and %d: gap %g, overlap %g at %v–%v and %v–%v", aIndex, aIndex+1+bIndex, gap, overlap, p, q, u, v)
+							}
+						}
+					}
+				}
+			}
+		}
+	})
+}
+
+func TestDOTOrthoContainerRunClearsMixPins(t *testing.T) {
+	checkMixedViewDOTDirections(t, func(t *testing.T, source string) {
+		for _, pin := range []string{"n2.0", "n2.1"} {
+			line := mixedViewDOTLine(t, source, dotQuote(pin)+" [shape=box,")
+			box := labelBox(mixedViewDOTAttrPoint(t, line, "pos"), dotPinSize+6.02, dotPinSize+6.02)
+			for _, other := range []string{"n1.0", "n1.1", "n2.0", "n2.1"} {
+				if pin == other {
+					continue
+				}
+				path := mixedViewDOTOptionalPath(t, source, other)
+				for i := 1; i < len(path); i++ {
+					if box.crossing(path[i-1], path[i]) > 0 {
+						t.Errorf("route to %s comes within 3 units of pin %s: %v–%v", other, pin, path[i-1], path[i])
+					}
+				}
+			}
+			label := mixedViewDOTLine(t, source, dotQuote(pin+":label")+" [")
+			at := mixedViewDOTAttrPoint(t, label, "pos")
+			name := map[string]string{"n2.0": "a", "n2.1": "b"}[pin]
+			labelBox := labelBox(at, dotPinLabelWidth(name)+6.02, max(dotPinPts*dotLineEm, dotLineHeight(dotPinPts))+6.02)
+			for _, line := range strings.Split(source, "\n") {
+				if !strings.Contains(line, " -> ") || !strings.Contains(line, `"header-pin:`) {
+					continue
+				}
+				if pos := orthoPosAttr.FindStringSubmatch(line); pos != nil {
+					path, _, _ := dotPosPoints(t, pos[1])
+					for i := 1; i < len(path); i++ {
+						if labelBox.crossing(path[i-1], path[i]) > 0 {
+							t.Errorf("anchor route %v–%v comes within 3 units of %s label at %v", path[i-1], path[i], name, at)
+						}
+					}
+				}
+			}
+		}
+	})
+}
+
+func TestDOTOrthoContainerBindingLabelClearsMixBorder(t *testing.T) {
+	checkMixedViewDOTDirections(t, func(t *testing.T, source string) {
+		match := regexp.MustCompile(`(?s)subgraph "cluster_n2" \{[^{}]*?\bbb="([^"]+)"`).FindStringSubmatch(source)
+		if match == nil {
+			t.Fatal("missing mix bounding box")
+		}
+		xy := strings.Split(match[1], ",")
+		lo, hi := graphvizAnchorPoint(t, xy[:2]), graphvizAnchorPoint(t, xy[2:])
+		at := mixedViewDOTAttrPoint(t, mixedViewDOTLine(t, source, ` -> "n2.1" [`), "lp")
+		height := dotLineHeight(dotEdgeFontPts)
+		box := labelBox(at, dotTextWidth("=", dotEdgeFontPts, false)+6, height+6)
+		for _, side := range [][2]Point{{lo, {X: hi.X, Y: lo.Y}}, {lo, {X: lo.X, Y: hi.Y}}, {hi, {X: lo.X, Y: hi.Y}}, {hi, {X: hi.X, Y: lo.Y}}} {
+			if box.crossing(side[0], side[1]) > 0 {
+				t.Fatalf("binding label at %v is within 3 units of mix border %v–%v", at, side[0], side[1])
+			}
+		}
+		for _, path := range mixedViewDOTRunPaths(t, source) {
+			for i := 1; i < len(path); i++ {
+				if box.crossing(path[i-1], path[i]) > 0 {
+					t.Errorf("route %v–%v comes within 3 units of the binding label at %v", path[i-1], path[i], at)
+				}
+			}
+		}
+	})
+}
+
+func TestDOTOrthoContainerRunDoesNotCrossMixPinApproach(t *testing.T) {
+	checkMixedViewDOTDirections(t, func(t *testing.T, source string) {
+		a, b := mixedViewDOTPath(t, source, "n2.0"), mixedViewDOTPath(t, source, "n2.1")
+		a, b = compactMixedViewDOTPath(a), compactMixedViewDOTPath(b)
+		stub, tip := a[len(a)-2], a[len(a)-1]
+		for i := 1; i < len(b); i++ {
+			p, q := b[i-1], b[i]
+			inside := func(a, b, x float64) bool { return min(a, b) < x && x < max(a, b) }
+			if stub.Y == tip.Y && p.X == q.X && inside(stub.X, tip.X, p.X) && inside(p.Y, q.Y, tip.Y) ||
+				stub.X == tip.X && p.Y == q.Y && inside(stub.Y, tip.Y, p.Y) && inside(p.X, q.X, tip.X) {
+				t.Errorf("a pin approach %v–%v crosses b route %v–%v", stub, tip, p, q)
+			}
+		}
+	})
+}
+
+func mixedViewDOTRunPaths(t *testing.T, source string) [][]Point {
+	t.Helper()
+	var paths [][]Point
+	for _, line := range strings.Split(source, "\n") {
+		if !strings.Contains(line, " -> ") {
+			continue
+		}
+		if pos := orthoPosAttr.FindStringSubmatch(line); pos != nil {
+			path, _, _ := dotPosPoints(t, pos[1])
+			paths = append(paths, compactMixedViewDOTPath(path))
+		}
+	}
+	return paths
+}
+
+func compactMixedViewDOTPath(path []Point) []Point {
+	points := make([]route.Point, len(path))
+	for i, p := range path {
+		points[i] = route.Point(p)
+	}
+	points = route.CompactRoute(points)
+	for i, p := range points {
+		path[i] = Point(p)
+	}
+	return path[:len(points)]
+}
+
+func mixedViewDOTLine(t *testing.T, source, fragment string) string {
+	t.Helper()
+	for _, line := range strings.Split(source, "\n") {
+		if strings.Contains(line, fragment) {
+			return line
+		}
+	}
+	t.Fatalf("missing %s", fragment)
+	return ""
+}
+
+func mixedViewDOTAttrPoint(t *testing.T, line, attr string) Point {
+	t.Helper()
+	match := regexp.MustCompile(`\b` + attr + `="([^"]+)"`).FindStringSubmatch(line)
+	if match == nil {
+		t.Fatalf("missing %s: %s", attr, line)
+	}
+	return graphvizAnchorPoint(t, strings.Split(strings.TrimSuffix(match[1], "!"), ","))
+}
+
 func checkMixedViewDOT(t *testing.T, check func(*testing.T, string)) {
+	t.Helper()
+	checkMixedViewDOTIn(t, check, DirectionLeftRight, DirectionRightLeft)
+}
+
+func checkMixedViewDOTDirections(t *testing.T, check func(*testing.T, string)) {
+	t.Helper()
+	checkMixedViewDOTIn(t, check, DirectionLeftRight, DirectionRightLeft, DirectionTopBottom, DirectionBottomTop)
+}
+
+func checkMixedViewDOTIn(t *testing.T, check func(*testing.T, string), directions ...Direction) {
 	t.Helper()
 	t.Setenv(layout.EnvVar, installedDot(t))
 	r := render(t, "interconnection-constraints.sysml", "ParametricViews::mixedView")
-	for _, dir := range []Direction{DirectionLeftRight, DirectionRightLeft} {
+	for _, dir := range directions {
 		t.Run(string(dir), func(t *testing.T) {
 			options := orthoOptions
 			options.Direction = dir
@@ -74,6 +237,15 @@ func checkMixedViewDOT(t *testing.T, check func(*testing.T, string)) {
 
 func mixedViewDOTPath(t *testing.T, source, to string) []Point {
 	t.Helper()
+	if points := mixedViewDOTOptionalPath(t, source, to); points != nil {
+		return points
+	}
+	t.Fatalf("missing route to %s", to)
+	return nil
+}
+
+func mixedViewDOTOptionalPath(t *testing.T, source, to string) []Point {
+	t.Helper()
 	for _, line := range strings.Split(source, "\n") {
 		if !strings.Contains(line, " -> "+dotQuote(to)+" [") {
 			continue
@@ -83,7 +255,6 @@ func mixedViewDOTPath(t *testing.T, source, to string) []Point {
 			return points
 		}
 	}
-	t.Fatalf("missing route to %s", to)
 	return nil
 }
 

@@ -133,6 +133,54 @@ func requireObstacleDot(t *testing.T) {
 	}
 }
 
+func orthoExactCoincidences(dot string) int {
+	type lane struct {
+		at       float64
+		vertical bool
+	}
+	type run struct {
+		low, high float64
+		edge      int
+	}
+	lanes := map[lane][]run{}
+	pairs, edge := 0, 0
+	for _, line := range strings.Split(dot, "\n") {
+		m := obstacleRoute.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		edge++
+		var points []orthoPoint
+		for _, xy := range strings.Fields(m[3]) {
+			parts := strings.Split(xy, ",")
+			if len(parts) == 2 {
+				points = append(points, orthoPoint{orthoCoordinate(parts[0]), orthoCoordinate(parts[1])})
+			}
+		}
+		for i := 1; i < len(points); i++ {
+			a, b := points[i-1], points[i]
+			key := lane{at: a.y}
+			low, high := min(a.x, b.x), max(a.x, b.x)
+			if a.x == b.x {
+				key = lane{at: a.x, vertical: true}
+				low, high = min(a.y, b.y), max(a.y, b.y)
+			} else if a.y != b.y {
+				continue
+			}
+			if high-low <= 2 {
+				continue
+			}
+			for _, prior := range lanes[key] {
+				if prior.edge != edge && min(high, prior.high)-max(low, prior.low) > 2 {
+					pairs++
+				}
+			}
+			lanes[key] = append(lanes[key], run{low, high, edge})
+		}
+	}
+	return pairs
+}
+
 func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 	requireObstacleDot(t)
 	paths, err := filepath.Glob("testdata/*.sysml")
@@ -152,7 +200,7 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 	for _, s := range strings.Split(string(baseline), "\n") {
 		known[s] = true
 	}
-	collisions := 0
+	collisions, coincidences := 0, 0
 	views, renders := 0, 0
 	for _, files := range fixtureSets(t, paths, exists) {
 		renderer, idx := fixtureRenderer(t, files)
@@ -169,6 +217,7 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 						continue
 					}
 					renders++
+					coincidences += orthoExactCoincidences(dot)
 					for _, s := range orthoObstacleCrossings(dot) {
 						key := fmt.Sprintf("%s / %s / %s: %s", file, r.View, dir, s)
 						collisions++
@@ -184,6 +233,11 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 		t.Fatal("no fixture views rendered")
 	}
 	t.Logf("views: %d, renders: %d, crossings: %d", views, renders, collisions)
+	const developExactCoincidences = 132
+	t.Logf("exact-coincident pairs: %d (develop 21fe65b8: %d)", coincidences, developExactCoincidences)
+	if coincidences > developExactCoincidences {
+		t.Errorf("%d exact-coincident pairs, want at most %d", coincidences, developExactCoincidences)
+	}
 }
 
 func TestDOTAutomaticEdgesReachContainerAnchors(t *testing.T) {

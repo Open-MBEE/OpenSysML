@@ -1,7 +1,9 @@
 package view
 
 import (
+	"cmp"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 
@@ -9,6 +11,7 @@ import (
 )
 
 const dotHeaderPinPrefix = "header-pin:"
+const anchorRunClearance = 4
 
 func (w *dotWriter) anchorPinEdge(edge Edge, i int) Edge {
 	head, ok := w.headerPins[i]
@@ -109,15 +112,32 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 				headerObstacles = append(headerObstacles, w.boxes[id])
 			}
 		}
-		at := Point{X: body.centre().X, Y: container.low.Y + min(height/2, maxHeaderInset)}
-		for used[at] {
-			at.X += dotPinSize
+		for _, id := range slices.Sorted(maps.Keys(w.pins)) {
+			if id != pin {
+				headerObstacles = append(headerObstacles, anchorExpandedBox(w.pins[id], anchorRunClearance))
+			}
 		}
-		if at.X < container.high.X-dotAnchorClearance && clearOf(headerObstacles, at) {
+		y := container.low.Y + min(height/2, maxHeaderInset)
+		x := body.centre().X
+		candidates := []float64{x}
+		for _, obstacle := range headerObstacles {
+			candidates = append(candidates, obstacle.low.X-route.Nudging, obstacle.high.X+route.Nudging)
+		}
+		slices.SortStableFunc(candidates, func(a, b float64) int {
+			return cmp.Compare(math.Abs(a-x), math.Abs(b-x))
+		})
+		for _, lane := range candidates {
+			at := Point{X: lane, Y: y}
+			for used[at] {
+				at.X += dotPinSize
+			}
+			if at.X <= container.low.X+dotAnchorClearance || at.X >= container.high.X-dotAnchorClearance || !clearOf(headerObstacles, at) {
+				continue
+			}
 			if path := routeDOTAnchor(at, target, portSide, headerObstacles, bounds, true); len(path) > 0 {
-				if blocked := w.anchorLaneObstacles(path, edges); len(blocked) > 0 {
-					if alternate := routeDOTAnchor(at, target, portSide, append(headerObstacles, blocked...), bounds, true); len(alternate) > 0 &&
-						len(w.anchorLaneObstacles(alternate, edges)) < len(blocked) {
+				if blocked, conflicts := w.anchorLaneObstacles(path, edges); conflicts > 0 {
+					if alternate := routeDOTAnchor(at, target, portSide, append(slices.Clone(headerObstacles), blocked...), bounds, true); len(alternate) > 0 &&
+						w.anchorLaneConflicts(alternate, edges) < conflicts {
 						path = alternate
 					}
 					path = w.separateAnchorLanes(path, edges, container, headerObstacles)
@@ -126,7 +146,8 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 			}
 		}
 	}
-	return routeDOTAnchor(anchor, target, portSide, obstacles, bounds, false), false
+	path := routeDOTAnchor(anchor, target, portSide, obstacles, bounds, false)
+	return w.separateAnchorLanes(path, edges, container, obstacles), false
 }
 
 func routeDOTAnchor(from Point, target nodeBox, portSide route.Side, obstacles []nodeBox, bounds route.Box, header bool) []Point {
@@ -169,8 +190,14 @@ func routeDOTAnchor(from Point, target nodeBox, portSide route.Side, obstacles [
 	return path
 }
 
-func (w *dotWriter) anchorLaneObstacles(path []Point, edges []Edge) []nodeBox {
+func (w *dotWriter) anchorLaneConflicts(path []Point, edges []Edge) int {
+	_, conflicts := w.anchorLaneObstacles(path, edges)
+	return conflicts
+}
+
+func (w *dotWriter) anchorLaneObstacles(path []Point, edges []Edge) ([]nodeBox, int) {
 	var blocked []nodeBox
+	conflicts := 0
 	for _, edge := range edges {
 		if len(edge.Route) < 2 {
 			continue
@@ -179,33 +206,43 @@ func (w *dotWriter) anchorLaneObstacles(path []Point, edges []Edge) []nodeBox {
 		for i := 1; i < len(path); i++ {
 			for j := 1; j < len(other); j++ {
 				a, b := other[j-1], other[j]
-				if !anchorLanesTooClose(path[i-1], path[i], a, b) {
-					continue
+				lane := nodeBox{low: Point{X: min(a.X, b.X), Y: min(a.Y, b.Y)}, high: Point{X: max(a.X, b.X), Y: max(a.Y, b.Y)}}
+				if (j == 1 && w.pins[edge.FromPort] != (nodeBox{}) || j+1 == len(other) && w.pins[edge.ToPort] != (nodeBox{})) &&
+					anchorPathBlocked([]nodeBox{anchorExpandedBox(lane, 0.01)}, path[i-1:i+1]) {
+					conflicts += 100
+					blocked = append(blocked, anchorExpandedBox(lane, 0.5))
+				} else if anchorLanesTooClose(path[i-1], path[i], a, b) {
+					conflicts++
+					blocked = append(blocked, anchorExpandedBox(lane, route.Nudging/2))
 				}
-				blocked = append(blocked, nodeBox{
-					low:  Point{X: min(a.X, b.X) - 0.5, Y: min(a.Y, b.Y) - 0.5},
-					high: Point{X: max(a.X, b.X) + 0.5, Y: max(a.Y, b.Y) + 0.5},
-				})
 			}
 		}
 	}
-	return blocked
+	return blocked, conflicts
 }
 
 func (w *dotWriter) separateAnchorLanes(path []Point, edges []Edge, bounds nodeBox, obstacles []nodeBox) []Point {
-	conflicts := len(w.anchorLaneObstacles(path, edges))
-	for i := 1; i+2 < len(path) && conflicts > 0; i++ {
-		for _, offset := range [...]float64{route.Nudging, -route.Nudging, route.Nudging / 2, -route.Nudging / 2} {
-			candidate := shiftedAnchorLane(path, i, offset)
-			if candidate == nil || !bounds.holds(candidate[i]) || !bounds.holds(candidate[i+1]) ||
-				anchorPathBlocked(obstacles, candidate[i-1:i+3]) {
-				continue
-			}
-			if count := len(w.anchorLaneObstacles(candidate, edges)); count < conflicts {
-				path, conflicts = candidate, count
-				break
+	conflicts := w.anchorLaneConflicts(path, edges)
+	for conflicts > 0 {
+		best, fewest := path, conflicts
+		for i := 1; i+2 < len(path); i++ {
+			for distance := 1.0; distance <= 4*route.Nudging; distance++ {
+				for _, offset := range [...]float64{distance, -distance} {
+					candidate := shiftedAnchorLane(path, i, offset)
+					if candidate == nil || !bounds.holds(candidate[i]) || !bounds.holds(candidate[i+1]) ||
+						anchorPathBlocked(obstacles, candidate[i-1:i+3]) {
+						continue
+					}
+					if count := w.anchorLaneConflicts(candidate, edges); count < fewest {
+						best, fewest = candidate, count
+					}
+				}
 			}
 		}
+		if fewest == conflicts {
+			break
+		}
+		path, conflicts = best, fewest
 	}
 	return path
 }
@@ -231,13 +268,21 @@ func shiftedAnchorLane(path []Point, i int, offset float64) []Point {
 }
 
 func anchorLanesTooClose(a, b, c, d Point) bool {
-	const separation = 3
+	const separation = route.Nudging
 	overlap := func(a, b, c, d float64) bool {
 		return min(max(a, b), max(c, d))-max(min(a, b), min(c, d)) > separation
 	}
 	close := func(a, b float64) bool { return max(a, b)-min(a, b) < separation }
 	return a.X == b.X && c.X == d.X && close(a.X, c.X) && overlap(a.Y, b.Y, c.Y, d.Y) ||
 		a.Y == b.Y && c.Y == d.Y && close(a.Y, c.Y) && overlap(a.X, b.X, c.X, d.X)
+}
+
+func anchorExpandedBox(box nodeBox, by float64) nodeBox {
+	box.low.X -= by
+	box.low.Y -= by
+	box.high.X += by
+	box.high.Y += by
+	return box
 }
 
 func anchorRouteBox(box nodeBox) route.Box {
