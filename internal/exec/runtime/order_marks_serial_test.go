@@ -437,6 +437,87 @@ func TestOrderNestedReceiverCalcDistinctWrapperOvermark(t *testing.T) {
 	}
 }
 
+func TestOrderNestedReceiverCalcDistinctWrapperStateMachineOvermark(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		target   string
+		expr     string
+		wantMark bool
+	}{
+		{name: "distinct_nested_child_conservative_overmark", target: "other.child.x", expr: "wrapper.child.measure.reading", wantMark: true},
+		{name: "real_nested_child_write_marked", target: "wrapper.child.x", expr: "wrapper.child.measure.reading", wantMark: true},
+		{name: "unrelated_feature_static", target: "Host::u", expr: "wrapper.child.measure.reading", wantMark: false},
+		{name: "one_hop_distinct_child_control_static", target: "otherChild.x", expr: "child.measure.reading", wantMark: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `package test {
+	private import ScalarValues::*;
+	attribute def Go;
+	part def Base {
+		attribute x : Integer := 0;
+		calc measure {
+			out reading : Integer = 7;
+			return : Integer = 7;
+		}
+	}
+	part def Child :> Base {
+		attribute :>> x : Integer := 0;
+		calc :>> measure {
+			out reading : Integer = x;
+			return : Integer = x;
+		}
+	}
+	part def Wrapper {
+		part child : Child;
+	}
+	part def Host :> Base {
+		part wrapper : Wrapper;
+		part other : Wrapper;
+		part child : Child;
+		part otherChild : Child;
+		attribute u : Integer := 0;
+		attribute y : Integer := 0;
+		exhibit state machine {
+			entry; then idle;
+			state idle;
+			junction split;
+			state left;
+			state right;
+			state done;
+			transition first idle accept Go then split;
+			transition first split do assign ` + tc.target + ` := 1 then left;
+			transition first split do assign ` + tc.target + ` := 2 then right;
+			transition first left do assign Host::y := ` + tc.expr + ` then done;
+			transition first right do assign Host::y := ` + tc.expr + ` then done;
+		}
+	}
+	part host : Host;
+}
+`
+			m := parseExploreModel(t, src)
+			ctx, err := m.fresh()
+			if err != nil {
+				t.Fatal(err)
+			}
+			self, err := ctx.Instantiate(oneSymbol(t, m.idx, "test::host"))
+			if err != nil {
+				t.Fatalf("Instantiate: %v", err)
+			}
+			if _, err := ctx.performStateWithEvents(m.state(t, "Host::machine"), self, []QueuedEvent{{Signal: "Go"}}); err != nil {
+				t.Fatalf("PerformState: %v", err)
+			}
+			gotObj := ctx.OrderDependentFeature(self, self.FeatureValues["y"])
+			gotName := ctx.OrderDependent("this.y")
+			if tc.wantMark && (gotObj == 0 || gotName == 0) {
+				t.Fatalf("%s: OrderDependentFeature(host, y)=%d OrderDependent(this.y)=%d, want both > 0", tc.name, gotObj, gotName)
+			}
+			if !tc.wantMark && (gotObj != 0 || gotName != 0) {
+				t.Fatalf("%s: OrderDependentFeature(host, y)=%d OrderDependent(this.y)=%d, want both 0", tc.name, gotObj, gotName)
+			}
+		})
+	}
+}
+
 func TestOrderShadowingMachineQualifiedPerformerWriteContract(t *testing.T) {
 	const src = `package test {
 	private import ScalarValues::*;
