@@ -413,32 +413,61 @@ func boundsNote(f *sysmlv1.Element) string {
 func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	t := m.typedAs(f)
 	if t == nil {
-		t = m.inheritedType(f, map[*sysmlv1.Element]bool{})
+		t, _ = m.inheritedType(f)
 	}
 	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
 }
 
-// inheritedType is the type an untyped property holds by the redefinitions
-// and subsettings written for it, the nearest first.
-func (m *migration) inheritedType(f *sysmlv1.Element, seen map[*sysmlv1.Element]bool) *sysmlv1.Element {
+// inheritedType is the one type an untyped property holds by the redefinitions and
+// subsettings written for it; several names them, nearest first, when they disagree.
+func (m *migration) inheritedType(f *sysmlv1.Element) (t *sysmlv1.Element, several []*sysmlv1.Element) {
 	if f.Type != "Property" && f.Type != "Port" {
-		return nil
+		return nil, nil
 	}
-	seen[f] = true
-	for _, role := range []string{"redefinedProperty", "subsettedProperty"} {
-		for _, r := range m.model.Refs(f, role) {
-			if seen[r] || !m.written(r) || role == "redefinedProperty" && r.Parent == f.Parent {
-				continue
-			}
-			if t := m.model.Ref(r, "type"); t != nil {
-				return t
-			}
-			if t := m.inheritedType(r, seen); t != nil {
-				return t
+	var found []*sysmlv1.Element
+	seen := map[*sysmlv1.Element]bool{f: true}
+	for queue := []*sysmlv1.Element{f}; len(queue) > 0; queue = queue[1:] {
+		at := queue[0]
+		for _, role := range []string{"redefinedProperty", "subsettedProperty"} {
+			for _, r := range m.model.Refs(at, role) {
+				if seen[r] || !m.written(r) || role == "redefinedProperty" && r.Parent == at.Parent {
+					continue
+				}
+				seen[r] = true
+				if typ := m.model.Ref(r, "type"); typ == nil {
+					queue = append(queue, r)
+				} else if !slices.Contains(found, typ) {
+					found = append(found, typ)
+				}
 			}
 		}
 	}
-	return nil
+	switch len(found) {
+	case 0:
+		return nil, nil
+	case 1:
+		return found[0], nil
+	}
+	return nil, found
+}
+
+// mixedTypesNote says why a value of untyped f is written without the type of what f
+// redefines or subsets: those are of different types; "" when they are not.
+func (m *migration) mixedTypesNote(f *sysmlv1.Element) string {
+	if m.typedAs(f) != nil {
+		return ""
+	}
+	_, several := m.inheritedType(f)
+	if len(several) == 0 {
+		return ""
+	}
+	names := make([]string, len(several))
+	for i, t := range several {
+		names[i] = qualifiedName(t)
+	}
+	sort.Strings(names)
+	return describe(f) + " has no type of its own and what it redefines or subsets is of different types (" +
+		strings.Join(names, ", ") + "), so its value is written as it stands, in the unit of none of them"
 }
 
 // nonScalar names t, then every type generalizing it, when its values are

@@ -496,6 +496,7 @@ func (m *migration) typedBehaviorValue(v, f, scope *sysmlv1.Element) (expr strin
 	if !ok {
 		return expr, ok, note
 	}
+	note = joinNotes(note, m.mixedTypesNote(f))
 	if kind, _ := exprLiteral(expr); kind != "" && m.scalarBase(t) == "" && (m.structuredValueType(t) || m.written(t)) {
 		return "", false, "the literal " + expr + " is not a value of " + qualifiedName(t) + ", which has no scalar base"
 	}

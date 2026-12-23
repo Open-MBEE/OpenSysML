@@ -292,6 +292,7 @@ func (m *migration) featureValue(v, f, scope *sysmlv1.Element) (expr string, ok 
 	if !ok {
 		return expr, ok, note
 	}
+	note = joinNotes(note, m.mixedTypesNote(f))
 	if v.Type == "InstanceValue" && t != nil {
 		inst := m.model.Ref(v, "instance")
 		if inst.Type == "InstanceSpecification" {

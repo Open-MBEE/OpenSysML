@@ -147,6 +147,58 @@ func TestUntypedRedefinitionAndSubsettingKeepTheUnit(t *testing.T) {
 	wantClean(t, "inherited.sysml", r)
 }
 
+// A property subsetting quantities of different units takes the unit of neither, in
+// whichever order they are written, and the report says so.
+func TestUntypedSubsettingOfDifferentUnitsTakesNone(t *testing.T) {
+	for _, subsetted := range []string{"_ma _mg", "_mg _ma"} {
+		r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_g" name="gram"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_light" name="LightMass"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_ma" name="mass" type="_mass"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_mg" name="sampleMass" type="_light"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_pm" name="payloadMass" subsettedProperty="`+subsetted+`">
+        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_pmv" value="500.0"/>
+      </ownedAttribute>
+    </packagedElement>`, `
+  <sysml:Unit xmi:id="_su" base_InstanceSpecification="_kg" symbol="kg"/>
+  <sysml:Unit xmi:id="_sg" base_InstanceSpecification="_g" symbol="g"/>
+  <sysml:ValueType xmi:id="_s1t" base_DataType="_mass" unit="_kg"/>
+  <sysml:ValueType xmi:id="_s2t" base_DataType="_light" unit="_g"/>
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`)
+		if strings.Contains(string(r.Notation), "500.0 [") {
+			t.Errorf("subsetting %s: the default takes a unit:\n%s", subsetted, r.Notation)
+		}
+		wantNote(t, r, "_pm", migrate.Approximated,
+			"what it redefines or subsets is of different types (LightMass, Mass)")
+	}
+}
+
+// An untyped chain of any length is walked without a call per link.
+func TestLongUntypedSubsettingChainKeepsTheUnit(t *testing.T) {
+	const links = 20000
+	var props strings.Builder
+	for i := 1; i <= links; i++ {
+		fmt.Fprintf(&props, `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p%d" name="p%d" subsettedProperty="_p%d"/>`, i, i, i-1)
+	}
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p0" name="p0" type="_mass"/>`+props.String()+`
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_last" name="last" subsettedProperty="_p`+fmt.Sprint(links)+`">
+        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_lv" value="1.0"/>
+      </ownedAttribute>
+    </packagedElement>`, `
+  <sysml:Unit xmi:id="_su" base_InstanceSpecification="_kg" symbol="kg"/>
+  <sysml:ValueType xmi:id="_s1t" base_DataType="_mass" unit="_kg"/>
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`)
+	wantLine(t, r.Notation, fmt.Sprintf("attribute last :> p%d default = 1.0 [SI::kg];", links))
+}
+
 // A negated number is a number: every spelling of one an opaque default takes
 // is stated in the unit, as is a behavior's result and its parameter's default.
 func TestNegatedAndBehaviorNumbersTakeTheUnit(t *testing.T) {
