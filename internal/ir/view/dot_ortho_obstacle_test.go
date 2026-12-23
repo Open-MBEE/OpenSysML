@@ -22,6 +22,7 @@ var (
 	obstacleDimensions = regexp.MustCompile(`\b(width|height)=([0-9.]+)`)
 	obstacleRoute      = regexp.MustCompile(`^\s*"([^"]+)" -> "([^"]+)" \[.*?\bpos="([^"]+)".*\];$`)
 	orthoAnchorNode    = regexp.MustCompile(`(?m)^\s*"([^"]+)" \[shape=point, style=invis, width=0, height=0, label="".*\];$`)
+	orthoAnchorPos     = regexp.MustCompile(`\bpos="([^"]+)!"`)
 	orthoEdge          = regexp.MustCompile(`(?m)^\s*"([^"]+)" -> "([^"]+)"(?: \[.*\])?;$`)
 )
 
@@ -142,7 +143,7 @@ func TestDOTOrthoAddsNoObstacleCrossings(t *testing.T) {
 	for _, p := range paths {
 		exists[filepath.Base(p)] = true
 	}
-	// Crossings already present on develop at 5df9d15c are not regressions.
+	// Crossings already present on develop are not regressions.
 	baseline, err := os.ReadFile("testdata/ortho-develop-crossings.golden")
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +218,7 @@ func TestDOTAutomaticEdgesReachContainerAnchors(t *testing.T) {
 							checked, detached := dotContainerRoutes(dot)
 							count += checked
 							for _, edge := range detached {
-								t.Errorf("%s / %s / %s / %s / %s: Graphviz must join the declared container anchor: %s", file, r.View, dir, style, lines, edge)
+								t.Errorf("%s / %s / %s / %s / %s: route misses the declared container anchor: %s", file, r.View, dir, style, lines, edge)
 							}
 						}
 					}
@@ -232,23 +233,57 @@ func TestDOTAutomaticEdgesReachContainerAnchors(t *testing.T) {
 }
 
 func dotContainerRoutes(dot string) (int, []string) {
-	anchors := map[string]bool{}
+	anchors := map[string]string{}
 	for _, node := range orthoAnchorNode.FindAllStringSubmatch(dot, -1) {
 		id := node[1]
 		if strings.Contains(dot, `subgraph "cluster_`+id+`"`) {
-			anchors[id] = true
+			if pos := orthoAnchorPos.FindStringSubmatch(node[0]); pos != nil {
+				anchors[id] = pos[1]
+			} else {
+				anchors[id] = ""
+			}
 		}
 	}
 	count := 0
 	var detached []string
 	for _, edge := range orthoEdge.FindAllStringSubmatch(dot, -1) {
-		if !anchors[edge[1]] && !anchors[edge[2]] {
+		from, hasFrom := anchors[edge[1]]
+		to, hasTo := anchors[edge[2]]
+		if !hasFrom && !hasTo {
 			continue
 		}
 		count++
-		if obstacleRoute.MatchString(strings.TrimSpace(edge[0])) {
+		route := obstacleRoute.FindStringSubmatch(strings.TrimSpace(edge[0]))
+		if route == nil {
+			continue
+		}
+		points := strings.Fields(route[3])
+		start, end := dotRouteEnds(points)
+		if hasFrom && start != from || hasTo && end != to {
 			detached = append(detached, strings.TrimSpace(edge[0]))
 		}
 	}
 	return count, detached
+}
+
+func dotRouteEnds(points []string) (start, end string) {
+	for _, point := range points {
+		if p, ok := strings.CutPrefix(point, "s,"); ok {
+			start = p
+		} else if p, ok := strings.CutPrefix(point, "e,"); ok {
+			end = p
+		} else {
+			break
+		}
+		points = points[1:]
+	}
+	if len(points) > 0 {
+		if start == "" {
+			start = points[0]
+		}
+		if end == "" {
+			end = points[len(points)-1]
+		}
+	}
+	return start, end
 }
