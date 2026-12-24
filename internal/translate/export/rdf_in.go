@@ -3192,7 +3192,7 @@ func (d *decoder) definitionHead(el *element, kind ast.DefinitionKind) (string, 
 	}
 	words = append(words, prefixes...)
 	words = append(words, keyword)
-	if d.boolOf(el, rdf.SysML+"isAll") {
+	if d.declaredAll(el) {
 		words = append(words, "all")
 	}
 	// Every definition kind but `metaclass` shares its keyword with a usage
@@ -3632,7 +3632,7 @@ func (h *usageHeadWriter) kindWords() error {
 	// `all` is not a declaration: the ends follow it bare or after the verb
 	// (KerML.xtext SuccessionDeclaration `isSufficient ?= 'all' 'first'?`).
 	h.declaredAt = h.keywordAt + 1
-	if d.boolOf(el, rdf.SysML+"isAll") {
+	if d.declaredAll(el) {
 		h.words = append(h.words, "all")
 		h.declaredAt++
 	}
@@ -4601,6 +4601,16 @@ func (d *decoder) relationshipElementHead(el *element) (string, error) {
 		return strings.Join(append(words, source, "by", target), " "), nil
 	}
 	return strings.Join(append(words, source, form.separator, target), " "), nil
+}
+
+// declaredAll reports the `all` of a declaration: the flag this mapping states for it, else, in a
+// graph of the metamodel alone, the isSufficient the keyword notates. A connection definition is
+// sufficient whatever is written (SysML v2.1 8.3.13.3), so its flag notates nothing.
+func (d *decoder) declaredAll(el *element) bool {
+	if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+"isAll") {
+		return d.boolOf(el, rdf.SysML+"isAll")
+	}
+	return d.boolOf(el, rdf.SysML+"isSufficient") && !ontology.IsAncestorOrSelf(el.metaclass, "ConnectionDefinition")
 }
 
 // relationshipHasTarget refuses a relationship element that names no target end. The
