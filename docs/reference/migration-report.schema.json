@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Open-MBEE/OpenSysML/docs/reference/migration-report.schema.json",
+  "title": "SysML v1 migration report, format version 1",
+  "description": "The JSON form of the report `sysml -migrate` writes with `-migration-report x.json` and the Migrate RPC returns. A later release may add a property; formatVersion moves when one is removed or changes meaning. See sysml-v1-migration.md, The report and Compatibility contract.",
+  "type": "object",
+  "required": [
+    "formatVersion",
+    "source",
+    "entries"
+  ],
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "source": {
+      "type": "string"
+    },
+    "exporter": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "layout": {
+      "$ref": "#/$defs/layout"
+    },
+    "images": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "libraries": {
+      "$ref": "#/$defs/libraries"
+    },
+    "input": {
+      "$ref": "#/$defs/fingerprint"
+    },
+    "output": {
+      "$ref": "#/$defs/fingerprint"
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/fingerprint"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "verdict"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "mapped",
+            "approximated",
+            "unmapped",
+            "skipped"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "fingerprint": {
+      "type": "object",
+      "required": [
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "source",
+        "diagrams",
+        "diagramsJoined",
+        "diagramsUnmatched",
+        "viewsWithoutLayout",
+        "placements",
+        "placementsWritten",
+        "placementsUnexposed",
+        "placementsDangling",
+        "routes",
+        "routesWritten",
+        "routesUnexposed",
+        "routesDangling",
+        "malformed",
+        "streamDiagrams",
+        "styles",
+        "stylesWritten",
+        "notes",
+        "notesAnchored",
+        "notesFreed",
+        "pictures",
+        "picturesWritten"
+      ],
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "mtipVersion": {
+          "type": "string"
+        },
+        "cameoVersion": {
+          "type": "string"
+        },
+        "exportTime": {
+          "type": "string"
+        },
+        "diagrams": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "diagramsJoined": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "diagramsUnmatched": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "viewsWithoutLayout": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "geometryOmitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "placements": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "placementsWritten": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "placementsUnexposed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "placementsOnEdges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "placementsDangling": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "routes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "routesWritten": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "routesUnexposed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "routesDangling": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "routesByKind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routeKind"
+          }
+        },
+        "malformed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unsupported": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "streamDiagrams": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "streamSupplemented": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "styles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stylesWritten": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compartmentsSuppressed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "symbolsSuppressing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notesAnchored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notesFreed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pictures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "picturesWritten": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "picturesUnderlaid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "picturesUndrawn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dropped": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "routeKind": {
+      "type": "object",
+      "required": [
+        "kind",
+        "reason",
+        "count"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "libraries": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "inlined": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notInlined": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -2276,8 +2276,9 @@ one of four verdicts:
 The text form (default) groups by verdict, unmapped first, one line per element: kind with its
 stereotypes, qualified v1 name, `xmi:id`, the v2 name it became, and a note. The JSON form
 (`-migration-report x.json`) is the same content as `{formatVersion, source, exporter, entries: [{id, kind,
-name, target, verdict, note}], input, output, files}` for tooling. `formatVersion` is `1`; it moves when a
-field is removed or changes meaning, not when one is added. `input` and `output` are `{sha256, bytes}` of the
+name, target, verdict, note}], input, output, files}` for tooling, described by
+[`migration-report.schema.json`](migration-report.schema.json). `formatVersion` is `1`; it moves when a
+field is removed or changes meaning, not when one is added (see the [compatibility contract](#compatibility-contract)). `input` and `output` are `{sha256, bytes}` of the
 document read and of the model written, and `files` maps each image file written beside the model, by its
 relative path, to the same pair, so a reader can tell whether a model it holds is the one the report accounts for. Without `-migration-report`, the one-line summary
 goes to stderr. The report and the results are written once the model is, and a run that fails
@@ -2291,6 +2292,38 @@ element; pushed to a repository branch (`-o flexo://…`), such a migration is r
 and the branch left as it was. `-migration-results x.json` writes beside it the
 [result snapshots](#run-configurations) of every run configuration, and reports what it wrote
 in one line: `results of 3 run configuration(s): 2 with 15 stored snapshot(s)`.
+
+## Compatibility contract
+
+The migration is experimental, so most of what it writes may change between releases. This
+section names the part that is already held, and the part that is not, so that lifting the
+experimental status is a matter of closing the second list rather than of deciding what
+"stable" means then. Each clause that is held is pinned by a test.
+
+**Held today**
+
+| Clause | What a caller may rely on | Pinned by |
+| --- | --- | --- |
+| Repeatable | The same document, migrated by the same build under the same options, is written as the same bytes: the notation, the text report and the JSON report. Holds by default and under `-portable` and `-strict`. | `TestMigrationIsRepeatableAndItsReportConformsToTheSchema` |
+| Report schema | The JSON report conforms to [`migration-report.schema.json`](migration-report.schema.json) (JSON Schema, draft 2020-12). `formatVersion` is `1`. A property may be added without the version moving, so a reader ignores what it does not know; removing a property, or changing what one means, moves the version, and a reader refuses a version it does not know. | `TestMigrationReportSchemaRefusesWhatAReaderCannotRelyOn`, `TestMigrationReportSchemaDescribesEveryProperty` |
+| Verdicts | Every element the reader saw has exactly one entry, with one of `mapped`, `approximated`, `unmapped` and `skipped`. A fifth verdict moves `formatVersion`. | The schema, and [Guarantees](#guarantees) |
+| One migration on every surface | `Migrate` over gRPC answers the notation `sysml -migrate` writes and the same report, entry for entry and in the same order. | `TestMigrateReturnsWhatTheCommandLineWrites` |
+| Checkable output | What is written parses and analyses clean, and `-strict` output refers to no library beyond the standard's. | [Guarantees](#guarantees) |
+
+**Not held yet**
+
+- **The v2 form of a v1 element.** What an element is written as, the names the migration makes
+  up, the wording of a note and the verdict an element gets may all change from one release to
+  the next. The measured corpora pin the count of each verdict, so a change that moves one
+  shows it.
+- **Text report layout.** The text form is for reading. A program reads the JSON form.
+- **Identity across migrations.** Two migrations of the same model are the same bytes, but a
+  model edited in v2 cannot yet be matched against a later v1 export.
+- **Order of `entries`.** It is repeatable and not otherwise specified, so a reader matches
+  entries by `id`.
+
+A change to a held clause is a breaking change: it is announced in the changelog under
+**Changed**, and where it concerns the report it moves `formatVersion`.
 
 ## Guarantees
 
