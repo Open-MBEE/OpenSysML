@@ -13,7 +13,7 @@ graph-diff	action-executor-demo.sysml
 graph-diff	analysis-demo/lander.sysml
 unwritable	analysis-results-demo/lander-results.sysml
 stable	bucket-demo/bucket.sysml
-unwritable	charging-interlock-design/station.sysml
+stable	charging-interlock-design/station.sysml
 stable	combined-behavioral-demo.sysml
 unwritable	data-import-demo/rover.sysml
 unwritable	disposal-robot-demo/robot.sysml

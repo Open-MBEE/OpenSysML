@@ -1108,9 +1108,32 @@ func (n *normalizer) bodiedOwners() map[string]bool {
 			!graph.HasProperty(m, rdf.SysML+pDeclaredName) {
 			continue
 		}
+		// A send's payload, sender and receiver and an accept's payload and receiver are the
+		// parameters its head writes (SysML v2 1.0 § 8.2.2.17.4), not a body.
+		if n.headParameter(owner, rdf.IRI(member)) {
+			continue
+		}
 		bodied[owner.Value] = true
 	}
 	return bodied
+}
+
+// headParameters counts the leading parameters the head of a send or an accept writes.
+var headParameters = map[string]int{mSend: 3, mAcceptAction: 2}
+
+// headParameter reports whether member is one of the parameters its owner's head writes.
+func (n *normalizer) headParameter(owner, member rdf.Term) bool {
+	remaining := headParameters[n.meta(owner)]
+	for _, other := range n.ownerMembers[owner.Value] {
+		if remaining == 0 || n.meta(n.memberMembership[other.Value]) != mParameterMembership {
+			return false
+		}
+		if other == member {
+			return true
+		}
+		remaining--
+	}
+	return false
 }
 
 func (n *normalizer) onlyMetadataMembers(subject rdf.Term) bool {
