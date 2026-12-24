@@ -323,6 +323,10 @@ CAPABILITY_DIAGNOSTIC_CODES = "diagnostic_codes"
 #: would drop the field and run under the default, so the client refuses to send one.
 CAPABILITY_SCHEDULE = "schedule"
 
+#: A run's seed, draws and clock step and a lint selection, which a sysml-wasm
+#: module not reporting it may ignore, so ``connect_wasm`` refuses them.
+CAPABILITY_RUN_LINT_OPTIONS = "run_lint_options"
+
 #: Each application an analysis run made of one of the case's calcs as a value —
 #: a trade study's evaluation of each alternative — as ``RunAnalysisResponse.evaluations``,
 #: read as :class:`~opensysml.verdict.CaseEvaluation`, and what a failed run

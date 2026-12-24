@@ -29,6 +29,7 @@ from opensysml.errors import (
     OpenSysMLError,
     ServiceTimeoutError,
     StaleServiceError,
+    UnsupportedOperationError,
 )
 from opensysml.proto import sysml_pb2, sysml_pb2_grpc
 from opensysml.wasm import MAX_FRAME_BYTES, WASM_ENV, WasmCallError, WasmChannel
@@ -1311,6 +1312,139 @@ class TestTheHost:
                 os._exit(0 if opensysml.wasm._compile_lock.acquire(timeout=5) else 1)
         _, status = os.waitpid(child, 0)
         assert os.waitstatus_to_exitcode(status) == 0
+
+
+_RUN_LINT_OPTIONS = [
+    ("ExecuteAction", sysml_pb2.ExecuteActionRequest(seed=0), "seed"),
+    ("ExecuteAction", sysml_pb2.ExecuteActionRequest(draws="min"), "draws"),
+    ("ExecuteAction", sysml_pb2.ExecuteActionRequest(clock_step=0.5), "clock_step"),
+    ("ExecuteState", sysml_pb2.ExecuteStateRequest(seed=7), "seed"),
+    ("ExecuteState", sysml_pb2.ExecuteStateRequest(draws="max"), "draws"),
+    ("ExecuteState", sysml_pb2.ExecuteStateRequest(clock_step=1.0), "clock_step"),
+    ("GetDiagnostics", sysml_pb2.DiagnosticsRequest(disable_lint=["unused"]), "disable_lint"),
+    ("GetDiagnostics", sysml_pb2.DiagnosticsRequest(enable_lint=["unused"]), "enable_lint"),
+]
+
+
+_SUPPORTED_RUN_CAPABILITIES = [
+    *((run, supported) for run in ("execute_action", "execute_state")
+      for supported in ({"schedule": "reverse"}, {"performer": "P::p"}, {"trace": True})),
+    ("execute_action", {"unit_system": "SI"}),
+]
+
+
+def _reporting(capabilities):
+    def answer(request):
+        if request["method"] == "GetServerInfo":
+            return {"jsonrpc": "2.0", "id": request["id"],
+                    "result": {"version": "fake", "capabilities": capabilities}}
+        return {"jsonrpc": "2.0", "id": request["id"], "result": {}}
+    return answer
+
+
+class TestRunAndLintOptions:
+    @pytest.mark.parametrize("method,request_,option", _RUN_LINT_OPTIONS)
+    def test_an_option_is_refused_before_it_reaches_a_module_not_reporting_run_lint_options(
+            self, fake, method, request_, option):
+        fake.answer = _reporting(["parse_sources"])
+        channel = WasmChannel(b"module")
+        try:
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            with pytest.raises(WasmCallError) as refused:
+                getattr(_stub(channel), method)(request_)
+        finally:
+            channel.close()
+        assert refused.value.code() == grpc.StatusCode.UNIMPLEMENTED
+        assert option in refused.value.details()
+        assert "run_lint_options" in refused.value.details()
+        assert [r["method"] for r in fake.requests] == ["GetServerInfo"]
+
+    @pytest.mark.parametrize("method,request_,option", _RUN_LINT_OPTIONS)
+    def test_an_option_is_refused_before_the_module_has_reported_anything(
+            self, fake, method, request_, option):
+        channel = WasmChannel(b"module")
+        try:
+            with pytest.raises(WasmCallError, match=option):
+                getattr(_stub(channel), method)(request_)
+        finally:
+            channel.close()
+        assert fake.requests == []
+
+    @pytest.mark.parametrize("method,request_,option", _RUN_LINT_OPTIONS)
+    def test_an_option_reaches_a_module_reporting_run_lint_options(
+            self, fake, method, request_, option):
+        fake.answer = _reporting(["parse_sources", "run_lint_options"])
+        channel = WasmChannel(b"module")
+        try:
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            getattr(_stub(channel), method)(request_)
+        finally:
+            channel.close()
+        assert [r["method"] for r in fake.requests] == ["GetServerInfo", method]
+        assert fake.requests[1]["params"]
+
+    def test_a_module_that_stops_reporting_run_lint_options_is_refused_them_again(self, fake):
+        reports = [["run_lint_options"], []]
+        fake.answer = lambda r: _reporting(reports[0])(r)
+        channel = WasmChannel(b"module")
+        try:
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            _stub(channel).ExecuteAction(sysml_pb2.ExecuteActionRequest(seed=1))
+            reports.pop(0)
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            with pytest.raises(WasmCallError, match="seed"):
+                _stub(channel).ExecuteAction(sysml_pb2.ExecuteActionRequest(seed=1))
+        finally:
+            channel.close()
+
+    @pytest.mark.parametrize("method,request_", [
+        ("ExecuteAction", sysml_pb2.ExecuteActionRequest(model_hash="h", schedule="reverse")),
+        ("ExecuteState", sysml_pb2.ExecuteStateRequest(model_hash="h")),
+        ("GetDiagnostics", sysml_pb2.DiagnosticsRequest(model_hash="h")),
+    ])
+    def test_a_call_setting_none_of_them_needs_no_capability(self, fake, method, request_):
+        fake.answer = _reporting(["parse_sources"])
+        channel = WasmChannel(b"module")
+        try:
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            getattr(_stub(channel), method)(request_)
+        finally:
+            channel.close()
+        assert [r["method"] for r in fake.requests] == ["GetServerInfo", method]
+
+    def test_a_connection_raises_unsupported_operation_error_naming_the_option(self, fake):
+        fake.answer = _reporting(["parse_sources"])
+        with connect_wasm(b"module") as conn:
+            with pytest.raises(UnsupportedOperationError, match="disable_lint"):
+                conn.diagnostics("h", disable_lint=["unused"])
+            conn.diagnostics("h")
+        assert [r["method"] for r in fake.requests] == ["GetServerInfo", "GetDiagnostics"]
+
+    @pytest.mark.parametrize("run,supported", _SUPPORTED_RUN_CAPABILITIES)
+    @pytest.mark.parametrize("option,value", [("seed", 0), ("draws", "max"), ("clock_step", 0.5)])
+    def test_a_refused_option_is_named_beside_a_capability_the_module_reports(
+            self, fake, run, supported, option, value):
+        fake.answer = _reporting(["parse_sources", "schedule", "performer", "action_trace",
+                                  "state_trace", "unit_system"])
+        with connect_wasm(b"module") as conn:
+            with pytest.raises(UnsupportedOperationError, match=option) as refused:
+                getattr(conn, run)("A", "h", **supported, **{option: value})
+        assert not isinstance(refused.value, MissingCapabilityError)
+        assert [r["method"] for r in fake.requests] == ["GetServerInfo"]
+
+    def test_a_closed_channel_is_unavailable_before_an_option_is_refused(self, fake):
+        fake.answer = _reporting(["parse_sources"])
+        channel = WasmChannel(b"module")
+        channel.close()
+        with pytest.raises(WasmCallError) as refused:
+            _stub(channel).ExecuteAction(sysml_pb2.ExecuteActionRequest(seed=0))
+        assert refused.value.code() == grpc.StatusCode.UNAVAILABLE
+
+    def test_a_connection_to_a_module_reporting_it_sends_the_lint_selection(self, fake):
+        fake.answer = _reporting(["parse_sources", "run_lint_options"])
+        with connect_wasm(b"module") as conn:
+            conn.diagnostics("h", enable_lint=["unused"])
+        assert fake.requests[-1]["params"]["enableLint"] == ["unused"]
 
 
 class TestConnectingToAModule:
