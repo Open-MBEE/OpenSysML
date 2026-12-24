@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Open-MBEE/OpenSysML/docs/reference/migration-report.schema.json",
   "title": "SysML v1 migration report, format version 1",
-  "description": "The JSON form of the report `sysml -migrate` writes with `-migration-report x.json` and the Migrate RPC returns. A later release may add a property; formatVersion moves when one is removed or changes meaning. See sysml-v1-migration.md, The report and Compatibility contract.",
+  "description": "The JSON form of the report `sysml -migrate` writes with `-migration-report x.json`. The Migrate RPC carries the same entries as a MigrationReport message, whose shape api/proto/sysml.proto states, not as this JSON. A later release may add a property; formatVersion moves when one is removed or changes meaning. See sysml-v1-migration.md, The report and Compatibility contract.",
   "type": "object",
   "required": [
     "formatVersion",
