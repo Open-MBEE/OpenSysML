@@ -1,6 +1,8 @@
 package migrate
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -87,6 +89,44 @@ type Report struct {
 	// Libraries accounts for the OpenSysML library packages a portable
 	// migration appended to the output; nil when the migration was not portable.
 	Libraries *LibrarySummary `json:"libraries,omitempty"`
+	// Input, Output and Files bind the report to bytes, not to a run: the
+	// digests of the v1 document read, of the model written from it, and of
+	// each image file written beside the model, by its relative path. Nil
+	// until Bind sets them.
+	Input  *Fingerprint           `json:"input,omitempty"`
+	Output *Fingerprint           `json:"output,omitempty"`
+	Files  map[string]Fingerprint `json:"files,omitempty"`
+}
+
+// ReportFormatVersion is the version WriteJSON stamps on the report. It moves
+// when a field a reader relies on is removed or changes meaning; adding a
+// field does not move it.
+const ReportFormatVersion = 1
+
+// Fingerprint identifies the bytes of one file of a migration run.
+type Fingerprint struct {
+	// SHA256 is the lowercase hexadecimal SHA-256 digest of the bytes.
+	SHA256 string `json:"sha256"`
+	Bytes  int    `json:"bytes"`
+}
+
+// FingerprintOf fingerprints data.
+func FingerprintOf(data []byte) Fingerprint {
+	sum := sha256.Sum256(data)
+	return Fingerprint{SHA256: hex.EncodeToString(sum[:]), Bytes: len(data)}
+}
+
+// Bind records what the run read and wrote, so a reader of the report can tell
+// whether a model it holds is the one this report accounts for.
+func (r *Report) Bind(input, output []byte, files map[string][]byte) {
+	in, out := FingerprintOf(input), FingerprintOf(output)
+	r.Input, r.Output, r.Files = &in, &out, nil
+	if len(files) > 0 {
+		r.Files = make(map[string]Fingerprint, len(files))
+		for name, data := range files {
+			r.Files[name] = FingerprintOf(data)
+		}
+	}
 }
 
 // LayoutSummary accounts for what an MTIP export and the diagrams' own symbol
@@ -384,9 +424,12 @@ var fieldEscaper = strings.NewReplacer("\r\n", `\n`, "\n", `\n`, "\r", `\r`, "\t
 
 func field(s string) string { return fieldEscaper.Replace(s) }
 
-// WriteJSON writes the report as one JSON document.
+// WriteJSON writes the report as one JSON document, stamped with ReportFormatVersion.
 func (r *Report) WriteJSON(w io.Writer) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
-	return enc.Encode(r)
+	return enc.Encode(struct {
+		FormatVersion int `json:"formatVersion"`
+		*Report
+	}{ReportFormatVersion, r})
 }

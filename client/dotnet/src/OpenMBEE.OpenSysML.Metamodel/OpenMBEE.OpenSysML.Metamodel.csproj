@@ -9,6 +9,9 @@
     <RootNamespace>OpenMBEE.OpenSysML.Metamodel</RootNamespace>
     <Description>The SysML v2 metamodel's metaclasses, properties and enumerations as C# interfaces, classes and enums.</Description>
     <IsPackable>true</IsPackable>
+    <!-- A pack fails when the package breaks a project built against the last release: a member removed or changed in a way the compiler or runtime would refuse. Releasing names the next baseline (docs/project/releasing.md). -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.14.1</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,14 +21,6 @@
   <ItemGroup>
     <!-- Also adds PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt as the baseline it checks against. -->
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Experimental until the client is declared stable: a release may change its API, and a project opts in by suppressing OSML0001. -->
-    <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExperimentalAttribute">
-      <_Parameter1>OSML0001</_Parameter1>
-      <UrlFormat>https://runtime.opensysml.org/clients/dotnet/#experimental</UrlFormat>
-    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>

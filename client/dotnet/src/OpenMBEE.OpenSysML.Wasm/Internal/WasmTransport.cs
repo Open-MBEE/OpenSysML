@@ -117,6 +117,7 @@ internal sealed partial class WasmTransport : ITransport
         }
         catch
         {
+            transport.input.DisposeLocalCopyOfClientHandle();
             transport.input.Dispose();
             transport.queueSignal.Dispose();
             throw;

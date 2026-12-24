@@ -2536,10 +2536,21 @@ shipped and a removal of something never shipped. `build-python-package` runs
 `promote-api --check`, which fails the release before anything is built while anything is
 unshipped; a [rehearsal](#rehearsing-the-release) catches a missed promotion before the tag. A
 later removal from the shipped API is a `*REMOVED*` line in the unshipped file and a breaking
-change for the changelog. While the library and the metamodel are marked
-`[Experimental("OSML0001")]`, which a consumer suppresses to use them at all, a promotion records
-what the release had without promising it to the next; declaring the client stable removes the
-attribute and the `[OSML0001]` prefix of every entry.
+change for the changelog. The in-process engine is still marked `[Experimental("OSML0001")]`,
+which a consumer suppresses to use it at all, so each of its entries carries an `[OSML0001]` prefix
+and a promotion records what the release had without promising it to the next; declaring it stable
+removes the attribute and the prefix.
+
+The baselines hold the source to what was promised; package validation holds the built package to
+what was published. `OpenMBEE.OpenSysML` and `OpenMBEE.OpenSysML.Metamodel` name the last release on
+nuget.org as `PackageValidationBaselineVersion` in their projects, and every pack, the release's and
+the one `make dotnet-test` makes, fails when a member that release had is gone or changed in a way a
+project compiled against it would not survive. Once a release is on nuget.org, set both projects'
+`PackageValidationBaselineVersion` to it on `develop`, so the next release is compared with it:
+nothing fails while the baseline is stale, and a pack then compares with an older release. A
+break the release intends is recorded by packing with `-p:ApiCompatGenerateSuppressionFile=true` and
+committing the `CompatibilitySuppressions.xml` it writes, beside the `*REMOVED*` line and the changelog
+entry that name it.
 
 ### Release digests
 

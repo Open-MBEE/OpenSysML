@@ -1547,6 +1547,22 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]))
         with pytest.raises(ConnectionError, match="exceeds the 1024-byte limit"):
             connect_wasm("/dev/zero")
 
+    @pytest.mark.skipif(not os.path.exists("/proc/self/status"), reason="reads /proc")
+    def test_a_small_module_file_is_read_without_room_for_the_limit(self, tmp_path):
+        module = tmp_path / "sysml-wasm.wasm"
+        module.write_bytes(b"\0asm" + bytes(1 << 10))
+        script = """
+import re, resource, sys, opensysml.wasm as wasm
+with open("/proc/self/status") as status:
+    mapped = int(re.search(r"VmSize:\\s+(\\d+) kB", status.read()).group(1)) << 10
+_, hard = resource.getrlimit(resource.RLIMIT_AS)
+resource.setrlimit(resource.RLIMIT_AS, (mapped + (64 << 20), hard))
+assert len(wasm._read_module(sys.argv[1])) == 1028
+"""
+        finished = subprocess.run(
+            [sys.executable, "-c", script, str(module)], capture_output=True, timeout=60)
+        assert finished.returncode == 0, finished.stderr.decode()
+
     def test_bytes_that_are_not_webassembly_are_refused(self):
         require_wasmtime()
         with pytest.raises(ConnectionError, match="not a WebAssembly module"):
