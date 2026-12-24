@@ -68,7 +68,7 @@ func (m *migration) expressionTree(v, scope *sysmlv1.Element, want wanted) (expr
 	l := &treeLowering{s: m.bodyScope(scope), leaves: map[string]opaqueRef{}, spelled: treeWords(v)}
 	text, err := l.lower(v)
 	if err == nil {
-		expr, err = m.translateTreeIn(text, l, want)
+		expr, err = m.translateTreeIn(text, l, want.spelledAt(m, scope))
 	}
 	if err != nil {
 		return "", false, "the UML " + v.Type + " tree has no v2 form: " + err.note()

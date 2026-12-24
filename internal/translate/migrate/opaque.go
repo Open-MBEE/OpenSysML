@@ -103,11 +103,12 @@ type opaqueRef struct {
 	unset    bool   // the feature holds no value until assigned: a property with no default
 	loose    int    // the precedence of expr's outermost operator; 0 when expr is atomic
 	lit      string // the literal kind when expr is one literal
+	dim      dimension
 }
 
 // value is the ref read as an expression.
 func (r opaqueRef) value() translated {
-	return translated{expr: r.expr, scalar: r.scalar, object: r.object, plural: r.plural, atomic: r.loose == 0, loose: r.loose, lit: r.lit}
+	return translated{expr: r.expr, scalar: r.scalar, object: r.object, plural: r.plural, atomic: r.loose == 0, loose: r.loose, lit: r.lit, dim: r.dim}
 }
 
 // featureResolver answers what the names of an opaque body mean where it is read;
@@ -136,6 +137,8 @@ type translated struct {
 	atomic bool
 	loose  int
 	lit    string
+	// dim is what the number measures, the zero value for one in no unit.
+	dim dimension
 }
 
 // wanted is the type an expression must yield: what the feature holding it
@@ -147,8 +150,9 @@ type wanted struct {
 	single bool
 	holder string
 	// quantity names the quantity value wanted; unit is the unit a number
-	// literal of it is stated in, "" when the type's own unit was refused.
-	quantity, unit string
+	// literal of it is stated in, "" when the type's own unit was refused;
+	// unitRef refers to that unit from where the expression is written.
+	quantity, unit, unitRef string
 }
 
 // oneOf wants one value of scalar ("" for any scalar or object) for holder.
@@ -305,6 +309,9 @@ func translateExprKerml(body, lang string, sc featureResolver, want wanted, kerm
 	if target := want.target(); target.held() != "" && t.held() != "" && !assignableTo(target, t) {
 		return translated{}, &refusal{kind: refusedType, token: body,
 			why: "the expression is a " + t.held() + ", not the " + target.held() + " wanted"}
+	}
+	if want.quantity != "" && isNumeric(t.scalar) && !t.plural {
+		return measuredInto(body, want.dimension(), t)
 	}
 	return t, nil
 }
@@ -794,6 +801,7 @@ type local struct {
 	scalar   string
 	constant bool
 	optional bool // declared from a value admitting none, so admitting none too
+	dim      dimension
 }
 
 // peek returns the next token, skipping newlines when skipNL is set.
@@ -1114,14 +1122,21 @@ func (p *opaqueParser) declareLocal(token, name string, value translated, consta
 		}
 		return nil, &refusal{kind: refusedType, token: token, why: why}
 	}
-	p.locals[name] = local{scalar: value.scalar, constant: constant, optional: len(p.absent) > 0}
+	if value.dim.derived {
+		return nil, &refusal{kind: refusedType, token: token, why: "the value is " + value.dim.held() + ", so the type the declaration holds cannot be told"}
+	}
+	typed := "ScalarValues::" + value.scalar
+	if value.dim.quantity != "" {
+		typed = value.dim.quantity
+	}
+	p.locals[name] = local{scalar: value.scalar, constant: constant, optional: len(p.absent) > 0, dim: value.dim}
 	target := writeName(name)
 	mult := ""
 	if len(p.absent) > 0 {
 		mult = "[0..1]"
 	}
 	return []string{
-		"attribute " + target + " : ScalarValues::" + value.scalar + mult + ";",
+		"attribute " + target + " : " + typed + mult + ";",
 		assignKw + target + " := " + value.expr + ";",
 	}, nil
 }
@@ -1163,9 +1178,13 @@ func (p *opaqueParser) step(path []string, op string) ([]string, *refusal) {
 	if held := target.value().held(); held != "" && !isNumeric(target.scalar) {
 		return nil, &refusal{kind: refusedType, token: strings.Join(path, ".") + op, why: "a " + held + " is not counted"}
 	}
+	one, err := measuredInto(strings.Join(path, ".")+op, target.dim, translated{expr: "1", scalar: "Integer", atomic: true, lit: "integer"})
+	if err != nil {
+		return nil, err
+	}
 	p.readUnset(target)
 	p.assigned[target.expr] = true
-	return []string{assignKw + target.expr + " := " + target.expr + " " + op[:1] + " 1;"}, nil
+	return []string{assignKw + target.expr + " := " + target.expr + " " + op[:1] + " " + one.expr + ";"}, nil
 }
 
 // assignment writes `x = e` or `x op= e` as an assignment. In a script, `x = e`
@@ -1201,7 +1220,11 @@ func (p *opaqueParser) assignment(path []string, op string) ([]string, *refusal)
 	if held.held() != "" && value.held() != "" && !assignableTo(held, value) {
 		return nil, &refusal{kind: refusedType, token: name + " " + op, why: "a " + value.held() + " is assigned to the " + held.held() + " " + name + " holds"}
 	}
-	return p.guardedAssign(target, spellFor(target.scalar, value)), nil
+	value.expr = spellFor(target.scalar, value)
+	if value, err = measuredInto(name+" "+op, target.dim, value); err != nil {
+		return nil, err
+	}
+	return p.guardedAssign(target, value.expr), nil
 }
 
 // guardedAssign writes the assignment of value to target; one reading a name
@@ -1230,7 +1253,7 @@ func (p *opaqueParser) target(path []string) (opaqueRef, *refusal) {
 			if l.constant {
 				return opaqueRef{}, &refusal{kind: refusedConstruct, token: path[0], why: "a const is not assigned again"}
 			}
-			return opaqueRef{expr: writeName(path[0]), scalar: l.scalar, optional: l.optional}, nil
+			return opaqueRef{expr: writeName(path[0]), scalar: l.scalar, optional: l.optional, dim: l.dim}, nil
 		}
 	}
 	return p.sc.feature(path, true)
@@ -1314,7 +1337,11 @@ func (p *opaqueParser) expr() (translated, *refusal) {
 	if !ok {
 		return translated{}, &refusal{kind: refusedType, token: "?", why: "the branches are a " + yes.held() + " and a " + no.held()}
 	}
-	return translated{expr: "if " + cond.operand() + " ? " + yes.operand() + " else " + no.operand(), scalar: scalar, object: commonObject(yes, no), plural: yes.plural, loose: looseConditional}, nil
+	yes, no, dim, err := measuredAlike("?", yes, no)
+	if err != nil {
+		return translated{}, err
+	}
+	return translated{expr: "if " + cond.operand() + " ? " + yes.operand() + " else " + no.operand(), scalar: scalar, object: commonObject(yes, no), plural: yes.plural, loose: looseConditional, dim: dim}, nil
 }
 
 // binaryOp is an operator of the ladder: how it is spelled in the source and in v2.
@@ -1406,6 +1433,9 @@ func (p *opaqueParser) equality() (translated, *refusal) {
 				why: "Java compares strings by identity with `" + tok.text + "`, which a comparison of their values does not reproduce; `equals` compares their content"}
 		}
 		right.expr = spellFor(left.scalar, right)
+		if left, right, _, err = measuredAlike(tok.text, left, right); err != nil {
+			return translated{}, err
+		}
 		left = binary(left, v2, right, looseEquality, "Boolean")
 	}
 }
@@ -1427,6 +1457,9 @@ func (p *opaqueParser) relational() (translated, *refusal) {
 			return translated{}, err
 		}
 		if err := numbersAt(tok.text, left, right); err != nil {
+			return translated{}, err
+		}
+		if left, right, _, err = measuredAlike(tok.text, left, right); err != nil {
 			return translated{}, err
 		}
 		left = binary(left, tok.text, right, looseRelational, "Boolean")
@@ -1474,7 +1507,11 @@ func (p *opaqueParser) power() (translated, *refusal) {
 	if err := numbersAt("**", left, right); err != nil {
 		return translated{}, err
 	}
-	return binary(left, "**", right, loosePower, "Real"), nil
+	raised := binary(left, "**", right, loosePower, "Real")
+	if !left.dim.plain() || !right.dim.plain() {
+		raised.dim = derivedDimension
+	}
+	return raised, nil
 }
 
 // arithmetic reads a chain of the given operators over operands read by next.
@@ -1515,6 +1552,20 @@ func (p *opaqueParser) arithmetic(next func() (translated, *refusal), ops ...str
 // remainder, so it is written as that quotient, or refused when the operands'
 // types cannot tell whether it does.
 func (p *opaqueParser) arithmeticOf(left translated, op string, right translated) (translated, *refusal) {
+	dim := scaled(op, left.dim, right.dim)
+	if op == "+" || op == "-" {
+		var err *refusal
+		if left, right, dim, err = measuredAlike(op, left, right); err != nil {
+			return translated{}, err
+		}
+	}
+	result, err := p.unmeasuredArithmeticOf(left, op, right)
+	result.dim = dim
+	return result, err
+}
+
+// unmeasuredArithmeticOf is arithmeticOf before the dimension of the result is told.
+func (p *opaqueParser) unmeasuredArithmeticOf(left translated, op string, right translated) (translated, *refusal) {
 	if op == "/" && p.d == dialectJava {
 		switch {
 		case wholeScalar(left.scalar) && wholeScalar(right.scalar):
@@ -1562,7 +1613,7 @@ func (p *opaqueParser) unary() (translated, *refusal) {
 		if x.lit == "integer" || x.lit == "real" {
 			return translated{expr: "-" + x.expr, scalar: x.scalar, atomic: true, lit: x.lit}, nil
 		}
-		return translated{expr: "-" + x.operandOf(looseUnary, true), scalar: x.scalar, loose: looseUnary}, nil
+		return translated{expr: "-" + x.operandOf(looseUnary, true), scalar: x.scalar, loose: looseUnary, dim: x.dim}, nil
 	case tok.isPunct("!"), p.d == dialectEnglish && tok.word("not"):
 		p.next(true)
 		x, err := p.unary()
@@ -1725,7 +1776,7 @@ func (p *opaqueParser) name(path []string) (translated, *refusal) {
 	if len(path) == 1 {
 		if l, ok := p.locals[path[0]]; ok {
 			p.readAbsent(writeName(path[0]), l.optional)
-			return translated{expr: writeName(path[0]), scalar: l.scalar, atomic: true}, nil
+			return translated{expr: writeName(path[0]), scalar: l.scalar, atomic: true, dim: l.dim}, nil
 		}
 	}
 	ref, err := p.sc.feature(path, false)
@@ -1765,6 +1816,21 @@ func (p *opaqueParser) readAbsent(name string, optional bool) {
 // maps it to. written is the callee as the body spells it, which the refusals
 // name; fn is the table's function, the same but for an English word.
 func (p *opaqueParser) call(path []string) (translated, *refusal) {
+	result, args, err := p.callOf(path)
+	if err != nil || result.scalar == "Boolean" {
+		return result, err
+	}
+	for _, arg := range args {
+		if !arg.dim.plain() {
+			// What a function makes of a quantity is not known to be in its unit.
+			result.dim = derivedDimension
+		}
+	}
+	return result, nil
+}
+
+// callOf is call, returning the arguments it read beside what it wrote.
+func (p *opaqueParser) callOf(path []string) (translated, []translated, *refusal) {
 	written := strings.Join(path, ".")
 	fn := written
 	if p.d == dialectEnglish {
@@ -1772,7 +1838,7 @@ func (p *opaqueParser) call(path []string) (translated, *refusal) {
 	}
 	args, err := p.arguments(written)
 	if err != nil {
-		return translated{}, err
+		return translated{}, nil, err
 	}
 	arity := func(n int) *refusal {
 		if len(args) != n {
@@ -1780,26 +1846,27 @@ func (p *opaqueParser) call(path []string) (translated, *refusal) {
 		}
 		return nil
 	}
+	of := func(result translated, err *refusal) (translated, []translated, *refusal) { return result, args, err }
 	if p.d == dialectJava && len(path) > 1 && path[len(path)-1] == "equals" {
-		return p.javaEquals(path, fn, args, arity)
+		return of(p.javaEquals(path, fn, args, arity))
 	}
 	switch fn {
 	case "Math.max", "Math.min":
-		return p.mathExtremum(fn, written, args, arity)
+		return of(p.mathExtremum(fn, written, args, arity))
 	case mathAbsFn, mathSqrtFn, mathPowFn:
-		return mathScalarCall(fn, written, args, arity)
+		return of(mathScalarCall(fn, written, args, arity))
 	case "Math.floor", mathRound, mathCeilFn:
-		return p.mathRoundish(fn, written, args, arity)
+		return of(p.mathRoundish(fn, written, args, arity))
 	case "java.util.Collections.max", "java.util.Collections.min", "Collections.max", "Collections.min":
 		if err := arity(1); err != nil {
-			return translated{}, err
+			return translated{}, nil, err
 		}
-		return collectionExtremum(fn, args[0])
+		return of(collectionExtremum(fn, args[0]))
 	}
 	if _, ok := libraryCalls[fn]; ok {
-		return p.libraryCall(fn, written, args, arity)
+		return of(p.libraryCall(fn, written, args, arity))
 	}
-	return translated{}, &refusal{kind: refusedCall, token: written}
+	return translated{}, nil, &refusal{kind: refusedCall, token: written}
 }
 
 // libraryCall writes a call of a library function as it stands, its arguments numbers;

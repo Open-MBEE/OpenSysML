@@ -62,10 +62,7 @@ func (m *migration) valueExprAs(v, scope *sysmlv1.Element, want wanted) (expr st
 // that is no literal (kind "") is kept, and noted when it holds a number in no unit.
 func (m *migration) literalAs(kind, expr, text string, scope *sysmlv1.Element, want wanted) (value string, ok bool, note string) {
 	if kind == "" {
-		if want.quantity != "" && hasBareNumber(expr) {
-			note = "the numbers in " + expr + " are copied without a unit of " + want.quantity
-		}
-		return expr, true, note
+		return expr, true, ""
 	}
 	value, ok, note = literalAs(kind, expr, text, want)
 	if !ok || want.quantity == "" {
@@ -75,20 +72,6 @@ func (m *migration) literalAs(kind, expr, text string, scope *sysmlv1.Element, w
 		return "", false, "the number " + value + notValueOf + want.quantity + " without a unit, and the unit of its type is not kept"
 	}
 	return inUnit(value, m.libraryRef(want.unit, scope)), true, note
-}
-
-// numberInExpr finds the number literals of an expression, each with the
-// character before it.
-var numberInExpr = regexp.MustCompile(`(?:^|[^\w.'])\d[\w.]*`)
-
-// hasBareNumber reports whether expr holds a number literal stated in no unit.
-func hasBareNumber(expr string) bool {
-	for _, at := range numberInExpr.FindAllStringIndex(expr, -1) {
-		if !strings.HasPrefix(strings.TrimSpace(expr[at[1]:]), "[") {
-			return true
-		}
-	}
-	return false
 }
 
 // literalKind names the literal kind of v — integer, real, boolean or string, as
@@ -222,6 +205,11 @@ func (m *migration) opaqueValue(v, scope *sysmlv1.Element, want wanted) (expr st
 	if problem := m.invisible(refs, scope); problem != "" {
 		return "", false, "opaque expression " + problem + langNote(lang)
 	}
+	body, why := m.measuredV2(body, refs, scope, want)
+	if why != "" {
+		return "", false, "opaque expression is not written: " + why + langNote(lang)
+	}
+	refs, _ = exprRefs(body)
 	body = m.renamedReferences(body, refs, scope)
 	if m.selfContext(scope) != nil {
 		// Inside a def the classifier's features read through its context parameter.

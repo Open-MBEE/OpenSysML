@@ -1134,14 +1134,18 @@ its own pull request:
    `ISQ` quantity value that unit measures (`attribute def Mass :> ISQ::MassValue`, defaults as
    `1200.0 [SI::kg]`), the unit and quantity kind map to the library's own, and a unit that does
    not resolve keeps its comment with the reason in the report
-   ([reference](../reference/sysml-v1-migration.md#mapping)). **Open:** a value type of a
-   quantity library the document only references (`ISO-80000::…::mass[kilogram]`) is still
-   `ScalarValues::Real`, its unit named only by the type's name; and a non-literal expression
-   bound to a quantity-typed feature is copied as written, the feature approximated with a
-   note when the expression holds a number in no unit, so a plain `Real` bound to a mass is a
-   type error the v2 checker reports. Over the TMT model no declared unit resolves
-   (`km/hr`, and a unit the export only references), so its notation is unchanged and the two
-   value types' notes now name the unit that was refused.
+   ([reference](../reference/sysml-v1-migration.md#mapping)). So is a value type of a
+   quantity library the document only references: `ISO-80000::…::mass[kilogram]` is
+   `ISQ::MassValue` with numbers in `SI::kg`, read from the kind and unit its name states. An
+   expression bound to a quantity-typed feature, compared or assigned is read as v1 reads it,
+   plain numbers in the type's unit: a number beside a quantity is stated in that quantity's
+   unit (`mass + 5` is `mass + 5 [SI::kg]`), and one v2 would read otherwise (a mass added to
+   a length, a number added to a product of quantities) is not written, with the reason in
+   the report. **Open:** a product, a quotient or a function of quantities is copied as
+   written and not checked against the quantity it is bound to. Over the TMT model no
+   declared unit resolves (`km/hr`, and a unit the export only references), so the two value
+   types' notes name the unit that was refused; its one value type of the referenced library,
+   `length[nanometre]`, is `ISQ::LengthValue` with its numbers in `SI::nm`.
 2. **The report and the results over gRPC and in the clients.** The report and the results
    sidecar exist only where the CLI writes them; `Convert` answers the migrated content, the
    canonical format names and the experimental notice, nothing more. Add the report to

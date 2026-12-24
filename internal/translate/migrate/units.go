@@ -499,6 +499,14 @@ func (w wanted) measuredAs(ms measure) wanted {
 	return w
 }
 
+// spelledAt is w with the unit of its quantity referred to from scope.
+func (w wanted) spelledAt(m *migration, scope *sysmlv1.Element) wanted {
+	if w.unit != "" {
+		w.unitRef = m.libraryRef(w.unit, scope)
+	}
+	return w
+}
+
 // unitLabels are the slots of a v1 unit that describe it without defining its size.
 var unitLabels = []string{"symbol", "name", "description", "definitionURI", "quantityKind"}
 

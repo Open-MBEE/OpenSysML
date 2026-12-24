@@ -126,6 +126,7 @@ func (s *bodyScope) feature(path []string, write bool) (opaqueRef, *refusal) {
 	}
 	return opaqueRef{
 		expr:     expr,
+		dim:      m.dimensionOf(f, s.scope),
 		scalar:   m.scalarBase(m.typedAs(f)),
 		object:   m.nonScalar(m.typedAs(f)),
 		plural:   plural || manyValued(f),
@@ -628,7 +629,7 @@ func (m *migration) notedAs(scope *sysmlv1.Element, v Verdict, note string) {
 func (m *migration) translatedExpr(body, lang string, scope *sysmlv1.Element, want wanted) (expr, note string, err *refusal) {
 	s := m.bodyScope(scope)
 	marked := len(m.marked)
-	expr, err = m.translateIn(body, lang, s, want)
+	expr, err = m.translateIn(body, lang, s, want.spelledAt(m, scope))
 	if err != nil {
 		m.unmark(marked)
 		return "", "", err
