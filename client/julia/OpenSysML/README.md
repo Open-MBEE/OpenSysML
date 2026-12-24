@@ -86,6 +86,13 @@ while queued leaves the active call alone. A deadline or an
 uses one libuv worker, so Julia can host up to three concurrently with the default
 `UV_THREADPOOL_SIZE=4`.
 
+With `connect_wasm`, setting `seed`, `draws`, or a nonzero `clock_step` on an
+action or state run, or selecting lints with `disable_lint` or `enable_lint`,
+requires the module to advertise `run_lint_options` in `GetServerInfo`. If it
+does not, Julia raises `MissingCapabilityError` before sending the request.
+Calls with default options work without the flag. Service connections send
+these options as before; the flag describes support in the WASI module.
+
 When Julia is configured to throw on Ctrl+C (as in the REPL), an interrupt
 delivered during `connect_wasm` raises `InterruptException`. If the module is
 compiling, it can take a few seconds: startup waits for compilation to finish

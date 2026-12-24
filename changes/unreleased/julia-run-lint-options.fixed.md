@@ -1,0 +1,1 @@
+- The Julia client now refuses explicit run and lint options on in-process WASI modules that do not advertise `run_lint_options`, rather than sending options the module may silently ignore. Default calls and service connections are unchanged.

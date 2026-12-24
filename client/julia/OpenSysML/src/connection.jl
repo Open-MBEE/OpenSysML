@@ -202,7 +202,10 @@ Base.isopen(conn::Connection) = !conn.closed && (conn.transport === nothing || i
 """Call a service RPC with a dictionary request."""
 function call(conn::Connection, method::AbstractString, request)
     conn.closed && throw(TransportError("the connection is closed; open a new one"))
-    conn.transport === nothing || return call(conn.transport, method, request, conn.timeout)
+    if conn.transport !== nothing
+        _check_wasm_run_lint_options(conn, method, request)
+        return call(conn.transport, method, request, conn.timeout)
+    end
     body = JSON.json(request)
     headers = ["Content-Type" => "application/json"]
     conn.token === nothing || push!(headers, "Authorization" => "Bearer $(conn.token)")

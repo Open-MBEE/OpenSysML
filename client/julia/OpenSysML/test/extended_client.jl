@@ -742,6 +742,13 @@ end
         @test_throws MissingCapabilityError execute_action(
             Model(conn, "hash", Diagnostic[]), "Demo::action"; schedule="linear")
         @test requests == ["GetServerInfo"]
+        @test !has_capability(conn, "run_lint_options")
+        model = Model(conn, "hash", Diagnostic[])
+        execute_action(model, "Demo::action"; seed=0, draws="min", clock_step=1)
+        execute_state(model, "Demo::state"; seed=0, draws="min", clock_step=1)
+        refresh_diagnostics(model; disable_lint=("undeclared-signal",),
+            enable_lint=("rounded-real-literal",))
+        @test requests == ["GetServerInfo", "ExecuteAction", "ExecuteState", "GetDiagnostics"]
         @test_throws StaleServiceError external("127.0.0.1:$(port)"; version="new")
         @test_throws MissingCapabilityError external(
             "127.0.0.1:$(port)"; require_capabilities=["verification"])

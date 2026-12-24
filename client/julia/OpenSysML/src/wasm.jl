@@ -1,4 +1,5 @@
 const WASM_ENV = "OPENSYSML_WASM_WASIP1"
+const WASM_RUN_LINT_OPTIONS = "run_lint_options"
 const WASM_FRAME_LIMIT = 128 << 20
 const WASM_CODES = Dict(1 => "canceled", 2 => "unknown", 3 => "invalid_argument",
     4 => "deadline_exceeded", 5 => "not_found", 8 => "resource_exhausted",
@@ -192,6 +193,28 @@ function _read_wasm_frame(io)
     bytes = read(io, length_header)
     length(bytes) == length_header || throw(EOFError())
     return JSON.parse(_normalize_proto_negative_zero(String(bytes)))
+end
+
+function _check_wasm_run_lint_options(conn::Connection, method::AbstractString, request)
+    run = method == "ExecuteAction" || method == "ExecuteState"
+    lint = method == "GetDiagnostics"
+    (run || lint) && isopen(conn) || return nothing
+    sets_options = any(pairs(request)) do (key, value)
+        (value === nothing || ismissing(value)) && return false
+        name = string(key)
+        if run
+            name == "seed" || (name == "draws" && value != "") ||
+                (name == "clockStep" &&
+                 (value isa AbstractString ? tryparse(Float64, value) : value) != 0)
+        else
+            name in ("disableLint", "enableLint") && !isempty(value)
+        end
+    end
+    sets_options || return nothing
+    info = server_info(conn)
+    WASM_RUN_LINT_OPTIONS in info || throw(MissingCapabilityError(WASM_RUN_LINT_OPTIONS, info,
+        "use a sysml-wasm module that advertises '$(WASM_RUN_LINT_OPTIONS)', or use sysml-grpc"))
+    return nothing
 end
 
 function call(transport::WasmTransport, method::AbstractString, request, timeout)

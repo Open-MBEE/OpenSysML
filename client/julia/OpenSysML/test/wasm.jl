@@ -1,6 +1,56 @@
 using OpenSysML
 using Test
 
+struct RunLintOptionsTransport <: OpenSysML.ConnectionTransport
+    capabilities::Vector{String}
+    requests::Vector{Any}
+end
+
+Base.isopen(::RunLintOptionsTransport) = true
+
+function OpenSysML.call(transport::RunLintOptionsTransport, method::AbstractString, request, timeout)
+    push!(transport.requests, (method, request))
+    method == "GetServerInfo" && return Dict("version" => "dev", "capabilities" => transport.capabilities)
+    return Dict()
+end
+
+@testset "WASI run and lint options require the advertised capability" begin
+    @testset "advertised=$advertised" for advertised in (false, true)
+        transport = RunLintOptionsTransport(advertised ? ["run_lint_options"] : String[], [])
+        conn = Connection("test", true, nothing, nothing, 1; transport)
+        @test server_info(conn).version == "dev"
+        empty!(transport.requests)
+        for method in ("ExecuteAction", "ExecuteState", "GetDiagnostics")
+            defaults = method == "GetDiagnostics" ?
+                (Dict("disableLint" => String[], "enableLint" => String[]),
+                 Dict(:disableLint => nothing), Dict("disableLint" => nothing),
+                 Dict("enableLint" => nothing),
+                 Dict("enableLint" => missing)) :
+                (Dict("draws" => "", "clockStep" => 0.0), Dict("seed" => nothing),
+                 Dict("draws" => nothing), Dict(:draws => missing), Dict("clockStep" => nothing),
+                 Dict(:clockStep => "0"), Dict("clockStep" => "0"),
+                 Dict("clockStep" => "0.0"), Dict("clockStep" => "-0.0e0"))
+            for request in defaults
+                @test OpenSysML.call(conn, method, request) == Dict()
+                @test isequal(popfirst!(transport.requests), (method, request))
+            end
+            options = method == "GetDiagnostics" ?
+                ("disableLint" => ["undeclared-signal"], "enableLint" => ["rounded-real-literal"]) :
+                ("seed" => "0", "draws" => "min", "clockStep" => 2.0, "clockStep" => "2.0")
+            for (key, value) in options,
+                request in (Dict(key => value), Dict(Symbol(key) => value), (; Symbol(key) => value))
+                if advertised
+                    @test OpenSysML.call(conn, method, request) == Dict()
+                    @test pop!(transport.requests) == (method, request)
+                else
+                    @test_throws MissingCapabilityError OpenSysML.call(conn, method, request)
+                    @test isempty(transport.requests)
+                end
+            end
+        end
+    end
+end
+
 function signal_child(cmd, marker; timeout=300, delay=0)
     mktemp() do logpath, log
         start = time_ns()
@@ -421,6 +471,7 @@ end
                 @test conn.process === nothing
                 @test !isempty(server_info(conn).version)
                 @test has_capability(conn, "parse_sources")
+                @test has_capability(conn, "run_lint_options")
                 @test_throws UnsupportedOperationError OpenSysML.call(conn, "Query", Dict())
                 @test_throws ModelFileNotFoundError parse_file(conn, "missing.sysml")
                 model = parse_file(conn, "demo.sysml")
@@ -429,9 +480,14 @@ end
                 @test symbol(model, "Demo::Car")["id"] == "Demo::Car"
                 @test isok(parse_sources(conn, [("α.sysml", source)]))
                 @test isempty(filter(d -> d.severity == "error", refresh_diagnostics(model)))
+                @test isempty(filter(d -> d.severity == "error",
+                    refresh_diagnostics(model; disable_lint=("undeclared-signal",))))
                 behavior = parse_source(conn, read(joinpath(fixtures, "behavior.sysml"), String))
                 @test execute_action(behavior, "Test::addFive"; inputs=Dict("result" => 10))["result"] == 15
+                @test execute_action(behavior, "Test::addFive"; inputs=Dict("result" => 10),
+                    seed=0, draws="min")["result"] == 15
                 @test execute_state(behavior, "Test::Machine").states_visited == ["init", "Running", "done"]
+                @test execute_state(behavior, "Test::Machine"; clock_step=1).states_visited == ["init", "Running", "done"]
                 views = parse_source(conn, read(joinpath(fixtures, "views.sysml"), String))
                 @test render_view(views, "RenderViewDemo::connections").kind == "interconnection"
                 report = parse_source(conn, read(joinpath(fixtures, "document.sysml"), String))
