@@ -974,59 +974,68 @@ func buildSanitizedC(t *testing.T, program *codegen.Program, exe string) {
 	}
 }
 
-// A compiled program spends the interpreter's steps: with OPENSYSML_MAX_STEPS
-// at the least budget the interpreter needs it answers as the interpreter
-// does, and one step fewer it fails with the interpreter's step-limit error.
+// A compiled program spends the interpreter's steps: it answers alike at the least budget and at
+// one step fewer. The interpreter's side is the same for every target, so it is found once per case.
 func TestCompiledStepBudgetMatchesInterpreter(t *testing.T) {
 	const limit = 1 << 20
+	var targets []codegen.Target
 	for _, target := range codegen.Targets() {
-		t.Run(string(target), func(t *testing.T) {
-			if target == codegen.TargetC {
-				if _, err := exec.LookPath("cc"); err != nil {
-					t.Skip("no C compiler on PATH")
-				}
+		if target == codegen.TargetC {
+			if _, err := exec.LookPath("cc"); err != nil {
+				t.Log("no C compiler on PATH: the C target is not checked")
+				continue
 			}
-			s := loadCompileFixture(t)
-			checked := 0
-			for _, c := range slices.Concat(compiledCases, quantityCases) {
-				exe, program := fixtureCalc(t, s, c.calc, target)
-				steps, ok := stepsTaken(t, s, c, limit)
-				if !ok {
+		}
+		targets = append(targets, target)
+	}
+	type built struct {
+		exe     string
+		program *codegen.Program
+	}
+	s := loadCompileFixture(t)
+	checked := 0
+	for _, c := range slices.Concat(compiledCases, quantityCases) {
+		programs := make([]built, len(targets))
+		for i, target := range targets {
+			programs[i].exe, programs[i].program = fixtureCalc(t, s, c.calc, target)
+		}
+		steps, ok := stepsTaken(t, s, c, limit)
+		if !ok {
+			continue
+		}
+		checked++
+		for _, budget := range []int64{steps, steps - 1} {
+			if budget == 0 {
+				continue
+			}
+			budgets := runtime.DefaultBudgets()
+			budgets.MaxSteps = budget
+			if err := s.SetBudgets(budgets); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(runtime.MaxStepsEnvVar, strconv.FormatInt(budget, 10))
+			wantValue, wantFailure := interpreted(t, s, c)
+			if argumentsSpent(t, s, c) {
+				// A compiled program is given values, not argument expressions to evaluate.
+				continue
+			}
+			for i, target := range targets {
+				gotValue, gotFailure := compiledRun(t, programs[i].exe, c)
+				if heldIntegerRefused(programs[i].program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
 					continue
 				}
-				checked++
-				for _, budget := range []int64{steps, steps - 1} {
-					if budget == 0 {
-						continue
-					}
-					budgets := runtime.DefaultBudgets()
-					budgets.MaxSteps = budget
-					if err := s.SetBudgets(budgets); err != nil {
-						t.Fatal(err)
-					}
-					t.Setenv(runtime.MaxStepsEnvVar, strconv.FormatInt(budget, 10))
-					wantValue, wantFailure := interpreted(t, s, c)
-					if argumentsSpent(t, s, c) {
-						// A compiled program is given values, not argument expressions to evaluate.
-						continue
-					}
-					gotValue, gotFailure := compiledRun(t, exe, c)
-					if heldIntegerRefused(program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
-						continue
-					}
-					if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
-						continue
-					}
-					if gotValue != wantValue || gotFailure != wantFailure {
-						t.Errorf("%s(%s) with %d steps: compiled = (%q, %q), interpreted = (%q, %q)",
-							c.calc, strings.Join(c.args, ", "), budget, gotValue, gotFailure, wantValue, wantFailure)
-					}
+				if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
+					continue
+				}
+				if gotValue != wantValue || gotFailure != wantFailure {
+					t.Errorf("%s: %s(%s) with %d steps: compiled = (%q, %q), interpreted = (%q, %q)",
+						target, c.calc, strings.Join(c.args, ", "), budget, gotValue, gotFailure, wantValue, wantFailure)
 				}
 			}
-			if checked < len(compiledCases)/2 {
-				t.Errorf("only %d cases were checked against the step budget", checked)
-			}
-		})
+		}
+	}
+	if checked < len(compiledCases)/2 {
+		t.Errorf("only %d cases were checked against the step budget", checked)
 	}
 }
 
