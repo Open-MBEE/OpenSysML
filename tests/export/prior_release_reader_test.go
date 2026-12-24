@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -29,6 +30,38 @@ func TestPriorReleaseGraphsStillRead(t *testing.T) {
 	for _, release := range earlierRequirementReleases {
 		readsPriorRelease(t, "requirements.sysml", "requirements."+release, release, false)
 		readsPriorRelease(t, "behavior.sysml", "behavior."+release, release, false)
+		readsPriorRelease(t, "unresolved.sysml", "unresolved."+release, release, false)
+	}
+}
+
+// TestPriorReleaseGraphReadsInAnyTripleOrder states the subsettings of an earlier satisfy and verify
+// in the other order, as Turtle may: the order their annotation records still tells the requirement
+// from what it subsets.
+func TestPriorReleaseGraphReadsInAnyTripleOrder(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join("testdata", "releases")
+	model, err := os.ReadFile(filepath.Join(dir, "requirements.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := structureOf(t, "requirements.sysml", model, convert.FormatSysML)
+	for _, release := range earlierRequirementReleases {
+		turtle, err := os.ReadFile(filepath.Join(dir, "requirements."+release+".ttl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stated := regexp.MustCompile(`(sysml:ownedReferenceSubsetting) (elmt:\S+_rs0), (elmt:\S+_rs1) ;`)
+		if len(stated.FindAll(turtle, -1)) != 2 {
+			t.Fatalf("%s: the fixture no longer states two subsettings of a satisfy and of a verify", release)
+		}
+		reordered := withoutSourceText(t, stated.ReplaceAll(turtle, []byte("$1 $3, $2 ;")))
+		back, err := convert.Convert(release, reordered, convert.FormatTurtle, convert.FormatSysML)
+		if err != nil {
+			t.Fatalf("the reordered graph %s wrote is refused: %v", release, err)
+		}
+		if got := structureOf(t, release+".sysml", back, convert.FormatSysML); got != want {
+			t.Errorf("the reordered graph %s wrote reads back as another model:\n%s", release, firstDifference(want, got))
+		}
 	}
 }
 

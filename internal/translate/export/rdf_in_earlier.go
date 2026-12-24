@@ -2,6 +2,7 @@ package export
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
@@ -97,19 +98,17 @@ func earlierObjectives(graph *rdf.Graph) map[rdf.Term]bool {
 	return objectives
 }
 
-// earlierReferenceSubsettings are the ReferenceSubsettings the feature owns, in the order it
-// states them, and the feature each names; none unless every one names one of the stated targets.
+// earlierReferenceSubsettings are the ReferenceSubsettings the feature owns, in the order its
+// collection annotation records where it has one and the order it states them otherwise, and the
+// feature each names; none unless every one names one of the stated targets.
 func earlierReferenceSubsettings(graph *rdf.Graph, feature rdf.Term, stated []rdf.Term) (owned, targets []rdf.Term) {
-	for _, relationship := range graph.ObjectsView(feature, rdf.SysML+pOwnedReferenceSubsetting) {
+	relationships := graph.ObjectsView(feature, rdf.SysML+pOwnedReferenceSubsetting)
+	if recorded, ok := graph.Lexical(feature, rdf.AnnotationJSON+pOwnedReferenceSubsetting); ok {
+		relationships = inRecordedOrder(relationships, recorded)
+	}
+	for _, relationship := range relationships {
 		target, named := graph.Object(relationship, rdf.SysML+pReferencedFeature)
-		if graph.Type(relationship) != rdf.SysML+mReferenceSubsetting || !named {
-			return nil, nil
-		}
-		found := false
-		for _, candidate := range stated {
-			found = found || candidate == target
-		}
-		if !found {
+		if graph.Type(relationship) != rdf.SysML+mReferenceSubsetting || !named || !slices.Contains(stated, target) {
 			return nil, nil
 		}
 		owned = append(owned, relationship)
@@ -118,19 +117,45 @@ func earlierReferenceSubsettings(graph *rdf.Graph, feature rdf.Term, stated []rd
 	return owned, targets
 }
 
-// withoutElementReference drops the target from the ordered references an annotation states, and
-// reports whether the annotation still states an order: one of two references or more.
+// inRecordedOrder is the elements in the order a collection annotation records them, or as given
+// where the annotation does not record exactly those elements.
+func inRecordedOrder(elements []rdf.Term, recorded string) []rdf.Term {
+	var references []json.RawMessage
+	if json.Unmarshal([]byte(recorded), &references) != nil || len(references) != len(elements) {
+		return elements
+	}
+	ordered := make([]rdf.Term, 0, len(elements))
+	for _, reference := range references {
+		at := slices.IndexFunc(elements, func(element rdf.Term) bool {
+			return element.IsIRI() && rdf.LocalName(element.Value) == elementReferenceID(reference) && !slices.Contains(ordered, element)
+		})
+		if at < 0 {
+			return elements
+		}
+		ordered = append(ordered, elements[at])
+	}
+	return ordered
+}
+
+// elementReferenceID is the id an annotation's entry references, or "" where the entry is a name.
+func elementReferenceID(entry json.RawMessage) string {
+	var reference map[string]string
+	if json.Unmarshal(entry, &reference) != nil {
+		return ""
+	}
+	return reference["@id"]
+}
+
+// withoutElementReference drops the target from the ordered references and names an annotation
+// states, and reports whether the annotation still states an order: two entries or more.
 func withoutElementReference(t *rdf.Triple, target rdf.Term) bool {
-	var stated []map[string]string
+	var stated []json.RawMessage
 	if json.Unmarshal([]byte(t.Object.Value), &stated) != nil {
 		return true
 	}
-	kept := stated[:0]
-	for _, reference := range stated {
-		if reference["@id"] != rdf.LocalName(target.Value) {
-			kept = append(kept, reference)
-		}
-	}
+	kept := slices.DeleteFunc(stated, func(entry json.RawMessage) bool {
+		return elementReferenceID(entry) == rdf.LocalName(target.Value)
+	})
 	if len(kept) < 2 {
 		return false
 	}
