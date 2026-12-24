@@ -3,6 +3,7 @@ package migrate_test
 import (
 	"bytes"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -397,5 +398,51 @@ func TestIdentityThatMeetsOnlyOneTakenBackIsKept(t *testing.T) {
 	}
 	if es := entriesFor(r, "_a_om_om"); len(es) != 1 || strings.Contains(es[0].Note, "identity") {
 		t.Errorf("entries for _a_om_om = %+v", es)
+	}
+}
+
+// Identities that meet in a circle of roots are taken back with the roots' bindings, and one
+// that only meets an id derived in such a root is kept, in whichever order the roots come.
+func TestIdentityThatOnlyWaitsOnACircleOfRootsIsKept(t *testing.T) {
+	root := func(name, id, class, classID string) string {
+		if id != "" {
+			id = ` xmi:id="` + id + `"`
+		}
+		return `
+  <uml:Model xmi:type="uml:Model"` + id + ` name="` + name + `">
+    <packagedElement xmi:type="uml:Class" xmi:id="` + classID + `" name="` + class + `"/>
+  </uml:Model>`
+	}
+	for name, c := range map[string]struct {
+		circle []string
+		kept   string
+	}{
+		"two roots":   {[]string{root("A", "", "X", "B"), root("B", "", "Y", "A")}, root("C", "_c", "Z", "A_om")},
+		"three roots": {[]string{root("A", "", "X", "B"), root("B", "", "Y", "C"), root("C", "", "V", "A")}, root("D", "_d", "W", "A_om")},
+	} {
+		keptAt := "C::Z"
+		if len(c.circle) == 3 {
+			keptAt = "D::W"
+		}
+		forward := append(slices.Clone(c.circle), c.kept)
+		backward := slices.Clone(forward)
+		slices.Reverse(backward)
+		for order, roots := range map[string][]string{"forward": forward, "backward": backward} {
+			t.Run(name+" "+order, func(t *testing.T) {
+				r := migrateRoots(t, strings.Join(roots, ""), "")
+				wantClean(t, "circle.sysml", r)
+				table, idx := identityTable(t, r.Notation)
+				wantIdentity(t, table, idx, keptAt, "A_om", "p")
+				for i := range c.circle {
+					bound := string(rune('A' + i))
+					if strings.Contains(string(r.Notation), "ProjectRef about "+bound+" ") {
+						t.Errorf("%s keeps its binding:\n%s", bound, r.Notation)
+					}
+					if es := entriesFor(r, bound); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity") {
+						t.Errorf("entries for %s = %+v", bound, es)
+					}
+				}
+			})
+		}
 	}
 }

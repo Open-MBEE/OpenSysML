@@ -223,6 +223,8 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 		if slices.ContainsFunc(slices.Collect(maps.Values(clashes)), func(c *identityClash) bool { return !c.waits }) {
 			maps.DeleteFunc(clashes, func(_ string, c *identityClash) bool { return c.waits })
+		} else {
+			keepAwaited(clashes, held)
 		}
 		unbound := map[string]bool{}
 		for root := range held {
@@ -248,6 +250,34 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 	}
 	return notation
+}
+
+// keepAwaited leaves, of clashes that all wait on one another, those another waits on: the
+// circles, taken back in this pass, while what only waits on them is looked at again.
+func keepAwaited(clashes map[string]*identityClash, held map[*symbols.Symbol][]string) {
+	circles := maps.Clone(clashes)
+	for {
+		awaited := map[string]bool{}
+		for _, clash := range circles {
+			for _, id := range clash.with {
+				awaited[id] = true
+			}
+			for _, root := range clash.roots {
+				for _, id := range held[root] {
+					awaited[id] = true
+				}
+			}
+		}
+		before := len(circles)
+		maps.DeleteFunc(circles, func(id string, _ *identityClash) bool { return !awaited[id] })
+		if len(circles) == before {
+			break
+		}
+	}
+	// Waiting on a root that holds no identity makes no circle: all are taken back then.
+	if len(circles) != 0 {
+		maps.DeleteFunc(clashes, func(id string, _ *identityClash) bool { return circles[id] == nil })
+	}
 }
 
 // identityOf is the id a written line states as an element's identity.
