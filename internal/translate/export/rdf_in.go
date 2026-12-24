@@ -5113,12 +5113,15 @@ func (d *decoder) prefixWords(el *element) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		// A prefix is spelled as its type alone (SysML.xtext PrefixMetadataUsage).
-		about, err := d.referenceList(child, rdf.SysML+pAnnotatedElement)
-		if err != nil {
-			return nil, err
+		// A prefix is spelled as its type alone (SysML.xtext PrefixMetadataUsage). It annotates
+		// the declaration it is written ahead of, which a graph may restate.
+		about := 0
+		for _, annotated := range d.graph.Objects(rdf.IRI(child.iri), rdf.SysML+pAnnotatedElement) {
+			if annotated != rdf.IRI(el.iri) {
+				about++
+			}
 		}
-		if len(d.identWords(child)) > 0 || len(about) > 0 || len(d.bodyChildren(child)) > 0 || d.boolOf(child, rdf.OpenSysML+xHasBody) {
+		if len(d.identWords(child)) > 0 || about > 0 || len(d.bodyChildren(child)) > 0 || d.boolOf(child, rdf.OpenSysML+xHasBody) {
 			return nil, &UnsupportedError{
 				What: fmt.Sprintf("the prefix annotation <%s>", child.iri),
 				Note: "a prefix names only its metadata definition; a name, an about clause or a body is written by the `@` member form",
