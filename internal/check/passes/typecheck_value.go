@@ -99,7 +99,8 @@ func (ec *exprChecker) checkBoundFeature(valueScope *symbols.Scope, wants []*sym
 	// A binding equates the two features, so one conforming pairing in
 	// either direction suffices; only unrelated types are rejected. The
 	// feature is judged as a whole: a variant is typed by its variation too.
-	if !ec.boundTypesConform(feature, gots, wants) {
+	// A typed feature is also of the types it inherits from the features it subsets or redefines.
+	if !ec.boundTypesConform(feature, gots, wants) && !ec.boundTypesConform(feature, ec.model.TypedFeatureTypes(feature), wants) {
 		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), msgBoundValueType, typeNames(gots), typeNames(wants))
 	}
 }

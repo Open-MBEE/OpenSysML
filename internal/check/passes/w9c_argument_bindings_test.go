@@ -255,3 +255,70 @@ func TestJudgeBindingJudgesAValueAgainstEachParameter(t *testing.T) {
 		t.Fatalf("got %d warnings for an A bound to a B parameter twice, want 1", len(ec.bindings))
 	}
 }
+
+// An argument of a union binds to a parameter typed by a type the union unions; one whose type subtracts or is
+// disjoint from another type of the argument is an invocation-argument error, as it is without the union.
+func TestW9CArgumentBindingsUnionMember(t *testing.T) {
+	src := `package Test {
+	classifier A1; classifier A2; classifier W; classifier B; classifier C0;
+	classifier U unions A1, A2; classifier UExcl unions B, C0;
+	classifier DisjFromW :> A1 disjoint from W;
+	classifier A1NoW :> A1 differences A1, W;
+	classifier IntersectDisj :> A1 intersects A1, DisjFromW;
+	classifier A1NoUExcl :> A1 differences A1, UExcl;
+	function Disj { in p : DisjFromW; return : ScalarValues::Boolean; }
+	function NoW { in p : A1NoW; return : ScalarValues::Boolean; }
+	function Inter { in p : IntersectDisj; return : ScalarValues::Boolean; }
+	function NoUExcl { in p : A1NoUExcl; return : ScalarValues::Boolean; }
+	function Member { in p : A1; return : ScalarValues::Boolean; }
+	classifier C {
+		feature xw : U, W; feature xu : U; feature xb : U, B; feature xw_seq [*] : U, W;
+		feature r1 = Disj(xw);
+		feature r2 = NoW(xw);
+		feature r3 = Disj(p = xw);
+		feature r4 = Disj(xw_seq#(1));
+		feature r5 = Inter(xw);
+		feature r6 = NoUExcl(xb);
+		feature r7 = Member(xu);
+		feature r8 = Disj(xu);
+	}
+}`
+	w9cKerMLWantLines(t, src, "invocation-argument", 15, 16, 17, 18, 19, 20)
+	w9cKerMLWantLines(t, src, "bound-feature-types")
+}
+
+// A union argument is judged against every type of its parameter, so a parameter type the argument does not bind
+// to, is disjoint from or has subtracted is still an invocation-argument error, wherever the union's member stands
+// among the parameter's types.
+func TestW9CArgumentBindingsUnionMemberEveryParameterType(t *testing.T) {
+	const prelude = `package Test {
+	classifier A1; classifier A2; classifier W; classifier Z;
+	classifier U unions A1, A2;
+	classifier SubW :> W;
+	classifier XD :> W disjoint from U;
+	classifier WNoU :> W differences W, U;
+	classifier DisjW :> A1 disjoint from W;
+	classifier A1NoW :> A1 differences A1, W;
+	classifier C { feature xw : U, W; feature xwz : U, W, Z; }
+`
+	for _, tc := range []struct {
+		parameter string
+		binds     bool
+	}{
+		{"XD, A1", false}, {"SubW, A1", false}, {"WNoU, A1", false}, {"SubW, A1, Z", false}, {"SubW, Z, A1", false},
+		{"A1, XD", false}, {"A1, WNoU", false}, {"A1, DisjW", false}, {"A1, A1NoW", false},
+		{"A1, Z, XD", false}, {"A1, Z, WNoU", false},
+		{"A1, W", true},
+	} {
+		for _, argument := range []string{"xw", "xwz"} {
+			t.Run(tc.parameter+"/"+argument, func(t *testing.T) {
+				src := prelude + "\tfunction F { in p : " + tc.parameter + "; return : ScalarValues::Boolean; }\n" +
+					"\tclassifier D :> C { feature r = F(" + argument + "); }\n}"
+				got := len(only(kermlLibraryDiags(t, src), "invocation-argument"))
+				if want := map[bool]int{true: 0, false: 1}[tc.binds]; got != want {
+					t.Fatalf("got %d invocation-argument errors, want %d", got, want)
+				}
+			})
+		}
+	}
+}
