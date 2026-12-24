@@ -1,0 +1,12 @@
+# Migrating the pinned OpenMBEE TMT SysML model (build/tmt/TMT.mdzip) to
+# SysML v2 notation: the migration report's totals by verdict and the number
+# of error diagnostics the written notation analyses with, as "<count>\t<figure>".
+# The notation parsing clean is asserted, not recorded; these figures are a
+# ratchet whose every movement is adjudicated. See docs/project/tmt-migration.md.
+# Regenerate with:
+#   go test ./tests/corpus -run TestTMTModelMigration -update-tmt-migration
+12379	approximated
+32101	mapped
+1855	skipped
+4636	unmapped
+0	validation-errors

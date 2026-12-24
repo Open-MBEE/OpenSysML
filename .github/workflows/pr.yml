@@ -584,6 +584,23 @@ jobs:
             exit 1
           fi
 
+      # The migration of the OpenMBEE TMT model likewise. The model is fetched here and
+      # required here alone: the gate takes minutes, so no other job carries it; see
+      # docs/project/tmt-migration.md.
+      - name: Run TMT migration gate
+        if: needs.changes.outputs.tier != 'quick'
+        env:
+          OPENSYSML_REQUIRE_TMT_MODEL: "1"
+        run: |
+          set -o pipefail
+          ./scripts/download-tmt-model.sh
+          go test -count=1 -timeout 30m -v ./tests/corpus -run 'TestTMTModelMigration' | tee tmt-migration-gate.log
+          grep -E 'TMT.mdzip: migrated [0-9]+ element' tmt-migration-gate.log
+          if grep -qE '^\s*--- SKIP' tmt-migration-gate.log; then
+            echo "error: the TMT migration gate skipped" >&2
+            exit 1
+          fi
+
       # The fUML reader and classifier over the pinned models on their own, likewise.
       - name: Run fUML suite gates
         if: needs.changes.outputs.tier != 'quick'

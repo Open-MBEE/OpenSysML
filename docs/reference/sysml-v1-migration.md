@@ -1051,11 +1051,13 @@ prose reads as the tool printed it rather than as its markup:
   with no markup is text as written, its spacing and tabs included.
 
 The mapping has been run over the XMI of the [OpenMBEE TMT SysML model](https://github.com/Open-MBEE/TMT-SysML-Model)
-(27 MB; 44,600 elements once the nodes and edges of its behaviors are counted): it writes 7 MB
-of notation that passes the gate below in a few seconds, and its Turtle in a few more. Five
-elements in six map or are approximated; the unmapped rest is dominated by absolute and
-unparseable time events, call actions that call no behavior, simulation verdicts stored in
-slots of constraint properties, and dependencies whose other end is outside the document.
+(27 MB; 49,116 elements once the nodes and edges of its behaviors are counted): it writes 7 MB
+of notation that analyses without an error. Nine elements in ten map or are approximated
+(32,101 mapped, 12,379 approximated, 4,636 unmapped), figures the
+[TMT migration gate](../project/tmt-migration.md) pins. Over half of the unmapped rest (2,447)
+is instance specifications with no classifier; the remainder is dominated by the time and
+duration observations and constraints of interactions and by simulation verdicts stored in
+slots of constraint properties.
 
 ## Profiles and stereotypes
 

@@ -1121,9 +1121,11 @@ activities run as `action def`s and state machines as `state def`s under the cha
 debuggers, operations and receptions are the actions their owner performs, opaque JavaScript and
 English bodies are translated within the subset the reference lists, and a tool's run
 configurations migrate with the results it stored (`-migration-results`, `-compare-results`,
-`-clock-step`). Over the TMT model five elements in six map or are approximated; the unmapped
-rest is dominated by absolute and unparseable time events, call actions that call no behavior,
-simulation verdicts stored in constraint slots, and views. It still ships **experimental**, and
+`-clock-step`). Over the TMT model nine elements in ten map or are approximated
+([measured baseline](tmt-migration.md)); the unmapped
+rest is dominated by instance specifications with no classifier, the time and duration
+observations and constraints of interactions, and simulation verdicts stored in constraint
+slots. It still ships **experimental**, and
 lifting that is closing the items below and then measuring, not a documentation change. Each is
 its own pull request:
 

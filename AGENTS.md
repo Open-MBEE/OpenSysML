@@ -73,7 +73,10 @@ So is the pilot's XMI of the standard library, which the identity gate reads: fe
 `OPENSYSML_REQUIRE_PILOT_LIBRARY_XMI=1`. So is the OMG PSSM test suite, which the SysML v1
 migrator is gated over: fetch it with `./scripts/download-pssm-suite.sh` and run
 `go test -count=1 ./tests/corpus -run TestPSSMSuiteMigration`. CI sets
-`OPENSYSML_REQUIRE_PSSM_SUITE=1`. See `docs/project/pssm-migration.md`. Whatever sets a require
+`OPENSYSML_REQUIRE_PSSM_SUITE=1`. See `docs/project/pssm-migration.md`. The OpenMBEE TMT model
+is gated likewise (`./scripts/download-tmt-model.sh`, `TestTMTModelMigration`,
+`OPENSYSML_REQUIRE_TMT_MODEL=1`, set on that gate's CI step alone because the run takes minutes;
+`docs/project/tmt-migration.md`). Whatever sets a require
 variable must run the matching download script first; the scripts are idempotent, and none
 reports success over an empty corpus.
 
