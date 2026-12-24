@@ -122,7 +122,7 @@ public sealed class ConformanceAdapterTests
         { "Migrate", """{"to_format": "sysml"}""", "the public API always names a source, so it cannot send a request naming none" },
         { "Migrate", """{"file_path": "", "to_format": "sysml"}""", "the public API names a file by a path that is not empty" },
         { "Migrate", """{"file_path": "Vehicle.xmi", "to_format": "sysml"}""", "the public API requires a fully-qualified, valid migration file path" },
-        { "Migrate", """{"content": "AQ==", "to_format": "sysml", "layout_path": ""}""", "MigrateOptions names an empty form, layout or image base URL; leave FromFormat, LayoutPath, LayoutContent or ImageBaseUrl null for none." },
+        { "Migrate", """{"content": "AQ==", "to_format": "sysml", "layout_path": ""}""", "MigrateOptions names an empty form, layout, image base URL or project; leave FromFormat, LayoutPath, LayoutContent, ImageBaseUrl or ProjectId null for none." },
         { "RecordRun", """{"model_hash": "h", "analysis_symbol_id": "C", "accept_documents": true, "ranges": [{"parameter": "b", "start": {"int_value": 0}}]}""", "the public API holds a sweep range with both endpoints, which ranges[0] does not state" },
         { "ApplyEdits", """{"model_hash": " ", "operations": [{"rename": {"target": "A", "new_name": "B"}}]}""", "the public API names a model by a hash that is not blank" },
         { "ApplyEdits", """{"model_hash": "h", "operations": [{"rename": {"target": "A", "new_name": "B"}}, {}]}""", "the public API names an edit's form, which operations[1] does not" },
@@ -408,6 +408,7 @@ public sealed class ConformanceAdapterTests
                 LayoutContent = "<mtip/>",
                 ImageBaseUrl = "https://example.com",
                 Strict = true,
+                ProjectId = "proj-1",
             },
             CompleteConversionWire.Migration),
         ["Query"] = (

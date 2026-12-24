@@ -25,6 +25,7 @@ import {
   CAPABILITY_INLINE_LANGUAGE,
   CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_MIGRATE,
+  CAPABILITY_MIGRATE_PROJECT_ID,
   CAPABILITY_PARSE_SOURCES,
   CAPABILITY_PARSE_SOURCES_AFFECTED,
   CAPABILITY_PARSE_SOURCES_KEEP,
@@ -660,6 +661,14 @@ export class Connection {
       CAPABILITY_MIGRATE,
       upgradeRemedy(CAPABILITY_MIGRATE),
     );
+    const projectId = options.projectId ?? "";
+    if (projectId !== "") {
+      requireCapability(
+        this.info,
+        CAPABILITY_MIGRATE_PROJECT_ID,
+        upgradeRemedy(CAPABILITY_MIGRATE_PROJECT_ID),
+      );
+    }
     // Remembered absolute before the call, against the working directory of
     // the moment the source was named rather than of the moment it answers.
     const sourcePath =
@@ -673,6 +682,7 @@ export class Connection {
       results: options.results === true,
       imageBaseUrl: options.imageBaseUrl ?? "",
       strict: options.strict === true,
+      projectId,
     });
     if ("path" in source) {
       request.source = { case: "filePath", value: source.path };

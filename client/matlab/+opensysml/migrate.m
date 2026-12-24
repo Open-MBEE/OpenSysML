@@ -12,12 +12,17 @@ function migration = migrate(conn, toFormat, varargin)
 %   JSON index of the v1 tool's result snapshots; 'layoutPath' or
 %   'layoutContent' places the diagrams by a Cameo MTIP layout, 'imageBaseUrl'
 %   prefixes image references and 'strict' refuses probabilities that do not
-%   sum to one. Migration is experimental and says so with the
-%   opensysml:experimental warning.
+%   sum to one. 'projectId' binds the migrated model to that repository
+%   project and writes each v1 element's xmi:id as the identity of the named
+%   declaration written for it, as -project-id, so a later migration of the
+%   same model writes the same ids; 'strict' writes none, and the service
+%   must report migrate_project_id. Migration is experimental and says so
+%   with the opensysml:experimental warning.
 
     sources = struct('filePath', [], 'content', []);
     options = struct('fromFormat', '', 'report', false, 'results', false, ...
-        'layoutPath', '', 'layoutContent', '', 'imageBaseUrl', '', 'strict', false);
+        'layoutPath', '', 'layoutContent', '', 'imageBaseUrl', '', 'strict', false, ...
+        'projectId', '');
     if mod(numel(varargin), 2) ~= 0
         opensysml.internal.raise('opensysml:argument', 'migrate options must be name-value pairs');
     end
@@ -53,6 +58,7 @@ function migration = migrate(conn, toFormat, varargin)
     layoutPath = textOption(options.layoutPath, 'layoutPath');
     layoutContent = textOption(options.layoutContent, 'layoutContent');
     imageBaseUrl = textOption(options.imageBaseUrl, 'imageBaseUrl');
+    projectId = textOption(options.projectId, 'projectId');
     report = logicalOption(options.report, 'report');
     results = logicalOption(options.results, 'results');
     strict = logicalOption(options.strict, 'strict');
@@ -71,8 +77,14 @@ function migration = migrate(conn, toFormat, varargin)
             'Provide at most one of layoutPath or layoutContent');
     end
     conn.require('migrate');
+    needed = {'migrate'};
     request = struct('toFormat', toFormat, 'fromFormat', fromFormat, 'report', report, ...
         'results', results, 'imageBaseUrl', imageBaseUrl, 'strict', strict);
+    if ~isempty(projectId)
+        conn.require('migrate_project_id');
+        needed{end+1} = 'migrate_project_id';
+        request.projectId = projectId;
+    end
     sourcePath = '';
     if strcmp(present{1}, 'filePath')
         request.filePath = char(sources.filePath);
@@ -86,7 +98,7 @@ function migration = migrate(conn, toFormat, varargin)
     if ~isempty(layoutPath), request.layoutPath = layoutPath; end
     if ~isempty(layoutContent), request.layoutContent = layoutContent; end
     answer = opensysml.internal.checkError( ...
-        opensysml.call(conn, 'Migrate', request, {'migrate'}), 'Migrate');
+        opensysml.call(conn, 'Migrate', request, needed), 'Migrate');
     migration = opensysml.Migration(answer, fromFormat, toFormat, sourcePath);
 end
 

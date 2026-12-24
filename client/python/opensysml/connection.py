@@ -61,6 +61,7 @@ from opensysml.capabilities import (
     CAPABILITY_COMPLEX_VALUES,
     CAPABILITY_CONVERT,
     CAPABILITY_MIGRATE,
+    CAPABILITY_MIGRATE_PROJECT_ID,
     CAPABILITY_DOCUMENT_QUERY,
     CAPABILITY_ENGINES,
     CAPABILITY_EVALUATE_SUBJECT,
@@ -2325,7 +2326,7 @@ class Connection:
 
     def migrate(self, to_format, file_path=None, content=None, from_format='',
                 report=False, results=False, layout_path=None, layout_content=None,
-                image_base_url='', strict=False):
+                image_base_url='', strict=False, project_id=''):
         """Migrate a SysML v1 model to SysML v2, accounting for every element.
 
         The source is UML XMI, an Eclipse UML2 ``.uml`` file or a Cameo/MagicDraw
@@ -2356,6 +2357,12 @@ class Connection:
             strict (bool): Write only standard notation, leaving an element
                 whose only v2 form is an OpenSysML extension unmapped, as
                 ``-strict``
+            project_id (str): Bind the migrated model to this repository
+                project and write each v1 element's ``xmi:id`` as the identity
+                of the named declaration written for it, as ``-project-id``, so
+                a later migration of the same model writes the same ids.
+                ``strict`` writes neither. Needs the ``migrate_project_id``
+                capability.
 
         Returns:
             Migration: The migrated model, its report, and the results and image
@@ -2371,7 +2378,8 @@ class Connection:
             InvalidRequestError: If the source is not a SysML v1 model — that is
                 converted, not migrated — or a format is unknown, or the layout
                 is not an MTIP export
-            MissingCapabilityError: If the service cannot migrate
+            MissingCapabilityError: If the service cannot migrate, or cannot
+                take the project_id given
             MigrationError: If the v1 model could not be read
             ModelFileNotFoundError: If the named file cannot be read
         """
@@ -2403,6 +2411,12 @@ class Connection:
             CAPABILITY_MIGRATE,
             upgrade_remedy(CAPABILITY_MIGRATE),
         )
+        if project_id:
+            require(
+                self.server_info(),
+                CAPABILITY_MIGRATE_PROJECT_ID,
+                upgrade_remedy(CAPABILITY_MIGRATE_PROJECT_ID),
+            )
 
         request = sysml_pb2.MigrateRequest(
             to_format=to_format,
@@ -2411,6 +2425,7 @@ class Connection:
             results=results,
             image_base_url=image_base_url,
             strict=strict,
+            project_id=project_id,
         )
         if file_path is not None:
             request.file_path = file_path

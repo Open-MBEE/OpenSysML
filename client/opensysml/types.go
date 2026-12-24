@@ -16,6 +16,7 @@ const (
 	CapabilityTypeFacts                      = sysmlgrpc.CapabilityTypeFacts
 	CapabilityConvert                        = sysmlgrpc.CapabilityConvert
 	CapabilityMigrate                        = sysmlgrpc.CapabilityMigrate
+	CapabilityMigrateProjectID               = sysmlgrpc.CapabilityMigrateProjectID
 	CapabilityVerification                   = sysmlgrpc.CapabilityVerification
 	CapabilityVerificationQuestions          = sysmlgrpc.CapabilityVerificationQuestions
 	CapabilityVerdictNotes                   = sysmlgrpc.CapabilityVerdictNotes

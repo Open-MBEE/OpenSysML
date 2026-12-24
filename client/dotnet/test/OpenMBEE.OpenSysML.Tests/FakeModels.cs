@@ -41,6 +41,7 @@ internal static class FakeModels
         Capabilities.ConvertLibraryStubs,
         Capabilities.ConvertInheritedMembers,
         Capabilities.Migrate,
+        Capabilities.MigrateProjectId,
         Capabilities.OslcQuery,
         Capabilities.DocumentQuery,
         Capabilities.InlineDocumentQuery,

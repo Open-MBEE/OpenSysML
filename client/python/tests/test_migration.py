@@ -18,7 +18,11 @@ import grpc
 import pytest
 
 import opensysml
-from opensysml.capabilities import CAPABILITY_MIGRATE, MissingCapabilityError
+from opensysml.capabilities import (
+    CAPABILITY_MIGRATE,
+    CAPABILITY_MIGRATE_PROJECT_ID,
+    MissingCapabilityError,
+)
 from opensysml.connection import Connection
 from opensysml.conversion import (
     ExperimentalFeatureWarning,
@@ -245,6 +249,28 @@ def test_migrate_requires_the_capability(fake_service):
         with pytest.raises(MissingCapabilityError) as excinfo:
             conn.migrate("sysml", file_path="Model.mdzip")
     assert excinfo.value.capability == CAPABILITY_MIGRATE
+    assert service.requests == []
+
+
+def test_migrate_sends_the_project_id_to_a_service_that_takes_it(fake_service):
+    port, service = fake_service(capabilities=(CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID))
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.warns(ExperimentalFeatureWarning):
+            conn.migrate("sysml", file_path="Model.mdzip", project_id="proj-1")
+            conn.migrate("sysml", file_path="Model.mdzip")
+    asked, plain = service.requests
+    assert asked.project_id == "proj-1"
+    assert plain.project_id == ""
+
+
+def test_a_project_id_is_refused_by_a_service_that_would_ignore_it(fake_service):
+    """An older service drops the field, so the model would come back without
+    the identities asked for; the client refuses before sending."""
+    port, service = fake_service()
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.raises(MissingCapabilityError) as excinfo:
+            conn.migrate("sysml", file_path="Model.mdzip", project_id="proj-1")
+    assert excinfo.value.capability == CAPABILITY_MIGRATE_PROJECT_ID
     assert service.requests == []
 
 

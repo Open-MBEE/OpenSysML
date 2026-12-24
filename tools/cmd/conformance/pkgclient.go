@@ -1633,6 +1633,9 @@ func (c *pkgClient) migrate(ctx context.Context, request protoreflect.Message) (
 	if req.ImageBaseUrl != "" {
 		opts = append(opts, opensysml.WithImageBaseURL(req.ImageBaseUrl))
 	}
+	if req.ProjectId != "" {
+		opts = append(opts, opensysml.WithProjectID(req.ProjectId))
+	}
 	if req.Strict {
 		opts = append(opts, opensysml.WithStrict())
 	}

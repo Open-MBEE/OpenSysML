@@ -49,6 +49,7 @@ type MigrateInput struct {
 	LayoutContent string  `json:"layoutContent,omitempty" jsonschema:"the MTIP export inline, instead of layoutPath"`
 	ImageBaseURL  string  `json:"imageBaseUrl,omitempty" jsonschema:"absolute http(s) URL a server-relative image reference in a v1 comment is resolved against"`
 	Strict        bool    `json:"strict,omitempty" jsonschema:"write only notation a pinned SysML v2 production admits; a construct whose only v2 form is an OpenSysML extension is reported unmapped instead"`
+	ProjectID     string  `json:"projectId,omitempty" jsonschema:"the repository project the migrated model is bound to: each v1 element's xmi:id is written as the identity of its named v2 declaration, so a later migration writes the same ids; strict writes none; needs migrate_project_id"`
 }
 
 // ApplyEditsInput applies source-preserving edits to a parsed model.

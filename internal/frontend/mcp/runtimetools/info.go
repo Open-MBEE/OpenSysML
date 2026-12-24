@@ -108,6 +108,7 @@ var CapabilityTools = map[string]string{
 	sysmlgrpc.CapabilityConvertCheckDiagnostics:        "convert",
 	sysmlgrpc.CapabilityConvertProjection:              "convert",
 	sysmlgrpc.CapabilityMigrate:                        "migrate",
+	sysmlgrpc.CapabilityMigrateProjectID:               "migrate",
 	sysmlgrpc.CapabilityApplyEdits:                     "apply_edits",
 	sysmlgrpc.CapabilityEditDocuments:                  "apply_edits",
 	sysmlgrpc.CapabilityAuthoring:                      "apply_edits",

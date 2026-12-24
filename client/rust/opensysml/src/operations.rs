@@ -12,7 +12,8 @@ use crate::capabilities::{
     CAPABILITY_EXPORT_GRAPHS, CAPABILITY_FUNCTION_VALUES, CAPABILITY_IMPORT_DATA,
     CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE, CAPABILITY_INFINITY_VALUE,
     CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS,
-    CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY,
+    CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID,
+    CAPABILITY_OSLC_QUERY,
     CAPABILITY_PARSE_GRAPH_FORMATS, CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED,
     CAPABILITY_PARSE_SOURCES_KEEP, CAPABILITY_PERFORMER, CAPABILITY_QUERY,
     CAPABILITY_QUERY_ORDER_BY, CAPABILITY_QUERY_RESULT_VIEW, CAPABILITY_RATIONAL_VALUES,
@@ -482,11 +483,16 @@ impl Connection {
             MigrateSource::File(path) => Some(std::path::absolute(path)?),
             MigrateSource::Content(_) => None,
         };
-        self.require_all(&[CAPABILITY_MIGRATE])?;
+        let needed: &[&str] = if options.project_id.is_empty() {
+            &[CAPABILITY_MIGRATE]
+        } else {
+            &[CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID]
+        };
+        self.require_all(needed)?;
         let response = self.gated_rpc(
             "Migrate",
             crate::migration::request_of(to_format, source, options),
-            &[CAPABILITY_MIGRATE],
+            needed,
         )?;
         migration_of(response, source_path)
     }

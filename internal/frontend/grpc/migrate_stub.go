@@ -12,7 +12,7 @@ import (
 
 // unlinkedCapabilities are the capabilities this build never reports: it is
 // made without the SysML v1 migration.
-var unlinkedCapabilities = []string{CapabilityMigrate}
+var unlinkedCapabilities = []string{CapabilityMigrate, CapabilityMigrateProjectID}
 
 // Migrate refuses the call in a build made without the SysML v1 migration, as
 // any call for a capability the service does not report is refused.

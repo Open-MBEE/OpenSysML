@@ -45,4 +45,11 @@ public sealed class MigrateOptions
     /// extension (a deferred event, a choice, junction or history pseudostate) is reported unmapped instead of written.
     /// </summary>
     public bool Strict { get; init; }
+
+    /// <summary>
+    /// The repository project the migrated model is bound to, as <c>-project-id</c>: each v1 element's <c>xmi:id</c> is
+    /// written as the identity of the named declaration written for it, so a later migration of the same model writes
+    /// the same ids; null for none. <see cref="Strict"/> writes none. Needs <see cref="Capabilities.MigrateProjectId"/>.
+    /// </summary>
+    public string? ProjectId { get; init; }
 }

@@ -77,6 +77,11 @@ export const CAPABILITY_STRICT_CONFORMANCE = "strict_conformance";
 export const CAPABILITY_CONVERT = "convert";
 /** The `Migrate` RPC, which migrates a SysML v1 model. */
 export const CAPABILITY_MIGRATE = "migrate";
+/**
+ * `MigrateRequest.project_id`: the migrated model bound to a repository project, with each v1
+ * `xmi:id` written as its declaration's identity; a service without it ignores the field.
+ */
+export const CAPABILITY_MIGRATE_PROJECT_ID = "migrate_project_id";
 /** The verification RPCs. */
 export const CAPABILITY_VERIFICATION = "verification";
 /** The `question` field of the verification RPCs. */

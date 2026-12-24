@@ -155,6 +155,56 @@
         "status": "INVALID_ARGUMENT",
         "status_message_contains": "xmi"
       }
+    },
+    {
+      "id": "migrate/a_project_id_writes_each_xmi_id_as_identity",
+      "description": "Bound to a repository project, the migration annotates its root package with the project and writes each v1 element's xmi:id as the identity of the declaration written for it, as -project-id does.",
+      "rpc": "Migrate",
+      "requires_capabilities": [
+        "migrate",
+        "migrate_project_id"
+      ],
+      "request": {
+        "content": "${fixture_base64:vehicle.xmi}",
+        "from_format": "xmi",
+        "to_format": "sysml",
+        "project_id": "proj-1"
+      },
+      "expect": {
+        "contains_all": {
+          "content": [
+            "projectId = \"proj-1\"",
+            "id = \"_blk_vehicle\"",
+            "id = \"_prop_charger\""
+          ]
+        },
+        "response": {
+          "from_format": "xmi",
+          "to_format": "sysml"
+        },
+        "absent": [
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "migrate/a_project_id_that_names_no_project_is_refused",
+      "description": "A blank project id names no project, so the migration is refused rather than written without the identities asked for.",
+      "rpc": "Migrate",
+      "requires_capabilities": [
+        "migrate",
+        "migrate_project_id"
+      ],
+      "request": {
+        "content": "${fixture_base64:vehicle.xmi}",
+        "from_format": "xmi",
+        "to_format": "sysml",
+        "project_id": " "
+      },
+      "expect": {
+        "status": "INVALID_ARGUMENT",
+        "status_message_contains": "names no project"
+      }
     }
   ]
 }

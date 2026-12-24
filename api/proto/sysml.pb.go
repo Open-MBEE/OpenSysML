@@ -7736,7 +7736,15 @@ type MigrateRequest struct {
 	// Write only notation a pinned SysML v2 production admits: a construct whose
 	// only v2 form is an OpenSysML extension (a deferred event, a choice,
 	// junction or history pseudostate) is reported unmapped instead of written.
-	Strict        bool `protobuf:"varint,10,opt,name=strict,proto3" json:"strict,omitempty"`
+	Strict bool `protobuf:"varint,10,opt,name=strict,proto3" json:"strict,omitempty"`
+	// The repository project the migrated model is bound to, as `-project-id`:
+	// each root package is annotated with it and every v1 element written as a
+	// named declaration of its own carries its xmi:id as that declaration's
+	// identity, so a later migration of the same model writes the same ids. Empty
+	// writes neither, and so does strict. An id that names no project (blank, or
+	// holding a control character) is INVALID_ARGUMENT. Capability
+	// "migrate_project_id"; a service without it ignores the field.
+	ProjectId     string `protobuf:"bytes,11,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7861,6 +7869,13 @@ func (x *MigrateRequest) GetStrict() bool {
 		return x.Strict
 	}
 	return false
+}
+
+func (x *MigrateRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
 }
 
 type isMigrateRequest_Source interface {
@@ -22138,7 +22153,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0equalified_name\x18\x02 \x01(\tR\rqualifiedName\x12\x12\n" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x12!\n" +
-	"\flibrary_path\x18\x04 \x01(\tR\vlibraryPath\"\xd9\x02\n" +
+	"\flibrary_path\x18\x04 \x01(\tR\vlibraryPath\"\xf8\x02\n" +
 	"\x0eMigrateRequest\x12\x1d\n" +
 	"\tfile_path\x18\x01 \x01(\tH\x00R\bfilePath\x12\x1a\n" +
 	"\acontent\x18\x02 \x01(\fH\x00R\acontent\x12\x1f\n" +
@@ -22152,7 +22167,9 @@ const file_sysml_proto_rawDesc = "" +
 	"\x0elayout_content\x18\b \x01(\tH\x01R\rlayoutContent\x12$\n" +
 	"\x0eimage_base_url\x18\t \x01(\tR\fimageBaseUrl\x12\x16\n" +
 	"\x06strict\x18\n" +
-	" \x01(\bR\x06strictB\b\n" +
+	" \x01(\bR\x06strict\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\v \x01(\tR\tprojectIdB\b\n" +
 	"\x06sourceB\b\n" +
 	"\x06layout\"\x80\x03\n" +
 	"\x0fMigrateResponse\x12\x18\n" +

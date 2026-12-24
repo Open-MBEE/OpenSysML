@@ -33,6 +33,10 @@ CAPABILITY_CONVERT = "convert"
 #: ``UNIMPLEMENTED``.
 CAPABILITY_MIGRATE = "migrate"
 
+#: ``MigrateRequest.project_id``: the migrated model bound to a repository project, with each
+#: v1 ``xmi:id`` written as its declaration's identity; a service without it ignores the field.
+CAPABILITY_MIGRATE_PROJECT_ID = "migrate_project_id"
+
 #: The verification RPCs — ``VerifyConstraint``, ``VerifyRequirement``,
 #: ``VerifySatisfaction`` and ``EvaluateCalc`` — which answer the questions the
 #: REPL's ``%constraint``, ``%requirement``, ``%satisfy`` and ``%calc`` answer.

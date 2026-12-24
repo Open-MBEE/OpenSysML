@@ -8,6 +8,9 @@ pub const CAPABILITY_TYPE_FACTS: &str = "type_facts";
 pub const CAPABILITY_CONVERT: &str = "convert";
 /// The `Migrate` RPC, migrating a SysML v1 model to notation or Turtle with its report.
 pub const CAPABILITY_MIGRATE: &str = "migrate";
+/// `MigrateRequest.project_id`: the migrated model bound to a repository project, with each
+/// v1 `xmi:id` written as its declaration's identity; a service without it ignores the field.
+pub const CAPABILITY_MIGRATE_PROJECT_ID: &str = "migrate_project_id";
 /// `VerifyConstraint`, `VerifyRequirement`, `VerifySatisfaction`, `ValidateInstance`,
 /// `EvaluateCalc`, `RunAnalysis` and `RunSweep`.
 pub const CAPABILITY_VERIFICATION: &str = "verification";

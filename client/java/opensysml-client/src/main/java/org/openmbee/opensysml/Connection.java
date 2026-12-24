@@ -781,6 +781,10 @@ public final class Connection implements AutoCloseable {
                       + " uml or mdzip) is migrated; call convert with the same source");
             });
     capabilities.require(Capabilities.MIGRATE);
+    if (!options.projectId().isEmpty()) {
+      capabilities.require(Capabilities.MIGRATE_PROJECT_ID);
+      request.setProjectId(options.projectId());
+    }
     request
         .setToFormat(toFormat)
         .setReport(options.report())

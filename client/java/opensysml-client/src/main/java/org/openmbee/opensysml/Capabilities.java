@@ -21,6 +21,12 @@ public final class Capabilities {
   /** The {@code Migrate} RPC migrates a SysML v1 model to v2, accounting for every element. */
   public static final String MIGRATE = "migrate";
 
+  /**
+   * {@code Migrate} binds the model to a repository project and writes each v1 {@code xmi:id} as
+   * its declaration's identity; a service without it ignores the project id.
+   */
+  public static final String MIGRATE_PROJECT_ID = "migrate_project_id";
+
   /** The verification RPCs answer whether constraints and requirements hold. */
   public static final String VERIFICATION = "verification";
 

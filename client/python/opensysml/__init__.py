@@ -563,7 +563,7 @@ def convert(to_format, file_path=None, content=None, model_hash=None,
 
 def migrate(to_format, file_path=None, content=None, from_format='', report=False,
             results=False, layout_path=None, layout_content=None, image_base_url='',
-            strict=False, host='localhost', port=None):
+            strict=False, project_id='', host='localhost', port=None):
     """Migrate a SysML v1 model to SysML v2 (module-level convenience).
 
     Migration is ledgered, not lossless: every element comes back in the
@@ -584,6 +584,9 @@ def migrate(to_format, file_path=None, content=None, from_format='', report=Fals
         layout_content (str, optional): The MTIP export carried inline
         image_base_url (str): URL the model refers to its image files under
         strict (bool): Write only standard notation, as ``-strict``
+        project_id (str): Bind the model to this repository project and write
+            each v1 ``xmi:id`` as its declaration's identity, as ``-project-id``;
+            needs the ``migrate_project_id`` capability
         host (str): Service hostname, or a ``host:port`` address
         port (int, optional): Service port (default: 50051)
 
@@ -614,6 +617,7 @@ def migrate(to_format, file_path=None, content=None, from_format='', report=Fals
         layout_content=layout_content,
         image_base_url=image_base_url,
         strict=strict,
+        project_id=project_id,
     )
 
 

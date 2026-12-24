@@ -2365,6 +2365,18 @@ those of what it holds, are written in its owner's body; the root holding it is 
 rename or a move writes the same `id` about the declaration's new name, which is what lets a
 repository or a diff pair the two versions of the element.
 
+Over the service the project is `MigrateRequest.project_id`, under the `migrate_project_id`
+capability, and the migration it answers is the one the command writes. Every client's migrate
+call takes it (`WithProjectID`, `project_id`, `projectId`, `ProjectId`, `withProjectId`) and
+refuses to send it to a service that does not report the capability, since that service would
+answer a migration without the identities asked for. A blank id, or one holding a control
+character, is `INVALID_ARGUMENT`.
+
+The identities hold through an edit of the migrated text: a declaration renamed there, along
+with the annotation that names it, keeps its id, and a declaration added there declares none
+and takes a derived id that meets no written one. Folding a later migration of the v1 model
+into v2 text that has been edited since is not done by the migrator.
+
 Not every v1 element takes its id along, and the report says which do not:
 
 | v1 element | Identity |

@@ -328,6 +328,49 @@ func TestMigrateStrictWritesNoExtensionNotation(t *testing.T) {
 	}
 }
 
+// TestMigrateWritesTheIdentitiesTheCommandLineWrites verifies project_id gives the bytes
+// -project-id gives, that they state each xmi:id, and that empty and strict state none.
+func TestMigrateWritesTheIdentitiesTheCommandLineWrites(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	path := filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "vehicle.xmi")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrate := func(projectID string, strict bool) string {
+		t.Helper()
+		resp, err := srv.Migrate(context.Background(), &pb.MigrateRequest{
+			Source: &pb.MigrateRequest_FilePath{FilePath: path}, ToFormat: "sysml", ProjectId: projectID, Strict: strict,
+		})
+		if err != nil || resp.Error != "" {
+			t.Fatalf("Migrate project %q strict %v: %v %s", projectID, strict, err, resp.GetError())
+		}
+		return resp.Content
+	}
+	want, err := convert.Migrate(context.Background(), path, data, convert.FormatSysML, convert.MigrateOptions{ProjectID: "proj-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := migrate("proj-1", false)
+	if bound != string(want.Output) {
+		t.Error("the RPC's notation for a project differs from the migration's")
+	}
+	for _, stated := range []string{`projectId = "proj-1"`, `id = "_blk_vehicle"`, `id = "_prop_charger"`} {
+		if !strings.Contains(bound, stated) {
+			t.Errorf("the notation for a project does not state %s", stated)
+		}
+	}
+	if bound != migrate("proj-1", false) {
+		t.Error("two migrations for one project differ")
+	}
+	for name, content := range map[string]string{"no project": migrate("", false), "strict": migrate("proj-1", true)} {
+		if strings.Contains(content, "IdentityMetadata") {
+			t.Errorf("%s: the notation states identity", name)
+		}
+	}
+}
+
 // TestMigrateRejectsBadArguments verifies argument faults fail the call, and
 // that a v2 model is refused: it is converted, not migrated.
 func TestMigrateRejectsBadArguments(t *testing.T) {
@@ -352,6 +395,9 @@ func TestMigrateRejectsBadArguments(t *testing.T) {
 		"xmi as target":        {&pb.MigrateRequest{Source: v1, ToFormat: "xmi"}, connect.CodeInvalidArgument, "xmi"},
 		"missing file":         {&pb.MigrateRequest{Source: &pb.MigrateRequest_FilePath{FilePath: "/nonexistent/Model.mdzip"}, ToFormat: "sysml"}, connect.CodeNotFound, "Model.mdzip"},
 		"unknown ext":          {&pb.MigrateRequest{Source: &pb.MigrateRequest_FilePath{FilePath: "model.json"}, ToFormat: "sysml"}, connect.CodeInvalidArgument, "model.json"},
+		"blank project id":     {&pb.MigrateRequest{Source: v1, ToFormat: "sysml", ProjectId: " "}, connect.CodeInvalidArgument, "names no project"},
+		"control project id":   {&pb.MigrateRequest{Source: v1, ToFormat: "sysml", ProjectId: "proj\n1"}, connect.CodeInvalidArgument, "names no project"},
+		"strict project id":    {&pb.MigrateRequest{Source: v1, ToFormat: "sysml", ProjectId: "\t", Strict: true}, connect.CodeInvalidArgument, "names no project"},
 		"missing layout":       {&pb.MigrateRequest{Source: v1, ToFormat: "sysml", Layout: &pb.MigrateRequest_LayoutPath{LayoutPath: "/nonexistent/Model_mtip.xml"}}, connect.CodeNotFound, "Model_mtip.xml"},
 	}
 	for name, tc := range cases {

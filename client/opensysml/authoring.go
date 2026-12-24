@@ -355,6 +355,7 @@ type migrateOptions struct {
 	layoutContent string
 	imageBaseURL  string
 	strict        bool
+	projectID     string
 }
 
 // WithV1Format names the v1 form to read — FormatXMI, FormatUML or
@@ -401,6 +402,15 @@ func WithImageBaseURL(url string) MigrateOption {
 // written.
 func WithStrict() MigrateOption {
 	return func(o *migrateOptions) { o.strict = true }
+}
+
+// WithProjectID binds the migrated model to the repository project id and writes each v1
+// element's xmi:id as the identity of the named declaration written for it, as
+// `sysml -migrate -project-id` does, so a later migration of the same model writes the
+// same ids. WithStrict writes neither. It needs CapabilityMigrateProjectID; an id that
+// names no project is refused.
+func WithProjectID(id string) MigrateOption {
+	return func(o *migrateOptions) { o.projectID = id }
 }
 
 // Migration is a SysML v1 model written as a v2 one, with the account of what
@@ -511,6 +521,7 @@ func migrateRequest(to Format, opts []MigrateOption) *pb.MigrateRequest {
 		Results:      options.results,
 		ImageBaseUrl: options.imageBaseURL,
 		Strict:       options.strict,
+		ProjectId:    options.projectID,
 	}
 	switch {
 	case options.layoutPath != "":
@@ -522,7 +533,11 @@ func migrateRequest(to Format, opts []MigrateOption) *pb.MigrateRequest {
 }
 
 func (c *client) migrate(ctx context.Context, req *pb.MigrateRequest) (*Migration, error) {
-	if err := c.requireCapabilities(ctx, CapabilityMigrate); err != nil {
+	needed := []string{CapabilityMigrate}
+	if req.ProjectId != "" {
+		needed = append(needed, CapabilityMigrateProjectID)
+	}
+	if err := c.requireCapabilities(ctx, needed...); err != nil {
 		return nil, err
 	}
 	resp, err := c.caller.migrate(ctx, req)

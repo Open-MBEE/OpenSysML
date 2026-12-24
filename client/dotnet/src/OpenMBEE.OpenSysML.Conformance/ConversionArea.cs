@@ -25,7 +25,7 @@ internal static class ConversionArea
             ConvertAsync),
         RpcAdapter.Of<Wire.MigrateRequest>(
             "Migrate",
-            ["file_path", "content", "from_format", "to_format", "report", "results", "layout_path", "layout_content", "image_base_url", "strict"],
+            ["file_path", "content", "from_format", "to_format", "report", "results", "layout_path", "layout_content", "image_base_url", "strict", "project_id"],
             MigrateAsync),
     ];
 
@@ -83,6 +83,7 @@ internal static class ConversionArea
             LayoutContent = request.LayoutCase == Wire.MigrateRequest.LayoutOneofCase.LayoutContent ? request.LayoutContent : null,
             ImageBaseUrl = Named(request.ImageBaseUrl),
             Strict = request.Strict,
+            ProjectId = Named(request.ProjectId),
         };
         var source = request.SourceCase switch
         {
