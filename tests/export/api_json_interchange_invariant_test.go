@@ -57,3 +57,52 @@ func TestInvariantReadsBackFromTheInterchangeForm(t *testing.T) {
 		}
 	}
 }
+
+// The Invariant is KerML's: a SysML document that writes `inv`, a synonym its parser takes for a
+// constraint, still declares the ConstraintUsage of its kind.
+func TestInvKeywordInSysMLStaysAConstraintUsage(t *testing.T) {
+	const src = `package P {
+    constraint def Safe;
+    part def Vehicle {
+        inv alsoSafe : Safe;
+    }
+}
+`
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(turtle, []byte("elmt:P__Vehicle__alsoSafe\n    a sysml:ConstraintUsage")) {
+		t.Errorf("the SysML `inv` is not a sysml:ConstraintUsage\n%s", turtle)
+	}
+}
+
+// An invariant's body may state expressions ahead of its result; they are members of the body,
+// read back with it once the source text is gone.
+func TestInvariantBodyStatementsReadBackWithoutSourceText(t *testing.T) {
+	const src = `package P {
+    private import ScalarValues::*;
+    class Tank {
+        feature ready : Boolean;
+        feature level : Real;
+        inv bounded {
+            level > 0
+            ready
+        }
+    }
+}
+`
+	turtle, err := convert.Convert("m.kerml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	for _, want := range []string{"inv bounded {", "level > 0", "ready"} {
+		if !strings.Contains(string(back), want) {
+			t.Errorf("the notation read back lacks %q\n%s", want, back)
+		}
+	}
+}

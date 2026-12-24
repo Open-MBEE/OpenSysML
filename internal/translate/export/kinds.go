@@ -154,9 +154,10 @@ var kermlTypeKeyword = func() map[string]string {
 	for keyword, metaclass := range kermlTypeMetaclass {
 		out[metaclass] = keyword
 	}
-	for _, keyword := range []string{"datatype", "function", "inv"} {
+	for _, keyword := range []string{"datatype", "function"} {
 		out[keywordMetaclass[keyword]] = keyword
 	}
+	out[mInvariant] = "inv"
 	out[mFeature] = "feature"
 	return out
 }()
@@ -216,8 +217,6 @@ var keywordMetaclass = map[string]string{
 	"datatype": "DataType",
 	"function": "Function",
 	"ref":      "ReferenceUsage",
-	// KerML's invariant is the metamodel's Invariant, which no SysML keyword builds.
-	"inv": mInvariant,
 }
 
 // crossFeatureMetaclass is what an end's head-written cross feature builds: a bare
@@ -293,6 +292,11 @@ func declaredMetaclass(decl ast.Node, kerml bool) string {
 func usageMetaclassOf(n *ast.Usage, inMetadataBody, kerml bool) (string, bool) {
 	if m, ok := keywordMetaclass[n.Keyword]; ok {
 		return m, true
+	}
+	// KerML's `inv` is the metamodel's Invariant (KerML.xtext Invariant); a SysML document
+	// writing the keyword declares the ConstraintUsage its kind states.
+	if kerml && n.Keyword == "inv" {
+		return mInvariant, true
 	}
 	// KerML has no AttributeUsage: its `feature` declares a Feature (KerML.xtext Feature).
 	if kerml && n.Keyword == "feature" {

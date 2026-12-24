@@ -778,7 +778,7 @@ func (d *decoder) constraintMemberOwner(owner *element) bool {
 		return false
 	}
 	switch owner.metaclass {
-	case "ConstraintDefinition", "Predicate", "BooleanExpression":
+	case "ConstraintDefinition", "Predicate", "BooleanExpression", mInvariant:
 		return true
 	}
 	return owner.metaclass == mConstraintUsage || owner.metaclass == mAssertConstraintUsage
