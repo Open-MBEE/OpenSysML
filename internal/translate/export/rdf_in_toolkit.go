@@ -456,6 +456,18 @@ func (n *normalizer) indexMemberships() {
 	}
 }
 
+// endCrossFeature reports the keywordless feature an end owns through a plain OwningMembership
+// (KerML.xtext OwnedCrossingFeature, SysML.xtext OwnedCrossFeature), as the decoder's
+// ownedCrossFeature tells it.
+func (n *normalizer) endCrossFeature(end, member rdf.Term) bool {
+	if !n.graph.BoolValue(end, rdf.SysML+pIsEnd) || n.meta(n.memberMembership[member.Value]) != mOwningMembership ||
+		n.graph.HasProperty(member, rdf.OpenSysML+xDeclaredKeyword) {
+		return false
+	}
+	m := n.meta(member)
+	return m == crossFeatureMetaclass(false) || m == crossFeatureMetaclass(true)
+}
+
 // multiplicityMember reports a range declared as a member of its own (`multiplicity m [1..*];`),
 // which takes a place among its owner's members as a feature's `[n]` does not.
 func (n *normalizer) multiplicityMember(member rdf.Term) bool {
@@ -1112,6 +1124,10 @@ func (n *normalizer) bodiedOwners() map[string]bool {
 		}
 		if m := rdf.IRI(member); meta(memberMembership[member]) == mEndFeatureMembership &&
 			!graph.HasProperty(m, rdf.SysML+pDeclaredName) {
+			continue
+		}
+		// The cross feature an end owns is written in the end's head, after `end`.
+		if n.endCrossFeature(owner, rdf.IRI(member)) {
 			continue
 		}
 		// A send's payload, sender and receiver and an accept's payload and receiver are the

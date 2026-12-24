@@ -4720,9 +4720,15 @@ func (d *decoder) keywordOr(el *element, canonical string) string {
 	if written, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword); ok && written != "" {
 		return written
 	}
-	// A declaration that wrote no kind keyword takes its kind from its owner.
+	// A declaration that wrote no kind keyword takes its kind from its owner; an end written after
+	// its cross feature states one, which is what parts the two (SysML.xtext EndUsagePrefix).
 	if d.boolOf(el, rdf.OpenSysML+xImplicitKind) {
-		return ""
+		if d.ownedCrossFeature(el) == nil {
+			return ""
+		}
+		if el.metaclass == keywordMetaclass["ref"] {
+			return "ref"
+		}
 	}
 	return canonical
 }
