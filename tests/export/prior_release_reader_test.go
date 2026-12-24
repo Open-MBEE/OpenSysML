@@ -32,6 +32,53 @@ func TestPriorReleaseGraphsStillRead(t *testing.T) {
 	}
 }
 
+// TestCurrentObjectiveIsNotReadAsEarlier holds the upgrade of an earlier release's objective off a
+// graph today's writer wrote: a named objective keeps the direction and the referential form it
+// states, where the nameless referential `in` of a release through 0.12 is restated.
+func TestCurrentObjectiveIsNotReadAsEarlier(t *testing.T) {
+	t.Parallel()
+	const name = "objective.sysml"
+	model, err := os.ReadFile(filepath.Join("testdata", "releases", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := structureOf(t, name, model, convert.FormatSysML)
+	if !strings.Contains(want, `sysml:direction "in"`) || !strings.Contains(want, `sysml:isComposite "false"`) {
+		t.Fatalf("the writer no longer states the named objective as a referential `in`:\n%s", want)
+	}
+	turtle, err := convert.Convert(name, model, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := convert.Convert(name, model, convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []struct {
+		name   string
+		graph  []byte
+		format convert.Format
+	}{
+		{"turtle", turtle, convert.FormatTurtle},
+		{"turtle without source", withoutSourceText(t, turtle), convert.FormatTurtle},
+		{"api-json", document, convert.FormatAPIJSON},
+	} {
+		t.Run(g.name, func(t *testing.T) {
+			t.Parallel()
+			back, err := convert.Convert(name, g.graph, g.format, convert.FormatSysML)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(back), "in objective goal") {
+				t.Errorf("the named objective lost its direction:\n%s", back)
+			}
+			if got := structureOf(t, name, back, convert.FormatSysML); got != want {
+				t.Errorf("today's graph reads back as another model:\n%s", firstDifference(want, got))
+			}
+		})
+	}
+}
+
 // readsPriorRelease reads the graphs a release wrote of a model back as that model, and as its
 // notation where verbatim says the release kept source today's reader still writes from.
 func readsPriorRelease(t *testing.T, modelName, graphName, release string, verbatim bool) {

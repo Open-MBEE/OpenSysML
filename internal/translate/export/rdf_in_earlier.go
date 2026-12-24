@@ -1,17 +1,24 @@
 package export
 
 import (
+	"encoding/json"
+
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
-// upgradeEarlierGraph restates what a release through 0.12 stated otherwise: as sysml:references the
-// requirement of a satisfy or verify it stated as sysml:subsets, where an owned ReferenceSubsetting names it.
-// A verify that also redefines carries no end form, so its membership is what tells it.
-func upgradeEarlierGraph(graph *rdf.Graph) {
+// upgradeEarlierGraph restates what a release through 0.12 stated otherwise. It wrote every
+// subsetting of a satisfy or a verify as a ReferenceSubsetting and collapsed them all to
+// sysml:subsets: the first of a usage that declares no name of its own is the requirement it
+// satisfies or verifies, which is restated as sysml:references, and every other is the plain
+// Subsetting the notation wrote. A verify carries no end form, so its membership is what tells it.
+// The metaclasses the caller read before the upgrade follow the restated relationships.
+func upgradeEarlierGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) {
 	subsets := rdf.SysML + relationshipProperty[ast.RelSubsets]
 	references := rdf.SysML + relationshipProperty[ast.RelReferences]
-	earlier := map[rdf.Term]bool{}
+	referenced := map[rdf.Term]rdf.Term{}
+	plain := map[rdf.Term]bool{}
+	restated := map[rdf.Term]bool{}
 	for _, subject := range graph.SubjectsView() {
 		form, _ := graph.Lexical(subject, rdf.OpenSysML+xEndForm)
 		membership, _ := graph.Object(subject, rdf.SysML+pOwningMembership)
@@ -20,36 +27,66 @@ func upgradeEarlierGraph(graph *rdf.Graph) {
 		if !satisfy || graph.HasProperty(subject, references) {
 			continue
 		}
-		stated := graph.ObjectsView(subject, subsets)
-		if len(stated) > 0 && referenceSubsettingsName(graph, subject, stated) {
-			earlier[subject] = true
+		owned, targets := earlierReferenceSubsettings(graph, subject, graph.ObjectsView(subject, subsets))
+		if len(owned) == 0 {
+			continue
+		}
+		if !graph.HasProperty(subject, rdf.SysML+pDeclaredName) {
+			referenced[subject] = targets[0]
+			owned = owned[1:]
+		}
+		for _, relationship := range owned {
+			plain[relationship] = true
+			restated[subject] = true
 		}
 	}
 	objectives := earlierObjectives(graph)
-	if len(earlier) == 0 && len(objectives) == 0 {
+	if len(referenced) == 0 && len(plain) == 0 && len(objectives) == 0 {
 		return
 	}
 	graph.RewriteTriples(func(t *rdf.Triple) bool {
-		if t.Predicate.Value == subsets && earlier[t.Subject] {
+		predicate := t.Predicate.Value
+		if predicate == subsets && referenced[t.Subject] == t.Object && t.Object.Value != "" {
 			t.Predicate = rdf.IRI(references)
+		}
+		if target, moved := referenced[t.Subject]; moved && predicate == rdf.AnnotationJSON+relationshipProperty[ast.RelSubsets] {
+			return withoutElementReference(t, target)
+		}
+		if plain[t.Subject] {
+			if predicate == rdf.RDFType {
+				t.Object = rdf.SysMLTerm(mSubsetting)
+			}
+			return predicate != rdf.SysML+pReferencedFeature && predicate != rdf.SysML+pReferencingFeature
+		}
+		if restated[t.Subject] && (predicate == rdf.SysML+pOwnedReferenceSubsetting && plain[t.Object] ||
+			predicate == rdf.AnnotationJSON+pOwnedReferenceSubsetting) {
+			return false
 		}
 		if !objectives[t.Subject] {
 			return true
 		}
-		if t.Predicate.Value == rdf.SysML+"isComposite" {
+		if predicate == rdf.SysML+"isComposite" {
 			t.Object = rdf.Bool(true)
 		}
-		return t.Predicate.Value != rdf.SysML+pDirection
+		return predicate != rdf.SysML+pDirection
 	})
+	for relationship := range plain {
+		metaclasses[relationship] = rdf.SysML + mSubsetting
+	}
 }
 
 // earlierObjectives are the objectives a release through 0.12 stated as a nameless referential `in`;
-// a later release states the name each redefines, the composite it is, and no direction.
+// a later release states the name each redefines, the composite it is, and a direction only where
+// the notation wrote one. Only the earlier release states the objective as its membership's
+// ownedMemberParameter, which is what tells its `in` from one a later graph means.
 func earlierObjectives(graph *rdf.Graph) map[rdf.Term]bool {
 	objectives := map[rdf.Term]bool{}
 	for _, subject := range graph.SubjectsView() {
 		membership, owned := graph.Object(subject, rdf.SysML+pOwningMembership)
 		if !owned || graph.Type(membership) != rdf.SysML+mObjectiveMembership {
+			continue
+		}
+		if parameter, stated := graph.Object(membership, rdf.SysML+pOwnedMemberParameter); !stated || parameter != subject {
 			continue
 		}
 		direction, _ := graph.Lexical(subject, rdf.SysML+pDirection)
@@ -60,25 +97,47 @@ func earlierObjectives(graph *rdf.Graph) map[rdf.Term]bool {
 	return objectives
 }
 
-// referenceSubsettingsName reports whether the ReferenceSubsettings the feature owns
-// name exactly the targets, so that no plain Subsetting accounts for any of them.
-func referenceSubsettingsName(graph *rdf.Graph, feature rdf.Term, targets []rdf.Term) bool {
-	named := map[rdf.Term]bool{}
-	for _, owned := range graph.ObjectsView(feature, rdf.SysML+pOwnedReferenceSubsetting) {
-		if graph.Type(owned) != rdf.SysML+mReferenceSubsetting {
-			return false
+// earlierReferenceSubsettings are the ReferenceSubsettings the feature owns, in the order it
+// states them, and the feature each names; none unless every one names one of the stated targets.
+func earlierReferenceSubsettings(graph *rdf.Graph, feature rdf.Term, stated []rdf.Term) (owned, targets []rdf.Term) {
+	for _, relationship := range graph.ObjectsView(feature, rdf.SysML+pOwnedReferenceSubsetting) {
+		target, named := graph.Object(relationship, rdf.SysML+pReferencedFeature)
+		if graph.Type(relationship) != rdf.SysML+mReferenceSubsetting || !named {
+			return nil, nil
 		}
-		for _, target := range graph.ObjectsView(owned, rdf.SysML+pReferencedFeature) {
-			named[target] = true
+		found := false
+		for _, candidate := range stated {
+			found = found || candidate == target
+		}
+		if !found {
+			return nil, nil
+		}
+		owned = append(owned, relationship)
+		targets = append(targets, target)
+	}
+	return owned, targets
+}
+
+// withoutElementReference drops the target from the ordered references an annotation states, and
+// reports whether the annotation still states an order: one of two references or more.
+func withoutElementReference(t *rdf.Triple, target rdf.Term) bool {
+	var stated []map[string]string
+	if json.Unmarshal([]byte(t.Object.Value), &stated) != nil {
+		return true
+	}
+	kept := stated[:0]
+	for _, reference := range stated {
+		if reference["@id"] != rdf.LocalName(target.Value) {
+			kept = append(kept, reference)
 		}
 	}
-	if len(named) != len(targets) {
+	if len(kept) < 2 {
 		return false
 	}
-	for _, target := range targets {
-		if !named[target] {
-			return false
-		}
+	text, err := json.Marshal(kept)
+	if err != nil {
+		return true
 	}
+	t.Object.Value = string(text)
 	return true
 }

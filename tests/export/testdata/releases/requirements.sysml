@@ -17,6 +17,8 @@ package Lander {
             attribute redefines mass = 320.0;
         }
         assert satisfy positivePayload by cabin;
+        satisfy positivePayload :> checkedPayload by cabin;
+        satisfy requirement boundedPayload : PositivePayloadMass :> checkedPayload by cabin;
     }
 
     verification def PayloadCheck {
@@ -24,6 +26,8 @@ package Lander {
         objective {
             verify positivePayload;
             verify positivePayload :>> checkedPayload;
+            verify positivePayload :> checkedPayload;
+            verify requirement boundedCheck : PositivePayloadMass :> checkedPayload;
         }
     }
 }
