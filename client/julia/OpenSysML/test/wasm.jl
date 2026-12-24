@@ -23,11 +23,13 @@ end
         for method in ("ExecuteAction", "ExecuteState", "GetDiagnostics")
             defaults = method == "GetDiagnostics" ?
                 (Dict("disableLint" => String[], "enableLint" => String[]),
-                 Dict(:disableLint => nothing), Dict("enableLint" => nothing),
+                 Dict(:disableLint => nothing), Dict("disableLint" => nothing),
+                 Dict("enableLint" => nothing),
                  Dict("enableLint" => missing)) :
                 (Dict("draws" => "", "clockStep" => 0.0), Dict("seed" => nothing),
                  Dict("draws" => nothing), Dict(:draws => missing), Dict("clockStep" => nothing),
-                 Dict(:clockStep => "0"), Dict("clockStep" => "-0.0e0"))
+                 Dict(:clockStep => "0"), Dict("clockStep" => "0"),
+                 Dict("clockStep" => "0.0"), Dict("clockStep" => "-0.0e0"))
             for request in defaults
                 @test OpenSysML.call(conn, method, request) == Dict()
                 @test isequal(popfirst!(transport.requests), (method, request))
@@ -35,8 +37,8 @@ end
             options = method == "GetDiagnostics" ?
                 ("disableLint" => ["undeclared-signal"], "enableLint" => ["rounded-real-literal"]) :
                 ("seed" => "0", "draws" => "min", "clockStep" => 2.0, "clockStep" => "2.0")
-            for (key, value) in options, key_type in (String, Symbol)
-                request = Dict(key_type(key) => value)
+            for (key, value) in options,
+                request in (Dict(key => value), Dict(Symbol(key) => value), (; Symbol(key) => value))
                 if advertised
                     @test OpenSysML.call(conn, method, request) == Dict()
                     @test pop!(transport.requests) == (method, request)
