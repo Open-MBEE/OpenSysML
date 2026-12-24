@@ -7,7 +7,9 @@ import (
 )
 
 // TestTrackedFilesAreCheckedOutAsCommitted lists every tracked file whose line
-// endings git may convert on checkout, which core.autocrlf does on Windows.
+// endings git may convert on checkout, which core.autocrlf does on Windows, and
+// every file an earlier checkout already converted: git leaves those as they
+// are when the attribute arrives, so a clone made before it keeps them.
 func TestTrackedFilesAreCheckedOutAsCommitted(t *testing.T) {
 	cmd := exec.Command("git", "ls-files", "--eol", "-z")
 	cmd.Dir = "../.."
@@ -16,7 +18,7 @@ func TestTrackedFilesAreCheckedOutAsCommitted(t *testing.T) {
 		t.Fatalf("git ls-files --eol: %v", err)
 	}
 
-	var convertible []string
+	var convertible, converted []string
 	for _, entry := range strings.Split(strings.TrimRight(string(out), "\x00"), "\x00") {
 		info, path, found := strings.Cut(entry, "\t")
 		if !found {
@@ -29,6 +31,14 @@ func TestTrackedFilesAreCheckedOutAsCommitted(t *testing.T) {
 		if fields[2] != "attr/-text" {
 			convertible = append(convertible, path+" ("+fields[2]+")")
 		}
+		if fields[0] == "i/lf" && fields[1] == "w/crlf" {
+			converted = append(converted, path)
+		}
+	}
+	if len(converted) > 0 {
+		shown := converted[:min(len(converted), 20)]
+		t.Errorf("%d tracked file(s) are committed with LF endings and checked out with CRLF; check them out again with `git rm -r -q --cached . && git reset --hard` in a tree with no changes to keep:\n%s",
+			len(converted), strings.Join(shown, "\n"))
 	}
 	if len(convertible) > 0 {
 		shown := convertible[:min(len(convertible), 20)]
