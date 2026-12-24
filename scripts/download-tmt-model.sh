@@ -58,7 +58,7 @@ work="$(mktemp -d "$target/.tmt-fetch.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 echo "Fetching $TMT_MODEL_FILE (commit $TMT_MODEL_COMMIT) ..."
-if ! curl --fail --silent --show-error --location --retry 3 --output "$work/$TMT_MODEL_FILE" "$TMT_MODEL_URL"; then
+if ! "$repo_root/scripts/fetch-https.sh" "$TMT_MODEL_URL" "$work/$TMT_MODEL_FILE" "$TMT_MODEL_MAX_BYTES"; then
 	echo "error: could not download $TMT_MODEL_URL" >&2
 	echo "       If the host is not reachable from this network, fetch the model elsewhere, verify" >&2
 	echo "       sha256 $TMT_MODEL_SHA256, and place it at $model" >&2
