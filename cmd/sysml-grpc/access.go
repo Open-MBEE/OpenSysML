@@ -93,12 +93,21 @@ func refused(refusal guard.Refusal) *connect.Error {
 	return err
 }
 
-// codeOf names how a call ended: ok, or the code of its error.
+// codeOf names how a call ended: ok, or the code its error reaches the client
+// with, which for a bare context error is canceled or deadline_exceeded.
 func codeOf(err error) string {
-	if err == nil {
+	var coded *connect.Error
+	switch {
+	case err == nil:
 		return "ok"
+	case errors.As(err, &coded):
+		return coded.Code().String()
+	case errors.Is(err, context.Canceled):
+		return connect.CodeCanceled.String()
+	case errors.Is(err, context.DeadlineExceeded):
+		return connect.CodeDeadlineExceeded.String()
 	}
-	return connect.CodeOf(err).String()
+	return connect.CodeUnknown.String()
 }
 
 // gate is the access policy as a Connect request gate: it admits or refuses a

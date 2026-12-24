@@ -1532,6 +1532,25 @@ reaches that were not yet made; where that would pass the held-objects bound the
 `RESOURCE_EXHAUSTED`, an id reserved for an object not yet made included, and none of the
 objects it made stays held.
 
+### Population generations: refusing a stale object reference
+
+Object ids count up from 1 in each population, so a population built after the model left the
+cache and was loaded again from the same source reuses the ids the earlier one gave. Every
+object a population holds is therefore answered with that population's `generation`: an
+opaque nonzero number the service issues when it builds the population, the same for all its
+objects and different for every other population, of this service or another. `InstancePaths`
+answers it too. An object a request makes and drops (a validation's, an analysis's) answers 0.
+
+A `DocumentObject` naming the generation it was answered in is checked against the
+population's own before its id or path is resolved, by `GetInstance`, `InstancePaths` and the
+queries that bind an object. A reference into a population that no longer exists is
+`FAILED_PRECONDITION` with `stale object reference` in the message, rather than resolved to
+whichever object now has the id; the clients raise their stale-instance error for it. A
+reference with generation 0, as an older client sends, names whatever the population now
+holds, as before. Because the service checks the generation itself, a typed lookup needs no
+`GetInstance` to prove which object it names, so `InstancePaths` by id and generation still
+answers at the held-objects bound, where fetching the object's graph is `RESOURCE_EXHAUSTED`.
+
 An error on one feature does not fail the call. `conformance/fixtures/cyclic.sysml` defines
 `a = b + 1.0` and `b = a + 1.0`:
 
@@ -2720,10 +2739,10 @@ $ … /Migrate -d '{"filePath":"Vehicle.xmi","toFormat":"sysml"}'
   "report": {
     "source": "Vehicle.xmi",
     "exporter": "Example UML Tool",
-    "summary": "migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)",
-    "mapped": 77,
-    "approximated": 15,
-    "unmapped": 3,
+    "summary": "migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)",
+    "mapped": 80,
+    "approximated": 14,
+    "unmapped": 1,
     "skipped": 2
   }
 }
@@ -2743,7 +2762,7 @@ one per v1 element, in report order, each with the element's `id`, `kind`, `name
 and a `note` saying how or why not — and `text`, the report the command writes to a file:
 
 ```text
-{"id":"_unit_kg","kind":"«Unit» InstanceSpecification","name":"Vehicle Design::Value Types::kilogram","verdict":"unmapped","note":"units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «Unit» (quantityKind = Vehicle Design::Value Types::mass; symbol = kg)"}
+{"id":"_unit_kg","kind":"«Unit» InstanceSpecification","name":"Vehicle Design::Value Types::kilogram","target":"SI::kg","verdict":"mapped"}
 ```
 
 With `results: true`, `results` is the JSON sidecar `-migration-results` writes, as a string.

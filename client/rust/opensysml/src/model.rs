@@ -8,8 +8,12 @@ use crate::conversion::{
     format_of_path, Conversion, ConvertOptions, ConvertSource, FORMAT_API_JSON, FORMAT_SYSML,
     FORMAT_TURTLE,
 };
-use crate::document::{DocumentForm, DocumentQueryResult, DocumentValue};
-use crate::domain::{ElementRead, Lookup, Model, Symbol, SymbolOptions, Value};
+use crate::document::{
+    DocumentForm, DocumentQueryResult, DocumentValue, ObjectRef, RenderViewOptions,
+};
+use crate::domain::{
+    ElementRead, InstancePaths, Instantiation, Lookup, Model, Symbol, SymbolOptions, Value,
+};
 use crate::edit::Editor;
 use crate::element_properties::ElementProperties;
 use crate::error::Error;
@@ -17,7 +21,7 @@ use crate::operations::{
     AnalysisOptions, CalcRunOptions, RecordOptions, RunOptions, RunsOptions, SweepOptions,
     VerifyOptions,
 };
-use crate::query::{Constraint, Query, QueryElement};
+use crate::query::{Constraint, Query, QueryAnswer, QueryElement};
 use crate::results::{
     ActionRun, AnalysisResult, CalcResult, Exploration, Recording, RunsResult, Satisfaction,
     SelfCheckResult, StateRun, SweepRange, SweepTable, Validation, Verdict,
@@ -119,6 +123,22 @@ impl Model {
     pub fn query(&self, query: &Query) -> Result<Vec<QueryElement>, Error> {
         self.connection.query(self.hash(), query)
     }
+    /// Run a SysML v2 API & Services query and also ask the service for the `QVTSView::QueryResult`
+    /// SysML view (`query_result_view` capability).
+    pub fn query_as_view(
+        &self,
+        query: &Query,
+    ) -> Result<QueryAnswer, crate::error::QueryViewError> {
+        self.connection.query_as_view(self.hash(), query)
+    }
+    /// Fetch one held object of this model by id or by path, together with the graph below it.
+    pub fn get_instance(&self, object: &ObjectRef) -> Result<Instantiation, Error> {
+        self.connection.get_instance(self.hash(), object)
+    }
+    /// List every root-relative usage path that reaches `object` in this model.
+    pub fn instance_paths(&self, object: &ObjectRef) -> Result<InstancePaths, Error> {
+        self.connection.instance_paths(self.hash(), object)
+    }
     /// Read the metamodel properties of one element by their specification names.
     pub fn element_properties(
         &self,
@@ -153,6 +173,14 @@ impl Model {
     pub fn query_oslc(&self, oslc: &str) -> Result<Vec<QueryElement>, Error> {
         self.connection.query_oslc(self.hash(), oslc)
     }
+    /// Select elements with OSLC Query 3.0 parameter text and also ask the service for the
+    /// `QVTSView::QueryResult` SysML view (`query_result_view` capability).
+    pub fn query_oslc_as_view(
+        &self,
+        oslc: &str,
+    ) -> Result<QueryAnswer, crate::error::QueryViewError> {
+        self.connection.query_oslc_as_view(self.hash(), oslc)
+    }
     /// Run a named document query the model declares.
     pub fn run_document_query<K: AsRef<str>>(
         &self,
@@ -162,6 +190,15 @@ impl Model {
         self.connection
             .run_document_query(self.hash(), query_id, bindings)
     }
+    /// Run a named document query and also return the `QVTSView::QueryResult` SysML view.
+    pub fn run_document_query_as_view<K: AsRef<str>>(
+        &self,
+        query_id: &str,
+        bindings: &[(K, Vec<DocumentValue>)],
+    ) -> Result<DocumentQueryResult, crate::error::QueryViewError> {
+        self.connection
+            .run_document_query_as_view(self.hash(), query_id, bindings)
+    }
     /// Run a query expression written in place of a named query.
     pub fn run_inline_document_query<K: AsRef<str>>(
         &self,
@@ -170,6 +207,15 @@ impl Model {
     ) -> Result<DocumentQueryResult, Error> {
         self.connection
             .run_inline_document_query(self.hash(), expression, bindings)
+    }
+    /// Run an inline document query and also return the `QVTSView::QueryResult` SysML view.
+    pub fn run_inline_document_query_as_view<K: AsRef<str>>(
+        &self,
+        expression: &str,
+        bindings: &[(K, Vec<DocumentValue>)],
+    ) -> Result<DocumentQueryResult, crate::error::QueryViewError> {
+        self.connection
+            .run_inline_document_query_as_view(self.hash(), expression, bindings)
     }
     /// Render a named document the model declares.
     pub fn render_document(&self, document_id: &str, form: DocumentForm) -> Result<String, Error> {
@@ -245,6 +291,16 @@ impl Model {
             compartments,
             roles,
         )
+    }
+    /// Render a named view with full options, including written forms (`dot`, `svg`, `mermaid`,
+    /// `markdown`, `html`, `asciidoc`) and writer styling.
+    pub fn render_view_with(
+        &self,
+        view_name: &str,
+        options: &RenderViewOptions,
+    ) -> Result<crate::document::RenderedView, Error> {
+        self.connection
+            .render_view_with(self.hash(), view_name, options)
     }
 
     /// Search every schedule of an action for a violated property, a deadlock, a

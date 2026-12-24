@@ -2,6 +2,8 @@ package grpc
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -78,6 +80,22 @@ type heldObjects struct {
 	// runner binds the cached runtime's tool runner to the request under lock,
 	// so a request's end ends the tool it started through a held feature value.
 	runner func(context.Context) runtime.ToolRunner
+	// generation tells this population from any other of the same model hash,
+	// before an eviction or in another service; references naming one are checked.
+	generation int64
+}
+
+// newGeneration is a population generation no other population is likely to have.
+func newGeneration() int64 {
+	var raw [8]byte
+	for {
+		if _, err := rand.Read(raw[:]); err != nil {
+			panic(fmt.Sprintf("reading a population generation: %v", err))
+		}
+		if g := int64(binary.BigEndian.Uint64(raw[:]) >> 1); g != 0 {
+			return g
+		}
+	}
 }
 
 // heldObjects is the population held for cached, and false when no Instantiate
@@ -106,10 +124,11 @@ func (s *Service) objects(cached *CachedModel) *heldObjects {
 			schedule = runtime.DefaultSchedulePolicy
 		}
 		cached.objects = &heldObjects{
-			rt:    rt,
-			idx:   cached.Index,
-			model: cached,
-			named: make(map[string]*runtime.Instance),
+			rt:         rt,
+			idx:        cached.Index,
+			model:      cached,
+			named:      make(map[string]*runtime.Instance),
+			generation: newGeneration(),
 			runner: func(ctx context.Context) runtime.ToolRunner {
 				return s.engines.ToolRunner(ctx, rt, analysis.BudgetOf(s.budgets, schedule, analysis.Compute, s.jobs), analysis.Auto())
 			},
@@ -233,6 +252,11 @@ func (h *heldObjects) resolve(parameter string, ref *pb.DocumentObject) (*runtim
 		}
 	} else if ref.GetInstanceId() < 0 {
 		return nil, "", bindingError(parameter, notAnID(ref.GetInstanceId()))
+	}
+	if generation := ref.GetGeneration(); generation != 0 && generation != h.generation {
+		return nil, "", statusErrorf(connect.CodeFailedPrecondition,
+			"binding %s: stale object reference: it names an object of population generation %d, and the model's population is generation %d (the model left the cache and was loaded again, or the object came from another service); instantiate or fetch it again",
+			parameter, generation, h.generation)
 	}
 	if h.empty() {
 		return nil, "", statusErrorf(connect.CodeNotFound,

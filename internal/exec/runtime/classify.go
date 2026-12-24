@@ -382,6 +382,7 @@ func (ctx *Context) classify(inst *Instance, typ *symbols.Symbol) error {
 			ctx.forgetBehaviors(inst.behaviors[running:])
 		}
 		inst.classifiers, inst.FeatureValues = classifiers, values
+		ctx.featureSlotsBySymbol = nil
 	})
 	inst.classifiers = append(inst.classifiers, typ)
 	if inherited {
@@ -396,7 +397,9 @@ func (ctx *Context) classify(inst *Instance, typ *symbols.Symbol) error {
 	for i := range features {
 		feat := &features[i]
 		if !carried[feat.Name] {
-			inst.FeatureValues[feat.Name] = ctx.newFeatureValue(inst, feat)
+			fv := ctx.newFeatureValue(inst, feat)
+			inst.FeatureValues[feat.Name] = fv
+			ctx.indexFeatureSlot(inst, fv)
 			continue
 		}
 		if err := ctx.refineFeatureValue(inst, inst.FeatureValues[feat.Name], feat, typ); err != nil {
@@ -458,6 +461,7 @@ func (ctx *Context) installFeatureValue(inst *Instance, fv *FeatureValue, feat *
 	if !fv.Materialized || (!fv.Written && feat.DefaultValue != have.DefaultValue) {
 		ctx.invalidateDependents(fv)
 		ctx.initFeatureValue(inst, fv, feat)
+		ctx.reindexFeatureValue(inst, fv, have)
 		return nil
 	}
 	how := admitDeclared
@@ -479,6 +483,7 @@ func (ctx *Context) installFeatureValue(inst *Instance, fv *FeatureValue, feat *
 	} else {
 		fv.Values = val
 	}
+	ctx.reindexFeatureValue(inst, fv, have)
 	return nil
 }
 

@@ -586,7 +586,11 @@ public final class Model {
    */
   public InstancePaths instancePaths(Instance instance) {
     Objects.requireNonNull(instance, "instance");
-    return instancePaths(instance.id());
+    return instancePaths(
+        DocumentObject.newBuilder()
+            .setInstanceId(instance.id())
+            .setGeneration(instance.generation())
+            .build());
   }
 
   /**
@@ -925,7 +929,11 @@ public final class Model {
    */
   public Instantiation getInstance(Instance instance) {
     Objects.requireNonNull(instance, "instance");
-    return getInstance(instance.id());
+    return getInstance(
+        DocumentObject.newBuilder()
+            .setInstanceId(instance.id())
+            .setGeneration(instance.generation())
+            .build());
   }
 
   /**

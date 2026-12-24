@@ -606,6 +606,36 @@ func TestMovedPlacedSubflowCarriesWhatIsPlacedInIt(t *testing.T) {
 	})
 }
 
+func TestArrangerPreservesAuthoredSwimlaneFrameSize(t *testing.T) {
+	for _, tc := range []struct {
+		name, view         string
+		separate, unplaced bool
+	}{
+		{name: "inline", view: "inlineView"},
+		{name: "separate", view: "separateView", separate: true},
+		{name: "unplaced", view: "inlineView", unplaced: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := []string{"action-swimlane-frame-size.sysml"}
+			if tc.separate {
+				files = append(files, "action-swimlane-frame-size-layout.sysml")
+			}
+			r := renderIn(t, "LaneFrameSize::"+tc.view, files...)
+			frame := findNode(t, r.Roots, "LaneFrameSize::run")
+			if frame.Geometry == nil || !frame.Geometry.HasSize {
+				t.Fatal("the frame has no authored size")
+			}
+			frame.Geometry.Unplaced = tc.unplaced
+			a := newArranger(labelsOf(r.Roots, false, nil, r.Shown), r.portView(Options{}.Ports))
+			a.layout(r)
+			box := a.boxes[frame.ID]
+			if box.Width != 120 || box.Height != 100 {
+				t.Errorf("action frame = %g × %g, want 120 × 100", box.Width, box.Height)
+			}
+		})
+	}
+}
+
 // A placed lane an unplaced flow moves carries the placed subflow it holds, and the node placed in that subflow.
 func TestMovedPlacedSwimlaneCarriesItsPlacedSubflow(t *testing.T) {
 	rendering := render(t, "action-swimlane-layout.sysml", "PlacedLane::laneSubflowView")

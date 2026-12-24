@@ -76,11 +76,14 @@ class ObjectRef:
             from 1)
         element: The usage the object is held under, its definition or usage;
             reported when answered, ignored when bound
+        generation: The held population the service answered the object in;
+            bound, the service refuses the object once that population is gone
     """
 
     id: int = 0
     path: str = ""
     element: Optional[ElementRef] = None
+    generation: int = 0
 
     def __str__(self):
         return self.path or f"#{self.id}"
@@ -627,7 +630,9 @@ def _bound_value(parameter, value):
                 f"bound by id or by path; neither was given"
             )
         return sysml_pb2.DocumentValue(
-            object=sysml_pb2.DocumentObject(instance_id=value.id, path=value.path)
+            object=sysml_pb2.DocumentObject(
+                instance_id=value.id, path=value.path, generation=value.generation
+            )
         )
     if isinstance(value, bool):
         return sysml_pb2.DocumentValue(bool_value=value)
@@ -741,6 +746,7 @@ def _value_of(value):
             id=obj.instance_id,
             path=obj.path,
             element=_element_of(obj.element),
+            generation=obj.generation,
         )
     if kind == "verdict":
         verdict = value.verdict
@@ -774,7 +780,12 @@ def _value_of(value):
 
 def _object_of(obj):
     """An answered ``DocumentObject`` as the :class:`ObjectRef` it names."""
-    return ObjectRef(id=obj.instance_id, path=obj.path, element=_element_of(obj.element))
+    return ObjectRef(
+        id=obj.instance_id,
+        path=obj.path,
+        element=_element_of(obj.element),
+        generation=obj.generation,
+    )
 
 
 def document_event_of(event):

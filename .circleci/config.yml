@@ -1049,11 +1049,12 @@ jobs:
             ./bin/sysml-lsp --version
             ls -lh bin/
 
-      # The client jobs test against this binary.
+      # The client jobs test against the service; the Jupyter kernel package's tests install the kernel.
       - persist_to_workspace:
           root: .
           paths:
             - bin/sysml-grpc
+            - bin/sysml-jupyter-kernel
 
       - store_artifacts:
           path: bin/
@@ -1650,6 +1651,9 @@ jobs:
             # its wheels with python -m build.
             pip install --only-binary :all: jupyter_client==8.10.0 build==1.6.1
             make jupyter-kernel-install
+            # python -m build installs each package's build backend into an environment of its
+            # own; these wheels let the tests that build one do it without asking PyPI.
+            CI_PIP_WHEELS="$HOME/pip-wheels" scripts/ci-pip-install.sh --no-install --project client/python --project client/jupyter-kernel
 
       - run:
           name: Audit the Python packages' dependencies
@@ -1690,11 +1694,18 @@ jobs:
       - run:
           name: Run Python client tests
           # OPENSYSML_REQUIRE_WASM: the in-process engine tests build the wasip1 module with the Go installed above.
-          command: OPENSYSML_REQUIRE_SERVICE=1 OPENSYSML_REQUIRE_REFERENCE_FMUS=1 OPENSYSML_REQUIRE_TYPECHECKERS=1 OPENSYSML_REQUIRE_WASM=1 make python-coverage
+          command: |
+            export PIP_NO_INDEX=1 PIP_FIND_LINKS="$HOME/pip-wheels"
+            OPENSYSML_REQUIRE_SERVICE=1 OPENSYSML_REQUIRE_REFERENCE_FMUS=1 OPENSYSML_REQUIRE_TYPECHECKERS=1 OPENSYSML_REQUIRE_WASM=1 make python-coverage
 
+      # OPENSYSML_REQUIRE_KERNEL turns "no kernel built, so skip" into a failure for the test that
+      # installs a wheel into a new environment and runs a session: the workspace holds the kernel.
       - run:
           name: Run the Jupyter kernel package tests
-          command: make jupyter-kernel-test
+          command: |
+            chmod +x bin/sysml-jupyter-kernel
+            export PIP_NO_INDEX=1 PIP_FIND_LINKS="$HOME/pip-wheels"
+            OPENSYSML_REQUIRE_KERNEL=1 make jupyter-kernel-test
 
       # The repository scripts the Go static checks run are Python too; running
       # them and their tests under coverage here credits what those checks execute.
@@ -1919,11 +1930,24 @@ jobs:
           command: make build-grpc
 
       - run:
+          name: Build the combined WASI module
+          command: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
+
+      - run:
           name: Run Julia tests
           command: |
             cd client/julia/OpenSysML
             OPENSYSML_GRPC_BINARY="$PWD/../../../bin/sysml-grpc" \
               julia --project=. -e 'using Pkg; Pkg.test()'
+
+      - run:
+          name: Run Julia in-process engine tests
+          command: |
+            cd client/julia/OpenSysML
+            OPENSYSML_WASM_WASIP1="$PWD/../../../bin/wasm/wasip1/sysml-wasm.wasm" \
+              OPENSYSML_REQUIRE_JULIA_WASM=1 \
+              julia --project=. -e 'using Pkg; Pkg.activate(; temp=true);
+                Pkg.develop(path=pwd()); Pkg.add("Wasmtime_jll"); include("test/wasm.jl")'
 
       - run:
           name: Run Julia conformance

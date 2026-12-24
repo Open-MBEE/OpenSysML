@@ -558,6 +558,15 @@ class InvalidRequestError(ServiceError, builtins.ValueError):
     """
 
 
+class StaleInstanceError(InvalidRequestError):
+    """Raised when an Instance names an object of a held population that is gone.
+
+    The model left the service's cache and was loaded again since the object
+    was instantiated or fetched (or the object came from another service), so
+    its id may be another object's now. Instantiate or fetch it again.
+    """
+
+
 class ServiceTimeoutError(ServiceError, builtins.TimeoutError):
     """Raised when a call exceeded its deadline or was cancelled."""
 
@@ -604,6 +613,14 @@ def _not_found_error(details, default):
     return default
 
 
+class LocalRpcRefusal(grpc.RpcError):
+    """A status the client raised for a call it refused to send.
+
+    No service capability explains it, so an operation's ``unimplemented``
+    translation is skipped and it raises :class:`UnsupportedOperationError`.
+    """
+
+
 def from_rpc_error(exc, not_found=ModelNotFoundError, unimplemented=None):
     """Translate a ``grpc.RpcError`` into the :class:`OpenSysMLError` for it.
 
@@ -628,7 +645,8 @@ def from_rpc_error(exc, not_found=ModelNotFoundError, unimplemented=None):
         code = None
         details = ""
 
-    if code == grpc.StatusCode.UNIMPLEMENTED and unimplemented is not None:
+    if (code == grpc.StatusCode.UNIMPLEMENTED and unimplemented is not None
+            and not isinstance(exc, LocalRpcRefusal)):
         return unimplemented(details)
     if code == grpc.StatusCode.NOT_FOUND:
         cls = _not_found_error(details, not_found)
@@ -640,6 +658,8 @@ def from_rpc_error(exc, not_found=ModelNotFoundError, unimplemented=None):
     if cls is SymbolNotFoundError:
         # Its constructor takes the name, which the details end with.
         return SymbolNotFoundError(message.rpartition("symbol not found: ")[2])
+    if code == grpc.StatusCode.FAILED_PRECONDITION and "stale object reference" in details:
+        return StaleInstanceError(message, code=code)
     if code == grpc.StatusCode.NOT_FOUND and not isinstance(cls, type):
         return cls(message, code)
     if cls is ConnectionError:

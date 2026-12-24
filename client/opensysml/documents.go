@@ -41,6 +41,9 @@ type Object struct {
 	// Element is the usage the object is held under, its definition or usage;
 	// answered, ignored when bound.
 	Element Element
+	// Generation is the held population the service answered the object in;
+	// bound, it makes the service refuse the object once that population is gone.
+	Generation int64
 }
 
 // ObjectByID names a held object by the id Instantiate answered.
@@ -462,7 +465,7 @@ func cellToProto(cell Cell) (*pb.DocumentValue, error) {
 			return nil, &StatusError{Code: CodeInvalidArgument, Message: "an object is bound by id or by path; neither was given"}
 		}
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_Object{
-			Object: &pb.DocumentObject{InstanceId: value.ID, Path: value.Path},
+			Object: &pb.DocumentObject{InstanceId: value.ID, Path: value.Path, Generation: value.Generation},
 		}}, nil
 	case String:
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_StringValue{StringValue: string(value)}}, nil
@@ -624,7 +627,7 @@ func documentEventFromProto(event *pb.DocumentEvent) DocumentEvent {
 }
 
 func objectFromProto(object *pb.DocumentObject) Object {
-	out := Object{ID: object.GetInstanceId(), Path: object.GetPath()}
+	out := Object{ID: object.GetInstanceId(), Path: object.GetPath(), Generation: object.GetGeneration()}
 	if element, ok := cellFromProto(object.GetElement()).(Element); ok {
 		out.Element = element
 	}

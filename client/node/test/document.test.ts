@@ -3,7 +3,9 @@
 
 import assert from "node:assert/strict";
 import { create } from "@bufbuild/protobuf";
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { before, test } from "node:test";
 import {
@@ -15,11 +17,12 @@ import {
   ElementRef,
   MissingCapabilityError,
   ObjectRef,
+  StaleInstanceError,
   SymbolNotFoundError,
   connect,
 } from "../src/node/index.js";
 import { capabilitiesWithout, fakeConnection } from "./support/fake.js";
-import { repoRoot, useServiceBinary } from "./support/service.js";
+import { repoRoot, serviceBinary, useServiceBinary } from "./support/service.js";
 import { RenderViewResponseSchema } from "../src/generated/sysml_pb.js";
 import { renderedViewOf } from "../src/core/render-view.js";
 
@@ -234,6 +237,33 @@ test("a query binds the object instantiate built by path", async () => {
   const first = result.rows[0].object;
   assert.ok(first instanceof ObjectRef);
   assert.equal(first.element?.id, "Garage::Car::wheels");
+});
+
+test("an object a query answered is refused once the model was evicted and loaded again", async () => {
+  // A service holding one model, so the next parse evicts the last one.
+  const child = spawn(serviceBinary(), ["-port", "0", "-cache-size", "1", "-report-address"], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  try {
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    const address = (await lines.next()).value as string;
+    await using connection = await connect({ address });
+    const source = readFileSync(OBJECT_FIXTURE, "utf8");
+    let model = await connection.loads(source);
+    const car = await model.instantiate("Garage::car");
+    const answered = await model.runDocumentQuery("Garage::Drive", { root: new ObjectRef({ path: "car" }) });
+    const kept = answered.rows[0].object;
+    assert.ok(kept instanceof ObjectRef);
+    assert.notEqual(kept.generation, 0n);
+    assert.equal(kept.generation, car.root.generation);
+
+    await connection.loads("package Other;");
+    model = await connection.loads(source);
+    await model.instantiate("Garage::spare");
+    await assert.rejects(model.runDocumentQuery("Garage::Drive", { root: kept }), StaleInstanceError);
+  } finally {
+    child.kill();
+  }
 });
 
 test("a query binds the object instantiate built by id", async () => {

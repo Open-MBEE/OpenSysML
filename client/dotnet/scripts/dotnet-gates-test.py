@@ -490,6 +490,19 @@ class ConformanceCheckTest(unittest.TestCase):
         runs[0][2][0][2][1]["duration_ms"] = 99.0
         self.assertEqual(self.check(theirs=(runs, responses)), (3, 2))
 
+    def test_the_generation_a_held_object_was_drawn_is_compared_only_as_held_or_not(self):
+        def held(generation):
+            return {"instance": {"id": "1", "generation": generation}, "values": [{"object": {"generation": generation}}]}
+        ours = self.sweeping(held("4839366555958742190"), rpc="Instantiate")
+        theirs = self.sweeping(held("7216340304010049741"), rpc="Instantiate")
+        self.assertEqual(self.check(ours=ours, theirs=theirs), (4, 2))
+        ours = self.sweeping(dict(held("4839366555958742190"), instance={"id": "1", "generation": "0"}), rpc="Instantiate")
+        with self.assertRaisesRegex(gates.GateError, r"run_sweep/rows: response instance.generation: '0', the reference '\$\{generation\}'"):
+            self.check(ours=ours, theirs=theirs)
+        ours = self.sweeping(dict(held("4839366555958742190"), instance={"id": "2", "generation": "4839366555958742190"}), rpc="Instantiate")
+        with self.assertRaisesRegex(gates.GateError, r"run_sweep/rows: response instance.id: '2', the reference '1'"):
+            self.check(ours=ours, theirs=theirs)
+
     def sweeping(self, response, rpc="RunSweep"):
         """Runs whose default configuration also answers one scenario of rpc with response."""
         runs, responses = self.runs()

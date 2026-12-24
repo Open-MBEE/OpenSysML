@@ -662,6 +662,34 @@ impl QueryElement {
     }
 }
 
+/// The answer to a `Query` RPC: selected elements plus the optional `QVTSView::QueryResult` view.
+#[derive(Clone, Debug, PartialEq)]
+pub struct QueryAnswer {
+    /// Elements selected by the query.
+    pub elements: Vec<QueryElement>,
+    /// The answer as SysML text when `as_view` was requested (`query_result_view` capability);
+    /// empty otherwise.
+    pub result_view: String,
+    wire: wire::QueryResponse,
+}
+
+impl QueryAnswer {
+    pub(crate) fn from_wire(wire: wire::QueryResponse) -> Self {
+        let result_view = wire.result_view.clone();
+        let elements = elements_of(wire.clone());
+        Self {
+            elements,
+            result_view,
+            wire,
+        }
+    }
+
+    /// The `QueryResponse` this was built from.
+    pub fn wire(&self) -> &wire::QueryResponse {
+        &self.wire
+    }
+}
+
 impl From<QueryElement> for wire::QueryResultElement {
     fn from(element: QueryElement) -> Self {
         Self {

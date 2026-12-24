@@ -14,6 +14,8 @@ function test_held_instances_live()
     fetched = model.getInstance(car.id);
     assert_equal(fetched.id, car.id, 'fetch by exact instance id');
     byObject = model.getInstance(car);
+    assert(car.generation ~= 0, 'a held instance answers its population generation');
+    assert(byObject.generation == car.generation, 'a fetch answers the same population generation');
     assert_equal(byObject.id, car.id, 'fetch by decoded object');
     byName = model.getInstance('Garage::car');
     assert_equal(byName.id, car.id, 'fetch by root name');
@@ -48,6 +50,7 @@ function test_held_instances_live()
     assert_error(@() other.instancePaths(car), 'opensysml:argument', 'foreign object paths');
     assert_error(@() other.getInstance(wheels{2}), 'opensysml:argument', 'foreign nested object');
     ownPaths = model.instancePaths(wheels{2});
+    assert(ownPaths.generation == car.generation, 'paths answer the population generation');
     assert_equal(ownPaths.paths{1}.path, 'wheels[2]', 'nested object keeps model provenance');
 
     tanks = opensysml.parseSource(conn, ['package Tanks { private import ScalarValues::Real; ' ...

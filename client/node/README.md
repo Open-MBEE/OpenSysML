@@ -57,7 +57,10 @@ that lacks it, and a symbol from a service without `symbol_members` enumerates n
 `getInstance` requires `instance_fetch` and takes a bigint ID or a string path.
 For either method, use an ID or path you have verified names the intended
 object in the current held population. IDs from transient results or other
-populations are not held-object references.
+populations are not held-object references. `instancePaths` given an `Instance`
+sends the population `generation` it carries, so an instance kept across an
+eviction and a reload of the same source raises `StaleInstanceError` instead of
+answering another object that reuses its ID.
 
 `annotatingMetadataIds` names the metadata usages annotating a symbol: its own `#M` prefixes and
 body `@M` usages, then the ones naming it in an `about` clause elsewhere, which `childIds` and
@@ -612,7 +615,7 @@ verb, and `save` writes what it answers with its image files beside it:
 
 ```ts
 const migration = await connection.migrate("sysml", { path: "Model.mdzip" }, { report: true });
-console.log(migration.report.summary);            // migrated 95 element(s): 77 mapped, 15 approximated, …
+console.log(migration.report.summary);            // migrated 95 element(s): 80 mapped, 14 approximated, …
 for (const entry of migration.report.byVerdict("unmapped")) {
   console.log(`${entry.kind} ${entry.name}: ${entry.note}`);
 }

@@ -1972,29 +1972,37 @@ func (e *StateExecutor) fireFrom(source program.StateID, trans *lower.Transition
 // taking puts the executor in the middle of taking trans, selected with notes,
 // and returns what puts it back where it was.
 func (e *StateExecutor) taking(trans *lower.Transition, notes []RunNote) taken {
-	t := taken{exec: e, trans: e.firingTrans, notes: e.firingNotes}
+	t := taken{exec: e, trans: e.firingTrans, notes: e.firingNotes, activeChoices: len(e.ctx.activeTransitionChoices)}
 	e.firingTrans, e.firingNotes = trans, notes
-	by := e.ctx.standingOf(e.ctx.model.expressionFootprint(trans.BodyScope, e.guardOf(trans.GuardID)), true)
+	by := e.ctx.standingOfFor(e.self, e.ctx.model.expressionFootprint(trans.BodyScope, e.guardOf(trans.GuardID)), true)
+	by = unionSerials(by, choiceSerialsOf(notes))
+	t.control = e.ctx.underControl(by)
+	return t
+}
+
+func choiceSerialsOf(notes []RunNote) []int64 {
+	var by []int64
 	for _, n := range notes {
 		if c, ok := n.(ChoicePoint); ok && !c.Independent && c.serial != 0 {
 			by = unionSerials(by, []int64{c.serial})
 		}
 	}
-	t.control = e.ctx.underControl(by)
-	return t
+	return by
 }
 
 // taken is where an executor was before taking a transition: the transition
 // and notes it was firing, and the control it ran under.
 type taken struct {
-	exec    *StateExecutor
-	trans   *lower.Transition
-	notes   []RunNote
-	control int
+	exec          *StateExecutor
+	trans         *lower.Transition
+	notes         []RunNote
+	control       int
+	activeChoices int
 }
 
 // restore puts the executor back where it was before taking the transition.
 func (t taken) restore() {
+	t.exec.ctx.releaseTransitionChoices(t.activeChoices)
 	t.exec.ctx.releaseControl(t.control)
 	t.exec.firingTrans, t.exec.firingNotes = t.trans, t.notes
 }
@@ -2134,6 +2142,7 @@ func (e *StateExecutor) completionEnabled(trans *lower.Transition) (bool, error)
 func (e *StateExecutor) transitionDecided(r route) route {
 	e.noteAll(e.firingNotes)
 	e.firingNotes = nil
+	e.ctx.withTransitionChoices(choiceSerialsOf(r.notes))
 	e.noteAll(r.notes)
 	r.notes = nil
 	return r
@@ -3270,6 +3279,7 @@ func (e *StateExecutor) defaultHistoryRoute(hist program.PseudoID, owner program
 	if err == nil {
 		r, err = e.settleDraws(r)
 	}
+	e.ctx.withTransitionChoices(choiceSerialsOf(r.notes))
 	e.noteAll(r.notes)
 	r.notes = nil
 	if err != nil {
@@ -5507,8 +5517,8 @@ func (e *StateExecutor) acceptTransitionsAlong(leaf program.StateID) []*lower.Tr
 // `via` names: the performer's port, or the port of an object the machine's
 // data binds the path's root to, as an action's accept resolves its via.
 func (e *StateExecutor) transitionReached(trans *lower.Transition, msg Message) (bool, error) {
-	holder, port, err := e.triggerEval(trans.Scope).viaHolder(trans.Via, trans.ViaSelf, e.self)
-	if err != nil {
+	holder, port, ok, err := e.triggerEval(trans.Scope).acceptHolder(trans.Via, trans.ViaSelf, e.self)
+	if err != nil || !ok {
 		return false, err
 	}
 	if occurrence := e.occurrenceViaPort(holder, port, trans.ViaSelf); occurrence != nil {
@@ -5656,6 +5666,8 @@ func (e *StateExecutor) enterMachine() error {
 
 // enterMachineStart enters the machine body's serial start cascade.
 func (e *StateExecutor) enterMachineStart() error {
+	active := len(e.ctx.activeTransitionChoices)
+	defer e.ctx.releaseTransitionChoices(active)
 	start, err := e.startIn(bodyRef{})
 	if err != nil {
 		return err
@@ -5791,6 +5803,7 @@ func (e *StateExecutor) continueEntryRoute(fromName string, via program.PseudoID
 	for {
 		if route.draw != nil {
 			route, err = e.settleDraws(route)
+			e.ctx.withTransitionChoices(choiceSerialsOf(route.notes))
 			e.noteAll(route.notes)
 			route.notes = nil
 			if err != nil {
@@ -5801,6 +5814,7 @@ func (e *StateExecutor) continueEntryRoute(fromName string, via program.PseudoID
 			return 0, err
 		}
 		e.noteFired(route.segments...)
+		e.ctx.withTransitionChoices(choiceSerialsOf(route.notes))
 		e.noteAll(route.notes)
 		route.notes = nil
 		if stop := e.terminateDecl(route.terminate); stop != nil {
@@ -5915,24 +5929,31 @@ func (e *StateExecutor) enterStartOf(state program.StateID) (program.StateID, er
 				return 0, err
 			}
 		}
+		active := len(e.ctx.activeTransitionChoices)
 		start, err := e.startIn(stateBody(leaf))
 		if err != nil {
+			e.ctx.releaseTransitionChoices(active)
 			return 0, err
 		}
 		if e.state == StateTerminated {
+			e.ctx.releaseTransitionChoices(active)
 			return 0, nil
 		}
 		if start == 0 {
+			e.ctx.releaseTransitionChoices(active)
 			return leaf, nil
 		}
 		for _, descendant := range e.descendantChain(leaf, start) {
 			if err := e.enterStateInto(descendant, nil, descendant == start); err != nil {
+				e.ctx.releaseTransitionChoices(active)
 				return 0, fmt.Errorf("enter state %s: %w", e.nameOfState(descendant), err)
 			}
 			if e.state == StateTerminated {
+				e.ctx.releaseTransitionChoices(active)
 				return 0, nil
 			}
 		}
+		e.ctx.releaseTransitionChoices(active)
 		leaf = start
 	}
 }

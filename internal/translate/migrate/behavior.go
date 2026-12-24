@@ -496,6 +496,7 @@ func (m *migration) typedBehaviorValue(v, f, scope *sysmlv1.Element) (expr strin
 	if !ok {
 		return expr, ok, note
 	}
+	note = joinNotes(note, m.mixedTypesNote(f))
 	if kind, _ := exprLiteral(expr); kind != "" && m.scalarBase(t) == "" && (m.structuredValueType(t) || m.written(t)) {
 		return "", false, "the literal " + expr + " is not a value of " + qualifiedName(t) + ", which has no scalar base"
 	}
@@ -527,7 +528,7 @@ func (m *migration) behaviorExprHow(text, lang string, scope *sysmlv1.Element, w
 		expr, note, refused := m.translatedExpr(text, lang, scope, want)
 		if refused == nil {
 			m.noted(scope, note)
-			expr, ok, note = literalExprAs(expr, want)
+			expr, ok, note = m.literalExprAs(expr, scope, want)
 			return expr, ok, note, true
 		}
 		if refused.final(lang) {
@@ -538,18 +539,15 @@ func (m *migration) behaviorExprHow(text, lang string, scope *sysmlv1.Element, w
 	if !ok {
 		return "", false, note, false
 	}
-	expr, ok, lnote := literalExprAs(expr, want)
+	expr, ok, lnote := m.literalExprAs(expr, scope, want)
 	return expr, ok, joinNotes(note, lnote), false
 }
 
 // literalExprAs writes expr as the value want asks for when it is one literal,
 // and as it is otherwise.
-func literalExprAs(expr string, want wanted) (value string, ok bool, note string) {
+func (m *migration) literalExprAs(expr string, scope *sysmlv1.Element, want wanted) (value string, ok bool, note string) {
 	kind, text := exprLiteral(expr)
-	if kind == "" {
-		return expr, true, ""
-	}
-	return literalAs(kind, expr, text, want)
+	return m.literalAs(kind, expr, text, scope, want)
 }
 
 // v2Expr writes text, already v2 expression syntax, read inside scope, or

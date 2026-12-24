@@ -151,12 +151,12 @@ func TestNotationCoversTheFixture(t *testing.T) {
 	s := string(r.Notation)
 	for _, want := range []string{
 		"package 'Vehicle Design' {",
-		"attribute def Mass :> ScalarValues::Real {",
+		"attribute def Mass :> ISQ::MassValue;",
 		"enum def Color {",
 		"port def FuelInterface {",
 		"in item fuel : Fuel[1];",
 		"part def Vehicle :> System {",
-		"attribute mass : 'Vehicle Design'::'Value Types'::Mass default = 1200.0;",
+		"attribute mass : 'Vehicle Design'::'Value Types'::Mass default = 1200.0 [SI::kg];",
 		"part engine : Engine[1..2];",
 		"part wheels : Wheel[4..*];",
 		"ref part driver :> Driver[0..1];",
@@ -172,7 +172,7 @@ func TestNotationCoversTheFixture(t *testing.T) {
 		"constraint def MassLimit {",
 		"m < limit",
 		"part myCar : Vehicle {",
-		"attribute :>> mass = 1350.5;",
+		"attribute :>> mass = 1350.5 [SI::kg];",
 		"requirement <R1> 'Mass Requirement' {",
 		"doc /* The vehicle shall have a mass of less than 1500 kg. */",
 		"requirement <'R1.1'> 'Chassis Mass' {",
@@ -185,7 +185,6 @@ func TestNotationCoversTheFixture(t *testing.T) {
 		"state def 'Vehicle States' {",
 		"abstract action start {",
 		"action def Drive;",
-		"/* not migrated: «Unit» InstanceSpecification 'kilogram'",
 		`stereotype = "Critical";`,
 	} {
 		if !strings.Contains(s, want) {
@@ -218,7 +217,7 @@ func TestReportAccountsForEveryElement(t *testing.T) {
 		"_sm_vehicle":       migrate.Mapped,
 		"_act_drive":        migrate.Mapped,
 		"_op_start":         migrate.Mapped,
-		"_unit_kg":          migrate.Unmapped,
+		"_unit_kg":          migrate.Mapped,
 		"_dep_refine":       migrate.Approximated,
 		"_dep_verify_block": migrate.Unmapped,
 		"_lib_sysml":        migrate.Skipped,

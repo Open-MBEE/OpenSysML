@@ -50,7 +50,8 @@ const stateQuerySource = `package Lamps {
 func TestRunDocumentQueryAnswersStateAndEventRows(t *testing.T) {
 	client := newClient(t)
 	model := parse(t, client, stateQuerySource)
-	if _, err := client.Instantiate(context.Background(), model, "Lamps::lamp"); err != nil {
+	held, err := client.Instantiate(context.Background(), model, "Lamps::lamp")
+	if err != nil {
 		t.Fatalf("Instantiate: %v", err)
 	}
 	lamp := opensysml.Bind("root", opensysml.ObjectByPath("Lamps::lamp"))
@@ -64,7 +65,7 @@ func TestRunDocumentQueryAnswersStateAndEventRows(t *testing.T) {
 	}
 	state := *states.Rows[0].State
 	want := opensysml.DocumentState{
-		Object:  opensysml.Object{ID: 1, Path: "Lamps::lamp", Element: opensysml.Element{ID: "Lamps::lamp", Type: "PartUsage"}},
+		Object:  opensysml.Object{ID: 1, Path: "Lamps::lamp", Element: opensysml.Element{ID: "Lamps::lamp", Type: "PartUsage"}, Generation: held.Root.Generation},
 		Machine: "lp", Name: "off", Path: "off",
 		State: opensysml.Element{ID: "Lamps::LampMachine::off", Type: "StateUsage"},
 	}

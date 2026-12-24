@@ -1,7 +1,9 @@
 package passes
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -860,5 +862,237 @@ func TestValueUniquenessReportedBesideWarning(t *testing.T) {
 	if len(diags) != 2 || got[diag.SeverityWarning] != "comparing Natural with String is always false" ||
 		got[diag.SeverityError] != "true (a Boolean) is written at positions 1 and 2 of a unique feature" {
 		t.Fatalf("expected the comparison warning beside the uniqueness error, got %v", diags)
+	}
+}
+
+const subsettedTypesPrelude = `package P {
+	part def Alpha;
+	part def Gamma;
+	part def Beta { abstract part children [*] : Beta; }
+	part def Example :> Beta {
+`
+
+// A typed feature keeps the types of the features it subsets or redefines
+// beside its own (KerML 8.3.3.3.4 deriveFeatureType).
+func TestValueTypedFeatureKeepsSubsettedTypes(t *testing.T) {
+	for name, body := range map[string]string{
+		"redefinition bound to subsetting feature": `part :>> children = child;
+			part child : Alpha :> Beta::children;`,
+		"typed feature bound to subsetting feature": `part child : Alpha :> Beta::children;
+			part p : Beta = child;`,
+		"typed feature bound to redefining feature": `part x : Alpha :>> children;
+			part p : Beta = x;`,
+		"through an untyped subsetting feature": `part mid :> children;
+			part child : Alpha :> mid;
+			part p : Beta = child;`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantNoValueDiags(t, subsettedTypesPrelude+body+"}}")
+		})
+	}
+}
+
+func TestValueSubsettedTypesStillRejectUnrelatedType(t *testing.T) {
+	wantOneValueDiag(t, subsettedTypesPrelude+`part child : Alpha :> Beta::children;
+		part g : Gamma = child;}}`, "cannot bind a value of type Alpha to a feature typed by Gamma")
+	wantOneValueDiag(t, subsettedTypesPrelude+`part x : Alpha :>> children;
+		part g : Gamma = x;}}`, "cannot bind a value of type Alpha to a feature typed by Gamma")
+	diags := valueDiags(t, subsettedTypesPrelude+`part :>> children = child;
+		part child : Alpha;}}`)
+	if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
+		t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
+	}
+}
+
+// A union a feature is typed by stands alone beside an inherited type it conforms to.
+func TestValueSubsettedUnionStillRejectsUnrelatedType(t *testing.T) {
+	for _, value := range []string{"x", "x#(1)"} {
+		wantOneValueDiag(t, `package P {
+			part def T;
+			part def A1 :> T;
+			part def A2 :> T;
+			part def U unions A1, A2;
+			part def Target :> T;
+			part def Base { part items [*] : T; }
+			part def D :> Base {
+				part x [*] : U :> items;
+				part b : Target = `+value+`;
+			}
+		}`, "cannot bind a value of type U to a feature typed by Target")
+	}
+}
+
+const unionTypesPrelude = `package P {
+	part def T;
+	part def A1 :> T;
+	part def A2 :> T;
+	part def W;
+	part def U unions A1, A2;
+	part def Target :> T;
+	part def Base { part items [*] : U; }
+	part def D :> Base {
+`
+
+// A value typed by a union may be one of a type the union is composed of, whatever type the feature states beside it.
+func TestValueUnionMemberBinds(t *testing.T) {
+	for _, body := range []string{
+		`part x [*] : U; part w : A1 = x;`,
+		`part x [*] : U; part w : A1 = x#(1);`,
+		`part x [*] : T :> items; part w : A1 = x;`,
+		`part x [*] : T :> items; part w : A1 = x#(1);`,
+		`part mid1 [*] :> items; part mid2 [*] :> items; part x [*] : T :> mid1, mid2; part w : A1 = x;`,
+		`part mid1 [*] :> items; part mid2 [*] :> items; part x [*] : T :> mid1, mid2; part w : A1 = x#(1);`,
+		`part :>> items : T; part w : A1 = items;`,
+		`part :>> items : T; part w : A1 = items#(1);`,
+		`part x [*] : W :> items; part w : A1 = x;`,
+		`part x [*] : W :> items; part w : A1 = x#(1);`,
+	} {
+		wantNoValueDiags(t, unionTypesPrelude+body+"}}")
+	}
+}
+
+// An inherited union still excludes a type no type it is composed of is related to.
+func TestValueInheritedUnionStillRejectsUnrelatedType(t *testing.T) {
+	wantOneValueDiag(t, unionTypesPrelude+`part x [*] : T :> items; part b : Target = x#(1);}}`,
+		"cannot bind a value of type U to a feature typed by Target")
+}
+
+const excludedTypesPrelude = `package P {
+	classifier T; classifier A1 :> T; classifier A2 :> T; classifier B; classifier C; classifier W;
+	classifier U unions A1, A2;
+	classifier UExcl unions B, C;
+	classifier A1NoB :> A1 differences A1, B;
+	classifier A1NoUExcl :> A1 differences A1, UExcl;
+	classifier DisjFromW :> A1 disjoint from W;
+	classifier IntersectDisj :> A1 intersects A1, DisjFromW;
+	classifier Base { feature items [*] : U; }
+	classifier D :> Base {
+		feature xb [*] : U, B;
+		feature xw [*] : W :> items;
+`
+
+// A target that subtracts, or is disjoint from, a type the value is of holds none of its values, though it
+// specializes a type the value's union unions.
+func TestValueUnionMemberStillExcluded(t *testing.T) {
+	for body, want := range map[string]string{
+		`feature b : A1NoB = xb;`:                                      "cannot bind a value of type U, B to a feature typed by A1NoB",
+		`feature b : A1NoB = xb#(1);`:                                  "cannot bind a value of type U, B to a feature typed by A1NoB",
+		`feature b : A1NoUExcl = xb;`:                                  "cannot bind a value of type U, B to a feature typed by A1NoUExcl",
+		`feature b : A1NoUExcl = xb#(1);`:                              "cannot bind a value of type U, B to a feature typed by A1NoUExcl",
+		`feature b : A1NoB = xw_b#(1); feature xw_b [*] : B :> items;`: "cannot bind a value of type B, U to a feature typed by A1NoB",
+		`feature b : DisjFromW = xw;`:                                  "cannot bind a value of type W to a feature typed by DisjFromW",
+		`feature b : DisjFromW = xw#(1);`:                              "cannot bind a value of type W, U to a feature typed by DisjFromW",
+		`feature b : IntersectDisj = xw;`:                              "cannot bind a value of type W to a feature typed by IntersectDisj",
+		`feature b : IntersectDisj = xw#(1);`:                          "cannot bind a value of type W, U to a feature typed by IntersectDisj",
+	} {
+		t.Run(body, func(t *testing.T) {
+			wantOneValueDiag(t, excludedTypesPrelude+body+"}}", want)
+		})
+	}
+	wantNoValueDiags(t, excludedTypesPrelude+`feature ok1 : A1 = xw; feature ok2 : A1 = xw#(1);}}`)
+}
+
+// A binding connector between a union and a type it unions conforms whichever end is written first, also
+// between the features of a port and of a conjugated one.
+func TestValueUnionMemberBindingConnectorEitherOrder(t *testing.T) {
+	for _, binding := range []string{
+		"binding x = a;", "binding a = x;",
+		"binding s1.outP.pu = s2.inP.pa;", "binding s2.inP.pa = s1.outP.pu;",
+	} {
+		t.Run(binding, func(t *testing.T) {
+			wantNoValueDiags(t, `package P {
+				part def A1; part def A2; part def U unions A1, A2;
+				port def PU { out part pu : U; }
+				port def PA { out part pa : A1; }
+				part def S1 { port outP : PU; }
+				part def S2 { port inP : ~PA; }
+				part def Sys { part s1 : S1; part s2 : S2; part x : U; part a : A1; `+binding+` }
+			}`)
+		})
+	}
+	diags := valueDiags(t, `package P {
+		part def A1; part def A2; part def U unions A1, A2; part def Z;
+		part def Sys { part x : U; part z : Z; binding z = x; }
+	}`)
+	if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
+		t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
+	}
+}
+
+// Unions shared along many paths are each read once, so the check stays linear in them.
+func TestValueSharedUnionsAreReadOnce(t *testing.T) {
+	const depth = 48
+	var src strings.Builder
+	fmt.Fprintf(&src, "package P { classifier Z; classifier Leaf; classifier U%da unions Leaf; classifier U%db unions Leaf;\n", depth, depth)
+	for i := depth - 1; i >= 0; i-- {
+		fmt.Fprintf(&src, "classifier U%da unions U%da, U%db; classifier U%db unions U%da, U%db;\n", i, i+1, i+1, i, i+1, i+1)
+	}
+	src.WriteString("classifier D { feature x [*] : U0a; feature w : Z = x#(1); } }")
+	wantOneValueDiag(t, src.String(), "cannot bind a value of type U0a to a feature typed by Z")
+}
+
+// A `disjoint from` naming unions shared along many paths reads each once.
+func TestValueSharedDisjoiningUnionsAreReadOnce(t *testing.T) {
+	const depth = 48
+	var src strings.Builder
+	src.WriteString("package P { classifier A1; classifier A2; classifier W; classifier Leaf; classifier U unions A1, A2;\n")
+	for i := range depth {
+		fmt.Fprintf(&src, "classifier V%d unions L%d, R%d; classifier L%d unions V%d, Leaf; classifier R%d unions V%d, Leaf;\n",
+			i, i, i, i, i+1, i, i+1)
+	}
+	fmt.Fprintf(&src, "classifier V%d unions Leaf, A2; classifier DisjV :> A1 disjoint from V0;\n", depth)
+	src.WriteString("classifier Base { feature items [*] : U; }\n")
+	src.WriteString("classifier D :> Base { feature x [*] : W :> items; feature b : DisjV = x#(1); } }")
+	wantNoValueDiags(t, src.String())
+}
+
+// A subtracting type shared along many intersection paths is read once when a union member is bound to it.
+func TestValueSharedSubtractingTypesAreReadOnce(t *testing.T) {
+	const depth = 48
+	var src strings.Builder
+	src.WriteString("package P { classifier A1; classifier A2; classifier Other; classifier U unions A1, A2;\n")
+	src.WriteString("classifier M0 :> A1 differences A1, Other;\n")
+	for i := 1; i <= depth; i++ {
+		fmt.Fprintf(&src, "classifier L%d :> A1 intersects M%d, A1; classifier R%d :> A1 intersects M%d, A1; "+
+			"classifier M%d :> A1 intersects L%d, R%d;\n", i, i-1, i, i-1, i, i, i)
+	}
+	fmt.Fprintf(&src, "classifier C { feature x : U; feature y : M%d; binding b of x = y; } }", depth)
+	wantNoValueDiags(t, src.String())
+}
+
+// A binding connector is still reported when the end typed by a type the other end's union unions subtracts, or is
+// disjoint from, another type of that end, whichever end is written first.
+func TestValueUnionMemberBindingConnectorStillExcluded(t *testing.T) {
+	for _, ends := range [][2]string{
+		{"a_disj", "xw"}, {"a_nob", "xb"}, {"a_inter", "xw"}, {"a_noexcl", "xb"},
+		{"s1.outP.p_uw", "s2.inP.p_disj"},
+	} {
+		for _, binding := range []string{
+			"binding " + ends[0] + " = " + ends[1] + ";", "binding " + ends[1] + " = " + ends[0] + ";",
+		} {
+			t.Run(binding, func(t *testing.T) {
+				diags := valueDiags(t, `package P {
+					part def A1; part def A2; part def W; part def B; part def C;
+					part def U unions A1, A2; part def UExcl unions B, C;
+					part def DisjFromW :> A1 disjoint from W;
+					part def A1NoB :> A1 differences A1, B;
+					part def IntersectDisj :> A1 intersects A1, DisjFromW;
+					part def A1NoUExcl :> A1 differences A1, UExcl;
+					port def PUW { out part p_uw : U, W; }
+					port def PDisj { out part p_disj : DisjFromW; }
+					part def S1 { port outP : PUW; }
+					part def S2 { port inP : ~PDisj; }
+					part def Sys {
+						part s1 : S1; part s2 : S2; part xw : U, W; part xb : U, B;
+						part a_disj : DisjFromW; part a_nob : A1NoB; part a_inter : IntersectDisj;
+						part a_noexcl : A1NoUExcl;
+						`+binding+`
+					}
+				}`)
+				if len(diags) != 1 || diags[0].Code != "bound-feature-types" {
+					t.Fatalf("expected the bound-feature-types warning alone, got %v", diags)
+				}
+			})
+		}
 	}
 }

@@ -31,7 +31,9 @@ from opensysml.check import (
 )
 from opensysml.diagnostic import Diagnostic, DiagnosticEdit, DiagnosticFix
 from opensysml.enumeration import EnumLiteral
-from opensysml.instance import Instance, InstancePath, InstancePaths, PathStep
+from opensysml.instance import (
+    Instance, InstancePath, InstancePaths, PathStep, population_generation,
+)
 from opensysml.typed import TypedObject
 from opensysml.typefacts import (
     AttributeFacts,
@@ -123,7 +125,7 @@ from opensysml.errors import (
     OwnerNotFoundError, OwnerNotNamespaceError, IllegalMemberKindError,
     MemberNameTakenError, DeleteReferencedError, OwnerInsideTargetError, MoveReferencedError,
     ReferencedElsewhereError, Referrer,
-    InstanceTypeError, InvalidRequestError, ManifestSignatureError, ModelError,
+    InstanceTypeError, InvalidRequestError, ManifestSignatureError, ModelError, StaleInstanceError,
     ModelFileNotFoundError, ModelNotFoundError, ServiceError,
     ServiceTimeoutError, SigstoreUnavailableError, StaleServiceError, SymbolNotFoundError,
     UnresolvedChildError, ViewNotFoundError,
@@ -155,6 +157,7 @@ __all__ = [
     "CheckWitness",
     "Connection", "Model", "Symbol", "Diagnostic", "DiagnosticEdit", "DiagnosticFix",
     "EnumLiteral", "Instance", "InstancePath", "InstancePaths", "PathStep",
+    "population_generation",
     "TypedObject", "TypeFacts", "TypeRef", "Multiplicity", "Specialization", "SymbolFacts",
     "AttributeFacts",
     "ServerInfo",
@@ -195,7 +198,7 @@ __all__ = [
     "OwnerNotFoundError", "OwnerNotNamespaceError", "IllegalMemberKindError",
     "MemberNameTakenError", "DeleteReferencedError", "OwnerInsideTargetError",
     "MoveReferencedError", "ReferencedElsewhereError",
-    "InstanceTypeError", "InvalidRequestError", "ManifestSignatureError",
+    "InstanceTypeError", "InvalidRequestError", "ManifestSignatureError", "StaleInstanceError",
     "MissingCapabilityError",
     "CAPABILITY_CONSTRAINT_BODY_AUTHORING", "CAPABILITY_STATE_ACTION_AUTHORING",
     "CAPABILITY_BIG_INT_VALUES", "CAPABILITY_RATIONAL_VALUES", "CAPABILITY_CONVERT_DOCUMENTS",
@@ -204,6 +207,8 @@ __all__ = [
     "CAPABILITY_PARSE_SOURCES_AFFECTED", "CAPABILITY_PARSE_SOURCES_KEEP",
     "CAPABILITY_USER_LIBRARY",
     "CAPABILITY_RENDER_DOCUMENT_FILE_NAME",
+    "CAPABILITY_RENDER_NODE_SHAPE",
+    "CAPABILITY_RENDER_VIEW_ROLES",
     "ModelError", "ModelFileNotFoundError", "ModelNotFoundError",
     "ServiceError", "ServiceTimeoutError", "SigstoreUnavailableError", "StaleServiceError",
     "SymbolNotFoundError",
@@ -593,7 +598,7 @@ def migrate(to_format, file_path=None, content=None, from_format='', report=Fals
         >>> import opensysml
         >>> migrated = opensysml.migrate("sysml", file_path="Vehicle.mdzip", report=True)
         >>> migrated.report.summary
-        'migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped (...)'
+        'migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped (...)'
         >>> migrated.write("Vehicle.sysml")
         'Vehicle.sysml'
     """

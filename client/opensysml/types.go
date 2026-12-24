@@ -448,6 +448,9 @@ type Instance struct {
 	// root. Nil for the root, and under a service without the instance_paths
 	// capability.
 	ReachedBy *Reach
+	// Generation is the held population the object belongs to; 0 for an object
+	// a request made and dropped. A reference carrying it fails once it is gone.
+	Generation int64
 }
 
 // Reach is how a traversal of an object graph reached one object. The
@@ -477,6 +480,9 @@ type Reach struct {
 type ObjectRef struct {
 	InstanceID int64
 	Path       string
+	// Generation, when nonzero, is the Instance.Generation the object was answered
+	// in; another population's fails with CodeFailedPrecondition.
+	Generation int64
 }
 
 // InstancePaths is every root-relative path reaching one object.
@@ -487,6 +493,8 @@ type InstancePaths struct {
 	// Truncated reports the paths were cut short: more reach the object than
 	// the service lists, or one deeper than it walks.
 	Truncated bool
+	// Generation is the held population the paths were listed in.
+	Generation int64
 }
 
 // InstancePath is one root-relative path to an object.

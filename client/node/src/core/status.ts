@@ -7,6 +7,7 @@ import {
   ClosedConnectionError,
   InstanceNotFoundError,
   InvalidRequestError,
+  StaleInstanceError,
   ModelFileNotFoundError,
   ModelNotFoundError,
   OpenSysMLError,
@@ -105,6 +106,9 @@ export function fromRpcError(
     const refusal = unimplemented(connectError.rawMessage);
     refusal.cause = connectError;
     return refusal;
+  }
+  if (connectError.code === Code.FailedPrecondition && message.includes("stale object reference")) {
+    return new StaleInstanceError(message, { cause: connectError, code: status });
   }
   const unreachable = fetchRefused(connectError);
   const cls =

@@ -13,16 +13,29 @@ import java.util.Optional;
  *     in their order
  * @param truncated whether the service bounded its search short of every path: more reach the
  *     object than it lists, or one deeper than it walks
+ * @param generation the held population the paths were listed in
  */
-public record InstancePaths(List<InstancePaths.Path> paths, boolean truncated) {
+public record InstancePaths(List<InstancePaths.Path> paths, boolean truncated, long generation) {
   /**
    * Creates the answer, copying the paths.
    *
    * @param paths the paths
    * @param truncated whether the search was bounded
+   * @param generation the held population the paths were listed in, as {@link
+   *     Instance#generation()} answers it
    */
   public InstancePaths {
     paths = List.copyOf(paths);
+  }
+
+  /**
+   * Creates the answer of a service that answers no population generation.
+   *
+   * @param paths the paths
+   * @param truncated whether the search was bounded
+   */
+  public InstancePaths(List<InstancePaths.Path> paths, boolean truncated) {
+    this(paths, truncated, 0);
   }
 
   /**

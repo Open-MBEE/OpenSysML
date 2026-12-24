@@ -821,14 +821,14 @@ export class Connection {
    */
   async instancePaths(
     modelHash: string,
-    object: { instanceId: bigint } | { path: string },
+    object: { instanceId: bigint; generation?: bigint } | { path: string },
   ): Promise<InstancePaths> {
     requireCapability(this.info, CAPABILITY_INSTANCE_PATHS, upgradeRemedy(CAPABILITY_INSTANCE_PATHS));
     const response = await callRpc(
       this.rpc.instancePaths(
         create(InstancePathsRequestSchema, {
           modelHash,
-          object: "instanceId" in object ? { instanceId: object.instanceId } : { path: object.path },
+          object: "instanceId" in object ? { instanceId: object.instanceId, generation: object.generation ?? 0n } : { path: object.path },
         }),
         this.callOptions(),
       ),

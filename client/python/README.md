@@ -104,6 +104,44 @@ The [service guide](https://runtime.opensysml.org/clients/python/service/) cover
 cache, offline use, trust configuration, connecting to an external service and the
 in-process engine.
 
+## Support and compatibility
+
+`opensysml` is published as `Development Status :: 5 - Production/Stable`. What
+that covers:
+
+- **Python.** 3.10 and later, on Linux, macOS and Windows.
+- **Public API.** The names `import opensysml` exports, which are
+  `opensysml.__all__` and the entries of the [API
+  reference](https://runtime.opensysml.org/reference/python-api/). The
+  submodules (`opensysml.connection`, `opensysml.proto`, ...) and names with a
+  leading underscore are implementation and may change in any release. The
+  exported names are pinned by a test, so removing or renaming one is a
+  deliberate change that the
+  [changelog](https://github.com/Open-MBEE/OpenSysML/blob/main/CHANGELOG.md)
+  records. The pin covers the names, not their signatures or behaviour.
+- **Service.** By default the client starts the `sysml-grpc` of the release it
+  was built against, pinned by digest, and that pairing is what every release
+  is tested with.
+- **Other services.** Once connected to another service (an older or newer
+  release, a development build, a fork), an operation that needs a capability
+  the service does not report raises `MissingCapabilityError` naming the
+  capability; whether an operation is offered is decided by those
+  capabilities, not by the service's version. `connection.server_info()`
+  lists what the connected service reports. Selecting a release is a separate
+  check: asking for one release while a service of another is already
+  listening raises `StaleServiceError`.
+- **Shared user libraries.** A shared user library needs a service that
+  reports the `user_library` capability, so not 0.14.0 or 0.14.1. The two
+  failures differ. On a connected service without it, an operation that asks
+  for the library (`diagnostics(user_library=True)`) raises
+  `MissingCapabilityError`. `Connection(user_library_path=...)` starts a
+  private service with a flag those releases do not know, so the service
+  exits before serving and the connection fails with `ConnectionError`,
+  carrying the last lines the service printed.
+
+Report a problem at
+[Open-MBEE/OpenSysML issues](https://github.com/Open-MBEE/OpenSysML/issues).
+
 ## Documentation
 
 - [Python client guide](https://runtime.opensysml.org/clients/python/)

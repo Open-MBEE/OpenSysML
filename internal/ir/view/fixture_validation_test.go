@@ -34,6 +34,7 @@ var pinnedErrors = map[string]string{
 var siblingSets = [][]string{
 	{"case.sysml", "mixed.sysml", "mixed-inherited-actor.sysml", "mixed-inherited-reference.sysml", "mixed-review.sysml", "view-role-inheritance.sysml"},
 	{"layout-usages.sysml", "layout.sysml"},
+	{"action-swimlane-frame-size.sysml", "action-swimlane-frame-size-layout.sysml"},
 	{"regions-usages.sysml", "regions.sysml"},
 }
 

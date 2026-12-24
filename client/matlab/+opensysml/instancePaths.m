@@ -6,7 +6,10 @@ function result = instancePaths(model, ref)
     raw = opensysml.internal.checkError(opensysml.call(model.connection, 'InstancePaths', ...
         request, {'instance_paths'}), 'InstancePaths');
     paths = mapRepeated(raw, 'paths', @decodePath);
-    result = struct('paths', {paths}, 'truncated', isfield(raw, 'truncated') && raw.truncated);
+    generation = int64(0);
+    if isfield(raw, 'generation'), generation = opensysml.parseInt64(raw.generation); end
+    result = struct('paths', {paths}, 'truncated', isfield(raw, 'truncated') && raw.truncated, ...
+        'generation', generation);
 end
 
 function path = decodePath(raw)

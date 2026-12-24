@@ -5759,7 +5759,10 @@ type Instance struct {
 	// time; one object is often a value of several features (a port and the
 	// connector end referencing it are one object), and InstancePaths lists every
 	// path to it.
-	ReachedBy     *InstanceReach `protobuf:"bytes,5,opt,name=reached_by,json=reachedBy,proto3" json:"reached_by,omitempty"`
+	ReachedBy *InstanceReach `protobuf:"bytes,5,opt,name=reached_by,json=reachedBy,proto3" json:"reached_by,omitempty"`
+	// The held population the object belongs to, new each time the model is loaded
+	// again; 0 for an object a request made and dropped. See DocumentObject.generation.
+	Generation    int64 `protobuf:"varint,6,opt,name=generation,proto3" json:"generation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5820,6 +5823,13 @@ func (x *Instance) GetReachedBy() *InstanceReach {
 		return x.ReachedBy
 	}
 	return nil
+}
+
+func (x *Instance) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
 }
 
 // InstanceReach is how a traversal of an object graph reached one object.
@@ -6320,9 +6330,12 @@ type InstancePathsResponse struct {
 	Paths []*InstancePath        `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
 	// The paths are cut short: more than `limit` of them reach the object, or
 	// one would be deeper than the service walks.
-	Truncated     bool          `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	Error         string        `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
-	Diagnostics   []*Diagnostic `protobuf:"bytes,4,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	Truncated   bool          `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Error       string        `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	Diagnostics []*Diagnostic `protobuf:"bytes,4,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	// The generation of the population the paths were listed in, as
+	// Instance.generation answers it, for the roots and steps the paths name.
+	Generation    int64 `protobuf:"varint,5,opt,name=generation,proto3" json:"generation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6383,6 +6396,13 @@ func (x *InstancePathsResponse) GetDiagnostics() []*Diagnostic {
 		return x.Diagnostics
 	}
 	return nil
+}
+
+func (x *InstancePathsResponse) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
 }
 
 // InstancePath is one root-relative path to an object: the root it starts
@@ -16914,7 +16934,10 @@ type DocumentObject struct {
 	// The usage the object is held under — its own definition or usage for an
 	// object Instantiate created — as an element value with its qualified name
 	// and metamodel type. Answered, ignored when bound.
-	Element       *DocumentValue `protobuf:"bytes,3,opt,name=element,proto3" json:"element,omitempty"`
+	Element *DocumentValue `protobuf:"bytes,3,opt,name=element,proto3" json:"element,omitempty"`
+	// The object's Instance.generation. Bound and nonzero, another population's
+	// generation is refused with FAILED_PRECONDITION ("stale object reference").
+	Generation    int64 `protobuf:"varint,4,opt,name=generation,proto3" json:"generation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -16968,6 +16991,13 @@ func (x *DocumentObject) GetElement() *DocumentValue {
 		return x.Element
 	}
 	return nil
+}
+
+func (x *DocumentObject) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
 }
 
 // DocumentVerdict is one row a `Verdicts` query answered: an assertion checked
@@ -21913,13 +21943,16 @@ const file_sysml_proto_rawDesc = "" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x123\n" +
 	"\vdiagnostics\x18\x03 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\x1f\n" +
 	"\vunit_system\x18\x04 \x01(\tR\n" +
-	"unitSystem\"\xa4\x02\n" +
+	"unitSystem\"\xc4\x02\n" +
 	"\bInstance\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12$\n" +
 	"\x0etype_symbol_id\x18\x02 \x01(\tR\ftypeSymbolId\x12I\n" +
 	"\x0efeature_values\x18\x04 \x03(\v2\".sysml.Instance.FeatureValuesEntryR\rfeatureValues\x123\n" +
 	"\n" +
-	"reached_by\x18\x05 \x01(\v2\x14.sysml.InstanceReachR\treachedBy\x1aU\n" +
+	"reached_by\x18\x05 \x01(\v2\x14.sysml.InstanceReachR\treachedBy\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x06 \x01(\x03R\n" +
+	"generation\x1aU\n" +
 	"\x12FeatureValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12)\n" +
 	"\x05value\x18\x02 \x01(\v2\x13.sysml.FeatureValueR\x05value:\x028\x01J\x04\b\x03\x10\x04R\x05slots\"\xa9\x01\n" +
@@ -21958,12 +21991,15 @@ const file_sysml_proto_rawDesc = "" +
 	"\x14InstancePathsRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12-\n" +
-	"\x06object\x18\x02 \x01(\v2\x15.sysml.DocumentObjectR\x06object\"\xab\x01\n" +
+	"\x06object\x18\x02 \x01(\v2\x15.sysml.DocumentObjectR\x06object\"\xcb\x01\n" +
 	"\x15InstancePathsResponse\x12)\n" +
 	"\x05paths\x18\x01 \x03(\v2\x13.sysml.InstancePathR\x05paths\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x123\n" +
-	"\vdiagnostics\x18\x04 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\"z\n" +
+	"\vdiagnostics\x18\x04 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x05 \x01(\x03R\n" +
+	"generation\"z\n" +
 	"\fInstancePath\x12'\n" +
 	"\x04root\x18\x01 \x01(\v2\x13.sysml.InstanceRootR\x04root\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12-\n" +
@@ -22863,12 +22899,15 @@ const file_sysml_proto_rawDesc = "" +
 	"\rbig_int_value\x18\r \x01(\tH\x00R\vbigIntValue\x128\n" +
 	"\x0erational_value\x18\x0e \x01(\v2\x0f.sysml.RationalH\x00R\rrationalValue\x12!\n" +
 	"\felement_type\x18\a \x01(\tR\velementTypeB\x06\n" +
-	"\x04kind\"u\n" +
+	"\x04kind\"\x95\x01\n" +
 	"\x0eDocumentObject\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\x03R\n" +
 	"instanceId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12.\n" +
-	"\aelement\x18\x03 \x01(\v2\x14.sysml.DocumentValueR\aelement\"\xf5\x01\n" +
+	"\aelement\x18\x03 \x01(\v2\x14.sysml.DocumentValueR\aelement\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x04 \x01(\x03R\n" +
+	"generation\"\xf5\x01\n" +
 	"\x0fDocumentVerdict\x122\n" +
 	"\tassertion\x18\x01 \x01(\v2\x14.sysml.DocumentValueR\tassertion\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +

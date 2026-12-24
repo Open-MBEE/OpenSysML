@@ -147,7 +147,12 @@ struct InstancePaths
     paths::Vector{InstancePath}
     truncated::Bool
     diagnostics::Vector{Diagnostic}
+    # The held population the paths were listed in, as `population_generation` answers it.
+    generation::Int64
 end
+InstancePaths(paths, truncated, diagnostics) = InstancePaths(paths, truncated, diagnostics, 0)
+
+population_generation(paths::InstancePaths) = paths.generation
 
 mutable struct Instance
     id::Int64
@@ -157,10 +162,11 @@ mutable struct Instance
     graph::Dict{Int64,Instance}
     reached_by::Union{Nothing,InstanceReach}
     diagnostics::Vector{Diagnostic}
+    generation::Int64
 end
 Instance(id::Int64, type_symbol_id::String, feature_values::Dict{String,Any},
          raw_features::Dict{String,Any}, graph::Dict{Int64,Instance}) =
-    Instance(id, type_symbol_id, feature_values, raw_features, graph, nothing, Diagnostic[])
+    Instance(id, type_symbol_id, feature_values, raw_features, graph, nothing, Diagnostic[], 0)
 function Instance(id::Integer, type_symbol_id, feature_values::AbstractDict)
     inst = Instance(Int64(id), String(type_symbol_id), Dict{String,Any}(feature_values),
                     Dict{String,Any}(), Dict{Int64,Instance}())
@@ -189,6 +195,13 @@ end
 
 """Return the edge that first reached the instance, or `nothing` for a graph root."""
 reached_by(inst::Instance) = getfield(inst, :reached_by)
+
+"""
+Return the held population the instance belongs to: nonzero for an object the service holds,
+0 for one a request made and dropped. A lookup naming the instance is refused with
+`StaleInstanceError` once that population is gone.
+"""
+population_generation(inst::Instance) = getfield(inst, :generation)
 
 """Return diagnostics attached to the instance's graph response."""
 diagnostics(inst::Instance) = getfield(inst, :diagnostics)
@@ -487,6 +500,7 @@ function _decode_instance(inst)
     result.raw_features = Dict{String,Any}(String(k) => v for (k, v) in
                                            get(inst, "featureValues", Dict{String,Any}()))
     haskey(inst, "reachedBy") && setfield!(result, :reached_by, InstanceReach(inst["reachedBy"]))
+    setfield!(result, :generation, parse(Int64, string(get(inst, "generation", 0))))
     result
 end
 
@@ -535,6 +549,11 @@ _population_ref(ref::Union{Instance,InstanceRef}) = ObjectRef(ref.id)
 _population_ref(id::Integer) = ObjectRef(id)
 _population_ref(path::AbstractString) = ObjectRef(0, path)
 
+# The population an Instance was answered in, so the service refuses it once that population is gone.
+_population_generation(inst::Instance) = population_generation(inst)
+_population_generation(ref::ObjectRef) = ref.generation
+_population_generation(_) = 0
+
 function _population_call(f, model, method, capability, object)
     conn = model.connection
     require_capability(conn, capability)
@@ -542,7 +561,8 @@ function _population_call(f, model, method, capability, object)
     (ref.id != 0 || !isempty(ref.path)) ||
         throw(ArgumentError("an object is addressed by id or by path; neither was given"))
     request = Dict("modelHash" => model.hash,
-                   "object" => Dict("instanceId" => string(ref.id), "path" => ref.path))
+                   "object" => Dict("instanceId" => string(ref.id), "path" => ref.path,
+                                    "generation" => string(_population_generation(object))))
     answer = _translate(; not_found=ObjectNotFoundError, capabilities=(capability,), connection=conn) do
         f(conn, request)
     end
@@ -572,7 +592,8 @@ function instance_paths(model::Model, object)
         call(conn, "InstancePaths", request)
     end
     InstancePaths(InstancePath[_instance_path(p) for p in get(answer, "paths", ())],
-                  get(answer, "truncated", false), _diagnostics(answer))
+                  get(answer, "truncated", false), _diagnostics(answer),
+                  parse(Int64, string(get(answer, "generation", 0))))
 end
 
 function _encoded_inputs(model::Model, inputs)

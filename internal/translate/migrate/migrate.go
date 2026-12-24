@@ -99,6 +99,9 @@ type Options struct {
 	// so the one file loads in a tool that ships only the standard library;
 	// what is written is otherwise unchanged. The report names the packages.
 	Portable bool
+	// ProjectID, when set, binds each root to that repository project and writes every
+	// v1 element's xmi:id as the identity of its v2 declaration; -strict writes neither.
+	ProjectID string
 }
 
 func (m *migration) libraryIndex() *symbols.Index {
@@ -127,6 +130,11 @@ func MigrateOptions(name string, data []byte, opts Options) (*Result, error) {
 func MigrateContext(ctx context.Context, name string, data []byte, opts Options) (*Result, error) {
 	if _, err := imageBaseURL(opts.ImageBaseURL); err != nil {
 		return nil, err
+	}
+	if opts.ProjectID != "" {
+		if err := CheckProjectID(opts.ProjectID); err != nil {
+			return nil, err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -276,6 +284,10 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		moreConns:         map[*sysmlv1.Element][]*defConn{},
 		monteCarlo:        map[*sysmlv1.Element]*monteCarloCase{},
 		strict:            opts.Strict,
+		identities:        map[string]*sysmlv1.Element{},
+		privateLocals:     map[*sysmlv1.Element]bool{},
+		identifiedBy:      map[string]*sysmlv1.Element{},
+		projectID:         identityProject(opts),
 		layout:            opts.Layout,
 		layoutSource:      opts.LayoutSource,
 		layoutByID:        map[string]*mtip.Diagram{},
@@ -346,8 +358,12 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 	m.diagrams()
 	m.layoutReport()
 	m.extensions()
+	m.identityNotes()
 	m.report.Images = m.imagesWritten
 	notation := []byte(m.w.String())
+	if m.projectID != "" {
+		notation = m.distinctIdentities(notation)
+	}
 	if opts.Portable {
 		notation, m.report.Libraries = inlineLibraries(notation)
 	}
@@ -403,13 +419,29 @@ func (m *migration) extensions() {
 
 // migration holds the state of one run.
 type migration struct {
+	// inheritances remembers what each untyped property takes from what it redefines or subsets.
+	inheritances     map[*sysmlv1.Element]inheritance
 	model            *sysmlv1.Model
 	report           *Report
 	library          *symbols.Index
 	librarySemantics *semantics.Model
+	// units and measures memoize the library unit of a v1 unit and how a
+	// value type is written as a quantity.
+	units    map[*sysmlv1.Element]resolvedUnit
+	measures map[*sysmlv1.Element]measure
 	// strict writes only notation a pinned SysML v2 production admits; see
 	// Options.Strict.
 	strict bool
+	// projectID is the project the roots are bound to, "" when identity is not written;
+	// identities is the v1 element identifying each v2 declaration, by qualified name.
+	projectID  string
+	identities map[string]*sysmlv1.Element
+	// privateLocals are the variables and loop variables written private in an action body.
+	privateLocals map[*sysmlv1.Element]bool
+	// identifiedBy is the element each written identity is the xmi:id of.
+	// identityRoots lists, in the order met, the roots whose bodies state an identity.
+	identityRoots []string
+	identifiedBy  map[string]*sysmlv1.Element
 	// results index the run configurations' result snapshots.
 	results *simresults.Results
 	w       *writer
@@ -1458,6 +1490,10 @@ func (m *migration) classifier(e *sysmlv1.Element) {
 		m.add(e, Skipped, "", note)
 		return
 	case catUnmapped:
+		if standard := m.standardCounterpart(e); standard != "" {
+			m.add(e, Mapped, standard, "")
+			return
+		}
 		m.unmapped(e, note)
 		return
 	}
@@ -1579,7 +1615,7 @@ func (m *migration) classifierBody(e *sysmlv1.Element, cat category, header stri
 		m.w.block(header, func() {
 			m.comments(e)
 			for _, lit := range e.Owned("ownedLiteral") {
-				m.w.line(writeName(m.nameOf(lit)) + ";")
+				m.w.line(writeName(m.nameFor(lit)) + ";")
 				m.add(lit, Mapped, m.v2Name(lit), "")
 			}
 			m.stereotypeAnnotations(e)
@@ -1610,7 +1646,14 @@ func (m *migration) classifierBody(e *sysmlv1.Element, cat category, header stri
 func (m *migration) generals(e *sysmlv1.Element, cat category) (string, string) {
 	var refs []string
 	var notes []string
+	var measured measure
+	if cat == catAttributeDef {
+		measured = m.measureOf(e)
+	}
 	for _, g := range e.Owned("generalization") {
+		if measured.own && m.replacedByQuantity(m.model.Ref(g, "general")) {
+			continue
+		}
 		ref, note := m.general(e, g, cat)
 		if ref != "" {
 			refs = append(refs, ref)
@@ -1620,9 +1663,15 @@ func (m *migration) generals(e *sysmlv1.Element, cat category) (string, string) 
 		}
 	}
 	refs = append(refs, m.realizedGenerals(e, refs)...)
-	if cat == catAttributeDef && len(refs) == 0 && quantity(e) {
-		refs = append(refs, "ScalarValues::Real")
-		notes = append(notes, "a value type with a unit or quantity kind and no base type is written as ScalarValues::Real")
+	switch {
+	case measured.own:
+		refs = append(refs, m.libraryRef(m.quantityValueName(measured.value), m.scope))
+	case cat == catAttributeDef && len(refs) == 0 && quantity(e):
+		refs = append(refs, m.scalarValueRef("Real", m.scope))
+		notes = append(notes, "a value type with a unit or quantity kind and no base type "+writtenAsReal)
+	}
+	if measured.note != "" {
+		notes = append(notes, measured.note)
 	}
 	return strings.Join(refs, ", "), strings.Join(notes, "; ")
 }
@@ -4897,6 +4946,7 @@ func (m *migration) metadataUsages(e *sysmlv1.Element) {
 			continue
 		}
 		_, consumed := m.consumes(s)
+		m.consumeMeasureTags(e, s, consumed)
 		m.metadataUsage(e, s, consumed)
 	}
 }
@@ -4918,6 +4968,7 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 			continue
 		}
 		classifying, consumed := m.consumes(s)
+		m.consumeMeasureTags(e, s, consumed)
 		tags := m.unconsumedTags(s, classifying, consumed)
 		if classifying {
 			kindMarked = m.classifyingApplication(e, s, tags, kind, write) || kindMarked

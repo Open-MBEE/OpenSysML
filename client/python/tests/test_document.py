@@ -6,6 +6,7 @@ gates. Against the real ``sysml-grpc`` binary, the answers themselves — the
 typed rows and the rendered Markdown.
 """
 
+import contextlib
 import json
 import os
 import subprocess
@@ -28,6 +29,7 @@ from opensysml.capabilities import (
     CAPABILITY_EXPORT_GRAPHS,
     MissingCapabilityError,
 )
+from opensysml import population_generation
 from opensysml.connection import Connection
 from opensysml.document import (
     INFINITY,
@@ -48,6 +50,7 @@ from opensysml.errors import (
     InvalidRequestError,
     OpenSysMLError,
     ModelNotFoundError,
+    StaleInstanceError,
     SymbolNotFoundError,
     UnsupportedValueError,
     ViewNotFoundError,
@@ -1002,6 +1005,28 @@ def test_render_document_asciidoc_requires_its_own_capability(fake_service):
         assert service.requests == []
 
 
+@contextlib.contextmanager
+def _service_holding_one_model():
+    """A sysml-grpc whose model cache holds one model, so the next parse evicts it."""
+    binary = next((b for b in GRPC_BINARIES if os.access(b, os.X_OK)), None)
+    if binary is None:
+        pytest.skip(f"no executable sysml-grpc in {GRPC_BINARIES}; run: make build-grpc")
+    process = subprocess.Popen(
+        [binary, "-port", "0", "-cache-size", "1", "-report-address"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    try:
+        address = process.stdout.readline().strip()
+        if not address:
+            pytest.fail("sysml-grpc reported no address")
+        yield int(address.rsplit(":", 1)[1])
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
 @pytest.fixture(scope="module")
 def real_service():
     """Run the built sysml-grpc on an ephemeral port, or skip."""
@@ -1079,7 +1104,7 @@ class TestDocumentsAgainstRealService:
     def test_states_and_events_over_the_object_instantiate_built(self, real_service, lamps):
         with Connection(port=real_service, auto_start=False) as conn:
             model = conn.load_from_content(lamps("states"))
-            model.instantiate("Lamps::lamp")
+            held = model.instantiate("Lamps::lamp")
             lamp = {"root": ObjectRef(path="Lamps::lamp")}
             states = model.run_document_query("Lamps::CurrentStates", bindings=lamp)
             off = model.run_document_query("Lamps::Off")
@@ -1087,7 +1112,10 @@ class TestDocumentsAgainstRealService:
         assert states.columns == ("machine", "statePath", "region")
         (state,) = states
         assert state.state == DocumentState(
-            object=ObjectRef(1, "Lamps::lamp", ElementRef("Lamps::lamp", "PartUsage")),
+            object=ObjectRef(
+                1, "Lamps::lamp", ElementRef("Lamps::lamp", "PartUsage"),
+                population_generation(held),
+            ),
             machine="lp", name="off", path="off",
             state=ElementRef("Lamps::LampMachine::off", "StateUsage"),
         )
@@ -1170,7 +1198,9 @@ class TestDocumentsAgainstRealService:
                 "Garage::Drive", bindings={"root": ObjectRef(id=car.id, path="Garage::car")}
             )
         (row,) = whole
-        assert row.object == ObjectRef(car.id, "Garage::car", ElementRef("Garage::car", "PartUsage"))
+        assert row.object == ObjectRef(
+            car.id, "Garage::car", ElementRef("Garage::car", "PartUsage"), population_generation(car)
+        )
         assert row.element == row.object.element
         assert row[0] == (1200,)
         assert [str(w) for w in row[1]] == ["Garage::car.wheels[1]", "Garage::car.wheels[2]"]
@@ -1182,6 +1212,22 @@ class TestDocumentsAgainstRealService:
         assert row.element == ElementRef("Garage::Car::wheels", "PartUsage")
         assert (row[0], row[1]) == (("wheels[2]",), (30,))
         assert both.rows == whole.rows
+
+    def test_an_object_kept_across_an_eviction_and_reload_is_refused(self, garage_objects):
+        with _service_holding_one_model() as port, Connection(port=port, auto_start=False) as conn:
+            source = garage_objects("evicted")
+            model = conn.load_from_content(source)
+            car = model.instantiate("Garage::car")
+            (row,) = model.run_document_query("Garage::Drive", bindings={"root": ObjectRef(path="car")})
+            kept = row.object
+            assert kept.generation == population_generation(car) != 0
+            assert {wheel.generation for wheel in row[1]} == {kept.generation}
+
+            conn.load_from_content("package Other;")
+            model = conn.load_from_content(source)
+            model.instantiate("Garage::spare")
+            with pytest.raises(StaleInstanceError):
+                model.run_document_query("Garage::Drive", bindings={"root": kept})
 
     def test_objects_enumerates_what_the_model_holds(self, real_service, garage_objects):
         with Connection(port=real_service, auto_start=False) as conn:

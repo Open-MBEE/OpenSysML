@@ -18,7 +18,7 @@ export Connection, Model, Diagnostic, DiagnosticEdit, DiagnosticFix, DiagnosticS
        DeleteReferencedError, OwnerInsideTargetError, MoveReferencedError,
        ReferencedElsewhereError, EditFailureError, Referrer,
        ExecutionFailure, WrongKindError, ModelError,
-       ServiceCallError, ModelNotFoundError, ModelFileNotFoundError, ObjectNotFoundError, InvalidRequestError,
+       ServiceCallError, ModelNotFoundError, ModelFileNotFoundError, ObjectNotFoundError, StaleInstanceError, InvalidRequestError,
        AuthenticationError, ServiceTimeoutError, UnsupportedOperationError, ServiceUnavailableError,
        ConversionError, MigrationError, MissingCapabilityError, StaleServiceError, SymbolNotFoundError,
        ChecksumMismatchError, UnpinnedReleaseError,
@@ -27,7 +27,7 @@ export Connection, Model, Diagnostic, DiagnosticEdit, DiagnosticFix, DiagnosticS
        QueryElement, QueryResult, query_oslc, query_result_view, ServiceDetail, build_query, as_dict,
        EvaluationResult,
        InstanceReach, InstancePath, InstanceRoot, InstancePathStep, InstancePaths,
-       get_instance, instance_paths, reached_by, feature_order_dependence,
+       get_instance, instance_paths, reached_by, population_generation, feature_order_dependence,
        ElementIdentity, ElementProperty, ElementProperties, ExcludedDocument, element_properties,
        property_elements, property_value, is_answered,
        TypeFacts, Multiplicity, Specialization, AttributeFacts, SymbolFacts, SymbolInfo,
@@ -38,7 +38,7 @@ export Connection, Model, Diagnostic, DiagnosticEdit, DiagnosticFix, DiagnosticS
        holds, valid, violated, undecided, selected, failures, is_collection, is_optional, facts, children,
        attributes, attribute_facts, parts, get_attr, get_symbol, find, list_engines,
        ServerInfo, mismatch_reason, upgrade_remedy, require_capability,
-       connect, external, private, TOKEN_ENV, call, server_info, has_capability,
+       connect, connect_wasm, external, private, TOKEN_ENV, call, server_info, has_capability,
        parse_file, parse_source, parse_sources, diagnostics, symbol,
        SourceDocument, errors,
        evaluate, instantiate, execute_action, execute_state, query, roots, root,
@@ -78,6 +78,7 @@ include("binary.jl")
 include("values.jl")
 include("capabilities.jl")
 include("connection.jl")
+include("wasm.jl")
 include("model.jl")
 include("typed.jl")
 include("query.jl")

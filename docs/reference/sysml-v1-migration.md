@@ -4,8 +4,8 @@
 
 The migration is **experimental**. It covers the structural, requirement, constraint, instance,
 allocation and behavioral content listed under [Mapping](#mapping), reports every element
-it approximates or leaves behind, and refuses input it cannot read; units are not migrated
-yet, and what a v1 element is written as may change between releases
+it approximates or leaves behind, and refuses input it cannot read; what a v1 element is
+written as may change between releases
 without a compatibility path. Every run says so: `sysml -migrate` prints `note:` to stderr,
 `MigrateResponse` carries `stability` (`STABILITY_STATUS_EXPERIMENTAL`), `experimental` and
 `experimental_notice` (the Python client raises an `ExperimentalFeatureWarning`), and the wording lives once, in `export.MigrationNotice`.
@@ -38,7 +38,7 @@ sysml: Model.mdzip is a SysML v1 model, which is migrated, not converted: every 
 ```
 
 and `-migrate` refuses v2 input the same way, pointing at `-convert`. The companion flags —
-`-migration-report`, `-migration-results`, `-layout`, `-image-base-url`, `-portable` and `-strict` — accompany
+`-migration-report`, `-migration-results`, `-layout`, `-image-base-url`, `-portable`, `-project-id` and `-strict` — accompany
 `-migrate`.
 
 The same migration is available over gRPC (`Migrate`, with `from_format: "xmi"`, `"uml"` or
@@ -355,7 +355,11 @@ ties each of its mapping classes to the code that carries it out (or records why
 | Reception whose signal arrives at a port, or whose method is written as a usage of the block | `perform action sig { … }`, the loop on the usage itself, since `via <port>` and the method's usage are features of the block a nested `action def` does not reach | mapped |
 | Reception without a method, or whose method is not an Activity | the same performed `action def`, accepting the signal and accepting again; the method is named in the report | approximated |
 | Reception whose signal is not written | comment | **unmapped** — the reason names the signal |
-| «Unit», «QuantityKind» instance specifications | comment placeholder | **unmapped** — use the `SI`/`ISQ` libraries |
+| «ValueType» whose `unit` is a «Unit» the `SI` or `USCustomaryUnits` library declares, found by the unit's `symbol`, or by its name when it has no symbol, in any case and in its US spelling (a `meter` of no symbol is `SI::m`; a symbol and a name must both be that one unit's: the name is the library's in full, in any case, qualifier included, or repeats the symbol, and the US spelling of a name is that name (`meter` for `metre`, `liter` for `litre`, so `kilometer per hour` of symbol `km/h` is `SI::'km/h'`) — `pound (avoirdupois)` for `lb`, so a `pound`, a `troy pound`, an `imperial gallon` of symbol `gal` or a `month` of symbol `m` is refused rather than read as the unit the symbol finds; so is a unit carrying a slot that defines it, a conversion `factor` say, which no library unit is compared with. Known limits, each refused with a note naming the unit: a name or symbol the library spells otherwise — `square metre` and `cubic metre` (the library's `metre squared`, `metre cubed`), `newton metre` of symbol `N·m`, `tonne` of symbol `t`, `degree` of symbol `deg`), with no fields and no base other than `Real` | `attribute def Mass :> ISQ::MassValue;`, the `ISQ` quantity value that unit measures; a number literal held by a feature of the type is stated in the unit, `1200.0 [SI::kg]`. An expression that is not one literal is copied as written, and noted when a number in it has no unit. A property with no type of its own holds the type of what it redefines or subsets, read through at most 1,000 untyped properties in between; when those are of different types, in whatever order they are named, or lie further away, its number is written without a unit and noted. The `quantityKind` (the value type's, else the unit's), when its name is an `ISQ` quantity (`mass`, `thermodynamic temperature`), chooses among the quantity values a unit measures (`SI::K`) and must be one of them. A specialization keeps its general's quantity value and states its literals in its own unit when that unit measures it | mapped |
+| «ValueType» whose `unit` is no library unit, is ambiguous, measures several quantities with no `ISQ` quantity kind to choose, disagrees with its quantity kind or its general, or whose base is not `Real` | `attribute def … :> ScalarValues::Real` (or its own base) with the tags in the `AppliedStereotype` marker; a number literal a quantity-typed feature would hold with no unit is not written | approximated — the note names the unit and the reason |
+| «ValueType» of a quantity library the document only references (`ISO-80000`) | `ScalarValues::Real` | approximated — its unit is not kept |
+| «Unit», «QuantityKind» instance specifications that are a library unit or an `ISQ` quantity | nothing of their own: references to them are the library element | mapped — the target is the library element (`SI::kg`, `ISQBase::mass`) |
+| Other «Unit», «QuantityKind» instance specifications | comment placeholder | **unmapped** — declare the unit over the `SI`/`ISQ` libraries |
 | Diagram | `view 'Name' { expose …; render Views::as…; }` in the body of the v2 element written for `ownerOfDiagram`, one `expose` per shown element that is written, the rendering chosen by the diagram's kind (see [Diagrams](#diagrams)) | mapped |
 | Activity diagram of a behavior written as an `action def`; state machine diagram of one written as a `state def` | `view 'Name' : StandardViewDefinitions::ActionFlowView` / `StateTransitionView` exposing the definition, whose graph the rendering draws — its nodes and edges are drawn, not exposed one by one — and the shown elements from elsewhere; rendered `asInterconnectionDiagram` | mapped |
 | ControlFlow, ObjectFlow, Transition, Connector, Dependency, Extend, «Satisfy», «Verify» shown by a diagram and unnamed in v1 | the member is written with a name spelled from its written ends — `succession 'start to call' first start then call;`, `flow 'a.out to b.in' from a.out to b.in;`, `transition 'Wait accept Sig then Run' first Wait accept Sig then Run;`, `connection 'a.p to b.q' connect a.p to b.q;`, `binding 'a.p = b.q' bind a.p = b.q;`, `dependency 'A to B' from A to B;`, `satisfy requirement 'satisfy R' : R;`, `verify requirement 'verify R' : R;` inside a named `objective` — so the view can `expose` it; a name already taken in the body is numbered (`'a to b 2'`); an edge no diagram shows is written as before, anonymous (see [Edges a diagram shows](#edges-a-diagram-shows)) | mapped |
@@ -369,8 +373,8 @@ ties each of its mapping classes to the code that carries it out (or records why
 | The modeling tool's own profiles and their content, by exact namespace path: MagicDraw's SysML customization (`…/spec/Customization/…`), `DSL_Customization.xmi` («Customization» classes, «derivedPropertySpecification» properties and their structured-expression bodies), `UI_Prototyping_Profile.xmi` («Label», «Button», «GroupBox», … mockups), `SimulationProfile.xmi` classes other than run configurations («SequenceDiagramGeneratorConfig», …); a marked model or package, an element marked by a stereotype extending an abstract metaclass, and a marked element that has or owns, at any depth, a standard stereotype, a behavior or a package are model content and migrate as such | — ; the reason names what the content configures | skipped |
 
 The v1 element's `xmi:id` is kept as the reason a report line can be found in the source
-model; the notation itself carries no IDs. Stable identity annotations for a re-migration are
-future work (see [element identity annotations](../project/element-identity-annotations.md)).
+model; the notation itself carries no IDs unless `-project-id` asks for them (see
+[stable identity](#stable-identity-with--project-id)).
 
 Names that are not v2 identifiers — with spaces, punctuation, or starting with a digit — are
 quoted (`'Vehicle Design'`).
@@ -2310,6 +2314,8 @@ experimental status is a matter of closing the second list rather than of decidi
 | Report schema | The JSON report `-migration-report x.json` writes conforms to [`migration-report.schema.json`](migration-report.schema.json) (JSON Schema, draft 2020-12). `formatVersion` is `1`. A property may be added without the version moving, so a reader ignores what it does not know; removing a property, or changing what one means, moves the version, and a reader refuses a version it does not know. | `TestMigrationReportSchemaRefusesWhatAReaderCannotRelyOn`, `TestMigrationReportSchemaDescribesEveryProperty` |
 | Verdicts | Every element the reader saw has exactly one entry, with one of `mapped`, `approximated`, `unmapped` and `skipped`. A fifth verdict moves `formatVersion`. | The schema, and [Guarantees](#guarantees) |
 | One migration on every surface | `Migrate` over gRPC answers the notation `sysml -migrate` writes and, with `report: true`, the same report text and entries, entry for entry and in the same order. The request has no `-portable`. It carries the entries as a `MigrationReport` message, whose shape `api/proto/sysml.proto` states; the schema above describes the JSON file only. | `TestMigrateReturnsWhatTheCommandLineWrites` |
+| Sidecars on every surface | `Migrate` with `results` answers the result index `-migration-results` writes, byte for byte apart from the name the caller gave the document, and the image files `-migrate` writes beside the model, in path order. A document sent inline is migrated as the same document named by path. | `TestMigrateReturnsTheSidecarsTheCommandLineWrites` |
+| One model in every container | A document is migrated to the same notation and the same report entries whether it arrives as `.xmi`, `.xml` or `.uml`, or inside an `.mdzip` or `.zip` archive under any entry name the reader reads. | `TestMigrationReadsTheSameModelFromEveryContainer` |
 | Checkable output | What is written parses and analyses clean, and `-strict` output refers to no library beyond the standard's. | [Guarantees](#guarantees) |
 
 **Not held yet**
@@ -2337,6 +2343,47 @@ Every migrated model is gated in the test suite to:
 
 A model the reader cannot make sense of — not XMI, a zipped project container, a document
 without a model — is refused with an error naming the reason rather than migrated partially.
+
+### Stable identity with `-project-id`
+
+A migration names v2 declarations after their v1 elements, so by default a v2 element is
+identified by its qualified name: rename a block in the v1 tool, migrate again, and the result
+holds a different element. `-project-id <id>` carries the v1 identity over instead. Each root
+package is bound to the project by an `IdentityMetadata::ProjectRef` annotation, and every v1
+element that has a v2 declaration of its own states its `xmi:id` in an
+`IdentityMetadata::ElementId` annotation about that declaration (see
+[element identity annotations](../project/element-identity-annotations.md)):
+
+```sysml
+metadata : IdentityMetadata::ProjectRef about Model { projectId = "my-project"; }
+metadata : IdentityMetadata::ElementId about Model::Design::Vehicle { id = "_blk_vehicle"; }
+```
+
+The annotations follow the model at the top level. A member written `private` or `protected`, or a
+variable of an activity, a structured node or a loop, cannot be named from there, so its annotation, and
+those of what it holds, are written in its owner's body; the root holding it is bound to the project even when no other identity is written under it. Migrating the same v1 model again writes the same bytes; migrating it after a
+rename or a move writes the same `id` about the declaration's new name, which is what lets a
+repository or a diff pair the two versions of the element.
+
+Not every v1 element takes its id along, and the report says which do not:
+
+| v1 element | Identity |
+|---|---|
+| Written as a declaration of its own, under a name | Its `xmi:id` |
+| An `xmi:id` holding anything but letters, digits, `_` and `-` | None; the entry's note says the id is not an element id |
+| Written without a name (an anonymous private part) | None; the entry's note says no name refers to it |
+| A behavior written as the body of its operation | The operation's; the behavior's entry says so |
+| A pin standing for a parameter of the called definition | The parameter's |
+| An `xmi:id` that is another element's id in the migrated model, or an id derived under one (its owning membership, a node of its expressions) | None; the entry's note names what the id meets. Ids meet only within the project: a root with no identity of its own is bound to none, and its derived ids are a space apart. An id that meets only an identity taken back is kept, and a root left with no identity loses its binding, so an id that meets only an id derived in that root is kept as well, also where such roots meet each other in a circle |
+| A declaration no name written at its annotation reaches (a node inside a part of a loop) | None; the entry's note says so |
+| A diagram, written as a view | None, a known limit: a view written for a diagram carries no identity, so a renamed diagram reads as a view removed and another added; the diagram's entry says so |
+| Mapped onto a relationship or a clause of another declaration, unmapped or skipped | None |
+
+A project id is at least one character that is not a space and holds no control character (a tab,
+a line break). `-project-id` with an empty id, a blank one or one holding a control character is a
+usage error, exit 2, as it is for the library's `Options.ProjectID`.
+
+`-strict` writes no identity annotation: `IdentityMetadata` is an OpenSysML library.
 
 ### Portable output with `-portable`
 

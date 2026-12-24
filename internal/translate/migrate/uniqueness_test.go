@@ -79,7 +79,11 @@ func TestSharedLibrarySemanticsIsAskedByOneMigrationAtATime(t *testing.T) {
 	for range 8 {
 		wg.Go(func() {
 			for _, sym := range syms {
-				shared.isUnique(sym)
+				shared.IsUnique(sym)
+				shared.IsMeasurementUnit(sym)
+				for _, typ := range shared.FeatureTypes(sym) {
+					shared.Conforms(typ, sym)
+				}
 			}
 		})
 	}

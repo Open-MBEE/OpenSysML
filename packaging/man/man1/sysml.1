@@ -474,6 +474,12 @@ With \-migrate, append the OpenSysML library packages the output refers to, so
 the one file loads in a tool that ships only the standard library; the report
 names them
 .TP
+.BR \-project\-id " \fIname\fP"
+With \-migrate, bind the migrated model to this repository project and write
+each v1 element's xmi:id as the identity of its v2 declaration, so a later
+migration of the edited v1 model identifies the same elements; \-strict writes
+none
+.TP
 .BR \-compare\-results " \fIfile\fP"
 Run every configuration this \-migration\-results file indexes \(em or those
 \-action names \(em with its recorded runs and duration mode, or the \-runs

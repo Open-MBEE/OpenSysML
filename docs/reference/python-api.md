@@ -98,6 +98,10 @@ connecting to models.
 
 ::: opensysml.CAPABILITY_RENDER_DOCUMENT_FILE_NAME
 
+::: opensysml.CAPABILITY_RENDER_NODE_SHAPE
+
+::: opensysml.CAPABILITY_RENDER_VIEW_ROLES
+
 ::: opensysml.CAPABILITY_IMPORT_DATA
 
 ::: opensysml.CAPABILITY_IMPORT_DIAGRAM
@@ -448,6 +452,10 @@ with Connection() as conn:
     options:
       heading_level: 3
 
+::: opensysml.population_generation
+    options:
+      heading_level: 3
+
 ::: opensysml.InstancePath
     options:
       heading_level: 3
@@ -769,6 +777,10 @@ The public exception hierarchy for client, service, model and edit failures.
       heading_level: 3
 
 ::: opensysml.InvalidRequestError
+    options:
+      heading_level: 3
+
+::: opensysml.StaleInstanceError
     options:
       heading_level: 3
 

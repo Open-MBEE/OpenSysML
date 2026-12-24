@@ -1842,7 +1842,7 @@ func (a *activity) declarePinsReserving(n *sysmlv1.Element, ins, outs []*sysmlv1
 			if i < len(byPos) {
 				pname := a.m.nameFor(byPos[i])
 				a.names[pin] = pname
-				a.m.pins[pin] = pinDecl{name: pname, dir: dir, typ: a.m.model.Ref(byPos[i], "type")}
+				a.m.pins[pin] = pinDecl{name: pname, dir: dir, typ: a.m.model.Ref(byPos[i], "type"), inherited: true}
 				a.m.add(pin, Mapped, a.m.v2Name(n)+"."+pname, "the pin stands for the parameter "+pname+" of the definition, which the flows name")
 				return
 			}
@@ -2029,6 +2029,8 @@ func (m *migration) pinName(pin *sysmlv1.Element) string {
 type pinDecl struct {
 	name, dir string
 	typ       *sysmlv1.Element
+	// inherited marks a pin that is the callee's parameter, with no declaration of its own.
+	inherited bool
 }
 
 // pinNamed is the pin of node n a body names, with its declaration; nil when none.
@@ -3255,6 +3257,7 @@ func (a *activity) declareVariable(v *sysmlv1.Element) {
 	a.vars[v] = a.names[v]
 	a.m.w.line(decl + ";")
 	a.m.add(v, verdictFor(note), name, note)
+	a.m.localIdentity(v, name)
 }
 
 // variableFeature is the feature a variable element — an activity's variable
@@ -3280,6 +3283,7 @@ func (a *activity) variableFeature(v *sysmlv1.Element) (name, decl, note string)
 		// v2 lets no path reach a private feature.
 		return name, decl, joinNotes(note, "the variable is not written private: "+by)
 	}
+	a.m.privateLocals[v] = true
 	return name, "private " + decl, note
 }
 

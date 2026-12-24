@@ -58,6 +58,9 @@ function [values, instances] = decodeGraph(conn, raw, population)
         value = struct('id', id, 'type_symbol_id', typeId, 'feature_values', features, ...
             'order_dependent', orderDependent);
         value.held_population = population;
+        % The held population's generation, which a later lookup of this instance sends.
+        value.generation = int64(0);
+        if isfield(item, 'generation'), value.generation = opensysml.parseInt64(item.generation); end
         if isfield(item, 'reachedBy')
             value.reached_by = opensysml.internal.decodePathStep(item.reachedBy);
             value.reached_by.path = '';

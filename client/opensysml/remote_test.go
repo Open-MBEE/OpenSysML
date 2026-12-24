@@ -19,7 +19,13 @@ import (
 // remote implementation is tested without a child process.
 func startService(t *testing.T) string {
 	t.Helper()
-	svc, err := sysmlgrpc.NewService(16, "test")
+	return startServiceHolding(t, 16)
+}
+
+// startServiceHolding is startService with a model cache of the given size.
+func startServiceHolding(t *testing.T, models int) string {
+	t.Helper()
+	svc, err := sysmlgrpc.NewService(models, "test")
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

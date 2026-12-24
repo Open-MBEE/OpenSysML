@@ -19,7 +19,7 @@ client methods, not in the service. The service has no streaming RPC.
 | Python | None | Not needed |
 | Node/TypeScript (Connect) | None | `connection.rpc.getInstance` |
 | Java | None | None |
-| Rust | `InstancePaths`, `GetInstance` | `Connection::call` |
+| Rust | None | `Connection::call` |
 | .NET | None | `Connection.CallAsync` |
 | Julia | None | `OpenSysML.call` |
 | MATLAB/Octave | None | `opensysml.call` or `opensysml.callRaw` |
@@ -79,8 +79,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_name_resolution` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `user_library` | bound | not bound | bound | not bound | not bound | bound | bound | bound |
-| `query_result_view` | bound | bound | bound | bound | not bound | bound | bound | bound |
+| `user_library` | bound | not bound | bound | not bound | bound | bound | bound | bound |
+| `query_result_view` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_document` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `complex_values` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -143,8 +143,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `instance_paths` | bound | bound | bound | bound | not bound | bound | bound | bound |
-| `instance_fetch` | bound | bound | bound | bound | not bound | bound | bound | bound |
+| `instance_paths` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `instance_fetch` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -156,11 +156,11 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `parse_sources_affected` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources_keep` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_document_file_name` | bound | not bound | bound | bound | bound | bound | bound | bound |
-| `order_dependence` | bound | not bound | bound | not bound | not bound | bound | bound | bound |
+| `order_dependence` | bound | not bound | bound | not bound | bound | bound | bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `graph_cutoff_warnings` | bound | not bound | bound | not bound | not bound | bound | bound | bound |
+| `graph_cutoff_warnings` | bound | not bound | bound | not bound | bound | bound | bound | bound |
 | `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_member_direction` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -199,9 +199,9 @@ and .NET also report the system an answer names on their result types.
 | Feature | Python | Node | Java | Rust | Julia | MATLAB | .NET |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Bearer token (`OPENSYSML_GRPC_TOKEN`, explicit) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
-| TLS to a remote service | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ConnectionTest.java) | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
+| TLS to a remote service | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ConnectionTest.java) | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
 | Transport: Connect protobuf / JSON | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_transport.py) | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
-| In-process WebAssembly engine | [typed (`connect_wasm`; a running call past its deadline or interrupted, or `close()`, stops the module, then connect again; a waiting one is dropped unsent and the module runs on; at most 1,024 calls / 256 MiB wait, then `RESOURCE_EXHAUSTED`)](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_wasm.py) | typed (`connectWasm`) | typed (`inProcess`, optional Chicory WASI host) | typed (`Connection::wasm`, optional `wasm` feature) | — | — | [typed (`WasmEngine.OpenAsync`)](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/WasmModuleTests.cs) |
+| In-process WebAssembly engine | [typed (`connect_wasm`; a running call past its deadline or interrupted, or `close()`, stops the module, then connect again; a waiting one is dropped unsent and the module runs on; at most 1,024 calls / 256 MiB wait, then `RESOURCE_EXHAUSTED`)](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_wasm.py) | typed (`connectWasm`) | typed (`inProcess`, optional Chicory WASI host) | typed (`Connection::wasm`, optional `wasm` feature) | typed (`connect_wasm`, optional Wasmtime on POSIX) | — | [typed (`WasmEngine.OpenAsync`)](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/WasmModuleTests.cs) |
 | Configurable response-size limit | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |
 | Caller-supplied HTTP client | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |
 | Cleartext bearer-token guard | | | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/TransportFailureTest.java) | | | | |
@@ -224,8 +224,8 @@ any other status is a `ServiceException`, or a `TransportException` for a deadli
 failure, both `CallException`s carrying its `StatusCode`, rather than an exception type per status.
 
 Element ids on a rendering: every client reads `elementId` on a `RenderView` node, port and
-edge from a service, and gets none from the in-process WebAssembly engine (Node's
-`connectWasm`, Python's `connect_wasm`, .NET's `WasmEngine.OpenAsync`), which links no converter to read ids from; see the
+edge from a service, and gets none from the in-process WebAssembly engine, which links no
+converter to read ids from; see the
 [wire contract](wire-contract.md#renderview). A client built on both treats the field as
 optional rather than expecting the engine to match the service there.
 
@@ -233,7 +233,7 @@ optional rather than expecting the engine to match the service there.
 
 | Gap | Where | Estimate |
 | --- | --- | --- |
-| In-process engine without a service | Julia, MATLAB | large; needs a wasm host on each remaining platform |
+| In-process engine without a service | MATLAB | large; needs a wasm host |
 
 The Node client follows capabilities announced by the backend. Its WebAssembly engine
 does not expose held-instance fetch, result-view queries, user-library diagnostics, or
