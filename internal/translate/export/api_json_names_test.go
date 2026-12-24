@@ -189,22 +189,8 @@ func TestAPIJSONFeatureChainDoesNotFallBackToCatalog(t *testing.T) {
 	}, nil)
 	index := testAPIJSONNameIndex(graph)
 
-	var libraryDone rdf.Term
-	if element, ok := index.catalog.ElementNamed("done"); ok && element.ID != "" {
-		libraryDone = rdf.ElementIRIForID(element.ID)
-	}
-	if libraryDone.Value == "" {
-		candidates := index.catalogNames.byShortName["done"]
-		if len(candidates) == 0 {
-			t.Fatal("library catalog has no done member")
-		}
-		libraryDone = candidates[0]
-	}
-	catalogNames := *index.catalogNames
-	catalogNames.byShortName = map[string][]rdf.Term{"done": {libraryDone}}
-	index.catalogNames = &catalogNames
-	if got := apiJSONCatalogResolveName(graph, index, feature, "done"); got != libraryDone {
-		t.Fatalf("unique library done lookup = %s, want %s", got.Value, libraryDone.Value)
+	if got := apiJSONCatalogResolveName(index, "done"); got.Value != "" {
+		t.Fatalf("a bare library member name resolved with no import: %s", got.Value)
 	}
 
 	members := []any{

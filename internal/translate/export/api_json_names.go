@@ -49,7 +49,6 @@ type apiJSONScopeName struct {
 }
 
 type apiJSONCatalogNameIndex struct {
-	byShortName       map[string][]rdf.Term
 	importedDirect    map[string]map[string][]rdf.Term
 	importedRecursive map[string]map[string][]rdf.Term
 	importedQualified map[string]map[string][]rdf.Term
@@ -214,17 +213,11 @@ func (index *apiJSONNameIndex) addOwnedNameInScope(owner, target rdf.Term, name 
 
 func apiJSONCatalogNames(catalog *identity.Catalog) *apiJSONCatalogNameIndex {
 	index := &apiJSONCatalogNameIndex{
-		byShortName:       make(map[string][]rdf.Term),
 		importedDirect:    make(map[string]map[string][]rdf.Term),
 		importedRecursive: make(map[string]map[string][]rdf.Term),
 		importedQualified: make(map[string]map[string][]rdf.Term),
 	}
 	for _, element := range catalog.Elements() {
-		if element.Symbol != nil && element.Symbol.Named() {
-			index.byShortName[element.Symbol.Name] = appendUniqueTerm(
-				index.byShortName[element.Symbol.Name], rdf.ElementIRIForID(element.ID),
-			)
-		}
 		parts := strings.Split(element.FQN, "::")
 		for i := 1; i < len(parts); i++ {
 			namespace := strings.Join(parts[:i], "::")
@@ -403,7 +396,7 @@ func apiJSONResolveNameReference(
 		target := rdf.Term{}
 		target = apiJSONGraphResolveName(graph, index, subject, value.name)
 		if target.Value == "" {
-			target = apiJSONCatalogResolveName(graph, index, subject, value.name)
+			target = apiJSONCatalogResolveName(index, value.name)
 		}
 		id, ok := apiJSONTermReferenceID(subject, target)
 		if !ok {
@@ -495,7 +488,7 @@ func apiJSONResolveFeatureChainWithTargets(
 		if i == 0 {
 			target = apiJSONGraphResolveName(graph, index, subject, name.name)
 			if target.Value == "" {
-				target = apiJSONCatalogResolveName(graph, index, subject, name.name)
+				target = apiJSONCatalogResolveName(index, name.name)
 			}
 		} else if previous.Value != "" {
 			if featureTypes := apiJSONFeatureTypes(graph, index, previous); len(featureTypes) > 0 {
@@ -904,52 +897,18 @@ func apiJSONNameOwner(graph *rdf.Graph, subject rdf.Term) rdf.Term {
 	return rdf.Term{}
 }
 
-func apiJSONCatalogResolveName(
-	_ *rdf.Graph,
-	index *apiJSONNameIndex,
-	_ rdf.Term,
-	name string,
-) rdf.Term {
+// apiJSONCatalogResolveName resolves a qualified name of a library element. A bare name reaches a
+// library member only through an import visible where it is used, which apiJSONGraphResolveName
+// has answered already; only a root library namespace is visible without one.
+func apiJSONCatalogResolveName(index *apiJSONNameIndex, name string) rdf.Term {
 	if index.catalog == nil || name == "" {
 		return rdf.Term{}
 	}
-	var matches []rdf.Term
-	add := func(element *identity.LibraryElement) {
-		if element == nil || element.ID == "" {
-			return
-		}
-		target := rdf.ElementIRIForID(element.ID)
-		for _, prior := range matches {
-			if prior == target {
-				return
-			}
-		}
-		matches = append(matches, target)
-	}
-	if element, ok := index.catalog.ElementNamed(name); ok {
-		add(element)
-	}
-	if !strings.Contains(name, "::") {
-		for _, target := range index.catalogNames.byShortName[name] {
-			if !target.IsIRI() {
-				continue
-			}
-			found := false
-			for _, prior := range matches {
-				if prior == target {
-					found = true
-					break
-				}
-			}
-			if !found {
-				matches = append(matches, target)
-			}
-		}
-	}
-	if len(matches) != 1 {
+	element, ok := index.catalog.ElementNamed(name)
+	if !ok || element == nil || element.ID == "" {
 		return rdf.Term{}
 	}
-	return matches[0]
+	return rdf.ElementIRIForID(element.ID)
 }
 
 func apiJSONTermReferenceID(subject, target rdf.Term) (string, bool) {

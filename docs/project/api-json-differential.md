@@ -513,6 +513,39 @@ Re-recorded on the `bool` feature change (a KerML `bool` feature is typed `Boole
 
 Re-recorded on the invariant change (a KerML `inv` is typed `Invariant`, KerML §8.3.4.7.4, where the graph had typed it `ConstraintUsage`, a SysML usage): 2 fragments move, `kerml-examples/Individuals Examples/JohnIndividualExample.kerml` and `kerml-examples/Simple Tests/TextualRepresentation.kerml`, the two compared files that declare an `inv`. The invariant and what it owns, which had stood unmatched on both sides, are matched: matched elements grow 271311 → 271350, ours-only shrinks 44433 → 44394 and pilot-only 66634 → 66595, and type mismatches shrink 467 → 466. Present-equal grows 4296593 → 4297234 and pilot-missing shrinks 36243 → 36235. Present-different grows 640535 → 640596 and ours-missing 85534 → 85543: these are properties of the newly matched elements, compared now for the first time, in rows the same metaclasses already carry elsewhere (`Feature.feature`, `Feature.inheritedMembership`, `Feature.member`); the `Invariant` rows that held SysML-only properties the pilot's element does not have (`constraintDefinition`, `definition`, `usage`, `isReference`, `mayTimeVary`) are gone.
 
+Re-recorded on the bare-name change (a bare name the model leaves unresolved stays a name: the writer had looked it up among the short names of every library element, whatever the model imports, and stated the element it found; it now reaches a library member only through an import visible where the name is used, and a qualified name such as `ScalarValues::Real` resolves as before): 25 fragments move, 21 under `spec-examples`, 2 under `pilot-examples` and one each under `examples` and `testdata`. No element match moves and no row loses a present-equal count; every moved value lands in ours-missing, 110 out of indeterminate and 9 out of present-different (ours-missing 85543 → 85662, indeterminate 207628 → 207518, present-different 640596 → 640587), with unkeyed references 414056 → 414018 and extension properties 504803 → 504839 for the names now carried as names. Each moved value is a reference this repository's own name resolution does not answer for the file as it is compared, alone, and the element the lookup had stated for it was a guess by spelling. Adjudicated file by file:
+
+- `spec-examples/sysml/8.4.12.1/1`–`3` and `8.4.12.2/1`–`4`: the examples type an item or a payload by `I` and a flow by `M`, which they do not declare (`sysml -validate` reports both unresolved); the lookup had typed them by `ISQBase::'International System of Quantities'::I` and `::M`, the dimension symbols of electric current and mass. `ItemUsage.type`, `PayloadFeature.type`, `ReferenceUsage.type`, `FlowUsage.type` and the `type`, `general`, `target` and `relatedElement` of their `FeatureTyping` move indeterminate → ours-missing; the `PayloadFeature.type` of `8.4.12.2/1` and `/3` moves present-different → ours-missing.
+- `spec-examples/sysml/8.4.13.6/2`–`4`, `8.4.13.10/3`–`4`, `8.4.18.1/2` and `8.4.19.1/1`: a parameter typed by an undeclared `T` (reported unresolved) had been typed by the dimension symbol `ISQBase::'International System of Quantities'::T`. `ReferenceUsage.type` and the four `FeatureTyping` ends move indeterminate → ours-missing.
+- `spec-examples/kerml/7.3.4.2/1`–`2` and `spec-examples/sysml/7.6.3/1`–`2`: `subsets f` names an undeclared `f` (reported unresolved), which had become `SampledFunctions::interpolateLinear::Linear::f`, a feature nested in a library calculation. `Subsetting.subsettedFeature`, `general`, `target` and `relatedElement` move indeterminate → ours-missing.
+- `spec-examples/sysml/8.4.17.3/1`–`2`: the expression names the same undeclared `f`; `FeatureReferenceExpression.referent` and its `Membership.memberElement` move indeterminate → ours-missing.
+- `spec-examples/sysml/7.17.12/5`: `position` is undeclared (reported unresolved) and had become `Interfaces::excludingOnce::position`; `FeatureReferenceExpression.referent` and `Membership.memberElement` move indeterminate → ours-missing.
+- `testdata/lex/basic.sysml`: `attribute mass : Real;` with no import of `ScalarValues` (reported unresolved, with the import to add). `AttributeUsage.type` moves present-different → ours-missing and the `FeatureTyping` ends indeterminate → ours-missing.
+- `examples/qvts/queries.sysml`: `row.mass` where `row : Lander::Payload` is declared in the sibling `lander.sysml`, which a file compared alone does not load; the lookup had answered `ISQBase::mass`, a different element from the `Payload::mass` the pilot states. `FeatureChainExpression.targetFeature` and `Membership.memberElement` move present-different → ours-missing.
+- `pilot-examples/Vehicle Example/Annex_A_VehicleViews.sysml` and `SysML v2 Spec Annex A SimpleVehicleModel.sysml`: one `vehicle_b.mass` each, where `vehicle_b` does not resolve (reported unresolved), so the chain has no type to find `mass` in; the lookup had answered `ISQBase::mass`, which is not the `mass` the pilot states. `FeatureChainExpression.targetFeature` and `Membership.memberElement` move present-different → ours-missing in both.
+
+The same change moves the convert-fixture baseline of the normative schema gate (`tests/export/testdata/api_json_normative_schema_baseline.json`) away from the schema, on purpose: `missingRequired/type` 104 → 121 over the same 6726 elements, every other figure unchanged (246 invalid elements; the 17 typings were already invalid on other properties). The recorder refuses a growth over the same elements, so the baseline was removed and recorded anew. The 17 are the `FeatureTyping` elements of features the fixtures type by a bare `ScalarValues` name with no import, each of which `sysml -validate` reports as `unresolved reference` with the import to add, so the absent `type` is the model's own state and the element the lookup had stated was not something the model says:
+
+| Fixture | Feature | Written type |
+| --- | --- | --- |
+| `bounds.sysml` | `Bounds::Fleet::count` | `Integer` |
+| `docs_before_members.sysml` | `Documented::Wheel::radius` | `Real` |
+| `metadata_bodies.sysml` | `Annotated::Safety::level` | `Integer` |
+| `metadata_bodies.sysml` | `Annotated::Safety::reviewer` | `String` |
+| `metadata_bodies.sysml` | `Annotated::Safety::isSet` | `Boolean` |
+| `metadata_bodies.sysml` | `Annotated::Safety::audit::year` | `Integer` |
+| `metadata_bodies.sysml` | `Annotated::Car::mass` | `Real` |
+| `metadata_bodies.sysml` | `Annotated::car::range` | `Real` |
+| `requirements.sysml` | `Reqs::Positive::value` | `Real` |
+| `requirements.sysml` | `Reqs::Safe::margin` | `Real` |
+| `values.sysml` | `Values::Total::x` | `Real` |
+| `values.sysml` | `Values::Total::y` | `Real` |
+| `values.sysml` | `Values::Total::result` | `Real` |
+| `values.sysml` | `Values::Sized::size` | `Real` |
+| `values.sysml` | `Values::Sized::label` | `String` |
+| `values.sysml` | `Values::Sized::total` | `Real` |
+| `views_flows_parameters.sysml` | `FlowsAndViews::Measure::mass` | `Real` |
+
 <!-- doc-counts:begin apijson-roots -->
 The per-root table, rendered from the baseline when the site builds.
 <!-- doc-counts:end apijson-roots -->
