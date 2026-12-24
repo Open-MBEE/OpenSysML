@@ -1,0 +1,1 @@
+- **A default Windows checkout builds a working `sysml`.** Git no longer converts line endings on checkout, so the embedded standard library is the published one whatever `core.autocrlf` says; before, a binary built from such a checkout could not load the library and left `SI` and units unresolved. Released binaries were not affected.
