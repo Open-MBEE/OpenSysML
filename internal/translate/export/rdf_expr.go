@@ -33,6 +33,7 @@ const (
 	mExpression          = "Expression"
 	mLiteralBoolean      = "LiteralBoolean"
 	mBooleanExpression   = "BooleanExpression"
+	mInvariant           = "Invariant"
 	mBooleanUsage        = "BooleanUsage"
 	mLiteralInteger      = "LiteralInteger"
 	mLiteralRational     = "LiteralRational"
@@ -2789,7 +2790,7 @@ func (d *decoder) typesChainEnd(end, function rdf.Term, in *element) bool {
 	}
 	implied, ok := impliedFunctionType[metaclass]
 	if d.kerml(in) && d.metaclass(end) == "ConstraintUsage" {
-		// KerML's `inv` is written as a ConstraintUsage; it implies BooleanEvaluation (KerML 8.4.2).
+		// An earlier release wrote KerML's `inv` as a ConstraintUsage; it implies BooleanEvaluation (KerML 8.4.2).
 		implied, ok = "Performances::BooleanEvaluation", true
 	}
 	if !ok {
@@ -2813,6 +2814,7 @@ var impliedFunctionType = map[string]string{
 	"UseCaseUsage":          "UseCases::UseCase",
 	"Expression":            "Performances::Evaluation",
 	mBooleanExpression:      "Performances::BooleanEvaluation",
+	mInvariant:              "Performances::BooleanEvaluation",
 }
 
 // statedTypes: a feature's collapsed `type` and FeatureTyping targets, else those of the features

@@ -208,9 +208,9 @@ interchange form again. The verdict is pinned in
 
 | Verdict | Meaning | Files |
 |---|---|---|
-| `stable` | hop 2 is byte-identical to hop 1 | 409 |
+| `stable` | hop 2 is byte-identical to hop 1 | 410 |
 | `graph-diff` | the model read back states something else | 292 |
-| `unwritable` | the reader refused the graph: it could not write its notation | 171 |
+| `unwritable` | the reader refused the graph: it could not write its notation | 170 |
 | `unparseable` | the notation the reader wrote no longer converts | 0 |
 | `refused:syntax` | notation → the interchange form refused, as in the other gates | 37 |
 | **total** | | **909** |

@@ -154,7 +154,7 @@ var kermlTypeKeyword = func() map[string]string {
 	for keyword, metaclass := range kermlTypeMetaclass {
 		out[metaclass] = keyword
 	}
-	for _, keyword := range []string{"datatype", "function"} {
+	for _, keyword := range []string{"datatype", "function", "inv"} {
 		out[keywordMetaclass[keyword]] = keyword
 	}
 	out[mFeature] = "feature"
@@ -216,6 +216,8 @@ var keywordMetaclass = map[string]string{
 	"datatype": "DataType",
 	"function": "Function",
 	"ref":      "ReferenceUsage",
+	// KerML's invariant is the metamodel's Invariant, which no SysML keyword builds.
+	"inv": mInvariant,
 }
 
 // crossFeatureMetaclass is what an end's head-written cross feature builds: a bare
@@ -397,6 +399,7 @@ var metaclassKeywordUsage = map[string]ast.UsageKind{
 	"Feature":              ast.UsageAttribute,
 	"Function":             ast.UsageCalc,
 	"ReferenceUsage":       ast.UsageAttribute,
+	mInvariant:             ast.UsageConstraint,
 	mUsage:                 ast.UsageAttribute,
 	mEventOccurrenceUsage:  ast.UsageOccurrence,
 	mAssertConstraintUsage: ast.UsageConstraint,

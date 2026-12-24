@@ -49,7 +49,7 @@ unwritable	pilot-corpora/kerml-examples/Association Examples/ProductSelection_Ow
 unwritable	pilot-corpora/kerml-examples/Association Examples/ProductSelection_UnownedEnds.kerml
 unwritable	pilot-corpora/kerml-examples/Behavior Examples/Camera.kerml
 graph-diff	pilot-corpora/kerml-examples/Behavior Examples/TakePicture.kerml
-unwritable	pilot-corpora/kerml-examples/Individuals Examples/JohnIndividualExample.kerml
+stable	pilot-corpora/kerml-examples/Individuals Examples/JohnIndividualExample.kerml
 graph-diff	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-2-Atoms.kerml
 graph-diff	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-2-ModelingInstances.kerml
 graph-diff	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-2-WithoutConnectors.kerml
