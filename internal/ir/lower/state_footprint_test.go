@@ -3,6 +3,7 @@ package lower
 import (
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -840,5 +841,52 @@ func TestTransitionFootprintPreservesInvokedCalcWrites(t *testing.T) {
 	}
 	if localLeft.Dependent(localRight) {
 		t.Fatalf("calc-local write should not conflict with enclosing x writer:\nleft:\n%s\nright:\n%s", localLeft, localRight)
+	}
+}
+
+func TestConcurrentBehaviorOrderRaceFree(t *testing.T) {
+	const src = `package M {
+		private import ScalarValues::*;
+		attribute def Dim { attribute level : Integer; }
+		state def Base {
+			attribute brightness : Integer = 0;
+			attribute fallback : Integer = brightness + 1;
+		}
+		state m : Base {
+			entry; then on;
+			state on;
+			transition first on accept d : Dim do action { assign brightness := d.level + fallback; } then on;
+		}
+	}`
+	for range 8 {
+		graph, err := resolvedStateGraph(t, src)
+		if err != nil {
+			t.Fatalf("resolvedStateGraph: %v", err)
+		}
+		tr := transitionOut(t, graph, "on", 0)
+		if len(tr.Effect) == 0 || len(tr.Effect[0].Body) == 0 {
+			t.Fatalf("expected non-empty transition effect body")
+		}
+		effect := tr.Effect[0]
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range 16 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				if order := graph.BehaviorOrder(effect, effect.Body); order == nil {
+					t.Errorf("BehaviorOrder returned nil")
+				}
+			}()
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_ = graph.TransitionFootprints()
+		}()
+		close(start)
+		wg.Wait()
 	}
 }

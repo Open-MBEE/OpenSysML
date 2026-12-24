@@ -1841,3 +1841,71 @@ func TestHeldImageCarriesAGovernedBoundFeature(t *testing.T) {
 		})
 	}
 }
+
+// Synchronizes concurrent materialized copies at ProcessNextEvent so they hit
+// a shared StateGraph's cold behavior-order cache simultaneously under -race.
+func TestHeldImageConcurrentTransitionsShareGraphRaceFree(t *testing.T) {
+	for round := 0; round < 12; round++ {
+		idx, _, src := buildRuntimeWithLibraries(t, "lamp.sysml", parseAndBuild(t, lampSource))
+		root := idx.DocumentRoot("lamp.sysml")
+		bulb, err := src.Instantiate(resolveSymbol(t, root, "Bulb"))
+		if err != nil {
+			t.Fatalf("round %d Instantiate: %v", round, err)
+		}
+		dispatchTo(t, root, src, bulb, "go", nil)
+		img, err := src.Image(bulb)
+		if err != nil {
+			t.Fatalf("round %d Image: %v", round, err)
+		}
+		dim := resolveSymbol(t, root, "Dim")
+
+		const workers = 16
+		var ready, done sync.WaitGroup
+		start := make(chan struct{})
+		errs := make(chan error, workers)
+		for row := 0; row < workers; row++ {
+			ready.Add(1)
+			done.Add(1)
+			go func(level int64) {
+				defer done.Done()
+				resolver := resolve.New(idx)
+				dst := NewContext(typedModel(semantics.NewModel(resolver), resolver), 10000)
+				if err := img.Materialize(dst); err != nil {
+					ready.Done()
+					errs <- fmt.Errorf("Materialize: %w", err)
+					return
+				}
+				copied, held := dst.Instance(bulb.ID)
+				if !held {
+					ready.Done()
+					errs <- fmt.Errorf("the copy holds no #%d", bulb.ID)
+					return
+				}
+				msg, err := dst.SignalMessage(dim, map[string]Value{"level": integerValue(level)}, copied)
+				if err != nil {
+					ready.Done()
+					errs <- err
+					return
+				}
+				dst.PostMessage(msg)
+				behavior, _ := copied.ExhibitedState()
+				ready.Done()
+				<-start
+				if err := behavior.State.ProcessNextEvent(); err != nil {
+					errs <- err
+					return
+				}
+				if got := FormatValue(behavior.State.StateData()["brightness"]); got != fmt.Sprint(level) {
+					errs <- fmt.Errorf("a row dimmed to %d reads brightness %s", level, got)
+				}
+			}(int64(row + 1))
+		}
+		ready.Wait()
+		close(start)
+		done.Wait()
+		close(errs)
+		for err := range errs {
+			t.Fatalf("round %d: %v", round, err)
+		}
+	}
+}

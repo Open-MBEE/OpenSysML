@@ -590,6 +590,16 @@ func controlNodeName(node ast.Node) string {
 	return fmt.Sprintf("%T", node)
 }
 
+// freshSemantics builds an isolated resolver and semantic model over r's index
+// so concurrent lazy footprint and order queries never mutate a shared graph model.
+func freshSemantics(r *resolve.Resolver) (*resolve.Resolver, *semantics.Model) {
+	if r == nil || r.Index() == nil {
+		return nil, nil
+	}
+	fresh := resolve.New(r.Index())
+	return fresh, semantics.NewModel(fresh)
+}
+
 // Footprints is node → what advancing a token through the node may read, write,
 // send, accept and converge on, for the model checker's independence relation.
 // It is computed from the lowered graph on first use and shared by every caller.
@@ -597,9 +607,10 @@ func (g *ActionGraph) footprintList() []Footprint {
 	g.footprintsOnce.Do(func() {
 		g.footprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
+		resolver, sem := freshSemantics(g.resolver)
 		for id, node := range g.Provenance.nodes {
 			if id != 0 {
-				g.footprints[id] = footprintOf(g, node, declared)
+				g.footprints[id] = footprintOf(g, node, declared, resolver, sem)
 			}
 		}
 	})
@@ -620,8 +631,8 @@ func declaredFeatures(graph *ActionGraph) map[ast.Node]ast.Node {
 
 // footprintOf projects the footprint of one node from the graph's side tables;
 // declared is declaredFeatures(graph).
-func footprintOf(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node) Footprint {
-	b := &footprintBuilder{resolver: graph.resolver, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
+func footprintOf(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node, resolver *resolve.Resolver, sem *semantics.Model) Footprint {
+	b := &footprintBuilder{resolver: resolver, sem: sem, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
 	if nodePerformsAction(node) {
 		// The performed action runs in an executor of its own; what it touches is its.
 		b.footprint.Dynamic = true
@@ -645,11 +656,12 @@ func (g *ActionGraph) bindingFootprintList() []Footprint {
 	g.bindingFootprintsOnce.Do(func() {
 		g.bindingFootprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
+		resolver, sem := freshSemantics(g.resolver)
 		for id, node := range g.Provenance.nodes {
 			if id == 0 {
 				continue
 			}
-			b := &footprintBuilder{resolver: g.resolver, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
+			b := &footprintBuilder{resolver: resolver, sem: sem, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
 			b.features()
 			b.bindings()
 			b.flows()
@@ -872,13 +884,17 @@ func (b *footprintBuilder) boundValue(sym *symbols.Symbol, direct bool) {
 	b.reads(scope, usage.Value)
 }
 
-// semantics is the model the builder was given, else its graph's, nil without one.
+// semantics is the model the builder was given, else a fresh isolated one, nil without a resolver.
 func (b *footprintBuilder) semantics() *semantics.Model {
-	if b.sem == nil && b.graph != nil {
-		b.sem = b.graph.Semantics()
-	}
 	if b.sem == nil && b.resolver != nil {
-		b.sem = semantics.NewModel(b.resolver)
+		if b.resolver.Index() != nil {
+			b.resolver, b.sem = freshSemantics(b.resolver)
+		} else {
+			b.sem = semantics.NewModel(b.resolver)
+		}
+	}
+	if b.sem == nil && b.graph != nil {
+		b.resolver, b.sem = freshSemantics(b.graph.resolver)
 	}
 	return b.sem
 }

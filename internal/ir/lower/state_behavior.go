@@ -129,7 +129,6 @@ func (b StateBehavior) bodyOrder(g *StateGraph, stmts []Statement) *StatementOrd
 		flow = &ActionGraph{Scope: b.Scope}
 		if g != nil {
 			flow.resolver = g.resolver
-			flow.sem = g.Semantics()
 		}
 	}
 	return BodyStatementOrder(flow, b.Node, stmts)
