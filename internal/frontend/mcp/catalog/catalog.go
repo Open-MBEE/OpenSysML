@@ -273,6 +273,7 @@ var Unserved = map[string]string{
 	"metaclass-graph":           "no RPC answers the metaclass hierarchy vocabulary graph",
 	"metamodel-table":           "no RPC answers the pinned metamodel's table as JSON",
 	"portable":                  "MigrateRequest has no portable field",
+	"project-id":                "MigrateRequest has no project_id field",
 	"keep-line-breaks":          "ConvertRequest has no keep-line-breaks field",
 	"interchange":               "ConvertRequest has no interchange field",
 	"include-implied":           "ConvertRequest has no include-implied field",

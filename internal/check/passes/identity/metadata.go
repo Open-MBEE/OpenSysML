@@ -11,7 +11,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
-	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
 // MetadataPass validates the IdentityMetadata annotations of a
@@ -98,14 +97,9 @@ func (c *checker) check() {
 	}
 }
 
-// scopeKey groups elements by the project their scope names — org plus
-// projectId — with the absent scope as a group of its own.
-func scopeKey(info *ids.Info) string {
-	if info.Scope == nil {
-		return ""
-	}
-	return "bound\x00" + info.Scope.Key()
-}
+// scopeKey groups elements by the project their scope names, with the absent
+// scope as a group of its own.
+func scopeKey(info *ids.Info) string { return info.ProjectKey() }
 
 // checkShape reports the first byte of each declared id outside [a-zA-Z0-9_-],
 // including the empty id, which has no legal byte at all.
@@ -216,14 +210,14 @@ func (c *checker) checkIDSpace(info *ids.Info) {
 		if !d.Declared || d.ID == "" || !c.declInDocument(d) {
 			continue
 		}
-		for _, t := range derivedTargets(d.ID) {
-			for _, owner := range c.space.group(identityKey{key.scope, t.base}) {
+		for _, t := range ids.DerivedSpaces(d.ID) {
+			for _, owner := range c.space.group(identityKey{key.scope, t.Base}) {
 				if owner.Symbol == info.Symbol {
 					continue
 				}
 				c.errorf(d.Span, duplicateIDCode,
 					"element id %q of %s collides with %s of %s",
-					d.ID, info.FQN, t.space, owner.FQN)
+					d.ID, info.FQN, t.Space, owner.FQN)
 			}
 		}
 	}
@@ -237,21 +231,6 @@ func (c *checker) checkIDSpace(info *ids.Info) {
 				hit.space, info.FQN, hit.decl.ID, hit.info.FQN)
 		}
 	}
-}
-
-// expressionPositions reports whether rest is a chain of `_p`-separated
-// encoded positions, as rdf.ExpressionNodeID composes under an owner id; only
-// then can an id land in an owner's expression-node id space.
-func expressionPositions(rest string) bool {
-	if rest == "" {
-		return false
-	}
-	for _, part := range strings.Split(rest, "_p") {
-		if _, ok := rdf.DecodeElementID(part); !ok {
-			return false
-		}
-	}
-	return true
 }
 
 // anyAnnotated reports whether any element of the group declares its id.

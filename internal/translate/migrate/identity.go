@@ -1,0 +1,397 @@
+package migrate
+
+import (
+	"errors"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
+)
+
+// elementIDShape is the id an ElementId annotation may state.
+var elementIDShape = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+// CheckProjectID refuses a project id that names no project: an empty or blank one, or one
+// holding a control character such as a line break.
+func CheckProjectID(id string) error {
+	blank, control := true, !utf8.ValidString(id)
+	for _, r := range id {
+		blank = blank && unicode.IsSpace(r)
+		control = control || unicode.IsControl(r)
+	}
+	if blank || control {
+		return errors.New("a project id is the repository project's id: at least one character that is not a space, and no control character such as a tab or a line break")
+	}
+	return nil
+}
+
+// identityProject is the project whose identity annotations are written: none under
+// -strict, which admits no annotation the pinned productions do not.
+func identityProject(opts Options) string {
+	if opts.Strict {
+		return ""
+	}
+	return opts.ProjectID
+}
+
+// identityNotes writes, at the document's top level, the project binding of each root
+// and the xmi:id of every v1 element as the identity of the v2 declaration written for it.
+func (m *migration) identityNotes() {
+	if m.projectID == "" {
+		return
+	}
+	bound := map[string]bool{}
+	bind := func(root string) {
+		if !bound[root] {
+			bound[root] = true
+			m.w.line("metadata : " + m.identityPrefix() + identity.ProjectRefFQN + " about " + root +
+				" { projectId = " + source.StandardStringText(m.projectID) + "; }")
+		}
+	}
+	// A root may hold identities only inside its bodies, which need its binding as well.
+	for _, root := range m.identityRoots {
+		bind(root)
+	}
+	var visit func(e *sysmlv1.Element)
+	visit = func(e *sysmlv1.Element) {
+		if m.hiddenMember(e) {
+			// No path from the top level reaches it: its owner's body states its identity.
+			return
+		}
+		if name, ok := m.identified(e); ok {
+			bind(rootSegment(name))
+			m.identityLine(e, name)
+		}
+		for _, c := range e.Children {
+			visit(c)
+		}
+	}
+	for _, root := range m.model.Roots {
+		visit(root)
+	}
+}
+
+// hiddenIdentity writes, inside owner's body, the identity of the members written private
+// or protected there and of what they hold, which only a name in that body reaches.
+func (m *migration) hiddenIdentity(owner *sysmlv1.Element) {
+	var visit func(e *sysmlv1.Element)
+	visit = func(e *sysmlv1.Element) {
+		if top, ok := m.identified(e); ok {
+			m.identityLine(e, m.qualifiedRef(e, owner))
+			m.identityRoot(top)
+		}
+		for _, c := range e.Children {
+			visit(c)
+		}
+	}
+	for _, c := range owner.Children {
+		if m.hiddenMember(c) {
+			visit(c)
+		}
+	}
+}
+
+// hiddenMember reports whether e is written as a private or protected feature.
+func (m *migration) hiddenMember(e *sysmlv1.Element) bool {
+	switch e.Type {
+	case "Property", "Port":
+		return m.written(e) && m.writtenHidden(e)
+	}
+	return m.privateLocals[e]
+}
+
+// localIdentity writes, beside its declaration in a node's body, the identity of a variable
+// written private there; an activity's own are written with its other hidden members.
+func (m *migration) localIdentity(v *sysmlv1.Element, name string) {
+	if m.projectID == "" || !m.privateLocals[v] || (v.Type == "Variable" && v.Parent != nil && v.Parent.Type == "Activity") {
+		return
+	}
+	if top, ok := m.identified(v); ok {
+		m.identityLine(v, name)
+		m.identityRoot(top)
+	}
+}
+
+// identityRoot records the root of a name whose identity a body states, for its project binding.
+func (m *migration) identityRoot(top string) {
+	if root := rootSegment(top); !slices.Contains(m.identityRoots, root) {
+		m.identityRoots = append(m.identityRoots, root)
+	}
+}
+
+// identified returns the top-level qualified name of the v2 declaration that takes e's
+// xmi:id as its identity; ok is false, with a note where the id is lost, when none does.
+func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
+	// A private local is declared by the body that asks, whatever its own kind writes.
+	if e.ID == "" || m.surviving(e) != e || !(m.written(e) || m.privateLocals[e]) {
+		return "", false
+	}
+	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated) {
+		return "", false
+	}
+	if !elementIDShape.MatchString(e.ID) {
+		m.note(e, "its xmi:id is not written as its identity: an element id holds only letters, digits, _ and -")
+		return "", false
+	}
+	if i, ok := m.indexed[e.ID]; !ok || m.report.Entries[i].Target == "" {
+		// The element is accounted for but nothing is declared for it.
+		return "", false
+	}
+	if op := m.methodOf[e]; op != nil {
+		m.note(e, "its xmi:id is not written as its identity: it is written as the body of "+
+			qualifiedName(op)+", which carries that operation's")
+		return "", false
+	}
+	if m.pins[e].inherited {
+		// The pin is the definition's parameter, which carries that parameter's identity.
+		return "", false
+	}
+	if e.Name == "" && !m.synthesized[e] {
+		m.note(e, "its xmi:id is not written as its identity: its declaration is written without a name to refer to it by")
+		return "", false
+	}
+	name := m.qualifiedRef(e, nil)
+	if first, taken := m.identities[name]; taken && first != e {
+		m.note(e, "its xmi:id is not written as its identity: "+name+" is identified by "+first.ID)
+		return "", false
+	}
+	m.identities[name] = e
+	return name, true
+}
+
+// identityLine writes e's xmi:id as the identity of the declaration name refers to.
+func (m *migration) identityLine(e *sysmlv1.Element, name string) {
+	m.identifiedBy[e.ID] = e
+	m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
+		" { id = " + source.StandardStringText(e.ID) + "; }")
+}
+
+// identityPrefix reaches the library's IdentityMetadata past a model package of that name.
+func (m *migration) identityPrefix() string {
+	if m.shadowsLibrary(rootSegment(identity.ElementIdFQN), nil) {
+		return "$::"
+	}
+	return ""
+}
+
+// rootSegment is the first segment of a written qualified name.
+func rootSegment(qualified string) string {
+	quoted := false
+	for i := 0; i < len(qualified); i++ {
+		switch c := qualified[i]; {
+		case c == '\\' && quoted:
+			i++
+		case c == '\'':
+			quoted = !quoted
+		case c == ':' && !quoted:
+			return qualified[:i]
+		}
+	}
+	return qualified
+}
+
+// distinctIdentities takes back each identity written into notation that the ids the
+// conversion derives for the other elements cannot stand beside, noting the element it leaves.
+func (m *migration) distinctIdentities(notation []byte) []byte {
+	// Taking one identity back gives its element a derived id, which may meet another: once more.
+	for len(m.identifiedBy) > 0 {
+		clashes, held := m.identityClashes(notation)
+		if len(clashes) == 0 {
+			break
+		}
+		// A root none of whose identities stand loses its binding, and its ids leave the project.
+		unbinds := func(root *symbols.Symbol) bool {
+			return !slices.ContainsFunc(held[root], func(id string) bool { return clashes[id] == nil })
+		}
+		// One that meets only what this pass takes out of its project may stand once that is gone.
+		for id, clash := range clashes {
+			clash.waits = len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
+				return other == id || clashes[other] == nil
+			}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
+				return root == nil || !unbinds(root)
+			})
+		}
+		if slices.ContainsFunc(slices.Collect(maps.Values(clashes)), func(c *identityClash) bool { return !c.waits }) {
+			maps.DeleteFunc(clashes, func(_ string, c *identityClash) bool { return c.waits })
+		} else {
+			keepAwaited(clashes, held)
+		}
+		unbound := map[string]bool{}
+		for root := range held {
+			if unbinds(root) {
+				unbound[root.Name] = true
+			}
+		}
+		lines := strings.SplitAfter(string(notation), "\n")
+		kept := lines[:0]
+		for _, line := range lines {
+			if id, ok := m.identityOf(line); ok && clashes[id] != nil {
+				continue
+			}
+			if root, ok := m.bindingOf(line); ok && unbound[root] {
+				continue
+			}
+			kept = append(kept, line)
+		}
+		notation = []byte(strings.Join(kept, ""))
+		for id, clash := range clashes {
+			m.note(m.identifiedBy[id], "its xmi:id is not written as its identity: "+clash.why)
+			delete(m.identifiedBy, id)
+		}
+	}
+	return notation
+}
+
+// keepAwaited leaves, of clashes that all wait on one another, those another waits on: the
+// circles, taken back in this pass, while what only waits on them is looked at again.
+func keepAwaited(clashes map[string]*identityClash, held map[*symbols.Symbol][]string) {
+	circles := maps.Clone(clashes)
+	for {
+		awaited := map[string]bool{}
+		for _, clash := range circles {
+			for _, id := range clash.with {
+				awaited[id] = true
+			}
+			for _, root := range clash.roots {
+				for _, id := range held[root] {
+					awaited[id] = true
+				}
+			}
+		}
+		before := len(circles)
+		maps.DeleteFunc(circles, func(id string, _ *identityClash) bool { return !awaited[id] })
+		if len(circles) == before {
+			break
+		}
+	}
+	// Waiting on a root that holds no identity makes no circle: all are taken back then.
+	if len(circles) != 0 {
+		maps.DeleteFunc(clashes, func(id string, _ *identityClash) bool { return circles[id] == nil })
+	}
+}
+
+// identityOf is the id a written line states as an element's identity.
+func (m *migration) identityOf(line string) (string, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(line), "metadata : "+m.identityPrefix()+identity.ElementIdFQN+" about ")
+	if !ok {
+		return "", false
+	}
+	if i := strings.LastIndex(rest, ` { id = "`); i >= 0 {
+		if id, ok := strings.CutSuffix(rest[i+len(` { id = "`):], `"; }`); ok && m.identifiedBy[id] != nil {
+			return id, true
+		}
+	}
+	return "", false
+}
+
+// bindingOf is the name of the root a written line binds to the project.
+func (m *migration) bindingOf(line string) (string, bool) {
+	rest, ok := strings.CutPrefix(line, "metadata : "+m.identityPrefix()+identity.ProjectRefFQN+" about ")
+	if !ok {
+		return "", false
+	}
+	root, _, ok := strings.Cut(rest, " { projectId = ")
+	if segments := symbols.SegmentsOf(root); ok && len(segments) == 1 {
+		return segments[0], true
+	}
+	return "", false
+}
+
+// identityClash is why a written identity cannot stand, and the written identities it meets;
+// roots are the bound roots of the derived ids it meets outside its own, nil for one inside.
+type identityClash struct {
+	why   string
+	with  []string
+	roots []*symbols.Symbol
+	waits bool
+}
+
+// identityClashes names, for each written identity the notation's id space cannot hold,
+// what it meets there: another element's id, an id derived under one, or no declaration at all;
+// and, for each bound root, the written identities that stand under it.
+func (m *migration) identityClashes(notation []byte) (map[string]*identityClash, map[*symbols.Symbol][]string) {
+	const doc = "<migrated>"
+	p := parser.New(source.New(doc, notation))
+	root := p.ParseFile()
+	idx := symbols.NewOverlay(m.libraryIndex())
+	idx.AddDocument(doc, root)
+	idx.ExpandWildcardImports()
+	res := resolve.New(idx)
+	model := semantics.NewModel(res)
+	res.SetModel(model)
+	table := identity.Build(model, res, idx.DocumentRoot(doc))
+	// Ids meet only within one project: the unbound elements are a space of their own.
+	type key struct{ project, id string }
+	byID := map[key][]*identity.Info{}
+	held := map[*symbols.Symbol][]string{}
+	for _, sym := range table.Symbols() {
+		if info, ok := table.Info(sym); ok {
+			k := key{info.ProjectKey(), info.EffectiveID}
+			byID[k] = append(byID[k], info)
+			if info.Scope != nil {
+				held[info.Scope.Symbol] = append(held[info.Scope.Symbol], m.writtenIdentity(info)...)
+			}
+		}
+	}
+	clashes := map[string]*identityClash{}
+	for id := range m.identifiedBy {
+		// Withdrawn below unless a declaration is found to carry it.
+		clashes[id] = &identityClash{why: "no name written at its annotation reaches the declaration written for it"}
+	}
+	meet := func(info, other *identity.Info, why string) {
+		clash := clashes[info.DeclaredID]
+		if clash == nil {
+			clash = &identityClash{why: why, with: []string{}}
+			clashes[info.DeclaredID] = clash
+		}
+		if written := m.writtenIdentity(other); len(written) != 0 {
+			clash.with = append(clash.with, written...)
+			return
+		}
+		// An element that derives its id keeps it while its root is in this identity's project.
+		var root *symbols.Symbol
+		if other.Scope != nil && info.Scope != nil && other.Scope.Symbol != info.Scope.Symbol {
+			root = other.Scope.Symbol
+		}
+		clash.roots = append(clash.roots, root)
+	}
+	for _, sym := range table.Symbols() {
+		info, _ := table.Info(sym)
+		if info == nil || !info.Declared || m.identifiedBy[info.DeclaredID] == nil {
+			continue
+		}
+		delete(clashes, info.DeclaredID)
+		project := info.ProjectKey()
+		for _, other := range byID[key{project, info.EffectiveID}] {
+			if other.Symbol != info.Symbol {
+				meet(info, other, "it is the id of "+other.FQN+" as well")
+			}
+		}
+		for _, space := range identity.DerivedSpaces(info.DeclaredID) {
+			for _, owner := range byID[key{project, space.Base}] {
+				if owner.Symbol != info.Symbol {
+					meet(info, owner, "it is "+space.Space+" of "+owner.FQN)
+				}
+			}
+		}
+	}
+	return clashes, held
+}
+
+// writtenIdentity is the xmi:id the migration wrote as info's identity, if it wrote one.
+func (m *migration) writtenIdentity(info *identity.Info) []string {
+	if info.Declared && m.identifiedBy[info.DeclaredID] != nil {
+		return []string{info.DeclaredID}
+	}
+	return nil
+}

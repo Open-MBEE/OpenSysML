@@ -1,0 +1,448 @@
+package migrate_test
+
+import (
+	"bytes"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
+)
+
+// identityTable analyzes migrated notation and computes its identity table.
+func identityTable(t *testing.T, notation []byte) (*identity.Table, *symbols.Index) {
+	t.Helper()
+	p := parser.New(source.New("<t>", notation))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+	}
+	idx := libs.NewModelIndex()
+	idx.AddDocument("<t>", root)
+	idx.ExpandWildcardImports()
+	res := resolve.New(idx)
+	model := semantics.NewModel(res)
+	res.SetModel(model)
+	return identity.Build(model, res, idx.DocumentRoot("<t>")), idx
+}
+
+// wantIdentity fails unless the declaration fqn names carries id in project.
+func wantIdentity(t *testing.T, table *identity.Table, idx *symbols.Index, fqn, id, project string) {
+	t.Helper()
+	matches := idx.LookupQualified(fqn)
+	if len(matches) == 0 {
+		t.Errorf("%s: no symbol", fqn)
+		return
+	}
+	info, ok := table.Info(matches[0])
+	if !ok {
+		t.Errorf("%s: no identity info", fqn)
+		return
+	}
+	if info.DeclaredID != id || info.EffectiveID != id {
+		t.Errorf("%s: declared %q effective %q, want %q", fqn, info.DeclaredID, info.EffectiveID, id)
+	}
+	if info.Scope == nil || info.Scope.ProjectID != project {
+		t.Errorf("%s: scope %+v, want project %q", fqn, info.Scope, project)
+	}
+}
+
+func vehicleXMI(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/xmi/vehicle.xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func migrateProject(t *testing.T, data []byte, project string) *migrate.Result {
+	t.Helper()
+	r, err := migrate.MigrateOptions("vehicle.xmi", data, migrate.Options{ProjectID: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// A project id makes each xmi:id the identity of the declaration written for its
+// element, a private member's included, and the notation still analyses.
+func TestProjectIDWritesEachXMIIDAsItsDeclarationsIdentity(t *testing.T) {
+	r := migrateProject(t, vehicleXMI(t), "proj-1")
+	wantClean(t, "vehicle.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	for fqn, id := range map[string]string{
+		"Model":                          "_model",
+		"Model::Vehicle Design::Vehicle": "_blk_vehicle",
+		"Model::Vehicle Design::Value Types::Mass":       "_vt_mass",
+		"Model::Vehicle Design::Vehicle::sharedCharger":  "_prop_charger",
+		"Model::Vehicle Design::Value Types::Color::red": "_lit_red",
+	} {
+		wantIdentity(t, table, idx, fqn, id, "proj-1")
+	}
+}
+
+// Without a project id nothing about identity is written, and -strict writes none either.
+func TestIdentityIsWrittenOnlyForAProjectOutsideStrict(t *testing.T) {
+	data := vehicleXMI(t)
+	plain, err := migrate.MigrateOptions("vehicle.xmi", data, migrate.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	strict, err := migrate.MigrateOptions("vehicle.xmi", data, migrate.Options{Strict: true, ProjectID: "proj-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, r := range map[string]*migrate.Result{"no project": plain, "strict": strict} {
+		if bytes.Contains(r.Notation, []byte("IdentityMetadata")) {
+			t.Errorf("%s: the notation states identity", name)
+		}
+	}
+}
+
+// Migrating the same model twice writes the same bytes, and a v1 rename moves the
+// identity with the element: the id that named Vehicle names Car.
+func TestIdentityIsStableAcrossMigrationsAndFollowsARename(t *testing.T) {
+	data := vehicleXMI(t)
+	first := migrateProject(t, data, "proj-1")
+	second := migrateProject(t, data, "proj-1")
+	if !bytes.Equal(first.Notation, second.Notation) {
+		t.Fatal("two migrations of one model differ")
+	}
+	renamed := bytes.Replace(data, []byte(`xmi:id="_blk_vehicle" name="Vehicle"`), []byte(`xmi:id="_blk_vehicle" name="Car"`), 1)
+	if bytes.Equal(renamed, data) {
+		t.Fatal("the fixture no longer declares _blk_vehicle as Vehicle")
+	}
+	r := migrateProject(t, renamed, "proj-1")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Vehicle Design::Car", "_blk_vehicle", "proj-1")
+	wantIdentity(t, table, idx, "Model::Vehicle Design::Car::sharedCharger", "_prop_charger", "proj-1")
+}
+
+// An xmi:id an element id cannot hold, and a declaration written without a name, lose
+// their identity with a note saying so; an unnamed literal is declared under a name.
+func TestIdentityThatCannotBeWrittenIsNoted(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="bad.id" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_wheel" name="wheel" visibility="private" type="_w"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_w" name="Wheel"/>
+    <packagedElement xmi:type="uml:Enumeration" xmi:id="_e" name="Mode">
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_blank"/>
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_on" name="On"/>
+    </packagedElement>`, "", migrate.Options{ProjectID: "proj-1"})
+	wantClean(t, "t.sysml", r)
+	notes := ""
+	for _, e := range entriesFor(r, "bad.id") {
+		notes += e.Note
+	}
+	if !strings.Contains(notes, "its xmi:id is not written as its identity: an element id holds only letters, digits, _ and -") {
+		t.Errorf("bad.id notes = %q", notes)
+	}
+	if bytes.Contains(r.Notation, []byte(`"bad.id"`)) {
+		t.Errorf("the unusable id is written:\n%s", r.Notation)
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rover::wheel", "_wheel", "proj-1")
+	wantIdentity(t, table, idx, "Model::Mode::unnamed", "_blank", "proj-1")
+	wantIdentity(t, table, idx, "Model::Mode::On", "_on", "proj-1")
+}
+
+// A private activity variable is identified inside its activity, a structured node's is
+// noted, and a default naming an unnamed literal names it as it is declared.
+func TestIdentityReachesPrivateVariablesAndUnnamedLiterals(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Enumeration" xmi:id="_e" name="Mode">
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_on" name="on"/>
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_un"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="mode" type="_e">
+        <defaultValue xmi:type="uml:InstanceValue" xmi:id="_pv" instance="_un"/>
+      </ownedAttribute>
+      <ownedBehavior xmi:type="uml:Activity" xmi:id="_a" name="drive">
+        <variable xmi:type="uml:Variable" xmi:id="_v" name="speed" type="_e"/>
+        <node xmi:type="uml:StructuredActivityNode" xmi:id="_sn" name="inner">
+          <variable xmi:type="uml:Variable" xmi:id="_v3" name="depth" type="_e"/>
+        </node>
+      </ownedBehavior>
+    </packagedElement>`, `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`, migrate.Options{ProjectID: "p"})
+	wantClean(t, "variables.sysml", r)
+	wantLine(t, r.Notation, "attribute mode : Mode default = Mode::unnamed;")
+	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about speed { id = "_v"; }`)
+	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about depth { id = "_v3"; }`)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rover::drive::speed", "_v", "p")
+	wantIdentity(t, table, idx, "Model::Mode::unnamed", "_un", "p")
+	wantIdentity(t, table, idx, "Model::Rover::drive::inner::depth", "_v3", "p")
+}
+
+// A loop's variables are private to the loop action, where their identities are written.
+func TestIdentityReachesTheVariablesOfALoop(t *testing.T) {
+	data, err := os.ReadFile("testdata/xmi/loops.xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := migrateProject(t, data, "p")
+	wantClean(t, "loops.sysml", r)
+	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about i { id = "_lvI"; }`)
+	// A node of a loop's part is written where no qualified name leads.
+	if es := entriesFor(r, "_zero"); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity: no name written at its annotation reaches") {
+		t.Errorf("entries for the setup node = %+v", es)
+	}
+}
+
+// An unnamed enumeration literal a default names is referred to as it is declared, project or none.
+func TestUnnamedLiteralIsReferredToAsDeclaredWithoutAProject(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:Enumeration" xmi:id="_e" name="Mode">
+      <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_un"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="mode" type="_e">
+        <defaultValue xmi:type="uml:InstanceValue" xmi:id="_pv" instance="_un"/>
+      </ownedAttribute>
+    </packagedElement>`, `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`)
+	wantClean(t, "literal.sysml", r)
+	wantLine(t, r.Notation, "attribute mode : Mode default = Mode::unnamed;")
+}
+
+// A view written for a diagram carries no identity, and its report entry says so.
+func TestDiagramViewSaysItCarriesNoIdentity(t *testing.T) {
+	data, err := os.ReadFile("testdata/xmi/adjunct_layout.xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := migrateProject(t, data, "p")
+	wantClean(t, "adjunct_layout.sysml", r)
+	noted := 0
+	for _, e := range r.Report.Entries {
+		if e.Kind != "Diagram" || e.Target == "" {
+			continue
+		}
+		noted++
+		if !strings.Contains(e.Note, "its id is not written as an identity: a renamed diagram reads as one removed and one added") {
+			t.Errorf("diagram %s: note %q", e.Name, e.Note)
+		}
+		if strings.Contains(string(r.Notation), `id = "`+e.ID+`"`) {
+			t.Errorf("diagram %s is identified", e.Name)
+		}
+	}
+	if noted == 0 {
+		t.Fatal("no diagram is written as a view")
+	}
+}
+
+// An xmi:id that is the id derived for another element, or for a membership, is not written.
+func TestIdentityThatMeetsADerivedIDIsTakenBack(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Class" name="Alpha"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="Model__Alpha" name="Beta"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c" name="Gamma"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c_om" name="Delta"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="Model__Epsilon" name="Epsilon"/>`, "", migrate.Options{ProjectID: "p"})
+	wantClean(t, "clash.sysml", r)
+	for id, why := range map[string]string{
+		"Model__Alpha": "its xmi:id is not written as its identity: it is the id of Model::Alpha as well",
+		"_c_om":        "its xmi:id is not written as its identity: it is the owning-membership id of Model::Gamma",
+	} {
+		if strings.Contains(string(r.Notation), `"`+id+`"`) {
+			t.Errorf("%s is written as an identity:\n%s", id, r.Notation)
+		}
+		if es := entriesFor(r, id); len(es) != 1 || !strings.Contains(es[0].Note, why) {
+			t.Errorf("entries for %s = %+v", id, es)
+		}
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Gamma", "_c", "p")
+	// An id that is the one derived for its own element meets nothing.
+	wantIdentity(t, table, idx, "Model::Epsilon", "Model__Epsilon", "p")
+}
+
+// A project id that names no project fails the migration.
+func TestProjectIDThatNamesNoProjectIsRefused(t *testing.T) {
+	for _, id := range []string{" ", "\t", "a\nb", "a\x00b", "a\u0085b", "\xff"} {
+		if _, err := migrate.MigrateOptions("vehicle.xmi", vehicleXMI(t), migrate.Options{ProjectID: id}); err == nil || !strings.Contains(err.Error(), "no control character") {
+			t.Errorf("project id %q: err = %v", id, err)
+		}
+	}
+	for _, id := range []string{"proj-1", "My Project", "projet-é", `a"b`} {
+		if err := migrate.CheckProjectID(id); err != nil {
+			t.Errorf("project id %q: %v", id, err)
+		}
+	}
+}
+
+// migrateRoots migrates a document of the given root elements under project "p".
+func migrateRoots(t *testing.T, roots, applications string) *migrate.Result {
+	t.Helper()
+	r, err := migrate.MigrateOptions("t.xmi", []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
+         xmlns:uml="http://www.omg.org/spec/UML/20161101"
+         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">`+roots+applications+`
+</xmi:XMI>`), migrate.Options{ProjectID: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// A root whose only identities are stated inside its bodies is bound to the project too.
+func TestRootWithOnlyHiddenIdentitiesIsBoundToTheProject(t *testing.T) {
+	for name, tc := range map[string]struct{ members, fqn, id string }{
+		"activity variable": {`
+      <ownedBehavior xmi:type="uml:Activity" name="drive">
+        <variable xmi:type="uml:Variable" xmi:id="_v" name="speed"/>
+      </ownedBehavior>`, "Model::Rover::drive::speed", "_v"},
+		"structured node variable": {`
+      <ownedBehavior xmi:type="uml:Activity" name="drive">
+        <node xmi:type="uml:StructuredActivityNode" name="inner">
+          <variable xmi:type="uml:Variable" xmi:id="_v3" name="depth"/>
+        </node>
+      </ownedBehavior>`, "Model::Rover::drive::inner::depth", "_v3"},
+		"private property": {`
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_pp" name="secret" visibility="private"/>`,
+			"Model::Rover::secret", "_pp"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := migrateRoots(t, `
+  <uml:Model xmi:type="uml:Model" name="Model">
+    <packagedElement xmi:type="uml:Class" name="Rover">`+tc.members+`
+    </packagedElement>
+  </uml:Model>`, "")
+			wantClean(t, "hidden.sysml", r)
+			wantLine(t, r.Notation, `metadata : IdentityMetadata::ProjectRef about Model { projectId = "p"; }`)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, tc.fqn, tc.id, "p")
+		})
+	}
+}
+
+// An id meets only the ids of its own project: a root bound to none is a space apart.
+func TestIdentityMeetsNoIDOfARootOutsideItsProject(t *testing.T) {
+	r := migrateRoots(t, `
+  <uml:Model xmi:type="uml:Model" name="Unbound">
+    <packagedElement xmi:type="uml:Class" name="Foo"/>
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" xmi:id="_bound" name="Bound">
+    <packagedElement xmi:type="uml:Class" xmi:id="Unbound__Foo" name="Bar"/>
+  </uml:Model>`, "")
+	wantClean(t, "scopes.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Bound::Bar", "Unbound__Foo", "p")
+	if es := entriesFor(r, "Unbound__Foo"); len(es) != 1 || strings.Contains(es[0].Note, "identity") {
+		t.Errorf("entries for Unbound__Foo = %+v", es)
+	}
+}
+
+// A root whose only identity is taken back loses its binding, so the ids derived in it
+// take back no identity of the project.
+func TestRootLeftWithNoIdentityIsNotBoundToTheProject(t *testing.T) {
+	for name, only := range map[string]string{
+		"in a body": `
+    <packagedElement xmi:type="uml:Class" name="Box">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="R1__Box" name="secret" visibility="private"/>
+    </packagedElement>`,
+		"at the top level": `
+    <packagedElement xmi:type="uml:Class" name="Box"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="R1__Box" name="Temp"/>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := migrateRoots(t, `
+  <uml:Model xmi:type="uml:Model" name="R1">`+only+`
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" xmi:id="_r2" name="R2">
+    <packagedElement xmi:type="uml:Class" xmi:id="R1" name="Other"/>
+  </uml:Model>`, "")
+			wantClean(t, "unbound.sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "R2::Other", "R1", "p")
+			if strings.Contains(string(r.Notation), "ProjectRef about R1 ") || strings.Contains(string(r.Notation), `"R1__Box"`) {
+				t.Errorf("R1 keeps a binding or an identity:\n%s", r.Notation)
+			}
+			if es := entriesFor(r, "R1"); len(es) != 1 || strings.Contains(es[0].Note, "identity") {
+				t.Errorf("entries for R1 = %+v", es)
+			}
+			if es := entriesFor(r, "R1__Box"); len(es) != 1 || !strings.Contains(es[0].Note, "it is the id of R1::Box as well") {
+				t.Errorf("entries for R1__Box = %+v", es)
+			}
+		})
+	}
+}
+
+// An identity that meets only one taken back stands once that one is gone.
+func TestIdentityThatMeetsOnlyOneTakenBackIsKept(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="_a" name="Alpha"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_a_om" name="Beta"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_a_om_om" name="Gamma"/>`, "", migrate.Options{ProjectID: "p"})
+	wantClean(t, "chain.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Alpha", "_a", "p")
+	wantIdentity(t, table, idx, "Model::Gamma", "_a_om_om", "p")
+	if strings.Contains(string(r.Notation), `"_a_om"`) {
+		t.Errorf("_a_om is written as an identity:\n%s", r.Notation)
+	}
+	if es := entriesFor(r, "_a_om"); len(es) != 1 || !strings.Contains(es[0].Note, "it is the owning-membership id of Model::Alpha") {
+		t.Errorf("entries for _a_om = %+v", es)
+	}
+	if es := entriesFor(r, "_a_om_om"); len(es) != 1 || strings.Contains(es[0].Note, "identity") {
+		t.Errorf("entries for _a_om_om = %+v", es)
+	}
+}
+
+// Identities that meet in a circle of roots are taken back with the roots' bindings, and one
+// that only meets an id derived in such a root is kept, in whichever order the roots come.
+func TestIdentityThatOnlyWaitsOnACircleOfRootsIsKept(t *testing.T) {
+	root := func(name, id, class, classID string) string {
+		if id != "" {
+			id = ` xmi:id="` + id + `"`
+		}
+		return `
+  <uml:Model xmi:type="uml:Model"` + id + ` name="` + name + `">
+    <packagedElement xmi:type="uml:Class" xmi:id="` + classID + `" name="` + class + `"/>
+  </uml:Model>`
+	}
+	for name, c := range map[string]struct {
+		circle []string
+		kept   string
+	}{
+		"two roots":   {[]string{root("A", "", "X", "B"), root("B", "", "Y", "A")}, root("C", "_c", "Z", "A_om")},
+		"three roots": {[]string{root("A", "", "X", "B"), root("B", "", "Y", "C"), root("C", "", "V", "A")}, root("D", "_d", "W", "A_om")},
+	} {
+		keptAt := "C::Z"
+		if len(c.circle) == 3 {
+			keptAt = "D::W"
+		}
+		forward := append(slices.Clone(c.circle), c.kept)
+		backward := slices.Clone(forward)
+		slices.Reverse(backward)
+		for order, roots := range map[string][]string{"forward": forward, "backward": backward} {
+			t.Run(name+" "+order, func(t *testing.T) {
+				r := migrateRoots(t, strings.Join(roots, ""), "")
+				wantClean(t, "circle.sysml", r)
+				table, idx := identityTable(t, r.Notation)
+				wantIdentity(t, table, idx, keptAt, "A_om", "p")
+				for i := range c.circle {
+					bound := string(rune('A' + i))
+					if strings.Contains(string(r.Notation), "ProjectRef about "+bound+" ") {
+						t.Errorf("%s keeps its binding:\n%s", bound, r.Notation)
+					}
+					if es := entriesFor(r, bound); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity") {
+						t.Errorf("entries for %s = %+v", bound, es)
+					}
+				}
+			})
+		}
+	}
+}

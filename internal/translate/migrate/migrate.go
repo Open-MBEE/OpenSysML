@@ -99,6 +99,9 @@ type Options struct {
 	// so the one file loads in a tool that ships only the standard library;
 	// what is written is otherwise unchanged. The report names the packages.
 	Portable bool
+	// ProjectID, when set, binds each root to that repository project and writes every
+	// v1 element's xmi:id as the identity of its v2 declaration; -strict writes neither.
+	ProjectID string
 }
 
 func (m *migration) libraryIndex() *symbols.Index {
@@ -127,6 +130,11 @@ func MigrateOptions(name string, data []byte, opts Options) (*Result, error) {
 func MigrateContext(ctx context.Context, name string, data []byte, opts Options) (*Result, error) {
 	if _, err := imageBaseURL(opts.ImageBaseURL); err != nil {
 		return nil, err
+	}
+	if opts.ProjectID != "" {
+		if err := CheckProjectID(opts.ProjectID); err != nil {
+			return nil, err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -276,6 +284,10 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		moreConns:         map[*sysmlv1.Element][]*defConn{},
 		monteCarlo:        map[*sysmlv1.Element]*monteCarloCase{},
 		strict:            opts.Strict,
+		identities:        map[string]*sysmlv1.Element{},
+		privateLocals:     map[*sysmlv1.Element]bool{},
+		identifiedBy:      map[string]*sysmlv1.Element{},
+		projectID:         identityProject(opts),
 		layout:            opts.Layout,
 		layoutSource:      opts.LayoutSource,
 		layoutByID:        map[string]*mtip.Diagram{},
@@ -346,8 +358,12 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 	m.diagrams()
 	m.layoutReport()
 	m.extensions()
+	m.identityNotes()
 	m.report.Images = m.imagesWritten
 	notation := []byte(m.w.String())
+	if m.projectID != "" {
+		notation = m.distinctIdentities(notation)
+	}
 	if opts.Portable {
 		notation, m.report.Libraries = inlineLibraries(notation)
 	}
@@ -410,6 +426,16 @@ type migration struct {
 	// strict writes only notation a pinned SysML v2 production admits; see
 	// Options.Strict.
 	strict bool
+	// projectID is the project the roots are bound to, "" when identity is not written;
+	// identities is the v1 element identifying each v2 declaration, by qualified name.
+	projectID  string
+	identities map[string]*sysmlv1.Element
+	// privateLocals are the variables and loop variables written private in an action body.
+	privateLocals map[*sysmlv1.Element]bool
+	// identifiedBy is the element each written identity is the xmi:id of.
+	// identityRoots lists, in the order met, the roots whose bodies state an identity.
+	identityRoots []string
+	identifiedBy  map[string]*sysmlv1.Element
 	// results index the run configurations' result snapshots.
 	results *simresults.Results
 	w       *writer
@@ -1579,7 +1605,7 @@ func (m *migration) classifierBody(e *sysmlv1.Element, cat category, header stri
 		m.w.block(header, func() {
 			m.comments(e)
 			for _, lit := range e.Owned("ownedLiteral") {
-				m.w.line(writeName(m.nameOf(lit)) + ";")
+				m.w.line(writeName(m.nameFor(lit)) + ";")
 				m.add(lit, Mapped, m.v2Name(lit), "")
 			}
 			m.stereotypeAnnotations(e)

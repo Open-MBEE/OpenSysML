@@ -369,6 +369,7 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 			decl += " := " + writeName(a.m.pins[s.lvIns[i]].name)
 			a.m.w.line(decl + ";")
 			a.m.add(lv, verdictFor(note), vname, note)
+			a.m.localIdentity(lv, vname)
 		}
 		// The LoopNode's own variables are declared here once, at the loop
 		// level, so every part's write reaches the same member.
@@ -376,6 +377,7 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 			vname, decl, note := a.variableFeature(v)
 			a.m.w.line(decl + ";")
 			a.m.add(v, verdictFor(note), vname, note)
+			a.m.localIdentity(v, vname)
 		}
 		a.m.w.line("private attribute " + writeName(ended) + " : ScalarValues::Boolean := false;")
 		if len(s.parts[loopSetup]) > 0 {

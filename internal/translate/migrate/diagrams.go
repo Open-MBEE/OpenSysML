@@ -261,6 +261,9 @@ func (m *migration) views(host *sysmlv1.Element) {
 	for _, v := range m.hosted[host] {
 		m.w.hole(func() { m.writeView(v) })
 	}
+	if m.projectID != "" && host != nil {
+		m.w.holeLast(func() { m.hiddenIdentity(host) })
+	}
 	if m.privateAliasOwners[host] && !m.privateAliasHoles[host] {
 		m.w.holeLast(func() { m.writePrivateLayoutAliases(host) })
 		m.privateAliasHoles[host] = true
@@ -1178,6 +1181,9 @@ func (m *migration) diagramEntry(d *sysmlv1.Diagram, v Verdict, target, note str
 	}
 	if d.Owner != nil && d.Owner.Parent != nil {
 		name = qualifiedName(d.Owner) + "::" + name
+	}
+	if m.projectID != "" && target != "" {
+		note = joinNotes(note, "its id is not written as an identity: a renamed diagram reads as one removed and one added")
 	}
 	return &Entry{ID: d.ID, Kind: "Diagram", Name: name, Target: target, Verdict: v, Note: note}
 }

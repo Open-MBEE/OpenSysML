@@ -118,7 +118,6 @@ var tolerated = map[string][]string{
 	"internal/translate/codegen":       {"internal/check/passes"},
 	"internal/translate/export":        {"internal/workspace/libs", "internal/check/passes"},
 	"internal/semantic/identity":       {"internal/translate/rdf"},
-	"internal/check/passes/identity":   {"internal/translate/rdf"},
 	"internal/translate/migrate":       {"internal/workspace/libs"},
 	"internal/exec/runtime":            {"internal/workspace/envvar"},
 }
@@ -133,7 +132,7 @@ var removed = map[string][]string{
 	"internal/check/passes/kit":         {"internal/check/passes"},
 	"internal/check/passes/document":    {"internal/check/passes"},
 	"internal/check/passes/diagram":     {"internal/check/passes"},
-	"internal/check/passes/identity":    {"internal/check/passes"},
+	"internal/check/passes/identity":    {"internal/check/passes", "internal/translate/rdf"},
 	"internal/check/passes/behavior":    {"internal/check/passes"},
 	"internal/exec/runtime":             {"internal/syntax/parser", "internal/check/passes"},
 	"internal/semantic/query":           {"internal/translate/rdf"},
