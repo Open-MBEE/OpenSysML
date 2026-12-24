@@ -25,8 +25,10 @@ const (
 	raceCLIDir     = "../../cmd/sysml"
 	raceGRPCDir    = "../../internal/frontend/grpc"
 
-	// The go-race-test node that runs the grpc shard's reads, its library sweep first.
+	// The go-race-test node that runs the reads of internal/frontend/grpc, its library sweep first.
 	circleGRPCReadsNode = "grpc-reads"
+	// The go-race-test entry that runs tests/grpc, the grpc shard's other package.
+	circleGRPCTestsNode = "grpc-tests"
 	// The coverage shard that runs one package of the rest shard, which that shard drops.
 	coverageRestLSP = "rest-lsp"
 )
@@ -100,14 +102,15 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	coverage := strings.Fields(arrays[1][1])
 
 	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep job's
-	// shards they run every shard once, in whatever order. grpc-reads is no shard but a node of this job.
+	// shards they run every shard once, in whatever order. grpc-reads and grpc-tests are no shards but entries of this job.
 	sweepNodes := strings.Fields(firstSubmatch(t, circleSweepJob, config, ".circleci/config.yml go-race-sweep"))
 	race := slices.Clone(sweepNodes)
 	for _, node := range raceNodes {
-		if node == circleGRPCReadsNode {
-			continue
+		for _, entry := range strings.Fields(node) {
+			if entry != circleGRPCReadsNode && entry != circleGRPCTestsNode {
+				race = append(race, entry)
+			}
 		}
-		race = append(race, strings.Fields(node)...)
 	}
 	slices.Sort(race)
 	if !slices.Equal(race, slices.Sorted(slices.Values(shards))) {
@@ -328,9 +331,10 @@ func TestQueueStructureShardRunsRaceFreeOverTheWholeCorpus(t *testing.T) {
 	}
 }
 
-// TestGRPCShardRunsAsTwoNodes: CircleCI splits the grpc shard's packages by -run and -skip over the coverage job's reads
-// pattern, and the reads node runs the library sweep, one test of internal/frontend/grpc, as a process of its own first.
-func TestGRPCShardRunsAsTwoNodes(t *testing.T) {
+// TestGRPCShardRunsOnThreeNodes: CircleCI splits internal/frontend/grpc by -run and -skip over the coverage job's reads
+// pattern, the reads node running the library sweep, one test of that package, as a process of its own first; tests/grpc,
+// the shard's other package, runs whole after another node's shard.
+func TestGRPCShardRunsOnThreeNodes(t *testing.T) {
 	config := readRepoFile(t, ".circleci/config.yml")
 	pattern := firstSubmatch(t, circleGRPCLibrary, config, ".circleci/config.yml grpclibrary=")
 	name := strings.TrimSuffix(strings.TrimPrefix(pattern, "^"), "$")
@@ -345,17 +349,36 @@ func TestGRPCShardRunsAsTwoNodes(t *testing.T) {
 		t.Errorf("grpcreads %q does not select the library sweep %s, which the grpc node would then run too (%v)", reads, name, err)
 	}
 	nodes := shardArrayEntries(firstSubmatch(t, circleShardArrays, config, ".circleci/config.yml go-race-test shards="))
-	if !slices.Contains(nodes, "grpc") || !slices.Contains(nodes, circleGRPCReadsNode) {
-		t.Errorf("go-race-test nodes %q: want grpc and %s as entries of their own", nodes, circleGRPCReadsNode)
+	var entries []string
+	for _, node := range nodes {
+		entries = append(entries, strings.Fields(node)...)
 	}
-	if slices.Contains(raceShards(t), circleGRPCReadsNode) {
-		t.Errorf("scripts/race-shard.sh names %s, which is a CircleCI node of the grpc shard, not a shard", circleGRPCReadsNode)
+	for _, entry := range []string{"grpc", circleGRPCReadsNode, circleGRPCTestsNode} {
+		if n := len(slices.DeleteFunc(slices.Clone(entries), func(e string) bool { return e != entry })); n != 1 {
+			t.Errorf("go-race-test nodes %q run %s %d times, want once", nodes, entry, n)
+		}
+	}
+	for _, entry := range []string{circleGRPCReadsNode, circleGRPCTestsNode} {
+		if slices.Contains(raceShards(t), entry) {
+			t.Errorf("scripts/race-shard.sh names %s, which is a CircleCI entry of the grpc shard, not a shard", entry)
+		}
+	}
+	script := readRepoFile(t, "scripts/race-shard.sh")
+	for _, want := range []string{
+		"grpc_tests=\"$module/tests/grpc\"\n",
+		"grpc_frontend=\"$module/internal/frontend/grpc\"\n",
+		"  grpc)\n    printf '%s\\n' \"$grpc_tests\" \"$grpc_frontend\"\n",
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("scripts/race-shard.sh: expected %q, the two packages the three nodes name themselves", want)
+		}
 	}
 	for _, want := range []string{
-		`grpc) GOGC=25 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 4 -skip "$grpcreads" $pkgs | stream ;;`,
+		`grpc) GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 4 -skip "$grpcreads" ./internal/frontend/grpc | stream ;;`,
 		`GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 2 -run "$grpclibrary" ./internal/frontend/grpc | stream`,
-		`GOGC=25 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 4 -run "$grpcreads" -skip "$grpclibrary" $pkgs | stream`,
-		circleGRPCReadsNode + `) pkgs=$(scripts/race-shard.sh grpc) ;;`,
+		`GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 4 -run "$grpcreads" -skip "$grpclibrary" ./internal/frontend/grpc | stream`,
+		circleGRPCTestsNode + `) GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 4 ./tests/grpc | stream ;;`,
+		circleGRPCReadsNode + `|` + circleGRPCTestsNode + `) pkgs=$(scripts/race-shard.sh grpc) ;;`,
 	} {
 		if strings.Count(config, want) != 1 {
 			t.Errorf(".circleci/config.yml: expected one line %q", want)
