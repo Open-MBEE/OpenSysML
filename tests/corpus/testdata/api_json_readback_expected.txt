@@ -36,7 +36,7 @@ graph-diff	parser_features_demo_advanced_bodies.kerml
 unwritable	parser_features_demo_advanced_connectors.kerml
 graph-diff	parser_features_demo_binding.kerml
 unwritable	parser_features_demo_connectors.sysml
-unwritable	parser_features_demo_declarations.kerml
+graph-diff	parser_features_demo_declarations.kerml
 graph-diff	parser_features_demo_defaults.kerml
 graph-diff	parser_features_demo_edge_cases.kerml
 graph-diff	parser_features_demo_messages_events.sysml
@@ -74,25 +74,25 @@ graph-diff	pilot-corpora/kerml-examples/Simple Tests/Behaviors.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Circular.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Classes.kerml
 stable	pilot-corpora/kerml-examples/Simple Tests/Classifications.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Classifiers.kerml
+stable	pilot-corpora/kerml-examples/Simple Tests/Classifiers.kerml
 stable	pilot-corpora/kerml-examples/Simple Tests/Comments.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Conjugation.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Connectors.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Dependencies.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Expansion.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Expressions.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/FeatureChains.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/FeatureChains.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/FeatureInheritance.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Features.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Features.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Filtering.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Imports.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Inheritance.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Inverses.kerml
+stable	pilot-corpora/kerml-examples/Simple Tests/Inverses.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/MetadataTest.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Redefinition.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Scoping.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/TextualRepresentation.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Types.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Types.kerml
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/ExtendedOccurrences.kerml
 graph-diff	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/Moments.kerml
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/TimeVaryingFeaturesEnhanced.kerml
@@ -334,7 +334,7 @@ unwritable	spec-examples/kerml/7.3.2.3/1.kerml
 unwritable	spec-examples/kerml/7.3.2.3/2.kerml
 unwritable	spec-examples/kerml/7.3.2.3/3.kerml
 stable	spec-examples/kerml/7.3.2.3/4.kerml
-unwritable	spec-examples/kerml/7.3.2.4/1.kerml
+stable	spec-examples/kerml/7.3.2.4/1.kerml
 unwritable	spec-examples/kerml/7.3.2.4/2.kerml
 unwritable	spec-examples/kerml/7.3.2.4/3.kerml
 unwritable	spec-examples/kerml/7.3.2.5/1.kerml

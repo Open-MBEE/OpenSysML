@@ -4556,14 +4556,17 @@ func (d *decoder) dependencyHead(el *element) (string, error) {
 // relationshipElementHead rebuilds a keyword-first relationship member from its
 // ordered ends: `specialization Gen subtype A specializes B`.
 func (d *decoder) relationshipElementHead(el *element) (string, error) {
-	keyword, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword)
-	if !ok {
-		return "", d.missing(el, "sysx:"+xDeclaredKeyword,
-			"a relationship member is written keyword-first, and the keyword says which form")
+	keyword, stated := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword)
+	if !stated {
+		// A graph without the mapping's own keys states the form by its metaclass alone.
+		keyword = relationshipMemberKeyword[el.metaclass]
 	}
 	form, ok := relationshipMemberSyntax[keyword]
 	if !ok {
 		return "", &UnsupportedError{What: fmt.Sprintf("the relationship keyword %q of %s", keyword, el.iri)}
+	}
+	if err := d.relationshipHasTarget(el, form.target); err != nil {
+		return "", err
 	}
 	source, err := d.relationshipEndName(el, form.source)
 	if err != nil {
@@ -4577,7 +4580,12 @@ func (d *decoder) relationshipElementHead(el *element) (string, error) {
 	if keyword := d.visibility(el); keyword != "" {
 		words = append(words, keyword)
 	}
-	if prefix, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredPrefix); ok {
+	prefix, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredPrefix)
+	if !ok && !stated && keyword != "featuring" && len(d.identWords(el)) > 0 {
+		// Only the prefix keyword gives such a relationship a place for its own name.
+		prefix, ok = relationshipMemberPrefix[keyword], true
+	}
+	if ok {
 		words = append(words, prefix)
 		words = append(words, d.identWords(el)...)
 		words = append(words, keyword)
@@ -4593,6 +4601,19 @@ func (d *decoder) relationshipElementHead(el *element) (string, error) {
 		return strings.Join(append(words, source, "by", target), " "), nil
 	}
 	return strings.Join(append(words, source, form.separator, target), " "), nil
+}
+
+// relationshipHasTarget refuses a relationship element that names no target end. The
+// writer leaves the end out when the name written for it resolved to nothing, and a
+// graph has no place for a name that is not an element.
+func (d *decoder) relationshipHasTarget(el *element, target string) error {
+	if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+target) {
+		return nil
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the %s <%s>", el.metaclass, el.iri),
+		Note: fmt.Sprintf("it states no sysml:%s: the element it relates to is not in the graph, as when the name written for it resolved to nothing, so the declaration cannot be written without dropping it", target),
+	}
 }
 
 // relationshipEndName reads one end of a relationship element, which the

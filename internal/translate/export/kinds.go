@@ -544,6 +544,32 @@ var relationshipMemberSyntax = map[string]struct {
 	"disjoint":      {"typeDisjoined", "disjoiningType", "from"},
 }
 
+// relationshipMemberKeyword is the keyword a keyword-first relationship of a
+// metaclass is written with when its graph does not state one. `subclassifier`
+// shares the Specialization of `subtype` and is not told apart.
+var relationshipMemberKeyword = map[string]string{
+	"Specialization":   "subtype",
+	"FeatureTyping":    "typing",
+	"Subsetting":       "subset",
+	"Redefinition":     "redefinition",
+	"Conjugation":      "conjugate",
+	"FeatureInverting": "inverse",
+	"TypeFeaturing":    "featuring",
+	"Disjoining":       "disjoint",
+}
+
+// relationshipMemberPrefix is the keyword that may precede a relationship
+// member's own and carry the relationship's identification (KerML 8.2.4).
+var relationshipMemberPrefix = map[string]string{
+	"subtype":      "specialization",
+	"typing":       "specialization",
+	"subset":       "specialization",
+	"redefinition": "specialization",
+	"conjugate":    "conjugation",
+	"inverse":      "inverting",
+	"disjoint":     "disjoining",
+}
+
 // relationshipSyntax gives the source syntax that introduces a relationship
 // when a declaration head is rebuilt from RDF.
 var relationshipSyntax = map[ast.RelationshipKind]string{

@@ -442,7 +442,7 @@ func (n *normalizer) indexMemberships() {
 			memberMembership[member.Value] = subject
 			ownerMembers[subject.Value] = append(ownerMembers[subject.Value], member)
 		case m != mResultExpressionMembership && (m == mFeatureValue ||
-			expressionMetaclasses[meta(member)] ||
+			expressionMetaclasses[meta(member)] && !n.multiplicityMember(member) ||
 			(m == mParameterMembership || m == mReturnParameterMembership) && expressionMetaclasses[meta(owner)]):
 			// A node of an expression tree; a result expression is instead a
 			// member of the body it closes.
@@ -454,6 +454,12 @@ func (n *normalizer) indexMemberships() {
 			ownerMembers[owner.Value] = append(ownerMembers[owner.Value], member)
 		}
 	}
+}
+
+// multiplicityMember reports a range declared as a member of its own (`multiplicity m [1..*];`),
+// which takes a place among its owner's members as a feature's `[n]` does not.
+func (n *normalizer) multiplicityMember(member rdf.Term) bool {
+	return n.meta(member) == mMultiplicityRange && n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
 }
 
 // orderMembers orders each owner's members the way the owner lists them: the
