@@ -875,7 +875,7 @@ performance beside it may read the pin before, between or after two writes
 Not covered: object behaviors, state machines and actions run by separate executors on one
 clock interleave by whole turns. The executor drawn to run at an instant runs until it has no
 move left there, so their moves at one instant are not interleaved. `spec-compliance.md` records
-this as approximate. `-engine smt` encodes a
+this as approximate. `-engine smt` (verified against z3 only, not covered under cvc5) encodes a
 body as one move, so it reports a flow with a dividing body as not covered (`body interleaving`)
 instead of encoding one order.
 
@@ -926,7 +926,7 @@ a tool-defined order.
 next (`lower.StatementOrder`). Two orders that differ only by swapping adjacent independent
 statements, by the footprints the checker's reduction uses, are one choice. A declaration of a
 local feature or usage, a `return` and a `perform` keep their place, because the statements after
-them read what they declare. `-engine smt` reports a body with two dependent unordered
+them read what they declare. `-engine smt` (not covered under cvc5) reports a body with two dependent unordered
 statements as not covered (`statement order`) instead of encoding declaration order.
 
 ### A terminate action usage's body and its implicit terminate: each is performed, in which order is open

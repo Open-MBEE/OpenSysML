@@ -12,18 +12,28 @@ classdef Conversion
     end
 
     methods
-        function obj = Conversion(content, fromFormat, toFormat, diagnostics, experimentalNotice, libraryReferences)
+        function obj = Conversion(content, fromFormat, toFormat, diagnostics, experimentalNotice, libraryReferences, stability, marked)
             if nargin < 1, content = ''; end
             if nargin < 2, fromFormat = ''; end
             if nargin < 3, toFormat = ''; end
             if nargin < 4, diagnostics = {}; end
             if nargin < 5, experimentalNotice = ''; end
             if nargin < 6, libraryReferences = {}; end
+            if nargin < 7, stability = ''; end
+            if nargin < 8, marked = false; end
             obj.content = content;
             obj.fromFormat = fromFormat;
             obj.toFormat = toFormat;
             obj.diagnostics = diagnostics;
-            obj.experimental = opensysml.isExperimental(fromFormat, toFormat);
+            % The service's stated status decides; one too old to state it, or stating one
+            % this client does not know, is believed on its older mark and then the formats.
+            if strcmp(stability, 'STABILITY_STATUS_STABLE')
+                obj.experimental = false;
+            elseif strcmp(stability, 'STABILITY_STATUS_EXPERIMENTAL')
+                obj.experimental = true;
+            else
+                obj.experimental = isequal(marked, true) || opensysml.isExperimental(fromFormat, toFormat);
+            end
             obj.experimentalNotice = experimentalNotice;
             obj.libraryReferences = libraryReferences;
             if obj.experimental

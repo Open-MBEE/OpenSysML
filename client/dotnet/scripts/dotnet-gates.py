@@ -8,6 +8,7 @@
         --reference-report RR --reference-log RL --expected-skips E
     python3 client/dotnet/scripts/dotnet-gates.py promote-api [--check]
     python3 client/dotnet/scripts/dotnet-gates.py goldens [--check] [--dotnet DOTNET]
+    python3 client/dotnet/scripts/dotnet-gates.py adjacent-releases [--count N] [--directory DIR]
 
 `coverage` fails unless RESULTS_DIR holds at least one coverlet Cobertura report,
 each measuring some handwritten library code under client/dotnet/src and none of
@@ -46,16 +47,32 @@ client/dotnet/test/testdata/generate/goldens.json names, by running the built ge
 arguments the manifest records, as a user would. With --check it writes nothing and fails unless
 every golden is what its documents generate. The service is the generator's default: the one
 $OPENSYSML_SERVICE names, else a private one from $OPENSYSML_GRPC_BINARY.
+
+`adjacent-releases` installs this platform's `sysml-grpc` of the newest N releases (two by default)
+that client/release-digests.json pins, under DIR/<tag>/ (build/adjacent-releases by default), and
+prints their paths joined by the platform's path separator: the value of
+$OPENSYSML_ADJACENT_GRPC_BINARIES, which the client's adjacent-release tests run the built client
+against. A download is kept only when its SHA-256 is the pinned one, and one already there with
+that digest is not fetched again.
 """
 
 import argparse
 import glob
+import hashlib
+import http.client
 import json
 import os
+import platform
 import re
+import socket
 import subprocess
 import sys
+import tempfile
 import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = os.path.dirname(
@@ -77,6 +94,21 @@ API_REMOVED = "*REMOVED*"
 API_NULLABLE = "#nullable enable"
 GOLDENS_MANIFEST = os.path.join(REPO_ROOT, "client", "dotnet", "test", "testdata", "generate", "goldens.json")
 GENERATE_PROJECT = "client/dotnet/src/OpenMBEE.OpenSysML.Generate"
+RELEASE_DIGESTS = os.path.join(REPO_ROOT, "client", "release-digests.json")
+RELEASE_REPO = "Open-MBEE/OpenSysML"
+RELEASE_DOWNLOADS = "https://github.com/"
+ADJACENT_DIRECTORY = os.path.join(REPO_ROOT, "build", "adjacent-releases")
+ADJACENT_COUNT = 2
+ADJACENT_VARIABLE = "OPENSYSML_ADJACENT_GRPC_BINARIES"
+DOWNLOAD_SCHEMES = ("https",)
+# A read that stalls this long, a transfer this long or a body this large fails: a release binary is under 80 MiB.
+DOWNLOAD_TIMEOUT = 30
+DOWNLOAD_DEADLINE = 240
+DOWNLOAD_LIMIT = 512 << 20
+DOWNLOAD_REDIRECTS = 5
+RELEASE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
+RELEASE_SYSTEMS = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
+RELEASE_MACHINES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
 METAMODEL_SAMPLE_PROJECT = "client/dotnet/samples/MetamodelReader"
 METAMODEL_SAMPLE_INPUT = "client/python/tests/fixtures/metamodel/bigger.full.json"
 # What the sample prints, each line a pattern: the metamodel release may change.
@@ -735,6 +767,211 @@ def promote_api(root=None, check=False):
     return [(project, added, removed) for project, _, _, _, _, added, removed in plans]
 
 
+def release_asset(system=None, machine=None):
+    """Name the sysml-grpc release asset for a platform.
+
+    Args:
+        system (str, optional): A platform.system() value; this machine's by default
+        machine (str, optional): A platform.machine() value; this machine's by default
+
+    Returns:
+        str: The asset, as sysml-grpc-linux-amd64 or sysml-grpc-windows-amd64.exe
+
+    Raises:
+        GateError: If no release is built for the platform
+    """
+    system = platform.system() if system is None else system
+    machine = platform.machine() if machine is None else machine
+    goos, goarch = RELEASE_SYSTEMS.get(system), RELEASE_MACHINES.get(machine.lower())
+    if goos is None or goarch is None:
+        raise GateError(f"no sysml-grpc release is built for {system} {machine}")
+    return f"sysml-grpc-{goos}-{goarch}" + (".exe" if goos == "windows" else "")
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _require_download_scheme(url):
+    scheme = urllib.parse.urlsplit(url).scheme
+    if scheme not in DOWNLOAD_SCHEMES:
+        raise GateError(f"refusing to download {url}: only {', '.join(DOWNLOAD_SCHEMES)} is allowed, not {scheme or 'no scheme'}")
+
+
+class _UnfollowedRedirects(urllib.request.HTTPRedirectHandler):
+    """Leaves a redirect to _fetch as an HTTPError: urllib would read the redirect's whole body before following it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class _Deadline:
+    """The one wall-clock limit of a download: at it, every socket the download opened is shut, whatever it waits in."""
+
+    def __init__(self, seconds):
+        self.seconds = seconds
+        self.at = time.monotonic() + seconds
+        self.expired = False
+        self.connections = []
+        self.sockets = []
+        self.timer = threading.Timer(seconds, self._expire)
+        self.timer.daemon = True
+
+    def remaining(self):
+        return self.at - time.monotonic()
+
+    def over(self):
+        return self.expired or self.remaining() <= 0
+
+    def _expire(self):
+        self.expired = True
+        for sock in self.sockets + [connection.sock for connection in self.connections]:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except (OSError, AttributeError):
+                pass
+
+    def watch(self, http_class):
+        """The connection class, registering each connection before it connects and its socket once it has."""
+        deadline = self
+
+        class Watched(http_class):
+            def connect(self):
+                deadline.connections.append(self)
+                http.client.HTTPConnection.connect(self)
+                if isinstance(self, http.client.HTTPSConnection):
+                    # wrap_socket detaches the plain socket, so the handshake waits on one the deadline can shut.
+                    name = self._tunnel_host or self.host
+                    self.sock = self._context.wrap_socket(self.sock, server_hostname=name, do_handshake_on_connect=False)
+                deadline.sockets.append(self.sock)
+                if deadline.over():
+                    raise TimeoutError("the download deadline passed")
+                if isinstance(self, http.client.HTTPSConnection):
+                    self.sock.settimeout(min(DOWNLOAD_TIMEOUT, deadline.remaining()))
+                    self.sock.do_handshake()
+
+        return Watched
+
+
+def _deadline_handler(handler, deadline):
+    class Handler(handler):
+        def do_open(self, http_class, req, **args):
+            return super().do_open(deadline.watch(http_class), req, **args)
+
+    return Handler()
+
+
+def _open_download(url, opener, deadline):
+    """Open a URL, following at most DOWNLOAD_REDIRECTS redirects within DOWNLOAD_SCHEMES and closing each one unread."""
+    at = url
+    for _ in range(DOWNLOAD_REDIRECTS + 1):
+        _require_download_scheme(at)
+        if deadline.over():
+            raise TimeoutError("the download deadline passed")
+        try:
+            return opener.open(at, timeout=min(DOWNLOAD_TIMEOUT, deadline.remaining()))
+        except urllib.error.HTTPError as e:
+            location = e.headers.get("Location") if e.code in (301, 302, 303, 307, 308) else None
+            e.close()
+            if not location:
+                raise
+            at = urllib.parse.urljoin(at, location)
+    raise GateError(f"cannot download {url}: it redirects more than {DOWNLOAD_REDIRECTS} times")
+
+
+def _fetch(url, target, opener=None):
+    """Download a URL to a path, within DOWNLOAD_SCHEMES and DOWNLOAD_LIMIT bytes.
+    DOWNLOAD_DEADLINE seconds bound it from the first connection on; name resolution is outside that deadline."""
+    deadline = _Deadline(DOWNLOAD_DEADLINE)
+    if opener is None:
+        watched = [_deadline_handler(h, deadline) for h in (urllib.request.HTTPHandler, urllib.request.HTTPSHandler)]
+        opener = urllib.request.build_opener(_UnfollowedRedirects, *watched)
+    late = GateError(f"cannot download {url}: it took longer than the {DOWNLOAD_DEADLINE} seconds allowed")
+    written = 0
+    deadline.timer.start()
+    try:
+        with _open_download(url, opener, deadline) as response, open(target, "wb") as f:
+            # read1 returns what one read of the socket gave, so a slow drip still reaches the deadline check.
+            for block in iter(lambda: response.read1(1 << 16), b""):
+                written += len(block)
+                if written > DOWNLOAD_LIMIT:
+                    raise GateError(f"cannot download {url}: it is larger than the {DOWNLOAD_LIMIT} bytes allowed")
+                if deadline.over():
+                    raise late
+                f.write(block)
+        # A socket shut at the deadline reads as an end of the body.
+        if deadline.over():
+            raise late
+    except (OSError, urllib.error.URLError, http.client.HTTPException) as e:
+        if deadline.over():
+            raise late from e
+        raise GateError(f"cannot download {url}: {e}") from e
+    finally:
+        deadline.timer.cancel()
+
+
+def adjacent_releases(directory=None, count=ADJACENT_COUNT, digests=None, asset=None, fetch=None):
+    """Install the sysml-grpc of the newest pinned releases, each verified against its pin.
+
+    Args:
+        directory (str, optional): Where each release's binary is installed, as DIRECTORY/<tag>/<asset>;
+            build/adjacent-releases by default
+        count (int): How many releases, newest first
+        digests (str, optional): A table in the format of client/release-digests.json, which is the default
+        asset (str, optional): The asset to install; this platform's by default
+        fetch (callable, optional): Downloads a URL to a path, raising GateError when it cannot; over HTTPS by default
+
+    Returns:
+        list[tuple[str, str]]: Each release's tag and the path of its binary, newest first
+
+    Raises:
+        GateError: If count is not positive, the table cannot be read or pins fewer than count
+            releases of the asset, or a download fails or has another digest than the pinned one
+    """
+    if count < 1:
+        raise GateError(f"--count must be at least 1, not {count}")
+    directory = ADJACENT_DIRECTORY if directory is None else directory
+    digests = RELEASE_DIGESTS if digests is None else digests
+    asset = release_asset() if asset is None else asset
+    fetch = _fetch if fetch is None else fetch
+    try:
+        with open(digests, encoding="utf-8") as f:
+            table = json.load(f)[RELEASE_REPO]
+    except (OSError, ValueError, KeyError) as e:
+        raise GateError(f"cannot read the pinned releases of {RELEASE_REPO} from {digests}: {e}") from e
+    pinned = {}
+    for tag, assets in table.items():
+        match = RELEASE_TAG.fullmatch(tag)
+        if match and asset in assets:
+            pinned[tuple(int(part) for part in match.groups())] = (tag, assets[asset])
+    if len(pinned) < count:
+        raise GateError(f"{digests} pins {len(pinned)} releases of {asset}, fewer than the {count} asked for")
+    installed = []
+    for _, (tag, want) in sorted(pinned.items(), reverse=True)[:count]:
+        target_dir = os.path.join(directory, tag)
+        target = os.path.join(target_dir, asset)
+        if not (os.path.isfile(target) and _sha256(target) == want):
+            os.makedirs(target_dir, exist_ok=True)
+            handle, work = tempfile.mkstemp(dir=target_dir, prefix=asset + ".")
+            os.close(handle)
+            try:
+                fetch(f"{RELEASE_DOWNLOADS}{RELEASE_REPO}/releases/download/{tag}/{asset}", work)
+                got = _sha256(work)
+                if got != want:
+                    raise GateError(f"{tag}/{asset} has sha256 {got}, not the {want} that {digests} pins")
+                os.chmod(work, 0o755)
+                os.replace(work, target)
+            finally:
+                if os.path.exists(work):
+                    os.remove(work)
+        installed.append((tag, target))
+    return installed
+
+
 def read_goldens(manifest=GOLDENS_MANIFEST):
     """The goldens a manifest names: each its sources, namespace and output, repository-relative."""
     try:
@@ -803,10 +1040,15 @@ def main(argv=None):
     gld = commands.add_parser("goldens", help="regenerate, or check, the typed-code generator's committed goldens")
     gld.add_argument("--check", action="store_true", help="write nothing; fail unless every golden is current")
     gld.add_argument("--dotnet", default="dotnet", help="the dotnet host (default: dotnet on PATH)")
+    adj = commands.add_parser("adjacent-releases", help="install the newest pinned releases' sysml-grpc and print their paths")
+    adj.add_argument("--count", type=int, default=ADJACENT_COUNT, help=f"how many releases (default: {ADJACENT_COUNT})")
+    adj.add_argument("--directory", default=ADJACENT_DIRECTORY, help="where they are installed (default: build/adjacent-releases)")
     args = parser.parse_args(argv)
 
     try:
-        if args.command == "promote-api":
+        if args.command == "adjacent-releases":
+            print(os.pathsep.join(path for _, path in adjacent_releases(args.directory, args.count)))
+        elif args.command == "promote-api":
             for project, added, removed in promote_api(check=args.check):
                 print(f"OK {project}: nothing unshipped" if args.check else f"OK {project}: shipped {added} entries, removed {removed}")
         elif args.command == "sample":

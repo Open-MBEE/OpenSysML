@@ -3,15 +3,21 @@
 
 import contextlib
 import glob
+import http.server
 import importlib.util
 import io
 import json
 import os
+import queue
+import socket
 import stat
 import sys
 import tempfile
 import textwrap
+import threading
+import time
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 from unittest import mock
 
@@ -834,6 +840,261 @@ class PromoteApiTest(unittest.TestCase):
             self.assertEqual(gates.main(["promote-api", "--check"]), 0)
         self.assertRegex(stderr.getvalue(), r"\Aerror: the public API is not promoted to shipped:\n  \S*Lib: 1 unshipped and 0 removed entries\n")
         self.assertRegex(stdout.getvalue(), r"\AOK \S*Lib: shipped 1 entries, removed 0\nOK \S*Lib: nothing unshipped\n\Z")
+
+
+class AdjacentReleasesTest(unittest.TestCase):
+    ASSET = "sysml-grpc-linux-amd64"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.directory = os.path.join(self.tmp.name, "releases")
+        self.digests = os.path.join(self.tmp.name, "release-digests.json")
+        self.fetched = []
+
+    def pin(self, **tags):
+        """Pin each tag's asset to the digest of the bytes a fetch of it serves."""
+        self.served = {tag.replace("_", "."): body for tag, body in tags.items()}
+        table = {tag: {self.ASSET: gates.hashlib.sha256(body).hexdigest(), "other": "0" * 64} for tag, body in self.served.items()}
+        with open(self.digests, "w", encoding="utf-8") as f:
+            json.dump({gates.RELEASE_REPO: table}, f)
+
+    def fetch(self, url, target):
+        self.fetched.append(url)
+        with open(target, "wb") as f:
+            f.write(self.served[url.split("/")[-2]])
+
+    def install(self, count=2):
+        return gates.adjacent_releases(self.directory, count, self.digests, self.ASSET, self.fetch)
+
+    def test_installs_the_newest_releases_by_version_not_spelling(self):
+        self.pin(v0_9_2=b"nine", v0_14_0=b"fourteen", v0_14_1=b"fourteen one", v0_2_0=b"two")
+        installed = self.install()
+        self.assertEqual([tag for tag, _ in installed], ["v0.14.1", "v0.14.0"])
+        self.assertEqual(self.fetched, [f"https://github.com/Open-MBEE/OpenSysML/releases/download/{tag}/{self.ASSET}" for tag, _ in installed])
+        for tag, path in installed:
+            self.assertEqual(path, os.path.join(self.directory, tag, self.ASSET))
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), self.served[tag])
+            if os.name != "nt":
+                self.assertTrue(os.stat(path).st_mode & stat.S_IXUSR)
+
+    def test_a_verified_binary_is_not_fetched_again_and_a_changed_one_is(self):
+        self.pin(v1_0_0=b"one", v1_1_0=b"one one")
+        [(_, newest), _] = self.install()
+        self.fetched.clear()
+        self.assertEqual(len(self.install()), 2)
+        self.assertEqual(self.fetched, [])
+        with open(newest, "wb") as f:
+            f.write(b"tampered")
+        self.install()
+        self.assertEqual(len(self.fetched), 1)
+        with open(newest, "rb") as f:
+            self.assertEqual(f.read(), b"one one")
+
+    def test_a_download_with_another_digest_is_refused_and_not_kept(self):
+        self.pin(v1_0_0=b"one")
+        self.served["v1.0.0"] = b"not what was pinned"
+        with self.assertRaisesRegex(gates.GateError, r"v1\.0\.0/sysml-grpc-linux-amd64 has sha256 [0-9a-f]{64}, not the [0-9a-f]{64} that"):
+            self.install(count=1)
+        self.assertEqual(os.listdir(os.path.join(self.directory, "v1.0.0")), [])
+
+    def test_too_few_pinned_releases_a_bad_count_and_an_unreadable_table_fail(self):
+        self.pin(v1_0_0=b"one", latest=b"not a release tag")
+        with self.assertRaisesRegex(gates.GateError, "pins 1 releases of sysml-grpc-linux-amd64, fewer than the 2 asked for"):
+            self.install()
+        with self.assertRaisesRegex(gates.GateError, "--count must be at least 1, not 0"):
+            self.install(count=0)
+        os.remove(self.digests)
+        with self.assertRaisesRegex(gates.GateError, "cannot read the pinned releases of Open-MBEE/OpenSysML"):
+            self.install()
+        self.assertEqual(self.fetched, [])
+
+    def test_names_the_asset_of_each_released_platform_and_refuses_any_other(self):
+        self.assertEqual(gates.release_asset("Linux", "x86_64"), "sysml-grpc-linux-amd64")
+        self.assertEqual(gates.release_asset("Linux", "aarch64"), "sysml-grpc-linux-arm64")
+        self.assertEqual(gates.release_asset("Darwin", "arm64"), "sysml-grpc-darwin-arm64")
+        self.assertEqual(gates.release_asset("Windows", "AMD64"), "sysml-grpc-windows-amd64.exe")
+        with self.assertRaisesRegex(gates.GateError, "no sysml-grpc release is built for FreeBSD amd64"):
+            gates.release_asset("FreeBSD", "amd64")
+
+    def test_the_committed_table_pins_this_platforms_asset_for_the_default_count(self):
+        with open(gates.RELEASE_DIGESTS, encoding="utf-8") as f:
+            table = json.load(f)[gates.RELEASE_REPO]
+        pinned = [tag for tag, assets in table.items() if gates.RELEASE_TAG.fullmatch(tag) and "sysml-grpc-linux-amd64" in assets]
+        self.assertGreaterEqual(len(pinned), gates.ADJACENT_COUNT)
+
+    def test_main_prints_the_paths_as_the_variables_value(self):
+        self.pin(v1_0_0=b"one", v1_1_0=b"one one")
+        stdout = io.StringIO()
+        with mock.patch.object(gates, "RELEASE_DIGESTS", self.digests), mock.patch.object(gates, "_fetch", self.fetch), \
+                mock.patch.object(gates, "release_asset", lambda: self.ASSET), contextlib.redirect_stdout(stdout):
+            self.assertEqual(gates.main(["adjacent-releases", "--directory", self.directory]), 0)
+        self.assertEqual(
+            stdout.getvalue(),
+            os.pathsep.join(os.path.join(self.directory, tag, self.ASSET) for tag in ("v1.1.0", "v1.0.0")) + "\n",
+        )
+
+
+class _Releases(http.server.BaseHTTPRequestHandler):
+    """Serves what the path names, else a short body; a path ending in to?<url> is a redirect there with that body.
+    /endless is 64 MiB, /drip and /slow-headers come a byte at a time, /stall sends nothing for a while."""
+
+    def do_GET(self):
+        kind, redirect, location = self.path.partition("to?")
+        kind = kind.strip("/-")
+        try:
+            self.send_response(302 if redirect else 200)
+            if redirect:
+                self.send_header("Location", location)
+            if kind == "slow-headers":
+                self.flush_headers()
+                self.drip(b"X-Slow: " + b"x" * 300 + b"\r\n", 0.02)
+            self.end_headers()
+            if kind == "endless":
+                self.server.drained.put(self.drain())
+            elif kind == "drip":
+                self.drip(b"x" * (150 if redirect else 1 << 20), 0.02)
+            elif kind == "stall":
+                self.connection.settimeout(6)
+                self.connection.recv(1)
+            else:
+                self.wfile.write(b"a release")
+        except OSError:
+            pass
+
+    def drain(self):
+        """Whether the client read the whole 64 MiB."""
+        try:
+            for _ in range(1 << 10):
+                self.wfile.write(b"x" * (1 << 16))
+            self.wfile.flush()
+            return True
+        except OSError:
+            return False
+
+    def drip(self, data, pause):
+        for i in range(len(data)):
+            self.wfile.write(data[i:i + 1])
+            self.wfile.flush()
+            time.sleep(pause)
+
+    def log_message(self, format, *args):
+        pass
+
+
+class FetchTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.target = os.path.join(self.tmp.name, "download")
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Releases)
+        self.server.daemon_threads = True
+        self.server.drained = queue.Queue()
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def fetch(self, path, **limits):
+        limits.setdefault("DOWNLOAD_SCHEMES", ("http",))
+        with contextlib.ExitStack() as stack:
+            for name, value in limits.items():
+                stack.enter_context(mock.patch.object(gates, name, value))
+            gates._fetch(self.url + path, self.target)
+
+    def test_downloads_a_body_within_the_bounds_and_follows_an_allowed_redirect(self):
+        for path in ("/asset", f"/to?{self.url}/asset"):
+            self.fetch(path)
+            with open(self.target, "rb") as f:
+                self.assertEqual(f.read(), b"a release")
+
+    def test_a_body_over_the_limit_is_refused_mid_transfer(self):
+        with self.assertRaisesRegex(gates.GateError, "/endless: it is larger than the 65536 bytes allowed"):
+            self.fetch("/endless", DOWNLOAD_LIMIT=1 << 16)
+        self.assertLessEqual(os.path.getsize(self.target), 1 << 16)
+        self.assertFalse(self.server.drained.get(timeout=5))
+
+    def test_a_slow_drip_is_refused_at_the_deadline_though_no_read_stalls(self):
+        started = time.monotonic()
+        with self.assertRaisesRegex(gates.GateError, "/drip: it took longer than the 0.3 seconds allowed"):
+            self.fetch("/drip", DOWNLOAD_DEADLINE=0.3)
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_only_https_is_fetched_by_default(self):
+        self.assertEqual(gates.DOWNLOAD_SCHEMES, ("https",))
+        for url in (self.url + "/asset", "file:///etc/hostname", "asset"):
+            with self.assertRaisesRegex(gates.GateError, "refusing to download .*: only https is allowed"):
+                gates._fetch(url, self.target)
+        self.assertFalse(os.path.exists(self.target))
+
+    def test_a_redirect_to_another_scheme_is_refused(self):
+        secret = os.path.join(self.tmp.name, "secret")
+        with open(secret, "w", encoding="utf-8") as f:
+            f.write("local file")
+        with self.assertRaisesRegex(gates.GateError, "refusing to download ftp://127.0.0.1/asset: only http is allowed"):
+            self.fetch("/to?ftp://127.0.0.1/asset")
+        with self.assertRaisesRegex(gates.GateError, f"refusing to download file://{secret}: only http is allowed"):
+            self.fetch("/to?file://" + secret)
+        self.assertFalse(os.path.exists(self.target))
+
+    def test_a_stalled_tls_handshake_after_a_slow_connect_ends_at_the_deadline(self):
+        listener = socket.socket()
+        self.addCleanup(listener.close)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        connect = socket.create_connection
+
+        def slow_connect(*args, **kwargs):
+            time.sleep(0.8)
+            return connect(*args, **kwargs)
+
+        started = time.monotonic()
+        with mock.patch.object(socket, "create_connection", slow_connect), mock.patch.object(gates, "DOWNLOAD_DEADLINE", 1):
+            with self.assertRaisesRegex(gates.GateError, "it took longer than the 1 seconds allowed"):
+                gates._fetch(f"https://127.0.0.1:{listener.getsockname()[1]}/asset", self.target)
+        self.assertLess(time.monotonic() - started, 1.5)
+
+    def test_a_redirect_from_https_to_http_is_refused(self):
+        redirect = urllib.error.HTTPError("https://releases.test/asset", 302, "Found", {"Location": self.url + "/asset"}, io.BytesIO(b"unread"))
+        opener = mock.Mock(open=mock.Mock(side_effect=redirect))
+        with self.assertRaisesRegex(gates.GateError, f"refusing to download {self.url}/asset: only https is allowed"):
+            gates._fetch("https://releases.test/asset", self.target, opener)
+        self.assertEqual([call.args[0] for call in opener.open.call_args_list], ["https://releases.test/asset"])
+        self.assertTrue(redirect.fp.closed)
+        self.assertFalse(os.path.exists(self.target))
+
+    def test_an_endless_or_oversized_redirect_body_is_left_unread(self):
+        self.fetch(f"/endless-to?{self.url}/asset", DOWNLOAD_LIMIT=1 << 20)
+        self.assertFalse(self.server.drained.get(timeout=5))
+        with open(self.target, "rb") as f:
+            self.assertEqual(f.read(), b"a release")
+
+    def test_a_slow_drip_redirect_body_is_left_unread(self):
+        started = time.monotonic()
+        self.fetch(f"/drip-to?{self.url}/asset")
+        self.assertLess(time.monotonic() - started, 1)
+        with open(self.target, "rb") as f:
+            self.assertEqual(f.read(), b"a release")
+
+    def test_the_deadline_is_one_wall_clock_over_headers_redirects_and_a_stalled_body(self):
+        for path in ("/slow-headers", f"/slow-headers-to?{self.url}/asset", "/stall", f"/to?{self.url}/stall"):
+            started = time.monotonic()
+            with self.assertRaisesRegex(gates.GateError, "it took longer than the 0.5 seconds allowed"):
+                self.fetch(path, DOWNLOAD_DEADLINE=0.5)
+            self.assertLess(time.monotonic() - started, 2, path)
+
+    def test_redirects_are_followed_a_bounded_number_of_times_and_relative_to_the_last(self):
+        self.fetch("/to?/to?asset")
+        with open(self.target, "rb") as f:
+            self.assertEqual(f.read(), b"a release")
+        with self.assertRaisesRegex(gates.GateError, "/to\\?/to\\?/to\\?/asset: it redirects more than 2 times"):
+            self.fetch("/to?/to?/to?/asset", DOWNLOAD_REDIRECTS=2)
+
+    def test_an_http_error_is_reported(self):
+        failure = urllib.error.HTTPError("https://releases.test/asset", 404, "Not Found", {}, io.BytesIO())
+        with self.assertRaisesRegex(gates.GateError, "cannot download https://releases.test/asset: HTTP Error 404: Not Found"):
+            gates._fetch("https://releases.test/asset", self.target, mock.Mock(open=mock.Mock(side_effect=failure)))
 
 
 class GoldensTest(unittest.TestCase):

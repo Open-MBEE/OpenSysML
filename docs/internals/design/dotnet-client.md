@@ -6,8 +6,9 @@ when none is named. This note records how it is built and the decisions a mainta
 otherwise have to reconstruct from the code; the [README](../../../client/dotnet/README.md) and
 [DEVELOPING](../../../client/dotnet/DEVELOPING.md) state every rule in full.
 
-**Status.** Experimental: both assemblies are `[Experimental("OSML0001")]`, which a consuming
-project suppresses to use them, and a release may change their API. Install the client from NuGet
+**Status.** The client and the metamodel hold their public API to shipped baselines, and a release
+changes it only as a named breaking change; the in-process engine alone is
+`[Experimental("OSML0001")]`, which a consuming project suppresses to use it. Install the client from NuGet
 or reference a checkout with `ProjectReference`.
 
 ## Shape
@@ -82,8 +83,7 @@ The core `v<version>` tag publishes to nuget.org, through `release-nuget.yml` an
 - **Packages.** `OpenMBEE.OpenSysML` and `OpenMBEE.OpenSysML.Metamodel` as libraries with symbols
   (`.snupkg`) and Source Link over the deterministic build, and the generator as a .NET tool.
 - **Versions.** The core version in its SemVer spelling, with no prerelease suffix of its own:
-  `[Experimental("OSML0001")]` already makes a consumer opt in, and a suffix would hide every
-  release from a default `dotnet add package`.
+  a suffix would hide every release from a default `dotnet add package`.
 - **No stored key.** nuget.org trusted publishing exchanges the workflow's OIDC token for a key
   that lives an hour.
 - **The service binary.** One package per released platform holds `sysml-grpc` under

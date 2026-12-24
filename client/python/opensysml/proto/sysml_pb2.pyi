@@ -15,6 +15,12 @@ class FailureReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     FAILURE_REASON_AMBIGUOUS_SUBJECT: _ClassVar[FailureReason]
     FAILURE_REASON_UNDECIDED: _ClassVar[FailureReason]
 
+class StabilityStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    STABILITY_STATUS_UNSPECIFIED: _ClassVar[StabilityStatus]
+    STABILITY_STATUS_STABLE: _ClassVar[StabilityStatus]
+    STABILITY_STATUS_EXPERIMENTAL: _ClassVar[StabilityStatus]
+
 class LookupKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     LOOKUP_KIND_UNSPECIFIED: _ClassVar[LookupKind]
@@ -64,6 +70,9 @@ FAILURE_REASON_EVALUATION: FailureReason
 FAILURE_REASON_WRONG_KIND: FailureReason
 FAILURE_REASON_AMBIGUOUS_SUBJECT: FailureReason
 FAILURE_REASON_UNDECIDED: FailureReason
+STABILITY_STATUS_UNSPECIFIED: StabilityStatus
+STABILITY_STATUS_STABLE: StabilityStatus
+STABILITY_STATUS_EXPERIMENTAL: StabilityStatus
 LOOKUP_KIND_UNSPECIFIED: LookupKind
 LOOKUP_KIND_QUALIFIED_NAME: LookupKind
 LOOKUP_KIND_ELEMENT_ID: LookupKind
@@ -1352,7 +1361,7 @@ class ConvertRequest(_message.Message):
     def __init__(self, file_path: _Optional[str] = ..., content: _Optional[str] = ..., model_hash: _Optional[str] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., tolerate_syntax_errors: _Optional[bool] = ..., id_form: _Optional[str] = ..., documents: _Optional[_Iterable[str]] = ..., compact: _Optional[bool] = ..., omit_derived: _Optional[bool] = ..., keep_derived: _Optional[_Iterable[str]] = ..., include_check_diagnostics: _Optional[bool] = ..., include_library_stubs: _Optional[bool] = ..., inherited_members: _Optional[bool] = ..., projection: _Optional[_Union[ConvertProjection, _Mapping]] = ...) -> None: ...
 
 class ConvertResponse(_message.Message):
-    __slots__ = ("content", "from_format", "to_format", "error", "diagnostics", "experimental", "experimental_notice", "library_references")
+    __slots__ = ("content", "from_format", "to_format", "error", "diagnostics", "experimental", "experimental_notice", "library_references", "stability")
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     FROM_FORMAT_FIELD_NUMBER: _ClassVar[int]
     TO_FORMAT_FIELD_NUMBER: _ClassVar[int]
@@ -1361,6 +1370,7 @@ class ConvertResponse(_message.Message):
     EXPERIMENTAL_FIELD_NUMBER: _ClassVar[int]
     EXPERIMENTAL_NOTICE_FIELD_NUMBER: _ClassVar[int]
     LIBRARY_REFERENCES_FIELD_NUMBER: _ClassVar[int]
+    STABILITY_FIELD_NUMBER: _ClassVar[int]
     content: str
     from_format: str
     to_format: str
@@ -1369,7 +1379,8 @@ class ConvertResponse(_message.Message):
     experimental: bool
     experimental_notice: str
     library_references: _containers.RepeatedCompositeFieldContainer[LibraryReference]
-    def __init__(self, content: _Optional[str] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., experimental: _Optional[bool] = ..., experimental_notice: _Optional[str] = ..., library_references: _Optional[_Iterable[_Union[LibraryReference, _Mapping]]] = ...) -> None: ...
+    stability: StabilityStatus
+    def __init__(self, content: _Optional[str] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., experimental: _Optional[bool] = ..., experimental_notice: _Optional[str] = ..., library_references: _Optional[_Iterable[_Union[LibraryReference, _Mapping]]] = ..., stability: _Optional[_Union[StabilityStatus, str]] = ...) -> None: ...
 
 class LibraryReference(_message.Message):
     __slots__ = ("id", "qualified_name", "type", "library_path")
@@ -2305,20 +2316,40 @@ class UnitFactor(_message.Message):
     def __init__(self, unit_id: _Optional[str] = ..., exponent: _Optional[float] = ...) -> None: ...
 
 class Diagnostic(_message.Message):
-    __slots__ = ("severity", "message", "span", "code", "order_dependent", "independent")
+    __slots__ = ("severity", "message", "span", "code", "order_dependent", "independent", "fixes")
     SEVERITY_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     SPAN_FIELD_NUMBER: _ClassVar[int]
     CODE_FIELD_NUMBER: _ClassVar[int]
     ORDER_DEPENDENT_FIELD_NUMBER: _ClassVar[int]
     INDEPENDENT_FIELD_NUMBER: _ClassVar[int]
+    FIXES_FIELD_NUMBER: _ClassVar[int]
     severity: str
     message: str
     span: Span
     code: str
     order_dependent: _containers.RepeatedScalarFieldContainer[str]
     independent: bool
-    def __init__(self, severity: _Optional[str] = ..., message: _Optional[str] = ..., span: _Optional[_Union[Span, _Mapping]] = ..., code: _Optional[str] = ..., order_dependent: _Optional[_Iterable[str]] = ..., independent: _Optional[bool] = ...) -> None: ...
+    fixes: _containers.RepeatedCompositeFieldContainer[DiagnosticFix]
+    def __init__(self, severity: _Optional[str] = ..., message: _Optional[str] = ..., span: _Optional[_Union[Span, _Mapping]] = ..., code: _Optional[str] = ..., order_dependent: _Optional[_Iterable[str]] = ..., independent: _Optional[bool] = ..., fixes: _Optional[_Iterable[_Union[DiagnosticFix, _Mapping]]] = ...) -> None: ...
+
+class DiagnosticFix(_message.Message):
+    __slots__ = ("title", "preferred", "edits")
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    PREFERRED_FIELD_NUMBER: _ClassVar[int]
+    EDITS_FIELD_NUMBER: _ClassVar[int]
+    title: str
+    preferred: bool
+    edits: _containers.RepeatedCompositeFieldContainer[DiagnosticEdit]
+    def __init__(self, title: _Optional[str] = ..., preferred: _Optional[bool] = ..., edits: _Optional[_Iterable[_Union[DiagnosticEdit, _Mapping]]] = ...) -> None: ...
+
+class DiagnosticEdit(_message.Message):
+    __slots__ = ("span", "new_text")
+    SPAN_FIELD_NUMBER: _ClassVar[int]
+    NEW_TEXT_FIELD_NUMBER: _ClassVar[int]
+    span: Span
+    new_text: str
+    def __init__(self, span: _Optional[_Union[Span, _Mapping]] = ..., new_text: _Optional[str] = ...) -> None: ...
 
 class Span(_message.Message):
     __slots__ = ("file", "start_line", "start_col", "end_line", "end_col")

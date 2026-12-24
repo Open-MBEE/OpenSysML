@@ -601,6 +601,7 @@ name = "opensysml"
 version = "0.14.1"
 dependencies = [
  "fs4",
+ "getrandom 0.2.17",
  "prost",
  "prost-derive",
  "prost-reflect",

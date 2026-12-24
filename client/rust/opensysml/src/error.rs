@@ -329,6 +329,49 @@ impl Error {
     }
 }
 
+/// Error from a `*_as_view` query, carrying any `QVTSView::QueryResult` detail.
+#[derive(Debug, Error)]
+#[error("{error}")]
+pub struct QueryViewError {
+    /// Underlying client or service error.
+    #[source]
+    pub error: Error,
+    /// Refused query rendered as a `QVTSView::QueryResult` view, if sent.
+    pub result_view: Option<String>,
+}
+
+impl QueryViewError {
+    /// The transport status of a service refusal, `None` for every other failure.
+    pub fn status(&self) -> Option<Status> {
+        self.error.status()
+    }
+
+    /// The `QVTSView::QueryResult` view attached to a refused query, if sent.
+    pub fn result_view(&self) -> Option<&str> {
+        self.result_view.as_deref().filter(|view| !view.is_empty())
+    }
+
+    /// Unwrap the underlying [`Error`], discarding any attached result view.
+    pub fn into_error(self) -> Error {
+        self.error
+    }
+}
+
+impl From<Error> for QueryViewError {
+    fn from(error: Error) -> Self {
+        Self {
+            error,
+            result_view: None,
+        }
+    }
+}
+
+impl From<QueryViewError> for Error {
+    fn from(error: QueryViewError) -> Self {
+        error.error
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Status;

@@ -115,6 +115,8 @@ pub struct ServerInfo {
     pub version: String,
     /// Service capabilities.
     pub capabilities: Capabilities,
+    /// Whether the connected service has a configured user library (`user_library` capability).
+    pub user_library_configured: bool,
     wire: wire::ServerInfoResponse,
 }
 
@@ -124,6 +126,7 @@ impl ServerInfo {
         Self {
             version: wire.version.clone(),
             capabilities,
+            user_library_configured: wire.user_library_configured,
             wire,
         }
     }
@@ -161,6 +164,26 @@ impl From<wire::Span> for Span {
     }
 }
 
+/// A source replacement in a diagnostic quick fix.
+#[derive(Clone, Debug)]
+pub struct DiagnosticEdit {
+    /// The range to replace; a zero-length range is an insertion.
+    pub span: Option<Span>,
+    /// The replacement text.
+    pub new_text: String,
+}
+
+/// One suggested way to resolve a diagnostic.
+#[derive(Clone, Debug)]
+pub struct DiagnosticFix {
+    /// Human-readable description of the fix.
+    pub title: String,
+    /// Whether the service recommends this fix.
+    pub preferred: bool,
+    /// The edits to apply together.
+    pub edits: Vec<DiagnosticEdit>,
+}
+
 /// A parser or semantic diagnostic.
 #[derive(Clone, Debug)]
 pub struct Diagnostic {
@@ -173,17 +196,42 @@ pub struct Diagnostic {
     pub code: String,
     /// Optional source location.
     pub span: Option<Span>,
+    /// Suggested source edits, empty when the service supplied none.
+    pub fixes: Vec<DiagnosticFix>,
+    /// Names of values that depended on the choice this diagnostic reports (`order_dependence`).
+    pub order_dependent: Vec<String>,
+    /// Whether every schedule agrees despite the choice point (`order_dependence`).
+    pub independent: bool,
     wire: wire::Diagnostic,
 }
 
 impl From<wire::Diagnostic> for Diagnostic {
     fn from(wire: wire::Diagnostic) -> Self {
         let span = wire.span.clone().map(Span::from);
+        let fixes = wire
+            .fixes
+            .iter()
+            .map(|fix| DiagnosticFix {
+                title: fix.title.clone(),
+                preferred: fix.preferred,
+                edits: fix
+                    .edits
+                    .iter()
+                    .map(|edit| DiagnosticEdit {
+                        span: edit.span.clone().map(Span::from),
+                        new_text: edit.new_text.clone(),
+                    })
+                    .collect(),
+            })
+            .collect();
         Self {
             severity: wire.severity.clone(),
             message: wire.message.clone(),
             code: wire.code.clone(),
             span,
+            fixes,
+            order_dependent: wire.order_dependent.clone(),
+            independent: wire.independent,
             wire,
         }
     }
@@ -1612,10 +1660,144 @@ impl Symbol {
 }
 
 /// An instantiated model object.
+/// How one instance in a graph was first reached from the graph's root (`instance_paths`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InstanceReach {
+    /// Runtime identity of the owning/parent instance.
+    pub instance_id: i64,
+    /// Feature name walked from `instance_id` to reach this object.
+    pub feature_name: String,
+    /// Qualified symbol id of that feature.
+    pub feature_symbol_id: String,
+    /// Zero-based index within a multi-valued feature.
+    pub index: i32,
+    /// Root-relative path to this instance (for example `powertrain.engine`).
+    pub path: String,
+}
+
+impl From<wire::InstanceReach> for InstanceReach {
+    fn from(wire: wire::InstanceReach) -> Self {
+        Self {
+            instance_id: wire.instance_id,
+            feature_name: wire.feature_name,
+            feature_symbol_id: wire.feature_symbol_id,
+            index: wire.index,
+            path: wire.path,
+        }
+    }
+}
+
+/// An object held on its own in the model's population (created by `Instantiate`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InstanceRoot {
+    /// Runtime identity of the root object.
+    pub instance_id: i64,
+    /// Symbol identifier it was instantiated under.
+    pub symbol_id: String,
+}
+
+impl From<wire::InstanceRoot> for InstanceRoot {
+    fn from(wire: wire::InstanceRoot) -> Self {
+        Self {
+            instance_id: wire.instance_id,
+            symbol_id: wire.symbol_id,
+        }
+    }
+}
+
+/// One feature step along a root-relative [`InstancePath`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InstancePathStep {
+    /// Feature name walked at this step.
+    pub feature_name: String,
+    /// Qualified symbol id of that feature.
+    pub feature_symbol_id: String,
+    /// Zero-based index within a multi-valued feature.
+    pub index: i32,
+    /// Runtime identity of the object reached by this step.
+    pub instance_id: i64,
+}
+
+impl From<wire::InstancePathStep> for InstancePathStep {
+    fn from(wire: wire::InstancePathStep) -> Self {
+        Self {
+            feature_name: wire.feature_name,
+            feature_symbol_id: wire.feature_symbol_id,
+            index: wire.index,
+            instance_id: wire.instance_id,
+        }
+    }
+}
+
+/// One root-relative usage path reaching an object in the model's population.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InstancePath {
+    /// The population root this path starts from.
+    pub root: Option<InstanceRoot>,
+    /// The steps joined as an object path; empty when the object is the root itself.
+    pub path: String,
+    /// Each feature walked from `root` to the target object.
+    pub steps: Vec<InstancePathStep>,
+}
+
+impl From<wire::InstancePath> for InstancePath {
+    fn from(wire: wire::InstancePath) -> Self {
+        Self {
+            root: wire.root.map(InstanceRoot::from),
+            path: wire.path,
+            steps: wire.steps.into_iter().map(InstancePathStep::from).collect(),
+        }
+    }
+}
+
+/// Every root-relative path reaching one object (`InstancePaths` RPC).
+#[derive(Clone, Debug)]
+pub struct InstancePaths {
+    /// Root-relative paths in the service's traversal order.
+    pub paths: Vec<InstancePath>,
+    /// True when the service cut the search short (path limit or depth bound).
+    pub truncated: bool,
+    /// Diagnostics reported alongside the answer.
+    pub diagnostics: Vec<Diagnostic>,
+    wire: wire::InstancePathsResponse,
+}
+
+impl InstancePaths {
+    pub(crate) fn from_wire(wire: wire::InstancePathsResponse) -> Self {
+        let paths = wire.paths.iter().cloned().map(InstancePath::from).collect();
+        let diagnostics = wire
+            .diagnostics
+            .iter()
+            .cloned()
+            .map(Diagnostic::from)
+            .collect();
+        Self {
+            paths,
+            truncated: wire.truncated,
+            diagnostics,
+            wire,
+        }
+    }
+
+    /// The `InstancePathsResponse` this was built from.
+    pub fn wire(&self) -> &wire::InstancePathsResponse {
+        &self.wire
+    }
+}
+
+/// Diagnostic codes indicating that an instantiated object graph was cut short.
+pub const GRAPH_CUTOFF_CODES: &[&str] = &[
+    "graph-object-bound",
+    "graph-depth-bound",
+    "graph-recursive-type",
+];
+
+/// One instantiated object in a model's object graph.
 #[derive(Clone, Debug)]
 pub struct Instance {
     wire: wire::Instance,
     features: HashMap<String, FeatureValue>,
+    reached_by: Option<InstanceReach>,
 }
 
 impl Instance {
@@ -1627,7 +1809,12 @@ impl Instance {
                 FeatureValue::from_wire(value.clone()).map(|item| (name.clone(), item))
             })
             .collect::<Result<_, _>>()?;
-        Ok(Self { wire, features })
+        let reached_by = wire.reached_by.clone().map(InstanceReach::from);
+        Ok(Self {
+            wire,
+            features,
+            reached_by,
+        })
     }
 
     /// The response this was built from; for conformance tooling and debugging.
@@ -1649,6 +1836,19 @@ impl Instance {
     /// One feature value, if present.
     pub fn feature(&self, name: &str) -> Option<&FeatureValue> {
         self.features.get(name)
+    }
+    /// How this instance was first reached from the graph's root; `None` for the root itself
+    /// or from a service without `instance_paths`.
+    pub fn reached_by(&self) -> Option<&InstanceReach> {
+        self.reached_by.as_ref()
+    }
+    /// Runtime identity of the instance that owns/reached this one, if any.
+    pub fn owner_id(&self) -> Option<i64> {
+        self.reached_by.as_ref().map(|reach| reach.instance_id)
+    }
+    /// Root-relative path to this instance, if reported.
+    pub fn path(&self) -> Option<&str> {
+        self.reached_by.as_ref().map(|reach| reach.path.as_str())
     }
 }
 
@@ -1715,6 +1915,15 @@ impl FeatureValue {
         (!self.wire.error.is_empty())
             .then_some(self.wire.error.as_str())
             .or(self.unsupported.as_deref())
+    }
+    /// Number of order-dependent writes contributing to this feature value (`order_dependence`);
+    /// 0 when nothing order-dependent wrote it.
+    pub fn order_dependent(&self) -> i32 {
+        self.wire.order_dependent
+    }
+    /// Whether this feature value was written by an order-dependent choice (`order_dependence`).
+    pub fn is_order_dependent(&self) -> bool {
+        self.wire.order_dependent > 0
     }
 }
 
@@ -1959,17 +2168,23 @@ impl Model {
     }
 }
 
-/// An instantiation response and its primary instance.
+/// An instantiation (or fetched instance graph) and its primary instance.
 #[derive(Clone, Debug)]
 pub struct Instantiation {
     /// Primary instantiated object.
     pub instance: Instance,
     instances: Vec<Instance>,
+    diagnostics: Vec<Diagnostic>,
+    cutoffs_reported: bool,
     wire: wire::InstantiateResponse,
+    get_instance_wire: Option<wire::GetInstanceResponse>,
 }
 
 impl Instantiation {
-    pub(crate) fn from_wire(wire: wire::InstantiateResponse) -> Result<Self, Error> {
+    pub(crate) fn from_wire(
+        wire: wire::InstantiateResponse,
+        cutoffs_reported: bool,
+    ) -> Result<Self, Error> {
         let instance_wire = wire
             .instance
             .clone()
@@ -1981,10 +2196,56 @@ impl Instantiation {
             .cloned()
             .map(Instance::from_wire)
             .collect::<Result<_, _>>()?;
+        let diagnostics = wire
+            .diagnostics
+            .iter()
+            .cloned()
+            .map(Diagnostic::from)
+            .collect();
         Ok(Self {
             instance,
             instances,
+            diagnostics,
+            cutoffs_reported,
             wire,
+            get_instance_wire: None,
+        })
+    }
+
+    pub(crate) fn from_get_instance_wire(
+        wire: wire::GetInstanceResponse,
+        cutoffs_reported: bool,
+    ) -> Result<Self, Error> {
+        let instance_wire = wire
+            .instance
+            .clone()
+            .ok_or_else(|| Error::Decode("get_instance response has no instance".to_owned()))?;
+        let instance = Instance::from_wire(instance_wire)?;
+        let instances = wire
+            .instances
+            .iter()
+            .cloned()
+            .map(Instance::from_wire)
+            .collect::<Result<_, _>>()?;
+        let diagnostics = wire
+            .diagnostics
+            .iter()
+            .cloned()
+            .map(Diagnostic::from)
+            .collect();
+        let compat_wire = wire::InstantiateResponse {
+            instance: wire.instance.clone(),
+            error: wire.error.clone(),
+            diagnostics: wire.diagnostics.clone(),
+            instances: wire.instances.clone(),
+        };
+        Ok(Self {
+            instance,
+            instances,
+            diagnostics,
+            cutoffs_reported,
+            wire: compat_wire,
+            get_instance_wire: Some(wire),
         })
     }
 
@@ -1992,9 +2253,41 @@ impl Instantiation {
     pub fn wire(&self) -> &wire::InstantiateResponse {
         &self.wire
     }
+    /// The `GetInstanceResponse` when this graph came from `GetInstance`.
+    pub fn get_instance_wire(&self) -> Option<&wire::GetInstanceResponse> {
+        self.get_instance_wire.as_ref()
+    }
     /// All reachable instances included by the service.
     pub fn instances(&self) -> &[Instance] {
         &self.instances
+    }
+    /// Look up one reachable instance in this graph by runtime id.
+    pub fn get(&self, id: i64) -> Option<&Instance> {
+        self.instances.iter().find(|item| item.id() == id)
+    }
+    /// The instance that owns/reached `instance` within this graph, if any.
+    pub fn owner(&self, instance: &Instance) -> Option<&Instance> {
+        instance.owner_id().and_then(|id| self.get(id))
+    }
+    /// Diagnostics reported alongside the graph (including `graph-*` cutoff warnings).
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+    /// Cutoff warnings (`graph-object-bound`, `graph-depth-bound`, `graph-recursive-type`)
+    /// naming where the graph was cut short.
+    pub fn cutoffs(&self) -> Vec<&Diagnostic> {
+        self.diagnostics
+            .iter()
+            .filter(|diagnostic| GRAPH_CUTOFF_CODES.contains(&diagnostic.code.as_str()))
+            .collect()
+    }
+    /// Whether the graph is whole: `Some(false)` on cutoffs, `Some(true)` when
+    /// `graph_cutoff_warnings` reported none, or `None` when the service does not report them.
+    pub fn complete(&self) -> Option<bool> {
+        if !self.cutoffs().is_empty() {
+            return Some(false);
+        }
+        self.cutoffs_reported.then_some(true)
     }
 }
 
@@ -2011,6 +2304,7 @@ mod tests {
             span: None,
             order_dependent: vec![],
             independent: false,
+            fixes: vec![],
         });
         assert_eq!(coded.code, "choice-point");
         assert_eq!(coded.wire().code, "choice-point");
@@ -2021,6 +2315,62 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(uncoded.code, "");
+    }
+
+    #[test]
+    fn a_diagnostic_carries_its_quick_fixes() {
+        let diagnostic = Diagnostic::from(wire::Diagnostic {
+            fixes: vec![
+                wire::DiagnosticFix {
+                    title: "Declare a type".to_owned(),
+                    preferred: true,
+                    edits: vec![
+                        wire::DiagnosticEdit {
+                            span: Some(wire::Span {
+                                file: "a.sysml".to_owned(),
+                                start_line: 2,
+                                start_col: 5,
+                                end_line: 2,
+                                end_col: 5,
+                            }),
+                            new_text: " : Vehicle".to_owned(),
+                        },
+                        wire::DiagnosticEdit {
+                            span: None,
+                            new_text: ";".to_owned(),
+                        },
+                    ],
+                },
+                wire::DiagnosticFix {
+                    title: "Alternative".to_owned(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        });
+        let [first, second] = diagnostic.fixes.as_slice() else {
+            panic!("expected two fixes")
+        };
+        assert_eq!(first.title, "Declare a type");
+        assert!(first.preferred);
+        let [located, unlocated] = first.edits.as_slice() else {
+            panic!("expected two edits")
+        };
+        let span = located.span.as_ref().unwrap();
+        assert_eq!(span.file, "a.sysml");
+        assert_eq!(
+            (span.start_line, span.start_col, span.end_line, span.end_col),
+            (2, 5, 2, 5)
+        );
+        assert_eq!(located.new_text, " : Vehicle");
+        assert!(unlocated.span.is_none());
+        assert_eq!(unlocated.new_text, ";");
+        assert_eq!(second.title, "Alternative");
+        assert!(!second.preferred);
+        assert!(second.edits.is_empty());
+        assert!(Diagnostic::from(wire::Diagnostic::default())
+            .fixes
+            .is_empty());
     }
 
     #[test]

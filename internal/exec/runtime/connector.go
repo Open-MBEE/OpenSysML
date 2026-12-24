@@ -522,6 +522,7 @@ func (ctx *Context) bindEndFeatureValue(inst *Instance, end semantics.ConnectorE
 			Multiplicity: singleValue(),
 		}}
 		inst.FeatureValues[end.Name] = fv
+		ctx.indexFeatureSlot(inst, fv)
 	}
 	ctx.noteProbeWrite(fv)
 	fv.Value = val

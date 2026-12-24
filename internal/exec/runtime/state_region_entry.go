@@ -171,6 +171,8 @@ func (e *StateExecutor) enterRegion(w *regionEntry) error {
 			return err
 		}
 	}
+	active := len(e.ctx.activeTransitionChoices)
+	defer e.ctx.releaseTransitionChoices(active)
 	entry, err := e.regionStart(w)
 	if err != nil {
 		return err

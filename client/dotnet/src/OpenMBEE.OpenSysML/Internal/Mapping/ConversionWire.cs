@@ -15,13 +15,14 @@ internal static class ConversionWire
     /// <exception cref="TransportException">The answer is malformed.</exception>
     internal static Conversion Conversion(Wire.ConvertResponse response, string method)
     {
-        Noticed(response.Experimental, response.ExperimentalNotice, method);
+        var experimental = Experimental(response.Stability, response.Experimental);
+        Noticed(experimental, response.ExperimentalNotice, method);
         var diagnostics = ModelWire.Diagnostics(response.Diagnostics);
         if (response.Error.Length > 0)
         {
             Unanswered(method, ("content", response.Content.Length > 0));
             throw new ConversionException(
-                response.Error, method, diagnostics, response.FromFormat, response.ToFormat, response.Experimental, response.ExperimentalNotice);
+                response.Error, method, diagnostics, response.FromFormat, response.ToFormat, experimental, response.ExperimentalNotice);
         }
 
         if (response.FromFormat.Length == 0 || response.ToFormat.Length == 0)
@@ -34,7 +35,7 @@ internal static class ConversionWire
             response.FromFormat,
             response.ToFormat,
             diagnostics,
-            response.Experimental,
+            experimental,
             response.ExperimentalNotice,
             response.LibraryReferences.Select(reference => new LibraryReference(reference.Id, reference.QualifiedName, reference.Type, reference.LibraryPath)));
     }
@@ -92,6 +93,16 @@ internal static class ConversionWire
     /// <summary>Reads the files a migration refers to, in order.</summary>
     internal static IEnumerable<MigrationFile> Files(IEnumerable<Wire.MigrationFile> files) =>
         files.Select(file => new MigrationFile(file.Path, file.Content.Span));
+
+    // The status the service states decides; the mark alone is read where the service is too old to state one or
+    // states one this client does not know.
+    private static bool Experimental(Wire.StabilityStatus stability, bool marked) =>
+        stability switch
+        {
+            Wire.StabilityStatus.Stable => false,
+            Wire.StabilityStatus.Experimental => true,
+            _ => marked,
+        };
 
     // The schema leaves the notice empty when the answer is not experimental; one that is not is malformed.
     private static void Noticed(bool experimental, string notice, string method)

@@ -495,6 +495,7 @@ func (ctx *Context) forgetAbandoned(abandoned map[int64]bool, gone []*Instance) 
 	ctx.forgetVariantsNaming(abandoned)
 	ctx.forgetEdgesOf(gone)
 	ctx.forgetValuesNaming(abandoned)
+	ctx.forgetFeatureSlots(abandoned, gone)
 	ctx.forgetMessagesTo(abandoned)
 	ctx.forgetRecordsNaming(abandoned)
 }

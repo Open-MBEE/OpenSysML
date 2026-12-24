@@ -61,7 +61,7 @@ func (g *StateGraph) BehaviorOrder(behavior StateBehavior, stmts []Statement) *S
 	if held, ok := g.behaviorOrders.Load(key); ok {
 		return held.(*StatementOrder)
 	}
-	held, _ := g.behaviorOrders.LoadOrStore(key, behavior.bodyOrder(stmts))
+	held, _ := g.behaviorOrders.LoadOrStore(key, behavior.bodyOrder(g, stmts))
 	return held.(*StatementOrder)
 }
 

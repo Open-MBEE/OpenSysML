@@ -1,3 +1,8 @@
+# Every file is checked out byte for byte as committed, whatever core.autocrlf says: the
+# embedded standard library and the fixtures tests compare are read as bytes, and some
+# library files are published with CRLF endings that a conversion would rewrite.
+* -text
+
 # Generated stubs and the fixtures tests compare against: GitHub collapses them in
 # diffs and leaves them out of the language statistics. Hand-maintained prose,
 # the docs/project/spec-compliance/ sources included, is not listed here.

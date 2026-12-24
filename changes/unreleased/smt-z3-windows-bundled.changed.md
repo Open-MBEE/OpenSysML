@@ -1,0 +1,1 @@
+- **The solving support statement covers z3 5.1.0 on Windows.** The release the MSI's optional solver feature installs was run once on Windows over the solving, verification and `smt` engine suites, and the statement says what that run did and did not cover. The gates still verify z3 4.8.12 and cvc5 1.3.4.

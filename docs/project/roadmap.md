@@ -1121,9 +1121,11 @@ activities run as `action def`s and state machines as `state def`s under the cha
 debuggers, operations and receptions are the actions their owner performs, opaque JavaScript and
 English bodies are translated within the subset the reference lists, and a tool's run
 configurations migrate with the results it stored (`-migration-results`, `-compare-results`,
-`-clock-step`). Over the TMT model five elements in six map or are approximated; the unmapped
-rest is dominated by absolute and unparseable time events, call actions that call no behavior,
-simulation verdicts stored in constraint slots, and views. It still ships **experimental**, and
+`-clock-step`). Over the TMT model nine elements in ten map or are approximated
+([measured baseline](tmt-migration.md)); the unmapped
+rest is dominated by instance specifications with no classifier, the time and duration
+observations and constraints of interactions, and simulation verdicts stored in constraint
+slots. It still ships **experimental**, and
 lifting that is closing the items below and then measuring, not a documentation change. Each is
 its own pull request:
 
@@ -2205,7 +2207,7 @@ crosses gRPC as `RunAnalysisResponse.evaluations`/`SweepRow.evaluations` under t
 (`AnalysisResult.evaluations`/`.selected`), Node, Java and Rust clients. What it leaves, by
 design: an alternative whose evaluation fails, an `evaluationFunction` without a body and a
 subject listing no alternative are typed errors that leave the objective undecided, never a
-fabricated pick; and `%optimize <case>` (**experimental**, the z3 `(minimize …)`/`(maximize …)`
+fabricated pick; and `%optimize <case>` (the z3 `(minimize …)`/`(maximize …)`
 search over the *constraint* model) now refuses an objective whose `eval` is bound to the case's
 own calc and points at the analysis run — a study whose alternatives are enumerated by a solver
 rather than a list stays `%optimize`'s.

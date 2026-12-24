@@ -1958,6 +1958,10 @@ pub struct ConvertResponse {
     /// for successful api-json conversions, including compact output.
     #[prost(message, repeated, tag="8")]
     pub library_references: ::prost::alloc::vec::Vec<LibraryReference>,
+    /// The status of the conversion asked for, set on every response, a failed one
+    /// included. It is authoritative: STABLE holds whatever the formats are.
+    #[prost(enumeration="StabilityStatus", tag="9")]
+    pub stability: i32,
 }
 /// LibraryReference names a referenced standard-library element, not a model root.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -3465,7 +3469,8 @@ pub struct UnitFactor {
     pub exponent: f64,
 }
 /// Diagnostic represents a parse/semantic error or warning
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Eq, Hash)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Diagnostic {
     /// "error", "warning", "info"
     #[prost(string, tag="1")]
@@ -3487,6 +3492,27 @@ pub struct Diagnostic {
     /// run's values stand whichever was taken.
     #[prost(bool, tag="6")]
     pub independent: bool,
+    /// Suggested source edits for resolving this diagnostic.
+    #[prost(message, repeated, tag="7")]
+    pub fixes: ::prost::alloc::vec::Vec<DiagnosticFix>,
+}
+#[derive(Eq, Hash)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct DiagnosticFix {
+    #[prost(string, tag="1")]
+    pub title: ::prost::alloc::string::String,
+    #[prost(bool, tag="2")]
+    pub preferred: bool,
+    #[prost(message, repeated, tag="3")]
+    pub edits: ::prost::alloc::vec::Vec<DiagnosticEdit>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DiagnosticEdit {
+    /// Range to replace; a zero-length range is an insertion.
+    #[prost(message, optional, tag="1")]
+    pub span: ::core::option::Option<Span>,
+    #[prost(string, tag="2")]
+    pub new_text: ::prost::alloc::string::String,
 }
 /// Span represents a source location
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -5462,6 +5488,41 @@ impl FailureReason {
             "FAILURE_REASON_WRONG_KIND" => Some(Self::WrongKind),
             "FAILURE_REASON_AMBIGUOUS_SUBJECT" => Some(Self::AmbiguousSubject),
             "FAILURE_REASON_UNDECIDED" => Some(Self::Undecided),
+            _ => None,
+        }
+    }
+}
+/// StabilityStatus is the service's own word on whether what it did is covered by
+/// a compatibility commitment, so a client reads it rather than infer it from formats.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum StabilityStatus {
+    /// The service predates the field. A client falls back to `experimental` and,
+    /// where that is unset too, to what it knows of the formats.
+    Unspecified = 0,
+    /// covered by a compatibility commitment
+    Stable = 1,
+    /// may change without a compatibility path
+    Experimental = 2,
+}
+impl StabilityStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "STABILITY_STATUS_UNSPECIFIED",
+            Self::Stable => "STABILITY_STATUS_STABLE",
+            Self::Experimental => "STABILITY_STATUS_EXPERIMENTAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "STABILITY_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "STABILITY_STATUS_STABLE" => Some(Self::Stable),
+            "STABILITY_STATUS_EXPERIMENTAL" => Some(Self::Experimental),
             _ => None,
         }
     }

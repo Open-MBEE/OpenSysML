@@ -36,15 +36,17 @@ pub use check::{
     CheckDivergence, CheckDivergentValue, CheckFinal, CheckOptions, CheckResult, CheckSearch,
     CheckViolation, CheckWitness,
 };
-pub use connection::{Connection, TOKEN_ENV};
+pub use connection::{Connection, TlsOptions, TOKEN_ENV};
 pub use domain::{
-    Annotation, Array, BigInteger, Capabilities, Complex, DeclaredValue, Diagnostic, ElementRead,
-    EnumLiteral, EvalOptions, Evaluation, FeatureValue, Function, Instance, Instantiation,
-    Language, Lookup, Magnitude, MeasurementRef, Member, Metaobject, Model, ModelResponse,
-    ParseOptions, Quantity, ServerInfo, Set, Span, Symbol, SymbolOptions, TensorQuantity,
-    Undetermined, UnitFactor, UnitTerm, Value, Vector, VectorQuantity,
+    Annotation, Array, BigInteger, Capabilities, Complex, DeclaredValue, Diagnostic,
+    DiagnosticEdit, DiagnosticFix, ElementRead, EnumLiteral, EvalOptions, Evaluation, FeatureValue,
+    Function, Instance, InstancePath, InstancePathStep, InstancePaths, InstanceReach, InstanceRoot,
+    Instantiation, Language, Lookup, Magnitude, MeasurementRef, Member, Metaobject, Model,
+    ModelResponse, ParseOptions, Quantity, ServerInfo, Set, Span, Symbol, SymbolOptions,
+    TensorQuantity, Undetermined, UnitFactor, UnitTerm, Value, Vector, VectorQuantity,
+    GRAPH_CUTOFF_CODES,
 };
-pub use error::{Error, Status};
+pub use error::{Error, QueryViewError, Status};
 pub use frame::{
     CoordinateFrame, CoordinateTransformation, FramePose, FrameShape, FrameStep, FrameStepKind,
     MeasurementScale, QuantityValueMapping,
@@ -64,9 +66,9 @@ pub use conversion::{
 pub use document::{
     document_event_to_wire, DocumentEvent, DocumentForm, DocumentQueryResult, DocumentRow,
     DocumentState, DocumentValue, DocumentVerdict, ElementRef, ObjectRef, RenderCanvas, RenderEdge,
-    RenderFrame, RenderGeometry, RenderNode, RenderNote, RenderPoint, RenderPort, RenderRow,
-    RenderSpan, RenderStyle, RenderViewCompartments, RenderViewPorts, RenderViewRoles,
-    RenderedView,
+    RenderFrame, RenderGeometry, RenderHeaderField, RenderNode, RenderNote, RenderPoint,
+    RenderPort, RenderRow, RenderSpan, RenderStyle, RenderViewCompartments, RenderViewOptions,
+    RenderViewPorts, RenderViewRoles, RenderedView,
 };
 pub use edit::{
     ActionOptions, AppliedEdit, Body, CalcOptions, CommentOptions, ConnectionOptions,
@@ -88,7 +90,7 @@ pub use operations::{
     VerifyOptions, SCHEDULE_EXPLORE,
 };
 pub use query::{
-    CompositeOperator, Constraint, PrimitiveOperator, Query, QueryElement,
+    CompositeOperator, Constraint, PrimitiveOperator, Query, QueryAnswer, QueryElement,
     TYPE_COMPOSITE_CONSTRAINT, TYPE_PRIMITIVE_CONSTRAINT, TYPE_QUERY,
 };
 pub use results::*;

@@ -54,6 +54,8 @@ type SourceFile struct {
 	index   *LineIndex
 	text    sync.Once
 	whole   string
+	newline sync.Once
+	ending  string
 }
 
 // New creates a SourceFile from a name and its raw bytes.
@@ -102,6 +104,12 @@ func (sf *SourceFile) Len() int { return len(sf.content) }
 
 // Bytes returns the raw content (do not mutate).
 func (sf *SourceFile) Bytes() []byte { return sf.content }
+
+// Newline returns the file's dominant line ending.
+func (sf *SourceFile) Newline() string {
+	sf.newline.Do(func() { sf.ending = DominantNewline(sf.content) })
+	return sf.ending
+}
 
 // Text returns the substring covered by the span from one cached copy of the
 // content, "" for a span that does not lie within it.

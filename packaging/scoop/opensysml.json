@@ -5,7 +5,7 @@
     "homepage": "https://github.com/Open-MBEE/OpenSysML",
     "license": "Apache-2.0",
     "notes": [
-        "The z3 SMT solver is installed as a dependency and found on PATH by the experimental %check/%explain commands.",
+        "The z3 SMT solver is installed as a dependency and found on PATH by the %check/%explain commands.",
         "To use another solver, set OPENSYSML_SMT to its executable (see docs/guide/01-install.md)."
     ],
     "depends": "z3",

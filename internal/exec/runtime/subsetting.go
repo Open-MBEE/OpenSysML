@@ -233,6 +233,7 @@ func (ctx *Context) aliasRedefinedFeatureValuesOf(inst *Instance, types []*symbo
 			chains = append(chains, ctx.redefinitionChainsOf(typ, groups, byName))
 		}
 	}
+	var displaced map[*FeatureValue]struct{}
 	for _, names := range mergedRedefinitionGroups(chains) {
 		chosen, in, err := ctx.sharedRedefinitionName(inst, byName, chains, names)
 		if err != nil {
@@ -249,7 +250,25 @@ func (ctx *Context) aliasRedefinedFeatureValuesOf(inst *Instance, types []*symbo
 			}
 		}
 		for _, name := range names {
+			prev := inst.FeatureValues[name]
 			inst.FeatureValues[name] = fv
+			if prev != nil && prev != fv && prev.Feature != nil && ctx.featureSlotsBySymbol != nil {
+				if displaced == nil {
+					displaced = make(map[*FeatureValue]struct{})
+				}
+				displaced[prev] = struct{}{}
+			}
+		}
+		ctx.indexFeatureSlot(inst, fv)
+	}
+	if len(displaced) > 0 {
+		for _, cur := range inst.FeatureValues {
+			delete(displaced, cur)
+		}
+		for prev := range displaced {
+			if prev.Feature != nil {
+				ctx.unindexFeatureSlot(inst, prev, prev.Feature.Symbol)
+			}
 		}
 	}
 	return nil

@@ -94,6 +94,10 @@ type Context struct {
 	// occurrences holds the objects each usage carrying no value of its own denotes, in
 	// declaration order: one for a usage of one occurrence, its lower bound for a collection.
 	occurrences map[*symbols.Symbol][]int64
+	// featureSlotsBySymbol lazily indexes held feature values by declaring symbol.
+	featureSlotsBySymbol map[*symbols.Symbol]map[featureSlot]struct{}
+	// featureSlotScans counts slot inspections performed via featureSlotsBySymbol.
+	featureSlotScans int64
 	// usageOccurrences holds the occurrence a calc or case usage is on each object it
 	// is a feature of, keyed by the usage and that object.
 	usageOccurrences map[calcUsageKey]int64
@@ -213,14 +217,19 @@ type Context struct {
 	controls []int64
 	// controlSet is controls sorted, nil until controlling computes it, and
 	// controlHeld the same by serial, which keeps each once.
-	controlSet  []int64
-	controlHeld map[int64]struct{}
+	controlSet              []int64
+	controlHeld             map[int64]struct{}
+	activeTransitionChoices []int64
 	// performing is the node whose performance the executor running is, nil for a
 	// run of its own: a body's own place is stamped as that performance's.
 	performing ast.Node
 	// performingParams are the parameters of the action performing runs, which
 	// are that performance's own as its pins are.
 	performingParams map[*symbols.Symbol]bool
+	// writtenFeatures records (inst, fv) pairs stored by the statement under way
+	// so order marks can attach to the exact written feature values.
+	writtenFeatures []featureMarkKey
+	trackingWrites  int
 
 	// actionDepth is the number of action invocations currently on the stack,
 	// bounding recursion across nested action executors.
@@ -949,6 +958,32 @@ func (ctx *Context) leaveRun() {
 	ctx.runDepth--
 }
 
+// PreserveRun brackets inspection calls with a fresh budget while keeping the
+// run's order marks, notes, and performers across lazy materialization.
+func (ctx *Context) PreserveRun() func() {
+	if ctx.run == nil {
+		return ctx.beginRun()
+	}
+	prev := ctx.run
+	if ctx.runDepth == 0 {
+		fresh := ctx.newRunState()
+		fresh.notes = prev.notes
+		fresh.marks = prev.marks
+		fresh.performers = prev.performers
+		ctx.run = fresh
+	}
+	ctx.runDepth++
+	return func() {
+		ctx.runDepth--
+		if ctx.runDepth == 0 {
+			prev.notes = ctx.run.notes
+			prev.marks = ctx.run.marks
+			prev.performers = ctx.run.performers
+			ctx.run = prev
+		}
+	}
+}
+
 // beginRun starts a run and returns the function that ends it: a top-level run
 // starts on a fresh state, so the budget bounds one run, not a whole session.
 // An enclosing body does not drive this run; its own token bodies may pause on waits.
@@ -1371,6 +1406,7 @@ func (ctx *Context) registerInstance(inst *Instance) {
 	}
 	ctx.instances[inst.ID] = inst
 	ctx.created = append(ctx.created, inst.ID)
+	ctx.indexInstanceFeatureSlots(inst)
 }
 
 // EvaluateConstraint evaluates a constraint definition/usage naming no object:

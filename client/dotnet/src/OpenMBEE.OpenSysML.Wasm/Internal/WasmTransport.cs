@@ -29,6 +29,10 @@ internal sealed partial class WasmTransport : ITransport
     /// <summary>The most calls allowed to wait behind the running call before new calls are refused.</summary>
     internal const int MaxQueuedCalls = 64;
 
+    // Names the module's honoring of seed, draws and clockStep on ExecuteAction and ExecuteState, and of the lint
+    // selection on GetDiagnostics: a module without it ignores them, so they are refused before they are sent.
+    private const string RunLintOptions = "run_lint_options";
+
     // The Go runtime of the module runs on this thread's stack while it is in a host call.
     private const int RunnerStackBytes = 8 << 20;
 
@@ -53,6 +57,7 @@ internal sealed partial class WasmTransport : ITransport
     private bool garbled;
     private int interrupted;
     private int disposed;
+    private int runLintOptions;
 
     private WasmTransport(string label, ILogger logger, int maxFrameBytes, int maxQueuedCalls, Func<long, Task>? beforeWrite)
     {
@@ -112,6 +117,7 @@ internal sealed partial class WasmTransport : ITransport
         }
         catch
         {
+            transport.input.DisposeLocalCopyOfClientHandle();
             transport.input.Dispose();
             transport.queueSignal.Dispose();
             throw;
@@ -141,6 +147,17 @@ internal sealed partial class WasmTransport : ITransport
             throw Late(name);
         }
 
+        if (Volatile.Read(ref runLintOptions) == 0 && RunLintOption(request) is { } option)
+        {
+            if (Volatile.Read(ref ended) is { } closed)
+            {
+                throw Ended(name, closed);
+            }
+
+            throw new ServiceException(
+                StatusCode.Unimplemented, $"{method.Untyped.Name}: sysml-wasm does not support {option}; use a newer module or sysml-grpc", name);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         var id = Interlocked.Increment(ref lastId);
         var call = new Call(name, new TaskCompletionSource<JsonDocument>(TaskCreationOptions.RunContinuationsAsynchronously));
@@ -162,10 +179,18 @@ internal sealed partial class WasmTransport : ITransport
             throw;
         }
 
+        TResponse response;
         using (answer)
         {
-            return Read(method, name, answer.RootElement);
+            response = Read(method, name, answer.RootElement);
         }
+
+        if (response is Wire.ServerInfoResponse info)
+        {
+            Volatile.Write(ref runLintOptions, info.Capabilities.Contains(RunLintOptions) ? 1 : 0);
+        }
+
+        return response;
     }
 
     /// <summary>Interrupts the running module, closes its input, and waits for it to exit.</summary>
@@ -196,6 +221,19 @@ internal sealed partial class WasmTransport : ITransport
             LogStillRunning(logger, label, CloseWait);
         }
     }
+
+    // The option of a request that a module without run_lint_options would silently ignore, if it sets one.
+    private static string? RunLintOption(IMessage request) => request switch
+    {
+        Wire.ExecuteActionRequest action => RunOption(action.HasSeed, action.Draws, action.ClockStep),
+        Wire.ExecuteStateRequest state => RunOption(state.HasSeed, state.Draws, state.ClockStep),
+        Wire.DiagnosticsRequest diagnostics when diagnostics.DisableLint.Count != 0 => "disableLint",
+        Wire.DiagnosticsRequest diagnostics when diagnostics.EnableLint.Count != 0 => "enableLint",
+        _ => null,
+    };
+
+    private static string? RunOption(bool hasSeed, string draws, double clockStep) =>
+        hasSeed ? "seed" : draws.Length != 0 ? "draws" : clockStep != 0 ? "clockStep" : null;
 
     private static TResponse Read<TRequest, TResponse>(RpcMethod<TRequest, TResponse> method, string name, JsonElement root)
         where TRequest : class, IMessage<TRequest>

@@ -331,8 +331,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    # The job takes 28 minutes on a hosted runner; a slow one must not cancel it.
-    timeout-minutes: 45
+    # The job takes 28 minutes on a hosted runner, and up to nine more with the TMT gate; a slow one must not cancel it.
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         id: checkout
@@ -581,6 +581,23 @@ jobs:
           grep -E 'PSSM_TestSuite.xmi: migrated [0-9]+ element' pssm-migration-gate.log
           if grep -qE '^\s*--- SKIP' pssm-migration-gate.log; then
             echo "error: the PSSM migration gate skipped" >&2
+            exit 1
+          fi
+
+      # The migration of the OpenMBEE TMT model likewise, fetched and required here alone. The gate
+      # takes eight minutes, so it runs in the merge queue and the dispatched full tier, never on a
+      # pull request; see docs/project/tmt-migration.md.
+      - name: Run TMT migration gate
+        if: needs.changes.outputs.tier == 'queue' || (needs.changes.outputs.tier == 'full' && github.event_name != 'pull_request')
+        env:
+          OPENSYSML_REQUIRE_TMT_MODEL: "1"
+        run: |
+          set -o pipefail
+          ./scripts/download-tmt-model.sh
+          go test -count=1 -timeout 30m -v ./tests/corpus -run 'TestTMTModelMigration' | tee tmt-migration-gate.log
+          grep -E 'TMT.mdzip: migrated [0-9]+ element' tmt-migration-gate.log
+          if grep -qE '^\s*--- SKIP' tmt-migration-gate.log; then
+            echo "error: the TMT migration gate skipped" >&2
             exit 1
           fi
 
@@ -1114,12 +1131,8 @@ jobs:
             -o bin/wasm/sysml-wasm.wasm ./cmd/sysml-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" bin/wasm/
 
-      # The Python client runs the wasip1 build in process (opensysml.connect_wasm).
       - name: Build the combined WASI module
-        run: |
-          mkdir -p bin/wasm/wasip1
-          GOOS=wasip1 GOARCH=wasm go build -trimpath -ldflags="-s -w" \
-            -o bin/wasm/wasip1/sysml-wasm.wasm ./cmd/sysml-wasm
+        run: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
 
       - name: Verify binaries
         run: |
@@ -2008,17 +2021,23 @@ jobs:
           PY
 
       # OPENSYSML_REQUIRE_SERVICE fails rather than skips if the service is absent;
-      # OPENSYSML_WASM_WASIP1 points the in-process engine tests at the module built above.
+      # OPENSYSML_WASM_WASIP1 points the in-process engine tests at the module built above. The test
+      # of the wheel's metadata runs python -m build, which installs the build backend from the wheels.
       - name: Run Python client tests
         env:
+          PIP_NO_INDEX: '1'
+          PIP_FIND_LINKS: ${{ steps.wheels.outputs.wheels }}
           OPENSYSML_REQUIRE_SERVICE: 1
           OPENSYSML_REQUIRE_TYPECHECKERS: 1
           OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
         run: make python-test
 
       # python -m build installs the build backend into an environment of its own, from the wheels.
+      # OPENSYSML_REQUIRE_KERNEL turns "no kernel built, so skip" into a failure for the test that
+      # installs a wheel into a new environment and runs a session: bin/ holds the kernel here.
       - name: Run the Jupyter kernel package tests
         env:
+          OPENSYSML_REQUIRE_KERNEL: '1'
           PIP_NO_INDEX: '1'
           PIP_FIND_LINKS: ${{ steps.wheels.outputs.wheels }}
         run: make jupyter-kernel-test
@@ -2220,12 +2239,21 @@ jobs:
       - name: Build the wasip1 sysml-wasm
         run: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
 
-      # A test that needs the service, a solver, Python or the wasip1 module fails rather than skips
-      # without it; the interop tests hold the shared cache's lock against the Python client's calls.
+      # The client is held to the services released before it: the two newest releases
+      # client/release-digests.json pins, each verified against its pin.
+      - name: Install the adjacent releases' sysml-grpc
+        timeout-minutes: 5
+        run: |
+          binaries=$(python3 client/dotnet/scripts/dotnet-gates.py adjacent-releases)
+          echo "OPENSYSML_ADJACENT_GRPC_BINARIES=$binaries" >> "$GITHUB_ENV"
+
+      # A test that needs the service, an adjacent release, a solver, Python or the wasip1 module fails rather
+      # than skips without it; the interop tests hold the shared cache's lock against the Python client's calls.
       - name: Run .NET client tests
         env:
           OPENSYSML_GRPC_BINARY: ${{ github.workspace }}/bin/sysml-grpc
           OPENSYSML_REQUIRE_SERVICE: "1"
+          OPENSYSML_REQUIRE_ADJACENT: "1"
           OPENSYSML_REQUIRE_INTEROP: "1"
           OPENSYSML_REQUIRE_SMT: "1"
           OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
@@ -2405,6 +2433,15 @@ jobs:
         env:
           OPENSYSML_GRPC_BINARY: ${{ github.workspace }}/bin/sysml-grpc
         run: julia --project=. -e 'using Pkg; Pkg.test()'
+
+      - name: Run Julia in-process engine tests
+        working-directory: client/julia/OpenSysML
+        env:
+          OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
+          OPENSYSML_REQUIRE_JULIA_WASM: "1"
+        run: |
+          julia --project=. -e 'using Pkg; Pkg.activate(; temp=true);
+            Pkg.develop(path=pwd()); Pkg.add("Wasmtime_jll"); include("test/wasm.jl")'
 
       - name: Run Julia conformance
         env:

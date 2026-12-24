@@ -59,6 +59,14 @@ impl ObjectRef {
             ..Self::default()
         }
     }
+
+    /// The object identified by runtime `id`.
+    pub fn by_id(id: i64) -> Self {
+        Self {
+            id,
+            ..Self::default()
+        }
+    }
 }
 
 impl fmt::Display for ObjectRef {
@@ -326,6 +334,9 @@ pub struct DocumentQueryResult {
     pub columns: Vec<String>,
     /// Rows.
     pub rows: Vec<DocumentRow>,
+    /// The answer as a `QVTSView::QueryResult` view when `as_view` was requested
+    /// (`query_result_view` capability); empty otherwise.
+    pub result_view: String,
     wire: wire::RunDocumentQueryResponse,
 }
 
@@ -400,6 +411,58 @@ impl RenderViewRoles {
             RenderViewRoles::Shared => "shared",
         }
     }
+}
+
+/// Options for [`crate::Connection::render_view_with`] and [`crate::Model::render_view_with`].
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct RenderViewOptions {
+    /// Port selection.
+    pub ports: RenderViewPorts,
+    /// Optional notation elements to draw (`"edge-labels"`, `"all"`, ...).
+    pub show: Vec<String>,
+    /// Nesting depth below exposed elements; 0 uses the view's own depth.
+    pub depth: u32,
+    /// Compartment folding mode.
+    pub compartments: RenderViewCompartments,
+    /// Case actor/subject role mode.
+    pub roles: RenderViewRoles,
+    /// Written form (`"dot"`, `"svg"`, `"mermaid"`, `"markdown"`, `"html"`, `"asciidoc"`, ...);
+    /// empty returns structured data only.
+    pub form: String,
+    /// Writer color palette.
+    pub palette: String,
+    /// Writer style name.
+    pub style: String,
+    /// Edge routing style.
+    pub lines: String,
+    /// Layout direction.
+    pub direction: String,
+    /// Element link template.
+    pub link: String,
+    /// Unplaced-element policy.
+    pub unplaced: String,
+}
+
+impl RenderViewOptions {
+    /// Whether any written-form or writer option is set (requiring `render_view_form`).
+    pub fn has_written_options(&self) -> bool {
+        !self.form.is_empty()
+            || !self.palette.is_empty()
+            || !self.style.is_empty()
+            || !self.lines.is_empty()
+            || !self.direction.is_empty()
+            || !self.link.is_empty()
+            || !self.unplaced.is_empty()
+    }
+}
+
+/// One attribute bound on a `QVTSView::QueryResult` view header.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct RenderHeaderField {
+    /// Attribute name (for example `query`, `source`, `outcome`, `provenance`).
+    pub name: String,
+    /// Attribute value.
+    pub value: String,
 }
 
 /// A source location carried by a rendered node, edge, or row.
@@ -638,6 +701,8 @@ pub struct RenderedView {
     pub columns: Vec<String>,
     /// Rendered table rows.
     pub rows: Vec<RenderRow>,
+    /// Header attributes of a `QVTSView::QueryResult` view.
+    pub header: Vec<RenderHeaderField>,
     /// Canvas, when stated.
     pub canvas: Option<RenderCanvas>,
     /// Rendered notes.
@@ -648,6 +713,8 @@ pub struct RenderedView {
     pub shown: Vec<String>,
     /// The view frame; `None` for a frameless rendering.
     pub frame: Option<RenderFrame>,
+    /// The written rendering when `RenderViewOptions::form` was set; empty otherwise.
+    pub text: String,
     wire: wire::RenderViewResponse,
 }
 
@@ -758,6 +825,14 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
                 origin: row.origin.map(span),
             })
             .collect(),
+        header: response
+            .header
+            .into_iter()
+            .map(|field| RenderHeaderField {
+                name: field.name,
+                value: field.value,
+            })
+            .collect(),
         canvas: response.canvas.map(|canvas| RenderCanvas {
             unit: canvas.unit,
             width: canvas.width,
@@ -789,6 +864,7 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
             filters: frame.filters,
             annotations: frame.annotations,
         }),
+        text: response.text,
         wire,
     }
 }
@@ -1060,6 +1136,7 @@ pub(crate) fn result_of(
     response: wire::RunDocumentQueryResponse,
 ) -> Result<DocumentQueryResult, Error> {
     let wire = response.clone();
+    let result_view = response.result_view;
     Ok(DocumentQueryResult {
         columns: response.columns.into_iter().map(|c| c.name).collect(),
         rows: response
@@ -1067,6 +1144,7 @@ pub(crate) fn result_of(
             .into_iter()
             .map(row_of)
             .collect::<Result<_, _>>()?,
+        result_view,
         wire,
     })
 }

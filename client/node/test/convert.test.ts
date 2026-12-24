@@ -189,6 +189,45 @@ test("convert gates the inherited member lists on the service's capability and s
   await able.close();
 });
 
+test("the status the service states decides whether a conversion is experimental", async () => {
+  const warnings: string[] = [];
+  const listener = (warning: Error): void => {
+    if (warning.name === "ExperimentalFeatureWarning") {
+      warnings.push(warning.message);
+    }
+  };
+  process.on("warning", listener);
+  try {
+    const read = async (stability: number | undefined, experimental: boolean): Promise<boolean> => {
+      const connection = await fakeConnection(["convert"], () => ({
+        content: "x",
+        fromFormat: "sysml",
+        toFormat: "ttl",
+        diagnostics: [],
+        error: "",
+        experimental,
+        experimentalNotice: "",
+        libraryReferences: [],
+        ...(stability === undefined ? {} : { stability }),
+      }));
+      const conversion = await Model.adopt(connection, "hash").convert("ttl");
+      await connection.close();
+      return conversion.experimental;
+    };
+    // Stated stable: believed whatever the formats are, and nothing is warned about.
+    assert.equal(await read(1, false), false);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(warnings.length, 0);
+    // Stated experimental, and an older or unknown status read from the formats.
+    assert.equal(await read(2, false), true);
+    assert.equal(await read(0, false), true);
+    assert.equal(await read(undefined, false), true);
+    assert.equal(await read(99, false), true);
+  } finally {
+    process.off("warning", listener);
+  }
+});
+
 test("save gates library stubs on the service's capability, as convert does", async () => {
   const dir = mkdtempSync(join(tmpdir(), "opensysml-save-"));
   const path = join(dir, "out.json");

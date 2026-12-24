@@ -38,11 +38,28 @@ func InsertLine(offset int, text string) Edit {
 // Render resolves an edit against its document, returning the span to replace, cut back
 // to the document, and the replacement, which an own-line edit ends in its line ending.
 func (e Edit) Render(content []byte) (source.Span, string) {
+	newline := ""
+	if e.OwnLine {
+		newline = source.DominantNewline(content)
+	}
+	return e.render(content, newline)
+}
+
+// RenderIn resolves an edit against a source file, reusing its cached line ending.
+func (e Edit) RenderIn(sf *source.SourceFile) (source.Span, string) {
+	newline := ""
+	if e.OwnLine {
+		newline = sf.Newline()
+	}
+	return e.render(sf.Bytes(), newline)
+}
+
+func (e Edit) render(content []byte, newline string) (source.Span, string) {
 	span := within(e.Span, len(content))
 	if !e.OwnLine {
 		return span, e.NewText
 	}
-	return span, e.NewText + source.DominantNewline(content) + indentAt(content, span.Offset)
+	return span, e.NewText + newline + indentAt(content, span.Offset)
 }
 
 // within is span cut back to a document of size bytes.

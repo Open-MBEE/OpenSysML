@@ -75,10 +75,23 @@ func (m *migration) implicitlyUnique(kw, prefix, dir string, owner category) str
 	return ""
 }
 
-// library is a semantic model over the shared standard library, built once.
-var library = sync.OnceValue(func() *semantics.Model {
-	return newLibrarySemantics(libs.SharedBase())
-})
+// sharedSemantics is a semantic model over the shared standard library, built
+// once. Its queries memoize, so concurrent migrations take turns asking it.
+type sharedSemantics struct {
+	mu    sync.Mutex
+	model *semantics.Model
+}
+
+var library sharedSemantics
+
+func (s *sharedSemantics) isUnique(sym *symbols.Symbol) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.model == nil {
+		s.model = newLibrarySemantics(libs.SharedBase())
+	}
+	return s.model.IsUnique(sym)
+}
 
 func newLibrarySemantics(idx *symbols.Index) *semantics.Model {
 	resolver := resolve.New(idx)
@@ -95,7 +108,7 @@ func (m *migration) libraryUnique(fqn string) bool {
 		return false
 	}
 	if m.library == nil {
-		return library().IsUnique(syms[0])
+		return library.isUnique(syms[0])
 	}
 	if m.librarySemantics == nil {
 		m.librarySemantics = newLibrarySemantics(m.library)

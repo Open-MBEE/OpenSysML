@@ -1748,13 +1748,28 @@ mod tests {
                      except OSError:\n\
                      \x20   sys.exit(1)\n\
                      sys.exit(0)\n";
-        let status = std::process::Command::new("python3")
-            .arg("-c")
-            .arg(probe)
-            .arg(path)
-            .status()
-            .ok()?;
-        Some(status.success())
+        let mut last_err = None;
+        for attempt in 0..5 {
+            match std::process::Command::new("python3")
+                .arg("-c")
+                .arg(probe)
+                .arg(path)
+                .status()
+            {
+                Ok(status) => return Some(status.success()),
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
+                Err(err) => {
+                    last_err = Some(err);
+                    if attempt < 4 {
+                        thread::sleep(Duration::from_millis(50));
+                    }
+                }
+            }
+        }
+        if let Some(err) = last_err {
+            eprintln!("skipping the cross-process lock probe after python3 spawn errors: {err}");
+        }
+        None
     }
 
     #[cfg(unix)]
@@ -1767,12 +1782,18 @@ mod tests {
 
         let held = downloader.hold_cache();
         let Some(free) = lock_is_free(&path) else {
-            eprintln!("skipping the cross-process lock test: python3 is not installed");
+            eprintln!("skipping the cross-process lock test: python3 is not available");
             return;
         };
         assert!(!free, "another process took the lock while it was held");
         drop(held);
-        assert_eq!(lock_is_free(&path), Some(true));
+        let Some(free_after_drop) = lock_is_free(&path) else {
+            return;
+        };
+        assert!(
+            free_after_drop,
+            "another process could not take the lock after it was released"
+        );
         assert!(downloader.warnings().is_empty());
     }
 

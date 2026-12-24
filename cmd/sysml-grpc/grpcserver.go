@@ -170,5 +170,8 @@ func grpcCodeOf(err error) string {
 	if errors.As(err, &ce) {
 		return ce.Code().String()
 	}
-	return connect.Code(status.Code(err)).String()
+	if st, ok := status.FromError(err); ok {
+		return connect.Code(st.Code()).String()
+	}
+	return codeOf(err)
 }

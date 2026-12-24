@@ -1,5 +1,30 @@
 from opensysml.proto import sysml_pb2
-from opensysml.diagnostic import Diagnostic
+from opensysml import Diagnostic, DiagnosticEdit, DiagnosticFix
+
+
+def test_diagnostic_quick_fixes():
+    span = sysml_pb2.Span(file="a.sysml", start_line=2, start_col=5, end_line=2, end_col=5)
+    wire = sysml_pb2.Diagnostic(fixes=[
+        sysml_pb2.DiagnosticFix(title="Declare a type", preferred=True, edits=[
+            sysml_pb2.DiagnosticEdit(span=span, new_text=" : Vehicle"),
+            sysml_pb2.DiagnosticEdit(new_text=";"),
+        ]),
+        sysml_pb2.DiagnosticFix(title="Alternative"),
+    ])
+    first, second = Diagnostic(wire).fixes
+    assert isinstance(first, DiagnosticFix)
+    assert first.title == "Declare a type"
+    assert first.preferred
+    located, unlocated = first.edits
+    assert isinstance(located, DiagnosticEdit)
+    assert located.span == span
+    assert located.new_text == " : Vehicle"
+    assert unlocated.span is None
+    assert unlocated.new_text == ";"
+    assert second.title == "Alternative"
+    assert not second.preferred
+    assert second.edits == []
+    assert Diagnostic(sysml_pb2.Diagnostic()).fixes == []
 
 
 def test_diagnostic_properties():

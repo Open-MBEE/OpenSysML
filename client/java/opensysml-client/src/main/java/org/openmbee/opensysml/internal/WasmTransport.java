@@ -33,7 +33,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.regex.Pattern;
+import java.util.concurrent.atomic.AtomicReference;
 import org.openmbee.opensysml.ServiceException;
 import org.openmbee.opensysml.ServiceStartException;
 import org.openmbee.opensysml.StatusCode;
@@ -46,11 +46,6 @@ import org.openmbee.opensysml.proto.ExecuteStateRequest;
 public final class WasmTransport implements RpcTransport {
   private static final int MAX_FRAME_BYTES = 128 << 20;
   private static final int MAX_HEADER_BYTES = 8192;
-  private static final Pattern RELEASE_VERSION =
-      Pattern.compile("\\p{IsWhite_Space}*[vV]?([0-9]+)\\.([0-9]+)(?:\\.([0-9]+))?"
-          + "([-+].*?)?\\p{IsWhite_Space}*", Pattern.DOTALL);
-  private static final Pattern GIT_DESCRIBE =
-      Pattern.compile("-([+]?[0-9]+)-g[0-9a-fA-F]+(?:-dirty)?");
 
   private final Duration timeout;
   private final Duration startupTimeout;
@@ -65,7 +60,7 @@ public final class WasmTransport implements RpcTransport {
   private final ThreadPoolExecutor calls;
   private final AtomicBoolean closed = new AtomicBoolean();
   private final Thread engine;
-  private volatile Throwable engineFailure;
+  private final AtomicReference<Throwable> engineFailure = new AtomicReference<>();
   private long nextId;
 
   public static WasmTransport open(Path module, Optional<Path> directory, Duration startupTimeout,
@@ -137,10 +132,10 @@ public final class WasmTransport implements RpcTransport {
       }
     } catch (WasiExitException e) {
       if (e.exitCode() != 0) {
-        engineFailure = e;
+        engineFailure.set(e);
       }
     } catch (RuntimeException | LinkageError | StackOverflowError e) {
-      engineFailure = e;
+      engineFailure.set(e);
     } finally {
       closeStream(guestStdout);
       closeStream(guestStdin);
@@ -196,10 +191,8 @@ public final class WasmTransport implements RpcTransport {
     }
   }
 
-  public static void checkOptions(String method, Message request, String version) {
-    if (!isLegacyRelease(version)) {
-      return;
-    }
+  /** Rejects explicit execution and lint options for a guest that does not advertise support. */
+  public static void rejectExtendedOptions(String method, Message request) {
     var unsupported = new StringJoiner(", ");
     if (request instanceof ExecuteActionRequest action) {
       addExecutionOptions(unsupported, action.hasSeed(), action.getDraws(), action.getClockStep());
@@ -229,35 +222,6 @@ public final class WasmTransport implements RpcTransport {
     }
     if (seeded) {
       unsupported.add("seed");
-    }
-  }
-
-  private static boolean isLegacyRelease(String version) {
-    var release = RELEASE_VERSION.matcher(version);
-    if (!release.matches()) {
-      return false;
-    }
-    try {
-      long major = Long.parseUnsignedLong(release.group(1));
-      long minor = Long.parseUnsignedLong(release.group(2));
-      long patch = release.group(3) == null ? 0 : Long.parseUnsignedLong(release.group(3));
-      return major == 0 && (Long.compareUnsigned(minor, 14) < 0
-          || minor == 14 && Long.compareUnsigned(patch, 1) <= 0)
-          && !isPostTagBuild(release.group(4));
-    } catch (NumberFormatException e) {
-      return false;
-    }
-  }
-
-  private static boolean isPostTagBuild(String suffix) {
-    if (suffix == null) {
-      return false;
-    }
-    var describe = GIT_DESCRIBE.matcher(suffix);
-    try {
-      return describe.matches() && Long.parseUnsignedLong(describe.group(1)) != 0;
-    } catch (NumberFormatException e) {
-      return false;
     }
   }
 
@@ -295,7 +259,7 @@ public final class WasmTransport implements RpcTransport {
       throw e;
     } catch (IOException | RuntimeException e) {
       close();
-      Throwable failure = engineFailure;
+      Throwable failure = engineFailure.get();
       throw new TransportException(method + " could not be completed in sysml-wasm",
           failure == null ? e : failure);
     }

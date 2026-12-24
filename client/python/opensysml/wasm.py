@@ -29,7 +29,8 @@ from typing import Any, Dict, Optional
 import grpc
 from google.protobuf import descriptor_pool, json_format, message_factory
 
-from opensysml.errors import ConnectionError
+from opensysml.capabilities import CAPABILITY_RUN_LINT_OPTIONS
+from opensysml.errors import ConnectionError, LocalRpcRefusal
 
 #: Names the ``wasip1`` module connect_wasm() runs when none is passed.
 WASM_ENV = "OPENSYSML_WASM_WASIP1"
@@ -111,6 +112,10 @@ class WasmCallError(grpc.RpcError, grpc.Call):
         return f"{self._code.name}: {self._details}"
 
 
+class WasmOptionRefusal(WasmCallError, LocalRpcRefusal):
+    """An option the module does not report honoring, refused before it was sent."""
+
+
 _STATUS_BY_CODE = {code.value[0]: code for code in grpc.StatusCode}
 
 
@@ -174,6 +179,8 @@ class WasmChannel:
         self._running_deadline: Optional[float] = None
         self._closed = False
         self._ended: Optional[str] = None
+        # Whether the module last reported run_lint_options: one that does not may ignore them.
+        self._run_lint_options = False
         self._pid = os.getpid()
         self._label = module_label(source)
         self._exit: Optional[str] = None
@@ -336,6 +343,13 @@ class WasmChannel:
                     raise self._closed_error(method)
                 if self._ended is not None:
                     raise self._ended_error(method)
+                option = None if self._run_lint_options else _run_lint_option(request)
+                if option is not None:
+                    raise WasmOptionRefusal(
+                        grpc.StatusCode.UNIMPLEMENTED,
+                        f"{method}: the sysml-wasm module does not report run_lint_options, so it "
+                        f"may ignore {option}: use a newer module or sysml-grpc",
+                    )
                 ident = next(self._ids)
                 body = (
                     f'{{"jsonrpc":"2.0","id":{ident},"method":{json.dumps(method)},'
@@ -388,7 +402,7 @@ class WasmChannel:
         if error is not None:
             raise WasmCallError(_status(error.get("code")), str(error.get("message", "")))
         try:
-            return json_format.ParseDict(
+            response = json_format.ParseDict(
                 envelope.get("result") or {}, response_type(), ignore_unknown_fields=True)
         except json_format.ParseError as exc:
             raise WasmCallError(
@@ -396,6 +410,9 @@ class WasmChannel:
                 f"{method}: the sysml-wasm module answered with a "
                 f"{response_type.DESCRIPTOR.name} this client cannot read: {exc}",
             ) from exc
+        if method == "GetServerInfo":
+            self._run_lint_options = CAPABILITY_RUN_LINT_OPTIONS in response.capabilities
+        return response
 
     def _abandon(self, ident, why):
         """Withdraw a call its caller no longer waits for.
@@ -591,6 +608,24 @@ class WasmChannel:
         return length
 
 
+def _run_lint_option(request):
+    """The option a request sets that a module honors only if it reports run_lint_options."""
+    name = request.DESCRIPTOR.name
+    if name in ("ExecuteActionRequest", "ExecuteStateRequest"):
+        if request.HasField("seed"):
+            return "seed"
+        if request.draws:
+            return "draws"
+        if request.clock_step:
+            return "clock_step"
+    elif name == "DiagnosticsRequest":
+        if request.disable_lint:
+            return "disable_lint"
+        if request.enable_lint:
+            return "enable_lint"
+    return None
+
+
 class _Garbled(Exception):
     """The module wrote something that is not a frame."""
 
@@ -744,13 +779,21 @@ def _read_module(file) -> bytes:
         with open(file, "rb") as module:
             # Bounded before it is buffered, and as read: a device's size reads 0.
             size = os.fstat(module.fileno()).st_size
-            data = b"" if size > MAX_MODULE_BYTES else module.read(MAX_MODULE_BYTES + 1)
+            chunks, read = [], 0
+            while size <= MAX_MODULE_BYTES and read <= MAX_MODULE_BYTES:
+                # A read allocates all it asks for, so it asks for what the size says.
+                asked = size + 1 if not chunks else 1 << 20
+                chunk = module.read(min(asked, MAX_MODULE_BYTES + 1 - read))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                read += len(chunk)
     except OSError as exc:
         raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
-    if size > MAX_MODULE_BYTES or len(data) > MAX_MODULE_BYTES:
+    if size > MAX_MODULE_BYTES or read > MAX_MODULE_BYTES:
         raise ConnectionError(
             f"the sysml-wasm module at {file} exceeds the {MAX_MODULE_BYTES}-byte limit")
-    return data
+    return b"".join(chunks)
 
 
 def _forget_kept(kept=None):

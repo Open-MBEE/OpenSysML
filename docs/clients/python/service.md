@@ -254,7 +254,11 @@ and `version=` and `require_capabilities=` are checked against what the module r
 It serves parsing, diagnostics, symbol lookup, evaluation, instantiation, action and
 state execution, and view and document rendering. A call only `sysml-grpc` serves
 raises `MissingCapabilityError` when a capability tells it apart, and
-`UnsupportedOperationError` naming `sysml-grpc` otherwise. None of the service's
+`UnsupportedOperationError` naming `sysml-grpc` otherwise. An execution `seed`, `draws`
+or `clock_step`, or a lint selection (`disable_lint`, `enable_lint`), raises
+`UnsupportedOperationError` before it reaches a module that does not report
+`run_lint_options`, since an older module ignores them: use a newer module or the service.
+A call setting none of them needs no capability. None of the service's
 environment applies to it: `$OPENSYSML_SERVICE`, `$OPENSYSML_GRPC_VERSION`,
 `$OPENSYSML_GRPC_TOKEN` and `$OPENSYSML_USER_LIBRARY_PATH` are ignored.
 

@@ -486,11 +486,8 @@ func (m *Model) nearestDeclaredType(sym *symbols.Symbol) *symbols.Symbol {
 	return nil
 }
 
-// declaredTypes returns the definitions a feature is directly typed by, or those
-// of the features it redefines or subsets when it restates none itself. The
-// base its kind implies (`Base::dataValues`) types every feature of the kind
-// and so says nothing about this one; nor does the parameter of its owner's
-// kind base that a parameter implicitly redefines (`Performance::result`).
+// declaredTypes returns the most specific definitions typing a feature or the features it redefines or subsets (KerML
+// 8.3.3.3.4 deriveFeatureType), leaving out its kind's base and the kind-base parameter it implicitly redefines.
 func (m *Model) declaredTypes(sym *symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
 	if seen[sym] {
 		return nil
@@ -511,13 +508,14 @@ func (m *Model) declaredTypes(sym *symbols.Symbol, seen map[*symbols.Symbol]bool
 			features = append(features, super)
 		}
 	}
-	if len(defs) > 0 {
-		return defs
-	}
 	for _, f := range features {
-		defs = append(defs, m.declaredTypes(f, seen)...)
+		for _, def := range m.declaredTypes(f, seen) {
+			if !containsElement(defs, def) {
+				defs = append(defs, def)
+			}
+		}
 	}
-	return defs
+	return m.mostSpecificTypes(defs)
 }
 
 // ImplicitBaseParameter returns the parameter sym implicitly redefines in the

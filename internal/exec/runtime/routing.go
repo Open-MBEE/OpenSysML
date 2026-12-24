@@ -48,6 +48,21 @@ func (e *sendTargetValueError) Error() string {
 
 func (e *sendTargetValueError) Unwrap() error { return errSendTargetNotObject }
 
+// unboundViaReferenceError gives the reference feature leading a via or connector-end
+// path that nothing gave a value, so the path names no port.
+type unboundViaReferenceError struct {
+	Path  string // the path as written
+	Name  string // the reference leading it
+	cause error
+}
+
+func (e *unboundViaReferenceError) Error() string {
+	return fmt.Sprintf("%s: reference %q is bound to no object, so %q names no port",
+		errUninitializedFeatureValue, e.Name, e.Path)
+}
+
+func (e *unboundViaReferenceError) Unwrap() error { return e.cause }
+
 // sendReceiverValueError gives a receiver expression that yields no object, and what it yielded.
 type sendReceiverValueError struct {
 	Receiver string // the expression as written
@@ -1101,7 +1116,7 @@ func (ctx *Context) connectedDeliveries(
 // graph does not reach, is delivered to the sender under the path as written.
 func (ctx *Context) endDeliveries(ec *EvalContext, conn lower.Connection, self *Instance, end string) ([]ownerDelivery, error) {
 	if conn.Owner == lower.OwnerBehavior {
-		out, bound, err := ec.boundEndDeliveries(end)
+		out, bound, err := ec.boundEndDeliveries(conn.Scope, end)
 		if err != nil || bound {
 			return out, err
 		}

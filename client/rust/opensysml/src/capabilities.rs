@@ -21,8 +21,13 @@ pub const CAPABILITY_VERDICT_NOTES: &str = "verdict_notes";
 pub const CAPABILITY_QUERY: &str = "query";
 /// `order_by` on `Query`; a service without it would ignore the field.
 pub const CAPABILITY_QUERY_ORDER_BY: &str = "query_order_by";
+/// `as_view` on `Query` and `RunDocumentQuery`, and `html`/`asciidoc` `RenderView` forms of a
+/// `QVTSView::QueryResult` view.
+pub const CAPABILITY_QUERY_RESULT_VIEW: &str = "query_result_view";
 /// OSLC Query 3.0 parameter text on the `Query` RPC.
 pub const CAPABILITY_OSLC_QUERY: &str = "oslc_query";
+/// `GetDiagnostics` accepting `user_library` and `GetServerInfo.user_library_configured`.
+pub const CAPABILITY_USER_LIBRARY: &str = "user_library";
 /// The `RunDocumentQuery` RPC.
 pub const CAPABILITY_DOCUMENT_QUERY: &str = "document_query";
 /// `RunDocumentQueryRequest.inline_query`: a query expression run in place of a named query.
@@ -52,6 +57,16 @@ pub const CAPABILITY_IMPORT_DIAGRAM: &str = "import_diagram";
 pub const CAPABILITY_IMPORT_DIAGRAM_STRUCTURE: &str = "import_diagram_structure";
 /// The CompareResults RPC, which compares a tool's stored results with the runs.
 pub const CAPABILITY_COMPARE_RESULTS: &str = "compare_results";
+/// The `InstancePaths` RPC and `Instance.reached_by` on instantiated graphs.
+pub const CAPABILITY_INSTANCE_PATHS: &str = "instance_paths";
+/// The `GetInstance` RPC, fetching a held object and its graph by id or path.
+pub const CAPABILITY_INSTANCE_FETCH: &str = "instance_fetch";
+/// `order_dependent` on execution responses, feature values and diagnostics, plus
+/// `Diagnostic.independent`.
+pub const CAPABILITY_ORDER_DEPENDENCE: &str = "order_dependence";
+/// `graph-object-bound`, `graph-depth-bound` and `graph-recursive-type` warnings on
+/// `Instantiate` and `GetInstance` responses.
+pub const CAPABILITY_GRAPH_CUTOFF_WARNINGS: &str = "graph_cutoff_warnings";
 /// The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values.
 pub const CAPABILITY_CHECK: &str = "check";
 /// An enumeration literal as `Value.enum_literal`.

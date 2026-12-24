@@ -59,6 +59,65 @@ An unpinned release is refused unless
 `$OPENSYSML_ALLOW_UNPINNED_DOWNLOAD` names the repository or is `1`; then the
 release's `.sha256` sidecar is used.
 
+### In-process engine (optional)
+
+Build the WASI preview 1 module with `make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm`
+from the repository root. Install the optional runtime with `Pkg.add("Wasmtime_jll")`.
+On POSIX hosts with `/dev/fd` and a Wasmtime artifact, the engine runs inside the
+Julia process: no service, port, or child process is needed.
+
+```julia
+using OpenSysML, Wasmtime_jll
+
+connect_wasm(; wasm="bin/wasm/wasip1/sysml-wasm.wasm") do conn
+    model = parse_source(conn, "package Demo {}")
+    evaluate(model, "2 + 2")
+end
+```
+
+Omit `wasm=` to use `OPENSYSML_WASM_WASIP1`. The file must be a WASI build,
+not the browser build. File paths are resolved inside the read-only
+`workspace` (the working directory at connection time by default); pass
+`workspace=nothing` for inline sources only. Always close a connection opened
+without a do-block. Calls on one connection are serialized. A request's deadline
+includes its wait for the connection; a call that times out or is interrupted
+while queued leaves the active call alone. A deadline or an
+`InterruptException` during request I/O closes the connection. Each open engine
+uses one libuv worker, so Julia can host up to three concurrently with the default
+`UV_THREADPOOL_SIZE=4`.
+
+When Julia is configured to throw on Ctrl+C (as in the REPL), an interrupt
+delivered during `connect_wasm` raises `InterruptException`. If the module is
+compiling, it can take a few seconds: startup waits for compilation to finish
+before releasing its resources.
+
+The calling task performs request I/O itself. If Julia delivers
+`InterruptException` to that task during I/O, the exception reaches the caller
+and a new `connect_wasm` can be opened. Ctrl+C targets whichever Julia task is
+running on thread 1 at delivery, not the call itself. If another task is
+runnable there, it can receive the exception instead (without a visible error,
+for example, in an unwatched `@async` task). The request then continues until
+it receives a reply or reaches its deadline.
+
+To keep background work off the caller's thread, start Julia with
+`--threads=N,1` (for example, `--threads=2,1`), call from thread 1, and launch
+background work with `Threads.@spawn :default`. That puts background work on
+the default worker pool and leaves thread 1 in the interactive pool.
+
+This is not a process-wide guarantee. On Julia 1.10.12 and 1.10.14, a single
+Ctrl+C can still terminate Julia in `task_done_hook` when another Julia task
+has just finished, even in a pipe-only program without Wasmtime. Interrupting
+Julia while it compiles native code for the first call can also leave Julia
+itself unusable; the same failure occurs without OpenSysML. Rapidly
+repeating Ctrl+C can force an interrupt inside Julia's runtime and cause the
+process to crash or hang.
+
+The engine advertises only its supported capabilities: text parsing, model
+diagnostics and symbol lookup, evaluation, instantiation, action and state
+execution, and view/document rendering. Service-only operations such as
+queries, verification, graph conversion and external tools still require
+`private()` or `external(address)`.
+
 ## Models, values, and RPCs
 
 ```julia

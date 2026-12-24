@@ -785,7 +785,8 @@ public sealed class ModelEditingTests : IDisposable
 
     // CompleteWire.Diagnostic as the client must read it, stated rather than read by the library's own mapper.
     private static Diagnostic ExpectedDiagnostic() =>
-        new("warning", "rounded", "rounded-real-literal", new SourceSpan("/models/a.sysml", 1, 2, 3, 4), ["Demo::a", "Demo::b"], true);
+        new("warning", "rounded", "rounded-real-literal", new SourceSpan("/models/a.sysml", 1, 2, 3, 4), ["Demo::a", "Demo::b"], true,
+            [new DiagnosticFix("Replace the literal", true, [new DiagnosticEdit(new SourceSpan("/models/a.sysml", 1, 2, 3, 4), "2.0")])]);
 
     // The capability an edit is refused for when the service lacks the given ones, after checking nothing was sent.
     private static async Task<string> RefusedAsync(ClientWire wire, string[] withheld, Func<Model, Task> call)

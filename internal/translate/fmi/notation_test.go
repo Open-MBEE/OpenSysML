@@ -51,6 +51,10 @@ func checkGolden(t *testing.T, path string, got []byte) {
 	}
 }
 
+func TestGoldenNotationFMI1(t *testing.T) {
+	checkGolden(t, "testdata/legacy-1.0.golden.sysml", notationOf(t, "legacy-1.0.xml"))
+}
+
 func TestGoldenNotationFMI2(t *testing.T) {
 	checkGolden(t, "testdata/bouncingball-2.0.golden.sysml", notationOf(t, "bouncingball-2.0.xml"))
 }
@@ -62,7 +66,7 @@ func TestGoldenNotationFMI3(t *testing.T) {
 // TestImportedNotationAnalysesClean: the notation the importer writes must
 // survive the workspace's own checks against the bundled standard library.
 func TestImportedNotationAnalysesClean(t *testing.T) {
-	for _, fixture := range []string{"bouncingball-2.0.xml", "mixed-3.0.xml"} {
+	for _, fixture := range []string{"legacy-1.0.xml", "bouncingball-2.0.xml", "mixed-3.0.xml"} {
 		t.Run(fixture, func(t *testing.T) {
 			ws := model.NewWorkspace()
 			name := fixture + ".sysml"

@@ -246,13 +246,19 @@ func TestRefusesUnsupportedVersion(t *testing.T) {
 
 func TestRefusesMalformedDescriptions(t *testing.T) {
 	cases := map[string]string{
-		"duplicate name":  `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a" valueReference="1"><Real/></ScalarVariable><ScalarVariable name="a" valueReference="2"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
-		"missing name":    `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable valueReference="1"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
-		"missing vr":      `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
-		"bad causality":   `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a" valueReference="1" causality="sideways"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
-		"unknown type":    `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a" valueReference="1"><Frob/></ScalarVariable></ModelVariables></fmiModelDescription>`,
-		"bad causality 3": `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Float64 name="a" valueReference="1" causality="sideways"/></ModelVariables></fmiModelDescription>`,
-		"unknown type 3":  `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Frob name="a" valueReference="1"/></ModelVariables></fmiModelDescription>`,
+		"duplicate name":   `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a" valueReference="1"><Real/></ScalarVariable><ScalarVariable name="a" valueReference="2"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
+		"missing name":     `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable valueReference="1"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
+		"missing vr":       `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
+		"bad causality":    `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a" valueReference="1" causality="sideways"><Real/></ScalarVariable></ModelVariables></fmiModelDescription>`,
+		"unknown type":     `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables><ScalarVariable name="a" valueReference="1"><Frob/></ScalarVariable></ModelVariables></fmiModelDescription>`,
+		"bad causality 3":  `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Float64 name="a" valueReference="1" causality="sideways"/></ModelVariables></fmiModelDescription>`,
+		"unknown type 3":   `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Frob name="a" valueReference="1"/></ModelVariables></fmiModelDescription>`,
+		"duplicate name 3": `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Float64 name="a" valueReference="1"/><Int32 name="a" valueReference="2"/></ModelVariables></fmiModelDescription>`,
+		"missing name 3":   `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Float64 valueReference="1"/></ModelVariables></fmiModelDescription>`,
+		"missing vr 3":     `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Float64 name="a"/></ModelVariables></fmiModelDescription>`,
+		"empty dimension":  `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Float64 name="a" valueReference="1"><Dimension/></Float64></ModelVariables></fmiModelDescription>`,
+		"dimension count":  `<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables><Float64 name="a" valueReference="1"><Dimension start="two"/></Float64></ModelVariables></fmiModelDescription>`,
+		"truncated":        `<fmiModelDescription fmiVersion="2.0" modelName="x"><ModelVariables>`,
 	}
 	for name, xml := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -261,6 +267,24 @@ func TestRefusesMalformedDescriptions(t *testing.T) {
 				t.Fatalf("ParseModelDescription = %v, want ModelDescriptionError", err)
 			}
 		})
+	}
+}
+
+// TestStartChildElementsAreNotRead: a start value is the `start` attribute; an
+// FMI 3.0 String's <Start> children leave the variable with none.
+func TestStartChildElementsAreNotRead(t *testing.T) {
+	d, err := ParseModelDescription([]byte(`<fmiModelDescription fmiVersion="3.0" modelName="x"><ModelVariables>
+<String name="child" valueReference="1" causality="parameter"><Start value="hello"/></String>
+<String name="attr" valueReference="2" causality="parameter" start="hello"/>
+</ModelVariables></fmiModelDescription>`))
+	if err != nil {
+		t.Fatalf("ParseModelDescription: %v", err)
+	}
+	if v, _ := d.Variable("child"); v.HasStart || v.Start != "" {
+		t.Errorf("child = %+v, want no start", v)
+	}
+	if v, _ := d.Variable("attr"); !v.HasStart || v.Start != "hello" {
+		t.Errorf("attr = %+v, want the start attribute", v)
 	}
 }
 

@@ -3,6 +3,7 @@ package lower
 import (
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -764,5 +765,128 @@ func TestBodyStepsNameTheirBodyByItsFirstStep(t *testing.T) {
 	// The entry of s, the `do` effect, the two steps of the first body, the step of the second.
 	if want := []program.BehaviorID{0, 0, 3, 3, 5}; !slices.Equal(got, want) {
 		t.Errorf("the behaviors name the bodies %v, want %v", got, want)
+	}
+}
+
+// Invoking a calc that writes an enclosing feature keeps that write in the transition footprint.
+func TestTransitionFootprintPreservesInvokedCalcWrites(t *testing.T) {
+	graph, err := ToStateGraph(stateUsageIn(t, `
+		package test {
+			attribute def Go;
+			state Machine parallel {
+				attribute x : Integer = 0;
+				attribute fixed : Integer = 0;
+				calc def Mutate {
+					assign x := 2;
+					return result : Integer = 7;
+				}
+				state left {
+					entry; then l0;
+					state l0; state l1;
+					transition first l0 accept Go do assign fixed := Mutate() then l1;
+				}
+				state right {
+					entry; then r0;
+					state r0; state r1;
+					transition first r0 accept Go do assign x := 1 then r1;
+				}
+			}
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph: %v", err)
+	}
+	fps := graph.TransitionFootprints()
+	left := fps[transitionOut(t, graph, "l0", 0)]
+	right := fps[transitionOut(t, graph, "r0", 0)]
+	if !hasPlace(left.Writes, "x") {
+		t.Fatalf("calc-invoking transition writes %v, want x", placeNames(left.Writes))
+	}
+	if !left.Dependent(right) {
+		t.Fatalf("expected calc-writing transition to conflict with independent x writer:\nleft:\n%s\nright:\n%s", left, right)
+	}
+
+	localGraph, err := ToStateGraph(stateUsageIn(t, `
+		package test {
+			attribute def Go;
+			state Machine parallel {
+				attribute x : Integer = 0;
+				attribute fixed : Integer = 0;
+				calc def LocalShadow {
+					attribute x : Integer = 0;
+					assign x := 6;
+					return result : Integer = 7;
+				}
+				state left {
+					entry; then l0;
+					state l0; state l1;
+					transition first l0 accept Go do assign fixed := LocalShadow() then l1;
+				}
+				state right {
+					entry; then r0;
+					state r0; state r1;
+					transition first r0 accept Go do assign x := 1 then r1;
+				}
+			}
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph(local): %v", err)
+	}
+	localFPs := localGraph.TransitionFootprints()
+	localLeft := localFPs[transitionOut(t, localGraph, "l0", 0)]
+	localRight := localFPs[transitionOut(t, localGraph, "r0", 0)]
+	if hasPlace(localLeft.Writes, "x") {
+		t.Fatalf("calc-local shadowing transition exported write x: %v", placeNames(localLeft.Writes))
+	}
+	if localLeft.Dependent(localRight) {
+		t.Fatalf("calc-local write should not conflict with enclosing x writer:\nleft:\n%s\nright:\n%s", localLeft, localRight)
+	}
+}
+
+func TestConcurrentBehaviorOrderRaceFree(t *testing.T) {
+	const src = `package M {
+		private import ScalarValues::*;
+		attribute def Dim { attribute level : Integer; }
+		state def Base {
+			attribute brightness : Integer = 0;
+			attribute fallback : Integer = brightness + 1;
+		}
+		state m : Base {
+			entry; then on;
+			state on;
+			transition first on accept d : Dim do action { assign brightness := d.level + fallback; } then on;
+		}
+	}`
+	for range 8 {
+		graph, err := resolvedStateGraph(t, src)
+		if err != nil {
+			t.Fatalf("resolvedStateGraph: %v", err)
+		}
+		tr := transitionOut(t, graph, "on", 0)
+		if len(tr.Effect) == 0 || len(tr.Effect[0].Body) == 0 {
+			t.Fatalf("expected non-empty transition effect body")
+		}
+		effect := tr.Effect[0]
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range 16 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				if order := graph.BehaviorOrder(effect, effect.Body); order == nil {
+					t.Errorf("BehaviorOrder returned nil")
+				}
+			}()
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_ = graph.TransitionFootprints()
+		}()
+		close(start)
+		wg.Wait()
 	}
 }
