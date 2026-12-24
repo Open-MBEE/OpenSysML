@@ -584,11 +584,11 @@ jobs:
             exit 1
           fi
 
-      # The migration of the OpenMBEE TMT model likewise. The model is fetched here and
-      # required here alone: the gate takes minutes, so no other job carries it; see
-      # docs/project/tmt-migration.md.
+      # The migration of the OpenMBEE TMT model likewise, fetched and required here alone. The gate
+      # takes eight minutes, so it runs in the merge queue and the dispatched full tier, never on a
+      # pull request; see docs/project/tmt-migration.md.
       - name: Run TMT migration gate
-        if: needs.changes.outputs.tier != 'quick'
+        if: needs.changes.outputs.tier == 'queue' || (needs.changes.outputs.tier == 'full' && github.event_name != 'pull_request')
         env:
           OPENSYSML_REQUIRE_TMT_MODEL: "1"
         run: |
