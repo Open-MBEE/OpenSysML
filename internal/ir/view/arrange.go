@@ -124,6 +124,11 @@ func (a *arranger) reflowLaneRoots(r *Rendering, tree nodeTree) {
 			foreground = append(foreground, drawioBox{X: picture.X, Y: picture.Y, Width: picture.Width, Height: picture.Height})
 		}
 	}
+	for _, note := range r.Notes {
+		if note.HasSize {
+			foreground = append(foreground, drawioBox{X: note.X, Y: note.Y, Width: note.Width, Height: note.Height})
+		}
+	}
 	roots := r.Roots
 	for _, root := range roots {
 		if root.Geometry.placed() || root.Geometry != nil && root.Geometry.HasSize {
@@ -203,9 +208,9 @@ func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, foreground []
 		boxes[root.ID] = frame
 		frames = append(frames, frame)
 	}
-	for _, picture := range foreground {
+	for _, obstacle := range foreground {
 		for id, box := range boxes {
-			if box.overlaps(picture) && !a.boxes[id].overlaps(picture) {
+			if box.overlaps(obstacle) && !a.boxes[id].overlaps(obstacle) {
 				return false
 			}
 		}

@@ -412,8 +412,19 @@ func TestDrawioLaneReflowDoesNotMoveStepUnderForegroundPicture(t *testing.T) {
 	}
 	r.Pictures = []Picture{{
 		Location: "data:image/png;base64," + base64.StdEncoding.EncodeToString(data.Bytes()),
-		X:        520, Y: 340, Width: 32, Height: 22, Above: true,
+		X:        470, Y: 310, Width: 120, Height: 100, Above: true,
 	}}
+	checkDrawioLaneStepClearOf(t, r, "picture0")
+}
+
+func TestDrawioLaneReflowDoesNotMoveStepUnderSizedNote(t *testing.T) {
+	r := render(t, "action-swimlane-layout-stacked.sysml", "LaneStacked::closeView")
+	r.Notes = []Note{{Text: "Keep this clear", X: 470, Y: 310, Width: 120, Height: 100, HasSize: true}}
+	checkDrawioLaneStepClearOf(t, r, "note0")
+}
+
+func checkDrawioLaneStepClearOf(t *testing.T, r *Rendering, annotation string) {
+	t.Helper()
 	got, err := r.Write(FormDrawio)
 	if err != nil {
 		t.Fatal(err)
@@ -426,12 +437,12 @@ func TestDrawioLaneReflowDoesNotMoveStepUnderForegroundPicture(t *testing.T) {
 			post = cell.id
 		}
 	}
-	if post == "" || !cells["picture0"].vertex {
-		t.Fatal("export has no post step or foreground picture")
+	if post == "" || !cells[annotation].vertex {
+		t.Fatalf("export has no post step or %s", annotation)
 	}
-	step, picture := drawioAbsolute(cells, post), drawioAbsolute(cells, "picture0")
-	if step.overlaps(picture) {
-		t.Errorf("post step %v overlaps foreground picture %v", step, picture)
+	step, other := drawioAbsolute(cells, post), drawioAbsolute(cells, annotation)
+	if step.overlaps(other) {
+		t.Errorf("post step %v overlaps %s %v", step, annotation, other)
 	}
 }
 
