@@ -1,0 +1,20 @@
+{
+  "type": "instance",
+  "trace": true,
+  "instantiate": "test::Bench",
+  "objects": [
+    {
+      "path": "u",
+      "finalState": "sent",
+      "stateVisits": ["idle", "sent"]
+    },
+    {
+      "path": "r",
+      "finalState": "counted",
+      "stateVisits": ["waiting", "counted"],
+      "slots": {
+        "n.heard": {"type": "Integer", "value": 1}
+      }
+    }
+  ]
+}

@@ -1323,8 +1323,8 @@ func (e *ActionExecutor) acceptMatch(frame *actionFrame, accept lower.Accept, at
 		} else if !ec.carriesEvent(m, treeOf(frame.graph.Exprs, accept.SubsetsID)) {
 			return false
 		}
-		holder, port, err := ec.viaHolder(accept.ViaPort, accept.ViaSelf, e.self)
-		if err != nil {
+		holder, port, ok, err := ec.acceptHolder(accept.ViaPort, accept.ViaSelf, e.self)
+		if err != nil || !ok {
 			failed = err
 			return false
 		}
