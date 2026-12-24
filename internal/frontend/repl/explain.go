@@ -9,9 +9,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// ExplainSolve asks a solver which of an element's conditions conflict, for a
-// constraint, requirement or satisfaction. Experimental: SysML v2 defines no
-// solving, and the runtime evaluator remains normative.
+// ExplainSolve asks a solver which conditions of a constraint, requirement or
+// satisfaction conflict. An extension: the runtime evaluator remains normative.
 func (s *Session) ExplainSolve(name string) []SolveReport {
 	defer s.enter()()
 	return s.explainSolve(name)

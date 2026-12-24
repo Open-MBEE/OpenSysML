@@ -55,7 +55,7 @@ separate plug point with its own selection flag, budget, result type and report:
 | Plug point | Selection | Budget | Result type | Runs |
 |------------|-----------|--------|-------------|------|
 | Scheduling policy — `reverse`, `declared`, `seed:<n>`, `explore` (`runtime.SchedulePolicy`, `ParseSchedulePolicy`) | `-schedule`, `%schedule`, the `schedule` request field | `explore:runs=<n>,depth=<d>`, `OPENSYSML_MAX_ACTION_STEPS` | `runtime.Outcome`, `runtime.Exploration` with `ExplorationStatus` | one at a time; `Explore` builds a fresh `Context` per linearization and visits them in sequence |
-| SMT backend — z3, cvc5, or a named binary (`solve.Discover`, `solve.Solver`) | `OPENSYSML_SMT` | `OPENSYSML_SMT_TIMEOUT` | `solve.Result` with `Status` `sat`/`unsat`/`unknown`, `SolveReport` with `SolveStatus` | one process per query |
+| SMT backend — z3, cvc5, or a named binary (`solve.Discover`, `solve.Solver`); the `smt` engine is verified against z3 only and is not covered under cvc5 | `OPENSYSML_SMT` | `OPENSYSML_SMT_TIMEOUT` | `solve.Result` with `Status` `sat`/`unsat`/`unknown`, `SolveReport` with `SolveStatus` | one process per query |
 | Parameter sweep and sampling (`Context.RunSweep`) | `-sweep`, `-samples`, `%sweep`, `%samples`, `RunSweep` | `OPENSYSML_MAX_SWEEP_RUNS`, the request's `context.Context` | `SweepTable` of `SweepRow` | one row after another |
 | Analysis and verification cases (`RunAnalysis`, the verification RPCs) | `-analysis`, `-requirement`, `-constraint`, `-satisfy`, `%run`, `VerifyConstraint`… | `OPENSYSML_MAX_STEPS`, `OPENSYSML_MAX_CALC_DEPTH` | `Verdict` with `VerdictStatus` holds/fails/unresolved; `VerificationVerdict` pass/fail/inconclusive/error on the wire | one run |
 | External analysis tools — `AnalysisTooling::ToolExecution` and `ToolVariable` in the standard library | metadata on the analysis case's actions | none | none | not run: the metadata is parsed and resolved, and nothing in `internal/exec/runtime` reads it |
@@ -297,7 +297,8 @@ need an external process — `solve`, `smt`, `tool:<name>` — register uncondit
 the process's absence through `Covers`, so `sysml -engines` lists every engine the build knows
 with its status (`solve: z3 4.13 at /usr/bin/z3` or `solve: no solver found (OPENSYSML_SMT
 unset, z3 and cvc5 not on PATH)`), and a question that needs one gets a *not covered* result
-naming it, as `%check` reports an absent solver today.
+naming it, as `%check` reports an absent solver today. The `smt` engine is verified against z3 only and is not covered under cvc5,
+where some of its questions come back *not covered*.
 
 External tools are the one class of engine not known to the build. They are registered from a
 **tool manifest**, a directory named by `OPENSYSML_TOOLS` holding one entry per tool: the
@@ -363,7 +364,8 @@ the disagreement result are defined over the set of results and do not depend on
 engines ran or finished, so moving `all` onto the queue changes no answer.
 
 Explicit selection is never overridden: `-engine smt` on a model `smt` refuses prints the
-refusal and stops. The framework's job is to make the answer's standing legible, not to be
+refusal and stops (and under cvc5, which `smt` is not covered under, an undecided answer is
+*not covered*). The framework's job is to make the answer's standing legible, not to be
 clever about which engine to use.
 
 ## Budgets and bounds
@@ -713,7 +715,7 @@ reached.
 | `-schedule explore`, `%schedule explore`, `schedule: explore` | `explore` | nothing; `-engine explore` is a synonym; `-jobs` runs linearizations in parallel with identical tables |
 | `-sweep`, `-samples`, `%sweep`, `%samples`, `RunSweep` | `sweep` | nothing; rows run in parallel under `-jobs`; table order unchanged |
 | `%check`, `%explain`, `%solve`, `%configure`, `%optimize`, `OPENSYSML_SMT` | `solve` | nothing; `solve.Discover` becomes the engine's status in `-engines` |
-| Proposed `-check-engine smt` and `-check-*` | `smt` | the flags are `-engine smt` and the shared bounds |
+| Proposed `-check-engine smt` and `-check-*` | `smt` | the flags are `-engine smt` and the shared bounds; verified against z3 only and is not covered under cvc5 |
 | Proposed `-check-action`, `-check-state`, `-check-diverge` | `check` | selected by `-engine check`, which puts the invocation's `-action` to the checker; `-check-property`, `-check-diverge`, `-check-witness`, `-check-depth`, `-check-states`, `-check-timeout` fill the question and the shared bounds |
 | Proposed `-check-sensitive` | `smt` | one flag, `-check-diverge <feature>`, read by both engines: naming a feature makes the question `sensitive`, `check` answers it by its divergence search and `smt` by the two-copy query, and under `-engine all` one question reaches both |
 | `ToolExecution` and `ToolVariable`, parsed and unread | `tool:<name>` | new: analysis cases that name a registered tool run it |
@@ -1005,7 +1007,7 @@ behavior unchanged until stage 4.
    carry the chosen inputs, fixed through the same start path a caller's take before the moves
    replay. `Budget.Unroll` is its loop bound. It is in the build's registry, `engines.Default()`,
    at authority *proved*, so `-engine smt` and `%engine smt` reach it and the listings show it
-   with its solver's status; no surface asks `holds` under `auto`, so registering it moved only
+   with its solver's status (it is verified against z3 only and is not covered under cvc5); no surface asks `holds` under `auto`, so registering it moved only
    the engine listings, and a future automatic `holds` reaches it ahead of `check`. The `smt`
    clause on tool outputs above waits on an encoding that admits a `tool:<name>` body, which
    stage 1's refuses. With stage 3 both engines answer `sensitive` through one question: a

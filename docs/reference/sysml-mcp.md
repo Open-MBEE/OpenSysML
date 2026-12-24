@@ -486,18 +486,18 @@ Models are still analyzed against the bundled release: a fetched one is referenc
 | Tool | Does | Writes |
 |---|---|---|
 | `advance` | Advance the debuggers' simulation clock (%advance), running every state event, action token, change-condition poll and do behavior that comes due, in due order, and report what ran and where the debuggers stand. | yes |
-| `check` | Ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied at all (%check, experimental), with a satisfying assignment when it can. | no |
-| `configure` | Ask an SMT solver which variants an element's conditions permit (%configure, experimental): a consistent selection, the check of the selections given, or every consistent selection up to a limit. A part or definition is configured over every assertion about its objects, those its nested parts' own objects carry included (a variant's applying only where its variation is selected, and a variation point a variant alone declares enumerated under that variant only); a nested part the query cannot read is named with the reason. | no |
+| `check` | Ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied at all (%check), with a satisfying assignment when it can. | no |
+| `configure` | Ask an SMT solver which variants an element's conditions permit (%configure): a consistent selection, the check of the selections given, or every consistent selection up to a limit. A part or definition is configured over every assertion about its objects, those its nested parts' own objects carry included (a variant's applying only where its variation is selected, and a variation point a variant alone declares enumerated under that variant only); a nested part the query cannot read is named with the reason. | no |
 | `debug_breakpoints` | Set breakpoints at nodes of the debugged action (%break), optionally clearing the earlier ones, and report the breakpoints it then has; with nothing to set, lists them. | yes |
 | `debug_continue` | Run the debugged action to completion, or to the first breakpoint a token reaches (%continue), and report its results. | yes |
 | `debug_current` | Report where the debugging session stands without changing it: the action's execution state, tokens, breakpoints and feature values (%tokens), or the machine's current state, clock, event queue, signals in flight and state data (%current, %events). | no |
 | `debug_start` | Start a debugging session on an action (%action) or a state machine (%state), performed by an object when one is named. | yes |
 | `debug_step` | Advance the debugged action one token step, or the debugged state machine one step (%step): one event dispatched, one change event, one round of do actions. | yes |
 | `debug_stop` | End the debugging session (%stop), letting go of its run; objects the session holds stay. | yes |
-| `explain` | Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain, experimental): a minimal set of conditions, each with the element declaring it and its location. | no |
+| `explain` | Ask an SMT solver which conditions of an unsatisfiable element conflict (%explain): a set of conditions, minimal where OPENSYSML_SMT_CORE_BUDGET allows, each with the element declaring it and its location. | no |
 | `features` | Show an object's feature values and what its behaviors are doing (%features): the values its attributes hold, the objects its parts and ports hold, its connectors, and the state of each machine it exhibits and action it performs. | no |
 | `instances` | List the objects a session holds (%instances): each with its id, type and lifetime, the ones a later instantiation displaced included. | no |
-| `optimize` | Ask an SMT solver for the best values an analysis case's objectives admit (%optimize, experimental), each objective improved as its trade-study definition says, within the case's conditions. | no |
+| `optimize` | Ask an SMT solver for the best values an analysis case's objectives admit (%optimize), each objective improved as its trade-study definition says, within the case's conditions. | no |
 | `render_run` | Render the run a session recorded as a state timeline or a message sequence (%render-run), in a text or diagram form, drawing at most `limit` spans or messages (200 by default). Record the run first with repl_command `%trace record`, which keeps the trace without echoing it into later results. | no |
 | `repl_command` | Run one sysml prompt command (a % line) in a session and return what it printed. | yes |
 | `runs` | Run an action count times, each run's modeled randomness seeded on its own, and return the table of the observables with each one's distribution (%runs); or run a Simulation::MonteCarlo analysis case count times on fresh subjects and conclude it. | yes |
@@ -512,7 +512,7 @@ Models are still analyzed against the bundled release: a fetched one is referenc
 | `session_run` | Run a behavior in a session to completion and report what it produced: an action (%action then %continue), a state machine (%state, then %advance when a duration is given), a calc (%calc) or an analysis case (%analysis). Its `arguments` are expressions evaluated together in one run, as the REPL evaluates an argument list, so a seeded draw in one continues the stream of the draw before it. | yes |
 | `session_save` | Write a session's model to a file under the workspace root, as %save does: .sysml notation with comments preserved, or .ttl/.json RDF (experimental). | yes |
 | `session_submit` | Submit SysML declarations to a session, as typing them at the prompt does: the text joins the model, the whole model is re-analyzed, and what it declared and the diagnostics about it come back. | yes |
-| `solve` | Ask an SMT solver for values satisfying an element's conditions (%solve, experimental), keeping the values the model already fixes; reports the conflict when the fixed values admit none. | no |
+| `solve` | Ask an SMT solver for values satisfying an element's conditions (%solve), keeping the values the model already fixes; reports the conflict when the fixed values admit none. | no |
 | `sweep` | Run a calc or analysis case once per row of the ranges given (%sweep), or over rows drawn from them (%samples), and return the table: each row's inputs, outputs, verdicts and timing. | yes |
 
 ### Conventions

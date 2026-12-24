@@ -9,7 +9,7 @@ afterwards by the requirement engine. No analysis-specific executor exists, and 
 studies either: `TradeStudies::TradeStudy` runs through the same path by evaluating the library's
 own expressions (see [Trade studies](#trade-studies-sysml-v2-7233-8323-domain-librariesanalysistradestudiessysml)
 below). `%optimize` reads the same declarations through `analysis.go` and answers a different
-question, the boundary stated under [Objective optimization](#objective-optimization--experimental-opt-in).
+question, the boundary stated under [Objective optimization](#objective-optimization--opensysml-extension-opt-in).
 
 | Semantic Rule | Implementation | Test Case | Status |
 |--------------|----------------|-----------|--------|

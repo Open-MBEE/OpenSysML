@@ -297,18 +297,19 @@ func wasmModule(path string) error {
 func TestWasmBuilds(t *testing.T) {
 	for _, target := range wasmTargets {
 		t.Run(target.name, func(t *testing.T) {
+			// -trimpath as every link has it, so the links reuse the packages the tree compiled.
 			t.Run("tree compiles", func(t *testing.T) {
-				if out, err := goFor(target, "build", "./..."); err != nil {
+				if out, err := goFor(target, "build", "-trimpath", "./..."); err != nil {
 					t.Fatalf("GOOS=%s go build ./...: %v\n%s", target.goos, err, out)
 				}
 			})
 			t.Run("tree vets", func(t *testing.T) {
-				if out, err := goFor(target, "vet", "./..."); err != nil {
+				if out, err := goFor(target, "vet", "-trimpath", "./..."); err != nil {
 					t.Fatalf("GOOS=%s go vet ./...: %v\n%s", target.goos, err, out)
 				}
 			})
 			t.Run("lean language server vets", func(t *testing.T) {
-				if out, err := goFor(target, "vet", "-tags", "sysml_lsp_core", "./internal/frontend/lsp", "./cmd/sysml-lsp"); err != nil {
+				if out, err := goFor(target, "vet", "-trimpath", "-tags", "sysml_lsp_core", "./internal/frontend/lsp", "./cmd/sysml-lsp"); err != nil {
 					t.Fatalf("GOOS=%s go vet -tags sysml_lsp_core: %v\n%s", target.goos, err, out)
 				}
 			})

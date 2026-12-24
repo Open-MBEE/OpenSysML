@@ -6,7 +6,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
@@ -21,9 +20,9 @@ const quantityKindLibrary = "ISQ"
 const writtenAsReal = "is written as ScalarValues::Real"
 
 // librarySem is the semantic model over the library this migration reads.
-func (m *migration) librarySem() *semantics.Model {
+func (m *migration) librarySem() libraryAnswers {
 	if m.library == nil {
-		return library()
+		return &library
 	}
 	if m.librarySemantics == nil {
 		m.librarySemantics = newLibrarySemantics(m.library)

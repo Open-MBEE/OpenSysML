@@ -730,6 +730,25 @@ public sealed class WasmEngineTests
         return (peakQueued, heapWhileQueued);
     }
 
+    [Fact]
+    public void AFailingLauncherDisposesTheTransportsClientPipeHandle()
+    {
+        Microsoft.Win32.SafeHandles.SafePipeHandle? captured = null;
+
+        Assert.Throws<InvalidOperationException>(() =>
+            WasmTransport.Start(
+                ModuleSource.Resolve(Named, _ => null),
+                (_, input, _) =>
+                {
+                    captured = input;
+                    throw new InvalidOperationException("boom");
+                },
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
+
+        Assert.NotNull(captured);
+        Assert.True(captured!.IsClosed);
+    }
+
     [Theory]
     [InlineData("ExecuteAction", "seed")]
     [InlineData("ExecuteAction", "draws")]

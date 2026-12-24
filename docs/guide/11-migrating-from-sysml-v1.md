@@ -71,7 +71,8 @@ says; it exits non-zero and writes nothing when the input cannot be read as XMI 
 no model.
 
 A report named `.json` is written as JSON with the same entries, for a script that wants to gate
-on the verdicts rather than read them:
+on the verdicts rather than read them. It carries a `formatVersion` and the SHA-256 digests of the
+input and of the model written, which tie the report to those bytes:
 
 ```bash
 sysml Vehicle.xmi -migrate sysml -o Vehicle.sysml -migration-report Vehicle.report.json

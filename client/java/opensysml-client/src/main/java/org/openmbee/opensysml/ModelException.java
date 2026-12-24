@@ -26,6 +26,7 @@ public class ModelException extends OpenSysMLException {
   private static final int MAX_SERIALIZED_DIAGNOSTICS = 100_000;
   private static final int MAX_SERIALIZED_TRACE = 100_000;
   private static final int MAX_SERIALIZED_TRACE_EVENT_BYTES = 16 * 1024 * 1024;
+  private static final int MAX_SERIALIZED_DIAGNOSTIC_FIX_BYTES = 16 * 1024 * 1024;
 
   private final FailureReason failureReason;
   private transient List<Diagnostic> diagnostics;
@@ -168,6 +169,18 @@ public class ModelException extends OpenSysMLException {
       stream.writeInt(bytes.length);
       stream.write(bytes);
     }
+    if (diagnostics.stream().anyMatch(diagnostic -> !diagnostic.fixes().isEmpty())) {
+      for (Diagnostic diagnostic : diagnostics) {
+        byte[] bytes = org.openmbee.opensysml.proto.Diagnostic.newBuilder()
+            .addAllFixes(diagnostic.fixes().stream().map(Protos::proto).toList())
+            .build().toByteArray();
+        if (bytes.length > MAX_SERIALIZED_DIAGNOSTIC_FIX_BYTES) {
+          throw new InvalidObjectException("diagnostic fixes are too large");
+        }
+        stream.writeInt(bytes.length);
+        stream.write(bytes);
+      }
+    }
   }
 
   @Serial
@@ -233,5 +246,33 @@ public class ModelException extends OpenSysMLException {
       events.add(org.openmbee.opensysml.proto.DocumentEvent.parseFrom(bytes));
     }
     trace = Protos.documentEvents(events);
+    if (count == 0) {
+      return;
+    }
+    int length;
+    try {
+      length = stream.readInt();
+    } catch (EOFException legacy) {
+      return;
+    }
+    for (int index = 0; index < count; index++) {
+      if (index > 0) {
+        length = stream.readInt();
+      }
+      if (length < 0 || length > MAX_SERIALIZED_DIAGNOSTIC_FIX_BYTES) {
+        throw new InvalidObjectException("invalid diagnostic fix size");
+      }
+      if (length == 0) {
+        continue;
+      }
+      byte[] bytes = new byte[length];
+      stream.readFully(bytes);
+      var fixes = Protos.diagnostics(
+          List.of(org.openmbee.opensysml.proto.Diagnostic.parseFrom(bytes))).get(0).fixes();
+      Diagnostic diagnostic = restored.get(index);
+      restored.set(index, new Diagnostic(
+          diagnostic.severity(), diagnostic.message(), diagnostic.code(), diagnostic.span(), fixes));
+    }
+    diagnostics = List.copyOf(restored);
   }
 }

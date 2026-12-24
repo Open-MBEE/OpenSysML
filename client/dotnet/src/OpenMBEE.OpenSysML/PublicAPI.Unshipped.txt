@@ -1,53 +1,75 @@
 #nullable enable
-[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ConvertProjection = "convert_projection" -> string!
-[OSML0001]const OpenMBEE.OpenSysML.Capabilities.GraphCutoffWarnings = "graph_cutoff_warnings" -> string!
-[OSML0001]const OpenMBEE.OpenSysML.Capabilities.InstanceFetch = "instance_fetch" -> string!
-[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ParseSourcesKeep = "parse_sources_keep" -> string!
-[OSML0001]const OpenMBEE.OpenSysML.Capabilities.QueryResultView = "query_result_view" -> string!
-[OSML0001]const OpenMBEE.OpenSysML.Capabilities.UserLibrary = "user_library" -> string!
-[OSML0001]OpenMBEE.OpenSysML.Connection.GetUserLibraryDiagnosticsAsync(OpenMBEE.OpenSysML.DiagnosticsOptions? options = null, bool strictConformance = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.Diagnostic!>>!
-[OSML0001]OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryPath.get -> string?
-[OSML0001]OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryPath.init -> void
-[OSML0001]OpenMBEE.OpenSysML.ConvertOptions.Projection.get -> OpenMBEE.OpenSysML.ConvertProjection?
-[OSML0001]OpenMBEE.OpenSysML.ConvertOptions.Projection.init -> void
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection.AnnotationTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection.AnnotationTypes.init -> void
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection.ConvertProjection() -> void
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection.Metaclasses.get -> System.Collections.Generic.IReadOnlyList<string!>!
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection.Metaclasses.init -> void
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection.QualifiedNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
-[OSML0001]OpenMBEE.OpenSysML.ConvertProjection.QualifiedNames.init -> void
-[OSML0001]OpenMBEE.OpenSysML.DocumentQueryResult.ResultView.get -> string!
-[OSML0001]OpenMBEE.OpenSysML.Instantiation.Complete.get -> bool?
-[OSML0001]OpenMBEE.OpenSysML.Instantiation.Cutoffs.get -> System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.Diagnostic!>!
-[OSML0001]OpenMBEE.OpenSysML.Instantiation.CutoffsReported.get -> bool
-[OSML0001]OpenMBEE.OpenSysML.Instantiation.CutoffsReported.init -> void
-[OSML0001]OpenMBEE.OpenSysML.Model.GetInstanceAsync(long instanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.Instantiation!>!
-[OSML0001]OpenMBEE.OpenSysML.Model.GetInstanceAtAsync(string! objectPath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.Instantiation!>!
-[OSML0001]OpenMBEE.OpenSysML.Model.QueryAsViewAsync(OpenMBEE.OpenSysML.Query! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.QueryResult!>!
-[OSML0001]OpenMBEE.OpenSysML.Model.QueryOslcAsViewAsync(string! oslcQuery, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.QueryResult!>!
-[OSML0001]OpenMBEE.OpenSysML.Model.RunDocumentQueryAsViewAsync(string! queryId, System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.DocumentBinding!>? bindings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.DocumentQueryResult!>!
-[OSML0001]OpenMBEE.OpenSysML.Model.RunInlineDocumentQueryAsViewAsync(string! expression, System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.DocumentBinding!>? bindings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.DocumentQueryResult!>!
-[OSML0001]OpenMBEE.OpenSysML.Protocol.Wasm = 2 -> OpenMBEE.OpenSysML.Protocol
-[OSML0001]OpenMBEE.OpenSysML.QueryException.ResultView.get -> string!
-[OSML0001]OpenMBEE.OpenSysML.QueryException.ResultView.init -> void
-[OSML0001]OpenMBEE.OpenSysML.QueryResult.ResultView.get -> string!
-[OSML0001]OpenMBEE.OpenSysML.RenderedView.Header.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ViewHeaderField!>
-[OSML0001]OpenMBEE.OpenSysML.ServerInfo.UserLibraryConfigured.get -> bool
-[OSML0001]OpenMBEE.OpenSysML.ServiceException.ResultView.get -> string!
-[OSML0001]OpenMBEE.OpenSysML.ServiceException.ResultView.init -> void
-[OSML0001]OpenMBEE.OpenSysML.SourcesOptions.Keep.get -> bool?
-[OSML0001]OpenMBEE.OpenSysML.SourcesOptions.Keep.init -> void
-[OSML0001]OpenMBEE.OpenSysML.ViewHeaderField
-[OSML0001]OpenMBEE.OpenSysML.ViewHeaderField.<Clone>$() -> OpenMBEE.OpenSysML.ViewHeaderField!
-[OSML0001]OpenMBEE.OpenSysML.ViewHeaderField.Equals(OpenMBEE.OpenSysML.ViewHeaderField? other) -> bool
-[OSML0001]OpenMBEE.OpenSysML.ViewHeaderField.Name.get -> string!
-[OSML0001]OpenMBEE.OpenSysML.ViewHeaderField.Value.get -> string!
-[OSML0001]OpenMBEE.OpenSysML.ViewHeaderField.ViewHeaderField(string! name, string! value) -> void
-[OSML0001]override OpenMBEE.OpenSysML.ViewHeaderField.Equals(object? obj) -> bool
-[OSML0001]override OpenMBEE.OpenSysML.ViewHeaderField.GetHashCode() -> int
-[OSML0001]override OpenMBEE.OpenSysML.ViewHeaderField.ToString() -> string!
-[OSML0001]static OpenMBEE.OpenSysML.ViewHeaderField.operator !=(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
-[OSML0001]static OpenMBEE.OpenSysML.ViewHeaderField.operator ==(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
-[OSML0001]const OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryVariable = "OPENSYSML_USER_LIBRARY_PATH" -> string!
+const OpenMBEE.OpenSysML.Capabilities.ConvertProjection = "convert_projection" -> string!
+const OpenMBEE.OpenSysML.Capabilities.GraphCutoffWarnings = "graph_cutoff_warnings" -> string!
+const OpenMBEE.OpenSysML.Capabilities.InstanceFetch = "instance_fetch" -> string!
+const OpenMBEE.OpenSysML.Capabilities.ParseSourcesKeep = "parse_sources_keep" -> string!
+const OpenMBEE.OpenSysML.Capabilities.QueryResultView = "query_result_view" -> string!
+const OpenMBEE.OpenSysML.Capabilities.UserLibrary = "user_library" -> string!
+OpenMBEE.OpenSysML.Connection.GetUserLibraryDiagnosticsAsync(OpenMBEE.OpenSysML.DiagnosticsOptions? options = null, bool strictConformance = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.Diagnostic!>>!
+OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryPath.get -> string?
+OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryPath.init -> void
+OpenMBEE.OpenSysML.ConvertOptions.Projection.get -> OpenMBEE.OpenSysML.ConvertProjection?
+OpenMBEE.OpenSysML.ConvertOptions.Projection.init -> void
+OpenMBEE.OpenSysML.ConvertProjection
+OpenMBEE.OpenSysML.ConvertProjection.AnnotationTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+OpenMBEE.OpenSysML.ConvertProjection.AnnotationTypes.init -> void
+OpenMBEE.OpenSysML.ConvertProjection.ConvertProjection() -> void
+OpenMBEE.OpenSysML.ConvertProjection.Metaclasses.get -> System.Collections.Generic.IReadOnlyList<string!>!
+OpenMBEE.OpenSysML.ConvertProjection.Metaclasses.init -> void
+OpenMBEE.OpenSysML.ConvertProjection.QualifiedNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+OpenMBEE.OpenSysML.ConvertProjection.QualifiedNames.init -> void
+OpenMBEE.OpenSysML.Diagnostic.Fixes.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.DiagnosticFix!>
+OpenMBEE.OpenSysML.DiagnosticEdit
+OpenMBEE.OpenSysML.DiagnosticEdit.<Clone>$() -> OpenMBEE.OpenSysML.DiagnosticEdit!
+OpenMBEE.OpenSysML.DiagnosticEdit.Equals(OpenMBEE.OpenSysML.DiagnosticEdit? other) -> bool
+OpenMBEE.OpenSysML.DiagnosticEdit.NewText.get -> string!
+OpenMBEE.OpenSysML.DiagnosticEdit.Span.get -> OpenMBEE.OpenSysML.SourceSpan?
+OpenMBEE.OpenSysML.DiagnosticFix
+OpenMBEE.OpenSysML.DiagnosticFix.<Clone>$() -> OpenMBEE.OpenSysML.DiagnosticFix!
+OpenMBEE.OpenSysML.DiagnosticFix.Edits.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.DiagnosticEdit!>
+OpenMBEE.OpenSysML.DiagnosticFix.Equals(OpenMBEE.OpenSysML.DiagnosticFix? other) -> bool
+OpenMBEE.OpenSysML.DiagnosticFix.Preferred.get -> bool
+OpenMBEE.OpenSysML.DiagnosticFix.Title.get -> string!
+OpenMBEE.OpenSysML.DocumentQueryResult.ResultView.get -> string!
+OpenMBEE.OpenSysML.Instantiation.Complete.get -> bool?
+OpenMBEE.OpenSysML.Instantiation.Cutoffs.get -> System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.Diagnostic!>!
+OpenMBEE.OpenSysML.Instantiation.CutoffsReported.get -> bool
+OpenMBEE.OpenSysML.Instantiation.CutoffsReported.init -> void
+OpenMBEE.OpenSysML.Model.GetInstanceAsync(long instanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.Instantiation!>!
+OpenMBEE.OpenSysML.Model.GetInstanceAtAsync(string! objectPath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.Instantiation!>!
+OpenMBEE.OpenSysML.Model.QueryAsViewAsync(OpenMBEE.OpenSysML.Query! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.QueryResult!>!
+OpenMBEE.OpenSysML.Model.QueryOslcAsViewAsync(string! oslcQuery, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.QueryResult!>!
+OpenMBEE.OpenSysML.Model.RunDocumentQueryAsViewAsync(string! queryId, System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.DocumentBinding!>? bindings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.DocumentQueryResult!>!
+OpenMBEE.OpenSysML.Model.RunInlineDocumentQueryAsViewAsync(string! expression, System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.DocumentBinding!>? bindings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.DocumentQueryResult!>!
+OpenMBEE.OpenSysML.Protocol.Wasm = 2 -> OpenMBEE.OpenSysML.Protocol
+OpenMBEE.OpenSysML.QueryException.ResultView.get -> string!
+OpenMBEE.OpenSysML.QueryException.ResultView.init -> void
+OpenMBEE.OpenSysML.QueryResult.ResultView.get -> string!
+OpenMBEE.OpenSysML.RenderedView.Header.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ViewHeaderField!>
+OpenMBEE.OpenSysML.ServerInfo.UserLibraryConfigured.get -> bool
+OpenMBEE.OpenSysML.ServiceException.ResultView.get -> string!
+OpenMBEE.OpenSysML.ServiceException.ResultView.init -> void
+OpenMBEE.OpenSysML.SourcesOptions.Keep.get -> bool?
+OpenMBEE.OpenSysML.SourcesOptions.Keep.init -> void
+OpenMBEE.OpenSysML.ViewHeaderField
+OpenMBEE.OpenSysML.ViewHeaderField.<Clone>$() -> OpenMBEE.OpenSysML.ViewHeaderField!
+OpenMBEE.OpenSysML.ViewHeaderField.Equals(OpenMBEE.OpenSysML.ViewHeaderField? other) -> bool
+OpenMBEE.OpenSysML.ViewHeaderField.Name.get -> string!
+OpenMBEE.OpenSysML.ViewHeaderField.Value.get -> string!
+OpenMBEE.OpenSysML.ViewHeaderField.ViewHeaderField(string! name, string! value) -> void
+override OpenMBEE.OpenSysML.DiagnosticEdit.Equals(object? obj) -> bool
+override OpenMBEE.OpenSysML.DiagnosticEdit.GetHashCode() -> int
+override OpenMBEE.OpenSysML.DiagnosticEdit.ToString() -> string!
+override OpenMBEE.OpenSysML.DiagnosticFix.Equals(object? obj) -> bool
+override OpenMBEE.OpenSysML.DiagnosticFix.GetHashCode() -> int
+override OpenMBEE.OpenSysML.DiagnosticFix.ToString() -> string!
+override OpenMBEE.OpenSysML.ViewHeaderField.Equals(object? obj) -> bool
+override OpenMBEE.OpenSysML.ViewHeaderField.GetHashCode() -> int
+override OpenMBEE.OpenSysML.ViewHeaderField.ToString() -> string!
+static OpenMBEE.OpenSysML.DiagnosticEdit.operator !=(OpenMBEE.OpenSysML.DiagnosticEdit? left, OpenMBEE.OpenSysML.DiagnosticEdit? right) -> bool
+static OpenMBEE.OpenSysML.DiagnosticEdit.operator ==(OpenMBEE.OpenSysML.DiagnosticEdit? left, OpenMBEE.OpenSysML.DiagnosticEdit? right) -> bool
+static OpenMBEE.OpenSysML.DiagnosticFix.operator !=(OpenMBEE.OpenSysML.DiagnosticFix? left, OpenMBEE.OpenSysML.DiagnosticFix? right) -> bool
+static OpenMBEE.OpenSysML.DiagnosticFix.operator ==(OpenMBEE.OpenSysML.DiagnosticFix? left, OpenMBEE.OpenSysML.DiagnosticFix? right) -> bool
+static OpenMBEE.OpenSysML.ViewHeaderField.operator !=(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
+static OpenMBEE.OpenSysML.ViewHeaderField.operator ==(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
+const OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryVariable = "OPENSYSML_USER_LIBRARY_PATH" -> string!

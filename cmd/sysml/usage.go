@@ -187,7 +187,8 @@ func doc() usage.Doc {
 					"check searches every schedule of each -action for a violation, " +
 					"deadlock, failure or divergence; -engine smt decides each " +
 					"-check-property over every schedule and every value of the action's " +
-					"free inputs through an SMT solver.",
+					"free inputs through an SMT solver; it is verified against z3 only " +
+					"and is not covered under cvc5, which leaves some checks undecided.",
 			},
 		}, {
 			Title: "Checking every schedule",
@@ -386,7 +387,7 @@ func doc() usage.Doc {
 					"library and notation content nothing refers to is skipped. The " +
 					"one-line summary of the verdicts goes to stderr; -migration-report " +
 					"writes the element-by-element ledger to a file, JSON when it ends " +
-					"in .json, text otherwise. -convert refuses a v1 model for this reason.",
+					"in .json in any letter case, text otherwise. -convert refuses a v1 model for this reason.",
 				"-from names the v1 form (xmi, uml or mdzip) when the extension does " +
 					"not; -migrate writes sysml, kerml, ttl, turtle, rdf or api-json, " +
 					"and refuses an input that is not v1, which -convert handles. " +
@@ -732,11 +733,11 @@ func referenceEnvironment() []usage.Item {
 	}
 }
 
-// solverEnvironment describes the variables of the experimental solving
-// extension, which only the prompt's solver commands read.
+// solverEnvironment describes the variables of the solving
+// extension, which the solver commands and the smt engine read.
 func solverEnvironment() []usage.Item {
 	return []usage.Item{
-		usage.Entry("OPENSYSML_SMT", "Executable the %check, %explain, %solve, %configure and %optimize commands drive as their SMT solver, speaking SMT-LIB2 on standard input (experimental). Unset looks for z3, then cvc5, on PATH."),
+		usage.Entry("OPENSYSML_SMT", "Executable the %check, %explain, %solve, %configure and %optimize commands drive as their SMT solver, speaking SMT-LIB2 on standard input. Unset looks for z3, then cvc5, on PATH. The smt engine (-engine smt) reads it too, and is verified against z3 only: it is not covered under cvc5."),
 		usage.Entry("OPENSYSML_SMT_DIALECT", "How the solver is started to read SMT-LIB2 from standard input: z3, cvc5, or stdin for an executable that needs no arguments. Unset, an executable whose name contains z3 or cvc5 is started as that solver and any other with no arguments; another value is refused."),
 		usage.Entry("OPENSYSML_SMT_TIMEOUT", "How long one solver query may take, as a Go duration. Default 10s, after which the verdict is unknown; a check's -check-timeout takes its place for the smt engine's queries."),
 		usage.Entry("OPENSYSML_SMT_CORE_BUDGET", "How long %explain may spend reducing an unsat core to a minimal one, as a Go duration. Default 30s."),

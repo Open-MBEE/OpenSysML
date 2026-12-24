@@ -131,8 +131,22 @@ public sealed class SealedHierarchyTests
         }
     }
 
-    // A consumer imports only what the library makes visible, and opts into the experimental client as its project
-    // must; importing all of it shows why a constructor is unusable.
+    [Fact]
+    public void OnlyTheInProcessEngineIsExperimental()
+    {
+        Assert.Empty(typeof(Value).Assembly.GetCustomAttributes<System.Diagnostics.CodeAnalysis.ExperimentalAttribute>());
+        Assert.Empty(typeof(Metamodel.MetamodelGraph).Assembly.GetCustomAttributes<System.Diagnostics.CodeAnalysis.ExperimentalAttribute>());
+        var engine = Assert.Single(typeof(Wasm.WasmEngine).Assembly.GetCustomAttributes<System.Diagnostics.CodeAnalysis.ExperimentalAttribute>());
+        Assert.Equal("OSML0001", engine.DiagnosticId);
+    }
+
+    [Fact]
+    public void ConsumerCompilesWithNoOptIn()
+    {
+        Assert.Empty(Errors("public static class Consumer { public static Value Seven => Value.FromInteger(7); }"));
+    }
+
+    // A consumer imports only what the library makes visible; importing all of it shows why a constructor is unusable.
     private static List<string> Errors(string source, MetadataImportOptions imported = MetadataImportOptions.Public)
     {
         var library = typeof(Value).Assembly.Location;
@@ -146,8 +160,7 @@ public sealed class SealedHierarchyTests
             [CSharpSyntaxTree.ParseText($"#nullable enable\nusing OpenMBEE.OpenSysML;\n{source}", new CSharpParseOptions(LanguageVersion.Latest))],
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
-                .WithMetadataImportOptions(imported)
-                .WithSpecificDiagnosticOptions(new Dictionary<string, ReportDiagnostic> { ["OSML0001"] = ReportDiagnostic.Suppress }));
+                .WithMetadataImportOptions(imported));
 
         return compilation.GetDiagnostics()
             .Where(diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)

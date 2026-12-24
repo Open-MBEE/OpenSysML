@@ -26,7 +26,7 @@ Design:
 - **Package icon.** The default-locale manifest points to the MSI's OpenMBEE icon at the
   release tag. If `packaging/msi/opensysml.ico` changes, update `IconSha256` to match.
 - **`Dependencies.PackageDependencies: Microsoft.Z3`** as decided by the maintainers, so the
-  experimental `%check`/`%explain` commands get a solver on `PATH`. Note: at the time of
+  `%check`/`%explain` commands get a solver on `PATH`. Note: at the time of
   writing `microsoft/winget-pkgs` has **no** `Microsoft.Z3` package (nor any other Z3 package),
   so `winget install` would fail to resolve the dependency until one exists; the maintainer
   submitting the manifest must either submit a Z3 manifest first, point at the identifier Z3

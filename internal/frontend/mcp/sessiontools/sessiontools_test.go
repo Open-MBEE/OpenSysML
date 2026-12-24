@@ -18,7 +18,6 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	engineset "github.com/Open-MBEE/OpenSysML/internal/exec/engines"
-	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
 	_ "github.com/Open-MBEE/OpenSysML/internal/frontend/repl/replext/all" // the notation and graph writers the tools use
@@ -316,9 +315,7 @@ const quotedFamily = `package 'Cfg Space' {
 }`
 
 func TestConfigureWritesNamesAsTheNotationDoes(t *testing.T) {
-	if _, err := solve.Discover(); err != nil {
-		t.Skipf("no SMT solver installed: %v", err)
-	}
+	requireSolver(t)
 	cs := connect(t, t.TempDir())
 	must(t, cs, "session_submit", args("text", quotedFamily), nil)
 
@@ -500,9 +497,7 @@ func TestACancelledCallInterruptsTheRunAndFails(t *testing.T) {
 }
 
 func TestSolverChecksAndExplains(t *testing.T) {
-	if _, err := solve.Discover(); err != nil {
-		t.Skipf("no SMT solver installed: %v", err)
-	}
+	requireSolver(t)
 	cs := connect(t, t.TempDir())
 	must(t, cs, "session_submit", args("text", solverModel), nil)
 
