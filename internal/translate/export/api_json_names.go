@@ -908,14 +908,14 @@ func apiJSONCatalogResolveName(index *apiJSONNameIndex, name string) rdf.Term {
 }
 
 // apiJSONResolveEndName is what the property key of subject states by name alone: the element the
-// name resolves to from subject, or for a membership import the membership that makes that element
-// a member, which is what such an import imports. It is the zero term where the name does not resolve.
+// name resolves to from subject, or where key is what a membership import imports the membership that
+// makes that element a member. It is the zero term where the name does not resolve.
 func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rdf.Term, key, name string) rdf.Term {
 	target := apiJSONGraphResolveName(graph, index, subject, name)
 	if target.Value == "" {
 		target = apiJSONCatalogResolveName(index, name)
 	}
-	if target.Value == "" || key == pImportedElement {
+	if target.Value == "" || (key != pImportedMembership && key != pTarget) {
 		return target
 	}
 	switch rdf.LocalName(graph.Type(subject)) {

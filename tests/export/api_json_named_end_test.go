@@ -96,6 +96,68 @@ func TestNamedMembershipImportIsTheMembershipOfTheMember(t *testing.T) {
 	}
 }
 
+// Only what a membership import imports is a membership: the namespace it imports into, stated by
+// name, is that namespace.
+func TestNamedMembershipImportSourceIsTheNamespace(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+    package Q {
+        part def A;
+    }
+    package R {
+        private import Q::A;
+    }
+}
+`
+	turtle, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle, convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, interchange := range []bool{false, true} {
+		options := export.APIJSONOptions{Interchange: interchange}
+		graph, err := rdf.ParseTurtle(turtle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stated, err := export.WriteAPIJSONWithOptions(graph, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		named := 0
+		graph.RewriteTriples(func(triple *rdf.Triple) bool {
+			if graph.Type(triple.Subject) != rdf.SysML+"MembershipImport" {
+				return true
+			}
+			switch triple.Predicate.Value {
+			case rdf.SysML + "source", rdf.SysML + "importOwningNamespace", rdf.SysML + "owningRelatedElement":
+				triple.Object = rdf.String("P::R")
+				named++
+			case rdf.SysML + "relatedElement", rdf.AnnotationJSON + "relatedElement":
+				return false
+			}
+			return true
+		})
+		if named == 0 {
+			t.Fatal("the graph states no namespace the import imports into")
+		}
+		document, err := export.WriteAPIJSONWithOptions(graph, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"source", "importOwningNamespace", "owningRelatedElement", "importedMembership"} {
+			want := referencesOf(t, stated, "MembershipImport", key)
+			if got := referencesOf(t, document, "MembershipImport", key); len(want) > 0 && !slices.Equal(got, want) {
+				t.Errorf("interchange %t: %s of the import whose namespace is named is %v, want %v", interchange, key, got, want)
+			}
+		}
+		if interchange {
+			if _, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err != nil {
+				t.Errorf("the interchange form does not read back: %v", err)
+			}
+		}
+	}
+}
+
 // The triples of a graph keep no order, so the ends a dependency relates follow the order its
 // collection annotations record, as its clients and suppliers do.
 func TestMixedDependencyEndsFollowTheRecordedOrder(t *testing.T) {
