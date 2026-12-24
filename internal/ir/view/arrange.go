@@ -208,16 +208,28 @@ func (a *arranger) reflowLaneMembers(lane *Node, frame drawioBox, boxes map[stri
 		return false
 	}
 	y := frame.Y + a.headroom(lane)
-	for _, child := range lane.Children {
-		if !frame.contains(a.laneBranchBounds(child, boxes, tree)) &&
-			!a.moveLaneBranch(child, Point{X: frame.X + drawioNestedPad, Y: y}, boxes, tree) {
+	bounds := make([]drawioBox, len(lane.Children))
+	var moved []int
+	for i, child := range lane.Children {
+		bounds[i] = a.laneBranchBounds(child, boxes, tree)
+		if !frame.contains(bounds[i]) {
+			if !a.moveLaneBranch(child, Point{X: frame.X + drawioNestedPad, Y: y}, boxes, tree) {
+				return false
+			}
+			bounds[i] = a.laneBranchBounds(child, boxes, tree)
+			moved = append(moved, i)
+		}
+		if !frame.contains(bounds[i]) {
 			return false
 		}
-		bounds := a.laneBranchBounds(child, boxes, tree)
-		if !frame.contains(bounds) {
-			return false
+		y = max(y, bounds[i].bottom()+drawioNestedGap)
+	}
+	for _, i := range moved {
+		for j, other := range bounds {
+			if i != j && bounds[i].overlaps(other) {
+				return false
+			}
 		}
-		y = max(y, bounds.bottom()+drawioNestedGap)
 	}
 	return true
 }
