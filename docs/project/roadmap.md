@@ -1151,12 +1151,13 @@ its own pull request:
    script gates on the `.json` report. Node, Java and Rust read the field from the generated code
    without a wrapper, as they do the notice. A Track I change to the wire contract in the same
    pull request.
-3. **Stable identity for a re-migration.** The v1 `xmi:id` is kept only in the report; the
-   notation carries no ids, so migrating a model twice produces two unrelated v2 models, and an
-   edit made in v2 cannot be matched against a later v1 export. With
-   [element identity annotations](element-identity-annotations.md), write the `xmi:id` as the
-   element's identity, so a re-migration can be diffed against the edited model rather than
-   replacing it. Gated on D3's identity work.
+3. **Stable identity for a re-migration.** **Landed** for the command line: `-project-id`
+   writes each v1 `xmi:id` as the identity of the named declaration written for it, through
+   [element identity annotations](element-identity-annotations.md), and the id follows a
+   rename or a move ([reference](../reference/sysml-v1-migration.md#stable-identity-with--project-id)).
+   **Open:** `Migrate` over gRPC takes no project id; an element written without a name
+   carries no identity, so an edit made in v2 moves it; and nothing yet merges a later v1
+   export into a model edited in v2.
 4. **Stable, then measured.** With 1–3 landed, re-run the TMT measurement the reference quotes
    and pin the per-verdict counts as the corpus ratchet pins round trips; the mapping's forms
    become subject to the compatibility path that lifting the experimental notice promises, and
@@ -1168,8 +1169,10 @@ leaving `-convert` to the format conversions (which now refuse a v1 input by nam
 service a `Migrate` RPC whose `MigrateResponse` carries the element-by-element `MigrationReport`,
 the stored results and the migrated files beside the content and the experimental notice; the
 Python client's `migrate()` answers it, and the other clients read the field from the generated
-code. `-portable` makes the migration one self-contained file (`CHANGELOG.md` **0.10.0**). Items
-3 and 4 are **not started**: the notation carries no identity, and the notice stands. What the migration gained from `v0.9.0`
+code. `-portable` makes the migration one self-contained file (`CHANGELOG.md` **0.10.0**). Item
+3 landed in part, as it says above. Item 4 is measured and not lifted: the TMT and PSSM
+figures are pinned ([TMT gate](tmt-migration.md), [PSSM gate](pssm-migration.md)), the forms
+are not yet under a compatibility path, and the notice stands. What the migration gained from `v0.9.0`
 to `v0.11.0` — every diagram as a view, the `-layout` augment, Cameo tables and documents,
 conforming SysML v2 under `-strict`, standard deferred signals, the collapsed compartments of a
 Cameo symbol, owned rules as `constraint def`s asserted by a usage, operations in generic tables
