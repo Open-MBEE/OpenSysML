@@ -10,6 +10,7 @@ package Lander {
         require constraint { payload.mass > 0.0 }
     }
     requirement positivePayload : PositivePayloadMass;
+    requirement checkedPayload : PositivePayloadMass;
 
     part lander {
         part cabin : Payload {
@@ -20,6 +21,9 @@ package Lander {
 
     verification def PayloadCheck {
         subject tested : Payload;
-        objective { verify positivePayload; }
+        objective {
+            verify positivePayload;
+            verify positivePayload :>> checkedPayload;
+        }
     }
 }

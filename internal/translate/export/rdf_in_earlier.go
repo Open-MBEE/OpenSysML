@@ -7,13 +7,16 @@ import (
 
 // upgradeEarlierGraph restates what a release through 0.12 stated otherwise: as sysml:references the
 // requirement of a satisfy or verify it stated as sysml:subsets, where an owned ReferenceSubsetting names it.
+// A verify that also redefines carries no end form, so its membership is what tells it.
 func upgradeEarlierGraph(graph *rdf.Graph) {
 	subsets := rdf.SysML + relationshipProperty[ast.RelSubsets]
 	references := rdf.SysML + relationshipProperty[ast.RelReferences]
 	earlier := map[rdf.Term]bool{}
 	for _, subject := range graph.SubjectsView() {
 		form, _ := graph.Lexical(subject, rdf.OpenSysML+xEndForm)
-		satisfy := graph.Type(subject) == rdf.SysML+mSatisfyRequirementUsage || form == formSatisfy
+		membership, _ := graph.Object(subject, rdf.SysML+pOwningMembership)
+		satisfy := graph.Type(subject) == rdf.SysML+mSatisfyRequirementUsage || form == formSatisfy ||
+			graph.Type(membership) == rdf.SysML+mRequirementVerificationMembership
 		if !satisfy || graph.HasProperty(subject, references) {
 			continue
 		}
