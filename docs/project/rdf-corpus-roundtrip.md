@@ -208,10 +208,10 @@ interchange form again. The verdict is pinned in
 
 | Verdict | Meaning | Files |
 |---|---|---|
-| `stable` | hop 2 is byte-identical to hop 1 | 224 |
-| `graph-diff` | the model read back states something else | 172 |
-| `unwritable` | the reader refused the graph: it could not write its notation | 475 |
-| `unparseable` | the notation the reader wrote no longer converts | 1 |
+| `stable` | hop 2 is byte-identical to hop 1 | 404 |
+| `graph-diff` | the model read back states something else | 296 |
+| `unwritable` | the reader refused the graph: it could not write its notation | 170 |
+| `unparseable` | the notation the reader wrote no longer converts | 2 |
 | `refused:syntax` | notation → the interchange form refused, as in the other gates | 37 |
 | **total** | | **909** |
 

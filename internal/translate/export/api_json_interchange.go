@@ -274,8 +274,53 @@ func withResolvedExpressionMembers(graph, settled *rdf.Graph, index *apiJSONName
 	return rdf.NewGraphOf(triples, graph.Prefixes)
 }
 
-// withUnresolvedReferenceCarriers writes every memberElement or chainingFeature stated as a name alone
-// as a reference to the id that name mints, the name in a TextualRepresentation its relationship owns.
+// unresolvedTargetEnd is the property by which a relationship of a metaclass names its target,
+// for the relationships whose target a declaration's head or an import writes as a name.
+var unresolvedTargetEnd = map[string]string{
+	mFeatureTyping:       "type",
+	mSubclassification:   "superclassifier",
+	mSpecialization:      pGeneral,
+	mSubsetting:          pSubsettedFeature,
+	mRedefinition:        "redefinedFeature",
+	mReferenceSubsetting: pReferencedFeature,
+	mNamespaceImport:     "importedNamespace",
+	mMembershipImport:    pImportedMembership,
+}
+
+// unresolvedRestatedEnds are the properties that restate the target a relationship names.
+var unresolvedRestatedEnds = map[string]bool{
+	pGeneral: true, pTarget: true, pSubsettedFeature: true, pRelatedElement: true, "importedElement": true,
+}
+
+// unresolvedCollection is a collection annotation of subject with the member stating name alone
+// written as the reference that name mints, as the triples the annotation orders are.
+func unresolvedCollection(subject, annotation rdf.Term, name string) rdf.Term {
+	members, err := rdf.ParseCollectionJSON(annotation.Value)
+	if err != nil {
+		return annotation
+	}
+	reference := rdf.ReferenceIRI(subject, identity.UnresolvedElementID(name))
+	spelled := make([]string, 0, len(members))
+	changed := false
+	for _, member := range members {
+		if member.ID == "" && member.Literal.Value == name {
+			member, changed = rdf.CollectionMember{ID: rdf.ReferenceID(subject, reference)}, true
+		}
+		text, err := member.JSON()
+		if err != nil {
+			return annotation
+		}
+		spelled = append(spelled, text)
+	}
+	if !changed {
+		return annotation
+	}
+	return rdf.String("[" + strings.Join(spelled, ",") + "]")
+}
+
+// withUnresolvedReferenceCarriers writes every memberElement, chainingFeature or relationship target
+// stated as a name alone as a reference to the id that name mints, the name in a
+// TextualRepresentation its relationship owns.
 func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 	named := func(triple rdf.Triple) bool {
 		if triple.Object.IsIRI() || !triple.Subject.IsIRI() {
@@ -287,10 +332,18 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		case rdf.SysML + pChainingFeature:
 			return graph.Type(triple.Subject) == rdf.SysML+mFeatureChaining
 		}
-		return false
+		end, relates := unresolvedTargetEnd[strings.TrimPrefix(graph.Type(triple.Subject), rdf.SysML)]
+		return relates && triple.Predicate.Value == rdf.SysML+end
 	}
 	if !slices.ContainsFunc(graph.Triples(), named) {
 		return graph
+	}
+	// carried is relationship -> the name its target end states; its other ends restate that name.
+	carried := map[rdf.Term]string{}
+	for _, triple := range graph.Triples() {
+		if named(triple) {
+			carried[triple.Subject] = triple.Object.Value
+		}
 	}
 	triples := make([]rdf.Triple, 0, graph.Len())
 	add := func(subject rdf.Term, property string, object rdf.Term) {
@@ -299,6 +352,12 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 	for _, triple := range graph.Triples() {
 		id, identified := rdf.SubjectID(triple.Subject)
 		if !named(triple) || !identified {
+			if name, ok := carried[triple.Subject]; ok && identified && !triple.Object.IsIRI() && triple.Object.Value == name &&
+				unresolvedRestatedEnds[rdf.LocalName(triple.Predicate.Value)] && strings.HasPrefix(triple.Predicate.Value, rdf.SysML) {
+				triple.Object = rdf.ReferenceIRI(triple.Subject, identity.UnresolvedElementID(name))
+			} else if ok && identified && rdf.IsAnnotationJSON(triple.Predicate.Value) {
+				triple.Object = unresolvedCollection(triple.Subject, triple.Object, name)
+			}
 			triples = append(triples, triple)
 			continue
 		}

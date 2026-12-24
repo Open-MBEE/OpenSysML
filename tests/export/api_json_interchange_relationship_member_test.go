@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -73,18 +74,40 @@ func TestRelationshipMembersReadBackFromTheInterchangeForm(t *testing.T) {
 	}
 }
 
-// A typing whose name resolved to nothing has no type in the graph, and the refusal says so
-// rather than asking for a keyword.
+// A relationship element that names no target, as a graph of another tool may hold, is refused by
+// naming the missing end rather than by asking for a keyword.
 func TestRelationshipWithNoTargetIsRefusedByName(t *testing.T) {
 	const src = `package R {
-    feature urls : URL;
+    classifier Base;
+    feature f;
+    typing f typed by Base;
 }
 `
 	document, err := convert.ConvertWith("m.kerml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
 	if err != nil {
 		t.Fatalf("to the interchange form: %v", err)
 	}
-	_, _, err = convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil)
+	var elements []map[string]any
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	stripped := false
+	for _, element := range elements {
+		if element["@type"] == "FeatureTyping" {
+			for _, key := range []string{"type", "general", "target", "relatedElement"} {
+				delete(element, key)
+			}
+			stripped = true
+		}
+	}
+	if !stripped {
+		t.Fatal("the document holds no FeatureTyping")
+	}
+	mutated, err := json.Marshal(elements)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = convert.ModelNotation("m.json", mutated, convert.FormatAPIJSON, nil)
 	if err == nil {
 		t.Fatal("a typing with no type read back")
 	}
