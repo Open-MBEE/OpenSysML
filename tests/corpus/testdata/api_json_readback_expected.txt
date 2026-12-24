@@ -10,14 +10,14 @@
 # see docs/project/rdf-corpus-roundtrip.md. Regenerate with:
 #   go test ./tests/corpus -run TestExamplesSweep -update-api-json-readback
 graph-diff	action-executor-demo.sysml
-unwritable	analysis-demo/lander.sysml
+graph-diff	analysis-demo/lander.sysml
 unwritable	analysis-results-demo/lander-results.sysml
 stable	bucket-demo/bucket.sysml
 unwritable	charging-interlock-design/station.sysml
 stable	combined-behavioral-demo.sysml
 unwritable	data-import-demo/rover.sysml
 unwritable	disposal-robot-demo/robot.sysml
-unwritable	disposal-team-demo/team.sysml
+graph-diff	disposal-team-demo/team.sysml
 unwritable	expressions-demo.sysml
 unwritable	external-tool-demo/thermal.sysml
 unwritable	general-views-demo/use-cases.sysml
@@ -68,7 +68,7 @@ unwritable	pilot-corpora/kerml-examples/Massed Thing Example/MassedThings.kerml
 graph-diff	pilot-corpora/kerml-examples/Named Collection Members Example/VehicleTanks.kerml
 unwritable	pilot-corpora/kerml-examples/Packet Example/PacketUsage.kerml
 graph-diff	pilot-corpora/kerml-examples/Packet Example/Packets.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/ArgumentResolution.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/ArgumentResolution.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Associations.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Behaviors.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Circular.kerml
@@ -79,7 +79,7 @@ stable	pilot-corpora/kerml-examples/Simple Tests/Comments.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Conjugation.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Connectors.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Dependencies.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Expansion.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Expansion.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Expressions.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/FeatureChains.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/FeatureInheritance.kerml
@@ -119,9 +119,9 @@ graph-diff	pilot-corpora/sysml-examples/Cause and Effect Examples/MedicalDeviceF
 stable	pilot-corpora/sysml-examples/Comment Examples/Comments.sysml
 stable	pilot-corpora/sysml-examples/Flashlight Example/Flashlight Example.sysml
 stable	pilot-corpora/sysml-examples/Geometry Examples/CarWithEnvelopingShape.sysml
-unwritable	pilot-corpora/sysml-examples/Geometry Examples/CarWithShapeAndCSG.sysml
+graph-diff	pilot-corpora/sysml-examples/Geometry Examples/CarWithShapeAndCSG.sysml
 unwritable	pilot-corpora/sysml-examples/Geometry Examples/ExternalShapeRefExample.sysml
-unwritable	pilot-corpora/sysml-examples/Geometry Examples/SimpleQuadcopter.sysml
+graph-diff	pilot-corpora/sysml-examples/Geometry Examples/SimpleQuadcopter.sysml
 unwritable	pilot-corpora/sysml-examples/Geometry Examples/VehicleGeometryAndCoordinateFrames.sysml
 unwritable	pilot-corpora/sysml-examples/Import Tests/AliasImport.sysml
 graph-diff	pilot-corpora/sysml-examples/Import Tests/CircularImport.sysml
@@ -137,7 +137,7 @@ unwritable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSe
 unwritable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceRealization-3.sysml
 stable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/SwimlaneExample.sysml
 stable	pilot-corpora/sysml-examples/Mass Roll-up Example/MassConstraintExample.sysml
-unwritable	pilot-corpora/sysml-examples/Mass Roll-up Example/MassRollup.sysml
+stable	pilot-corpora/sysml-examples/Mass Roll-up Example/MassRollup.sysml
 unwritable	pilot-corpora/sysml-examples/Mass Roll-up Example/Vehicles.sysml
 unwritable	pilot-corpora/sysml-examples/Metadata Examples/IssueMetadataExample.sysml
 unwritable	pilot-corpora/sysml-examples/Metadata Examples/RationaleMetadataExample.sysml
@@ -162,10 +162,10 @@ unwritable	pilot-corpora/sysml-examples/Simple Tests/ConnectionTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/ConstraintTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/ControlNodeTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/DecisionTest.sysml
-unwritable	pilot-corpora/sysml-examples/Simple Tests/DefaultValueTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/DefaultValueTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/DependencyTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/EnumerationTest.sysml
-unwritable	pilot-corpora/sysml-examples/Simple Tests/FeaturePathTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/FeaturePathTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/ImportTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/IndividualTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/InterfaceTest.sysml
@@ -173,7 +173,7 @@ graph-diff	pilot-corpora/sysml-examples/Simple Tests/ItemTest.sysml
 graph-diff	pilot-corpora/sysml-examples/Simple Tests/MetadataTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/MultiplicityTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/OccurrenceTest.sysml
-unwritable	pilot-corpora/sysml-examples/Simple Tests/ParameterTest.sysml
+graph-diff	pilot-corpora/sysml-examples/Simple Tests/ParameterTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/PartTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/RequirementTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/RootPackageTest.sysml
@@ -185,9 +185,9 @@ stable	pilot-corpora/sysml-examples/Simple Tests/UseCaseTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/VariabilityTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/VerificationTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/ViewTest.sysml
-unwritable	pilot-corpora/sysml-examples/State Space Representation Examples/CartSample.sysml
-unwritable	pilot-corpora/sysml-examples/State Space Representation Examples/EVSample.sysml
-unwritable	pilot-corpora/sysml-examples/State Space Representation Examples/EVSample1.sysml
+graph-diff	pilot-corpora/sysml-examples/State Space Representation Examples/CartSample.sysml
+graph-diff	pilot-corpora/sysml-examples/State Space Representation Examples/EVSample.sysml
+graph-diff	pilot-corpora/sysml-examples/State Space Representation Examples/EVSample1.sysml
 stable	pilot-corpora/sysml-examples/Timeslice and Snapshot Examples/TimeVaryingAttribute.sysml
 unwritable	pilot-corpora/sysml-examples/Variability Examples/VehicleVariabilityModel.sysml
 unwritable	pilot-corpora/sysml-examples/Vehicle Example/Annex_A_VehicleViews.sysml
@@ -199,7 +199,7 @@ graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.1 Wheel Hub Assembl
 graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.1 Wheel Hub Assembly/Wheel Package.sysml
 graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.5 Constraining Decomposition/Vehicle Decomposition - Updated.sysml
 graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.5 Constraining Decomposition/Vehicle Decomposition.sysml
-unwritable	pilot-corpora/sysml-examples/v1 Spec Examples/D.4.7.8 Dynamics/HSUVDynamics.sysml
+graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/D.4.7.8 Dynamics/HSUVDynamics.sysml
 stable	pilot-corpora/sysml-validation/01-Parts Tree/1a-Parts Tree.sysml
 stable	pilot-corpora/sysml-validation/01-Parts Tree/1c-Parts Tree Redefinition.sysml
 graph-diff	pilot-corpora/sysml-validation/01-Parts Tree/1d-Parts Tree with Reference.sysml
@@ -208,7 +208,7 @@ unwritable	pilot-corpora/sysml-validation/02-Parts Interconnection/2c-Parts Inte
 unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-1.sysml
 unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-2.sysml
 unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-3.sysml
-unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-1.sysml
+stable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-1.sysml
 unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-2.sysml
 stable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-3.sysml
 unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3d-Function-based Behavior-item.sysml
@@ -222,7 +222,7 @@ graph-diff	pilot-corpora/sysml-validation/07-Variant Configuration/7a-Variant Co
 unwritable	pilot-corpora/sysml-validation/07-Variant Configuration/7a1-Variant Configuration - General Concept-a.sysml
 unwritable	pilot-corpora/sysml-validation/07-Variant Configuration/7b-Variant Configurations.sysml
 unwritable	pilot-corpora/sysml-validation/08-Requirements/8-Requirements.sysml
-unwritable	pilot-corpora/sysml-validation/09-Verification/9-Verification-simplified.sysml
+graph-diff	pilot-corpora/sysml-validation/09-Verification/9-Verification-simplified.sysml
 graph-diff	pilot-corpora/sysml-validation/10-Analysis and Trades/10a-Analysis.sysml
 unwritable	pilot-corpora/sysml-validation/10-Analysis and Trades/10b-Trade-off Among Alternative Configurations.sysml
 stable	pilot-corpora/sysml-validation/10-Analysis and Trades/10c-Fuel Economy Analysis.sysml
@@ -280,13 +280,13 @@ unwritable	refinery-flare-relief/system.sysml
 stable	refinery-flare-relief/types.sysml
 unwritable	refinery-flare-relief/use-cases.sysml
 unwritable	refinery-flare-relief/views.sysml
-unwritable	relay-probe-demo/mission.sysml
+graph-diff	relay-probe-demo/mission.sysml
 stable	repl-behavioral-demo.sysml
-unwritable	run-timeline/run-timeline.sysml
+graph-diff	run-timeline/run-timeline.sysml
 stable	runtime-showcase/delta-v-budget.sysml
 graph-diff	runtime-showcase/mass-rollup.sysml
 graph-diff	runtime-showcase/mission-sequence.sysml
-unwritable	runtime-showcase/reliability.sysml
+graph-diff	runtime-showcase/reliability.sysml
 unwritable	runtime-showcase/spacecraft-comms.sysml
 stable	self-check-rules/rover.sysml
 graph-diff	self-check-rules/rules.sysml
@@ -470,9 +470,9 @@ refused:syntax	spec-examples/kerml/7.4.9.3/3.kerml
 unwritable	spec-examples/kerml/7.4.9.4/1.kerml
 graph-diff	spec-examples/kerml/7.4.9.4/2.kerml
 graph-diff	spec-examples/kerml/7.4.9.4/3.kerml
-unwritable	spec-examples/kerml/7.4.9.4/4.kerml
+graph-diff	spec-examples/kerml/7.4.9.4/4.kerml
 unwritable	spec-examples/kerml/7.4.9.4/5.kerml
-unwritable	spec-examples/kerml/7.4.9.4/6.kerml
+graph-diff	spec-examples/kerml/7.4.9.4/6.kerml
 unwritable	spec-examples/kerml/7.4.9.4/7.kerml
 unwritable	spec-examples/sysml/7.10.2/1.sysml
 unwritable	spec-examples/sysml/7.11.2/1.sysml
@@ -501,7 +501,7 @@ unwritable	spec-examples/sysml/7.13.5/1.sysml
 stable	spec-examples/sysml/7.13.5/2.sysml
 stable	spec-examples/sysml/7.13.5/3.sysml
 unwritable	spec-examples/sysml/7.14.2/1.sysml
-unwritable	spec-examples/sysml/7.14.2/2.sysml
+stable	spec-examples/sysml/7.14.2/2.sysml
 unwritable	spec-examples/sysml/7.15.2/1.sysml
 unwritable	spec-examples/sysml/7.16.2/1.sysml
 stable	spec-examples/sysml/7.16.2/2.sysml
@@ -729,7 +729,7 @@ graph-diff	spec-examples/sysml/8.4.13.6/4.sysml
 unwritable	spec-examples/sysml/8.4.13.6/5.sysml
 stable	spec-examples/sysml/8.4.13.6/6.sysml
 graph-diff	spec-examples/sysml/8.4.13.6/7.sysml
-unwritable	spec-examples/sysml/8.4.13.6/8.sysml
+graph-diff	spec-examples/sysml/8.4.13.6/8.sysml
 stable	spec-examples/sysml/8.4.13.7/1.sysml
 unwritable	spec-examples/sysml/8.4.13.7/2.sysml
 stable	spec-examples/sysml/8.4.13.8/1.sysml
@@ -854,17 +854,17 @@ unwritable	sysml-v2-training/18. Action Performance/Action Performance Example.s
 stable	sysml-v2-training/19. Terminate Actions/Terminate Actions Example-1.sysml
 stable	sysml-v2-training/19. Terminate Actions/Terminate Actions Example-2.sysml
 graph-diff	sysml-v2-training/20. Assignment Actions/Assignment Example.sysml
-unwritable	sysml-v2-training/21. Asynchronous Messaging/Messaging Example.sysml
-unwritable	sysml-v2-training/21. Asynchronous Messaging/Messaging with Ports.sysml
+stable	sysml-v2-training/21. Asynchronous Messaging/Messaging Example.sysml
+stable	sysml-v2-training/21. Asynchronous Messaging/Messaging with Ports.sysml
 stable	sysml-v2-training/22. Opaque Actions/Opaque Action Example.sysml
 stable	sysml-v2-training/23. State Definitions/State Definition Example-1.sysml
 stable	sysml-v2-training/23. State Definitions/State Definition Example-2.sysml
 stable	sysml-v2-training/24. States/State Actions.sysml
 stable	sysml-v2-training/24. States/State Decomposition-1.sysml
 stable	sysml-v2-training/24. States/State Decomposition-2.sysml
-unwritable	sysml-v2-training/25. Transitions/Change and Time Triggers.sysml
-unwritable	sysml-v2-training/25. Transitions/Local Clock Example.sysml
-unwritable	sysml-v2-training/25. Transitions/Transition Actions.sysml
+stable	sysml-v2-training/25. Transitions/Change and Time Triggers.sysml
+stable	sysml-v2-training/25. Transitions/Local Clock Example.sysml
+stable	sysml-v2-training/25. Transitions/Transition Actions.sysml
 unwritable	sysml-v2-training/26. State Exhibition/State Exhibition Example.sysml
 stable	sysml-v2-training/27. Occurrences/Event Occurrence Example.sysml
 unwritable	sysml-v2-training/27. Occurrences/Interaction Example-1.sysml
@@ -879,7 +879,7 @@ unwritable	sysml-v2-training/28. Individuals/Individuals and Time Slices.sysml
 unwritable	sysml-v2-training/29. Expressions/Car Mass Rollup Example 1.sysml
 unwritable	sysml-v2-training/29. Expressions/Car Mass Rollup Example 2.sysml
 stable	sysml-v2-training/29. Expressions/MassRollup1.sysml
-unwritable	sysml-v2-training/29. Expressions/MassRollup2.sysml
+stable	sysml-v2-training/29. Expressions/MassRollup2.sysml
 stable	sysml-v2-training/30. Calculations/Calculation Definitions.sysml
 unwritable	sysml-v2-training/30. Calculations/Calculation Usages-1.sysml
 unwritable	sysml-v2-training/30. Calculations/Calculation Usages-2.sysml
