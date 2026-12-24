@@ -1376,11 +1376,31 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 		}
 		return position
 	}
+	// A sibling whose address states its place keeps it, as the reader seats it
+	// (seatPositional); the others fill the remaining places in the graph's order.
+	seats, body := map[int]bool{}, 0
+	seated := map[rdf.Term]bool{}
+	for _, sibling := range siblings {
+		if !n.headMember(sibling) {
+			body++
+		}
+	}
+	for _, sibling := range siblings {
+		if seat, ok := positionalIndex(n.graph, sibling); ok && !n.headMember(sibling) && seat < body && !seats[seat] {
+			seats[seat], seated[sibling] = true, true
+		}
+	}
 	position := 0
 	for j, sibling := range siblings {
-		if !n.headMember(sibling) && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
+		if !n.headMember(sibling) && !seated[sibling] && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
+			for seats[position] {
+				position++
+			}
 			position++
 		}
+	}
+	for seats[position] {
+		position++
 	}
 	return position + n.restatementsBefore(siblings[i])
 }

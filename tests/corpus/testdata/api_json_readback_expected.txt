@@ -23,7 +23,7 @@ unwritable	external-tool-demo/thermal.sysml
 unwritable	general-views-demo/use-cases.sysml
 unwritable	general-views-demo/vehicle.sysml
 unwritable	gridview-relationship-matrix.sysml
-unwritable	hdbk1009-demo/hdbk1009-demo.sysml
+graph-diff	hdbk1009-demo/hdbk1009-demo.sysml
 unwritable	mosa-demo/mosa-demo.sysml
 unwritable	nasa-std-7009-demo/nasa-std-7009-demo.sysml
 unwritable	npr7120-demo/npr7120-demo.sysml
@@ -88,7 +88,7 @@ unwritable	pilot-corpora/kerml-examples/Simple Tests/Filtering.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Imports.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Inheritance.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Inverses.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/MetadataTest.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/MetadataTest.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Redefinition.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Scoping.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/TextualRepresentation.kerml
