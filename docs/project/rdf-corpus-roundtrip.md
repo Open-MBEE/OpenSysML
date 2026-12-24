@@ -208,18 +208,33 @@ interchange form again. The verdict is pinned in
 
 | Verdict | Meaning | Files |
 |---|---|---|
-| `stable` | hop 2 is byte-identical to hop 1 | 206 |
-| `graph-diff` | the model read back states something else | 120 |
-| `unwritable` | the reader refused the graph: it could not write its notation | 544 |
+| `stable` | hop 2 is byte-identical to hop 1 | 218 |
+| `graph-diff` | the model read back states something else | 138 |
+| `unwritable` | the reader refused the graph: it could not write its notation | 515 |
 | `unparseable` | the notation the reader wrote no longer converts | 1 |
 | `refused:syntax` | notation → the interchange form refused, as in the other gates | 37 |
-| **total** | | **908** |
+| **total** | | **909** |
 
 Every verdict but `stable` and the shared `refused:syntax` is a defect in
 `export/api_json_in.go` or the decoder: the reader refuses or misreads a graph the schema
 admits. The file pins each one under the policy above, so a change that makes a file worse fails the
 gate and a fix is recorded as a movement toward `stable`. A model that is `unwritable` here is refused by `ParseFile`
 with `INVALID_ARGUMENT` when it arrives without `sysx:` keys.
+
+### Models that import from a sibling file
+
+The read-back gate converts each file alone. A model that imports from another file of its
+directory then names an element the graph does not hold, and the interchange form has no place
+for a name where the schema asks for a reference, so the reader refuses the import. That refusal
+measures the gate's shape, not the reader: a project's graph reaches a reader whole.
+
+`TestExamplesProjectReadBack` therefore measures each directory of two or more models committed
+under `examples/` as one model: the directory's files converted together to the interchange
+form, read back through `convert.ModelNotation`, and the notation converted to the interchange
+form again. Its verdicts are the read-back gate's, one per directory, pinned in
+`tests/corpus/testdata/api_json_project_readback_expected.txt` under the same policy.
+
+**Regenerate:** `go test ./tests/corpus -run TestExamplesProjectReadBack -update-api-json-project-readback`
 
 ## What the gate does not do
 

@@ -1,0 +1,17 @@
+# Read-back verdict for every directory of two or more models committed under
+# examples/, as "<verdict>	<directory>": the directory's models converted as
+# one model -> the API's JSON in the interchange form, which holds no sysx: key
+# (hop 1) -> notation -> the interchange form (hop 2). A model that imports from
+# a sibling file reads back only here: converted alone, its import has no
+# element to refer to. Verdicts are those of api_json_readback_expected.txt.
+# This is a per-directory ratchet, not a claim that any verdict is right;
+# see docs/project/rdf-corpus-roundtrip.md. Regenerate with:
+#   go test ./tests/corpus -run TestExamplesProjectReadBack -update-api-json-project-readback
+unwritable	general-views-demo
+graph-diff	qvts
+refused:declaration	qvts/expected/views
+unwritable	qvts/observatory
+unwritable	refinery-flare-relief
+unwritable	runtime-showcase
+graph-diff	self-check-rules
+unwritable	self-model
