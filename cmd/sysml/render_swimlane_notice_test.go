@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// Every form, and an import, says on stderr which swimlanes are stated too near for the frame
-// between their flows, and what it covers; lanes far enough apart, or in one flow, say nothing.
+// Every form and import report what an overlapping placed frame covers.
+// Flows the arranger can separate, and lanes in one flow, say nothing.
 func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 	// The draw.io export is the grid's on every host.
 	t.Setenv("OPENSYSML_DOT", "no-such-dot")
@@ -20,13 +20,14 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	const notice = "swimlane line.packer is placed 48 px below swimlane line.robot, in another flow: " +
-		"the frame of LaneStacked::runB needs 108 px there and is drawn over swimlane line.robot (142×44 px), " +
+		"the frame of LaneStacked::runB, which its Layout places, is drawn over swimlane line.robot (142×44 px), " +
 		"its step load (64×28 px), the frame of LaneStacked::runA (174×60 px)"
+	cases := []struct {
+		view    string
+		covered bool
+	}{{"closeView", false}, {"stackedView", false}, {"oneFlowView", false}, {"overlappingFramesView", true}}
 	for _, form := range []string{"text", "mermaid", "dot", "plantuml", "d2", "drawio"} {
-		for _, c := range []struct {
-			view    string
-			covered bool
-		}{{"closeView", true}, {"stackedView", false}, {"oneFlowView", false}} {
+		for _, c := range cases {
 			t.Run(form+"/"+c.view, func(t *testing.T) {
 				got := runFiles(t, binary, []string{model}, "-render", "LaneStacked::"+c.view, "-render-form", form)
 				if got.status != exitHolds {
@@ -41,10 +42,7 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 			})
 		}
 	}
-	for _, c := range []struct {
-		view    string
-		covered bool
-	}{{"closeView", true}, {"stackedView", false}, {"oneFlowView", false}} {
+	for _, c := range cases {
 		t.Run("import/"+c.view, func(t *testing.T) {
 			dir := t.TempDir()
 			source, err := os.ReadFile(model)
@@ -64,7 +62,10 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Drag the last step of the view's last flow, which is in no lane.
-			step := map[string]string{"closeView": "LaneStacked::runB::post", "stackedView": "LaneStacked::runB::post", "oneFlowView": "LaneStacked::runAll::pack"}[c.view]
+			step := "LaneStacked::runB::post"
+			if c.view == "oneFlowView" {
+				step = "LaneStacked::runAll::pack"
+			}
 			cell := regexp.MustCompile(`(?s)(<object id="[^"]*" [^>]*fqn="` + step + `"[^>]*>.*?<mxGeometry x=")([^"]*)(")`)
 			m := cell.FindStringSubmatch(string(data))
 			if m == nil {
@@ -81,6 +82,9 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 			}
 			if said := strings.Contains(got.stderr, file+": "+notice); said != c.covered {
 				t.Errorf("the import names the covered lane, step and frame: %v, want %v:\n%s", said, c.covered, got.output())
+			}
+			if !c.covered && strings.Contains(got.stderr, "is drawn over") {
+				t.Errorf("the import reports clear lanes as covered:\n%s", got.output())
 			}
 		})
 	}
@@ -109,7 +113,7 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 			t.Fatal(err)
 		}
 		file := filepath.Join(dir, "view.drawio")
-		if got := runFiles(t, binary, []string{copied}, "-render", "LaneStacked::closeView", "-render-form", "drawio", "-o", file); got.status != exitHolds {
+		if got := runFiles(t, binary, []string{copied}, "-render", "LaneStacked::overlappingFramesView", "-render-form", "drawio", "-o", file); got.status != exitHolds {
 			t.Fatalf("export: exit status = %d\n%s", got.status, got.output())
 		}
 		data, err := os.ReadFile(file)
@@ -132,7 +136,7 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 		forms := []string{"text", "mermaid", "dot", "plantuml", "d2", "drawio"}
 		for _, form := range forms {
 			t.Run("imported/"+c.name+"/"+form, func(t *testing.T) {
-				got := runFiles(t, binary, []string{copied}, "-render", "LaneStacked::closeView", "-render-form", form)
+				got := runFiles(t, binary, []string{copied}, "-render", "LaneStacked::overlappingFramesView", "-render-form", form)
 				if got.status != exitHolds {
 					t.Fatalf("exit status = %d\n%s", got.status, got.output())
 				}
@@ -148,10 +152,10 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		inCloseView := regexp.MustCompile(`(Layout about (?:line::packer|LaneStacked::runB(?:::\w+)?) \{ x = [\d.]+; y = )([\d.]+)(;[^\n]*\n)`)
-		from := strings.Index(string(placed), "view closeView")
-		shifted := string(placed[:from]) + inCloseView.ReplaceAllStringFunc(string(placed[from:]), func(line string) string {
-			m := inCloseView.FindStringSubmatch(line)
+		inView := regexp.MustCompile(`(Layout about (?:line::packer|(?:LaneStacked::)?runB(?:::\w+)?) \{ x = [\d.]+; y = )([\d.]+)(;[^\n]*\n)`)
+		from := strings.Index(string(placed), "view overlappingFramesView")
+		shifted := string(placed[:from]) + inView.ReplaceAllStringFunc(string(placed[from:]), func(line string) string {
+			m := inView.FindStringSubmatch(line)
 			y, _ := strconv.ParseFloat(m[2], 64)
 			return m[1] + strconv.FormatFloat(y+by, 'f', -1, 64) + m[3]
 		})
@@ -159,7 +163,7 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Run("cleared/"+c.name, func(t *testing.T) {
-			got := runFiles(t, binary, []string{copied}, "-render", "LaneStacked::closeView", "-render-form", "drawio")
+			got := runFiles(t, binary, []string{copied}, "-render", "LaneStacked::overlappingFramesView", "-render-form", "drawio")
 			if got.status != exitHolds || strings.Contains(got.stderr, "is drawn over") {
 				t.Errorf("the Layouts the notice asks for still draw the frame over the lane (status %d):\n%s", got.status, got.stderr)
 			}
@@ -310,17 +314,22 @@ func TestRenderClearsFlowFramesAtTheSwimlaneGapANoticeAsksFor(t *testing.T) {
 		x, y    float64
 		notices int
 	}{
-		{"below", "x = 320; y = 120;", 320, 330, 1},
+		{"below, rearranged", "x = 320; y = 120;", 320, 330, 0},
+		{"below", "x = 320; y = 120;", 320, 310, 1},
 		{"directly below, a notice for each frame", "x = 320; y = 120; width = 142; height = 210;", 320, 330, 2},
 		{"above", "x = 320; y = 120;", 320, -80, 1},
-		{"right of", "x = 320; y = 120;", 480, 120, 1},
+		{"right of, rearranged", "x = 320; y = 120;", 480, 120, 0},
+		{"right of, beside the lane", "x = 320; y = 120;", 463, 120, 2},
 		{"right of, a notice for each frame", "x = 320; y = 120;", 470, 200, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			stderr, _, _ := render(t, c.robot, c.x, c.y)
+			stderr, wide, high := render(t, c.robot, c.x, c.y)
 			notices := asked.FindAllStringSubmatch(stderr, -1)
 			if len(notices) != c.notices {
 				t.Fatalf("notices asking for a gap = %d, want %d:\n%s", len(notices), c.notices, stderr)
+			}
+			if c.notices == 0 && (strings.Contains(stderr, "is drawn over") || wide > 0 && high > 0) {
+				t.Errorf("automatic arrangement still overlaps (%g×%g px):\n%s", wide, high, stderr)
 			}
 			for _, n := range notices {
 				stated, _ := strconv.ParseFloat(n[2], 64)

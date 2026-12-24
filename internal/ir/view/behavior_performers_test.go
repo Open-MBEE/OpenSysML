@@ -503,12 +503,10 @@ func TestSwimlanesPlacedAloneKeepTheirFlowsApartInDrawio(t *testing.T) {
 		return a.X < b.X+b.Width && b.X < a.X+a.Width &&
 			a.Y < b.Y+b.Height && b.Y < a.Y+a.Height
 	}
-	// apart is whether the lanes leave the second flow's header room under the first lane.
 	for _, c := range []struct {
-		view  string
-		y     float64
-		apart bool
-	}{{"LaneStacked::stackedView", 420, true}, {"LaneStacked::closeView", 330, false}} {
+		view string
+		y    float64
+	}{{"LaneStacked::stackedView", 420}, {"LaneStacked::closeView", 330}} {
 		t.Run(c.view, func(t *testing.T) {
 			out, err := render(t, "action-swimlane-layout-stacked.sysml", c.view).Write(FormDrawio)
 			if err != nil {
@@ -541,16 +539,11 @@ func TestSwimlanesPlacedAloneKeepTheirFlowsApartInDrawio(t *testing.T) {
 			if at := lanes["line.packer"]; at.X != 320 || at.Y != c.y {
 				t.Errorf("lane of line.packer drawn at %v,%v, its Layout says 320,%v", at.X, at.Y, c.y)
 			}
-			// Stated nearer than the lower flow's header is tall, the lanes cannot both be kept clear: the file says so.
-			const crowded = "swimlane line.packer is placed 48 px below swimlane line.robot, in another flow: the frame of LaneStacked::runB needs 108 px there and is drawn over swimlane line.robot (142×44 px), its step load (64×28 px), the frame of LaneStacked::runA (174×60 px)"
-			if said := strings.Contains(out, crowded); said == c.apart {
-				t.Errorf("notice of a frame drawn over a swimlane: %v, want %v:\n%s", said, !c.apart, out)
-			}
-			if c.apart && strings.Contains(out, "is drawn over") {
+			if strings.Contains(out, "is drawn over") {
 				t.Errorf("lanes drawn clear of each other are noticed as covered:\n%s", out)
 			}
 			runA, runB := named("LaneStacked::runA"), named("LaneStacked::runB")
-			if c.apart && overlap(runA, runB) {
+			if overlap(runA, runB) {
 				t.Errorf("flow runA at %+v overlaps flow runB at %+v", runA, runB)
 			}
 			for _, step := range []string{"weld", "grind", "paint"} {

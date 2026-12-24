@@ -226,6 +226,40 @@ func TestDOTActionFrameGrowthDoesNotOverlapNeighbour(t *testing.T) {
 	}
 }
 
+func TestDOTActionFrameEnclosesAutomaticLaneBesideNeighbour(t *testing.T) {
+	dot := installedDot(t)
+	t.Setenv(layout.EnvVar, dot)
+	drawing := render(t, "action-swimlane-frame-neighbours.sysml", "LaneFrameNeighbours::flowView")
+	first := dotClusterName(findNode(t, drawing.Roots, "LaneFrameNeighbours::flowA").ID)
+	second := dotClusterName(findNode(t, drawing.Roots, "LaneFrameNeighbours::flowB").ID)
+	authored := dotClusterName(laneOf(t, drawing, "startB").ID)
+	automatic := dotClusterName(laneOf(t, drawing, "finish").ID)
+	for _, direction := range []Direction{DirectionTopBottom, DirectionBottomTop, DirectionLeftRight, DirectionRightLeft} {
+		for _, style := range []DrawingStyle{StylePilot, StyleCameo, StyleBlueprint, StyleEditorial} {
+			t.Run(string(direction)+"/"+string(style), func(t *testing.T) {
+				graph := renderLaneParity(t, dot, drawing, Options{Style: style, Lines: LinesOrtho, Direction: direction})
+				boxes := map[string]nodeBox{}
+				for _, object := range graph.Objects {
+					if object.BB != "" {
+						boxes[object.Name] = graphvizBox(t, strings.Split(object.BB, ","))
+					}
+				}
+				for _, id := range []string{first, second, authored, automatic} {
+					if _, ok := boxes[id]; !ok {
+						t.Fatalf("missing cluster %s", id)
+					}
+				}
+				if !boxes[second].encloses(boxes[automatic]) {
+					t.Errorf("automatic lane %v protrudes from flowB %v", boxes[automatic], boxes[second])
+				}
+				if boxes[first].overlap(boxes[second]) > 0 || boxes[first].overlap(boxes[automatic]) > 0 || boxes[authored].overlap(boxes[automatic]) > 0 {
+					t.Error("action frames overlap, or the automatic lane overlaps flowA or its sibling lane")
+				}
+			})
+		}
+	}
+}
+
 func TestDOTActionFrameGrowthDoesNotOverlapFetch(t *testing.T) {
 	dot := installedDot(t)
 	t.Setenv(layout.EnvVar, dot)
@@ -279,23 +313,11 @@ func checkLaneFrames(t *testing.T, drawing *Rendering, graph laneParityGraph) {
 		}
 		lane, visible := boxes[dotClusterName(id)]
 		frame, framed := boxes[dotClusterName(tree.parents[id])]
-		if visible && framed && !frame.encloses(lane) && !laneContainmentWouldOverlapFrame(tree, boxes, tree.parents[id], frame, lane) {
-			t.Errorf("lane %q bounds %v extend beyond its action frame %v", node.Name, lane, frame)
+		if visible && framed && !frame.encloses(lane) {
+			parent := tree.nodes[tree.parents[id]]
+			t.Errorf("lane %q bounds %v extend beyond its action frame %q %v (placed=%t)", node.Name, lane, parent.Name, frame, parent.Geometry.placed())
 		}
 	}
-}
-
-func laneContainmentWouldOverlapFrame(tree nodeTree, boxes map[string]nodeBox, id string, frame, lane nodeBox) bool {
-	grown := frame.union(lane)
-	for otherID, node := range tree.nodes {
-		if len(node.Children) == 0 || node.Kind == swimlaneKind || tree.within(id, otherID) || tree.within(otherID, id) {
-			continue
-		}
-		if other, ok := boxes[dotClusterName(otherID)]; ok && grown.overlap(other)-frame.overlap(other) > 0.01 {
-			return true
-		}
-	}
-	return false
 }
 
 func renderLaneParity(t *testing.T, dot string, drawing *Rendering, opts Options) laneParityGraph {

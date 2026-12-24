@@ -1,0 +1,1 @@
+- Automatic action frames rearrange their lanes and steps when needed to enclose swimlanes without overlapping a neighbouring frame.
