@@ -2,11 +2,14 @@
 """Check a JSON migration report without changing the migrated model."""
 
 import argparse
+import errno
 import hashlib
 import json
+import ntpath
 import os
 import posixpath
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -21,6 +24,10 @@ LAYOUT_LOSS_COUNTS = (
     "routesUnexposed", "routesDangling", "malformed", "picturesUndrawn",
 )
 LAYOUT_LOSS_TALLIES = ("unsupported", "dropped")
+# The reparse tag of a Windows junction, a directory that leads elsewhere as a link does.
+JUNCTION = 0xA0000003
+# The seconds --validate-with lets its tool run unless --validate-timeout says otherwise.
+VALIDATE_SECONDS = 600
 # The names Windows reserves for devices, whatever directory or extension they are given.
 WINDOWS_DEVICES = frozenset(["con", "prn", "aux", "nul", "conin$", "conout$"]
                             + [f"{port}{digit}" for port in ("com", "lpt") for digit in "0123456789\u00b9\u00b2\u00b3"])
@@ -66,7 +73,8 @@ def validate_report(report):
     if not isinstance(files, dict):
         raise ValueError("report files is not an object")
     for name, fingerprint in files.items():
-        if not name or posixpath.isabs(name) or ".." in name.split("/") or "\\" in name:
+        if (not name or posixpath.isabs(name) or ".." in name.split("/") or "\\" in name
+                or any(ntpath.splitdrive(part)[0] for part in name.split("/"))):
             raise ValueError(f"report file {json.dumps(name)} is not a path beside the model")
         validate_fingerprint(fingerprint, f"report file {json.dumps(name)}")
     if "layout" in report:
@@ -113,9 +121,9 @@ def open_regular(name):
     return os.open(name, os.O_RDONLY | getattr(os, "O_BINARY", 0))
 
 
-def matches(name, expected):
+def matches(name, expected, opened=open_regular):
     """Report whether the regular file named has the size and digest expected."""
-    with open(open_regular(name), "rb") as source:
+    with open(opened(name), "rb") as source:
         status = os.fstat(source.fileno())
         if not stat.S_ISREG(status.st_mode):
             raise ValueError(f"{name} is not a regular file")
@@ -125,6 +133,52 @@ def matches(name, expected):
         for block in iter(lambda: source.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest() == expected["sha256"]
+
+
+def is_link(status):
+    """Report whether a file's own status is that of a symbolic link or a Windows junction."""
+    return stat.S_ISLNK(status.st_mode) or getattr(status, "st_reparse_tag", 0) == JUNCTION
+
+
+def open_beside(directory, parts):
+    """Open the file the parts name under the directory, following no link on the way to it."""
+    def refused(steps):
+        link = os.path.join(directory, *parts[:steps])
+        return ValueError(f"{os.path.join(directory, *parts)} is reached through a link, {link}; "
+                          "a file beside the model is read as itself")
+    if os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW"):
+        # Without an open relative to a directory, as on Windows, each step is asked before opening.
+        path = directory
+        for index, part in enumerate(parts):
+            path = os.path.join(path, part)
+            if is_link(os.lstat(path)):
+                raise refused(index + 1)
+        return open_regular(path)
+    # Each step is opened inside the one before, so no step can be swapped for a link once it is passed.
+    # A directory is opened to be passed through, which asks only the permission to search it.
+    through = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY
+    at = os.open(directory, through)
+    try:
+        for index, part in enumerate(parts):
+            last = index == len(parts) - 1
+            flags = os.O_NOFOLLOW | (os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) if last else through)
+            if is_link(os.stat(part, dir_fd=at, follow_symlinks=False)):
+                raise refused(index + 1)
+            try:
+                step = os.open(part, flags, dir_fd=at)
+            except OSError as err:
+                # The step became a link after it was asked about; a file where a directory is due is not one.
+                if err.errno in (errno.ELOOP, errno.EMLINK) or (
+                        err.errno == errno.ENOTDIR and is_link(os.stat(part, dir_fd=at, follow_symlinks=False))):
+                    raise refused(index + 1) from None
+                raise
+            os.close(at)
+            at = step
+        opened, at = at, None
+        return opened
+    finally:
+        if at is not None:
+            os.close(at)
 
 
 def check_bound(report, field, name):
@@ -144,16 +198,30 @@ def check_binding(report, source, model):
         # The migration writes its files beside the model file itself, not beside a link to it.
         beside = os.path.dirname(os.path.realpath(model))
         for name, expected in sorted(report.get("files", {}).items()):
-            path = os.path.join(beside, *name.split("/"))
-            if not matches(path, expected):
-                raise ValueError(f"{path} is not the file this report was written for")
+            parts = name.split("/")
+            if not matches(os.path.join(beside, *parts), expected, lambda _: open_beside(beside, parts)):
+                raise ValueError(f"{os.path.join(beside, *parts)} is not the file this report was written for")
 
 
-def validate_model(tool, model):
-    """Run the tool's validation of the model; return its exit status."""
+def validate_model(tool, model, seconds):
+    """Run the tool's validation of the model; return its exit status, or fail past the time allowed."""
     # An absolute path cannot be read as an option, whatever the file is named.
-    return subprocess.run([tool, "-validate", os.path.abspath(model)],
-                          stdout=subprocess.DEVNULL, check=False).returncode
+    # The tool leads a process group of its own where there are groups, so what it starts ends with it.
+    with subprocess.Popen([tool, "-validate", os.path.abspath(model)], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL, start_new_session=True) as process:
+        try:
+            return process.wait(timeout=seconds)
+        except BaseException as stopped:
+            # An interrupt of the checker does not reach the tool's group, so the tool is stopped here too.
+            if hasattr(os, "killpg"):
+                os.killpg(process.pid, signal.SIGKILL)
+            else:
+                process.kill()
+            process.wait()
+            if not isinstance(stopped, subprocess.TimeoutExpired):
+                raise
+            raise ValueError(f"{tool} -validate did not finish within {seconds:g} seconds and was stopped; "
+                             "nothing was validated") from None
 
 
 def evaluate(report, rejected):
@@ -198,15 +266,20 @@ def main(argv=None):
                         help="reject a report whose layout summary counts diagram content left unwritten")
     parser.add_argument("--validate-with", metavar="SYSML",
                         help="reject unless `SYSML -validate` passes the model; needs --model")
+    parser.add_argument("--validate-timeout", metavar="SECONDS", type=float, default=VALIDATE_SECONDS,
+                        help="stop the --validate-with tool and fail when it runs longer "
+                             f"(default: {VALIDATE_SECONDS})")
     args = parser.parse_args(argv)
     if args.validate_with and not args.model:
         parser.error("--validate-with needs --model")
+    if not 0 < args.validate_timeout < float("inf"):
+        parser.error("--validate-timeout needs a positive number of seconds")
     try:
         report = read_report(args.report)
         decision = evaluate(report, args.reject or ["unmapped"])
         check_binding(report, args.source, args.model)
         loss = layout_loss(report) if args.reject_layout_loss else {}
-        invalid = args.validate_with and validate_model(args.validate_with, args.model)
+        invalid = args.validate_with and validate_model(args.validate_with, args.model, args.validate_timeout)
     except (OSError, ValueError, RecursionError) as error:
         print(f"migration acceptance: {error}", file=sys.stderr)
         return 2
