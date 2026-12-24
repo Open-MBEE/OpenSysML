@@ -177,6 +177,7 @@ SetValue
 SigstoreUnavailableError
 SourceDocument
 Specialization
+StaleInstanceError
 StaleServiceError
 Standing
 StatisticDifference
@@ -219,5 +220,6 @@ load
 loads
 migrate
 parse_sources
+population_generation
 read_json
 split_target
