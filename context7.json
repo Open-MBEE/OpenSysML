@@ -1,0 +1,44 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "OpenSysML",
+  "description": "OpenSysML is an open-source SysML v2 and KerML 1.1 implementation in Go: the sysml command and REPL, a language server, gRPC and MCP servers, an execution runtime, and Go, Python, Node/TypeScript, Java, Rust, .NET, Julia and MATLAB client libraries.",
+  "folders": [
+    "docs",
+    "client",
+    "editors",
+    "examples",
+    "packaging",
+    "deploy"
+  ],
+  "excludeFolders": [
+    "docs/project",
+    "docs/internals",
+    "docs/assets",
+    "client/dotnet/test",
+    "client/python/tests",
+    "editors/mdk/plugin/src/test",
+    "editors/syson/backend/src/test",
+    "editors/vscode/src/webview/testdata",
+    "editors/mdk/compat",
+    "examples/qvts/expected"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "DEVELOPING.md",
+    "PublicAPI.Shipped.txt",
+    "PublicAPI.Unshipped.txt"
+  ],
+  "includeExtensions": [".sysml", ".kerml"],
+  "rules": [
+    "Validate a model with `sysml -validate model.sysml` and fix every error before evaluating or running it; a model with errors is never run.",
+    "In a script always pass `sysml` a mode flag such as `-validate` or `-e`; with no mode flag it opens the interactive REPL.",
+    "Branch on the `sysml` exit status, not its text: 0 done, 1 a constraint, requirement or satisfaction did not hold, 2 nothing was answered.",
+    "Name model elements in `-e` expressions by qualified name, for example `Package::Definition::feature`.",
+    "Pass `-strict` when another SysML v2 tool must read the model, so OpenSysML's own notations are errors instead of warnings."
+  ],
+  "previousVersions": [
+    { "tag": "v0.14.1" },
+    { "tag": "v0.13.0" },
+    { "tag": "v0.12.1" }
+  ]
+}

@@ -799,6 +799,13 @@ one alongside it).
     [packaging/winget](../../packaging/winget/README.md) and
     [packaging/msys2](../../packaging/msys2/README.md).
 
+12. **Add the tag to the Context7 entry.** [`context7.json`](../../context7.json)
+    sets what [Context7](https://context7.com/open-mbee/opensysml) indexes for coding
+    agents: its main version is `develop`, and `previousVersions` lists the release
+    tags it also serves. Put the new tag first in that list, in a pull request to
+    `develop`. Context7 reads the file at its next refresh of the entry; nothing in
+    this repository starts one.
+
 ### The signed checksum manifest
 
 `build-release` signs `dist/SHA256SUMS.txt` — the manifest covering every
