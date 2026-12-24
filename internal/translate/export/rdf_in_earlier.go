@@ -74,10 +74,18 @@ func upgradeEarlierGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) {
 	for relationship := range plain {
 		metaclasses[relationship] = rdf.SysML + mSubsetting
 	}
+	for _, subject := range slices.Clone(graph.SubjectsView()) {
+		if objectives[subject] {
+			graph.Add(subject, rdf.IRI(rdf.SysML+pName), rdf.String(objectiveName))
+		}
+	}
 }
 
+// objectiveName is the name an objective declaring none answers to: the library feature it redefines.
+const objectiveName = "obj"
+
 // earlierObjectives are the objectives a release through 0.12 stated as a nameless referential `in`;
-// a later release states the name each redefines, the composite it is, and a direction only where
+// a later release states the name each answers to, the composite it is, and a direction only where
 // the notation wrote one. Only the earlier release states the objective as its membership's
 // ownedMemberParameter, which is what tells its `in` from one a later graph means.
 func earlierObjectives(graph *rdf.Graph) map[rdf.Term]bool {

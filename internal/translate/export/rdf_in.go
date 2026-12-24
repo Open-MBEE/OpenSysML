@@ -6106,12 +6106,13 @@ func (d *decoder) spelledName(el *element) string {
 }
 
 // referableName is a name a reference finds el by: the one it answers to, else the one an unnamed
-// payload derives from the library feature it redefines, which only sysml:name states, else its short name.
+// payload or objective derives from the library feature it redefines, which only sysml:name states,
+// else its short name.
 func (d *decoder) referableName(el *element) (string, bool) {
 	if name, ok := d.effectiveName(el); ok {
 		return name, true
 	}
-	if el.metaclass == mPayloadFeature {
+	if el.metaclass == mPayloadFeature || d.graph.Type(rdf.IRI(d.owningMembership[el.iri].iri)) == rdf.SysML+mObjectiveMembership {
 		if name, ok := d.nameOf(el, rdf.SysML+pName); ok {
 			return name, true
 		}

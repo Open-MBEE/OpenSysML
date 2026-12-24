@@ -1,0 +1,2541 @@
+[
+  {
+    "@type": "Namespace",
+    "@id": "Probe_ns",
+    "elementId": "Probe_ns",
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "owningRelationship": null,
+    "ownedRelationship": [
+      {
+        "@id": "Probe_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Probe"
+      }
+    ],
+    "sysx:statedDefaults": true
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe_om",
+    "elementId": "Probe_om",
+    "owner": {
+      "@id": "Probe_ns"
+    },
+    "memberElement": {
+      "@id": "Probe"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe_ns"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe_ns"
+    }
+  },
+  {
+    "@type": "Package",
+    "@id": "Probe",
+    "owner": {
+      "@id": "Probe_ns"
+    },
+    "owningNamespace": {
+      "@id": "Probe_ns"
+    },
+    "owningRelationship": {
+      "@id": "Probe_om"
+    },
+    "owningMembership": {
+      "@id": "Probe_om"
+    },
+    "qualifiedName": "Probe",
+    "sysx:sourceLine": 1,
+    "sysx:sourceColumn": 1,
+    "sysx:sourceEndLine": 19,
+    "sysx:sourceEndColumn": 2,
+    "elementId": "Probe",
+    "sysx:memberIndex": 0,
+    "sysx:sourceLanguage": "sysml",
+    "declaredName": "Probe",
+    "sysx:hasBody": true,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedMember": [
+      {
+        "@id": "Probe__Sample"
+      },
+      {
+        "@id": "Probe__Bound"
+      },
+      {
+        "@id": "Probe__lower"
+      },
+      {
+        "@id": "Probe__upper"
+      },
+      {
+        "@id": "Probe__nominal"
+      },
+      {
+        "@id": "Probe__bounded"
+      },
+      {
+        "@id": "Probe__sample"
+      },
+      {
+        "@id": "Probe__Check"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe__Sample_om"
+      },
+      {
+        "@id": "Probe__Bound_om"
+      },
+      {
+        "@id": "Probe__lower_om"
+      },
+      {
+        "@id": "Probe__upper_om"
+      },
+      {
+        "@id": "Probe__nominal_om"
+      },
+      {
+        "@id": "Probe__bounded_om"
+      },
+      {
+        "@id": "Probe__sample_om"
+      },
+      {
+        "@id": "Probe__Check_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__Sample_om"
+      },
+      {
+        "@id": "Probe__Bound_om"
+      },
+      {
+        "@id": "Probe__lower_om"
+      },
+      {
+        "@id": "Probe__upper_om"
+      },
+      {
+        "@id": "Probe__nominal_om"
+      },
+      {
+        "@id": "Probe__bounded_om"
+      },
+      {
+        "@id": "Probe__sample_om"
+      },
+      {
+        "@id": "Probe__Check_om"
+      }
+    ],
+    "sysx:sourceText": "package Probe {\n",
+    "sysx:sourceTail": "}\n"
+  },
+  {
+    "@type": "PartDefinition",
+    "@id": "Probe__Sample",
+    "qualifiedName": "Probe::Sample",
+    "sysx:sourceLine": 2,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 2,
+    "sysx:sourceEndColumn": 21,
+    "elementId": "Probe__Sample",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__Sample_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__Sample_om"
+    },
+    "declaredName": "Sample",
+    "sysx:hasBody": false,
+    "sysx:sourceText": "    part def Sample;\n",
+    "isIndividual": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "isVariation": false
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__Sample_om",
+    "elementId": "Probe__Sample_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__Sample"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__Sample"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__Sample"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "RequirementDefinition",
+    "@id": "Probe__Bound",
+    "qualifiedName": "Probe::Bound",
+    "sysx:sourceLine": 3,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 3,
+    "sysx:sourceEndColumn": 27,
+    "elementId": "Probe__Bound",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__Bound_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__Bound_om"
+    },
+    "declaredName": "Bound",
+    "sysx:hasBody": false,
+    "sysx:sourceText": "    requirement def Bound;\n",
+    "reqId": null,
+    "isIndividual": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "isVariation": false
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__Bound_om",
+    "elementId": "Probe__Bound_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__Bound"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__Bound"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Probe__lower",
+    "qualifiedName": "Probe::lower",
+    "sysx:sourceLine": 4,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 4,
+    "sysx:sourceEndColumn": 31,
+    "elementId": "Probe__lower",
+    "sysx:memberIndex": 2,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__lower_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__lower_om"
+    },
+    "isComposite": false,
+    "declaredName": "lower",
+    "reqId": null,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "type": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Probe__lower_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__lower_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__lower_ft0"
+      }
+    ],
+    "sysx:sourceText": "    requirement lower : Bound;\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__lower_om",
+    "elementId": "Probe__lower_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__lower"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__lower"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__lower"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Probe__upper",
+    "qualifiedName": "Probe::upper",
+    "sysx:sourceLine": 5,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 5,
+    "sysx:sourceEndColumn": 31,
+    "elementId": "Probe__upper",
+    "sysx:memberIndex": 3,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__upper_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__upper_om"
+    },
+    "isComposite": false,
+    "declaredName": "upper",
+    "reqId": null,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "type": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Probe__upper_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__upper_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__upper_ft0"
+      }
+    ],
+    "sysx:sourceText": "    requirement upper : Bound;\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__upper_om",
+    "elementId": "Probe__upper_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__upper"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__upper"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__upper"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Probe__nominal",
+    "qualifiedName": "Probe::nominal",
+    "sysx:sourceLine": 6,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 6,
+    "sysx:sourceEndColumn": 33,
+    "elementId": "Probe__nominal",
+    "sysx:memberIndex": 4,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__nominal_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__nominal_om"
+    },
+    "isComposite": false,
+    "declaredName": "nominal",
+    "reqId": null,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "type": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Probe__nominal_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__nominal_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__nominal_ft0"
+      }
+    ],
+    "sysx:sourceText": "    requirement nominal : Bound;\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__nominal_om",
+    "elementId": "Probe__nominal_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__nominal"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__nominal"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__nominal"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Probe__bounded",
+    "qualifiedName": "Probe::bounded",
+    "sysx:sourceLine": 7,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 7,
+    "sysx:sourceEndColumn": 33,
+    "elementId": "Probe__bounded",
+    "sysx:memberIndex": 5,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__bounded_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__bounded_om"
+    },
+    "isComposite": false,
+    "declaredName": "bounded",
+    "reqId": null,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "type": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Probe__bounded_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__bounded_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__bounded_ft0"
+      }
+    ],
+    "sysx:sourceText": "    requirement bounded : Bound;\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__bounded_om",
+    "elementId": "Probe__bounded_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__bounded"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__bounded"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__bounded"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "PartUsage",
+    "@id": "Probe__sample",
+    "qualifiedName": "Probe::sample",
+    "sysx:sourceLine": 9,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 11,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "Probe__sample",
+    "sysx:memberIndex": 6,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__sample_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__sample_om"
+    },
+    "isComposite": false,
+    "declaredName": "sample",
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "Probe__Sample"
+      }
+    ],
+    "sysx:hasBody": true,
+    "ownedMember": [
+      {
+        "@id": "Probe__sample___400"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe__sample___400_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__sample_ft0"
+      },
+      {
+        "@id": "Probe__sample___400_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Probe__sample___400"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Probe__sample___400_om"
+      }
+    ],
+    "ownedTyping": [
+      {
+        "@id": "Probe__sample_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__sample_ft0"
+      }
+    ],
+    "sysx:sourceText": "\n    part sample : Sample {\n",
+    "sysx:sourceTail": "    }\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__sample_om",
+    "elementId": "Probe__sample_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__sample"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__sample"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__sample"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "SatisfyRequirementUsage",
+    "@id": "Probe__sample___400",
+    "sysx:sourceLine": 10,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 10,
+    "sysx:sourceEndColumn": 60,
+    "elementId": "Probe__sample___400",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Probe__sample"
+    },
+    "owner": {
+      "@id": "Probe__sample"
+    },
+    "owningRelationship": {
+      "@id": "Probe__sample___400_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__sample___400_om"
+    },
+    "isComposite": true,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "isNegated": false,
+    "reqId": null,
+    "subsets": [
+      {
+        "@id": "Probe__bounded"
+      },
+      {
+        "@id": "Probe__lower"
+      },
+      {
+        "@id": "Probe__upper"
+      },
+      {
+        "@id": "Probe__nominal"
+      }
+    ],
+    "subject": {
+      "@id": "Probe__sample"
+    },
+    "ownedRelationship": [
+      {
+        "@id": "Probe__sample___400_rs0"
+      },
+      {
+        "@id": "Probe__sample___400_rs1"
+      },
+      {
+        "@id": "Probe__sample___400_rs2"
+      },
+      {
+        "@id": "Probe__sample___400_rs3"
+      },
+      {
+        "@id": "Probe__sample___400_subject_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Probe__sample___400_subject"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe__sample___400_subject_om"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedReferenceSubsetting": [
+      {
+        "@id": "Probe__sample___400_rs0"
+      },
+      {
+        "@id": "Probe__sample___400_rs1"
+      },
+      {
+        "@id": "Probe__sample___400_rs2"
+      },
+      {
+        "@id": "Probe__sample___400_rs3"
+      }
+    ],
+    "ownedSubsetting": [
+      {
+        "@id": "Probe__sample___400_rs0"
+      },
+      {
+        "@id": "Probe__sample___400_rs1"
+      },
+      {
+        "@id": "Probe__sample___400_rs2"
+      },
+      {
+        "@id": "Probe__sample___400_rs3"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__sample___400_rs0"
+      },
+      {
+        "@id": "Probe__sample___400_rs1"
+      },
+      {
+        "@id": "Probe__sample___400_rs2"
+      },
+      {
+        "@id": "Probe__sample___400_rs3"
+      }
+    ],
+    "sysx:sourceText": "        satisfy bounded :\u003e lower, upper, nominal by sample;\n"
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "Probe__sample___400_om",
+    "elementId": "Probe__sample___400_om",
+    "owner": {
+      "@id": "Probe__sample"
+    },
+    "memberElement": {
+      "@id": "Probe__sample___400"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__sample___400"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__sample___400"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe__sample"
+    },
+    "ownedMemberFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "owningType": {
+      "@id": "Probe__sample"
+    }
+  },
+  {
+    "@type": "ReferenceUsage",
+    "@id": "Probe__sample___400_subject",
+    "isComposite": false,
+    "elementId": "Probe__sample___400_subject",
+    "owner": {
+      "@id": "Probe__sample___400"
+    },
+    "owningRelationship": {
+      "@id": "Probe__sample___400_subject_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__sample___400_subject_om"
+    },
+    "value": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_om"
+      }
+    ],
+    "sysx:mappingPropertyOrder": [
+      "isComposite",
+      "elementId",
+      "qualifiedName",
+      "owner",
+      "owningRelationship",
+      "owningMembership",
+      "value",
+      "ownedRelationship",
+      "ownedMembership"
+    ]
+  },
+  {
+    "@type": "SubjectMembership",
+    "@id": "Probe__sample___400_subject_om",
+    "elementId": "Probe__sample___400_subject_om",
+    "owner": {
+      "@id": "Probe__sample___400"
+    },
+    "memberElement": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__sample___400_subject"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe__sample___400"
+    },
+    "ownedSubjectParameter": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "ownedMemberParameter": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "ownedMemberFeature": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "owningType": {
+      "@id": "Probe__sample___400"
+    }
+  },
+  {
+    "@type": "FeatureReferenceExpression",
+    "@id": "Probe__sample___400_subject_pvalue",
+    "sysx:sourceText": "sample",
+    "elementId": "Probe__sample___400_subject_pvalue",
+    "isComposite": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_preferent"
+      },
+      {
+        "@id": "Probe__sample___400_subject_pvalue_pout_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_preferent"
+      },
+      {
+        "@id": "Probe__sample___400_subject_pvalue_pout_om"
+      }
+    ],
+    "referent": {
+      "@id": "Probe__sample"
+    },
+    "ownedFeatureMembership": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_pout_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_pout"
+      }
+    ],
+    "parameter": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_pout"
+      }
+    ],
+    "result": {
+      "@id": "Probe__sample___400_subject_pvalue_pout"
+    },
+    "owner": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "owningRelationship": {
+      "@id": "Probe__sample___400_subject_pvalue_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__sample___400_subject_pvalue_om"
+    }
+  },
+  {
+    "@type": "Membership",
+    "@id": "Probe__sample___400_subject_pvalue_preferent",
+    "elementId": "Probe__sample___400_subject_pvalue_preferent",
+    "memberElement": {
+      "@id": "Probe__sample"
+    },
+    "owner": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "memberName": null,
+    "memberShortName": null,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null
+  },
+  {
+    "@type": "Feature",
+    "@id": "Probe__sample___400_subject_pvalue_pout",
+    "isComposite": false,
+    "elementId": "Probe__sample___400_subject_pvalue_pout",
+    "direction": "out",
+    "owner": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "owningRelationship": {
+      "@id": "Probe__sample___400_subject_pvalue_pout_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__sample___400_subject_pvalue_pout_om"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": []
+  },
+  {
+    "@type": "ReturnParameterMembership",
+    "@id": "Probe__sample___400_subject_pvalue_pout_om",
+    "elementId": "Probe__sample___400_subject_pvalue_pout_om",
+    "owner": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "memberElement": {
+      "@id": "Probe__sample___400_subject_pvalue_pout"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__sample___400_subject_pvalue_pout"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue_pout"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "ownedMemberFeature": {
+      "@id": "Probe__sample___400_subject_pvalue_pout"
+    },
+    "ownedMemberParameter": {
+      "@id": "Probe__sample___400_subject_pvalue_pout"
+    }
+  },
+  {
+    "@type": "FeatureValue",
+    "@id": "Probe__sample___400_subject_pvalue_om",
+    "elementId": "Probe__sample___400_subject_pvalue_om",
+    "owner": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "memberElement": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    },
+    "isDefault": false,
+    "isInitial": false,
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__sample___400_subject_pvalue"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "featureWithValue": {
+      "@id": "Probe__sample___400_subject"
+    },
+    "value": {
+      "@id": "Probe__sample___400_subject_pvalue"
+    }
+  },
+  {
+    "@type": "VerificationCaseDefinition",
+    "@id": "Probe__Check",
+    "qualifiedName": "Probe::Check",
+    "sysx:sourceLine": 13,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 18,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "Probe__Check",
+    "sysx:memberIndex": 7,
+    "owningNamespace": {
+      "@id": "Probe"
+    },
+    "owner": {
+      "@id": "Probe"
+    },
+    "owningRelationship": {
+      "@id": "Probe__Check_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__Check_om"
+    },
+    "declaredName": "Check",
+    "sysx:hasBody": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "Probe__Check__sample"
+      },
+      {
+        "@id": "Probe__Check___401"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe__Check__sample_om"
+      },
+      {
+        "@id": "Probe__Check___401_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__Check__sample_om"
+      },
+      {
+        "@id": "Probe__Check___401_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Probe__Check__sample"
+      },
+      {
+        "@id": "Probe__Check___401"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Probe__Check__sample_om"
+      },
+      {
+        "@id": "Probe__Check___401_om"
+      }
+    ],
+    "sysx:sourceText": "\n    verification def Check {\n",
+    "sysx:sourceTail": "    }\n"
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Probe__Check_om",
+    "elementId": "Probe__Check_om",
+    "owner": {
+      "@id": "Probe"
+    },
+    "memberElement": {
+      "@id": "Probe__Check"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__Check"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__Check"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe"
+    }
+  },
+  {
+    "@type": "ReferenceUsage",
+    "@id": "Probe__Check__sample",
+    "qualifiedName": "Probe::Check::sample",
+    "sysx:sourceLine": 14,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 14,
+    "sysx:sourceEndColumn": 33,
+    "elementId": "Probe__Check__sample",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Probe__Check"
+    },
+    "owner": {
+      "@id": "Probe__Check"
+    },
+    "owningRelationship": {
+      "@id": "Probe__Check__sample_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__Check__sample_om"
+    },
+    "isComposite": false,
+    "declaredName": "sample",
+    "direction": "in",
+    "isVariation": false,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "Probe__Sample"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "Probe__Check__sample_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__Check__sample_ft0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__Check__sample_ft0"
+      }
+    ],
+    "sysx:sourceText": "        subject sample : Sample;\n"
+  },
+  {
+    "@type": "SubjectMembership",
+    "@id": "Probe__Check__sample_om",
+    "elementId": "Probe__Check__sample_om",
+    "owner": {
+      "@id": "Probe__Check"
+    },
+    "memberElement": {
+      "@id": "Probe__Check__sample"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__Check__sample"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__Check__sample"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe__Check"
+    },
+    "ownedSubjectParameter": {
+      "@id": "Probe__Check__sample"
+    },
+    "ownedMemberParameter": {
+      "@id": "Probe__Check__sample"
+    },
+    "ownedMemberFeature": {
+      "@id": "Probe__Check__sample"
+    },
+    "owningType": {
+      "@id": "Probe__Check"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Probe__Check___401",
+    "sysx:sourceLine": 15,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 17,
+    "sysx:sourceEndColumn": 10,
+    "elementId": "Probe__Check___401",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "Probe__Check"
+    },
+    "owner": {
+      "@id": "Probe__Check"
+    },
+    "owningRelationship": {
+      "@id": "Probe__Check___401_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__Check___401_om"
+    },
+    "isComposite": false,
+    "direction": "in",
+    "sysx:hasBody": true,
+    "reqId": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Probe__Check___401__bounded_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__Check___401__bounded_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Probe__Check___401__bounded_om"
+      }
+    ],
+    "sysx:sourceText": "        objective {\n",
+    "sysx:sourceTail": "        }\n"
+  },
+  {
+    "@type": "ObjectiveMembership",
+    "@id": "Probe__Check___401_om",
+    "elementId": "Probe__Check___401_om",
+    "owner": {
+      "@id": "Probe__Check"
+    },
+    "memberElement": {
+      "@id": "Probe__Check___401"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__Check___401"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__Check___401"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe__Check"
+    },
+    "ownedObjectiveRequirement": {
+      "@id": "Probe__Check___401"
+    },
+    "ownedMemberParameter": {
+      "@id": "Probe__Check___401"
+    },
+    "ownedMemberFeature": {
+      "@id": "Probe__Check___401"
+    },
+    "owningType": {
+      "@id": "Probe__Check"
+    }
+  },
+  {
+    "@type": "RequirementUsage",
+    "@id": "Probe__Check___401__bounded",
+    "name": "bounded",
+    "sysx:sourceLine": 16,
+    "sysx:sourceColumn": 13,
+    "sysx:sourceEndLine": 16,
+    "sysx:sourceEndColumn": 53,
+    "elementId": "Probe__Check___401__bounded",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Probe__Check___401"
+    },
+    "owner": {
+      "@id": "Probe__Check___401"
+    },
+    "owningRelationship": {
+      "@id": "Probe__Check___401__bounded_om"
+    },
+    "owningMembership": {
+      "@id": "Probe__Check___401__bounded_om"
+    },
+    "isComposite": true,
+    "reqId": null,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "subsets": [
+      {
+        "@id": "Probe__bounded"
+      },
+      {
+        "@id": "Probe__lower"
+      },
+      {
+        "@id": "Probe__upper"
+      },
+      {
+        "@id": "Probe__nominal"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedReferenceSubsetting": [
+      {
+        "@id": "Probe__Check___401__bounded_rs0"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs1"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs2"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs3"
+      }
+    ],
+    "ownedSubsetting": [
+      {
+        "@id": "Probe__Check___401__bounded_rs0"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs1"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs2"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs3"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Probe__Check___401__bounded_rs0"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs1"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs2"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs3"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Probe__Check___401__bounded_rs0"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs1"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs2"
+      },
+      {
+        "@id": "Probe__Check___401__bounded_rs3"
+      }
+    ],
+    "sysx:sourceText": "            verify bounded :\u003e lower, upper, nominal;\n",
+    "sysx:mappingPropertyOrder": [
+      "name",
+      "qualifiedName",
+      "sysx:sourceLine",
+      "sysx:sourceColumn",
+      "sysx:sourceEndLine",
+      "sysx:sourceEndColumn",
+      "elementId",
+      "sysx:memberIndex",
+      "owningNamespace",
+      "owner",
+      "owningRelationship",
+      "owningMembership",
+      "isComposite",
+      "subsets",
+      "sysx:hasBody",
+      "ownedReferenceSubsetting",
+      "ownedSubsetting",
+      "ownedSpecialization",
+      "ownedRelationship",
+      "sysx:sourceText"
+    ]
+  },
+  {
+    "@type": "RequirementVerificationMembership",
+    "@id": "Probe__Check___401__bounded_om",
+    "elementId": "Probe__Check___401__bounded_om",
+    "owner": {
+      "@id": "Probe__Check___401"
+    },
+    "memberElement": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "ownedMemberElement": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check___401"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Probe__Check___401"
+    },
+    "kind": "requirement",
+    "ownedRequirement": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "ownedConstraint": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "ownedMemberFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "owningType": {
+      "@id": "Probe__Check___401"
+    }
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Probe__lower_ft0",
+    "elementId": "Probe__lower_ft0",
+    "typedFeature": {
+      "@id": "Probe__lower"
+    },
+    "owningFeature": {
+      "@id": "Probe__lower"
+    },
+    "specific": {
+      "@id": "Probe__lower"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__lower"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__lower"
+    },
+    "type": {
+      "@id": "Probe__Bound"
+    },
+    "general": {
+      "@id": "Probe__Bound"
+    },
+    "target": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__lower"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__lower"
+      },
+      {
+        "@id": "Probe__Bound"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Probe__upper_ft0",
+    "elementId": "Probe__upper_ft0",
+    "typedFeature": {
+      "@id": "Probe__upper"
+    },
+    "owningFeature": {
+      "@id": "Probe__upper"
+    },
+    "specific": {
+      "@id": "Probe__upper"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__upper"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__upper"
+    },
+    "type": {
+      "@id": "Probe__Bound"
+    },
+    "general": {
+      "@id": "Probe__Bound"
+    },
+    "target": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__upper"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__upper"
+      },
+      {
+        "@id": "Probe__Bound"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Probe__nominal_ft0",
+    "elementId": "Probe__nominal_ft0",
+    "typedFeature": {
+      "@id": "Probe__nominal"
+    },
+    "owningFeature": {
+      "@id": "Probe__nominal"
+    },
+    "specific": {
+      "@id": "Probe__nominal"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__nominal"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__nominal"
+    },
+    "type": {
+      "@id": "Probe__Bound"
+    },
+    "general": {
+      "@id": "Probe__Bound"
+    },
+    "target": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__nominal"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__nominal"
+      },
+      {
+        "@id": "Probe__Bound"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Probe__bounded_ft0",
+    "elementId": "Probe__bounded_ft0",
+    "typedFeature": {
+      "@id": "Probe__bounded"
+    },
+    "owningFeature": {
+      "@id": "Probe__bounded"
+    },
+    "specific": {
+      "@id": "Probe__bounded"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__bounded"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__bounded"
+    },
+    "type": {
+      "@id": "Probe__Bound"
+    },
+    "general": {
+      "@id": "Probe__Bound"
+    },
+    "target": [
+      {
+        "@id": "Probe__Bound"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__bounded"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__bounded"
+      },
+      {
+        "@id": "Probe__Bound"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Probe__sample_ft0",
+    "elementId": "Probe__sample_ft0",
+    "typedFeature": {
+      "@id": "Probe__sample"
+    },
+    "owningFeature": {
+      "@id": "Probe__sample"
+    },
+    "specific": {
+      "@id": "Probe__sample"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__sample"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample"
+    },
+    "type": {
+      "@id": "Probe__Sample"
+    },
+    "general": {
+      "@id": "Probe__Sample"
+    },
+    "target": [
+      {
+        "@id": "Probe__Sample"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__sample"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__sample"
+      },
+      {
+        "@id": "Probe__Sample"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__sample___400_rs0",
+    "elementId": "Probe__sample___400_rs0",
+    "referencingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "owningFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "specific": {
+      "@id": "Probe__sample___400"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__sample___400"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400"
+    },
+    "referencedFeature": {
+      "@id": "Probe__bounded"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__bounded"
+    },
+    "general": {
+      "@id": "Probe__bounded"
+    },
+    "target": [
+      {
+        "@id": "Probe__bounded"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__sample___400"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__sample___400"
+      },
+      {
+        "@id": "Probe__bounded"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__sample___400_rs1",
+    "elementId": "Probe__sample___400_rs1",
+    "referencingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "owningFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "specific": {
+      "@id": "Probe__sample___400"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__sample___400"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400"
+    },
+    "referencedFeature": {
+      "@id": "Probe__lower"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__lower"
+    },
+    "general": {
+      "@id": "Probe__lower"
+    },
+    "target": [
+      {
+        "@id": "Probe__lower"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__sample___400"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__sample___400"
+      },
+      {
+        "@id": "Probe__lower"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__sample___400_rs2",
+    "elementId": "Probe__sample___400_rs2",
+    "referencingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "owningFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "specific": {
+      "@id": "Probe__sample___400"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__sample___400"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400"
+    },
+    "referencedFeature": {
+      "@id": "Probe__upper"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__upper"
+    },
+    "general": {
+      "@id": "Probe__upper"
+    },
+    "target": [
+      {
+        "@id": "Probe__upper"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__sample___400"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__sample___400"
+      },
+      {
+        "@id": "Probe__upper"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__sample___400_rs3",
+    "elementId": "Probe__sample___400_rs3",
+    "referencingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "owningFeature": {
+      "@id": "Probe__sample___400"
+    },
+    "specific": {
+      "@id": "Probe__sample___400"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__sample___400"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__sample___400"
+    },
+    "referencedFeature": {
+      "@id": "Probe__nominal"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__nominal"
+    },
+    "general": {
+      "@id": "Probe__nominal"
+    },
+    "target": [
+      {
+        "@id": "Probe__nominal"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__sample___400"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__sample___400"
+      },
+      {
+        "@id": "Probe__nominal"
+      }
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Probe__Check__sample_ft0",
+    "elementId": "Probe__Check__sample_ft0",
+    "typedFeature": {
+      "@id": "Probe__Check__sample"
+    },
+    "owningFeature": {
+      "@id": "Probe__Check__sample"
+    },
+    "specific": {
+      "@id": "Probe__Check__sample"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__Check__sample"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check__sample"
+    },
+    "type": {
+      "@id": "Probe__Sample"
+    },
+    "general": {
+      "@id": "Probe__Sample"
+    },
+    "target": [
+      {
+        "@id": "Probe__Sample"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__Check__sample"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__Check__sample"
+      },
+      {
+        "@id": "Probe__Sample"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__Check___401__bounded_rs0",
+    "elementId": "Probe__Check___401__bounded_rs0",
+    "referencingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "owningFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "specific": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "referencedFeature": {
+      "@id": "Probe__bounded"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__bounded"
+    },
+    "general": {
+      "@id": "Probe__bounded"
+    },
+    "target": [
+      {
+        "@id": "Probe__bounded"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      },
+      {
+        "@id": "Probe__bounded"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__Check___401__bounded_rs1",
+    "elementId": "Probe__Check___401__bounded_rs1",
+    "referencingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "owningFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "specific": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "referencedFeature": {
+      "@id": "Probe__lower"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__lower"
+    },
+    "general": {
+      "@id": "Probe__lower"
+    },
+    "target": [
+      {
+        "@id": "Probe__lower"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      },
+      {
+        "@id": "Probe__lower"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__Check___401__bounded_rs2",
+    "elementId": "Probe__Check___401__bounded_rs2",
+    "referencingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "owningFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "specific": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "referencedFeature": {
+      "@id": "Probe__upper"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__upper"
+    },
+    "general": {
+      "@id": "Probe__upper"
+    },
+    "target": [
+      {
+        "@id": "Probe__upper"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      },
+      {
+        "@id": "Probe__upper"
+      }
+    ]
+  },
+  {
+    "@type": "ReferenceSubsetting",
+    "@id": "Probe__Check___401__bounded_rs3",
+    "elementId": "Probe__Check___401__bounded_rs3",
+    "referencingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "subsettingFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "owningFeature": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "specific": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "referencedFeature": {
+      "@id": "Probe__nominal"
+    },
+    "subsettedFeature": {
+      "@id": "Probe__nominal"
+    },
+    "general": {
+      "@id": "Probe__nominal"
+    },
+    "target": [
+      {
+        "@id": "Probe__nominal"
+      }
+    ],
+    "owner": {
+      "@id": "Probe__Check___401__bounded"
+    },
+    "relatedElement": [
+      {
+        "@id": "Probe__Check___401__bounded"
+      },
+      {
+        "@id": "Probe__nominal"
+      }
+    ]
+  }
+]

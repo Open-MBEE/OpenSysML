@@ -1,0 +1,592 @@
+@prefix elmt: <urn:sysmlv2:element:> .
+@prefix json: <urn:sysmlv2:annotation:json:> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sysml: <https://www.omg.org/spec/SysML#> .
+@prefix sysx: <urn:opensysml:sysml:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+elmt:Probe
+    a sysml:Package ;
+    sysml:qualifiedName "Probe" ;
+    sysx:sourceLine "1"^^xsd:integer ;
+    sysx:sourceColumn "1"^^xsd:integer ;
+    sysx:sourceEndLine "19"^^xsd:integer ;
+    sysx:sourceEndColumn "2"^^xsd:integer ;
+    sysml:elementId "Probe" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysx:sourceLanguage "sysml" ;
+    sysml:declaredName "Probe" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Probe__Sample, elmt:Probe__Bound, elmt:Probe__lower, elmt:Probe__bounded, elmt:Probe__Check, elmt:Probe__Recheck ;
+    sysml:ownedMembership elmt:Probe__Sample_om, elmt:Probe__Bound_om, elmt:Probe__lower_om, elmt:Probe__bounded_om, elmt:Probe__Check_om, elmt:Probe__Recheck_om ;
+    sysml:ownedRelationship elmt:Probe__Sample_om, elmt:Probe__Bound_om, elmt:Probe__lower_om, elmt:Probe__bounded_om, elmt:Probe__Check_om, elmt:Probe__Recheck_om ;
+    sysx:sourceText "package Probe {\n" ;
+    sysx:sourceTail "}\n" ;
+    json:ownedMember "[{\"@id\":\"Probe__Sample\"},{\"@id\":\"Probe__Bound\"},{\"@id\":\"Probe__lower\"},{\"@id\":\"Probe__bounded\"},{\"@id\":\"Probe__Check\"},{\"@id\":\"Probe__Recheck\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Probe__Sample_om\"},{\"@id\":\"Probe__Bound_om\"},{\"@id\":\"Probe__lower_om\"},{\"@id\":\"Probe__bounded_om\"},{\"@id\":\"Probe__Check_om\"},{\"@id\":\"Probe__Recheck_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Probe__Sample_om\"},{\"@id\":\"Probe__Bound_om\"},{\"@id\":\"Probe__lower_om\"},{\"@id\":\"Probe__bounded_om\"},{\"@id\":\"Probe__Check_om\"},{\"@id\":\"Probe__Recheck_om\"}]" .
+
+elmt:Probe__Sample
+    a sysml:PartDefinition ;
+    sysml:qualifiedName "Probe::Sample" ;
+    sysx:sourceLine "2"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "2"^^xsd:integer ;
+    sysx:sourceEndColumn "21"^^xsd:integer ;
+    sysml:elementId "Probe__Sample" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe ;
+    sysml:owner elmt:Probe ;
+    sysml:owningRelationship elmt:Probe__Sample_om ;
+    sysml:owningMembership elmt:Probe__Sample_om ;
+    sysml:declaredName "Sample" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "    part def Sample;\n" .
+
+elmt:Probe__Sample_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Probe__Sample_om" ;
+    sysml:owner elmt:Probe ;
+    sysml:memberElement elmt:Probe__Sample ;
+    sysml:ownedMemberElement elmt:Probe__Sample ;
+    sysml:ownedRelatedElement elmt:Probe__Sample ;
+    sysml:owningRelatedElement elmt:Probe ;
+    sysml:membershipOwningNamespace elmt:Probe ;
+    sysml:source elmt:Probe ;
+    sysml:target elmt:Probe__Sample ;
+    sysml:relatedElement elmt:Probe, elmt:Probe__Sample ;
+    sysml:memberName "Sample" ;
+    json:relatedElement "[{\"@id\":\"Probe\"},{\"@id\":\"Probe__Sample\"}]" .
+
+elmt:Probe__Bound
+    a sysml:RequirementDefinition ;
+    sysml:qualifiedName "Probe::Bound" ;
+    sysx:sourceLine "3"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "3"^^xsd:integer ;
+    sysx:sourceEndColumn "27"^^xsd:integer ;
+    sysml:elementId "Probe__Bound" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe ;
+    sysml:owner elmt:Probe ;
+    sysml:owningRelationship elmt:Probe__Bound_om ;
+    sysml:owningMembership elmt:Probe__Bound_om ;
+    sysml:declaredName "Bound" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "    requirement def Bound;\n" .
+
+elmt:Probe__Bound_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Probe__Bound_om" ;
+    sysml:owner elmt:Probe ;
+    sysml:memberElement elmt:Probe__Bound ;
+    sysml:ownedMemberElement elmt:Probe__Bound ;
+    sysml:ownedRelatedElement elmt:Probe__Bound ;
+    sysml:owningRelatedElement elmt:Probe ;
+    sysml:membershipOwningNamespace elmt:Probe ;
+    sysml:source elmt:Probe ;
+    sysml:target elmt:Probe__Bound ;
+    sysml:relatedElement elmt:Probe, elmt:Probe__Bound ;
+    sysml:memberName "Bound" ;
+    json:relatedElement "[{\"@id\":\"Probe\"},{\"@id\":\"Probe__Bound\"}]" .
+
+elmt:Probe__lower
+    a sysml:RequirementUsage ;
+    sysml:qualifiedName "Probe::lower" ;
+    sysx:sourceLine "4"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "4"^^xsd:integer ;
+    sysx:sourceEndColumn "31"^^xsd:integer ;
+    sysml:elementId "Probe__lower" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe ;
+    sysml:owner elmt:Probe ;
+    sysml:owningRelationship elmt:Probe__lower_om ;
+    sysml:owningMembership elmt:Probe__lower_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "lower" ;
+    sysml:type elmt:Probe__Bound ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Probe__lower_ft0 ;
+    sysml:ownedSpecialization elmt:Probe__lower_ft0 ;
+    sysml:ownedRelationship elmt:Probe__lower_ft0 ;
+    sysx:sourceText "    requirement lower : Bound;\n" .
+
+elmt:Probe__lower_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Probe__lower_om" ;
+    sysml:owner elmt:Probe ;
+    sysml:memberElement elmt:Probe__lower ;
+    sysml:ownedMemberElement elmt:Probe__lower ;
+    sysml:ownedRelatedElement elmt:Probe__lower ;
+    sysml:owningRelatedElement elmt:Probe ;
+    sysml:membershipOwningNamespace elmt:Probe ;
+    sysml:source elmt:Probe ;
+    sysml:target elmt:Probe__lower ;
+    sysml:relatedElement elmt:Probe, elmt:Probe__lower ;
+    sysml:memberName "lower" ;
+    json:relatedElement "[{\"@id\":\"Probe\"},{\"@id\":\"Probe__lower\"}]" .
+
+elmt:Probe__bounded
+    a sysml:RequirementUsage ;
+    sysml:qualifiedName "Probe::bounded" ;
+    sysx:sourceLine "5"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "5"^^xsd:integer ;
+    sysx:sourceEndColumn "33"^^xsd:integer ;
+    sysml:elementId "Probe__bounded" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe ;
+    sysml:owner elmt:Probe ;
+    sysml:owningRelationship elmt:Probe__bounded_om ;
+    sysml:owningMembership elmt:Probe__bounded_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "bounded" ;
+    sysml:type elmt:Probe__Bound ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Probe__bounded_ft0 ;
+    sysml:ownedSpecialization elmt:Probe__bounded_ft0 ;
+    sysml:ownedRelationship elmt:Probe__bounded_ft0 ;
+    sysx:sourceText "    requirement bounded : Bound;\n" .
+
+elmt:Probe__bounded_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Probe__bounded_om" ;
+    sysml:owner elmt:Probe ;
+    sysml:memberElement elmt:Probe__bounded ;
+    sysml:ownedMemberElement elmt:Probe__bounded ;
+    sysml:ownedRelatedElement elmt:Probe__bounded ;
+    sysml:owningRelatedElement elmt:Probe ;
+    sysml:membershipOwningNamespace elmt:Probe ;
+    sysml:source elmt:Probe ;
+    sysml:target elmt:Probe__bounded ;
+    sysml:relatedElement elmt:Probe, elmt:Probe__bounded ;
+    sysml:memberName "bounded" ;
+    json:relatedElement "[{\"@id\":\"Probe\"},{\"@id\":\"Probe__bounded\"}]" .
+
+elmt:Probe__Check
+    a sysml:VerificationCaseDefinition ;
+    sysml:qualifiedName "Probe::Check" ;
+    sysx:sourceLine "7"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "12"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Probe__Check" ;
+    sysx:memberIndex "4"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe ;
+    sysml:owner elmt:Probe ;
+    sysml:owningRelationship elmt:Probe__Check_om ;
+    sysml:owningMembership elmt:Probe__Check_om ;
+    sysml:declaredName "Check" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Probe__Check__sample, elmt:Probe__Check___401 ;
+    sysml:ownedMembership elmt:Probe__Check__sample_om, elmt:Probe__Check___401_om ;
+    sysml:ownedRelationship elmt:Probe__Check__sample_om, elmt:Probe__Check___401_om ;
+    sysml:ownedFeature elmt:Probe__Check__sample, elmt:Probe__Check___401 ;
+    sysml:ownedFeatureMembership elmt:Probe__Check__sample_om, elmt:Probe__Check___401_om ;
+    sysx:sourceText "\n    verification def Check {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Probe__Check__sample\"},{\"@id\":\"Probe__Check___401\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Probe__Check__sample_om\"},{\"@id\":\"Probe__Check___401_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Probe__Check__sample_om\"},{\"@id\":\"Probe__Check___401_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Probe__Check__sample\"},{\"@id\":\"Probe__Check___401\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Probe__Check__sample_om\"},{\"@id\":\"Probe__Check___401_om\"}]" .
+
+elmt:Probe__Check_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Probe__Check_om" ;
+    sysml:owner elmt:Probe ;
+    sysml:memberElement elmt:Probe__Check ;
+    sysml:ownedMemberElement elmt:Probe__Check ;
+    sysml:ownedRelatedElement elmt:Probe__Check ;
+    sysml:owningRelatedElement elmt:Probe ;
+    sysml:membershipOwningNamespace elmt:Probe ;
+    sysml:source elmt:Probe ;
+    sysml:target elmt:Probe__Check ;
+    sysml:relatedElement elmt:Probe, elmt:Probe__Check ;
+    sysml:memberName "Check" ;
+    json:relatedElement "[{\"@id\":\"Probe\"},{\"@id\":\"Probe__Check\"}]" .
+
+elmt:Probe__Check__sample
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Probe::Check::sample" ;
+    sysx:sourceLine "8"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "8"^^xsd:integer ;
+    sysx:sourceEndColumn "33"^^xsd:integer ;
+    sysml:elementId "Probe__Check__sample" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe__Check ;
+    sysml:owner elmt:Probe__Check ;
+    sysml:owningRelationship elmt:Probe__Check__sample_om ;
+    sysml:owningMembership elmt:Probe__Check__sample_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "sample" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysml:type elmt:Probe__Sample ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Probe__Check__sample_ft0 ;
+    sysml:ownedSpecialization elmt:Probe__Check__sample_ft0 ;
+    sysml:ownedRelationship elmt:Probe__Check__sample_ft0 ;
+    sysx:sourceText "        subject sample : Sample;\n" .
+
+elmt:Probe__Check__sample_om
+    a sysml:SubjectMembership ;
+    sysml:elementId "Probe__Check__sample_om" ;
+    sysml:owner elmt:Probe__Check ;
+    sysml:memberElement elmt:Probe__Check__sample ;
+    sysml:ownedMemberElement elmt:Probe__Check__sample ;
+    sysml:ownedRelatedElement elmt:Probe__Check__sample ;
+    sysml:owningRelatedElement elmt:Probe__Check ;
+    sysml:membershipOwningNamespace elmt:Probe__Check ;
+    sysml:source elmt:Probe__Check ;
+    sysml:target elmt:Probe__Check__sample ;
+    sysml:relatedElement elmt:Probe__Check, elmt:Probe__Check__sample ;
+    sysml:memberName "sample" ;
+    sysml:ownedSubjectParameter elmt:Probe__Check__sample ;
+    sysml:ownedMemberParameter elmt:Probe__Check__sample ;
+    sysml:ownedMemberFeature elmt:Probe__Check__sample ;
+    sysml:owningType elmt:Probe__Check ;
+    json:relatedElement "[{\"@id\":\"Probe__Check\"},{\"@id\":\"Probe__Check__sample\"}]" .
+
+elmt:Probe__Check___401
+    a sysml:RequirementUsage ;
+    sysx:positionalName "Probe::Check::@1" ;
+    sysx:sourceLine "9"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "11"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Probe__Check___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe__Check ;
+    sysml:owner elmt:Probe__Check ;
+    sysml:owningRelationship elmt:Probe__Check___401_om ;
+    sysml:owningMembership elmt:Probe__Check___401_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Probe__Check___401__lower ;
+    sysml:ownedMembership elmt:Probe__Check___401__lower_om ;
+    sysml:ownedRelationship elmt:Probe__Check___401__lower_om ;
+    sysml:ownedFeature elmt:Probe__Check___401__lower ;
+    sysml:ownedFeatureMembership elmt:Probe__Check___401__lower_om ;
+    sysx:sourceText "        objective {\n" ;
+    sysx:sourceTail "        }\n" .
+
+elmt:Probe__Check___401_om
+    a sysml:ObjectiveMembership ;
+    sysml:elementId "Probe__Check___401_om" ;
+    sysml:owner elmt:Probe__Check ;
+    sysml:memberElement elmt:Probe__Check___401 ;
+    sysml:ownedMemberElement elmt:Probe__Check___401 ;
+    sysml:ownedRelatedElement elmt:Probe__Check___401 ;
+    sysml:owningRelatedElement elmt:Probe__Check ;
+    sysml:membershipOwningNamespace elmt:Probe__Check ;
+    sysml:source elmt:Probe__Check ;
+    sysml:target elmt:Probe__Check___401 ;
+    sysml:relatedElement elmt:Probe__Check, elmt:Probe__Check___401 ;
+    sysml:memberName "obj" ;
+    sysml:ownedObjectiveRequirement elmt:Probe__Check___401 ;
+    sysml:ownedMemberParameter elmt:Probe__Check___401 ;
+    sysml:ownedMemberFeature elmt:Probe__Check___401 ;
+    sysml:owningType elmt:Probe__Check ;
+    json:relatedElement "[{\"@id\":\"Probe__Check\"},{\"@id\":\"Probe__Check___401\"}]" .
+
+elmt:Probe__Check___401__lower
+    a sysml:RequirementUsage ;
+    sysml:name "lower" ;
+    sysx:positionalName "Probe::Check::@1::lower" ;
+    sysx:sourceLine "10"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "10"^^xsd:integer ;
+    sysx:sourceEndColumn "26"^^xsd:integer ;
+    sysml:elementId "Probe__Check___401__lower" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe__Check___401 ;
+    sysml:owner elmt:Probe__Check___401 ;
+    sysml:owningRelationship elmt:Probe__Check___401__lower_om ;
+    sysml:owningMembership elmt:Probe__Check___401__lower_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:subsets elmt:Probe__lower ;
+    sysx:endForm "satisfy" ;
+    sysx:declaredKeyword "verify" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedReferenceSubsetting elmt:Probe__Check___401__lower_rs ;
+    sysml:ownedSubsetting elmt:Probe__Check___401__lower_rs ;
+    sysml:ownedSpecialization elmt:Probe__Check___401__lower_rs ;
+    sysml:ownedRelationship elmt:Probe__Check___401__lower_rs ;
+    sysx:sourceText "            verify lower;\n" .
+
+elmt:Probe__Check___401__lower_om
+    a sysml:RequirementVerificationMembership ;
+    sysml:elementId "Probe__Check___401__lower_om" ;
+    sysml:owner elmt:Probe__Check___401 ;
+    sysml:memberElement elmt:Probe__Check___401__lower ;
+    sysml:ownedMemberElement elmt:Probe__Check___401__lower ;
+    sysml:ownedRelatedElement elmt:Probe__Check___401__lower ;
+    sysml:owningRelatedElement elmt:Probe__Check___401 ;
+    sysml:membershipOwningNamespace elmt:Probe__Check___401 ;
+    sysml:source elmt:Probe__Check___401 ;
+    sysml:target elmt:Probe__Check___401__lower ;
+    sysml:relatedElement elmt:Probe__Check___401, elmt:Probe__Check___401__lower ;
+    sysml:memberName "lower" ;
+    sysml:kind "requirement" ;
+    sysml:ownedRequirement elmt:Probe__Check___401__lower ;
+    sysml:ownedConstraint elmt:Probe__Check___401__lower ;
+    sysml:ownedMemberFeature elmt:Probe__Check___401__lower ;
+    sysml:owningType elmt:Probe__Check___401 ;
+    json:relatedElement "[{\"@id\":\"Probe__Check___401\"},{\"@id\":\"Probe__Check___401__lower\"}]" .
+
+elmt:Probe__Recheck
+    a sysml:VerificationCaseDefinition ;
+    sysml:qualifiedName "Probe::Recheck" ;
+    sysx:sourceLine "14"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "18"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Probe__Recheck" ;
+    sysx:memberIndex "5"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe ;
+    sysml:owner elmt:Probe ;
+    sysml:owningRelationship elmt:Probe__Recheck_om ;
+    sysml:owningMembership elmt:Probe__Recheck_om ;
+    sysml:declaredName "Recheck" ;
+    sysml:specializes elmt:Probe__Check ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Probe__Recheck___400 ;
+    sysml:ownedMembership elmt:Probe__Recheck___400_om ;
+    sysml:ownedRelationship elmt:Probe__Recheck_sc0, elmt:Probe__Recheck___400_om ;
+    sysml:ownedFeature elmt:Probe__Recheck___400 ;
+    sysml:ownedFeatureMembership elmt:Probe__Recheck___400_om ;
+    sysml:ownedSubclassification elmt:Probe__Recheck_sc0 ;
+    sysml:ownedSpecialization elmt:Probe__Recheck_sc0 ;
+    sysx:sourceText "\n    verification def Recheck :> Check {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedRelationship "[{\"@id\":\"Probe__Recheck_sc0\"},{\"@id\":\"Probe__Recheck___400_om\"}]" .
+
+elmt:Probe__Recheck_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Probe__Recheck_om" ;
+    sysml:owner elmt:Probe ;
+    sysml:memberElement elmt:Probe__Recheck ;
+    sysml:ownedMemberElement elmt:Probe__Recheck ;
+    sysml:ownedRelatedElement elmt:Probe__Recheck ;
+    sysml:owningRelatedElement elmt:Probe ;
+    sysml:membershipOwningNamespace elmt:Probe ;
+    sysml:source elmt:Probe ;
+    sysml:target elmt:Probe__Recheck ;
+    sysml:relatedElement elmt:Probe, elmt:Probe__Recheck ;
+    sysml:memberName "Recheck" ;
+    json:relatedElement "[{\"@id\":\"Probe\"},{\"@id\":\"Probe__Recheck\"}]" .
+
+elmt:Probe__Recheck___400
+    a sysml:RequirementUsage ;
+    sysx:positionalName "Probe::Recheck::@0" ;
+    sysx:sourceLine "15"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "17"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Probe__Recheck___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe__Recheck ;
+    sysml:owner elmt:Probe__Recheck ;
+    sysml:owningRelationship elmt:Probe__Recheck___400_om ;
+    sysml:owningMembership elmt:Probe__Recheck___400_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Probe__Recheck___400__bounded ;
+    sysml:ownedMembership elmt:Probe__Recheck___400__bounded_om ;
+    sysml:ownedRelationship elmt:Probe__Recheck___400__bounded_om ;
+    sysml:ownedFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:ownedFeatureMembership elmt:Probe__Recheck___400__bounded_om ;
+    sysx:sourceText "        objective {\n" ;
+    sysx:sourceTail "        }\n" .
+
+elmt:Probe__Recheck___400_om
+    a sysml:ObjectiveMembership ;
+    sysml:elementId "Probe__Recheck___400_om" ;
+    sysml:owner elmt:Probe__Recheck ;
+    sysml:memberElement elmt:Probe__Recheck___400 ;
+    sysml:ownedMemberElement elmt:Probe__Recheck___400 ;
+    sysml:ownedRelatedElement elmt:Probe__Recheck___400 ;
+    sysml:owningRelatedElement elmt:Probe__Recheck ;
+    sysml:membershipOwningNamespace elmt:Probe__Recheck ;
+    sysml:source elmt:Probe__Recheck ;
+    sysml:target elmt:Probe__Recheck___400 ;
+    sysml:relatedElement elmt:Probe__Recheck, elmt:Probe__Recheck___400 ;
+    sysml:memberName "obj" ;
+    sysml:ownedObjectiveRequirement elmt:Probe__Recheck___400 ;
+    sysml:ownedMemberParameter elmt:Probe__Recheck___400 ;
+    sysml:ownedMemberFeature elmt:Probe__Recheck___400 ;
+    sysml:owningType elmt:Probe__Recheck ;
+    json:relatedElement "[{\"@id\":\"Probe__Recheck\"},{\"@id\":\"Probe__Recheck___400\"}]" .
+
+elmt:Probe__Recheck___400__bounded
+    a sysml:RequirementUsage ;
+    sysml:name "bounded" ;
+    sysx:positionalName "Probe::Recheck::@0::bounded" ;
+    sysx:sourceLine "16"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "16"^^xsd:integer ;
+    sysx:sourceEndColumn "38"^^xsd:integer ;
+    sysml:elementId "Probe__Recheck___400__bounded" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Probe__Recheck___400 ;
+    sysml:owner elmt:Probe__Recheck___400 ;
+    sysml:owningRelationship elmt:Probe__Recheck___400__bounded_om ;
+    sysml:owningMembership elmt:Probe__Recheck___400__bounded_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:subsets elmt:Probe__bounded ;
+    sysml:redefines elmt:Probe__Check___401__lower ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedReferenceSubsetting elmt:Probe__Recheck___400__bounded_rs ;
+    sysml:ownedSubsetting elmt:Probe__Recheck___400__bounded_rs, elmt:Probe__Recheck___400__bounded_rd0 ;
+    sysml:ownedSpecialization elmt:Probe__Recheck___400__bounded_rs, elmt:Probe__Recheck___400__bounded_rd0 ;
+    sysml:ownedRelationship elmt:Probe__Recheck___400__bounded_rs, elmt:Probe__Recheck___400__bounded_rd0 ;
+    sysml:ownedRedefinition elmt:Probe__Recheck___400__bounded_rd0 ;
+    sysx:sourceText "            verify bounded :>> lower;\n" ;
+    json:ownedSubsetting "[{\"@id\":\"Probe__Recheck___400__bounded_rs\"},{\"@id\":\"Probe__Recheck___400__bounded_rd0\"}]" ;
+    json:ownedSpecialization "[{\"@id\":\"Probe__Recheck___400__bounded_rs\"},{\"@id\":\"Probe__Recheck___400__bounded_rd0\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Probe__Recheck___400__bounded_rs\"},{\"@id\":\"Probe__Recheck___400__bounded_rd0\"}]" .
+
+elmt:Probe__Recheck___400__bounded_om
+    a sysml:RequirementVerificationMembership ;
+    sysml:elementId "Probe__Recheck___400__bounded_om" ;
+    sysml:owner elmt:Probe__Recheck___400 ;
+    sysml:memberElement elmt:Probe__Recheck___400__bounded ;
+    sysml:ownedMemberElement elmt:Probe__Recheck___400__bounded ;
+    sysml:ownedRelatedElement elmt:Probe__Recheck___400__bounded ;
+    sysml:owningRelatedElement elmt:Probe__Recheck___400 ;
+    sysml:membershipOwningNamespace elmt:Probe__Recheck___400 ;
+    sysml:source elmt:Probe__Recheck___400 ;
+    sysml:target elmt:Probe__Recheck___400__bounded ;
+    sysml:relatedElement elmt:Probe__Recheck___400, elmt:Probe__Recheck___400__bounded ;
+    sysml:memberName "bounded" ;
+    sysml:kind "requirement" ;
+    sysml:ownedRequirement elmt:Probe__Recheck___400__bounded ;
+    sysml:ownedConstraint elmt:Probe__Recheck___400__bounded ;
+    sysml:ownedMemberFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:owningType elmt:Probe__Recheck___400 ;
+    json:relatedElement "[{\"@id\":\"Probe__Recheck___400\"},{\"@id\":\"Probe__Recheck___400__bounded\"}]" .
+
+elmt:Probe__lower_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Probe__lower_ft0" ;
+    sysml:typedFeature elmt:Probe__lower ;
+    sysml:owningFeature elmt:Probe__lower ;
+    sysml:specific elmt:Probe__lower ;
+    sysml:source elmt:Probe__lower ;
+    sysml:owningRelatedElement elmt:Probe__lower ;
+    sysml:type elmt:Probe__Bound ;
+    sysml:general elmt:Probe__Bound ;
+    sysml:target elmt:Probe__Bound ;
+    sysml:owner elmt:Probe__lower ;
+    sysml:relatedElement elmt:Probe__lower, elmt:Probe__Bound ;
+    json:relatedElement "[{\"@id\":\"Probe__lower\"},{\"@id\":\"Probe__Bound\"}]" .
+
+elmt:Probe__bounded_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Probe__bounded_ft0" ;
+    sysml:typedFeature elmt:Probe__bounded ;
+    sysml:owningFeature elmt:Probe__bounded ;
+    sysml:specific elmt:Probe__bounded ;
+    sysml:source elmt:Probe__bounded ;
+    sysml:owningRelatedElement elmt:Probe__bounded ;
+    sysml:type elmt:Probe__Bound ;
+    sysml:general elmt:Probe__Bound ;
+    sysml:target elmt:Probe__Bound ;
+    sysml:owner elmt:Probe__bounded ;
+    sysml:relatedElement elmt:Probe__bounded, elmt:Probe__Bound ;
+    json:relatedElement "[{\"@id\":\"Probe__bounded\"},{\"@id\":\"Probe__Bound\"}]" .
+
+elmt:Probe__Check__sample_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Probe__Check__sample_ft0" ;
+    sysml:typedFeature elmt:Probe__Check__sample ;
+    sysml:owningFeature elmt:Probe__Check__sample ;
+    sysml:specific elmt:Probe__Check__sample ;
+    sysml:source elmt:Probe__Check__sample ;
+    sysml:owningRelatedElement elmt:Probe__Check__sample ;
+    sysml:type elmt:Probe__Sample ;
+    sysml:general elmt:Probe__Sample ;
+    sysml:target elmt:Probe__Sample ;
+    sysml:owner elmt:Probe__Check__sample ;
+    sysml:relatedElement elmt:Probe__Check__sample, elmt:Probe__Sample ;
+    json:relatedElement "[{\"@id\":\"Probe__Check__sample\"},{\"@id\":\"Probe__Sample\"}]" .
+
+elmt:Probe__Check___401__lower_rs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Probe__Check___401__lower_rs" ;
+    sysml:referencingFeature elmt:Probe__Check___401__lower ;
+    sysml:subsettingFeature elmt:Probe__Check___401__lower ;
+    sysml:owningFeature elmt:Probe__Check___401__lower ;
+    sysml:specific elmt:Probe__Check___401__lower ;
+    sysml:source elmt:Probe__Check___401__lower ;
+    sysml:owningRelatedElement elmt:Probe__Check___401__lower ;
+    sysml:referencedFeature elmt:Probe__lower ;
+    sysml:subsettedFeature elmt:Probe__lower ;
+    sysml:general elmt:Probe__lower ;
+    sysml:target elmt:Probe__lower ;
+    sysml:owner elmt:Probe__Check___401__lower ;
+    sysml:relatedElement elmt:Probe__Check___401__lower, elmt:Probe__lower ;
+    json:relatedElement "[{\"@id\":\"Probe__Check___401__lower\"},{\"@id\":\"Probe__lower\"}]" .
+
+elmt:Probe__Recheck_sc0
+    a sysml:Subclassification ;
+    sysml:elementId "Probe__Recheck_sc0" ;
+    sysml:subclassifier elmt:Probe__Recheck ;
+    sysml:owningClassifier elmt:Probe__Recheck ;
+    sysml:specific elmt:Probe__Recheck ;
+    sysml:source elmt:Probe__Recheck ;
+    sysml:owningRelatedElement elmt:Probe__Recheck ;
+    sysml:superclassifier elmt:Probe__Check ;
+    sysml:general elmt:Probe__Check ;
+    sysml:target elmt:Probe__Check ;
+    sysml:owner elmt:Probe__Recheck ;
+    sysml:relatedElement elmt:Probe__Recheck, elmt:Probe__Check ;
+    json:relatedElement "[{\"@id\":\"Probe__Recheck\"},{\"@id\":\"Probe__Check\"}]" .
+
+elmt:Probe__Recheck___400__bounded_rs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Probe__Recheck___400__bounded_rs" ;
+    sysml:referencingFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:subsettingFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:owningFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:specific elmt:Probe__Recheck___400__bounded ;
+    sysml:source elmt:Probe__Recheck___400__bounded ;
+    sysml:owningRelatedElement elmt:Probe__Recheck___400__bounded ;
+    sysml:referencedFeature elmt:Probe__bounded ;
+    sysml:subsettedFeature elmt:Probe__bounded ;
+    sysml:general elmt:Probe__bounded ;
+    sysml:target elmt:Probe__bounded ;
+    sysml:owner elmt:Probe__Recheck___400__bounded ;
+    sysml:relatedElement elmt:Probe__Recheck___400__bounded, elmt:Probe__bounded ;
+    json:relatedElement "[{\"@id\":\"Probe__Recheck___400__bounded\"},{\"@id\":\"Probe__bounded\"}]" .
+
+elmt:Probe__Recheck___400__bounded_rd0
+    a sysml:Redefinition ;
+    sysml:elementId "Probe__Recheck___400__bounded_rd0" ;
+    sysml:redefiningFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:subsettingFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:owningFeature elmt:Probe__Recheck___400__bounded ;
+    sysml:specific elmt:Probe__Recheck___400__bounded ;
+    sysml:source elmt:Probe__Recheck___400__bounded ;
+    sysml:owningRelatedElement elmt:Probe__Recheck___400__bounded ;
+    sysml:redefinedFeature elmt:Probe__Check___401__lower ;
+    sysml:subsettedFeature elmt:Probe__Check___401__lower ;
+    sysml:general elmt:Probe__Check___401__lower ;
+    sysml:target elmt:Probe__Check___401__lower ;
+    sysml:owner elmt:Probe__Recheck___400__bounded ;
+    sysml:relatedElement elmt:Probe__Recheck___400__bounded, elmt:Probe__Check___401__lower ;
+    json:relatedElement "[{\"@id\":\"Probe__Recheck___400__bounded\"},{\"@id\":\"Probe__Check___401__lower\"}]" .
