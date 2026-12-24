@@ -48,7 +48,8 @@ class FakeService(sysml_pb2_grpc.SysMLServiceServicer):
     """A sysml-grpc whose Migrate records the request and answers as told."""
 
     def __init__(self, capabilities=(CAPABILITY_MIGRATE,), error="", refuse=False,
-                 missing_file=False):
+                 missing_file=False, stability=sysml_pb2.STABILITY_STATUS_UNSPECIFIED):
+        self._stability = stability
         self._capabilities = list(capabilities)
         self._error = error
         self._refuse = refuse
@@ -88,8 +89,9 @@ class FakeService(sysml_pb2_grpc.SysMLServiceServicer):
             from_format="xmi",
             to_format=request.to_format,
             error=self._error,
-            experimental=True,
-            experimental_notice=NOTICE,
+            experimental=self._stability != sysml_pb2.STABILITY_STATUS_STABLE,
+            experimental_notice="" if self._stability == sysml_pb2.STABILITY_STATUS_STABLE else NOTICE,
+            stability=self._stability,
             report=report,
             results='{"runs": []}' if request.results else "",
             files=[sysml_pb2.MigrationFile(path="images/a.png", content=b"\x89PNG")] if request.results else [],
@@ -158,6 +160,27 @@ def test_migrate_sends_the_source_and_options(fake_service):
     assert str(report) == report.summary
     assert result.results == ""
     assert result.files == {}
+
+
+def test_a_stated_stable_status_ends_the_warning(fake_service):
+    """A service that says the migration is stable is believed: no warning, no notice."""
+    port, _ = fake_service(stability=sysml_pb2.STABILITY_STATUS_STABLE)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ExperimentalFeatureWarning)
+        with Connection(port=port, auto_start=False) as conn:
+            result = conn.migrate("sysml", content=b"<xmi/>", from_format="xmi")
+    assert result.experimental is False
+    assert result.experimental_notice == ""
+
+
+@pytest.mark.parametrize("stability", [sysml_pb2.STABILITY_STATUS_EXPERIMENTAL, 99])
+def test_any_other_status_is_read_as_experimental(fake_service, stability):
+    """A stated experimental status, and one this client does not know, are warned about."""
+    port, _ = fake_service(stability=stability)
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.warns(ExperimentalFeatureWarning, match="fake notice"):
+            result = conn.migrate("sysml", content=b"<xmi/>", from_format="xmi")
+    assert result.experimental is True
 
 
 def test_migrate_asks_for_the_report_results_and_layout_file(fake_service, tmp_path):

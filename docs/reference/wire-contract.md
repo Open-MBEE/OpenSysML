@@ -2735,6 +2735,7 @@ $ … /Migrate -d '{"filePath":"Vehicle.xmi","toFormat":"sysml"}'
   "toFormat": "sysml",
   "experimental": true,
   "experimentalNotice": "SysML v1 migration is experimental: the mapping covers structure, ports and connectors, requirements, constraints, instances and allocations, reports every element it approximates or leaves behind, and what it writes for a v1 element may change without a compatibility path; see docs/reference/sysml-v1-migration.md § Status",
+  "stability": "STABILITY_STATUS_EXPERIMENTAL",
   "report": {
     "source": "Vehicle.xmi",
     "exporter": "Example UML Tool",
@@ -2748,7 +2749,12 @@ $ … /Migrate -d '{"filePath":"Vehicle.xmi","toFormat":"sysml"}'
 ```
 
 Every migration is `experimental`, with the notice; the Python client raises
-`ExperimentalFeatureWarning` from it and the Go client reports it on the `Migration`. The
+`ExperimentalFeatureWarning` from it and the Go client reports it on the `Migration`.
+`stability` is the service's own word on the migration, set on every response, a failed one
+included: `STABILITY_STATUS_EXPERIMENTAL` today. It is the authoritative field, as on a
+[conversion](#conversion-convert): the Go, Python, Node, Rust, Julia, MATLAB, .NET and Java clients
+read it first, and where a service predates the field they read the migration as experimental,
+which `experimental` says on every such response. The
 `report` always carries the `summary` line the command prints and the four counts, so a client
 can gate on the verdicts without asking for more. With `report: true` it also carries `entries` —
 one per v1 element, in report order, each with the element's `id`, `kind`, `name`, the v2

@@ -643,6 +643,13 @@ function test_surface_offline()
     assert_equal(migration.experimental, true, 'migration is experimental');
     assert_equal(~isempty(strfind(migration.experimentalNotice, 'experimental')), true, ...
         'migration notice filled in');
+    answer.stability = 'STABILITY_STATUS_STABLE';
+    stated = opensysml.Migration(answer, 'xmi', 'sysml', '');
+    assert_equal(stated.experimental, false, 'a stated stable status ends the migration warning');
+    assert_equal(stated.experimentalNotice, '', 'a stable migration carries no notice');
+    answer.stability = 'STABILITY_STATUS_LATER';
+    stated = opensysml.Migration(answer, 'xmi', 'sysml', '');
+    assert_equal(stated.experimental, true, 'an unknown status is read as experimental');
     directory = tempname;
     mkdir(directory);
     directoryCleanup = onCleanup(@() rmdir(directory, 's'));

@@ -689,13 +689,18 @@ export class Connection {
       "path" in source ? "file" : "model",
       capabilityRefusal(this.info, [CAPABILITY_MIGRATE]),
     );
+    // The service's stated status decides. A service too old to state one, or
+    // stating one this client does not know, is read as experimental.
+    const experimental = response.stability !== StabilityStatus.STABLE;
     const notice =
-      response.experimentalNotice !== ""
+      response.experimentalNotice !== "" || !experimental
         ? response.experimentalNotice
         : MIGRATION_NOTICE;
-    // Warned before the error is raised: a refusal is the mapping's
-    // experimental behavior, not a reason to say nothing about it.
-    this.warn(notice, "ExperimentalFeatureWarning");
+    if (experimental) {
+      // Warned before the error is raised: a refusal is the mapping's
+      // experimental behavior, not a reason to say nothing about it.
+      this.warn(notice, "ExperimentalFeatureWarning");
+    }
     if (response.error !== "") {
       throw new MigrationError(response.error);
     }
@@ -707,6 +712,7 @@ export class Connection {
       results: response.results,
       files: new Map(response.files.map((file) => [file.path, file.content])),
       sourcePath,
+      experimental,
       experimentalNotice: notice,
     });
   }

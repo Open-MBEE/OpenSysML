@@ -138,6 +138,9 @@ func TestMigrateMigratesXMI(t *testing.T) {
 				t.Errorf("from %q to %q, experimental %v, notice %q; want xmi, sysml, true, the migration notice",
 					resp.FromFormat, resp.ToFormat, resp.Experimental, resp.ExperimentalNotice)
 			}
+			if resp.Stability != pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL {
+				t.Errorf("stability %v, want experimental stated outright", resp.Stability)
+			}
 			if !strings.Contains(resp.Content, "part def Vehicle") {
 				t.Errorf("no migrated notation:\n%s", resp.Content)
 			}

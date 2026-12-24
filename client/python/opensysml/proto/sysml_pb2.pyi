@@ -1423,7 +1423,7 @@ class MigrateRequest(_message.Message):
     def __init__(self, file_path: _Optional[str] = ..., content: _Optional[bytes] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., report: _Optional[bool] = ..., results: _Optional[bool] = ..., layout_path: _Optional[str] = ..., layout_content: _Optional[str] = ..., image_base_url: _Optional[str] = ..., strict: _Optional[bool] = ...) -> None: ...
 
 class MigrateResponse(_message.Message):
-    __slots__ = ("content", "from_format", "to_format", "error", "experimental", "experimental_notice", "report", "results", "files")
+    __slots__ = ("content", "from_format", "to_format", "error", "experimental", "experimental_notice", "report", "results", "files", "stability")
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     FROM_FORMAT_FIELD_NUMBER: _ClassVar[int]
     TO_FORMAT_FIELD_NUMBER: _ClassVar[int]
@@ -1433,6 +1433,7 @@ class MigrateResponse(_message.Message):
     REPORT_FIELD_NUMBER: _ClassVar[int]
     RESULTS_FIELD_NUMBER: _ClassVar[int]
     FILES_FIELD_NUMBER: _ClassVar[int]
+    STABILITY_FIELD_NUMBER: _ClassVar[int]
     content: str
     from_format: str
     to_format: str
@@ -1442,7 +1443,8 @@ class MigrateResponse(_message.Message):
     report: MigrationReport
     results: str
     files: _containers.RepeatedCompositeFieldContainer[MigrationFile]
-    def __init__(self, content: _Optional[str] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., error: _Optional[str] = ..., experimental: _Optional[bool] = ..., experimental_notice: _Optional[str] = ..., report: _Optional[_Union[MigrationReport, _Mapping]] = ..., results: _Optional[str] = ..., files: _Optional[_Iterable[_Union[MigrationFile, _Mapping]]] = ...) -> None: ...
+    stability: StabilityStatus
+    def __init__(self, content: _Optional[str] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., error: _Optional[str] = ..., experimental: _Optional[bool] = ..., experimental_notice: _Optional[str] = ..., report: _Optional[_Union[MigrationReport, _Mapping]] = ..., results: _Optional[str] = ..., files: _Optional[_Iterable[_Union[MigrationFile, _Mapping]]] = ..., stability: _Optional[_Union[StabilityStatus, str]] = ...) -> None: ...
 
 class MigrationReport(_message.Message):
     __slots__ = ("source", "exporter", "summary", "mapped", "approximated", "unmapped", "skipped", "entries", "text")

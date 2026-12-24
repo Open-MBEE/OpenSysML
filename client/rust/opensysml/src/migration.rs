@@ -156,9 +156,9 @@ pub struct Migration {
     pub files: BTreeMap<String, Vec<u8>>,
     /// The v1 file this was migrated from, absolute, when the source was a path.
     pub source_path: Option<PathBuf>,
-    /// Always true: the migration is experimental.
+    /// Whether the migration is experimental: true unless the service states it stable.
     pub experimental: bool,
-    /// What is experimental about it, in the service's own wording.
+    /// What is experimental about it, in the service's own wording; empty when it is not.
     pub experimental_notice: String,
     wire: wire::MigrateResponse,
 }
@@ -408,7 +408,10 @@ pub(crate) fn migration_of(
         });
     }
     let wire = response.clone();
-    let experimental_notice = if response.experimental_notice.is_empty() {
+    // The stated status decides; a service too old to state one, or stating one
+    // this client does not know, is read as experimental.
+    let experimental = response.stability != wire::StabilityStatus::Stable as i32;
+    let experimental_notice = if experimental && response.experimental_notice.is_empty() {
         MIGRATION_NOTICE.to_owned()
     } else {
         response.experimental_notice
@@ -425,7 +428,7 @@ pub(crate) fn migration_of(
             .map(|file| (file.path, file.content))
             .collect(),
         source_path,
-        experimental: true,
+        experimental,
         experimental_notice,
         wire,
     })
@@ -497,6 +500,29 @@ mod tests {
         assert!(migrated.experimental);
         assert_eq!(migrated.experimental_notice, MIGRATION_NOTICE);
         assert_eq!(migrated.report, MigrationReport::default());
+    }
+
+    #[test]
+    fn the_stated_status_decides_whether_a_migration_is_experimental() {
+        let read = |stability: i32| {
+            migration_of(
+                wire::MigrateResponse {
+                    stability,
+                    ..Default::default()
+                },
+                None,
+            )
+            .unwrap()
+        };
+        let stable = read(wire::StabilityStatus::Stable as i32);
+        assert!(!stable.experimental);
+        assert_eq!(stable.experimental_notice, "");
+        // Stated experimental, an older service and an unknown status are all experimental.
+        for stability in [wire::StabilityStatus::Experimental as i32, 0, 99] {
+            let migrated = read(stability);
+            assert!(migrated.experimental, "status {stability}");
+            assert_eq!(migrated.experimental_notice, MIGRATION_NOTICE);
+        }
     }
 
     #[test]

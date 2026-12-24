@@ -40,16 +40,21 @@ classdef Migration
                     opensysml.internal.base64Decode(fieldOr(file, 'content', ''));
             end
             obj.sourcePath = char(sourcePath);
+            % The service's stated status decides; one too old to state it, or
+            % stating one this client does not know, is read as experimental.
+            obj.experimental = ~strcmp(fieldOr(answer, 'stability', ''), 'STABILITY_STATUS_STABLE');
             obj.experimentalNotice = char(fieldOr(answer, 'experimentalNotice', ''));
-            if isempty(obj.experimentalNotice)
-                section = opensysml.internal.unicodeChar(167);
-                obj.experimentalNotice = ['SysML v1 migration is experimental: the mapping covers ' ...
-                    'structure, ports and connectors, requirements, constraints, instances and ' ...
-                    'allocations, reports every element it approximates or leaves behind, and ' ...
-                    'what it writes for a v1 element may change without a compatibility path; ' ...
-                    'see docs/reference/sysml-v1-migration.md ' section ' Status'];
+            if obj.experimental
+                if isempty(obj.experimentalNotice)
+                    section = opensysml.internal.unicodeChar(167);
+                    obj.experimentalNotice = ['SysML v1 migration is experimental: the mapping covers ' ...
+                        'structure, ports and connectors, requirements, constraints, instances and ' ...
+                        'allocations, reports every element it approximates or leaves behind, and ' ...
+                        'what it writes for a v1 element may change without a compatibility path; ' ...
+                        'see docs/reference/sysml-v1-migration.md ' section ' Status'];
+                end
+                warning('opensysml:experimental', '%s', obj.experimentalNotice);
             end
-            warning('opensysml:experimental', '%s', obj.experimentalNotice);
         end
 
         function text = char(obj)

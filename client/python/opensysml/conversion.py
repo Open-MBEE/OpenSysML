@@ -311,7 +311,7 @@ class Migration:
             ``-migration-results`` writes it, when asked for; else ``""``.
         files: Image files the model's diagrams embed, by the relative path
             ``content`` refers to them with, when there are any.
-        experimental: Always True: the migration is experimental.
+        experimental: True unless the service states the migration stable.
         experimental_notice: What is experimental about it, in the service's own
             wording.
     """

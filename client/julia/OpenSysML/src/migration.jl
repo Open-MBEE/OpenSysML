@@ -124,8 +124,11 @@ function _migrate(conn::Connection, to_format::AbstractString; file_path=nothing
     end
     message = String(get(answer, "error", ""))
     isempty(message) || throw(MigrationError(message))
+    # The service's stated status decides; one too old to state it, or stating one this
+    # client does not know, is read as experimental.
+    experimental = get(answer, "stability", nothing) != "STABILITY_STATUS_STABLE"
     notice = String(get(answer, "experimentalNotice", ""))
-    isempty(notice) && (notice = MIGRATION_NOTICE)
+    experimental && isempty(notice) && (notice = MIGRATION_NOTICE)
     files = Dict{String,Vector{UInt8}}()
     for file in get(answer, "files", Any[])
         files[String(get(file, "path", ""))] = base64decode(String(get(file, "content", "")))
@@ -135,8 +138,8 @@ function _migrate(conn::Connection, to_format::AbstractString; file_path=nothing
         String(get(answer, "toFormat", to_format)),
         report_record === nothing ? MigrationReport() : MigrationReport(report_record),
         String(get(answer, "results", "")), files,
-        file_path === nothing ? nothing : abspath(String(file_path)), true, notice)
-    @warn result.experimental_notice
+        file_path === nothing ? nothing : abspath(String(file_path)), experimental, notice)
+    result.experimental && @warn result.experimental_notice
     result
 end
 

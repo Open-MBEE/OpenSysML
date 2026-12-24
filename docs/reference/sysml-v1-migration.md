@@ -7,8 +7,8 @@ allocation and behavioral content listed under [Mapping](#mapping), reports ever
 it approximates or leaves behind, and refuses input it cannot read; what a v1 element is
 written as may change between releases
 without a compatibility path. Every run says so: `sysml -migrate` prints `note:` to stderr,
-`MigrateResponse` carries `experimental` and `experimental_notice` (the Python client raises
-an `ExperimentalFeatureWarning`), and the wording lives once, in `export.MigrationNotice`.
+`MigrateResponse` carries `stability` (`STABILITY_STATUS_EXPERIMENTAL`), `experimental` and
+`experimental_notice` (the Python client raises an `ExperimentalFeatureWarning`), and the wording lives once, in `export.MigrationNotice`.
 
 A SysML v1 model is **migrated, not converted**. A conversion is lossless — notation written
 back is the same model — and a migration is not: every v1 element lands in the report as

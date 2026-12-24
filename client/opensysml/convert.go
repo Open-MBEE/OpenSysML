@@ -614,6 +614,7 @@ func migrationFromProto(resp *pb.MigrateResponse) *Migration {
 		Content:            resp.Content,
 		From:               Format(resp.FromFormat),
 		To:                 Format(resp.ToFormat),
+		Experimental:       experimentalOf(resp.Stability, true),
 		ExperimentalNotice: resp.ExperimentalNotice,
 		Report:             migrationReportFromProto(resp.Report),
 		Results:            resp.Results,

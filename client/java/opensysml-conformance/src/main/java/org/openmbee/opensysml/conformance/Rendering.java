@@ -774,7 +774,7 @@ final class Rendering {
             .setContent(migration.content())
             .setFromFormat(migration.fromFormat())
             .setToFormat(migration.toFormat())
-            .setExperimental(true)
+            .setExperimental(migration.experimental())
             .setExperimentalNotice(migration.experimentalNotice())
             .setReport(rendered)
             .setResults(migration.results());

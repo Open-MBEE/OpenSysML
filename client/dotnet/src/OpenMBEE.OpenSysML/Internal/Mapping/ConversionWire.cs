@@ -48,7 +48,8 @@ internal static class ConversionWire
     /// <exception cref="TransportException">The answer is malformed.</exception>
     internal static Migration Migration(Wire.MigrateResponse response, string method, string? sourcePath)
     {
-        Noticed(response.Experimental, response.ExperimentalNotice, method);
+        var experimental = Experimental(response.Stability, response.Experimental);
+        Noticed(experimental, response.ExperimentalNotice, method);
         if (response.Error.Length > 0)
         {
             Unanswered(
@@ -57,7 +58,7 @@ internal static class ConversionWire
                 ("report", response.Report is not null),
                 ("results", response.Results.Length > 0),
                 ("files", response.Files.Count > 0));
-            throw new MigrationException(response.Error, method, response.FromFormat, response.ToFormat, response.Experimental, response.ExperimentalNotice);
+            throw new MigrationException(response.Error, method, response.FromFormat, response.ToFormat, experimental, response.ExperimentalNotice);
         }
 
         if (response.Report is not { } report || response.FromFormat.Length == 0 || response.ToFormat.Length == 0)
@@ -72,7 +73,7 @@ internal static class ConversionWire
             Report(report),
             response.Results,
             Files(response.Files),
-            response.Experimental,
+            experimental,
             response.ExperimentalNotice,
             sourcePath);
     }

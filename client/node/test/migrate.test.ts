@@ -22,6 +22,7 @@ import {
   connect,
   save,
 } from "../src/node/index.js";
+import { fakeConnection } from "./support/fake.js";
 import { SAMPLE, repoRoot, useServiceBinary } from "./support/service.js";
 
 const VEHICLE_XMI = join(repoRoot, "conformance", "fixtures", "vehicle.xmi");
@@ -221,6 +222,35 @@ test("the migration warns that it is experimental", async () => {
   }
   assert.equal(warnings.length, 1);
   assert.match(warnings[0] ?? "", /SysML v1 migration is experimental/);
+});
+
+test("the status the service states decides whether a migration is experimental", async () => {
+  const read = async (stability: number | undefined): Promise<Migration> => {
+    const connection = await fakeConnection(["migrate"], () => ({
+      content: "part def A;\n",
+      fromFormat: "xmi",
+      toFormat: "sysml",
+      error: "",
+      experimental: stability !== 1,
+      experimentalNotice: "",
+      results: "",
+      files: [],
+      ...(stability === undefined ? {} : { stability }),
+    }));
+    const migration = await connection.migrate("sysml", { content: new Uint8Array([60]) });
+    await connection.close();
+    return migration;
+  };
+  // Stated stable: believed, and there is no notice.
+  const stable = await read(1);
+  assert.equal(stable.experimental, false);
+  assert.equal(stable.experimentalNotice, "");
+  // Stated experimental, an older service and an unknown status are all experimental.
+  for (const stability of [2, 0, undefined, 99]) {
+    const migration = await read(stability);
+    assert.equal(migration.experimental, true);
+    assert.match(migration.experimentalNotice, /SysML v1 migration is experimental/);
+  }
 });
 
 test("save writes a migration and its image files beside it", async () => {

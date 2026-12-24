@@ -507,6 +507,17 @@ end
         @test migrated.files["images/a.png"] == UInt8[0x89, 0x50]
         @test occursin("2 mapped", sprint(show, migrated))
 
+        # The stated status decides: stable ends the warning, any other is experimental.
+        answer["stability"] = "STABILITY_STATUS_STABLE"
+        stable = @test_logs migrate_source(conn, UInt8[0x3c, 0x78], "sysml"; from_format="xmi")
+        @test !stable.experimental && stable.experimental_notice == ""
+        for stated in ("STABILITY_STATUS_EXPERIMENTAL", "STABILITY_STATUS_UNSPECIFIED", "STABILITY_STATUS_LATER")
+            answer["stability"] = stated
+            read = @test_logs (:warn, MIGRATION_NOTICE) migrate_source(conn, UInt8[0x3c, 0x78], "sysml"; from_format="xmi")
+            @test read.experimental && read.experimental_notice == MIGRATION_NOTICE
+        end
+        delete!(answer, "stability")
+
         answer["error"] = "cannot read the archive"
         @test_throws MigrationError migrate_file(conn, "Model.mdzip", "sysml")
         @test requests[end].body["filePath"] == "Model.mdzip"

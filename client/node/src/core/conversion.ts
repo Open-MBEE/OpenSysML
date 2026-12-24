@@ -324,9 +324,9 @@ export class Migration {
   readonly files: ReadonlyMap<string, Uint8Array>;
   /** The path the v1 model was read from, as given; empty when it was inline content. */
   readonly sourcePath: string;
-  /** Always true: the migration is experimental. */
-  readonly experimental = true;
-  /** What is experimental about it, in the service's own wording. */
+  /** True unless the service states the migration stable. */
+  readonly experimental: boolean;
+  /** What is experimental about it, in the service's own wording; empty when stable. */
   readonly experimentalNotice: string;
 
   constructor(init: {
@@ -337,6 +337,8 @@ export class Migration {
     results: string;
     files: ReadonlyMap<string, Uint8Array>;
     sourcePath: string;
+    /** Left out, the migration is experimental. */
+    experimental?: boolean;
     experimentalNotice: string;
   }) {
     this.content = init.content;
@@ -346,6 +348,7 @@ export class Migration {
     this.results = init.results;
     this.files = init.files;
     this.sourcePath = init.sourcePath;
+    this.experimental = init.experimental ?? true;
     this.experimentalNotice = init.experimentalNotice;
   }
 

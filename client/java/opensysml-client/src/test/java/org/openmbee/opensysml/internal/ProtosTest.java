@@ -1416,4 +1416,20 @@ class ProtosTest {
                 .build());
     assertFalse(read.experimental());
   }
+
+  @Test
+  void theStatusTheServiceStatesDecidesWhetherAMigrationIsExperimental() {
+    var migrated =
+        org.openmbee.opensysml.proto.MigrateResponse.newBuilder()
+            .setFromFormat("xmi")
+            .setToFormat("sysml")
+            .setExperimental(true);
+    assertTrue(Protos.migration(migrated.build()).experimental(), "an older service's mark");
+    var stable = org.openmbee.opensysml.proto.StabilityStatus.STABILITY_STATUS_STABLE;
+    assertFalse(Protos.migration(migrated.setStability(stable).build()).experimental());
+    var experimental = org.openmbee.opensysml.proto.StabilityStatus.STABILITY_STATUS_EXPERIMENTAL;
+    assertTrue(
+        Protos.migration(migrated.setExperimental(false).setStability(experimental).build())
+            .experimental());
+  }
 }

@@ -9,13 +9,15 @@ import java.util.Objects;
  * A SysML v1 model migrated to one of the formats the service writes.
  *
  * <p>Migration is ledgered, not lossless: every element lands in the {@link #report()} as mapped,
- * approximated, unmapped or skipped. The mapping is experimental; {@link #experimentalNotice()}
- * says so in the service's words.
+ * approximated, unmapped or skipped. Whether the mapping is experimental is the service's to say:
+ * {@link #experimental()} reads it and {@link #experimentalNotice()} says it in the service's words.
  *
  * @param content the migrated model
  * @param fromFormat the v1 form read, canonically {@code "xmi"}: {@code "uml"} and {@code "mdzip"}
  *     name the same reader
  * @param toFormat the format {@code content} is written in
+ * @param experimental whether the migration is experimental: the status the service states, or
+ *     its older mark where it states none
  * @param experimentalNotice what is experimental about the migration, in the service's own wording
  * @param report what became of every element; never {@code null}, the summary and counts coming
  *     back with every migration
@@ -28,6 +30,7 @@ public record Migration(
     String content,
     String fromFormat,
     String toFormat,
+    boolean experimental,
     String experimentalNotice,
     MigrationReport report,
     String results,
@@ -39,6 +42,7 @@ public record Migration(
    * @param content the migrated model, never {@code null}
    * @param fromFormat the form read, never {@code null}
    * @param toFormat the format written, never {@code null}
+   * @param experimental whether the migration is experimental
    * @param experimentalNotice the notice, never {@code null}
    * @param report the report, never {@code null}
    * @param results the results index, never {@code null}

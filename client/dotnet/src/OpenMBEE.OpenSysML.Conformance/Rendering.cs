@@ -768,6 +768,7 @@ internal static class Rendering
             FromFormat = migration.FromFormat,
             ToFormat = migration.ToFormat,
             Experimental = migration.Experimental,
+            Stability = Stability(migration.Experimental),
             ExperimentalNotice = migration.ExperimentalNotice,
             Report = new Wire.MigrationReport
             {
@@ -807,6 +808,7 @@ internal static class Rendering
             ToFormat = failure.ToFormat,
             Error = failure.Message,
             Experimental = failure.Experimental,
+            Stability = Stability(failure.Experimental),
             ExperimentalNotice = failure.ExperimentalNotice,
         };
     }
