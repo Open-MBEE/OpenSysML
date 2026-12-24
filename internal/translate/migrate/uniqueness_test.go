@@ -2,9 +2,12 @@ package migrate
 
 import (
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -59,4 +62,26 @@ func validate(body string) []string {
 		return nil
 	}
 	return []string{strings.Join(errs, "; ")}
+}
+
+// Migrations running at once ask the one shared library model, whose queries
+// write their memo tables: asked without taking turns they crash the process.
+func TestSharedLibrarySemanticsIsAskedByOneMigrationAtATime(t *testing.T) {
+	var shared sharedSemantics
+	var syms []*symbols.Symbol
+	for _, pkg := range []string{"Parts", "Items", "Actions", "Ports", "Connections", "States", "Requirements", "Occurrences"} {
+		syms = append(syms, libs.SharedBase().LookupDirectChildren(pkg)...)
+	}
+	if len(syms) < 20 {
+		t.Fatalf("only %d library declarations to ask about", len(syms))
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for _, sym := range syms {
+				shared.isUnique(sym)
+			}
+		})
+	}
+	wg.Wait()
 }
