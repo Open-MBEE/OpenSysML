@@ -19,7 +19,7 @@ msys2_references=(
   'purl: pkg:golang/github.com/Open-MBEE/OpenSysML'
 )
 license=('spdx:Apache-2.0')
-# z3 is found on PATH at run time by the experimental %check/%explain commands.
+# z3 is found on PATH at run time by the %check/%explain commands.
 depends=("${MINGW_PACKAGE_PREFIX}-z3")
 makedepends=("${MINGW_PACKAGE_PREFIX}-go")
 options=('!strip')

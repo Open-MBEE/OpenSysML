@@ -5,11 +5,13 @@ import hashlib
 import io
 from contextlib import redirect_stderr, redirect_stdout
 import runpy
+import signal
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -240,6 +242,8 @@ class AcceptanceTest(unittest.TestCase):
                              ("input", {"sha256": "A" * 64, "bytes": 0}), ("input", {"sha256": "0" * 63, "bytes": 0}),
                              ("output", {"sha256": "0" * 64, "bytes": -1}), ("files", []),
                              ("files", {"../a.png": digest}), ("files", {"/a.png": digest}),
+                             ("files", {"D:a.png": digest}), ("files", {"images/D:a.png": digest}),
+                             ("files", {"C:/Windows/win.ini": digest}),
                              ("files", {"a\\b.png": digest}), ("files", {"": digest}), ("files", {"a.png": None})):
             with self.subTest(field=field, value=value):
                 report = self.report("mapped")
@@ -270,6 +274,162 @@ class AcceptanceTest(unittest.TestCase):
             with self.subTest(layout=layout):
                 report["layout"] = layout
                 self.assertEqual(self.run_report(report).returncode, 2)
+
+    @unittest.skipIf(not hasattr(os, "O_PATH") or os.geteuid() == 0, "needs a directory that can be searched but not read")
+    def test_image_file_in_a_directory_that_can_only_be_searched_is_read(self):
+        for searched in ("images", "."):
+            with self.subTest(searched=searched), tempfile.TemporaryDirectory() as tmp:
+                directory = Path(tmp) / "run"
+                directory.mkdir()
+                self.bound(directory, files={"images/a.png": b"png"})
+                (directory / searched).chmod(0o111)
+                try:
+                    result = self.check(directory, "--model", str(directory / "model.sysml"))
+                finally:
+                    (directory / searched).chmod(0o755)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_file_where_an_image_directory_is_due_is_not_called_a_link(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "run"
+            directory.mkdir()
+            self.bound(directory, files={"images/a.png": b"png"})
+            (directory / "images/a.png").unlink()
+            (directory / "images").rmdir()
+            (directory / "images").write_bytes(b"png")
+            result = self.check(directory, "--model", str(directory / "model.sysml"))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Not a directory", result.stderr)
+            self.assertNotIn("link", result.stderr)
+
+    def test_image_file_reached_through_a_link_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "run"
+            directory.mkdir()
+            self.bound(directory, files={"images/a.png": b"png"})
+            model = str(directory / "model.sysml")
+            image = directory / "images/a.png"
+            (Path(tmp) / "elsewhere").mkdir()
+            (Path(tmp) / "elsewhere/a.png").write_bytes(b"png")
+            (directory / "kept.png").write_bytes(b"png")
+            (directory / "kept").mkdir()
+            (directory / "kept/a.png").write_bytes(b"png")
+
+            def linked_file(target):
+                image.unlink()
+                image.symlink_to(target)
+
+            def linked_directory(target):
+                images = directory / "images"
+                if images.is_symlink():
+                    images.unlink()
+                else:
+                    image.unlink()
+                    images.rmdir()
+                images.symlink_to(target)
+
+            # Python on Windows opens nothing relative to a directory: the checker asks about each step instead.
+            without = ("import os, runpy, sys; del os.O_NOFOLLOW; sys.argv = sys.argv[1:]; "
+                       "runpy.run_path(sys.argv[0], run_name='__main__')")
+
+            def check_without(*options):
+                return subprocess.run([sys.executable, "-c", without, str(SCRIPT), str(directory / "report.json"),
+                                       *options], capture_output=True, text=True, check=False, timeout=30)
+
+            # Where the link leads does not matter: no link is followed, in the tree or out of it.
+            for name, link, target in (
+                    ("file outside", linked_file, Path(tmp) / "elsewhere/a.png"),
+                    ("file inside", linked_file, directory / "kept.png"),
+                    ("directory outside", linked_directory, Path(tmp) / "elsewhere"),
+                    ("directory inside", linked_directory, directory / "kept")):
+                link(target)
+                for check in (self.check, lambda _, *options: check_without(*options)):
+                    with self.subTest(link=name, relative=check == self.check):
+                        result = check(directory, "--model", model)
+                        self.assertEqual(result.returncode, 2)
+                        named = directory / ("images/a.png" if name.startswith("file") else "images")
+                        self.assertIn(f"is reached through a link, {named};", result.stderr)
+                        self.assertEqual(result.stdout, "")
+            # The model's own directory may be reached through a link: the files are read beside the model itself.
+            (directory / "images").unlink()
+            (directory / "images").mkdir()
+            image.write_bytes(b"png")
+            (Path(tmp) / "alias").symlink_to(directory)
+            aliased = str(Path(tmp) / "alias/model.sysml")
+            self.assertEqual(self.check(directory, "--model", aliased).returncode, 0)
+            self.assertEqual(check_without("--model", aliased).returncode, 0)
+
+    def test_step_that_becomes_a_link_after_it_is_asked_about_is_not_followed(self):
+        open_beside = runpy.run_path(str(SCRIPT))["open_beside"]
+        is_link, asked = open_beside.__globals__["is_link"], []
+
+        # The first question about the link is answered as it was before the step was swapped for it.
+        def before_the_swap(status):
+            if is_link(status) and not asked:
+                asked.append(status)
+                return False
+            return is_link(status)
+
+        open_beside.__globals__["is_link"] = before_the_swap
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "run"
+            (directory / "images").mkdir(parents=True)
+            (Path(tmp) / "elsewhere").mkdir()
+            (Path(tmp) / "elsewhere/a.png").write_bytes(b"png")
+            (directory / "images/a.png").symlink_to(Path(tmp) / "elsewhere/a.png")
+            (directory / "linked").symlink_to(Path(tmp) / "elsewhere")
+            for parts in (["images", "a.png"], ["linked", "a.png"]):
+                asked.clear()
+                with self.subTest(parts=parts), self.assertRaisesRegex(ValueError, "is reached through a link"):
+                    os.close(open_beside(str(directory), parts))
+                self.assertEqual(len(asked), 1)
+
+    def test_validation_tool_is_stopped_with_an_interrupted_checker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.bound(directory)
+            tool = directory / "tool"
+            tool.write_text(f'#!/bin/sh\necho $$ > "{directory}/pid"\nsleep 60\n')
+            tool.chmod(0o755)
+            checker = subprocess.Popen([sys.executable, str(SCRIPT), str(directory / "report.json"), "--model",
+                                        str(directory / "model.sysml"), "--validate-with", str(tool)],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            deadline = time.monotonic() + 20
+            while not (directory / "pid").exists() or not (directory / "pid").read_text().strip():
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.05)
+            pid = int((directory / "pid").read_text())
+            checker.send_signal(signal.SIGINT)
+            self.assertNotEqual(checker.wait(timeout=20), 0)
+            # The tool is gone once the checker is: signal 0 only asks whether the process exists.
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_validation_tool_that_stalls_is_stopped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            self.bound(directory)
+            model = str(directory / "model.sysml")
+            tool = directory / "tool"
+            # The tool's child outlives a kill of the tool alone.
+            tool.write_text(f'#!/bin/sh\nsh -c \'sleep 5; touch "{directory}/survived"\' &\nsleep 60\n')
+            tool.chmod(0o755)
+            started = time.monotonic()
+            result = subprocess.run([sys.executable, str(SCRIPT), str(directory / "report.json"), "--model", model,
+                                     "--validate-with", str(tool), "--validate-timeout", "0.5"],
+                                    capture_output=True, text=True, check=False, timeout=30)
+            self.assertLess(time.monotonic() - started, 10)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("did not finish within 0.5 seconds", result.stderr)
+            self.assertEqual(result.stdout, "")
+            time.sleep(6)
+            self.assertFalse((directory / "survived").exists())
+            for bad in ("0", "-1", "nan", "inf", "soon"):
+                with self.subTest(timeout=bad):
+                    result = self.check(directory, "--model", model, "--validate-with", str(tool),
+                                        f"--validate-timeout={bad}")
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("--validate-timeout", result.stderr)
 
     def test_validation_tool_decides_and_must_run(self):
         with tempfile.TemporaryDirectory() as tmp:

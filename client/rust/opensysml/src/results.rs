@@ -1228,6 +1228,8 @@ pub struct ActionRun {
     pub trace: Vec<crate::document::DocumentEvent>,
     /// Oldest trace records the service discarded.
     pub trace_dropped: i32,
+    /// Outputs or attributes written by order-dependent choices, by name (`order_dependence`).
+    pub order_dependent: BTreeMap<String, i32>,
     pub(crate) wire: wire::ExecuteActionResponse,
 }
 
@@ -1253,6 +1255,8 @@ pub struct StateRun {
     pub trace_dropped: i32,
     /// Diagnostics the service reported.
     pub diagnostics: Vec<Diagnostic>,
+    /// Final context entries written by order-dependent choices, by name (`order_dependence`).
+    pub order_dependent: BTreeMap<String, i32>,
     pub(crate) wire: wire::ExecuteStateResponse,
 }
 

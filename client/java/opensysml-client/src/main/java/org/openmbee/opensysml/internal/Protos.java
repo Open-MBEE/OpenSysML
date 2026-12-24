@@ -2098,6 +2098,23 @@ public final class Protos {
   }
 
   /**
+   * Whether an answer is experimental: the status the service states decides, and the mark alone
+   * where the service is too old to state one or states one this client does not know.
+   *
+   * @param stability the status stated
+   * @param marked the older mark
+   * @return whether the answer is experimental
+   */
+  static boolean experimental(
+      org.openmbee.opensysml.proto.StabilityStatus stability, boolean marked) {
+    return switch (stability) {
+      case STABILITY_STATUS_STABLE -> false;
+      case STABILITY_STATUS_EXPERIMENTAL -> true;
+      default -> marked;
+    };
+  }
+
+  /**
    * A conversion's answer.
    *
    * @param response the generated answer
@@ -2109,7 +2126,7 @@ public final class Protos {
         response.getFromFormat(),
         response.getToFormat(),
         diagnostics(response.getDiagnosticsList()),
-        response.getExperimental(),
+        experimental(response.getStability(), response.getExperimental()),
         response.getExperimentalNotice(),
         response.getLibraryReferencesList().stream()
             .map(ref -> new LibraryReference(ref.getId(), ref.getQualifiedName(), ref.getType()))

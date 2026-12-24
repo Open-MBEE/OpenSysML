@@ -1,7 +1,7 @@
 # Solver demo
 
 [`solver-demo.sysml`](solver-demo.sysml) is a rover's power, mass and configuration
-budget, written so that each of the experimental solver commands has something to
+budget, written so that each of the solver commands has something to
 answer. Constraint solving asks whether conditions *can* hold, which is not what
 `%constraint`/`%satisfy` answer — those evaluate what does hold of an object.
 

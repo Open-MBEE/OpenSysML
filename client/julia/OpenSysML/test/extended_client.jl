@@ -181,6 +181,30 @@ end
     end
 end
 
+@testset "the status the service states decides whether a conversion is experimental" begin
+    answer = Dict{String,Any}("content" => "x", "fromFormat" => "sysml", "toFormat" => "ttl")
+    server, _, address = recording_service(["convert"]; handler=(method, body) -> answer)
+    conn = external(address)
+    try
+        answer["stability"] = "STABILITY_STATUS_STABLE"
+        stable = @test_logs convert_source(conn, "package P;", "ttl"; from_format="sysml")
+        @test !stable.experimental && isempty(stable.experimental_notice)
+        answer["stability"] = "STABILITY_STATUS_EXPERIMENTAL"
+        stated = @test_logs (:warn, OpenSysML.EXPERIMENTAL_NOTICE) convert_source(conn, "package P;", "ttl";
+            from_format="sysml")
+        @test stated.experimental
+        for unstated in ("STABILITY_STATUS_UNSPECIFIED", "STABILITY_STATUS_LATER", 99)
+            answer["stability"] = unstated
+            older = @test_logs (:warn, OpenSysML.EXPERIMENTAL_NOTICE) convert_source(conn, "package P;", "ttl";
+                from_format="sysml")
+            @test older.experimental
+        end
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
 @testset "convert sends the id form and library stubs asked for" begin
     answer = Dict{String,Any}("content" => "[]", "fromFormat" => "sysml", "toFormat" => "api-json",
         "libraryReferences" => [Dict("id" => "0c53", "qualifiedName" => "SI::second",

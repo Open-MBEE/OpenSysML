@@ -1966,6 +1966,10 @@ pub struct ConvertResponse {
     /// for successful api-json conversions, including compact output.
     #[prost(message, repeated, tag="8")]
     pub library_references: ::prost::alloc::vec::Vec<LibraryReference>,
+    /// The status of the conversion asked for, set on every response, a failed one
+    /// included. It is authoritative: STABLE holds whatever the formats are.
+    #[prost(enumeration="StabilityStatus", tag="9")]
+    pub stability: i32,
 }
 /// LibraryReference names a referenced standard-library element, not a model root.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -5496,6 +5500,41 @@ impl FailureReason {
             "FAILURE_REASON_WRONG_KIND" => Some(Self::WrongKind),
             "FAILURE_REASON_AMBIGUOUS_SUBJECT" => Some(Self::AmbiguousSubject),
             "FAILURE_REASON_UNDECIDED" => Some(Self::Undecided),
+            _ => None,
+        }
+    }
+}
+/// StabilityStatus is the service's own word on whether what it did is covered by
+/// a compatibility commitment, so a client reads it rather than infer it from formats.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum StabilityStatus {
+    /// The service predates the field. A client falls back to `experimental` and,
+    /// where that is unset too, to what it knows of the formats.
+    Unspecified = 0,
+    /// covered by a compatibility commitment
+    Stable = 1,
+    /// may change without a compatibility path
+    Experimental = 2,
+}
+impl StabilityStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "STABILITY_STATUS_UNSPECIFIED",
+            Self::Stable => "STABILITY_STATUS_STABLE",
+            Self::Experimental => "STABILITY_STATUS_EXPERIMENTAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "STABILITY_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "STABILITY_STATUS_STABLE" => Some(Self::Stable),
+            "STABILITY_STATUS_EXPERIMENTAL" => Some(Self::Experimental),
             _ => None,
         }
     }

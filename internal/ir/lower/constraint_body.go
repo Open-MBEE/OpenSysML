@@ -145,7 +145,7 @@ func statedFlowKeyword(node ast.Node) string {
 
 func constraintStatementOrder(scope *symbols.Scope, members []ast.Node, stmts []Statement) *StatementOrder {
 	before, matched := statementPrecedence(members, stmts)
-	order := bodyStatementOrder(&ActionGraph{Scope: scope}, nil, nil, stmts, before)
+	order := bodyStatementOrder(&ActionGraph{Scope: scope}, nil, nil, stmts, before, footprintActionState)
 	order.skipSuccessions(stmts, matched)
 	return order
 }

@@ -4,10 +4,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // scopedActionGraph lowers the named action definition with the scope tree of its
@@ -753,6 +755,949 @@ func TestFootprintStreamingWritesReachTargetPins(t *testing.T) {
 		if !hasPlace(whole.Writes, pin) {
 			t.Errorf("producer footprint:\n%s\nwant a write of %s", whole, pin)
 		}
+	}
+}
+
+// A `then`-sequenced branch inside a non-calc action node still projects writes
+// to enclosing streamed pins through FlowFootprint(block.Graph).
+func TestFootprintStatedBlockStreamingWritesReachTargetPins(t *testing.T) {
+	graph := scopedActionGraph(t, `
+		action def Stream {
+			attribute total : Integer = 0;
+			first start;
+			fork both;
+			action producer {
+				out value : Integer;
+				attribute i : Integer = 0;
+				first start;
+				action emit {
+					if i >= 0 {
+						assign i := i + 1;
+						then assign value := i;
+					}
+				}
+				done;
+				succession first start then emit;
+				succession first emit then done;
+			}
+			action consumer {
+				in got : Integer;
+				first start;
+				action take { assign total := total + got; }
+				done;
+				succession first start then take;
+				succession first take then done;
+			}
+			join joined;
+			done;
+			succession first start then both;
+			succession first both then producer;
+			succession first both then consumer;
+			succession first producer then joined;
+			succession first consumer then joined;
+			succession first joined then done;
+			flow producer.value to consumer.got;
+		}
+	`, "Stream")
+	producer := graph.at(namedActionNode(t, graph, "producer")).subflow
+	consumer := graph.at(namedActionNode(t, graph, "consumer")).subflow
+	if producer == nil || producer.Graph == nil || consumer == nil || consumer.Graph == nil {
+		t.Fatal("subflows missing")
+	}
+	emit := flowFootprints(producer.Graph)[namedActionNode(t, producer.Graph, "emit")]
+	for _, pin := range []string{"value", "got"} {
+		if !hasPlace(emit.Writes, pin) {
+			t.Errorf("emit footprint:\n%s\nwant a write of %s", emit, pin)
+		}
+	}
+	if len(emit.Flows) == 0 || !hasPlace(emit.Flows[len(emit.Flows)-1].Writes, "got") {
+		t.Errorf("emit statement flow writes = %v, want streamed target pin got", emit.Flows)
+	}
+	take := flowFootprints(consumer.Graph)[namedActionNode(t, consumer.Graph, "take")]
+	if !emit.Dependent(take) || !take.Dependent(emit) {
+		t.Errorf("emit and take commute:\n%s\n%s", emit, take)
+	}
+}
+
+// ConstraintBodyFootprint delegates graph-backed blocks to FlowFootprint so
+// nested action parameter defaults keep their reads for watchConditions.
+func TestConstraintBodyFootprintNestedActionParamDefault(t *testing.T) {
+	src := `
+		part def Host {
+			attribute shared : Integer = 0;
+			constraint def Check {
+				if true {
+					action helper {
+						in p : Integer = shared;
+					}
+					then assign p := p;
+				}
+				true
+			}
+		}
+	`
+	p := parser.New(source.New("test.sysml", []byte(src)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+	}
+	idx := symbols.NewIndexFromDoc("test.sysml", root)
+	doc := idx.DocumentRoot("test.sysml")
+	host, ok := doc.LookupLocal("Host")
+	if !ok {
+		t.Fatal("Host not found")
+	}
+	hostScope := doc.ChildFor(host.Decl)
+	check, ok := hostScope.LookupLocal("Check")
+	if !ok {
+		t.Fatal("Check not found")
+	}
+	checkScope := hostScope.ChildFor(check.Decl)
+	stmts, _ := CalcBodyWithOrder(check.Decl, UnwrappedDeclMembers(check.Decl), checkScope, nil, nil)
+	fp := ConstraintBodyFootprint(checkScope, stmts)
+	if !hasPlace(fp.Reads, "shared") {
+		t.Errorf("ConstraintBodyFootprint reads = %v, want shared from nested action parameter default", placeNames(fp.Reads))
+	}
+}
+
+// CalcBodyWithOrder / CalcBodyStatementOrder must terminate on a recursive calc
+// containing a `then`-sequenced branch (footprintCalcOrder never re-enters FlowFootprint).
+func TestCalcBodyStatementOrderRecursiveThenTerminates(t *testing.T) {
+	src := `
+		calc def Rec {
+			in n : Integer = 0;
+			attribute t : Integer := 0;
+			if n > 0 {
+				assign t := 1;
+				then assign t := Rec(n - 1);
+			}
+			return : Integer = t;
+		}
+	`
+	p := parser.New(source.New("test.sysml", []byte(src)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+	}
+	idx := symbols.NewIndexFromDoc("test.sysml", root)
+	doc := idx.DocumentRoot("test.sysml")
+	rec, ok := doc.LookupLocal("Rec")
+	if !ok {
+		t.Fatal("Rec not found")
+	}
+	recScope := doc.ChildFor(rec.Decl)
+	stmts, order := CalcBodyWithOrder(rec.Decl, UnwrappedDeclMembers(rec.Decl), recScope, nil, nil)
+	if len(stmts) == 0 || order == nil {
+		t.Fatalf("CalcBodyWithOrder returned len=%d order=%v", len(stmts), order)
+	}
+}
+
+// Invoking an `in calc` parameter must remain Dynamic because callers can bind any closure.
+func TestFootprintFunctionValuedCalcParameterStaysDynamic(t *testing.T) {
+	graph := scopedActionGraph(t, `
+		calc def Unary { in v : Real; return : Real; }
+		action def Apply {
+			in calc f : Unary;
+			in a : Real;
+			out y : Real;
+			first step;
+			action step { assign y := f(a); }
+		}
+	`, "Apply")
+	if fp := FlowFootprint(graph); !fp.Dynamic {
+		t.Errorf("FlowFootprint(Apply) Dynamic = false, want true for in calc parameter")
+	}
+}
+
+// Every invocable usage kind must follow its body's reads or mark Dynamic, never drop the call.
+func TestFootprintInvocableUsageKindsNeverSilentlyStatic(t *testing.T) {
+	cases := []struct {
+		name        string
+		src         string
+		wantDynamic bool
+		wantRead    string
+	}{
+		{
+			name: "ref_calc",
+			src: `
+				attribute shared : Integer = 0;
+				calc def C { return : Integer = shared; }
+				action def Run {
+					ref calc c : C;
+					out y : Integer;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "in_calc",
+			src: `
+				calc def C { in v : Integer; return : Integer = v; }
+				action def Run {
+					in calc c : C;
+					out y : Integer;
+					first step;
+					action step { assign y := c(1); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					ref analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "in_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					in analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "out_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					out analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "inout_analysis",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def A { return : Integer = shared; }
+				action def Run {
+					inout analysis a : A;
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					ref verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "in_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					in verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "out_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					out verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "inout_verification",
+			src: `
+				attribute shared : Integer = 0;
+				verification def V { return : Integer = shared; }
+				action def Run {
+					inout verification v : V;
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "calc_alias",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Live { return : Integer = shared; }
+				alias LiveAlias for Live;
+				action def Run {
+					out y : Integer;
+					first step;
+					action step { assign y := LiveAlias(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "direct_constraint_call",
+			src: `
+				attribute shared : Integer = 0;
+				constraint def Check { shared > 0 }
+				action def Run {
+					out y : Boolean;
+					first step;
+					action step { assign y := Check(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "asserted_constraint_call",
+			src: `
+				attribute shared : Integer = 0;
+				constraint def Check { shared > 0 }
+				action def Run {
+					assert constraint chk : Check;
+					out y : Boolean;
+					first step;
+					action step { assign y := chk(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "requirement_call",
+			src: `
+				attribute shared : Integer = 0;
+				requirement def Req { require constraint { shared > 0 } }
+				action def Run {
+					out y : Boolean;
+					first step;
+					action step { assign y := Req(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "state_call",
+			src: `
+				attribute shared : Integer = 0;
+				state def S { entry; then idle; state idle; }
+				action def Run {
+					out y : Integer;
+					first step;
+					action step { assign y := S(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_case",
+			src: `
+				case def K { return : Integer = 1; }
+				action def Run {
+					ref case k : K;
+					out y : Integer;
+					first step;
+					action step { assign y := k(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_use_case",
+			src: `
+				use case def U { }
+				action def Run {
+					ref use case u : U;
+					out y : Integer;
+					first step;
+					action step { assign y := u(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "constraint_typed_param",
+			src: `
+				attribute shared : Integer = 0;
+				constraint def Check { shared > 0 }
+				action def Run {
+					in c : Check;
+					out y : Boolean;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "ref_feature_typed_by_calc",
+			src: `
+				attribute shared : Integer = 0;
+				calc def C { return : Integer = shared; }
+				action def Run {
+					ref f : C;
+					out y : Integer;
+					first step;
+					action step { assign y := f(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "redefined_calc_usage",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Base { return : Integer = 0; }
+				calc def Live :> Base { return : Integer = shared; }
+				action def Parent { calc c : Base; }
+				action def Run :> Parent {
+					calc :>> c : Live;
+					out y : Integer;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_calc_usage",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Live { return : Integer = shared; }
+				action def Parent { calc c : Live; }
+				action def Run :> Parent {
+					out y : Integer;
+					first step;
+					action step { assign y := c(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_analysis_usage",
+			src: `
+				attribute shared : Integer = 0;
+				analysis def Live { return : Integer = shared; }
+				action def Parent { analysis a : Live; }
+				action def Run :> Parent {
+					out y : Integer;
+					first step;
+					action step { assign y := a(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_verification_usage",
+			src: `
+				attribute shared : Integer = 0;
+				verification def Live { return : Integer = shared; }
+				action def Parent { verification v : Live; }
+				action def Run :> Parent {
+					out y : Integer;
+					first step;
+					action step { assign y := v(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := parser.New(source.New("test.sysml", []byte(tc.src)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+			}
+			idx := symbols.NewIndexFromDoc("test.sysml", root)
+			doc := idx.DocumentRoot("test.sysml")
+			decl := actionDefinition(t, root, "Run")
+			graph, err := ToActionGraphWith(decl, doc.ChildFor(decl), resolve.New(idx))
+			if err != nil {
+				t.Fatalf("ToActionGraphWith: %v", err)
+			}
+			fp := FlowFootprint(graph)
+			if tc.wantDynamic {
+				if !fp.Dynamic {
+					t.Errorf("FlowFootprint(Run) Dynamic = false, want true (reads=%v)", placeNames(fp.Reads))
+				}
+				return
+			}
+			if !fp.Dynamic && !hasPlace(fp.Reads, tc.wantRead) {
+				t.Errorf("FlowFootprint(Run) silently static: Dynamic=false, reads=%v, want Dynamic or read %q", placeNames(fp.Reads), tc.wantRead)
+			}
+		})
+	}
+}
+
+func TestFootprintDynamicDispatchThroughResolveInvokedDecl(t *testing.T) {
+	cases := []struct {
+		name          string
+		src           string
+		wantDynamic   bool
+		wantRead      string
+		forbidRead    string
+		forbidDynamic bool
+	}{
+		{
+			name: "base_qualified_alias_live_redefinition",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent { calc c : Const; }
+				alias BaseC for Parent::c;
+				action def Run :> Parent {
+					calc :>> c : Live;
+					out y : Integer;
+					first step;
+					action step { assign y := BaseC(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "base_qualified_alias_const_redefinition",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent { calc c : Live; }
+				alias BaseC for Parent::c;
+				action def Run :> Parent {
+					calc :>> c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := BaseC(); }
+				}
+			`,
+			forbidRead:    "shared",
+			forbidDynamic: true,
+		},
+		{
+			name: "package_helper_does_not_borrow_action_const_override",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent { calc c : Live; }
+				alias BaseC for Parent::c;
+				calc def Helper { return : Integer = BaseC(); }
+				action def Run :> Parent {
+					calc :>> c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := Helper(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_helper_does_not_borrow_action_const_override",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent {
+					calc c : Live;
+					calc helper { return : Integer = Parent::c(); }
+				}
+				action def Run :> Parent {
+					calc :>> c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := helper(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_helper_does_not_borrow_action_live_override",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent {
+					calc c : Const;
+					calc helper { return : Integer = Parent::c(); }
+				}
+				action def Run :> Parent {
+					calc :>> c : Live;
+					out y : Integer;
+					first step;
+					action step { assign y := helper(); }
+				}
+			`,
+			forbidRead:    "shared",
+			forbidDynamic: true,
+		},
+		{
+			name: "base_qualified_member_alias_const_redefinition",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent {
+					calc c : Live;
+					alias a for c;
+				}
+				action def Run :> Parent {
+					calc :>> c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := Parent::a(); }
+				}
+			`,
+			forbidRead:    "shared",
+			forbidDynamic: true,
+		},
+		{
+			name: "base_qualified_direct_live_redefinition",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent { calc c : Const; }
+				action def Run :> Parent {
+					calc :>> c : Live;
+					out y : Integer;
+					first step;
+					action step { assign y := Parent::c(); }
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "inherited_step_redefined_calc_live",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Const { return : Integer = 7; }
+				calc def Live { return : Integer = shared; }
+				action def Parent {
+					calc c : Const;
+					out y : Integer;
+					first step;
+					action step { assign y := c(); }
+				}
+				action def Run :> Parent {
+					calc :>> c : Live;
+				}
+			`,
+			wantRead: "shared",
+		},
+		{
+			name: "chain_invocation_dynamic",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Live { return : Integer = shared; }
+				part def Holder { calc f : Live; }
+				action def Run {
+					part h : Holder;
+					out y : Integer;
+					first step;
+					action step { assign y := h.f(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "overloaded_calc_dynamic",
+			src: `
+				attribute shared : Integer = 0;
+				calc def Pick { in a : Integer; return : Integer = 1; }
+				calc def Pick { in a : Real; return : Integer = shared; }
+				action def Run {
+					out y : Integer;
+					first step;
+					action step { assign y := Pick(1); }
+				}
+			`,
+			wantDynamic: true,
+		},
+		{
+			name: "unresolved_hidden_import_dynamic",
+			src: `
+				attribute shared : Integer = 0;
+				package A { calc def Pick { return : Integer = 1; } }
+				package B { calc def Pick { return : Integer = shared; } }
+				action def Run {
+					private import A::*;
+					private import B::*;
+					out y : Integer;
+					first step;
+					action step { assign y := Pick(); }
+				}
+			`,
+			wantDynamic: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := parser.New(source.New("test.sysml", []byte(tc.src)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+			}
+			idx := symbols.NewIndexFromDoc("test.sysml", root)
+			doc := idx.DocumentRoot("test.sysml")
+			decl := actionDefinition(t, root, "Run")
+			graph, err := ToActionGraphWith(decl, doc.ChildFor(decl), resolve.New(idx))
+			if err != nil {
+				t.Fatalf("ToActionGraphWith: %v", err)
+			}
+			fp := FlowFootprint(graph)
+			if tc.wantDynamic {
+				if !fp.Dynamic {
+					t.Errorf("FlowFootprint(Run) Dynamic = false, want true (reads=%v)", placeNames(fp.Reads))
+				}
+				return
+			}
+			if tc.wantRead != "" && !fp.Dynamic && !hasPlace(fp.Reads, tc.wantRead) {
+				t.Errorf("FlowFootprint(Run) missed read %q: Dynamic=false, reads=%v", tc.wantRead, placeNames(fp.Reads))
+			}
+			if tc.forbidDynamic && fp.Dynamic {
+				t.Errorf("FlowFootprint(Run) Dynamic = true, want false (reads=%v)", placeNames(fp.Reads))
+			}
+			if tc.forbidRead != "" && hasPlace(fp.Reads, tc.forbidRead) {
+				t.Errorf("FlowFootprint(Run) false read %q: reads=%v", tc.forbidRead, placeNames(fp.Reads))
+			}
+		})
+	}
+}
+
+func TestFootprintLibraryCallbackBodies(t *testing.T) {
+	cases := []struct {
+		name          string
+		noStdlib      bool
+		expr          string
+		wantRead      string
+		wantDynamic   bool
+		forbidRead    string
+		forbidDynamic bool
+	}{
+		{name: "collect_bare_live", expr: "collect((10, 20), MapLive)#(1)", wantRead: "shared"},
+		{name: "collect_bare_const", expr: "collect((10, 20), MapConst)#(1)", forbidRead: "shared", forbidDynamic: true},
+		{name: "collect_arrow_bare_live", expr: "(10, 20)->collect(MapLive)#(1)", wantRead: "shared"},
+		{name: "collect_arrow_bare_const", expr: "(10, 20)->collect(MapConst)#(1)", forbidRead: "shared", forbidDynamic: true},
+		{name: "reduce_bare_live", expr: "reduce((10, 20), FoldLive)", wantRead: "shared"},
+		{name: "reduce_bare_const", expr: "reduce((10, 20), FoldConst)", forbidRead: "shared", forbidDynamic: true},
+		{name: "select_bare_live", expr: "select((1, 2), PredLive)#(1)", wantRead: "shared"},
+		{name: "reject_bare_live", expr: "reject((1, 2), PredLive)#(1)", wantRead: "shared"},
+		{name: "selectOne_bare_live", expr: "selectOne((1, 2), PredLive)", wantRead: "shared"},
+		{name: "forAll_bare_live", expr: "forAll((1, 2), PredLive)", wantRead: "shared"},
+		{name: "exists_bare_live", expr: "exists((1, 2), PredLive)", wantRead: "shared"},
+		{name: "minimize_bare_live", expr: "minimize((1, 2), MapLive)", wantRead: "shared"},
+		{name: "maximize_bare_live", expr: "maximize((1, 2), MapLive)", wantRead: "shared"},
+		{name: "collect_fn_param_dynamic", expr: "collect((10, 20), cb)#(1)", wantDynamic: true},
+		{name: "control_if_arithmetic_branch_static", expr: "ControlFunctions::'if'(true, 3 + 4, 0)", forbidDynamic: true},
+		{name: "control_if_live_deferred_body_live", expr: "ControlFunctions::'if'(true, { shared + 1 }, { 0 })", wantRead: "shared"},
+		{name: "control_coalesce_plain_expr_static", expr: "ControlFunctions::'??'(null, 3 + 4)", forbidDynamic: true},
+		{name: "control_coalesce_live_deferred_body_live", expr: "ControlFunctions::'??'(null, { shared })", wantRead: "shared"},
+		{name: "control_and_plain_expr_static", expr: "ControlFunctions::'and'(true, false)", forbidDynamic: true},
+		{name: "control_or_plain_expr_static", expr: "ControlFunctions::'or'(false, true)", forbidDynamic: true},
+		{name: "control_implies_plain_expr_static", expr: "ControlFunctions::'implies'(true, false)", forbidDynamic: true},
+		{name: "empty_collection_collect_static", expr: "size(collect((), MapLive))", forbidRead: "shared", forbidDynamic: true},
+		{name: "empty_collection_inline_mapper_static", expr: "size(collect((), { in v : Integer; v + shared }))", forbidRead: "shared", forbidDynamic: true},
+		{name: "empty_collection_mapper_expr_skipped_static", expr: "size(collect((), if shared > 0 ? MapLive else MapLive))", forbidRead: "shared", forbidDynamic: true},
+		{name: "dynamic_empty_collection_collect_overmark", expr: "size(collect(EmptySeq(), MapLive))", wantRead: "shared"},
+		{name: "singleton_reduce_named_folder_static", expr: "reduce((10), FoldLive)", forbidRead: "shared", forbidDynamic: true},
+		{name: "singleton_reduce_inline_folder_static", expr: "reduce((10), { in a : Integer; in b : Integer; a + b + shared })", forbidRead: "shared", forbidDynamic: true},
+		{name: "singleton_reduce_reducer_expr_setup_live", expr: "reduce((10), if shared > 0 ? FoldLive else FoldLive)", wantRead: "shared"},
+		{name: "sequence_wrapped_collect_callback_live", expr: "collect((10), ((), MapLive))#(1)", wantRead: "shared"},
+		{name: "sequence_wrapped_reduce_callback_live", expr: "reduce((10, 20), ((), FoldLive))", wantRead: "shared"},
+		{name: "user_wrapper_calc_applying_fn_param_dynamic", expr: "ApplyFn(MapLive)", wantDynamic: true},
+		{name: "sampled_functions_sample_modeled_calc_dynamic", expr: "SampledFunctions::Sample(MapLive, (1, 2))", wantDynamic: true},
+		{name: "non_callback_library_isDuring_action_arg_static", expr: "isDuring(step, step)", forbidDynamic: true},
+		{name: "non_callback_library_includes_expr_arg_static", expr: "includes((1, 2), 1 + 1)", forbidDynamic: true},
+		{name: "collect_mapper_unused_default_static", expr: "collect((10, 20), MapDefault)#(1)", forbidRead: "shared", forbidDynamic: true},
+		{name: "reduce_folder_unused_two_defaults_static", expr: "reduce((10, 20), FoldDefault)", forbidRead: "shared", forbidDynamic: true},
+		{name: "collect_mapper_unsupplied_second_default_live", expr: "collect((10, 20), MapExtraDefault)#(1)", wantRead: "shared"},
+		{name: "wildcard_import_sum_static", expr: "sum((1, 2))", forbidDynamic: true},
+		{name: "wildcard_import_size_static", expr: "size((1, 2))", forbidDynamic: true},
+		{name: "no_stdlib_unresolved_dynamic", noStdlib: true, expr: "sum((1, 2))", wantDynamic: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `
+package Test {
+  private import ScalarValues::*;
+  private import ControlFunctions::*;
+  private import NumericalFunctions::*;
+  private import SequenceFunctions::*;
+  private import OccurrenceFunctions::*;
+  private import SampledFunctions::*;
+  attribute shared : Integer = 0;
+  calc def EmptySeq { return : Integer[0..*] = (); }
+  calc def ApplyFn { in calc f; return : Integer = f(1); }
+  calc def MapLive { in v : Integer; return : Integer = v + shared; }
+  calc def MapConst { in v : Integer; return : Integer = v + 7; }
+  calc def MapDefault { in v : Integer default shared; return : Integer = v + 7; }
+  calc def MapExtraDefault { in v : Integer; in bias : Integer default shared; return : Integer = v + bias; }
+  calc def FoldLive { in a : Integer; in b : Integer; return : Integer = a + b + shared; }
+  calc def FoldConst { in a : Integer; in b : Integer; return : Integer = a + b; }
+  calc def FoldDefault { in a : Integer default shared; in b : Integer default shared; return : Integer = a + b; }
+  calc def PredLive { in v : Integer; return : Boolean = v == shared; }
+  action def Run {
+    in calc cb;
+    out y : Integer;
+    first step;
+    action step { assign y := ` + tc.expr + `; }
+  }
+}`
+			p := parser.New(source.New("test.sysml", []byte(src)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+			}
+			var idx *symbols.Index
+			if tc.noStdlib {
+				idx = symbols.NewIndexFromDoc("test.sysml", root)
+			} else {
+				idx = libs.NewModelIndex()
+				idx.AddDocument("test.sysml", root)
+			}
+			syms := idx.LookupQualified("Test::Run")
+			if len(syms) == 0 {
+				t.Fatal("Test::Run not found")
+			}
+			graph, err := ToActionGraphWith(syms[0].Decl, syms[0].Scope, resolve.New(idx))
+			if err != nil {
+				t.Fatalf("ToActionGraphWith: %v", err)
+			}
+			fp := FlowFootprint(graph)
+			if tc.wantDynamic {
+				if !fp.Dynamic {
+					t.Errorf("FlowFootprint(Run) Dynamic = false, want true (reads=%v)", placeNames(fp.Reads))
+				}
+				return
+			}
+			if tc.wantRead != "" && !fp.Dynamic && !hasPlace(fp.Reads, tc.wantRead) {
+				t.Errorf("FlowFootprint(Run) missed read %q: Dynamic=false, reads=%v", tc.wantRead, placeNames(fp.Reads))
+			}
+			if tc.forbidDynamic && fp.Dynamic {
+				t.Errorf("FlowFootprint(Run) Dynamic = true, want false (reads=%v)", placeNames(fp.Reads))
+			}
+			if tc.forbidRead != "" && hasPlace(fp.Reads, tc.forbidRead) {
+				t.Errorf("FlowFootprint(Run) false read %q: reads=%v", tc.forbidRead, placeNames(fp.Reads))
+			}
+		})
+	}
+}
+
+func TestFootprintCalcUsageOutputReads(t *testing.T) {
+	cases := []struct {
+		name      string
+		expr      string
+		wantConst bool
+	}{
+		{name: "qualified_in_control_if", expr: "ControlFunctions::'if'(true, measure::reading, 0)"},
+		{name: "qualified_direct", expr: "measure::reading"},
+		{name: "qualified_const_body_static", expr: "constMeasure::reading", wantConst: true},
+		{name: "bare_const_body_static", expr: "constMeasure", wantConst: true},
+		{name: "chain_const_body_static", expr: "constMeasure.reading", wantConst: true},
+		{name: "bare_live_body", expr: "measure"},
+		{name: "chain_direct", expr: "measure.reading"},
+		{name: "nested_outer_output_qualified", expr: "outer::reading"},
+		{name: "nested_qualified", expr: "outer::inner::reading"},
+		{name: "nested_chain", expr: "outer.inner.reading"},
+		{name: "inherited_qualified", expr: "inhMeasure::reading"},
+		{name: "inherited_chain", expr: "inhMeasure.reading"},
+		{name: "base_qualified_bare_zero_arg", expr: "Base::inhMeasure"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `
+package Test {
+  private import ScalarValues::*;
+  private import ControlFunctions::*;
+  attribute shared : Integer = 0;
+  calc def Measure {
+    out reading : Integer;
+    assign reading := shared;
+    return : Integer = reading;
+  }
+  calc def ConstMeasure {
+    out reading : Integer = 7;
+    return : Integer = reading;
+  }
+  calc def Outer {
+    calc inner : Measure;
+    out reading : Integer = inner::reading;
+    return : Integer = reading;
+  }
+  action def Base {
+    calc inhMeasure : Measure;
+  }
+  action def Run :> Base {
+    calc measure : Measure;
+    calc constMeasure : ConstMeasure;
+    calc outer : Outer;
+    out y : Integer;
+    first step;
+    action step { assign y := ` + tc.expr + `; }
+  }
+}
+`
+			p := parser.New(source.New("test.sysml", []byte(src)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+			}
+			idx := libs.NewModelIndex()
+			idx.AddDocument("test.sysml", root)
+			syms := idx.LookupQualified("Test::Run")
+			if len(syms) == 0 {
+				t.Fatal("Test::Run not found")
+			}
+			graph, err := ToActionGraphWith(syms[0].Decl, syms[0].Scope, resolve.New(idx))
+			if err != nil {
+				t.Fatalf("ToActionGraphWith: %v", err)
+			}
+			fp := FlowFootprint(graph)
+			if tc.wantConst {
+				if fp.Dynamic || hasPlace(fp.Reads, "shared") {
+					t.Errorf("FlowFootprint(Run) for %q expected static const, got Dynamic=%v reads=%v", tc.expr, fp.Dynamic, placeNames(fp.Reads))
+				}
+				return
+			}
+			if !fp.Dynamic && !hasPlace(fp.Reads, "shared") {
+				t.Errorf("FlowFootprint(Run) for %q missed calc usage evaluation: Dynamic=false, reads=%v", tc.expr, placeNames(fp.Reads))
+			}
+		})
 	}
 }
 

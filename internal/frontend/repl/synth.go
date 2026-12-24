@@ -14,11 +14,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// SolveValues asks a solver for values satisfying the named constraint,
-// requirement or satisfaction, with the values the model already fixes — held by
-// an object of the session, else declared — asserted, so only what is still free
-// is synthesised. Experimental: SysML v2 defines no solving, and the runtime
-// evaluator remains normative. Read-only: no object is created.
+// SolveValues asks a solver for values of what the model leaves free, asserting those
+// it fixes. An extension, the evaluator staying normative; read-only: no object is created.
 func (s *Session) SolveValues(name string) []SolveReport {
 	defer s.enter()()
 	return s.solveValues(name)
@@ -329,11 +326,8 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// ConfigureVariants answers about the variants an element's conditions permit:
-// with no selection it synthesises a consistent one, with selections
-// `variation=variant` it checks the ones given, and with `all` it enumerates
-// consistent selections up to the bound (limit, when a count follows `all`).
-// Experimental, and read-only: no object is created and no variant is bound.
+// ConfigureVariants synthesises a consistent variant selection, checks the ones given,
+// or with `all` enumerates them up to the bound. Read-only: no variant is bound.
 func (s *Session) ConfigureVariants(name string, args []string) []SolveReport {
 	defer s.enter()()
 	return s.configureVariants(name, args)

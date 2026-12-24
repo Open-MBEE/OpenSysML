@@ -22,6 +22,7 @@ default = []
 wasm = ["dep:prost-reflect", "dep:wasmi", "dep:wasmi_wasi"]
 
 [dependencies]
+getrandom = "=0.2.17"
 prost = "=0.14.6"
 prost-derive = "=0.14.6"
 prost-reflect = { version = "0.16", features = ["serde"], optional = true }

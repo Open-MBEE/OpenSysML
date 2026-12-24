@@ -134,7 +134,7 @@ lets you pick the destination folder and the optional components; by default it 
 `sysml.exe`, `sysml-lsp.exe`, `sysml-grpc.exe` and `sysml-mcp.exe` into `C:\Program Files\OpenSysML`, puts that
 directory on the system `PATH`, and installs the [Z3](https://github.com/Z3Prover/z3) SMT solver
 under `C:\Program Files\OpenSysML\z3` (also on `PATH`) as the optional *SMT solver (Z3)*
-feature, so the experimental `%check`/`%explain` commands work out of the box. Deselect the
+feature, so the `%check`/`%explain` commands work out of the box. Deselect the
 bundled solver or the gRPC service on the wizard's *Choose components* page, or from an elevated
 prompt with `msiexec /i opensysml-<x.y.z>-windows-amd64.msi REMOVE=Z3` (or `REMOVE=Z3,GrpcService`); to use
 another solver, point `OPENSYSML_SMT` at it (see [Installing a solver](#installing-a-solver-optional)).
@@ -235,8 +235,8 @@ signing and notarizing the releases would take.
 
 Nothing above needs an SMT solver. The whole guide, and every normative check
 (`%constraint`, `%requirement`, `%satisfy`, `%eval`), runs on the concrete evaluator, which is
-the normative implementation. A solver is needed only by the **experimental**
-`%check` and `%explain` commands, which ask whether a constraint *can* be satisfied rather than
+the normative implementation. A solver is needed only by the solving
+commands (`%check`, `%explain`, `%solve`, `%configure`, `%optimize`), the MCP tools of the same names, the `holds` and `satisfiable` verification questions and the `smt` engine (`-engine smt`, `%engine smt`, verified against z3 only and is not covered under cvc5): an OpenSysML extension that asks whether a constraint *can* be satisfied rather than
 whether it holds for a given object (see [reference/repl-commands.md](../reference/repl-commands.md)).
 
 The solver is a separate program. OpenSysML runs it as a child process and talks to it in
@@ -283,6 +283,8 @@ $env:OPENSYSML_SMT = "C:\tools\z3-5.1.0-x64-win\bin\z3.exe"
 `C:\Program Files\OpenSysML\z3` (on `PATH`) as its *SMT solver (Z3)* feature; deselect the
 feature (`REMOVE=Z3`) if you want a different solver, or just set `OPENSYSML_SMT`, which takes
 precedence over `PATH`.
+The bundled z3 5.1.0 on Windows was verified by one run of the solver suites rather than by the
+gates that verify 4.8.12; the compliance page's support statement says what that run covered.
 
 **Any platform with Python — the `pip` fallback:** the `z3-solver` wheels (MIT) are published
 for Linux, macOS and Windows and include the executable, not just the Python module:
@@ -330,9 +332,10 @@ generated scripts use:
 | Objective priority | `:opt.priority`, a z3 extension | yes | **no** — answers `unsupported` |
 
 The two columns record what each solver actually answered when probed on the test machine, not
-what its documentation claims. The last two rows are the only things cvc5
+what its documentation claims. Those two versions, z3 4.8.12 and cvc5 1.3.4, are the supported ones: the
+solver gates run against them and refuse another version, which may work but is not promised. The last two rows are the only things cvc5
 lacks, and `%optimize` is the only command that needs them: on cvc5 it declines and names
-the missing extension. Every other command works on either solver.
+the missing extension. Every other command works on either solver. The `smt` engine (`-engine smt`, `%engine smt`) is not a command of this table: it is verified against z3 only and is not covered under cvc5, where cvc5 1.3.4 answers some of the engine's questions as z3 4.8.12 does and leaves others undecided, reported `not covered`, where z3 decides them.
 
 Apart from the non-standard `ALL`, every logic a script sets is a standard SMT-LIB 2.6 logic
 ([the logic list](https://smt-lib.org/logics.shtml)): `QF_UF`, `QF_LIA`, `QF_NIA`, `QF_LRA`,

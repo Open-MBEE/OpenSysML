@@ -80,3 +80,28 @@ func TestConformsThroughNestedIntersectionsSharingTypes(t *testing.T) {
 		t.Error("an intersection of intersections of Wheels conforms to Sprocket")
 	}
 }
+
+// Unions shared along many paths are each read once, whichever side of the disjoining they are on.
+func TestDisjointReadsSharedUnionsOnce(t *testing.T) {
+	const depth = 48
+	var src strings.Builder
+	src.WriteString("class W; class Leaf disjoint from W; class Other disjoint from W; class Near;\n")
+	src.WriteString("class A1; class A1Disj :> A1 disjoint from D0;\n")
+	for i := range depth {
+		fmt.Fprintf(&src, "class D%d unions L%d, R%d; class L%d unions D%d, Leaf; class R%d unions D%d, Leaf;\n",
+			i, i, i, i, i+1, i, i+1)
+	}
+	fmt.Fprintf(&src, "class D%d unions Leaf, Other;\n", depth)
+	m, root := buildModelNamed(t, "a.kerml", src.String())
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"D0", "W", true}, {"W", "D0", true}, {"D0", "Near", false},
+		{"A1Disj", "Other", true}, {"A1Disj", "Near", false}, {"Near", "A1Disj", false},
+	} {
+		if got := m.Disjoint(nested(t, root, c.a), nested(t, root, c.b)); got != c.want {
+			t.Errorf("Disjoint(%s, %s) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+}

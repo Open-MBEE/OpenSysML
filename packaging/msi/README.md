@@ -153,6 +153,10 @@ To move to a new release:
    does. `libz3.dll` is not needed: `z3.exe` links it statically.
 5. Build the MSI once and confirm `msiinfo export ... File` lists the Z3 files.
 6. Mention the new Z3 version in the changelog fragment.
+7. Rerun the solver suites against the new `z3.exe` on Windows (`OPENSYSML_SMT` naming it,
+   `OPENSYSML_REQUIRE_SMT=1`, from a checkout with LF line endings) and move `bundledZ3` in
+   `internal/exec/solve/verified_backend_test.go` and the support statement in
+   `docs/project/spec-compliance/16-constraint-solving.md` to what that run showed.
 
 ## Licensing
 

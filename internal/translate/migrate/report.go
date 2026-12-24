@@ -425,11 +425,16 @@ var fieldEscaper = strings.NewReplacer("\r\n", `\n`, "\n", `\n`, "\r", `\r`, "\t
 func field(s string) string { return fieldEscaper.Replace(s) }
 
 // WriteJSON writes the report as one JSON document, stamped with ReportFormatVersion.
+// A report with no entries writes an empty list, which is what its schema asks for.
 func (r *Report) WriteJSON(w io.Writer) error {
+	written := *r
+	if written.Entries == nil {
+		written.Entries = []Entry{}
+	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(struct {
 		FormatVersion int `json:"formatVersion"`
 		*Report
-	}{ReportFormatVersion, r})
+	}{ReportFormatVersion, &written})
 }

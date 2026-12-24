@@ -92,6 +92,9 @@ func (s *Service) filterInstanceCapabilities(instance *pb.Instance) {
 		return
 	}
 	for _, feature := range instance.FeatureValues {
+		if !s.capabilities.has(CapabilityOrderDependence) {
+			feature.OrderDependent = 0
+		}
 		s.filterValueCapabilities(feature.Value)
 		for _, value := range feature.Values {
 			s.filterValueCapabilities(value)

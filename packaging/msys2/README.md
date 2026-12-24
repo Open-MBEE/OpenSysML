@@ -12,7 +12,7 @@ source** with the MinGW Go toolchain (`${MINGW_PACKAGE_PREFIX}-go`) from the Git
 archive of the release tag, as MSYS2 requires for all its packages. It installs `sysml.exe`,
 `sysml-lsp.exe`, their manual pages and the license into `${MINGW_PREFIX}`, and declares
 `depends=("${MINGW_PACKAGE_PREFIX}-z3")` so MSYS2's own Z3 package provides the solver the
-experimental `%check`/`%explain` commands look for on `PATH`. The source archive is not listed
+`%check`/`%explain` commands look for on `PATH`. The source archive is not listed
 in `SHA256SUMS.txt`, so the render script downloads and hashes it; `updpkgsums` on the
 rendered file gives the same result. The Go build sets `CGO_ENABLED=0`, as the Makefile's
 build targets do, so `-cc` is not a build dependency.

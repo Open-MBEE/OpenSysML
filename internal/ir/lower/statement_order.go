@@ -2,6 +2,8 @@ package lower
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -29,7 +31,7 @@ func (o *StatementOrder) Sequenced() bool { return o != nil && o.sequenced }
 // BodyStatementOrder is the order of stmts, statements of node's body in graph
 // or of a block within it.
 func BodyStatementOrder(graph *ActionGraph, node ast.Node, stmts []Statement) *StatementOrder {
-	return bodyStatementOrder(graph, node, nil, stmts, nil)
+	return bodyStatementOrder(graph, node, nil, stmts, nil, footprintActionState)
 }
 
 // flowNodeStatementOrder is the order of stmts of graph's node id, run in place under a node of host: a pin
@@ -49,7 +51,7 @@ func flowNodeStatementOrder(graph *ActionGraph, id program.NodeID, host *ActionG
 			}
 		}
 	}
-	return bodyStatementOrder(graph, graph.DeclOf(id), declared, stmts, nil)
+	return bodyStatementOrder(graph, graph.DeclOf(id), declared, stmts, nil, footprintActionState)
 }
 
 // sequencedOrder is the order of stmts where each one precedes the next, whatever they touch.
@@ -61,7 +63,7 @@ func sequencedOrder(scope *symbols.Scope, stmts []Statement) *StatementOrder {
 			before[i][j] = true
 		}
 	}
-	order := bodyStatementOrder(&ActionGraph{Scope: scope}, nil, nil, stmts, before)
+	order := bodyStatementOrder(&ActionGraph{Scope: scope}, nil, nil, stmts, before, footprintCalcOrder)
 	order.sequenced = true
 	return order
 }
@@ -70,7 +72,7 @@ func sequencedOrder(scope *symbols.Scope, stmts []Statement) *StatementOrder {
 // including any `then` successions the lowered body states.
 func CalcBodyStatementOrder(scope *symbols.Scope, members []ast.Node, stmts []Statement) *StatementOrder {
 	before, matched := statementPrecedence(members, stmts)
-	order := bodyStatementOrder(&ActionGraph{Scope: scope}, nil, nil, stmts, before)
+	order := bodyStatementOrder(&ActionGraph{Scope: scope}, nil, nil, stmts, before, footprintCalcOrder)
 	order.skipSuccessions(stmts, matched)
 	return order
 }
@@ -157,7 +159,7 @@ func discardMatchedSuccessions(members []ast.Node, stmts []Statement) []Statemen
 
 // bodyStatementOrder is the order of stmts under before, the precedence stated among them;
 // declared is the features nodes hold as their own, nil for those of graph's nodes.
-func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node, stmts []Statement, before [][]bool) *StatementOrder {
+func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node, stmts []Statement, before [][]bool, mode footprintMode) *StatementOrder {
 	if declared == nil {
 		declared = declaredFeatures(graph)
 	}
@@ -170,9 +172,16 @@ func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node
 	}
 	footprints := make([]Footprint, n)
 	chained := chainsStatements(graph, node, stmts)
+	var (
+		resolver *resolve.Resolver
+		sem      *semantics.Model
+	)
+	if graph != nil {
+		resolver, sem = freshSemantics(graph.resolver)
+	}
 	for i, stmt := range stmts {
 		o.fixed[i] = chained || keepsPlace(stmt)
-		b := &footprintBuilder{graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
+		b := &footprintBuilder{resolver: resolver, sem: sem, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared, mode: mode}
 		b.statement(stmt)
 		footprints[i] = b.footprint
 		o.dependent[i], o.shared[i] = make([]bool, n), make([]bool, n)

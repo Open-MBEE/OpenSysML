@@ -1,3 +1,5 @@
+abstract type ConnectionTransport end
+
 mutable struct Connection
     base::String
     private::Bool
@@ -10,12 +12,13 @@ mutable struct Connection
     expected_version::Union{String,Nothing}
     required_capabilities::Set{String}
     token::Union{String,Nothing}
+    transport::Union{ConnectionTransport,Nothing}
     Connection(base, private, process, stdin, timeout; origin="service at $(base)", version=nothing,
-               require_capabilities=(), token=nothing) =
+               require_capabilities=(), token=nothing, transport=nothing) =
         new(String(base), Bool(private), false, process, stdin, Float64(timeout), nothing,
             String(origin), version === nothing ? nothing : String(version),
             Set(String(c) for c in require_capabilities),
-            token === nothing || isempty(String(token)) ? nothing : String(token))
+            token === nothing || isempty(String(token)) ? nothing : String(token), transport)
 end
 
 """The environment variable `external` reads a bearer token from when none is given."""
@@ -176,6 +179,7 @@ end
 function Base.close(conn::Connection)
     conn.closed && return nothing
     conn.closed = true
+    conn.transport === nothing || return close(conn.transport)
     conn.stdin === nothing || close(conn.stdin)
     if conn.process !== nothing
         deadline = time() + 5
@@ -193,11 +197,12 @@ function Base.close(conn::Connection)
     return nothing
 end
 
-Base.isopen(conn::Connection) = !conn.closed
+Base.isopen(conn::Connection) = !conn.closed && (conn.transport === nothing || isopen(conn.transport))
 
-"""Call a sysml-grpc JSON-transcoded RPC with a dictionary request."""
+"""Call a service RPC with a dictionary request."""
 function call(conn::Connection, method::AbstractString, request)
     conn.closed && throw(TransportError("the connection is closed; open a new one"))
+    conn.transport === nothing || return call(conn.transport, method, request, conn.timeout)
     body = JSON.json(request)
     headers = ["Content-Type" => "application/json"]
     conn.token === nothing || push!(headers, "Authorization" => "Bearer $(conn.token)")
@@ -290,7 +295,9 @@ require_capability(conn::Connection, capability::AbstractString) =
 function _raise_if_mismatch(conn::Connection, info::ServerInfo)
     reason = mismatch_reason(info; version=conn.expected_version)
     reason === nothing && return nothing
-    remedy = conn.private ?
+    remedy = conn.transport !== nothing ?
+        "pass a sysml-wasm module built for $(conn.expected_version) or pass version=nothing" :
+        conn.private ?
         "the binary this client started is not $(conn.expected_version); install that release or pass version=nothing" :
         "stop the service at $(conn.base) and start the requested release"
     throw(StaleServiceError(conn.base, reason, remedy, info))

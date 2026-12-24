@@ -590,6 +590,16 @@ func controlNodeName(node ast.Node) string {
 	return fmt.Sprintf("%T", node)
 }
 
+// freshSemantics builds an isolated resolver and semantic model over r's index
+// so concurrent lazy footprint and order queries never mutate a shared graph model.
+func freshSemantics(r *resolve.Resolver) (*resolve.Resolver, *semantics.Model) {
+	if r == nil || r.Index() == nil {
+		return nil, nil
+	}
+	fresh := resolve.New(r.Index())
+	return fresh, semantics.NewModel(fresh)
+}
+
 // Footprints is node → what advancing a token through the node may read, write,
 // send, accept and converge on, for the model checker's independence relation.
 // It is computed from the lowered graph on first use and shared by every caller.
@@ -597,9 +607,10 @@ func (g *ActionGraph) footprintList() []Footprint {
 	g.footprintsOnce.Do(func() {
 		g.footprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
+		resolver, sem := freshSemantics(g.resolver)
 		for id, node := range g.Provenance.nodes {
 			if id != 0 {
-				g.footprints[id] = footprintOf(g, node, declared)
+				g.footprints[id] = footprintOf(g, node, declared, resolver, sem)
 			}
 		}
 	})
@@ -620,8 +631,8 @@ func declaredFeatures(graph *ActionGraph) map[ast.Node]ast.Node {
 
 // footprintOf projects the footprint of one node from the graph's side tables;
 // declared is declaredFeatures(graph).
-func footprintOf(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node) Footprint {
-	b := &footprintBuilder{resolver: graph.resolver, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
+func footprintOf(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node, resolver *resolve.Resolver, sem *semantics.Model) Footprint {
+	b := &footprintBuilder{resolver: resolver, sem: sem, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
 	if nodePerformsAction(node) {
 		// The performed action runs in an executor of its own; what it touches is its.
 		b.footprint.Dynamic = true
@@ -645,11 +656,12 @@ func (g *ActionGraph) bindingFootprintList() []Footprint {
 	g.bindingFootprintsOnce.Do(func() {
 		g.bindingFootprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
+		resolver, sem := freshSemantics(g.resolver)
 		for id, node := range g.Provenance.nodes {
 			if id == 0 {
 				continue
 			}
-			b := &footprintBuilder{resolver: g.resolver, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
+			b := &footprintBuilder{resolver: resolver, sem: sem, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
 			b.features()
 			b.bindings()
 			b.flows()
@@ -682,6 +694,17 @@ func nodeScopeOf(graph *ActionGraph, node ast.Node) *symbols.Scope {
 	return graph.Scope
 }
 
+type footprintMode uint8
+
+const (
+	// footprintActionState is the default mode: graph-backed blocks delegate to FlowFootprint.
+	footprintActionState footprintMode = iota
+	// footprintCalcBody walks an invoked calc/analysis body with pruning and visitedCalcs intact.
+	footprintCalcBody
+	// footprintCalcOrder builds calc statement order locally without re-entering FlowFootprint.
+	footprintCalcOrder
+)
+
 type footprintBuilder struct {
 	// resolver reads a name the scope tree alone does not reach, nil for none.
 	resolver *resolve.Resolver
@@ -692,11 +715,13 @@ type footprintBuilder struct {
 	// own declaration to nil: the places the footprint marks local.
 	declared          map[ast.Node]ast.Node
 	localDeclarations bool
+	mode              footprintMode
 	footprint         Footprint
 	// expanded is each usage whose binding has been read, and how, so one is read
 	// once however many expressions reach it; the root entry allocates nothing.
 	expandedRoot expandedUsage
 	expanded     []expandedUsage
+	visitedCalcs map[ast.Node]bool
 	// sem answers what a feature redefines, explicitly or by position.
 	sem *semantics.Model
 }
@@ -749,6 +774,10 @@ func appendPlace(places []Place, p Place) []Place {
 // redefines, so a redefining feature and the redefined one meet under either name.
 // It returns the feature named, nil where the scope does not resolve it.
 func (b *footprintBuilder) place(scope *symbols.Scope, segments []string, each func(Place)) *symbols.Symbol {
+	return b.placeOutput(scope, segments, "", each)
+}
+
+func (b *footprintBuilder) placeOutput(scope *symbols.Scope, segments []string, selectedOutput string, each func(Place)) *symbols.Symbol {
 	if len(segments) == 0 {
 		return nil
 	}
@@ -770,13 +799,29 @@ func (b *footprintBuilder) place(scope *symbols.Scope, segments []string, each f
 			each(p)
 		}
 	}
+	if sym.Kind == symbols.SymbolAlias && b.resolver != nil {
+		if target, ok := b.resolver.ResolveAliasTarget(sym); ok && target != nil && IsCalcUsageSymbol(target) {
+			if !b.calcUsageSymbolFootprint(scope, target, via, selectedOutput, direct) {
+				if usage, ok := target.Decl.(*ast.Usage); ok {
+					b.calcUsage(target, usage)
+				}
+			}
+			return sym
+		}
+	}
 	if usage, ok := sym.Decl.(*ast.Usage); ok {
 		for _, redefined := range redefinedNames(usage) {
 			if redefined != name {
 				each(Place{Sym: sym, Name: redefined, Local: local, Direct: direct, Via: via})
 			}
 		}
-		b.calcUsage(sym, usage)
+		if IsCalcUsageSymbol(sym) {
+			if !b.calcUsageSymbolFootprint(scope, sym, via, selectedOutput, direct) {
+				b.calcUsage(sym, usage)
+			}
+		} else {
+			b.calcUsage(sym, usage)
+		}
 	}
 	return sym
 }
@@ -785,6 +830,10 @@ func (b *footprintBuilder) place(scope *symbols.Scope, segments []string, each f
 // computed from where an expression values it.
 func (b *footprintBuilder) readPlace(scope *symbols.Scope, segments []string) {
 	b.boundValue(b.place(scope, segments, b.read), len(segments) == 1)
+}
+
+func (b *footprintBuilder) readPlaceOutput(scope *symbols.Scope, segments []string, selectedOutput string) {
+	b.boundValue(b.placeOutput(scope, segments, selectedOutput, b.read), len(segments) == 1)
 }
 
 // boundValue adds what reading a feature valued by an expression (`attribute y = x + 1`)
@@ -835,10 +884,17 @@ func (b *footprintBuilder) boundValue(sym *symbols.Symbol, direct bool) {
 	b.reads(scope, usage.Value)
 }
 
-// semantics is the model the builder was given, else its graph's, nil without one.
+// semantics is the model the builder was given, else a fresh isolated one, nil without a resolver.
 func (b *footprintBuilder) semantics() *semantics.Model {
+	if b.sem == nil && b.resolver != nil {
+		if b.resolver.Index() != nil {
+			b.resolver, b.sem = freshSemantics(b.resolver)
+		} else {
+			b.sem = semantics.NewModel(b.resolver)
+		}
+	}
 	if b.sem == nil && b.graph != nil {
-		b.sem = b.graph.Semantics()
+		b.resolver, b.sem = freshSemantics(b.graph.resolver)
 	}
 	return b.sem
 }
@@ -932,7 +988,7 @@ func (b *footprintBuilder) calcUsage(sym *symbols.Symbol, usage *ast.Usage) {
 // It returns the feature at the chain's end, nil where the scope does not resolve it.
 func (b *footprintBuilder) path(scope *symbols.Scope, segments []string, each func(Place)) *symbols.Symbol {
 	for n := 1; n < len(segments); n++ {
-		b.readPlace(scope, segments[:n])
+		b.readPlaceOutput(scope, segments[:n], segments[n])
 	}
 	return b.place(scope, segments, each)
 }
@@ -969,9 +1025,45 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		b.readName(scope, e)
 	case *ast.FeatureChainExpr:
 		base, segments := flattenChain(e)
-		if ref, ok := base.(*ast.FeatureReference); ok && ref.Name != nil && len(ref.Name.Parts) == 1 && len(segments) > 0 {
-			b.boundValue(b.path(scope, append([]string{ref.Name.Parts[0].Text}, segments...), b.read), false)
-			return
+		if ref, ok := base.(*ast.FeatureReference); ok && ref.Name != nil && len(segments) > 0 {
+			if len(ref.Name.Parts) == 1 {
+				chain := append([]string{ref.Name.Parts[0].Text}, segments...)
+				b.boundValue(b.path(scope, chain, b.read), false)
+				// Follow inherited calc-usage chain prefixes not visible in lexical scope.
+				if _, found := resolve.FeatureSymbolInScope(scope, chain[:1]); !found && b.resolver != nil {
+					prefix := &ast.QualifiedName{Parts: []ast.NameSegment{{Text: chain[0]}}}
+					if part, ok := b.resolver.ReadQualified(scope, prefix).Symbol(); ok && part != nil {
+						if target := b.calcUsageTarget(part); target != nil {
+							if !b.calcUsageSymbolFootprint(scope, target, nil, chain[1], true) {
+								if usage, ok := target.Decl.(*ast.Usage); ok {
+									b.calcUsage(target, usage)
+								}
+							}
+						}
+					}
+				}
+				return
+			}
+			// Qualified calc-usage chain (e.g. Base::measure.reading or Run::measure.target.level).
+			if b.resolver != nil {
+				if part, ok := b.resolver.ReadQualified(scope, ref.Name).Symbol(); ok && part != nil {
+					if target := b.calcUsageTarget(part); target != nil {
+						if !b.calcUsageSymbolFootprint(scope, target, nil, segments[0], false) {
+							if usage, ok := target.Decl.(*ast.Usage); ok {
+								b.calcUsage(target, usage)
+							}
+						}
+						if len(segments) > 1 {
+							if targetScope := declScope(target); targetScope != nil {
+								b.boundValue(b.path(targetScope, segments, b.read), false)
+							} else {
+								b.footprint.Dynamic = true
+							}
+						}
+						return
+					}
+				}
+			}
 		}
 		b.footprint.Dynamic = true
 		b.reads(scope, base)
@@ -988,10 +1080,20 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		}
 	case *ast.CollectExpr:
 		b.reads(scope, e.Operand)
-		b.reads(scope, e.Body)
+		if !isLiteralEmptyCollection(e.Operand) {
+			b.reads(scope, e.Body)
+			b.libraryCallbackArg(scope, e.Body, 1)
+		} else if _, isBody := e.Body.(*ast.BodyExpr); !isBody {
+			b.reads(scope, e.Body)
+		}
 	case *ast.SelectExpr:
 		b.reads(scope, e.Operand)
-		b.reads(scope, e.Body)
+		if !isLiteralEmptyCollection(e.Operand) {
+			b.reads(scope, e.Body)
+			b.libraryCallbackArg(scope, e.Body, 1)
+		} else if _, isBody := e.Body.(*ast.BodyExpr); !isBody {
+			b.reads(scope, e.Body)
+		}
 	case *ast.ConstructorExpr:
 		// Constructing an object extends its type's extent and may start classifier behaviors.
 		if plainType(scope, e.Type) {
@@ -1006,14 +1108,48 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 			b.reads(scope, arg.Value)
 		}
 	case *ast.InvocationExpr:
+		cbArity := b.controlCallbackArity(scope, e.Type)
+		collection := invocationCollectionArg(e)
+		emptyCollection := isLiteralEmptyCollection(collection)
+		skipCallbacks := cbArity > 0 && callbackNeverInvoked(cbArity, collection)
+		readCallbackArg := func(arg ast.Node) {
+			if !skipCallbacks {
+				b.reads(scope, arg)
+				return
+			}
+			// Over an empty collection, runtime bodyOver returns before denotedBody.
+			if emptyCollection {
+				return
+			}
+			// Singleton reduce skips BodyExpr (even inside SequenceExpr) but walks setup expressions.
+			b.readSingletonReducerArg(scope, arg)
+		}
 		b.reads(scope, e.Operand)
-		for _, arg := range e.Args {
+		for i, arg := range e.Args {
+			if e.Operand != nil || i > 0 {
+				readCallbackArg(arg)
+				continue
+			}
 			b.reads(scope, arg)
 		}
 		for _, arg := range e.NamedArgs {
+			isCollection := arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection"
+			if !isCollection {
+				readCallbackArg(arg.Value)
+				continue
+			}
 			b.reads(scope, arg.Value)
 		}
-		if b.invokesDeclaredBehavior(scope, e.Type) {
+		if b.invokedCalcFootprint(scope, e) {
+			// Semantic library calcs return early from invokedCalcFootprint; still inspect callback args.
+			if !skipCallbacks && b.isPureLibraryInvocation(scope, e.Type) {
+				b.libraryCallbackArgs(scope, e)
+			}
+		} else if b.isPureLibraryInvocation(scope, e.Type) {
+			if !skipCallbacks {
+				b.libraryCallbackArgs(scope, e)
+			}
+		} else if !plainType(scope, e.Type) {
 			b.footprint.Dynamic = true
 		}
 	case *ast.BodyExpr:
@@ -1048,40 +1184,882 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 	}
 	name := qn.Parts[len(qn.Parts)-1].Text
 	if b.resolver != nil {
+		// Follow calc-usage prefixes (e.g. measure::reading), mirroring runtime calcUsageQualifier.
+		var prevSym *symbols.Symbol
+		for i := 1; i < len(qn.Parts); i++ {
+			prefix := &ast.QualifiedName{Global: qn.Global, Parts: qn.Parts[:i]}
+			if part, ok := b.resolver.ReadQualified(scope, prefix).Symbol(); ok && part != nil {
+				if target := b.calcUsageTarget(part); target != nil {
+					var receiver *symbols.Symbol
+					if i > 1 && prevSym != nil {
+						if _, isUsage := prevSym.Decl.(*ast.Usage); isUsage {
+							receiver = prevSym
+						}
+					}
+					if !b.calcUsageSymbolFootprint(scope, target, receiver, qn.Parts[i].Text, i == 1) {
+						if usage, ok := target.Decl.(*ast.Usage); ok {
+							b.calcUsage(target, usage)
+						}
+					}
+				}
+				prevSym = part
+			} else {
+				prevSym = nil
+			}
+		}
 		if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
 			b.read(Place{Sym: sym, Name: name, Local: b.declaredByNode(sym), Direct: len(qn.Parts) == 1})
 			b.boundValue(sym, len(qn.Parts) == 1)
+			if target := b.calcUsageTarget(sym); target != nil {
+				if usage, ok := target.Decl.(*ast.Usage); ok && b.isZeroArgCalcUsage(target, usage) {
+					var receiver *symbols.Symbol
+					if len(qn.Parts) > 1 && prevSym != nil {
+						if _, isUsage := prevSym.Decl.(*ast.Usage); isUsage {
+							receiver = prevSym
+						}
+					}
+					if !b.calcUsageSymbolFootprint(scope, target, receiver, "", len(qn.Parts) == 1) {
+						b.calcUsage(target, usage)
+					}
+				}
+			}
 			return
 		}
 	}
 	b.read(Place{Name: name})
 }
 
-// invokesDeclaredBehavior reports whether an invocation names a calc or action the
-// model declares, whose body reads beyond its arguments.
-func (b *footprintBuilder) invokesDeclaredBehavior(scope *symbols.Scope, qn *ast.QualifiedName) bool {
-	decl, _, ok := resolve.TypeDeclInScope(scope, qn)
-	if !ok {
+func (b *footprintBuilder) calcUsageTarget(sym *symbols.Symbol) *symbols.Symbol {
+	if sym == nil {
+		return nil
+	}
+	if sym.Kind == symbols.SymbolAlias && b.resolver != nil {
+		if target, ok := b.resolver.ResolveAliasTarget(sym); ok && target != nil {
+			sym = target
+		}
+	}
+	if IsCalcUsageSymbol(sym) {
+		return sym
+	}
+	return nil
+}
+
+// isZeroArgCalcUsage reports whether sym is a calc/analysis/verification usage with no input parameters.
+func (b *footprintBuilder) isZeroArgCalcUsage(sym *symbols.Symbol, usage *ast.Usage) bool {
+	if !IsCalcUsageSymbol(sym) || usage == nil {
 		return false
 	}
-	switch d := decl.(type) {
-	case *ast.Definition:
-		return d.Kind == ast.DefCalc || d.Kind.IsAction()
-	case *ast.Usage:
-		return d.Kind == ast.UsageCalc || d.Kind.IsAction()
+	sem := b.semantics()
+	if sem == nil {
+		return false
+	}
+	calc, _ := ToCalc(sym, CalcEnv{
+		Semantics: sem,
+		Resolver:  b.resolver,
+		Realized: func(s *symbols.Symbol) bool {
+			return b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(s).Semantic()
+		},
+	})
+	return len(calc.Params) == 0
+}
+
+type calcAttrBinding struct {
+	usage *ast.Usage
+	scope *symbols.Scope
+}
+
+func isDynamicCalcMember(u *ast.Usage) bool {
+	return u.Kind.IsAction() || u.Kind == ast.UsageState ||
+		u.Kind == ast.UsagePart || u.Kind == ast.UsageItem ||
+		u.Kind == ast.UsageOccurrence || u.Kind == ast.UsageConnection ||
+		u.Kind == ast.UsageAllocation || u.Kind == ast.UsagePort ||
+		u.Kind == ast.UsageInterface || u.Kind == ast.UsageFlow
+}
+
+func suppliedCalcParams(calc *program.Calc, e *ast.InvocationExpr) map[string]bool {
+	supplied := make(map[string]bool)
+	if len(e.NamedArgs) > 0 {
+		for _, arg := range e.NamedArgs {
+			if arg.Name == nil || len(arg.Name.Parts) == 0 {
+				continue
+			}
+			raw := arg.Name.Parts[len(arg.Name.Parts)-1].Text
+			supplied[program.Canonical(calc.Aliases, raw)] = true
+		}
+		return supplied
+	}
+	positional := len(e.Args)
+	if e.Operand != nil {
+		positional++
+	}
+	for i := 0; i < positional && i < len(calc.Params); i++ {
+		supplied[calc.Params[i].Name] = true
+	}
+	return supplied
+}
+
+func readMatchesCalcParam(r Place, p program.CalcParam, aliases map[string]string) bool {
+	if r.Sym != nil {
+		if r.Sym == p.Sym {
+			return true
+		}
+		for _, d := range p.Declarations {
+			if d.Feature == r.Sym {
+				return true
+			}
+		}
+		return false
+	}
+	if r.Via != nil {
+		return false
+	}
+	return r.Name != "" && program.Canonical(aliases, r.Name) == p.Name
+}
+
+func readMatchesCalcOutput(r Place, out program.CalcOutput, aliases map[string]string) bool {
+	if r.Sym != nil {
+		for _, d := range out.Declarations {
+			if d.Feature == r.Sym {
+				return true
+			}
+		}
+		return false
+	}
+	if r.Via != nil {
+		return false
+	}
+	return r.Name != "" && out.Name != "" && program.Canonical(aliases, r.Name) == out.Name
+}
+
+func bareBoolLiteral(node ast.Node) (bool, bool) {
+	if lit, ok := node.(*ast.LiteralBool); ok {
+		return lit.Value, true
+	}
+	return false, false
+}
+
+func statementAlwaysReturns(stmt Statement) bool {
+	switch s := stmt.(type) {
+	case Return:
+		return true
+	case Block:
+		return alwaysReturns(s.Steps())
+	case If:
+		if cond, ok := bareBoolLiteral(s.condition); ok {
+			if cond {
+				return alwaysReturns(s.Then.Steps())
+			}
+			return s.Else != nil && alwaysReturns(s.Else.Steps())
+		}
+		return alwaysReturns(s.Then.Steps()) && s.Else != nil && alwaysReturns(s.Else.Steps())
+	case Loop:
+		if s.Kind == ast.LoopUntil {
+			return alwaysReturns(s.Body.Steps())
+		}
+		if s.Kind == ast.LoopWhile {
+			if cond, ok := bareBoolLiteral(s.condition); ok && cond {
+				return alwaysReturns(s.Body.Steps())
+			}
+		}
 	}
 	return false
 }
 
-// statements adds what a body's statements touch, blocks and their own flows included.
+func alwaysReturns(stmts []Statement) bool {
+	for _, stmt := range stmts {
+		if statementAlwaysReturns(stmt) {
+			return true
+		}
+	}
+	return false
+}
+
+func unreachableAfterReturns(stmts []Statement, order *StatementOrder, skipOutputBindings bool) []bool {
+	unreachable := make([]bool, len(stmts))
+	isSkipped := func(idx int) bool {
+		if skipOutputBindings {
+			if ret, ok := stmts[idx].(Return); ok && isOutputBinding(ret.node) {
+				return true
+			}
+		}
+		return order != nil && order.Skipped(idx)
+	}
+	isFixed := func(idx int) bool {
+		if isSkipped(idx) {
+			return false
+		}
+		if order != nil && idx < len(order.fixed) {
+			return order.fixed[idx]
+		}
+		return keepsPlace(stmts[idx])
+	}
+	for i, stmt := range stmts {
+		if isSkipped(i) || unreachable[i] {
+			continue
+		}
+		if !statementAlwaysReturns(stmt) {
+			continue
+		}
+		if isFixed(i) || (order != nil && order.Sequenced()) {
+			for j := i + 1; j < len(stmts); j++ {
+				unreachable[j] = true
+			}
+			continue
+		}
+		if order != nil && i < len(order.before) {
+			for j, after := range order.before[i] {
+				if after && j < len(stmts) {
+					unreachable[j] = true
+				}
+			}
+		}
+		for k := i + 1; k < len(stmts); k++ {
+			if isFixed(k) {
+				for j := k; j < len(stmts); j++ {
+					unreachable[j] = true
+				}
+				break
+			}
+		}
+	}
+	return unreachable
+}
+
+func designatedCalcOutput(calc *program.Calc) (program.CalcOutput, bool) {
+	if calc.Result != 0 {
+		return program.CalcOutput{Name: program.ResultOutputName, Value: calc.Result, Owner: calc.Sym, IsResult: true}, true
+	}
+	var valued []program.CalcOutput
+	for _, out := range calc.Outputs {
+		if out.IsResult {
+			if out.Value == 0 {
+				break
+			}
+			return out, true
+		}
+		if out.Value != 0 || calc.BodyOutputs[out.Name] {
+			valued = append(valued, out)
+		}
+	}
+	if len(valued) == 1 && valued[0].Value != 0 {
+		return valued[0], true
+	}
+	return program.CalcOutput{}, false
+}
+
+func (b *footprintBuilder) resolveInvokedDecl(scope *symbols.Scope, qn *ast.QualifiedName, dispatchInherited bool) (ast.Node, *symbols.Scope, bool) {
+	if qn == nil {
+		return nil, nil, false
+	}
+	var sym *symbols.Symbol
+	if b.resolver != nil {
+		var unique *symbols.Symbol
+		for _, c := range b.resolver.InvocationCandidates(scope, qn) {
+			if c == nil {
+				continue
+			}
+			if c.Kind == symbols.SymbolAlias {
+				if target, ok := b.resolver.ResolveAliasTarget(c); ok && target != nil {
+					c = target
+				}
+			}
+			if unique == nil {
+				unique = c
+			} else if unique != c {
+				return nil, nil, false
+			}
+		}
+		sym = unique
+	}
+	if sym == nil {
+		if decl, defScope, ok := resolve.TypeDeclInScope(scope, qn); ok {
+			if defScope != nil {
+				sym = defScope.Owner()
+			}
+			if sym == nil {
+				return decl, defScope, true
+			}
+		} else if b.resolver != nil {
+			if s, ok := b.resolver.ResolveInvocationName(scope, qn); ok && s != nil {
+				sym = s
+			}
+		}
+	}
+	if sym != nil && sym.Kind == symbols.SymbolAlias && b.resolver != nil {
+		if target, ok := b.resolver.ResolveAliasTarget(sym); ok && target != nil {
+			sym = target
+		}
+	}
+	if sym == nil || sym.Decl == nil {
+		return nil, nil, false
+	}
+	if dispatchInherited {
+		var ok bool
+		sym, ok = b.inheritedInvocationTarget(scope, sym)
+		if !ok || sym == nil || sym.Decl == nil {
+			return nil, nil, false
+		}
+	}
+	return sym.Decl, sym.Scope, true
+}
+
+// inheritedInvocationTarget mirrors runtime Context.inheritedFeature via InheritanceMasked
+// and NamingRedefiner (skipping named overrides where NamingRedefiner is nil).
+func (b *footprintBuilder) inheritedInvocationTarget(scope *symbols.Scope, sym *symbols.Symbol) (*symbols.Symbol, bool) {
+	sem := b.semantics()
+	if sem == nil || sym == nil {
+		return sym, true
+	}
+	dispatch := func(start *symbols.Scope) *symbols.Symbol {
+		for sc := start; sc != nil; sc = sc.Parent() {
+			owner := sc.Owner()
+			if owner == nil || !sem.InheritanceMasked(owner, sym) {
+				continue
+			}
+			if redefiner := sem.NamingRedefiner(owner, sym); redefiner != nil {
+				return redefiner
+			}
+		}
+		return nil
+	}
+	if target := dispatch(scope); target != nil {
+		return target, true
+	}
+	if b.mode != footprintCalcBody && b.graph != nil && b.graph.Scope != nil {
+		if target := dispatch(b.graph.Scope); target != nil {
+			return target, true
+		}
+	}
+	return sym, true
+}
+
+// invokedCalcFootprint is per definition (not per call site): never misses a read; folds only bare
+// boolean literals and prunes direct-Return or BodyOrder-sequenced successors of returning steps.
+func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
+	return b.invokedCalcFootprintWithDispatch(scope, e, true)
+}
+
+func (b *footprintBuilder) invokedCalcFootprintWithDispatch(scope *symbols.Scope, e *ast.InvocationExpr, dispatchInherited bool) bool {
+	decl, defScope, ok := b.resolveInvokedDecl(scope, e.Type, dispatchInherited)
+	if !ok || defScope == nil || !IsCalcDecl(decl) {
+		return false
+	}
+	return b.calcDeclFootprint(decl, defScope, e, "", nil)
+}
+
+func (b *footprintBuilder) receiverOwnsFeature(receiver, feat *symbols.Symbol) bool {
+	if receiver == nil || feat == nil || feat.OwnerScope == nil {
+		return false
+	}
+	owner := feat.OwnerScope.Owner()
+	if owner == nil || owner.Kind == symbols.SymbolPackage {
+		return false
+	}
+	if owner == receiver {
+		return true
+	}
+	sem := b.semantics()
+	if sem == nil {
+		return false
+	}
+	for _, rt := range sem.FeatureTypes(receiver) {
+		if rt == owner || slices.Contains(sem.AllSupertypes(rt), owner) {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *footprintBuilder) receiverRedefiner(receiver, sym *symbols.Symbol) (*symbols.Symbol, bool) {
+	sem := b.semantics()
+	if sem == nil || receiver == nil || sym == nil {
+		return sym, true
+	}
+	if u, ok := receiver.Decl.(*ast.Usage); ok && (u.IsReference || u.Direction != ast.DirNone) {
+		return nil, false
+	}
+	check := func(owner *symbols.Symbol) *symbols.Symbol {
+		if owner == nil || !sem.InheritanceMasked(owner, sym) {
+			return nil
+		}
+		return sem.NamingRedefiner(owner, sym)
+	}
+	if target := check(receiver); target != nil {
+		return target, true
+	}
+	for _, rt := range sem.FeatureTypes(receiver) {
+		if target := check(rt); target != nil {
+			return target, true
+		}
+	}
+	return sym, true
+}
+
+func (b *footprintBuilder) calcUsageSymbolFootprint(scope *symbols.Scope, sym, receiver *symbols.Symbol, selectedOutput string, dispatchInherited bool) bool {
+	if sym == nil {
+		return false
+	}
+	target := sym
+	if receiver != nil {
+		var ok bool
+		target, ok = b.receiverRedefiner(receiver, sym)
+		if !ok {
+			b.footprint.Dynamic = true
+			return true
+		}
+	} else if dispatchInherited {
+		var ok bool
+		target, ok = b.inheritedInvocationTarget(scope, sym)
+		if !ok {
+			b.footprint.Dynamic = true
+			return true
+		}
+	}
+	if target == nil || target.Decl == nil || !IsCalcDecl(target.Decl) {
+		return false
+	}
+	defScope := declScope(target)
+	if defScope == nil {
+		return false
+	}
+	return b.calcDeclFootprint(target.Decl, defScope, &ast.InvocationExpr{}, selectedOutput, receiver)
+}
+
+func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Scope, e *ast.InvocationExpr, selectedOutput string, receiver *symbols.Symbol) bool {
+	sym := defScope.Owner()
+	if sym != nil && b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(sym).Semantic() {
+		return true
+	}
+	// Function-valued parameters and refs are bound at runtime (e.g. closures); keep Dynamic.
+	if usage, ok := decl.(*ast.Usage); ok && (usage.Direction != ast.DirNone || usage.IsReference) {
+		b.footprint.Dynamic = true
+		return true
+	}
+	sem := b.semantics()
+	if sym == nil || sem == nil {
+		return false
+	}
+	if b.visitedCalcs[decl] {
+		b.footprint.Dynamic = true
+		return true
+	}
+	if b.visitedCalcs == nil {
+		b.visitedCalcs = make(map[ast.Node]bool)
+	}
+	b.visitedCalcs[decl] = true
+	defer delete(b.visitedCalcs, decl)
+
+	env := CalcEnv{
+		Semantics: sem,
+		Resolver:  b.resolver,
+		Realized: func(s *symbols.Symbol) bool {
+			return b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(s).Semantic()
+		},
+	}
+	calc, trees := ToCalc(sym, env)
+	if calc.FlowBody || calc.PerformsActions || calc.StatesFlow {
+		b.footprint.Dynamic = true
+		return true
+	}
+
+	owned := make(map[ast.Node]bool)
+	effectiveAttr := make(map[*symbols.Symbol]calcAttrBinding)
+	for _, link := range calc.Chain {
+		if libraryDeclared(link, env) {
+			continue
+		}
+		linkScope := declScope(link)
+		for _, member := range UnwrappedDeclMembers(link.Decl) {
+			inner, isUsage := member.(*ast.Usage)
+			if !isUsage {
+				continue
+			}
+			if isDynamicCalcMember(inner) {
+				b.footprint.Dynamic = true
+				return true
+			}
+			owned[inner] = true
+			if inner.Kind != ast.UsageAttribute || inner.Value == nil || inner.IsResult ||
+				inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut {
+				continue
+			}
+			memberSym := memberSymbol(linkScope, inner)
+			if memberSym == nil {
+				continue
+			}
+			binding := calcAttrBinding{usage: inner, scope: linkScope}
+			effectiveAttr[memberSym] = binding
+			for _, redefined := range sem.AllRedefinedFeatures(memberSym) {
+				effectiveAttr[redefined] = binding
+			}
+		}
+	}
+
+	sub := &footprintBuilder{
+		resolver:          b.resolver,
+		graph:             b.graph,
+		node:              decl,
+		scope:             defScope,
+		sem:               sem,
+		declared:          make(map[ast.Node]ast.Node),
+		localDeclarations: true,
+		mode:              footprintCalcBody,
+		visitedCalcs:      b.visitedCalcs,
+	}
+	for node := range owned {
+		if u, isUsage := node.(*ast.Usage); isUsage {
+			sub.enter(u, true)
+			sub.enter(u, false)
+		}
+	}
+
+	unreachable := unreachableAfterReturns(trees.Body, trees.BodyOrder, true)
+	for i, stmt := range trees.Body {
+		if unreachable[i] {
+			continue
+		}
+		if ret, ok := stmt.(Return); ok && isOutputBinding(ret.node) {
+			continue
+		}
+		sub.statement(stmt)
+	}
+	walkedOutput := make(map[string]bool)
+	if !alwaysReturns(trees.Steps) {
+		if out, ok := designatedCalcOutput(calc); ok && out.Value != 0 {
+			if out.Name != "" {
+				walkedOutput[out.Name] = true
+			}
+			sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
+		}
+	}
+	supplied := suppliedCalcParams(calc, e)
+	walkedAttr := make(map[*ast.Usage]bool)
+	walkedParam := make(map[string]bool)
+	if selectedOutput != "" {
+		selected := selectedOutput
+		if alias, ok := calc.Aliases[selectedOutput]; ok {
+			selected = alias
+		}
+		for _, out := range calc.Outputs {
+			if out.Value == 0 || walkedOutput[out.Name] || out.Name != selected {
+				continue
+			}
+			walkedOutput[out.Name] = true
+			sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
+		}
+		for _, p := range calc.Params {
+			if p.Default == 0 || supplied[p.Name] || walkedParam[p.Name] || p.Name != selected {
+				continue
+			}
+			walkedParam[p.Name] = true
+			sub.reads(declScope(p.Owner), trees.Exprs.Tree(p.Default))
+		}
+	}
+	for progress := true; progress; {
+		progress = false
+		reads := slices.Clone(sub.footprint.Reads)
+		for _, r := range reads {
+			if r.Sym != nil {
+				if attr, found := effectiveAttr[r.Sym]; found && !walkedAttr[attr.usage] {
+					walkedAttr[attr.usage] = true
+					progress = true
+					sub.reads(attr.scope, attr.usage.Value)
+				}
+			}
+			for _, out := range calc.Outputs {
+				if out.Value == 0 || walkedOutput[out.Name] {
+					continue
+				}
+				if readMatchesCalcOutput(r, out, calc.Aliases) {
+					walkedOutput[out.Name] = true
+					progress = true
+					sub.reads(declScope(out.Owner), trees.Exprs.Tree(out.Value))
+				}
+			}
+			for _, p := range calc.Params {
+				if p.Default == 0 || supplied[p.Name] || walkedParam[p.Name] {
+					continue
+				}
+				if readMatchesCalcParam(r, p, calc.Aliases) {
+					walkedParam[p.Name] = true
+					progress = true
+					sub.reads(declScope(p.Owner), trees.Exprs.Tree(p.Default))
+				}
+			}
+		}
+	}
+
+	b.visitedCalcs = sub.visitedCalcs
+	if sub.footprint.Creates {
+		b.footprint.Creates = true
+	}
+	if sub.footprint.Routes {
+		b.footprint.Routes = true
+	}
+	if sub.footprint.Dynamic {
+		b.footprint.Dynamic = true
+		return true
+	}
+	for _, r := range sub.footprint.Reads {
+		if r.Local || (r.Sym != nil && owned[r.Sym.Decl]) {
+			continue
+		}
+		if receiver != nil && r.Via == nil && b.receiverOwnsFeature(receiver, r.Sym) {
+			r.Via = receiver
+			r.Direct = false
+		}
+		b.read(r)
+	}
+	for _, w := range sub.footprint.Writes {
+		if w.Local || (w.Sym != nil && owned[w.Sym.Decl]) || (w.Sym == nil && w.Name == "result") {
+			continue
+		}
+		if receiver != nil && w.Via == nil && b.receiverOwnsFeature(receiver, w.Sym) {
+			w.Via = receiver
+			w.Direct = false
+		}
+		b.write(w)
+	}
+	b.footprint.Sends = append(b.footprint.Sends, sub.footprint.Sends...)
+	b.footprint.Accepts = append(b.footprint.Accepts, sub.footprint.Accepts...)
+	return true
+}
+
+// isPureLibraryInvocation reports whether qn resolves strictly to a semantic standard-library
+// function (never a user behavior, alias, predicate, or unresolved target when stdlib is loaded).
+func (b *footprintBuilder) isPureLibraryInvocation(scope *symbols.Scope, qn *ast.QualifiedName) bool {
+	if qn == nil {
+		return false
+	}
+	if b.resolver == nil || b.resolver.Index() == nil {
+		_, _, ok := resolve.TypeDeclInScope(scope, qn)
+		return !ok
+	}
+	idx := b.resolver.Index()
+	if cands := b.resolver.InvocationCandidates(scope, qn); len(cands) > 0 {
+		for _, sym := range cands {
+			if sym == nil || !idx.LibraryTier(sym).Semantic() {
+				return false
+			}
+		}
+		return true
+	}
+	if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
+		return idx.LibraryTier(sym).Semantic()
+	}
+	return false
+}
+
+// controlCallbackArity returns the applyBody callback arity for semantic ControlFunctions
+// higher-order ops (2 for reduce, 1 for select/reject/selectOne/collect/minimize/maximize/forAll/exists, else 0).
+func (b *footprintBuilder) controlCallbackArity(scope *symbols.Scope, qn *ast.QualifiedName) int {
+	if qn == nil || b.resolver == nil || b.resolver.Index() == nil {
+		return 0
+	}
+	idx := b.resolver.Index()
+	arityOf := func(sym *symbols.Symbol) int {
+		if sym == nil || !idx.LibraryTier(sym).Semantic() || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
+			return 0
+		}
+		if sym.OwnerScope.Owner().Name != "ControlFunctions" {
+			return 0
+		}
+		switch sym.Name {
+		case "reduce":
+			return 2
+		case "select", "reject", "selectOne", "collect", "minimize", "maximize", "forAll", "exists":
+			return 1
+		default:
+			return 0
+		}
+	}
+	for _, sym := range b.resolver.InvocationCandidates(scope, qn) {
+		if n := arityOf(sym); n > 0 {
+			return n
+		}
+	}
+	if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok {
+		return arityOf(sym)
+	}
+	return 0
+}
+
+func isScalarLiteral(n ast.Node) bool {
+	switch n.(type) {
+	case *ast.LiteralInteger, *ast.LiteralReal, *ast.LiteralString, *ast.LiteralBool, *ast.LiteralInfinity:
+		return true
+	default:
+		return false
+	}
+}
+
+func isLiteralEmptyCollection(n ast.Node) bool {
+	switch e := n.(type) {
+	case *ast.NullExpr:
+		return true
+	case *ast.SequenceExpr:
+		for _, elem := range e.Elements {
+			if !isLiteralEmptyCollection(elem) {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+// isLiteralSingleton reports whether n is guaranteed to evaluate to at most one scalar value
+// (used for reduce, which returns a singleton element without invoking its reducer).
+func isLiteralSingleton(n ast.Node) bool {
+	if isLiteralEmptyCollection(n) || isScalarLiteral(n) {
+		return true
+	}
+	seq, ok := n.(*ast.SequenceExpr)
+	if !ok {
+		return false
+	}
+	nonEmpty := 0
+	for _, elem := range seq.Elements {
+		if isLiteralEmptyCollection(elem) {
+			continue
+		}
+		if !isScalarLiteral(elem) {
+			return false
+		}
+		nonEmpty++
+		if nonEmpty > 1 {
+			return false
+		}
+	}
+	return true
+}
+
+func invocationCollectionArg(e *ast.InvocationExpr) ast.Node {
+	if e.Operand != nil {
+		return e.Operand
+	}
+	if len(e.Args) > 0 {
+		return e.Args[0]
+	}
+	for _, arg := range e.NamedArgs {
+		if arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection" {
+			return arg.Value
+		}
+	}
+	return nil
+}
+
+func callbackNeverInvoked(arity int, collection ast.Node) bool {
+	if collection == nil {
+		return false
+	}
+	if arity == 2 {
+		return isLiteralSingleton(collection)
+	}
+	return isLiteralEmptyCollection(collection)
+}
+
+// readSingletonReducerArg walks reducer setup expressions for singleton reduce while
+// skipping uninvoked BodyExpr literals (including those wrapped in SequenceExpr).
+func (b *footprintBuilder) readSingletonReducerArg(scope *symbols.Scope, arg ast.Node) {
+	switch e := arg.(type) {
+	case *ast.BodyExpr:
+		return
+	case *ast.SequenceExpr:
+		for _, elem := range e.Elements {
+			b.readSingletonReducerArg(scope, elem)
+		}
+	default:
+		b.reads(scope, arg)
+	}
+}
+
+func (b *footprintBuilder) libraryCallbackArgs(scope *symbols.Scope, e *ast.InvocationExpr) {
+	arity := b.controlCallbackArity(scope, e.Type)
+	if arity == 0 || callbackNeverInvoked(arity, invocationCollectionArg(e)) {
+		return
+	}
+	for i, arg := range e.Args {
+		if e.Operand != nil || i > 0 {
+			b.libraryCallbackArg(scope, arg, arity)
+		}
+	}
+	for _, arg := range e.NamedArgs {
+		isCollection := arg.Name != nil && len(arg.Name.Parts) == 1 && arg.Name.Parts[0].Text == "collection"
+		if !isCollection {
+			b.libraryCallbackArg(scope, arg.Value, arity)
+		}
+	}
+}
+
+// libraryCallbackArg follows a concrete user calc passed as a callback argument to a
+// higher-order library function, or marks Dynamic for any other callback expression.
+func (b *footprintBuilder) libraryCallbackArg(scope *symbols.Scope, arg ast.Node, arity int) {
+	if arg == nil {
+		return
+	}
+	switch e := arg.(type) {
+	case *ast.BodyExpr, *ast.LiteralInteger, *ast.LiteralReal, *ast.LiteralString, *ast.LiteralBool,
+		*ast.LiteralInfinity, *ast.NullExpr:
+		return
+	case *ast.SequenceExpr:
+		for _, elem := range e.Elements {
+			b.libraryCallbackArg(scope, elem, arity)
+		}
+	case *ast.FeatureReference:
+		b.libraryCallbackName(scope, e.Name, arity)
+	case *ast.QualifiedName:
+		b.libraryCallbackName(scope, e, arity)
+	default:
+		b.footprint.Dynamic = true
+	}
+}
+
+func (b *footprintBuilder) libraryCallbackName(scope *symbols.Scope, qn *ast.QualifiedName, arity int) {
+	if qn == nil || b.isPureLibraryInvocation(scope, qn) {
+		return
+	}
+	// Qualified callbacks resolve directly; unqualified callbacks dispatch via inheritedFeature.
+	dispatchInherited := len(qn.Parts) == 1
+	if b.invokedCalcFootprintWithDispatch(scope, &ast.InvocationExpr{Type: qn, Args: make([]ast.Node, arity)}, dispatchInherited) {
+		return
+	}
+	b.footprint.Dynamic = true
+}
+
 // statements adds a body's statements, each built apart so its own flow is kept.
 func (b *footprintBuilder) statements(stmts []Statement) {
-	for _, stmt := range stmts {
+	b.orderedStatements(stmts, nil)
+}
+
+func (b *footprintBuilder) orderedStatements(stmts []Statement, order *StatementOrder) {
+	var unreachable []bool
+	if b.mode == footprintCalcBody {
+		unreachable = unreachableAfterReturns(stmts, order, false)
+	}
+	for i, stmt := range stmts {
+		if unreachable != nil && unreachable[i] {
+			continue
+		}
 		sub := &footprintBuilder{resolver: b.resolver, graph: b.graph, node: b.node, scope: b.scope,
-			declared: b.declared, localDeclarations: b.localDeclarations}
+			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, mode: b.mode, visitedCalcs: b.visitedCalcs}
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
+	}
+}
+
+func (b *footprintBuilder) writeSymbol(sym *symbols.Symbol, name string) {
+	local := b.declaredByNode(sym)
+	b.write(Place{Sym: sym, Name: name, Local: local, Direct: true})
+	if usage, ok := sym.Decl.(*ast.Usage); ok {
+		for _, redefined := range redefinedNames(usage) {
+			if redefined != name {
+				b.write(Place{Sym: sym, Name: redefined, Local: local, Direct: true})
+			}
+		}
+		b.calcUsage(sym, usage)
 	}
 }
 
@@ -1090,6 +2068,10 @@ func (b *footprintBuilder) statement(stmt Statement) {
 	case Assign:
 		b.reads(s.Scope, s.value)
 		if s.Chain == nil {
+			if s.Qualified && s.Feature != nil {
+				b.writeSymbol(s.Feature, s.Target)
+				return
+			}
 			b.place(s.Scope, []string{s.Target}, b.write)
 			return
 		}
@@ -1124,8 +2106,10 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		if b.localDeclarations {
 			if sym, _ := resolve.FeatureSymbolInScope(s.Scope, []string{s.Name}); sym != nil && sym.Decl != nil {
 				b.declared[sym.Decl] = nil
+				b.place(s.Scope, []string{s.Name}, b.write)
+				return
 			}
-			b.place(s.Scope, []string{s.Name}, b.write)
+			b.write(Place{Name: s.Name, Local: true})
 			return
 		}
 		b.write(Place{Name: s.Name})
@@ -1134,14 +2118,34 @@ func (b *footprintBuilder) statement(stmt Statement) {
 	case Block:
 		b.block(s)
 	case Loop:
-		b.reads(s.Body.Scope.LoopGuard(), s.condition)
-		b.reads(s.Body.Scope.LoopGuard(), s.until)
+		if b.mode == footprintCalcBody && s.Kind == ast.LoopWhile {
+			if cond, ok := bareBoolLiteral(s.condition); ok && !cond {
+				return
+			}
+		}
+		bodyReturns := b.mode == footprintCalcBody && alwaysReturns(s.Body.Steps())
+		if !(s.Kind == ast.LoopUntil && bodyReturns) {
+			b.reads(s.Body.Scope.LoopGuard(), s.condition)
+		}
+		if !bodyReturns {
+			b.reads(s.Body.Scope.LoopGuard(), s.until)
+		}
 		b.reads(s.Scope, s.collection)
 		if s.Bound {
 			b.write(Place{Name: s.Variable})
 		}
 		b.block(s.Body)
 	case If:
+		if b.mode == footprintCalcBody {
+			if cond, ok := bareBoolLiteral(s.condition); ok {
+				if cond {
+					b.block(s.Then)
+				} else if s.Else != nil {
+					b.block(*s.Else)
+				}
+				return
+			}
+		}
 		b.reads(s.Scope, s.condition)
 		b.block(s.Then)
 		if s.Else != nil {
@@ -1205,10 +2209,27 @@ func (b *footprintBuilder) conditions(scope *symbols.Scope, members []ast.Node) 
 // nodes, which run within the enclosing node's atomic step.
 func (b *footprintBuilder) block(block Block) {
 	if block.Graph == nil {
-		b.statements(block.Statements)
+		b.orderedStatements(block.Statements, block.Order)
 		return
 	}
-	b.merge(FlowFootprint(block.Graph))
+	switch b.mode {
+	case footprintCalcBody:
+		if block.Stated {
+			if steps, ok := block.Graph.StatementList(); ok {
+				b.orderedStatements(steps, block.Order)
+				return
+			}
+		}
+		b.footprint.Dynamic = true
+	case footprintCalcOrder:
+		if steps, ok := block.Graph.StatementList(); ok {
+			b.orderedStatements(steps, block.Order)
+			return
+		}
+		b.orderedStatements(block.Steps(), nil)
+	default:
+		b.merge(FlowFootprint(block.Graph))
+	}
 }
 
 // FlowFootprint is what running the flow may touch: every node's footprint and

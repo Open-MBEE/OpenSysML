@@ -92,7 +92,7 @@ type SolveReport struct {
 func (r SolveReport) Satisfiable() bool { return r.Status == SolveSat }
 
 // CheckSolve asks a solver whether the named constraint, requirement or
-// satisfaction can be satisfied at all. Experimental: SysML v2 defines no solving.
+// satisfaction can be satisfied at all. An OpenSysML extension: SysML v2 defines no solving.
 func (s *Session) CheckSolve(name string) []SolveReport {
 	defer s.enter()()
 	return s.checkSolve(name)

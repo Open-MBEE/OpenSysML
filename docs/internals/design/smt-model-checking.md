@@ -57,7 +57,8 @@ writing a second one:
   `Real`, `String` and finite datatypes (enumerations and variation points), with the narrowest
   SMT-LIB logic that covers the query, and are written as a script.
 - **An external solver as a process.** z3 or cvc5 on `PATH` or named by `OPENSYSML_SMT`,
-  speaking SMT-LIB2 on standard input; nothing is linked in. `sat`, `unsat` and `unknown` are
+  speaking SMT-LIB2 on standard input; nothing is linked in. The `smt` engine itself is
+  verified against z3 only and is not covered under cvc5: cvc5 1.3.4 answers some of the engine's questions as z3 4.8.12 does and leaves others undecided, reported `not covered`, where z3 decides them. `sat`, `unsat` and `unknown` are
   kept distinct, a timeout is `unknown`, and a solver that is absent, crashes or answers
   unusably is a typed error rather than a verdict.
 - **A capability model.** What a query needs of a backend (models, unsat cores, incremental
@@ -484,7 +485,7 @@ sysml plant.sysml -instantiate Plant::reactor \
 
 | Flag | Meaning |
 |------|---------|
-| `-engine auto\|explore\|check\|smt\|all` | The engine, as the framework spells it; `auto` is the default |
+| `-engine auto\|explore\|check\|smt\|all` | The engine, as the framework spells it; `auto` is the default. `smt` is verified against z3 only and is not covered under cvc5 |
 | `-check-property <condition>` | The requirement or constraint to hold at every state; repeatable |
 | `-check-input <feature>` | Leave the feature free in its declared domain; repeatable. Absent, every unbound input is free and every bound one is pinned |
 | `-check-assume <constraint>` | Assume a constraint over the initial state; repeatable |
@@ -580,7 +581,7 @@ Each stage leaves `develop` green, ships behind `-engine smt` (the framework's s
    every other kind, free inputs and a fixed schedule with a typed reason, and `witness.go`
    decodes a `sat` model to `ChoiceTaken` lines and replays it under `replay:`. The engine is
    `analysis.External` over the SMT layer's solver discovery (`OPENSYSML_SMT`, then `z3`, then
-   `cvc5`). `k` is `Budget.Depth`, the solver time `Budget.Solver`; the unroll bound `L` has no
+   `cvc5`); it is verified against z3 only and is not covered under cvc5, which leaves some of its questions *not covered*. `k` is `Budget.Depth`, the solver time `Budget.Solver`; the unroll bound `L` has no
    `Budget` field and is the engine's own, 4 by default, reported in `Bounds` as `unroll`. An
    `unsat` is *proved* only when the cut, unroll and slot-overflow flags are all unsatisfiable
    at `k` too — every schedule finishes within the bounds — and *bounded* otherwise; `unknown`,

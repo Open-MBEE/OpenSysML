@@ -258,7 +258,7 @@ func (m *Model) classifiesTypes(
 			}
 			return ClassifiesAll
 		}
-		if m.Conforms(target, typ) {
+		if m.Conforms(target, typ) || m.unionMemberClassifies(types, typ, target, composing) {
 			verdict = ClassifiesSome
 		}
 	}
@@ -270,6 +270,67 @@ func (m *Model) classifiesTypes(
 		return composed
 	}
 	return verdict
+}
+
+// UnionMemberClassifies reports whether a value of all of types may be one of target's because one of them unions,
+// directly or through the unions it unions, a type target conforms to: a `U unions A1, A2` may be an A1.
+func (m *Model) UnionMemberClassifies(types []*symbols.Symbol, target *symbols.Symbol) bool {
+	return m != nil && target != nil && slices.ContainsFunc(types, func(typ *symbols.Symbol) bool {
+		return typ != nil && m.unionMemberClassifies(types, typ, target, nil)
+	})
+}
+
+// RulesOut reports whether target holds no value of all of types: it subtracts, or is disjoint from, one of them.
+func (m *Model) RulesOut(types []*symbols.Symbol, target *symbols.Symbol) bool {
+	return m != nil && target != nil && (m.excludes(types, target, nil) || m.disjointFromAny(types, target, nil))
+}
+
+// unionMemberClassifies answers UnionMemberClassifies for typ, one of types: a target that subtracts or is disjoint
+// from a type the value is of holds none of its values. composing is as classifiesComposed keeps it.
+func (m *Model) unionMemberClassifies(
+	types []*symbols.Symbol, typ, target *symbols.Symbol, composing map[*symbols.Symbol]bool,
+) bool {
+	return m.unionsSupertypeOf(typ, target, nil) && !m.excludes(types, target, composing) &&
+		!m.disjointFromAny(types, target, nil)
+}
+
+// unionsSupertypeOf reports whether typ unions, directly or through the unions it unions, a type target conforms
+// to; seen holds the unions already read.
+func (m *Model) unionsSupertypeOf(typ, target *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
+	for _, member := range m.UnioningTypes(typ) {
+		if member == nil || seen[member] {
+			continue
+		}
+		if seen == nil {
+			seen = make(map[*symbols.Symbol]bool)
+		}
+		seen[member] = true
+		if m.Conforms(target, member) || m.unionsSupertypeOf(member, target, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// disjointFromAny reports whether no value of target is of one of types: target, or a type it intersects, is
+// disjoint from it, or every type target unions is; read holds the answer for each target read, false while reading.
+func (m *Model) disjointFromAny(types []*symbols.Symbol, target *symbols.Symbol, read map[*symbols.Symbol]bool) bool {
+	if answer, ok := read[target]; ok || target == nil {
+		return answer
+	}
+	if slices.ContainsFunc(types, func(typ *symbols.Symbol) bool { return m.Disjoint(target, typ) }) {
+		return true
+	}
+	if read == nil {
+		read = make(map[*symbols.Symbol]bool)
+	}
+	read[target] = false
+	disjoint := func(operand *symbols.Symbol) bool { return m.disjointFromAny(types, operand, read) }
+	joint := func(operand *symbols.Symbol) bool { return !disjoint(operand) }
+	unions := m.UnioningTypes(target)
+	read[target] = slices.ContainsFunc(m.IntersectingTypes(target), disjoint) ||
+		(len(unions) > 0 && !slices.ContainsFunc(unions, joint))
+	return read[target]
 }
 
 // unionOnlyByKind reports whether a union conforms to target only through the base its kind implies, which
@@ -357,15 +418,49 @@ func ThroughSupertype(reading map[*symbols.Symbol]bool) func() {
 func (m *Model) excludes(
 	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool,
 ) bool {
-	if _, met := reading[target]; m == nil || target == nil || met || !m.subtracts(target) {
+	return m != nil && m.excludesRead(types, target, reading, &exclusions{settled: make(map[*symbols.Symbol]bool)})
+}
+
+// exclusions is one reading of excludes: the targets it has settled, so a type many paths reach is read once,
+// and whether the reading under way was cut short at a target still being read, which leaves a target found
+// to exclude nothing unsettled.
+type exclusions struct {
+	settled map[*symbols.Symbol]bool
+	cut     bool
+}
+
+func (m *Model) excludesRead(
+	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool, read *exclusions,
+) bool {
+	if target == nil {
+		return false
+	}
+	if settled, ok := read.settled[target]; ok {
+		return settled
+	}
+	if _, met := reading[target]; met {
+		read.cut = true
+		return false
+	}
+	if !m.subtracts(target) {
 		return false
 	}
 	if reading == nil {
 		reading = make(map[*symbols.Symbol]bool)
 	}
 	reading[target] = false
-	defer delete(reading, target)
+	excluded := m.excludesThrough(types, target, reading, read)
+	delete(reading, target)
+	if excluded || !read.cut {
+		read.settled[target] = excluded
+	}
+	return excluded
+}
 
+// excludesThrough answers excludes for a target being read, clause by clause.
+func (m *Model) excludesThrough(
+	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool, read *exclusions,
+) bool {
 	differences := m.DifferencingTypes(target)
 	for _, subtracted := range differences[min(1, len(differences)):] {
 		if m.classifiesTypes(types, subtracted, reading) == ClassifiesAll {
@@ -374,14 +469,14 @@ func (m *Model) excludes(
 	}
 	for _, group := range [][]*symbols.Symbol{m.DirectSupertypes(target), m.IntersectingTypes(target)} {
 		for _, super := range group {
-			if m.excludes(types, super, reading) {
+			if m.excludesRead(types, super, reading, read) {
 				return true
 			}
 		}
 	}
 	unions := m.UnioningTypes(target)
 	for _, operand := range unions {
-		if !m.excludes(types, operand, reading) {
+		if !m.excludesRead(types, operand, reading, read) {
 			return false
 		}
 	}

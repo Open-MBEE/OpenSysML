@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
@@ -59,6 +60,9 @@ func TestConfinedServiceConvertsAnFMUNamedRelativeToItsRoot(t *testing.T) {
 	if resp.Error != "" || !strings.Contains(resp.Content, "calc def BouncingBall") {
 		t.Errorf("Convert of a root-relative FMU: error %q, output:\n%s", resp.Error, resp.Content)
 	}
+	if resp.Experimental || resp.ExperimentalNotice != "" {
+		t.Errorf("FMU import marked experimental = %t, notice %q; want it stable", resp.Experimental, resp.ExperimentalNotice)
+	}
 	hash := mustParsedSources(t, srv, "ball.sysml", resp.Content)
 	path := filepath.Join(library, "Kernel Libraries", "Kernel Data Type Library", "ScalarValues.kerml")
 	data, err := os.ReadFile(path)
@@ -82,6 +86,10 @@ func TestConfinedServiceConvertsAnFMUNamedRelativeToItsRoot(t *testing.T) {
 		}
 		if !strings.Contains(graph.Content, `sysml:qualifiedName "ScalarValues::Real"`) {
 			t.Errorf("Convert of %T did not resolve the startup Real type", req.Source)
+		}
+		if !graph.Experimental || graph.ExperimentalNotice != convert.ExperimentalNotice {
+			t.Errorf("Convert of %T to Turtle: experimental = %t, notice %q; want the RDF notice alone",
+				req.Source, graph.Experimental, graph.ExperimentalNotice)
 		}
 	}
 }

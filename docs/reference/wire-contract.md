@@ -2678,7 +2678,8 @@ $ … /Convert -d '{"filePath":"Vehicle.sysml","toFormat":"ttl"}'
   "fromFormat": "sysml",
   "toFormat": "ttl",
   "experimental": true,
-  "experimentalNotice": "The RDF mapping is experimental: …"
+  "experimentalNotice": "The RDF mapping is experimental: …",
+  "stability": "STABILITY_STATUS_EXPERIMENTAL"
 }
 ```
 
@@ -2687,6 +2688,17 @@ alias was sent — so a client that let the format be inferred learns what it wa
 `experimental` is set, and `experimentalNotice` says why, when either format is RDF or the API's
 JSON form; notation to notation leaves both unset. It is set on a refusal too, so read it before
 `error`. The Python client raises `ExperimentalFeatureWarning` from it.
+
+`stability` is the service's own word on the conversion it did, set on every response, a refusal
+included: `STABILITY_STATUS_EXPERIMENTAL` wherever `experimental` is set, and
+`STABILITY_STATUS_STABLE` stated outright otherwise. It is the authoritative field. A client reads
+it first and believes it whatever the formats are; only where it is absent (a service that
+predates the field) or holds a value the client does not know does the client fall back to
+`experimental`. The Python, Node, Rust, Julia and MATLAB clients, which list the experimental
+formats themselves, fall back to that list where `experimental` is unset too; the Go, Java and
+.NET clients keep no such list and stop at `experimental`. Every maintained client reads
+`stability` first, so a service that states `STABILITY_STATUS_STABLE` for a mapping is not
+warned about by a client that still lists the mapping's formats as experimental.
 
 A conversion that could not be done is HTTP 200 with `error` set and `content` absent; its
 `diagnostics` explain a syntax error in notation input, with spans.

@@ -1,0 +1,3543 @@
+[
+  {
+    "@type": "Namespace",
+    "@id": "ReleaseFixture_ns",
+    "elementId": "ReleaseFixture_ns",
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "owningRelationship": null,
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "isLibraryElement": false,
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "ownedElement"
+    ],
+    "sysx:statedDefaults": true
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture_om",
+    "elementId": "ReleaseFixture_om",
+    "owner": {
+      "@id": "ReleaseFixture_ns"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture_ns"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture_ns"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture_ns"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture_ns"
+      },
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "memberName": "ReleaseFixture",
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture",
+    "ownedMemberElementId": "ReleaseFixture",
+    "ownedMemberName": "ReleaseFixture",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "Package",
+    "@id": "ReleaseFixture",
+    "owner": {
+      "@id": "ReleaseFixture_ns"
+    },
+    "owningNamespace": {
+      "@id": "ReleaseFixture_ns"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture_om"
+    },
+    "qualifiedName": "ReleaseFixture",
+    "sysx:sourceLine": 1,
+    "sysx:sourceColumn": 1,
+    "sysx:sourceEndLine": 21,
+    "sysx:sourceEndColumn": 2,
+    "elementId": "ReleaseFixture",
+    "sysx:memberIndex": 0,
+    "sysx:sourceLanguage": "sysml",
+    "declaredName": "ReleaseFixture",
+    "sysx:hasBody": true,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture___400"
+      },
+      {
+        "@id": "ReleaseFixture__Mass"
+      },
+      {
+        "@id": "ReleaseFixture__Engine"
+      },
+      {
+        "@id": "ReleaseFixture__Wheel"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      },
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture___400_om"
+      },
+      {
+        "@id": "ReleaseFixture__Mass_om"
+      },
+      {
+        "@id": "ReleaseFixture__Engine_om"
+      },
+      {
+        "@id": "ReleaseFixture__Wheel_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle_om"
+      },
+      {
+        "@id": "ReleaseFixture__vehicle_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture___400_om"
+      },
+      {
+        "@id": "ReleaseFixture__Mass_om"
+      },
+      {
+        "@id": "ReleaseFixture__Engine_om"
+      },
+      {
+        "@id": "ReleaseFixture__Wheel_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle_om"
+      },
+      {
+        "@id": "ReleaseFixture__vehicle_om"
+      }
+    ],
+    "sysx:sourceText": "package ReleaseFixture {\n",
+    "sysx:sourceTail": "}\n",
+    "isLibraryElement": false,
+    "name": "ReleaseFixture",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture___400"
+      },
+      {
+        "@id": "ReleaseFixture__Mass"
+      },
+      {
+        "@id": "ReleaseFixture__Engine"
+      },
+      {
+        "@id": "ReleaseFixture__Wheel"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      },
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "documentation": [
+      {
+        "@id": "ReleaseFixture___400"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "documentation"
+    ]
+  },
+  {
+    "@type": "Documentation",
+    "@id": "ReleaseFixture___400",
+    "sysx:positionalName": "ReleaseFixture::@0",
+    "sysx:sourceLine": 2,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 2,
+    "sysx:sourceEndColumn": 75,
+    "elementId": "ReleaseFixture___400",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture___400_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture___400_om"
+    },
+    "body": "A model each release writes as a graph for the next to read. ",
+    "sysx:sourceText": "    doc /* A model each release writes as a graph for the next to read. */\n",
+    "isLibraryElement": false,
+    "locale": null,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "annotatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "documentedElement": {
+      "@id": "ReleaseFixture"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "annotatedElement",
+      "documentedElement"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture___400_om",
+    "elementId": "ReleaseFixture___400_om",
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture___400"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture___400"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture___400"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture___400"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      },
+      {
+        "@id": "ReleaseFixture___400"
+      }
+    ],
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture___400",
+    "ownedMemberElementId": "ReleaseFixture___400",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "AttributeDefinition",
+    "@id": "ReleaseFixture__Mass",
+    "qualifiedName": "ReleaseFixture::Mass",
+    "sysx:sourceLine": 4,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 4,
+    "sysx:sourceEndColumn": 24,
+    "elementId": "ReleaseFixture__Mass",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Mass_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Mass_om"
+    },
+    "declaredName": "Mass",
+    "sysx:hasBody": false,
+    "sysx:sourceText": "\n    attribute def Mass;\n",
+    "isLibraryElement": false,
+    "name": "Mass",
+    "isConjugated": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "isVariation": false,
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "isConjugated"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Mass_om",
+    "elementId": "ReleaseFixture__Mass_om",
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Mass"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Mass"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      },
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "memberName": "Mass",
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Mass",
+    "ownedMemberElementId": "ReleaseFixture__Mass",
+    "ownedMemberName": "Mass",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "PartDefinition",
+    "@id": "ReleaseFixture__Engine",
+    "qualifiedName": "ReleaseFixture::Engine",
+    "sysx:sourceLine": 6,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 8,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "ReleaseFixture__Engine",
+    "sysx:memberIndex": 2,
+    "owningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Engine_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Engine_om"
+    },
+    "declaredName": "Engine",
+    "sysx:hasBody": true,
+    "isIndividual": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_om"
+      }
+    ],
+    "sysx:sourceText": "\n    part def Engine {\n",
+    "sysx:sourceTail": "    }\n",
+    "isLibraryElement": false,
+    "name": "Engine",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "isConjugated": false,
+    "usage": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      },
+      {
+        "@id": "73fde21b-008c-55ab-91a7-a20beafa76a1"
+      },
+      {
+        "@id": "ed80d442-d498-5236-96ae-71a8a52531d2"
+      },
+      {
+        "@id": "dd677401-a352-5fe3-846a-dad08d3eab06"
+      },
+      {
+        "@id": "f369e0d6-4bba-5d84-8d3c-abda5e337f89"
+      },
+      {
+        "@id": "0856ed9f-5115-58b3-a51f-ba54aca3dce5"
+      },
+      {
+        "@id": "bfd5fb0e-e87b-51ea-a438-6a93d18b05a1"
+      },
+      {
+        "@id": "4e03b9fa-285a-54dd-8378-40c5e90d0e00"
+      },
+      {
+        "@id": "8917eb36-28b8-5dfe-8880-663f5bc02c10"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "ownedUsage": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "ownedAttribute": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "usage",
+      "ownedUsage",
+      "ownedAttribute"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Engine_om",
+    "elementId": "ReleaseFixture__Engine_om",
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      },
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "memberName": "Engine",
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Engine",
+    "ownedMemberElementId": "ReleaseFixture__Engine",
+    "ownedMemberName": "Engine",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "AttributeUsage",
+    "@id": "ReleaseFixture__Engine__mass",
+    "qualifiedName": "ReleaseFixture::Engine::mass",
+    "sysx:sourceLine": 7,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 7,
+    "sysx:sourceEndColumn": 31,
+    "elementId": "ReleaseFixture__Engine__mass",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "owner": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Engine__mass_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Engine__mass_om"
+    },
+    "isComposite": false,
+    "declaredName": "mass",
+    "isVariable": true,
+    "mayTimeVary": true,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "sysx:hasBody": false,
+    "multiplicity": {
+      "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+    },
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_ft0"
+      },
+      {
+        "@id": "ReleaseFixture__Engine__mass_pmultiplicity_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_pmultiplicity_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+      }
+    ],
+    "ownedTyping": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_ft0"
+      }
+    ],
+    "sysx:sourceText": "        attribute mass : Mass;\n",
+    "isLibraryElement": false,
+    "name": "mass",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+      }
+    ],
+    "isConjugated": false,
+    "isReference": true,
+    "owningType": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "owningFeatureMembership": {
+      "@id": "ReleaseFixture__Engine__mass_om"
+    },
+    "featureTarget": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "owningDefinition": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "definition": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "attributeDefinition": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "isReference",
+      "owningType",
+      "owningFeatureMembership",
+      "featureTarget",
+      "featuringType",
+      "owningDefinition",
+      "definition",
+      "attributeDefinition"
+    ]
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "ReleaseFixture__Engine__mass_om",
+    "elementId": "ReleaseFixture__Engine__mass_om",
+    "owner": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      },
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "memberName": "mass",
+    "ownedMemberFeature": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "owningType": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Engine__mass",
+    "ownedMemberElementId": "ReleaseFixture__Engine__mass",
+    "ownedMemberName": "mass",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "Multiplicity",
+    "@id": "ReleaseFixture__Engine__mass_pmultiplicity",
+    "isComposite": false,
+    "elementId": "ReleaseFixture__Engine__mass_pmultiplicity",
+    "owner": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Engine__mass_pmultiplicity_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Engine__mass_pmultiplicity_om"
+    },
+    "isLibraryElement": false,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "isConjugated": false,
+    "featureTarget": {
+      "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningNamespace",
+      "isConjugated",
+      "featureTarget",
+      "featuringType"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Engine__mass_pmultiplicity_om",
+    "elementId": "ReleaseFixture__Engine__mass_pmultiplicity_om",
+    "owner": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Engine__mass_pmultiplicity"
+      }
+    ],
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Engine__mass_pmultiplicity",
+    "ownedMemberElementId": "ReleaseFixture__Engine__mass_pmultiplicity",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "PartDefinition",
+    "@id": "ReleaseFixture__Wheel",
+    "qualifiedName": "ReleaseFixture::Wheel",
+    "sysx:sourceLine": 10,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 10,
+    "sysx:sourceEndColumn": 20,
+    "elementId": "ReleaseFixture__Wheel",
+    "sysx:memberIndex": 3,
+    "owningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Wheel_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Wheel_om"
+    },
+    "declaredName": "Wheel",
+    "sysx:hasBody": false,
+    "sysx:sourceText": "\n    part def Wheel;\n",
+    "isLibraryElement": false,
+    "name": "Wheel",
+    "isConjugated": false,
+    "isIndividual": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "isVariation": false,
+    "usage": [
+      {
+        "@id": "73fde21b-008c-55ab-91a7-a20beafa76a1"
+      },
+      {
+        "@id": "ed80d442-d498-5236-96ae-71a8a52531d2"
+      },
+      {
+        "@id": "dd677401-a352-5fe3-846a-dad08d3eab06"
+      },
+      {
+        "@id": "f369e0d6-4bba-5d84-8d3c-abda5e337f89"
+      },
+      {
+        "@id": "0856ed9f-5115-58b3-a51f-ba54aca3dce5"
+      },
+      {
+        "@id": "bfd5fb0e-e87b-51ea-a438-6a93d18b05a1"
+      },
+      {
+        "@id": "4e03b9fa-285a-54dd-8378-40c5e90d0e00"
+      },
+      {
+        "@id": "8917eb36-28b8-5dfe-8880-663f5bc02c10"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "isConjugated",
+      "usage"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Wheel_om",
+    "elementId": "ReleaseFixture__Wheel_om",
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Wheel"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Wheel"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      },
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "memberName": "Wheel",
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Wheel",
+    "ownedMemberElementId": "ReleaseFixture__Wheel",
+    "ownedMemberName": "Wheel",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "PartDefinition",
+    "@id": "ReleaseFixture__Vehicle",
+    "qualifiedName": "ReleaseFixture::Vehicle",
+    "sysx:sourceLine": 12,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 16,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "ReleaseFixture__Vehicle",
+    "sysx:memberIndex": 4,
+    "owningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle_om"
+    },
+    "declaredName": "Vehicle",
+    "sysx:hasBody": true,
+    "isIndividual": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "isVariation": false,
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_om"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_om"
+      }
+    ],
+    "sysx:sourceText": "\n    part def Vehicle {\n",
+    "sysx:sourceTail": "    }\n",
+    "isLibraryElement": false,
+    "name": "Vehicle",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "isConjugated": false,
+    "usage": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      },
+      {
+        "@id": "73fde21b-008c-55ab-91a7-a20beafa76a1"
+      },
+      {
+        "@id": "ed80d442-d498-5236-96ae-71a8a52531d2"
+      },
+      {
+        "@id": "dd677401-a352-5fe3-846a-dad08d3eab06"
+      },
+      {
+        "@id": "f369e0d6-4bba-5d84-8d3c-abda5e337f89"
+      },
+      {
+        "@id": "0856ed9f-5115-58b3-a51f-ba54aca3dce5"
+      },
+      {
+        "@id": "bfd5fb0e-e87b-51ea-a438-6a93d18b05a1"
+      },
+      {
+        "@id": "4e03b9fa-285a-54dd-8378-40c5e90d0e00"
+      },
+      {
+        "@id": "8917eb36-28b8-5dfe-8880-663f5bc02c10"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "ownedUsage": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "ownedOccurrence": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "ownedAttribute": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      }
+    ],
+    "ownedItem": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "ownedPart": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "usage",
+      "ownedUsage",
+      "ownedOccurrence",
+      "ownedAttribute",
+      "ownedItem",
+      "ownedPart"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Vehicle_om",
+    "elementId": "ReleaseFixture__Vehicle_om",
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "memberName": "Vehicle",
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle",
+    "ownedMemberName": "Vehicle",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "AttributeUsage",
+    "@id": "ReleaseFixture__Vehicle__mass",
+    "qualifiedName": "ReleaseFixture::Vehicle::mass",
+    "sysx:sourceLine": 13,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 13,
+    "sysx:sourceEndColumn": 31,
+    "elementId": "ReleaseFixture__Vehicle__mass",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle__mass_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle__mass_om"
+    },
+    "isComposite": false,
+    "declaredName": "mass",
+    "isVariable": true,
+    "mayTimeVary": true,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "sysx:hasBody": false,
+    "multiplicity": {
+      "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+    },
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_ft0"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+      }
+    ],
+    "ownedTyping": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_ft0"
+      }
+    ],
+    "sysx:sourceText": "        attribute mass : Mass;\n",
+    "isLibraryElement": false,
+    "name": "mass",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+      }
+    ],
+    "isConjugated": false,
+    "isReference": true,
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owningFeatureMembership": {
+      "@id": "ReleaseFixture__Vehicle__mass_om"
+    },
+    "featureTarget": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "owningDefinition": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "definition": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "attributeDefinition": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "isReference",
+      "owningType",
+      "owningFeatureMembership",
+      "featureTarget",
+      "featuringType",
+      "owningDefinition",
+      "definition",
+      "attributeDefinition"
+    ]
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "ReleaseFixture__Vehicle__mass_om",
+    "elementId": "ReleaseFixture__Vehicle__mass_om",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      }
+    ],
+    "memberName": "mass",
+    "ownedMemberFeature": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle__mass",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle__mass",
+    "ownedMemberName": "mass",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "Multiplicity",
+    "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity",
+    "isComposite": false,
+    "elementId": "ReleaseFixture__Vehicle__mass_pmultiplicity",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity_om"
+    },
+    "isLibraryElement": false,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "isConjugated": false,
+    "featureTarget": {
+      "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningNamespace",
+      "isConjugated",
+      "featureTarget",
+      "featuringType"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity_om",
+    "elementId": "ReleaseFixture__Vehicle__mass_pmultiplicity_om",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__mass_pmultiplicity"
+      }
+    ],
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle__mass_pmultiplicity",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle__mass_pmultiplicity",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "PartUsage",
+    "@id": "ReleaseFixture__Vehicle__engine",
+    "qualifiedName": "ReleaseFixture::Vehicle::engine",
+    "sysx:sourceLine": 14,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 14,
+    "sysx:sourceEndColumn": 30,
+    "elementId": "ReleaseFixture__Vehicle__engine",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle__engine_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle__engine_om"
+    },
+    "isComposite": true,
+    "declaredName": "engine",
+    "isVariable": true,
+    "mayTimeVary": true,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "sysx:hasBody": false,
+    "multiplicity": {
+      "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+    },
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_ft0"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+      }
+    ],
+    "ownedTyping": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_ft0"
+      }
+    ],
+    "sysx:sourceText": "        part engine : Engine;\n",
+    "isLibraryElement": false,
+    "name": "engine",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+      }
+    ],
+    "isConjugated": false,
+    "usage": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      },
+      {
+        "@id": "73fde21b-008c-55ab-91a7-a20beafa76a1"
+      },
+      {
+        "@id": "ed80d442-d498-5236-96ae-71a8a52531d2"
+      },
+      {
+        "@id": "dd677401-a352-5fe3-846a-dad08d3eab06"
+      },
+      {
+        "@id": "f369e0d6-4bba-5d84-8d3c-abda5e337f89"
+      },
+      {
+        "@id": "0856ed9f-5115-58b3-a51f-ba54aca3dce5"
+      },
+      {
+        "@id": "bfd5fb0e-e87b-51ea-a438-6a93d18b05a1"
+      },
+      {
+        "@id": "4e03b9fa-285a-54dd-8378-40c5e90d0e00"
+      },
+      {
+        "@id": "8917eb36-28b8-5dfe-8880-663f5bc02c10"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "isReference": false,
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owningFeatureMembership": {
+      "@id": "ReleaseFixture__Vehicle__engine_om"
+    },
+    "featureTarget": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "owningDefinition": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "definition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "occurrenceDefinition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "itemDefinition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "partDefinition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "usage",
+      "isReference",
+      "owningType",
+      "owningFeatureMembership",
+      "featureTarget",
+      "featuringType",
+      "owningDefinition",
+      "definition",
+      "occurrenceDefinition",
+      "itemDefinition",
+      "partDefinition"
+    ]
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "ReleaseFixture__Vehicle__engine_om",
+    "elementId": "ReleaseFixture__Vehicle__engine_om",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      }
+    ],
+    "memberName": "engine",
+    "ownedMemberFeature": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle__engine",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle__engine",
+    "ownedMemberName": "engine",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "Multiplicity",
+    "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity",
+    "isComposite": false,
+    "elementId": "ReleaseFixture__Vehicle__engine_pmultiplicity",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity_om"
+    },
+    "isLibraryElement": false,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "isConjugated": false,
+    "featureTarget": {
+      "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningNamespace",
+      "isConjugated",
+      "featureTarget",
+      "featuringType"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity_om",
+    "elementId": "ReleaseFixture__Vehicle__engine_pmultiplicity_om",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine_pmultiplicity"
+      }
+    ],
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle__engine_pmultiplicity",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle__engine_pmultiplicity",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "PartUsage",
+    "@id": "ReleaseFixture__Vehicle__wheels",
+    "qualifiedName": "ReleaseFixture::Vehicle::wheels",
+    "sysx:sourceLine": 15,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 15,
+    "sysx:sourceEndColumn": 32,
+    "elementId": "ReleaseFixture__Vehicle__wheels",
+    "sysx:memberIndex": 2,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle__wheels_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle__wheels_om"
+    },
+    "isComposite": true,
+    "declaredName": "wheels",
+    "isVariable": true,
+    "mayTimeVary": true,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "multiplicity": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_ft0"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+      }
+    ],
+    "upperBound": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+    },
+    "sysx:hasBody": false,
+    "ownedTyping": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_ft0"
+      }
+    ],
+    "sysx:sourceText": "        part wheels : Wheel[4];\n",
+    "isLibraryElement": false,
+    "name": "wheels",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+      }
+    ],
+    "isConjugated": false,
+    "usage": [
+      {
+        "@id": "73fde21b-008c-55ab-91a7-a20beafa76a1"
+      },
+      {
+        "@id": "ed80d442-d498-5236-96ae-71a8a52531d2"
+      },
+      {
+        "@id": "dd677401-a352-5fe3-846a-dad08d3eab06"
+      },
+      {
+        "@id": "f369e0d6-4bba-5d84-8d3c-abda5e337f89"
+      },
+      {
+        "@id": "0856ed9f-5115-58b3-a51f-ba54aca3dce5"
+      },
+      {
+        "@id": "bfd5fb0e-e87b-51ea-a438-6a93d18b05a1"
+      },
+      {
+        "@id": "4e03b9fa-285a-54dd-8378-40c5e90d0e00"
+      },
+      {
+        "@id": "8917eb36-28b8-5dfe-8880-663f5bc02c10"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "isReference": false,
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "owningFeatureMembership": {
+      "@id": "ReleaseFixture__Vehicle__wheels_om"
+    },
+    "featureTarget": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "owningDefinition": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "definition": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "occurrenceDefinition": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "itemDefinition": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "partDefinition": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "usage",
+      "isReference",
+      "owningType",
+      "owningFeatureMembership",
+      "featureTarget",
+      "featuringType",
+      "owningDefinition",
+      "definition",
+      "occurrenceDefinition",
+      "itemDefinition",
+      "partDefinition"
+    ]
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "ReleaseFixture__Vehicle__wheels_om",
+    "elementId": "ReleaseFixture__Vehicle__wheels_om",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "memberName": "wheels",
+    "ownedMemberFeature": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle__wheels",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle__wheels",
+    "ownedMemberName": "wheels",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "MultiplicityRange",
+    "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity",
+    "isComposite": false,
+    "elementId": "ReleaseFixture__Vehicle__wheels_pmultiplicity",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity_om"
+    },
+    "upperBound": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+    },
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound_om"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+      }
+    ],
+    "isConjugated": false,
+    "featureTarget": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "bound": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningNamespace",
+      "ownedElement",
+      "ownedMember",
+      "isConjugated",
+      "featureTarget",
+      "featuringType",
+      "bound"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity_om",
+    "elementId": "ReleaseFixture__Vehicle__wheels_pmultiplicity_om",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+      }
+    ],
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle__wheels_pmultiplicity",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle__wheels_pmultiplicity",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "LiteralInteger",
+    "@id": "ReleaseFixture__Vehicle__wheels_pupperBound",
+    "sysx:sourceText": "4",
+    "elementId": "ReleaseFixture__Vehicle__wheels_pupperBound",
+    "isComposite": false,
+    "value": 4,
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pupperBound_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pupperBound_om"
+    },
+    "isLibraryElement": false,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "isConjugated": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "directedFeature": [
+      {
+        "@id": "4c3297cf-b89c-57eb-afd0-97f5d45823c8"
+      }
+    ],
+    "output": [
+      {
+        "@id": "4c3297cf-b89c-57eb-afd0-97f5d45823c8"
+      }
+    ],
+    "featureTarget": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+    },
+    "type": [
+      {
+        "@id": "175c7980-47e6-5cb6-9aec-d8c25829ac40"
+      }
+    ],
+    "behavior": [
+      {
+        "@id": "175c7980-47e6-5cb6-9aec-d8c25829ac40"
+      }
+    ],
+    "function": {
+      "@id": "175c7980-47e6-5cb6-9aec-d8c25829ac40"
+    },
+    "result": {
+      "@id": "4c3297cf-b89c-57eb-afd0-97f5d45823c8"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningNamespace",
+      "isConjugated",
+      "directedFeature",
+      "output",
+      "featureTarget",
+      "type",
+      "behavior",
+      "function",
+      "result"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__Vehicle__wheels_pupperBound_om",
+    "elementId": "ReleaseFixture__Vehicle__wheels_pupperBound_om",
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pmultiplicity"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels_pupperBound"
+      }
+    ],
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__Vehicle__wheels_pupperBound",
+    "ownedMemberElementId": "ReleaseFixture__Vehicle__wheels_pupperBound",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "PartUsage",
+    "@id": "ReleaseFixture__vehicle",
+    "qualifiedName": "ReleaseFixture::vehicle",
+    "sysx:sourceLine": 18,
+    "sysx:sourceColumn": 5,
+    "sysx:sourceEndLine": 20,
+    "sysx:sourceEndColumn": 6,
+    "elementId": "ReleaseFixture__vehicle",
+    "sysx:memberIndex": 5,
+    "owningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__vehicle_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__vehicle_om"
+    },
+    "isComposite": false,
+    "declaredName": "vehicle",
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "mayTimeVary": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "type": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "sysx:hasBody": true,
+    "ownedMember": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__vehicle_ft0"
+      },
+      {
+        "@id": "ReleaseFixture__vehicle__engine_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine_om"
+      }
+    ],
+    "ownedTyping": [
+      {
+        "@id": "ReleaseFixture__vehicle_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "ReleaseFixture__vehicle_ft0"
+      }
+    ],
+    "sysx:sourceText": "\n    part vehicle : Vehicle {\n",
+    "sysx:sourceTail": "    }\n",
+    "isLibraryElement": false,
+    "name": "vehicle",
+    "ownedElement": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "isConjugated": false,
+    "usage": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      },
+      {
+        "@id": "73fde21b-008c-55ab-91a7-a20beafa76a1"
+      },
+      {
+        "@id": "ed80d442-d498-5236-96ae-71a8a52531d2"
+      },
+      {
+        "@id": "dd677401-a352-5fe3-846a-dad08d3eab06"
+      },
+      {
+        "@id": "f369e0d6-4bba-5d84-8d3c-abda5e337f89"
+      },
+      {
+        "@id": "0856ed9f-5115-58b3-a51f-ba54aca3dce5"
+      },
+      {
+        "@id": "bfd5fb0e-e87b-51ea-a438-6a93d18b05a1"
+      },
+      {
+        "@id": "4e03b9fa-285a-54dd-8378-40c5e90d0e00"
+      },
+      {
+        "@id": "8917eb36-28b8-5dfe-8880-663f5bc02c10"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "isReference": true,
+    "featureTarget": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "definition": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "nestedUsage": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "nestedOccurrence": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "nestedItem": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "nestedPart": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "occurrenceDefinition": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "itemDefinition": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "partDefinition": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "usage",
+      "isReference",
+      "featureTarget",
+      "definition",
+      "nestedUsage",
+      "nestedOccurrence",
+      "nestedItem",
+      "nestedPart",
+      "occurrenceDefinition",
+      "itemDefinition",
+      "partDefinition"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "ReleaseFixture__vehicle_om",
+    "elementId": "ReleaseFixture__vehicle_om",
+    "owner": {
+      "@id": "ReleaseFixture"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture"
+      },
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "memberName": "vehicle",
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__vehicle",
+    "ownedMemberElementId": "ReleaseFixture__vehicle",
+    "ownedMemberName": "vehicle",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "PartUsage",
+    "@id": "ReleaseFixture__vehicle__engine",
+    "name": "engine",
+    "qualifiedName": "ReleaseFixture::vehicle::engine",
+    "sysx:sourceLine": 19,
+    "sysx:sourceColumn": 9,
+    "sysx:sourceEndLine": 19,
+    "sysx:sourceEndColumn": 31,
+    "elementId": "ReleaseFixture__vehicle__engine",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "owner": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "owningRelationship": {
+      "@id": "ReleaseFixture__vehicle__engine_om"
+    },
+    "owningMembership": {
+      "@id": "ReleaseFixture__vehicle__engine_om"
+    },
+    "isComposite": true,
+    "isVariable": true,
+    "mayTimeVary": true,
+    "redefines": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "sysx:hasBody": false,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRedefinition": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine_rd0"
+      }
+    ],
+    "ownedSubsetting": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine_rd0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine_rd0"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine_rd0"
+      }
+    ],
+    "sysx:sourceText": "        part redefines engine;\n",
+    "isLibraryElement": false,
+    "isConjugated": false,
+    "usage": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      },
+      {
+        "@id": "73fde21b-008c-55ab-91a7-a20beafa76a1"
+      },
+      {
+        "@id": "ed80d442-d498-5236-96ae-71a8a52531d2"
+      },
+      {
+        "@id": "dd677401-a352-5fe3-846a-dad08d3eab06"
+      },
+      {
+        "@id": "f369e0d6-4bba-5d84-8d3c-abda5e337f89"
+      },
+      {
+        "@id": "0856ed9f-5115-58b3-a51f-ba54aca3dce5"
+      },
+      {
+        "@id": "bfd5fb0e-e87b-51ea-a438-6a93d18b05a1"
+      },
+      {
+        "@id": "4e03b9fa-285a-54dd-8378-40c5e90d0e00"
+      },
+      {
+        "@id": "8917eb36-28b8-5dfe-8880-663f5bc02c10"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "isReference": false,
+    "owningType": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "owningFeatureMembership": {
+      "@id": "ReleaseFixture__vehicle__engine_om"
+    },
+    "featureTarget": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "featuringType": [
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "type": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "owningUsage": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "definition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "occurrenceDefinition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "itemDefinition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "partDefinition": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "isConjugated",
+      "usage",
+      "isReference",
+      "owningType",
+      "owningFeatureMembership",
+      "featureTarget",
+      "featuringType",
+      "type",
+      "owningUsage",
+      "definition",
+      "occurrenceDefinition",
+      "itemDefinition",
+      "partDefinition"
+    ]
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "ReleaseFixture__vehicle__engine_om",
+    "elementId": "ReleaseFixture__vehicle__engine_om",
+    "owner": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "memberElement": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "ownedMemberElement": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "membershipOwningNamespace": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "source": [
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "target": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__vehicle"
+      },
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "memberName": "engine",
+    "ownedMemberFeature": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "owningType": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "ReleaseFixture__vehicle__engine",
+    "ownedMemberElementId": "ReleaseFixture__vehicle__engine",
+    "ownedMemberName": "engine",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "ReleaseFixture__Engine__mass_ft0",
+    "elementId": "ReleaseFixture__Engine__mass_ft0",
+    "typedFeature": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "owningFeature": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "specific": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "type": {
+      "@id": "ReleaseFixture__Mass"
+    },
+    "general": {
+      "@id": "ReleaseFixture__Mass"
+    },
+    "target": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "owner": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Engine__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "ReleaseFixture__Engine__mass"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "ReleaseFixture__Vehicle__mass_ft0",
+    "elementId": "ReleaseFixture__Vehicle__mass_ft0",
+    "typedFeature": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "owningFeature": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "specific": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "type": {
+      "@id": "ReleaseFixture__Mass"
+    },
+    "general": {
+      "@id": "ReleaseFixture__Mass"
+    },
+    "target": [
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__mass"
+      },
+      {
+        "@id": "ReleaseFixture__Mass"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle__mass"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "ReleaseFixture__Vehicle__engine_ft0",
+    "elementId": "ReleaseFixture__Vehicle__engine_ft0",
+    "typedFeature": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "owningFeature": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "specific": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "type": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "general": {
+      "@id": "ReleaseFixture__Engine"
+    },
+    "target": [
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Engine"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "ReleaseFixture__Vehicle__wheels_ft0",
+    "elementId": "ReleaseFixture__Vehicle__wheels_ft0",
+    "typedFeature": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "owningFeature": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "specific": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "type": {
+      "@id": "ReleaseFixture__Wheel"
+    },
+    "general": {
+      "@id": "ReleaseFixture__Wheel"
+    },
+    "target": [
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "owner": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__Vehicle__wheels"
+      },
+      {
+        "@id": "ReleaseFixture__Wheel"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "ReleaseFixture__Vehicle__wheels"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "ReleaseFixture__vehicle_ft0",
+    "elementId": "ReleaseFixture__vehicle_ft0",
+    "typedFeature": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "owningFeature": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "specific": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "ReleaseFixture__vehicle"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "type": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "general": {
+      "@id": "ReleaseFixture__Vehicle"
+    },
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "owner": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__vehicle"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "ReleaseFixture__vehicle"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ]
+  },
+  {
+    "@type": "Redefinition",
+    "@id": "ReleaseFixture__vehicle__engine_rd0",
+    "elementId": "ReleaseFixture__vehicle__engine_rd0",
+    "redefiningFeature": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "subsettingFeature": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "owningFeature": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "specific": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "redefinedFeature": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "subsettedFeature": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "general": {
+      "@id": "ReleaseFixture__Vehicle__engine"
+    },
+    "target": [
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      }
+    ],
+    "owner": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "relatedElement": [
+      {
+        "@id": "ReleaseFixture__vehicle__engine"
+      },
+      {
+        "@id": "ReleaseFixture__Vehicle__engine"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "ReleaseFixture__vehicle__engine"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ]
+  }
+]

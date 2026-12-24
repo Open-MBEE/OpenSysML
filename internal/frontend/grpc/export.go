@@ -76,14 +76,8 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		}
 	}
 
-	resp := &pb.ConvertResponse{FromFormat: from.String(), ToFormat: to.String()}
+	resp := newConvertResponse(from, to)
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
-	// Marked on the response rather than left to the client to infer, so a caller
-	// that let a format be inferred learns the mapping it got is experimental.
-	if convert.IsExperimental(from, to) {
-		resp.Experimental = true
-		resp.ExperimentalNotice = convert.Notice(from, to)
-	}
 	out, syntax, err := convertModel(name, data, from, to, req.TolerateSyntaxErrors, opts)
 	if err != nil {
 		if bad := projectionArgumentError(err); bad != nil {
@@ -501,14 +495,26 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 	return out, true, err
 }
 
+// newConvertResponse starts the answer to a conversion between two formats with its
+// status marked, so a caller that let a format be inferred reads the mapping it got.
+func newConvertResponse(from, to convert.Format) *pb.ConvertResponse {
+	resp := &pb.ConvertResponse{
+		FromFormat: from.String(),
+		ToFormat:   to.String(),
+		Stability:  pb.StabilityStatus_STABILITY_STATUS_STABLE,
+	}
+	if convert.IsExperimental(from, to) {
+		resp.Experimental = true
+		resp.ExperimentalNotice = convert.Notice(from, to)
+		resp.Stability = pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL
+	}
+	return resp
+}
+
 func (s *Service) convertGraph(ctx context.Context, req *pb.ConvertRequest, cached *CachedModel, to convert.Format, opts convert.Options) (*pb.ConvertResponse, error) {
-	resp := &pb.ConvertResponse{FromFormat: convert.FormatSysML.String(), ToFormat: to.String()}
+	resp := newConvertResponse(convert.FormatSysML, to)
 	opts.Library = cached.exportLibrary()
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
-	if convert.IsExperimental(convert.FormatSysML, to) {
-		resp.Experimental = true
-		resp.ExperimentalNotice = convert.Notice(convert.FormatSysML, to)
-	}
 	// A document the parser could not read whole is refused, as one converted
 	// alone is: the graph would silently miss what the parser skipped.
 	var refused []string
