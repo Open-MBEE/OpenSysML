@@ -1967,7 +1967,7 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 		return nil, err
 	}
 	var unresolvedTriples []rdf.Triple
-	chained := map[rdf.Triple]bool{}
+	chained, named := map[rdf.Triple]bool{}, map[rdf.Triple]bool{}
 	graph.RewriteTriples(func(triple *rdf.Triple) bool {
 		if d.dropped(triple.Subject.Value) || d.ownsDroppedMember(triple.Subject) {
 			return false
@@ -1980,6 +1980,7 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 				chained[rdf.Triple{Subject: triple.Subject, Predicate: rdf.AnnotationJSONTerm(rdf.LocalName(triple.Predicate.Value))}] = true
 			}
 			if keep && unresolvedName != "" {
+				named[rdf.Triple{Subject: triple.Subject, Predicate: rdf.AnnotationJSONTerm(rdf.LocalName(triple.Predicate.Value))}] = true
 				unresolvedTriples = append(unresolvedTriples, rdf.Triple{
 					Subject: triple.Subject, Predicate: triple.Predicate,
 					Object: writtenReference(unresolvedName),
@@ -2003,6 +2004,16 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 			return !chained[rdf.Triple{Subject: triple.Subject, Predicate: triple.Predicate}]
 		})
 	}
+	if len(named) > 0 {
+		// The typed triples now write a name where the collection's annotation references the id
+		// that name minted: the annotation writes the name too, at the place it orders it.
+		graph.RewriteTriples(func(triple *rdf.Triple) bool {
+			if named[rdf.Triple{Subject: triple.Subject, Predicate: triple.Predicate}] {
+				triple.Object = d.namedCollection(triple.Object)
+			}
+			return true
+		})
+	}
 	for _, triple := range unresolvedTriples {
 		graph.AddTriple(triple)
 	}
@@ -2010,6 +2021,27 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 		graph.Add(rdf.IRI(member), rdf.SysMLTerm(pMemberElement), rdf.String(name))
 	}
 	return graph, nil
+}
+
+// namedCollection is a collection annotation with every member referencing the id an unresolved
+// name minted written as that name.
+func (d *defaultDropper) namedCollection(annotation rdf.Term) rdf.Term {
+	members, err := rdf.ParseCollectionJSON(annotation.Value)
+	if err != nil {
+		return annotation
+	}
+	spelled := make([]string, 0, len(members))
+	for _, member := range members {
+		if name := d.unresolvedID[member.ID[strings.LastIndex(member.ID, ":")+1:]]; member.ID != "" && name != "" {
+			member = rdf.CollectionMember{Literal: writtenReference(name)}
+		}
+		text, err := member.JSON()
+		if err != nil {
+			return annotation
+		}
+		spelled = append(spelled, text)
+	}
+	return rdf.String("[" + strings.Join(spelled, ",") + "]")
 }
 
 var (

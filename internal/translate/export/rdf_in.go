@@ -5467,6 +5467,10 @@ func (d *decoder) typingNames(el *element) ([]string, error) {
 	for _, term := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelTyping]) {
 		if original := d.portDefinitions.original(d.graph, d.metaclass, rdf.Term{}, term); original.IsIRI() && original != term {
 			term = original
+		} else if segments, ok := source.QualifiedNameSegments(term.Value); ok && !term.IsIRI() {
+			// A conjugate nothing declares is carried as the `~P` written for it, P qualified or not.
+			segments[0] = strings.TrimPrefix(segments[0], "~")
+			term = rdf.String(source.QualifiedNameOf(segments))
 		}
 		name, err := d.referenceName(term, el)
 		if err != nil {

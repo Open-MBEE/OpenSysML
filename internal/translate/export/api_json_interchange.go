@@ -3,6 +3,7 @@ package export
 import (
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -277,19 +278,58 @@ func withResolvedExpressionMembers(graph, settled *rdf.Graph, index *apiJSONName
 // unresolvedTargetEnd is the property by which a relationship of a metaclass names its target,
 // for the relationships whose target a declaration's head or an import writes as a name.
 var unresolvedTargetEnd = map[string]string{
-	mFeatureTyping:       "type",
-	mSubclassification:   "superclassifier",
-	mSpecialization:      pGeneral,
-	mSubsetting:          pSubsettedFeature,
-	mRedefinition:        "redefinedFeature",
-	mReferenceSubsetting: pReferencedFeature,
-	mNamespaceImport:     "importedNamespace",
-	mMembershipImport:    pImportedMembership,
+	mFeatureTyping:        "type",
+	mSubclassification:    "superclassifier",
+	mSpecialization:       pGeneral,
+	mSubsetting:           pSubsettedFeature,
+	mRedefinition:         "redefinedFeature",
+	mReferenceSubsetting:  pReferencedFeature,
+	mNamespaceImport:      "importedNamespace",
+	mMembershipImport:     pImportedMembership,
+	mNamespaceExpose:      "importedNamespace",
+	mMembershipExpose:     pImportedMembership,
+	mDisjoining:           "disjoiningType",
+	mFeatureInverting:     "featureInverted",
+	mTypeFeaturing:        "featuringType",
+	"Conjugation":         "originalType",
+	mUnioning:             "unioningType",
+	mIntersecting:         "intersectingType",
+	mDifferencing:         "differencingType",
+	mDependency:           "supplier",
+	mConjugatedPortTyping: pConjugatedPortDefinition,
+}
+
+// unresolvedSourceEnd is the property by which a relationship of a metaclass names its source,
+// for the relationships a keyword-first member writes both ends of as names.
+var unresolvedSourceEnd = map[string]string{
+	mFeatureTyping:    "typedFeature",
+	mSpecialization:   pSpecific,
+	mSubsetting:       pSubsettingFeature,
+	mRedefinition:     "redefiningFeature",
+	mDisjoining:       "typeDisjoined",
+	mFeatureInverting: "invertingFeature",
+	mTypeFeaturing:    "featureOfType",
+	"Conjugation":     "conjugatedType",
+	mDependency:       "client",
+}
+
+// unresolvedEndRole is the end a property names a relationship of the subject's metaclass by,
+// source or target, and whether it names one at all.
+func unresolvedEndRole(graph *rdf.Graph, triple rdf.Triple) (string, bool) {
+	metaclass := strings.TrimPrefix(graph.Type(triple.Subject), rdf.SysML)
+	if end, ok := unresolvedTargetEnd[metaclass]; ok && triple.Predicate.Value == rdf.SysML+end {
+		return pTarget, true
+	}
+	if end, ok := unresolvedSourceEnd[metaclass]; ok && triple.Predicate.Value == rdf.SysML+end {
+		return pSource, true
+	}
+	return "", false
 }
 
 // unresolvedRestatedEnds are the properties that restate the target a relationship names.
 var unresolvedRestatedEnds = map[string]bool{
-	pGeneral: true, pTarget: true, pSubsettedFeature: true, pRelatedElement: true, "importedElement": true,
+	"type": true, pGeneral: true, pSpecific: true, pSource: true, pTarget: true, pSubsettedFeature: true, pSubsettingFeature: true,
+	pRelatedElement: true, "importedElement": true,
 }
 
 // unresolvedCollection is a collection annotation of subject with the member stating name alone
@@ -332,19 +372,20 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		case rdf.SysML + pChainingFeature:
 			return graph.Type(triple.Subject) == rdf.SysML+mFeatureChaining
 		}
-		end, relates := unresolvedTargetEnd[strings.TrimPrefix(graph.Type(triple.Subject), rdf.SysML)]
-		return relates && triple.Predicate.Value == rdf.SysML+end
+		_, relates := unresolvedEndRole(graph, triple)
+		return relates
 	}
 	if !slices.ContainsFunc(graph.Triples(), named) {
 		return graph
 	}
-	// carried is relationship -> the name its target end states; its other ends restate that name.
-	carried := map[rdf.Term]string{}
+	// carried is relationship -> the names its ends state; its other properties restate them.
+	carried := map[rdf.Term][]string{}
 	for _, triple := range graph.Triples() {
-		if named(triple) {
-			carried[triple.Subject] = triple.Object.Value
+		if named(triple) && !slices.Contains(carried[triple.Subject], triple.Object.Value) {
+			carried[triple.Subject] = append(carried[triple.Subject], triple.Object.Value)
 		}
 	}
+	minted := map[rdf.Term]map[string]bool{}
 	triples := make([]rdf.Triple, 0, graph.Len())
 	add := func(subject rdf.Term, property string, object rdf.Term) {
 		triples = append(triples, rdf.Triple{Subject: subject, Predicate: rdf.IRI(rdf.SysML + property), Object: object})
@@ -352,11 +393,14 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 	for _, triple := range graph.Triples() {
 		id, identified := rdf.SubjectID(triple.Subject)
 		if !named(triple) || !identified {
-			if name, ok := carried[triple.Subject]; ok && identified && !triple.Object.IsIRI() && triple.Object.Value == name &&
+			names := carried[triple.Subject]
+			if identified && !triple.Object.IsIRI() && slices.Contains(names, triple.Object.Value) &&
 				unresolvedRestatedEnds[rdf.LocalName(triple.Predicate.Value)] && strings.HasPrefix(triple.Predicate.Value, rdf.SysML) {
-				triple.Object = rdf.ReferenceIRI(triple.Subject, identity.UnresolvedElementID(name))
-			} else if ok && identified && rdf.IsAnnotationJSON(triple.Predicate.Value) {
-				triple.Object = unresolvedCollection(triple.Subject, triple.Object, name)
+				triple.Object = rdf.ReferenceIRI(triple.Subject, identity.UnresolvedElementID(triple.Object.Value))
+			} else if identified && rdf.IsAnnotationJSON(triple.Predicate.Value) {
+				for _, name := range names {
+					triple.Object = unresolvedCollection(triple.Subject, triple.Object, name)
+				}
 			}
 			triples = append(triples, triple)
 			continue
@@ -364,22 +408,38 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		owner, name := triple.Subject, triple.Object.Value
 		reference := rdf.ReferenceIRI(owner, identity.UnresolvedElementID(name))
 		add(owner, rdf.LocalName(triple.Predicate.Value), reference)
-		// The relationship's target is the element it names, resolved or not.
-		if !graph.HasProperty(owner, rdf.SysML+pTarget) {
-			add(owner, pTarget, reference)
+		// The relationship's end is the element it names, resolved or not: its target unless it is
+		// the source a keyword-first member names.
+		role, relates := unresolvedEndRole(graph, triple)
+		if !relates {
+			role = pTarget
 		}
-		// The relationship's id need not be a uuid, so the carrier's ids derive under the space it names.
-		space := identity.NamespaceOf(id)
-		text := rdf.ReferenceIRI(owner, identity.DerivedID(space, "unresolved-reference"))
-		owning := rdf.ReferenceIRI(owner, identity.DerivedID(space, "unresolved-reference-membership"))
+		if !graph.HasProperty(owner, rdf.SysML+role) {
+			add(owner, role, reference)
+		}
+		if minted[owner] == nil {
+			minted[owner] = map[string]bool{}
+		}
+		if minted[owner][name] {
+			continue
+		}
+		minted[owner][name] = true
+		// The relationship's id need not be a uuid, so the carrier's ids derive under the space it names,
+		// one carrier for each name the relationship states.
+		space, key := identity.NamespaceOf(id), "unresolved-reference"
+		if at := slices.Index(carried[owner], name); at > 0 {
+			key += "-" + strconv.Itoa(at)
+		}
+		text := rdf.ReferenceIRI(owner, identity.DerivedID(space, key))
+		owning := rdf.ReferenceIRI(owner, identity.DerivedID(space, key+"-membership"))
 		triples = append(triples,
 			rdf.Triple{Subject: text, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + "TextualRepresentation")},
 			rdf.Triple{Subject: owning, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + mOwningMembership)})
 		// Each states what a membership and its member do, so the schema asks nothing more of them.
-		for _, minted := range []rdf.Term{text, owning} {
-			add(minted, pElementID, rdf.String(rdf.LocalName(minted.Value)))
+		for _, element := range []rdf.Term{text, owning} {
+			add(element, pElementID, rdf.String(rdf.LocalName(element.Value)))
 			if graph.HasProperty(owner, rdf.SysML+pIsImpliedIncluded) {
-				add(minted, pIsImpliedIncluded, rdf.Bool(false))
+				add(element, pIsImpliedIncluded, rdf.Bool(false))
 			}
 		}
 		add(text, "language", rdf.String(unresolvedReferenceLanguage))

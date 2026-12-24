@@ -2770,8 +2770,14 @@ any graph this mapping holds:
   name as written. This holds for the member an alias or an expression names,
   a feature chain's segment, the type of a `FeatureTyping`, the general type
   of a `Specialization` or `Subclassification`, the feature a `Subsetting`,
-  `Redefinition` or `ReferenceSubsetting` names, and the namespace or
-  membership an import names. The reader writes the name back, so
+  `Redefinition` or `ReferenceSubsetting` names, the namespace or
+  membership an import or an `expose` names, the type a `Disjoining`,
+  `Unioning`, `Intersecting`, `Differencing`, `Conjugation` or
+  `TypeFeaturing` names, each client and supplier of a `Dependency`, the
+  conjugate a `ConjugatedPortTyping` names (carried as the `~P` written for
+  it), and both ends of a relationship written keyword-first
+  (`subtype A specializes B;`). A relationship stating several such names owns
+  one `TextualRepresentation` for each. The reader writes the name back, so
   `feature urls : URL;` and `import Missing::*;` read back as written.
 - **The root `Namespace` is transparent.** The toolkit wraps the document in
   a root `Namespace` and one `OwningMembership`; the reader strips both, so a
