@@ -50,3 +50,28 @@ func TestUnnamedMemberBesidePrefixReadsBackFromInterchange(t *testing.T) {
 		})
 	}
 }
+
+// The members of a metadata body are unnamed redefinitions, each named by its place. A graph
+// stating no member index lists them in order, and each is checked at the place it is listed at.
+func TestMetadataBodyMembersReadBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	back := interchangeRoundTrip(t, `package E {
+    metadata def Heritage {
+        attribute mission : ScalarValues::String;
+        attribute flown : ScalarValues::Boolean = true;
+    }
+    part def S {
+        attribute mass : ScalarValues::Real;
+    }
+    part spectrometer : S {
+        :>> mass = 12.0;
+        @Heritage { mission = "Rosetta"; flown = false; }
+    }
+}
+`)
+	for _, want := range []string{`redefines mission = "Rosetta";`, "redefines flown = false;"} {
+		if !strings.Contains(back, want) {
+			t.Errorf("the notation read back lacks %q\n%s", want, back)
+		}
+	}
+}

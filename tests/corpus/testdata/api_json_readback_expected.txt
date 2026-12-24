@@ -11,24 +11,24 @@
 #   go test ./tests/corpus -run TestExamplesSweep -update-api-json-readback
 graph-diff	action-executor-demo.sysml
 graph-diff	analysis-demo/lander.sysml
-unwritable	analysis-results-demo/lander-results.sysml
+graph-diff	analysis-results-demo/lander-results.sysml
 stable	bucket-demo/bucket.sysml
 stable	charging-interlock-design/station.sysml
 stable	combined-behavioral-demo.sysml
 unwritable	data-import-demo/rover.sysml
 unwritable	disposal-robot-demo/robot.sysml
 graph-diff	disposal-team-demo/team.sysml
-unwritable	expressions-demo.sysml
-unwritable	external-tool-demo/thermal.sysml
+graph-diff	expressions-demo.sysml
+graph-diff	external-tool-demo/thermal.sysml
 unwritable	general-views-demo/use-cases.sysml
 unwritable	general-views-demo/vehicle.sysml
 unwritable	gridview-relationship-matrix.sysml
 graph-diff	hdbk1009-demo/hdbk1009-demo.sysml
 unwritable	mosa-demo/mosa-demo.sysml
-unwritable	nasa-std-7009-demo/nasa-std-7009-demo.sysml
-unwritable	npr7120-demo/npr7120-demo.sysml
-unwritable	npr7123-demo/npr7123-demo.sysml
-unwritable	npr7150-demo/npr7150-demo.sysml
+graph-diff	nasa-std-7009-demo/nasa-std-7009-demo.sysml
+graph-diff	npr7120-demo/npr7120-demo.sysml
+graph-diff	npr7123-demo/npr7123-demo.sysml
+graph-diff	npr7150-demo/npr7150-demo.sysml
 unwritable	oosem-demo/oosem-demo.sysml
 stable	orthogonal-regions-demo.sysml
 stable	parser_features_demo_action_semantics.sysml
@@ -101,7 +101,7 @@ unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/TimeVaryingCar
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/TimeVaryingFeatures.kerml
 graph-diff	pilot-corpora/kerml-examples/Vehicle Example/VehicleDefinitions.kerml
 unwritable	pilot-corpora/kerml-examples/Vehicle Example/VehicleUsages.kerml
-unwritable	pilot-corpora/sysml-examples/Analysis Examples/AnalysisAnnotation.sysml
+graph-diff	pilot-corpora/sysml-examples/Analysis Examples/AnalysisAnnotation.sysml
 stable	pilot-corpora/sysml-examples/Analysis Examples/Dynamics.sysml
 stable	pilot-corpora/sysml-examples/Analysis Examples/Turbojet Stage Analysis.sysml
 unwritable	pilot-corpora/sysml-examples/Analysis Examples/Vehicle Analysis Demo.sysml
@@ -114,13 +114,13 @@ stable	pilot-corpora/sysml-examples/Association Examples/ProductSelection_OwnedE
 stable	pilot-corpora/sysml-examples/Association Examples/ProductSelection_UnownedEnds.sysml
 unwritable	pilot-corpora/sysml-examples/Camera Example/Camera.sysml
 stable	pilot-corpora/sysml-examples/Camera Example/PictureTaking.sysml
-unwritable	pilot-corpora/sysml-examples/Cause and Effect Examples/CauseAndEffectExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Cause and Effect Examples/CauseAndEffectExample.sysml
 graph-diff	pilot-corpora/sysml-examples/Cause and Effect Examples/MedicalDeviceFailure.sysml
 stable	pilot-corpora/sysml-examples/Comment Examples/Comments.sysml
 stable	pilot-corpora/sysml-examples/Flashlight Example/Flashlight Example.sysml
 stable	pilot-corpora/sysml-examples/Geometry Examples/CarWithEnvelopingShape.sysml
 graph-diff	pilot-corpora/sysml-examples/Geometry Examples/CarWithShapeAndCSG.sysml
-unwritable	pilot-corpora/sysml-examples/Geometry Examples/ExternalShapeRefExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Geometry Examples/ExternalShapeRefExample.sysml
 graph-diff	pilot-corpora/sysml-examples/Geometry Examples/SimpleQuadcopter.sysml
 unwritable	pilot-corpora/sysml-examples/Geometry Examples/VehicleGeometryAndCoordinateFrames.sysml
 unwritable	pilot-corpora/sysml-examples/Import Tests/AliasImport.sysml
@@ -141,8 +141,8 @@ stable	pilot-corpora/sysml-examples/Mass Roll-up Example/MassRollup.sysml
 unwritable	pilot-corpora/sysml-examples/Mass Roll-up Example/Vehicles.sysml
 unwritable	pilot-corpora/sysml-examples/Metadata Examples/IssueMetadataExample.sysml
 unwritable	pilot-corpora/sysml-examples/Metadata Examples/RationaleMetadataExample.sysml
-unwritable	pilot-corpora/sysml-examples/Metadata Examples/RequirementMetadataExample.sysml
-unwritable	pilot-corpora/sysml-examples/Metadata Examples/RiskMetadataExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Metadata Examples/RequirementMetadataExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Metadata Examples/RiskMetadataExample.sysml
 graph-diff	pilot-corpora/sysml-examples/Metadata Examples/VerificationMetadataExample.sysml
 unwritable	pilot-corpora/sysml-examples/Packet Example/PacketUsage.sysml
 stable	pilot-corpora/sysml-examples/Packet Example/Packets.sysml
@@ -908,7 +908,7 @@ stable	sysml-v2-training/37. Dependencies/Dependency Example.sysml
 stable	sysml-v2-training/38. Allocation/Allocation Definition Example.sysml
 unwritable	sysml-v2-training/38. Allocation/Allocation Usage Example.sysml
 unwritable	sysml-v2-training/39. Metadata/Metadata Example-1.sysml
-unwritable	sysml-v2-training/39. Metadata/Metadata Example-2.sysml
+graph-diff	sysml-v2-training/39. Metadata/Metadata Example-2.sysml
 unwritable	sysml-v2-training/40. Filtering/Filtering Example-1.sysml
 graph-diff	sysml-v2-training/40. Filtering/Filtering Example-2.sysml
 unwritable	sysml-v2-training/41. Language Extension/Model Library Example.sysml

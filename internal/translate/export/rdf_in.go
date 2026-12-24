@@ -4986,7 +4986,16 @@ func (d *decoder) writtenQName(el *element) string {
 	if _, declared := d.nameOf(el, rdf.SysML+pDeclaredName); declared {
 		return q
 	}
-	return q[:i] + "::@" + strconv.Itoa(el.memberIndex)
+	return q[:i] + "::@" + strconv.Itoa(d.memberPlace(el))
+}
+
+// memberPlace is the place of a member among its owner's: the index the graph states for it,
+// else the one it is seated at (sortByIndex).
+func (d *decoder) memberPlace(el *element) int {
+	if el.indexStated || el.owner == nil {
+		return el.memberIndex
+	}
+	return max(slices.Index(el.owner.children, el), 0)
 }
 
 // nameText writes a name as the notation spells it: the graph carries the name
