@@ -35,6 +35,8 @@ type arranger struct {
 	between      map[string]bool       // the steps with no name the nodes their edges reach place
 	edges        []Edge                // the rendering's edges, which place those steps
 	headerInlets map[string]int        // top-side ports on containers with an inward connection
+
+	foregroundNotes func(*Rendering) []drawioBox
 }
 
 // newArranger is an arranger with nothing settled yet, sizing boxes by labels
@@ -111,8 +113,207 @@ func (a *arranger) layout(r *Rendering) {
 		a.settle(gridded[i], box)
 		a.extend(box)
 	}
-	a.growLaneFrames(r.Roots, r.nodeTree())
+	tree := r.nodeTree()
+	a.growLaneFrames(r.Roots, tree)
+	a.reflowLaneRoots(r, tree)
 	a.crowded = a.crowdedLanes(r.Roots)
+}
+
+func (a *arranger) reflowLaneRoots(r *Rendering, tree nodeTree) {
+	blocked := a.laneReflowObstacles(r)
+	roots := r.Roots
+	for _, root := range roots {
+		if root.Geometry.placed() || root.Geometry != nil && root.Geometry.HasSize {
+			continue
+		}
+		frame := a.boxes[root.ID]
+		if !slices.ContainsFunc(root.Children, func(child *Node) bool { return child.Kind == swimlaneKind }) {
+			continue
+		}
+		group := []*Node{root}
+		bounds := a.drawnAround(root)
+		for _, other := range roots {
+			if other != root && (bounds.overlaps(a.boxes[other.ID]) || frame.overlaps(a.drawnAround(other))) {
+				group = append(group, other)
+			}
+		}
+		if len(group) > 1 || slices.ContainsFunc(root.Children, func(child *Node) bool {
+			return child.Kind == swimlaneKind && !frame.contains(a.boxes[child.ID])
+		}) {
+			a.tryLaneReflow(group, tree, blocked)
+		}
+	}
+}
+
+func (a *arranger) laneReflowObstacles(r *Rendering) func(map[string]drawioBox) bool {
+	var pictures, notes []drawioBox
+	for _, picture := range r.Pictures {
+		if picture.Above && pictureRefusal(picture, r.PictureGuard) == nil {
+			pictures = append(pictures, drawioBox{X: picture.X, Y: picture.Y, Width: picture.Width, Height: picture.Height})
+		}
+	}
+	for _, note := range r.Notes {
+		if note.HasSize {
+			notes = append(notes, drawioBox{X: note.X, Y: note.Y, Width: note.Width, Height: note.Height})
+		}
+	}
+	return func(boxes map[string]drawioBox) bool {
+		if a.reflowCovers(boxes, pictures) {
+			return true
+		}
+		if !a.reflowCovers(boxes, notes) {
+			return false
+		}
+		if a.foregroundNotes == nil {
+			return true
+		}
+		trial := *a
+		trial.boxes = boxes
+		return a.reflowCovers(boxes, a.foregroundNotes(trial.positionedRendering(r, r.Edges)))
+	}
+}
+
+func (a *arranger) reflowCovers(boxes map[string]drawioBox, obstacles []drawioBox) bool {
+	for _, obstacle := range obstacles {
+		for id, box := range boxes {
+			if box.overlaps(obstacle) && !a.boxes[id].overlaps(obstacle) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (a *arranger) tryLaneReflow(group []*Node, tree nodeTree, blocked func(map[string]drawioBox) bool) {
+	for _, beside := range []bool{true, false} {
+		if a.tryLaneReflowSide(group, tree, blocked, beside) {
+			return
+		}
+	}
+}
+
+func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, blocked func(map[string]drawioBox) bool, beside bool) bool {
+	boxes := maps.Clone(a.boxes)
+	var frames []drawioBox
+	for _, root := range group {
+		if root.Geometry.placed() || root.Geometry != nil && root.Geometry.HasSize {
+			return false
+		}
+		at, anchored := a.aroundLanes(root)
+		if !anchored {
+			return false
+		}
+		frame := a.lanesFrame(root, at)
+		frame.Y += drawioNestedGap
+		frame.Height -= drawioNestedGap + drawioNestedPad
+		frame.Width -= drawioNestedPad
+		for _, child := range root.Children {
+			box := boxes[child.ID]
+			if child.Geometry.placed() {
+				if !a.reflowLaneMembers(child, box, boxes, tree) {
+					return false
+				}
+				continue
+			}
+			corner := Point{X: frame.right() + drawioNestedGap, Y: frame.Y + a.headroom(root)}
+			if !beside {
+				corner = Point{X: at.X + drawioNestedPad, Y: frame.bottom() + drawioNestedGap}
+			}
+			if !a.moveLaneBranch(child, corner, boxes, tree) {
+				return false
+			}
+			bounds := a.laneBranchBounds(child, boxes, tree)
+			frame.Width = max(frame.Width, bounds.right()-frame.X)
+			frame.Height = max(frame.Height, bounds.bottom()-frame.Y)
+		}
+		for _, other := range frames {
+			if frame.overlaps(other) {
+				return false
+			}
+		}
+		for id, other := range a.boxes {
+			if !slices.ContainsFunc(group, func(member *Node) bool { return tree.within(member.ID, id) }) && frame.overlaps(other) {
+				return false
+			}
+		}
+		boxes[root.ID] = frame
+		frames = append(frames, frame)
+	}
+	if blocked(boxes) {
+		return false
+	}
+	a.boxes = boxes
+	for _, frame := range frames {
+		a.extend(frame)
+	}
+	return true
+}
+
+func (a *arranger) reflowLaneMembers(lane *Node, frame drawioBox, boxes map[string]drawioBox, tree nodeTree) bool {
+	if lane.Kind != swimlaneKind {
+		return false
+	}
+	y := frame.Y + a.headroom(lane)
+	bounds := make([]drawioBox, len(lane.Children))
+	var moved []int
+	for i, child := range lane.Children {
+		bounds[i] = a.laneBranchBounds(child, boxes, tree)
+		if !frame.contains(bounds[i]) {
+			if !a.moveLaneBranch(child, Point{X: frame.X + drawioNestedPad, Y: y}, boxes, tree) {
+				return false
+			}
+			bounds[i] = a.laneBranchBounds(child, boxes, tree)
+			moved = append(moved, i)
+		}
+		if !frame.contains(bounds[i]) {
+			return false
+		}
+		y = max(y, bounds[i].bottom()+drawioNestedGap)
+	}
+	for _, i := range moved {
+		for j, other := range bounds {
+			if i != j && bounds[i].overlaps(other) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (a *arranger) laneBranchBounds(root *Node, boxes map[string]drawioBox, tree nodeTree) drawioBox {
+	bounds := boxes[root.ID]
+	for id, box := range boxes {
+		if tree.within(root.ID, id) {
+			x, y := min(bounds.X, box.X), min(bounds.Y, box.Y)
+			bounds = drawioBox{X: x, Y: y, Width: max(bounds.right(), box.right()) - x, Height: max(bounds.bottom(), box.bottom()) - y}
+		}
+	}
+	return bounds
+}
+
+func (a *arranger) moveLaneBranch(root *Node, at Point, boxes map[string]drawioBox, tree nodeTree) bool {
+	for id, node := range tree.nodes {
+		if !tree.within(root.ID, id) {
+			continue
+		}
+		if node.Geometry.placed() || node.Geometry != nil && node.Geometry.HasSize ||
+			slices.ContainsFunc(a.ports.of(node), func(port Port) bool { return port.Geometry.placed() }) {
+			return false
+		}
+	}
+	for _, edge := range a.edges {
+		if len(edge.Route) > 0 && (tree.within(root.ID, edge.From) || tree.within(root.ID, edge.To)) {
+			return false
+		}
+	}
+	bounds := a.laneBranchBounds(root, boxes, tree)
+	for id, box := range boxes {
+		if tree.within(root.ID, id) {
+			box.X, box.Y = at.X+(box.X-bounds.X), at.Y+(box.Y-bounds.Y)
+			boxes[id] = box
+		}
+	}
+	return true
 }
 
 // settlePositioned settles the nodes the layered layout placed where it put

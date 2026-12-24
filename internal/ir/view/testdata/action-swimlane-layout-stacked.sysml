@@ -41,6 +41,17 @@ package LaneStacked {
         metadata Layout about line::packer { x = 320; y = 330; }
     }
 
+    view overlappingFramesView : ActionFlowView {
+        expose runA;
+        expose runB;
+        metadata Layout about runA { x = 304; y = 28; width = 402; height = 270; }
+        metadata Layout about runB { x = 304; y = 238; width = 174; height = 357; }
+        metadata Layout about runA::load { x = 336; y = 229; }
+        metadata Layout about runB::post { x = 320; y = 542; }
+        metadata Layout about line::robot { x = 320; y = 120; width = 142; height = 162; }
+        metadata Layout about line::packer { x = 320; y = 330; width = 142; height = 162; }
+    }
+
 	action runAll {
 		action load;
 		action pack;
