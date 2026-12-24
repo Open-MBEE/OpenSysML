@@ -2627,7 +2627,8 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 // that type derives: a constructor's is not the type it instantiates.
 func (d *decoder) calleeText(node rdf.Term, in *element) (string, bool, error) {
 	collapsed, hasCollapsed := d.graph.Object(node, rdf.SysML+pInstantiatedType)
-	if !hasCollapsed || !collapsed.IsIRI() {
+	// A type nothing declares is stated by the name written for it.
+	if !hasCollapsed || !collapsed.IsIRI() && !unresolvedName(collapsed) {
 		collapsed, hasCollapsed = d.graph.Object(node, rdf.SysML+pFunction)
 	}
 	member, chain, err := d.calleeRelationships(node)

@@ -254,6 +254,8 @@ func namedExpressionMembers(graph *rdf.Graph) map[rdf.Term]rdf.Term {
 // name the writer cannot resolve stays a name.
 func withResolvedExpressionMembers(graph, settled *rdf.Graph, index *apiJSONNameIndex, named map[rdf.Term]rdf.Term) *rdf.Graph {
 	triples := make([]rdf.Triple, 0, graph.Len())
+	// unlinked is expression -> the names its members state that the graph declares no element for.
+	unlinked := map[rdf.Term][]string{}
 	for _, triple := range graph.Triples() {
 		owner, member := named[triple.Subject]
 		if !member || triple.Predicate.Value != rdf.SysML+pMemberElement || triple.Object.IsIRI() {
@@ -262,6 +264,7 @@ func withResolvedExpressionMembers(graph, settled *rdf.Graph, index *apiJSONName
 		}
 		target := apiJSONGraphResolveName(settled, index, owner, triple.Object.Value)
 		if id, identified := rdf.SubjectID(target); !identified || id == "" || graph.Type(target) == "" {
+			unlinked[owner] = append(unlinked[owner], triple.Object.Value)
 			triples = append(triples, triple)
 			continue
 		}
@@ -272,7 +275,20 @@ func withResolvedExpressionMembers(graph, settled *rdf.Graph, index *apiJSONName
 			triples = append(triples, rdf.Triple{Subject: triple.Subject, Predicate: rdf.IRI(rdf.SysML + end.property), Object: end.object})
 		}
 	}
+	// The property an expression derives from such a member names what the member does: the id the
+	// name mints, not an element of the library that happens to share the name.
+	for i, triple := range triples {
+		if names := unlinked[triple.Subject]; !triple.Object.IsIRI() && slices.Contains(names, triple.Object.Value) &&
+			strings.HasPrefix(triple.Predicate.Value, rdf.SysML) && expressionMemberProperties[rdf.LocalName(triple.Predicate.Value)] {
+			triples[i].Object = rdf.ReferenceIRI(triple.Subject, identity.UnresolvedElementID(triple.Object.Value))
+		}
+	}
 	return rdf.NewGraphOf(triples, graph.Prefixes)
+}
+
+// expressionMemberProperties are the properties an expression derives from the member it names.
+var expressionMemberProperties = map[string]bool{
+	pReferent: true, pTargetFeature: true, pFunction: true, pReferencedElement: true, pInstantiatedType: true,
 }
 
 // unresolvedTargetEnd is the property by which a relationship of a metaclass names its target,

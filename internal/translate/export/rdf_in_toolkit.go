@@ -751,6 +751,13 @@ func (n *normalizer) deriveReferents() error {
 			}
 			member = rdf.TypedLiteral(text, rdf.OpenSysML+dtExpression)
 		}
+		if meta(owner) == mConstructor && meta(subject) == mMembership && !graph.HasProperty(owner, rdf.SysML+pInstantiatedType) {
+			// A constructor's member is the type it instantiates (KerML 8.3.4.8.7
+			// deriveInstantiationExpressionInstantiatedType); its function is derived from that
+			// type, so a function stated beside the member does not stand in for it.
+			graph.Add(owner, rdf.SysMLTerm(pInstantiatedType), member)
+			continue
+		}
 		if property != "" && !graph.HasProperty(owner, rdf.SysML+property) {
 			// A referent stated already is the statement; adding the member
 			// end's target beside it would mask a disagreement.

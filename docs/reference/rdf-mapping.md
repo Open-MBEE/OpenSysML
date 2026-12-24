@@ -2779,6 +2779,12 @@ any graph this mapping holds:
   (`subtype A specializes B;`). A relationship stating several such names owns
   one `TextualRepresentation` for each. The reader writes the name back, so
   `feature urls : URL;` and `import Missing::*;` read back as written.
+  The property an expression derives from such a member (`referent`,
+  `targetFeature`, `function`, `referencedElement`, `instantiatedType`)
+  refers to the same minted id as the member, not to a library element that
+  happens to share the name. A `ConstructorExpression`'s member is the type it
+  instantiates; the `function` stated beside it is derived from that type and
+  is not read as the callee.
 - **The root `Namespace` is transparent.** The toolkit wraps the document in
   a root `Namespace` and one `OwningMembership`; the reader strips both, so a
   `package P { … }` comes back without a synthetic wrapper.
