@@ -595,7 +595,7 @@ def migrate(to_format, file_path=None, content=None, from_format='', report=Fals
         >>> import opensysml
         >>> migrated = opensysml.migrate("sysml", file_path="Vehicle.mdzip", report=True)
         >>> migrated.report.summary
-        'migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped (...)'
+        'migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped (...)'
         >>> migrated.write("Vehicle.sysml")
         'Vehicle.sysml'
     """

@@ -421,10 +421,10 @@ fn a_v1_model_is_migrated_and_refused_by_convert() {
             migrated.report.unmapped,
             migrated.report.skipped
         ),
-        (77, 15, 3, 2)
+        (80, 14, 1, 2)
     );
     assert_eq!(migrated.report.entries.len(), 97);
-    assert_eq!(migrated.report.by_verdict("unmapped").len(), 3);
+    assert_eq!(migrated.report.by_verdict("unmapped").len(), 1);
     assert!(migrated.report.text.contains("unmapped"));
     assert!(migrated
         .source_path
@@ -444,7 +444,7 @@ fn a_v1_model_is_migrated_and_refused_by_convert() {
     assert_eq!(inline.to_format, "ttl");
     assert!(inline.source_path.is_none());
     assert!(inline.report.entries.is_empty());
-    assert_eq!(inline.report.mapped, 77);
+    assert_eq!(inline.report.mapped, 80);
 
     let refused = connection.convert(
         "sysml",

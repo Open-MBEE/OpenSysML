@@ -1,13 +1,11 @@
 # SysML v1 to v2 migration report: vehicle.xmi
 # exported by Example UML Tool
-# migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)
+# migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)
 
-## unmapped (3)
+## unmapped (1)
 «Verify» Abstraction	Requirements::<Abstraction>	_dep_verify_block	(a verify whose client is not a test case has no v2 form; applied stereotypes «Verify»)
-«Unit» InstanceSpecification	Vehicle Design::Value Types::kilogram	_unit_kg	(units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «Unit» (quantityKind = Vehicle Design::Value Types::mass; symbol = kg))
-«QuantityKind» InstanceSpecification	Vehicle Design::Value Types::mass	_qk_mass	(units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «QuantityKind»)
 
-## approximated (15)
+## approximated (14)
 «Refine» Abstraction	Requirements::<Abstraction>	_dep_refine	-> Model::'Drive refines Speed Requirement'	(written as a connection between usages of its ends, which a diagram draws; the standard Refinement metadata annotates only a dependency, so the connection's name says it refines)
 «Trace» Abstraction	Requirements::<Abstraction>	_dep_trace	-> Model::Requirements::'Speed Requirement traces Engine'	(a trace is written as a plain dependency named by its kind)
 «TestCase» Activity	Requirements::Mass Test	_tc_mass	-> Model::Requirements::'Mass Test'	(the test case's behavior is not migrated; only its verified requirements are)
@@ -18,13 +16,12 @@ Actor	Vehicle Design::Driver	_actor_driver	-> Model::'Vehicle Design'::Driver	(a
 Association	Vehicle Design::Drives	_assoc_vehicle_driver	-> Model::'Vehicle Design'::Drives	(its one usage is the connection drives joining Driver and vehicle; end driver crosses no property: its type Vehicle Design::Driver is written as a usage, not a definition, so the property's type and the end's cannot be the same)
 «FlowPort» Port	Vehicle Design::Engine::speedIn	_port_speedIn	-> Model::'Vehicle Design'::Engine::speedIn	(a port typed by a DataType is written as a port holding one directed attribute)
 «FlowPort» Port	Vehicle Design::Piston::p	_port_piston_p	-> Model::'Vehicle Design'::Piston::p	(a port typed by a DataType is written as a port holding one directed attribute)
-«ValueType» DataType	Vehicle Design::Value Types::Mass	_vt_mass	-> Model::'Vehicle Design'::'Value Types'::Mass	(«ValueType» quantityKind = Vehicle Design::Value Types::mass; unit = Vehicle Design::Value Types::kilogram has no v2 form)
 «Block» Class	Vehicle Design::Vehicle	_blk_vehicle	-> Model::'Vehicle Design'::Vehicle	(«Block» isEncapsulated = true has no v2 form)
 Property	Vehicle Design::Vehicle::sharedCharger	_prop_charger	-> Model::'Vehicle Design'::Vehicle::sharedCharger	(shared aggregation is written as a reference part)
 «FlowPort» Port	Vehicle Design::Vehicle::speedOut	_port_speedOut	-> Model::'Vehicle Design'::Vehicle::speedOut	(a port typed by a DataType is written as a port holding one directed attribute)
 Property	Vehicle Design::Vehicle::totalMass	_prop_total	-> Model::'Vehicle Design'::Vehicle::totalMass	(opaque expression copied verbatim (language SysML))
 
-## mapped (77)
+## mapped (80)
 Comment	<Comment>	_cmt_model
 Package	Empty Package	_pkg_unused	-> Model::'Empty Package'
 Model	Model	_model	-> Model	(written as package Model)
@@ -72,9 +69,12 @@ Enumeration	Vehicle Design::Value Types::Color	_enum_color	-> Model::'Vehicle De
 EnumerationLiteral	Vehicle Design::Value Types::Color::blue	_lit_blue	-> Model::'Vehicle Design'::'Value Types'::Color::blue
 EnumerationLiteral	Vehicle Design::Value Types::Color::green	_lit_green	-> Model::'Vehicle Design'::'Value Types'::Color::green
 EnumerationLiteral	Vehicle Design::Value Types::Color::red	_lit_red	-> Model::'Vehicle Design'::'Value Types'::Color::red
+«ValueType» DataType	Vehicle Design::Value Types::Mass	_vt_mass	-> Model::'Vehicle Design'::'Value Types'::Mass
 «ValueType» DataType	Vehicle Design::Value Types::Speed	_vt_speed	-> Model::'Vehicle Design'::'Value Types'::Speed
 Signal	Vehicle Design::Value Types::StartSignal	_sig_start	-> Model::'Vehicle Design'::'Value Types'::StartSignal
 Property	Vehicle Design::Value Types::StartSignal::key	_sig_start_key	-> Model::'Vehicle Design'::'Value Types'::StartSignal::key
+«Unit» InstanceSpecification	Vehicle Design::Value Types::kilogram	_unit_kg	-> SI::kg
+«QuantityKind» InstanceSpecification	Vehicle Design::Value Types::mass	_qk_mass	-> ISQBase::mass
 Comment	Vehicle Design::Vehicle::<Comment>	_cmt_vehicle
 Comment	Vehicle Design::Vehicle::<Comment>	_cmt_vehicle_2
 «BindingConnector» Connector	Vehicle Design::Vehicle::<Connector>	_conn_bind

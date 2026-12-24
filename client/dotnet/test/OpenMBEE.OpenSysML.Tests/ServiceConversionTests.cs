@@ -193,7 +193,7 @@ public sealed class ServiceConversionTests(ServiceFixture services) : IClassFixt
         Assert.NotEmpty(summary.ExperimentalNotice);
         Assert.Null(summary.SourcePath);
         Assert.Contains("part def Vehicle", summary.Content, StringComparison.Ordinal);
-        Assert.Equal((77, 15, 3, 2), (summary.Report.Mapped, summary.Report.Approximated, summary.Report.Unmapped, summary.Report.Skipped));
+        Assert.Equal((80, 14, 1, 2), (summary.Report.Mapped, summary.Report.Approximated, summary.Report.Unmapped, summary.Report.Skipped));
         Assert.StartsWith("migrated 95 element(s)", summary.Report.Summary, StringComparison.Ordinal);
         Assert.Empty(summary.Report.Entries);
         Assert.Equal((string.Empty, string.Empty), (summary.Report.Text, summary.Results));

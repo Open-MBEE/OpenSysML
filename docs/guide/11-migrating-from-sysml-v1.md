@@ -18,9 +18,8 @@ rule, and the format of the report, is in
 Migration is **experimental**: the mapping covers structure, ports and connectors, requirements,
 constraints, instances, allocations, user profiles, and behavior — activities, state machines,
 operations and receptions, opaque bodies in a bounded JavaScript and English subset, and
-simulation run configurations with the results the tool stored for them. It does not migrate
-units and quantity kinds, and what it writes for a v1 element may change between releases without
-a compatibility path. Every run says so on stderr, so a script sees the status without reading
+simulation run configurations with the results the tool stored for them. What it writes for a
+v1 element may change between releases without a compatibility path. Every run says so on stderr, so a script sees the status without reading
 this page. It is also **one way**: a v2 model has no v1 form, so `-migrate xmi` is refused, and
 the migrated notation is the place to keep working — not a copy to be re-migrated after editing
 the v1 model.
@@ -59,7 +58,7 @@ is printed:
 ```console
 $ sysml Vehicle.xmi -migrate sysml -o Vehicle.sysml -migration-report Vehicle.report.txt
 note: SysML v1 migration is experimental: the mapping covers structure, ports and connectors, requirements, constraints, instances and allocations, reports every element it approximates or leaves behind, and what it writes for a v1 element may change without a compatibility path; see docs/reference/sysml-v1-migration.md § Status
-wrote Vehicle.report.txt (migration report: migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to))
+wrote Vehicle.report.txt (migration report: migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to))
 wrote Vehicle.sysml (sysml, 8281 bytes)
 ```
 
@@ -90,14 +89,12 @@ need attention first:
 ```text
 # SysML v1 to v2 migration report: Vehicle.xmi
 # exported by Example UML Tool
-# migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)
+# migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)
 
-## unmapped (3)
+## unmapped (1)
 «Verify» Abstraction	Requirements::<Abstraction>	_dep_verify_block	(a verify whose client is not a test case has no v2 form; applied stereotypes «Verify»)
-«Unit» InstanceSpecification	Vehicle Design::Value Types::kilogram	_unit_kg	(units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «Unit» (quantityKind = Vehicle Design::Value Types::mass; symbol = kg))
-«QuantityKind» InstanceSpecification	Vehicle Design::Value Types::mass	_qk_mass	(units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «QuantityKind»)
 
-## approximated (15)
+## approximated (14)
 «Refine» Abstraction	Requirements::<Abstraction>	_dep_refine	-> Model::'Drive refines Speed Requirement'	(written as a connection between usages of its ends, which a diagram draws; the standard Refinement metadata annotates only a dependency, so the connection's name says it refines)
 «Trace» Abstraction	Requirements::<Abstraction>	_dep_trace	-> Model::Requirements::'Speed Requirement traces Engine'	(a trace is written as a plain dependency named by its kind)
 «TestCase» Activity	Requirements::Mass Test	_tc_mass	-> Model::Requirements::'Mass Test'	(the test case's behavior is not migrated; only its verified requirements are)
@@ -107,7 +104,7 @@ Actor	Vehicle Design::Driver	_actor_driver	-> Model::'Vehicle Design'::Driver	(a
 …
 Property	Vehicle Design::Vehicle::totalMass	_prop_total	-> Model::'Vehicle Design'::Vehicle::totalMass	(opaque expression copied verbatim (language SysML))
 
-## mapped (77)
+## mapped (80)
 Model	Model	_model	-> Model	(written as package Model)
 …
 Operation	Vehicle Design::Vehicle::start	_op_start	-> Model::'Vehicle Design'::Vehicle::start	(written as an action usage of Vehicle Design::Vehicle, which a call on an object performs, so its body runs on the object and reaches its features)
@@ -127,12 +124,11 @@ how, or why not. The columns are tab-separated, so `cut` and `awk` read them.
   data type is a port holding one directed attribute; a `«Refine»` is a `connection` between
   usages of its ends; a root package named `Requirements` is written as `RequirementsModel`, since
   the standard library's `Requirements` would hide it). Others
-  record a v1 tag that v2 has no home for (`isEncapsulated`, a value type's `unit` and
-  `quantityKind`), or an opaque expression copied verbatim because its declared language is
+  record a v1 tag that v2 has no home for (`isEncapsulated`), or an opaque expression copied verbatim because its declared language is
   already SysML.
 - **unmapped** — nothing was written for the element. The notation holds a comment where it
-  would have gone, so the loss is visible in the file, not only in the report. Here these are
-  the unit and quantity kind, and a `«Verify»` whose client is a block rather than a test case.
+  would have gone, so the loss is visible in the file, not only in the report. Here it is a
+  `«Verify»` whose client is a block rather than a test case.
 - **skipped** — profile, library and tool-private content, and the model's own elements nothing
   refers to. Never content the v2 model is missing.
 
@@ -259,26 +255,30 @@ the v2 model where it belongs: what has no v2 form is a `/* not migrated: … */
 a stereotype or tag the v2 form does not carry is an `AppliedStereotype` marker holding it:
 
 ```sysml
-package 'Value Types' {
-    attribute def Mass :> ScalarValues::Real {
-        @MigrationMetadata::AppliedStereotype {
-            stereotype = "ValueType";
-            tags = ("quantityKind = Vehicle Design::Value Types::mass", "unit = Vehicle Design::Value Types::kilogram");
-        }
-    }
-    attribute def Speed :> Mass;
-    /* not migrated: «Unit» InstanceSpecification 'kilogram' — units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «Unit» (quantityKind = Vehicle Design::Value Types::mass; symbol = kg) */
-    /* not migrated: «QuantityKind» InstanceSpecification 'mass' — units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «QuantityKind» */
+part def Vehicle :> System {
     …
+    @MigrationMetadata::AppliedStereotype {
+        stereotype = "Block";
+        tags = "isEncapsulated = true";
+    }
 }
+…
+/* not migrated: «Verify» Abstraction (_dep_verify_block) — a verify whose client is not a test case has no v2 form; applied stereotypes «Verify» */
 ```
 
 Each comment is a to-do, and its note says which way to go:
 
-- **Units and quantity kinds.** v2 ships them: import `SI` and `ISQ` and type the attribute by
-  the library's quantity, `attribute def Mass :> ISQ::MassValue;` with `mass = 1200 [SI::kg]` as
-  its value, in place of the v1 value type that carried a unit tag. The mapping reports rather
-  than guesses here, since the v1 model's own `kilogram` may or may not be the SI one.
+- **Units the libraries do not declare.** A value type whose `«Unit»` is one the `SI` or
+  `USCustomaryUnits` library declares, by its symbol and its name, is written as the `ISQ`
+  quantity value that unit measures, `attribute def Mass :> ISQ::MassValue;`, and its numbers
+  are stated in the unit, `mass = 1200.0 [SI::kg]`; the unit and quantity kind are then the
+  library's own and the report maps them there. Any other unit stays behind as a comment, the
+  value type is written over `ScalarValues::Real`, and the report says why: no library unit
+  of that symbol, a name that is not in full the name of the unit its symbol finds (an
+  `imperial gallon` or a plain `gallon` of symbol `gal`, where the library's is `gallon (US)`),
+  a unit stating a conversion factor of its own, a unit measuring
+  several quantities with no quantity kind to choose, or a quantity kind the unit does not
+  measure. Declare the unit in v2 and retype the attribute, or keep the plain number.
 - **Behavior bodies the subset refused.** A `body not migrated` or `guard not migrated` comment
   quotes the original text and names the token or the name that stopped it; rewrite that
   statement in v2 (an `assign`, an `if` guard) where the comment sits. A transition that lost
@@ -499,7 +499,7 @@ for entry in migrated.report.by_verdict("unmapped"):
 ## Where the mapping stops
 
 What the mapping does not do is deliberate rather than an oversight, and is tracked on the
-[roadmap](../project/roadmap.md): units and quantity kinds, and identity that survives a second
-migration of the same model. Until then, the
+[roadmap](../project/roadmap.md): the unit of a quantity library's own value types, and identity
+that survives a second migration of the same model. Until then, the
 report is the contract — a v1 element is either in the v2 model, or named in the report with
 the reason it is not, never silently dropped.

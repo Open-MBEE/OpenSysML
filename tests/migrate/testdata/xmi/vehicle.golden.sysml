@@ -5,15 +5,8 @@ package Model {
     package 'Vehicle Design' {
         doc /* Structural model of the demo vehicle. */
         package 'Value Types' {
-            attribute def Mass :> ScalarValues::Real {
-                @MigrationMetadata::AppliedStereotype {
-                    stereotype = "ValueType";
-                    tags = ("quantityKind = Vehicle Design::Value Types::mass", "unit = Vehicle Design::Value Types::kilogram");
-                }
-            }
+            attribute def Mass :> ISQ::MassValue;
             attribute def Speed :> Mass;
-            /* not migrated: «Unit» InstanceSpecification 'kilogram' — units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «Unit» (quantityKind = Vehicle Design::Value Types::mass; symbol = kg) */
-            /* not migrated: «QuantityKind» InstanceSpecification 'mass' — units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «QuantityKind» */
             enum def Color {
                 red;
                 green;
@@ -33,7 +26,7 @@ package Model {
         part def Vehicle :> System {
             doc /* A road vehicle. Mass is limited by the mass requirement. */
             comment /* Second note on the vehicle. */
-            attribute mass : 'Vehicle Design'::'Value Types'::Mass default = 1200.0;
+            attribute mass : 'Vehicle Design'::'Value Types'::Mass default = 1200.0 [SI::kg];
             attribute color : 'Vehicle Design'::'Value Types'::Color default = 'Vehicle Design'::'Value Types'::Color::red;
             attribute 'vehicle name' : ScalarValues::String default = "the \"demo\" car";
             constant attribute isElectric : ScalarValues::Boolean default = false;
@@ -121,7 +114,7 @@ package Model {
             m < limit
         }
         part myCar : Vehicle {
-            attribute :>> mass = 1350.5;
+            attribute :>> mass = 1350.5 [SI::kg];
             attribute :>> color = 'Vehicle Design'::'Value Types'::Color::blue;
         }
         action def Drive;

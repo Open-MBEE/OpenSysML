@@ -2719,10 +2719,10 @@ $ … /Migrate -d '{"filePath":"Vehicle.xmi","toFormat":"sysml"}'
   "report": {
     "source": "Vehicle.xmi",
     "exporter": "Example UML Tool",
-    "summary": "migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)",
-    "mapped": 77,
-    "approximated": 15,
-    "unmapped": 3,
+    "summary": "migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped (2 skipped as profile, library or notation-only content, 0 as model elements nothing refers to)",
+    "mapped": 80,
+    "approximated": 14,
+    "unmapped": 1,
     "skipped": 2
   }
 }
@@ -2737,7 +2737,7 @@ one per v1 element, in report order, each with the element's `id`, `kind`, `name
 and a `note` saying how or why not — and `text`, the report the command writes to a file:
 
 ```text
-{"id":"_unit_kg","kind":"«Unit» InstanceSpecification","name":"Vehicle Design::Value Types::kilogram","verdict":"unmapped","note":"units and quantity kinds are not migrated; use the SI and ISQ libraries; applied stereotypes «Unit» (quantityKind = Vehicle Design::Value Types::mass; symbol = kg)"}
+{"id":"_unit_kg","kind":"«Unit» InstanceSpecification","name":"Vehicle Design::Value Types::kilogram","target":"SI::kg","verdict":"mapped"}
 ```
 
 With `results: true`, `results` is the JSON sidecar `-migration-results` writes, as a string.

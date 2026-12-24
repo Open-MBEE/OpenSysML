@@ -29,7 +29,7 @@
           "experimental": true
         },
         "contains": {
-          "report.summary": "migrated 95 element(s): 77 mapped, 15 approximated, 3 unmapped"
+          "report.summary": "migrated 95 element(s): 80 mapped, 14 approximated, 1 unmapped"
         },
         "non_empty": [
           "experimental_notice",
@@ -63,9 +63,9 @@
         "response": {
           "from_format": "xmi",
           "report": {
-            "mapped": 77,
-            "approximated": 15,
-            "unmapped": 3,
+            "mapped": 80,
+            "approximated": 14,
+            "unmapped": 1,
             "skipped": 2
           }
         },

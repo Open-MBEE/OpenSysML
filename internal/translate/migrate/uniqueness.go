@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -84,13 +85,45 @@ type sharedSemantics struct {
 
 var library sharedSemantics
 
-func (s *sharedSemantics) isUnique(sym *symbols.Symbol) bool {
+// asked hands the model to one query at a time, building it first.
+func (s *sharedSemantics) asked() (*semantics.Model, func()) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.model == nil {
 		s.model = newLibrarySemantics(libs.SharedBase())
 	}
-	return s.model.IsUnique(sym)
+	return s.model, s.mu.Unlock
+}
+
+func (s *sharedSemantics) IsUnique(sym *symbols.Symbol) bool {
+	model, done := s.asked()
+	defer done()
+	return model.IsUnique(sym)
+}
+
+func (s *sharedSemantics) IsMeasurementUnit(sym *symbols.Symbol) bool {
+	model, done := s.asked()
+	defer done()
+	return model.IsMeasurementUnit(sym)
+}
+
+func (s *sharedSemantics) FeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	model, done := s.asked()
+	defer done()
+	return slices.Clone(model.FeatureTypes(sym))
+}
+
+func (s *sharedSemantics) Conforms(a, b *symbols.Symbol) bool {
+	model, done := s.asked()
+	defer done()
+	return model.Conforms(a, b)
+}
+
+// libraryAnswers is what a migration asks of the library it reads.
+type libraryAnswers interface {
+	IsUnique(*symbols.Symbol) bool
+	IsMeasurementUnit(*symbols.Symbol) bool
+	FeatureTypes(*symbols.Symbol) []*symbols.Symbol
+	Conforms(a, b *symbols.Symbol) bool
 }
 
 func newLibrarySemantics(idx *symbols.Index) *semantics.Model {
@@ -107,13 +140,7 @@ func (m *migration) libraryUnique(fqn string) bool {
 	if len(syms) != 1 {
 		return false
 	}
-	if m.library == nil {
-		return library.isUnique(syms[0])
-	}
-	if m.librarySemantics == nil {
-		m.librarySemantics = newLibrarySemantics(m.library)
-	}
-	return m.librarySemantics.IsUnique(syms[0])
+	return m.librarySem().IsUnique(syms[0])
 }
 
 // writtenUnique is why the usage written for p must be unique, "" when it may

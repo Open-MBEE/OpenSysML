@@ -412,7 +412,128 @@ func boundsNote(f *sysmlv1.Element) string {
 // unless f is known to hold several (an unreadable multiplicity is written as one value).
 func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	t := m.typedAs(f)
-	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}
+	if t == nil {
+		t = m.inheritedType(f)
+	}
+	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
+}
+
+// inheritedDepth caps the redefinitions and subsettings read between an untyped
+// property and the typed features it takes its type from.
+const inheritedDepth = 1000
+
+// inheritance is the types an untyped property reaches through what it redefines or
+// subsets, nearest first, and how many of those lie on the longest way to one.
+type inheritance struct {
+	types []*sysmlv1.Element
+	depth int
+}
+
+func (in *inheritance) take(from inheritance) {
+	for _, t := range from.types {
+		if !slices.Contains(in.types, t) {
+			in.types = append(in.types, t)
+		}
+	}
+	in.depth = max(in.depth, from.depth+1)
+}
+
+// inherited reads f's inheritance once: each property on the way is answered from
+// what it redefines or subsets, and remembered, so a chain costs its length.
+func (m *migration) inherited(f *sysmlv1.Element) inheritance {
+	if got, ok := m.inheritances[f]; ok {
+		return got
+	}
+	if m.inheritances == nil {
+		m.inheritances = map[*sysmlv1.Element]inheritance{}
+	}
+	type step struct {
+		at   *sysmlv1.Element
+		next []*sysmlv1.Element
+		got  inheritance
+		cut  bool
+	}
+	path := []step{{at: f, next: m.inheritsFrom(f)}}
+	open := map[*sysmlv1.Element]bool{f: true}
+	for {
+		top := &path[len(path)-1]
+		if len(top.next) == 0 {
+			done := *top
+			path = path[:len(path)-1]
+			delete(open, done.at)
+			// What a cycle cut short is the whole answer only for the property asked about.
+			if !done.cut || len(path) == 0 {
+				m.inheritances[done.at] = done.got
+			}
+			if len(path) == 0 {
+				return done.got
+			}
+			under := &path[len(path)-1]
+			under.got.take(done.got)
+			under.cut = under.cut || done.cut
+			continue
+		}
+		r := top.next[0]
+		top.next = top.next[1:]
+		if open[r] {
+			top.cut = true
+		} else if typ := m.model.Ref(r, "type"); typ != nil {
+			top.got.take(inheritance{types: []*sysmlv1.Element{typ}})
+		} else if got, ok := m.inheritances[r]; ok {
+			top.got.take(got)
+		} else {
+			open[r] = true
+			path = append(path, step{at: r, next: m.inheritsFrom(r)})
+		}
+	}
+}
+
+// inheritsFrom is the written features f redefines, then those it subsets.
+func (m *migration) inheritsFrom(f *sysmlv1.Element) []*sysmlv1.Element {
+	var out []*sysmlv1.Element
+	for _, role := range []string{"redefinedProperty", "subsettedProperty"} {
+		for _, r := range m.model.Refs(f, role) {
+			if m.written(r) && !(role == "redefinedProperty" && r.Parent == f.Parent) && !slices.Contains(out, r) {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// inheritedType is the one type an untyped property holds by the redefinitions and
+// subsettings written for it: none when they disagree or lie too deep.
+func (m *migration) inheritedType(f *sysmlv1.Element) *sysmlv1.Element {
+	if f.Type != "Property" && f.Type != "Port" {
+		return nil
+	}
+	if in := m.inherited(f); len(in.types) == 1 && in.depth <= inheritedDepth {
+		return in.types[0]
+	}
+	return nil
+}
+
+// mixedTypesNote says why a value of untyped f is written without the type of what f
+// redefines or subsets: those are of different types, or too far away; "" otherwise.
+func (m *migration) mixedTypesNote(f *sysmlv1.Element) string {
+	if m.typedAs(f) != nil || (f.Type != "Property" && f.Type != "Port") {
+		return ""
+	}
+	in := m.inherited(f)
+	if in.depth > inheritedDepth && len(in.types) > 0 {
+		return describe(f) + " has no type of its own and more than " + strconv.Itoa(inheritedDepth) +
+			" redefinitions or subsettings lie between it and a typed feature, so its value is written as it stands, without a unit"
+	}
+	if len(in.types) < 2 {
+		return ""
+	}
+	names := make([]string, len(in.types))
+	for i, t := range in.types {
+		names[i] = qualifiedName(t)
+	}
+	sort.Strings(names)
+	return describe(f) + " has no type of its own and what it redefines or subsets is of different types (" +
+		strings.Join(names, ", ") + "), so its value is written as it stands, in the unit of none of them"
 }
 
 // nonScalar names t, then every type generalizing it, when its values are
@@ -608,12 +729,7 @@ func (m *migration) symbolicDuration(text, lang string, scope *sysmlv1.Element) 
 // inSeconds writes expr as one quantity in seconds: `[SI::s]` binds to the primary
 // before it, so a compound expression is parenthesized first.
 func inSeconds(expr string) string {
-	if v, ok := parseExpr(expr + siSeconds); ok {
-		if ix, isIndex := v.(*ast.IndexExpr); isIndex && ix.Bracket {
-			return expr + siSeconds
-		}
-	}
-	return "(" + expr + ")" + siSeconds
+	return inUnit(expr, "SI::s")
 }
 
 // parseStatement reports whether line parses, without diagnostics, as one
