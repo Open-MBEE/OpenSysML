@@ -1,0 +1,597 @@
+@prefix elmt: <urn:sysmlv2:element:> .
+@prefix expr: <urn:opensysml:expr:> .
+@prefix json: <urn:sysmlv2:annotation:json:> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sysml: <https://www.omg.org/spec/SysML#> .
+@prefix sysx: <urn:opensysml:sysml:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+elmt:ReleaseFixture
+    a sysml:Package ;
+    sysml:qualifiedName "ReleaseFixture" ;
+    sysx:sourceLine "1"^^xsd:integer ;
+    sysx:sourceColumn "1"^^xsd:integer ;
+    sysx:sourceEndLine "21"^^xsd:integer ;
+    sysx:sourceEndColumn "2"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysx:sourceLanguage "sysml" ;
+    sysml:declaredName "ReleaseFixture" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:ReleaseFixture___400, elmt:ReleaseFixture__Mass, elmt:ReleaseFixture__Engine, elmt:ReleaseFixture__Wheel, elmt:ReleaseFixture__Vehicle, elmt:ReleaseFixture__vehicle ;
+    sysml:ownedMembership elmt:ReleaseFixture___400_om, elmt:ReleaseFixture__Mass_om, elmt:ReleaseFixture__Engine_om, elmt:ReleaseFixture__Wheel_om, elmt:ReleaseFixture__Vehicle_om, elmt:ReleaseFixture__vehicle_om ;
+    sysml:ownedRelationship elmt:ReleaseFixture___400_om, elmt:ReleaseFixture__Mass_om, elmt:ReleaseFixture__Engine_om, elmt:ReleaseFixture__Wheel_om, elmt:ReleaseFixture__Vehicle_om, elmt:ReleaseFixture__vehicle_om ;
+    sysx:sourceText "package ReleaseFixture {\n" ;
+    sysx:sourceTail "}\n" ;
+    json:ownedMember "[{\"@id\":\"ReleaseFixture___400\"},{\"@id\":\"ReleaseFixture__Mass\"},{\"@id\":\"ReleaseFixture__Engine\"},{\"@id\":\"ReleaseFixture__Wheel\"},{\"@id\":\"ReleaseFixture__Vehicle\"},{\"@id\":\"ReleaseFixture__vehicle\"}]" ;
+    json:ownedMembership "[{\"@id\":\"ReleaseFixture___400_om\"},{\"@id\":\"ReleaseFixture__Mass_om\"},{\"@id\":\"ReleaseFixture__Engine_om\"},{\"@id\":\"ReleaseFixture__Wheel_om\"},{\"@id\":\"ReleaseFixture__Vehicle_om\"},{\"@id\":\"ReleaseFixture__vehicle_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"ReleaseFixture___400_om\"},{\"@id\":\"ReleaseFixture__Mass_om\"},{\"@id\":\"ReleaseFixture__Engine_om\"},{\"@id\":\"ReleaseFixture__Wheel_om\"},{\"@id\":\"ReleaseFixture__Vehicle_om\"},{\"@id\":\"ReleaseFixture__vehicle_om\"}]" .
+
+elmt:ReleaseFixture___400
+    a sysml:Documentation ;
+    sysx:positionalName "ReleaseFixture::@0" ;
+    sysx:sourceLine "2"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "2"^^xsd:integer ;
+    sysx:sourceEndColumn "75"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:owningRelationship elmt:ReleaseFixture___400_om ;
+    sysml:owningMembership elmt:ReleaseFixture___400_om ;
+    sysml:body "A model each release writes as a graph for the next to read. " ;
+    sysx:sourceText "    doc /* A model each release writes as a graph for the next to read. */\n" .
+
+elmt:ReleaseFixture___400_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture___400_om" ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:memberElement elmt:ReleaseFixture___400 ;
+    sysml:ownedMemberElement elmt:ReleaseFixture___400 ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture___400 ;
+    sysml:owningRelatedElement elmt:ReleaseFixture ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture ;
+    sysml:source elmt:ReleaseFixture ;
+    sysml:target elmt:ReleaseFixture___400 ;
+    sysml:relatedElement elmt:ReleaseFixture, elmt:ReleaseFixture___400 ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture\"},{\"@id\":\"ReleaseFixture___400\"}]" .
+
+elmt:ReleaseFixture__Mass
+    a sysml:AttributeDefinition ;
+    sysml:qualifiedName "ReleaseFixture::Mass" ;
+    sysx:sourceLine "4"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "4"^^xsd:integer ;
+    sysx:sourceEndColumn "24"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Mass" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:owningRelationship elmt:ReleaseFixture__Mass_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Mass_om ;
+    sysml:declaredName "Mass" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "\n    attribute def Mass;\n" .
+
+elmt:ReleaseFixture__Mass_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture__Mass_om" ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:memberElement elmt:ReleaseFixture__Mass ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Mass ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Mass ;
+    sysml:owningRelatedElement elmt:ReleaseFixture ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture ;
+    sysml:source elmt:ReleaseFixture ;
+    sysml:target elmt:ReleaseFixture__Mass ;
+    sysml:relatedElement elmt:ReleaseFixture, elmt:ReleaseFixture__Mass ;
+    sysml:memberName "Mass" ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture\"},{\"@id\":\"ReleaseFixture__Mass\"}]" .
+
+elmt:ReleaseFixture__Engine
+    a sysml:PartDefinition ;
+    sysml:qualifiedName "ReleaseFixture::Engine" ;
+    sysx:sourceLine "6"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "8"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Engine" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:owningRelationship elmt:ReleaseFixture__Engine_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Engine_om ;
+    sysml:declaredName "Engine" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:ReleaseFixture__Engine__mass ;
+    sysml:ownedMembership elmt:ReleaseFixture__Engine__mass_om ;
+    sysml:ownedRelationship elmt:ReleaseFixture__Engine__mass_om ;
+    sysml:ownedFeature elmt:ReleaseFixture__Engine__mass ;
+    sysml:ownedFeatureMembership elmt:ReleaseFixture__Engine__mass_om ;
+    sysx:sourceText "\n    part def Engine {\n" ;
+    sysx:sourceTail "    }\n" .
+
+elmt:ReleaseFixture__Engine_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture__Engine_om" ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:memberElement elmt:ReleaseFixture__Engine ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Engine ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Engine ;
+    sysml:owningRelatedElement elmt:ReleaseFixture ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture ;
+    sysml:source elmt:ReleaseFixture ;
+    sysml:target elmt:ReleaseFixture__Engine ;
+    sysml:relatedElement elmt:ReleaseFixture, elmt:ReleaseFixture__Engine ;
+    sysml:memberName "Engine" ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture\"},{\"@id\":\"ReleaseFixture__Engine\"}]" .
+
+elmt:ReleaseFixture__Engine__mass
+    a sysml:AttributeUsage ;
+    sysml:qualifiedName "ReleaseFixture::Engine::mass" ;
+    sysx:sourceLine "7"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "7"^^xsd:integer ;
+    sysx:sourceEndColumn "31"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Engine__mass" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture__Engine ;
+    sysml:owner elmt:ReleaseFixture__Engine ;
+    sysml:owningRelationship elmt:ReleaseFixture__Engine__mass_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Engine__mass_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "mass" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:ReleaseFixture__Mass ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:ReleaseFixture__Engine__mass_ft0 ;
+    sysml:ownedSpecialization elmt:ReleaseFixture__Engine__mass_ft0 ;
+    sysml:ownedRelationship elmt:ReleaseFixture__Engine__mass_ft0 ;
+    sysx:sourceText "        attribute mass : Mass;\n" .
+
+elmt:ReleaseFixture__Engine__mass_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "ReleaseFixture__Engine__mass_om" ;
+    sysml:owner elmt:ReleaseFixture__Engine ;
+    sysml:memberElement elmt:ReleaseFixture__Engine__mass ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Engine__mass ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Engine__mass ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Engine ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture__Engine ;
+    sysml:source elmt:ReleaseFixture__Engine ;
+    sysml:target elmt:ReleaseFixture__Engine__mass ;
+    sysml:relatedElement elmt:ReleaseFixture__Engine, elmt:ReleaseFixture__Engine__mass ;
+    sysml:memberName "mass" ;
+    sysml:ownedMemberFeature elmt:ReleaseFixture__Engine__mass ;
+    sysml:owningType elmt:ReleaseFixture__Engine ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Engine\"},{\"@id\":\"ReleaseFixture__Engine__mass\"}]" .
+
+elmt:ReleaseFixture__Wheel
+    a sysml:PartDefinition ;
+    sysml:qualifiedName "ReleaseFixture::Wheel" ;
+    sysx:sourceLine "10"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "10"^^xsd:integer ;
+    sysx:sourceEndColumn "20"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Wheel" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:owningRelationship elmt:ReleaseFixture__Wheel_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Wheel_om ;
+    sysml:declaredName "Wheel" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "\n    part def Wheel;\n" .
+
+elmt:ReleaseFixture__Wheel_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture__Wheel_om" ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:memberElement elmt:ReleaseFixture__Wheel ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Wheel ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Wheel ;
+    sysml:owningRelatedElement elmt:ReleaseFixture ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture ;
+    sysml:source elmt:ReleaseFixture ;
+    sysml:target elmt:ReleaseFixture__Wheel ;
+    sysml:relatedElement elmt:ReleaseFixture, elmt:ReleaseFixture__Wheel ;
+    sysml:memberName "Wheel" ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture\"},{\"@id\":\"ReleaseFixture__Wheel\"}]" .
+
+elmt:ReleaseFixture__Vehicle
+    a sysml:PartDefinition ;
+    sysml:qualifiedName "ReleaseFixture::Vehicle" ;
+    sysx:sourceLine "12"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "16"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Vehicle" ;
+    sysx:memberIndex "4"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:owningRelationship elmt:ReleaseFixture__Vehicle_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Vehicle_om ;
+    sysml:declaredName "Vehicle" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:ReleaseFixture__Vehicle__mass, elmt:ReleaseFixture__Vehicle__engine, elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:ownedMembership elmt:ReleaseFixture__Vehicle__mass_om, elmt:ReleaseFixture__Vehicle__engine_om, elmt:ReleaseFixture__Vehicle__wheels_om ;
+    sysml:ownedRelationship elmt:ReleaseFixture__Vehicle__mass_om, elmt:ReleaseFixture__Vehicle__engine_om, elmt:ReleaseFixture__Vehicle__wheels_om ;
+    sysml:ownedFeature elmt:ReleaseFixture__Vehicle__mass, elmt:ReleaseFixture__Vehicle__engine, elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:ownedFeatureMembership elmt:ReleaseFixture__Vehicle__mass_om, elmt:ReleaseFixture__Vehicle__engine_om, elmt:ReleaseFixture__Vehicle__wheels_om ;
+    sysx:sourceText "\n    part def Vehicle {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"ReleaseFixture__Vehicle__mass\"},{\"@id\":\"ReleaseFixture__Vehicle__engine\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels\"}]" ;
+    json:ownedMembership "[{\"@id\":\"ReleaseFixture__Vehicle__mass_om\"},{\"@id\":\"ReleaseFixture__Vehicle__engine_om\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"ReleaseFixture__Vehicle__mass_om\"},{\"@id\":\"ReleaseFixture__Vehicle__engine_om\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"ReleaseFixture__Vehicle__mass\"},{\"@id\":\"ReleaseFixture__Vehicle__engine\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"ReleaseFixture__Vehicle__mass_om\"},{\"@id\":\"ReleaseFixture__Vehicle__engine_om\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels_om\"}]" .
+
+elmt:ReleaseFixture__Vehicle_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture__Vehicle_om" ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:memberElement elmt:ReleaseFixture__Vehicle ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Vehicle ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Vehicle ;
+    sysml:owningRelatedElement elmt:ReleaseFixture ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture ;
+    sysml:source elmt:ReleaseFixture ;
+    sysml:target elmt:ReleaseFixture__Vehicle ;
+    sysml:relatedElement elmt:ReleaseFixture, elmt:ReleaseFixture__Vehicle ;
+    sysml:memberName "Vehicle" ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture\"},{\"@id\":\"ReleaseFixture__Vehicle\"}]" .
+
+elmt:ReleaseFixture__Vehicle__mass
+    a sysml:AttributeUsage ;
+    sysml:qualifiedName "ReleaseFixture::Vehicle::mass" ;
+    sysx:sourceLine "13"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "13"^^xsd:integer ;
+    sysx:sourceEndColumn "31"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Vehicle__mass" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture__Vehicle ;
+    sysml:owner elmt:ReleaseFixture__Vehicle ;
+    sysml:owningRelationship elmt:ReleaseFixture__Vehicle__mass_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Vehicle__mass_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "mass" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:ReleaseFixture__Mass ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:ReleaseFixture__Vehicle__mass_ft0 ;
+    sysml:ownedSpecialization elmt:ReleaseFixture__Vehicle__mass_ft0 ;
+    sysml:ownedRelationship elmt:ReleaseFixture__Vehicle__mass_ft0 ;
+    sysx:sourceText "        attribute mass : Mass;\n" .
+
+elmt:ReleaseFixture__Vehicle__mass_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "ReleaseFixture__Vehicle__mass_om" ;
+    sysml:owner elmt:ReleaseFixture__Vehicle ;
+    sysml:memberElement elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Vehicle ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture__Vehicle ;
+    sysml:source elmt:ReleaseFixture__Vehicle ;
+    sysml:target elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:relatedElement elmt:ReleaseFixture__Vehicle, elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:memberName "mass" ;
+    sysml:ownedMemberFeature elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:owningType elmt:ReleaseFixture__Vehicle ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle\"},{\"@id\":\"ReleaseFixture__Vehicle__mass\"}]" .
+
+elmt:ReleaseFixture__Vehicle__engine
+    a sysml:PartUsage ;
+    sysml:qualifiedName "ReleaseFixture::Vehicle::engine" ;
+    sysx:sourceLine "14"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "14"^^xsd:integer ;
+    sysx:sourceEndColumn "30"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Vehicle__engine" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture__Vehicle ;
+    sysml:owner elmt:ReleaseFixture__Vehicle ;
+    sysml:owningRelationship elmt:ReleaseFixture__Vehicle__engine_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Vehicle__engine_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "engine" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:ReleaseFixture__Engine ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:ReleaseFixture__Vehicle__engine_ft0 ;
+    sysml:ownedSpecialization elmt:ReleaseFixture__Vehicle__engine_ft0 ;
+    sysml:ownedRelationship elmt:ReleaseFixture__Vehicle__engine_ft0 ;
+    sysx:sourceText "        part engine : Engine;\n" .
+
+elmt:ReleaseFixture__Vehicle__engine_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "ReleaseFixture__Vehicle__engine_om" ;
+    sysml:owner elmt:ReleaseFixture__Vehicle ;
+    sysml:memberElement elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Vehicle ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture__Vehicle ;
+    sysml:source elmt:ReleaseFixture__Vehicle ;
+    sysml:target elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:relatedElement elmt:ReleaseFixture__Vehicle, elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:memberName "engine" ;
+    sysml:ownedMemberFeature elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:owningType elmt:ReleaseFixture__Vehicle ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle\"},{\"@id\":\"ReleaseFixture__Vehicle__engine\"}]" .
+
+elmt:ReleaseFixture__Vehicle__wheels
+    a sysml:PartUsage ;
+    sysml:qualifiedName "ReleaseFixture::Vehicle::wheels" ;
+    sysx:sourceLine "15"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "15"^^xsd:integer ;
+    sysx:sourceEndColumn "32"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__Vehicle__wheels" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture__Vehicle ;
+    sysml:owner elmt:ReleaseFixture__Vehicle ;
+    sysml:owningRelationship elmt:ReleaseFixture__Vehicle__wheels_om ;
+    sysml:owningMembership elmt:ReleaseFixture__Vehicle__wheels_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "wheels" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:ReleaseFixture__Wheel ;
+    sysml:multiplicity expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:ownedRelationship elmt:ReleaseFixture__Vehicle__wheels_ft0, expr:ReleaseFixture__Vehicle__wheels_pmultiplicity_om ;
+    sysml:ownedMembership expr:ReleaseFixture__Vehicle__wheels_pmultiplicity_om ;
+    sysml:upperBound expr:ReleaseFixture__Vehicle__wheels_pupperBound ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:ReleaseFixture__Vehicle__wheels_ft0 ;
+    sysml:ownedSpecialization elmt:ReleaseFixture__Vehicle__wheels_ft0 ;
+    sysx:sourceText "        part wheels : Wheel[4];\n" ;
+    json:ownedRelationship "[{\"@id\":\"ReleaseFixture__Vehicle__wheels_ft0\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels_pmultiplicity_om\"}]" .
+
+elmt:ReleaseFixture__Vehicle__wheels_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "ReleaseFixture__Vehicle__wheels_om" ;
+    sysml:owner elmt:ReleaseFixture__Vehicle ;
+    sysml:memberElement elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Vehicle ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture__Vehicle ;
+    sysml:source elmt:ReleaseFixture__Vehicle ;
+    sysml:target elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:relatedElement elmt:ReleaseFixture__Vehicle, elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:memberName "wheels" ;
+    sysml:ownedMemberFeature elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:owningType elmt:ReleaseFixture__Vehicle ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels\"}]" .
+
+expr:ReleaseFixture__Vehicle__wheels_pmultiplicity
+    a sysml:MultiplicityRange ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "ReleaseFixture__Vehicle__wheels_pmultiplicity" ;
+    sysml:owner elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:owningRelationship expr:ReleaseFixture__Vehicle__wheels_pmultiplicity_om ;
+    sysml:owningMembership expr:ReleaseFixture__Vehicle__wheels_pmultiplicity_om ;
+    sysml:upperBound expr:ReleaseFixture__Vehicle__wheels_pupperBound ;
+    sysml:ownedRelationship expr:ReleaseFixture__Vehicle__wheels_pupperBound_om ;
+    sysml:ownedMembership expr:ReleaseFixture__Vehicle__wheels_pupperBound_om .
+
+expr:ReleaseFixture__Vehicle__wheels_pmultiplicity_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture__Vehicle__wheels_pmultiplicity_om" ;
+    sysml:owner elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:memberElement expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:ownedMemberElement expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:ownedRelatedElement expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:source elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:target expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:relatedElement elmt:ReleaseFixture__Vehicle__wheels, expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle__wheels\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels_pmultiplicity\"}]" .
+
+expr:ReleaseFixture__Vehicle__wheels_pupperBound
+    a sysml:LiteralInteger ;
+    sysx:sourceText "4" ;
+    sysml:elementId "ReleaseFixture__Vehicle__wheels_pupperBound" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:value "4"^^xsd:integer ;
+    sysml:owner expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:owningRelationship expr:ReleaseFixture__Vehicle__wheels_pupperBound_om ;
+    sysml:owningMembership expr:ReleaseFixture__Vehicle__wheels_pupperBound_om .
+
+expr:ReleaseFixture__Vehicle__wheels_pupperBound_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture__Vehicle__wheels_pupperBound_om" ;
+    sysml:owner expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:memberElement expr:ReleaseFixture__Vehicle__wheels_pupperBound ;
+    sysml:ownedMemberElement expr:ReleaseFixture__Vehicle__wheels_pupperBound ;
+    sysml:ownedRelatedElement expr:ReleaseFixture__Vehicle__wheels_pupperBound ;
+    sysml:owningRelatedElement expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:membershipOwningNamespace expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:source expr:ReleaseFixture__Vehicle__wheels_pmultiplicity ;
+    sysml:target expr:ReleaseFixture__Vehicle__wheels_pupperBound ;
+    sysml:relatedElement expr:ReleaseFixture__Vehicle__wheels_pmultiplicity, expr:ReleaseFixture__Vehicle__wheels_pupperBound ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle__wheels_pmultiplicity\"},{\"@id\":\"ReleaseFixture__Vehicle__wheels_pupperBound\"}]" .
+
+elmt:ReleaseFixture__vehicle
+    a sysml:PartUsage ;
+    sysml:qualifiedName "ReleaseFixture::vehicle" ;
+    sysx:sourceLine "18"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "20"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__vehicle" ;
+    sysx:memberIndex "5"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:owningRelationship elmt:ReleaseFixture__vehicle_om ;
+    sysml:owningMembership elmt:ReleaseFixture__vehicle_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "vehicle" ;
+    sysml:type elmt:ReleaseFixture__Vehicle ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:ReleaseFixture__vehicle__engine ;
+    sysml:ownedMembership elmt:ReleaseFixture__vehicle__engine_om ;
+    sysml:ownedRelationship elmt:ReleaseFixture__vehicle_ft0, elmt:ReleaseFixture__vehicle__engine_om ;
+    sysml:ownedFeature elmt:ReleaseFixture__vehicle__engine ;
+    sysml:ownedFeatureMembership elmt:ReleaseFixture__vehicle__engine_om ;
+    sysml:ownedTyping elmt:ReleaseFixture__vehicle_ft0 ;
+    sysml:ownedSpecialization elmt:ReleaseFixture__vehicle_ft0 ;
+    sysx:sourceText "\n    part vehicle : Vehicle {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedRelationship "[{\"@id\":\"ReleaseFixture__vehicle_ft0\"},{\"@id\":\"ReleaseFixture__vehicle__engine_om\"}]" .
+
+elmt:ReleaseFixture__vehicle_om
+    a sysml:OwningMembership ;
+    sysml:elementId "ReleaseFixture__vehicle_om" ;
+    sysml:owner elmt:ReleaseFixture ;
+    sysml:memberElement elmt:ReleaseFixture__vehicle ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__vehicle ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__vehicle ;
+    sysml:owningRelatedElement elmt:ReleaseFixture ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture ;
+    sysml:source elmt:ReleaseFixture ;
+    sysml:target elmt:ReleaseFixture__vehicle ;
+    sysml:relatedElement elmt:ReleaseFixture, elmt:ReleaseFixture__vehicle ;
+    sysml:memberName "vehicle" ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture\"},{\"@id\":\"ReleaseFixture__vehicle\"}]" .
+
+elmt:ReleaseFixture__vehicle__engine
+    a sysml:PartUsage ;
+    sysml:name "engine" ;
+    sysml:qualifiedName "ReleaseFixture::vehicle::engine" ;
+    sysx:sourceLine "19"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "19"^^xsd:integer ;
+    sysx:sourceEndColumn "31"^^xsd:integer ;
+    sysml:elementId "ReleaseFixture__vehicle__engine" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:ReleaseFixture__vehicle ;
+    sysml:owner elmt:ReleaseFixture__vehicle ;
+    sysml:owningRelationship elmt:ReleaseFixture__vehicle__engine_om ;
+    sysml:owningMembership elmt:ReleaseFixture__vehicle__engine_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:redefines elmt:ReleaseFixture__Vehicle__engine ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedRedefinition elmt:ReleaseFixture__vehicle__engine_rd0 ;
+    sysml:ownedSubsetting elmt:ReleaseFixture__vehicle__engine_rd0 ;
+    sysml:ownedSpecialization elmt:ReleaseFixture__vehicle__engine_rd0 ;
+    sysml:ownedRelationship elmt:ReleaseFixture__vehicle__engine_rd0 ;
+    sysx:sourceText "        part redefines engine;\n" .
+
+elmt:ReleaseFixture__vehicle__engine_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "ReleaseFixture__vehicle__engine_om" ;
+    sysml:owner elmt:ReleaseFixture__vehicle ;
+    sysml:memberElement elmt:ReleaseFixture__vehicle__engine ;
+    sysml:ownedMemberElement elmt:ReleaseFixture__vehicle__engine ;
+    sysml:ownedRelatedElement elmt:ReleaseFixture__vehicle__engine ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__vehicle ;
+    sysml:membershipOwningNamespace elmt:ReleaseFixture__vehicle ;
+    sysml:source elmt:ReleaseFixture__vehicle ;
+    sysml:target elmt:ReleaseFixture__vehicle__engine ;
+    sysml:relatedElement elmt:ReleaseFixture__vehicle, elmt:ReleaseFixture__vehicle__engine ;
+    sysml:memberName "engine" ;
+    sysml:ownedMemberFeature elmt:ReleaseFixture__vehicle__engine ;
+    sysml:owningType elmt:ReleaseFixture__vehicle ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__vehicle\"},{\"@id\":\"ReleaseFixture__vehicle__engine\"}]" .
+
+elmt:ReleaseFixture__Engine__mass_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "ReleaseFixture__Engine__mass_ft0" ;
+    sysml:typedFeature elmt:ReleaseFixture__Engine__mass ;
+    sysml:owningFeature elmt:ReleaseFixture__Engine__mass ;
+    sysml:specific elmt:ReleaseFixture__Engine__mass ;
+    sysml:source elmt:ReleaseFixture__Engine__mass ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Engine__mass ;
+    sysml:type elmt:ReleaseFixture__Mass ;
+    sysml:general elmt:ReleaseFixture__Mass ;
+    sysml:target elmt:ReleaseFixture__Mass ;
+    sysml:owner elmt:ReleaseFixture__Engine__mass ;
+    sysml:relatedElement elmt:ReleaseFixture__Engine__mass, elmt:ReleaseFixture__Mass ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Engine__mass\"},{\"@id\":\"ReleaseFixture__Mass\"}]" .
+
+elmt:ReleaseFixture__Vehicle__mass_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "ReleaseFixture__Vehicle__mass_ft0" ;
+    sysml:typedFeature elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:owningFeature elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:specific elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:source elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:type elmt:ReleaseFixture__Mass ;
+    sysml:general elmt:ReleaseFixture__Mass ;
+    sysml:target elmt:ReleaseFixture__Mass ;
+    sysml:owner elmt:ReleaseFixture__Vehicle__mass ;
+    sysml:relatedElement elmt:ReleaseFixture__Vehicle__mass, elmt:ReleaseFixture__Mass ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle__mass\"},{\"@id\":\"ReleaseFixture__Mass\"}]" .
+
+elmt:ReleaseFixture__Vehicle__engine_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "ReleaseFixture__Vehicle__engine_ft0" ;
+    sysml:typedFeature elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:owningFeature elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:specific elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:source elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:type elmt:ReleaseFixture__Engine ;
+    sysml:general elmt:ReleaseFixture__Engine ;
+    sysml:target elmt:ReleaseFixture__Engine ;
+    sysml:owner elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:relatedElement elmt:ReleaseFixture__Vehicle__engine, elmt:ReleaseFixture__Engine ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle__engine\"},{\"@id\":\"ReleaseFixture__Engine\"}]" .
+
+elmt:ReleaseFixture__Vehicle__wheels_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "ReleaseFixture__Vehicle__wheels_ft0" ;
+    sysml:typedFeature elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:owningFeature elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:specific elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:source elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:type elmt:ReleaseFixture__Wheel ;
+    sysml:general elmt:ReleaseFixture__Wheel ;
+    sysml:target elmt:ReleaseFixture__Wheel ;
+    sysml:owner elmt:ReleaseFixture__Vehicle__wheels ;
+    sysml:relatedElement elmt:ReleaseFixture__Vehicle__wheels, elmt:ReleaseFixture__Wheel ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__Vehicle__wheels\"},{\"@id\":\"ReleaseFixture__Wheel\"}]" .
+
+elmt:ReleaseFixture__vehicle_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "ReleaseFixture__vehicle_ft0" ;
+    sysml:typedFeature elmt:ReleaseFixture__vehicle ;
+    sysml:owningFeature elmt:ReleaseFixture__vehicle ;
+    sysml:specific elmt:ReleaseFixture__vehicle ;
+    sysml:source elmt:ReleaseFixture__vehicle ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__vehicle ;
+    sysml:type elmt:ReleaseFixture__Vehicle ;
+    sysml:general elmt:ReleaseFixture__Vehicle ;
+    sysml:target elmt:ReleaseFixture__Vehicle ;
+    sysml:owner elmt:ReleaseFixture__vehicle ;
+    sysml:relatedElement elmt:ReleaseFixture__vehicle, elmt:ReleaseFixture__Vehicle ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__vehicle\"},{\"@id\":\"ReleaseFixture__Vehicle\"}]" .
+
+elmt:ReleaseFixture__vehicle__engine_rd0
+    a sysml:Redefinition ;
+    sysml:elementId "ReleaseFixture__vehicle__engine_rd0" ;
+    sysml:redefiningFeature elmt:ReleaseFixture__vehicle__engine ;
+    sysml:subsettingFeature elmt:ReleaseFixture__vehicle__engine ;
+    sysml:owningFeature elmt:ReleaseFixture__vehicle__engine ;
+    sysml:specific elmt:ReleaseFixture__vehicle__engine ;
+    sysml:source elmt:ReleaseFixture__vehicle__engine ;
+    sysml:owningRelatedElement elmt:ReleaseFixture__vehicle__engine ;
+    sysml:redefinedFeature elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:subsettedFeature elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:general elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:target elmt:ReleaseFixture__Vehicle__engine ;
+    sysml:owner elmt:ReleaseFixture__vehicle__engine ;
+    sysml:relatedElement elmt:ReleaseFixture__vehicle__engine, elmt:ReleaseFixture__Vehicle__engine ;
+    json:relatedElement "[{\"@id\":\"ReleaseFixture__vehicle__engine\"},{\"@id\":\"ReleaseFixture__Vehicle__engine\"}]" .

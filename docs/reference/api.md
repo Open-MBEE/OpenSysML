@@ -252,7 +252,8 @@ for _, doc := range result.Documents {
 (`FormatJSON`). `ConvertFile` infers the source format from the extension unless `WithFromFormat`
 names it, and `ConvertSource` requires it. The `Conversion` reports the canonical `From` and `To`,
 and `Experimental` with its `ExperimentalNotice` when either side is RDF or the API's JSON form,
-both experimental mappings. `WithIDForm(IDFormUUID)` spells the derived ids of a graph notation as
+both experimental mappings. `Experimental` is the status the service states for the conversion it did;
+only a service too old to state one is read from the older mark. `WithIDForm(IDFormUUID)` spells the derived ids of a graph notation as
 name-based uuids rather than from qualified names; API JSON names the library elements a model
 uses in `LibraryReferences`, and `WithLibraryStubs()` writes them as the pre-0.11.0 ownerless
 stubs instead, under the `convert_library_stubs` capability. An API JSON element carries its

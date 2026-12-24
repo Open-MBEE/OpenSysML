@@ -2289,11 +2289,16 @@ class Connection:
             unimplemented=self._capability_refusal((CAPABILITY_CONVERT,)),
         ):
             response = self._stub.Convert(request)
-        # Judged from the response, so an inferred format counts and a service
-        # too old to mark the conversion is still read as experimental.
-        experimental = response.experimental or is_experimental(
-            response.from_format, response.to_format
-        )
+        # The service's stated status decides. A service too old to state one, or
+        # stating one this client does not know, is judged from the mark and formats.
+        if response.stability == sysml_pb2.STABILITY_STATUS_STABLE:
+            experimental = False
+        elif response.stability == sysml_pb2.STABILITY_STATUS_EXPERIMENTAL:
+            experimental = True
+        else:
+            experimental = response.experimental or is_experimental(
+                response.from_format, response.to_format
+            )
         notice = response.experimental_notice or (
             EXPERIMENTAL_NOTICE if experimental else ""
         )

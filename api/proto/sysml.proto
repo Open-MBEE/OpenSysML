@@ -168,6 +168,16 @@ enum FailureReason {
   FAILURE_REASON_UNDECIDED = 4;          // an engine was asked but decided nothing
 }
 
+// StabilityStatus is the service's own word on whether what it did is covered by
+// a compatibility commitment, so a client reads it rather than infer it from formats.
+enum StabilityStatus {
+  // The service predates the field. A client falls back to `experimental` and,
+  // where that is unset too, to what it knows of the formats.
+  STABILITY_STATUS_UNSPECIFIED = 0;
+  STABILITY_STATUS_STABLE = 1;        // covered by a compatibility commitment
+  STABILITY_STATUS_EXPERIMENTAL = 2;  // may change without a compatibility path
+}
+
 // Verdict is one verification's answer: whether the condition held, and, when
 // it did not, which condition the model answered false about.
 message Verdict {
@@ -1649,6 +1659,9 @@ message ConvertResponse {
   // Referenced standard-library names, outside the element array. Populated
   // for successful api-json conversions, including compact output.
   repeated LibraryReference library_references = 8;
+  // The status of the conversion asked for, set on every response, a failed one
+  // included. It is authoritative: STABLE holds whatever the formats are.
+  StabilityStatus stability = 9;
 }
 
 // LibraryReference names a referenced standard-library element, not a model root.
