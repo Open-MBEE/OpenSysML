@@ -35,6 +35,8 @@ type arranger struct {
 	between      map[string]bool       // the steps with no name the nodes their edges reach place
 	edges        []Edge                // the rendering's edges, which place those steps
 	headerInlets map[string]int        // top-side ports on containers with an inward connection
+
+	foregroundNotes func(*Rendering) []drawioBox
 }
 
 // newArranger is an arranger with nothing settled yet, sizing boxes by labels
@@ -118,17 +120,7 @@ func (a *arranger) layout(r *Rendering) {
 }
 
 func (a *arranger) reflowLaneRoots(r *Rendering, tree nodeTree) {
-	var foreground []drawioBox
-	for _, picture := range r.Pictures {
-		if picture.Above && pictureRefusal(picture, r.PictureGuard) == nil {
-			foreground = append(foreground, drawioBox{X: picture.X, Y: picture.Y, Width: picture.Width, Height: picture.Height})
-		}
-	}
-	for _, note := range r.Notes {
-		if note.HasSize {
-			foreground = append(foreground, drawioBox{X: note.X, Y: note.Y, Width: note.Width, Height: note.Height})
-		}
-	}
+	blocked := a.laneReflowObstacles(r)
 	roots := r.Roots
 	for _, root := range roots {
 		if root.Geometry.placed() || root.Geometry != nil && root.Geometry.HasSize {
@@ -148,20 +140,59 @@ func (a *arranger) reflowLaneRoots(r *Rendering, tree nodeTree) {
 		if len(group) > 1 || slices.ContainsFunc(root.Children, func(child *Node) bool {
 			return child.Kind == swimlaneKind && !frame.contains(a.boxes[child.ID])
 		}) {
-			a.tryLaneReflow(group, tree, foreground)
+			a.tryLaneReflow(group, tree, blocked)
 		}
 	}
 }
 
-func (a *arranger) tryLaneReflow(group []*Node, tree nodeTree, foreground []drawioBox) {
+func (a *arranger) laneReflowObstacles(r *Rendering) func(map[string]drawioBox) bool {
+	var pictures, notes []drawioBox
+	for _, picture := range r.Pictures {
+		if picture.Above && pictureRefusal(picture, r.PictureGuard) == nil {
+			pictures = append(pictures, drawioBox{X: picture.X, Y: picture.Y, Width: picture.Width, Height: picture.Height})
+		}
+	}
+	for _, note := range r.Notes {
+		if note.HasSize {
+			notes = append(notes, drawioBox{X: note.X, Y: note.Y, Width: note.Width, Height: note.Height})
+		}
+	}
+	return func(boxes map[string]drawioBox) bool {
+		if a.reflowCovers(boxes, pictures) {
+			return true
+		}
+		if !a.reflowCovers(boxes, notes) {
+			return false
+		}
+		if a.foregroundNotes == nil {
+			return true
+		}
+		trial := *a
+		trial.boxes = boxes
+		return a.reflowCovers(boxes, a.foregroundNotes(trial.positionedRendering(r, r.Edges)))
+	}
+}
+
+func (a *arranger) reflowCovers(boxes map[string]drawioBox, obstacles []drawioBox) bool {
+	for _, obstacle := range obstacles {
+		for id, box := range boxes {
+			if box.overlaps(obstacle) && !a.boxes[id].overlaps(obstacle) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (a *arranger) tryLaneReflow(group []*Node, tree nodeTree, blocked func(map[string]drawioBox) bool) {
 	for _, beside := range []bool{true, false} {
-		if a.tryLaneReflowSide(group, tree, foreground, beside) {
+		if a.tryLaneReflowSide(group, tree, blocked, beside) {
 			return
 		}
 	}
 }
 
-func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, foreground []drawioBox, beside bool) bool {
+func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, blocked func(map[string]drawioBox) bool, beside bool) bool {
 	boxes := maps.Clone(a.boxes)
 	var frames []drawioBox
 	for _, root := range group {
@@ -208,12 +239,8 @@ func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, foreground []
 		boxes[root.ID] = frame
 		frames = append(frames, frame)
 	}
-	for _, obstacle := range foreground {
-		for id, box := range boxes {
-			if box.overlaps(obstacle) && !a.boxes[id].overlaps(obstacle) {
-				return false
-			}
-		}
+	if blocked(boxes) {
+		return false
 	}
 	a.boxes = boxes
 	for _, frame := range frames {

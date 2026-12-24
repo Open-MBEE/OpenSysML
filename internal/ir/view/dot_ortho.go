@@ -108,6 +108,17 @@ func (r *Rendering) orthoLayout(ctx context.Context, options Options, direction 
 		return [...]route.Side{leftSide: route.West, rightSide: route.East, topSide: route.North, bottomSide: route.South}[dotPortSide(port, sources, direction)]
 	}
 	a.pixelPins = true
+	a.foregroundNotes = func(candidate *Rendering) []drawioBox {
+		w := newDOTWriter(candidate, options, true)
+		_, over := w.noteLayers()
+		var notes []drawioBox
+		for _, i := range over {
+			if note := w.notes[i]; note.HasSize {
+				notes = append(notes, drawioBox{X: note.X, Y: note.Y, Width: note.Width, Height: note.Height})
+			}
+		}
+		return notes
+	}
 	if skin.modern() {
 		a.headerInlets = a.topContainerInlets(r)
 	}
