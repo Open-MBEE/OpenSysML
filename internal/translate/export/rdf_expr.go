@@ -60,6 +60,7 @@ const (
 	pReferent          = "referent"
 	pFunction          = "function"
 	pReferencedElement = "referencedElement"
+	pInstantiatedType  = "instantiatedType"
 	pResult            = "result"
 )
 
@@ -2611,8 +2612,14 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 // calleeText names what an invocation invokes, from the collapsed `function`
 // and from the callee relationship it owns: a Membership to the function or an
 // OwningMembership owning the chain feature. Both present, they must agree.
+// A graph stating instantiatedType states the callee there (KerML 8.3.4.8.7
+// deriveInstantiationExpressionInstantiatedType), and its function is the one
+// that type derives: a constructor's is not the type it instantiates.
 func (d *decoder) calleeText(node rdf.Term, in *element) (string, bool, error) {
-	collapsed, hasCollapsed := d.graph.Object(node, rdf.SysML+pFunction)
+	collapsed, hasCollapsed := d.graph.Object(node, rdf.SysML+pInstantiatedType)
+	if !hasCollapsed || !collapsed.IsIRI() {
+		collapsed, hasCollapsed = d.graph.Object(node, rdf.SysML+pFunction)
+	}
 	member, chain, err := d.calleeRelationships(node)
 	if err != nil {
 		return "", false, err
@@ -2624,7 +2631,7 @@ func (d *decoder) calleeText(node rdf.Term, in *element) (string, bool, error) {
 	case member.Value != "" && hasCollapsed && member != collapsed:
 		return "", false, &UnsupportedError{
 			What: fmt.Sprintf("the expression <%s>", node.Value),
-			Note: fmt.Sprintf("its function is <%s>, but the membership it owns names <%s>, and the two statements cannot both hold", collapsed.Value, member.Value),
+			Note: fmt.Sprintf("it invokes <%s>, but the membership it owns names <%s>, and the two statements cannot both hold", collapsed.Value, member.Value),
 		}
 	case hasCollapsed:
 		name, err := d.referenceName(collapsed, in)

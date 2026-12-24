@@ -225,6 +225,55 @@ func (w *apiJSONElementWriter) interchangeDerived(
 // states for an element the writer could not resolve.
 const unresolvedReferenceLanguage = "x-sysmlv2-unresolved-reference"
 
+// namedExpressionMembers are the Memberships an expression owns whose memberElement is stated
+// as a name alone: the element the expression reads, which the notation did not link.
+func namedExpressionMembers(graph *rdf.Graph) map[rdf.Term]rdf.Term {
+	var named map[rdf.Term]rdf.Term
+	for _, triple := range graph.Triples() {
+		if triple.Predicate.Value != rdf.SysML+pMemberElement || triple.Object.IsIRI() || !triple.Subject.IsIRI() ||
+			graph.Type(triple.Subject) != rdf.SysML+mMembership {
+			continue
+		}
+		owner, ok := graph.Object(triple.Subject, rdf.SysML+pOwningRelatedElement)
+		if !ok || !strings.HasPrefix(owner.Value, rdf.Expression) {
+			continue
+		}
+		if named == nil {
+			named = map[rdf.Term]rdf.Term{}
+		}
+		named[triple.Subject] = owner
+	}
+	return named
+}
+
+// withResolvedExpressionMembers links each named member of an expression to the element of the
+// graph the writer resolves that name to from the expression, as it does the referent, target feature or
+// function the expression derives from that member (KerML 8.3.4.8.4
+// deriveFeatureReferenceExpressionReferent): one document then states one element for both. A
+// name the writer cannot resolve stays a name.
+func withResolvedExpressionMembers(graph, settled *rdf.Graph, index *apiJSONNameIndex, named map[rdf.Term]rdf.Term) *rdf.Graph {
+	triples := make([]rdf.Triple, 0, graph.Len())
+	for _, triple := range graph.Triples() {
+		owner, member := named[triple.Subject]
+		if !member || triple.Predicate.Value != rdf.SysML+pMemberElement || triple.Object.IsIRI() {
+			triples = append(triples, triple)
+			continue
+		}
+		target := apiJSONGraphResolveName(settled, index, owner, triple.Object.Value)
+		if id, identified := rdf.SubjectID(target); !identified || id == "" || graph.Type(target) == "" {
+			triples = append(triples, triple)
+			continue
+		}
+		for _, end := range []struct {
+			property string
+			object   rdf.Term
+		}{{pMemberElement, target}, {pSource, owner}, {pTarget, target}, {pRelatedElement, owner}, {pRelatedElement, target}} {
+			triples = append(triples, rdf.Triple{Subject: triple.Subject, Predicate: rdf.IRI(rdf.SysML + end.property), Object: end.object})
+		}
+	}
+	return rdf.NewGraphOf(triples, graph.Prefixes)
+}
+
 // withUnresolvedReferenceCarriers writes every memberElement or chainingFeature stated as a name alone
 // as a reference to the id that name mints, the name in a TextualRepresentation its relationship owns.
 func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {

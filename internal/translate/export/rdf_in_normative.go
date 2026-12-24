@@ -898,7 +898,7 @@ func (d *decoder) verifyReferentMembership(subject rdf.Term) error {
 		}
 	}
 	stated := false
-	for _, property := range []string{pReferent, pTargetFeature, pFunction} {
+	for _, property := range []string{pReferent, pTargetFeature, pFunction, pReferencedElement, pInstantiatedType} {
 		objects := d.graph.Objects(owner, rdf.SysML+property)
 		stated = stated || len(objects) > 0
 		for _, object := range objects {
@@ -921,7 +921,7 @@ func (d *decoder) verifyReferentMembership(subject rdf.Term) error {
 	}
 	return &UnsupportedError{
 		What: fmt.Sprintf("the membership <%s>", subject.Value),
-		Note: fmt.Sprintf("its member is <%s>, which the expression <%s> states no referent, target feature or function for, and the two statements cannot both hold", member.Value, owner.Value),
+		Note: fmt.Sprintf("its member is <%s>, which the expression <%s> states no referent, target feature, function, referenced element or instantiated type for, and the two statements cannot both hold", member.Value, owner.Value),
 	}
 }
 
