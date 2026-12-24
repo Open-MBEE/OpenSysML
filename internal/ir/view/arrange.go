@@ -111,6 +111,7 @@ func (a *arranger) layout(r *Rendering) {
 		a.settle(gridded[i], box)
 		a.extend(box)
 	}
+	a.growLaneFrames(r.Roots, r.nodeTree())
 	a.crowded = a.crowdedLanes(r.Roots)
 }
 
@@ -167,6 +168,58 @@ func (a *arranger) settle(node *Node, at drawioBox) {
 	box := drawioBox{X: at.X, Y: at.Y, Width: size.Width, Height: size.Height}
 	a.boxes[node.ID] = box
 	a.settleChildren(node, box)
+}
+
+func (a *arranger) growLaneFrames(nodes []*Node, tree nodeTree) {
+	for _, node := range nodes {
+		a.growLaneFrames(node.Children, tree)
+		if node.Geometry != nil && node.Geometry.HasSize {
+			continue
+		}
+		original := a.boxes[node.ID]
+		box := a.laneFrame(node, original)
+		if box != original && !a.frameGrowthCollides(node.ID, original, box, tree) {
+			a.boxes[node.ID] = box
+			a.extend(box)
+		}
+	}
+}
+
+func (a *arranger) laneFrame(node *Node, box drawioBox) drawioBox {
+	headroom := a.headroom(node)
+	for _, child := range node.Children {
+		lane, settled := a.boxes[child.ID]
+		if child.Kind != swimlaneKind || !settled {
+			continue
+		}
+		right, bottom := max(box.right(), lane.right()), max(box.bottom(), lane.bottom())
+		if !node.Geometry.placed() {
+			box.X = min(box.X, lane.X)
+			if lane.Y < box.Y+headroom {
+				box.Y = lane.Y - headroom - drawioNestedGap
+			}
+		}
+		box.Width, box.Height = right-box.X, bottom-box.Y
+	}
+	return box
+}
+
+func (a *arranger) frameGrowthCollides(id string, original, grown drawioBox, tree nodeTree) bool {
+	for otherID, other := range tree.nodes {
+		if other.Kind == swimlaneKind ||
+			tree.within(id, otherID) || tree.within(otherID, id) {
+			continue
+		}
+		if neighbour, settled := a.boxes[otherID]; settled && grown.overlaps(neighbour) {
+			x, y := max(grown.X, neighbour.X), max(grown.Y, neighbour.Y)
+			shared := drawioBox{X: x, Y: y, Width: min(grown.right(), neighbour.right()) - x,
+				Height: min(grown.bottom(), neighbour.bottom()) - y}
+			if !original.contains(shared) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // settleChildren places a container's children: placed ones keep their stated offset,

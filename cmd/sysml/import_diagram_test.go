@@ -77,6 +77,84 @@ func TestImportDiagramDryRunPrintsTheDiffAndWritesNothing(t *testing.T) {
 	}
 }
 
+func TestImportDiagramKeepsResizedActionFrame(t *testing.T) {
+	binary := buildCLI(t)
+	source, err := os.ReadFile("../../internal/ir/view/testdata/action-swimlane-layout.sysml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	model := filepath.Join(dir, "lanes.sysml")
+	if err := os.WriteFile(model, source, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	export := func() string {
+		t.Helper()
+		got := runFiles(t, binary, []string{model}, "-render", "PlacedLane::subflowLaneView", "-render-form", "drawio")
+		if got.status != exitHolds {
+			t.Fatalf("export: exit status = %d\n%s", got.status, got.output())
+		}
+		return got.stdout
+	}
+	frame := regexp.MustCompile(`(<object [^>]*fqn="PlacedLane::forge::strike"[^>]*>\s*<mxCell[^>]*>\s*<mxGeometry[^>]*?)width="([^"]*)" height="([^"]*)"`)
+	base := export()
+	if !frame.MatchString(base) {
+		t.Fatal("missing strike frame")
+	}
+	diagram := filepath.Join(dir, "lanes.drawio")
+	if err := os.WriteFile(diagram, []byte(frame.ReplaceAllString(base, `${1}width="120" height="100"`)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := runFiles(t, binary, []string{model}, "-import-diagram", diagram)
+	if got.status != exitHolds {
+		t.Fatalf("import: exit status = %d\n%s", got.status, got.output())
+	}
+	box := frame.FindStringSubmatch(export())
+	if box == nil {
+		t.Fatal("missing strike frame after import")
+	}
+	if box[2] != "120" || box[3] != "100" {
+		t.Errorf("strike frame re-exported as %s × %s, want 120 × 100", box[2], box[3])
+	}
+}
+
+func TestImportDiagramKeepsResizedPerformedFrame(t *testing.T) {
+	binary := buildCLI(t)
+	source, err := os.ReadFile("../../internal/ir/view/testdata/action-swimlanes.sysml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	model := filepath.Join(dir, "lanes.sysml")
+	if err := os.WriteFile(model, source, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	export := func() string {
+		t.Helper()
+		got := runFiles(t, binary, []string{model}, "-render", "SwimLanes::performedView", "-render-form", "drawio")
+		if got.status != exitHolds {
+			t.Fatalf("export: %s", got.output())
+		}
+		return got.stdout
+	}
+	frame := regexp.MustCompile(`(<object id="n0" [^>]*>\s*<mxCell[^>]*>\s*<mxGeometry[^>]*?)width="([^"]*)" height="([^"]*)"`)
+	base := export()
+	if box := frame.FindStringSubmatch(base); box == nil || box[2] != "556" || box[3] != "350" {
+		t.Fatalf("initial action frame = %v, want 556 × 350", box)
+	}
+	diagram := filepath.Join(dir, "lanes.drawio")
+	if err := os.WriteFile(diagram, []byte(frame.ReplaceAllString(base, `${1}width="456" height="270"`)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := runFiles(t, binary, []string{model}, "-import-diagram", diagram); got.status != exitHolds {
+		t.Fatalf("import: %s", got.output())
+	}
+	box := frame.FindStringSubmatch(export())
+	if box == nil || box[2] != "456" || box[3] != "270" {
+		t.Errorf("re-exported action frame = %v, want 456 × 270", box)
+	}
+}
+
 func TestImportDiagramWritesTheLayoutIntoTheModel(t *testing.T) {
 	binary := buildCLI(t)
 	dir := t.TempDir()
