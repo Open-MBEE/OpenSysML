@@ -3246,6 +3246,14 @@ func (d *decoder) enumeratedValue(el *element) bool {
 
 func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
 	canonicalKeyword := usageKeyword(kind)
+	if el.metaclass == mInvariant && !d.kerml(el) {
+		// SysML reads `inv` as a ConstraintUsage, so only KerML writes an Invariant.
+		return "", &UnsupportedError{
+			What:      fmt.Sprintf("the invariant <%s>", el.iri),
+			Note:      "SysML has no notation for a sysml:Invariant: its `inv` declares a constraint usage, which would be a different model",
+			kermlOnly: true,
+		}
+	}
 	if written, ok := kermlTypeKeyword[el.metaclass]; ok {
 		canonicalKeyword = written
 	}
