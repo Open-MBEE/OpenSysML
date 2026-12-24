@@ -270,3 +270,14 @@ type object struct {
 	Required   []string                  `json:"required"`
 	Properties map[string]map[string]any `json:"properties"`
 }
+
+// A report nothing was entered in still conforms: its entries are an empty list, not null.
+func TestMigrationReportWithNoEntriesConformsToTheSchema(t *testing.T) {
+	var buf bytes.Buffer
+	if err := (&migrate.Report{}).WriteJSON(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if err := conforms(t, compileReportSchema(t), buf.Bytes()); err != nil {
+		t.Errorf("an empty report does not conform: %v\n%s", err, buf.Bytes())
+	}
+}
