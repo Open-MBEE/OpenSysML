@@ -2325,11 +2325,11 @@ experimental status is a matter of closing the second list rather than of decidi
   the next. The measured corpora pin the count of each verdict, so a change that moves one
   shows it.
 - **Text report layout.** The text form is for reading. A program reads the JSON form.
-- **Identity across migrations.** With `-project-id` each v1 element written as a named
-  declaration of its own carries its `xmi:id`, which follows a rename or a move
-  ([Stable identity](#stable-identity-with--project-id)). Not held: `Migrate` over gRPC takes
-  no project id, an element written without a name has no identity an edit leaves in place,
-  and nothing merges a later v1 export into a model edited in v2.
+- **Identity across migrations.** With `-project-id`, or `MigrateRequest.project_id` over the
+  service, each v1 element written as a named declaration of its own carries its `xmi:id`,
+  which follows a rename or a move ([Stable identity](#stable-identity-with--project-id)).
+  Not held: an element written without a name has no identity an edit leaves in place, and
+  nothing merges a later v1 export into a model edited in v2.
 - **Order of `entries`.** It is repeatable and not otherwise specified, so a reader matches
   entries by `id`.
 
