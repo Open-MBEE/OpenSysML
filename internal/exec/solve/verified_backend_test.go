@@ -130,7 +130,7 @@ func TestBundledZ3IsTheOneStated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the MSI z3 pin: %v", err)
 	}
-	if want := "Z3_VERSION=" + bundledZ3; !slices.Contains(strings.Split(string(pin), "\n"), want) {
+	if want := "Z3_VERSION=" + bundledZ3; !slices.Contains(strings.Fields(string(pin)), want) {
 		t.Errorf("packaging/msi/z3.pin does not pin %s", want)
 	}
 	stated := "z3 " + bundledZ3 + " on Windows"
