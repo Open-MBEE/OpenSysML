@@ -920,7 +920,7 @@ func (c *client) GetInstance(ctx context.Context, model *Model, ref ObjectRef) (
 	}
 	resp, err := c.caller.getInstance(ctx, &pb.GetInstanceRequest{
 		ModelHash: hash,
-		Object:    &pb.DocumentObject{InstanceId: ref.InstanceID, Path: ref.Path},
+		Object:    &pb.DocumentObject{InstanceId: ref.InstanceID, Path: ref.Path, Generation: ref.Generation},
 	})
 	if err != nil {
 		return nil, err
@@ -946,7 +946,7 @@ func (c *client) InstancePaths(ctx context.Context, model *Model, ref ObjectRef)
 	}
 	resp, err := c.caller.instancePaths(ctx, &pb.InstancePathsRequest{
 		ModelHash: hash,
-		Object:    &pb.DocumentObject{InstanceId: ref.InstanceID, Path: ref.Path},
+		Object:    &pb.DocumentObject{InstanceId: ref.InstanceID, Path: ref.Path, Generation: ref.Generation},
 	})
 	if err != nil {
 		return nil, err

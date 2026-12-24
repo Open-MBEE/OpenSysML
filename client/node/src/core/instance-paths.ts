@@ -38,10 +38,13 @@ export class InstancePaths {
   readonly paths: readonly InstancePath[];
   /** Whether the service bounded its search short of every path: more reach the object than it lists, or one deeper than it walks. */
   readonly truncated: boolean;
+  /** The held population the paths were listed in, as `Instance.generation` answers it. */
+  readonly generation: bigint;
 
-  constructor(paths: readonly InstancePath[], truncated: boolean) {
+  constructor(paths: readonly InstancePath[], truncated: boolean, generation = 0n) {
     this.paths = paths;
     this.truncated = truncated;
+    this.generation = generation;
   }
 
   /** The number of paths listed. */
@@ -69,5 +72,6 @@ export function instancePathsOf(response: InstancePathsResponse): InstancePaths 
       })),
     })),
     response.truncated,
+    response.generation,
   );
 }

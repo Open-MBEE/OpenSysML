@@ -819,6 +819,7 @@ impl Runner {
                 id: o.instance_id,
                 path: o.path,
                 element: None,
+                generation: o.generation,
             })
             .unwrap_or_default();
         match self
@@ -849,6 +850,7 @@ impl Runner {
                 id: o.instance_id,
                 path: o.path,
                 element: None,
+                generation: o.generation,
             })
             .unwrap_or_default();
         match self

@@ -11,6 +11,7 @@ from opensysml.errors import (
     ExecutionError,
     InvalidRequestError,
     ModelFileNotFoundError,
+    StaleInstanceError,
     ModelNotFoundError,
     OpenSysMLError,
     ServiceError,
@@ -100,6 +101,14 @@ class TestStatusTranslation:
         )
         assert isinstance(translated, ModelNotFoundError)
         assert not isinstance(translated, ModelFileNotFoundError)
+
+    def test_a_stale_object_reference_is_a_stale_instance(self):
+        translated = from_rpc_error(
+            FakeRpcError(grpc.StatusCode.FAILED_PRECONDITION, "binding object: stale object reference: it names an object of population generation 3"),
+        )
+        assert isinstance(translated, StaleInstanceError)
+        # Still the request error it was before the service could tell.
+        assert isinstance(translated, InvalidRequestError)
 
     def test_an_unrecognized_not_found_falls_back_to_what_the_caller_named(self):
         translated = from_rpc_error(

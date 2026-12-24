@@ -141,6 +141,9 @@ test("an object says how it was reached, and every path to it is listed", async 
   assert.deepEqual(await model.instancePaths(engine.id), paths);
   assert.deepEqual(await model.instancePaths("Demo::sedan.engine"), paths);
   assert.equal((await model.instancePaths(tree.root)).paths[0]?.path, "");
+  // A held object answers its population's generation, and the paths are listed in it.
+  assert.notEqual(engine.generation, 0n);
+  assert.equal(paths.generation, engine.generation);
   await assert.rejects(model.instancePaths(9999n), (error: Error) => /NOT_FOUND|no object/.test(error.message));
 });
 

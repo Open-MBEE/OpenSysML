@@ -34,6 +34,9 @@ public sealed record DocumentObject
     /// <summary>The usage the object is held under, its own definition or usage for an object an instantiation created; null when the service reported none.</summary>
     public DocumentValue.ElementValue? Element { get; }
 
+    /// <summary>The held population the object belongs to, as <see cref="Instance.Generation"/> answers it; 0 when the service reported none.</summary>
+    public long Generation { get; init; }
+
     /// <summary>The object as its path, or <c>#2</c> by id when it has none.</summary>
     /// <returns>The object's text.</returns>
     public override string ToString() => Path.Length > 0 ? Path : $"#{Internal.Mapping.ValueText.Whole(InstanceId)}";

@@ -200,7 +200,8 @@ end
 function _document_object(raw)
     element_raw = get(raw, "element", nothing)
     ObjectRef(parse(Int64, string(get(raw, "instanceId", 0))), String(get(raw, "path", "")),
-        element_raw isa AbstractDict ? _document_ref(element_raw) : nothing)
+        element_raw isa AbstractDict ? _document_ref(element_raw) : nothing,
+        parse(Int64, string(get(raw, "generation", 0))))
 end
 
 function _document_value(raw)
@@ -294,7 +295,8 @@ function build_document_bindings(bindings=Dict())
             elseif value isa ObjectRef
                 (value.id != 0 || !isempty(value.path)) ||
                     throw(DocumentQueryError("binding $(repr(parameter)) cannot carry $(repr(value)): an object is bound by id or by path; neither was given"))
-                Dict{String,Any}("object" => Dict("instanceId" => string(value.id), "path" => value.path))
+                Dict{String,Any}("object" => Dict("instanceId" => string(value.id), "path" => value.path,
+                                                  "generation" => string(value.generation)))
             elseif value isa Bool
                 Dict{String,Any}("boolValue" => value)
             elseif value isa AbstractString

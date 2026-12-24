@@ -10,9 +10,10 @@ struct ObjectRef
     id::Int64
     path::String
     element::Union{Nothing,ElementRef}
+    generation::Int64
 end
-ObjectRef(id::Integer=0, path::AbstractString="", element=nothing) =
-    ObjectRef(Int64(id), String(path), element)
+ObjectRef(id::Integer=0, path::AbstractString="", element=nothing, generation::Integer=0) =
+    ObjectRef(Int64(id), String(path), element, Int64(generation))
 Base.show(io::IO, object::ObjectRef) = print(io, isempty(object.path) ? "#$(object.id)" : object.path)
 
 struct DocumentEvent

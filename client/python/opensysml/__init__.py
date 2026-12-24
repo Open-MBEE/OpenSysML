@@ -31,7 +31,9 @@ from opensysml.check import (
 )
 from opensysml.diagnostic import Diagnostic, DiagnosticEdit, DiagnosticFix
 from opensysml.enumeration import EnumLiteral
-from opensysml.instance import Instance, InstancePath, InstancePaths, PathStep
+from opensysml.instance import (
+    Instance, InstancePath, InstancePaths, PathStep, population_generation,
+)
 from opensysml.typed import TypedObject
 from opensysml.typefacts import (
     AttributeFacts,
@@ -123,7 +125,7 @@ from opensysml.errors import (
     OwnerNotFoundError, OwnerNotNamespaceError, IllegalMemberKindError,
     MemberNameTakenError, DeleteReferencedError, OwnerInsideTargetError, MoveReferencedError,
     ReferencedElsewhereError, Referrer,
-    InstanceTypeError, InvalidRequestError, ManifestSignatureError, ModelError,
+    InstanceTypeError, InvalidRequestError, ManifestSignatureError, ModelError, StaleInstanceError,
     ModelFileNotFoundError, ModelNotFoundError, ServiceError,
     ServiceTimeoutError, SigstoreUnavailableError, StaleServiceError, SymbolNotFoundError,
     UnresolvedChildError, ViewNotFoundError,
@@ -155,6 +157,7 @@ __all__ = [
     "CheckWitness",
     "Connection", "Model", "Symbol", "Diagnostic", "DiagnosticEdit", "DiagnosticFix",
     "EnumLiteral", "Instance", "InstancePath", "InstancePaths", "PathStep",
+    "population_generation",
     "TypedObject", "TypeFacts", "TypeRef", "Multiplicity", "Specialization", "SymbolFacts",
     "AttributeFacts",
     "ServerInfo",
@@ -195,7 +198,7 @@ __all__ = [
     "OwnerNotFoundError", "OwnerNotNamespaceError", "IllegalMemberKindError",
     "MemberNameTakenError", "DeleteReferencedError", "OwnerInsideTargetError",
     "MoveReferencedError", "ReferencedElsewhereError",
-    "InstanceTypeError", "InvalidRequestError", "ManifestSignatureError",
+    "InstanceTypeError", "InvalidRequestError", "ManifestSignatureError", "StaleInstanceError",
     "MissingCapabilityError",
     "CAPABILITY_CONSTRAINT_BODY_AUTHORING", "CAPABILITY_STATE_ACTION_AUTHORING",
     "CAPABILITY_BIG_INT_VALUES", "CAPABILITY_RATIONAL_VALUES", "CAPABILITY_CONVERT_DOCUMENTS",

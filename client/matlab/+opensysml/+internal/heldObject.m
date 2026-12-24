@@ -17,7 +17,9 @@ function object = heldObject(model, ref)
             opensysml.internal.raise('opensysml:argument', ...
                 'the decoded instance is not held by this model on this service');
         end
-        ref = opensysml.objectRef('id', ref.id);
+        generation = int64(0);
+        if isfield(ref, 'generation'), generation = int64(ref.generation); end
+        ref = opensysml.objectRef('id', ref.id, 'generation', generation);
     end
     if ~isstruct(ref) || ~isscalar(ref) || ~isfield(ref, 'type') || ~strcmp(ref.type, 'object')
         opensysml.internal.raise('opensysml:argument', 'expected an object id, path, or reference');

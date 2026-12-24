@@ -5016,7 +5016,8 @@ def _document_object(instance, connection, model_hash):
                 "from the model over this connection, and its id may be another object's there"
             )
         connection._refuse_stale(instance)
-        instance = instance.id
+        # The service refuses the reference once the population that answered it is gone.
+        return sysml_pb2.DocumentObject(instance_id=instance.id, generation=instance._pb.generation)
     if isinstance(instance, InstanceRef):
         instance = instance.id
     if isinstance(instance, bool) or not isinstance(instance, int):

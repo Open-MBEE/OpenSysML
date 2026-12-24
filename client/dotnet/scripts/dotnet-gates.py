@@ -531,7 +531,25 @@ RECORDED_HASH_PLACEHOLDER = "${recorded_model_hash}"
 MODEL_HASH_PLACEHOLDER = "${model_hash}"
 
 
+# The held population an object belongs to, which the service draws at random for every load: compared
+# as held (nonzero) or not, under any RPC.
+GENERATION_FIELD = "generation"
+GENERATION_PLACEHOLDER = "${generation}"
+
+
+def _without_generation(value):
+    if isinstance(value, list):
+        return [_without_generation(entry) for entry in value]
+    if not isinstance(value, dict):
+        return value
+    return {
+        key: GENERATION_PLACEHOLDER if key == GENERATION_FIELD and entry not in (0, "0") else _without_generation(entry)
+        for key, entry in value.items()
+    }
+
+
 def _without_timing(rpc, response):
+    response = _without_generation(response)
     for path in TIMING_FIELDS.get(rpc, ()):
         response = _mapped(response, path, None)
     for path in RECORDED_TIME_FIELDS.get(rpc, ()):

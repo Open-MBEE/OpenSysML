@@ -803,7 +803,7 @@ public final class Protos {
               path.getPath(),
               steps));
     }
-    return new InstancePaths(paths, response.getTruncated());
+    return new InstancePaths(paths, response.getTruncated(), response.getGeneration());
   }
 
   private static Symbol.TypeFacts typeFacts(TypeInfo typeInfo) {
@@ -863,7 +863,8 @@ public final class Protos {
                   reach.getIndex(),
                   reach.getPath()));
     }
-    return new Instance(instance.getId(), instance.getTypeSymbolId(), featureValues, reachedBy);
+    return new Instance(
+        instance.getId(), instance.getTypeSymbolId(), featureValues, reachedBy, instance.getGeneration());
   }
 
   /**
@@ -2657,7 +2658,8 @@ public final class Protos {
         object.getPath(),
         object.hasElement()
             ? Optional.of(elementRef(object.getElement()))
-            : Optional.empty());
+            : Optional.empty(),
+        object.getGeneration());
   }
 
   /** An element value as the reference it names, including an anonymous one's bare type. */
@@ -2769,7 +2771,8 @@ public final class Protos {
       org.openmbee.opensysml.proto.DocumentObject.Builder reference =
           org.openmbee.opensysml.proto.DocumentObject.newBuilder()
               .setInstanceId(object.id())
-              .setPath(object.path());
+              .setPath(object.path())
+              .setGeneration(object.generation());
       object.element().ifPresent(element -> reference.setElement(proto(element)));
       builder.setObject(reference);
     } else if (value instanceof DocumentValue.StringValue text) {

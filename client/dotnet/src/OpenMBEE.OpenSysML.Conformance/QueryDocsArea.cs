@@ -209,7 +209,8 @@ internal static class QueryDocsArea
             value.Object.Element is { } element
                 ? Value(element, path + ".object.element") as DocumentValue.ElementValue
                     ?? throw new UnexpressibleRequestException($"the public API holds an object's element as an element value, which {path}.object.element is not")
-                : null)),
+                : null)
+        { Generation = value.Object.Generation }),
         var kind => throw new UnexpressibleRequestException($"the public API binds no value as {path} spells it ({kind}), which queries answer and are never bound to"),
     };
 

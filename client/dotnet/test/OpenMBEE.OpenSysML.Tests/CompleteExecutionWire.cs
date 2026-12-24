@@ -14,7 +14,7 @@ internal static class CompleteExecutionWire
     internal static Wire.DocumentValue Element { get; } = new() { ElementId = "Garage::car", ElementType = "PartUsage" };
 
     /// <summary>An object with the usage it is held under.</summary>
-    internal static Wire.DocumentObject Object { get; } = new() { InstanceId = 2, Path = "Garage::car", Element = Element };
+    internal static Wire.DocumentObject Object { get; } = new() { InstanceId = 2, Path = "Garage::car", Element = Element, Generation = 7 };
 
     /// <summary>A verdict row with every fact set.</summary>
     internal static Wire.DocumentVerdict Verdict { get; } = new()

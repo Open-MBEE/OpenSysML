@@ -49,6 +49,9 @@ pub struct ObjectRef {
     pub path: String,
     /// The element the object instantiates, when the service names it.
     pub element: Option<ElementRef>,
+    /// The held population the object belongs to; 0 when the service names none. A
+    /// binding carrying it is refused once that population is gone.
+    pub generation: i64,
 }
 
 impl ObjectRef {
@@ -250,6 +253,7 @@ fn object_to_wire(object: &ObjectRef) -> wire::DocumentObject {
                 kind: Some(Kind::ElementId(element.id.clone())),
             })
         }),
+        generation: object.generation,
     }
 }
 
@@ -1094,6 +1098,7 @@ fn bound_value(parameter: &str, value: &DocumentValue) -> Result<wire::DocumentV
                 instance_id: object.id,
                 path: object.path.clone(),
                 element: None,
+                generation: object.generation,
             }))
         }
         DocumentValue::Text(text) => Kind::StringValue(text.clone()),
@@ -1220,6 +1225,7 @@ fn object_of(object: wire::DocumentObject) -> ObjectRef {
         id: object.instance_id,
         path: object.path,
         element: object.element.map(|v| element_of(&v)),
+        generation: object.generation,
     }
 }
 
@@ -1424,6 +1430,7 @@ mod tests {
                     instance_id: 7,
                     path: "car.engine".to_owned(),
                     element: None,
+                    generation: 0,
                 },
             ))),
         })

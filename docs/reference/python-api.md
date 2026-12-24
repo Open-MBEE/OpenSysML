@@ -452,6 +452,10 @@ with Connection() as conn:
     options:
       heading_level: 3
 
+::: opensysml.population_generation
+    options:
+      heading_level: 3
+
 ::: opensysml.InstancePath
     options:
       heading_level: 3
@@ -773,6 +777,10 @@ The public exception hierarchy for client, service, model and edit failures.
       heading_level: 3
 
 ::: opensysml.InvalidRequestError
+    options:
+      heading_level: 3
+
+::: opensysml.StaleInstanceError
     options:
       heading_level: 3
 

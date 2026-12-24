@@ -73,3 +73,8 @@ static OpenMBEE.OpenSysML.DiagnosticFix.operator ==(OpenMBEE.OpenSysML.Diagnosti
 static OpenMBEE.OpenSysML.ViewHeaderField.operator !=(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
 static OpenMBEE.OpenSysML.ViewHeaderField.operator ==(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
 const OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryVariable = "OPENSYSML_USER_LIBRARY_PATH" -> string!
+OpenMBEE.OpenSysML.Instance.Generation.get -> long
+OpenMBEE.OpenSysML.Instance.Generation.init -> void
+OpenMBEE.OpenSysML.InstancePaths.Generation.get -> long
+OpenMBEE.OpenSysML.DocumentObject.Generation.get -> long
+OpenMBEE.OpenSysML.DocumentObject.Generation.init -> void

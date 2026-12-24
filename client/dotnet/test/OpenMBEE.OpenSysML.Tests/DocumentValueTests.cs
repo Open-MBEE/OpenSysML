@@ -39,7 +39,7 @@ public sealed class DocumentValueTests
         Assert.Equal(["fail", "pass"], verdict.Verification);
 
         var state = Assert.IsType<DocumentValue.StateValue>(Read(new Wire.DocumentValue { State = CompleteExecutionWire.State })).State;
-        Assert.Equal(new DocumentObject(2, "Garage::car", new DocumentValue.ElementValue("Garage::car", "PartUsage")), state.Subject);
+        Assert.Equal(new DocumentObject(2, "Garage::car", new DocumentValue.ElementValue("Garage::car", "PartUsage")) { Generation = 7 }, state.Subject);
         Assert.Equal(("lp", "dim", "on.dim", "light"), (state.Machine, state.Name, state.StatePath, state.Region));
         Assert.Equal(new DocumentValue.ElementValue("Lamp::on::dim", "StateUsage"), state.State);
         Assert.Equal(["on"], state.Enclosing);

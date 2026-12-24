@@ -35,7 +35,11 @@ function connectError(code, message, status, method, conn, capabilities, request
                 identifier = 'opensysml:connect:modelNotFound';
             end
         case {'invalid_argument', 'failed_precondition', 'out_of_range'}
-            identifier = 'opensysml:connect:invalidRequest';
+            if strcmp(code, 'failed_precondition') && ~isempty(strfind(lowered, 'stale object reference'))
+                identifier = 'opensysml:connect:staleInstance';
+            else
+                identifier = 'opensysml:connect:invalidRequest';
+            end
         case 'unavailable'
             identifier = 'opensysml:connect:unavailable';
         case 'unauthenticated'

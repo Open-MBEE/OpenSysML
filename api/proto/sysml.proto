@@ -1266,6 +1266,9 @@ message Instance {
   // connector end referencing it are one object), and InstancePaths lists every
   // path to it.
   InstanceReach reached_by = 5;
+  // The held population the object belongs to, new each time the model is loaded
+  // again; 0 for an object a request made and dropped. See DocumentObject.generation.
+  int64 generation = 6;
 }
 
 // InstanceReach is how a traversal of an object graph reached one object.
@@ -1362,6 +1365,9 @@ message InstancePathsResponse {
   bool truncated = 2;
   string error = 3;
   repeated Diagnostic diagnostics = 4;
+  // The generation of the population the paths were listed in, as
+  // Instance.generation answers it, for the roots and steps the paths name.
+  int64 generation = 5;
 }
 
 // InstancePath is one root-relative path to an object: the root it starts
@@ -3471,6 +3477,9 @@ message DocumentObject {
   // object Instantiate created — as an element value with its qualified name
   // and metamodel type. Answered, ignored when bound.
   DocumentValue element = 3;
+  // The object's Instance.generation. Bound and nonzero, another population's
+  // generation is refused with FAILED_PRECONDITION ("stale object reference").
+  int64 generation = 4;
 }
 
 // DocumentVerdict is one row a `Verdicts` query answered: an assertion checked

@@ -81,7 +81,8 @@ public sealed class ModelInstancePathsTests
                         [new InstancePathStep("wheels", "Fuel::vehicle::wheels", 2, 4), new InstancePathStep("hub", "Fuel::Wheel::hub", 0, 6)]),
                     new InstancePath(9, string.Empty, string.Empty, []),
                 ],
-                true),
+                true,
+                7),
             byId);
         Assert.Equal(byId, byPath);
         Assert.True(byId.IsTruncated);

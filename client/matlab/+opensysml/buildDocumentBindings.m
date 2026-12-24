@@ -39,6 +39,9 @@ function value = boundValue(parameter, item)
                     object.instanceId = signedInt64Text(parameter, item, item.id);
                 end
                 if isfield(item, 'path') && ~isempty(item.path), object.path = item.path; end
+                if isfield(item, 'generation') && item.generation ~= 0
+                    object.generation = signedInt64Text(parameter, item, item.generation);
+                end
                 value = struct('object', object);
                 return;
             case 'verdict'

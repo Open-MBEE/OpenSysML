@@ -136,6 +136,52 @@ package Garage {
     assert_eq!(err.status(), Some(Status::NotFound));
 }
 
+fn held_ref(inst: &opensysml::Instantiation) -> ObjectRef {
+    let generation = inst.wire().instance.as_ref().expect("instance").generation;
+    ObjectRef {
+        generation,
+        ..ObjectRef::by_id(inst.instance.id())
+    }
+}
+
+#[test]
+fn an_object_kept_across_an_eviction_and_reload_is_refused() {
+    let Some(service) = start_service(&["-cache-size", "1"]) else {
+        return;
+    };
+    let connection =
+        Connection::external_url(format!("http://{}", service.address)).expect("connect");
+    let source =
+        "package Garage { part def Wheel; part def Car { part front : Wheel; } part car : Car; }";
+    let options = ParseOptions::default();
+    let model = connection.parse_content(source, &options).expect("parse");
+    let kept = held_ref(&model.instantiate("Garage::car").expect("instantiate"));
+    assert_ne!(kept.generation, 0, "a held object answers its population");
+    let paths = model.instance_paths(&kept).expect("paths of the held car");
+    assert!(!paths.paths.is_empty());
+
+    connection
+        .parse_content("package Other;", &options)
+        .expect("parse another model");
+    let model = connection.parse_content(source, &options).expect("reload");
+    let reloaded = held_ref(&model.instantiate("Garage::car").expect("instantiate again"));
+    assert_ne!(reloaded.generation, kept.generation);
+
+    for err in [
+        model
+            .get_instance(&kept)
+            .expect_err("get_instance of the kept car"),
+        model
+            .instance_paths(&kept)
+            .expect_err("instance_paths of the kept car"),
+    ] {
+        assert_eq!(err.status(), Some(Status::FailedPrecondition), "{err}");
+        assert!(err.to_string().contains("stale object reference"), "{err}");
+    }
+    let current = model.get_instance(&reloaded).expect("the reloaded car");
+    assert_eq!(current.instance.id(), reloaded.id);
+}
+
 #[test]
 fn graph_cutoff_warnings_report_incomplete_recursive_graph() {
     let connection = Connection::private().expect("private connection");

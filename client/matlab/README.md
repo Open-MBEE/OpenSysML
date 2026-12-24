@@ -219,10 +219,15 @@ graph for the same model and service, an `opensysml.objectRef`, or a path such
 as `'Garage::car.wheels[2]'`. Verification and analysis results do not identify
 which instances are held; their instance records cannot be passed back directly.
 Instance IDs are only valid while the service holds the same population.
-If the service evicts the model and you reparse identical sources, the model
-hash stays the same and IDs can be reused. The service does not send a
-population identifier, so an old instance record or ID may address a different
-object. Discard old records and IDs and instantiate again after eviction.
+Each held instance record carries the `generation` of the population the
+service issued it from, and `instancePaths` results carry it too. Passing a
+record back sends that generation, so if the service evicted the model and you
+reparsed identical sources, the call fails with `opensysml:connect:staleInstance`
+instead of addressing another object that reuses the ID. Object values a query
+answers carry the generation as well, and binding one back is checked the same
+way; `opensysml.objectRef` takes it with `'generation'`. A numeric ID or a
+reference without a generation is not checked; after eviction, instantiate
+again rather than reusing old IDs.
 Graphs report cutoff warnings and completeness when the service supplies them.
 
 `model.query('oslc.where=...')` sends an OSLC query. For the standard
@@ -299,7 +304,7 @@ are raised as ordinary errors.
 | --- | --- |
 | `opensysml:argument`, `opensysml:encode`, `opensysml:decode`, `opensysml:unknownArm` | Invalid options, values or wire arms. |
 | `opensysml:transport` | Connection failure, timeout, or non-JSON response. |
-| `opensysml:connect:<kind>` | Connect status such as `modelNotFound`, `symbolNotFound`, `modelFileNotFound`, `invalidRequest`, `unauthenticated`, `unavailable`, `serviceTimeout`, or `unsupportedOperation`. |
+| `opensysml:connect:<kind>` | Connect status such as `modelNotFound`, `symbolNotFound`, `modelFileNotFound`, `staleInstance`, `invalidRequest`, `unauthenticated`, `unavailable`, `serviceTimeout`, or `unsupportedOperation`. |
 | `opensysml:missingCapability` | Required service capability is not advertised. |
 | `opensysml:staleService` | Service version or required capability set does not match the requested requirements. |
 | `opensysml:diagnostics:<kind>` | Model, conversion, migration, execution, verification or edit failure. Edit failures use `opensysml:diagnostics:edit:<failure>`. |

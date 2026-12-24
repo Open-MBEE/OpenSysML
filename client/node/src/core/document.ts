@@ -93,11 +93,17 @@ export class ObjectRef {
   readonly path: string;
   /** The usage the object is held under; reported when answered, ignored when bound. */
   readonly element: ElementRef | undefined;
+  /** The held population the service answered the object in; bound, a stale one is refused. */
+  readonly generation: bigint;
 
-  constructor(options: { id?: bigint | number; path?: string; element?: ElementRef } = {}) {
+  constructor(
+    options: { id?: bigint | number; path?: string; element?: ElementRef; generation?: bigint | number } = {},
+  ) {
     this.id = typeof options.id === "number" ? BigInt(options.id) : (options.id ?? 0n);
     this.path = options.path ?? "";
     this.element = options.element;
+    this.generation =
+      typeof options.generation === "number" ? BigInt(options.generation) : (options.generation ?? 0n);
   }
 
   toString(): string {
@@ -402,7 +408,11 @@ function boundValue(parameter: string, value: DocumentValue): PbDocumentValue {
     return create(DocumentValueSchema, {
       kind: {
         case: "object",
-        value: create(DocumentObjectSchema, { instanceId: value.id, path: value.path }),
+        value: create(DocumentObjectSchema, {
+          instanceId: value.id,
+          path: value.path,
+          generation: value.generation,
+        }),
       },
     });
   }
@@ -533,7 +543,12 @@ function elementOf(value: PbDocumentValue | undefined): ElementRef {
 }
 
 function objectOf(obj: PbDocumentObject): ObjectRef {
-  return new ObjectRef({ id: obj.instanceId, path: obj.path, element: elementOf(obj.element) });
+  return new ObjectRef({
+    id: obj.instanceId,
+    path: obj.path,
+    element: elementOf(obj.element),
+    generation: obj.generation,
+  });
 }
 
 function stateOf(state: NonNullable<Extract<PbDocumentValue["kind"], { case: "state" }>["value"]>): DocumentState {

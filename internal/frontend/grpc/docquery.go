@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"errors"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -109,6 +110,8 @@ func (s *Service) RunDocumentQuery(ctx context.Context, req *pb.RunDocumentQuery
 	if err != nil {
 		return nil, err
 	}
+	// The objects a query answers are the held population's, so a later binding can name it.
+	stampGeneration(response.ProtoReflect(), held.generation)
 	if req.AsView {
 		response.ResultView, _ = spec.Write(qctx, result, nil)
 	}
@@ -731,4 +734,32 @@ func documentSourceText(documents []*CachedDocument, library libs.Source) source
 		return nil
 	}
 	return source.TextOf(sources, libs.Text(library))
+}
+
+// stampGeneration answers generation on every DocumentObject msg holds, at any depth.
+func stampGeneration(msg protoreflect.Message, generation int64) {
+	if object, ok := msg.Interface().(*pb.DocumentObject); ok {
+		object.Generation = generation
+	}
+	msg.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList():
+			if fd.Message() != nil {
+				list := v.List()
+				for i := 0; i < list.Len(); i++ {
+					stampGeneration(list.Get(i).Message(), generation)
+				}
+			}
+		case fd.IsMap():
+			if fd.MapValue().Message() != nil {
+				v.Map().Range(func(_ protoreflect.MapKey, value protoreflect.Value) bool {
+					stampGeneration(value.Message(), generation)
+					return true
+				})
+			}
+		case fd.Message() != nil:
+			stampGeneration(v.Message(), generation)
+		}
+		return true
+	})
 }

@@ -26,6 +26,12 @@ public sealed record Instance
     /// <summary>The id the service gave it, which a <see cref="Value.InstanceRefValue"/> refers to.</summary>
     public long Id { get; }
 
+    /// <summary>
+    /// The held population it belongs to: nonzero for an object the service holds, 0 for one a request made and
+    /// dropped (a validation's). A lookup naming this instance is refused once that population is gone.
+    /// </summary>
+    public long Generation { get; init; }
+
     /// <summary>The qualified name of the definition or usage it is an object of.</summary>
     public string TypeSymbolId { get; }
 

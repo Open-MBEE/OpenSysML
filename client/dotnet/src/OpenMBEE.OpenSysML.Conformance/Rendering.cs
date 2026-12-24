@@ -178,7 +178,7 @@ internal static class Rendering
     internal static Wire.Instance Instance(Instance instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
-        var rendered = new Wire.Instance { Id = instance.Id, TypeSymbolId = instance.TypeSymbolId };
+        var rendered = new Wire.Instance { Id = instance.Id, TypeSymbolId = instance.TypeSymbolId, Generation = instance.Generation };
         foreach (var (name, feature) in instance.FeatureValues)
         {
             var held = new Wire.FeatureValue
@@ -246,7 +246,7 @@ internal static class Rendering
     internal static Wire.InstancePathsResponse InstancePaths(InstancePaths paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        var rendered = new Wire.InstancePathsResponse { Truncated = paths.IsTruncated };
+        var rendered = new Wire.InstancePathsResponse { Truncated = paths.IsTruncated, Generation = paths.Generation };
         foreach (var path in paths.Paths)
         {
             rendered.Paths.Add(new Wire.InstancePath
@@ -1468,7 +1468,7 @@ internal static class Rendering
     private static Wire.DocumentValue? OptionalElement(DocumentValue.ElementValue? element) => element is null ? null : Element(element);
 
     private static Wire.DocumentObject Object(DocumentObject held) =>
-        new() { InstanceId = held.InstanceId, Path = held.Path, Element = OptionalElement(held.Element) };
+        new() { InstanceId = held.InstanceId, Path = held.Path, Element = OptionalElement(held.Element), Generation = held.Generation };
 
     private static Wire.DocumentVerdict Verdict(DocumentVerdict verdict) =>
         new()
