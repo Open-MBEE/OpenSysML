@@ -224,6 +224,17 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 		}
 	}
 	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "", library)
+	if unrecorded && err == nil {
+		// A rendering with no reference to check was never read back, so it is read here: SysML
+		// is only what the graph is written as when the notation parses as SysML.
+		if _, _, ok := readNotation(convertedName+".sysml", text); !ok {
+			err = &UnsupportedError{
+				What:     "the graph",
+				Note:     "it records no language, and the notation written for it parses neither as SysML nor as KerML\n" + string(text),
+				unparsed: true,
+			}
+		}
+	}
 	var unparsed *UnsupportedError
 	if unrecorded && errors.As(err, &unparsed) && unparsed.unparsed {
 		// Notation no grammar is recorded for, which does not read as SysML, is KerML if it reads as that.
