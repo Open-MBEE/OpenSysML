@@ -14,6 +14,11 @@
     "docs/project",
     "docs/internals",
     "docs/assets",
+    "client/dotnet/test",
+    "client/python/tests",
+    "editors/mdk/plugin/src/test",
+    "editors/syson/backend/src/test",
+    "editors/vscode/src/webview/testdata",
     "editors/mdk/compat",
     "examples/qvts/expected"
   ],
