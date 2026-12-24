@@ -313,6 +313,21 @@ def test_module_level_migrate_forwards_every_option(fake_service, monkeypatch):
     assert isinstance(result, Migration)
 
 
+def test_module_level_migrate_keeps_host_and_port_where_callers_pass_them(fake_service, monkeypatch):
+    port, service = fake_service(capabilities=(CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID))
+    monkeypatch.setattr(opensysml, "_default_connection", None)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ExperimentalFeatureWarning)
+        opensysml.migrate(
+            "sysml", "Model.xmi", None, "", False, False, None, None, "", False,
+            "localhost", port, "proj-1",
+        )
+    opensysml._default_connection.close()
+    (request,) = service.requests
+    assert request.file_path == "Model.xmi"
+    assert request.project_id == "proj-1"
+
+
 @pytest.fixture(scope="module")
 def real_service():
     """Run the built sysml-grpc on an ephemeral port, or skip."""
