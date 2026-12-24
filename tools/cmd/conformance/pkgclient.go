@@ -1657,7 +1657,8 @@ func (c *pkgClient) migrate(ctx context.Context, request protoreflect.Message) (
 		Content:            migration.Content,
 		FromFormat:         string(migration.From),
 		ToFormat:           string(migration.To),
-		Experimental:       true,
+		Stability:          stabilityOf(migration.Experimental),
+		Experimental:       migration.Experimental,
 		ExperimentalNotice: migration.ExperimentalNotice,
 		Results:            migration.Results,
 	}
@@ -2770,4 +2771,13 @@ func checkWitnessToProto(w *opensysml.CheckWitness) *pb.CheckWitness {
 		return nil
 	}
 	return &pb.CheckWitness{Schedule: w.Schedule, Draws: w.Draws, Choices: w.Choices, Inputs: w.Inputs, FileName: w.FileName, FileContent: w.FileContent}
+}
+
+// stabilityOf is the status the public API's reading of an answer amounts to: the API states
+// one word, experimental or not, where the service states a status.
+func stabilityOf(experimental bool) pb.StabilityStatus {
+	if experimental {
+		return pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL
+	}
+	return pb.StabilityStatus_STABILITY_STATUS_STABLE
 }
