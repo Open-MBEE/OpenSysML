@@ -331,8 +331,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    # The job takes 28 minutes on a hosted runner; a slow one must not cancel it.
-    timeout-minutes: 45
+    # The job takes 28 minutes on a hosted runner, and up to nine more with the TMT gate; a slow one must not cancel it.
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         id: checkout
@@ -581,6 +581,23 @@ jobs:
           grep -E 'PSSM_TestSuite.xmi: migrated [0-9]+ element' pssm-migration-gate.log
           if grep -qE '^\s*--- SKIP' pssm-migration-gate.log; then
             echo "error: the PSSM migration gate skipped" >&2
+            exit 1
+          fi
+
+      # The migration of the OpenMBEE TMT model likewise, fetched and required here alone. The gate
+      # takes eight minutes, so it runs in the merge queue and the dispatched full tier, never on a
+      # pull request; see docs/project/tmt-migration.md.
+      - name: Run TMT migration gate
+        if: needs.changes.outputs.tier == 'queue' || (needs.changes.outputs.tier == 'full' && github.event_name != 'pull_request')
+        env:
+          OPENSYSML_REQUIRE_TMT_MODEL: "1"
+        run: |
+          set -o pipefail
+          ./scripts/download-tmt-model.sh
+          go test -count=1 -timeout 30m -v ./tests/corpus -run 'TestTMTModelMigration' | tee tmt-migration-gate.log
+          grep -E 'TMT.mdzip: migrated [0-9]+ element' tmt-migration-gate.log
+          if grep -qE '^\s*--- SKIP' tmt-migration-gate.log; then
+            echo "error: the TMT migration gate skipped" >&2
             exit 1
           fi
 

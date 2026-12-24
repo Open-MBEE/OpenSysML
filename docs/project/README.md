@@ -22,6 +22,8 @@ within these records and means nothing outside this repository.
   `OPENSYSML_CORPUS_SUBSET` switch that makes the sweeps iterate them alone
 - **[PSSM migration gate](pssm-migration.md)** — the SysML v1 migrator over the OMG PSSM test
   suite: the notation asserted to parse, the report's verdict totals ratcheted in CI
+- **[TMT migration gate](tmt-migration.md)** — the SysML v1 migrator over the OpenMBEE TMT
+  model: the measured per-verdict baseline, ratcheted in CI
 - **[Pilot differential](pilot-differential.md)** — OpenSysML diagnostics compared against the OMG
   pilot implementation, advisory
 - **[Spec-vs-pilot gap register](spec-pilot-gap-register.md)** — places where OpenSysML's
