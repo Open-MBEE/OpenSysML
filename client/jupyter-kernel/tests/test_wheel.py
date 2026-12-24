@@ -35,8 +35,7 @@ LABEXTENSION_FILES = {
 pytest.importorskip("build", reason="the distributions are built as the release builds them, with python -m build")
 
 
-@pytest.fixture
-def bare_tree(tmp_path):
+def copy_source(tmp_path):
     """A copy of the package source without any build of the extension, so staging a
     kernel or an extension never touches the checkout."""
     tree = tmp_path / "src"
@@ -48,6 +47,11 @@ def bare_tree(tmp_path):
         ),
     )
     return tree
+
+
+@pytest.fixture
+def bare_tree(tmp_path):
+    return copy_source(tmp_path)
 
 
 @pytest.fixture
@@ -170,6 +174,9 @@ def test_a_pure_wheel_bundles_no_kernel_and_registers_only_the_labextension(sour
         assert not any("/bin/" in n or "share/jupyter/kernels" in n for n in names)
         assert_carries_the_labextension(zf, f"jupyter_opensysml_kernel-{VERSION}.data/data/")
         assert not any(n.startswith("jupyter_opensysml_kernel/labextension/") for n in names), "the extension is shared data, not package data"
+        metadata = zf.read(f"jupyter_opensysml_kernel-{VERSION}.dist-info/METADATA").decode()
+    statuses = [line for line in metadata.splitlines() if line.startswith("Classifier: Development Status ::")]
+    assert statuses == ["Classifier: Development Status :: 5 - Production/Stable"]
 
 
 def test_a_staged_kernel_without_a_platform_is_refused(source_tree):

@@ -2021,17 +2021,23 @@ jobs:
           PY
 
       # OPENSYSML_REQUIRE_SERVICE fails rather than skips if the service is absent;
-      # OPENSYSML_WASM_WASIP1 points the in-process engine tests at the module built above.
+      # OPENSYSML_WASM_WASIP1 points the in-process engine tests at the module built above. The test
+      # of the wheel's metadata runs python -m build, which installs the build backend from the wheels.
       - name: Run Python client tests
         env:
+          PIP_NO_INDEX: '1'
+          PIP_FIND_LINKS: ${{ steps.wheels.outputs.wheels }}
           OPENSYSML_REQUIRE_SERVICE: 1
           OPENSYSML_REQUIRE_TYPECHECKERS: 1
           OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
         run: make python-test
 
       # python -m build installs the build backend into an environment of its own, from the wheels.
+      # OPENSYSML_REQUIRE_KERNEL turns "no kernel built, so skip" into a failure for the test that
+      # installs a wheel into a new environment and runs a session: bin/ holds the kernel here.
       - name: Run the Jupyter kernel package tests
         env:
+          OPENSYSML_REQUIRE_KERNEL: '1'
           PIP_NO_INDEX: '1'
           PIP_FIND_LINKS: ${{ steps.wheels.outputs.wheels }}
         run: make jupyter-kernel-test
