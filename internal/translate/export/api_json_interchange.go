@@ -348,14 +348,72 @@ var unresolvedRestatedEnds = map[string]bool{
 	pRelatedElement: true, "importedElement": true,
 }
 
+// namesRelationshipEnd reports whether a relationship of graph states an end as a name alone.
+func namesRelationshipEnd(graph *rdf.Graph) bool {
+	return slices.ContainsFunc(graph.Triples(), func(triple rdf.Triple) bool {
+		_, relates := unresolvedEndRole(graph, triple)
+		return relates && !triple.Object.IsIRI() && triple.Subject.IsIRI()
+	})
+}
+
+// withResolvedRelationshipEnds writes the end a relationship states as a name alone as the element
+// that name resolves to from the relationship, where it resolves: a graph another tool wrote may
+// state by name what its imports make visible. A name that does not resolve stays the name.
+func withResolvedRelationshipEnds(graph, settled *rdf.Graph, index *apiJSONNameIndex) *rdf.Graph {
+	// resolved is relationship -> name -> the element the name resolves to.
+	resolved := map[rdf.Term]map[string]rdf.Term{}
+	for _, triple := range graph.Triples() {
+		if _, relates := unresolvedEndRole(graph, triple); !relates || triple.Object.IsIRI() || !triple.Subject.IsIRI() {
+			continue
+		}
+		target := apiJSONGraphResolveName(settled, index, triple.Subject, triple.Object.Value)
+		if target.Value == "" {
+			target = apiJSONCatalogResolveName(index, triple.Object.Value)
+		}
+		if _, ok := apiJSONTermReferenceID(triple.Subject, target); !ok {
+			continue
+		}
+		if resolved[triple.Subject] == nil {
+			resolved[triple.Subject] = map[string]rdf.Term{}
+		}
+		resolved[triple.Subject][triple.Object.Value] = target
+	}
+	if len(resolved) == 0 {
+		return graph
+	}
+	triples := make([]rdf.Triple, 0, graph.Len())
+	for _, triple := range graph.Triples() {
+		names := resolved[triple.Subject]
+		switch {
+		case len(names) == 0 || triple.Object.IsIRI():
+		case rdf.IsAnnotationJSON(triple.Predicate.Value):
+			for name, target := range names {
+				triple.Object = referenceCollection(triple.Subject, triple.Object, name, target)
+			}
+		case strings.HasPrefix(triple.Predicate.Value, rdf.SysML):
+			_, end := unresolvedEndRole(graph, triple)
+			if target, ok := names[triple.Object.Value]; ok && (end || unresolvedRestatedEnds[rdf.LocalName(triple.Predicate.Value)]) {
+				triple.Object = target
+			}
+		}
+		triples = append(triples, triple)
+	}
+	return rdf.NewGraphOf(triples, graph.Prefixes)
+}
+
 // unresolvedCollection is a collection annotation of subject with the member stating name alone
 // written as the reference that name mints, as the triples the annotation orders are.
 func unresolvedCollection(subject, annotation rdf.Term, name string) rdf.Term {
+	return referenceCollection(subject, annotation, name, rdf.ReferenceIRI(subject, identity.UnresolvedElementID(name)))
+}
+
+// referenceCollection is a collection annotation of subject with the member stating name alone
+// written as reference.
+func referenceCollection(subject, annotation rdf.Term, name string, reference rdf.Term) rdf.Term {
 	members, err := rdf.ParseCollectionJSON(annotation.Value)
 	if err != nil {
 		return annotation
 	}
-	reference := rdf.ReferenceIRI(subject, identity.UnresolvedElementID(name))
 	spelled := make([]string, 0, len(members))
 	changed := false
 	for _, member := range members {
@@ -402,6 +460,8 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		}
 	}
 	minted := map[rdf.Term]map[string]bool{}
+	// restated holds each relationship's end property whose elements are stated as its source or target.
+	restated := map[rdf.Triple]bool{}
 	triples := make([]rdf.Triple, 0, graph.Len())
 	add := func(subject rdf.Term, property string, object rdf.Term) {
 		triples = append(triples, rdf.Triple{Subject: subject, Predicate: rdf.IRI(rdf.SysML + property), Object: object})
@@ -430,8 +490,19 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		if !relates {
 			role = pTarget
 		}
-		if !graph.HasProperty(owner, rdf.SysML+role) {
-			add(owner, role, reference)
+		if end := (rdf.Triple{Subject: owner, Predicate: triple.Predicate}); !graph.HasProperty(owner, rdf.SysML+role) && !restated[end] {
+			// Every element the end names is one, those the graph resolves beside those it names alone.
+			restated[end] = true
+			related := graph.HasProperty(owner, rdf.SysML+pRelatedElement)
+			for _, object := range graph.ObjectsView(owner, triple.Predicate.Value) {
+				if !object.IsIRI() {
+					object = rdf.ReferenceIRI(owner, identity.UnresolvedElementID(object.Value))
+				}
+				add(owner, role, object)
+				if !related {
+					add(owner, pRelatedElement, object)
+				}
+			}
 		}
 		if minted[owner] == nil {
 			minted[owner] = map[string]bool{}
