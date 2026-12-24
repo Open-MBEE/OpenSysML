@@ -236,10 +236,17 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 		}
 	}
 	var unparsed *UnsupportedError
-	if unrecorded && errors.As(err, &unparsed) && unparsed.unparsed {
-		// Notation no grammar is recorded for, which does not read as SysML, is KerML if it reads as that.
-		if kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml", library); kermlErr == nil {
+	if errors.As(err, &unparsed) && (unrecorded && unparsed.unparsed || unparsed.kermlOnly) {
+		// Notation no grammar is recorded for, which does not read as SysML or holds what only
+		// KerML writes, is KerML if it reads as that; a graph recording SysML is refused again.
+		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml", library)
+		if kermlErr == nil {
 			return kerml, "kerml", nil
+		}
+		var again *UnsupportedError
+		if unparsed.kermlOnly && !(errors.As(kermlErr, &again) && again.kermlOnly) {
+			// What only KerML writes is refused for what KerML cannot write of it.
+			return nil, "", kermlErr
 		}
 	}
 	return text, language, err
@@ -2989,7 +2996,9 @@ func (d *decoder) typeFeatureMember(el *element) bool {
 // (KerML.xtext TypeFeatureMember); SysML has no such keyword, so a SysML root refuses.
 func (d *decoder) memberPrefixed(el *element, head string) (string, error) {
 	if !d.kerml(el) {
-		return "", d.typeFeatureUnwritable(el, "SysML has no `member` keyword, and writing it as a feature of the type would be a different model")
+		err := d.typeFeatureUnwritable(el, "SysML has no `member` keyword, and writing it as a feature of the type would be a different model")
+		err.kermlOnly = true
+		return "", err
 	}
 	visibility := d.visibility(el)
 	if visibility == "" {
@@ -3004,7 +3013,7 @@ func (d *decoder) memberPrefixed(el *element, head string) (string, error) {
 
 // typeFeatureUnwritable refuses a feature its type owns through a plain
 // OwningMembership that the notation cannot state as such.
-func (d *decoder) typeFeatureUnwritable(el *element, why string) error {
+func (d *decoder) typeFeatureUnwritable(el *element, why string) *UnsupportedError {
 	return &UnsupportedError{
 		What: fmt.Sprintf("the feature <%s>", el.iri),
 		Note: fmt.Sprintf("its type owns it through a plain sysml:OwningMembership, which KerML writes `member`, but %s", why),

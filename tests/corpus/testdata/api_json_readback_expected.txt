@@ -33,7 +33,7 @@ unwritable	oosem-demo/oosem-demo.sysml
 stable	orthogonal-regions-demo.sysml
 stable	parser_features_demo_action_semantics.sysml
 graph-diff	parser_features_demo_advanced_bodies.kerml
-unwritable	parser_features_demo_advanced_connectors.kerml
+stable	parser_features_demo_advanced_connectors.kerml
 graph-diff	parser_features_demo_binding.kerml
 unwritable	parser_features_demo_connectors.sysml
 graph-diff	parser_features_demo_declarations.kerml
@@ -64,12 +64,12 @@ graph-diff	pilot-corpora/kerml-examples/Mass Roll-up Example/MassRollup_2.kerml
 graph-diff	pilot-corpora/kerml-examples/Mass Roll-up Example/Vehicles_1.kerml
 graph-diff	pilot-corpora/kerml-examples/Mass Roll-up Example/Vehicles_2.kerml
 graph-diff	pilot-corpora/kerml-examples/Mass Roll-up Example/Vehicles_3.kerml
-unwritable	pilot-corpora/kerml-examples/Massed Thing Example/MassedThings.kerml
+graph-diff	pilot-corpora/kerml-examples/Massed Thing Example/MassedThings.kerml
 graph-diff	pilot-corpora/kerml-examples/Named Collection Members Example/VehicleTanks.kerml
 graph-diff	pilot-corpora/kerml-examples/Packet Example/PacketUsage.kerml
 graph-diff	pilot-corpora/kerml-examples/Packet Example/Packets.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/ArgumentResolution.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Associations.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Associations.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Behaviors.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Circular.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Classes.kerml
@@ -96,7 +96,7 @@ stable	pilot-corpora/kerml-examples/Simple Tests/Types.kerml
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/ExtendedOccurrences.kerml
 stable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/Moments.kerml
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/TimeVaryingFeaturesEnhanced.kerml
-unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/TimeVaryingSteps.kerml
+graph-diff	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/TimeVaryingSteps.kerml
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/TimeVaryingCarDriver.kerml
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/TimeVaryingFeatures.kerml
 graph-diff	pilot-corpora/kerml-examples/Vehicle Example/VehicleDefinitions.kerml
@@ -328,7 +328,7 @@ unwritable	spec-examples/kerml/7.2.5.4/5.kerml
 stable	spec-examples/kerml/7.3.2.2/1.kerml
 stable	spec-examples/kerml/7.3.2.2/2.kerml
 stable	spec-examples/kerml/7.3.2.2/3.kerml
-unwritable	spec-examples/kerml/7.3.2.2/4.kerml
+stable	spec-examples/kerml/7.3.2.2/4.kerml
 stable	spec-examples/kerml/7.3.2.2/5.kerml
 stable	spec-examples/kerml/7.3.2.3/1.kerml
 stable	spec-examples/kerml/7.3.2.3/2.kerml
@@ -341,7 +341,7 @@ stable	spec-examples/kerml/7.3.2.5/1.kerml
 stable	spec-examples/kerml/7.3.2.5/2.kerml
 stable	spec-examples/kerml/7.3.2.5/3.kerml
 graph-diff	spec-examples/kerml/7.3.2.6/1.kerml
-unwritable	spec-examples/kerml/7.3.2.6/2.kerml
+stable	spec-examples/kerml/7.3.2.6/2.kerml
 stable	spec-examples/kerml/7.3.2.7/1.kerml
 graph-diff	spec-examples/kerml/7.3.2.7/2.kerml
 stable	spec-examples/kerml/7.3.2.7/3.kerml
@@ -423,10 +423,10 @@ graph-diff	spec-examples/kerml/7.4.5.2/1.kerml
 graph-diff	spec-examples/kerml/7.4.5.2/2.kerml
 graph-diff	spec-examples/kerml/7.4.5.2/3.kerml
 stable	spec-examples/kerml/7.4.5.2/4.kerml
-unwritable	spec-examples/kerml/7.4.5.2/5.kerml
-unwritable	spec-examples/kerml/7.4.5.2/6.kerml
-unwritable	spec-examples/kerml/7.4.5.2/7.kerml
-unwritable	spec-examples/kerml/7.4.5.2/8.kerml
+stable	spec-examples/kerml/7.4.5.2/5.kerml
+stable	spec-examples/kerml/7.4.5.2/6.kerml
+stable	spec-examples/kerml/7.4.5.2/7.kerml
+stable	spec-examples/kerml/7.4.5.2/8.kerml
 graph-diff	spec-examples/kerml/7.4.5.3/1.kerml
 graph-diff	spec-examples/kerml/7.4.5.3/2.kerml
 graph-diff	spec-examples/kerml/7.4.6.2/1.kerml
@@ -437,7 +437,7 @@ graph-diff	spec-examples/kerml/7.4.6.2/4.kerml
 graph-diff	spec-examples/kerml/7.4.6.2/5.kerml
 graph-diff	spec-examples/kerml/7.4.6.2/6.kerml
 unwritable	spec-examples/kerml/7.4.6.2/7.kerml
-unwritable	spec-examples/kerml/7.4.6.2/8.kerml
+stable	spec-examples/kerml/7.4.6.2/8.kerml
 graph-diff	spec-examples/kerml/7.4.6.2/9.kerml
 graph-diff	spec-examples/kerml/7.4.6.3/1.kerml
 graph-diff	spec-examples/kerml/7.4.6.3/2.kerml
@@ -707,7 +707,7 @@ refused:syntax	spec-examples/sysml/8.4.13.2/3.sysml
 stable	spec-examples/sysml/8.4.13.2/4.sysml
 stable	spec-examples/sysml/8.4.13.2/5.sysml
 graph-diff	spec-examples/sysml/8.4.13.3/1.sysml
-unwritable	spec-examples/sysml/8.4.13.3/2.kerml
+stable	spec-examples/sysml/8.4.13.3/2.kerml
 refused:syntax	spec-examples/sysml/8.4.13.4/1.sysml
 refused:syntax	spec-examples/sysml/8.4.13.4/2.sysml
 refused:syntax	spec-examples/sysml/8.4.13.4/3.sysml

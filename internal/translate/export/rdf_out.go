@@ -255,6 +255,8 @@ type UnsupportedError struct {
 	Note string
 	// unparsed marks the refusal of notation that does not parse in the grammar it was read in.
 	unparsed bool
+	// kermlOnly marks the refusal, in SysML, of a construct KerML has notation for.
+	kermlOnly bool
 }
 
 func (e *UnsupportedError) Error() string {
