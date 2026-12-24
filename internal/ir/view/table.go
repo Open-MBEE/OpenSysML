@@ -78,7 +78,7 @@ func (r *Renderer) nestedViewRows(view *symbols.Symbol, rendered map[*symbols.Sy
 		}
 		rendered[sub] = true
 		out.appendRow([]string{r.notationName(sub), declKind(sub), r.headType(sub), r.notationName(view)}, symbolOrigin(sub))
-		exposed, err := r.model.ExposedElements(sub)
+		exposed, err := r.drawnExposed(sub)
 		if err == nil {
 			rows := exposedSet(exposed)
 			for _, elem := range exposed {

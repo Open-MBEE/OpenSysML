@@ -53,6 +53,8 @@ func (m *Model) ExposedMembers(view *symbols.Symbol) ([]*symbols.Symbol, error) 
 type ExposeReach struct {
 	// Namespace is what a `::*` expose imports the members of, nil for one naming an element.
 	Namespace *symbols.Symbol
+	// Element is what an expose naming an element names, nil for a `::*` one.
+	Element   *symbols.Symbol
 	Recursive bool
 	// Members are the members reached: those ExposedMembers admits and those it rejects.
 	Members []*symbols.Symbol
@@ -72,8 +74,11 @@ func (m *Model) ExposeReaches(view *symbols.Symbol) ([]ExposeReach, error) {
 		}
 		for _, imp := range exposesIn(of.Decl) {
 			reach := ExposeReach{Recursive: imp.IsRecursive, Members: m.resolver.ImportedMembersUnfiltered(of.Scope, imp, true)}
+			target, _ := m.resolver.ImportTarget(of.Scope, imp)
 			if imp.Kind == ast.ImportNamespace {
-				reach.Namespace, _ = m.resolver.ImportTarget(of.Scope, imp)
+				reach.Namespace = target
+			} else {
+				reach.Element = target
 			}
 			if imp.FilterExpr != nil {
 				reach.Clause = symbols.ElementFilter{Expr: imp.FilterExpr, Scope: of.Scope, Span: imp.FilterExpr.Span()}

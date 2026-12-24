@@ -2077,6 +2077,13 @@ rejects an unmarked root and renders empty, naming the filter. The specification
 conditions exclude, they never add (SysML v2 §7.26), so a picture of a few deep elements with
 their context is stated by exposing the context and bounding its `depth`, not by a whitelist.
 
+An element the model only implies is exposed and not drawn. Every `port def P` owns an implied conjugated
+port definition named `'~P'` (SysML v2 7.12.3, 8.3.12.2), which 8.2.2.12 leaves out of the written text, so
+`expose X::**` over a port definition reaches it: it stays in what the view exposes, and no rendering kind
+draws it, lists it as a row or notes it as left out. An expose naming it (`expose X::P::'~P';`) asks for it,
+and it is drawn. The Pilot's visualizer draws no element named `~P` for such a view either, but it does draw the port
+definition a second time at the top level, beside the one nested in its owner; each element is drawn once here.
+
 ### Drawing what the exposed elements connect to
 
 An interface-control or architecture picture wants an element, its connections and whatever is at

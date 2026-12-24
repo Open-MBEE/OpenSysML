@@ -160,7 +160,7 @@ func (r *Renderer) nestedViewNodes(view *symbols.Symbol, ids *nodeIDs, rendered 
 			Type: r.headType(sub), Typings: r.headTypings(sub), Origin: symbolOrigin(sub), Geometry: r.geometryOf(view, sub, out)}
 		r.typeRole(node, sub)
 		r.dress(view, sub, node, out)
-		exposed, err := r.model.ExposedElements(sub)
+		exposed, err := r.drawnExposed(sub)
 		if err == nil {
 			query := r.treeQuery(sub, out, exposed)
 			var descendants map[symbols.ElementKey]bool

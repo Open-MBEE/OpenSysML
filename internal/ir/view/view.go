@@ -834,7 +834,8 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 		return nil, err
 	}
 	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), Depth: r.depth, drawn: drawn, query: query}
-	exposed = r.withIncluded(exposed, out)
+	reached := exposed
+	exposed = r.withIncluded(r.withoutImplied(view, reached), out)
 	if filters := r.walkFilters(view); !filters.none() {
 		for _, sym := range r.included {
 			if sym != nil && !r.passes(filters, sym) {
@@ -876,7 +877,7 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	out.finishExpansionFold()
 	r.noteDepthCuts(view, out)
 	if out.Empty() && out.emptyReason == "" {
-		out.emptyReason = r.exposureReason(view, exposed, out)
+		out.emptyReason = r.exposureReason(view, r.withIncluded(reached, &Rendering{}), out)
 	}
 	switch kind {
 	case KindTree, KindInterconnection, KindState, KindAction, KindCase, KindMixed, KindRequirement, KindDefinition, KindPackage:

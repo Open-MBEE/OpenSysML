@@ -93,7 +93,7 @@ func (m expansionMeasure) measure(view *symbols.Symbol, roots []*symbols.Symbol,
 			if out.expansionPlans[sub] != nil {
 				continue
 			}
-			elements, err := r.model.ExposedElements(sub)
+			elements, err := r.drawnExposed(sub)
 			if err != nil {
 				elements = nil
 			}
