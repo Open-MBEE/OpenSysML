@@ -1051,7 +1051,7 @@ prose reads as the tool printed it rather than as its markup:
   with no markup is text as written, its spacing and tabs included.
 
 The mapping has been run over the XMI of the [OpenMBEE TMT SysML model](https://github.com/Open-MBEE/TMT-SysML-Model)
-(27 MB; 49,116 elements once the nodes and edges of its behaviors are counted): it writes 7 MB
+(27 MB; 49,116 elements once the nodes and edges of its behaviors are counted): it writes 60 MB
 of notation that analyses without an error. Nine elements in ten map or are approximated
 (32,101 mapped, 12,379 approximated, 4,636 unmapped), figures the
 [TMT migration gate](../project/tmt-migration.md) pins. Over half of the unmapped rest (2,447)

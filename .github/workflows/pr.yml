@@ -331,8 +331,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    # The job takes 28 minutes on a hosted runner; a slow one must not cancel it.
-    timeout-minutes: 45
+    # The job takes 28 minutes on a hosted runner, and up to nine more with the TMT gate; a slow one must not cancel it.
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         id: checkout

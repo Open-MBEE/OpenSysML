@@ -110,4 +110,4 @@ with a `GATE NOT RUN` banner. Fetch it once:
 go test -count=1 -timeout 30m ./tests/corpus -run TestTMTModelMigration
 ```
 
-The run takes several minutes, most of it analysing the 7 MB of notation the migrator writes.
+The run takes several minutes, most of it analysing the 60 MB of notation the migrator writes.
