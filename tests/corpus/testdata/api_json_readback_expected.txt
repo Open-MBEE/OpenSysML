@@ -91,7 +91,7 @@ stable	pilot-corpora/kerml-examples/Simple Tests/Inverses.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/MetadataTest.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Redefinition.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Scoping.kerml
-graph-diff	pilot-corpora/kerml-examples/Simple Tests/TextualRepresentation.kerml
+stable	pilot-corpora/kerml-examples/Simple Tests/TextualRepresentation.kerml
 stable	pilot-corpora/kerml-examples/Simple Tests/Types.kerml
 unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/ExtendedOccurrences.kerml
 stable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/Moments.kerml
