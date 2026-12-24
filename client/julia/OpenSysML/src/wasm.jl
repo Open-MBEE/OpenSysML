@@ -196,15 +196,19 @@ function _read_wasm_frame(io)
 end
 
 function _check_wasm_run_lint_options(conn::Connection, method::AbstractString, request)
-    sets_options = if method == "ExecuteAction" || method == "ExecuteState"
-        get(request, "seed", nothing) !== nothing || get(request, "draws", "") != "" ||
-            get(request, "clockStep", 0) != 0
-    elseif method == "GetDiagnostics"
-        !isempty(get(request, "disableLint", ())) || !isempty(get(request, "enableLint", ()))
-    else
-        false
+    run = method == "ExecuteAction" || method == "ExecuteState"
+    lint = method == "GetDiagnostics"
+    (run || lint) && isopen(conn) || return nothing
+    sets_options = any(pairs(request)) do (key, value)
+        name = string(key)
+        if run
+            (name == "seed" && value !== nothing) || (name == "draws" && value != "") ||
+                (name == "clockStep" && value != 0)
+        else
+            name in ("disableLint", "enableLint") && !isempty(value)
+        end
     end
-    sets_options && isopen(conn) || return nothing
+    sets_options || return nothing
     info = server_info(conn)
     WASM_RUN_LINT_OPTIONS in info || throw(MissingCapabilityError(WASM_RUN_LINT_OPTIONS, info,
         "use a sysml-wasm module that advertises '$(WASM_RUN_LINT_OPTIONS)', or use sysml-grpc"))

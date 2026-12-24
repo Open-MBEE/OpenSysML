@@ -29,8 +29,8 @@ end
             options = method == "GetDiagnostics" ?
                 ("disableLint" => ["undeclared-signal"], "enableLint" => ["rounded-real-literal"]) :
                 ("seed" => "0", "draws" => "min", "clockStep" => 2.0)
-            for option in options
-                request = Dict(option)
+            for (key, value) in options, key_type in (String, Symbol)
+                request = Dict(key_type(key) => value)
                 if advertised
                     @test OpenSysML.call(conn, method, request) == Dict()
                     @test pop!(transport.requests) == (method, request)
