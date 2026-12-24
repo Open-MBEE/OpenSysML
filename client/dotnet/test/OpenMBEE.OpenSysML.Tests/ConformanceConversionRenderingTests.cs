@@ -90,6 +90,7 @@ public sealed class ConformanceConversionRenderingTests
             FromFormat = "xmi",
             ToFormat = "sysml",
             Experimental = true,
+            Stability = Wire.StabilityStatus.Experimental,
             ExperimentalNotice = "n",
             Report = new Wire.MigrationReport { Source = "<content>", Summary = "migrated 0 element(s)" },
         };
@@ -100,9 +101,26 @@ public sealed class ConformanceConversionRenderingTests
     }
 
     [Fact]
+    public void TheStatusTheServiceStatesDecidesWhetherAMigrationIsExperimental()
+    {
+        bool Read(Wire.StabilityStatus stability, bool marked) =>
+            ConversionWire.Migration(
+                new Wire.MigrateResponse { Content = "c", FromFormat = "xmi", ToFormat = "sysml", Stability = stability, Experimental = marked, Report = new Wire.MigrationReport() },
+                Connection.MigrateMethod,
+                null).Experimental;
+
+        Assert.False(Read(Wire.StabilityStatus.Stable, marked: false));
+        Assert.False(Read(Wire.StabilityStatus.Stable, marked: true));
+        Assert.True(Read(Wire.StabilityStatus.Experimental, marked: true));
+        Assert.True(Read(Wire.StabilityStatus.Experimental, marked: false));
+        Assert.True(Read(Wire.StabilityStatus.Unspecified, marked: true));
+        Assert.True(Read((Wire.StabilityStatus)99, marked: true));
+    }
+
+    [Fact]
     public void AMigrationNotMadeIsRenderedWithWhatItsFailureKept()
     {
-        foreach (var sample in new[] { CompleteConversionWire.FailedMigration, new Wire.MigrateResponse { Error = "e" } })
+        foreach (var sample in new[] { CompleteConversionWire.FailedMigration, new Wire.MigrateResponse { Error = "e", Stability = Wire.StabilityStatus.Stable } })
         {
             var failure = Assert.Throws<MigrationException>(() => ConversionWire.Migration(sample, Connection.MigrateMethod, null));
             Assert.Equal(sample, Rendering.Migration(failure));

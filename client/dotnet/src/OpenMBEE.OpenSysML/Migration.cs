@@ -21,7 +21,7 @@ public sealed record Migration
     /// <param name="report">What became of every element.</param>
     /// <param name="results">The JSON index of the result snapshots the v1 tool stored, when asked for; else empty.</param>
     /// <param name="files">The files the model refers to by relative path.</param>
-    /// <param name="experimental">Whether the service marked the migration experimental, as it marks every one.</param>
+    /// <param name="experimental">Whether the migration is experimental: the status the service states, or its older mark.</param>
     /// <param name="experimentalNotice">What is experimental about it.</param>
     /// <param name="sourcePath">The full path of the v1 file migrated, in this process's file system, when the source was a file; null for inline content.</param>
     /// <exception cref="ArgumentNullException">A string, <paramref name="report"/> or <paramref name="files"/> is null.</exception>
@@ -75,7 +75,7 @@ public sealed record Migration
     /// <summary>The files the model refers to by relative path, such as pictures v1 comments embed, in the service's order.</summary>
     public ValueList<MigrationFile> Files { get; }
 
-    /// <summary>Whether the service marked the migration experimental, as it marks every one.</summary>
+    /// <summary>Whether the migration is experimental: the status the service states, or its older mark.</summary>
     public bool Experimental { get; }
 
     /// <summary>What is experimental about the migration, in the service's own wording.</summary>

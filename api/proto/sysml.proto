@@ -1738,6 +1738,9 @@ message MigrateResponse {
   // Image files the migrated model refers to by relative path (a picture a v1
   // comment embeds), to be written beside it.
   repeated MigrationFile files = 9;
+  // The status of the migration, set on every response, a failed one included.
+  // It is authoritative: a client reads it before experimental.
+  StabilityStatus stability = 10;
 }
 
 // MigrationReport accounts for every element of a SysML v1 model: mapped to a

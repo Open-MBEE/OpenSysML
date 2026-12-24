@@ -29,3 +29,24 @@ func TestTheStatedStabilityDecidesOverTheMark(t *testing.T) {
 		}
 	}
 }
+
+// A migration is experimental unless the service states it stable: a service
+// too old to state a status marked every migration.
+func TestAMigrationIsExperimentalUnlessStatedStable(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		stability pb.StabilityStatus
+		want      bool
+	}{
+		{"stable stated", pb.StabilityStatus_STABILITY_STATUS_STABLE, false},
+		{"experimental stated", pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL, true},
+		{"older service", pb.StabilityStatus_STABILITY_STATUS_UNSPECIFIED, true},
+		{"a status this client does not know", pb.StabilityStatus(99), true},
+	} {
+		got := migrationFromProto(&pb.MigrateResponse{Stability: tc.stability})
+		if got.Experimental != tc.want {
+			t.Errorf("%s: experimental = %t, want %t", tc.name, got.Experimental, tc.want)
+		}
+	}
+}

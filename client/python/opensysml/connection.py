@@ -2362,7 +2362,7 @@ class Connection:
                 files asked for
 
         Warns:
-            ExperimentalFeatureWarning: Always: the migration is experimental
+            ExperimentalFeatureWarning: Unless the service states the migration stable: it is experimental
                 (see ``docs/reference/sysml-v1-migration.md``)
 
         Raises:
@@ -2426,10 +2426,16 @@ class Connection:
             unimplemented=self._capability_refusal((CAPABILITY_MIGRATE,)),
         ):
             response = self._stub.Migrate(request)
-        notice = response.experimental_notice or EXPERIMENTAL_NOTICE
-        # Warned before the error is raised: a refusal is the mapping's
-        # experimental behavior, not a reason to say nothing about it.
-        warnings.warn(notice, ExperimentalFeatureWarning, stacklevel=2)
+        # The service's stated status decides. A service too old to state one, or
+        # stating one this client does not know, is read as experimental.
+        experimental = response.stability != sysml_pb2.STABILITY_STATUS_STABLE
+        notice = response.experimental_notice or (
+            EXPERIMENTAL_NOTICE if experimental else ""
+        )
+        if experimental:
+            # Warned before the error is raised: a refusal is the mapping's
+            # experimental behavior, not a reason to say nothing about it.
+            warnings.warn(notice, ExperimentalFeatureWarning, stacklevel=2)
         if response.error:
             raise MigrationError(response.error)
         return Migration(
@@ -2439,7 +2445,7 @@ class Connection:
             report=migration_report_of(response.report),
             results=response.results,
             files={f.path: bytes(f.content) for f in response.files},
-            experimental=True,
+            experimental=experimental,
             experimental_notice=notice,
         )
 

@@ -2076,6 +2076,10 @@ pub struct MigrateResponse {
     /// comment embeds), to be written beside it.
     #[prost(message, repeated, tag="9")]
     pub files: ::prost::alloc::vec::Vec<MigrationFile>,
+    /// The status of the migration, set on every response, a failed one included.
+    /// It is authoritative: a client reads it before experimental.
+    #[prost(enumeration="StabilityStatus", tag="10")]
+    pub stability: i32,
 }
 /// MigrationReport accounts for every element of a SysML v1 model: mapped to a
 /// v2 counterpart that states the same thing, approximated by a v2 form that

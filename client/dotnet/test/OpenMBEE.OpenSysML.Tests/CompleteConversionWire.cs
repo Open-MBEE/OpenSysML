@@ -56,6 +56,7 @@ internal static class CompleteConversionWire
         FromFormat = "xmi",
         ToFormat = "sysml",
         Experimental = true,
+        Stability = Wire.StabilityStatus.Experimental,
         ExperimentalNotice = "SysML v1 migration is experimental",
         Report = new Wire.MigrationReport
         {
@@ -90,6 +91,7 @@ internal static class CompleteConversionWire
         ToFormat = "ttl",
         Error = "<content>: not an XMI document",
         Experimental = true,
+        Stability = Wire.StabilityStatus.Experimental,
         ExperimentalNotice = "SysML v1 migration is experimental",
     };
 }

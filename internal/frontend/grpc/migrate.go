@@ -50,6 +50,7 @@ func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.Migr
 		ToFormat:           to.String(),
 		Experimental:       true,
 		ExperimentalNotice: convert.Notice(from, to),
+		Stability:          pb.StabilityStatus_STABILITY_STATUS_EXPERIMENTAL,
 	}
 	idx, src := s.libIndexes.get()
 	opts.Library = idx.Base()

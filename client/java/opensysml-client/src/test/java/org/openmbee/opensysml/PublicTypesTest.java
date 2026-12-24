@@ -1132,7 +1132,7 @@ class PublicTypesTest {
     java.util.Map<String, byte[]> files = new java.util.LinkedHashMap<>();
     files.put("images/a.png", png);
     Migration migration =
-        new Migration("part def A;", "xmi", "sysml", "experimental", report, "", files);
+        new Migration("part def A;", "xmi", "sysml", true, "experimental", report, "", files);
     png[0] = 0;
     assertEquals((byte) 0x89, migration.files().get("images/a.png")[0], "files are copied");
     migration.files().get("images/a.png")[0] = 0;

@@ -395,7 +395,7 @@ not converted**: `convert`/`convertFile` refuse it with a `ServiceException` of
 `INVALID_ARGUMENT` whose message says so and names `migrate`, since a migration is ledgered
 rather than lossless. `Connection.migrate(byte[] content, String toFormat, MigrationOptions)` and
 `migrateFile(Path, String[, MigrationOptions])` answer a `Migration` (`content`, the canonical
-`fromFormat`/`toFormat`, `experimentalNotice`, the `report`, the `results` index and the image
+`fromFormat`/`toFormat`, `experimental`/`experimentalNotice`, the `report`, the `results` index and the image
 `files`). `MigrationReport` always carries the `summary` and the `mapped`, `approximated`,
 `unmapped` and `skipped` counts; `MigrationOptions.withReport(true)` adds every element's
 `MigrationEntry` (`byVerdict("unmapped")` selects them) and the `text` the `sysml

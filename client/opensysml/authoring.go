@@ -414,8 +414,11 @@ type Migration struct {
 	// canonical whichever alias was asked for.
 	From Format
 	To   Format
-	// ExperimentalNotice says what is experimental about the migration — every
-	// migration is — in the wording every surface reports it in.
+	// Experimental is the service's own word that what the migration writes may change
+	// without a compatibility path; a service too old to state it is read as saying so.
+	Experimental bool
+	// ExperimentalNotice says what is experimental about the migration, in the wording
+	// every surface reports it in; empty when it is not.
 	ExperimentalNotice string
 	// Report accounts for the migration: its Summary and counts always, its
 	// Entries and Text when WithMigrationReport asked for them.

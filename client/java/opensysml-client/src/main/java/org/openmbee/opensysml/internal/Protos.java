@@ -2147,6 +2147,7 @@ public final class Protos {
         response.getContent(),
         response.getFromFormat(),
         response.getToFormat(),
+        experimental(response.getStability(), response.getExperimental()),
         response.getExperimentalNotice(),
         migrationReport(response.getReport()),
         response.getResults(),
