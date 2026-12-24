@@ -29,3 +29,18 @@ func TestOrthoReflowDoesNotOverlapFixedLaneMembers(t *testing.T) {
 		t.Errorf("load %v overlaps weld %v in the fixed robot lane", loadBox, weldBox)
 	}
 }
+
+func TestOrthoReflowKeepsReverseOrderedStepsApart(t *testing.T) {
+	t.Setenv(layout.EnvVar, installedDot(t))
+	r := render(t, "action-swimlane-fixed-reflow.sysml", "FixedLaneReflow::closeView")
+	stepA := findNode(t, r.Roots, "stepA")
+	stepB := findNode(t, r.Roots, "stepB")
+	a, notices := r.orthoLayout(context.Background(), Options{Style: StylePilot}, DirectionTopBottom, nil)
+	if len(notices) != 0 {
+		t.Fatal(notices)
+	}
+	first, second := a.boxes[stepA.ID], a.boxes[stepB.ID]
+	if first.overlaps(second) {
+		t.Errorf("stepA %v overlaps stepB %v in the fixed robot lane", first, second)
+	}
+}
