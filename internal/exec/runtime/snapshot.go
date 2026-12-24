@@ -538,6 +538,7 @@ func (ctx *Context) rollbackJournal(mark journalMark) {
 	ctx.writes++
 	ctx.workChanged()
 	ctx.abandonCreationSince(mark.created, mark.attached)
+	ctx.featureSlotsBySymbol = nil
 	ctx.clock.now, ctx.clock.waiters = mark.clockNow, mark.clockWaiters
 	mark.traced.restore(mark.trace)
 }

@@ -905,6 +905,9 @@ func (ctx *Context) AdoptIdentities(prev *Context) {
 func (a *adoption) commit() {
 	a.mark = len(a.ctx.created)
 	a.ctx.AdoptIdentities(a.prev)
+	if a.prev != nil {
+		a.prev.featureSlotsBySymbol = nil
+	}
 	adopted := make(map[int64]bool, len(a.plans))
 	for id, plan := range a.plans {
 		adopted[id] = true

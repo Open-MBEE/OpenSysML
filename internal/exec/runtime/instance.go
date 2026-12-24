@@ -1321,6 +1321,9 @@ func (inst *Instance) storeFeatureValue(ctx *Context, fv *FeatureValue, name str
 		ctx.adoptOccurrenceWrite(inst, fv)
 		ctx.adoptBodyCellValue(fv)
 		ctx.releaseStandIns(held)
+		if ctx.probes == 0 && ctx.trackingWrites > 0 {
+			ctx.writtenFeatures = append(ctx.writtenFeatures, featureMarkKey{inst: inst, fv: fv})
+		}
 		return nil
 	})
 }
@@ -1377,6 +1380,7 @@ func (ctx *Context) dropStandIn(standIn *Instance) {
 	ctx.forgetAbandoned(ctx.dropInstances(at, at+1, func(*Instance) bool { return true }))
 	ctx.noteProbeUndo(func() {
 		ctx.instances[id] = standIn
+		ctx.indexInstanceFeatureSlots(standIn)
 		ctx.created = slices.Insert(ctx.created, min(at, len(ctx.created)), id)
 		if lived {
 			ctx.lives[id] = l
@@ -1871,7 +1875,7 @@ func (inst *Instance) materializeDerived(ctx *Context, fv *FeatureValue, name st
 	if err == nil && fv.body == nil {
 		place := bindingPlace(fv.Feature.Symbol, name)
 		place.Via = inst.heldBy()
-		ctx.deriveMarks(place, ctx.defaultScope(inst, fv), fv.Feature.DefaultValue)
+		ctx.deriveMarks(inst, fv, place, ctx.defaultScope(inst, fv), fv.Feature.DefaultValue)
 	}
 	return held, err
 }

@@ -965,12 +965,18 @@ func (e *stmtEngine) statement(stmts []lower.Statement, i int, f *stmtListFrame,
 		// it starts from the elements held before it.
 		f.run, f.elements = e.ctx.run, e.ctx.run.elements
 	}
+	writtenBase := len(e.ctx.writtenFeatures)
+	e.ctx.trackingWrites++
+	defer func() {
+		e.ctx.trackingWrites--
+		e.ctx.writtenFeatures = e.ctx.writtenFeatures[:writtenBase]
+	}()
 	flow, err := e.execute(stmt)
 	if paused(err) {
 		return flow, err
 	}
 	if _, assigns := stmt.(lower.Assign); assigns && err == nil {
-		e.ctx.propagateMarks(e.host.statementFootprint(e.at, stmts, i), true)
+		e.ctx.propagateMarks(e.host.performer(), e.host.statementFootprint(e.at, stmts, i), true, e.ctx.writtenFeatures[writtenBase:])
 	}
 	f.run.elements = f.elements
 	if tr := e.ctx.trace; tr != nil {
@@ -1189,7 +1195,7 @@ func (e *stmtEngine) ifStatement(stmt lower.If) (stmtFlow, error) {
 		if !holds && stmt.Else == nil {
 			return flowNext, nil
 		}
-		f = &branchFrame{elseBranch: !holds, control: e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Scope, treeOf(e.exprs, stmt.ConditionID)), true)}
+		f = &branchFrame{elseBranch: !holds, control: e.ctx.standingOfFor(e.host.performer(), e.ctx.model.expressionFootprint(stmt.Scope, treeOf(e.exprs, stmt.ConditionID)), true)}
 		e.ctx.guardPerformed()
 	}
 	branch := stmt.Then
@@ -1595,7 +1601,7 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 			if !holds {
 				return flowNext, true, nil
 			}
-			f.control = e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), treeOf(e.exprs, stmt.ConditionID)), true)
+			f.control = e.ctx.standingOfFor(e.host.performer(), e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), treeOf(e.exprs, stmt.ConditionID)), true)
 		}
 		if err := e.beginIterationBody(stmt, f); err != nil {
 			return flowNext, true, err
@@ -1623,7 +1629,7 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 		if err != nil {
 			return flowNext, true, err
 		}
-		f.control = unionSerials(f.control, e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), treeOf(e.exprs, untilID)), true))
+		f.control = unionSerials(f.control, e.ctx.standingOfFor(e.host.performer(), e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), treeOf(e.exprs, untilID)), true))
 		return flowNext, holds, nil
 	}
 	return flowNext, false, nil
@@ -1650,7 +1656,7 @@ func (e *stmtEngine) forLoop(stmt lower.Loop) (stmtFlow, error) {
 		if err != nil {
 			return flowNext, fmt.Errorf("%s: %w", e.host.describe(), err)
 		}
-		f = &loopFrame{elements: elements, control: e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Scope, treeOf(e.exprs, stmt.CollectionID)), true)}
+		f = &loopFrame{elements: elements, control: e.ctx.standingOfFor(e.host.performer(), e.ctx.model.expressionFootprint(stmt.Scope, treeOf(e.exprs, stmt.CollectionID)), true)}
 		if f.perf, err = e.beginLoopPerformance(stmt); err != nil {
 			return flowNext, err
 		}

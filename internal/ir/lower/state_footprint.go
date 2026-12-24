@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -45,19 +46,20 @@ func (g *StateGraph) BehaviorFootprint(behavior StateBehavior) Footprint {
 // since a transition's footprint folds in the behaviors of the states it crosses.
 func (g *StateGraph) lowerFootprints() {
 	g.footprintsOnce.Do(func() {
+		resolver, sem := freshSemantics(g.resolver)
 		g.behaviorFootprints = make([]Footprint, int(g.behaviorCount)+1)
 		g.eachBehavior(func(behavior *StateBehavior) {
 			if id := int(behavior.ID); id < len(g.behaviorFootprints) {
-				g.behaviorFootprints[id] = behaviorFootprint(g, *behavior)
+				g.behaviorFootprints[id] = behaviorFootprintWith(g, *behavior, resolver, sem)
 			}
 		})
 		g.transitionFootprints = make(map[*Transition]Footprint)
 		g.branchFootprints = make(map[*Transition]Footprint)
 		for _, trans := range g.TransitionList() {
 			if _, isState := trans.source.(*ast.StateNode); isState {
-				g.transitionFootprints[trans] = transitionFootprint(g, trans)
+				g.transitionFootprints[trans] = transitionBuilder(g, trans, false, resolver, sem).footprint
 			} else {
-				g.branchFootprints[trans] = branchFootprint(g, trans)
+				g.branchFootprints[trans] = branchFootprint(g, trans, resolver, sem)
 			}
 		}
 	})
@@ -115,7 +117,12 @@ func (g *StateGraph) numberBehaviors() {
 // behaviorFootprint is what running the behavior's statements touches, and the
 // activity of the state it belongs to, which stopping it writes.
 func behaviorFootprint(graph *StateGraph, behavior StateBehavior) Footprint {
-	b := &footprintBuilder{resolver: graph.resolver, sem: graph.Semantics()}
+	resolver, sem := freshSemantics(graph.resolver)
+	return behaviorFootprintWith(graph, behavior, resolver, sem)
+}
+
+func behaviorFootprintWith(graph *StateGraph, behavior StateBehavior, resolver *resolve.Resolver, sem *semantics.Model) Footprint {
+	b := &footprintBuilder{resolver: resolver, sem: sem}
 	b.statements(behavior.Body)
 	if behavior.Owner != nil {
 		b.read(graph.activity(behavior.Owner))
@@ -137,11 +144,6 @@ func (g *StateGraph) activity(state *ast.StateNode) Place {
 	return Place{Name: state.Name, State: state}
 }
 
-// transitionFootprint projects the footprint of a transition out of a state.
-func transitionFootprint(graph *StateGraph, trans *Transition) Footprint {
-	return transitionBuilder(graph, trans, false).footprint
-}
-
 // BranchFootprints is segment out of a pseudostate → what taking that branch of
 // a junction or choice may touch, computed on first use as TransitionFootprints
 // is; a pseudostate's branches are segments of the transitions into it, so they
@@ -155,8 +157,8 @@ func (g *StateGraph) BranchFootprints() map[*Transition]Footprint {
 // junction or choice — taken by whichever transition routed there: what its
 // guard, probability and effects touch and the state it enters; a further
 // pseudostate is not followed and leaves the footprint dynamic.
-func branchFootprint(graph *StateGraph, seg *Transition) Footprint {
-	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: graph.resolver, sem: graph.Semantics()}, graph: graph, crossed: make(map[*ast.PseudostateNode]bool)}
+func branchFootprint(graph *StateGraph, seg *Transition, resolver *resolve.Resolver, sem *semantics.Model) Footprint {
+	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: resolver, sem: sem}, graph: graph, crossed: make(map[*ast.PseudostateNode]bool)}
 	b.reads(seg.BodyScope, seg.guard)
 	if seg.Probability != nil {
 		b.reads(seg.BodyScope, seg.Probability.expr)
@@ -168,6 +170,8 @@ func branchFootprint(graph *StateGraph, seg *Transition) Footprint {
 	case *ast.StateNode:
 		b.enters(target)
 		b.entersBelow(target)
+	case *ast.PseudostateNode:
+		b.pseudostate(nil, seg, target)
 	case *ast.Usage:
 		if completion, named := b.performs(target); named {
 			b.enters(completion)
@@ -241,7 +245,8 @@ func (g *StateGraph) branchFootprintFrom(source *ast.StateNode, seg *Transition,
 	if fp, ok := g.branchFrom[key]; ok {
 		return fp
 	}
-	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: g.resolver, sem: g.Semantics()}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
+	resolver, sem := freshSemantics(g.resolver)
+	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: resolver, sem: sem}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
 	if shared {
 		b.exitedBefore = make(map[*ast.StateNode]bool)
 		for state := source; state != nil && state != upTo; state = g.parentState(state) {
@@ -266,9 +271,10 @@ func (g *StateGraph) branchFootprintFrom(source *ast.StateNode, seg *Transition,
 func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Transition) []Footprint {
 	g.lowerFootprints()
 	plan := g.joinPlan(join)
+	resolver, sem := freshSemantics(g.resolver)
 	fps := make([]Footprint, len(segs))
 	for i, seg := range segs {
-		b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: g.resolver, sem: g.Semantics()}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
+		b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: resolver, sem: sem}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
 		source, fromState := seg.source.(*ast.StateNode)
 		if plan == nil || !fromState {
 			b.footprint.Dynamic = true
@@ -291,8 +297,8 @@ func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Tr
 
 // transitionBuilder projects a transition out of a state, without the do
 // behaviors of the states it enters when withoutDo is set.
-func transitionBuilder(graph *StateGraph, trans *Transition, withoutDo bool) *stateFootprintBuilder {
-	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: graph.resolver, sem: graph.Semantics()}, graph: graph, crossed: make(map[*ast.PseudostateNode]bool), withoutDo: withoutDo}
+func transitionBuilder(graph *StateGraph, trans *Transition, withoutDo bool, resolver *resolve.Resolver, sem *semantics.Model) *stateFootprintBuilder {
+	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: resolver, sem: sem}, graph: graph, crossed: make(map[*ast.PseudostateNode]bool), withoutDo: withoutDo}
 	source := trans.source.(*ast.StateNode)
 	b.read(graph.activity(source))
 	b.trigger(trans)
@@ -312,9 +318,10 @@ type TransitionStep struct {
 func (g *StateGraph) TransitionSteps() map[*Transition]TransitionStep {
 	g.lowerFootprints()
 	g.stepsOnce.Do(func() {
+		resolver, sem := freshSemantics(g.resolver)
 		g.transitionSteps = make(map[*Transition]TransitionStep)
 		for trans := range g.transitionFootprints {
-			b := transitionBuilder(g, trans, true)
+			b := transitionBuilder(g, trans, true, resolver, sem)
 			g.transitionSteps[trans] = TransitionStep{Footprint: b.footprint, Enters: b.entered}
 		}
 	})
