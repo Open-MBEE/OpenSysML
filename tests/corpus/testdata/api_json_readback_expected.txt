@@ -15,12 +15,12 @@ graph-diff	analysis-results-demo/lander-results.sysml
 stable	bucket-demo/bucket.sysml
 stable	charging-interlock-design/station.sysml
 stable	combined-behavioral-demo.sysml
-unwritable	data-import-demo/rover.sysml
+graph-diff	data-import-demo/rover.sysml
 unwritable	disposal-robot-demo/robot.sysml
 graph-diff	disposal-team-demo/team.sysml
 graph-diff	expressions-demo.sysml
 graph-diff	external-tool-demo/thermal.sysml
-unwritable	general-views-demo/use-cases.sysml
+stable	general-views-demo/use-cases.sysml
 unwritable	general-views-demo/vehicle.sysml
 unwritable	gridview-relationship-matrix.sysml
 graph-diff	hdbk1009-demo/hdbk1009-demo.sysml
@@ -71,7 +71,7 @@ graph-diff	pilot-corpora/kerml-examples/Packet Example/Packets.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/ArgumentResolution.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Associations.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Behaviors.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Circular.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Circular.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Classes.kerml
 stable	pilot-corpora/kerml-examples/Simple Tests/Classifications.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Classifiers.kerml
@@ -84,9 +84,9 @@ unwritable	pilot-corpora/kerml-examples/Simple Tests/Expressions.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/FeatureChains.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/FeatureInheritance.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Features.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Filtering.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Filtering.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Imports.kerml
-unwritable	pilot-corpora/kerml-examples/Simple Tests/Inheritance.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Inheritance.kerml
 unwritable	pilot-corpora/kerml-examples/Simple Tests/Inverses.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/MetadataTest.kerml
 graph-diff	pilot-corpora/kerml-examples/Simple Tests/Redefinition.kerml
@@ -151,7 +151,7 @@ graph-diff	pilot-corpora/sysml-examples/Requirements Examples/RequirementDerivat
 graph-diff	pilot-corpora/sysml-examples/Requirements Examples/VehicleRequirementDerivation.sysml
 unwritable	pilot-corpora/sysml-examples/Room Model/RoomModel.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/ActionTest.sysml
-unwritable	pilot-corpora/sysml-examples/Simple Tests/AliasTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/AliasTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/AllocationTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/AnalysisTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/AssignmentTest.sysml
@@ -174,7 +174,7 @@ graph-diff	pilot-corpora/sysml-examples/Simple Tests/MetadataTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/MultiplicityTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/OccurrenceTest.sysml
 graph-diff	pilot-corpora/sysml-examples/Simple Tests/ParameterTest.sysml
-unwritable	pilot-corpora/sysml-examples/Simple Tests/PartTest.sysml
+graph-diff	pilot-corpora/sysml-examples/Simple Tests/PartTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/RequirementTest.sysml
 stable	pilot-corpora/sysml-examples/Simple Tests/RootPackageTest.sysml
 unwritable	pilot-corpora/sysml-examples/Simple Tests/StateTest.sysml
@@ -205,9 +205,9 @@ stable	pilot-corpora/sysml-validation/01-Parts Tree/1c-Parts Tree Redefinition.s
 graph-diff	pilot-corpora/sysml-validation/01-Parts Tree/1d-Parts Tree with Reference.sysml
 graph-diff	pilot-corpora/sysml-validation/02-Parts Interconnection/2a-Parts Interconnection.sysml
 unwritable	pilot-corpora/sysml-validation/02-Parts Interconnection/2c-Parts Interconnection-Multiple Decompositions.sysml
-unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-1.sysml
-unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-2.sysml
-unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-3.sysml
+graph-diff	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-1.sysml
+graph-diff	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-2.sysml
+graph-diff	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-3.sysml
 stable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-1.sysml
 unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-2.sysml
 stable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-3.sysml
@@ -317,7 +317,7 @@ stable	spec-examples/kerml/7.2.4.2/5.kerml
 refused:syntax	spec-examples/kerml/7.2.4.3/1.kerml
 graph-diff	spec-examples/kerml/7.2.5.2/1.kerml
 graph-diff	spec-examples/kerml/7.2.5.2/2.kerml
-unwritable	spec-examples/kerml/7.2.5.2/3.kerml
+graph-diff	spec-examples/kerml/7.2.5.2/3.kerml
 stable	spec-examples/kerml/7.2.5.2/4.kerml
 graph-diff	spec-examples/kerml/7.2.5.3/1.kerml
 unwritable	spec-examples/kerml/7.2.5.4/1.kerml
@@ -340,7 +340,7 @@ unwritable	spec-examples/kerml/7.3.2.4/3.kerml
 unwritable	spec-examples/kerml/7.3.2.5/1.kerml
 unwritable	spec-examples/kerml/7.3.2.5/2.kerml
 unwritable	spec-examples/kerml/7.3.2.5/3.kerml
-unwritable	spec-examples/kerml/7.3.2.6/1.kerml
+graph-diff	spec-examples/kerml/7.3.2.6/1.kerml
 unwritable	spec-examples/kerml/7.3.2.6/2.kerml
 stable	spec-examples/kerml/7.3.2.7/1.kerml
 unwritable	spec-examples/kerml/7.3.2.7/2.kerml
@@ -643,7 +643,7 @@ stable	spec-examples/sysml/7.4.2/4.sysml
 refused:syntax	spec-examples/sysml/7.4.3/1.sysml
 stable	spec-examples/sysml/7.5.2/1.sysml
 graph-diff	spec-examples/sysml/7.5.2/2.sysml
-unwritable	spec-examples/sysml/7.5.2/3.sysml
+graph-diff	spec-examples/sysml/7.5.2/3.sysml
 stable	spec-examples/sysml/7.5.2/4.sysml
 unwritable	spec-examples/sysml/7.5.3/1.sysml
 unwritable	spec-examples/sysml/7.5.3/2.sysml
@@ -816,9 +816,9 @@ unwritable	spec-examples/sysml/8.4.9.3/2.kerml
 unwritable	spec-examples/sysml/8.4.9.4/1.sysml
 unwritable	spec-examples/sysml/8.4.9.4/2.kerml
 stable	state-machine-demo.sysml
-unwritable	sysml-v2-training/01. Packages/Comment Example.sysml
-unwritable	sysml-v2-training/01. Packages/Documentation Example.sysml
-unwritable	sysml-v2-training/01. Packages/Package Example.sysml
+graph-diff	sysml-v2-training/01. Packages/Comment Example.sysml
+graph-diff	sysml-v2-training/01. Packages/Documentation Example.sysml
+graph-diff	sysml-v2-training/01. Packages/Package Example.sysml
 stable	sysml-v2-training/02. Part Definitions/Part Definition Example.sysml
 stable	sysml-v2-training/03. Generalization/Generalization Example.sysml
 stable	sysml-v2-training/04. Subsetting/Subsetting Example.sysml
@@ -909,7 +909,7 @@ stable	sysml-v2-training/38. Allocation/Allocation Definition Example.sysml
 unwritable	sysml-v2-training/38. Allocation/Allocation Usage Example.sysml
 unwritable	sysml-v2-training/39. Metadata/Metadata Example-1.sysml
 graph-diff	sysml-v2-training/39. Metadata/Metadata Example-2.sysml
-unwritable	sysml-v2-training/40. Filtering/Filtering Example-1.sysml
+graph-diff	sysml-v2-training/40. Filtering/Filtering Example-1.sysml
 graph-diff	sysml-v2-training/40. Filtering/Filtering Example-2.sysml
 unwritable	sysml-v2-training/41. Language Extension/Model Library Example.sysml
 unwritable	sysml-v2-training/41. Language Extension/Semantic Metadata Example.sysml

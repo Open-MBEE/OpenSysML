@@ -963,7 +963,7 @@ func (d *decoder) build() ([]*element, error) {
 	for _, el := range order {
 		sortByIndex(el.children)
 	}
-	nameMembers(roots, "")
+	d.nameMembers(roots, "")
 	if err := d.checkReachable(roots, order); err != nil {
 		return nil, err
 	}
@@ -1065,10 +1065,24 @@ func (d *decoder) transparentRoot(el *element) bool {
 // a name, such as a state's entry membership, is written as the member it is.
 func (d *decoder) isMembership(subject rdf.Term) bool {
 	metaclass := d.metaclass(subject)
-	// A state's subaction membership is written as its keyword, so it is an element of the tree.
-	return metaclass != "" && metaclass != mSubaction && (metaclass == mFeatureValue || metaclass == mParameterMembership ||
+	// A state's subaction membership is written as its keyword, so it is an element of the tree;
+	// so is a `filter` member, whatever form its id takes.
+	return metaclass != "" && metaclass != mSubaction && !d.filterMember(subject) && (metaclass == mFeatureValue || metaclass == mParameterMembership ||
 		ontology.IsAncestorOrSelf(metaclass, mOwningMembership) || d.prefixAnnotation(subject)) &&
 		!hasAddress(d.graph, subject)
+}
+
+// filterMember reports whether subject is the membership a `filter` member is, rather than a
+// condition of the filter package an `import P::*[…]` owns.
+func (d *decoder) filterMember(subject rdf.Term) bool {
+	if d.metaclass(subject) != mElementFilterMembership {
+		return false
+	}
+	owner, ok := d.graph.Object(subject, rdf.SysML+pMembershipOwningNamespace)
+	if !ok {
+		owner, ok = d.graph.Object(subject, rdf.SysML+pOwningRelatedElement)
+	}
+	return ok && !d.isFilterPackageNode(owner)
 }
 
 // prefixAnnotation reports whether subject is the Annotation by which a
@@ -2348,16 +2362,35 @@ func reseat(el *element, prefix int, seat string) {
 }
 
 // nameMembers scopes each member in its owner and names one the graph leaves
-// unnamed by its position, as the encoder names it when the notation is read
-// back, so that a reference it writes is keyed as it reads.
-func nameMembers(members []*element, owner string) {
+// unnamed as the encoder names it when the notation is read back, so that a
+// reference it writes is keyed as it reads: an alias by the name it gives its
+// member, unless an earlier sibling took it, and any other by its position.
+func (d *decoder) nameMembers(members []*element, owner string) {
+	taken := map[string]bool{}
 	for i, el := range members {
 		el.scope = owner
 		if el.qname == "" {
 			el.qname = naming.Positional(owner, i)
+			if name, named := d.aliasName(el); named {
+				if q := naming.Qualify(owner, naming.Name{Text: name, Named: true}, i); !taken[q] {
+					el.qname = q
+				}
+			}
 		}
-		nameMembers(el.children, el.qname)
+		taken[el.qname] = true
+		d.nameMembers(el.children, el.qname)
 	}
+}
+
+// aliasName is the name an alias gives its member, else the short name.
+func (d *decoder) aliasName(el *element) (string, bool) {
+	if el.metaclass != mMembership {
+		return "", false
+	}
+	if name, ok := d.stringOf(el, rdf.SysML+pMemberName); ok {
+		return name, true
+	}
+	return d.stringOf(el, rdf.SysML+pMemberShortName)
 }
 
 // sortByIndex orders members by sysx:memberIndex, a result expression stated

@@ -1410,6 +1410,13 @@ func (d *decoder) statesExpression(triple rdf.Triple) bool {
 	if d.ownedConnectorEnd(triple) {
 		return false
 	}
+	if triple.Predicate.Value == rdf.SysML+"viewCondition" || triple.Predicate.Value == rdf.SysML+"filterCondition" {
+		if owner, ok := d.graph.Object(triple.Object, rdf.SysML+pOwningMembership); ok && d.filterMember(owner) {
+			// A view's derived viewCondition, and a package's filterCondition, restate the
+			// condition their `filter` member writes.
+			return false
+		}
+	}
 	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
 		// A `for` loop's variable is the feature its head declares, not an expression.
 		return false
