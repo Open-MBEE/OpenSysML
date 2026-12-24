@@ -404,6 +404,37 @@ func TestDrawioPictures(t *testing.T) {
 	}
 }
 
+func TestDrawioLaneReflowDoesNotMoveStepUnderForegroundPicture(t *testing.T) {
+	r := render(t, "action-swimlane-layout-stacked.sysml", "LaneStacked::closeView")
+	var data bytes.Buffer
+	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	r.Pictures = []Picture{{
+		Location: "data:image/png;base64," + base64.StdEncoding.EncodeToString(data.Bytes()),
+		X:        520, Y: 340, Width: 32, Height: 22, Above: true,
+	}}
+	got, err := r.Write(FormDrawio)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells := make(map[string]drawioCell)
+	var post string
+	for _, cell := range parseDrawio(t, got) {
+		cells[cell.id] = cell
+		if cell.fqn == "LaneStacked::runB::post" {
+			post = cell.id
+		}
+	}
+	if post == "" || !cells["picture0"].vertex {
+		t.Fatal("export has no post step or foreground picture")
+	}
+	step, picture := drawioAbsolute(cells, post), drawioAbsolute(cells, "picture0")
+	if step.overlaps(picture) {
+		t.Errorf("post step %v overlaps foreground picture %v", step, picture)
+	}
+}
+
 // A Note about several elements is one note cell anchored to each subject; Notes
 // stated apart are separate cells even when their text coincides.
 func TestDrawioSharesANoteAmongItsAnchors(t *testing.T) {

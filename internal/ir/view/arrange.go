@@ -113,11 +113,18 @@ func (a *arranger) layout(r *Rendering) {
 	}
 	tree := r.nodeTree()
 	a.growLaneFrames(r.Roots, tree)
-	a.reflowLaneRoots(r.Roots, tree)
+	a.reflowLaneRoots(r, tree)
 	a.crowded = a.crowdedLanes(r.Roots)
 }
 
-func (a *arranger) reflowLaneRoots(roots []*Node, tree nodeTree) {
+func (a *arranger) reflowLaneRoots(r *Rendering, tree nodeTree) {
+	var foreground []drawioBox
+	for _, picture := range r.Pictures {
+		if picture.Above && pictureRefusal(picture, r.PictureGuard) == nil {
+			foreground = append(foreground, drawioBox{X: picture.X, Y: picture.Y, Width: picture.Width, Height: picture.Height})
+		}
+	}
+	roots := r.Roots
 	for _, root := range roots {
 		if root.Geometry.placed() || root.Geometry != nil && root.Geometry.HasSize {
 			continue
@@ -136,20 +143,20 @@ func (a *arranger) reflowLaneRoots(roots []*Node, tree nodeTree) {
 		if len(group) > 1 || slices.ContainsFunc(root.Children, func(child *Node) bool {
 			return child.Kind == swimlaneKind && !frame.contains(a.boxes[child.ID])
 		}) {
-			a.tryLaneReflow(group, tree)
+			a.tryLaneReflow(group, tree, foreground)
 		}
 	}
 }
 
-func (a *arranger) tryLaneReflow(group []*Node, tree nodeTree) {
+func (a *arranger) tryLaneReflow(group []*Node, tree nodeTree, foreground []drawioBox) {
 	for _, beside := range []bool{true, false} {
-		if a.tryLaneReflowSide(group, tree, beside) {
+		if a.tryLaneReflowSide(group, tree, foreground, beside) {
 			return
 		}
 	}
 }
 
-func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, beside bool) bool {
+func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, foreground []drawioBox, beside bool) bool {
 	boxes := maps.Clone(a.boxes)
 	var frames []drawioBox
 	for _, root := range group {
@@ -195,6 +202,13 @@ func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, beside bool) 
 		}
 		boxes[root.ID] = frame
 		frames = append(frames, frame)
+	}
+	for _, picture := range foreground {
+		for id, box := range boxes {
+			if box.overlaps(picture) && !a.boxes[id].overlaps(picture) {
+				return false
+			}
+		}
 	}
 	a.boxes = boxes
 	for _, frame := range frames {
