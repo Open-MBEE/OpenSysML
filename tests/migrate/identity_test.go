@@ -344,6 +344,41 @@ func TestIdentityMeetsNoIDOfARootOutsideItsProject(t *testing.T) {
 	}
 }
 
+// A root whose only identity is taken back loses its binding, so the ids derived in it
+// take back no identity of the project.
+func TestRootLeftWithNoIdentityIsNotBoundToTheProject(t *testing.T) {
+	for name, only := range map[string]string{
+		"in a body": `
+    <packagedElement xmi:type="uml:Class" name="Box">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="R1__Box" name="secret" visibility="private"/>
+    </packagedElement>`,
+		"at the top level": `
+    <packagedElement xmi:type="uml:Class" name="Box"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="R1__Box" name="Temp"/>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := migrateRoots(t, `
+  <uml:Model xmi:type="uml:Model" name="R1">`+only+`
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" xmi:id="_r2" name="R2">
+    <packagedElement xmi:type="uml:Class" xmi:id="R1" name="Other"/>
+  </uml:Model>`, "")
+			wantClean(t, "unbound.sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "R2::Other", "R1", "p")
+			if strings.Contains(string(r.Notation), "ProjectRef about R1 ") || strings.Contains(string(r.Notation), `"R1__Box"`) {
+				t.Errorf("R1 keeps a binding or an identity:\n%s", r.Notation)
+			}
+			if es := entriesFor(r, "R1"); len(es) != 1 || strings.Contains(es[0].Note, "identity") {
+				t.Errorf("entries for R1 = %+v", es)
+			}
+			if es := entriesFor(r, "R1__Box"); len(es) != 1 || !strings.Contains(es[0].Note, "it is the id of R1::Box as well") {
+				t.Errorf("entries for R1__Box = %+v", es)
+			}
+		})
+	}
+}
+
 // An identity that meets only one taken back stands once that one is gone.
 func TestIdentityThatMeetsOnlyOneTakenBackIsKept(t *testing.T) {
 	r := migrateDocumentOptions(t, `

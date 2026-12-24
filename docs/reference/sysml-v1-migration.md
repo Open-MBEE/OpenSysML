@@ -2330,7 +2330,7 @@ Not every v1 element takes its id along, and the report says which do not:
 | Written without a name (an anonymous private part) | None; the entry's note says no name refers to it |
 | A behavior written as the body of its operation | The operation's; the behavior's entry says so |
 | A pin standing for a parameter of the called definition | The parameter's |
-| An `xmi:id` that is another element's id in the migrated model, or an id derived under one (its owning membership, a node of its expressions) | None; the entry's note names what the id meets. Ids meet only within the project: a root with no identity of its own is bound to none, and its derived ids are a space apart. An id that meets only an identity taken back is kept |
+| An `xmi:id` that is another element's id in the migrated model, or an id derived under one (its owning membership, a node of its expressions) | None; the entry's note names what the id meets. Ids meet only within the project: a root with no identity of its own is bound to none, and its derived ids are a space apart. An id that meets only an identity taken back is kept, and a root left with no identity loses its binding, so an id that meets only an id derived in that root is kept as well |
 | A declaration no name written at its annotation reaches (a node inside a part of a loop) | None; the entry's note says so |
 | A diagram, written as a view | None, a known limit: a view written for a diagram carries no identity, so a renamed diagram reads as a view removed and another added; the diagram's entry says so |
 | Mapped onto a relationship or a clause of another declaration, unmapped or skipped | None |

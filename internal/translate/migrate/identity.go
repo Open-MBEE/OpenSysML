@@ -205,23 +205,38 @@ func rootSegment(qualified string) string {
 func (m *migration) distinctIdentities(notation []byte) []byte {
 	// Taking one identity back gives its element a derived id, which may meet another: once more.
 	for len(m.identifiedBy) > 0 {
-		clashes := m.identityClashes(notation)
+		clashes, held := m.identityClashes(notation)
 		if len(clashes) == 0 {
 			break
 		}
-		// One that meets only identities taken back in this pass may stand once they are gone.
+		// A root none of whose identities stand loses its binding, and its ids leave the project.
+		unbinds := func(root *symbols.Symbol) bool {
+			return !slices.ContainsFunc(held[root], func(id string) bool { return clashes[id] == nil })
+		}
+		// One that meets only what this pass takes out of its project may stand once that is gone.
 		for id, clash := range clashes {
-			clash.waits = len(clash.with) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
+			clash.waits = len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
 				return other == id || clashes[other] == nil
+			}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
+				return root == nil || !unbinds(root)
 			})
 		}
 		if slices.ContainsFunc(slices.Collect(maps.Values(clashes)), func(c *identityClash) bool { return !c.waits }) {
 			maps.DeleteFunc(clashes, func(_ string, c *identityClash) bool { return c.waits })
 		}
+		unbound := map[string]bool{}
+		for root := range held {
+			if unbinds(root) {
+				unbound[root.Name] = true
+			}
+		}
 		lines := strings.SplitAfter(string(notation), "\n")
 		kept := lines[:0]
 		for _, line := range lines {
 			if id, ok := m.identityOf(line); ok && clashes[id] != nil {
+				continue
+			}
+			if root, ok := m.bindingOf(line); ok && unbound[root] {
 				continue
 			}
 			kept = append(kept, line)
@@ -249,17 +264,32 @@ func (m *migration) identityOf(line string) (string, bool) {
 	return "", false
 }
 
+// bindingOf is the name of the root a written line binds to the project.
+func (m *migration) bindingOf(line string) (string, bool) {
+	rest, ok := strings.CutPrefix(line, "metadata : "+m.identityPrefix()+identity.ProjectRefFQN+" about ")
+	if !ok {
+		return "", false
+	}
+	root, _, ok := strings.Cut(rest, " { projectId = ")
+	if segments := symbols.SegmentsOf(root); ok && len(segments) == 1 {
+		return segments[0], true
+	}
+	return "", false
+}
+
 // identityClash is why a written identity cannot stand, and the written identities it meets;
-// with is empty when what it meets is no written identity, or nothing at all.
+// roots are the bound roots of the derived ids it meets outside its own, nil for one inside.
 type identityClash struct {
 	why   string
 	with  []string
+	roots []*symbols.Symbol
 	waits bool
 }
 
 // identityClashes names, for each written identity the notation's id space cannot hold,
-// what it meets there: another element's id, an id derived under one, or no declaration at all.
-func (m *migration) identityClashes(notation []byte) map[string]*identityClash {
+// what it meets there: another element's id, an id derived under one, or no declaration at all;
+// and, for each bound root, the written identities that stand under it.
+func (m *migration) identityClashes(notation []byte) (map[string]*identityClash, map[*symbols.Symbol][]string) {
 	const doc = "<migrated>"
 	p := parser.New(source.New(doc, notation))
 	root := p.ParseFile()
@@ -273,10 +303,14 @@ func (m *migration) identityClashes(notation []byte) map[string]*identityClash {
 	// Ids meet only within one project: the unbound elements are a space of their own.
 	type key struct{ project, id string }
 	byID := map[key][]*identity.Info{}
+	held := map[*symbols.Symbol][]string{}
 	for _, sym := range table.Symbols() {
 		if info, ok := table.Info(sym); ok {
 			k := key{info.ProjectKey(), info.EffectiveID}
 			byID[k] = append(byID[k], info)
+			if info.Scope != nil {
+				held[info.Scope.Symbol] = append(held[info.Scope.Symbol], m.writtenIdentity(info)...)
+			}
 		}
 	}
 	clashes := map[string]*identityClash{}
@@ -290,12 +324,16 @@ func (m *migration) identityClashes(notation []byte) map[string]*identityClash {
 			clash = &identityClash{why: why, with: []string{}}
 			clashes[info.DeclaredID] = clash
 		}
-		// An element that derives its id keeps it whatever is taken back: this one cannot wait.
-		with := ""
-		if other.Declared && m.identifiedBy[other.DeclaredID] != nil {
-			with = other.DeclaredID
+		if written := m.writtenIdentity(other); len(written) != 0 {
+			clash.with = append(clash.with, written...)
+			return
 		}
-		clash.with = append(clash.with, with)
+		// An element that derives its id keeps it while its root is in this identity's project.
+		var root *symbols.Symbol
+		if other.Scope != nil && info.Scope != nil && other.Scope.Symbol != info.Scope.Symbol {
+			root = other.Scope.Symbol
+		}
+		clash.roots = append(clash.roots, root)
 	}
 	for _, sym := range table.Symbols() {
 		info, _ := table.Info(sym)
@@ -317,5 +355,13 @@ func (m *migration) identityClashes(notation []byte) map[string]*identityClash {
 			}
 		}
 	}
-	return clashes
+	return clashes, held
+}
+
+// writtenIdentity is the xmi:id the migration wrote as info's identity, if it wrote one.
+func (m *migration) writtenIdentity(info *identity.Info) []string {
+	if info.Declared && m.identifiedBy[info.DeclaredID] != nil {
+		return []string{info.DeclaredID}
+	}
+	return nil
 }
