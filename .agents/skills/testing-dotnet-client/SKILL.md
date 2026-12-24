@@ -29,10 +29,12 @@ and the Microsoft.Testing.Platform runner.
 ```bash
 export OPENSYSML_GRPC_BINARY="$PWD/bin/sysml-grpc" OPENSYSML_REQUIRE_SERVICE=1 OPENSYSML_REQUIRE_INTEROP=1
 export OPENSYSML_REQUIRE_SMT=1   # needs z3 or cvc5 on PATH: the verdict-notes test asks the service a solver question
+# the two newest pinned releases' sysml-grpc, which AdjacentReleaseTests run this client against
+export OPENSYSML_ADJACENT_GRPC_BINARIES="$(python3 client/dotnet/scripts/dotnet-gates.py adjacent-releases)" OPENSYSML_REQUIRE_ADJACENT=1
 make dotnet-test        # format, 0-warning build, whole suite under coverlet, Vehicle sample, gate self-tests, digests
 ```
 
-Without the two `REQUIRE` variables, absent prerequisites are skips **by name**, and a run that
+Without the `REQUIRE` variables, absent prerequisites are skips **by name**, and a run that
 skipped them proves nothing about the service, the lifecycle or locking. `DOTNET_MIN_TESTS` in the
 Makefile is a floor on executed tests: raise it when tests are added, lower it only by the tests a
 change deliberately removes, never to pass. Every

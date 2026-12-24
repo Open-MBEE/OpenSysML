@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenMBEE.OpenSysML.Conformance;
+using OpenMBEE.OpenSysML.Internal.Transport;
 using Xunit;
 
 namespace OpenMBEE.OpenSysML.Tests;
@@ -85,6 +86,26 @@ public sealed class ServiceTokenTests(TokenServiceFixture service) : IClassFixtu
         await using var connection = await Connection.OpenAsync(Options(wire, address, token: null), NoEnvironment, TestContext.Current.CancellationToken);
 
         Assert.True(connection.ServerInfo.Answered);
+    }
+
+    [Fact]
+    public async Task AnUnauthenticatedGrpcCallWhoseBodyOutlivesTheHeaderRejectionStillRaisesAuthenticationException()
+    {
+        var running = await service.ServiceAsync();
+        var options = Options(ClientWire.Grpc, running.Address, token: null);
+        await using var transport = new GrpcTransport(ServiceAddress.Parse(running.Address, nameof(ConnectionOptions.Address)), options, CallHeaders.None);
+        var large = new Wire.ParseFileRequest { Content = new string(' ', 4 << 20) };
+        var method = RpcMethods.Find("ParseFile")!.As<Wire.ParseFileRequest, Wire.ParseFileResponse>()!;
+
+        for (var i = 0; i < 10; i++)
+        {
+            var error = await Assert.ThrowsAsync<AuthenticationException>(() =>
+                transport.UnaryAsync(method, large, DateTime.UtcNow.AddSeconds(10), TestContext.Current.CancellationToken));
+
+            Assert.False(error.CredentialsSent);
+            Assert.Contains("requires a bearer token", error.ServiceMessage, StringComparison.Ordinal);
+            Assert.StartsWith("the service requires a bearer token and none was sent", error.Remedy, StringComparison.Ordinal);
+        }
     }
 
     private static string? NoEnvironment(string name) => null;

@@ -33,12 +33,38 @@ From a checkout, reference
 instead, built with the .NET SDK the repository-root `global.json` pins or a later patch in the
 same feature band; run `dotnet` from the repository root so that pin applies.
 
+### Stability
+
+`OpenMBEE.OpenSysML` and the standalone `OpenMBEE.OpenSysML.Metamodel` need no opt-in, and their
+public API is supported:
+
+- **What is promised.** Every type and member a release shipped, which is the two packages'
+  `PublicAPI.Shipped.txt`. A release adds to it freely. The project commits to removing or changing
+  a shipped member only as a breaking change its changelog names under *Changed* or *Removed*, in a
+  release whose version says so: a MINOR release while the version is `0.MINOR.PATCH`, never a
+  PATCH, and a MAJOR release from 1.0 on. That is a commitment the maintainers keep at review and
+  release, not something a check enforces. What is checked is the package: each pack fails when a
+  member of the release named as its baseline is gone or incompatibly changed. The baseline is
+  set by hand after each release, so the check compares with the last release only once that is done.
+- **What is not.** The in-process engine, below. The behavior of a member, which follows the
+  service's and the core's [versioning](https://github.com/Open-MBEE/OpenSysML/blob/develop/CONTRIBUTING.md#versioning).
+  Anything not public, and the `OpenMBEE.OpenSysML.Generate` tool's command line and output.
+- **Which service.** A client is released with the service of the same version and starts or
+  downloads that one by default. On Linux, each pull request that touches the client also tests
+  it, over gRPC and Connect, against the services of the two newest releases; macOS and Windows
+  are not tested against earlier services.
+- **Where.** `net10.0`, built with the .NET 10 SDK, on Linux, macOS and Windows, x64 and arm64
+  where a `sysml-grpc` is released for it. Linux x64 is tested on every pull request that touches
+  the client. macOS arm64 and Windows x64 are tested on the full CI tier only, without the solver
+  tests, and Windows without the in-process engine. Native AOT, trimming, browsers and Blazor are
+  not supported.
+
 ### Experimental
 
-The client is experimental until it is declared stable: a release may change or remove any of its
-API. `OpenMBEE.OpenSysML` and the standalone `OpenMBEE.OpenSysML.Metamodel` are marked
-`[Experimental("OSML0001")]`, so every use of either is error OSML0001 until the project that
-uses it opts in:
+[The engine in process](#the-engine-in-process), `OpenMBEE.OpenSysML.Wasm`, is experimental until
+it is declared stable, and a release may change or remove any of its API. It is marked
+`[Experimental("OSML0001")]`, so every use of it is error OSML0001 until the project that uses it
+opts in:
 
 ```xml
 <PropertyGroup>
@@ -147,7 +173,7 @@ another protocol:
 
 The `OpenMBEE.OpenSysML.Wasm` package runs the engine inside the application, with no service to
 start or reach: a wasip1 build of `sysml-wasm` (`make build-wasm-wasip1`) under Wasmtime, behind the
-same `Connection` and typed API.
+same `Connection` and typed API. It needs the [OSML0001 opt-in](#experimental).
 
 ```csharp
 using OpenMBEE.OpenSysML.Wasm;
@@ -217,8 +243,7 @@ Commit the file and gate it with `--check`, which exits 1 when the model has cha
 ## Reading exported JSON
 
 The checkout's `OpenMBEE.OpenSysML.Metamodel` project holds the SysML metamodel as C# types, one
-interface per metaclass, and reads an exported model into them without a service. Reference it alone,
-with the same [OSML0001 opt-in](#experimental):
+interface per metaclass, and reads an exported model into them without a service. Reference it alone:
 
 ```xml
 <ProjectReference Include="path/to/OpenSysML/client/dotnet/src/OpenMBEE.OpenSysML.Metamodel/OpenMBEE.OpenSysML.Metamodel.csproj" />
