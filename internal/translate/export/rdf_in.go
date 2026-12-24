@@ -192,6 +192,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	if err != nil {
 		return nil, "", err
 	}
+	upgradeEarlierGraph(graph, metaclasses)
 	graph.Compact()
 	graph, err = rdf.ReconcileCollectionsWithPolicy(graph, func(subject rdf.Term, key string) bool {
 		metaclass := strings.TrimPrefix(graph.Type(subject), rdf.SysML)
@@ -2208,6 +2209,10 @@ func (d *decoder) libraryMetaclassCompatible(subject rdf.Term, lib *identity.Lib
 	}
 	if lib.Symbol == nil {
 		return false
+	}
+	// A release through 0.12 typed a KerML type of the library by a name the metamodel lacks.
+	if meant, legacy := legacyKerMLTypeMetaclasses[stated]; legacy {
+		stated = meant
 	}
 	for _, expected := range []string{d.librarySnapshot.orShared().stubMetaclass(lib.Symbol), declaredMetaclass(lib.Symbol.Decl, kermlSymbol(lib.Symbol))} {
 		if expected != "" && ontology.IsAncestorOrSelf(stated, expected) {
@@ -6101,12 +6106,13 @@ func (d *decoder) spelledName(el *element) string {
 }
 
 // referableName is a name a reference finds el by: the one it answers to, else the one an unnamed
-// payload derives from the library feature it redefines, which only sysml:name states, else its short name.
+// payload or objective derives from the library feature it redefines, which only sysml:name states,
+// else its short name.
 func (d *decoder) referableName(el *element) (string, bool) {
 	if name, ok := d.effectiveName(el); ok {
 		return name, true
 	}
-	if el.metaclass == mPayloadFeature {
+	if el.metaclass == mPayloadFeature || d.graph.Type(rdf.IRI(d.owningMembership[el.iri].iri)) == rdf.SysML+mObjectiveMembership {
 		if name, ok := d.nameOf(el, rdf.SysML+pName); ok {
 			return name, true
 		}

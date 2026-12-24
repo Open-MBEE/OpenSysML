@@ -2,6 +2,7 @@ package naming
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -19,6 +20,10 @@ type Table struct {
 	// Positional is the name a graph stating no effective names gives a member
 	// (a declared name claimed among declared names, else its position).
 	Positional map[ast.Node]string
+	// Earlier are the names a graph of a release through 0.12 gives a member where they are
+	// neither of the others: its effective name under its owner's positional name, and, stating
+	// no name, its position under its owner's name.
+	Earlier map[ast.Node][]string
 	// Declared holds every qualified name a member of the document claimed.
 	Declared map[string]bool
 	// Absorbed marks the FinalNode a member-attached `then` introduces: the
@@ -76,6 +81,7 @@ func build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Mo
 		document:          document,
 		FQN:               map[ast.Node]string{},
 		Positional:        map[ast.Node]string{},
+		Earlier:           map[ast.Node][]string{},
 		Declared:          map[string]bool{},
 		Absorbed:          map[ast.Node]bool{},
 		Preceding:         map[ast.Node]ast.Node{},
@@ -210,12 +216,21 @@ func (t *Table) collectFrom(members []ast.Node, offset int, owner, position stri
 		if positional != fqn {
 			t.Positional[node] = positional
 		}
+		earlierNames := []string{t.qualify(position, name, i)}
+		if !statedName(node, declared).Named {
+			earlierNames = append(earlierNames, t.positionalIn(owner, i))
+		}
+		for _, earlier := range earlierNames {
+			if earlier != fqn && earlier != positional && !slices.Contains(t.Earlier[node], earlier) {
+				t.Earlier[node] = append(t.Earlier[node], earlier)
+			}
+		}
 		t.nameTriggerPayload(node, fqn)
 		t.Declared[fqn] = true
 		if err := t.collectFrom(children, MemberOffset(node), fqn, positional); err != nil {
 			return err
 		}
-		if err := t.collectPrefixes(node, fqn, t.PrefixIndex(node)); err != nil {
+		if err := t.collectPrefixes(node, fqn, positional, t.PrefixIndex(node)); err != nil {
 			return err
 		}
 		t.collectCrossFeature(node, fqn)
@@ -406,13 +421,16 @@ func SendArguments(send *ast.SendStatement) (arguments [3]ast.Node, written [3]b
 
 // collectPrefixes names a declaration's `#M` prefix annotations, which take the
 // positions after its kept body members, and the members of their bodies.
-func (t *Table) collectPrefixes(node ast.Node, owner string, index int) error {
+func (t *Table) collectPrefixes(node ast.Node, owner, position string, index int) error {
 	for _, prefix := range DeclaredPrefixes(node) {
 		if prefix == nil || t.Skip(prefix) {
 			continue
 		}
 		fqn := Positional(owner, index)
 		t.FQN[prefix] = fqn
+		if position != owner {
+			t.Earlier[prefix] = []string{Positional(position, index)}
+		}
 		t.Declared[fqn] = true
 		if err := t.collect(prefix.Body, fqn, fqn); err != nil {
 			return err

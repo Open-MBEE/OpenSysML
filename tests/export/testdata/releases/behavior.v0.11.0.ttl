@@ -1,0 +1,2073 @@
+@prefix elmt: <urn:sysmlv2:element:> .
+@prefix expr: <urn:opensysml:expr:> .
+@prefix json: <urn:sysmlv2:annotation:json:> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sysml: <https://www.omg.org/spec/SysML#> .
+@prefix sysx: <urn:opensysml:sysml:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+elmt:Dispatch
+    a sysml:Package ;
+    sysml:qualifiedName "Dispatch" ;
+    sysx:sourceLine "1"^^xsd:integer ;
+    sysx:sourceColumn "1"^^xsd:integer ;
+    sysx:sourceEndLine "44"^^xsd:integer ;
+    sysx:sourceEndColumn "2"^^xsd:integer ;
+    sysml:elementId "Dispatch" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysx:sourceLanguage "sysml" ;
+    sysml:declaredName "Dispatch" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedRelationship elmt:Dispatch___400, elmt:Dispatch___401, elmt:Dispatch__Approach_om, elmt:Dispatch__Rate_om, elmt:Dispatch__CommandPort_om, elmt:Dispatch__Derivative_om, elmt:Dispatch__Station_om, elmt:Dispatch__Console_om, elmt:Dispatch__massLimit_om, elmt:Dispatch__vehicleMass_om, elmt:Dispatch___4010_om ;
+    sysml:ownedImport elmt:Dispatch___400, elmt:Dispatch___401 ;
+    sysml:ownedMember elmt:Dispatch__Approach, elmt:Dispatch__Rate, elmt:Dispatch__CommandPort, elmt:Dispatch__Derivative, elmt:Dispatch__Station, elmt:Dispatch__Console, elmt:Dispatch__massLimit, elmt:Dispatch__vehicleMass, elmt:Dispatch___4010 ;
+    sysml:ownedMembership elmt:Dispatch__Approach_om, elmt:Dispatch__Rate_om, elmt:Dispatch__CommandPort_om, elmt:Dispatch__Derivative_om, elmt:Dispatch__Station_om, elmt:Dispatch__Console_om, elmt:Dispatch__massLimit_om, elmt:Dispatch__vehicleMass_om, elmt:Dispatch___4010_om ;
+    sysx:sourceText "package Dispatch {\n" ;
+    sysx:sourceTail "}\n" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch___400\"},{\"@id\":\"Dispatch___401\"},{\"@id\":\"Dispatch__Approach_om\"},{\"@id\":\"Dispatch__Rate_om\"},{\"@id\":\"Dispatch__CommandPort_om\"},{\"@id\":\"Dispatch__Derivative_om\"},{\"@id\":\"Dispatch__Station_om\"},{\"@id\":\"Dispatch__Console_om\"},{\"@id\":\"Dispatch__massLimit_om\"},{\"@id\":\"Dispatch__vehicleMass_om\"},{\"@id\":\"Dispatch___4010_om\"}]" ;
+    json:ownedImport "[{\"@id\":\"Dispatch___400\"},{\"@id\":\"Dispatch___401\"}]" ;
+    json:ownedMember "[{\"@id\":\"Dispatch__Approach\"},{\"@id\":\"Dispatch__Rate\"},{\"@id\":\"Dispatch__CommandPort\"},{\"@id\":\"Dispatch__Derivative\"},{\"@id\":\"Dispatch__Station\"},{\"@id\":\"Dispatch__Console\"},{\"@id\":\"Dispatch__massLimit\"},{\"@id\":\"Dispatch__vehicleMass\"},{\"@id\":\"Dispatch___4010\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Approach_om\"},{\"@id\":\"Dispatch__Rate_om\"},{\"@id\":\"Dispatch__CommandPort_om\"},{\"@id\":\"Dispatch__Derivative_om\"},{\"@id\":\"Dispatch__Station_om\"},{\"@id\":\"Dispatch__Console_om\"},{\"@id\":\"Dispatch__massLimit_om\"},{\"@id\":\"Dispatch__vehicleMass_om\"},{\"@id\":\"Dispatch___4010_om\"}]" .
+
+elmt:Dispatch___400
+    a sysml:NamespaceImport ;
+    sysml:qualifiedName "Dispatch::@0" ;
+    sysx:sourceLine "2"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "2"^^xsd:integer ;
+    sysx:sourceEndColumn "45"^^xsd:integer ;
+    sysml:elementId "Dispatch___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:importOwningNamespace elmt:Dispatch ;
+    sysml:visibility "private" ;
+    sysml:importedNamespace elmt:fc471d4c-25a6-52e9-a3b7-32d07befdccc ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "    private import RequirementDerivation::*;\n" .
+
+elmt:Dispatch___401
+    a sysml:MembershipImport ;
+    sysml:qualifiedName "Dispatch::@1" ;
+    sysx:sourceLine "3"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "3"^^xsd:integer ;
+    sysx:sourceEndColumn "43"^^xsd:integer ;
+    sysml:elementId "Dispatch___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:importOwningNamespace elmt:Dispatch ;
+    sysml:visibility "private" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:importedMembership elmt:c944ab83-d8d0-5870-bbf5-20fa8b974eb6 ;
+    sysx:sourceText "    private import Occurrences::MatesWith;\n" .
+
+elmt:Dispatch__Approach
+    a sysml:AttributeDefinition ;
+    sysml:qualifiedName "Dispatch::Approach" ;
+    sysx:sourceLine "5"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "5"^^xsd:integer ;
+    sysx:sourceEndColumn "28"^^xsd:integer ;
+    sysml:elementId "Dispatch__Approach" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__Approach_om ;
+    sysml:owningMembership elmt:Dispatch__Approach_om ;
+    sysml:declaredName "Approach" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "\n    attribute def Approach;\n" .
+
+elmt:Dispatch__Approach_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Approach_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__Approach ;
+    sysml:ownedMemberElement elmt:Dispatch__Approach ;
+    sysml:ownedRelatedElement elmt:Dispatch__Approach ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch__Rate
+    a sysml:AttributeDefinition ;
+    sysml:qualifiedName "Dispatch::Rate" ;
+    sysx:sourceLine "6"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "6"^^xsd:integer ;
+    sysx:sourceEndColumn "24"^^xsd:integer ;
+    sysml:elementId "Dispatch__Rate" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__Rate_om ;
+    sysml:owningMembership elmt:Dispatch__Rate_om ;
+    sysml:declaredName "Rate" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "    attribute def Rate;\n" .
+
+elmt:Dispatch__Rate_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Rate_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__Rate ;
+    sysml:ownedMemberElement elmt:Dispatch__Rate ;
+    sysml:ownedRelatedElement elmt:Dispatch__Rate ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch__CommandPort
+    a sysml:PortDefinition ;
+    sysml:qualifiedName "Dispatch::CommandPort" ;
+    sysx:sourceLine "7"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "7"^^xsd:integer ;
+    sysx:sourceEndColumn "26"^^xsd:integer ;
+    sysml:elementId "Dispatch__CommandPort" ;
+    sysx:memberIndex "4"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__CommandPort_om ;
+    sysml:owningMembership elmt:Dispatch__CommandPort_om ;
+    sysml:declaredName "CommandPort" ;
+    sysml:ownedRelationship elmt:Dispatch__CommandPort_conjugated_om ;
+    sysml:ownedMember elmt:Dispatch__CommandPort_conjugated ;
+    sysml:ownedMembership elmt:Dispatch__CommandPort_conjugated_om ;
+    sysml:conjugatedPortDefinition elmt:Dispatch__CommandPort_conjugated ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "    port def CommandPort;\n" .
+
+elmt:Dispatch__CommandPort_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__CommandPort_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__CommandPort ;
+    sysml:ownedMemberElement elmt:Dispatch__CommandPort ;
+    sysml:ownedRelatedElement elmt:Dispatch__CommandPort ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch__CommandPort_conjugated
+    a sysml:ConjugatedPortDefinition ;
+    sysml:elementId "Dispatch__CommandPort_conjugated" ;
+    sysml:qualifiedName "Dispatch::CommandPort::'~CommandPort'" ;
+    sysml:declaredName "~CommandPort" ;
+    sysml:owner elmt:Dispatch__CommandPort ;
+    sysml:owningRelationship elmt:Dispatch__CommandPort_conjugated_om ;
+    sysml:owningMembership elmt:Dispatch__CommandPort_conjugated_om ;
+    sysml:ownedRelationship elmt:Dispatch__CommandPort_conjugated_pc ;
+    sysml:ownedPortConjugator elmt:Dispatch__CommandPort_conjugated_pc .
+
+elmt:Dispatch__CommandPort_conjugated_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__CommandPort_conjugated_om" ;
+    sysml:owner elmt:Dispatch__CommandPort ;
+    sysml:memberElement elmt:Dispatch__CommandPort_conjugated ;
+    sysml:ownedMemberElement elmt:Dispatch__CommandPort_conjugated ;
+    sysml:ownedRelatedElement elmt:Dispatch__CommandPort_conjugated ;
+    sysml:owningRelatedElement elmt:Dispatch__CommandPort ;
+    sysml:membershipOwningNamespace elmt:Dispatch__CommandPort .
+
+elmt:Dispatch__CommandPort_conjugated_pc
+    a sysml:PortConjugation ;
+    sysml:elementId "Dispatch__CommandPort_conjugated_pc" ;
+    sysml:conjugatedType elmt:Dispatch__CommandPort_conjugated ;
+    sysml:originalType elmt:Dispatch__CommandPort ;
+    sysml:originalPortDefinition elmt:Dispatch__CommandPort ;
+    sysml:owner elmt:Dispatch__CommandPort_conjugated ;
+    sysml:owningRelatedElement elmt:Dispatch__CommandPort_conjugated ;
+    sysml:relatedElement elmt:Dispatch__CommandPort_conjugated, elmt:Dispatch__CommandPort ;
+    sysml:source elmt:Dispatch__CommandPort_conjugated ;
+    sysml:target elmt:Dispatch__CommandPort ;
+    json:relatedElement "[{\"@id\":\"Dispatch__CommandPort_conjugated\"},{\"@id\":\"Dispatch__CommandPort\"}]" .
+
+elmt:Dispatch__Derivative
+    a sysml:CalculationDefinition ;
+    sysml:qualifiedName "Dispatch::Derivative" ;
+    sysx:sourceLine "9"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "12"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Dispatch__Derivative" ;
+    sysx:memberIndex "5"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__Derivative_om ;
+    sysml:owningMembership elmt:Dispatch__Derivative_om ;
+    sysml:declaredName "Derivative" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch__Derivative__input, elmt:Dispatch__Derivative___401 ;
+    sysml:ownedMembership elmt:Dispatch__Derivative__input_om, elmt:Dispatch__Derivative___401_om ;
+    sysml:ownedRelationship elmt:Dispatch__Derivative__input_om, elmt:Dispatch__Derivative___401_om ;
+    sysml:ownedFeature elmt:Dispatch__Derivative__input, elmt:Dispatch__Derivative___401 ;
+    sysml:ownedFeatureMembership elmt:Dispatch__Derivative__input_om, elmt:Dispatch__Derivative___401_om ;
+    sysx:sourceText "\n    calc def Derivative {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Dispatch__Derivative__input\"},{\"@id\":\"Dispatch__Derivative___401\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Derivative__input_om\"},{\"@id\":\"Dispatch__Derivative___401_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Derivative__input_om\"},{\"@id\":\"Dispatch__Derivative___401_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Dispatch__Derivative__input\"},{\"@id\":\"Dispatch__Derivative___401\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Dispatch__Derivative__input_om\"},{\"@id\":\"Dispatch__Derivative___401_om\"}]" .
+
+elmt:Dispatch__Derivative_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Derivative_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__Derivative ;
+    sysml:ownedMemberElement elmt:Dispatch__Derivative ;
+    sysml:ownedRelatedElement elmt:Dispatch__Derivative ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch__Derivative__input
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Dispatch::Derivative::input" ;
+    sysx:sourceLine "10"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "10"^^xsd:integer ;
+    sysx:sourceEndColumn "25"^^xsd:integer ;
+    sysml:elementId "Dispatch__Derivative__input" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Derivative ;
+    sysml:owner elmt:Dispatch__Derivative ;
+    sysml:owningRelationship elmt:Dispatch__Derivative__input_om ;
+    sysml:owningMembership elmt:Dispatch__Derivative__input_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "input" ;
+    sysx:isKindImplicit "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Derivative__input_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Derivative__input_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch__Derivative__input_ft0 ;
+    sysx:sourceText "        in input : Rate;\n" .
+
+elmt:Dispatch__Derivative__input_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Derivative__input_om" ;
+    sysml:owner elmt:Dispatch__Derivative ;
+    sysml:memberElement elmt:Dispatch__Derivative__input ;
+    sysml:ownedMemberElement elmt:Dispatch__Derivative__input ;
+    sysml:ownedRelatedElement elmt:Dispatch__Derivative__input ;
+    sysml:owningRelatedElement elmt:Dispatch__Derivative ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Derivative ;
+    sysml:ownedMemberFeature elmt:Dispatch__Derivative__input ;
+    sysml:owningType elmt:Dispatch__Derivative .
+
+elmt:Dispatch__Derivative___401
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Dispatch::Derivative::@1" ;
+    sysx:sourceLine "11"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "11"^^xsd:integer ;
+    sysx:sourceEndColumn "23"^^xsd:integer ;
+    sysml:elementId "Dispatch__Derivative___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Derivative ;
+    sysml:owner elmt:Dispatch__Derivative ;
+    sysml:owningRelationship elmt:Dispatch__Derivative___401_om ;
+    sysml:owningMembership elmt:Dispatch__Derivative___401_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysx:isKindImplicit "true"^^xsd:boolean ;
+    sysml:isResult "true"^^xsd:boolean ;
+    sysml:direction "out" ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Derivative___401_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Derivative___401_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch__Derivative___401_ft0 ;
+    sysx:sourceText "        return : Rate;\n" .
+
+elmt:Dispatch__Derivative___401_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Derivative___401_om" ;
+    sysml:owner elmt:Dispatch__Derivative ;
+    sysml:memberElement elmt:Dispatch__Derivative___401 ;
+    sysml:ownedMemberElement elmt:Dispatch__Derivative___401 ;
+    sysml:ownedRelatedElement elmt:Dispatch__Derivative___401 ;
+    sysml:owningRelatedElement elmt:Dispatch__Derivative ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Derivative ;
+    sysml:ownedMemberParameter elmt:Dispatch__Derivative___401 ;
+    sysml:ownedMemberFeature elmt:Dispatch__Derivative___401 ;
+    sysml:owningType elmt:Dispatch__Derivative .
+
+elmt:Dispatch__Station
+    a sysml:PartDefinition ;
+    sysml:qualifiedName "Dispatch::Station" ;
+    sysx:sourceLine "14"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "19"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Dispatch__Station" ;
+    sysx:memberIndex "6"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__Station_om ;
+    sysml:owningMembership elmt:Dispatch__Station_om ;
+    sysml:declaredName "Station" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch__Station__left, elmt:Dispatch__Station__right, elmt:Dispatch__Station___402, elmt:Dispatch__Station__change ;
+    sysml:ownedMembership elmt:Dispatch__Station__left_om, elmt:Dispatch__Station__right_om, elmt:Dispatch__Station___402_om, elmt:Dispatch__Station__change_om ;
+    sysml:ownedRelationship elmt:Dispatch__Station__left_om, elmt:Dispatch__Station__right_om, elmt:Dispatch__Station___402_om, elmt:Dispatch__Station__change_om ;
+    sysml:ownedFeature elmt:Dispatch__Station__left, elmt:Dispatch__Station__right, elmt:Dispatch__Station___402, elmt:Dispatch__Station__change ;
+    sysml:ownedFeatureMembership elmt:Dispatch__Station__left_om, elmt:Dispatch__Station__right_om, elmt:Dispatch__Station___402_om, elmt:Dispatch__Station__change_om ;
+    sysx:sourceText "\n    part def Station {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Dispatch__Station__left\"},{\"@id\":\"Dispatch__Station__right\"},{\"@id\":\"Dispatch__Station___402\"},{\"@id\":\"Dispatch__Station__change\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Station__left_om\"},{\"@id\":\"Dispatch__Station__right_om\"},{\"@id\":\"Dispatch__Station___402_om\"},{\"@id\":\"Dispatch__Station__change_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Station__left_om\"},{\"@id\":\"Dispatch__Station__right_om\"},{\"@id\":\"Dispatch__Station___402_om\"},{\"@id\":\"Dispatch__Station__change_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Dispatch__Station__left\"},{\"@id\":\"Dispatch__Station__right\"},{\"@id\":\"Dispatch__Station___402\"},{\"@id\":\"Dispatch__Station__change\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Dispatch__Station__left_om\"},{\"@id\":\"Dispatch__Station__right_om\"},{\"@id\":\"Dispatch__Station___402_om\"},{\"@id\":\"Dispatch__Station__change_om\"}]" .
+
+elmt:Dispatch__Station_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Station_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__Station ;
+    sysml:ownedMemberElement elmt:Dispatch__Station ;
+    sysml:ownedRelatedElement elmt:Dispatch__Station ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch__Station__left
+    a sysml:PartUsage ;
+    sysml:qualifiedName "Dispatch::Station::left" ;
+    sysx:sourceLine "15"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "15"^^xsd:integer ;
+    sysx:sourceEndColumn "19"^^xsd:integer ;
+    sysml:elementId "Dispatch__Station__left" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Station ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:owningRelationship elmt:Dispatch__Station__left_om ;
+    sysml:owningMembership elmt:Dispatch__Station__left_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "left" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "        part left;\n" .
+
+elmt:Dispatch__Station__left_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Station__left_om" ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:memberElement elmt:Dispatch__Station__left ;
+    sysml:ownedMemberElement elmt:Dispatch__Station__left ;
+    sysml:ownedRelatedElement elmt:Dispatch__Station__left ;
+    sysml:owningRelatedElement elmt:Dispatch__Station ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Station ;
+    sysml:ownedMemberFeature elmt:Dispatch__Station__left ;
+    sysml:owningType elmt:Dispatch__Station .
+
+elmt:Dispatch__Station__right
+    a sysml:PartUsage ;
+    sysml:qualifiedName "Dispatch::Station::right" ;
+    sysx:sourceLine "16"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "16"^^xsd:integer ;
+    sysx:sourceEndColumn "20"^^xsd:integer ;
+    sysml:elementId "Dispatch__Station__right" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Station ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:owningRelationship elmt:Dispatch__Station__right_om ;
+    sysml:owningMembership elmt:Dispatch__Station__right_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "right" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "        part right;\n" .
+
+elmt:Dispatch__Station__right_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Station__right_om" ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:memberElement elmt:Dispatch__Station__right ;
+    sysml:ownedMemberElement elmt:Dispatch__Station__right ;
+    sysml:ownedRelatedElement elmt:Dispatch__Station__right ;
+    sysml:owningRelatedElement elmt:Dispatch__Station ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Station ;
+    sysml:ownedMemberFeature elmt:Dispatch__Station__right ;
+    sysml:owningType elmt:Dispatch__Station .
+
+elmt:Dispatch__Station___402
+    a sysml:ConnectionUsage ;
+    sysml:qualifiedName "Dispatch::Station::@2" ;
+    sysx:sourceLine "17"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "17"^^xsd:integer ;
+    sysx:sourceEndColumn "62"^^xsd:integer ;
+    sysml:elementId "Dispatch__Station___402" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Station ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:owningRelationship elmt:Dispatch__Station___402_om ;
+    sysml:owningMembership elmt:Dispatch__Station___402_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:type <urn:sysmlv2:element:62df3734-a68e-5983-9666-36c3c0bb07c7> ;
+    sysml:connectorEnd expr:Dispatch__Station___402_pend0, expr:Dispatch__Station___402_pend1 ;
+    sysml:ownedRelationship elmt:Dispatch__Station___402_ft0, expr:Dispatch__Station___402_pend0_om, expr:Dispatch__Station___402_pend1_om ;
+    sysml:ownedMembership expr:Dispatch__Station___402_pend0_om, expr:Dispatch__Station___402_pend1_om ;
+    sysml:ownedMember expr:Dispatch__Station___402_pend0, expr:Dispatch__Station___402_pend1 ;
+    sysml:ownedFeatureMembership expr:Dispatch__Station___402_pend0_om, expr:Dispatch__Station___402_pend1_om ;
+    sysml:ownedFeature expr:Dispatch__Station___402_pend0, expr:Dispatch__Station___402_pend1 ;
+    sysml:ownedEndFeature expr:Dispatch__Station___402_pend0, expr:Dispatch__Station___402_pend1 ;
+    sysml:relatedFeature elmt:Dispatch__Station__left, elmt:Dispatch__Station__right ;
+    sysml:sourceFeature elmt:Dispatch__Station__left ;
+    sysml:targetFeature elmt:Dispatch__Station__right ;
+    sysx:endForm "to" ;
+    sysx:endVerb "connect" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Station___402_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Station___402_ft0 ;
+    sysx:sourceText "        connection : MatesWith connect [1] left to [1] right;\n" ;
+    json:connectorEnd "[{\"@id\":\"Dispatch__Station___402_pend0\"},{\"@id\":\"Dispatch__Station___402_pend1\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Station___402_ft0\"},{\"@id\":\"Dispatch__Station___402_pend0_om\"},{\"@id\":\"Dispatch__Station___402_pend1_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Station___402_pend0_om\"},{\"@id\":\"Dispatch__Station___402_pend1_om\"}]" ;
+    json:ownedMember "[{\"@id\":\"Dispatch__Station___402_pend0\"},{\"@id\":\"Dispatch__Station___402_pend1\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Dispatch__Station___402_pend0_om\"},{\"@id\":\"Dispatch__Station___402_pend1_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Dispatch__Station___402_pend0\"},{\"@id\":\"Dispatch__Station___402_pend1\"}]" ;
+    json:ownedEndFeature "[{\"@id\":\"Dispatch__Station___402_pend0\"},{\"@id\":\"Dispatch__Station___402_pend1\"}]" ;
+    json:relatedFeature "[{\"@id\":\"Dispatch__Station__left\"},{\"@id\":\"Dispatch__Station__right\"}]" .
+
+elmt:Dispatch__Station___402_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Station___402_om" ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:memberElement elmt:Dispatch__Station___402 ;
+    sysml:ownedMemberElement elmt:Dispatch__Station___402 ;
+    sysml:ownedRelatedElement elmt:Dispatch__Station___402 ;
+    sysml:owningRelatedElement elmt:Dispatch__Station ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Station ;
+    sysml:ownedMemberFeature elmt:Dispatch__Station___402 ;
+    sysml:owningType elmt:Dispatch__Station .
+
+expr:Dispatch__Station___402_pend0
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Station___402_pend0" ;
+    sysml:isEnd "true"^^xsd:boolean ;
+    sysml:owner elmt:Dispatch__Station___402 ;
+    sysml:owningRelationship expr:Dispatch__Station___402_pend0_om ;
+    sysml:owningMembership expr:Dispatch__Station___402_pend0_om ;
+    sysx:sourceText "left" ;
+    sysml:ownedReferenceSubsetting expr:Dispatch__Station___402_pend0_prs ;
+    sysml:ownedSubsetting expr:Dispatch__Station___402_pend0_prs ;
+    sysml:ownedSpecialization expr:Dispatch__Station___402_pend0_prs ;
+    sysml:ownedRelationship expr:Dispatch__Station___402_pend0_prs, expr:Dispatch__Station___402_pend0_pmultiplicity_om ;
+    sysml:multiplicity expr:Dispatch__Station___402_pend0_pmultiplicity ;
+    sysml:ownedMembership expr:Dispatch__Station___402_pend0_pmultiplicity_om ;
+    sysml:upperBound expr:Dispatch__Station___402_pend0_pupperBound ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Station___402_pend0_prs\"},{\"@id\":\"Dispatch__Station___402_pend0_pmultiplicity_om\"}]" .
+
+expr:Dispatch__Station___402_pend0_om
+    a sysml:EndFeatureMembership ;
+    sysml:elementId "Dispatch__Station___402_pend0_om" ;
+    sysml:owner elmt:Dispatch__Station___402 ;
+    sysml:memberElement expr:Dispatch__Station___402_pend0 ;
+    sysml:ownedMemberElement expr:Dispatch__Station___402_pend0 ;
+    sysml:ownedRelatedElement expr:Dispatch__Station___402_pend0 ;
+    sysml:owningRelatedElement elmt:Dispatch__Station___402 ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Station___402 .
+
+expr:Dispatch__Station___402_pend0_prs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Dispatch__Station___402_pend0_prs" ;
+    sysml:referencingFeature expr:Dispatch__Station___402_pend0 ;
+    sysml:subsettingFeature expr:Dispatch__Station___402_pend0 ;
+    sysml:specific expr:Dispatch__Station___402_pend0 ;
+    sysml:source expr:Dispatch__Station___402_pend0 ;
+    sysml:owningFeature expr:Dispatch__Station___402_pend0 ;
+    sysml:owningType expr:Dispatch__Station___402_pend0 ;
+    sysml:referencedFeature elmt:Dispatch__Station__left ;
+    sysml:subsettedFeature elmt:Dispatch__Station__left ;
+    sysml:general elmt:Dispatch__Station__left ;
+    sysml:target elmt:Dispatch__Station__left ;
+    sysml:relatedElement expr:Dispatch__Station___402_pend0, elmt:Dispatch__Station__left ;
+    sysml:owner expr:Dispatch__Station___402_pend0 ;
+    sysml:owningRelatedElement expr:Dispatch__Station___402_pend0 ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Station___402_pend0\"},{\"@id\":\"Dispatch__Station__left\"}]" .
+
+expr:Dispatch__Station___402_pend0_pmultiplicity
+    a sysml:MultiplicityRange ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Station___402_pend0_pmultiplicity" ;
+    sysml:owner expr:Dispatch__Station___402_pend0 ;
+    sysml:owningRelationship expr:Dispatch__Station___402_pend0_pmultiplicity_om ;
+    sysml:owningMembership expr:Dispatch__Station___402_pend0_pmultiplicity_om ;
+    sysml:upperBound expr:Dispatch__Station___402_pend0_pupperBound ;
+    sysml:ownedRelationship expr:Dispatch__Station___402_pend0_pupperBound_om ;
+    sysml:ownedMembership expr:Dispatch__Station___402_pend0_pupperBound_om .
+
+expr:Dispatch__Station___402_pend0_pmultiplicity_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Station___402_pend0_pmultiplicity_om" ;
+    sysml:owner expr:Dispatch__Station___402_pend0 ;
+    sysml:memberElement expr:Dispatch__Station___402_pend0_pmultiplicity ;
+    sysml:ownedMemberElement expr:Dispatch__Station___402_pend0_pmultiplicity ;
+    sysml:ownedRelatedElement expr:Dispatch__Station___402_pend0_pmultiplicity ;
+    sysml:owningRelatedElement expr:Dispatch__Station___402_pend0 ;
+    sysml:membershipOwningNamespace expr:Dispatch__Station___402_pend0 .
+
+expr:Dispatch__Station___402_pend0_pupperBound
+    a sysml:LiteralInteger ;
+    sysx:sourceText "1" ;
+    sysml:elementId "Dispatch__Station___402_pend0_pupperBound" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:value "1"^^xsd:integer ;
+    sysml:owner expr:Dispatch__Station___402_pend0_pmultiplicity ;
+    sysml:owningRelationship expr:Dispatch__Station___402_pend0_pupperBound_om ;
+    sysml:owningMembership expr:Dispatch__Station___402_pend0_pupperBound_om .
+
+expr:Dispatch__Station___402_pend0_pupperBound_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Station___402_pend0_pupperBound_om" ;
+    sysml:owner expr:Dispatch__Station___402_pend0_pmultiplicity ;
+    sysml:memberElement expr:Dispatch__Station___402_pend0_pupperBound ;
+    sysml:ownedMemberElement expr:Dispatch__Station___402_pend0_pupperBound ;
+    sysml:ownedRelatedElement expr:Dispatch__Station___402_pend0_pupperBound ;
+    sysml:owningRelatedElement expr:Dispatch__Station___402_pend0_pmultiplicity ;
+    sysml:membershipOwningNamespace expr:Dispatch__Station___402_pend0_pmultiplicity .
+
+expr:Dispatch__Station___402_pend1
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Station___402_pend1" ;
+    sysml:isEnd "true"^^xsd:boolean ;
+    sysml:owner elmt:Dispatch__Station___402 ;
+    sysml:owningRelationship expr:Dispatch__Station___402_pend1_om ;
+    sysml:owningMembership expr:Dispatch__Station___402_pend1_om ;
+    sysx:sourceText "right" ;
+    sysml:ownedReferenceSubsetting expr:Dispatch__Station___402_pend1_prs ;
+    sysml:ownedSubsetting expr:Dispatch__Station___402_pend1_prs ;
+    sysml:ownedSpecialization expr:Dispatch__Station___402_pend1_prs ;
+    sysml:ownedRelationship expr:Dispatch__Station___402_pend1_prs, expr:Dispatch__Station___402_pend1_pmultiplicity_om ;
+    sysml:multiplicity expr:Dispatch__Station___402_pend1_pmultiplicity ;
+    sysml:ownedMembership expr:Dispatch__Station___402_pend1_pmultiplicity_om ;
+    sysml:upperBound expr:Dispatch__Station___402_pend1_pupperBound ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Station___402_pend1_prs\"},{\"@id\":\"Dispatch__Station___402_pend1_pmultiplicity_om\"}]" .
+
+expr:Dispatch__Station___402_pend1_om
+    a sysml:EndFeatureMembership ;
+    sysml:elementId "Dispatch__Station___402_pend1_om" ;
+    sysml:owner elmt:Dispatch__Station___402 ;
+    sysml:memberElement expr:Dispatch__Station___402_pend1 ;
+    sysml:ownedMemberElement expr:Dispatch__Station___402_pend1 ;
+    sysml:ownedRelatedElement expr:Dispatch__Station___402_pend1 ;
+    sysml:owningRelatedElement elmt:Dispatch__Station___402 ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Station___402 .
+
+expr:Dispatch__Station___402_pend1_prs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Dispatch__Station___402_pend1_prs" ;
+    sysml:referencingFeature expr:Dispatch__Station___402_pend1 ;
+    sysml:subsettingFeature expr:Dispatch__Station___402_pend1 ;
+    sysml:specific expr:Dispatch__Station___402_pend1 ;
+    sysml:source expr:Dispatch__Station___402_pend1 ;
+    sysml:owningFeature expr:Dispatch__Station___402_pend1 ;
+    sysml:owningType expr:Dispatch__Station___402_pend1 ;
+    sysml:referencedFeature elmt:Dispatch__Station__right ;
+    sysml:subsettedFeature elmt:Dispatch__Station__right ;
+    sysml:general elmt:Dispatch__Station__right ;
+    sysml:target elmt:Dispatch__Station__right ;
+    sysml:relatedElement expr:Dispatch__Station___402_pend1, elmt:Dispatch__Station__right ;
+    sysml:owner expr:Dispatch__Station___402_pend1 ;
+    sysml:owningRelatedElement expr:Dispatch__Station___402_pend1 ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Station___402_pend1\"},{\"@id\":\"Dispatch__Station__right\"}]" .
+
+expr:Dispatch__Station___402_pend1_pmultiplicity
+    a sysml:MultiplicityRange ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Station___402_pend1_pmultiplicity" ;
+    sysml:owner expr:Dispatch__Station___402_pend1 ;
+    sysml:owningRelationship expr:Dispatch__Station___402_pend1_pmultiplicity_om ;
+    sysml:owningMembership expr:Dispatch__Station___402_pend1_pmultiplicity_om ;
+    sysml:upperBound expr:Dispatch__Station___402_pend1_pupperBound ;
+    sysml:ownedRelationship expr:Dispatch__Station___402_pend1_pupperBound_om ;
+    sysml:ownedMembership expr:Dispatch__Station___402_pend1_pupperBound_om .
+
+expr:Dispatch__Station___402_pend1_pmultiplicity_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Station___402_pend1_pmultiplicity_om" ;
+    sysml:owner expr:Dispatch__Station___402_pend1 ;
+    sysml:memberElement expr:Dispatch__Station___402_pend1_pmultiplicity ;
+    sysml:ownedMemberElement expr:Dispatch__Station___402_pend1_pmultiplicity ;
+    sysml:ownedRelatedElement expr:Dispatch__Station___402_pend1_pmultiplicity ;
+    sysml:owningRelatedElement expr:Dispatch__Station___402_pend1 ;
+    sysml:membershipOwningNamespace expr:Dispatch__Station___402_pend1 .
+
+expr:Dispatch__Station___402_pend1_pupperBound
+    a sysml:LiteralInteger ;
+    sysx:sourceText "1" ;
+    sysml:elementId "Dispatch__Station___402_pend1_pupperBound" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:value "1"^^xsd:integer ;
+    sysml:owner expr:Dispatch__Station___402_pend1_pmultiplicity ;
+    sysml:owningRelationship expr:Dispatch__Station___402_pend1_pupperBound_om ;
+    sysml:owningMembership expr:Dispatch__Station___402_pend1_pupperBound_om .
+
+expr:Dispatch__Station___402_pend1_pupperBound_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Station___402_pend1_pupperBound_om" ;
+    sysml:owner expr:Dispatch__Station___402_pend1_pmultiplicity ;
+    sysml:memberElement expr:Dispatch__Station___402_pend1_pupperBound ;
+    sysml:ownedMemberElement expr:Dispatch__Station___402_pend1_pupperBound ;
+    sysml:ownedRelatedElement expr:Dispatch__Station___402_pend1_pupperBound ;
+    sysml:owningRelatedElement expr:Dispatch__Station___402_pend1_pmultiplicity ;
+    sysml:membershipOwningNamespace expr:Dispatch__Station___402_pend1_pmultiplicity .
+
+elmt:Dispatch__Station__change
+    a sysml:CalculationUsage ;
+    sysml:qualifiedName "Dispatch::Station::change" ;
+    sysx:sourceLine "18"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "18"^^xsd:integer ;
+    sysx:sourceEndColumn "34"^^xsd:integer ;
+    sysml:elementId "Dispatch__Station__change" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Station ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:owningRelationship elmt:Dispatch__Station__change_om ;
+    sysml:owningMembership elmt:Dispatch__Station__change_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "change" ;
+    sysml:type elmt:Dispatch__Derivative ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Station__change_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Station__change_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch__Station__change_ft0 ;
+    sysx:sourceText "        calc change : Derivative;\n" .
+
+elmt:Dispatch__Station__change_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Station__change_om" ;
+    sysml:owner elmt:Dispatch__Station ;
+    sysml:memberElement elmt:Dispatch__Station__change ;
+    sysml:ownedMemberElement elmt:Dispatch__Station__change ;
+    sysml:ownedRelatedElement elmt:Dispatch__Station__change ;
+    sysml:owningRelatedElement elmt:Dispatch__Station ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Station ;
+    sysml:ownedMemberFeature elmt:Dispatch__Station__change ;
+    sysml:owningType elmt:Dispatch__Station .
+
+elmt:Dispatch__Console
+    a sysml:PartDefinition ;
+    sysml:qualifiedName "Dispatch::Console" ;
+    sysx:sourceLine "21"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "36"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console" ;
+    sysx:memberIndex "7"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__Console_om ;
+    sysml:owningMembership elmt:Dispatch__Console_om ;
+    sysml:declaredName "Console" ;
+    sysml:specializes elmt:Dispatch__Station ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch__Console__command, elmt:Dispatch__Console__approach, elmt:Dispatch__Console__issued, elmt:Dispatch__Console__orderApproach, elmt:Dispatch__Console__report, elmt:Dispatch__Console__change ;
+    sysml:ownedMembership elmt:Dispatch__Console__command_om, elmt:Dispatch__Console__approach_om, elmt:Dispatch__Console__issued_om, elmt:Dispatch__Console__orderApproach_om, elmt:Dispatch__Console__report_om, elmt:Dispatch__Console__change_om ;
+    sysml:ownedRelationship elmt:Dispatch__Console_sc0, elmt:Dispatch__Console__command_om, elmt:Dispatch__Console__approach_om, elmt:Dispatch__Console__issued_om, elmt:Dispatch__Console__orderApproach_om, elmt:Dispatch__Console__report_om, elmt:Dispatch__Console__change_om ;
+    sysml:ownedFeature elmt:Dispatch__Console__command, elmt:Dispatch__Console__approach, elmt:Dispatch__Console__issued, elmt:Dispatch__Console__orderApproach, elmt:Dispatch__Console__report, elmt:Dispatch__Console__change ;
+    sysml:ownedFeatureMembership elmt:Dispatch__Console__command_om, elmt:Dispatch__Console__approach_om, elmt:Dispatch__Console__issued_om, elmt:Dispatch__Console__orderApproach_om, elmt:Dispatch__Console__report_om, elmt:Dispatch__Console__change_om ;
+    sysml:ownedSubclassification elmt:Dispatch__Console_sc0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Console_sc0 ;
+    sysx:sourceText "\n    part def Console :> Station {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Dispatch__Console__command\"},{\"@id\":\"Dispatch__Console__approach\"},{\"@id\":\"Dispatch__Console__issued\"},{\"@id\":\"Dispatch__Console__orderApproach\"},{\"@id\":\"Dispatch__Console__report\"},{\"@id\":\"Dispatch__Console__change\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__command_om\"},{\"@id\":\"Dispatch__Console__approach_om\"},{\"@id\":\"Dispatch__Console__issued_om\"},{\"@id\":\"Dispatch__Console__orderApproach_om\"},{\"@id\":\"Dispatch__Console__report_om\"},{\"@id\":\"Dispatch__Console__change_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console_sc0\"},{\"@id\":\"Dispatch__Console__command_om\"},{\"@id\":\"Dispatch__Console__approach_om\"},{\"@id\":\"Dispatch__Console__issued_om\"},{\"@id\":\"Dispatch__Console__orderApproach_om\"},{\"@id\":\"Dispatch__Console__report_om\"},{\"@id\":\"Dispatch__Console__change_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Dispatch__Console__command\"},{\"@id\":\"Dispatch__Console__approach\"},{\"@id\":\"Dispatch__Console__issued\"},{\"@id\":\"Dispatch__Console__orderApproach\"},{\"@id\":\"Dispatch__Console__report\"},{\"@id\":\"Dispatch__Console__change\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Dispatch__Console__command_om\"},{\"@id\":\"Dispatch__Console__approach_om\"},{\"@id\":\"Dispatch__Console__issued_om\"},{\"@id\":\"Dispatch__Console__orderApproach_om\"},{\"@id\":\"Dispatch__Console__report_om\"},{\"@id\":\"Dispatch__Console__change_om\"}]" .
+
+elmt:Dispatch__Console_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Console_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__Console ;
+    sysml:ownedMemberElement elmt:Dispatch__Console ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch__Console__command
+    a sysml:PortUsage ;
+    sysml:qualifiedName "Dispatch::Console::command" ;
+    sysx:sourceLine "22"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "22"^^xsd:integer ;
+    sysx:sourceEndColumn "36"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__command" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:owningRelationship elmt:Dispatch__Console__command_om ;
+    sysml:owningMembership elmt:Dispatch__Console__command_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "command" ;
+    sysml:type elmt:Dispatch__CommandPort ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Console__command_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Console__command_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch__Console__command_ft0 ;
+    sysx:sourceText "        port command : CommandPort;\n" .
+
+elmt:Dispatch__Console__command_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__command_om" ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:memberElement elmt:Dispatch__Console__command ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__command ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__command ;
+    sysml:owningRelatedElement elmt:Dispatch__Console ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__command ;
+    sysml:owningType elmt:Dispatch__Console .
+
+elmt:Dispatch__Console__approach
+    a sysml:AttributeUsage ;
+    sysml:qualifiedName "Dispatch::Console::approach" ;
+    sysx:sourceLine "23"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "23"^^xsd:integer ;
+    sysx:sourceEndColumn "39"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__approach" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:owningRelationship elmt:Dispatch__Console__approach_om ;
+    sysml:owningMembership elmt:Dispatch__Console__approach_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "approach" ;
+    sysml:type elmt:Dispatch__Approach ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Console__approach_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Console__approach_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch__Console__approach_ft0 ;
+    sysx:sourceText "        attribute approach : Approach;\n" .
+
+elmt:Dispatch__Console__approach_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__approach_om" ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:memberElement elmt:Dispatch__Console__approach ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__approach ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__approach ;
+    sysml:owningRelatedElement elmt:Dispatch__Console ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__approach ;
+    sysml:owningType elmt:Dispatch__Console .
+
+elmt:Dispatch__Console__issued
+    a sysml:AttributeUsage ;
+    sysml:qualifiedName "Dispatch::Console::issued" ;
+    sysx:sourceLine "24"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "24"^^xsd:integer ;
+    sysx:sourceEndColumn "33"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__issued" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:owningRelationship elmt:Dispatch__Console__issued_om ;
+    sysml:owningMembership elmt:Dispatch__Console__issued_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "issued" ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Console__issued_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Console__issued_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch__Console__issued_ft0 ;
+    sysx:sourceText "        attribute issued : Rate;\n" .
+
+elmt:Dispatch__Console__issued_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__issued_om" ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:memberElement elmt:Dispatch__Console__issued ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__issued ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__issued ;
+    sysml:owningRelatedElement elmt:Dispatch__Console ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__issued ;
+    sysml:owningType elmt:Dispatch__Console .
+
+elmt:Dispatch__Console__orderApproach
+    a sysml:ActionUsage ;
+    sysml:qualifiedName "Dispatch::Console::orderApproach" ;
+    sysx:sourceLine "26"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "28"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__orderApproach" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:owningRelationship elmt:Dispatch__Console__orderApproach_om ;
+    sysml:owningMembership elmt:Dispatch__Console__orderApproach_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "orderApproach" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:ownedMembership elmt:Dispatch__Console__orderApproach___400_om ;
+    sysml:ownedRelationship elmt:Dispatch__Console__orderApproach___400_om ;
+    sysml:ownedFeature elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:ownedFeatureMembership elmt:Dispatch__Console__orderApproach___400_om ;
+    sysx:sourceText "\n        action orderApproach {\n" ;
+    sysx:sourceTail "        }\n" .
+
+elmt:Dispatch__Console__orderApproach_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__orderApproach_om" ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:memberElement elmt:Dispatch__Console__orderApproach ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__orderApproach ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__orderApproach ;
+    sysml:owningRelatedElement elmt:Dispatch__Console ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__orderApproach ;
+    sysml:owningType elmt:Dispatch__Console .
+
+elmt:Dispatch__Console__orderApproach___400
+    a sysml:SendActionUsage ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:qualifiedName "Dispatch::Console::orderApproach::@0" ;
+    sysx:sourceLine "27"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "27"^^xsd:integer ;
+    sysx:sourceEndColumn "39"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__orderApproach___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console__orderApproach ;
+    sysml:owner elmt:Dispatch__Console__orderApproach ;
+    sysml:owningRelationship elmt:Dispatch__Console__orderApproach___400_om ;
+    sysml:owningMembership elmt:Dispatch__Console__orderApproach___400_om ;
+    sysx:payload expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:ownedRelationship expr:Dispatch__Console__orderApproach___400_ppayload_om, expr:Dispatch__Console__orderApproach___400_preceiver_om ;
+    sysml:ownedMembership expr:Dispatch__Console__orderApproach___400_ppayload_om, expr:Dispatch__Console__orderApproach___400_preceiver_om ;
+    sysx:receiver expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysx:isVia "true"^^xsd:boolean ;
+    sysx:sourceText "            send approach via command;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__orderApproach___400_ppayload_om\"},{\"@id\":\"Dispatch__Console__orderApproach___400_preceiver_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__orderApproach___400_ppayload_om\"},{\"@id\":\"Dispatch__Console__orderApproach___400_preceiver_om\"}]" .
+
+elmt:Dispatch__Console__orderApproach___400_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_om" ;
+    sysml:owner elmt:Dispatch__Console__orderApproach ;
+    sysml:memberElement elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__orderApproach ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__orderApproach ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:owningType elmt:Dispatch__Console__orderApproach .
+
+expr:Dispatch__Console__orderApproach___400_ppayload
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "approach" ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_ppayload" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Dispatch__Console__orderApproach___400_ppayload_preferent, expr:Dispatch__Console__orderApproach___400_ppayload_pout_om ;
+    sysml:ownedMembership expr:Dispatch__Console__orderApproach___400_ppayload_preferent, expr:Dispatch__Console__orderApproach___400_ppayload_pout_om ;
+    sysml:referent elmt:Dispatch__Console__approach ;
+    sysml:ownedFeatureMembership expr:Dispatch__Console__orderApproach___400_ppayload_pout_om ;
+    sysml:ownedFeature expr:Dispatch__Console__orderApproach___400_ppayload_pout ;
+    sysml:parameter expr:Dispatch__Console__orderApproach___400_ppayload_pout ;
+    sysml:result expr:Dispatch__Console__orderApproach___400_ppayload_pout ;
+    sysml:owner elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:owningRelationship expr:Dispatch__Console__orderApproach___400_ppayload_om ;
+    sysml:owningMembership expr:Dispatch__Console__orderApproach___400_ppayload_om ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__orderApproach___400_ppayload_preferent\"},{\"@id\":\"Dispatch__Console__orderApproach___400_ppayload_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__orderApproach___400_ppayload_preferent\"},{\"@id\":\"Dispatch__Console__orderApproach___400_ppayload_pout_om\"}]" .
+
+expr:Dispatch__Console__orderApproach___400_ppayload_preferent
+    a sysml:Membership ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_ppayload_preferent" ;
+    sysml:memberElement elmt:Dispatch__Console__approach ;
+    sysml:owner expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:owningRelatedElement expr:Dispatch__Console__orderApproach___400_ppayload .
+
+expr:Dispatch__Console__orderApproach___400_ppayload_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_ppayload_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:owningRelationship expr:Dispatch__Console__orderApproach___400_ppayload_pout_om ;
+    sysml:owningMembership expr:Dispatch__Console__orderApproach___400_ppayload_pout_om .
+
+expr:Dispatch__Console__orderApproach___400_ppayload_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_ppayload_pout_om" ;
+    sysml:owner expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:memberElement expr:Dispatch__Console__orderApproach___400_ppayload_pout ;
+    sysml:ownedMemberElement expr:Dispatch__Console__orderApproach___400_ppayload_pout ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__orderApproach___400_ppayload_pout ;
+    sysml:owningRelatedElement expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__orderApproach___400_ppayload_pout ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__orderApproach___400_ppayload_pout .
+
+expr:Dispatch__Console__orderApproach___400_ppayload_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_ppayload_om" ;
+    sysml:owner elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:memberElement expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:ownedMemberElement expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__orderApproach___400_ppayload ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__orderApproach___400 .
+
+expr:Dispatch__Console__orderApproach___400_preceiver
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "command" ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_preceiver" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Dispatch__Console__orderApproach___400_preceiver_preferent, expr:Dispatch__Console__orderApproach___400_preceiver_pout_om ;
+    sysml:ownedMembership expr:Dispatch__Console__orderApproach___400_preceiver_preferent, expr:Dispatch__Console__orderApproach___400_preceiver_pout_om ;
+    sysml:referent elmt:Dispatch__Console__command ;
+    sysml:ownedFeatureMembership expr:Dispatch__Console__orderApproach___400_preceiver_pout_om ;
+    sysml:ownedFeature expr:Dispatch__Console__orderApproach___400_preceiver_pout ;
+    sysml:parameter expr:Dispatch__Console__orderApproach___400_preceiver_pout ;
+    sysml:result expr:Dispatch__Console__orderApproach___400_preceiver_pout ;
+    sysml:owner elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:owningRelationship expr:Dispatch__Console__orderApproach___400_preceiver_om ;
+    sysml:owningMembership expr:Dispatch__Console__orderApproach___400_preceiver_om ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__orderApproach___400_preceiver_preferent\"},{\"@id\":\"Dispatch__Console__orderApproach___400_preceiver_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__orderApproach___400_preceiver_preferent\"},{\"@id\":\"Dispatch__Console__orderApproach___400_preceiver_pout_om\"}]" .
+
+expr:Dispatch__Console__orderApproach___400_preceiver_preferent
+    a sysml:Membership ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_preceiver_preferent" ;
+    sysml:memberElement elmt:Dispatch__Console__command ;
+    sysml:owner expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:owningRelatedElement expr:Dispatch__Console__orderApproach___400_preceiver .
+
+expr:Dispatch__Console__orderApproach___400_preceiver_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_preceiver_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:owningRelationship expr:Dispatch__Console__orderApproach___400_preceiver_pout_om ;
+    sysml:owningMembership expr:Dispatch__Console__orderApproach___400_preceiver_pout_om .
+
+expr:Dispatch__Console__orderApproach___400_preceiver_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_preceiver_pout_om" ;
+    sysml:owner expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:memberElement expr:Dispatch__Console__orderApproach___400_preceiver_pout ;
+    sysml:ownedMemberElement expr:Dispatch__Console__orderApproach___400_preceiver_pout ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__orderApproach___400_preceiver_pout ;
+    sysml:owningRelatedElement expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__orderApproach___400_preceiver_pout ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__orderApproach___400_preceiver_pout .
+
+expr:Dispatch__Console__orderApproach___400_preceiver_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Console__orderApproach___400_preceiver_om" ;
+    sysml:owner elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:memberElement expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:ownedMemberElement expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__orderApproach___400_preceiver ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__orderApproach___400 ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__orderApproach___400 .
+
+elmt:Dispatch__Console__report
+    a sysml:ActionUsage ;
+    sysml:qualifiedName "Dispatch::Console::report" ;
+    sysx:sourceLine "29"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "31"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__report" ;
+    sysx:memberIndex "4"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:owningRelationship elmt:Dispatch__Console__report_om ;
+    sysml:owningMembership elmt:Dispatch__Console__report_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "report" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch__Console__report___400 ;
+    sysml:ownedMembership elmt:Dispatch__Console__report___400_om ;
+    sysml:ownedRelationship elmt:Dispatch__Console__report___400_om ;
+    sysml:ownedFeature elmt:Dispatch__Console__report___400 ;
+    sysml:ownedFeatureMembership elmt:Dispatch__Console__report___400_om ;
+    sysx:sourceText "        action report {\n" ;
+    sysx:sourceTail "        }\n" .
+
+elmt:Dispatch__Console__report_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__report_om" ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:memberElement elmt:Dispatch__Console__report ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__report ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__report ;
+    sysml:owningRelatedElement elmt:Dispatch__Console ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__report ;
+    sysml:owningType elmt:Dispatch__Console .
+
+elmt:Dispatch__Console__report___400
+    a sysml:SendActionUsage ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:qualifiedName "Dispatch::Console::report::@0" ;
+    sysx:sourceLine "30"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "30"^^xsd:integer ;
+    sysx:sourceEndColumn "38"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__report___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console__report ;
+    sysml:owner elmt:Dispatch__Console__report ;
+    sysml:owningRelationship elmt:Dispatch__Console__report___400_om ;
+    sysml:owningMembership elmt:Dispatch__Console__report___400_om ;
+    sysx:payload expr:Dispatch__Console__report___400_ppayload ;
+    sysml:ownedRelationship expr:Dispatch__Console__report___400_ppayload_om, expr:Dispatch__Console__report___400_preceiver_om ;
+    sysml:ownedMembership expr:Dispatch__Console__report___400_ppayload_om, expr:Dispatch__Console__report___400_preceiver_om ;
+    sysx:receiver expr:Dispatch__Console__report___400_preceiver ;
+    sysx:sourceText "            send approach to command;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__report___400_ppayload_om\"},{\"@id\":\"Dispatch__Console__report___400_preceiver_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__report___400_ppayload_om\"},{\"@id\":\"Dispatch__Console__report___400_preceiver_om\"}]" .
+
+elmt:Dispatch__Console__report___400_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__report___400_om" ;
+    sysml:owner elmt:Dispatch__Console__report ;
+    sysml:memberElement elmt:Dispatch__Console__report___400 ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__report___400 ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__report___400 ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__report ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__report ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__report___400 ;
+    sysml:owningType elmt:Dispatch__Console__report .
+
+expr:Dispatch__Console__report___400_ppayload
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "approach" ;
+    sysml:elementId "Dispatch__Console__report___400_ppayload" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Dispatch__Console__report___400_ppayload_preferent, expr:Dispatch__Console__report___400_ppayload_pout_om ;
+    sysml:ownedMembership expr:Dispatch__Console__report___400_ppayload_preferent, expr:Dispatch__Console__report___400_ppayload_pout_om ;
+    sysml:referent elmt:Dispatch__Console__approach ;
+    sysml:ownedFeatureMembership expr:Dispatch__Console__report___400_ppayload_pout_om ;
+    sysml:ownedFeature expr:Dispatch__Console__report___400_ppayload_pout ;
+    sysml:parameter expr:Dispatch__Console__report___400_ppayload_pout ;
+    sysml:result expr:Dispatch__Console__report___400_ppayload_pout ;
+    sysml:owner elmt:Dispatch__Console__report___400 ;
+    sysml:owningRelationship expr:Dispatch__Console__report___400_ppayload_om ;
+    sysml:owningMembership expr:Dispatch__Console__report___400_ppayload_om ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__report___400_ppayload_preferent\"},{\"@id\":\"Dispatch__Console__report___400_ppayload_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__report___400_ppayload_preferent\"},{\"@id\":\"Dispatch__Console__report___400_ppayload_pout_om\"}]" .
+
+expr:Dispatch__Console__report___400_ppayload_preferent
+    a sysml:Membership ;
+    sysml:elementId "Dispatch__Console__report___400_ppayload_preferent" ;
+    sysml:memberElement elmt:Dispatch__Console__approach ;
+    sysml:owner expr:Dispatch__Console__report___400_ppayload ;
+    sysml:owningRelatedElement expr:Dispatch__Console__report___400_ppayload .
+
+expr:Dispatch__Console__report___400_ppayload_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__report___400_ppayload_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Dispatch__Console__report___400_ppayload ;
+    sysml:owningRelationship expr:Dispatch__Console__report___400_ppayload_pout_om ;
+    sysml:owningMembership expr:Dispatch__Console__report___400_ppayload_pout_om .
+
+expr:Dispatch__Console__report___400_ppayload_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__report___400_ppayload_pout_om" ;
+    sysml:owner expr:Dispatch__Console__report___400_ppayload ;
+    sysml:memberElement expr:Dispatch__Console__report___400_ppayload_pout ;
+    sysml:ownedMemberElement expr:Dispatch__Console__report___400_ppayload_pout ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__report___400_ppayload_pout ;
+    sysml:owningRelatedElement expr:Dispatch__Console__report___400_ppayload ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__report___400_ppayload ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__report___400_ppayload_pout ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__report___400_ppayload_pout .
+
+expr:Dispatch__Console__report___400_ppayload_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Console__report___400_ppayload_om" ;
+    sysml:owner elmt:Dispatch__Console__report___400 ;
+    sysml:memberElement expr:Dispatch__Console__report___400_ppayload ;
+    sysml:ownedMemberElement expr:Dispatch__Console__report___400_ppayload ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__report___400_ppayload ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__report___400 ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__report___400 .
+
+expr:Dispatch__Console__report___400_preceiver
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "command" ;
+    sysml:elementId "Dispatch__Console__report___400_preceiver" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Dispatch__Console__report___400_preceiver_preferent, expr:Dispatch__Console__report___400_preceiver_pout_om ;
+    sysml:ownedMembership expr:Dispatch__Console__report___400_preceiver_preferent, expr:Dispatch__Console__report___400_preceiver_pout_om ;
+    sysml:referent elmt:Dispatch__Console__command ;
+    sysml:ownedFeatureMembership expr:Dispatch__Console__report___400_preceiver_pout_om ;
+    sysml:ownedFeature expr:Dispatch__Console__report___400_preceiver_pout ;
+    sysml:parameter expr:Dispatch__Console__report___400_preceiver_pout ;
+    sysml:result expr:Dispatch__Console__report___400_preceiver_pout ;
+    sysml:owner elmt:Dispatch__Console__report___400 ;
+    sysml:owningRelationship expr:Dispatch__Console__report___400_preceiver_om ;
+    sysml:owningMembership expr:Dispatch__Console__report___400_preceiver_om ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__report___400_preceiver_preferent\"},{\"@id\":\"Dispatch__Console__report___400_preceiver_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__report___400_preceiver_preferent\"},{\"@id\":\"Dispatch__Console__report___400_preceiver_pout_om\"}]" .
+
+expr:Dispatch__Console__report___400_preceiver_preferent
+    a sysml:Membership ;
+    sysml:elementId "Dispatch__Console__report___400_preceiver_preferent" ;
+    sysml:memberElement elmt:Dispatch__Console__command ;
+    sysml:owner expr:Dispatch__Console__report___400_preceiver ;
+    sysml:owningRelatedElement expr:Dispatch__Console__report___400_preceiver .
+
+expr:Dispatch__Console__report___400_preceiver_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__report___400_preceiver_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Dispatch__Console__report___400_preceiver ;
+    sysml:owningRelationship expr:Dispatch__Console__report___400_preceiver_pout_om ;
+    sysml:owningMembership expr:Dispatch__Console__report___400_preceiver_pout_om .
+
+expr:Dispatch__Console__report___400_preceiver_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__report___400_preceiver_pout_om" ;
+    sysml:owner expr:Dispatch__Console__report___400_preceiver ;
+    sysml:memberElement expr:Dispatch__Console__report___400_preceiver_pout ;
+    sysml:ownedMemberElement expr:Dispatch__Console__report___400_preceiver_pout ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__report___400_preceiver_pout ;
+    sysml:owningRelatedElement expr:Dispatch__Console__report___400_preceiver ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__report___400_preceiver ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__report___400_preceiver_pout ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__report___400_preceiver_pout .
+
+expr:Dispatch__Console__report___400_preceiver_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__Console__report___400_preceiver_om" ;
+    sysml:owner elmt:Dispatch__Console__report___400 ;
+    sysml:memberElement expr:Dispatch__Console__report___400_preceiver ;
+    sysml:ownedMemberElement expr:Dispatch__Console__report___400_preceiver ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__report___400_preceiver ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__report___400 ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__report___400 .
+
+elmt:Dispatch__Console__change
+    a sysml:CalculationUsage ;
+    sysml:name "change" ;
+    sysml:qualifiedName "Dispatch::Console::change" ;
+    sysx:sourceLine "32"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "35"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__change" ;
+    sysx:memberIndex "5"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:owningRelationship elmt:Dispatch__Console__change_om ;
+    sysml:owningMembership elmt:Dispatch__Console__change_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:type elmt:Dispatch__Derivative ;
+    sysml:redefines elmt:Dispatch__Station__change ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch__Console__change__input, elmt:Dispatch__Console__change___401 ;
+    sysml:ownedMembership elmt:Dispatch__Console__change__input_om, elmt:Dispatch__Console__change___401_om ;
+    sysml:ownedRelationship elmt:Dispatch__Console__change_rd0, elmt:Dispatch__Console__change_ft0, elmt:Dispatch__Console__change__input_om, elmt:Dispatch__Console__change___401_om ;
+    sysml:ownedFeature elmt:Dispatch__Console__change__input, elmt:Dispatch__Console__change___401 ;
+    sysml:ownedFeatureMembership elmt:Dispatch__Console__change__input_om, elmt:Dispatch__Console__change___401_om ;
+    sysml:ownedRedefinition elmt:Dispatch__Console__change_rd0 ;
+    sysml:ownedSubsetting elmt:Dispatch__Console__change_rd0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Console__change_rd0, elmt:Dispatch__Console__change_ft0 ;
+    sysml:ownedTyping elmt:Dispatch__Console__change_ft0 ;
+    sysx:sourceText "        calc :>> change : Derivative {\n" ;
+    sysx:sourceTail "        }\n" ;
+    json:ownedMember "[{\"@id\":\"Dispatch__Console__change__input\"},{\"@id\":\"Dispatch__Console__change___401\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__change__input_om\"},{\"@id\":\"Dispatch__Console__change___401_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__change_rd0\"},{\"@id\":\"Dispatch__Console__change_ft0\"},{\"@id\":\"Dispatch__Console__change__input_om\"},{\"@id\":\"Dispatch__Console__change___401_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Dispatch__Console__change__input\"},{\"@id\":\"Dispatch__Console__change___401\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Dispatch__Console__change__input_om\"},{\"@id\":\"Dispatch__Console__change___401_om\"}]" ;
+    json:ownedSpecialization "[{\"@id\":\"Dispatch__Console__change_rd0\"},{\"@id\":\"Dispatch__Console__change_ft0\"}]" .
+
+elmt:Dispatch__Console__change_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__change_om" ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:memberElement elmt:Dispatch__Console__change ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__change ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__change ;
+    sysml:owningRelatedElement elmt:Dispatch__Console ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__change ;
+    sysml:owningType elmt:Dispatch__Console .
+
+elmt:Dispatch__Console__change__input
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Dispatch::Console::change::input" ;
+    sysx:sourceLine "33"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "33"^^xsd:integer ;
+    sysx:sourceEndColumn "29"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__change__input" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console__change ;
+    sysml:owner elmt:Dispatch__Console__change ;
+    sysml:owningRelationship elmt:Dispatch__Console__change__input_om ;
+    sysml:owningMembership elmt:Dispatch__Console__change__input_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "input" ;
+    sysx:isKindImplicit "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Console__change__input_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Console__change__input_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch__Console__change__input_ft0 ;
+    sysx:sourceText "            in input : Rate;\n" .
+
+elmt:Dispatch__Console__change__input_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch__Console__change__input_om" ;
+    sysml:owner elmt:Dispatch__Console__change ;
+    sysml:memberElement elmt:Dispatch__Console__change__input ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__change__input ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__change__input ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__change ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__change ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__change__input ;
+    sysml:owningType elmt:Dispatch__Console__change .
+
+elmt:Dispatch__Console__change___401
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Dispatch::Console::change::@1" ;
+    sysx:sourceLine "34"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "34"^^xsd:integer ;
+    sysx:sourceEndColumn "44"^^xsd:integer ;
+    sysml:elementId "Dispatch__Console__change___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch__Console__change ;
+    sysml:owner elmt:Dispatch__Console__change ;
+    sysml:owningRelationship elmt:Dispatch__Console__change___401_om ;
+    sysml:owningMembership elmt:Dispatch__Console__change___401_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysx:isKindImplicit "true"^^xsd:boolean ;
+    sysml:isResult "true"^^xsd:boolean ;
+    sysml:direction "out" ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysml:value expr:Dispatch__Console__change___401_pvalue ;
+    sysml:ownedRelationship elmt:Dispatch__Console__change___401_ft0, expr:Dispatch__Console__change___401_pvalue_om ;
+    sysml:ownedMembership expr:Dispatch__Console__change___401_pvalue_om ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch__Console__change___401_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch__Console__change___401_ft0 ;
+    sysx:sourceText "            return : Rate = input + issued;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__change___401_ft0\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_om\"}]" .
+
+elmt:Dispatch__Console__change___401_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__change___401_om" ;
+    sysml:owner elmt:Dispatch__Console__change ;
+    sysml:memberElement elmt:Dispatch__Console__change___401 ;
+    sysml:ownedMemberElement elmt:Dispatch__Console__change___401 ;
+    sysml:ownedRelatedElement elmt:Dispatch__Console__change___401 ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__change ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__change ;
+    sysml:ownedMemberParameter elmt:Dispatch__Console__change___401 ;
+    sysml:ownedMemberFeature elmt:Dispatch__Console__change___401 ;
+    sysml:owningType elmt:Dispatch__Console__change .
+
+expr:Dispatch__Console__change___401_pvalue
+    a sysml:OperatorExpression ;
+    sysx:sourceText "input + issued" ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:operator "+" ;
+    sysml:argument expr:Dispatch__Console__change___401_pvalue_pa0, expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:ownedRelationship expr:Dispatch__Console__change___401_pvalue_pin0_om, expr:Dispatch__Console__change___401_pvalue_pin1_om, expr:Dispatch__Console__change___401_pvalue_pout_om ;
+    sysml:ownedMembership expr:Dispatch__Console__change___401_pvalue_pin0_om, expr:Dispatch__Console__change___401_pvalue_pin1_om, expr:Dispatch__Console__change___401_pvalue_pout_om ;
+    sysml:ownedFeatureMembership expr:Dispatch__Console__change___401_pvalue_pin0_om, expr:Dispatch__Console__change___401_pvalue_pin1_om, expr:Dispatch__Console__change___401_pvalue_pout_om ;
+    sysml:ownedFeature expr:Dispatch__Console__change___401_pvalue_pin0, expr:Dispatch__Console__change___401_pvalue_pin1, expr:Dispatch__Console__change___401_pvalue_pout ;
+    sysml:parameter expr:Dispatch__Console__change___401_pvalue_pin0, expr:Dispatch__Console__change___401_pvalue_pin1, expr:Dispatch__Console__change___401_pvalue_pout ;
+    sysml:input expr:Dispatch__Console__change___401_pvalue_pin0, expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:result expr:Dispatch__Console__change___401_pvalue_pout ;
+    sysml:owner elmt:Dispatch__Console__change___401 ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_om ;
+    json:argument "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pa0\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pa1\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pin0_om\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pin1_om\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pin0_om\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pin1_om\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pout_om\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pin0_om\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pin1_om\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pout_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pin0\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pin1\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pout\"}]" ;
+    json:parameter "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pin0\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pin1\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pout\"}]" ;
+    json:input "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pin0\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pin1\"}]" .
+
+expr:Dispatch__Console__change___401_pvalue_pa0
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "input" ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa0" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Dispatch__Console__change___401_pvalue_pa0_preferent, expr:Dispatch__Console__change___401_pvalue_pa0_pout_om ;
+    sysml:ownedMembership expr:Dispatch__Console__change___401_pvalue_pa0_preferent, expr:Dispatch__Console__change___401_pvalue_pa0_pout_om ;
+    sysml:referent elmt:Dispatch__Console__change__input ;
+    sysml:ownedFeatureMembership expr:Dispatch__Console__change___401_pvalue_pa0_pout_om ;
+    sysml:ownedFeature expr:Dispatch__Console__change___401_pvalue_pa0_pout ;
+    sysml:parameter expr:Dispatch__Console__change___401_pvalue_pa0_pout ;
+    sysml:result expr:Dispatch__Console__change___401_pvalue_pa0_pout ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_pa0_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_pa0_om ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pa0_preferent\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pa0_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pa0_preferent\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pa0_pout_om\"}]" .
+
+expr:Dispatch__Console__change___401_pvalue_pa0_preferent
+    a sysml:Membership ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa0_preferent" ;
+    sysml:memberElement elmt:Dispatch__Console__change__input ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue_pa0 .
+
+expr:Dispatch__Console__change___401_pvalue_pa0_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa0_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_pa0_pout_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_pa0_pout_om .
+
+expr:Dispatch__Console__change___401_pvalue_pa0_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa0_pout_om" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue_pa0_pout ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue_pa0_pout ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue_pa0_pout ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__change___401_pvalue_pa0_pout ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__change___401_pvalue_pa0_pout .
+
+expr:Dispatch__Console__change___401_pvalue_pin0
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pin0" ;
+    sysml:direction "in" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_pin0_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_pin0_om ;
+    sysml:ownedRelationship expr:Dispatch__Console__change___401_pvalue_pa0_om ;
+    sysml:ownedMembership expr:Dispatch__Console__change___401_pvalue_pa0_om .
+
+expr:Dispatch__Console__change___401_pvalue_pin0_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pin0_om" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__change___401_pvalue ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__change___401_pvalue_pin0 .
+
+expr:Dispatch__Console__change___401_pvalue_pa0_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa0_om" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue_pa0 ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:featureWithValue expr:Dispatch__Console__change___401_pvalue_pin0 ;
+    sysml:value expr:Dispatch__Console__change___401_pvalue_pa0 .
+
+expr:Dispatch__Console__change___401_pvalue_pa1
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "issued" ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa1" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Dispatch__Console__change___401_pvalue_pa1_preferent, expr:Dispatch__Console__change___401_pvalue_pa1_pout_om ;
+    sysml:ownedMembership expr:Dispatch__Console__change___401_pvalue_pa1_preferent, expr:Dispatch__Console__change___401_pvalue_pa1_pout_om ;
+    sysml:referent elmt:Dispatch__Console__issued ;
+    sysml:ownedFeatureMembership expr:Dispatch__Console__change___401_pvalue_pa1_pout_om ;
+    sysml:ownedFeature expr:Dispatch__Console__change___401_pvalue_pa1_pout ;
+    sysml:parameter expr:Dispatch__Console__change___401_pvalue_pa1_pout ;
+    sysml:result expr:Dispatch__Console__change___401_pvalue_pa1_pout ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_pa1_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_pa1_om ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pa1_preferent\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pa1_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch__Console__change___401_pvalue_pa1_preferent\"},{\"@id\":\"Dispatch__Console__change___401_pvalue_pa1_pout_om\"}]" .
+
+expr:Dispatch__Console__change___401_pvalue_pa1_preferent
+    a sysml:Membership ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa1_preferent" ;
+    sysml:memberElement elmt:Dispatch__Console__issued ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue_pa1 .
+
+expr:Dispatch__Console__change___401_pvalue_pa1_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa1_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_pa1_pout_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_pa1_pout_om .
+
+expr:Dispatch__Console__change___401_pvalue_pa1_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa1_pout_om" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue_pa1_pout ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue_pa1_pout ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue_pa1_pout ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__change___401_pvalue_pa1_pout ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__change___401_pvalue_pa1_pout .
+
+expr:Dispatch__Console__change___401_pvalue_pin1
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pin1" ;
+    sysml:direction "in" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_pin1_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_pin1_om ;
+    sysml:ownedRelationship expr:Dispatch__Console__change___401_pvalue_pa1_om ;
+    sysml:ownedMembership expr:Dispatch__Console__change___401_pvalue_pa1_om .
+
+expr:Dispatch__Console__change___401_pvalue_pin1_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pin1_om" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__change___401_pvalue ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__change___401_pvalue_pin1 .
+
+expr:Dispatch__Console__change___401_pvalue_pa1_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pa1_om" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue_pa1 ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:featureWithValue expr:Dispatch__Console__change___401_pvalue_pin1 ;
+    sysml:value expr:Dispatch__Console__change___401_pvalue_pa1 .
+
+expr:Dispatch__Console__change___401_pvalue_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue ;
+    sysml:owningRelationship expr:Dispatch__Console__change___401_pvalue_pout_om ;
+    sysml:owningMembership expr:Dispatch__Console__change___401_pvalue_pout_om .
+
+expr:Dispatch__Console__change___401_pvalue_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_pout_om" ;
+    sysml:owner expr:Dispatch__Console__change___401_pvalue ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue_pout ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue_pout ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue_pout ;
+    sysml:owningRelatedElement expr:Dispatch__Console__change___401_pvalue ;
+    sysml:membershipOwningNamespace expr:Dispatch__Console__change___401_pvalue ;
+    sysml:ownedMemberFeature expr:Dispatch__Console__change___401_pvalue_pout ;
+    sysml:ownedMemberParameter expr:Dispatch__Console__change___401_pvalue_pout .
+
+expr:Dispatch__Console__change___401_pvalue_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Dispatch__Console__change___401_pvalue_om" ;
+    sysml:owner elmt:Dispatch__Console__change___401 ;
+    sysml:memberElement expr:Dispatch__Console__change___401_pvalue ;
+    sysml:ownedMemberElement expr:Dispatch__Console__change___401_pvalue ;
+    sysml:ownedRelatedElement expr:Dispatch__Console__change___401_pvalue ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__change___401 ;
+    sysml:membershipOwningNamespace elmt:Dispatch__Console__change___401 ;
+    sysml:featureWithValue elmt:Dispatch__Console__change___401 ;
+    sysml:value expr:Dispatch__Console__change___401_pvalue .
+
+elmt:Dispatch__massLimit
+    a sysml:RequirementUsage ;
+    sysml:qualifiedName "Dispatch::massLimit" ;
+    sysx:sourceLine "38"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "38"^^xsd:integer ;
+    sysx:sourceEndColumn "27"^^xsd:integer ;
+    sysml:elementId "Dispatch__massLimit" ;
+    sysx:memberIndex "8"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__massLimit_om ;
+    sysml:owningMembership elmt:Dispatch__massLimit_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "massLimit" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "\n    requirement massLimit;\n" .
+
+elmt:Dispatch__massLimit_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__massLimit_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__massLimit ;
+    sysml:ownedMemberElement elmt:Dispatch__massLimit ;
+    sysml:ownedRelatedElement elmt:Dispatch__massLimit ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch__vehicleMass
+    a sysml:RequirementUsage ;
+    sysml:qualifiedName "Dispatch::vehicleMass" ;
+    sysx:sourceLine "39"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "39"^^xsd:integer ;
+    sysx:sourceEndColumn "29"^^xsd:integer ;
+    sysml:elementId "Dispatch__vehicleMass" ;
+    sysx:memberIndex "9"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch__vehicleMass_om ;
+    sysml:owningMembership elmt:Dispatch__vehicleMass_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "vehicleMass" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "    requirement vehicleMass;\n" .
+
+elmt:Dispatch__vehicleMass_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch__vehicleMass_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch__vehicleMass ;
+    sysml:ownedMemberElement elmt:Dispatch__vehicleMass ;
+    sysml:ownedRelatedElement elmt:Dispatch__vehicleMass ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch___4010
+    a sysml:ConnectionUsage ;
+    sysml:qualifiedName "Dispatch::@10" ;
+    sysx:sourceLine "40"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "43"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Dispatch___4010" ;
+    sysx:memberIndex "10"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch ;
+    sysml:owner elmt:Dispatch ;
+    sysml:owningRelationship elmt:Dispatch___4010_om ;
+    sysml:owningMembership elmt:Dispatch___4010_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch___4010___402, elmt:Dispatch___4010___400, elmt:Dispatch___4010___401 ;
+    sysml:ownedMembership elmt:Dispatch___4010___402_om, elmt:Dispatch___4010___400_om, elmt:Dispatch___4010___401_om ;
+    sysml:ownedRelationship elmt:Dispatch___4010___402_om, elmt:Dispatch___4010___400_om, elmt:Dispatch___4010___401_om ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedFeature elmt:Dispatch___4010___400, elmt:Dispatch___4010___401 ;
+    sysml:ownedFeatureMembership elmt:Dispatch___4010___400_om, elmt:Dispatch___4010___401_om ;
+    sysx:sourceText "    #derivation connection {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Dispatch___4010___402\"},{\"@id\":\"Dispatch___4010___400\"},{\"@id\":\"Dispatch___4010___401\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Dispatch___4010___402_om\"},{\"@id\":\"Dispatch___4010___400_om\"},{\"@id\":\"Dispatch___4010___401_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch___4010___402_om\"},{\"@id\":\"Dispatch___4010___400_om\"},{\"@id\":\"Dispatch___4010___401_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Dispatch___4010___400\"},{\"@id\":\"Dispatch___4010___401\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Dispatch___4010___400_om\"},{\"@id\":\"Dispatch___4010___401_om\"}]" .
+
+elmt:Dispatch___4010_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch___4010_om" ;
+    sysml:owner elmt:Dispatch ;
+    sysml:memberElement elmt:Dispatch___4010 ;
+    sysml:ownedMemberElement elmt:Dispatch___4010 ;
+    sysml:ownedRelatedElement elmt:Dispatch___4010 ;
+    sysml:owningRelatedElement elmt:Dispatch ;
+    sysml:membershipOwningNamespace elmt:Dispatch .
+
+elmt:Dispatch___4010___402
+    a sysml:MetadataUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:qualifiedName "Dispatch::@10::@2" ;
+    sysx:sourceLine "40"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "40"^^xsd:integer ;
+    sysx:sourceEndColumn "16"^^xsd:integer ;
+    sysml:elementId "Dispatch___4010___402" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch___4010 ;
+    sysml:owner elmt:Dispatch___4010 ;
+    sysml:owningRelationship elmt:Dispatch___4010___402_om ;
+    sysml:owningMembership elmt:Dispatch___4010___402_om ;
+    sysx:declaredKeyword "#" ;
+    sysml:type <urn:sysmlv2:element:29dd1e66-15fb-5ae5-b208-ef5bddc8a416> ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch___4010___402_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch___4010___402_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch___4010___402_ft0 .
+
+elmt:Dispatch___4010___402_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch___4010___402_om" ;
+    sysml:owner elmt:Dispatch___4010 ;
+    sysml:memberElement elmt:Dispatch___4010___402 ;
+    sysml:ownedMemberElement elmt:Dispatch___4010___402 ;
+    sysml:ownedRelatedElement elmt:Dispatch___4010___402 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010 ;
+    sysml:membershipOwningNamespace elmt:Dispatch___4010 .
+
+elmt:Dispatch___4010___400
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Dispatch::@10::@0" ;
+    sysx:sourceLine "41"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "41"^^xsd:integer ;
+    sysx:sourceEndColumn "37"^^xsd:integer ;
+    sysml:elementId "Dispatch___4010___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch___4010 ;
+    sysml:owner elmt:Dispatch___4010 ;
+    sysml:owningRelationship elmt:Dispatch___4010___400_om ;
+    sysml:owningMembership elmt:Dispatch___4010___400_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysx:isKindImplicit "true"^^xsd:boolean ;
+    sysml:isEnd "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch___4010___400___400 ;
+    sysml:ownedMembership elmt:Dispatch___4010___400___400_om ;
+    sysml:ownedRelationship elmt:Dispatch___4010___400___400_om, expr:Dispatch___4010___400_prs ;
+    sysml:ownedReferenceSubsetting expr:Dispatch___4010___400_prs ;
+    sysml:ownedSubsetting expr:Dispatch___4010___400_prs ;
+    sysml:ownedSpecialization expr:Dispatch___4010___400_prs ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "        end #original ::> massLimit;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch___4010___400___400_om\"},{\"@id\":\"Dispatch___4010___400_prs\"}]" .
+
+elmt:Dispatch___4010___400_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch___4010___400_om" ;
+    sysml:owner elmt:Dispatch___4010 ;
+    sysml:memberElement elmt:Dispatch___4010___400 ;
+    sysml:ownedMemberElement elmt:Dispatch___4010___400 ;
+    sysml:ownedRelatedElement elmt:Dispatch___4010___400 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010 ;
+    sysml:membershipOwningNamespace elmt:Dispatch___4010 ;
+    sysml:ownedMemberFeature elmt:Dispatch___4010___400 ;
+    sysml:owningType elmt:Dispatch___4010 .
+
+elmt:Dispatch___4010___400___400
+    a sysml:MetadataUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:qualifiedName "Dispatch::@10::@0::@0" ;
+    sysx:sourceLine "41"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "41"^^xsd:integer ;
+    sysx:sourceEndColumn "22"^^xsd:integer ;
+    sysml:elementId "Dispatch___4010___400___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch___4010___400 ;
+    sysml:owner elmt:Dispatch___4010___400 ;
+    sysml:owningRelationship elmt:Dispatch___4010___400___400_om ;
+    sysml:owningMembership elmt:Dispatch___4010___400___400_om ;
+    sysx:declaredKeyword "#" ;
+    sysml:type <urn:sysmlv2:element:5ef82706-d17f-5400-8a7b-69b0ce919d1a> ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch___4010___400___400_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch___4010___400___400_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch___4010___400___400_ft0 .
+
+elmt:Dispatch___4010___400___400_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch___4010___400___400_om" ;
+    sysml:owner elmt:Dispatch___4010___400 ;
+    sysml:memberElement elmt:Dispatch___4010___400___400 ;
+    sysml:ownedMemberElement elmt:Dispatch___4010___400___400 ;
+    sysml:ownedRelatedElement elmt:Dispatch___4010___400___400 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010___400 ;
+    sysml:membershipOwningNamespace elmt:Dispatch___4010___400 .
+
+expr:Dispatch___4010___400_prs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Dispatch___4010___400_prs" ;
+    sysml:referencingFeature elmt:Dispatch___4010___400 ;
+    sysml:subsettingFeature elmt:Dispatch___4010___400 ;
+    sysml:specific elmt:Dispatch___4010___400 ;
+    sysml:source elmt:Dispatch___4010___400 ;
+    sysml:owningFeature elmt:Dispatch___4010___400 ;
+    sysml:owningType elmt:Dispatch___4010___400 ;
+    sysml:referencedFeature elmt:Dispatch__massLimit ;
+    sysml:subsettedFeature elmt:Dispatch__massLimit ;
+    sysml:general elmt:Dispatch__massLimit ;
+    sysml:target elmt:Dispatch__massLimit ;
+    sysml:relatedElement elmt:Dispatch___4010___400, elmt:Dispatch__massLimit ;
+    sysml:owner elmt:Dispatch___4010___400 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010___400 ;
+    json:relatedElement "[{\"@id\":\"Dispatch___4010___400\"},{\"@id\":\"Dispatch__massLimit\"}]" .
+
+elmt:Dispatch___4010___401
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Dispatch::@10::@1" ;
+    sysx:sourceLine "42"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "42"^^xsd:integer ;
+    sysx:sourceEndColumn "37"^^xsd:integer ;
+    sysml:elementId "Dispatch___4010___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch___4010 ;
+    sysml:owner elmt:Dispatch___4010 ;
+    sysml:owningRelationship elmt:Dispatch___4010___401_om ;
+    sysml:owningMembership elmt:Dispatch___4010___401_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysx:isKindImplicit "true"^^xsd:boolean ;
+    sysml:isEnd "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Dispatch___4010___401___400 ;
+    sysml:ownedMembership elmt:Dispatch___4010___401___400_om ;
+    sysml:ownedRelationship elmt:Dispatch___4010___401___400_om, expr:Dispatch___4010___401_prs ;
+    sysml:ownedReferenceSubsetting expr:Dispatch___4010___401_prs ;
+    sysml:ownedSubsetting expr:Dispatch___4010___401_prs ;
+    sysml:ownedSpecialization expr:Dispatch___4010___401_prs ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "        end #derive ::> vehicleMass;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Dispatch___4010___401___400_om\"},{\"@id\":\"Dispatch___4010___401_prs\"}]" .
+
+elmt:Dispatch___4010___401_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Dispatch___4010___401_om" ;
+    sysml:owner elmt:Dispatch___4010 ;
+    sysml:memberElement elmt:Dispatch___4010___401 ;
+    sysml:ownedMemberElement elmt:Dispatch___4010___401 ;
+    sysml:ownedRelatedElement elmt:Dispatch___4010___401 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010 ;
+    sysml:membershipOwningNamespace elmt:Dispatch___4010 ;
+    sysml:ownedMemberFeature elmt:Dispatch___4010___401 ;
+    sysml:owningType elmt:Dispatch___4010 .
+
+elmt:Dispatch___4010___401___400
+    a sysml:MetadataUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:qualifiedName "Dispatch::@10::@1::@0" ;
+    sysx:sourceLine "42"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "42"^^xsd:integer ;
+    sysx:sourceEndColumn "20"^^xsd:integer ;
+    sysml:elementId "Dispatch___4010___401___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Dispatch___4010___401 ;
+    sysml:owner elmt:Dispatch___4010___401 ;
+    sysml:owningRelationship elmt:Dispatch___4010___401___400_om ;
+    sysml:owningMembership elmt:Dispatch___4010___401___400_om ;
+    sysx:declaredKeyword "#" ;
+    sysml:type elmt:a115191d-b821-5a34-b5c0-af125754d725 ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Dispatch___4010___401___400_ft0 ;
+    sysml:ownedSpecialization elmt:Dispatch___4010___401___400_ft0 ;
+    sysml:ownedRelationship elmt:Dispatch___4010___401___400_ft0 .
+
+elmt:Dispatch___4010___401___400_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Dispatch___4010___401___400_om" ;
+    sysml:owner elmt:Dispatch___4010___401 ;
+    sysml:memberElement elmt:Dispatch___4010___401___400 ;
+    sysml:ownedMemberElement elmt:Dispatch___4010___401___400 ;
+    sysml:ownedRelatedElement elmt:Dispatch___4010___401___400 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010___401 ;
+    sysml:membershipOwningNamespace elmt:Dispatch___4010___401 .
+
+expr:Dispatch___4010___401_prs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Dispatch___4010___401_prs" ;
+    sysml:referencingFeature elmt:Dispatch___4010___401 ;
+    sysml:subsettingFeature elmt:Dispatch___4010___401 ;
+    sysml:specific elmt:Dispatch___4010___401 ;
+    sysml:source elmt:Dispatch___4010___401 ;
+    sysml:owningFeature elmt:Dispatch___4010___401 ;
+    sysml:owningType elmt:Dispatch___4010___401 ;
+    sysml:referencedFeature elmt:Dispatch__vehicleMass ;
+    sysml:subsettedFeature elmt:Dispatch__vehicleMass ;
+    sysml:general elmt:Dispatch__vehicleMass ;
+    sysml:target elmt:Dispatch__vehicleMass ;
+    sysml:relatedElement elmt:Dispatch___4010___401, elmt:Dispatch__vehicleMass ;
+    sysml:owner elmt:Dispatch___4010___401 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010___401 ;
+    json:relatedElement "[{\"@id\":\"Dispatch___4010___401\"},{\"@id\":\"Dispatch__vehicleMass\"}]" .
+
+elmt:Dispatch__Derivative__input_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Derivative__input_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Derivative__input ;
+    sysml:owningFeature elmt:Dispatch__Derivative__input ;
+    sysml:specific elmt:Dispatch__Derivative__input ;
+    sysml:source elmt:Dispatch__Derivative__input ;
+    sysml:owningRelatedElement elmt:Dispatch__Derivative__input ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysml:general elmt:Dispatch__Rate ;
+    sysml:target elmt:Dispatch__Rate ;
+    sysml:owner elmt:Dispatch__Derivative__input ;
+    sysml:relatedElement elmt:Dispatch__Derivative__input, elmt:Dispatch__Rate ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Derivative__input\"},{\"@id\":\"Dispatch__Rate\"}]" .
+
+elmt:Dispatch__Derivative___401_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Derivative___401_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Derivative___401 ;
+    sysml:owningFeature elmt:Dispatch__Derivative___401 ;
+    sysml:specific elmt:Dispatch__Derivative___401 ;
+    sysml:source elmt:Dispatch__Derivative___401 ;
+    sysml:owningRelatedElement elmt:Dispatch__Derivative___401 ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysml:general elmt:Dispatch__Rate ;
+    sysml:target elmt:Dispatch__Rate ;
+    sysml:owner elmt:Dispatch__Derivative___401 ;
+    sysml:relatedElement elmt:Dispatch__Derivative___401, elmt:Dispatch__Rate ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Derivative___401\"},{\"@id\":\"Dispatch__Rate\"}]" .
+
+elmt:Dispatch__Station___402_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Station___402_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Station___402 ;
+    sysml:owningFeature elmt:Dispatch__Station___402 ;
+    sysml:specific elmt:Dispatch__Station___402 ;
+    sysml:source elmt:Dispatch__Station___402 ;
+    sysml:owningRelatedElement elmt:Dispatch__Station___402 ;
+    sysml:type <urn:sysmlv2:element:62df3734-a68e-5983-9666-36c3c0bb07c7> ;
+    sysml:general <urn:sysmlv2:element:62df3734-a68e-5983-9666-36c3c0bb07c7> ;
+    sysml:target <urn:sysmlv2:element:62df3734-a68e-5983-9666-36c3c0bb07c7> ;
+    sysml:owner elmt:Dispatch__Station___402 ;
+    sysml:relatedElement elmt:Dispatch__Station___402, <urn:sysmlv2:element:62df3734-a68e-5983-9666-36c3c0bb07c7> ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Station___402\"},{\"@id\":\"62df3734-a68e-5983-9666-36c3c0bb07c7\"}]" .
+
+elmt:Dispatch__Station__change_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Station__change_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Station__change ;
+    sysml:owningFeature elmt:Dispatch__Station__change ;
+    sysml:specific elmt:Dispatch__Station__change ;
+    sysml:source elmt:Dispatch__Station__change ;
+    sysml:owningRelatedElement elmt:Dispatch__Station__change ;
+    sysml:type elmt:Dispatch__Derivative ;
+    sysml:general elmt:Dispatch__Derivative ;
+    sysml:target elmt:Dispatch__Derivative ;
+    sysml:owner elmt:Dispatch__Station__change ;
+    sysml:relatedElement elmt:Dispatch__Station__change, elmt:Dispatch__Derivative ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Station__change\"},{\"@id\":\"Dispatch__Derivative\"}]" .
+
+elmt:Dispatch__Console_sc0
+    a sysml:Subclassification ;
+    sysml:elementId "Dispatch__Console_sc0" ;
+    sysml:subclassifier elmt:Dispatch__Console ;
+    sysml:owningClassifier elmt:Dispatch__Console ;
+    sysml:specific elmt:Dispatch__Console ;
+    sysml:source elmt:Dispatch__Console ;
+    sysml:owningRelatedElement elmt:Dispatch__Console ;
+    sysml:superclassifier elmt:Dispatch__Station ;
+    sysml:general elmt:Dispatch__Station ;
+    sysml:target elmt:Dispatch__Station ;
+    sysml:owner elmt:Dispatch__Console ;
+    sysml:relatedElement elmt:Dispatch__Console, elmt:Dispatch__Station ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console\"},{\"@id\":\"Dispatch__Station\"}]" .
+
+elmt:Dispatch__Console__command_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Console__command_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Console__command ;
+    sysml:owningFeature elmt:Dispatch__Console__command ;
+    sysml:specific elmt:Dispatch__Console__command ;
+    sysml:source elmt:Dispatch__Console__command ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__command ;
+    sysml:type elmt:Dispatch__CommandPort ;
+    sysml:general elmt:Dispatch__CommandPort ;
+    sysml:target elmt:Dispatch__CommandPort ;
+    sysml:owner elmt:Dispatch__Console__command ;
+    sysml:relatedElement elmt:Dispatch__Console__command, elmt:Dispatch__CommandPort ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console__command\"},{\"@id\":\"Dispatch__CommandPort\"}]" .
+
+elmt:Dispatch__Console__approach_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Console__approach_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Console__approach ;
+    sysml:owningFeature elmt:Dispatch__Console__approach ;
+    sysml:specific elmt:Dispatch__Console__approach ;
+    sysml:source elmt:Dispatch__Console__approach ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__approach ;
+    sysml:type elmt:Dispatch__Approach ;
+    sysml:general elmt:Dispatch__Approach ;
+    sysml:target elmt:Dispatch__Approach ;
+    sysml:owner elmt:Dispatch__Console__approach ;
+    sysml:relatedElement elmt:Dispatch__Console__approach, elmt:Dispatch__Approach ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console__approach\"},{\"@id\":\"Dispatch__Approach\"}]" .
+
+elmt:Dispatch__Console__issued_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Console__issued_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Console__issued ;
+    sysml:owningFeature elmt:Dispatch__Console__issued ;
+    sysml:specific elmt:Dispatch__Console__issued ;
+    sysml:source elmt:Dispatch__Console__issued ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__issued ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysml:general elmt:Dispatch__Rate ;
+    sysml:target elmt:Dispatch__Rate ;
+    sysml:owner elmt:Dispatch__Console__issued ;
+    sysml:relatedElement elmt:Dispatch__Console__issued, elmt:Dispatch__Rate ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console__issued\"},{\"@id\":\"Dispatch__Rate\"}]" .
+
+elmt:Dispatch__Console__change_rd0
+    a sysml:Redefinition ;
+    sysml:elementId "Dispatch__Console__change_rd0" ;
+    sysml:redefiningFeature elmt:Dispatch__Console__change ;
+    sysml:subsettingFeature elmt:Dispatch__Console__change ;
+    sysml:owningFeature elmt:Dispatch__Console__change ;
+    sysml:specific elmt:Dispatch__Console__change ;
+    sysml:source elmt:Dispatch__Console__change ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__change ;
+    sysml:redefinedFeature elmt:Dispatch__Station__change ;
+    sysml:subsettedFeature elmt:Dispatch__Station__change ;
+    sysml:general elmt:Dispatch__Station__change ;
+    sysml:target elmt:Dispatch__Station__change ;
+    sysml:owner elmt:Dispatch__Console__change ;
+    sysml:relatedElement elmt:Dispatch__Console__change, elmt:Dispatch__Station__change ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console__change\"},{\"@id\":\"Dispatch__Station__change\"}]" .
+
+elmt:Dispatch__Console__change_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Console__change_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Console__change ;
+    sysml:owningFeature elmt:Dispatch__Console__change ;
+    sysml:specific elmt:Dispatch__Console__change ;
+    sysml:source elmt:Dispatch__Console__change ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__change ;
+    sysml:type elmt:Dispatch__Derivative ;
+    sysml:general elmt:Dispatch__Derivative ;
+    sysml:target elmt:Dispatch__Derivative ;
+    sysml:owner elmt:Dispatch__Console__change ;
+    sysml:relatedElement elmt:Dispatch__Console__change, elmt:Dispatch__Derivative ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console__change\"},{\"@id\":\"Dispatch__Derivative\"}]" .
+
+elmt:Dispatch__Console__change__input_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Console__change__input_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Console__change__input ;
+    sysml:owningFeature elmt:Dispatch__Console__change__input ;
+    sysml:specific elmt:Dispatch__Console__change__input ;
+    sysml:source elmt:Dispatch__Console__change__input ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__change__input ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysml:general elmt:Dispatch__Rate ;
+    sysml:target elmt:Dispatch__Rate ;
+    sysml:owner elmt:Dispatch__Console__change__input ;
+    sysml:relatedElement elmt:Dispatch__Console__change__input, elmt:Dispatch__Rate ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console__change__input\"},{\"@id\":\"Dispatch__Rate\"}]" .
+
+elmt:Dispatch__Console__change___401_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch__Console__change___401_ft0" ;
+    sysml:typedFeature elmt:Dispatch__Console__change___401 ;
+    sysml:owningFeature elmt:Dispatch__Console__change___401 ;
+    sysml:specific elmt:Dispatch__Console__change___401 ;
+    sysml:source elmt:Dispatch__Console__change___401 ;
+    sysml:owningRelatedElement elmt:Dispatch__Console__change___401 ;
+    sysml:type elmt:Dispatch__Rate ;
+    sysml:general elmt:Dispatch__Rate ;
+    sysml:target elmt:Dispatch__Rate ;
+    sysml:owner elmt:Dispatch__Console__change___401 ;
+    sysml:relatedElement elmt:Dispatch__Console__change___401, elmt:Dispatch__Rate ;
+    json:relatedElement "[{\"@id\":\"Dispatch__Console__change___401\"},{\"@id\":\"Dispatch__Rate\"}]" .
+
+elmt:Dispatch___4010___402_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch___4010___402_ft0" ;
+    sysml:typedFeature elmt:Dispatch___4010___402 ;
+    sysml:owningFeature elmt:Dispatch___4010___402 ;
+    sysml:specific elmt:Dispatch___4010___402 ;
+    sysml:source elmt:Dispatch___4010___402 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010___402 ;
+    sysml:type <urn:sysmlv2:element:29dd1e66-15fb-5ae5-b208-ef5bddc8a416> ;
+    sysml:general <urn:sysmlv2:element:29dd1e66-15fb-5ae5-b208-ef5bddc8a416> ;
+    sysml:target <urn:sysmlv2:element:29dd1e66-15fb-5ae5-b208-ef5bddc8a416> ;
+    sysml:owner elmt:Dispatch___4010___402 ;
+    sysml:relatedElement elmt:Dispatch___4010___402, <urn:sysmlv2:element:29dd1e66-15fb-5ae5-b208-ef5bddc8a416> ;
+    json:relatedElement "[{\"@id\":\"Dispatch___4010___402\"},{\"@id\":\"29dd1e66-15fb-5ae5-b208-ef5bddc8a416\"}]" .
+
+elmt:Dispatch___4010___400___400_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch___4010___400___400_ft0" ;
+    sysml:typedFeature elmt:Dispatch___4010___400___400 ;
+    sysml:owningFeature elmt:Dispatch___4010___400___400 ;
+    sysml:specific elmt:Dispatch___4010___400___400 ;
+    sysml:source elmt:Dispatch___4010___400___400 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010___400___400 ;
+    sysml:type <urn:sysmlv2:element:5ef82706-d17f-5400-8a7b-69b0ce919d1a> ;
+    sysml:general <urn:sysmlv2:element:5ef82706-d17f-5400-8a7b-69b0ce919d1a> ;
+    sysml:target <urn:sysmlv2:element:5ef82706-d17f-5400-8a7b-69b0ce919d1a> ;
+    sysml:owner elmt:Dispatch___4010___400___400 ;
+    sysml:relatedElement elmt:Dispatch___4010___400___400, <urn:sysmlv2:element:5ef82706-d17f-5400-8a7b-69b0ce919d1a> ;
+    json:relatedElement "[{\"@id\":\"Dispatch___4010___400___400\"},{\"@id\":\"5ef82706-d17f-5400-8a7b-69b0ce919d1a\"}]" .
+
+elmt:Dispatch___4010___401___400_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Dispatch___4010___401___400_ft0" ;
+    sysml:typedFeature elmt:Dispatch___4010___401___400 ;
+    sysml:owningFeature elmt:Dispatch___4010___401___400 ;
+    sysml:specific elmt:Dispatch___4010___401___400 ;
+    sysml:source elmt:Dispatch___4010___401___400 ;
+    sysml:owningRelatedElement elmt:Dispatch___4010___401___400 ;
+    sysml:type elmt:a115191d-b821-5a34-b5c0-af125754d725 ;
+    sysml:general elmt:a115191d-b821-5a34-b5c0-af125754d725 ;
+    sysml:target elmt:a115191d-b821-5a34-b5c0-af125754d725 ;
+    sysml:owner elmt:Dispatch___4010___401___400 ;
+    sysml:relatedElement elmt:Dispatch___4010___401___400, elmt:a115191d-b821-5a34-b5c0-af125754d725 ;
+    json:relatedElement "[{\"@id\":\"Dispatch___4010___401___400\"},{\"@id\":\"a115191d-b821-5a34-b5c0-af125754d725\"}]" .
+
+<urn:sysmlv2:element:29dd1e66-15fb-5ae5-b208-ef5bddc8a416>
+    a sysml:MetadataDefinition ;
+    sysml:elementId "29dd1e66-15fb-5ae5-b208-ef5bddc8a416" ;
+    sysml:qualifiedName "RequirementDerivation::DerivationMetadata" ;
+    sysml:declaredName "DerivationMetadata" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:5ef82706-d17f-5400-8a7b-69b0ce919d1a>
+    a sysml:MetadataDefinition ;
+    sysml:elementId "5ef82706-d17f-5400-8a7b-69b0ce919d1a" ;
+    sysml:qualifiedName "RequirementDerivation::OriginalRequirementMetadata" ;
+    sysml:declaredName "OriginalRequirementMetadata" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:62df3734-a68e-5983-9666-36c3c0bb07c7>
+    a sysml:AssociationUsage ;
+    sysml:elementId "62df3734-a68e-5983-9666-36c3c0bb07c7" ;
+    sysml:qualifiedName "Occurrences::MatesWith" ;
+    sysml:declaredName "MatesWith" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:c944ab83-d8d0-5870-bbf5-20fa8b974eb6
+    a sysml:OwningMembership ;
+    sysml:elementId "c944ab83-d8d0-5870-bbf5-20fa8b974eb6" ;
+    sysml:memberElement <urn:sysmlv2:element:62df3734-a68e-5983-9666-36c3c0bb07c7> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:a115191d-b821-5a34-b5c0-af125754d725
+    a sysml:MetadataDefinition ;
+    sysml:elementId "a115191d-b821-5a34-b5c0-af125754d725" ;
+    sysml:qualifiedName "RequirementDerivation::DerivedRequirementMetadata" ;
+    sysml:declaredName "DerivedRequirementMetadata" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:fc471d4c-25a6-52e9-a3b7-32d07befdccc
+    a sysml:LibraryPackage ;
+    sysml:elementId "fc471d4c-25a6-52e9-a3b7-32d07befdccc" ;
+    sysml:qualifiedName "RequirementDerivation" ;
+    sysml:declaredName "RequirementDerivation" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .

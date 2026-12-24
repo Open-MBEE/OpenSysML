@@ -1,0 +1,1972 @@
+@prefix elmt: <urn:sysmlv2:element:> .
+@prefix expr: <urn:opensysml:expr:> .
+@prefix json: <urn:sysmlv2:annotation:json:> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sysml: <https://www.omg.org/spec/SysML#> .
+@prefix sysx: <urn:opensysml:sysml:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+elmt:Lander
+    a sysml:Package ;
+    sysml:qualifiedName "Lander" ;
+    sysx:sourceLine "1"^^xsd:integer ;
+    sysx:sourceColumn "1"^^xsd:integer ;
+    sysx:sourceEndLine "33"^^xsd:integer ;
+    sysx:sourceEndColumn "2"^^xsd:integer ;
+    sysml:elementId "Lander" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysx:sourceLanguage "sysml" ;
+    sysml:declaredName "Lander" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedRelationship elmt:Lander___400, elmt:Lander__Payload_om, elmt:Lander__PositivePayloadMass_om, elmt:Lander__positivePayload_om, elmt:Lander__checkedPayload_om, elmt:Lander__lander_om, elmt:Lander__PayloadCheck_om ;
+    sysml:ownedImport elmt:Lander___400 ;
+    sysml:ownedMember elmt:Lander__Payload, elmt:Lander__PositivePayloadMass, elmt:Lander__positivePayload, elmt:Lander__checkedPayload, elmt:Lander__lander, elmt:Lander__PayloadCheck ;
+    sysml:ownedMembership elmt:Lander__Payload_om, elmt:Lander__PositivePayloadMass_om, elmt:Lander__positivePayload_om, elmt:Lander__checkedPayload_om, elmt:Lander__lander_om, elmt:Lander__PayloadCheck_om ;
+    sysx:sourceText "package Lander {\n" ;
+    sysx:sourceTail "}\n" ;
+    json:ownedRelationship "[{\"@id\":\"Lander___400\"},{\"@id\":\"Lander__Payload_om\"},{\"@id\":\"Lander__PositivePayloadMass_om\"},{\"@id\":\"Lander__positivePayload_om\"},{\"@id\":\"Lander__checkedPayload_om\"},{\"@id\":\"Lander__lander_om\"},{\"@id\":\"Lander__PayloadCheck_om\"}]" ;
+    json:ownedMember "[{\"@id\":\"Lander__Payload\"},{\"@id\":\"Lander__PositivePayloadMass\"},{\"@id\":\"Lander__positivePayload\"},{\"@id\":\"Lander__checkedPayload\"},{\"@id\":\"Lander__lander\"},{\"@id\":\"Lander__PayloadCheck\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__Payload_om\"},{\"@id\":\"Lander__PositivePayloadMass_om\"},{\"@id\":\"Lander__positivePayload_om\"},{\"@id\":\"Lander__checkedPayload_om\"},{\"@id\":\"Lander__lander_om\"},{\"@id\":\"Lander__PayloadCheck_om\"}]" .
+
+elmt:Lander___400
+    a sysml:NamespaceImport ;
+    sysml:source elmt:Lander ;
+    sysx:positionalName "Lander::@0" ;
+    sysx:sourceLine "2"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "2"^^xsd:integer ;
+    sysx:sourceEndColumn "36"^^xsd:integer ;
+    sysml:elementId "Lander___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander ;
+    sysml:owner elmt:Lander ;
+    sysml:owningRelatedElement elmt:Lander ;
+    sysml:importOwningNamespace elmt:Lander ;
+    sysml:visibility "private" ;
+    sysml:importedNamespace <urn:sysmlv2:element:40bb440c-5036-58e1-8675-5afccb8b8f1d> ;
+    sysml:target <urn:sysmlv2:element:40bb440c-5036-58e1-8675-5afccb8b8f1d> ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "    private import ScalarValues::*;\n" .
+
+elmt:Lander__Payload
+    a sysml:PartDefinition ;
+    sysml:qualifiedName "Lander::Payload" ;
+    sysx:sourceLine "4"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "6"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Lander__Payload" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander ;
+    sysml:owner elmt:Lander ;
+    sysml:owningRelationship elmt:Lander__Payload_om ;
+    sysml:owningMembership elmt:Lander__Payload_om ;
+    sysml:declaredName "Payload" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Lander__Payload__mass ;
+    sysml:ownedMembership elmt:Lander__Payload__mass_om ;
+    sysml:ownedRelationship elmt:Lander__Payload__mass_om ;
+    sysml:ownedFeature elmt:Lander__Payload__mass ;
+    sysml:ownedFeatureMembership elmt:Lander__Payload__mass_om ;
+    sysx:sourceText "\n    part def Payload {\n" ;
+    sysx:sourceTail "    }\n" .
+
+elmt:Lander__Payload_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__Payload_om" ;
+    sysml:owner elmt:Lander ;
+    sysml:memberElement elmt:Lander__Payload ;
+    sysml:ownedMemberElement elmt:Lander__Payload ;
+    sysml:ownedRelatedElement elmt:Lander__Payload ;
+    sysml:owningRelatedElement elmt:Lander ;
+    sysml:membershipOwningNamespace elmt:Lander ;
+    sysml:source elmt:Lander ;
+    sysml:target elmt:Lander__Payload ;
+    sysml:relatedElement elmt:Lander, elmt:Lander__Payload ;
+    sysml:memberName "Payload" ;
+    json:relatedElement "[{\"@id\":\"Lander\"},{\"@id\":\"Lander__Payload\"}]" .
+
+elmt:Lander__Payload__mass
+    a sysml:AttributeUsage ;
+    sysml:qualifiedName "Lander::Payload::mass" ;
+    sysx:sourceLine "5"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "5"^^xsd:integer ;
+    sysx:sourceEndColumn "34"^^xsd:integer ;
+    sysml:elementId "Lander__Payload__mass" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__Payload ;
+    sysml:owner elmt:Lander__Payload ;
+    sysml:owningRelationship elmt:Lander__Payload__mass_om ;
+    sysml:owningMembership elmt:Lander__Payload__mass_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "mass" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
+    sysml:multiplicity expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:ownedRelationship elmt:Lander__Payload__mass_ft0, expr:Lander__Payload__mass_pmultiplicity_om ;
+    sysml:ownedMembership expr:Lander__Payload__mass_pmultiplicity_om ;
+    sysml:upperBound expr:Lander__Payload__mass_pupperBound ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Lander__Payload__mass_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__Payload__mass_ft0 ;
+    sysx:sourceText "        attribute mass : Real[1];\n" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__Payload__mass_ft0\"},{\"@id\":\"Lander__Payload__mass_pmultiplicity_om\"}]" .
+
+elmt:Lander__Payload__mass_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Lander__Payload__mass_om" ;
+    sysml:owner elmt:Lander__Payload ;
+    sysml:memberElement elmt:Lander__Payload__mass ;
+    sysml:ownedMemberElement elmt:Lander__Payload__mass ;
+    sysml:ownedRelatedElement elmt:Lander__Payload__mass ;
+    sysml:owningRelatedElement elmt:Lander__Payload ;
+    sysml:membershipOwningNamespace elmt:Lander__Payload ;
+    sysml:source elmt:Lander__Payload ;
+    sysml:target elmt:Lander__Payload__mass ;
+    sysml:relatedElement elmt:Lander__Payload, elmt:Lander__Payload__mass ;
+    sysml:memberName "mass" ;
+    sysml:ownedMemberFeature elmt:Lander__Payload__mass ;
+    sysml:owningType elmt:Lander__Payload ;
+    json:relatedElement "[{\"@id\":\"Lander__Payload\"},{\"@id\":\"Lander__Payload__mass\"}]" .
+
+expr:Lander__Payload__mass_pmultiplicity
+    a sysml:MultiplicityRange ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__Payload__mass_pmultiplicity" ;
+    sysml:owner elmt:Lander__Payload__mass ;
+    sysml:owningRelationship expr:Lander__Payload__mass_pmultiplicity_om ;
+    sysml:owningMembership expr:Lander__Payload__mass_pmultiplicity_om ;
+    sysml:upperBound expr:Lander__Payload__mass_pupperBound ;
+    sysml:ownedRelationship expr:Lander__Payload__mass_pupperBound_om ;
+    sysml:ownedMembership expr:Lander__Payload__mass_pupperBound_om .
+
+expr:Lander__Payload__mass_pmultiplicity_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__Payload__mass_pmultiplicity_om" ;
+    sysml:owner elmt:Lander__Payload__mass ;
+    sysml:memberElement expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:ownedMemberElement expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:ownedRelatedElement expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:owningRelatedElement elmt:Lander__Payload__mass ;
+    sysml:membershipOwningNamespace elmt:Lander__Payload__mass ;
+    sysml:source elmt:Lander__Payload__mass ;
+    sysml:target expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:relatedElement elmt:Lander__Payload__mass, expr:Lander__Payload__mass_pmultiplicity ;
+    json:relatedElement "[{\"@id\":\"Lander__Payload__mass\"},{\"@id\":\"Lander__Payload__mass_pmultiplicity\"}]" .
+
+expr:Lander__Payload__mass_pupperBound
+    a sysml:LiteralInteger ;
+    sysx:sourceText "1" ;
+    sysml:elementId "Lander__Payload__mass_pupperBound" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:value "1"^^xsd:integer ;
+    sysml:owner expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:owningRelationship expr:Lander__Payload__mass_pupperBound_om ;
+    sysml:owningMembership expr:Lander__Payload__mass_pupperBound_om .
+
+expr:Lander__Payload__mass_pupperBound_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__Payload__mass_pupperBound_om" ;
+    sysml:owner expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:memberElement expr:Lander__Payload__mass_pupperBound ;
+    sysml:ownedMemberElement expr:Lander__Payload__mass_pupperBound ;
+    sysml:ownedRelatedElement expr:Lander__Payload__mass_pupperBound ;
+    sysml:owningRelatedElement expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:membershipOwningNamespace expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:source expr:Lander__Payload__mass_pmultiplicity ;
+    sysml:target expr:Lander__Payload__mass_pupperBound ;
+    sysml:relatedElement expr:Lander__Payload__mass_pmultiplicity, expr:Lander__Payload__mass_pupperBound ;
+    json:relatedElement "[{\"@id\":\"Lander__Payload__mass_pmultiplicity\"},{\"@id\":\"Lander__Payload__mass_pupperBound\"}]" .
+
+elmt:Lander__PositivePayloadMass
+    a sysml:RequirementDefinition ;
+    sysml:qualifiedName "Lander::PositivePayloadMass" ;
+    sysx:sourceLine "8"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "11"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Lander__PositivePayloadMass" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander ;
+    sysml:owner elmt:Lander ;
+    sysml:owningRelationship elmt:Lander__PositivePayloadMass_om ;
+    sysml:owningMembership elmt:Lander__PositivePayloadMass_om ;
+    sysml:declaredName "PositivePayloadMass" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Lander__PositivePayloadMass__payload, elmt:Lander__PositivePayloadMass___401 ;
+    sysml:ownedMembership elmt:Lander__PositivePayloadMass__payload_om, elmt:Lander__PositivePayloadMass___401_om ;
+    sysml:ownedRelationship elmt:Lander__PositivePayloadMass__payload_om, elmt:Lander__PositivePayloadMass___401_om ;
+    sysml:ownedFeature elmt:Lander__PositivePayloadMass__payload, elmt:Lander__PositivePayloadMass___401 ;
+    sysml:ownedFeatureMembership elmt:Lander__PositivePayloadMass__payload_om, elmt:Lander__PositivePayloadMass___401_om ;
+    sysx:sourceText "\n    requirement def PositivePayloadMass {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Lander__PositivePayloadMass__payload\"},{\"@id\":\"Lander__PositivePayloadMass___401\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__PositivePayloadMass__payload_om\"},{\"@id\":\"Lander__PositivePayloadMass___401_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PositivePayloadMass__payload_om\"},{\"@id\":\"Lander__PositivePayloadMass___401_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Lander__PositivePayloadMass__payload\"},{\"@id\":\"Lander__PositivePayloadMass___401\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Lander__PositivePayloadMass__payload_om\"},{\"@id\":\"Lander__PositivePayloadMass___401_om\"}]" .
+
+elmt:Lander__PositivePayloadMass_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__PositivePayloadMass_om" ;
+    sysml:owner elmt:Lander ;
+    sysml:memberElement elmt:Lander__PositivePayloadMass ;
+    sysml:ownedMemberElement elmt:Lander__PositivePayloadMass ;
+    sysml:ownedRelatedElement elmt:Lander__PositivePayloadMass ;
+    sysml:owningRelatedElement elmt:Lander ;
+    sysml:membershipOwningNamespace elmt:Lander ;
+    sysml:source elmt:Lander ;
+    sysml:target elmt:Lander__PositivePayloadMass ;
+    sysml:relatedElement elmt:Lander, elmt:Lander__PositivePayloadMass ;
+    sysml:memberName "PositivePayloadMass" ;
+    json:relatedElement "[{\"@id\":\"Lander\"},{\"@id\":\"Lander__PositivePayloadMass\"}]" .
+
+elmt:Lander__PositivePayloadMass__payload
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:qualifiedName "Lander::PositivePayloadMass::payload" ;
+    sysx:sourceLine "9"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "9"^^xsd:integer ;
+    sysx:sourceEndColumn "35"^^xsd:integer ;
+    sysml:elementId "Lander__PositivePayloadMass__payload" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PositivePayloadMass ;
+    sysml:owner elmt:Lander__PositivePayloadMass ;
+    sysml:owningRelationship elmt:Lander__PositivePayloadMass__payload_om ;
+    sysml:owningMembership elmt:Lander__PositivePayloadMass__payload_om ;
+    sysml:declaredName "payload" ;
+    sysml:direction "in" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:Lander__Payload ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Lander__PositivePayloadMass__payload_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__PositivePayloadMass__payload_ft0 ;
+    sysml:ownedRelationship elmt:Lander__PositivePayloadMass__payload_ft0 ;
+    sysx:sourceText "        subject payload : Payload;\n" .
+
+elmt:Lander__PositivePayloadMass__payload_om
+    a sysml:SubjectMembership ;
+    sysml:elementId "Lander__PositivePayloadMass__payload_om" ;
+    sysml:owner elmt:Lander__PositivePayloadMass ;
+    sysml:memberElement elmt:Lander__PositivePayloadMass__payload ;
+    sysml:ownedMemberElement elmt:Lander__PositivePayloadMass__payload ;
+    sysml:ownedRelatedElement elmt:Lander__PositivePayloadMass__payload ;
+    sysml:owningRelatedElement elmt:Lander__PositivePayloadMass ;
+    sysml:membershipOwningNamespace elmt:Lander__PositivePayloadMass ;
+    sysml:source elmt:Lander__PositivePayloadMass ;
+    sysml:target elmt:Lander__PositivePayloadMass__payload ;
+    sysml:relatedElement elmt:Lander__PositivePayloadMass, elmt:Lander__PositivePayloadMass__payload ;
+    sysml:memberName "payload" ;
+    sysml:ownedSubjectParameter elmt:Lander__PositivePayloadMass__payload ;
+    sysml:ownedMemberParameter elmt:Lander__PositivePayloadMass__payload ;
+    sysml:ownedMemberFeature elmt:Lander__PositivePayloadMass__payload ;
+    sysml:owningType elmt:Lander__PositivePayloadMass ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass\"},{\"@id\":\"Lander__PositivePayloadMass__payload\"}]" .
+
+elmt:Lander__PositivePayloadMass___401
+    a sysml:ConstraintUsage ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysx:positionalName "Lander::PositivePayloadMass::@1" ;
+    sysx:sourceLine "10"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "10"^^xsd:integer ;
+    sysx:sourceEndColumn "50"^^xsd:integer ;
+    sysml:elementId "Lander__PositivePayloadMass___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PositivePayloadMass ;
+    sysml:owner elmt:Lander__PositivePayloadMass ;
+    sysml:owningRelationship elmt:Lander__PositivePayloadMass___401_om ;
+    sysml:owningMembership elmt:Lander__PositivePayloadMass___401_om ;
+    sysx:declaredKeyword "constraint" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:ownedMembership elmt:Lander__PositivePayloadMass___401___400_om ;
+    sysml:ownedRelationship elmt:Lander__PositivePayloadMass___401___400_om ;
+    sysml:ownedFeature elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:ownedFeatureMembership elmt:Lander__PositivePayloadMass___401___400_om ;
+    sysx:sourceText "        require constraint { payload.mass > 0.0 }\n" .
+
+elmt:Lander__PositivePayloadMass___401_om
+    a sysml:RequirementConstraintMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401_om" ;
+    sysml:owner elmt:Lander__PositivePayloadMass ;
+    sysml:memberElement elmt:Lander__PositivePayloadMass___401 ;
+    sysml:ownedMemberElement elmt:Lander__PositivePayloadMass___401 ;
+    sysml:ownedRelatedElement elmt:Lander__PositivePayloadMass___401 ;
+    sysml:owningRelatedElement elmt:Lander__PositivePayloadMass ;
+    sysml:membershipOwningNamespace elmt:Lander__PositivePayloadMass ;
+    sysml:source elmt:Lander__PositivePayloadMass ;
+    sysml:target elmt:Lander__PositivePayloadMass___401 ;
+    sysml:relatedElement elmt:Lander__PositivePayloadMass, elmt:Lander__PositivePayloadMass___401 ;
+    sysml:kind "requirement" ;
+    sysml:ownedConstraint elmt:Lander__PositivePayloadMass___401 ;
+    sysml:ownedMemberFeature elmt:Lander__PositivePayloadMass___401 ;
+    sysml:owningType elmt:Lander__PositivePayloadMass ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass\"},{\"@id\":\"Lander__PositivePayloadMass___401\"}]" .
+
+elmt:Lander__PositivePayloadMass___401___400
+    a sysml:OperatorExpression ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysx:positionalName "Lander::PositivePayloadMass::@1::@0" ;
+    sysx:sourceLine "10"^^xsd:integer ;
+    sysx:sourceColumn "30"^^xsd:integer ;
+    sysx:sourceEndLine "10"^^xsd:integer ;
+    sysx:sourceEndColumn "48"^^xsd:integer ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PositivePayloadMass___401 ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401 ;
+    sysml:owningRelationship elmt:Lander__PositivePayloadMass___401___400_om ;
+    sysml:owningMembership elmt:Lander__PositivePayloadMass___401___400_om ;
+    sysml:operator ">" ;
+    sysml:argument expr:Lander__PositivePayloadMass___401___400_pa0, expr:Lander__PositivePayloadMass___401___400_pa1 ;
+    sysml:ownedRelationship expr:Lander__PositivePayloadMass___401___400_pin0_om, expr:Lander__PositivePayloadMass___401___400_pin1_om, expr:Lander__PositivePayloadMass___401___400_pout_om ;
+    sysml:ownedMembership expr:Lander__PositivePayloadMass___401___400_pin0_om, expr:Lander__PositivePayloadMass___401___400_pin1_om, expr:Lander__PositivePayloadMass___401___400_pout_om ;
+    sysml:ownedFeatureMembership expr:Lander__PositivePayloadMass___401___400_pin0_om, expr:Lander__PositivePayloadMass___401___400_pin1_om, expr:Lander__PositivePayloadMass___401___400_pout_om ;
+    sysml:ownedFeature expr:Lander__PositivePayloadMass___401___400_pin0, expr:Lander__PositivePayloadMass___401___400_pin1, expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:parameter expr:Lander__PositivePayloadMass___401___400_pin0, expr:Lander__PositivePayloadMass___401___400_pin1, expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:input expr:Lander__PositivePayloadMass___401___400_pin0, expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:result expr:Lander__PositivePayloadMass___401___400_pout ;
+    json:argument "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa1\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pout_om\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pout_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pout\"}]" ;
+    json:parameter "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pout\"}]" ;
+    json:input "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1\"}]" .
+
+elmt:Lander__PositivePayloadMass___401___400_om
+    a sysml:ResultExpressionMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_om" ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401 ;
+    sysml:memberElement elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:ownedMemberElement elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:ownedRelatedElement elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:owningRelatedElement elmt:Lander__PositivePayloadMass___401 ;
+    sysml:membershipOwningNamespace elmt:Lander__PositivePayloadMass___401 ;
+    sysml:source elmt:Lander__PositivePayloadMass___401 ;
+    sysml:target elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:relatedElement elmt:Lander__PositivePayloadMass___401, elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:ownedMemberFeature elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:owningType elmt:Lander__PositivePayloadMass___401 ;
+    sysml:ownedResultExpression elmt:Lander__PositivePayloadMass___401___400 ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401\"},{\"@id\":\"Lander__PositivePayloadMass___401___400\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0
+    a sysml:FeatureChainExpression ;
+    sysx:sourceText "payload.mass" ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:argument expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:ownedRelationship expr:Lander__PositivePayloadMass___401___400_pa0_pin0_om, expr:Lander__PositivePayloadMass___401___400_pa0_ptargetFeature, expr:Lander__PositivePayloadMass___401___400_pa0_pout_om ;
+    sysml:ownedMembership expr:Lander__PositivePayloadMass___401___400_pa0_pin0_om, expr:Lander__PositivePayloadMass___401___400_pa0_ptargetFeature, expr:Lander__PositivePayloadMass___401___400_pa0_pout_om ;
+    sysml:ownedFeatureMembership expr:Lander__PositivePayloadMass___401___400_pa0_pin0_om, expr:Lander__PositivePayloadMass___401___400_pa0_pout_om ;
+    sysml:ownedFeature expr:Lander__PositivePayloadMass___401___400_pa0_pin0, expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:parameter expr:Lander__PositivePayloadMass___401___400_pa0_pin0, expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:input expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:targetFeature elmt:Lander__Payload__mass ;
+    sysml:result expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pa0_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pa0_om ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pin0_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_ptargetFeature\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pin0_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_ptargetFeature\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pout_om\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pin0_om\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pout_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pin0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pout\"}]" ;
+    json:parameter "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pin0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pout\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pa0
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "payload" ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pa0" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Lander__PositivePayloadMass___401___400_pa0_pa0_preferent, expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om ;
+    sysml:ownedMembership expr:Lander__PositivePayloadMass___401___400_pa0_pa0_preferent, expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om ;
+    sysml:referent elmt:Lander__PositivePayloadMass__payload ;
+    sysml:ownedFeatureMembership expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om ;
+    sysml:ownedFeature expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:parameter expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:result expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pa0_pa0_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pa0_pa0_om ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0_preferent\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0_preferent\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pa0_preferent
+    a sysml:Membership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pa0_preferent" ;
+    sysml:memberElement elmt:Lander__PositivePayloadMass__payload ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:target elmt:Lander__PositivePayloadMass__payload ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0, elmt:Lander__PositivePayloadMass__payload ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0\"},{\"@id\":\"Lander__PositivePayloadMass__payload\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pa0_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pa0_pout_om" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:membershipOwningNamespace expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0, expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:ownedMemberFeature expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    sysml:ownedMemberParameter expr:Lander__PositivePayloadMass___401___400_pa0_pa0_pout ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0_pout\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pin0
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pin0" ;
+    sysml:direction "in" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pa0_pin0_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pa0_pin0_om ;
+    sysml:ownedRelationship expr:Lander__PositivePayloadMass___401___400_pa0_pa0_om ;
+    sysml:ownedMembership expr:Lander__PositivePayloadMass___401___400_pa0_pa0_om .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pin0_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pin0_om" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:membershipOwningNamespace expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pa0, expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:ownedMemberFeature expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:ownedMemberParameter expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pin0\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pa0_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pa0_om" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:membershipOwningNamespace expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pin0, expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    sysml:featureWithValue expr:Lander__PositivePayloadMass___401___400_pa0_pin0 ;
+    sysml:value expr:Lander__PositivePayloadMass___401___400_pa0_pa0 ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pin0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pa0\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_ptargetFeature
+    a sysml:Membership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_ptargetFeature" ;
+    sysml:memberElement elmt:Lander__Payload__mass ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:target elmt:Lander__Payload__mass ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pa0, elmt:Lander__Payload__mass ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0\"},{\"@id\":\"Lander__Payload__mass\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pa0_pout_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pa0_pout_om .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_pout_om" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:membershipOwningNamespace expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pa0, expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:ownedMemberFeature expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    sysml:ownedMemberParameter expr:Lander__PositivePayloadMass___401___400_pa0_pout ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0_pout\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pin0
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pin0" ;
+    sysml:direction "in" ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pin0_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pin0_om ;
+    sysml:ownedRelationship expr:Lander__PositivePayloadMass___401___400_pa0_om ;
+    sysml:ownedMembership expr:Lander__PositivePayloadMass___401___400_pa0_om .
+
+expr:Lander__PositivePayloadMass___401___400_pin0_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pin0_om" ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:owningRelatedElement elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:membershipOwningNamespace elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:source elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:relatedElement elmt:Lander__PositivePayloadMass___401___400, expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:ownedMemberFeature expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:ownedMemberParameter expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa0_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa0_om" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:membershipOwningNamespace expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pin0, expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    sysml:featureWithValue expr:Lander__PositivePayloadMass___401___400_pin0 ;
+    sysml:value expr:Lander__PositivePayloadMass___401___400_pa0 ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin0\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa0\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa1
+    a sysml:LiteralRational ;
+    sysx:sourceText "0.0" ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa1" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:value "0.0"^^xsd:decimal ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pa1_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pa1_om .
+
+expr:Lander__PositivePayloadMass___401___400_pin1
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pin1" ;
+    sysml:direction "in" ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pin1_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pin1_om ;
+    sysml:ownedRelationship expr:Lander__PositivePayloadMass___401___400_pa1_om ;
+    sysml:ownedMembership expr:Lander__PositivePayloadMass___401___400_pa1_om .
+
+expr:Lander__PositivePayloadMass___401___400_pin1_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pin1_om" ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:owningRelatedElement elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:membershipOwningNamespace elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:source elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:relatedElement elmt:Lander__PositivePayloadMass___401___400, expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:ownedMemberFeature expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:ownedMemberParameter expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pa1_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pa1_om" ;
+    sysml:owner expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pa1 ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pa1 ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pa1 ;
+    sysml:owningRelatedElement expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:membershipOwningNamespace expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:source expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pa1 ;
+    sysml:relatedElement expr:Lander__PositivePayloadMass___401___400_pin1, expr:Lander__PositivePayloadMass___401___400_pa1 ;
+    sysml:featureWithValue expr:Lander__PositivePayloadMass___401___400_pin1 ;
+    sysml:value expr:Lander__PositivePayloadMass___401___400_pa1 ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400_pin1\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pa1\"}]" .
+
+expr:Lander__PositivePayloadMass___401___400_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pout" ;
+    sysml:direction "out" ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:owningRelationship expr:Lander__PositivePayloadMass___401___400_pout_om ;
+    sysml:owningMembership expr:Lander__PositivePayloadMass___401___400_pout_om .
+
+expr:Lander__PositivePayloadMass___401___400_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Lander__PositivePayloadMass___401___400_pout_om" ;
+    sysml:owner elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:memberElement expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:ownedMemberElement expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:ownedRelatedElement expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:owningRelatedElement elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:membershipOwningNamespace elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:source elmt:Lander__PositivePayloadMass___401___400 ;
+    sysml:target expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:relatedElement elmt:Lander__PositivePayloadMass___401___400, expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:ownedMemberFeature expr:Lander__PositivePayloadMass___401___400_pout ;
+    sysml:ownedMemberParameter expr:Lander__PositivePayloadMass___401___400_pout ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass___401___400\"},{\"@id\":\"Lander__PositivePayloadMass___401___400_pout\"}]" .
+
+elmt:Lander__positivePayload
+    a sysml:RequirementUsage ;
+    sysml:qualifiedName "Lander::positivePayload" ;
+    sysx:sourceLine "12"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "12"^^xsd:integer ;
+    sysx:sourceEndColumn "55"^^xsd:integer ;
+    sysml:elementId "Lander__positivePayload" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander ;
+    sysml:owner elmt:Lander ;
+    sysml:owningRelationship elmt:Lander__positivePayload_om ;
+    sysml:owningMembership elmt:Lander__positivePayload_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "positivePayload" ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Lander__positivePayload_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__positivePayload_ft0 ;
+    sysml:ownedRelationship elmt:Lander__positivePayload_ft0 ;
+    sysx:sourceText "    requirement positivePayload : PositivePayloadMass;\n" .
+
+elmt:Lander__positivePayload_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__positivePayload_om" ;
+    sysml:owner elmt:Lander ;
+    sysml:memberElement elmt:Lander__positivePayload ;
+    sysml:ownedMemberElement elmt:Lander__positivePayload ;
+    sysml:ownedRelatedElement elmt:Lander__positivePayload ;
+    sysml:owningRelatedElement elmt:Lander ;
+    sysml:membershipOwningNamespace elmt:Lander ;
+    sysml:source elmt:Lander ;
+    sysml:target elmt:Lander__positivePayload ;
+    sysml:relatedElement elmt:Lander, elmt:Lander__positivePayload ;
+    sysml:memberName "positivePayload" ;
+    json:relatedElement "[{\"@id\":\"Lander\"},{\"@id\":\"Lander__positivePayload\"}]" .
+
+elmt:Lander__checkedPayload
+    a sysml:RequirementUsage ;
+    sysml:qualifiedName "Lander::checkedPayload" ;
+    sysx:sourceLine "13"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "13"^^xsd:integer ;
+    sysx:sourceEndColumn "54"^^xsd:integer ;
+    sysml:elementId "Lander__checkedPayload" ;
+    sysx:memberIndex "4"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander ;
+    sysml:owner elmt:Lander ;
+    sysml:owningRelationship elmt:Lander__checkedPayload_om ;
+    sysml:owningMembership elmt:Lander__checkedPayload_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "checkedPayload" ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Lander__checkedPayload_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__checkedPayload_ft0 ;
+    sysml:ownedRelationship elmt:Lander__checkedPayload_ft0 ;
+    sysx:sourceText "    requirement checkedPayload : PositivePayloadMass;\n" .
+
+elmt:Lander__checkedPayload_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__checkedPayload_om" ;
+    sysml:owner elmt:Lander ;
+    sysml:memberElement elmt:Lander__checkedPayload ;
+    sysml:ownedMemberElement elmt:Lander__checkedPayload ;
+    sysml:ownedRelatedElement elmt:Lander__checkedPayload ;
+    sysml:owningRelatedElement elmt:Lander ;
+    sysml:membershipOwningNamespace elmt:Lander ;
+    sysml:source elmt:Lander ;
+    sysml:target elmt:Lander__checkedPayload ;
+    sysml:relatedElement elmt:Lander, elmt:Lander__checkedPayload ;
+    sysml:memberName "checkedPayload" ;
+    json:relatedElement "[{\"@id\":\"Lander\"},{\"@id\":\"Lander__checkedPayload\"}]" .
+
+elmt:Lander__lander
+    a sysml:PartUsage ;
+    sysml:qualifiedName "Lander::lander" ;
+    sysx:sourceLine "15"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "22"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Lander__lander" ;
+    sysx:memberIndex "5"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander ;
+    sysml:owner elmt:Lander ;
+    sysml:owningRelationship elmt:Lander__lander_om ;
+    sysml:owningMembership elmt:Lander__lander_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "lander" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Lander__lander__cabin, elmt:Lander__lander___401, elmt:Lander__lander___402, elmt:Lander__lander__boundedPayload ;
+    sysml:ownedMembership elmt:Lander__lander__cabin_om, elmt:Lander__lander___401_om, elmt:Lander__lander___402_om, elmt:Lander__lander__boundedPayload_om ;
+    sysml:ownedRelationship elmt:Lander__lander__cabin_om, elmt:Lander__lander___401_om, elmt:Lander__lander___402_om, elmt:Lander__lander__boundedPayload_om ;
+    sysml:ownedFeature elmt:Lander__lander__cabin, elmt:Lander__lander___401, elmt:Lander__lander___402, elmt:Lander__lander__boundedPayload ;
+    sysml:ownedFeatureMembership elmt:Lander__lander__cabin_om, elmt:Lander__lander___401_om, elmt:Lander__lander___402_om, elmt:Lander__lander__boundedPayload_om ;
+    sysx:sourceText "\n    part lander {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Lander__lander__cabin\"},{\"@id\":\"Lander__lander___401\"},{\"@id\":\"Lander__lander___402\"},{\"@id\":\"Lander__lander__boundedPayload\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__lander__cabin_om\"},{\"@id\":\"Lander__lander___401_om\"},{\"@id\":\"Lander__lander___402_om\"},{\"@id\":\"Lander__lander__boundedPayload_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander__cabin_om\"},{\"@id\":\"Lander__lander___401_om\"},{\"@id\":\"Lander__lander___402_om\"},{\"@id\":\"Lander__lander__boundedPayload_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Lander__lander__cabin\"},{\"@id\":\"Lander__lander___401\"},{\"@id\":\"Lander__lander___402\"},{\"@id\":\"Lander__lander__boundedPayload\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Lander__lander__cabin_om\"},{\"@id\":\"Lander__lander___401_om\"},{\"@id\":\"Lander__lander___402_om\"},{\"@id\":\"Lander__lander__boundedPayload_om\"}]" .
+
+elmt:Lander__lander_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__lander_om" ;
+    sysml:owner elmt:Lander ;
+    sysml:memberElement elmt:Lander__lander ;
+    sysml:ownedMemberElement elmt:Lander__lander ;
+    sysml:ownedRelatedElement elmt:Lander__lander ;
+    sysml:owningRelatedElement elmt:Lander ;
+    sysml:membershipOwningNamespace elmt:Lander ;
+    sysml:source elmt:Lander ;
+    sysml:target elmt:Lander__lander ;
+    sysml:relatedElement elmt:Lander, elmt:Lander__lander ;
+    sysml:memberName "lander" ;
+    json:relatedElement "[{\"@id\":\"Lander\"},{\"@id\":\"Lander__lander\"}]" .
+
+elmt:Lander__lander__cabin
+    a sysml:PartUsage ;
+    sysml:qualifiedName "Lander::lander::cabin" ;
+    sysx:sourceLine "16"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "18"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Lander__lander__cabin" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__lander ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:owningRelationship elmt:Lander__lander__cabin_om ;
+    sysml:owningMembership elmt:Lander__lander__cabin_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "cabin" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:Lander__Payload ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Lander__lander__cabin__mass ;
+    sysml:ownedMembership elmt:Lander__lander__cabin__mass_om ;
+    sysml:ownedRelationship elmt:Lander__lander__cabin_ft0, elmt:Lander__lander__cabin__mass_om ;
+    sysml:ownedFeature elmt:Lander__lander__cabin__mass ;
+    sysml:ownedFeatureMembership elmt:Lander__lander__cabin__mass_om ;
+    sysml:ownedTyping elmt:Lander__lander__cabin_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__lander__cabin_ft0 ;
+    sysx:sourceText "        part cabin : Payload {\n" ;
+    sysx:sourceTail "        }\n" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander__cabin_ft0\"},{\"@id\":\"Lander__lander__cabin__mass_om\"}]" .
+
+elmt:Lander__lander__cabin_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Lander__lander__cabin_om" ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:memberElement elmt:Lander__lander__cabin ;
+    sysml:ownedMemberElement elmt:Lander__lander__cabin ;
+    sysml:ownedRelatedElement elmt:Lander__lander__cabin ;
+    sysml:owningRelatedElement elmt:Lander__lander ;
+    sysml:membershipOwningNamespace elmt:Lander__lander ;
+    sysml:source elmt:Lander__lander ;
+    sysml:target elmt:Lander__lander__cabin ;
+    sysml:relatedElement elmt:Lander__lander, elmt:Lander__lander__cabin ;
+    sysml:memberName "cabin" ;
+    sysml:ownedMemberFeature elmt:Lander__lander__cabin ;
+    sysml:owningType elmt:Lander__lander ;
+    json:relatedElement "[{\"@id\":\"Lander__lander\"},{\"@id\":\"Lander__lander__cabin\"}]" .
+
+elmt:Lander__lander__cabin__mass
+    a sysml:AttributeUsage ;
+    sysml:name "mass" ;
+    sysml:qualifiedName "Lander::lander::cabin::mass" ;
+    sysx:sourceLine "17"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "17"^^xsd:integer ;
+    sysx:sourceEndColumn "46"^^xsd:integer ;
+    sysml:elementId "Lander__lander__cabin__mass" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__lander__cabin ;
+    sysml:owner elmt:Lander__lander__cabin ;
+    sysml:owningRelationship elmt:Lander__lander__cabin__mass_om ;
+    sysml:owningMembership elmt:Lander__lander__cabin__mass_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:redefines elmt:Lander__Payload__mass ;
+    sysml:value expr:Lander__lander__cabin__mass_pvalue ;
+    sysml:ownedRelationship elmt:Lander__lander__cabin__mass_rd0, expr:Lander__lander__cabin__mass_pvalue_om ;
+    sysml:ownedMembership expr:Lander__lander__cabin__mass_pvalue_om ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedRedefinition elmt:Lander__lander__cabin__mass_rd0 ;
+    sysml:ownedSubsetting elmt:Lander__lander__cabin__mass_rd0 ;
+    sysml:ownedSpecialization elmt:Lander__lander__cabin__mass_rd0 ;
+    sysx:sourceText "            attribute redefines mass = 320.0;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander__cabin__mass_rd0\"},{\"@id\":\"Lander__lander__cabin__mass_pvalue_om\"}]" .
+
+elmt:Lander__lander__cabin__mass_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Lander__lander__cabin__mass_om" ;
+    sysml:owner elmt:Lander__lander__cabin ;
+    sysml:memberElement elmt:Lander__lander__cabin__mass ;
+    sysml:ownedMemberElement elmt:Lander__lander__cabin__mass ;
+    sysml:ownedRelatedElement elmt:Lander__lander__cabin__mass ;
+    sysml:owningRelatedElement elmt:Lander__lander__cabin ;
+    sysml:membershipOwningNamespace elmt:Lander__lander__cabin ;
+    sysml:source elmt:Lander__lander__cabin ;
+    sysml:target elmt:Lander__lander__cabin__mass ;
+    sysml:relatedElement elmt:Lander__lander__cabin, elmt:Lander__lander__cabin__mass ;
+    sysml:memberName "mass" ;
+    sysml:ownedMemberFeature elmt:Lander__lander__cabin__mass ;
+    sysml:owningType elmt:Lander__lander__cabin ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__cabin\"},{\"@id\":\"Lander__lander__cabin__mass\"}]" .
+
+expr:Lander__lander__cabin__mass_pvalue
+    a sysml:LiteralRational ;
+    sysx:sourceText "320.0" ;
+    sysml:elementId "Lander__lander__cabin__mass_pvalue" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:value "320.0"^^xsd:decimal ;
+    sysml:owner elmt:Lander__lander__cabin__mass ;
+    sysml:owningRelationship expr:Lander__lander__cabin__mass_pvalue_om ;
+    sysml:owningMembership expr:Lander__lander__cabin__mass_pvalue_om .
+
+expr:Lander__lander__cabin__mass_pvalue_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Lander__lander__cabin__mass_pvalue_om" ;
+    sysml:owner elmt:Lander__lander__cabin__mass ;
+    sysml:memberElement expr:Lander__lander__cabin__mass_pvalue ;
+    sysml:ownedMemberElement expr:Lander__lander__cabin__mass_pvalue ;
+    sysml:ownedRelatedElement expr:Lander__lander__cabin__mass_pvalue ;
+    sysml:owningRelatedElement elmt:Lander__lander__cabin__mass ;
+    sysml:membershipOwningNamespace elmt:Lander__lander__cabin__mass ;
+    sysml:source elmt:Lander__lander__cabin__mass ;
+    sysml:target expr:Lander__lander__cabin__mass_pvalue ;
+    sysml:relatedElement elmt:Lander__lander__cabin__mass, expr:Lander__lander__cabin__mass_pvalue ;
+    sysml:featureWithValue elmt:Lander__lander__cabin__mass ;
+    sysml:value expr:Lander__lander__cabin__mass_pvalue ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__cabin__mass\"},{\"@id\":\"Lander__lander__cabin__mass_pvalue\"}]" .
+
+elmt:Lander__lander___401
+    a sysml:SatisfyRequirementUsage ;
+    sysx:positionalName "Lander::lander::@1" ;
+    sysx:sourceLine "19"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "19"^^xsd:integer ;
+    sysx:sourceEndColumn "49"^^xsd:integer ;
+    sysml:elementId "Lander__lander___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__lander ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:owningRelationship elmt:Lander__lander___401_om ;
+    sysml:owningMembership elmt:Lander__lander___401_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysx:declaredPrefix "assert" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:subsets elmt:Lander__positivePayload ;
+    sysml:subject elmt:Lander__lander__cabin ;
+    sysml:ownedRelationship elmt:Lander__lander___401_rs, elmt:Lander__lander___401_subject_om ;
+    sysml:ownedMember elmt:Lander__lander___401_subject ;
+    sysml:ownedMembership elmt:Lander__lander___401_subject_om ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedReferenceSubsetting elmt:Lander__lander___401_rs ;
+    sysml:ownedSubsetting elmt:Lander__lander___401_rs ;
+    sysml:ownedSpecialization elmt:Lander__lander___401_rs ;
+    sysx:sourceText "        assert satisfy positivePayload by cabin;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander___401_rs\"},{\"@id\":\"Lander__lander___401_subject_om\"}]" .
+
+elmt:Lander__lander___401_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Lander__lander___401_om" ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:memberElement elmt:Lander__lander___401 ;
+    sysml:ownedMemberElement elmt:Lander__lander___401 ;
+    sysml:ownedRelatedElement elmt:Lander__lander___401 ;
+    sysml:owningRelatedElement elmt:Lander__lander ;
+    sysml:membershipOwningNamespace elmt:Lander__lander ;
+    sysml:source elmt:Lander__lander ;
+    sysml:target elmt:Lander__lander___401 ;
+    sysml:relatedElement elmt:Lander__lander, elmt:Lander__lander___401 ;
+    sysml:ownedMemberFeature elmt:Lander__lander___401 ;
+    sysml:owningType elmt:Lander__lander ;
+    json:relatedElement "[{\"@id\":\"Lander__lander\"},{\"@id\":\"Lander__lander___401\"}]" .
+
+elmt:Lander__lander___401_subject
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__lander___401_subject" ;
+    sysx:positionalName "Lander::lander::@1::_subject" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:owner elmt:Lander__lander___401 ;
+    sysml:owningRelationship elmt:Lander__lander___401_subject_om ;
+    sysml:owningMembership elmt:Lander__lander___401_subject_om ;
+    sysml:value expr:Lander__lander___401_subject_pvalue ;
+    sysml:ownedRelationship expr:Lander__lander___401_subject_pvalue_om ;
+    sysml:ownedMembership expr:Lander__lander___401_subject_pvalue_om .
+
+elmt:Lander__lander___401_subject_om
+    a sysml:SubjectMembership ;
+    sysml:elementId "Lander__lander___401_subject_om" ;
+    sysml:owner elmt:Lander__lander___401 ;
+    sysml:memberElement elmt:Lander__lander___401_subject ;
+    sysml:ownedMemberElement elmt:Lander__lander___401_subject ;
+    sysml:ownedRelatedElement elmt:Lander__lander___401_subject ;
+    sysml:owningRelatedElement elmt:Lander__lander___401 ;
+    sysml:membershipOwningNamespace elmt:Lander__lander___401 ;
+    sysml:source elmt:Lander__lander___401 ;
+    sysml:target elmt:Lander__lander___401_subject ;
+    sysml:relatedElement elmt:Lander__lander___401, elmt:Lander__lander___401_subject ;
+    sysml:memberName "payload" ;
+    sysml:ownedSubjectParameter elmt:Lander__lander___401_subject ;
+    sysml:ownedMemberParameter elmt:Lander__lander___401_subject ;
+    sysml:ownedMemberFeature elmt:Lander__lander___401_subject ;
+    sysml:owningType elmt:Lander__lander___401 ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___401\"},{\"@id\":\"Lander__lander___401_subject\"}]" .
+
+expr:Lander__lander___401_subject_pvalue
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "cabin" ;
+    sysml:elementId "Lander__lander___401_subject_pvalue" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Lander__lander___401_subject_pvalue_preferent, expr:Lander__lander___401_subject_pvalue_pout_om ;
+    sysml:ownedMembership expr:Lander__lander___401_subject_pvalue_preferent, expr:Lander__lander___401_subject_pvalue_pout_om ;
+    sysml:referent elmt:Lander__lander__cabin ;
+    sysml:ownedFeatureMembership expr:Lander__lander___401_subject_pvalue_pout_om ;
+    sysml:ownedFeature expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:parameter expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:result expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:owner elmt:Lander__lander___401_subject ;
+    sysml:owningRelationship expr:Lander__lander___401_subject_pvalue_om ;
+    sysml:owningMembership expr:Lander__lander___401_subject_pvalue_om ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander___401_subject_pvalue_preferent\"},{\"@id\":\"Lander__lander___401_subject_pvalue_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__lander___401_subject_pvalue_preferent\"},{\"@id\":\"Lander__lander___401_subject_pvalue_pout_om\"}]" .
+
+expr:Lander__lander___401_subject_pvalue_preferent
+    a sysml:Membership ;
+    sysml:elementId "Lander__lander___401_subject_pvalue_preferent" ;
+    sysml:memberElement elmt:Lander__lander__cabin ;
+    sysml:owner expr:Lander__lander___401_subject_pvalue ;
+    sysml:owningRelatedElement expr:Lander__lander___401_subject_pvalue ;
+    sysml:source expr:Lander__lander___401_subject_pvalue ;
+    sysml:target elmt:Lander__lander__cabin ;
+    sysml:relatedElement expr:Lander__lander___401_subject_pvalue, elmt:Lander__lander__cabin ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___401_subject_pvalue\"},{\"@id\":\"Lander__lander__cabin\"}]" .
+
+expr:Lander__lander___401_subject_pvalue_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__lander___401_subject_pvalue_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Lander__lander___401_subject_pvalue ;
+    sysml:owningRelationship expr:Lander__lander___401_subject_pvalue_pout_om ;
+    sysml:owningMembership expr:Lander__lander___401_subject_pvalue_pout_om .
+
+expr:Lander__lander___401_subject_pvalue_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Lander__lander___401_subject_pvalue_pout_om" ;
+    sysml:owner expr:Lander__lander___401_subject_pvalue ;
+    sysml:memberElement expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:ownedMemberElement expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:ownedRelatedElement expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:owningRelatedElement expr:Lander__lander___401_subject_pvalue ;
+    sysml:membershipOwningNamespace expr:Lander__lander___401_subject_pvalue ;
+    sysml:source expr:Lander__lander___401_subject_pvalue ;
+    sysml:target expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:relatedElement expr:Lander__lander___401_subject_pvalue, expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:ownedMemberFeature expr:Lander__lander___401_subject_pvalue_pout ;
+    sysml:ownedMemberParameter expr:Lander__lander___401_subject_pvalue_pout ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___401_subject_pvalue\"},{\"@id\":\"Lander__lander___401_subject_pvalue_pout\"}]" .
+
+expr:Lander__lander___401_subject_pvalue_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Lander__lander___401_subject_pvalue_om" ;
+    sysml:owner elmt:Lander__lander___401_subject ;
+    sysml:memberElement expr:Lander__lander___401_subject_pvalue ;
+    sysml:ownedMemberElement expr:Lander__lander___401_subject_pvalue ;
+    sysml:ownedRelatedElement expr:Lander__lander___401_subject_pvalue ;
+    sysml:owningRelatedElement elmt:Lander__lander___401_subject ;
+    sysml:membershipOwningNamespace elmt:Lander__lander___401_subject ;
+    sysml:source elmt:Lander__lander___401_subject ;
+    sysml:target expr:Lander__lander___401_subject_pvalue ;
+    sysml:relatedElement elmt:Lander__lander___401_subject, expr:Lander__lander___401_subject_pvalue ;
+    sysml:featureWithValue elmt:Lander__lander___401_subject ;
+    sysml:value expr:Lander__lander___401_subject_pvalue ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___401_subject\"},{\"@id\":\"Lander__lander___401_subject_pvalue\"}]" .
+
+elmt:Lander__lander___402
+    a sysml:SatisfyRequirementUsage ;
+    sysx:positionalName "Lander::lander::@2" ;
+    sysx:sourceLine "20"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "20"^^xsd:integer ;
+    sysx:sourceEndColumn "60"^^xsd:integer ;
+    sysml:elementId "Lander__lander___402" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__lander ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:owningRelationship elmt:Lander__lander___402_om ;
+    sysml:owningMembership elmt:Lander__lander___402_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:subsets elmt:Lander__positivePayload, elmt:Lander__checkedPayload ;
+    sysml:subject elmt:Lander__lander__cabin ;
+    sysml:ownedRelationship elmt:Lander__lander___402_rs0, elmt:Lander__lander___402_rs1, elmt:Lander__lander___402_subject_om ;
+    sysml:ownedMember elmt:Lander__lander___402_subject ;
+    sysml:ownedMembership elmt:Lander__lander___402_subject_om ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedReferenceSubsetting elmt:Lander__lander___402_rs0, elmt:Lander__lander___402_rs1 ;
+    sysml:ownedSubsetting elmt:Lander__lander___402_rs0, elmt:Lander__lander___402_rs1 ;
+    sysml:ownedSpecialization elmt:Lander__lander___402_rs0, elmt:Lander__lander___402_rs1 ;
+    sysx:sourceText "        satisfy positivePayload :> checkedPayload by cabin;\n" ;
+    json:subsets "[{\"@id\":\"Lander__positivePayload\"},{\"@id\":\"Lander__checkedPayload\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander___402_rs0\"},{\"@id\":\"Lander__lander___402_rs1\"},{\"@id\":\"Lander__lander___402_subject_om\"}]" ;
+    json:ownedReferenceSubsetting "[{\"@id\":\"Lander__lander___402_rs0\"},{\"@id\":\"Lander__lander___402_rs1\"}]" ;
+    json:ownedSubsetting "[{\"@id\":\"Lander__lander___402_rs0\"},{\"@id\":\"Lander__lander___402_rs1\"}]" ;
+    json:ownedSpecialization "[{\"@id\":\"Lander__lander___402_rs0\"},{\"@id\":\"Lander__lander___402_rs1\"}]" .
+
+elmt:Lander__lander___402_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Lander__lander___402_om" ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:memberElement elmt:Lander__lander___402 ;
+    sysml:ownedMemberElement elmt:Lander__lander___402 ;
+    sysml:ownedRelatedElement elmt:Lander__lander___402 ;
+    sysml:owningRelatedElement elmt:Lander__lander ;
+    sysml:membershipOwningNamespace elmt:Lander__lander ;
+    sysml:source elmt:Lander__lander ;
+    sysml:target elmt:Lander__lander___402 ;
+    sysml:relatedElement elmt:Lander__lander, elmt:Lander__lander___402 ;
+    sysml:ownedMemberFeature elmt:Lander__lander___402 ;
+    sysml:owningType elmt:Lander__lander ;
+    json:relatedElement "[{\"@id\":\"Lander__lander\"},{\"@id\":\"Lander__lander___402\"}]" .
+
+elmt:Lander__lander___402_subject
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__lander___402_subject" ;
+    sysx:positionalName "Lander::lander::@2::_subject" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:owner elmt:Lander__lander___402 ;
+    sysml:owningRelationship elmt:Lander__lander___402_subject_om ;
+    sysml:owningMembership elmt:Lander__lander___402_subject_om ;
+    sysml:value expr:Lander__lander___402_subject_pvalue ;
+    sysml:ownedRelationship expr:Lander__lander___402_subject_pvalue_om ;
+    sysml:ownedMembership expr:Lander__lander___402_subject_pvalue_om .
+
+elmt:Lander__lander___402_subject_om
+    a sysml:SubjectMembership ;
+    sysml:elementId "Lander__lander___402_subject_om" ;
+    sysml:owner elmt:Lander__lander___402 ;
+    sysml:memberElement elmt:Lander__lander___402_subject ;
+    sysml:ownedMemberElement elmt:Lander__lander___402_subject ;
+    sysml:ownedRelatedElement elmt:Lander__lander___402_subject ;
+    sysml:owningRelatedElement elmt:Lander__lander___402 ;
+    sysml:membershipOwningNamespace elmt:Lander__lander___402 ;
+    sysml:source elmt:Lander__lander___402 ;
+    sysml:target elmt:Lander__lander___402_subject ;
+    sysml:relatedElement elmt:Lander__lander___402, elmt:Lander__lander___402_subject ;
+    sysml:memberName "payload" ;
+    sysml:ownedSubjectParameter elmt:Lander__lander___402_subject ;
+    sysml:ownedMemberParameter elmt:Lander__lander___402_subject ;
+    sysml:ownedMemberFeature elmt:Lander__lander___402_subject ;
+    sysml:owningType elmt:Lander__lander___402 ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___402\"},{\"@id\":\"Lander__lander___402_subject\"}]" .
+
+expr:Lander__lander___402_subject_pvalue
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "cabin" ;
+    sysml:elementId "Lander__lander___402_subject_pvalue" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Lander__lander___402_subject_pvalue_preferent, expr:Lander__lander___402_subject_pvalue_pout_om ;
+    sysml:ownedMembership expr:Lander__lander___402_subject_pvalue_preferent, expr:Lander__lander___402_subject_pvalue_pout_om ;
+    sysml:referent elmt:Lander__lander__cabin ;
+    sysml:ownedFeatureMembership expr:Lander__lander___402_subject_pvalue_pout_om ;
+    sysml:ownedFeature expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:parameter expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:result expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:owner elmt:Lander__lander___402_subject ;
+    sysml:owningRelationship expr:Lander__lander___402_subject_pvalue_om ;
+    sysml:owningMembership expr:Lander__lander___402_subject_pvalue_om ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander___402_subject_pvalue_preferent\"},{\"@id\":\"Lander__lander___402_subject_pvalue_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__lander___402_subject_pvalue_preferent\"},{\"@id\":\"Lander__lander___402_subject_pvalue_pout_om\"}]" .
+
+expr:Lander__lander___402_subject_pvalue_preferent
+    a sysml:Membership ;
+    sysml:elementId "Lander__lander___402_subject_pvalue_preferent" ;
+    sysml:memberElement elmt:Lander__lander__cabin ;
+    sysml:owner expr:Lander__lander___402_subject_pvalue ;
+    sysml:owningRelatedElement expr:Lander__lander___402_subject_pvalue ;
+    sysml:source expr:Lander__lander___402_subject_pvalue ;
+    sysml:target elmt:Lander__lander__cabin ;
+    sysml:relatedElement expr:Lander__lander___402_subject_pvalue, elmt:Lander__lander__cabin ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___402_subject_pvalue\"},{\"@id\":\"Lander__lander__cabin\"}]" .
+
+expr:Lander__lander___402_subject_pvalue_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__lander___402_subject_pvalue_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Lander__lander___402_subject_pvalue ;
+    sysml:owningRelationship expr:Lander__lander___402_subject_pvalue_pout_om ;
+    sysml:owningMembership expr:Lander__lander___402_subject_pvalue_pout_om .
+
+expr:Lander__lander___402_subject_pvalue_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Lander__lander___402_subject_pvalue_pout_om" ;
+    sysml:owner expr:Lander__lander___402_subject_pvalue ;
+    sysml:memberElement expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:ownedMemberElement expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:ownedRelatedElement expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:owningRelatedElement expr:Lander__lander___402_subject_pvalue ;
+    sysml:membershipOwningNamespace expr:Lander__lander___402_subject_pvalue ;
+    sysml:source expr:Lander__lander___402_subject_pvalue ;
+    sysml:target expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:relatedElement expr:Lander__lander___402_subject_pvalue, expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:ownedMemberFeature expr:Lander__lander___402_subject_pvalue_pout ;
+    sysml:ownedMemberParameter expr:Lander__lander___402_subject_pvalue_pout ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___402_subject_pvalue\"},{\"@id\":\"Lander__lander___402_subject_pvalue_pout\"}]" .
+
+expr:Lander__lander___402_subject_pvalue_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Lander__lander___402_subject_pvalue_om" ;
+    sysml:owner elmt:Lander__lander___402_subject ;
+    sysml:memberElement expr:Lander__lander___402_subject_pvalue ;
+    sysml:ownedMemberElement expr:Lander__lander___402_subject_pvalue ;
+    sysml:ownedRelatedElement expr:Lander__lander___402_subject_pvalue ;
+    sysml:owningRelatedElement elmt:Lander__lander___402_subject ;
+    sysml:membershipOwningNamespace elmt:Lander__lander___402_subject ;
+    sysml:source elmt:Lander__lander___402_subject ;
+    sysml:target expr:Lander__lander___402_subject_pvalue ;
+    sysml:relatedElement elmt:Lander__lander___402_subject, expr:Lander__lander___402_subject_pvalue ;
+    sysml:featureWithValue elmt:Lander__lander___402_subject ;
+    sysml:value expr:Lander__lander___402_subject_pvalue ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___402_subject\"},{\"@id\":\"Lander__lander___402_subject_pvalue\"}]" .
+
+elmt:Lander__lander__boundedPayload
+    a sysml:SatisfyRequirementUsage ;
+    sysml:qualifiedName "Lander::lander::boundedPayload" ;
+    sysx:sourceLine "21"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "21"^^xsd:integer ;
+    sysx:sourceEndColumn "93"^^xsd:integer ;
+    sysml:elementId "Lander__lander__boundedPayload" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__lander ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:owningRelationship elmt:Lander__lander__boundedPayload_om ;
+    sysml:owningMembership elmt:Lander__lander__boundedPayload_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "boundedPayload" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysml:subsets elmt:Lander__checkedPayload ;
+    sysml:subject elmt:Lander__lander__cabin ;
+    sysml:ownedRelationship elmt:Lander__lander__boundedPayload_ft0, elmt:Lander__lander__boundedPayload_rs, elmt:Lander__lander__boundedPayload_subject_om ;
+    sysml:ownedMember elmt:Lander__lander__boundedPayload_subject ;
+    sysml:ownedMembership elmt:Lander__lander__boundedPayload_subject_om ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Lander__lander__boundedPayload_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__lander__boundedPayload_ft0, elmt:Lander__lander__boundedPayload_rs ;
+    sysml:ownedReferenceSubsetting elmt:Lander__lander__boundedPayload_rs ;
+    sysml:ownedSubsetting elmt:Lander__lander__boundedPayload_rs ;
+    sysx:sourceText "        satisfy requirement boundedPayload : PositivePayloadMass :> checkedPayload by cabin;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander__boundedPayload_ft0\"},{\"@id\":\"Lander__lander__boundedPayload_rs\"},{\"@id\":\"Lander__lander__boundedPayload_subject_om\"}]" ;
+    json:ownedSpecialization "[{\"@id\":\"Lander__lander__boundedPayload_ft0\"},{\"@id\":\"Lander__lander__boundedPayload_rs\"}]" .
+
+elmt:Lander__lander__boundedPayload_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Lander__lander__boundedPayload_om" ;
+    sysml:owner elmt:Lander__lander ;
+    sysml:memberElement elmt:Lander__lander__boundedPayload ;
+    sysml:ownedMemberElement elmt:Lander__lander__boundedPayload ;
+    sysml:ownedRelatedElement elmt:Lander__lander__boundedPayload ;
+    sysml:owningRelatedElement elmt:Lander__lander ;
+    sysml:membershipOwningNamespace elmt:Lander__lander ;
+    sysml:source elmt:Lander__lander ;
+    sysml:target elmt:Lander__lander__boundedPayload ;
+    sysml:relatedElement elmt:Lander__lander, elmt:Lander__lander__boundedPayload ;
+    sysml:memberName "boundedPayload" ;
+    sysml:ownedMemberFeature elmt:Lander__lander__boundedPayload ;
+    sysml:owningType elmt:Lander__lander ;
+    json:relatedElement "[{\"@id\":\"Lander__lander\"},{\"@id\":\"Lander__lander__boundedPayload\"}]" .
+
+elmt:Lander__lander__boundedPayload_subject
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__lander__boundedPayload_subject" ;
+    sysml:qualifiedName "Lander::lander::boundedPayload::_subject" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:owner elmt:Lander__lander__boundedPayload ;
+    sysml:owningRelationship elmt:Lander__lander__boundedPayload_subject_om ;
+    sysml:owningMembership elmt:Lander__lander__boundedPayload_subject_om ;
+    sysml:value expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:ownedRelationship expr:Lander__lander__boundedPayload_subject_pvalue_om ;
+    sysml:ownedMembership expr:Lander__lander__boundedPayload_subject_pvalue_om .
+
+elmt:Lander__lander__boundedPayload_subject_om
+    a sysml:SubjectMembership ;
+    sysml:elementId "Lander__lander__boundedPayload_subject_om" ;
+    sysml:owner elmt:Lander__lander__boundedPayload ;
+    sysml:memberElement elmt:Lander__lander__boundedPayload_subject ;
+    sysml:ownedMemberElement elmt:Lander__lander__boundedPayload_subject ;
+    sysml:ownedRelatedElement elmt:Lander__lander__boundedPayload_subject ;
+    sysml:owningRelatedElement elmt:Lander__lander__boundedPayload ;
+    sysml:membershipOwningNamespace elmt:Lander__lander__boundedPayload ;
+    sysml:source elmt:Lander__lander__boundedPayload ;
+    sysml:target elmt:Lander__lander__boundedPayload_subject ;
+    sysml:relatedElement elmt:Lander__lander__boundedPayload, elmt:Lander__lander__boundedPayload_subject ;
+    sysml:memberName "payload" ;
+    sysml:ownedSubjectParameter elmt:Lander__lander__boundedPayload_subject ;
+    sysml:ownedMemberParameter elmt:Lander__lander__boundedPayload_subject ;
+    sysml:ownedMemberFeature elmt:Lander__lander__boundedPayload_subject ;
+    sysml:owningType elmt:Lander__lander__boundedPayload ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__boundedPayload\"},{\"@id\":\"Lander__lander__boundedPayload_subject\"}]" .
+
+expr:Lander__lander__boundedPayload_subject_pvalue
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "cabin" ;
+    sysml:elementId "Lander__lander__boundedPayload_subject_pvalue" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Lander__lander__boundedPayload_subject_pvalue_preferent, expr:Lander__lander__boundedPayload_subject_pvalue_pout_om ;
+    sysml:ownedMembership expr:Lander__lander__boundedPayload_subject_pvalue_preferent, expr:Lander__lander__boundedPayload_subject_pvalue_pout_om ;
+    sysml:referent elmt:Lander__lander__cabin ;
+    sysml:ownedFeatureMembership expr:Lander__lander__boundedPayload_subject_pvalue_pout_om ;
+    sysml:ownedFeature expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:parameter expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:result expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:owner elmt:Lander__lander__boundedPayload_subject ;
+    sysml:owningRelationship expr:Lander__lander__boundedPayload_subject_pvalue_om ;
+    sysml:owningMembership expr:Lander__lander__boundedPayload_subject_pvalue_om ;
+    json:ownedRelationship "[{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue_preferent\"},{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue_preferent\"},{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue_pout_om\"}]" .
+
+expr:Lander__lander__boundedPayload_subject_pvalue_preferent
+    a sysml:Membership ;
+    sysml:elementId "Lander__lander__boundedPayload_subject_pvalue_preferent" ;
+    sysml:memberElement elmt:Lander__lander__cabin ;
+    sysml:owner expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:owningRelatedElement expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:source expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:target elmt:Lander__lander__cabin ;
+    sysml:relatedElement expr:Lander__lander__boundedPayload_subject_pvalue, elmt:Lander__lander__cabin ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue\"},{\"@id\":\"Lander__lander__cabin\"}]" .
+
+expr:Lander__lander__boundedPayload_subject_pvalue_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Lander__lander__boundedPayload_subject_pvalue_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:owningRelationship expr:Lander__lander__boundedPayload_subject_pvalue_pout_om ;
+    sysml:owningMembership expr:Lander__lander__boundedPayload_subject_pvalue_pout_om .
+
+expr:Lander__lander__boundedPayload_subject_pvalue_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Lander__lander__boundedPayload_subject_pvalue_pout_om" ;
+    sysml:owner expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:memberElement expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:ownedMemberElement expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:ownedRelatedElement expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:owningRelatedElement expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:membershipOwningNamespace expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:source expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:target expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:relatedElement expr:Lander__lander__boundedPayload_subject_pvalue, expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:ownedMemberFeature expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    sysml:ownedMemberParameter expr:Lander__lander__boundedPayload_subject_pvalue_pout ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue\"},{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue_pout\"}]" .
+
+expr:Lander__lander__boundedPayload_subject_pvalue_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Lander__lander__boundedPayload_subject_pvalue_om" ;
+    sysml:owner elmt:Lander__lander__boundedPayload_subject ;
+    sysml:memberElement expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:ownedMemberElement expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:ownedRelatedElement expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:owningRelatedElement elmt:Lander__lander__boundedPayload_subject ;
+    sysml:membershipOwningNamespace elmt:Lander__lander__boundedPayload_subject ;
+    sysml:source elmt:Lander__lander__boundedPayload_subject ;
+    sysml:target expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:relatedElement elmt:Lander__lander__boundedPayload_subject, expr:Lander__lander__boundedPayload_subject_pvalue ;
+    sysml:featureWithValue elmt:Lander__lander__boundedPayload_subject ;
+    sysml:value expr:Lander__lander__boundedPayload_subject_pvalue ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__boundedPayload_subject\"},{\"@id\":\"Lander__lander__boundedPayload_subject_pvalue\"}]" .
+
+elmt:Lander__PayloadCheck
+    a sysml:VerificationCaseDefinition ;
+    sysml:qualifiedName "Lander::PayloadCheck" ;
+    sysx:sourceLine "24"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "32"^^xsd:integer ;
+    sysx:sourceEndColumn "6"^^xsd:integer ;
+    sysml:elementId "Lander__PayloadCheck" ;
+    sysx:memberIndex "6"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander ;
+    sysml:owner elmt:Lander ;
+    sysml:owningRelationship elmt:Lander__PayloadCheck_om ;
+    sysml:owningMembership elmt:Lander__PayloadCheck_om ;
+    sysml:declaredName "PayloadCheck" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Lander__PayloadCheck__tested, elmt:Lander__PayloadCheck___401 ;
+    sysml:ownedMembership elmt:Lander__PayloadCheck__tested_om, elmt:Lander__PayloadCheck___401_om ;
+    sysml:ownedRelationship elmt:Lander__PayloadCheck__tested_om, elmt:Lander__PayloadCheck___401_om ;
+    sysml:ownedFeature elmt:Lander__PayloadCheck__tested, elmt:Lander__PayloadCheck___401 ;
+    sysml:ownedFeatureMembership elmt:Lander__PayloadCheck__tested_om, elmt:Lander__PayloadCheck___401_om ;
+    sysx:sourceText "\n    verification def PayloadCheck {\n" ;
+    sysx:sourceTail "    }\n" ;
+    json:ownedMember "[{\"@id\":\"Lander__PayloadCheck__tested\"},{\"@id\":\"Lander__PayloadCheck___401\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__PayloadCheck__tested_om\"},{\"@id\":\"Lander__PayloadCheck___401_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PayloadCheck__tested_om\"},{\"@id\":\"Lander__PayloadCheck___401_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Lander__PayloadCheck__tested\"},{\"@id\":\"Lander__PayloadCheck___401\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Lander__PayloadCheck__tested_om\"},{\"@id\":\"Lander__PayloadCheck___401_om\"}]" .
+
+elmt:Lander__PayloadCheck_om
+    a sysml:OwningMembership ;
+    sysml:elementId "Lander__PayloadCheck_om" ;
+    sysml:owner elmt:Lander ;
+    sysml:memberElement elmt:Lander__PayloadCheck ;
+    sysml:ownedMemberElement elmt:Lander__PayloadCheck ;
+    sysml:ownedRelatedElement elmt:Lander__PayloadCheck ;
+    sysml:owningRelatedElement elmt:Lander ;
+    sysml:membershipOwningNamespace elmt:Lander ;
+    sysml:source elmt:Lander ;
+    sysml:target elmt:Lander__PayloadCheck ;
+    sysml:relatedElement elmt:Lander, elmt:Lander__PayloadCheck ;
+    sysml:memberName "PayloadCheck" ;
+    json:relatedElement "[{\"@id\":\"Lander\"},{\"@id\":\"Lander__PayloadCheck\"}]" .
+
+elmt:Lander__PayloadCheck__tested
+    a sysml:ReferenceUsage ;
+    sysml:qualifiedName "Lander::PayloadCheck::tested" ;
+    sysx:sourceLine "25"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "25"^^xsd:integer ;
+    sysx:sourceEndColumn "34"^^xsd:integer ;
+    sysml:elementId "Lander__PayloadCheck__tested" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PayloadCheck ;
+    sysml:owner elmt:Lander__PayloadCheck ;
+    sysml:owningRelationship elmt:Lander__PayloadCheck__tested_om ;
+    sysml:owningMembership elmt:Lander__PayloadCheck__tested_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "tested" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysml:type elmt:Lander__Payload ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Lander__PayloadCheck__tested_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__PayloadCheck__tested_ft0 ;
+    sysml:ownedRelationship elmt:Lander__PayloadCheck__tested_ft0 ;
+    sysx:sourceText "        subject tested : Payload;\n" .
+
+elmt:Lander__PayloadCheck__tested_om
+    a sysml:SubjectMembership ;
+    sysml:elementId "Lander__PayloadCheck__tested_om" ;
+    sysml:owner elmt:Lander__PayloadCheck ;
+    sysml:memberElement elmt:Lander__PayloadCheck__tested ;
+    sysml:ownedMemberElement elmt:Lander__PayloadCheck__tested ;
+    sysml:ownedRelatedElement elmt:Lander__PayloadCheck__tested ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck ;
+    sysml:membershipOwningNamespace elmt:Lander__PayloadCheck ;
+    sysml:source elmt:Lander__PayloadCheck ;
+    sysml:target elmt:Lander__PayloadCheck__tested ;
+    sysml:relatedElement elmt:Lander__PayloadCheck, elmt:Lander__PayloadCheck__tested ;
+    sysml:memberName "tested" ;
+    sysml:ownedSubjectParameter elmt:Lander__PayloadCheck__tested ;
+    sysml:ownedMemberParameter elmt:Lander__PayloadCheck__tested ;
+    sysml:ownedMemberFeature elmt:Lander__PayloadCheck__tested ;
+    sysml:owningType elmt:Lander__PayloadCheck ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck\"},{\"@id\":\"Lander__PayloadCheck__tested\"}]" .
+
+elmt:Lander__PayloadCheck___401
+    a sysml:RequirementUsage ;
+    sysx:positionalName "Lander::PayloadCheck::@1" ;
+    sysx:sourceLine "26"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "31"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Lander__PayloadCheck___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PayloadCheck ;
+    sysml:owner elmt:Lander__PayloadCheck ;
+    sysml:owningRelationship elmt:Lander__PayloadCheck___401_om ;
+    sysml:owningMembership elmt:Lander__PayloadCheck___401_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Lander__PayloadCheck___401__positivePayload, elmt:Lander__PayloadCheck___401___401, elmt:Lander__PayloadCheck___401___402, elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:ownedMembership elmt:Lander__PayloadCheck___401__positivePayload_om, elmt:Lander__PayloadCheck___401___401_om, elmt:Lander__PayloadCheck___401___402_om, elmt:Lander__PayloadCheck___401__boundedCheck_om ;
+    sysml:ownedRelationship elmt:Lander__PayloadCheck___401__positivePayload_om, elmt:Lander__PayloadCheck___401___401_om, elmt:Lander__PayloadCheck___401___402_om, elmt:Lander__PayloadCheck___401__boundedCheck_om ;
+    sysml:ownedFeature elmt:Lander__PayloadCheck___401__positivePayload, elmt:Lander__PayloadCheck___401___401, elmt:Lander__PayloadCheck___401___402, elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:ownedFeatureMembership elmt:Lander__PayloadCheck___401__positivePayload_om, elmt:Lander__PayloadCheck___401___401_om, elmt:Lander__PayloadCheck___401___402_om, elmt:Lander__PayloadCheck___401__boundedCheck_om ;
+    sysx:sourceText "        objective {\n" ;
+    sysx:sourceTail "        }\n" ;
+    json:ownedMember "[{\"@id\":\"Lander__PayloadCheck___401__positivePayload\"},{\"@id\":\"Lander__PayloadCheck___401___401\"},{\"@id\":\"Lander__PayloadCheck___401___402\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Lander__PayloadCheck___401__positivePayload_om\"},{\"@id\":\"Lander__PayloadCheck___401___401_om\"},{\"@id\":\"Lander__PayloadCheck___401___402_om\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PayloadCheck___401__positivePayload_om\"},{\"@id\":\"Lander__PayloadCheck___401___401_om\"},{\"@id\":\"Lander__PayloadCheck___401___402_om\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Lander__PayloadCheck___401__positivePayload\"},{\"@id\":\"Lander__PayloadCheck___401___401\"},{\"@id\":\"Lander__PayloadCheck___401___402\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Lander__PayloadCheck___401__positivePayload_om\"},{\"@id\":\"Lander__PayloadCheck___401___401_om\"},{\"@id\":\"Lander__PayloadCheck___401___402_om\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck_om\"}]" .
+
+elmt:Lander__PayloadCheck___401_om
+    a sysml:ObjectiveMembership ;
+    sysml:elementId "Lander__PayloadCheck___401_om" ;
+    sysml:owner elmt:Lander__PayloadCheck ;
+    sysml:memberElement elmt:Lander__PayloadCheck___401 ;
+    sysml:ownedMemberElement elmt:Lander__PayloadCheck___401 ;
+    sysml:ownedRelatedElement elmt:Lander__PayloadCheck___401 ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck ;
+    sysml:membershipOwningNamespace elmt:Lander__PayloadCheck ;
+    sysml:source elmt:Lander__PayloadCheck ;
+    sysml:target elmt:Lander__PayloadCheck___401 ;
+    sysml:relatedElement elmt:Lander__PayloadCheck, elmt:Lander__PayloadCheck___401 ;
+    sysml:memberName "obj" ;
+    sysml:ownedObjectiveRequirement elmt:Lander__PayloadCheck___401 ;
+    sysml:ownedMemberParameter elmt:Lander__PayloadCheck___401 ;
+    sysml:ownedMemberFeature elmt:Lander__PayloadCheck___401 ;
+    sysml:owningType elmt:Lander__PayloadCheck ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck\"},{\"@id\":\"Lander__PayloadCheck___401\"}]" .
+
+elmt:Lander__PayloadCheck___401__positivePayload
+    a sysml:RequirementUsage ;
+    sysml:name "positivePayload" ;
+    sysx:positionalName "Lander::PayloadCheck::@1::positivePayload" ;
+    sysx:sourceLine "27"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "27"^^xsd:integer ;
+    sysx:sourceEndColumn "36"^^xsd:integer ;
+    sysml:elementId "Lander__PayloadCheck___401__positivePayload" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:owningRelationship elmt:Lander__PayloadCheck___401__positivePayload_om ;
+    sysml:owningMembership elmt:Lander__PayloadCheck___401__positivePayload_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:subsets elmt:Lander__positivePayload ;
+    sysx:endForm "satisfy" ;
+    sysx:declaredKeyword "verify" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedReferenceSubsetting elmt:Lander__PayloadCheck___401__positivePayload_rs ;
+    sysml:ownedSubsetting elmt:Lander__PayloadCheck___401__positivePayload_rs ;
+    sysml:ownedSpecialization elmt:Lander__PayloadCheck___401__positivePayload_rs ;
+    sysml:ownedRelationship elmt:Lander__PayloadCheck___401__positivePayload_rs ;
+    sysx:sourceText "            verify positivePayload;\n" .
+
+elmt:Lander__PayloadCheck___401__positivePayload_om
+    a sysml:RequirementVerificationMembership ;
+    sysml:elementId "Lander__PayloadCheck___401__positivePayload_om" ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:memberElement elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:ownedMemberElement elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:ownedRelatedElement elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401 ;
+    sysml:membershipOwningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:source elmt:Lander__PayloadCheck___401 ;
+    sysml:target elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401, elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:memberName "positivePayload" ;
+    sysml:kind "requirement" ;
+    sysml:ownedRequirement elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:ownedConstraint elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:ownedMemberFeature elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:owningType elmt:Lander__PayloadCheck___401 ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401\"},{\"@id\":\"Lander__PayloadCheck___401__positivePayload\"}]" .
+
+elmt:Lander__PayloadCheck___401___401
+    a sysml:RequirementUsage ;
+    sysml:name "positivePayload" ;
+    sysx:positionalName "Lander::PayloadCheck::@1::@1" ;
+    sysx:sourceLine "28"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "28"^^xsd:integer ;
+    sysx:sourceEndColumn "55"^^xsd:integer ;
+    sysml:elementId "Lander__PayloadCheck___401___401" ;
+    sysx:memberIndex "1"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:owningRelationship elmt:Lander__PayloadCheck___401___401_om ;
+    sysml:owningMembership elmt:Lander__PayloadCheck___401___401_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:subsets elmt:Lander__positivePayload ;
+    sysml:redefines elmt:Lander__checkedPayload ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedReferenceSubsetting elmt:Lander__PayloadCheck___401___401_rs ;
+    sysml:ownedSubsetting elmt:Lander__PayloadCheck___401___401_rs, elmt:Lander__PayloadCheck___401___401_rd0 ;
+    sysml:ownedSpecialization elmt:Lander__PayloadCheck___401___401_rs, elmt:Lander__PayloadCheck___401___401_rd0 ;
+    sysml:ownedRelationship elmt:Lander__PayloadCheck___401___401_rs, elmt:Lander__PayloadCheck___401___401_rd0 ;
+    sysml:ownedRedefinition elmt:Lander__PayloadCheck___401___401_rd0 ;
+    sysx:sourceText "            verify positivePayload :>> checkedPayload;\n" ;
+    json:ownedSubsetting "[{\"@id\":\"Lander__PayloadCheck___401___401_rs\"},{\"@id\":\"Lander__PayloadCheck___401___401_rd0\"}]" ;
+    json:ownedSpecialization "[{\"@id\":\"Lander__PayloadCheck___401___401_rs\"},{\"@id\":\"Lander__PayloadCheck___401___401_rd0\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PayloadCheck___401___401_rs\"},{\"@id\":\"Lander__PayloadCheck___401___401_rd0\"}]" .
+
+elmt:Lander__PayloadCheck___401___401_om
+    a sysml:RequirementVerificationMembership ;
+    sysml:elementId "Lander__PayloadCheck___401___401_om" ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:memberElement elmt:Lander__PayloadCheck___401___401 ;
+    sysml:ownedMemberElement elmt:Lander__PayloadCheck___401___401 ;
+    sysml:ownedRelatedElement elmt:Lander__PayloadCheck___401___401 ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401 ;
+    sysml:membershipOwningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:source elmt:Lander__PayloadCheck___401 ;
+    sysml:target elmt:Lander__PayloadCheck___401___401 ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401, elmt:Lander__PayloadCheck___401___401 ;
+    sysml:memberName "positivePayload" ;
+    sysml:kind "requirement" ;
+    sysml:ownedRequirement elmt:Lander__PayloadCheck___401___401 ;
+    sysml:ownedConstraint elmt:Lander__PayloadCheck___401___401 ;
+    sysml:ownedMemberFeature elmt:Lander__PayloadCheck___401___401 ;
+    sysml:owningType elmt:Lander__PayloadCheck___401 ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401\"},{\"@id\":\"Lander__PayloadCheck___401___401\"}]" .
+
+elmt:Lander__PayloadCheck___401___402
+    a sysml:RequirementUsage ;
+    sysml:name "positivePayload" ;
+    sysx:positionalName "Lander::PayloadCheck::@1::@2" ;
+    sysx:sourceLine "29"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "29"^^xsd:integer ;
+    sysx:sourceEndColumn "54"^^xsd:integer ;
+    sysml:elementId "Lander__PayloadCheck___401___402" ;
+    sysx:memberIndex "2"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:owningRelationship elmt:Lander__PayloadCheck___401___402_om ;
+    sysml:owningMembership elmt:Lander__PayloadCheck___401___402_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:subsets elmt:Lander__positivePayload, elmt:Lander__checkedPayload ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedReferenceSubsetting elmt:Lander__PayloadCheck___401___402_rs0, elmt:Lander__PayloadCheck___401___402_rs1 ;
+    sysml:ownedSubsetting elmt:Lander__PayloadCheck___401___402_rs0, elmt:Lander__PayloadCheck___401___402_rs1 ;
+    sysml:ownedSpecialization elmt:Lander__PayloadCheck___401___402_rs0, elmt:Lander__PayloadCheck___401___402_rs1 ;
+    sysml:ownedRelationship elmt:Lander__PayloadCheck___401___402_rs0, elmt:Lander__PayloadCheck___401___402_rs1 ;
+    sysx:sourceText "            verify positivePayload :> checkedPayload;\n" ;
+    json:subsets "[{\"@id\":\"Lander__positivePayload\"},{\"@id\":\"Lander__checkedPayload\"}]" ;
+    json:ownedReferenceSubsetting "[{\"@id\":\"Lander__PayloadCheck___401___402_rs0\"},{\"@id\":\"Lander__PayloadCheck___401___402_rs1\"}]" ;
+    json:ownedSubsetting "[{\"@id\":\"Lander__PayloadCheck___401___402_rs0\"},{\"@id\":\"Lander__PayloadCheck___401___402_rs1\"}]" ;
+    json:ownedSpecialization "[{\"@id\":\"Lander__PayloadCheck___401___402_rs0\"},{\"@id\":\"Lander__PayloadCheck___401___402_rs1\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PayloadCheck___401___402_rs0\"},{\"@id\":\"Lander__PayloadCheck___401___402_rs1\"}]" .
+
+elmt:Lander__PayloadCheck___401___402_om
+    a sysml:RequirementVerificationMembership ;
+    sysml:elementId "Lander__PayloadCheck___401___402_om" ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:memberElement elmt:Lander__PayloadCheck___401___402 ;
+    sysml:ownedMemberElement elmt:Lander__PayloadCheck___401___402 ;
+    sysml:ownedRelatedElement elmt:Lander__PayloadCheck___401___402 ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401 ;
+    sysml:membershipOwningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:source elmt:Lander__PayloadCheck___401 ;
+    sysml:target elmt:Lander__PayloadCheck___401___402 ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401, elmt:Lander__PayloadCheck___401___402 ;
+    sysml:memberName "positivePayload" ;
+    sysml:kind "requirement" ;
+    sysml:ownedRequirement elmt:Lander__PayloadCheck___401___402 ;
+    sysml:ownedConstraint elmt:Lander__PayloadCheck___401___402 ;
+    sysml:ownedMemberFeature elmt:Lander__PayloadCheck___401___402 ;
+    sysml:owningType elmt:Lander__PayloadCheck___401 ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401\"},{\"@id\":\"Lander__PayloadCheck___401___402\"}]" .
+
+elmt:Lander__PayloadCheck___401__boundedCheck
+    a sysml:RequirementUsage ;
+    sysx:positionalName "Lander::PayloadCheck::@1::boundedCheck" ;
+    sysx:sourceLine "30"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "30"^^xsd:integer ;
+    sysx:sourceEndColumn "85"^^xsd:integer ;
+    sysml:elementId "Lander__PayloadCheck___401__boundedCheck" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:owningRelationship elmt:Lander__PayloadCheck___401__boundedCheck_om ;
+    sysml:owningMembership elmt:Lander__PayloadCheck___401__boundedCheck_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "boundedCheck" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysml:subsets elmt:Lander__checkedPayload ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:ownedTyping elmt:Lander__PayloadCheck___401__boundedCheck_ft0 ;
+    sysml:ownedSpecialization elmt:Lander__PayloadCheck___401__boundedCheck_ft0, elmt:Lander__PayloadCheck___401__boundedCheck_ss0 ;
+    sysml:ownedRelationship elmt:Lander__PayloadCheck___401__boundedCheck_ft0, elmt:Lander__PayloadCheck___401__boundedCheck_ss0 ;
+    sysml:ownedSubsetting elmt:Lander__PayloadCheck___401__boundedCheck_ss0 ;
+    sysx:sourceText "            verify requirement boundedCheck : PositivePayloadMass :> checkedPayload;\n" ;
+    json:ownedSpecialization "[{\"@id\":\"Lander__PayloadCheck___401__boundedCheck_ft0\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck_ss0\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Lander__PayloadCheck___401__boundedCheck_ft0\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck_ss0\"}]" .
+
+elmt:Lander__PayloadCheck___401__boundedCheck_om
+    a sysml:RequirementVerificationMembership ;
+    sysml:elementId "Lander__PayloadCheck___401__boundedCheck_om" ;
+    sysml:owner elmt:Lander__PayloadCheck___401 ;
+    sysml:memberElement elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:ownedMemberElement elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:ownedRelatedElement elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401 ;
+    sysml:membershipOwningNamespace elmt:Lander__PayloadCheck___401 ;
+    sysml:source elmt:Lander__PayloadCheck___401 ;
+    sysml:target elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401, elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:memberName "boundedCheck" ;
+    sysml:kind "requirement" ;
+    sysml:ownedRequirement elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:ownedConstraint elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:ownedMemberFeature elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:owningType elmt:Lander__PayloadCheck___401 ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401\"},{\"@id\":\"Lander__PayloadCheck___401__boundedCheck\"}]" .
+
+elmt:Lander__Payload__mass_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__Payload__mass_ft0" ;
+    sysml:typedFeature elmt:Lander__Payload__mass ;
+    sysml:owningFeature elmt:Lander__Payload__mass ;
+    sysml:specific elmt:Lander__Payload__mass ;
+    sysml:source elmt:Lander__Payload__mass ;
+    sysml:owningRelatedElement elmt:Lander__Payload__mass ;
+    sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
+    sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
+    sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
+    sysml:owner elmt:Lander__Payload__mass ;
+    sysml:relatedElement elmt:Lander__Payload__mass, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
+    json:relatedElement "[{\"@id\":\"Lander__Payload__mass\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
+
+elmt:Lander__PositivePayloadMass__payload_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__PositivePayloadMass__payload_ft0" ;
+    sysml:typedFeature elmt:Lander__PositivePayloadMass__payload ;
+    sysml:owningFeature elmt:Lander__PositivePayloadMass__payload ;
+    sysml:specific elmt:Lander__PositivePayloadMass__payload ;
+    sysml:source elmt:Lander__PositivePayloadMass__payload ;
+    sysml:owningRelatedElement elmt:Lander__PositivePayloadMass__payload ;
+    sysml:type elmt:Lander__Payload ;
+    sysml:general elmt:Lander__Payload ;
+    sysml:target elmt:Lander__Payload ;
+    sysml:owner elmt:Lander__PositivePayloadMass__payload ;
+    sysml:relatedElement elmt:Lander__PositivePayloadMass__payload, elmt:Lander__Payload ;
+    json:relatedElement "[{\"@id\":\"Lander__PositivePayloadMass__payload\"},{\"@id\":\"Lander__Payload\"}]" .
+
+elmt:Lander__positivePayload_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__positivePayload_ft0" ;
+    sysml:typedFeature elmt:Lander__positivePayload ;
+    sysml:owningFeature elmt:Lander__positivePayload ;
+    sysml:specific elmt:Lander__positivePayload ;
+    sysml:source elmt:Lander__positivePayload ;
+    sysml:owningRelatedElement elmt:Lander__positivePayload ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysml:general elmt:Lander__PositivePayloadMass ;
+    sysml:target elmt:Lander__PositivePayloadMass ;
+    sysml:owner elmt:Lander__positivePayload ;
+    sysml:relatedElement elmt:Lander__positivePayload, elmt:Lander__PositivePayloadMass ;
+    json:relatedElement "[{\"@id\":\"Lander__positivePayload\"},{\"@id\":\"Lander__PositivePayloadMass\"}]" .
+
+elmt:Lander__checkedPayload_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__checkedPayload_ft0" ;
+    sysml:typedFeature elmt:Lander__checkedPayload ;
+    sysml:owningFeature elmt:Lander__checkedPayload ;
+    sysml:specific elmt:Lander__checkedPayload ;
+    sysml:source elmt:Lander__checkedPayload ;
+    sysml:owningRelatedElement elmt:Lander__checkedPayload ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysml:general elmt:Lander__PositivePayloadMass ;
+    sysml:target elmt:Lander__PositivePayloadMass ;
+    sysml:owner elmt:Lander__checkedPayload ;
+    sysml:relatedElement elmt:Lander__checkedPayload, elmt:Lander__PositivePayloadMass ;
+    json:relatedElement "[{\"@id\":\"Lander__checkedPayload\"},{\"@id\":\"Lander__PositivePayloadMass\"}]" .
+
+elmt:Lander__lander__cabin_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__lander__cabin_ft0" ;
+    sysml:typedFeature elmt:Lander__lander__cabin ;
+    sysml:owningFeature elmt:Lander__lander__cabin ;
+    sysml:specific elmt:Lander__lander__cabin ;
+    sysml:source elmt:Lander__lander__cabin ;
+    sysml:owningRelatedElement elmt:Lander__lander__cabin ;
+    sysml:type elmt:Lander__Payload ;
+    sysml:general elmt:Lander__Payload ;
+    sysml:target elmt:Lander__Payload ;
+    sysml:owner elmt:Lander__lander__cabin ;
+    sysml:relatedElement elmt:Lander__lander__cabin, elmt:Lander__Payload ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__cabin\"},{\"@id\":\"Lander__Payload\"}]" .
+
+elmt:Lander__lander__cabin__mass_rd0
+    a sysml:Redefinition ;
+    sysml:elementId "Lander__lander__cabin__mass_rd0" ;
+    sysml:redefiningFeature elmt:Lander__lander__cabin__mass ;
+    sysml:subsettingFeature elmt:Lander__lander__cabin__mass ;
+    sysml:owningFeature elmt:Lander__lander__cabin__mass ;
+    sysml:specific elmt:Lander__lander__cabin__mass ;
+    sysml:source elmt:Lander__lander__cabin__mass ;
+    sysml:owningRelatedElement elmt:Lander__lander__cabin__mass ;
+    sysml:redefinedFeature elmt:Lander__Payload__mass ;
+    sysml:subsettedFeature elmt:Lander__Payload__mass ;
+    sysml:general elmt:Lander__Payload__mass ;
+    sysml:target elmt:Lander__Payload__mass ;
+    sysml:owner elmt:Lander__lander__cabin__mass ;
+    sysml:relatedElement elmt:Lander__lander__cabin__mass, elmt:Lander__Payload__mass ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__cabin__mass\"},{\"@id\":\"Lander__Payload__mass\"}]" .
+
+elmt:Lander__lander___401_rs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__lander___401_rs" ;
+    sysml:referencingFeature elmt:Lander__lander___401 ;
+    sysml:subsettingFeature elmt:Lander__lander___401 ;
+    sysml:owningFeature elmt:Lander__lander___401 ;
+    sysml:specific elmt:Lander__lander___401 ;
+    sysml:source elmt:Lander__lander___401 ;
+    sysml:owningRelatedElement elmt:Lander__lander___401 ;
+    sysml:referencedFeature elmt:Lander__positivePayload ;
+    sysml:subsettedFeature elmt:Lander__positivePayload ;
+    sysml:general elmt:Lander__positivePayload ;
+    sysml:target elmt:Lander__positivePayload ;
+    sysml:owner elmt:Lander__lander___401 ;
+    sysml:relatedElement elmt:Lander__lander___401, elmt:Lander__positivePayload ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___401\"},{\"@id\":\"Lander__positivePayload\"}]" .
+
+elmt:Lander__lander___402_rs0
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__lander___402_rs0" ;
+    sysml:referencingFeature elmt:Lander__lander___402 ;
+    sysml:subsettingFeature elmt:Lander__lander___402 ;
+    sysml:owningFeature elmt:Lander__lander___402 ;
+    sysml:specific elmt:Lander__lander___402 ;
+    sysml:source elmt:Lander__lander___402 ;
+    sysml:owningRelatedElement elmt:Lander__lander___402 ;
+    sysml:referencedFeature elmt:Lander__positivePayload ;
+    sysml:subsettedFeature elmt:Lander__positivePayload ;
+    sysml:general elmt:Lander__positivePayload ;
+    sysml:target elmt:Lander__positivePayload ;
+    sysml:owner elmt:Lander__lander___402 ;
+    sysml:relatedElement elmt:Lander__lander___402, elmt:Lander__positivePayload ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___402\"},{\"@id\":\"Lander__positivePayload\"}]" .
+
+elmt:Lander__lander___402_rs1
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__lander___402_rs1" ;
+    sysml:referencingFeature elmt:Lander__lander___402 ;
+    sysml:subsettingFeature elmt:Lander__lander___402 ;
+    sysml:owningFeature elmt:Lander__lander___402 ;
+    sysml:specific elmt:Lander__lander___402 ;
+    sysml:source elmt:Lander__lander___402 ;
+    sysml:owningRelatedElement elmt:Lander__lander___402 ;
+    sysml:referencedFeature elmt:Lander__checkedPayload ;
+    sysml:subsettedFeature elmt:Lander__checkedPayload ;
+    sysml:general elmt:Lander__checkedPayload ;
+    sysml:target elmt:Lander__checkedPayload ;
+    sysml:owner elmt:Lander__lander___402 ;
+    sysml:relatedElement elmt:Lander__lander___402, elmt:Lander__checkedPayload ;
+    json:relatedElement "[{\"@id\":\"Lander__lander___402\"},{\"@id\":\"Lander__checkedPayload\"}]" .
+
+elmt:Lander__lander__boundedPayload_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__lander__boundedPayload_ft0" ;
+    sysml:typedFeature elmt:Lander__lander__boundedPayload ;
+    sysml:owningFeature elmt:Lander__lander__boundedPayload ;
+    sysml:specific elmt:Lander__lander__boundedPayload ;
+    sysml:source elmt:Lander__lander__boundedPayload ;
+    sysml:owningRelatedElement elmt:Lander__lander__boundedPayload ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysml:general elmt:Lander__PositivePayloadMass ;
+    sysml:target elmt:Lander__PositivePayloadMass ;
+    sysml:owner elmt:Lander__lander__boundedPayload ;
+    sysml:relatedElement elmt:Lander__lander__boundedPayload, elmt:Lander__PositivePayloadMass ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__boundedPayload\"},{\"@id\":\"Lander__PositivePayloadMass\"}]" .
+
+elmt:Lander__lander__boundedPayload_rs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__lander__boundedPayload_rs" ;
+    sysml:referencingFeature elmt:Lander__lander__boundedPayload ;
+    sysml:subsettingFeature elmt:Lander__lander__boundedPayload ;
+    sysml:owningFeature elmt:Lander__lander__boundedPayload ;
+    sysml:specific elmt:Lander__lander__boundedPayload ;
+    sysml:source elmt:Lander__lander__boundedPayload ;
+    sysml:owningRelatedElement elmt:Lander__lander__boundedPayload ;
+    sysml:referencedFeature elmt:Lander__checkedPayload ;
+    sysml:subsettedFeature elmt:Lander__checkedPayload ;
+    sysml:general elmt:Lander__checkedPayload ;
+    sysml:target elmt:Lander__checkedPayload ;
+    sysml:owner elmt:Lander__lander__boundedPayload ;
+    sysml:relatedElement elmt:Lander__lander__boundedPayload, elmt:Lander__checkedPayload ;
+    json:relatedElement "[{\"@id\":\"Lander__lander__boundedPayload\"},{\"@id\":\"Lander__checkedPayload\"}]" .
+
+elmt:Lander__PayloadCheck__tested_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__PayloadCheck__tested_ft0" ;
+    sysml:typedFeature elmt:Lander__PayloadCheck__tested ;
+    sysml:owningFeature elmt:Lander__PayloadCheck__tested ;
+    sysml:specific elmt:Lander__PayloadCheck__tested ;
+    sysml:source elmt:Lander__PayloadCheck__tested ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck__tested ;
+    sysml:type elmt:Lander__Payload ;
+    sysml:general elmt:Lander__Payload ;
+    sysml:target elmt:Lander__Payload ;
+    sysml:owner elmt:Lander__PayloadCheck__tested ;
+    sysml:relatedElement elmt:Lander__PayloadCheck__tested, elmt:Lander__Payload ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck__tested\"},{\"@id\":\"Lander__Payload\"}]" .
+
+elmt:Lander__PayloadCheck___401__positivePayload_rs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__PayloadCheck___401__positivePayload_rs" ;
+    sysml:referencingFeature elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:subsettingFeature elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:owningFeature elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:specific elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:source elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:referencedFeature elmt:Lander__positivePayload ;
+    sysml:subsettedFeature elmt:Lander__positivePayload ;
+    sysml:general elmt:Lander__positivePayload ;
+    sysml:target elmt:Lander__positivePayload ;
+    sysml:owner elmt:Lander__PayloadCheck___401__positivePayload ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401__positivePayload, elmt:Lander__positivePayload ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401__positivePayload\"},{\"@id\":\"Lander__positivePayload\"}]" .
+
+elmt:Lander__PayloadCheck___401___401_rs
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__PayloadCheck___401___401_rs" ;
+    sysml:referencingFeature elmt:Lander__PayloadCheck___401___401 ;
+    sysml:subsettingFeature elmt:Lander__PayloadCheck___401___401 ;
+    sysml:owningFeature elmt:Lander__PayloadCheck___401___401 ;
+    sysml:specific elmt:Lander__PayloadCheck___401___401 ;
+    sysml:source elmt:Lander__PayloadCheck___401___401 ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401___401 ;
+    sysml:referencedFeature elmt:Lander__positivePayload ;
+    sysml:subsettedFeature elmt:Lander__positivePayload ;
+    sysml:general elmt:Lander__positivePayload ;
+    sysml:target elmt:Lander__positivePayload ;
+    sysml:owner elmt:Lander__PayloadCheck___401___401 ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401___401, elmt:Lander__positivePayload ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401___401\"},{\"@id\":\"Lander__positivePayload\"}]" .
+
+elmt:Lander__PayloadCheck___401___401_rd0
+    a sysml:Redefinition ;
+    sysml:elementId "Lander__PayloadCheck___401___401_rd0" ;
+    sysml:redefiningFeature elmt:Lander__PayloadCheck___401___401 ;
+    sysml:subsettingFeature elmt:Lander__PayloadCheck___401___401 ;
+    sysml:owningFeature elmt:Lander__PayloadCheck___401___401 ;
+    sysml:specific elmt:Lander__PayloadCheck___401___401 ;
+    sysml:source elmt:Lander__PayloadCheck___401___401 ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401___401 ;
+    sysml:redefinedFeature elmt:Lander__checkedPayload ;
+    sysml:subsettedFeature elmt:Lander__checkedPayload ;
+    sysml:general elmt:Lander__checkedPayload ;
+    sysml:target elmt:Lander__checkedPayload ;
+    sysml:owner elmt:Lander__PayloadCheck___401___401 ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401___401, elmt:Lander__checkedPayload ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401___401\"},{\"@id\":\"Lander__checkedPayload\"}]" .
+
+elmt:Lander__PayloadCheck___401___402_rs0
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__PayloadCheck___401___402_rs0" ;
+    sysml:referencingFeature elmt:Lander__PayloadCheck___401___402 ;
+    sysml:subsettingFeature elmt:Lander__PayloadCheck___401___402 ;
+    sysml:owningFeature elmt:Lander__PayloadCheck___401___402 ;
+    sysml:specific elmt:Lander__PayloadCheck___401___402 ;
+    sysml:source elmt:Lander__PayloadCheck___401___402 ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401___402 ;
+    sysml:referencedFeature elmt:Lander__positivePayload ;
+    sysml:subsettedFeature elmt:Lander__positivePayload ;
+    sysml:general elmt:Lander__positivePayload ;
+    sysml:target elmt:Lander__positivePayload ;
+    sysml:owner elmt:Lander__PayloadCheck___401___402 ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401___402, elmt:Lander__positivePayload ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401___402\"},{\"@id\":\"Lander__positivePayload\"}]" .
+
+elmt:Lander__PayloadCheck___401___402_rs1
+    a sysml:ReferenceSubsetting ;
+    sysml:elementId "Lander__PayloadCheck___401___402_rs1" ;
+    sysml:referencingFeature elmt:Lander__PayloadCheck___401___402 ;
+    sysml:subsettingFeature elmt:Lander__PayloadCheck___401___402 ;
+    sysml:owningFeature elmt:Lander__PayloadCheck___401___402 ;
+    sysml:specific elmt:Lander__PayloadCheck___401___402 ;
+    sysml:source elmt:Lander__PayloadCheck___401___402 ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401___402 ;
+    sysml:referencedFeature elmt:Lander__checkedPayload ;
+    sysml:subsettedFeature elmt:Lander__checkedPayload ;
+    sysml:general elmt:Lander__checkedPayload ;
+    sysml:target elmt:Lander__checkedPayload ;
+    sysml:owner elmt:Lander__PayloadCheck___401___402 ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401___402, elmt:Lander__checkedPayload ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401___402\"},{\"@id\":\"Lander__checkedPayload\"}]" .
+
+elmt:Lander__PayloadCheck___401__boundedCheck_ft0
+    a sysml:FeatureTyping ;
+    sysml:elementId "Lander__PayloadCheck___401__boundedCheck_ft0" ;
+    sysml:typedFeature elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:owningFeature elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:specific elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:source elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:type elmt:Lander__PositivePayloadMass ;
+    sysml:general elmt:Lander__PositivePayloadMass ;
+    sysml:target elmt:Lander__PositivePayloadMass ;
+    sysml:owner elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401__boundedCheck, elmt:Lander__PositivePayloadMass ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401__boundedCheck\"},{\"@id\":\"Lander__PositivePayloadMass\"}]" .
+
+elmt:Lander__PayloadCheck___401__boundedCheck_ss0
+    a sysml:Subsetting ;
+    sysml:elementId "Lander__PayloadCheck___401__boundedCheck_ss0" ;
+    sysml:subsettingFeature elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:owningFeature elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:specific elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:source elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:owningRelatedElement elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:subsettedFeature elmt:Lander__checkedPayload ;
+    sysml:general elmt:Lander__checkedPayload ;
+    sysml:target elmt:Lander__checkedPayload ;
+    sysml:owner elmt:Lander__PayloadCheck___401__boundedCheck ;
+    sysml:relatedElement elmt:Lander__PayloadCheck___401__boundedCheck, elmt:Lander__checkedPayload ;
+    json:relatedElement "[{\"@id\":\"Lander__PayloadCheck___401__boundedCheck\"},{\"@id\":\"Lander__checkedPayload\"}]" .
+
+<urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31>
+    a sysml:DataType ;
+    sysml:elementId "14c0aa22-5489-59b5-b438-ded26e83ba31" ;
+    sysml:qualifiedName "ScalarValues::Real" ;
+    sysml:declaredName "Real" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:40bb440c-5036-58e1-8675-5afccb8b8f1d>
+    a sysml:LibraryPackage ;
+    sysml:elementId "40bb440c-5036-58e1-8675-5afccb8b8f1d" ;
+    sysml:qualifiedName "ScalarValues" ;
+    sysml:declaredName "ScalarValues" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .

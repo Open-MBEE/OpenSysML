@@ -396,7 +396,23 @@ func (e *encoder) memberOf(ref resolve.Reference) string {
 	return e.names.FQN[ref.Member]
 }
 
+// memberOfCandidates are the names a graph may key the member of a reference by, in the order
+// to try them: an earlier release's name for it comes last, so it never contends with today's.
 func (e *encoder) memberOfCandidates(ref resolve.Reference) [][]string {
+	groups := e.currentMemberOfCandidates(ref)
+	member := ref.Member
+	if ref.Within != nil {
+		member = ref.Within
+	}
+	if e.triggerMembers[member] == "" {
+		for _, earlier := range e.names.Earlier[member] {
+			groups = append(groups, []string{earlier})
+		}
+	}
+	return groups
+}
+
+func (e *encoder) currentMemberOfCandidates(ref resolve.Reference) [][]string {
 	if ref.Within != nil {
 		if member := e.triggerMembers[ref.Within]; member != "" {
 			return [][]string{{member}}
