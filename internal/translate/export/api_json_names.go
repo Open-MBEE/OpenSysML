@@ -393,11 +393,7 @@ func apiJSONResolveNameReference(
 			}
 			return value, []string{value.name}
 		}
-		target := rdf.Term{}
-		target = apiJSONGraphResolveName(graph, index, subject, value.name)
-		if target.Value == "" {
-			target = apiJSONCatalogResolveName(index, value.name)
-		}
+		target := apiJSONResolveEndName(graph, index, subject, key, value.name)
 		id, ok := apiJSONTermReferenceID(subject, target)
 		if !ok {
 			return value, []string{value.name}
@@ -909,6 +905,38 @@ func apiJSONCatalogResolveName(index *apiJSONNameIndex, name string) rdf.Term {
 		return rdf.Term{}
 	}
 	return rdf.ElementIRIForID(element.ID)
+}
+
+// apiJSONResolveEndName is what the property key of subject states by name alone: the element the
+// name resolves to from subject, or for a membership import the membership that makes that element
+// a member, which is what such an import imports. It is the zero term where the name does not resolve.
+func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rdf.Term, key, name string) rdf.Term {
+	target := apiJSONGraphResolveName(graph, index, subject, name)
+	if target.Value == "" {
+		target = apiJSONCatalogResolveName(index, name)
+	}
+	if target.Value == "" || key == pImportedElement {
+		return target
+	}
+	switch rdf.LocalName(graph.Type(subject)) {
+	case mMembershipImport, mMembershipExpose:
+		return apiJSONOwningMembershipOf(graph, index, target)
+	}
+	return target
+}
+
+// apiJSONOwningMembershipOf is the membership through which element is owned, as the graph states it
+// or as the library declares it; the zero term where neither does.
+func apiJSONOwningMembershipOf(graph *rdf.Graph, index *apiJSONNameIndex, element rdf.Term) rdf.Term {
+	if membership, ok := graph.Object(element, rdf.SysML+pOwningMembership); ok && membership.IsIRI() {
+		return membership
+	}
+	if index.catalog != nil {
+		if library, ok := index.catalog.Element(rdf.LocalName(element.Value)); ok && library.OwningMembershipID != "" {
+			return rdf.ElementIRIForID(library.OwningMembershipID)
+		}
+	}
+	return rdf.Term{}
 }
 
 func apiJSONTermReferenceID(subject, target rdf.Term) (string, bool) {

@@ -366,10 +366,7 @@ func withResolvedRelationshipEnds(graph, settled *rdf.Graph, index *apiJSONNameI
 		if _, relates := unresolvedEndRole(graph, triple); !relates || triple.Object.IsIRI() || !triple.Subject.IsIRI() {
 			continue
 		}
-		target := apiJSONGraphResolveName(settled, index, triple.Subject, triple.Object.Value)
-		if target.Value == "" {
-			target = apiJSONCatalogResolveName(index, triple.Object.Value)
-		}
+		target := apiJSONResolveEndName(settled, index, triple.Subject, rdf.LocalName(triple.Predicate.Value), triple.Object.Value)
 		if _, ok := apiJSONTermReferenceID(triple.Subject, target); !ok {
 			continue
 		}
@@ -432,6 +429,35 @@ func referenceCollection(subject, annotation rdf.Term, name string, reference rd
 	return rdf.String("[" + strings.Join(spelled, ",") + "]")
 }
 
+// statedOrder is the values subject states for predicate in the order its collection annotation
+// records, which the triples themselves do not keep; the triples' order where no annotation orders
+// exactly those values.
+func statedOrder(graph *rdf.Graph, subject rdf.Term, predicate string) []rdf.Term {
+	objects := graph.ObjectsView(subject, predicate)
+	annotation, ok := graph.Lexical(subject, rdf.AnnotationJSON+rdf.LocalName(predicate))
+	if !ok {
+		return objects
+	}
+	members, err := rdf.ParseCollectionJSON(annotation)
+	if err != nil || len(members) != len(objects) {
+		return objects
+	}
+	ordered := make([]rdf.Term, 0, len(members))
+	for _, member := range members {
+		at := slices.IndexFunc(objects, func(object rdf.Term) bool {
+			if member.ID != "" {
+				return object.IsIRI() && rdf.ReferenceID(subject, object) == member.ID
+			}
+			return !object.IsIRI() && object.Value == member.Literal.Value
+		})
+		if at < 0 || slices.Contains(ordered, objects[at]) {
+			return objects
+		}
+		ordered = append(ordered, objects[at])
+	}
+	return ordered
+}
+
 // withUnresolvedReferenceCarriers writes every memberElement, chainingFeature or relationship target
 // stated as a name alone as a reference to the id that name mints, the name in a
 // TextualRepresentation its relationship owns.
@@ -462,6 +488,9 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 	minted := map[rdf.Term]map[string]bool{}
 	// restated holds each relationship's end property whose elements are stated as its source or target.
 	restated := map[rdf.Triple]bool{}
+	// related holds, for each relationship stating no related element, the ends restated by role:
+	// its related elements are its sources and then its targets, whichever the graph states first.
+	related, relating := map[rdf.Term]map[string][]rdf.Term{}, []rdf.Term(nil)
 	triples := make([]rdf.Triple, 0, graph.Len())
 	add := func(subject rdf.Term, property string, object rdf.Term) {
 		triples = append(triples, rdf.Triple{Subject: subject, Predicate: rdf.IRI(rdf.SysML + property), Object: object})
@@ -493,14 +522,16 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		if end := (rdf.Triple{Subject: owner, Predicate: triple.Predicate}); !graph.HasProperty(owner, rdf.SysML+role) && !restated[end] {
 			// Every element the end names is one, those the graph resolves beside those it names alone.
 			restated[end] = true
-			related := graph.HasProperty(owner, rdf.SysML+pRelatedElement)
-			for _, object := range graph.ObjectsView(owner, triple.Predicate.Value) {
+			for _, object := range statedOrder(graph, owner, triple.Predicate.Value) {
 				if !object.IsIRI() {
 					object = rdf.ReferenceIRI(owner, identity.UnresolvedElementID(object.Value))
 				}
 				add(owner, role, object)
-				if !related {
-					add(owner, pRelatedElement, object)
+				if !graph.HasProperty(owner, rdf.SysML+pRelatedElement) {
+					if related[owner] == nil {
+						related[owner], relating = map[string][]rdf.Term{}, append(relating, owner)
+					}
+					related[owner][role] = append(related[owner][role], object)
 				}
 			}
 		}
@@ -542,6 +573,13 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		add(owning, pSource, owner)
 		add(owning, pTarget, text)
 		add(owner, "ownedRelationship", owning)
+	}
+	for _, owner := range relating {
+		for _, role := range []string{pSource, pTarget} {
+			for _, object := range related[owner][role] {
+				add(owner, pRelatedElement, object)
+			}
+		}
 	}
 	return rdf.NewGraphOf(triples, graph.Prefixes)
 }
