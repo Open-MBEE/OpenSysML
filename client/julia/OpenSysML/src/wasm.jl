@@ -200,10 +200,12 @@ function _check_wasm_run_lint_options(conn::Connection, method::AbstractString, 
     lint = method == "GetDiagnostics"
     (run || lint) && isopen(conn) || return nothing
     sets_options = any(pairs(request)) do (key, value)
+        (value === nothing || ismissing(value)) && return false
         name = string(key)
         if run
-            (name == "seed" && value !== nothing) || (name == "draws" && value != "") ||
-                (name == "clockStep" && value != 0)
+            name == "seed" || (name == "draws" && value != "") ||
+                (name == "clockStep" &&
+                 (value isa AbstractString ? tryparse(Float64, value) : value) != 0)
         else
             name in ("disableLint", "enableLint") && !isempty(value)
         end
