@@ -283,6 +283,8 @@ $env:OPENSYSML_SMT = "C:\tools\z3-5.1.0-x64-win\bin\z3.exe"
 `C:\Program Files\OpenSysML\z3` (on `PATH`) as its *SMT solver (Z3)* feature; deselect the
 feature (`REMOVE=Z3`) if you want a different solver, or just set `OPENSYSML_SMT`, which takes
 precedence over `PATH`.
+The bundled z3 5.1.0 on Windows was verified by one run of the solver suites rather than by the
+gates that verify 4.8.12; the compliance page's support statement says what that run covered.
 
 **Any platform with Python — the `pip` fallback:** the `z3-solver` wheels (MIT) are published
 for Linux, macOS and Windows and include the executable, not just the Python module:
