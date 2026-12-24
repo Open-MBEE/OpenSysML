@@ -32,6 +32,8 @@ const literalStatesValue = "a literal expression states the value it evaluates t
 const (
 	mExpression          = "Expression"
 	mLiteralBoolean      = "LiteralBoolean"
+	mBooleanExpression   = "BooleanExpression"
+	mBooleanUsage        = "BooleanUsage"
 	mLiteralInteger      = "LiteralInteger"
 	mLiteralRational     = "LiteralRational"
 	mLiteralString       = "LiteralString"
@@ -2780,7 +2782,12 @@ func (d *decoder) typesChainEnd(end, function rdf.Term, in *element) bool {
 	if end == function || slices.Contains(d.statedTypes(end, map[rdf.Term]bool{}), function) {
 		return true
 	}
-	implied, ok := impliedFunctionType[d.metaclass(end)]
+	metaclass := d.metaclass(end)
+	if metaclass == mBooleanUsage {
+		// What an earlier release typed a `bool` feature.
+		metaclass = mBooleanExpression
+	}
+	implied, ok := impliedFunctionType[metaclass]
 	if d.kerml(in) && d.metaclass(end) == "ConstraintUsage" {
 		// KerML's `inv` is written as a ConstraintUsage; it implies BooleanEvaluation (KerML 8.4.2).
 		implied, ok = "Performances::BooleanEvaluation", true
@@ -2805,7 +2812,7 @@ var impliedFunctionType = map[string]string{
 	"VerificationCaseUsage": "VerificationCases::VerificationCase",
 	"UseCaseUsage":          "UseCases::UseCase",
 	"Expression":            "Performances::Evaluation",
-	"BooleanUsage":          "Performances::BooleanEvaluation",
+	mBooleanExpression:      "Performances::BooleanEvaluation",
 }
 
 // statedTypes: a feature's collapsed `type` and FeatureTyping targets, else those of the features

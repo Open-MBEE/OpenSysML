@@ -61,6 +61,7 @@ BindingConnectorAsUsage::inheritedFeature	16	symbol-51
 BindingConnectorAsUsage::inheritedMembership	16	symbol-51
 BindingConnectorAsUsage::member	16	symbol-51
 BindingConnectorAsUsage::membership	16	symbol-51
+BooleanExpression::ownedRelationship	1	symbol-03
 CalculationUsage::actionDefinition	2	symbol-92
 CalculationUsage::behavior	2	symbol-92
 CalculationUsage::definition	2	symbol-92
@@ -360,14 +361,6 @@ StateUsage::membership	18	symbol-51
 StateUsage::ownedFeature	4	symbol-53
 StateUsage::ownedFeatureMembership	4	symbol-53
 StateUsage::usage	18	symbol-51
-Step::feature	1	symbol-51
-Step::featureMembership	1	symbol-51
-Step::inheritedFeature	1	symbol-51
-Step::inheritedMembership	1	symbol-51
-Step::member	1	symbol-51
-Step::membership	1	symbol-51
-Step::ownedFeature	1	symbol-53
-Step::ownedFeatureMembership	1	symbol-53
 Step::ownedRelationship	3	symbol-03
 Subsetting::general	4	export-15
 Subsetting::ownedRelatedElement	1	export-06

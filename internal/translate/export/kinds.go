@@ -101,7 +101,7 @@ var usageMetaclass = map[ast.UsageKind]string{
 	ast.UsageStruct:           "StructureUsage",
 	ast.UsageClass:            "ClassUsage",
 	ast.UsagePredicate:        "PredicateUsage",
-	ast.UsageBool:             "BooleanUsage",
+	ast.UsageBool:             mBooleanExpression,
 }
 
 // kermlTypeUsage marks the usage kinds the parser records a KerML type
@@ -143,6 +143,8 @@ var kermlTypeMetaclassUsage = map[string]ast.UsageKind{
 	"Behavior":             ast.UsageBehavior,
 	"Predicate":            ast.UsagePredicate,
 	"Interaction":          ast.UsageInteraction,
+	// A `bool` feature is the BooleanExpression of the metamodel; `bool def` shares the name.
+	mBooleanExpression: ast.UsageBool,
 }
 
 // kermlTypeKeyword reads kermlTypeMetaclass back to the keyword, for a graph that states none;
@@ -590,6 +592,7 @@ func init() {
 	metaclassDefinition["IndividualDefinition"] = ast.DefIndividual
 	metaclassDefinition[mClassifier] = ast.DefClass
 	metaclassUsage["IndividualUsage"] = ast.UsageIndividual
+	metaclassUsage[mBooleanUsage] = ast.UsageBool
 }
 
 // legacyMetaclasses maps the metaclass names earlier releases wrote for an `individual`

@@ -32,7 +32,7 @@ graph-diff	npr7150-demo/npr7150-demo.sysml
 unwritable	oosem-demo/oosem-demo.sysml
 stable	orthogonal-regions-demo.sysml
 stable	parser_features_demo_action_semantics.sysml
-unwritable	parser_features_demo_advanced_bodies.kerml
+graph-diff	parser_features_demo_advanced_bodies.kerml
 unwritable	parser_features_demo_advanced_connectors.kerml
 graph-diff	parser_features_demo_binding.kerml
 unwritable	parser_features_demo_connectors.sysml
@@ -461,7 +461,7 @@ graph-diff	spec-examples/kerml/7.4.8.3/2.kerml
 graph-diff	spec-examples/kerml/7.4.8.3/3.kerml
 unwritable	spec-examples/kerml/7.4.8.4/1.kerml
 unwritable	spec-examples/kerml/7.4.8.4/2.kerml
-graph-diff	spec-examples/kerml/7.4.8.5/1.kerml
+unwritable	spec-examples/kerml/7.4.8.5/1.kerml
 refused:syntax	spec-examples/kerml/7.4.8.5/2.kerml
 refused:syntax	spec-examples/kerml/7.4.8.5/3.kerml
 refused:syntax	spec-examples/kerml/7.4.9.3/1.kerml
