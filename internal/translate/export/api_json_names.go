@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
@@ -36,6 +37,10 @@ type apiJSONNameIndex struct {
 	ownedNames          map[apiJSONScopeName][]rdf.Term
 	imports             [][]rdf.Term
 	importedNames       map[apiJSONScopeName][]rdf.Term
+	// owningMemberships is element -> the membership that states it as its owned member.
+	owningMemberships map[string]rdf.Term
+	// memberships is element -> the memberships that state it as their member, in subject order.
+	memberships map[string][]rdf.Term
 }
 
 type apiJSONChainTarget struct {
@@ -49,7 +54,6 @@ type apiJSONScopeName struct {
 }
 
 type apiJSONCatalogNameIndex struct {
-	byShortName       map[string][]rdf.Term
 	importedDirect    map[string]map[string][]rdf.Term
 	importedRecursive map[string]map[string][]rdf.Term
 	importedQualified map[string]map[string][]rdf.Term
@@ -82,6 +86,8 @@ func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJS
 		ownedNames:         make(map[apiJSONScopeName][]rdf.Term),
 		imports:            make([][]rdf.Term, len(subjects)),
 		importedNames:      make(map[apiJSONScopeName][]rdf.Term),
+		owningMemberships:  make(map[string]rdf.Term),
+		memberships:        make(map[string][]rdf.Term),
 	}
 	for _, subject := range graph.SubjectsView() {
 		position := subjectSlots[subject.Value]
@@ -107,12 +113,17 @@ func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJS
 		}
 	}
 	for _, membership := range graph.SubjectsView() {
-		name, ok := graph.Lexical(membership, rdf.SysML+pMemberShortName)
-		if !ok {
-			continue
+		if owned, ok := graph.Object(membership, rdf.SysML+pOwnedMemberElement); ok && owned.IsIRI() {
+			if _, stated := index.owningMemberships[owned.Value]; !stated {
+				index.owningMemberships[owned.Value] = membership
+			}
 		}
 		member, ok := graph.Object(membership, rdf.SysML+pMemberElement)
-		if ok && member.IsIRI() {
+		if !ok || !member.IsIRI() {
+			continue
+		}
+		index.memberships[member.Value] = append(index.memberships[member.Value], membership)
+		if name, ok := graph.Lexical(membership, rdf.SysML+pMemberShortName); ok {
 			index.addOwnedNameInScope(index.ownerForSubject(membership), member, name)
 		}
 	}
@@ -214,17 +225,11 @@ func (index *apiJSONNameIndex) addOwnedNameInScope(owner, target rdf.Term, name 
 
 func apiJSONCatalogNames(catalog *identity.Catalog) *apiJSONCatalogNameIndex {
 	index := &apiJSONCatalogNameIndex{
-		byShortName:       make(map[string][]rdf.Term),
 		importedDirect:    make(map[string]map[string][]rdf.Term),
 		importedRecursive: make(map[string]map[string][]rdf.Term),
 		importedQualified: make(map[string]map[string][]rdf.Term),
 	}
 	for _, element := range catalog.Elements() {
-		if element.Symbol != nil && element.Symbol.Named() {
-			index.byShortName[element.Symbol.Name] = appendUniqueTerm(
-				index.byShortName[element.Symbol.Name], rdf.ElementIRIForID(element.ID),
-			)
-		}
 		parts := strings.Split(element.FQN, "::")
 		for i := 1; i < len(parts); i++ {
 			namespace := strings.Join(parts[:i], "::")
@@ -400,11 +405,7 @@ func apiJSONResolveNameReference(
 			}
 			return value, []string{value.name}
 		}
-		target := rdf.Term{}
-		target = apiJSONGraphResolveName(graph, index, subject, value.name)
-		if target.Value == "" {
-			target = apiJSONCatalogResolveName(graph, index, subject, value.name)
-		}
+		target := apiJSONResolveEndName(graph, index, subject, key, value.name)
 		id, ok := apiJSONTermReferenceID(subject, target)
 		if !ok {
 			return value, []string{value.name}
@@ -495,7 +496,7 @@ func apiJSONResolveFeatureChainWithTargets(
 		if i == 0 {
 			target = apiJSONGraphResolveName(graph, index, subject, name.name)
 			if target.Value == "" {
-				target = apiJSONCatalogResolveName(graph, index, subject, name.name)
+				target = apiJSONCatalogResolveName(index, name.name)
 			}
 		} else if previous.Value != "" {
 			if featureTypes := apiJSONFeatureTypes(graph, index, previous); len(featureTypes) > 0 {
@@ -904,52 +905,97 @@ func apiJSONNameOwner(graph *rdf.Graph, subject rdf.Term) rdf.Term {
 	return rdf.Term{}
 }
 
-func apiJSONCatalogResolveName(
-	_ *rdf.Graph,
-	index *apiJSONNameIndex,
-	_ rdf.Term,
-	name string,
-) rdf.Term {
+// apiJSONCatalogResolveName resolves a qualified name of a library element. A bare name reaches a
+// library member only through an import visible where it is used, which apiJSONGraphResolveName
+// has answered already; only a root library namespace is visible without one.
+func apiJSONCatalogResolveName(index *apiJSONNameIndex, name string) rdf.Term {
 	if index.catalog == nil || name == "" {
 		return rdf.Term{}
 	}
-	var matches []rdf.Term
-	add := func(element *identity.LibraryElement) {
-		if element == nil || element.ID == "" {
-			return
-		}
-		target := rdf.ElementIRIForID(element.ID)
-		for _, prior := range matches {
-			if prior == target {
-				return
-			}
-		}
-		matches = append(matches, target)
-	}
-	if element, ok := index.catalog.ElementNamed(name); ok {
-		add(element)
-	}
-	if !strings.Contains(name, "::") {
-		for _, target := range index.catalogNames.byShortName[name] {
-			if !target.IsIRI() {
-				continue
-			}
-			found := false
-			for _, prior := range matches {
-				if prior == target {
-					found = true
-					break
-				}
-			}
-			if !found {
-				matches = append(matches, target)
-			}
-		}
-	}
-	if len(matches) != 1 {
+	element, ok := index.catalog.ElementNamed(name)
+	if !ok || element == nil || element.ID == "" {
 		return rdf.Term{}
 	}
-	return matches[0]
+	return rdf.ElementIRIForID(element.ID)
+}
+
+// apiJSONResolveEndName is what the property key of subject states by name alone: the element the
+// name resolves to from subject, or where key is what a membership import imports the membership that
+// makes that element a member under that name. Among the elements such an import relates, the name is that membership
+// where the import imports it and the element otherwise, which is the namespace it imports into. It is
+// the zero term where the name does not resolve.
+func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rdf.Term, key, name string) rdf.Term {
+	target := apiJSONGraphResolveName(graph, index, subject, name)
+	if target.Value == "" {
+		target = apiJSONCatalogResolveName(index, name)
+	}
+	if target.Value == "" {
+		return target
+	}
+	switch rdf.LocalName(graph.Type(subject)) {
+	case mMembershipImport, mMembershipExpose:
+	default:
+		return target
+	}
+	switch key {
+	case pImportedMembership, pTarget:
+		return apiJSONMembershipNamed(graph, index, target, name)
+	case pRelatedElement:
+		membership := apiJSONMembershipNamed(graph, index, target, name)
+		for _, end := range []string{pImportedMembership, pTarget} {
+			for _, imported := range graph.ObjectsView(subject, rdf.SysML+end) {
+				if !imported.IsIRI() {
+					imported = apiJSONResolveEndName(graph, index, subject, end, imported.Value)
+				}
+				if membership.Value != "" && imported == membership {
+					return membership
+				}
+			}
+		}
+	}
+	return target
+}
+
+// apiJSONMembershipNamed is the membership name names where it resolves to target: target itself where
+// that is a membership, as an alias addressed by its qualified name is; the one membership that gives
+// target the last name of name, which is an alias where the element declares another; and otherwise
+// the membership target is owned through.
+func apiJSONMembershipNamed(graph *rdf.Graph, index *apiJSONNameIndex, target rdf.Term, name string) rdf.Term {
+	if member, ok := graph.Object(target, rdf.SysML+pMemberElement); ok && member.IsIRI() {
+		return target
+	}
+	if names, ok := source.QualifiedNameSegments(name); ok {
+		last := names[len(names)-1]
+		var named []rdf.Term
+		for _, membership := range index.memberships[target.Value] {
+			for _, key := range []string{pMemberName, pMemberShortName} {
+				if stated, ok := graph.Lexical(membership, rdf.SysML+key); ok && stated == last {
+					named = appendUniqueTerm(named, membership)
+				}
+			}
+		}
+		if len(named) == 1 {
+			return named[0]
+		}
+	}
+	return apiJSONOwningMembershipOf(graph, index, target)
+}
+
+// apiJSONOwningMembershipOf is the membership through which element is owned, as the graph states it
+// on the element or on the membership, or as the library declares it; the zero term where none does.
+func apiJSONOwningMembershipOf(graph *rdf.Graph, index *apiJSONNameIndex, element rdf.Term) rdf.Term {
+	if membership, ok := graph.Object(element, rdf.SysML+pOwningMembership); ok && membership.IsIRI() {
+		return membership
+	}
+	if membership, ok := index.owningMemberships[element.Value]; ok {
+		return membership
+	}
+	if index.catalog != nil {
+		if library, ok := index.catalog.Element(rdf.LocalName(element.Value)); ok && library.OwningMembershipID != "" {
+			return rdf.ElementIRIForID(library.OwningMembershipID)
+		}
+	}
+	return rdf.Term{}
 }
 
 func apiJSONTermReferenceID(subject, target rdf.Term) (string, bool) {

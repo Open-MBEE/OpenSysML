@@ -101,7 +101,7 @@ var usageMetaclass = map[ast.UsageKind]string{
 	ast.UsageStruct:           "StructureUsage",
 	ast.UsageClass:            "ClassUsage",
 	ast.UsagePredicate:        "PredicateUsage",
-	ast.UsageBool:             "BooleanUsage",
+	ast.UsageBool:             mBooleanExpression,
 }
 
 // kermlTypeUsage marks the usage kinds the parser records a KerML type
@@ -143,6 +143,8 @@ var kermlTypeMetaclassUsage = map[string]ast.UsageKind{
 	"Behavior":             ast.UsageBehavior,
 	"Predicate":            ast.UsagePredicate,
 	"Interaction":          ast.UsageInteraction,
+	// A `bool` feature is the BooleanExpression of the metamodel; `bool def` shares the name.
+	mBooleanExpression: ast.UsageBool,
 }
 
 // kermlTypeKeyword reads kermlTypeMetaclass back to the keyword, for a graph that states none;
@@ -155,6 +157,7 @@ var kermlTypeKeyword = func() map[string]string {
 	for _, keyword := range []string{"datatype", "function"} {
 		out[keywordMetaclass[keyword]] = keyword
 	}
+	out[mInvariant] = "inv"
 	out[mFeature] = "feature"
 	return out
 }()
@@ -290,6 +293,11 @@ func usageMetaclassOf(n *ast.Usage, inMetadataBody, kerml bool) (string, bool) {
 	if m, ok := keywordMetaclass[n.Keyword]; ok {
 		return m, true
 	}
+	// KerML's `inv` is the metamodel's Invariant (KerML.xtext Invariant); a SysML document
+	// writing the keyword declares the ConstraintUsage its kind states.
+	if kerml && n.Keyword == "inv" {
+		return mInvariant, true
+	}
 	// KerML has no AttributeUsage: its `feature` declares a Feature (KerML.xtext Feature).
 	if kerml && n.Keyword == "feature" {
 		return mFeature, true
@@ -395,6 +403,7 @@ var metaclassKeywordUsage = map[string]ast.UsageKind{
 	"Feature":              ast.UsageAttribute,
 	"Function":             ast.UsageCalc,
 	"ReferenceUsage":       ast.UsageAttribute,
+	mInvariant:             ast.UsageConstraint,
 	mUsage:                 ast.UsageAttribute,
 	mEventOccurrenceUsage:  ast.UsageOccurrence,
 	mAssertConstraintUsage: ast.UsageConstraint,
@@ -542,6 +551,32 @@ var relationshipMemberSyntax = map[string]struct {
 	"disjoint":      {"typeDisjoined", "disjoiningType", "from"},
 }
 
+// relationshipMemberKeyword is the keyword a keyword-first relationship of a
+// metaclass is written with when its graph does not state one. `subclassifier`
+// shares the Specialization of `subtype` and is not told apart.
+var relationshipMemberKeyword = map[string]string{
+	"Specialization":   "subtype",
+	"FeatureTyping":    "typing",
+	"Subsetting":       "subset",
+	"Redefinition":     "redefinition",
+	"Conjugation":      "conjugate",
+	"FeatureInverting": "inverse",
+	"TypeFeaturing":    "featuring",
+	"Disjoining":       "disjoint",
+}
+
+// relationshipMemberPrefix is the keyword that may precede a relationship
+// member's own and carry the relationship's identification (KerML 8.2.4).
+var relationshipMemberPrefix = map[string]string{
+	"subtype":      "specialization",
+	"typing":       "specialization",
+	"subset":       "specialization",
+	"redefinition": "specialization",
+	"conjugate":    "conjugation",
+	"inverse":      "inverting",
+	"disjoint":     "disjoining",
+}
+
 // relationshipSyntax gives the source syntax that introduces a relationship
 // when a declaration head is rebuilt from RDF.
 var relationshipSyntax = map[ast.RelationshipKind]string{
@@ -590,6 +625,7 @@ func init() {
 	metaclassDefinition["IndividualDefinition"] = ast.DefIndividual
 	metaclassDefinition[mClassifier] = ast.DefClass
 	metaclassUsage["IndividualUsage"] = ast.UsageIndividual
+	metaclassUsage[mBooleanUsage] = ast.UsageBool
 }
 
 // legacyMetaclasses maps the metaclass names earlier releases wrote for an `individual`

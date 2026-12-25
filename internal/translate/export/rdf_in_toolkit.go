@@ -442,7 +442,7 @@ func (n *normalizer) indexMemberships() {
 			memberMembership[member.Value] = subject
 			ownerMembers[subject.Value] = append(ownerMembers[subject.Value], member)
 		case m != mResultExpressionMembership && (m == mFeatureValue ||
-			expressionMetaclasses[meta(member)] ||
+			expressionMetaclasses[meta(member)] && !n.multiplicityMember(member) ||
 			(m == mParameterMembership || m == mReturnParameterMembership) && expressionMetaclasses[meta(owner)]):
 			// A node of an expression tree; a result expression is instead a
 			// member of the body it closes.
@@ -454,6 +454,24 @@ func (n *normalizer) indexMemberships() {
 			ownerMembers[owner.Value] = append(ownerMembers[owner.Value], member)
 		}
 	}
+}
+
+// endCrossFeature reports the keywordless feature an end owns through a plain OwningMembership
+// (KerML.xtext OwnedCrossingFeature, SysML.xtext OwnedCrossFeature), as the decoder's
+// ownedCrossFeature tells it.
+func (n *normalizer) endCrossFeature(end, member rdf.Term) bool {
+	if !n.graph.BoolValue(end, rdf.SysML+pIsEnd) || n.meta(n.memberMembership[member.Value]) != mOwningMembership ||
+		n.graph.HasProperty(member, rdf.OpenSysML+xDeclaredKeyword) {
+		return false
+	}
+	m := n.meta(member)
+	return m == crossFeatureMetaclass(false) || m == crossFeatureMetaclass(true)
+}
+
+// multiplicityMember reports a range declared as a member of its own (`multiplicity m [1..*];`),
+// which takes a place among its owner's members as a feature's `[n]` does not.
+func (n *normalizer) multiplicityMember(member rdf.Term) bool {
+	return n.meta(member) == mMultiplicityRange && n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
 }
 
 // orderMembers orders each owner's members the way the owner lists them: the
@@ -732,6 +750,13 @@ func (n *normalizer) deriveReferents() error {
 				continue
 			}
 			member = rdf.TypedLiteral(text, rdf.OpenSysML+dtExpression)
+		}
+		if meta(owner) == mConstructor && meta(subject) == mMembership && !graph.HasProperty(owner, rdf.SysML+pInstantiatedType) {
+			// A constructor's member is the type it instantiates (KerML 8.3.4.8.7
+			// deriveInstantiationExpressionInstantiatedType); its function is derived from that
+			// type, so a function stated beside the member does not stand in for it.
+			graph.Add(owner, rdf.SysMLTerm(pInstantiatedType), member)
+			continue
 		}
 		if property != "" && !graph.HasProperty(owner, rdf.SysML+property) {
 			// A referent stated already is the statement; adding the member
@@ -1108,9 +1133,36 @@ func (n *normalizer) bodiedOwners() map[string]bool {
 			!graph.HasProperty(m, rdf.SysML+pDeclaredName) {
 			continue
 		}
+		// The cross feature an end owns is written in the end's head, after `end`.
+		if n.endCrossFeature(owner, rdf.IRI(member)) {
+			continue
+		}
+		// A send's payload, sender and receiver and an accept's payload and receiver are the
+		// parameters its head writes (SysML v2 1.0 § 8.2.2.17.4), not a body.
+		if n.headParameter(owner, rdf.IRI(member)) {
+			continue
+		}
 		bodied[owner.Value] = true
 	}
 	return bodied
+}
+
+// headParameters counts the leading parameters the head of a send or an accept writes.
+var headParameters = map[string]int{mSend: 3, mAcceptAction: 2}
+
+// headParameter reports whether member is one of the parameters its owner's head writes.
+func (n *normalizer) headParameter(owner, member rdf.Term) bool {
+	remaining := headParameters[n.meta(owner)]
+	for _, other := range n.ownerMembers[owner.Value] {
+		if remaining == 0 || n.meta(n.memberMembership[other.Value]) != mParameterMembership {
+			return false
+		}
+		if other == member {
+			return true
+		}
+		remaining--
+	}
+	return false
 }
 
 func (n *normalizer) onlyMetadataMembers(subject rdf.Term) bool {
@@ -1353,11 +1405,31 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 		}
 		return position
 	}
+	// A sibling whose address states its place keeps it, as the reader seats it
+	// (seatPositional); the others fill the remaining places in the graph's order.
+	seats, body := map[int]bool{}, 0
+	seated := map[rdf.Term]bool{}
+	for _, sibling := range siblings {
+		if !n.headMember(sibling) {
+			body++
+		}
+	}
+	for _, sibling := range siblings {
+		if seat, ok := positionalIndex(n.graph, sibling); ok && !n.headMember(sibling) && seat < body && !seats[seat] {
+			seats[seat], seated[sibling] = true, true
+		}
+	}
 	position := 0
 	for j, sibling := range siblings {
-		if !n.headMember(sibling) && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
+		if !n.headMember(sibling) && !seated[sibling] && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
+			for seats[position] {
+				position++
+			}
 			position++
 		}
+	}
+	for seats[position] {
+		position++
 	}
 	return position + n.restatementsBefore(siblings[i])
 }
@@ -1902,7 +1974,7 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 		return nil, err
 	}
 	var unresolvedTriples []rdf.Triple
-	chained := map[rdf.Triple]bool{}
+	chained, named := map[rdf.Triple]bool{}, map[rdf.Triple]bool{}
 	graph.RewriteTriples(func(triple *rdf.Triple) bool {
 		if d.dropped(triple.Subject.Value) || d.ownsDroppedMember(triple.Subject) {
 			return false
@@ -1915,6 +1987,7 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 				chained[rdf.Triple{Subject: triple.Subject, Predicate: rdf.AnnotationJSONTerm(rdf.LocalName(triple.Predicate.Value))}] = true
 			}
 			if keep && unresolvedName != "" {
+				named[rdf.Triple{Subject: triple.Subject, Predicate: rdf.AnnotationJSONTerm(rdf.LocalName(triple.Predicate.Value))}] = true
 				unresolvedTriples = append(unresolvedTriples, rdf.Triple{
 					Subject: triple.Subject, Predicate: triple.Predicate,
 					Object: writtenReference(unresolvedName),
@@ -1938,6 +2011,16 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 			return !chained[rdf.Triple{Subject: triple.Subject, Predicate: triple.Predicate}]
 		})
 	}
+	if len(named) > 0 {
+		// The typed triples now write a name where the collection's annotation references the id
+		// that name minted: the annotation writes the name too, at the place it orders it.
+		graph.RewriteTriples(func(triple *rdf.Triple) bool {
+			if named[rdf.Triple{Subject: triple.Subject, Predicate: triple.Predicate}] {
+				triple.Object = d.namedCollection(triple.Object)
+			}
+			return true
+		})
+	}
 	for _, triple := range unresolvedTriples {
 		graph.AddTriple(triple)
 	}
@@ -1945,6 +2028,27 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 		graph.Add(rdf.IRI(member), rdf.SysMLTerm(pMemberElement), rdf.String(name))
 	}
 	return graph, nil
+}
+
+// namedCollection is a collection annotation with every member referencing the id an unresolved
+// name minted written as that name.
+func (d *defaultDropper) namedCollection(annotation rdf.Term) rdf.Term {
+	members, err := rdf.ParseCollectionJSON(annotation.Value)
+	if err != nil {
+		return annotation
+	}
+	spelled := make([]string, 0, len(members))
+	for _, member := range members {
+		if name := d.unresolvedID[member.ID[strings.LastIndex(member.ID, ":")+1:]]; member.ID != "" && name != "" {
+			member = rdf.CollectionMember{Literal: writtenReference(name)}
+		}
+		text, err := member.JSON()
+		if err != nil {
+			return annotation
+		}
+		spelled = append(spelled, text)
+	}
+	return rdf.String("[" + strings.Join(spelled, ",") + "]")
 }
 
 var (

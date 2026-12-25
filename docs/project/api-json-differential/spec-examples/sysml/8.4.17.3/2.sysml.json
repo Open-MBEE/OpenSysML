@@ -13,14 +13,14 @@
     "properties": {
       "presentEqual": 361,
       "presentDifferent": 45,
-      "oursMissing": 50,
+      "oursMissing": 52,
       "pilotMissing": 4,
       "absentBoth": 376,
-      "indeterminate": 25,
+      "indeterminate": 23,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 48,
-    "extensionProperties": 66,
+    "unkeyedReferences": 46,
+    "extensionProperties": 68,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -188,7 +188,7 @@
     "FeatureReferenceExpression.owningNamespace": [1,0,0,0,0,0,0],
     "FeatureReferenceExpression.owningRelationship": [1,0,0,0,0,0,0],
     "FeatureReferenceExpression.parameter": [1,0,0,0,0,0,0],
-    "FeatureReferenceExpression.referent": [0,0,0,0,0,1,0],
+    "FeatureReferenceExpression.referent": [0,0,1,0,0,0,0],
     "FeatureReferenceExpression.result": [1,0,0,0,0,0,0],
     "FeatureReferenceExpression.textualRepresentation": [0,0,0,0,1,0,0],
     "FeatureReferenceExpression.type": [1,0,0,0,0,0,0],
@@ -252,7 +252,7 @@
     "Membership.isImplied": [1,0,0,0,0,0,0],
     "Membership.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Membership.isLibraryElement": [1,0,0,0,0,0,0],
-    "Membership.memberElement": [0,0,0,0,0,1,0],
+    "Membership.memberElement": [0,0,1,0,0,0,0],
     "Membership.memberElementId": [0,0,1,0,0,0,0],
     "Membership.memberName": [0,0,0,0,1,0,0],
     "Membership.memberShortName": [0,0,0,0,1,0,0],

@@ -255,6 +255,8 @@ type UnsupportedError struct {
 	Note string
 	// unparsed marks the refusal of notation that does not parse in the grammar it was read in.
 	unparsed bool
+	// kermlOnly marks the refusal, in SysML, of a construct KerML has notation for.
+	kermlOnly bool
 }
 
 func (e *UnsupportedError) Error() string {
@@ -1561,7 +1563,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		if subject, err = e.mint(node, fqn); err != nil {
 			return err
 		}
-		e.derivedName(subject, node)
+		e.derivedName(subject, node, e.metadataBodies[owner])
 	}
 	if kind := bareSubactionKind(node); kind != "" {
 		h.membershipClass = mSubaction
@@ -4235,8 +4237,13 @@ func inclusionRelationships(n *ast.Usage) []*ast.Relationship {
 }
 
 // derivedName states sysml:name where the effective name is not the declared
-// one, so a reader need not re-derive it from the naming feature.
-func (e *encoder) derivedName(subject rdf.Term, node ast.Node) {
+// one, so a reader need not re-derive it from the naming feature. A metadata
+// body's `name = …` declares none: its name is that of the feature it redefines.
+func (e *encoder) derivedName(subject rdf.Term, node ast.Node, inMetadataBody bool) {
+	if usage, ok := node.(*ast.Usage); ok && e.implicitMetadataBodyTarget(inMetadataBody, usage).Value != "" {
+		e.graph.Add(subject, e.sysml(pName), rdf.String(usage.Ident.Name))
+		return
+	}
 	if declared, _ := naming.DeclaredNameAndMembers(node); declared.Named {
 		return
 	}

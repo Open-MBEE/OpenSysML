@@ -32,6 +32,9 @@ const literalStatesValue = "a literal expression states the value it evaluates t
 const (
 	mExpression          = "Expression"
 	mLiteralBoolean      = "LiteralBoolean"
+	mBooleanExpression   = "BooleanExpression"
+	mInvariant           = "Invariant"
+	mBooleanUsage        = "BooleanUsage"
 	mLiteralInteger      = "LiteralInteger"
 	mLiteralRational     = "LiteralRational"
 	mLiteralString       = "LiteralString"
@@ -60,6 +63,7 @@ const (
 	pReferent          = "referent"
 	pFunction          = "function"
 	pReferencedElement = "referencedElement"
+	pInstantiatedType  = "instantiatedType"
 	pResult            = "result"
 )
 
@@ -1409,6 +1413,13 @@ func (d *decoder) statesExpression(triple rdf.Triple) bool {
 	if d.ownedConnectorEnd(triple) {
 		return false
 	}
+	if triple.Predicate.Value == rdf.SysML+"viewCondition" || triple.Predicate.Value == rdf.SysML+"filterCondition" {
+		if owner, ok := d.graph.Object(triple.Object, rdf.SysML+pOwningMembership); ok && d.filterMember(owner) {
+			// A view's derived viewCondition, and a package's filterCondition, restate the
+			// condition their `filter` member writes.
+			return false
+		}
+	}
 	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
 		// A `for` loop's variable is the feature its head declares, not an expression.
 		return false
@@ -2611,8 +2622,15 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 // calleeText names what an invocation invokes, from the collapsed `function`
 // and from the callee relationship it owns: a Membership to the function or an
 // OwningMembership owning the chain feature. Both present, they must agree.
+// A graph stating instantiatedType states the callee there (KerML 8.3.4.8.7
+// deriveInstantiationExpressionInstantiatedType), and its function is the one
+// that type derives: a constructor's is not the type it instantiates.
 func (d *decoder) calleeText(node rdf.Term, in *element) (string, bool, error) {
-	collapsed, hasCollapsed := d.graph.Object(node, rdf.SysML+pFunction)
+	collapsed, hasCollapsed := d.graph.Object(node, rdf.SysML+pInstantiatedType)
+	// A type nothing declares is stated by the name written for it.
+	if !hasCollapsed || !collapsed.IsIRI() && !unresolvedName(collapsed) {
+		collapsed, hasCollapsed = d.graph.Object(node, rdf.SysML+pFunction)
+	}
 	member, chain, err := d.calleeRelationships(node)
 	if err != nil {
 		return "", false, err
@@ -2624,7 +2642,7 @@ func (d *decoder) calleeText(node rdf.Term, in *element) (string, bool, error) {
 	case member.Value != "" && hasCollapsed && member != collapsed:
 		return "", false, &UnsupportedError{
 			What: fmt.Sprintf("the expression <%s>", node.Value),
-			Note: fmt.Sprintf("its function is <%s>, but the membership it owns names <%s>, and the two statements cannot both hold", collapsed.Value, member.Value),
+			Note: fmt.Sprintf("it invokes <%s>, but the membership it owns names <%s>, and the two statements cannot both hold", collapsed.Value, member.Value),
 		}
 	case hasCollapsed:
 		name, err := d.referenceName(collapsed, in)
@@ -2766,9 +2784,14 @@ func (d *decoder) typesChainEnd(end, function rdf.Term, in *element) bool {
 	if end == function || slices.Contains(d.statedTypes(end, map[rdf.Term]bool{}), function) {
 		return true
 	}
-	implied, ok := impliedFunctionType[d.metaclass(end)]
+	metaclass := d.metaclass(end)
+	if metaclass == mBooleanUsage {
+		// What an earlier release typed a `bool` feature.
+		metaclass = mBooleanExpression
+	}
+	implied, ok := impliedFunctionType[metaclass]
 	if d.kerml(in) && d.metaclass(end) == "ConstraintUsage" {
-		// KerML's `inv` is written as a ConstraintUsage; it implies BooleanEvaluation (KerML 8.4.2).
+		// An earlier release wrote KerML's `inv` as a ConstraintUsage; it implies BooleanEvaluation (KerML 8.4.2).
 		implied, ok = "Performances::BooleanEvaluation", true
 	}
 	if !ok {
@@ -2791,7 +2814,8 @@ var impliedFunctionType = map[string]string{
 	"VerificationCaseUsage": "VerificationCases::VerificationCase",
 	"UseCaseUsage":          "UseCases::UseCase",
 	"Expression":            "Performances::Evaluation",
-	"BooleanUsage":          "Performances::BooleanEvaluation",
+	mBooleanExpression:      "Performances::BooleanEvaluation",
+	mInvariant:              "Performances::BooleanEvaluation",
 }
 
 // statedTypes: a feature's collapsed `type` and FeatureTyping targets, else those of the features

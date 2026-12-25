@@ -160,8 +160,26 @@ func libraryStubsOfOneType(graph *rdf.Graph) *rdf.Graph {
 // the collections the writer reads and the indexes it derives names with.
 func apiJSONSettledWriter(graph *rdf.Graph, options APIJSONOptions) (*rdf.Graph, *apiJSONElementWriter, error) {
 	if options.Interchange {
+		named, ends := namedExpressionMembers(graph), namesRelationshipEnd(graph)
+		if len(named) > 0 || ends {
+			settled, writer, err := apiJSONSettle(graph, options)
+			if err != nil {
+				return nil, nil, err
+			}
+			if len(named) > 0 {
+				graph = withResolvedExpressionMembers(graph, settled, writer.nameIndex, named)
+			}
+			if ends {
+				graph = withResolvedRelationshipEnds(graph, settled, writer.nameIndex)
+			}
+		}
 		graph = withUnresolvedReferenceCarriers(graph)
 	}
+	return apiJSONSettle(graph, options)
+}
+
+// apiJSONSettle settles graph as it stands and builds the element writer over it.
+func apiJSONSettle(graph *rdf.Graph, options APIJSONOptions) (*rdf.Graph, *apiJSONElementWriter, error) {
 	wrapped, err := withRootNamespace(libraryStubsOfOneType(graph))
 	if err != nil {
 		return nil, nil, err

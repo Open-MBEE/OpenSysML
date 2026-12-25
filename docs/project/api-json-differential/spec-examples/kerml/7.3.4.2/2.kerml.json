@@ -13,14 +13,14 @@
     "properties": {
       "presentEqual": 107,
       "presentDifferent": 11,
-      "oursMissing": 20,
+      "oursMissing": 24,
       "pilotMissing": 2,
       "absentBoth": 107,
-      "indeterminate": 4,
+      "indeterminate": 0,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 18,
-    "extensionProperties": 42,
+    "unkeyedReferences": 14,
+    "extensionProperties": 43,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -218,7 +218,7 @@
     "Subsetting.declaredName": [0,0,0,0,1,0,0],
     "Subsetting.declaredShortName": [0,0,0,0,1,0,0],
     "Subsetting.documentation": [0,0,0,0,1,0,0],
-    "Subsetting.general": [0,0,0,0,0,1,0],
+    "Subsetting.general": [0,0,1,0,0,0,0],
     "Subsetting.isImplied": [1,0,0,0,0,0,0],
     "Subsetting.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Subsetting.isLibraryElement": [1,0,0,0,0,0,0],
@@ -230,12 +230,12 @@
     "Subsetting.owningRelatedElement": [1,0,0,0,0,0,0],
     "Subsetting.owningRelationship": [0,0,0,0,1,0,0],
     "Subsetting.owningType": [1,0,0,0,0,0,0],
-    "Subsetting.relatedElement": [0,0,0,0,0,1,0],
+    "Subsetting.relatedElement": [0,0,1,0,0,0,0],
     "Subsetting.source": [1,0,0,0,0,0,0],
     "Subsetting.specific": [1,0,0,0,0,0,0],
-    "Subsetting.subsettedFeature": [0,0,0,0,0,1,0],
+    "Subsetting.subsettedFeature": [0,0,1,0,0,0,0],
     "Subsetting.subsettingFeature": [1,0,0,0,0,0,0],
-    "Subsetting.target": [0,0,0,0,0,1,0],
+    "Subsetting.target": [0,0,1,0,0,0,0],
     "Subsetting.textualRepresentation": [0,0,0,0,1,0,0]
   }
 }

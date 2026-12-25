@@ -224,11 +224,29 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 		}
 	}
 	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "", library)
+	if unrecorded && err == nil {
+		// A rendering with no reference to check was never read back, so it is read here: SysML
+		// is only what the graph is written as when the notation parses as SysML.
+		if _, _, ok := readNotation(convertedName+".sysml", text); !ok {
+			err = &UnsupportedError{
+				What:     "the graph",
+				Note:     "it records no language, and the notation written for it parses neither as SysML nor as KerML\n" + string(text),
+				unparsed: true,
+			}
+		}
+	}
 	var unparsed *UnsupportedError
-	if unrecorded && errors.As(err, &unparsed) && unparsed.unparsed {
-		// Notation no grammar is recorded for, which does not read as SysML, is KerML if it reads as that.
-		if kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml", library); kermlErr == nil {
+	if errors.As(err, &unparsed) && (unrecorded && unparsed.unparsed || unparsed.kermlOnly) {
+		// Notation no grammar is recorded for, which does not read as SysML or holds what only
+		// KerML writes, is KerML if it reads as that; a graph recording SysML is refused again.
+		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml", library)
+		if kermlErr == nil {
 			return kerml, "kerml", nil
+		}
+		var again *UnsupportedError
+		if unparsed.kermlOnly && !(errors.As(kermlErr, &again) && again.kermlOnly) {
+			// What only KerML writes is refused for what KerML cannot write of it.
+			return nil, "", kermlErr
 		}
 	}
 	return text, language, err
@@ -963,7 +981,7 @@ func (d *decoder) build() ([]*element, error) {
 	for _, el := range order {
 		sortByIndex(el.children)
 	}
-	nameMembers(roots, "")
+	d.nameMembers(roots, "")
 	if err := d.checkReachable(roots, order); err != nil {
 		return nil, err
 	}
@@ -1065,10 +1083,24 @@ func (d *decoder) transparentRoot(el *element) bool {
 // a name, such as a state's entry membership, is written as the member it is.
 func (d *decoder) isMembership(subject rdf.Term) bool {
 	metaclass := d.metaclass(subject)
-	// A state's subaction membership is written as its keyword, so it is an element of the tree.
-	return metaclass != "" && metaclass != mSubaction && (metaclass == mFeatureValue || metaclass == mParameterMembership ||
+	// A state's subaction membership is written as its keyword, so it is an element of the tree;
+	// so is a `filter` member, whatever form its id takes.
+	return metaclass != "" && metaclass != mSubaction && !d.filterMember(subject) && (metaclass == mFeatureValue || metaclass == mParameterMembership ||
 		ontology.IsAncestorOrSelf(metaclass, mOwningMembership) || d.prefixAnnotation(subject)) &&
 		!hasAddress(d.graph, subject)
+}
+
+// filterMember reports whether subject is the membership a `filter` member is, rather than a
+// condition of the filter package an `import P::*[…]` owns.
+func (d *decoder) filterMember(subject rdf.Term) bool {
+	if d.metaclass(subject) != mElementFilterMembership {
+		return false
+	}
+	owner, ok := d.graph.Object(subject, rdf.SysML+pMembershipOwningNamespace)
+	if !ok {
+		owner, ok = d.graph.Object(subject, rdf.SysML+pOwningRelatedElement)
+	}
+	return ok && !d.isFilterPackageNode(owner)
 }
 
 // prefixAnnotation reports whether subject is the Annotation by which a
@@ -2348,16 +2380,35 @@ func reseat(el *element, prefix int, seat string) {
 }
 
 // nameMembers scopes each member in its owner and names one the graph leaves
-// unnamed by its position, as the encoder names it when the notation is read
-// back, so that a reference it writes is keyed as it reads.
-func nameMembers(members []*element, owner string) {
+// unnamed as the encoder names it when the notation is read back, so that a
+// reference it writes is keyed as it reads: an alias by the name it gives its
+// member, unless an earlier sibling took it, and any other by its position.
+func (d *decoder) nameMembers(members []*element, owner string) {
+	taken := map[string]bool{}
 	for i, el := range members {
 		el.scope = owner
 		if el.qname == "" {
 			el.qname = naming.Positional(owner, i)
+			if name, named := d.aliasName(el); named {
+				if q := naming.Qualify(owner, naming.Name{Text: name, Named: true}, i); !taken[q] {
+					el.qname = q
+				}
+			}
 		}
-		nameMembers(el.children, el.qname)
+		taken[el.qname] = true
+		d.nameMembers(el.children, el.qname)
 	}
+}
+
+// aliasName is the name an alias gives its member, else the short name.
+func (d *decoder) aliasName(el *element) (string, bool) {
+	if el.metaclass != mMembership {
+		return "", false
+	}
+	if name, ok := d.stringOf(el, rdf.SysML+pMemberName); ok {
+		return name, true
+	}
+	return d.stringOf(el, rdf.SysML+pMemberShortName)
 }
 
 // sortByIndex orders members by sysx:memberIndex, a result expression stated
@@ -2945,7 +2996,9 @@ func (d *decoder) typeFeatureMember(el *element) bool {
 // (KerML.xtext TypeFeatureMember); SysML has no such keyword, so a SysML root refuses.
 func (d *decoder) memberPrefixed(el *element, head string) (string, error) {
 	if !d.kerml(el) {
-		return "", d.typeFeatureUnwritable(el, "SysML has no `member` keyword, and writing it as a feature of the type would be a different model")
+		err := d.typeFeatureUnwritable(el, "SysML has no `member` keyword, and writing it as a feature of the type would be a different model")
+		err.kermlOnly = true
+		return "", err
 	}
 	visibility := d.visibility(el)
 	if visibility == "" {
@@ -2960,7 +3013,7 @@ func (d *decoder) memberPrefixed(el *element, head string) (string, error) {
 
 // typeFeatureUnwritable refuses a feature its type owns through a plain
 // OwningMembership that the notation cannot state as such.
-func (d *decoder) typeFeatureUnwritable(el *element, why string) error {
+func (d *decoder) typeFeatureUnwritable(el *element, why string) *UnsupportedError {
 	return &UnsupportedError{
 		What: fmt.Sprintf("the feature <%s>", el.iri),
 		Note: fmt.Sprintf("its type owns it through a plain sysml:OwningMembership, which KerML writes `member`, but %s", why),
@@ -3159,7 +3212,7 @@ func (d *decoder) definitionHead(el *element, kind ast.DefinitionKind) (string, 
 	}
 	words = append(words, prefixes...)
 	words = append(words, keyword)
-	if d.boolOf(el, rdf.SysML+"isAll") {
+	if d.declaredAll(el) {
 		words = append(words, "all")
 	}
 	// Every definition kind but `metaclass` shares its keyword with a usage
@@ -3193,6 +3246,14 @@ func (d *decoder) enumeratedValue(el *element) bool {
 
 func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
 	canonicalKeyword := usageKeyword(kind)
+	if el.metaclass == mInvariant && !d.kerml(el) {
+		// SysML reads `inv` as a ConstraintUsage, so only KerML writes an Invariant.
+		return "", &UnsupportedError{
+			What:      fmt.Sprintf("the invariant <%s>", el.iri),
+			Note:      "SysML has no notation for a sysml:Invariant: its `inv` declares a constraint usage, which would be a different model",
+			kermlOnly: true,
+		}
+	}
 	if written, ok := kermlTypeKeyword[el.metaclass]; ok {
 		canonicalKeyword = written
 	}
@@ -3599,7 +3660,7 @@ func (h *usageHeadWriter) kindWords() error {
 	// `all` is not a declaration: the ends follow it bare or after the verb
 	// (KerML.xtext SuccessionDeclaration `isSufficient ?= 'all' 'first'?`).
 	h.declaredAt = h.keywordAt + 1
-	if d.boolOf(el, rdf.SysML+"isAll") {
+	if d.declaredAll(el) {
 		h.words = append(h.words, "all")
 		h.declaredAt++
 	}
@@ -4523,14 +4584,17 @@ func (d *decoder) dependencyHead(el *element) (string, error) {
 // relationshipElementHead rebuilds a keyword-first relationship member from its
 // ordered ends: `specialization Gen subtype A specializes B`.
 func (d *decoder) relationshipElementHead(el *element) (string, error) {
-	keyword, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword)
-	if !ok {
-		return "", d.missing(el, "sysx:"+xDeclaredKeyword,
-			"a relationship member is written keyword-first, and the keyword says which form")
+	keyword, stated := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword)
+	if !stated {
+		// A graph without the mapping's own keys states the form by its metaclass alone.
+		keyword = relationshipMemberKeyword[el.metaclass]
 	}
 	form, ok := relationshipMemberSyntax[keyword]
 	if !ok {
 		return "", &UnsupportedError{What: fmt.Sprintf("the relationship keyword %q of %s", keyword, el.iri)}
+	}
+	if err := d.relationshipHasTarget(el, form.target); err != nil {
+		return "", err
 	}
 	source, err := d.relationshipEndName(el, form.source)
 	if err != nil {
@@ -4544,7 +4608,12 @@ func (d *decoder) relationshipElementHead(el *element) (string, error) {
 	if keyword := d.visibility(el); keyword != "" {
 		words = append(words, keyword)
 	}
-	if prefix, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredPrefix); ok {
+	prefix, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredPrefix)
+	if !ok && !stated && keyword != "featuring" && len(d.identWords(el)) > 0 {
+		// Only the prefix keyword gives such a relationship a place for its own name.
+		prefix, ok = relationshipMemberPrefix[keyword], true
+	}
+	if ok {
 		words = append(words, prefix)
 		words = append(words, d.identWords(el)...)
 		words = append(words, keyword)
@@ -4560,6 +4629,29 @@ func (d *decoder) relationshipElementHead(el *element) (string, error) {
 		return strings.Join(append(words, source, "by", target), " "), nil
 	}
 	return strings.Join(append(words, source, form.separator, target), " "), nil
+}
+
+// declaredAll reports the `all` of a declaration: the flag this mapping states for it, else, in a
+// graph of the metamodel alone, the isSufficient the keyword notates. A connection definition is
+// sufficient whatever is written (SysML v2.1 8.3.13.3), so its flag notates nothing.
+func (d *decoder) declaredAll(el *element) bool {
+	if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+"isAll") {
+		return d.boolOf(el, rdf.SysML+"isAll")
+	}
+	return d.boolOf(el, rdf.SysML+"isSufficient") && !ontology.IsAncestorOrSelf(el.metaclass, "ConnectionDefinition")
+}
+
+// relationshipHasTarget refuses a relationship element that names no target end. The
+// writer leaves the end out when the name written for it resolved to nothing, and a
+// graph has no place for a name that is not an element.
+func (d *decoder) relationshipHasTarget(el *element, target string) error {
+	if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+target) {
+		return nil
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the %s <%s>", el.metaclass, el.iri),
+		Note: fmt.Sprintf("it states no sysml:%s: the element it relates to is not in the graph, as when the name written for it resolved to nothing, so the declaration cannot be written without dropping it", target),
+	}
 }
 
 // relationshipEndName reads one end of a relationship element, which the
@@ -4656,9 +4748,15 @@ func (d *decoder) keywordOr(el *element, canonical string) string {
 	if written, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword); ok && written != "" {
 		return written
 	}
-	// A declaration that wrote no kind keyword takes its kind from its owner.
+	// A declaration that wrote no kind keyword takes its kind from its owner; an end written after
+	// its cross feature states one, which is what parts the two (SysML.xtext EndUsagePrefix).
 	if d.boolOf(el, rdf.OpenSysML+xImplicitKind) {
-		return ""
+		if d.ownedCrossFeature(el) == nil {
+			return ""
+		}
+		if el.metaclass == keywordMetaclass["ref"] {
+			return "ref"
+		}
 	}
 	return canonical
 }
@@ -4986,7 +5084,16 @@ func (d *decoder) writtenQName(el *element) string {
 	if _, declared := d.nameOf(el, rdf.SysML+pDeclaredName); declared {
 		return q
 	}
-	return q[:i] + "::@" + strconv.Itoa(el.memberIndex)
+	return q[:i] + "::@" + strconv.Itoa(d.memberPlace(el))
+}
+
+// memberPlace is the place of a member among its owner's: the index the graph states for it,
+// else the one it is seated at (sortByIndex).
+func (d *decoder) memberPlace(el *element) int {
+	if el.indexStated || el.owner == nil {
+		return el.memberIndex
+	}
+	return max(slices.Index(el.owner.children, el), 0)
 }
 
 // nameText writes a name as the notation spells it: the graph carries the name
@@ -5113,12 +5220,15 @@ func (d *decoder) prefixWords(el *element) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		// A prefix is spelled as its type alone (SysML.xtext PrefixMetadataUsage).
-		about, err := d.referenceList(child, rdf.SysML+pAnnotatedElement)
-		if err != nil {
-			return nil, err
+		// A prefix is spelled as its type alone (SysML.xtext PrefixMetadataUsage). It annotates
+		// the declaration it is written ahead of, which a graph may restate.
+		about := 0
+		for _, annotated := range d.graph.Objects(rdf.IRI(child.iri), rdf.SysML+pAnnotatedElement) {
+			if annotated != rdf.IRI(el.iri) {
+				about++
+			}
 		}
-		if len(d.identWords(child)) > 0 || len(about) > 0 || len(d.bodyChildren(child)) > 0 || d.boolOf(child, rdf.OpenSysML+xHasBody) {
+		if len(d.identWords(child)) > 0 || about > 0 || len(d.bodyChildren(child)) > 0 || d.boolOf(child, rdf.OpenSysML+xHasBody) {
 			return nil, &UnsupportedError{
 				What: fmt.Sprintf("the prefix annotation <%s>", child.iri),
 				Note: "a prefix names only its metadata definition; a name, an about clause or a body is written by the `@` member form",
@@ -5374,6 +5484,10 @@ func (d *decoder) typingNames(el *element) ([]string, error) {
 	for _, term := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelTyping]) {
 		if original := d.portDefinitions.original(d.graph, d.metaclass, rdf.Term{}, term); original.IsIRI() && original != term {
 			term = original
+		} else if segments, ok := source.QualifiedNameSegments(term.Value); ok && !term.IsIRI() {
+			// A conjugate nothing declares is carried as the `~P` written for it, P qualified or not.
+			segments[0] = strings.TrimPrefix(segments[0], "~")
+			term = rdf.String(source.QualifiedNameOf(segments))
 		}
 		name, err := d.referenceName(term, el)
 		if err != nil {

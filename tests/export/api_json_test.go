@@ -648,7 +648,7 @@ func TestAPIJSONMappingValuesRestoreExactObjectsAndStripToIRI(t *testing.T) {
 	real := rdf.ElementIRIForID("14c0aa22-5489-59b5-b438-ded26e83ba31")
 	graph := rdf.NewGraphOf([]rdf.Triple{
 		{Subject: subject, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.SysMLTerm("FeatureTyping")},
-		{Subject: subject, Predicate: rdf.SysMLTerm("type"), Object: rdf.String("Real")},
+		{Subject: subject, Predicate: rdf.SysMLTerm("type"), Object: rdf.String("ScalarValues::Real")},
 		{Subject: subject, Predicate: rdf.SysMLTerm("general"), Object: rdf.String("~ServiceDiscovery")},
 		{Subject: iriSubject, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.SysMLTerm("FeatureTyping")},
 		{Subject: iriSubject, Predicate: rdf.SysMLTerm("type"), Object: real},
@@ -677,8 +677,8 @@ func TestAPIJSONMappingValuesRestoreExactObjectsAndStripToIRI(t *testing.T) {
 			_, foundIRIReference = element["sysx:mappingValues"]
 		}
 	}
-	if len(mappingValues["type"]) != 1 || mappingValues["type"][0] != "Real" {
-		t.Fatalf("mappingValues[type] = %v, want [Real]", mappingValues["type"])
+	if len(mappingValues["type"]) != 1 || mappingValues["type"][0] != "ScalarValues::Real" {
+		t.Fatalf("mappingValues[type] = %v, want [ScalarValues::Real]", mappingValues["type"])
 	}
 	if len(mappingValues["general"]) != 1 || mappingValues["general"][0] != "~ServiceDiscovery" {
 		t.Fatalf("mappingValues[general] = %v, want [~ServiceDiscovery]", mappingValues["general"])
@@ -691,7 +691,7 @@ func TestAPIJSONMappingValuesRestoreExactObjectsAndStripToIRI(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !restored.Has(rdf.Triple{
-		Subject: subject, Predicate: rdf.SysMLTerm("type"), Object: rdf.String("Real"),
+		Subject: subject, Predicate: rdf.SysMLTerm("type"), Object: rdf.String("ScalarValues::Real"),
 	}) {
 		t.Fatal("mappingValues did not restore the source literal")
 	}
@@ -700,7 +700,7 @@ func TestAPIJSONMappingValuesRestoreExactObjectsAndStripToIRI(t *testing.T) {
 	}) {
 		t.Fatal("mappingValues did not restore an expression-like source string as a plain literal")
 	}
-	if objects := restored.Objects(subject, rdf.SysML+"type"); len(objects) != 1 || objects[0] != rdf.String("Real") {
+	if objects := restored.Objects(subject, rdf.SysML+"type"); len(objects) != 1 || objects[0] != rdf.String("ScalarValues::Real") {
 		t.Fatalf("mappingValues did not replace the spec reference: %v", objects)
 	}
 	if !restored.Has(rdf.Triple{
@@ -733,7 +733,7 @@ func TestAPIJSONMappingValuesRestoreExactObjectsAndStripToIRI(t *testing.T) {
 		t.Fatalf("ReadAPIJSON compact form: %v", err)
 	}
 	if !compactRestored.Has(rdf.Triple{
-		Subject: subject, Predicate: rdf.SysMLTerm("type"), Object: rdf.String("Real"),
+		Subject: subject, Predicate: rdf.SysMLTerm("type"), Object: rdf.String("ScalarValues::Real"),
 	}) {
 		t.Fatal("compact mappingValues did not restore the source literal")
 	}

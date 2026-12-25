@@ -2762,6 +2762,29 @@ any graph this mapping holds:
   spelling never writes, and the resulting graph is the graph a compact
   document produces — compact and full of one model convert to byte-identical
   notation.
+- **A name that resolves to nothing is kept, not dropped.** The interchange form
+  has no place for a name: a reference is an `{"@id": …}`. Where the notation
+  names an element the model does not hold, the relationship refers to the id
+  that name mints (`unresolved:`-derived) and owns a `TextualRepresentation`
+  whose `language` is `x-sysmlv2-unresolved-reference` and whose `body` is the
+  name as written. This holds for the member an alias or an expression names,
+  a feature chain's segment, the type of a `FeatureTyping`, the general type
+  of a `Specialization` or `Subclassification`, the feature a `Subsetting`,
+  `Redefinition` or `ReferenceSubsetting` names, the namespace or
+  membership an import or an `expose` names, the type a `Disjoining`,
+  `Unioning`, `Intersecting`, `Differencing`, `Conjugation` or
+  `TypeFeaturing` names, each client and supplier of a `Dependency`, the
+  conjugate a `ConjugatedPortTyping` names (carried as the `~P` written for
+  it), and both ends of a relationship written keyword-first
+  (`subtype A specializes B;`). A relationship stating several such names owns
+  one `TextualRepresentation` for each. The reader writes the name back, so
+  `feature urls : URL;` and `import Missing::*;` read back as written.
+  The property an expression derives from such a member (`referent`,
+  `targetFeature`, `function`, `referencedElement`, `instantiatedType`)
+  refers to the same minted id as the member, not to a library element that
+  happens to share the name. A `ConstructorExpression`'s member is the type it
+  instantiates; the `function` stated beside it is derived from that type and
+  is not read as the callee.
 - **The root `Namespace` is transparent.** The toolkit wraps the document in
   a root `Namespace` and one `OwningMembership`; the reader strips both, so a
   `package P { … }` comes back without a synthetic wrapper.
