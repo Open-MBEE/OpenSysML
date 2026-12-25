@@ -787,6 +787,31 @@ func (s *apiJSONGraphStructure) namedAlone(subject, object rdf.Term) bool {
 	return false
 }
 
+// namesUndeclaredElement reports a relationship that states one of its ends by a name alone,
+// itself or through an end feature it owns and the relationships under that end.
+func (s *apiJSONGraphStructure) namesUndeclaredElement(subject rdf.Term) bool {
+	return s.ownsUnresolvedName(subject, true)
+}
+
+func (s *apiJSONGraphStructure) ownsUnresolvedName(subject rdf.Term, endsOnly bool) bool {
+	for _, relationship := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("ownedRelationship")) {
+		class, _ := s.metaclass(relationship)
+		end := ontology.IsAncestorOrSelf(class, "EndFeatureMembership")
+		for _, owned := range s.graph.ObjectsView(relationship, apiJSONSysMLPredicate(pOwnedRelatedElement)) {
+			if language, _ := s.graph.Lexical(owned, rdf.SysML+"language"); language == unresolvedReferenceLanguage {
+				return true
+			}
+			if (end || !endsOnly) && s.ownsUnresolvedName(owned, false) {
+				return true
+			}
+		}
+		if !endsOnly && s.ownsUnresolvedName(relationship, false) {
+			return true
+		}
+	}
+	return false
+}
+
 // ElementIdentity is a graph subject's id, or the normative id of a library element the semantic
 // model supplies, so a member the graph references and the same member inherited count once.
 func (s *apiJSONGraphStructure) ElementIdentity(element metamodel.Element) (string, bool) {
