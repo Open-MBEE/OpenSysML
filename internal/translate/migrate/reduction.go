@@ -117,19 +117,6 @@ func (r reduction) sameDimension(other reduction) bool {
 	return r.term.Commensurable(other.term)
 }
 
-// eitherUnit stands, among the units of dimension one, for one only the run decides.
-const eitherUnit = ""
-
-// beside is what r and other, of one dimension, come to as the sides of a sum, which v2
-// states in r's unit, or as branches, where `rad` or `rad**2` is which only the run decides.
-func (r reduction) beside(other reduction, sum bool) reduction {
-	if sum || maps.Equal(r.ones, other.ones) {
-		return r
-	}
-	r.ones = map[string]int{eitherUnit: 1}
-	return r
-}
-
 // same reports whether a number in r is the same number in other.
 func (r reduction) same(other reduction) bool {
 	return r.term.Same(other.term)

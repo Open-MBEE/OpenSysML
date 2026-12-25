@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,6 +37,12 @@ type dimension struct {
 	// reduced is the unit the number is in over base units, where known: of a
 	// quantity in a kept unit and of a product, quotient or whole power of such.
 	reduced reduction
+	// cancelled marks a number in no unit that units cancelling left, `m / n`:
+	// as a branch it is not stated in the other branch's unit.
+	cancelled bool
+	// either is what each branch of a conditional yields, where they differ:
+	// only the run decides which, so each is judged on its own.
+	either []dimension
 }
 
 var (
@@ -48,6 +55,8 @@ func (d dimension) plain() bool { return d.quantity == "" && !d.derived }
 // held names the dimension for a refusal.
 func (d dimension) held() string {
 	switch {
+	case len(d.either) != 0:
+		return "a value whose branches come to different units"
 	case d.stated:
 		return "a quantity the expression states in a unit"
 	case d.derived && d.reduced.known:
@@ -62,16 +71,117 @@ func (d dimension) held() string {
 	return d.quantity + " in " + d.unit
 }
 
+// branches are the dimensions d may be: its own, or one of each branch it is made of.
+func (d dimension) branches() []dimension {
+	if len(d.either) == 0 {
+		return []dimension{d}
+	}
+	return d.either
+}
+
+// sameAs reports whether d and other are one dimension known to come to one unit.
+func (d dimension) sameAs(other dimension) bool {
+	l, r := d.reduction(), other.reduction()
+	return d.is(other) && l.known == r.known && (!l.known || l.same(r) && l.sameDimension(r) && maps.Equal(l.ones, r.ones))
+}
+
+// maxBranches bounds the dimensions kept of nested conditionals; beyond it the units are not known.
+const maxBranches = 16
+
+// anyOf is the dimension of a value that is one of all: theirs where they agree.
+func anyOf(all []dimension) dimension {
+	var distinct []dimension
+	authored := false
+	for _, d := range all {
+		if d.untyped {
+			return dimension{untyped: true}
+		}
+		authored = authored || d.stated || d.authored
+		if !slices.ContainsFunc(distinct, d.sameAs) {
+			distinct = append(distinct, d)
+		}
+	}
+	switch {
+	case len(distinct) == 1:
+		return distinct[0]
+	case len(distinct) > maxBranches:
+		return dimension{derived: true, authored: authored}
+	}
+	return dimension{derived: true, authored: authored, either: distinct}
+}
+
+// across is the dimension f makes of each pairing of what left and right may be.
+func across(left, right dimension, f func(l, r dimension) dimension) dimension {
+	var all []dimension
+	for _, l := range left.branches() {
+		for _, r := range right.branches() {
+			all = append(all, f(l, r))
+		}
+	}
+	return anyOf(all)
+}
+
+// branched is the dimension of a conditional's branches, of which the run takes
+// one: a number beside a quantity a type states is stated in its unit, as v1
+// read both as numbers; branches that differ otherwise are each kept.
+func branched(left, right dimension) (result dimension, stateLeft, stateRight bool) {
+	if left.untyped || right.untyped {
+		return dimension{untyped: true}, false, false
+	}
+	states := func(plain, measured dimension) bool {
+		return plain.plain() && !plain.cancelled && len(measured.either) == 0 &&
+			measured.quantity != "" && !measured.derived && measured.unit != ""
+	}
+	switch {
+	case states(left, right):
+		return right, true, false
+	case states(right, left):
+		return left, false, true
+	}
+	return anyOf(append(left.branches(), right.branches()...)), false, false
+}
+
 // alike is the dimension of two values an operator takes as numbers of one
-// unit: the sides of a sum, a difference, a comparison, a conditional's branches.
-// state says which plain side is to be stated in the other's unit, and why is
-// the refusal when v2 would not read the two as v1 does; sum is false for branches, of which one is taken.
-func alike(left, right dimension, sum bool) (result dimension, stateLeft, stateRight bool, why string) {
+// unit: the sides of a sum, a difference, a comparison. state says which plain
+// side is to be stated in the other's unit, and why is the refusal when v2
+// would not read the two as v1 does; each branch of a conditional is read on its own.
+func alike(left, right dimension) (result dimension, stateLeft, stateRight bool, why string) {
+	if len(left.either) == 0 && len(right.either) == 0 {
+		return alikeOne(left, right)
+	}
+	var all []dimension
+	stated, plainOnly := 0, true
+	for _, l := range left.branches() {
+		for _, r := range right.branches() {
+			d, sl, sr, why := alikeOne(l, r)
+			if why != "" {
+				return dimension{}, false, false, why
+			}
+			if sl || sr {
+				stated++
+				stateLeft, stateRight = sl, sr
+				plainOnly = plainOnly && d.reduction().known && d.reduction().term.Dimensionless()
+			}
+			all = append(all, d)
+		}
+	}
+	switch {
+	case stated == 0 || stated == len(all) && anyOf(all).unit != "":
+		return anyOf(all), stateLeft && stated != 0, stateRight && stated != 0, ""
+	case plainOnly:
+		// v2 adds a number in no unit to a quantity of dimension one as it is.
+		return anyOf(all), false, false, ""
+	}
+	return dimension{}, false, false, "a number in no unit stands beside " + anyOf(append(left.branches(), right.branches()...)).held() + ", so no one unit states it"
+}
+
+// alikeOne is alike of two values that are each of one dimension.
+func alikeOne(left, right dimension) (result dimension, stateLeft, stateRight bool, why string) {
 	switch {
 	case left.untyped || right.untyped:
 		return dimension{untyped: true}, false, false, ""
 	case left.plain() && right.plain():
-		return dimension{}, false, false, ""
+		return dimension{cancelled: left.cancelled || right.cancelled}, false, false, ""
 	case left.plain() || right.plain():
 		measured := left
 		if left.plain() {
@@ -79,7 +189,7 @@ func alike(left, right dimension, sum bool) (result dimension, stateLeft, stateR
 		}
 		if one := measured.reduced; (measured.stated || measured.authored) && one.known && one.term.Dimensionless() {
 			// v2 adds a plain number to a quantity stated in a unit of dimension one, `1 [SI::rad] + 2`.
-			return made(one.beside(plainReduction, sum), measured), false, false, ""
+			return made(one, measured), false, false, ""
 		}
 		if measured.derived || measured.unit == "" {
 			return dimension{}, false, false, "a number in no unit stands beside " + measured.held() + ", so it has no unit to be stated in"
@@ -91,17 +201,11 @@ func alike(left, right dimension, sum bool) (result dimension, stateLeft, stateR
 		}
 		if left.stated || left.authored || right.stated || right.authored {
 			// The body states the unit: v2 converts the sum, in the dimension known of either side.
-			known, other := left.reduction(), right.reduction()
-			switch {
-			case !known.known:
-				known = other
-			case other.known:
-				known = known.beside(other, sum)
+			known := left.reduction()
+			if !known.known {
+				known = right.reduction()
 			}
 			return made(known, left, right), false, false, ""
-		}
-		if l, r := left.reduction(), right.reduction(); !sum && l.known && r.known && !maps.Equal(l.ones, r.ones) {
-			return made(l.beside(r, false), left, right), false, false, ""
 		}
 		if left.derived {
 			return right, false, false, ""
@@ -116,11 +220,14 @@ func alike(left, right dimension, sum bool) (result dimension, stateLeft, stateR
 // scaled is the dimension of left op right for a multiplicative operator: a
 // quantity times or over a plain number is still that quantity in its unit.
 func scaled(op string, left, right dimension) dimension {
+	if len(left.either) != 0 || len(right.either) != 0 {
+		return across(left, right, func(l, r dimension) dimension { return scaled(op, l, r) })
+	}
 	switch {
 	case left.untyped || right.untyped:
 		return dimension{untyped: true}
 	case left.plain() && right.plain():
-		return dimension{}
+		return dimension{cancelled: left.cancelled || right.cancelled}
 	case right.plain() && !left.derived && (op == "*" || op == "/"):
 		return left
 	case left.plain() && !right.derived && op == "*":
@@ -145,7 +252,7 @@ func made(r reduction, of ...dimension) dimension {
 	}
 	// Units the body states cancel at any scale, which v2 converts: `1 [SI::kg] / 1 [SI::g]` is 1000.
 	if r.decided() && (r.same(plainReduction) || d.authored && r.sameDimension(plainReduction)) {
-		return dimension{}
+		return dimension{cancelled: true}
 	}
 	return d
 }
@@ -167,11 +274,14 @@ func (d dimension) reduction() reduction {
 
 // powered is the dimension of base raised to exponent, a whole number where whole.
 func powered(base, exponent dimension, power string, whole bool) dimension {
+	if len(base.either) != 0 || len(exponent.either) != 0 {
+		return across(base, exponent, func(b, e dimension) dimension { return powered(b, e, power, whole) })
+	}
 	switch {
 	case base.untyped || exponent.untyped:
 		return dimension{untyped: true}
 	case base.plain() && exponent.plain():
-		return dimension{}
+		return dimension{cancelled: base.cancelled}
 	case !exponent.plain() || !whole:
 		return made(reduction{}, base, exponent)
 	}
@@ -222,6 +332,16 @@ func derivedInto(token string, target dimension, value translated) *refusal {
 // undecided notes that a and b, taken as numbers of one unit, are not known to
 // be; "" where they are, or where a type or the body's own unit leaves it to v2.
 func undecided(token string, a, b dimension) string {
+	if len(a.either) != 0 || len(b.either) != 0 {
+		for _, x := range a.branches() {
+			for _, y := range b.branches() {
+				if note := undecided(token, x, y); note != "" {
+					return note
+				}
+			}
+		}
+		return ""
+	}
 	made := a.derived && !a.stated || b.derived && !b.stated
 	authored := a.stated || a.authored || b.stated || b.authored
 	if !made || authored || a.untyped || b.untyped || a.reduction().decided() && b.reduction().decided() {
@@ -259,7 +379,7 @@ func (t translated) stated(d dimension) translated {
 
 // measuredAlike states the plain one of two operands of op in the other's unit.
 func measuredAlike(op string, left, right translated) (translated, translated, dimension, *refusal) {
-	d, stateLeft, stateRight, why := alike(left.dim, right.dim, true)
+	d, stateLeft, stateRight, why := alike(left.dim, right.dim)
 	if why != "" {
 		return left, right, d, &refusal{kind: refusedType, token: op, why: why}
 	}
@@ -275,6 +395,29 @@ func measuredAlike(op string, left, right translated) (translated, translated, d
 // measuredInto states value as what target holds: a plain number in the
 // target's unit, a quantity only where the target is that quantity in that unit.
 func measuredInto(token string, target dimension, value translated) (translated, *refusal) {
+	if len(value.dim.either) == 0 {
+		return measuredIntoOne(token, target, value)
+	}
+	stated := 0
+	for _, branch := range value.dim.either {
+		one := value
+		one.dim = branch
+		into, refused := measuredIntoOne(token, target, one)
+		if refused != nil {
+			return value, refused
+		}
+		if into.expr != value.expr {
+			stated++
+		}
+	}
+	if want := target.reduction(); stated != 0 && !(want.known && want.term.Dimensionless()) {
+		return value, &refusal{kind: refusedType, token: token, why: "one branch of the value is a number in no unit, which is not " + wantedAs(target)}
+	}
+	return value, nil
+}
+
+// measuredIntoOne is measuredInto of a value of one dimension.
+func measuredIntoOne(token string, target dimension, value translated) (translated, *refusal) {
 	switch {
 	case target.untyped, value.dim.untyped, target.plain() && value.dim.plain():
 		return value, nil
@@ -436,7 +579,7 @@ func (v *v2Measures) state(n ast.Node, d dimension) {
 }
 
 // alike reads two operands taken as numbers of one unit.
-func (v *v2Measures) alike(left, right ast.Node, sum bool) dimension {
+func (v *v2Measures) alike(left, right ast.Node) dimension {
 	l, r := v.walk(left), v.walk(right)
 	if _, absent := left.(*ast.NullExpr); absent {
 		return r // no value is no number to state in a unit
@@ -444,7 +587,7 @@ func (v *v2Measures) alike(left, right ast.Node, sum bool) dimension {
 	if _, absent := right.(*ast.NullExpr); absent {
 		return l
 	}
-	d, stateLeft, stateRight, why := alike(l, r, sum)
+	d, stateLeft, stateRight, why := alike(l, r)
 	if why != "" && v.why == "" {
 		v.why = why
 	}
@@ -564,11 +707,11 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	switch e.Operator {
 	case ast.OpAdd, ast.OpSub, ast.OpNullCoalesce:
 		if binary {
-			return v.alike(e.Operands[0], e.Operands[1], e.Operator != ast.OpNullCoalesce)
+			return v.alike(e.Operands[0], e.Operands[1])
 		}
 	case ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe, ast.OpEq, ast.OpNeq, ast.OpEqEqEq, ast.OpNeqEqEq:
 		if binary {
-			v.alike(e.Operands[0], e.Operands[1], true)
+			v.alike(e.Operands[0], e.Operands[1])
 			return dimension{}
 		}
 	case ast.OpMul, ast.OpDiv, ast.OpMod:
@@ -596,7 +739,15 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	case ast.OpConditional:
 		if len(e.Operands) == 3 {
 			v.walk(e.Operands[0])
-			return v.alike(e.Operands[1], e.Operands[2], false)
+			yes, no := v.walk(e.Operands[1]), v.walk(e.Operands[2])
+			d, stateYes, stateNo := branched(yes, no)
+			if stateYes {
+				v.state(e.Operands[1], d)
+			}
+			if stateNo {
+				v.state(e.Operands[2], d)
+			}
+			return d
 		}
 	}
 	for _, o := range e.Operands {

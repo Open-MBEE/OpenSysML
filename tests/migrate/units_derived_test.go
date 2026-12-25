@@ -307,7 +307,8 @@ func TestStatedUnitIsReadAsV2ReadsIt(t *testing.T) {
 			written: "default = (if k > 1 ? 1 [SI::rad] else 1 [SI::rad] * 1 [SI::rad]) / an;"},
 		{typ: "_t_rad", body: "(if k &gt; 1 ? an else an * an) / an", written: "default = (if k > 1 ? an else an * an) / an;",
 			refused: "are not checked: the migrator does not know the unit"},
-		{typ: "_t_rad", body: "(if k &gt; 1 ? m / n else 1 [SI::rad]) / an", written: "default = (if k > 1 ? m / n else 1 [SI::rad]) / an;"},
+		{typ: "_t_rad", body: "(if k &gt; 1 ? m / n else 1 [SI::rad]) / an", written: "default = (if k > 1 ? m / n else 1 [SI::rad]) / an;",
+			refused: "are not checked: the migrator does not know the unit"},
 		{typ: "_t_kg", body: "(if k &gt; 1 ? m / n else 1 [SI::rad]) / an", refused: "which is not the ISQBase::MassValue in SI::kg wanted"},
 	})
 }

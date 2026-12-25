@@ -1341,10 +1341,12 @@ func (p *opaqueParser) expr() (translated, *refusal) {
 	if !ok {
 		return translated{}, &refusal{kind: refusedType, token: "?", why: "the branches are a " + yes.held() + " and a " + no.held()}
 	}
-	noteUndecided(p.sc, "?", yes.dim, no.dim)
-	yes, no, dim, err := measuredAlike("?", yes, no)
-	if err != nil {
-		return translated{}, err
+	dim, stateYes, stateNo := branched(yes.dim, no.dim)
+	if stateYes {
+		yes = yes.stated(dim)
+	}
+	if stateNo {
+		no = no.stated(dim)
 	}
 	return translated{expr: "if " + cond.operand() + " ? " + yes.operand() + " else " + no.operand(), scalar: scalar, object: commonObject(yes, no), plural: yes.plural, loose: looseConditional, dim: dim}, nil
 }
