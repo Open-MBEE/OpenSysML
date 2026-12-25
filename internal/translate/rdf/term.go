@@ -361,6 +361,30 @@ func NewGraphOf(triples []Triple, prefixes map[string]string) *Graph {
 	return g
 }
 
+// Insertion states Triple before the graph's triple at index Before, or last.
+type Insertion struct {
+	Before int
+	Triple Triple
+}
+
+// Inserting returns g with the insertions (ordered by Before, none held by g or
+// repeated) stated in place and room for more; it takes over g's storage, ending g's use.
+func (g *Graph) Inserting(insertions []Insertion, more int) *Graph {
+	held := len(g.triples)
+	triples := slices.Grow(g.triples, len(insertions)+more)[:held+len(insertions)]
+	write, read := len(triples)-1, held-1
+	for i := len(insertions) - 1; i >= 0; i-- {
+		for ; read >= insertions[i].Before; read-- {
+			triples[write] = triples[read]
+			write--
+		}
+		triples[write] = insertions[i].Triple
+		write--
+	}
+	g.triples = nil
+	return NewGraphOf(triples, g.Prefixes)
+}
+
 // NewGraphOfWithIndexOverlay returns a graph over triples and prefixes, using
 // base's subject index for unchanged subjects and overlaying additions.
 func NewGraphOfWithIndexOverlay(triples []Triple, prefixes map[string]string, base *Graph, additions []Triple) *Graph {
@@ -597,8 +621,11 @@ func (g *Graph) RewriteTriplesUnread(rewrite func(*Triple) bool) {
 	}
 	retained := g.triples[:0]
 	changed := false
-	for _, triple := range g.triples {
-		stated := triple
+	// One triple is handed to every call, so the callback's pointer costs no
+	// allocation per triple.
+	var triple Triple
+	for _, stated := range g.triples {
+		triple = stated
 		if !rewrite(&triple) {
 			continue
 		}

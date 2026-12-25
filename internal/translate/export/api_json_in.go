@@ -201,29 +201,39 @@ func apiJSONGraphWithQualifiedNames(
 		}
 		afterType[subject] = name
 	}
-	builder := rdf.NewGraphBuilder(len(graph.Triples()) + len(names) + more)
-	for prefix, namespace := range graph.Prefixes {
-		builder.SetPrefix(prefix, namespace)
-	}
+	// The addresses are few and the graph large, so they are stated into its own
+	// storage (rdf.Graph.Inserting), not into a copy of it.
 	triples := graph.Triples()
+	var addresses []rdf.Insertion
+	stated := make(map[rdf.Triple]bool)
+	at := 0
+	add := func(subject, predicate, object rdf.Term) {
+		triple := rdf.Triple{Subject: subject, Predicate: predicate, Object: object}
+		if stated[triple] || graph.Has(triple) {
+			return
+		}
+		stated[triple] = true
+		addresses = append(addresses, rdf.Insertion{Before: at, Triple: triple})
+	}
 	emitted := make(map[apiJSONQualifiedNamePosition]bool)
 	for i, triple := range triples {
 		position := apiJSONQualifiedNamePosition{triple.Subject, triple.Predicate.Value}
+		at = i
 		if name, ok := before[position]; ok && !emitted[position] {
-			stateAddress(builder.Add, triple.Subject, name)
+			stateAddress(add, triple.Subject, name)
 			emitted[position] = true
 		}
-		builder.AddTriple(triple)
+		at = i + 1
 		if name, ok := afterType[triple.Subject]; ok && triple.Predicate.Value == rdf.RDFType {
-			stateAddress(builder.Add, triple.Subject, name)
+			stateAddress(add, triple.Subject, name)
 			delete(afterType, triple.Subject)
 		}
 		if name, ok := after[position]; ok &&
 			(i+1 == len(triples) || triples[i+1].Subject != triple.Subject || triples[i+1].Predicate.Value != triple.Predicate.Value) {
-			stateAddress(builder.Add, triple.Subject, name)
+			stateAddress(add, triple.Subject, name)
 		}
 	}
-	return builder.Build()
+	return graph.Inserting(addresses, more)
 }
 
 func apiJSONQualifiedNameMemberPredicate(key string) (string, bool) {

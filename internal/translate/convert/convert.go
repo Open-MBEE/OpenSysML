@@ -312,14 +312,18 @@ type output struct {
 	size   int
 }
 
-const outputPiece = 1 << 20
+const (
+	outputFirstPiece = 4 << 10
+	outputPiece      = 1 << 20
+)
 
 func (o *output) Write(data []byte) (int, error) {
 	o.size += len(data)
 	for rest := data; len(rest) > 0; {
 		last := len(o.pieces) - 1
 		if last < 0 || len(o.pieces[last]) == cap(o.pieces[last]) {
-			o.pieces = append(o.pieces, make([]byte, 0, max(outputPiece, len(rest))))
+			// A piece is as large as all before it, up to outputPiece, so a short output stays small.
+			o.pieces = append(o.pieces, make([]byte, 0, max(len(rest), min(outputPiece, max(outputFirstPiece, o.size)))))
 			last++
 		}
 		fits := min(len(rest), cap(o.pieces[last])-len(o.pieces[last]))
