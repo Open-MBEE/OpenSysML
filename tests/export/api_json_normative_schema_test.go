@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -45,6 +46,11 @@ type normativeSchemaGap struct {
 	InvalidValues map[string]int `json:"invalidValues"`
 	// UnknownMetaclasses counts the elements of each @type the schema does not define.
 	UnknownMetaclasses map[string]int `json:"unknownMetaclasses"`
+	// UnresolvedModels is the gap of the fixtures that name an element they do not declare, counted
+	// apart: a property such a name decides is left out rather than written as if derived.
+	UnresolvedModels *normativeSchemaGap `json:"unresolvedModels,omitempty"`
+	// countsUnresolvedApart has measure put such a fixture under UnresolvedModels.
+	countsUnresolvedApart bool
 }
 
 func newNormativeSchemaGap() *normativeSchemaGap {
@@ -64,6 +70,11 @@ func (g *normativeSchemaGap) cells() map[string]int {
 	} {
 		for name, count := range counts {
 			cells[group+"/"+name] = count
+		}
+	}
+	if g.UnresolvedModels != nil {
+		for name, count := range g.UnresolvedModels.cells() {
+			cells["unresolvedModels/"+name] = count
 		}
 	}
 	return cells
@@ -217,6 +228,7 @@ func TestAPIJSONNormativeSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	measured := newNormativeSchemaGap()
+	measured.countsUnresolvedApart = true
 	for _, path := range fixtures {
 		if strings.Contains(filepath.Base(path), ".golden.") {
 			continue
@@ -302,6 +314,12 @@ func (g *normativeSchemaGap) measure(t *testing.T, schemas *normativeSchemas, na
 	if !ok {
 		t.Fatalf("%s: the element form is not an array (KerML 10.4.6)", name)
 	}
+	if g.countsUnresolvedApart && slices.ContainsFunc(elements, namesAnUnresolvedElement) {
+		if g.UnresolvedModels == nil {
+			g.UnresolvedModels = newNormativeSchemaGap()
+		}
+		g = g.UnresolvedModels
+	}
 	g.Fixtures++
 	for _, element := range elements {
 		if err := g.record(schemas, element); err != nil {
@@ -310,12 +328,32 @@ func (g *normativeSchemaGap) measure(t *testing.T, schemas *normativeSchemas, na
 	}
 }
 
+// namesAnUnresolvedElement reports the TextualRepresentation the interchange form writes for a
+// name its model declares no element for.
+func namesAnUnresolvedElement(element any) bool {
+	object, _ := element.(map[string]any)
+	return object["@type"] == "TextualRepresentation" && object["language"] == "x-sysmlv2-unresolved-reference"
+}
+
+// inputSize is the fixtures and elements a gap was measured over, its unresolved models included.
+func (g *normativeSchemaGap) inputSize() [4]int {
+	size := [4]int{g.Fixtures, g.Elements}
+	if g.UnresolvedModels != nil {
+		size[2], size[3] = g.UnresolvedModels.Fixtures, g.UnresolvedModels.Elements
+	}
+	return size
+}
+
 // holdToBaseline compares the measured gap with the one recorded at path, or re-records it.
 func (g *normativeSchemaGap) holdToBaseline(t *testing.T, path string) {
 	t.Helper()
 	measured := g
 	if measured.Elements == 0 {
 		t.Fatal("no element measured")
+	}
+	if unresolved := measured.UnresolvedModels; unresolved != nil {
+		t.Logf("normative schema, models naming an element they do not declare: %d of %d elements invalid over %d fixtures; %d required-property absences",
+			unresolved.InvalidElements, unresolved.Elements, unresolved.Fixtures, sumCounts(unresolved.MissingRequired))
 	}
 	t.Logf("normative schema: %d of %d elements invalid over %d fixtures; %d required-property absences, %d non-schema keys",
 		measured.InvalidElements, measured.Elements, measured.Fixtures,
@@ -334,7 +372,7 @@ func (g *normativeSchemaGap) holdToBaseline(t *testing.T, path string) {
 	grew, shrank := normativeSchemaMovement(recorded, measured)
 	if *recordNormativeSchema {
 		// Over the same elements a figure may only shrink; a fixture added or resized moves them with the input.
-		sameInput := recorded.Fixtures == measured.Fixtures && recorded.Elements == measured.Elements
+		sameInput := recorded.inputSize() == measured.inputSize()
 		if baseline != nil && sameInput && len(grew) > 0 {
 			t.Fatalf("refusing to record a larger gap over the same elements; the baseline may only shrink:\n%s", strings.Join(grew, "\n"))
 		}
@@ -354,9 +392,9 @@ func (g *normativeSchemaGap) holdToBaseline(t *testing.T, path string) {
 		t.Errorf("the element form moved toward the normative schema; record it with -update-normative-schema:\n%s",
 			strings.Join(shrank, "\n"))
 	}
-	if recorded.Fixtures != measured.Fixtures || recorded.Elements != measured.Elements {
-		t.Errorf("the baseline measured %d elements over %d fixtures, this run %d over %d; re-record with -update-normative-schema",
-			recorded.Elements, recorded.Fixtures, measured.Elements, measured.Fixtures)
+	if recorded.inputSize() != measured.inputSize() {
+		t.Errorf("the baseline measured %v fixtures and elements (resolved, then unresolved models), this run %v; re-record with -update-normative-schema",
+			recorded.inputSize(), measured.inputSize())
 	}
 }
 

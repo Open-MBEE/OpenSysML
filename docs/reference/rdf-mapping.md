@@ -2785,6 +2785,24 @@ any graph this mapping holds:
   happens to share the name. A `ConstructorExpression`'s member is the type it
   instantiates; the `function` stated beside it is derived from that type and
   is not read as the callee.
+- **A derived property the model does not determine is left out.** The
+  interchange form states every derived property of an element, an empty one
+  as `[]` or `null`. Where the value hangs on a name that resolves to nothing
+  (`part p : Missing;`, `part q :> p, Gone;`) there is no value to derive, and
+  the property is absent rather than written as if derived, although the
+  normative schema requires it: `type` and the `definition` properties of
+  such a usage, and of the usages that subset, redefine or reference it. The
+  schema gate counts the models that name an element they do not declare
+  apart from the others (`unresolvedModels` in its baselines).
+- **No implied type is written.** `Feature::type` is the types of the
+  feature's typings and of the features it subsets, redefines or references
+  (KerML 8.3.3.3.4 `deriveFeatureType`), read from the relationships the form
+  holds. Without `-include-implied` it holds no implied one
+  (`isImpliedIncluded` is `false` on every element, KerML 8.3.2.1.2), so
+  `part v;` states `"type": []` and so does `part u :> v;`, a redefinition
+  of `v`, a reference to it, and the ends of `first a then b;` between two
+  untyped actions; the `Parts::Part` an implied subsetting of `Parts::parts`
+  would add (SysML 8.4.7.2) is stated only with `-include-implied`.
 - **The root `Namespace` is transparent.** The toolkit wraps the document in
   a root `Namespace` and one `OwningMembership`; the reader strips both, so a
   `package P { … }` comes back without a synthetic wrapper.
