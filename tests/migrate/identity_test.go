@@ -446,3 +446,82 @@ func TestIdentityThatOnlyWaitsOnACircleOfRootsIsKept(t *testing.T) {
 		}
 	}
 }
+
+// declaredIdentities reads every identity written in migrated notation: the id each
+// annotated declaration carries, by that declaration's qualified name.
+func declaredIdentities(t *testing.T, table *identity.Table) map[string]string {
+	t.Helper()
+	byID := map[string]string{}
+	for _, sym := range table.Symbols() {
+		info, ok := table.Info(sym)
+		if !ok || info.DeclaredID == "" {
+			continue
+		}
+		if other, met := byID[info.DeclaredID]; met && other != info.FQN {
+			t.Errorf("id %q is declared by %s and %s", info.DeclaredID, other, info.FQN)
+		}
+		byID[info.DeclaredID] = info.FQN
+	}
+	return byID
+}
+
+// The identities a migration writes hold through an edit of the v2 text: a declaration
+// renamed there, with the annotation that names it, keeps its xmi:id; a declaration added
+// there meets no written id and declares none; and every other identity stays where it was.
+// What is pinned is the migrated text edited in place: folding a later migration of the v1
+// model into an edited v2 model is not something the migrator does.
+func TestIdentityHoldsThroughAnEditOfTheMigratedText(t *testing.T) {
+	r := migrateProject(t, vehicleXMI(t), "proj-1")
+	before, _ := identityTable(t, r.Notation)
+	written := declaredIdentities(t, before)
+	if written["_blk_chassis"] != "Model::Vehicle Design::Vehicle::Chassis" {
+		t.Fatalf("_blk_chassis is written about %q", written["_blk_chassis"])
+	}
+
+	edited := r.Notation
+	for _, edit := range [][2]string{
+		{"part def Chassis {", "part def Frame {\n                attribute stiffness : ScalarValues::Real;"},
+		{"Vehicle::Chassis {", "Vehicle::Frame {"},
+		{"Vehicle::Chassis::mass {", "Vehicle::Frame::mass {"},
+		{"    package 'Vehicle Design' {", "    part def Trailer;\n    package 'Vehicle Design' {"},
+	} {
+		next := bytes.Replace(edited, []byte(edit[0]), []byte(edit[1]), 1)
+		if bytes.Equal(next, edited) {
+			t.Fatalf("the migrated text no longer holds %q", edit[0])
+		}
+		edited = next
+	}
+	wantClean(t, "edited.sysml", &migrate.Result{Notation: edited})
+
+	table, idx := identityTable(t, edited)
+	wantIdentity(t, table, idx, "Model::Vehicle Design::Vehicle::Frame", "_blk_chassis", "proj-1")
+	wantIdentity(t, table, idx, "Model::Vehicle Design::Vehicle::Frame::mass", "_prop_chassis_mass", "proj-1")
+	after := declaredIdentities(t, table)
+	if len(after) != len(written) {
+		t.Errorf("the edited text declares %d identities, the migrated text %d", len(after), len(written))
+	}
+	for id, fqn := range written {
+		want := strings.Replace(fqn, "Vehicle::Chassis", "Vehicle::Frame", 1)
+		if after[id] != want {
+			t.Errorf("id %q is declared by %q after the edit, want %q", id, after[id], want)
+		}
+	}
+	for _, fqn := range []string{"Model::Trailer", "Model::Vehicle Design::Vehicle::Frame::stiffness"} {
+		matches := idx.LookupQualified(fqn)
+		if len(matches) == 0 {
+			t.Errorf("%s: no symbol", fqn)
+			continue
+		}
+		info, ok := table.Info(matches[0])
+		if !ok {
+			t.Errorf("%s: no identity info", fqn)
+			continue
+		}
+		if info.DeclaredID != "" || info.Scope == nil || info.Scope.ProjectID != "proj-1" {
+			t.Errorf("%s: declared %q in scope %+v, want no declared id in project proj-1", fqn, info.DeclaredID, info.Scope)
+		}
+		if _, met := written[info.EffectiveID]; met {
+			t.Errorf("%s: its id %q is one the migration wrote", fqn, info.EffectiveID)
+		}
+	}
+}

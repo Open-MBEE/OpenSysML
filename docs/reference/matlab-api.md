@@ -235,7 +235,7 @@ migrated.write('Vehicle.sysml');   % images beside it, under images/
 `opensysml.migrate(conn, toFormat, ...)` takes exactly one of `filePath` or `content` (the
 file's bytes as `uint8`, with `fromFormat` naming `xmi`, `uml` or `mdzip`), and the options
 `sysml -migrate` has: `fromFormat`, `report`, `results`, `layoutPath` or `layoutContent`,
-`imageBaseUrl`, `strict`. The returned `Migration` has `content`, `fromFormat`, `toFormat`,
+`imageBaseUrl`, `strict`, `projectId`. The returned `Migration` has `content`, `fromFormat`, `toFormat`,
 `report` (a struct with `source`, `exporter`, `summary`, the `mapped`, `approximated`,
 `unmapped` and `skipped` counts, `entries` and `text`), `results`, `files` (a map from each
 image's relative path to its bytes), `sourcePath`, `experimental` and `experimentalNotice`;

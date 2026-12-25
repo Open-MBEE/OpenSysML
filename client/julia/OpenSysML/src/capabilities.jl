@@ -1,6 +1,8 @@
 const CAPABILITY_TYPE_FACTS = "type_facts"
 const CAPABILITY_CONVERT = "convert"
 const CAPABILITY_MIGRATE = "migrate"
+"""`Migrate` binds the model to a project and writes each v1 `xmi:id` as its declaration's identity."""
+const CAPABILITY_MIGRATE_PROJECT_ID = "migrate_project_id"
 const CAPABILITY_VERIFICATION = "verification"
 const CAPABILITY_VERIFICATION_QUESTIONS = "verification_questions"
 const CAPABILITY_VERIFICATION_ARGUMENTS = "verification_arguments"

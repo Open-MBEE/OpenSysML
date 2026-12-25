@@ -305,7 +305,7 @@ dedicated wrapper. Other wrapped operations besides the model reads above includ
   `Model.convert` unchanged, so the same refusals and capability gates apply;
 - **`connection.migrate`** migrates a SysML v1 model from a `path` or inline
   `content` bytes to `sysml` or `ttl`, with `fromFormat`, `report`, `results`,
-  `layoutPath`/`layoutContent`, `imageBaseUrl` and `strict` as the command's
+  `layoutPath`/`layoutContent`, `imageBaseUrl`, `strict` and `projectId` as the command's
   companion flags; the `Migration` carries the content, a `MigrationReport`
   (`summary`, `mapped`/`approximated`/`unmapped`/`skipped`, `entries` and `text`
   when asked, `byVerdict(verdict)`), `results` and the image `files`, which

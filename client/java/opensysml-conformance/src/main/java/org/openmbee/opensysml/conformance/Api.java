@@ -911,7 +911,8 @@ final class Api {
             .withReport(request.getReport())
             .withResults(request.getResults())
             .withImageBaseUrl(request.getImageBaseUrl())
-            .withStrict(request.getStrict());
+            .withStrict(request.getStrict())
+            .withProjectId(request.getProjectId());
     if (!request.getFromFormat().isEmpty()) {
       options = options.withFromFormat(request.getFromFormat());
     }

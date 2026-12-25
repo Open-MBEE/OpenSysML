@@ -20,6 +20,10 @@ import java.util.Optional;
  *     relative {@code images/} paths; empty for the relative paths
  * @param strict write only standard notation, leaving an element whose only v2 form is an
  *     OpenSysML extension unmapped, as {@code -strict}
+ * @param projectId the repository project the migrated model is bound to, as {@code -project-id}:
+ *     each v1 element's {@code xmi:id} is written as the identity of the named declaration
+ *     written for it, so a later migration of the same model writes the same ids; empty writes
+ *     none, and so does {@code strict}
  */
 public record MigrationOptions(
     Optional<String> fromFormat,
@@ -28,7 +32,8 @@ public record MigrationOptions(
     Optional<Path> layoutFile,
     Optional<String> layoutContent,
     String imageBaseUrl,
-    boolean strict) {
+    boolean strict,
+    String projectId) {
 
   /**
    * Validates the options.
@@ -40,6 +45,7 @@ public record MigrationOptions(
    * @param layoutContent the MTIP export, when inline
    * @param imageBaseUrl the image base URL, never {@code null}
    * @param strict whether only standard notation is written
+   * @param projectId the repository project, never {@code null}; empty for none
    * @throws IllegalArgumentException if both a layout file and layout content are given
    */
   public MigrationOptions {
@@ -47,19 +53,21 @@ public record MigrationOptions(
     Objects.requireNonNull(layoutFile, "layoutFile");
     Objects.requireNonNull(layoutContent, "layoutContent");
     Objects.requireNonNull(imageBaseUrl, "imageBaseUrl");
+    Objects.requireNonNull(projectId, "projectId");
     if (layoutFile.isPresent() && layoutContent.isPresent()) {
       throw new IllegalArgumentException("a layout is a file or inline content, not both");
     }
   }
 
   /**
-   * The v1 form inferred, the summary only, no layout, relative image paths, not strict.
+   * The v1 form inferred, the summary only, no layout, relative image paths, not strict, no
+   * project.
    *
    * @return the default options
    */
   public static MigrationOptions defaults() {
     return new MigrationOptions(
-        Optional.empty(), false, false, Optional.empty(), Optional.empty(), "", false);
+        Optional.empty(), false, false, Optional.empty(), Optional.empty(), "", false, "");
   }
 
   /**
@@ -70,7 +78,7 @@ public record MigrationOptions(
    */
   public MigrationOptions withFromFormat(String fromFormat) {
     return new MigrationOptions(
-        Optional.of(fromFormat), report, results, layoutFile, layoutContent, imageBaseUrl, strict);
+        Optional.of(fromFormat), report, results, layoutFile, layoutContent, imageBaseUrl, strict, projectId);
   }
 
   /**
@@ -81,7 +89,7 @@ public record MigrationOptions(
    */
   public MigrationOptions withReport(boolean report) {
     return new MigrationOptions(
-        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict);
+        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict, projectId);
   }
 
   /**
@@ -92,7 +100,7 @@ public record MigrationOptions(
    */
   public MigrationOptions withResults(boolean results) {
     return new MigrationOptions(
-        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict);
+        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict, projectId);
   }
 
   /**
@@ -103,7 +111,7 @@ public record MigrationOptions(
    */
   public MigrationOptions withLayoutFile(Path layoutFile) {
     return new MigrationOptions(
-        fromFormat, report, results, Optional.of(layoutFile), Optional.empty(), imageBaseUrl, strict);
+        fromFormat, report, results, Optional.of(layoutFile), Optional.empty(), imageBaseUrl, strict, projectId);
   }
 
   /**
@@ -114,7 +122,7 @@ public record MigrationOptions(
    */
   public MigrationOptions withLayoutContent(String layoutContent) {
     return new MigrationOptions(
-        fromFormat, report, results, Optional.empty(), Optional.of(layoutContent), imageBaseUrl, strict);
+        fromFormat, report, results, Optional.empty(), Optional.of(layoutContent), imageBaseUrl, strict, projectId);
   }
 
   /**
@@ -125,7 +133,7 @@ public record MigrationOptions(
    */
   public MigrationOptions withImageBaseUrl(String imageBaseUrl) {
     return new MigrationOptions(
-        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict);
+        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict, projectId);
   }
 
   /**
@@ -136,6 +144,17 @@ public record MigrationOptions(
    */
   public MigrationOptions withStrict(boolean strict) {
     return new MigrationOptions(
-        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict);
+        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict, projectId);
+  }
+
+  /**
+   * The same options binding the migrated model to a repository project.
+   *
+   * @param projectId the project's id, or empty for no identity annotations
+   * @return options naming that project
+   */
+  public MigrationOptions withProjectId(String projectId) {
+    return new MigrationOptions(
+        fromFormat, report, results, layoutFile, layoutContent, imageBaseUrl, strict, projectId);
   }
 }

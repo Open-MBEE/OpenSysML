@@ -244,6 +244,7 @@ public sealed class ModelConversionTests
         await Assert.ThrowsAsync<ArgumentException>(() => connection.MigrateAsync(source, "sysml", new MigrateOptions { LayoutPath = string.Empty }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => connection.MigrateAsync(source, "sysml", new MigrateOptions { LayoutContent = string.Empty }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => connection.MigrateAsync(source, "sysml", new MigrateOptions { ImageBaseUrl = string.Empty }, token));
+        await Assert.ThrowsAsync<ArgumentException>(() => connection.MigrateAsync(source, "sysml", new MigrateOptions { ProjectId = string.Empty }, token));
         var layouts = await Assert.ThrowsAsync<ArgumentException>(() =>
             connection.MigrateAsync(source, "sysml", new MigrateOptions { LayoutPath = "/m/a_mtip.xml", LayoutContent = "<mtip/>" }, token));
         await Assert.ThrowsAsync<ArgumentNullException>(() => connection.ConvertAsync(null!, "ttl", cancellationToken: token));
@@ -305,6 +306,7 @@ public sealed class ModelConversionTests
             LayoutContent = "<mtip/>",
             ImageBaseUrl = "https://example.com",
             Strict = true,
+            ProjectId = "proj-1",
         };
 
         var migration = await connection.MigrateAsync(inline, "ttl", options, token);
@@ -323,6 +325,7 @@ public sealed class ModelConversionTests
                     LayoutContent = "<mtip/>",
                     ImageBaseUrl = "https://example.com",
                     Strict = true,
+                    ProjectId = "proj-1",
                 },
                 new Wire.MigrateRequest { FilePath = sourcePath, ToFormat = "sysml", LayoutPath = "/m/Model_mtip.xml" },
             ],
@@ -503,6 +506,20 @@ public sealed class ModelConversionTests
     private static FakeServiceHandler Serving(ClientWire wire) => new(wire) { Capabilities = FakeModels.ModelCapabilities };
 
     // The capability a call is refused for when the service lacks the given ones, after checking nothing was sent.
+    [Fact]
+    public async Task MigrateRefusesAProjectTheServiceWouldIgnore()
+    {
+        using var handler = new FakeServiceHandler(ClientWire.Grpc) { Capabilities = [.. FakeModels.ModelCapabilities.Except([Capabilities.MigrateProjectId])] };
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var source = MigrateSource.FromFile(Path.GetFullPath("/m/a.xmi"));
+
+        var refused = await Assert.ThrowsAsync<CapabilityException>(() =>
+            connection.MigrateAsync(source, "sysml", new MigrateOptions { ProjectId = "proj-1" }, TestContext.Current.CancellationToken));
+
+        Assert.Equal(Capabilities.MigrateProjectId, refused.Capability);
+        Assert.Equal(["GetServerInfo"], handler.Requests.Select(request => request.Method));
+    }
+
     private static async Task<string> RefusedAsync(ClientWire wire, string[] withheld, Func<Model, Task> call)
     {
         using var handler = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities.Except(withheld)] };

@@ -1189,7 +1189,8 @@ func TestEveryCapabilityIsServedByATool(t *testing.T) {
 		}
 	}
 	for capability := range CapabilityTools {
-		leftOut := capability == sysmlgrpc.CapabilityMigrate && !migrationLinked
+		migration := capability == sysmlgrpc.CapabilityMigrate || capability == sysmlgrpc.CapabilityMigrateProjectID
+		leftOut := migration && !migrationLinked
 		if !leftOut && !slices.Contains(sysmlgrpc.Capabilities(), capability) {
 			t.Errorf("CapabilityTools names %q, which the service does not report", capability)
 		}

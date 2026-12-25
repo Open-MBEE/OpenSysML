@@ -2021,6 +2021,15 @@ pub struct MigrateRequest {
     /// junction or history pseudostate) is reported unmapped instead of written.
     #[prost(bool, tag="10")]
     pub strict: bool,
+    /// The repository project the migrated model is bound to, as `-project-id`:
+    /// each root package is annotated with it and every v1 element written as a
+    /// named declaration of its own carries its xmi:id as that declaration's
+    /// identity, so a later migration of the same model writes the same ids. Empty
+    /// writes neither, and so does strict. An id that names no project (blank, or
+    /// holding a control character) is INVALID_ARGUMENT. Capability
+    /// "migrate_project_id"; a service without it ignores the field.
+    #[prost(string, tag="11")]
+    pub project_id: ::prost::alloc::string::String,
     #[prost(oneof="migrate_request::Source", tags="1, 2")]
     pub source: ::core::option::Option<migrate_request::Source>,
     /// An MTIP export of the model's diagrams (Model_mtip.xml), laying the

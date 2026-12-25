@@ -458,6 +458,7 @@ export class Runner {
         ...stringOption(request, "layout_content", "layoutContent"),
         ...stringOption(request, "image_base_url", "imageBaseUrl"),
         ...flagOption(request, "strict", "strict"),
+        ...stringOption(request, "project_id", "projectId"),
       }),
     ApplyEdits: ({ request, modelHash }) => this.applyEdits(request, modelHash),
     VerifyConstraint: (call) =>

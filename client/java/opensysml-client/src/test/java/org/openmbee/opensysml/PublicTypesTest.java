@@ -1080,6 +1080,7 @@ class PublicTypesTest {
     assertTrue(defaults.layoutContent().isEmpty());
     assertEquals("", defaults.imageBaseUrl());
     assertFalse(defaults.strict());
+    assertEquals("", defaults.projectId());
 
     MigrationOptions asked =
         defaults
@@ -1088,7 +1089,9 @@ class PublicTypesTest {
             .withResults(true)
             .withLayoutFile(java.nio.file.Path.of("Model_mtip.xml"))
             .withImageBaseUrl("https://img/")
-            .withStrict(true);
+            .withStrict(true)
+            .withProjectId("proj-1");
+    assertEquals("proj-1", asked.projectId());
     assertEquals(java.util.Optional.of("mdzip"), asked.fromFormat());
     assertTrue(asked.report() && asked.results() && asked.strict());
     assertEquals(java.util.Optional.of(java.nio.file.Path.of("Model_mtip.xml")), asked.layoutFile());
@@ -1103,7 +1106,8 @@ class PublicTypesTest {
     java.util.Optional<String> layoutContent = java.util.Optional.of("<mtip/>");
     assertThrows(
         IllegalArgumentException.class,
-        () -> new MigrationOptions(noFormat, false, false, layoutFile, layoutContent, "", false));
+        () ->
+            new MigrationOptions(noFormat, false, false, layoutFile, layoutContent, "", false, ""));
   }
 
   @Test

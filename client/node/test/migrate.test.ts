@@ -19,6 +19,7 @@ import {
   MIGRATED_NOT_CONVERTED,
   Migration,
   MigrationReport,
+  MissingCapabilityError,
   connect,
   save,
 } from "../src/node/index.js";
@@ -251,6 +252,41 @@ test("the status the service states decides whether a migration is experimental"
     assert.equal(migration.experimental, true);
     assert.match(migration.experimentalNotice, /SysML v1 migration is experimental/);
   }
+});
+
+test("a project id is sent to a service that takes it and refused by one that would ignore it", async () => {
+  const answer = {
+    content: "part def A;\n",
+    fromFormat: "xmi",
+    toFormat: "sysml",
+    error: "",
+    experimental: true,
+    experimentalNotice: "",
+    results: "",
+    files: [],
+  };
+  const sent: unknown[] = [];
+  const able = await fakeConnection(["migrate", "migrate_project_id"], (_method, input) => {
+    sent.push((input as { projectId?: string }).projectId);
+    return answer;
+  });
+  await able.migrate("sysml", { content: new Uint8Array([60]) }, { fromFormat: "xmi", projectId: "proj-1" });
+  await able.migrate("sysml", { content: new Uint8Array([60]) }, { fromFormat: "xmi" });
+  await able.close();
+  assert.deepEqual(sent, ["proj-1", ""]);
+
+  // An older service drops the field, so the client refuses before sending.
+  const older = await fakeConnection(["migrate"], () => {
+    sent.push("sent");
+    return answer;
+  });
+  await assert.rejects(
+    older.migrate("sysml", { content: new Uint8Array([60]) }, { fromFormat: "xmi", projectId: "proj-1" }),
+    (error: unknown) =>
+      error instanceof MissingCapabilityError && error.capability === "migrate_project_id",
+  );
+  await older.close();
+  assert.equal(sent.length, 2);
 });
 
 test("save writes a migration and its image files beside it", async () => {

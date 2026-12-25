@@ -2337,11 +2337,11 @@ status is lifted as they may today:
 
 **Not held yet**
 
-- **Identity across migrations.** With `-project-id` each v1 element written as a named
-  declaration of its own carries its `xmi:id`, which follows a rename or a move
-  ([Stable identity](#stable-identity-with--project-id)). Not held: `Migrate` over gRPC takes
-  no project id, an element written without a name has no identity an edit leaves in place,
-  and nothing merges a later v1 export into a model edited in v2.
+- **Identity across migrations.** With `-project-id`, or `MigrateRequest.project_id` over the
+  service, each v1 element written as a named declaration of its own carries its `xmi:id`,
+  which follows a rename or a move ([Stable identity](#stable-identity-with--project-id)).
+  Not held: an element written without a name has no identity an edit leaves in place, and
+  nothing merges a later v1 export into a model edited in v2.
 
 A change to a held clause is a breaking change: it is announced in the changelog under
 **Changed**, and where it concerns the report it moves `formatVersion`.
@@ -2377,6 +2377,18 @@ variable of an activity, a structured node or a loop, cannot be named from there
 those of what it holds, are written in its owner's body; the root holding it is bound to the project even when no other identity is written under it. Migrating the same v1 model again writes the same bytes; migrating it after a
 rename or a move writes the same `id` about the declaration's new name, which is what lets a
 repository or a diff pair the two versions of the element.
+
+Over the service the project is `MigrateRequest.project_id`, under the `migrate_project_id`
+capability, and the migration it answers is the one the command writes. Every client's migrate
+call takes it (`WithProjectID`, `project_id`, `projectId`, `ProjectId`, `withProjectId`) and
+refuses to send it to a service that does not report the capability, since that service would
+answer a migration without the identities asked for. A blank id, or one holding a control
+character, is `INVALID_ARGUMENT`.
+
+The identities hold through an edit of the migrated text: a declaration renamed there, along
+with the annotation that names it, keeps its id, and a declaration added there declares none
+and takes a derived id that meets no written one. Folding a later migration of the v1 model
+into v2 text that has been edited since is not done by the migrator.
 
 Not every v1 element takes its id along, and the report says which do not:
 

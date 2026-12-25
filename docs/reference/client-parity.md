@@ -129,6 +129,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `comment_authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `action_body_statement_authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `migrate` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `migrate_project_id` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `big_int_values` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `rational_values` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `state_trace` | bound | bound | bound | bound | bound | bound | bound | bound |

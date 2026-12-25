@@ -171,9 +171,17 @@ func migrateFrom(req *pb.MigrateRequest) (convert.Format, error) {
 }
 
 // migrateOptions reads the migration's augments as the command's -layout,
-// -image-base-url and -strict read theirs.
+// -image-base-url, -strict and -project-id read theirs.
 func (s *Service) migrateOptions(req *pb.MigrateRequest) (convert.MigrateOptions, error) {
-	opts := convert.MigrateOptions{ImageBaseURL: req.ImageBaseUrl, Strict: req.Strict}
+	opts := convert.MigrateOptions{ImageBaseURL: req.ImageBaseUrl, Strict: req.Strict, ProjectID: req.ProjectId}
+	if req.ProjectId != "" {
+		if err := s.requireCapability(CapabilityMigrateProjectID); err != nil {
+			return opts, err
+		}
+		if err := convert.CheckMigrateProjectID(req.ProjectId); err != nil {
+			return opts, statusErrorf(connect.CodeInvalidArgument, "project_id %q names no project: %v", req.ProjectId, err)
+		}
+	}
 	var data []byte
 	switch layout := req.Layout.(type) {
 	case nil:

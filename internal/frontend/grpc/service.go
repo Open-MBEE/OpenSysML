@@ -51,6 +51,11 @@ const CapabilityConvert = "convert"
 // response says.
 const CapabilityMigrate = "migrate"
 
+// CapabilityMigrateProjectID names MigrateRequest.project_id, which binds the migrated
+// model to a repository project and writes each v1 xmi:id as its declaration's identity;
+// a service without it ignores the field.
+const CapabilityMigrateProjectID = "migrate_project_id"
+
 // CapabilityVerification names the capability of the verification RPCs, which
 // answer the questions the REPL's %constraint, %requirement, %satisfy and %calc
 // answer.
@@ -497,6 +502,7 @@ var capabilities = []string{
 	CapabilityCommentAuthoring,
 	CapabilityActionBodyStatementAuthoring,
 	CapabilityMigrate,
+	CapabilityMigrateProjectID,
 	CapabilityBigIntValues,
 	CapabilityRationalValues,
 	CapabilityStateTrace,

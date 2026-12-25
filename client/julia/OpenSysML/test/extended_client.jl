@@ -518,6 +518,22 @@ end
         end
         delete!(answer, "stability")
 
+        # A project id is refused before sending by a service that would ignore it.
+        @test !haskey(requests[end].body, "projectId")
+        sent = length(requests)
+        @test_throws MissingCapabilityError migrate_file(conn, "Model.mdzip", "sysml"; project_id="proj-1")
+        @test length(requests) == sent
+        able, asked, able_address = recording_service(["migrate", "migrate_project_id"];
+            handler=(method, body) -> answer)
+        able_conn = external(able_address)
+        try
+            @test_logs (:warn, MIGRATION_NOTICE) migrate_file(able_conn, "Model.mdzip", "sysml"; project_id="proj-1")
+            @test asked[end].body["projectId"] == "proj-1"
+        finally
+            close(able_conn)
+            close(able)
+        end
+
         answer["error"] = "cannot read the archive"
         @test_throws MigrationError migrate_file(conn, "Model.mdzip", "sysml")
         @test requests[end].body["filePath"] == "Model.mdzip"
