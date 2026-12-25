@@ -3,6 +3,7 @@ package migrate_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
@@ -378,4 +379,59 @@ func TestPowerOfAnUntypedFeatureIsLeftAsWritten(t *testing.T) {
 		{typ: "_t_kg", body: "u ** 2 + m", written: "default = u ** 2 + m;"},
 		{typ: "_t_kg", body: "if k > 1 ? u ** 2 else m", written: "default = if k > 1 ? u ** 2 else m;"},
 	})
+}
+
+func TestKnownBranchesBesideAnUntypedOneAreReadAsTheRunTakesThem(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		// The sum states its unit, so v2 converts the gram branch into it.
+		{typ: "_t_kg", body: "1 [SI::kg] + (if k > 1 ? u else g)",
+			written: "default = 1 [SI::kg] + (if k > 1 ? u else g);"},
+		{typ: "_t_kg", body: "m + (if k > 1 ? u else g)",
+			refused: "ISQBase::MassValue in SI::kg stands beside ISQBase::MassValue in SI::g"},
+		// A plain number plus a quantity stated in radians is what its left side is.
+		{typ: "Real", body: "(if k > 1 ? u else 2) + 1 [SI::rad]",
+			written: "default = (if k > 1 ? u else 2) + 1 [SI::rad];"},
+		{typ: "Real", body: "1 [SI::rad] + (if k > 1 ? u else 2)",
+			refused: "which v2 keeps a quantity and is not the number in no unit wanted"},
+	})
+}
+
+func TestZeroInNoUnitIsOrderedBesideAnyBranch(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "", body: "(if k > 1 ? ad else m / n) > 0",
+			written: "(if context.k > 1 ? context.ad else context.m / context.n) > 0"},
+		{typ: "", body: "(if k > 1 ? u else m) > 0",
+			written: "(if context.k > 1 ? context.u else context.m) > 0"},
+		{typ: "", body: "(if k > 1 ? m else l) >= 0",
+			written: "(if context.k > 1 ? context.m else context.l) >= 0"},
+		{typ: "", body: "(if k > 1 ? u else m) > 1",
+			refused: "on one branch and a value of no stated type on another, so no one unit states it"},
+		{typ: "", body: "m > 0",
+			written: "context.m > 0 [SI::kg]"},
+	})
+}
+
+// A product or a sum of conditionals multiplies the branches to follow, which are kept to a
+// bound: past it the expression is not written beside or into a measured value.
+func TestBranchesOfChainedConditionalsAreBounded(t *testing.T) {
+	chain := func(factor, op string, n int) string {
+		return strings.Repeat(factor+op, n-1) + factor
+	}
+	const beyond = "its conditionals come to more than sixteen different units, which are not each checked"
+	start := time.Now()
+	runDerivedCases(t, []derivedCase{
+		{typ: "", body: chain("(if k > 1 ? (if k > 2 ? m else l) else u)", " * ", 40) + " > 1", refused: beyond},
+		{typ: "", body: chain("(if k > 1 ? u else (if k > 2 ? m else l))", " * ", 40) + " > 1", refused: beyond},
+		{typ: "_t_kg", body: chain("(if k > 1 ? u else (if k > 2 ? m else l))", " * ", 40), refused: beyond},
+		{typ: "", body: chain("(if k > 2 ? m else l)", " * ", 40) + " > 1", refused: beyond},
+		{typ: "_t_kg", body: chain("(if k > 1 ? u else (if k > 2 ? 1 [SI::kg] else g))", " + ", 40),
+			refused: "ISQBase::MassValue in SI::g is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "_t_kg", body: chain("(if k > 1 ? u else (if k > 2 ? 1 [SI::kg] else m))", " + ", 40),
+			written: "else m));"},
+		{typ: "", body: chain("(if k > 1 ? u else m)", " * ", 3) + " > 1 [SI::kg]",
+			refused: "kg"},
+	})
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("chains of 40 conditionals took %v", took)
+	}
 }
