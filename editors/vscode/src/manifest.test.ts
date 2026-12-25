@@ -213,3 +213,11 @@ test("Import from draw.io sits beside Export Diagram in the editor title and con
   }
   assert.equal(commands.find((entry) => entry.command === IMPORT)?.title, "Import from draw.io…");
 });
+
+// vsce resolves a relative README link against the repository root unless told the manifest's directory.
+test("the packed README's relative links resolve from the extension's own directory", () => {
+  const { repository, scripts } = manifest as { repository: { url: string; directory: string }; scripts: Record<string, string> };
+  const base = repository.url.replace(/\.git$/, "");
+  assert.ok(scripts.package.includes(` --baseContentUrl ${base}/blob/HEAD/${repository.directory} `));
+  assert.ok(scripts.package.includes(` --baseImagesUrl ${base}/raw/HEAD/${repository.directory} `));
+});

@@ -6,8 +6,9 @@ symbols, typed completion, signature help, inlay hints, folding, code lenses tha
 behavior or evaluate a calculation, a live diagram panel, and Markdown rendering
 of native document definitions.
 
-This extension is side-loaded. It is deliberately **not published** to the Visual
-Studio Marketplace or Open VSX.
+The extension starts `sysml-lsp` and does not carry it: install the server from the same
+release (see [downloads](../../docs/downloads.md)) and put it on `PATH`, or name it in
+`opensysml.server.path`. Without a server, only highlighting works.
 
 ## Install from a release or the nightly snapshot
 

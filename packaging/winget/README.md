@@ -12,9 +12,10 @@ the template note and writes the `manifests/o/OpenMBEE/OpenSysML/<version>/` lay
 Design:
 
 - **Identifier `OpenMBEE.OpenSysML`** is a proposal. winget identifiers are
-  `<Publisher>.<Package>` without punctuation in the publisher segment, so `Open-MBEE` becomes
-  `OpenMBEE`; the first submission fixes it forever, so a maintainer must confirm it before
-  submitting.
+  `<Publisher>.<Package>`; the manifest schema allows a hyphen in a segment, so
+  `Open-MBEE.OpenSysML` would be accepted too (`Open-Shell` and `OpenBB-finance` are existing
+  publishers). `OpenMBEE` follows the npm scope `@openmbee`. The first submission fixes the
+  identifier forever, so a maintainer must confirm it before submitting.
 - **Zip installer, portable nested files.** The manifest installs the unsigned CircleCI asset
   `opensysml-windows-amd64.zip` described by `SHA256SUMS.txt`, with `NestedInstallerFiles`
   exposing `sysml.exe` and `sysml-lsp.exe` as the commands `sysml` and `sysml-lsp`. A second
@@ -26,11 +27,10 @@ Design:
 - **Package icon.** The default-locale manifest points to the MSI's OpenMBEE icon at the
   release tag. If `packaging/msi/opensysml.ico` changes, update `IconSha256` to match.
 - **`Dependencies.PackageDependencies: Microsoft.Z3`** as decided by the maintainers, so the
-  `%check`/`%explain` commands get a solver on `PATH`. Note: at the time of
-  writing `microsoft/winget-pkgs` has **no** `Microsoft.Z3` package (nor any other Z3 package),
-  so `winget install` would fail to resolve the dependency until one exists; the maintainer
-  submitting the manifest must either submit a Z3 manifest first, point at the identifier Z3
-  actually gets, or drop the dependency and rely on the install guide's solver instructions.
+  `%check`/`%explain` commands get a solver on `PATH`. `microsoft/winget-pkgs` carries
+  [`Microsoft.Z3`](https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/Z3)
+  (a portable zip for x64, arm64 and x86 with the command alias `z3`), so the dependency
+  resolves.
 
 ## Rendering
 

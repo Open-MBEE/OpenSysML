@@ -2,6 +2,7 @@ package rdf
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -393,5 +394,96 @@ func TestReorderObjectsLeavesASharedBaseAlone(t *testing.T) {
 	}
 	if graph.index[p] == base.index[p] {
 		t.Error("the overlay still shares the reordered subject's index with its base")
+	}
+}
+
+// Adding to a graph made by NewGraphOf tells a repeat by the subject index, not
+// by a set of its triples, and tells an IRI from a literal of the same text.
+func TestNewGraphOfAddsWithoutASetOfItsTriples(t *testing.T) {
+	a, b := IRI(Element+"A"), IRI(Element+"B")
+	member := SysMLTerm("ownedMember")
+	held := Triple{Subject: a, Predicate: member, Object: b}
+	literal := Triple{Subject: a, Predicate: member, Object: String(b.Value)}
+	other := Triple{Subject: b, Predicate: member, Object: b}
+	g := NewGraphOf([]Triple{held}, nil)
+	for _, triple := range []Triple{held, literal, other, literal, other, held} {
+		g.AddTriple(triple)
+	}
+	if g.seen != nil {
+		t.Error("adding built a set of the graph's triples")
+	}
+	if got := g.Triples(); !slices.Equal(got, []Triple{held, literal, other}) {
+		t.Fatalf("triples = %v, want each of the three once in the order added", got)
+	}
+	if got := g.Subjects(); !slices.Equal(got, []Term{a, b}) {
+		t.Errorf("subjects = %v", got)
+	}
+	if got := g.Objects(a, member.Value); !slices.Equal(got, []Term{b, String(b.Value)}) {
+		t.Errorf("objects = %v", got)
+	}
+}
+
+// Many adds under one subject and predicate build the set, so each later add is
+// one lookup and not a scan of the objects before it.
+func TestNewGraphOfBuildsTheSetOnceAddsScanMoreThanItHolds(t *testing.T) {
+	a := IRI(Element + "A")
+	note := SysMLTerm("ownedMember")
+	object := func(i int) Term { return IRI(Element + "N" + strconv.Itoa(i)) }
+	g := NewGraphOf([]Triple{{Subject: a, Predicate: note, Object: object(0)}}, nil)
+	for range 2 {
+		for i := range 50 {
+			g.Add(a, note, object(i))
+		}
+	}
+	if g.seen == nil {
+		t.Error("fifty adds under one subject and predicate still scan its objects")
+	}
+	if got := g.Objects(a, note.Value); len(got) != 50 || got[0] != object(0) || got[49] != object(49) {
+		t.Fatalf("objects = %v, want the fifty once each in the order added", got)
+	}
+}
+
+// A rewrite that makes two triples equal keeps the first where it stood and
+// every other triple in order around the ones it drops.
+func TestRewriteTriplesKeepsTheFirstOfTriplesItMakesEqual(t *testing.T) {
+	a, b, c := IRI(Element+"A"), IRI(Element+"B"), IRI(Element+"C")
+	name := SysMLTerm("declaredName")
+	triple := func(subject Term, text string) Triple {
+		return Triple{Subject: subject, Predicate: name, Object: String(text)}
+	}
+	for _, made := range []func([]Triple) *Graph{
+		func(triples []Triple) *Graph { return NewGraphOf(triples, nil) },
+		func(triples []Triple) *Graph {
+			g := NewGraph()
+			for _, triple := range triples {
+				g.AddTriple(triple)
+			}
+			return g
+		},
+	} {
+		g := made([]Triple{triple(a, "x"), triple(b, "drop"), triple(a, "y"), triple(c, "z"), triple(a, "old"), triple(c, "old")})
+		g.RewriteTriples(func(triple *Triple) bool {
+			switch triple.Object.Value {
+			case "drop":
+				return false
+			case "old":
+				triple.Object = String("y")
+			case "x":
+				triple.Object = String("z")
+			}
+			return true
+		})
+		want := []Triple{triple(a, "z"), triple(a, "y"), triple(c, "z"), triple(c, "y")}
+		if got := g.Triples(); !slices.Equal(got, want) {
+			t.Fatalf("rewritten triples = %v, want %v", got, want)
+		}
+		if got := g.Objects(a, name.Value); !slices.Equal(got, []Term{String("z"), String("y")}) {
+			t.Errorf("objects of a = %v", got)
+		}
+		g.AddTriple(triple(a, "y"))
+		g.AddTriple(triple(b, "drop"))
+		if got := g.Triples(); !slices.Equal(got, append(want, triple(b, "drop"))) {
+			t.Errorf("adding after the rewrite = %v", got)
+		}
 	}
 }
