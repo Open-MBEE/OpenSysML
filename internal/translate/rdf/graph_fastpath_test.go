@@ -2,6 +2,7 @@ package rdf
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -419,6 +420,26 @@ func TestNewGraphOfAddsWithoutASetOfItsTriples(t *testing.T) {
 	}
 	if got := g.Objects(a, member.Value); !slices.Equal(got, []Term{b, String(b.Value)}) {
 		t.Errorf("objects = %v", got)
+	}
+}
+
+// Many adds under one subject and predicate build the set, so each later add is
+// one lookup and not a scan of the objects before it.
+func TestNewGraphOfBuildsTheSetOnceAddsScanMoreThanItHolds(t *testing.T) {
+	a := IRI(Element + "A")
+	note := SysMLTerm("ownedMember")
+	object := func(i int) Term { return IRI(Element + "N" + strconv.Itoa(i)) }
+	g := NewGraphOf([]Triple{{Subject: a, Predicate: note, Object: object(0)}}, nil)
+	for range 2 {
+		for i := range 50 {
+			g.Add(a, note, object(i))
+		}
+	}
+	if g.seen == nil {
+		t.Error("fifty adds under one subject and predicate still scan its objects")
+	}
+	if got := g.Objects(a, note.Value); len(got) != 50 || got[0] != object(0) || got[49] != object(49) {
+		t.Fatalf("objects = %v, want the fifty once each in the order added", got)
 	}
 }
 

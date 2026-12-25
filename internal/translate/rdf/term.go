@@ -188,6 +188,8 @@ type Graph struct {
 	// seen is the set of triples, for dropping duplicates. Nil on a graph made by
 	// NewGraphOf, whose triples are distinct and whose subject index tells a repeat.
 	seen map[Triple]bool
+	// compared counts the objects AddTriple has compared while seen is nil.
+	compared int
 	// Prefixes maps prefix label to namespace IRI for serialization. It never
 	// affects the meaning of the graph.
 	Prefixes map[string]string
@@ -405,14 +407,21 @@ func (g *Graph) AddTriple(t Triple) {
 		}
 		g.seen[t] = true
 	} else {
-		// A graph made by NewGraphOf keeps no set of its triples. Its subject
-		// index, which every lookup needs anyway, tells a repeat without one.
+		// A graph made by NewGraphOf tells a repeat by its subject index, and builds
+		// the set only once the objects it compared outnumber the triples it holds.
 		if si := g.subjects()[t.Subject]; si != nil {
-			for _, object := range si.of(t.Predicate.Value) {
-				if object == t.Object {
-					return
-				}
+			objects := si.of(t.Predicate.Value)
+			if slices.Contains(objects, t.Object) {
+				return
 			}
+			g.compared += len(objects)
+		}
+		if g.compared > len(g.triples) {
+			g.seen = make(map[Triple]bool, len(g.triples)+1)
+			for _, held := range g.triples {
+				g.seen[held] = true
+			}
+			g.seen[t] = true
 		}
 	}
 	g.triples = append(g.triples, t)
