@@ -557,12 +557,12 @@ func (m *migration) v2Expr(text, lang string, scope *sysmlv1.Element, want wante
 	if !ok {
 		return "", false, note
 	}
-	text, why := m.measuredV2(text, refs, scope, want)
+	text, why, unchecked := m.measuredV2(text, refs, scope, want)
 	if why != "" {
 		return "", false, why + langNote(lang)
 	}
 	refs, _ = exprRefs(text)
-	return m.v2Spelled(text, refs, scope), true, ""
+	return m.v2Spelled(text, refs, scope), true, unchecked
 }
 
 // v2Refs lists what text, already v2 expression syntax, reads inside scope, or
@@ -696,7 +696,7 @@ func (m *migration) v2Statements(body, lang string, scope *sysmlv1.Element) (lin
 		}
 		lines = append(lines, "assign "+target+" := "+expr+";")
 	}
-	return lines, true, "the " + langName(lang) + " body is written as v2 assignments"
+	return lines, true, joinNotes("the "+langName(lang)+" body is written as v2 assignments", note)
 }
 
 // v2Assignment is one statement of an opaque body written as v2 assignments:
@@ -734,7 +734,7 @@ func (m *migration) v2Assignments(body, lang string, scope *sysmlv1.Element) (as
 			if a.rhs != "" {
 				return nil, false, stmtNote + strconv.Quote(st) + " is not an assignment" + langNote(lang)
 			}
-			one, why := m.measuredV2Assigned(a, scope)
+			one, why, _ := m.measuredV2Assigned(a, scope)
 			if why != "" {
 				return nil, false, stmtNote + strconv.Quote(st) + " is not migrated: " + why + langNote(lang)
 			}
@@ -747,7 +747,8 @@ func (m *migration) v2Assignments(body, lang string, scope *sysmlv1.Element) (as
 			return nil, false, stmtNote + strconv.Quote(st) + " assigns a value whose expression is not migrated: " + enote
 		}
 		a.refs = refs
-		rhs, why := m.measuredV2Assigned(a, scope)
+		rhs, why, unchecked := m.measuredV2Assigned(a, scope)
+		note = joinNotes(note, unchecked)
 		if why != "" {
 			return nil, false, stmtNote + strconv.Quote(st) + " assigns a value whose expression is not migrated: " + why + langNote(lang)
 		}
@@ -758,7 +759,7 @@ func (m *migration) v2Assignments(body, lang string, scope *sysmlv1.Element) (as
 	if len(assigns) == 0 {
 		return nil, false, emptyBodyNote
 	}
-	return assigns, true, ""
+	return assigns, true, note
 }
 
 // assignableFeature is the feature an assignment to name read in scope writes:

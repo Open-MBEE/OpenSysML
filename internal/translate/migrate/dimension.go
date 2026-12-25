@@ -2,6 +2,8 @@ package migrate
 
 import (
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
@@ -23,10 +25,16 @@ type dimension struct {
 	// stated marks a derived quantity the expression itself writes in a unit,
 	// `5 [SI::kg]`: a quantity for certain, where a quotient may be a number.
 	stated bool
+	// authored marks what is made of a number the body states in a unit: v2
+	// syntax v1 never read, left to v2 to check.
+	authored bool
 	// untyped marks what a feature holds whose type does not say: one of no
 	// type, or one redefining or subsetting features that measure differently.
 	// It takes anything handed to it, and what is made of it is left as written.
 	untyped bool
+	// reduced is the unit the number is in over base units, where known: of a
+	// quantity in a kept unit and of a product, quotient or whole power of such.
+	reduced reduction
 }
 
 var (
@@ -42,6 +50,8 @@ func (d dimension) held() string {
 	switch {
 	case d.stated:
 		return "a quantity the expression states in a unit"
+	case d.derived && d.reduced.known:
+		return "a value that comes to " + d.reduced.shown()
 	case d.derived:
 		return "a quantity no one library unit states"
 	case d.quantity == "":
@@ -72,7 +82,13 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 		}
 		return measured, left.plain(), right.plain(), ""
 	case left.derived || right.derived:
-		return derivedDimension, false, false, ""
+		if why := unlike(left, right); why != "" {
+			return dimension{}, false, false, why
+		}
+		if left.derived {
+			return right, false, false, ""
+		}
+		return left, false, false, ""
 	case left.quantity != right.quantity || left.unit != right.unit:
 		return dimension{}, false, false, left.held() + " stands beside " + right.held() + ", which v1 reads as two plain numbers and v2 does not"
 	}
@@ -92,7 +108,125 @@ func scaled(op string, left, right dimension) dimension {
 	case left.plain() && !right.derived && op == "*":
 		return right
 	}
-	return derivedDimension
+	if op != "*" && op != "/" {
+		return made(reduction{}, left, right)
+	}
+	sign := 1.0
+	if op == "/" {
+		sign = -1
+	}
+	return made(left.reduction().combined(right.reduction(), sign), left, right)
+}
+
+// made is the dimension of what an operator makes of quantities, which comes
+// to r: a number in no unit where the units cancel, as v2 evaluates it.
+func made(r reduction, of ...dimension) dimension {
+	if r.known && r.same(plainReduction) {
+		return dimension{}
+	}
+	d := dimension{derived: true, reduced: r}
+	for _, operand := range of {
+		d.authored = d.authored || operand.stated || operand.authored
+	}
+	return d
+}
+
+// is reports whether d and other are one dimension; a unit has one reduction.
+func (d dimension) is(other dimension) bool {
+	return d.quantity == other.quantity && d.unit == other.unit && d.spelled == other.spelled &&
+		d.derived == other.derived && d.stated == other.stated && d.authored == other.authored &&
+		d.untyped == other.untyped
+}
+
+// reduction is the unit d's number is in, reduced over base units.
+func (d dimension) reduction() reduction {
+	if d.plain() {
+		return plainReduction
+	}
+	return d.reduced
+}
+
+// powered is the dimension of base raised to exponent, a whole number where whole.
+func powered(base, exponent dimension, power string, whole bool) dimension {
+	switch {
+	case base.untyped || exponent.untyped:
+		return dimension{untyped: true}
+	case base.plain() && exponent.plain():
+		return dimension{}
+	case !exponent.plain() || !whole:
+		return made(reduction{}, base, exponent)
+	}
+	n, err := strconv.Atoi(power)
+	if err != nil {
+		return made(reduction{}, base)
+	}
+	return made(base.reduction().raised(n), base)
+}
+
+// unlike refuses two values an operator takes as numbers of one unit, one of
+// them a product, a quotient or a power, where both are known to come to different units.
+func unlike(left, right dimension) string {
+	l, r := left.reduction(), right.reduction()
+	switch {
+	case !l.known || !r.known:
+		return ""
+	case !l.sameDimension(r):
+		return left.held() + " stands beside " + right.held() + ", which v1 reads as two plain numbers and v2 does not"
+	case !l.same(r):
+		return left.held() + " stands beside " + right.held() + ", which v2 converts to one unit and v1 reads as they are"
+	}
+	return ""
+}
+
+// derivedInto refuses value, a product, a quotient or a power of quantities,
+// where it is known to come to another unit than the one target is known to hold.
+func derivedInto(token string, target dimension, value translated) *refusal {
+	got, want := value.dim.reduced, target.reduction()
+	switch {
+	case !got.known || !want.known:
+		return nil
+	case !got.sameDimension(want):
+		return &refusal{kind: refusedType, token: token,
+			why: "the value comes to " + got.shown() + ", which is not " + wantedAs(target)}
+	case !got.same(want):
+		return &refusal{kind: refusedType, token: token,
+			why: "the value comes to " + got.shown() + ", which v2 converts to " + wantedAs(target) +
+				" and v1 hands over as it is"}
+	}
+	return nil
+}
+
+// undecided notes that a and b, taken as numbers of one unit, are not known to
+// be; "" where they are, or where a type or the body's own unit leaves it to v2.
+func undecided(token string, a, b dimension) string {
+	made := a.derived && !a.stated || b.derived && !b.stated
+	authored := a.stated || a.authored || b.stated || b.authored
+	if !made || authored || a.untyped || b.untyped || a.reduction().known && b.reduction().known {
+		return ""
+	}
+	return "the units at `" + token + "` are not checked: the migrator does not know the unit a function, a remainder or a power of quantities comes to"
+}
+
+// uncheckedNoter is a featureResolver keeping the notes of units not checked.
+type uncheckedNoter interface {
+	unchecked(note string)
+}
+
+// noteUndecided tells sc where the units of a and b at token are not decided.
+func noteUndecided(sc featureResolver, token string, a, b dimension) {
+	if n, ok := sc.(uncheckedNoter); ok {
+		if note := undecided(token, a, b); note != "" {
+			n.unchecked(note)
+		}
+	}
+}
+
+// wantedAs names target as what a binding wants, for a refusal.
+func wantedAs(target dimension) string {
+	if target.plain() {
+		return "the number in no unit wanted"
+	}
+	return "the " + target.held() + " wanted"
 }
 
 // stated writes t, a plain number, as a quantity in d's unit.
@@ -123,8 +257,13 @@ func measuredInto(token string, target dimension, value translated) (translated,
 		return value, nil
 	case target.plain() && value.dim.stated:
 		return value, &refusal{kind: refusedType, token: token, why: value.dim.held() + " is not the number in no unit wanted"}
-	case target.derived || value.dim.derived:
-		return value, nil // what a product, a quotient or a function yields is not checked
+	case target.derived:
+		return value, nil
+	case value.dim.derived:
+		if refused := derivedInto(token, target, value); refused != nil {
+			return value, refused
+		}
+		return value, nil
 	case target.plain():
 		return value, &refusal{kind: refusedType, token: token, why: value.dim.held() + " is not the number in no unit wanted"}
 	case value.dim.plain() && target.unit == "":
@@ -140,7 +279,7 @@ func measuredInto(token string, target dimension, value translated) (translated,
 
 // dimension is the quantity w wants, plain when it wants none.
 func (w wanted) dimension() dimension {
-	return dimension{quantity: w.quantity, unit: w.unit, spelled: w.unitRef}
+	return dimension{quantity: w.quantity, unit: w.unit, spelled: w.unitRef, reduced: w.reduced}
 }
 
 // measured reports whether w says what the number wanted measures: a quantity,
@@ -163,6 +302,7 @@ type v2Measures struct {
 	dims  map[int]dimension // by the offset of a name's first step
 	edits []textEdit
 	why   string
+	note  string // the first place whose units are not decided
 }
 
 type textEdit struct {
@@ -174,24 +314,28 @@ type textEdit struct {
 // number v1 adds to or compares with a quantity stated in that quantity's unit,
 // and the whole stated as what want asks for; why refuses an expression v2
 // would not read as v1 does.
-func (m *migration) measuredV2(text string, refs []reference, scope *sysmlv1.Element, want wanted) (string, string) {
-	text, d, why := m.measuredV2Operands(text, refs, scope)
+func (m *migration) measuredV2(text string, refs []reference, scope *sysmlv1.Element, want wanted) (written, why, note string) {
+	text, d, why, note := m.measuredV2Operands(text, refs, scope)
 	if kind, _ := exprLiteral(text); why != "" || kind != "" || !want.measured() {
-		return text, why // a literal is stated in the wanted unit where its spelling is checked
+		return text, why, note // a literal is stated in the wanted unit where its spelling is checked
 	}
-	stated, refused := measuredInto(text, want.spelledAt(m, scope).dimension(), translated{expr: text, dim: d})
+	target := want.spelledAt(m, scope).dimension()
+	stated, refused := measuredInto(text, target, translated{expr: text, dim: d})
 	if refused != nil {
-		return text, refused.why
+		return text, refused.why, ""
 	}
-	return stated.expr, ""
+	if note == "" {
+		note = undecided(text, target, d)
+	}
+	return stated.expr, "", note
 }
 
 // measuredV2Operands is measuredV2 before the whole is stated as what is
 // wanted: the text with its operands stated, and the dimension it yields.
-func (m *migration) measuredV2Operands(text string, refs []reference, scope *sysmlv1.Element) (string, dimension, string) {
+func (m *migration) measuredV2Operands(text string, refs []reference, scope *sysmlv1.Element) (written string, d dimension, why, note string) {
 	root, ok := parseExpr(text)
 	if !ok {
-		return text, dimension{}, ""
+		return text, dimension{}, "", ""
 	}
 	v := &v2Measures{text: text, dims: map[int]dimension{}}
 	visible, _ := m.visibleFrom(scope)
@@ -200,44 +344,47 @@ func (m *migration) measuredV2Operands(text string, refs []reference, scope *sys
 			v.dims[r.start] = m.dimensionOf(e, scope)
 		}
 	}
-	d := v.walk(root)
+	d = v.walk(root)
 	if v.why != "" {
-		return text, d, v.why
+		return text, d, v.why, ""
 	}
 	sort.SliceStable(v.edits, func(i, j int) bool { return v.edits[i].at > v.edits[j].at })
 	for _, e := range v.edits {
 		text = text[:e.at] + e.text + text[e.at:]
 	}
-	return text, d, ""
+	return text, d, "", v.note
 }
 
 // measuredV2Assigned states the right-hand side of a v2 assignment `target op
 // rhs` as what the target holds; rhs is "" for `++` and `--`, whose 1 it returns.
-func (m *migration) measuredV2Assigned(a v2Assignment, scope *sysmlv1.Element) (string, string) {
+func (m *migration) measuredV2Assigned(a v2Assignment, scope *sysmlv1.Element) (written, why, note string) {
 	target := m.dimensionOf(a.feature, scope)
 	value := translated{expr: "1", atomic: true}
 	if a.rhs != "" {
-		text, d, why := m.measuredV2Operands(a.rhs, a.refs, scope)
+		text, d, why, operands := m.measuredV2Operands(a.rhs, a.refs, scope)
 		if why != "" {
-			return "", why
+			return "", why, ""
 		}
-		value = translated{expr: text, dim: d}
+		value, note = translated{expr: text, dim: d}, operands
 	}
 	switch a.op {
 	case "*=", "/=", "%=":
 		if !value.dim.plain() && !target.plain() {
-			return "", a.name + ", " + target.held() + ", is scaled by " + value.dim.held() + ", which is no longer that quantity"
+			return "", a.name + ", " + target.held() + ", is scaled by " + value.dim.held() + ", which is no longer that quantity", ""
 		}
 		if target.plain() && !value.dim.plain() {
-			return "", "the number " + a.name + " is scaled by " + value.dim.held()
+			return "", "the number " + a.name + " is scaled by " + value.dim.held(), ""
 		}
-		return value.expr, ""
+		return value.expr, "", note
 	}
 	stated, refused := measuredInto(a.name+" "+a.op, target, value)
 	if refused != nil {
-		return "", refused.why
+		return "", refused.why, ""
 	}
-	return stated.expr, ""
+	if note == "" {
+		note = undecided(a.name+" "+a.op, target, value.dim)
+	}
+	return stated.expr, "", note
 }
 
 // span is the text n covers.
@@ -270,6 +417,11 @@ func (v *v2Measures) alike(left, right ast.Node) dimension {
 	d, stateLeft, stateRight, why := alike(l, r)
 	if why != "" && v.why == "" {
 		v.why = why
+	}
+	if v.note == "" {
+		start, _ := v.span(left)
+		_, end := v.span(right)
+		v.note = undecided(v.text[start:end], l, r)
 	}
 	if stateLeft {
 		v.state(left, d)
@@ -342,7 +494,7 @@ func (v *v2Measures) allOf(elements []ast.Node) (dimension, bool) {
 	same, unknown := !first.derived, first.untyped
 	for _, e := range elements[1:] {
 		d := v.walk(e) // every element is read, for the numbers it states
-		same, unknown = same && d == first, unknown || d.untyped
+		same, unknown = same && d.is(first), unknown || d.untyped
 	}
 	if unknown {
 		return dimension{untyped: true}, true
@@ -395,10 +547,16 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 		}
 	case ast.OpPow:
 		if binary {
-			if base, exponent := v.walk(e.Operands[0]), v.walk(e.Operands[1]); !base.plain() || !exponent.plain() {
-				return derivedDimension
+			power, whole := "", false
+			exponent := e.Operands[1]
+			if neg, ok := exponent.(*ast.OperatorExpr); ok && neg.Operator == ast.OpNeg && len(neg.Operands) == 1 {
+				exponent = neg.Operands[0]
 			}
-			return dimension{}
+			if _, ok := exponent.(*ast.LiteralInteger); ok {
+				start, end := v.span(e.Operands[1])
+				power, whole = strings.ReplaceAll(v.text[start:end], " ", ""), true
+			}
+			return powered(v.walk(e.Operands[0]), v.walk(e.Operands[1]), power, whole)
 		}
 	case ast.OpNeg, ast.OpPos:
 		if len(e.Operands) == 1 {

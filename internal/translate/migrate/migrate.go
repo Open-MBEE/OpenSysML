@@ -427,8 +427,10 @@ type migration struct {
 	librarySemantics *semantics.Model
 	// units and measures memoize the library unit of a v1 unit and how a
 	// value type is written as a quantity.
-	units    map[*sysmlv1.Element]resolvedUnit
-	measures map[*sysmlv1.Element]measure
+	units map[*sysmlv1.Element]resolvedUnit
+	// reductions are the library units reduced over base units, by their spelling.
+	reductions map[string]reduction
+	measures   map[*sysmlv1.Element]measure
 	// strict writes only notation a pinned SysML v2 production admits; see
 	// Options.Strict.
 	strict bool

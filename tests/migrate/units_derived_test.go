@@ -1,0 +1,242 @@
+package migrate_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
+)
+
+// roverWithDerivedUnits is a block of quantities in SI units, with a plain Real
+// k, a feature u of no type and a Bad whose unit no library declares.
+func roverWithDerivedUnits(t *testing.T, members string) *migrate.Result {
+	t.Helper()
+	units := []struct{ id, name, symbol, typ, feature string }{
+		{"_kg", "kilogram", "kg", "Mass", "m"},
+		{"_gr", "gram", "g", "MassG", "g"},
+		{"_met", "metre", "m", "Length", "l"},
+		{"_sec", "second", "s", "Time", "tt"},
+		{"_nw", "newton", "N", "Force", "f"},
+		{"_m2", "metre squared", "m²", "Area", "ar"},
+		{"_ms2", "metre second to the power minus 2", "m⋅s⁻²", "Acc", "acc"},
+		{"_fur", "furlong", "fur", "Bad", "b"},
+	}
+	var instances, types, features, applied strings.Builder
+	for _, u := range units {
+		instances.WriteString(`
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="` + u.id + `" name="` + u.name + `"/>`)
+		types.WriteString(`
+    <packagedElement xmi:type="uml:DataType" xmi:id="_t` + u.id + `" name="` + u.typ + `"/>`)
+		features.WriteString(`
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_f` + u.id + `" name="` + u.feature + `" type="_t` + u.id + `"/>`)
+		applied.WriteString(`
+  <sysml:Unit xmi:id="_su` + u.id + `" base_InstanceSpecification="` + u.id + `" symbol="` + u.symbol + `"/>
+  <sysml:ValueType xmi:id="_sv` + u.id + `" base_DataType="_t` + u.id + `" unit="` + u.id + `"/>`)
+	}
+	return migrateDocument(t, instances.String()+types.String()+`
+    <packagedElement xmi:type="uml:Class" xmi:id="_eng" name="Engine">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_em_prop" name="mass" type="_t_kg"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_et_prop" name="thrust" type="_t_nw"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">`+features.String()+`
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_n_prop" name="n" type="_t_kg"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_u_prop" name="u"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_e_prop" name="engine" type="_eng" aggregation="composite"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_k_prop" name="k">
+        <type href="http://www.omg.org/spec/SysML/20181001/PrimitiveValueTypes.xmi#Real"/>
+      </ownedAttribute>`+members+`
+    </packagedElement>`, applied.String()+`
+  <sysml:Block xmi:id="_s3" base_Class="_b"/>
+  <sysml:Block xmi:id="_s4" base_Class="_eng"/>`)
+}
+
+// realDefault is opaqueDefault for a feature typed by the SysML Real.
+func realDefault(id, name, language, body string) string {
+	return strings.Replace(opaqueDefault(id, name, "", language, body), ` type="">`,
+		`><type href="http://www.omg.org/spec/SysML/20181001/PrimitiveValueTypes.xmi#Real"/>`, 1)
+}
+
+func opaqueRule(id, language, body string) string {
+	lang := ""
+	if language != "" {
+		lang = "<language>" + language + "</language>"
+	}
+	return `
+      <ownedRule xmi:type="uml:Constraint" xmi:id="` + id + `" name="` + strings.TrimPrefix(id, "_") + `">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="` + id + `_s">` + lang + `<body>` + body + `</body></specification>
+      </ownedRule>`
+}
+
+// derivedCase is one expression bound where typ says ("" a constraint, "body" a
+// behavior), with the notation it is written as or the reason the report gives.
+type derivedCase struct {
+	typ, body, written, refused string
+}
+
+func runDerivedCases(t *testing.T, cases []derivedCase) {
+	t.Helper()
+	for _, c := range cases {
+		for _, lang := range []string{"", "JavaScript"} {
+			if lang != "" && strings.ContainsAny(c.body, ":#") {
+				continue // v2 syntax only
+			}
+			var member string
+			switch c.typ {
+			case "":
+				member = opaqueRule("_w", lang, c.body)
+			case "body":
+				member = opaqueBehavior("_w", "w", lang, c.body)
+			case "Real":
+				member = realDefault("_w", "w", lang, c.body)
+			default:
+				member = opaqueDefault("_w", "w", c.typ, lang, c.body)
+			}
+			r := roverWithDerivedUnits(t, member)
+			name := c.typ + " <- " + c.body + " (" + lang + ")"
+			notes := ""
+			for _, e := range r.Report.Entries {
+				if strings.HasPrefix(e.ID, "_w") {
+					notes += e.Note + "\n"
+				}
+			}
+			if c.written != "" && !strings.Contains(string(r.Notation), c.written) {
+				t.Errorf("%s: notation lacks %q:\n%s", name, c.written, r.Notation)
+			}
+			if c.refused != "" && !strings.Contains(notes, c.refused) {
+				t.Errorf("%s: report lacks %q:\n%s", name, c.refused, notes)
+			}
+			if c.written == "" && c.typ != "" && c.typ != "body" && strings.Contains(string(r.Notation), " default = ") {
+				t.Errorf("%s: the refused default is written:\n%s", name, r.Notation)
+			}
+			if c.written != "" && strings.Contains(notes, "are not checked") != strings.Contains(c.refused, "are not checked") {
+				t.Errorf("%s: unexpected note on units not checked:\n%s", name, notes)
+			}
+			wantClean(t, "derived.sysml", r)
+		}
+	}
+}
+
+// A product, a quotient or a whole power that comes to another dimension than
+// what it is bound to or set beside is not written: v2 would reject it.
+func TestProductOfAnotherDimensionThanItsTargetIsRefused(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_kg", body: "m * n", refused: "the value comes to kg·kg, which is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "_t_kg", body: "m * engine.mass", refused: "the value comes to kg·kg, which is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "_t_kg", body: "2 / m", refused: "the value comes to 1/kg, which is not"},
+		{typ: "_t_kg", body: "m ** 2", refused: "the value comes to kg^2, which is not"},
+		{typ: "_t_kg", body: "m ** -1", refused: "the value comes to kg^-1, which is not"},
+		{typ: "_t_kg", body: "-(m * n)", refused: "the value comes to kg·kg, which is not"},
+		{typ: "_t_kg", body: "m * l", refused: "the value comes to kg·m, which is not"},
+		{typ: "_t_nw", body: "m * l", refused: "the value comes to kg·m, which is not the ISQMechanics::ForceValue in SI::N wanted"},
+		{typ: "_t_m2", body: "l * m", refused: "the value comes to m·kg, which is not"},
+		{typ: "Real", body: "m * n", refused: "the value comes to kg·kg, which is not the number in no unit wanted"},
+		{typ: "Real", body: "l / m", refused: "the value comes to m/kg, which is not the number in no unit wanted"},
+		{typ: "_t_fur", body: "m * n", refused: "the value comes to kg·kg, which is not the number in no unit wanted"},
+		{typ: "_t_kg", body: "m * n + m", refused: "a value that comes to kg·kg stands beside ISQBase::MassValue in SI::kg"},
+		{typ: "body", body: "m += m * n", refused: "kg·kg"},
+		{typ: "body", body: "m -= m * n", refused: "kg·kg"},
+		{typ: "body", body: "m *= n", refused: "ISQBase::MassValue in SI::kg"},
+		{typ: "body", body: "k = m * n", refused: "a number in no unit stands beside a value that comes to kg·kg"},
+		{typ: "body", body: "m = m ** 2", refused: "stands beside a value that comes to kg^2"},
+		{body: "m * n &gt; m", refused: "a value that comes to kg·kg stands beside ISQBase::MassValue in SI::kg"},
+		{body: "m * n == l * l", refused: "a value that comes to kg·kg stands beside a value that comes to m·m"},
+		{body: "m * l &gt; ar", refused: "a value that comes to kg·m stands beside ISQSpaceTime::AreaValue"},
+		{body: "m * n &gt; 5", refused: "a number in no unit stands beside a value that comes to kg·kg"},
+	})
+}
+
+// One that comes to the dimension of its target in another scale is not
+// written either: v2 converts between the units, where v1 hands over the number.
+func TestProductInAnotherScaleThanItsTargetIsRefused(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_kg", body: "m * n / g", refused: "the value comes to kg·kg/g, which v2 converts to the ISQBase::MassValue in SI::kg wanted and v1 hands over as it is"},
+		{typ: "_t_nw", body: "g * acc", refused: "which v2 converts to the ISQMechanics::ForceValue in SI::N wanted"},
+		{typ: "Real", body: "g / m", refused: "the value comes to g/kg, which v2 converts to the number in no unit wanted"},
+		{body: "m * n / n + g &gt; 0", refused: "which v2 converts to one unit and v1 reads as they are"},
+		{body: "g * acc &gt; f", refused: "which v2 converts to one unit and v1 reads as they are"},
+	})
+}
+
+// One that comes to the unit of its target is written as it reads, and one
+// whose units cancel is the plain number v2 evaluates it to.
+func TestProductThatComesToTheUnitOfItsTargetIsWritten(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_kg", body: "m * n / n", written: "default = m * n / n;"},
+		{typ: "_t_kg", body: "m / n * n", written: "default = m / n * n;"},
+		{typ: "_t_kg", body: "m ** 2 / n", written: "default = m ** 2 / n;"},
+		{typ: "_t_kg", body: "tt * m / tt", written: "default = tt * m / tt;"},
+		{typ: "_t_kg", body: "m * n / n + m", written: "default = m * n / n + m;"},
+		{typ: "_t_kg", body: "engine.thrust / acc", written: "default = engine.thrust / acc;"},
+		{typ: "_t_kg", body: "m * engine.mass / engine.mass", written: "default = m * engine.mass / engine.mass;"},
+		{typ: "_t_kg", body: "f / acc", written: "default = f / acc;"},
+		{typ: "_t_nw", body: "m * acc", written: "default = m * acc;"},
+		{typ: "_t_nw", body: "2 * m * acc", written: "default = 2 * m * acc;"},
+		{typ: "_t_nw", body: "m * l / (tt * tt)", written: "default = m * l / (tt * tt);"},
+		{typ: "_t_nw", body: "m * l / tt ** 2", written: "default = m * l / tt ** 2;"},
+		{typ: "_t_nw", body: "m * l * tt ** -2", written: "default = m * l * tt ** -2;"},
+		{typ: "_t_nw", body: "m * acc + f", written: "default = m * acc + f;"},
+		{typ: "_t_m2", body: "l * l", written: "default = l * l;"},
+		{typ: "_t_m2", body: "l ** 2", written: "default = l ** 2;"},
+		{typ: "_t_m2", body: "l * l + ar", written: "default = l * l + ar;"},
+		{typ: "Real", body: "m / n", written: "default = m / n;"},
+		{typ: "Real", body: "m / n + 1", written: "default = m / n + 1;"},
+		{typ: "Real", body: "(m / n) ** 2", written: "default = (m / n) ** 2;"},
+		{typ: "Real", body: "m ** 2 / (n * n)", written: "default = m ** 2 / (n * n);"},
+		{typ: "_t_kg", body: "m / n", written: "default = (m / n) [SI::kg];"},
+		{typ: "_t_kg", body: "m ** 0", written: "default = (m ** 0) [SI::kg];"},
+		{typ: "_t_kg", body: "m / n + m", written: "default = (m / n) [SI::kg] + m;"},
+		{typ: "body", body: "m /= n", written: "assign context.m := (context.m / context.n) [SI::kg];"},
+		{body: "m * n == n * m", written: "context.m * context.n == context.n * context.m"},
+		{body: "m * acc &gt; f", written: "context.m * context.acc > context.f"},
+		{body: "m / n &gt; 1", written: "context.m / context.n > 1"},
+		{body: "m / n + 1 &gt; 0", written: "context.m / context.n + 1 > 0"},
+	})
+}
+
+// What a function, a remainder or a power by no whole number literal makes of
+// quantities is written as it reads, and the report says its units are not checked.
+func TestUnitsTheMigratorCannotDecideAreNoted(t *testing.T) {
+	const note = "are not checked: the migrator does not know the unit a function, a remainder or a power of quantities comes to"
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_kg", body: "m ** k", written: "default = m ** k;", refused: note},
+		{typ: "_t_kg", body: "(m * n) ** 0.5", written: "default = (m * n) ** 0.5;", refused: note},
+		{typ: "_t_kg", body: "m % n", written: "default = m % n;", refused: note},
+		{typ: "_t_kg", body: "NumericalFunctions::max(m, n)", written: "default = NumericalFunctions::max(m, n);", refused: note},
+		{typ: "_t_kg", body: "(m * n, n)#(1)", written: "default = (m * n, n)#(1);", refused: note},
+		{typ: "body", body: "m = Math.sqrt(m * n)", written: "RealFunctions::sqrt(context.m * context.n)", refused: note},
+	})
+}
+
+// A feature whose type does not say what it holds, and a number the body
+// itself states in a unit, are left as written and draw no note.
+func TestProductOfAnUntypedFeatureOrAStatedNumberIsLeftAsWritten(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_kg", body: "m * u", written: "default = m * u;"},
+		{typ: "Real", body: "u * m", written: "default = u * m;"},
+		{typ: "_t_kg", body: "5 [SI::kg] * 2", written: "default = 5 [SI::kg] * 2;"},
+		{typ: "_t_kg", body: "m * n / (1 [SI::kg])", written: "default = m * n / (1 [SI::kg]);"},
+		{typ: "_t_kg", body: "m * 2", written: "default = m * 2;"},
+		{typ: "_t_kg", body: "(m + n) / 2", written: "default = (m + n) / 2;"},
+	})
+}
+
+// A UML Expression tree is read as the body spelling the same expression is.
+func TestExpressionTreeProductIsReadAsABodyIs(t *testing.T) {
+	tree := func(symbol, left, right string) string {
+		return `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_w" name="w" type="_t_kg">
+        <defaultValue xmi:type="uml:Expression" xmi:id="_w_d" symbol="` + symbol + `">
+          <operand xmi:type="uml:Expression" xmi:id="_w_l" symbol="` + left + `"/>
+          <operand xmi:type="uml:Expression" xmi:id="_w_r" symbol="` + right + `"/>
+        </defaultValue>
+      </ownedAttribute>`
+	}
+	r := roverWithDerivedUnits(t, tree("*", "m", "n"))
+	wantNoLine(t, r.Notation, "attribute w : Mass default = m * n;")
+	wantNote(t, r, "_w", migrate.Approximated, "the value comes to kg·kg, which is not the ISQBase::MassValue in SI::kg wanted")
+	wantClean(t, "tree.sysml", r)
+
+	r = roverWithDerivedUnits(t, tree("/", "f", "acc"))
+	wantLine(t, r.Notation, "attribute w : Mass default = f / acc;")
+	wantClean(t, "tree.sysml", r)
+}

@@ -1141,8 +1141,11 @@ its own pull request:
    plain numbers in the type's unit: a number beside a quantity is stated in that quantity's
    unit (`mass + 5` is `mass + 5 [SI::kg]`), and one v2 would read otherwise (a mass added to
    a length, a number added to a product of quantities) is not written, with the reason in
-   the report. **Open:** a product, a quotient or a function of quantities is copied as
-   written and not checked against the quantity it is bound to. Over the TMT model no
+   the report. A product, a quotient or a whole power of quantities is read as the unit it
+   comes to: one of another dimension or scale than what it is bound to or set beside is not
+   written, and one whose units cancel is a plain number. What a function, a remainder or
+   another power makes of quantities is copied as written, with a note that its units are
+   not checked. Over the TMT model no
    declared unit resolves (`km/hr`, and a unit the export only references), so the two value
    types' notes name the unit that was refused; its one value type of the referenced library,
    `length[nanometre]`, is `ISQ::LengthValue` with its numbers in `SI::nm`.

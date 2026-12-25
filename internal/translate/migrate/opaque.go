@@ -153,6 +153,8 @@ type wanted struct {
 	// literal of it is stated in, "" when the type's own unit was refused;
 	// unitRef refers to that unit from where the expression is written.
 	quantity, unit, unitRef string
+	// reduced is unit reduced over base units, as the library reduces it.
+	reduced reduction
 }
 
 // oneOf wants one value of scalar ("" for any scalar or object) for holder.
@@ -311,6 +313,7 @@ func translateExprKerml(body, lang string, sc featureResolver, want wanted, kerm
 			why: "the expression is a " + t.held() + ", not the " + target.held() + " wanted"}
 	}
 	if want.measured() && isNumeric(t.scalar) && !t.plural {
+		noteUndecided(sc, body, want.dimension(), t.dim)
 		return measuredInto(body, want.dimension(), t)
 	}
 	return t, nil
@@ -1221,6 +1224,7 @@ func (p *opaqueParser) assignment(path []string, op string) ([]string, *refusal)
 		return nil, &refusal{kind: refusedType, token: name + " " + op, why: "a " + value.held() + " is assigned to the " + held.held() + " " + name + " holds"}
 	}
 	value.expr = spellFor(target.scalar, value)
+	noteUndecided(p.sc, name+" "+op, target.dim, value.dim)
 	if value, err = measuredInto(name+" "+op, target.dim, value); err != nil {
 		return nil, err
 	}
@@ -1337,6 +1341,7 @@ func (p *opaqueParser) expr() (translated, *refusal) {
 	if !ok {
 		return translated{}, &refusal{kind: refusedType, token: "?", why: "the branches are a " + yes.held() + " and a " + no.held()}
 	}
+	noteUndecided(p.sc, "?", yes.dim, no.dim)
 	yes, no, dim, err := measuredAlike("?", yes, no)
 	if err != nil {
 		return translated{}, err
@@ -1433,6 +1438,7 @@ func (p *opaqueParser) equality() (translated, *refusal) {
 				why: "Java compares strings by identity with `" + tok.text + "`, which a comparison of their values does not reproduce; `equals` compares their content"}
 		}
 		right.expr = spellFor(left.scalar, right)
+		noteUndecided(p.sc, tok.text, left.dim, right.dim)
 		if left, right, _, err = measuredAlike(tok.text, left, right); err != nil {
 			return translated{}, err
 		}
@@ -1459,6 +1465,7 @@ func (p *opaqueParser) relational() (translated, *refusal) {
 		if err := numbersAt(tok.text, left, right); err != nil {
 			return translated{}, err
 		}
+		noteUndecided(p.sc, tok.text, left.dim, right.dim)
 		if left, right, _, err = measuredAlike(tok.text, left, right); err != nil {
 			return translated{}, err
 		}
@@ -1508,9 +1515,7 @@ func (p *opaqueParser) power() (translated, *refusal) {
 		return translated{}, err
 	}
 	raised := binary(left, "**", right, loosePower, "Real")
-	if !left.dim.plain() || !right.dim.plain() {
-		raised.dim = derivedDimension
-	}
+	raised.dim = powered(left.dim, right.dim, right.expr, right.lit == "integer")
 	return raised, nil
 }
 
@@ -1555,6 +1560,7 @@ func (p *opaqueParser) arithmeticOf(left translated, op string, right translated
 	dim := scaled(op, left.dim, right.dim)
 	if op == "+" || op == "-" {
 		var err *refusal
+		noteUndecided(p.sc, op, left.dim, right.dim)
 		if left, right, dim, err = measuredAlike(op, left, right); err != nil {
 			return translated{}, err
 		}

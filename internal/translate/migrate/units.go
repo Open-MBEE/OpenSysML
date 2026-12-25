@@ -27,7 +27,7 @@ func (m *migration) librarySem() libraryAnswers {
 	if m.librarySemantics == nil {
 		m.librarySemantics = newLibrarySemantics(m.library)
 	}
-	return m.librarySemantics
+	return libraryModel{m.librarySemantics}
 }
 
 // libraryRef names the library element fqn from scope, from the global
@@ -273,6 +273,8 @@ type measure struct {
 	own bool
 	// note names why a stated unit or quantity kind is not kept.
 	note string
+	// reduced is unit reduced over base units, not known where unit is "".
+	reduced reduction
 }
 
 // consumeMeasureTags marks the «ValueType» tags of s that e's quantity form
@@ -326,6 +328,7 @@ func (m *migration) measureOf(t *sysmlv1.Element) measure {
 	if !library {
 		result = m.decideMeasure(t)
 	}
+	result.reduced = m.reductionOf(result.unit)
 	m.measures[t] = result
 	return result
 }
@@ -494,7 +497,7 @@ func inUnit(expr, unit string) string {
 // measuredAs is w wanting the quantity ms writes, when it writes one.
 func (w wanted) measuredAs(ms measure) wanted {
 	if ms.value != nil {
-		w.quantity, w.unit = symbols.FQNOf(ms.value), ms.unit
+		w.quantity, w.unit, w.reduced = symbols.FQNOf(ms.value), ms.unit, ms.reduced
 	}
 	return w
 }
