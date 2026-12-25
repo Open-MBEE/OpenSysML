@@ -263,10 +263,14 @@ func TestOneOfACollectionOfQuantitiesIsThatQuantity(t *testing.T) {
 		opaqueBehavior("_head", "head", "", "m = ms#(1)->SequenceFunctions::head()")+
 		opaqueBehavior("_one", "one", "", "m = ms#(1) + 5")+
 		opaqueBehavior("_lit", "lit", "", "m = (m, n)#(1)")+
+		opaqueBehavior("_sum", "sum", "", "m = (m, n)#(1) + 5")+
+		opaqueBehavior("_num", "num", "", "k = (m, n)#(1)")+
 		opaqueBehavior("_mix", "mix", "", "l = ms#(1)"))
 	wantLine(t, r.Notation, "assign context.m := context.ms#(1)->SequenceFunctions::head();")
 	wantLine(t, r.Notation, "assign context.m := context.ms#(1) + 5 [SI::kg];")
 	wantLine(t, r.Notation, "assign context.m := (context.m, context.n)#(1);")
+	wantLine(t, r.Notation, "assign context.m := (context.m, context.n)#(1) + 5 [SI::kg];")
+	wantNote(t, r, "_num", migrate.Approximated, "is not the number in no unit wanted")
 	wantNote(t, r, "_mix", migrate.Approximated, "ISQBase::MassValue in SI::kg is not the ISQBase::LengthValue in SI::m wanted")
 	wantClean(t, "quantities.sysml", r)
 }

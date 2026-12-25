@@ -308,12 +308,36 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		if measured {
 			return derivedDimension
 		}
-	case *ast.CollectExpr, *ast.SelectExpr, *ast.BodyExpr, *ast.SequenceExpr, *ast.ConstructorExpr:
+	case *ast.SequenceExpr:
+		if d, ok := v.allOf(e.Elements); ok {
+			return d
+		}
+		if v.readsQuantity(n) {
+			return derivedDimension
+		}
+	case *ast.CollectExpr, *ast.SelectExpr, *ast.BodyExpr, *ast.ConstructorExpr:
 		if v.readsQuantity(n) {
 			return derivedDimension // not read: what it yields is left as written
 		}
 	}
 	return dimension{}
+}
+
+// allOf is the one quantity in one unit every element holds, where they agree.
+func (v *v2Measures) allOf(elements []ast.Node) (dimension, bool) {
+	if len(elements) == 0 {
+		return dimension{}, false
+	}
+	first := v.walk(elements[0])
+	if first.plain() || first.untyped {
+		return dimension{}, false
+	}
+	for _, e := range elements[1:] {
+		if v.walk(e) != first {
+			return dimension{}, false
+		}
+	}
+	return first, true
 }
 
 // countsOrTests are the SequenceFunctions the library declares to return a
