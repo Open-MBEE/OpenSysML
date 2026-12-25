@@ -333,10 +333,9 @@ func libraryStubMetaclass(model *semantics.Model, sym *symbols.Symbol) string {
 	return declaredMetaclass(sym.Decl, kermlSymbol(sym))
 }
 
-// apiJSONCompletedReferenceIDs are the ids the completed derived properties of
-// objects reference, which the graph states no triple for.
-func apiJSONCompletedReferenceIDs(objects []apiJSONElementData) map[string]bool {
-	ids := map[string]bool{}
+// apiJSONCompletedReferenceIDs adds to ids those the completed derived
+// properties of object reference, which the graph states no triple for.
+func apiJSONCompletedReferenceIDs(ids map[string]bool, object *apiJSONElementValues) {
 	var walk func(value any)
 	walk = func(value any) {
 		switch value := value.(type) {
@@ -350,12 +349,9 @@ func apiJSONCompletedReferenceIDs(objects []apiJSONElementData) map[string]bool 
 			}
 		}
 	}
-	for _, object := range objects {
-		for _, member := range object.members {
-			if object.completedProperties[member.key] {
-				walk(member.value)
-			}
+	for _, member := range object.members {
+		if object.completedProperties[member.key] {
+			walk(member.value)
 		}
 	}
-	return ids
 }

@@ -1,0 +1,1 @@
+- **Reading a large `api-json` document back to notation holds about a quarter of the memory.** The reader no longer keeps every parsed property value of the document while it builds the graph, copies the graph before converting it, or builds a set of its triples to add to it.
