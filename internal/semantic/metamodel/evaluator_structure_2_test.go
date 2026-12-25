@@ -564,6 +564,32 @@ func TestStructureFeatureTypeIsUnsupportedWhenSubsettingTargetIsUnavailable(t *t
 	}
 }
 
+// Two untyped features that subset each other decide no type, and neither does one that subsets them.
+func TestStructureFeatureTypeIsUnsupportedThroughAnUntypedSubsettingCycle(t *testing.T) {
+	evaluator, _ := newTestEvaluator(t, "feature-type-cycle.sysml", "package P {}")
+	first := Element{Aspect: "feature-type-cycle-first"}
+	second := Element{Aspect: "feature-type-cycle-second"}
+	reaching := Element{Aspect: "feature-type-cycle-reaching"}
+	structure := evaluator.options.Structure.(testStructure)
+	subset := func(feature, target Element) {
+		subsetting := Element{Aspect: feature.Aspect + "-subsetting"}
+		structure.metaclasses[feature.Key()] = "PartUsage"
+		structure.metaclasses[subsetting.Key()] = "Subsetting"
+		structure.ownedRelationships[feature.Key()] = []Element{subsetting}
+		structure.relatedElements[testRelatedKey{element: subsetting.Key(), property: "subsettedFeature"}] = []Element{target}
+	}
+	subset(first, second)
+	subset(second, first)
+	subset(reaching, first)
+	evaluator.options.Structure = structure
+
+	for _, feature := range []Element{first, second, reaching} {
+		if _, ok := evaluator.Property(feature, "Feature", "type"); ok {
+			t.Errorf("Feature::type of %s is supported through an untyped subsetting cycle", feature.Aspect)
+		}
+	}
+}
+
 func TestStructureFeatureTypeIsUnsupportedWhenTypeRedundancyIsUnknown(t *testing.T) {
 	evaluator, _ := newTestEvaluator(t, "feature-type-unknown-redundancy.sysml", "package P {}")
 	feature := Element{Aspect: "feature-type-unknown-redundancy"}

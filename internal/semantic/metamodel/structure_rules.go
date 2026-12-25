@@ -6670,7 +6670,8 @@ func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[Ele
 	if value, ok := e.symbolFeatureTypes(element); ok {
 		return value, true, true
 	}
-	value, handled, ok := e.structureFeatureTypesFrom(element, make(map[ElementKey]bool))
+	walk := &featureTypeWalk{visiting: make(map[ElementKey]bool)}
+	value, handled, ok := e.structureFeatureTypesFrom(element, walk)
 	if !handled || !ok {
 		return unsupported(
 			Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type a FeatureTyping, Subsetting, or FeatureChaining target is unavailable in Structure"},
@@ -6678,6 +6679,10 @@ func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[Ele
 	}
 	if len(value.Values) != 0 {
 		return value, handled, ok
+	}
+	if walk.cyclic {
+		// A specialization cycle that states no type decides none, as FeatureTypeInputsComplete declines it.
+		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type is read through a specialization cycle"})
 	}
 	chaining, handled, ok := e.structureFeatureChaining(element)
 	if !handled || !ok {
@@ -6725,7 +6730,13 @@ func (e *Evaluator) symbolFeatureTypes(element Element) (Value, bool) {
 	return Value{}, false
 }
 
-func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[ElementKey]bool) (Value, bool, bool) {
+// featureTypeWalk is one derivation of Feature::type: the features being read and whether one was reached again.
+type featureTypeWalk struct {
+	visiting map[ElementKey]bool
+	cyclic   bool
+}
+
+func (e *Evaluator) structureFeatureTypesFrom(element Element, walk *featureTypeWalk) (Value, bool, bool) {
 	if element.Symbol == nil {
 		// A library feature the structure only names is typed by the semantic model, through its symbol.
 		if base, library := e.structureLibraryBase(element); library {
@@ -6733,11 +6744,12 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 		}
 	}
 	key := structureElementKey(element, e.options.Structure)
-	if visiting[key] {
+	if walk.visiting[key] {
+		walk.cyclic = true
 		return sequence(), true, true
 	}
-	visiting[key] = true
-	defer delete(visiting, key)
+	walk.visiting[key] = true
+	defer delete(walk.visiting, key)
 
 	conjugators, conjugatorsHandled, conjugatorsOK := e.structureOwnedFilter(element, "Conjugation", false)
 	if conjugatorsHandled && conjugatorsOK && len(conjugators.Values) != 0 {
@@ -6757,7 +6769,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			if original.Kind != ElementValue {
 				return Value{}, true, false
 			}
-			types, handled, ok := e.structureFeatureTypesFrom(original.Element, visiting)
+			types, handled, ok := e.structureFeatureTypesFrom(original.Element, walk)
 			if !handled || !ok {
 				return Value{}, true, false
 			}
@@ -6871,7 +6883,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			if target.Kind != ElementValue {
 				return Value{}, true, false
 			}
-			types, handled, ok := e.structureFeatureTypesFrom(target.Element, visiting)
+			types, handled, ok := e.structureFeatureTypesFrom(target.Element, walk)
 			if !handled || !ok {
 				return Value{}, true, false
 			}
@@ -6943,7 +6955,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 		} else if !isFeature {
 			continue
 		}
-		types, handled, ok := e.structureFeatureTypesFrom(base, visiting)
+		types, handled, ok := e.structureFeatureTypesFrom(base, walk)
 		if !handled || !ok {
 			return Value{}, true, false
 		}
@@ -6963,7 +6975,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 		if last.Kind != ElementValue {
 			return Value{}, true, false
 		}
-		types, handled, ok := e.structureFeatureTypesFrom(last.Element, visiting)
+		types, handled, ok := e.structureFeatureTypesFrom(last.Element, walk)
 		if !handled || !ok {
 			return Value{}, true, false
 		}

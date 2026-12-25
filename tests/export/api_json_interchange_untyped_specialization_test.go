@@ -22,6 +22,11 @@ const untypedSpecializationModel = `package N {
     part h : Holder { part :>> x; }
     part refd references v;
     part broken :> v, Missing;
+    part loop1 :> loop2;
+    part loop2 :> loop1;
+    part reach :> loop1;
+    part typedLoop1 : D :> typedLoop2;
+    part typedLoop2 :> typedLoop1;
     action def A {
         action s1;
         action s2;
@@ -95,7 +100,13 @@ func TestInterchangeStatesTheTypeOfAFeatureThatSpecializesAnUntypedOne(t *testin
 		"N::h::x":   none, // redefines an untyped feature
 		"N::refd":   none, // references an untyped feature
 		"N::broken": nil,  // one subsetted name resolves to nothing
-		"N::A::s1":  none,
+		"N::loop1":  nil,  // a specialization cycle stating no type decides none
+		"N::loop2":  nil,
+		"N::reach":  nil,
+		// A cycle that states a type answers it.
+		"N::typedLoop1": {"N::D"},
+		"N::typedLoop2": {"N::D"},
+		"N::A::s1":      none,
 	} {
 		element, found := byName[name]
 		if !found {
