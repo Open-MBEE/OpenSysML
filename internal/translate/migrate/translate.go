@@ -416,7 +416,31 @@ func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	if t == nil {
 		t = m.inheritedType(f)
 	}
-	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
+	held, _ := m.measureHeld(f)
+	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(held)
+}
+
+// measureHeld is the measure of what f holds: of its type, of the one type it
+// redefines or subsets, or the one quantity in one unit the several types it
+// redefines or subsets all measure. known is false where no type says, or they differ.
+func (m *migration) measureHeld(f *sysmlv1.Element) (held measure, known bool) {
+	if t := m.typedAs(f); t != nil {
+		return m.measureOf(t), true
+	}
+	if f.Type != "Property" && f.Type != "Port" {
+		return measure{}, false
+	}
+	in := m.inherited(f)
+	if len(in.types) == 0 || in.depth > inheritedDepth {
+		return measure{}, false
+	}
+	held = m.measureOf(in.types[0])
+	for _, t := range in.types[1:] {
+		if ms := m.measureOf(t); ms.value != held.value || ms.unit != held.unit {
+			return measure{}, false
+		}
+	}
+	return held, true
 }
 
 // inheritedDepth caps the redefinitions and subsettings read between an untyped
@@ -525,8 +549,8 @@ func (m *migration) mixedTypesNote(f *sysmlv1.Element) string {
 		return describe(f) + " has no type of its own and more than " + strconv.Itoa(inheritedDepth) +
 			" redefinitions or subsettings lie between it and a typed feature, so its value is written as it stands, without a unit"
 	}
-	if len(in.types) < 2 {
-		return ""
+	if held, _ := m.measureHeld(f); len(in.types) < 2 || held.unit != "" {
+		return "" // of one type, or of several that measure one quantity in one unit
 	}
 	names := make([]string, len(in.types))
 	for i, t := range in.types {

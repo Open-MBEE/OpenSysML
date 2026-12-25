@@ -306,10 +306,12 @@ func TestCollectionOfCountsIsPlain(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
-// An untyped property subsetting features of two types that both measure a
-// mass in kilograms holds a mass in kilograms.
-func TestFeatureSubsettingTwoTypesOfOneUnitHoldsThatQuantity(t *testing.T) {
-	r := migrateDocument(t, `
+// subsettingRover is a Rover holding a mass m, a weight w in the same unit, a
+// length l, a plain number k, a property u of no type, pmw subsetting m and w
+// and pml subsetting m and l, with one opaque behavior x of the body given.
+func subsettingRover(t *testing.T, body, attributes string) *migrate.Result {
+	t.Helper()
+	return migrateDocument(t, `
     <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
     <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_met" name="metre"/>
     <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
@@ -319,13 +321,13 @@ func TestFeatureSubsettingTwoTypesOfOneUnitHoldsThatQuantity(t *testing.T) {
       <ownedAttribute xmi:type="uml:Property" xmi:id="_m_prop" name="m" type="_mass"/>
       <ownedAttribute xmi:type="uml:Property" xmi:id="_w_prop" name="w" type="_wt"/>
       <ownedAttribute xmi:type="uml:Property" xmi:id="_l_prop" name="l" type="_len"/>
-      <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="p" subsettedProperty="_m_prop _w_prop"/>`+
-		opaqueBehavior("_add", "add", "", "p += 5")+
-		opaqueBehavior("_sum", "sum", "", "p = m + w")+
-		opaqueBehavior("_mix", "mix", "", "p = l + l")+`
-      <ownedRule xmi:type="uml:Constraint" xmi:id="_heavy" name="heavy">
-        <specification xmi:type="uml:OpaqueExpression" xmi:id="_heavy_s"><body>p &gt; m</body></specification>
-      </ownedRule>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_u_prop" name="u"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_k_prop" name="k">
+        <type href="http://www.omg.org/spec/SysML/20181001/PrimitiveValueTypes.xmi#Real"/>
+      </ownedAttribute>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_pml" name="pml" subsettedProperty="_m_prop _l_prop"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_pmw" name="pmw" subsettedProperty="_m_prop _w_prop"/>`+attributes+
+		opaqueBehavior("_x", "x", "", body)+`
     </packagedElement>`, `
   <sysml:Unit xmi:id="_su1" base_InstanceSpecification="_kg" symbol="kg"/>
   <sysml:Unit xmi:id="_su2" base_InstanceSpecification="_met" symbol="m"/>
@@ -333,13 +335,76 @@ func TestFeatureSubsettingTwoTypesOfOneUnitHoldsThatQuantity(t *testing.T) {
   <sysml:ValueType xmi:id="_s5" base_DataType="_wt" unit="_kg"/>
   <sysml:ValueType xmi:id="_s7" base_DataType="_len" unit="_met"/>
   <sysml:Block xmi:id="_s3" base_Class="_b"/>`)
-	wantLine(t, r.Notation, "assign context.p := context.p + 5 [SI::kg];")
-	wantLine(t, r.Notation, "context.p == context.m + context.w")
-	wantLine(t, r.Notation, "context.p > context.m")
-	wantNote(t, r, "_mix", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
-	if strings.Contains(string(r.Notation), "p [SI::kg]") {
-		t.Errorf("p is read as a plain number and stated in a unit:\n%s", r.Notation)
+}
+
+func subsettingDefault(id, name, subsetted, body string) string {
+	return `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="` + id + `" name="` + name + `" subsettedProperty="` + subsetted + `">
+        <defaultValue xmi:type="uml:OpaqueExpression" xmi:id="` + id + `_v"><body>` + body + `</body></defaultValue>
+      </ownedAttribute>`
+}
+
+// An untyped property subsetting features of two types that both measure a
+// mass in kilograms holds a mass in kilograms, in a body and as a default alike.
+func TestFeatureSubsettingTwoTypesOfOneUnitHoldsThatQuantity(t *testing.T) {
+	for body, want := range map[string]string{
+		"pmw = 5 [SI::kg]": "assign context.pmw := 5 [SI::kg];",
+		"pmw += 5":         "assign context.pmw := context.pmw + 5 [SI::kg];",
+		"pmw = m":          "context.pmw == context.m",
+		"pmw = m + w":      "context.pmw == context.m + context.w",
+		"m = pmw + 5":      "context.m == context.pmw + 5 [SI::kg]",
+	} {
+		r := subsettingRover(t, body, "")
+		wantLine(t, r.Notation, want)
+		if strings.Contains(string(r.Notation), "pmw [SI::kg]") {
+			t.Errorf("%s: pmw is read as a plain number and stated in a unit:\n%s", body, r.Notation)
+		}
+		wantClean(t, "quantities.sysml", r)
 	}
+	r := subsettingRover(t, "pmw = l + l",
+		subsettingDefault("_e1", "e1", "_m_prop _w_prop", "5")+
+			subsettingDefault("_e2", "e2", "_m_prop _w_prop", "m + 5")+
+			subsettingDefault("_e3", "e3", "_m_prop _w_prop", "l"))
+	wantNote(t, r, "_x", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
+	wantLine(t, r.Notation, "attribute e1 :> m :> w default = 5 [SI::kg];")
+	wantLine(t, r.Notation, "attribute e2 :> m :> w default = m + 5 [SI::kg];")
+	wantNote(t, r, "_e3", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
+	wantClean(t, "quantities.sysml", r)
+}
+
+// What a feature holds is not told where it has no type, or subsets features
+// that measure differently: it takes what it is handed, and neither it nor a
+// number beside it is stated in a unit.
+func TestFeatureWhoseTypeDoesNotSayIsLeftAsWritten(t *testing.T) {
+	for body, want := range map[string]string{
+		"pml = 5 [SI::kg]":                   "assign context.pml := 5 [SI::kg];",
+		"pml += 5":                           "assign context.pml := context.pml + 5;",
+		"pml = m + m":                        "context.pml == context.m + context.m",
+		"pml = l + l":                        "context.pml == context.l + context.l",
+		"m = pml + 5":                        "context.m == context.pml + 5",
+		"k = pml + 5":                        "context.k == context.pml + 5",
+		"u = m + m":                          "context.u == context.m + context.m",
+		"u += 5":                             "assign context.u := context.u + 5;",
+		"m = u + 5":                          "context.m == context.u + 5",
+		"k = u + m":                          "context.k == context.u + context.m",
+		"m = (u, m)#(1)":                     "assign context.m := (context.u, context.m)#(1);",
+		"m = NumericalFunctions::abs(u) + m": "assign context.m := NumericalFunctions::abs(context.u) + context.m;",
+	} {
+		r := subsettingRover(t, body, "")
+		wantLine(t, r.Notation, want)
+		for _, stamped := range []string{"pml [", "u [", ") ["} {
+			if strings.Contains(string(r.Notation), stamped) {
+				t.Errorf("%s: %q is written, a unit on what no type tells:\n%s", body, stamped, r.Notation)
+			}
+		}
+		wantClean(t, "quantities.sysml", r)
+	}
+	r := subsettingRover(t, "k = 1",
+		subsettingDefault("_e1", "e1", "_m_prop _l_prop", "5")+
+			subsettingDefault("_e2", "e2", "_m_prop _l_prop", "m + 5"))
+	wantLine(t, r.Notation, "attribute e1 :> m :> l default = 5;")
+	wantLine(t, r.Notation, "attribute e2 :> m :> l default = m + 5 [SI::kg];")
+	wantNote(t, r, "_e1", migrate.Approximated, "is of different types (Length, Mass)")
 	wantClean(t, "quantities.sysml", r)
 }
 

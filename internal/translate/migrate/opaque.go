@@ -1824,6 +1824,8 @@ func (p *opaqueParser) call(path []string) (translated, *refusal) {
 		if !arg.dim.plain() {
 			// What a function makes of a quantity is not known to be in its unit.
 			result.dim = derivedDimension
+		} else if arg.dim.untyped && result.dim.plain() {
+			result.dim = dimension{untyped: true}
 		}
 	}
 	return result, nil

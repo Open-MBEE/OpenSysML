@@ -23,7 +23,9 @@ type dimension struct {
 	// stated marks a derived quantity the expression itself writes in a unit,
 	// `5 [SI::kg]`: a quantity for certain, where a quotient may be a number.
 	stated bool
-	// untyped marks what a feature of no type holds: anything handed to it.
+	// untyped marks what a feature holds whose type does not say: one of no
+	// type, or one redefining or subsetting features that measure differently.
+	// It takes anything handed to it, and what is made of it is left as written.
 	untyped bool
 }
 
@@ -56,6 +58,8 @@ func (d dimension) held() string {
 // the refusal when v2 would not read the two as v1 does.
 func alike(left, right dimension) (result dimension, stateLeft, stateRight bool, why string) {
 	switch {
+	case left.untyped || right.untyped:
+		return dimension{untyped: true}, false, false, ""
 	case left.plain() && right.plain():
 		return dimension{}, false, false, ""
 	case left.plain() || right.plain():
@@ -79,6 +83,8 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 // quantity times or over a plain number is still that quantity in its unit.
 func scaled(op string, left, right dimension) dimension {
 	switch {
+	case left.untyped || right.untyped:
+		return dimension{untyped: true}
 	case left.plain() && right.plain():
 		return dimension{}
 	case right.plain() && !left.derived && (op == "*" || op == "/"):
@@ -113,7 +119,7 @@ func measuredAlike(op string, left, right translated) (translated, translated, d
 // target's unit, a quantity only where the target is that quantity in that unit.
 func measuredInto(token string, target dimension, value translated) (translated, *refusal) {
 	switch {
-	case target.untyped, target.plain() && value.dim.plain():
+	case target.untyped, value.dim.untyped, target.plain() && value.dim.plain():
 		return value, nil
 	case target.plain() && value.dim.stated:
 		return value, &refusal{kind: refusedType, token: token, why: value.dim.held() + " is not the number in no unit wanted"}
@@ -143,35 +149,11 @@ func (w wanted) measured() bool { return w.quantity != "" || isNumeric(w.scalar)
 
 // dimensionOf is the dimension of what feature f holds, its unit referred to from scope.
 func (m *migration) dimensionOf(f, scope *sysmlv1.Element) dimension {
-	typ := m.typedAs(f)
-	if typ == nil {
-		typ = m.inheritedType(f)
-	}
-	if typ == nil && m.mixedTypesNote(f) == "" {
+	held, known := m.measureHeld(f)
+	if !known {
 		return dimension{untyped: true}
 	}
-	if typ == nil {
-		if in := m.inherited(f); in.depth <= inheritedDepth {
-			return m.sharedDimension(in.types, scope)
-		}
-	}
-	return m.dimensionOfType(typ, scope)
-}
-
-func (m *migration) dimensionOfType(typ, scope *sysmlv1.Element) dimension {
-	return wanted{}.measuredAs(m.measureOf(typ)).spelledAt(m, scope).dimension()
-}
-
-// sharedDimension is the one quantity in one unit every one of types measures,
-// plain where they differ.
-func (m *migration) sharedDimension(types []*sysmlv1.Element, scope *sysmlv1.Element) dimension {
-	shared := m.dimensionOfType(types[0], scope)
-	for _, t := range types[1:] {
-		if m.dimensionOfType(t, scope) != shared {
-			return dimension{}
-		}
-	}
-	return shared
+	return wanted{}.measuredAs(held).spelledAt(m, scope).dimension()
 }
 
 // v2Measures reads the dimensions of an expression already in v2 syntax, whose
@@ -313,21 +295,28 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		v.walk(e.Index)
 		return v.walk(e.Operand) // one of a collection is what the collection holds
 	case *ast.InvocationExpr:
-		measured := false
+		measured, unknown := false, false
+		read := func(n ast.Node) {
+			d := v.walk(n)
+			measured, unknown = measured || !d.plain(), unknown || d.untyped
+		}
 		for _, a := range e.Args {
-			measured = measured || !v.walk(a).plain()
+			read(a)
 		}
 		for _, a := range e.NamedArgs {
-			measured = measured || !v.walk(a.Value).plain()
+			read(a.Value)
 		}
 		if e.Operand != nil {
-			measured = measured || !v.walk(e.Operand).plain()
+			read(e.Operand)
 		}
 		if e.Type != nil && countsOrTests[e.Type.Text()] {
 			return dimension{} // a count or a truth value, whatever the collection holds
 		}
 		if measured {
 			return derivedDimension
+		}
+		if unknown {
+			return dimension{untyped: true}
 		}
 	case *ast.SequenceExpr:
 		d, same := v.allOf(e.Elements)
@@ -344,15 +333,19 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 }
 
 // allOf is the one dimension every element holds, where they agree: a quantity
-// in one unit, or a number in no unit.
+// in one unit, a number in no unit, or what no type says where one element is such.
 func (v *v2Measures) allOf(elements []ast.Node) (dimension, bool) {
 	if len(elements) == 0 {
 		return dimension{}, true
 	}
 	first := v.walk(elements[0])
-	same := !first.untyped && !first.derived
+	same, unknown := !first.derived, first.untyped
 	for _, e := range elements[1:] {
-		same = v.walk(e) == first && same // every element is read, for the numbers it states
+		d := v.walk(e) // every element is read, for the numbers it states
+		same, unknown = same && d == first, unknown || d.untyped
+	}
+	if unknown {
+		return dimension{untyped: true}, true
 	}
 	return first, same
 }
