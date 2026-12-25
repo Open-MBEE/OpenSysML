@@ -1,6 +1,7 @@
 package export
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -360,37 +361,47 @@ func namesRelationshipEnd(graph *rdf.Graph) bool {
 // that name resolves to from the relationship, where it resolves: a graph another tool wrote may
 // state by name what its imports make visible. A name that does not resolve stays the name.
 func withResolvedRelationshipEnds(graph, settled *rdf.Graph, index *apiJSONNameIndex) *rdf.Graph {
-	// resolved is relationship -> name -> the element the name resolves to.
-	resolved := map[rdf.Term]map[string]rdf.Term{}
+	// resolved is relationship -> the names of its ends that resolve.
+	resolved := map[rdf.Term]map[string]bool{}
+	resolve := func(subject rdf.Term, key, name string) (rdf.Term, bool) {
+		target := apiJSONResolveEndName(settled, index, subject, key, name)
+		_, ok := apiJSONTermReferenceID(subject, target)
+		return target, ok
+	}
 	for _, triple := range graph.Triples() {
 		if _, relates := unresolvedEndRole(graph, triple); !relates || triple.Object.IsIRI() || !triple.Subject.IsIRI() {
 			continue
 		}
-		target := apiJSONResolveEndName(settled, index, triple.Subject, rdf.LocalName(triple.Predicate.Value), triple.Object.Value)
-		if _, ok := apiJSONTermReferenceID(triple.Subject, target); !ok {
+		if _, ok := resolve(triple.Subject, rdf.LocalName(triple.Predicate.Value), triple.Object.Value); !ok {
 			continue
 		}
 		if resolved[triple.Subject] == nil {
-			resolved[triple.Subject] = map[string]rdf.Term{}
+			resolved[triple.Subject] = map[string]bool{}
 		}
-		resolved[triple.Subject][triple.Object.Value] = target
+		resolved[triple.Subject][triple.Object.Value] = true
 	}
 	if len(resolved) == 0 {
 		return graph
 	}
+	// Each property is resolved for itself: the same name is one element as the member a membership
+	// import imports and another as the membership it imports.
 	triples := make([]rdf.Triple, 0, graph.Len())
 	for _, triple := range graph.Triples() {
-		names := resolved[triple.Subject]
+		names, key := resolved[triple.Subject], rdf.LocalName(triple.Predicate.Value)
 		switch {
 		case len(names) == 0 || triple.Object.IsIRI():
 		case rdf.IsAnnotationJSON(triple.Predicate.Value):
-			for name, target := range names {
-				triple.Object = referenceCollection(triple.Subject, triple.Object, name, target)
+			for _, name := range slices.Sorted(maps.Keys(names)) {
+				if target, ok := resolve(triple.Subject, key, name); ok {
+					triple.Object = referenceCollection(triple.Subject, triple.Object, name, target)
+				}
 			}
 		case strings.HasPrefix(triple.Predicate.Value, rdf.SysML):
 			_, end := unresolvedEndRole(graph, triple)
-			if target, ok := names[triple.Object.Value]; ok && (end || unresolvedRestatedEnds[rdf.LocalName(triple.Predicate.Value)]) {
-				triple.Object = target
+			if names[triple.Object.Value] && (end || unresolvedRestatedEnds[key]) {
+				if target, ok := resolve(triple.Subject, key, triple.Object.Value); ok {
+					triple.Object = target
+				}
 			}
 		}
 		triples = append(triples, triple)

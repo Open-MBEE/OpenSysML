@@ -909,18 +909,37 @@ func apiJSONCatalogResolveName(index *apiJSONNameIndex, name string) rdf.Term {
 
 // apiJSONResolveEndName is what the property key of subject states by name alone: the element the
 // name resolves to from subject, or where key is what a membership import imports the membership that
-// makes that element a member. It is the zero term where the name does not resolve.
+// makes that element a member. Among the elements such an import relates, the name is that membership
+// where the import imports it and the element otherwise, which is the namespace it imports into. It is
+// the zero term where the name does not resolve.
 func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rdf.Term, key, name string) rdf.Term {
 	target := apiJSONGraphResolveName(graph, index, subject, name)
 	if target.Value == "" {
 		target = apiJSONCatalogResolveName(index, name)
 	}
-	if target.Value == "" || (key != pImportedMembership && key != pTarget) {
+	if target.Value == "" {
 		return target
 	}
 	switch rdf.LocalName(graph.Type(subject)) {
 	case mMembershipImport, mMembershipExpose:
+	default:
+		return target
+	}
+	switch key {
+	case pImportedMembership, pTarget:
 		return apiJSONOwningMembershipOf(graph, index, target)
+	case pRelatedElement:
+		membership := apiJSONOwningMembershipOf(graph, index, target)
+		for _, end := range []string{pImportedMembership, pTarget} {
+			for _, imported := range graph.ObjectsView(subject, rdf.SysML+end) {
+				if !imported.IsIRI() {
+					imported = apiJSONResolveEndName(graph, index, subject, end, imported.Value)
+				}
+				if membership.Value != "" && imported == membership {
+					return membership
+				}
+			}
+		}
 	}
 	return target
 }

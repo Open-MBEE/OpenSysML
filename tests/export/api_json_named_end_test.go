@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
@@ -149,6 +150,109 @@ func TestNamedMembershipImportSourceIsTheNamespace(t *testing.T) {
 			if got := referencesOf(t, document, "MembershipImport", key); len(want) > 0 && !slices.Equal(got, want) {
 				t.Errorf("interchange %t: %s of the import whose namespace is named is %v, want %v", interchange, key, got, want)
 			}
+		}
+		if interchange {
+			if _, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err != nil {
+				t.Errorf("the interchange form does not read back: %v", err)
+			}
+		}
+	}
+}
+
+// Each property of a membership import a graph states by name is what that property holds: the
+// member as the imported element, its membership as what is imported, and the namespace imported into
+// as every end that owns the import. The elements it relates are that namespace and that membership.
+// One owning end stays a reference each time, since a name is resolved from where the import is owned.
+func TestMembershipImportStatedByNamesAlone(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+    package R {
+        private import ScalarValues::Real;
+    }
+}
+`
+	turtle, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle, convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := []string{
+		"importedMembership", "importedElement", "target", "source", "importOwningNamespace",
+		"owningRelatedElement", "owningNamespace", "owner", "relatedElement",
+	}
+	type form struct {
+		interchange bool
+		referenced  string
+	}
+	for _, form := range []form{
+		{false, "owningNamespace"}, {true, "owningNamespace"}, {false, "owningRelatedElement"}, {true, "owningRelatedElement"},
+	} {
+		interchange := form.interchange
+		options := export.APIJSONOptions{Interchange: interchange}
+		graph, err := rdf.ParseTurtle(turtle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stated, err := export.WriteAPIJSONWithOptions(graph, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		named := map[string]int{}
+		graph.RewriteTriples(func(triple *rdf.Triple) bool {
+			if graph.Type(triple.Subject) != rdf.SysML+"MembershipImport" {
+				return true
+			}
+			key, isProperty := strings.CutPrefix(triple.Predicate.Value, rdf.SysML)
+			switch {
+			case triple.Predicate.Value == rdf.AnnotationJSON+"relatedElement":
+				return false
+			case !isProperty || !slices.Contains(keys, key) || key == form.referenced || !triple.Object.IsIRI():
+				return true
+			case strings.HasSuffix(triple.Object.Value, "R"):
+				triple.Object = rdf.String("P::R")
+			default:
+				triple.Object = rdf.String("ScalarValues::Real")
+			}
+			named[key]++
+			return true
+		})
+		for key, want := range map[string]int{"importedMembership": 1, "source": 1} {
+			if named[key] != want {
+				t.Fatalf("the graph names %d values of %s, want %d", named[key], key, want)
+			}
+		}
+		// The converter's own graph leaves out what the rest derives; another tool's states it.
+		triples := graph.Triples()
+		for _, triple := range triples {
+			if triple.Predicate.Value != rdf.SysML+"importedMembership" {
+				continue
+			}
+			for _, also := range [][2]string{{"importedElement", "ScalarValues::Real"}, {"owner", "P::R"}, {"relatedElement", "P::R"}, {"relatedElement", "ScalarValues::Real"}} {
+				triples = append(triples, rdf.Triple{Subject: triple.Subject, Predicate: rdf.IRI(rdf.SysML + also[0]), Object: rdf.String(also[1])})
+				named[also[0]]++
+			}
+			break
+		}
+		document, err := export.WriteAPIJSONWithOptions(rdf.NewGraphOf(triples, graph.Prefixes), options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		membership := referencesOf(t, stated, "MembershipImport", "importedMembership")
+		if len(membership) != 1 || membership[0] == realID {
+			t.Fatalf("the import the converter states imports %v, want the membership of Real", membership)
+		}
+		namespace := []string{"P__R"}
+		for key, want := range map[string][]string{
+			"importedMembership": membership, "target": membership,
+			"source": namespace, "importOwningNamespace": namespace, "owningRelatedElement": namespace,
+			"owningNamespace": namespace, "owner": namespace,
+			"relatedElement": {"P__R", membership[0]},
+		} {
+			if got := referencesOf(t, document, "MembershipImport", key); !slices.Equal(got, want) {
+				t.Errorf("interchange %t, %s a reference: %s of the import stated by names is %v, want %v", interchange, form.referenced, key, got, want)
+			}
+		}
+		if got := referencesOf(t, document, "MembershipImport", "importedElement"); !slices.Equal(got, []string{realID}) {
+			t.Errorf("interchange %t: the imported element is %v, want Real", interchange, got)
 		}
 		if interchange {
 			if _, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err != nil {
