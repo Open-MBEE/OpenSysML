@@ -226,6 +226,51 @@ func TestFeatureOfNoTypeTakesAQuantity(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
+// A property of no type of its own holds what the one it redefines holds.
+func TestRedefiningFeatureHoldsTheQuantityItRedefines(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_met" name="metre"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_len" name="Length"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_m_prop" name="m" type="_mass"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c" name="Lander">
+      <generalization xmi:type="uml:Generalization" xmi:id="_g" general="_b"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_m2" name="m2" redefinedProperty="_m_prop"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_l_prop" name="l" type="_len"/>`+
+		opaqueBehavior("_mix", "mix", "", "m2 = l")+
+		opaqueBehavior("_add", "add", "", "m2 += 5")+`
+    </packagedElement>`, `
+  <sysml:Unit xmi:id="_su1" base_InstanceSpecification="_kg" symbol="kg"/>
+  <sysml:Unit xmi:id="_su2" base_InstanceSpecification="_met" symbol="m"/>
+  <sysml:ValueType xmi:id="_s4" base_DataType="_mass" unit="_kg"/>
+  <sysml:ValueType xmi:id="_s5" base_DataType="_len" unit="_met"/>
+  <sysml:Block xmi:id="_s3" base_Class="_b"/>
+  <sysml:Block xmi:id="_s6" base_Class="_c"/>`)
+	wantLine(t, r.Notation, "assign context.m2 := context.m2 + 5 [SI::kg];")
+	wantNote(t, r, "_mix", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
+	wantClean(t, "quantities.sysml", r)
+}
+
+// One of a collection of quantities is that quantity, stated in no second unit.
+func TestOneOfACollectionOfQuantitiesIsThatQuantity(t *testing.T) {
+	r := roverWithQuantities(t, `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_ms" name="ms" type="_mass">
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_msu" value="*"/>
+      </ownedAttribute>`+
+		opaqueBehavior("_head", "head", "", "m = ms#(1)->SequenceFunctions::head()")+
+		opaqueBehavior("_one", "one", "", "m = ms#(1) + 5")+
+		opaqueBehavior("_lit", "lit", "", "m = (m, n)#(1)")+
+		opaqueBehavior("_mix", "mix", "", "l = ms#(1)"))
+	wantLine(t, r.Notation, "assign context.m := context.ms#(1)->SequenceFunctions::head();")
+	wantLine(t, r.Notation, "assign context.m := context.ms#(1) + 5 [SI::kg];")
+	wantLine(t, r.Notation, "assign context.m := (context.m, context.n)#(1);")
+	wantNote(t, r, "_mix", migrate.Approximated, "ISQBase::MassValue in SI::kg is not the ISQBase::LengthValue in SI::m wanted")
+	wantClean(t, "quantities.sysml", r)
+}
+
 // null is the absence of a value, not a number: a quantity tested against it
 // is left as written.
 func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {

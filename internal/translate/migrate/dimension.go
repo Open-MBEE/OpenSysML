@@ -145,6 +145,9 @@ func (w wanted) measured() bool { return w.quantity != "" || isNumeric(w.scalar)
 func (m *migration) dimensionOf(f, scope *sysmlv1.Element) dimension {
 	typ := m.typedAs(f)
 	if typ == nil {
+		typ = m.inheritedType(f)
+	}
+	if typ == nil && m.mixedTypesNote(f) == "" {
 		return dimension{untyped: true}
 	}
 	return wanted{}.measuredAs(m.measureOf(typ)).spelledAt(m, scope).dimension()
@@ -286,6 +289,8 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		if e.Bracket {
 			return statedDimension
 		}
+		v.walk(e.Index)
+		return v.walk(e.Operand) // one of a collection is what the collection holds
 	case *ast.InvocationExpr:
 		measured := false
 		for _, a := range e.Args {
