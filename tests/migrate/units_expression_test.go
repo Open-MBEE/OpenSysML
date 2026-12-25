@@ -200,6 +200,26 @@ func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
+// A number the body states in a unit itself is a quantity for certain: it is
+// not handed to a plain number, and a collection of such numbers is already
+// in a unit, so no second one is written around it.
+func TestNumberStatedInAUnitByTheBodyIsAQuantity(t *testing.T) {
+	r := roverWithQuantities(t,
+		opaqueBehavior("_add", "add", "", "k += 5 [SI::kg]")+
+			opaqueBehavior("_set", "set", "", "m = 5 [SI::kg]")+
+			opaqueDefault("_a", "a", "_mass", "", "(1 [SI::kg], 2 [SI::kg])")+
+			opaqueRealDefault("_c", "c", "", "5 [SI::kg]"))
+	wantLine(t, r.Notation, "assign context.m := 5 [SI::kg];")
+	wantLine(t, r.Notation, "attribute a : Mass default = (1 [SI::kg], 2 [SI::kg]);")
+	for _, id := range []string{"_add", "_c"} {
+		wantNote(t, r, id, migrate.Approximated, "a quantity the expression states in a unit is not the number in no unit wanted")
+	}
+	if strings.Contains(string(r.Notation), "context.k") {
+		t.Errorf("a quantity is handed to the number k:\n%s", r.Notation)
+	}
+	wantClean(t, "quantities.sysml", r)
+}
+
 // A parameter holds a quantity as an attribute does, so a number beside one
 // in a behavior's result is stated in the parameter's unit.
 func TestNumberBesideAQuantityParameterIsStatedInItsUnit(t *testing.T) {

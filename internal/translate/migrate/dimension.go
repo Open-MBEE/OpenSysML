@@ -20,9 +20,15 @@ type dimension struct {
 	// derived marks a quantity no one library unit is known to state: a product,
 	// a quotient or a function of quantities.
 	derived bool
+	// stated marks a derived quantity the expression itself writes in a unit,
+	// `5 [SI::kg]`: a quantity for certain, where a quotient may be a number.
+	stated bool
 }
 
-var derivedDimension = dimension{derived: true}
+var (
+	derivedDimension = dimension{derived: true}
+	statedDimension  = dimension{derived: true, stated: true}
+)
 
 // plain reports whether the expression yields a number in no unit.
 func (d dimension) plain() bool { return d.quantity == "" && !d.derived }
@@ -30,6 +36,8 @@ func (d dimension) plain() bool { return d.quantity == "" && !d.derived }
 // held names the dimension for a refusal.
 func (d dimension) held() string {
 	switch {
+	case d.stated:
+		return "a quantity the expression states in a unit"
 	case d.derived:
 		return "a quantity no one library unit states"
 	case d.quantity == "":
@@ -105,6 +113,8 @@ func measuredInto(token string, target dimension, value translated) (translated,
 	switch {
 	case target.plain() && value.dim.plain():
 		return value, nil
+	case target.plain() && value.dim.stated:
+		return value, &refusal{kind: refusedType, token: token, why: value.dim.held() + " is not the number in no unit wanted"}
 	case target.derived || value.dim.derived:
 		return value, nil // what a product, a quotient or a function yields is not checked
 	case target.plain():
@@ -268,7 +278,7 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		return v.operator(e)
 	case *ast.IndexExpr:
 		if e.Bracket {
-			return derivedDimension // a quantity the body states itself
+			return statedDimension
 		}
 	case *ast.InvocationExpr:
 		measured := false
@@ -289,8 +299,9 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 	return dimension{}
 }
 
-// readsQuantity reports whether a name within n holds a quantity, so that what
-// n yields may be one; an expression reading none yields a number in no unit.
+// readsQuantity reports whether n holds a quantity, a name of one or a number
+// it states in a unit, so that what n yields may be one; an expression reading
+// none yields a number in no unit.
 func (v *v2Measures) readsQuantity(n ast.Node) bool {
 	start, end := v.span(n)
 	for at, d := range v.dims {
@@ -298,7 +309,14 @@ func (v *v2Measures) readsQuantity(n ast.Node) bool {
 			return true
 		}
 	}
-	return false
+	stated := false
+	ast.Inspect(n, func(c ast.Node) bool {
+		if i, ok := c.(*ast.IndexExpr); ok && i.Bracket {
+			stated = true
+		}
+		return !stated
+	})
+	return stated
 }
 
 func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
