@@ -451,27 +451,41 @@ func TestLiteralDefaultOfFeatureSubsettingSeveralTypes(t *testing.T) {
 // Two types whose unit is not kept are not shown to measure alike: a feature
 // subsetting features of both is left as written, as one of differing units is.
 func TestFeatureSubsettingTwoTypesOfNoKeptUnitIsLeftAsWritten(t *testing.T) {
-	for body, want := range map[string]string{
-		"p = 5 [SI::kg]": "assign context.p := 5 [SI::kg];",
-		"p += 5":         "assign context.p := context.p + 5;",
-		"p = a":          "context.p == context.a",
-	} {
-		r := migrateDocument(t, `
+	stereotypes := map[string]string{
+		"a quantity kind and no unit": `
+  <sysml:QuantityKind xmi:id="_sq" base_InstanceSpecification="_qk"/>
+  <sysml:ValueType xmi:id="_s4" base_DataType="_ma" quantityKind="_qk"/>
+  <sysml:ValueType xmi:id="_s5" base_DataType="_mb" quantityKind="_qk"/>`,
+		"units no library declares": `
+  <sysml:Unit xmi:id="_su1" base_InstanceSpecification="_fur" symbol="fur"/>
+  <sysml:Unit xmi:id="_su2" base_InstanceSpecification="_smo" symbol="smoot"/>
+  <sysml:ValueType xmi:id="_s4" base_DataType="_ma" unit="_fur"/>
+  <sysml:ValueType xmi:id="_s5" base_DataType="_mb" unit="_smo"/>`,
+	}
+	for name, applied := range stereotypes {
+		for body, want := range map[string]string{
+			"p = 5 [SI::kg]": "assign context.p := 5 [SI::kg];",
+			"p += 5":         "assign context.p := context.p + 5;",
+			"p = a":          "context.p == context.a",
+		} {
+			r := migrateDocument(t, `
     <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_qk" name="mass"/>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_fur" name="furlong"/>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_smo" name="smoot"/>
     <packagedElement xmi:type="uml:DataType" xmi:id="_ma" name="MassA"/>
     <packagedElement xmi:type="uml:DataType" xmi:id="_mb" name="MassB"/>
     <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
       <ownedAttribute xmi:type="uml:Property" xmi:id="_a_prop" name="a" type="_ma"/>
       <ownedAttribute xmi:type="uml:Property" xmi:id="_b_prop" name="b" type="_mb"/>
       <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="p" subsettedProperty="_a_prop _b_prop"/>`+
-			opaqueBehavior("_x", "x", "", body)+`
-    </packagedElement>`, `
-  <sysml:QuantityKind xmi:id="_sq" base_InstanceSpecification="_qk"/>
-  <sysml:ValueType xmi:id="_s4" base_DataType="_ma" quantityKind="_qk"/>
-  <sysml:ValueType xmi:id="_s5" base_DataType="_mb" quantityKind="_qk"/>
+				opaqueBehavior("_x", "x", "", body)+`
+    </packagedElement>`, applied+`
   <sysml:Block xmi:id="_s3" base_Class="_b"/>`)
-		wantLine(t, r.Notation, want)
-		wantClean(t, "quantities.sysml", r)
+			if !strings.Contains(string(r.Notation), want) {
+				t.Errorf("%s, %s: notation lacks %q:\n%s", name, body, want, r.Notation)
+			}
+			wantClean(t, "quantities.sysml", r)
+		}
 	}
 }
 
