@@ -2672,6 +2672,19 @@ jobs:
       - name: Audit the frontend's dependencies
         run: make audit-npm NPM_LOCK_DIRS=editors/syson/frontend
 
+  # The light tier of the QVTS gates (docs/project/qvts-gates.md), never on a pull-request push.
+  # Not a required check: Build and test does not wait for it.
+  qvts-gates:
+    name: QVTS
+    if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'full')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/qvts-gates.yml
+    with:
+      tier: light
+    secrets:
+      QVTS_READ_TOKEN: ${{ secrets.QVTS_READ_TOKEN }}
+
   conformance-pkg:
     name: Conformance suite
     needs: changes
