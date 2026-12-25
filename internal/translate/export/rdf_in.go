@@ -118,11 +118,20 @@ func APIJSONToSysML(data []byte, warn func(string)) ([]byte, error) {
 
 // APIJSONToSysMLWithLibrary reads an API element document over a library snapshot.
 func APIJSONToSysMLWithLibrary(data []byte, warn func(string), library *Library) ([]byte, error) {
+	notation, _, err := APIJSONToNotationWithLibrary(data, warn, library)
+	return notation, err
+}
+
+// APIJSONToNotationWithLibrary reads an API element document over a library
+// snapshot and names the grammar its notation is written in, as
+// ToNotationWithLibrary does. The graph it reads is its own, so it is
+// converted in place rather than copied first.
+func APIJSONToNotationWithLibrary(data []byte, warn func(string), library *Library) (notation []byte, language string, err error) {
 	graph, err := ReadAPIJSONWithLibrary(data, library)
 	if err != nil {
-		return nil, &APIJSONReadError{err: err}
+		return nil, "", &APIJSONReadError{err: err}
 	}
-	return toSysML(graph, warn, true, library)
+	return toNotation(graph, warn, true, library)
 }
 
 // ToNotation converts a graph to notation as ToSysMLWarn does, and names the grammar the notation

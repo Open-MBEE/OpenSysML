@@ -198,7 +198,12 @@ func ModelNotationWithLibrary(name string, data []byte, from Format, warn func(s
 	var graph *rdf.Graph
 	switch from {
 	case FormatAPIJSON:
-		graph, err = readAPIJSON(name, data, library)
+		text, language, err = export.APIJSONToNotationWithLibrary(data, warn, library)
+		var readErr *export.APIJSONReadError
+		if errors.As(err, &readErr) {
+			err = &SyntaxError{Name: name, Messages: []string{readErr.Error()}}
+		}
+		return text, language, err
 	case FormatTurtle:
 		if graph, err = rdf.ParseTurtle(data); err != nil {
 			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}

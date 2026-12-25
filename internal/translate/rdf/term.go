@@ -185,8 +185,9 @@ type Triple struct {
 // conversion of the same model is idempotent.
 type Graph struct {
 	triples []Triple
-	// seen is the set of triples, for dropping duplicates. Nil until needed on a
-	// graph made by NewGraphOf, whose triples are distinct already.
+	// seen is the set of triples, for dropping duplicates. Nil on a graph made
+	// by NewGraphOf, whose triples are distinct already and whose subject index
+	// tells a repeat.
 	seen map[Triple]bool
 	// Prefixes maps prefix label to namespace IRI for serialization. It never
 	// affects the meaning of the graph.
@@ -281,11 +282,20 @@ func (b *GraphBuilder) AddTriple(triple Triple) {
 
 // Build returns a graph with duplicate triples removed in insertion order.
 func (b *GraphBuilder) Build() *Graph {
+	triples := distinctTriples(b.triples)
+	b.triples = nil
+	return NewGraphOf(triples, b.prefixes)
+}
+
+// distinctTriples removes the duplicates of triples in place, keeping the first
+// of each in order. It tells triples apart by a hash of each and compares only
+// those whose hashes meet, so it holds a word per triple and no copy of any.
+func distinctTriples(all []Triple) []Triple {
 	seed := maphash.MakeSeed()
-	seen := make(map[uint64]int, len(b.triples))
+	seen := make(map[uint64]int, len(all))
 	var collisions map[uint64][]int
-	triples := b.triples[:0]
-	for _, triple := range b.triples {
+	triples := all[:0]
+	for _, triple := range all {
 		hash := tripleHash(triple, seed)
 		if first, exists := seen[hash]; exists {
 			duplicate := triples[first] == triple
@@ -309,8 +319,7 @@ func (b *GraphBuilder) Build() *Graph {
 		}
 		triples = append(triples, triple)
 	}
-	b.triples = nil
-	return NewGraphOf(triples, b.prefixes)
+	return triples
 }
 
 func tripleHash(triple Triple, seed maphash.Seed) uint64 {
@@ -384,17 +393,6 @@ func NewGraphOfWithIndexOverlay(triples []Triple, prefixes map[string]string, ba
 	return graph
 }
 
-// set returns the set of the graph's triples, building it on first use.
-func (g *Graph) set() map[Triple]bool {
-	if g.seen == nil {
-		g.seen = make(map[Triple]bool, len(g.triples))
-		for _, t := range g.triples {
-			g.seen[t] = true
-		}
-	}
-	return g.seen
-}
-
 // Add appends a triple unless the graph already contains it.
 func (g *Graph) Add(subject, predicate, object Term) {
 	g.AddTriple(Triple{Subject: subject, Predicate: predicate, Object: object})
@@ -408,20 +406,16 @@ func (g *Graph) AddTriple(t Triple) {
 			return
 		}
 		g.seen[t] = true
-	} else if g.index != nil {
-		if si := g.index[t.Subject]; si != nil {
+	} else {
+		// A graph made by NewGraphOf keeps no set of its triples. Its subject
+		// index, which every lookup needs anyway, tells a repeat without one.
+		if si := g.subjects()[t.Subject]; si != nil {
 			for _, object := range si.of(t.Predicate.Value) {
 				if object == t.Object {
 					return
 				}
 			}
 		}
-	} else {
-		seen := g.set()
-		if seen[t] {
-			return
-		}
-		seen[t] = true
 	}
 	g.triples = append(g.triples, t)
 	if bySubject := g.positions[t.Predicate.Value]; bySubject != nil {
@@ -583,23 +577,11 @@ func (g *Graph) RewriteTriples(rewrite func(*Triple) bool) {
 		}
 		retained = append(retained, triple)
 	}
-	seen := g.seen
-	if seen != nil {
-		clear(seen)
-	}
 	unique := retained
-	if seen != nil || changed {
-		if seen == nil {
-			seen = make(map[Triple]bool, len(retained))
-		}
-		unique = retained[:0]
-		for _, triple := range retained {
-			if seen[triple] {
-				continue
-			}
-			seen[triple] = true
-			unique = append(unique, triple)
-		}
+	if changed {
+		// A graph holds no triple twice, so dropping some leaves none repeated;
+		// a changed triple may now repeat another.
+		unique = distinctTriples(retained)
 	}
 	g.triples = unique
 	g.seen = nil

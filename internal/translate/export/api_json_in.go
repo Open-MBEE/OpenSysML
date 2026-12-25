@@ -39,20 +39,26 @@ func ReadAPIJSONWithLibrary(data []byte, library *Library) (*rdf.Graph, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The graph is rebuilt below: the plan lets go of each stage of it, and of
+	// each collection once it is written, so no stage outlives the next.
 	graph := plan.graph
+	plan.graph = nil
+	expressions := newAPIJSONExpressionTerms(plan.expressionIDs)
 	graph.RewriteTriples(func(triple *rdf.Triple) bool {
 		if _, synthetic := plan.syntheticRootIndexes[*triple]; synthetic {
 			return false
 		}
-		triple.Subject = apiJSONExpressionTerm(triple.Subject, plan.expressionIDs)
-		triple.Object = apiJSONExpressionTerm(triple.Object, plan.expressionIDs)
+		triple.Subject = expressions.of(triple.Subject)
+		triple.Object = expressions.of(triple.Object)
 		return true
 	})
-	graph = apiJSONGraphWithQualifiedNames(graph, plan.objects, plan.qualifiedNames)
-	for _, annotation := range plan.annotations {
-		annotation.subject = apiJSONExpressionTerm(annotation.subject, plan.expressionIDs)
+	graph = apiJSONGraphWithQualifiedNames(graph, plan.objects, plan.qualifiedNames, len(plan.annotations))
+	for index := range plan.annotations {
+		annotation := plan.annotations[index]
+		plan.annotations[index].members = nil
+		annotation.subject = expressions.of(annotation.subject)
 		for i := range annotation.members {
-			annotation.members[i] = apiJSONExpressionTerm(annotation.members[i], plan.expressionIDs)
+			annotation.members[i] = expressions.of(annotation.members[i])
 		}
 		text, err := rdf.CollectionJSON(annotation.subject, annotation.members)
 		if err != nil {
@@ -66,15 +72,33 @@ func ReadAPIJSONWithLibrary(data []byte, library *Library) (*rdf.Graph, error) {
 	if err := addAPIJSONLibraryReferences(graph, references, library); err != nil {
 		return nil, err
 	}
-	addReferencedLibraryStubs(graph, apiJSONCompletedReferenceIDs(plan.objects), library)
+	addReferencedLibraryStubs(graph, plan.completedReferences, library)
 	return withoutRootNamespace(graph), nil
 }
 
-func apiJSONExpressionTerm(term rdf.Term, expressionIDs map[string]bool) rdf.Term {
-	if id, ok := rdf.SubjectID(term); ok && expressionIDs[id] {
-		return rdf.IRI(rdf.Expression + id)
+// apiJSONExpressionTerms names the expression nodes of a document by their
+// expression IRIs, each IRI built once however often the node is referenced.
+type apiJSONExpressionTerms struct {
+	ids   map[string]bool
+	terms map[string]rdf.Term
+}
+
+func newAPIJSONExpressionTerms(ids map[string]bool) *apiJSONExpressionTerms {
+	return &apiJSONExpressionTerms{ids: ids, terms: make(map[string]rdf.Term, len(ids))}
+}
+
+// of is term, or the expression IRI of the node it references.
+func (expressions *apiJSONExpressionTerms) of(term rdf.Term) rdf.Term {
+	id, ok := rdf.SubjectID(term)
+	if !ok || !expressions.ids[id] {
+		return term
 	}
-	return term
+	expression, ok := expressions.terms[id]
+	if !ok {
+		expression = rdf.IRI(rdf.Expression + id)
+		expressions.terms[id] = expression
+	}
+	return expression
 }
 
 type apiJSONQualifiedNamePosition struct {
@@ -86,6 +110,7 @@ func apiJSONGraphWithQualifiedNames(
 	graph *rdf.Graph,
 	objects []apiJSONElementData,
 	names map[string]string,
+	more int,
 ) *rdf.Graph {
 	if len(names) == 0 {
 		return graph
@@ -128,23 +153,23 @@ func apiJSONGraphWithQualifiedNames(
 			continue
 		}
 		qualifiedNameIndex := -1
-		for i, member := range object.members {
-			if member.key == apiJSONMappingQualifiedNameKey {
+		for i, key := range object.keys {
+			if key == apiJSONMappingQualifiedNameKey {
 				qualifiedNameIndex = i
 				break
 			}
-			if qualifiedNameIndex < 0 && member.key == "qualifiedName" {
+			if qualifiedNameIndex < 0 && key == "qualifiedName" {
 				qualifiedNameIndex = i
 			}
 		}
 		if qualifiedNameIndex < 0 && object.typ == "ReferenceUsage" &&
 			graph.HasProperty(subject, rdf.SysML+"elementId") {
-			for i, member := range object.members {
-				if member.key == apiJSONMappingValuesKey || member.key == apiJSONMappingQualifiedNameKey ||
-					strings.HasPrefix(member.key, "@") {
+			for i, key := range object.keys {
+				if key == apiJSONMappingValuesKey || key == apiJSONMappingQualifiedNameKey ||
+					strings.HasPrefix(key, "@") {
 					continue
 				}
-				if member.key == "elementId" {
+				if key == "elementId" {
 					qualifiedNameIndex = i
 				}
 				break
@@ -152,8 +177,8 @@ func apiJSONGraphWithQualifiedNames(
 		}
 		if qualifiedNameIndex >= 0 {
 			positioned := false
-			for i := qualifiedNameIndex + 1; i < len(object.members); i++ {
-				predicate, ok := apiJSONQualifiedNameMemberPredicate(object.members[i].key)
+			for i := qualifiedNameIndex + 1; i < len(object.keys); i++ {
+				predicate, ok := apiJSONQualifiedNameMemberPredicate(object.keys[i])
 				if ok && graph.HasProperty(subject, predicate) {
 					before[apiJSONQualifiedNamePosition{subject, predicate}] = name
 					positioned = true
@@ -162,7 +187,7 @@ func apiJSONGraphWithQualifiedNames(
 			}
 			if !positioned {
 				for i := qualifiedNameIndex - 1; i >= 0; i-- {
-					predicate, ok := apiJSONQualifiedNameMemberPredicate(object.members[i].key)
+					predicate, ok := apiJSONQualifiedNameMemberPredicate(object.keys[i])
 					if ok && graph.HasProperty(subject, predicate) {
 						after[apiJSONQualifiedNamePosition{subject, predicate}] = name
 						positioned = true
@@ -176,7 +201,7 @@ func apiJSONGraphWithQualifiedNames(
 		}
 		afterType[subject] = name
 	}
-	builder := rdf.NewGraphBuilder(len(graph.Triples()) + len(names))
+	builder := rdf.NewGraphBuilder(len(graph.Triples()) + len(names) + more)
 	for prefix, namespace := range graph.Prefixes {
 		builder.SetPrefix(prefix, namespace)
 	}
@@ -499,17 +524,19 @@ func (e *APIJSONReadError) Unwrap() error {
 	return e.err
 }
 
-// apiJSONElementData is one parsed element object: its identity, its class as
-// an expression node, and its properties in written order.
+// apiJSONElementData is what the reader keeps of one element object while it
+// reads the document: its identity, its class as an expression node, and the
+// keys of its properties in written order. The property values are held only
+// while the element itself is read (apiJSONElementValues), so what the reader
+// keeps grows with the elements of the document and not with their lists.
 type apiJSONElementData struct {
 	id                   string
 	typ                  string
 	expression           bool
-	members              []apiJSONMember
+	keys                 []string
 	indexMember          string
 	indexOwner           string
 	mappingQualifiedName string
-	mappingValues        map[string][]any
 	mappingValuesOrder   []string
 	mappingPropertyOrder []string
 	specQualifiedName    string
@@ -520,13 +547,43 @@ type apiJSONElementData struct {
 	completedProperties  map[string]bool
 }
 
-var apiJSONInteger = regexp.MustCompile(`^-?[0-9]+$`)
+// apiJSONElementValues is one element object as it is read: what the reader
+// keeps of it and the values of its properties, members[i] under keys[i].
+type apiJSONElementValues struct {
+	apiJSONElementData
+	members       []apiJSONMember
+	mappingValues map[string][]any
+}
 
-const apiJSONEstimatedTriplesPerElement = 10
+// add appends a property of the element in written order.
+func (object *apiJSONElementValues) add(member apiJSONMember) {
+	object.keys = append(object.keys, member.key)
+	object.members = append(object.members, member)
+}
+
+// statements is how many triples the element's properties can state: one for
+// its type and for each value, a collection counting its members.
+func (object *apiJSONElementValues) statements() int {
+	count := 1
+	for _, member := range object.members {
+		if values, ok := member.value.([]any); ok {
+			count += len(values)
+		} else {
+			count++
+		}
+	}
+	for _, values := range object.mappingValues {
+		count += len(values)
+	}
+	return count
+}
+
+var apiJSONInteger = regexp.MustCompile(`^-?[0-9]+$`)
 
 type apiJSONImportPlan struct {
 	graph                *rdf.Graph
 	objects              []apiJSONElementData
+	completedReferences  map[string]bool
 	expressionIDs        map[string]bool
 	qualifiedNames       map[string]string
 	syntheticRootIndexes map[rdf.Triple]struct{}
@@ -537,8 +594,12 @@ type apiJSONImportPlan struct {
 // before the imported graph is finalized.
 func apiJSONExpressionIDs(data []byte, library *Library) (*apiJSONImportPlan, error) {
 	var objects []apiJSONElementData
-	if err := apiJSONElementsOf(data, apiJSONObjectOf, func(object apiJSONElementData) error {
-		objects = append(objects, object)
+	completedReferences := map[string]bool{}
+	statements := 0
+	if err := apiJSONElementsOf(data, func(object *apiJSONElementValues) error {
+		apiJSONCompletedReferenceIDs(completedReferences, object)
+		statements += object.statements()
+		objects = append(objects, object.apiJSONElementData)
 		return nil
 	}); err != nil {
 		return nil, err
@@ -556,7 +617,7 @@ func apiJSONExpressionIDs(data []byte, library *Library) (*apiJSONImportPlan, er
 		}
 		toolkitForm = toolkitForm || (object.toolkitForm && !statedDefaults)
 	}
-	graph, syntheticRootIndexes, annotations, graphIndex, err := apiJSONMappingGraph(objects)
+	graph, syntheticRootIndexes, annotations, graphIndex, err := apiJSONMappingGraph(data, objects, statements, statedDefaults)
 	if err != nil {
 		return nil, err
 	}
@@ -603,6 +664,7 @@ func apiJSONExpressionIDs(data []byte, library *Library) (*apiJSONImportPlan, er
 	return &apiJSONImportPlan{
 		graph:                graph,
 		objects:              objects,
+		completedReferences:  completedReferences,
 		expressionIDs:        index.expressionIDs,
 		qualifiedNames:       qualifiedNames,
 		syntheticRootIndexes: syntheticRootIndexes,
@@ -610,15 +672,18 @@ func apiJSONExpressionIDs(data []byte, library *Library) (*apiJSONImportPlan, er
 	}, nil
 }
 
-func apiJSONMappingGraph(objects []apiJSONElementData) (*rdf.Graph, map[rdf.Triple]struct{}, []apiJSONAnnotation, *apiJSONGraphIndex, error) {
-	builder := rdf.NewGraphBuilder(len(objects) * apiJSONEstimatedTriplesPerElement)
+// apiJSONMappingGraph reads the element objects of data a second time and
+// writes each one's triples as it is read, so the property values of the whole
+// document are never held at once. statements is how many the first reading
+// counted (apiJSONElementValues.statements): the graph is sized once.
+func apiJSONMappingGraph(data []byte, objects []apiJSONElementData, statements int, statedDefaults bool) (*rdf.Graph, map[rdf.Triple]struct{}, []apiJSONAnnotation, *apiJSONGraphIndex, error) {
+	builder := rdf.NewGraphBuilder(statements)
 	cache := newAPIJSONTermCache()
 	var annotations []apiJSONAnnotation
-	statedDefaults := apiJSONStatedDefaults(objects)
-	for i := range objects {
-		if err := apiJSONMappingObjectTriples(builder, cache, &objects[i], statedDefaults, &annotations); err != nil {
-			return nil, nil, nil, nil, err
-		}
+	if err := apiJSONElementsOf(data, func(object *apiJSONElementValues) error {
+		return apiJSONMappingObjectTriples(builder, cache, object, statedDefaults, &annotations)
+	}); err != nil {
+		return nil, nil, nil, nil, err
 	}
 	graph := builder.Build()
 	graph = apiJSONGraphWithPropertyOrder(graph, objects)
@@ -633,7 +698,7 @@ type apiJSONMappingEmitter struct {
 	builder          *rdf.GraphBuilder
 	cache            *apiJSONTermCache
 	annotations      *[]apiJSONAnnotation
-	object           *apiJSONElementData
+	object           *apiJSONElementValues
 	subject          rdf.Term
 	typ              rdf.Term
 	metaclass        string
@@ -643,7 +708,7 @@ type apiJSONMappingEmitter struct {
 }
 
 // apiJSONMappingObjectTriples adds object's type and property triples to builder.
-func apiJSONMappingObjectTriples(builder *rdf.GraphBuilder, cache *apiJSONTermCache, object *apiJSONElementData, statedDefaults bool, annotations *[]apiJSONAnnotation) error {
+func apiJSONMappingObjectTriples(builder *rdf.GraphBuilder, cache *apiJSONTermCache, object *apiJSONElementValues, statedDefaults bool, annotations *[]apiJSONAnnotation) error {
 	subject := rdf.ReferenceIRI(rdf.Term{}, object.id)
 	metaclass := strings.TrimPrefix(
 		strings.TrimPrefix(strings.TrimPrefix(object.typ, "sysx:"), "sysml:"),
@@ -671,7 +736,7 @@ func apiJSONMappingObjectTriples(builder *rdf.GraphBuilder, cache *apiJSONTermCa
 			emitter.memberProperties[member.key] = true
 		}
 	}
-	if err := apiJSONCheckCompletedProperties(object, metaclass); err != nil {
+	if err := apiJSONCheckCompletedProperties(&object.apiJSONElementData, metaclass); err != nil {
 		return err
 	}
 	for _, member := range object.members {
@@ -893,7 +958,7 @@ func apiJSONGraphWithPropertyOrder(graph *rdf.Graph, objects []apiJSONElementDat
 
 // apiJSONElementsOf visits each element object in either supported document
 // shape, rejecting trailing JSON values.
-func apiJSONElementsOf(data []byte, read func(*json.Decoder) (apiJSONElementData, error), visit func(apiJSONElementData) error) error {
+func apiJSONElementsOf(data []byte, visit func(*apiJSONElementValues) error) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	start, err := dec.Token()
@@ -906,11 +971,11 @@ func apiJSONElementsOf(data []byte, read func(*json.Decoder) (apiJSONElementData
 			if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 				return fmt.Errorf("an API element array holds element objects, not %v", token)
 			}
-			object, err := read(dec)
+			object, err := apiJSONObjectOf(dec)
 			if err != nil {
 				return err
 			}
-			if err := visit(object); err != nil {
+			if err := visit(&object); err != nil {
 				return err
 			}
 		}
@@ -918,11 +983,11 @@ func apiJSONElementsOf(data []byte, read func(*json.Decoder) (apiJSONElementData
 			return fmt.Errorf("cannot read the API element array: %w", err)
 		}
 	case json.Delim('{'):
-		object, err := read(dec)
+		object, err := apiJSONObjectOf(dec)
 		if err != nil {
 			return err
 		}
-		if err := visit(object); err != nil {
+		if err := visit(&object); err != nil {
 			return err
 		}
 	default:
@@ -1161,8 +1226,8 @@ func memberReference(value any) (string, bool) {
 
 // apiJSONObjectOf reads one '{...}' from the decoder — its '{' already consumed
 // — returning "@type"/"@id" extracted and the other members in written order.
-func apiJSONObjectOf(dec *json.Decoder) (apiJSONElementData, error) {
-	var object apiJSONElementData
+func apiJSONObjectOf(dec *json.Decoder) (apiJSONElementValues, error) {
+	var object apiJSONElementValues
 	seen := map[string]bool{}
 	for dec.More() {
 		token, err := dec.Token()
@@ -1182,7 +1247,7 @@ func apiJSONObjectOf(dec *json.Decoder) (apiJSONElementData, error) {
 			if err != nil {
 				return object, err
 			}
-			object.members = append(object.members, apiJSONMember{key: key})
+			object.add(apiJSONMember{key: key})
 			continue
 		}
 		value, err := apiJSONValueOf(dec)
@@ -1262,7 +1327,7 @@ func apiJSONObjectOf(dec *json.Decoder) (apiJSONElementData, error) {
 					object.indexOwner = id
 				}
 			}
-			object.members = append(object.members, apiJSONMember{key: key, value: value})
+			object.add(apiJSONMember{key: key, value: value})
 		}
 	}
 	if _, err := dec.Token(); err != nil {
