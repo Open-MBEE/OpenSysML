@@ -40,8 +40,8 @@ At the pinned commit the migrator reports 49,116 elements:
 
 | Figure | Count | Share of the elements |
 | --- | ---: | ---: |
-| `mapped` | 32,101 | 65.4 % |
-| `approximated` | 12,379 | 25.2 % |
+| `mapped` | 32,102 | 65.4 % |
+| `approximated` | 12,378 | 25.2 % |
 | `unmapped` | 4,636 | 9.4 % |
 | `skipped` | 1,855 | not counted among the elements |
 | `validation-errors` | 0 | |

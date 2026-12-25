@@ -1687,7 +1687,11 @@ func (m *migration) general(e, g *sysmlv1.Element, cat category) (ref, note stri
 		return m.scalarValueRef(sv, m.scope), ""
 	}
 	if cat == catAttributeDef && m.quantityValueType(target) {
-		return m.scalarValueRef("Real", m.scope), "the quantity value type " + qualifiedName(target) + " is written as ScalarValues::Real; its unit is not kept"
+		measured := m.measureOf(target)
+		if measured.value == nil {
+			return m.scalarValueRef("Real", m.scope), measured.note
+		}
+		return m.libraryRef(m.quantityValueName(measured.value), m.scope), ""
 	}
 	if isMonteCarloAnalysis(target) {
 		return "", m.monteCarloGeneralization(e)
@@ -2744,7 +2748,7 @@ func (m *migration) untypedKeyword(p *sysmlv1.Element) (keyword, prefix, note st
 // typeKeyword is the usage keyword a property takes from its type alone,
 // before its owner and aggregation weigh in.
 func (m *migration) typeKeyword(t *sysmlv1.Element) (keyword, note string) {
-	if m.scalarValue(t) != "" {
+	if m.scalarValue(t) != "" || m.quantityValueType(t) {
 		return "attribute", ""
 	}
 	tc, _ := m.classify(t)
@@ -3422,6 +3426,13 @@ func (m *migration) typeRef(t, scope *sysmlv1.Element) (string, string) {
 			return m.scalarValueRef(sv, scope), "the tool's " + t.Name + " datatype is written as " + scalarValuesPrefix + sv
 		}
 		return m.scalarValueRef(sv, scope), ""
+	}
+	if m.quantityValueType(t) {
+		measured := m.measureOf(t)
+		if measured.value == nil {
+			return m.scalarValueRef("Real", scope), measured.note
+		}
+		return m.libraryRef(m.quantityValueName(measured.value), scope), ""
 	}
 	if t.IsProxy() {
 		return "", "type " + qualifiedName(t) + " lives outside the document and is not written"

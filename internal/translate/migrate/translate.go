@@ -126,6 +126,7 @@ func (s *bodyScope) feature(path []string, write bool) (opaqueRef, *refusal) {
 	}
 	return opaqueRef{
 		expr:     expr,
+		dim:      m.dimensionOf(f, s.scope),
 		scalar:   m.scalarBase(m.typedAs(f)),
 		object:   m.nonScalar(m.typedAs(f)),
 		plural:   plural || manyValued(f),
@@ -415,7 +416,38 @@ func (m *migration) wantedOf(f *sysmlv1.Element) wanted {
 	if t == nil {
 		t = m.inheritedType(f)
 	}
-	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(m.measureOf(t))
+	held, known := m.measureHeld(f)
+	if in := m.inherited(f); t == nil && known && len(in.types) > 1 {
+		t = in.types[0] // each of them a number of the one quantity in the one unit
+	}
+	return wanted{scalar: m.scalarBase(t), object: m.nonScalar(t), single: !manyValued(f), holder: featureHolds}.measuredAs(held)
+}
+
+// measureHeld is the measure of what f holds: of its type, of the one type it
+// redefines or subsets, or the one quantity in one unit the several types it
+// redefines or subsets all measure. known is false where no type says, they
+// differ, or they are several of no unit, which nothing shows to be alike.
+func (m *migration) measureHeld(f *sysmlv1.Element) (held measure, known bool) {
+	if t := m.typedAs(f); t != nil {
+		return m.measureOf(t), true
+	}
+	if f.Type != "Property" && f.Type != "Port" {
+		return measure{}, false
+	}
+	in := m.inherited(f)
+	if len(in.types) == 0 || in.depth > inheritedDepth {
+		return measure{}, false
+	}
+	held = m.measureOf(in.types[0])
+	if len(in.types) > 1 && held.unit == "" {
+		return measure{}, false
+	}
+	for _, t := range in.types[1:] {
+		if ms := m.measureOf(t); ms.value != held.value || ms.unit != held.unit {
+			return measure{}, false
+		}
+	}
+	return held, true
 }
 
 // inheritedDepth caps the redefinitions and subsettings read between an untyped
@@ -524,8 +556,8 @@ func (m *migration) mixedTypesNote(f *sysmlv1.Element) string {
 		return describe(f) + " has no type of its own and more than " + strconv.Itoa(inheritedDepth) +
 			" redefinitions or subsettings lie between it and a typed feature, so its value is written as it stands, without a unit"
 	}
-	if len(in.types) < 2 {
-		return ""
+	if _, known := m.measureHeld(f); len(in.types) < 2 || known {
+		return "" // of one type, or of several that measure one quantity in one unit
 	}
 	names := make([]string, len(in.types))
 	for i, t := range in.types {
@@ -628,7 +660,7 @@ func (m *migration) notedAs(scope *sysmlv1.Element, v Verdict, note string) {
 func (m *migration) translatedExpr(body, lang string, scope *sysmlv1.Element, want wanted) (expr, note string, err *refusal) {
 	s := m.bodyScope(scope)
 	marked := len(m.marked)
-	expr, err = m.translateIn(body, lang, s, want)
+	expr, err = m.translateIn(body, lang, s, want.spelledAt(m, scope))
 	if err != nil {
 		m.unmark(marked)
 		return "", "", err

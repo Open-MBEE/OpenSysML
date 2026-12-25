@@ -535,7 +535,7 @@ func (m *migration) behaviorExprHow(text, lang string, scope *sysmlv1.Element, w
 			return "", false, refused.note(), false
 		}
 	}
-	expr, ok, note = m.v2Expr(text, lang, scope)
+	expr, ok, note = m.v2Expr(text, lang, scope, want)
 	if !ok {
 		return "", false, note, false
 	}
@@ -552,11 +552,16 @@ func (m *migration) literalExprAs(expr string, scope *sysmlv1.Element, want want
 
 // v2Expr writes text, already v2 expression syntax, read inside scope, or
 // refuses with the reason: it is not expression syntax, or a name resolves to nothing.
-func (m *migration) v2Expr(text, lang string, scope *sysmlv1.Element) (expr string, ok bool, note string) {
+func (m *migration) v2Expr(text, lang string, scope *sysmlv1.Element, want wanted) (expr string, ok bool, note string) {
 	refs, ok, note := m.v2Refs(text, lang, scope)
 	if !ok {
 		return "", false, note
 	}
+	text, why := m.measuredV2(text, refs, scope, want)
+	if why != "" {
+		return "", false, why + langNote(lang)
+	}
+	refs, _ = exprRefs(text)
 	return m.v2Spelled(text, refs, scope), true, ""
 }
 
@@ -682,7 +687,7 @@ func (m *migration) v2Statements(body, lang string, scope *sysmlv1.Element) (lin
 		target := m.assignable(a.feature, a.name, scope)
 		switch a.op {
 		case "++", "--":
-			lines = append(lines, "assign "+target+" := "+target+" "+a.op[:1]+" 1;")
+			lines = append(lines, "assign "+target+" := "+target+" "+a.op[:1]+" "+a.rhs+";")
 			continue
 		}
 		expr := m.v2Spelled(a.rhs, a.refs, scope)
@@ -729,6 +734,11 @@ func (m *migration) v2Assignments(body, lang string, scope *sysmlv1.Element) (as
 			if a.rhs != "" {
 				return nil, false, stmtNote + strconv.Quote(st) + " is not an assignment" + langNote(lang)
 			}
+			one, why := m.measuredV2Assigned(a, scope)
+			if why != "" {
+				return nil, false, stmtNote + strconv.Quote(st) + " is not migrated: " + why + langNote(lang)
+			}
+			a.rhs = one
 			assigns = append(assigns, a)
 			continue
 		}
@@ -737,6 +747,12 @@ func (m *migration) v2Assignments(body, lang string, scope *sysmlv1.Element) (as
 			return nil, false, stmtNote + strconv.Quote(st) + " assigns a value whose expression is not migrated: " + enote
 		}
 		a.refs = refs
+		rhs, why := m.measuredV2Assigned(a, scope)
+		if why != "" {
+			return nil, false, stmtNote + strconv.Quote(st) + " assigns a value whose expression is not migrated: " + why + langNote(lang)
+		}
+		a.rhs = rhs
+		a.refs, _ = exprRefs(rhs)
 		assigns = append(assigns, a)
 	}
 	if len(assigns) == 0 {

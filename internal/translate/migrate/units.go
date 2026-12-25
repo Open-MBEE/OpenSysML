@@ -194,12 +194,20 @@ func (m *migration) valuesMeasuredIn(unit *symbols.Symbol) []*symbols.Symbol {
 // libraryQuantityKind is the ISQ quantity feature v1 quantity kind k names,
 // with the quantity value definitions typing it; nil when it names none.
 func (m *migration) libraryQuantityKind(k *sysmlv1.Element) (*symbols.Symbol, []*symbols.Symbol) {
-	if k == nil || k.Name == "" || strings.Contains(k.Name, "::") {
+	if k == nil {
+		return nil, nil
+	}
+	return m.quantityKindNamed(k.Name)
+}
+
+// quantityKindNamed is libraryQuantityKind for a quantity kind known by its name alone.
+func (m *migration) quantityKindNamed(kindName string) (*symbols.Symbol, []*symbols.Symbol) {
+	if kindName == "" || strings.Contains(kindName, "::") {
 		return nil, nil
 	}
 	lib := m.librarySem()
 	scalar := m.libraryIndex().LookupQualified("Quantities::ScalarQuantityValue")
-	for _, name := range []string{k.Name, camelCase(k.Name)} {
+	for _, name := range []string{kindName, camelCase(kindName)} {
 		for _, sym := range m.libraryIndex().LookupQualified(quantityKindLibrary + "::" + name) {
 			if !sym.IsFeature() || len(scalar) != 1 {
 				continue
@@ -300,7 +308,11 @@ func (m *migration) tagElement(e *sysmlv1.Element, stereotype, tag string) *sysm
 // measureOf decides how value type t is written as a quantity: over the ISQ
 // quantity value its unit measures, with literals stated in that unit.
 func (m *migration) measureOf(t *sysmlv1.Element) measure {
-	if t == nil || t.IsProxy() || m.isLibrary(t) {
+	if t == nil {
+		return measure{}
+	}
+	library := m.quantityValueType(t)
+	if !library && (t.IsProxy() || m.isLibrary(t)) {
 		return measure{}
 	}
 	if cached, ok := m.measures[t]; ok {
@@ -310,9 +322,55 @@ func (m *migration) measureOf(t *sysmlv1.Element) measure {
 		m.measures = map[*sysmlv1.Element]measure{}
 	}
 	m.measures[t] = measure{} // a generalization cycle reads as no quantity
-	result := m.decideMeasure(t)
+	result := m.libraryMeasure(t)
+	if !library {
+		result = m.decideMeasure(t)
+	}
 	m.measures[t] = result
 	return result
+}
+
+// libraryMeasure decides how a value type of a quantity library is written. The
+// library names each one by its quantity kind and the unit its numbers are in,
+// `mass[kilogram]`, which is all a document that only refers to it says of it.
+func (m *migration) libraryMeasure(t *sysmlv1.Element) measure {
+	name := t.Name
+	if i := strings.LastIndex(t.QualifiedName, "::"); name == "" && i >= 0 {
+		name = t.QualifiedName[i+2:]
+	}
+	refuse := func(why string) measure {
+		return measure{note: "the quantity value type " + qualifiedName(t) + " is written as ScalarValues::Real; its unit is not kept: " + why}
+	}
+	kindName, unitName, named := strings.Cut(strings.TrimSuffix(strings.TrimSpace(name), "]"), "[")
+	kindName, unitName = strings.TrimSpace(kindName), strings.TrimSpace(unitName)
+	if !named || !strings.HasSuffix(strings.TrimSpace(name), "]") || kindName == "" || unitName == "" {
+		return refuse("its name is not a quantity kind with its unit in brackets")
+	}
+	libs := strings.Join(unitLibraries, " or ")
+	found := m.unitNamed(unitName)
+	if found == nil {
+		found = m.unitSpelled(unitName)
+	}
+	if found == nil {
+		return refuse("its unit " + unitName + " names no one unit of the " + libs + " library")
+	}
+	unit := unitSpelling(found)
+	values := m.valuesMeasuredIn(found)
+	if len(values) == 0 {
+		return refuse("the library declares no quantity value measured in " + unit)
+	}
+	kind, kindValues := m.quantityKindNamed(kindName)
+	if kind == nil {
+		return refuse("its quantity kind " + kindName + " names no quantity of the " + quantityKindLibrary + " library")
+	}
+	values = intersect(values, kindValues)
+	switch len(values) {
+	case 0:
+		return refuse("its unit " + unit + " does not measure its quantity kind " + symbols.FQNOf(kind) + ", which is " + fqns(kindValues))
+	case 1:
+		return measure{value: values[0], unit: unit}
+	}
+	return refuse("its unit " + unit + " measures " + fqns(values) + ", and its quantity kind does not say which")
 }
 
 func (m *migration) decideMeasure(t *sysmlv1.Element) measure {
@@ -378,7 +436,7 @@ func (m *migration) inheritedMeasure(t *sysmlv1.Element) (inherited measure, blo
 			}
 			continue
 		}
-		if m.quantityValueType(general) || general.IsProxy() || m.isLibrary(general) {
+		if !m.quantityValueType(general) && (general.IsProxy() || m.isLibrary(general)) {
 			continue
 		}
 		if gm := m.measureOf(general); gm.value != nil {
@@ -386,6 +444,9 @@ func (m *migration) inheritedMeasure(t *sysmlv1.Element) (inherited measure, blo
 				inherited = measure{value: gm.value, unit: gm.unit}
 			}
 			continue
+		}
+		if m.quantityValueType(general) {
+			continue // written as the Real a quantity value of the type's own replaces
 		}
 		if cat, _ := m.classify(general); cat == catAttributeDef && blocker == "" {
 			blocker = "its general " + qualifiedName(general) + " is not written as a quantity value"
@@ -397,7 +458,7 @@ func (m *migration) inheritedMeasure(t *sysmlv1.Element) (inherited measure, blo
 // replacedByQuantity reports whether general, a base of a value type written
 // over a quantity value of its own, is the plain number that value replaces.
 func (m *migration) replacedByQuantity(general *sysmlv1.Element) bool {
-	return general != nil && (m.scalarValue(general) == "Real" || m.quantityValueType(general))
+	return general != nil && (m.scalarValue(general) == "Real" || (m.quantityValueType(general) && m.measureOf(general).value == nil))
 }
 
 func intersect(a, b []*symbols.Symbol) []*symbols.Symbol {
@@ -434,6 +495,14 @@ func inUnit(expr, unit string) string {
 func (w wanted) measuredAs(ms measure) wanted {
 	if ms.value != nil {
 		w.quantity, w.unit = symbols.FQNOf(ms.value), ms.unit
+	}
+	return w
+}
+
+// spelledAt is w with the unit of its quantity referred to from scope.
+func (w wanted) spelledAt(m *migration, scope *sysmlv1.Element) wanted {
+	if w.unit != "" {
+		w.unitRef = m.libraryRef(w.unit, scope)
 	}
 	return w
 }

@@ -54,7 +54,7 @@ package Model {
             }
             constraint def 'Positive mass' {
                 in ref context : Vehicle[1];
-                context.mass > 0
+                context.mass > 0 [SI::kg]
             }
             assert constraint 'positive mass' : 'Positive mass' { in ref :>> context = this; }
             part def Chassis {

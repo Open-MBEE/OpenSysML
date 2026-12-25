@@ -5,8 +5,8 @@
 # ratchet whose every movement is adjudicated. See docs/project/tmt-migration.md.
 # Regenerate with:
 #   go test ./tests/corpus -run TestTMTModelMigration -update-tmt-migration
-12379	approximated
-32101	mapped
+12378	approximated
+32102	mapped
 1855	skipped
 4636	unmapped
 0	validation-errors
