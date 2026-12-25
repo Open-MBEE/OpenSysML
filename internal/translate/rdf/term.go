@@ -584,6 +584,35 @@ func (g *Graph) RewriteTriples(rewrite func(*Triple) bool) {
 		}
 		retained = append(retained, triple)
 	}
+	g.restate(retained, changed)
+}
+
+// RewriteTriplesUnread is RewriteTriples for a callback that does not read the
+// graph: each triple is rewritten where it stands, so no changed triple is held apart.
+func (g *Graph) RewriteTriplesUnread(rewrite func(*Triple) bool) {
+	g.settled = false
+	g.detachSharedIndexes()
+	if g.index == nil {
+		g.subjects()
+	}
+	retained := g.triples[:0]
+	changed := false
+	for _, triple := range g.triples {
+		stated := triple
+		if !rewrite(&triple) {
+			continue
+		}
+		changed = changed || triple != stated
+		retained = append(retained, triple)
+	}
+	if !changed && len(retained) == len(g.triples) {
+		return
+	}
+	g.restate(retained, changed)
+}
+
+// restate makes retained, the graph's triples rewritten in order, its statements.
+func (g *Graph) restate(retained []Triple, changed bool) {
 	unique := retained
 	if changed {
 		// A graph holds no triple twice, so dropping some leaves none repeated;

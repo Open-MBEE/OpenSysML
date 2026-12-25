@@ -298,11 +298,54 @@ type Input struct {
 // from one document to an element another declares links it, as within one
 // document. A document that does not parse fails the conversion.
 func ConvertModel(inputs []Input, to Format, opts Options) ([]byte, error) {
-	var out bytes.Buffer
+	var out output
 	if err := ConvertModelTo(&out, inputs, to, opts); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// output collects a conversion written in pieces. Unlike a bytes.Buffer it never
+// copies what it holds to grow, and Bytes is exactly as long as what was written.
+type output struct {
+	pieces [][]byte
+	size   int
+}
+
+const outputPiece = 1 << 20
+
+func (o *output) Write(data []byte) (int, error) {
+	o.size += len(data)
+	for rest := data; len(rest) > 0; {
+		last := len(o.pieces) - 1
+		if last < 0 || len(o.pieces[last]) == cap(o.pieces[last]) {
+			o.pieces = append(o.pieces, make([]byte, 0, max(outputPiece, len(rest))))
+			last++
+		}
+		fits := min(len(rest), cap(o.pieces[last])-len(o.pieces[last]))
+		o.pieces[last] = append(o.pieces[last], rest[:fits]...)
+		rest = rest[fits:]
+	}
+	return len(data), nil
+}
+
+// Bytes returns what was written and lets go of the pieces; the output is empty afterwards.
+func (o *output) Bytes() []byte {
+	if o.size == 0 {
+		return nil
+	}
+	if len(o.pieces) == 1 && len(o.pieces[0]) == cap(o.pieces[0]) {
+		whole := o.pieces[0]
+		*o = output{}
+		return whole
+	}
+	whole := make([]byte, 0, o.size)
+	for i, piece := range o.pieces {
+		whole = append(whole, piece...)
+		o.pieces[i] = nil
+	}
+	*o = output{}
+	return whole
 }
 
 // ErrInterchangeIncludesImplied refuses the interchange form with implied relationships included:
@@ -485,7 +528,7 @@ func ConvertTolerantTo(out io.Writer, name string, data []byte, from, to Format,
 }
 
 func convert(name string, data []byte, from, to Format, tolerateSyntaxErrors bool, opts Options) ([]byte, *SyntaxError, error) {
-	var out bytes.Buffer
+	var out output
 	syntax, err := convertTo(&out, name, data, from, to, tolerateSyntaxErrors, opts)
 	if err != nil {
 		return nil, nil, err
@@ -600,7 +643,7 @@ func FromGraph(graph *rdf.Graph, to Format) ([]byte, error) {
 
 // FromGraphWith writes a graph in the to format with conversion options.
 func FromGraphWith(graph *rdf.Graph, to Format, opts Options) ([]byte, error) {
-	var out bytes.Buffer
+	var out output
 	if err := FromGraphTo(&out, graph, to, opts); err != nil {
 		return nil, err
 	}

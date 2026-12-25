@@ -44,7 +44,7 @@ func ReadAPIJSONWithLibrary(data []byte, library *Library) (*rdf.Graph, error) {
 	graph := plan.graph
 	plan.graph = nil
 	expressions := newAPIJSONExpressionTerms(plan.expressionIDs)
-	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+	graph.RewriteTriplesUnread(func(triple *rdf.Triple) bool {
 		if _, synthetic := plan.syntheticRootIndexes[*triple]; synthetic {
 			return false
 		}
