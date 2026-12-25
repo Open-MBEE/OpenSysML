@@ -2,6 +2,7 @@
 const OpenMBEE.OpenSysML.Capabilities.ConvertProjection = "convert_projection" -> string!
 const OpenMBEE.OpenSysML.Capabilities.GraphCutoffWarnings = "graph_cutoff_warnings" -> string!
 const OpenMBEE.OpenSysML.Capabilities.InstanceFetch = "instance_fetch" -> string!
+const OpenMBEE.OpenSysML.Capabilities.MigrateProjectId = "migrate_project_id" -> string!
 const OpenMBEE.OpenSysML.Capabilities.ParseSourcesKeep = "parse_sources_keep" -> string!
 const OpenMBEE.OpenSysML.Capabilities.QueryResultView = "query_result_view" -> string!
 const OpenMBEE.OpenSysML.Capabilities.UserLibrary = "user_library" -> string!
@@ -78,3 +79,5 @@ OpenMBEE.OpenSysML.Instance.Generation.init -> void
 OpenMBEE.OpenSysML.InstancePaths.Generation.get -> long
 OpenMBEE.OpenSysML.DocumentObject.Generation.get -> long
 OpenMBEE.OpenSysML.DocumentObject.Generation.init -> void
+OpenMBEE.OpenSysML.MigrateOptions.ProjectId.get -> string?
+OpenMBEE.OpenSysML.MigrateOptions.ProjectId.init -> void

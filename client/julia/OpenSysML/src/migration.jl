@@ -92,7 +92,7 @@ Base.show(io::IO, result::Migration) = print(io,
 
 function _migrate(conn::Connection, to_format::AbstractString; file_path=nothing, content=nothing,
                   from_format="", report=false, results=false, layout_path=nothing,
-                  layout_content=nothing, image_base_url="", strict=false)
+                  layout_content=nothing, image_base_url="", strict=false, project_id="")
     (file_path === nothing) == (content === nothing) &&
         throw(ArgumentError("provide exactly one of file_path or content"))
     name = file_path === nothing ? "the source" : String(file_path)
@@ -107,9 +107,14 @@ function _migrate(conn::Connection, to_format::AbstractString; file_path=nothing
     layout_path !== nothing && layout_content !== nothing &&
         throw(ArgumentError("provide at most one of layout_path or layout_content"))
     require_capability(conn, CAPABILITY_MIGRATE)
+    project = String(project_id)
+    needed = isempty(project) ? (CAPABILITY_MIGRATE,) :
+             (CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID)
+    isempty(project) || require_capability(conn, CAPABILITY_MIGRATE_PROJECT_ID)
     request = Dict{String,Any}("toFormat" => String(to_format), "fromFormat" => from,
         "report" => Bool(report), "results" => Bool(results),
         "imageBaseUrl" => String(image_base_url), "strict" => Bool(strict))
+    isempty(project) || (request["projectId"] = project)
     if file_path === nothing
         bytes = content isa AbstractString ? Vector{UInt8}(codeunits(content)) : Vector{UInt8}(content)
         request["content"] = base64encode(bytes)
@@ -118,7 +123,7 @@ function _migrate(conn::Connection, to_format::AbstractString; file_path=nothing
     end
     layout_path === nothing || (request["layoutPath"] = String(layout_path))
     layout_content === nothing || (request["layoutContent"] = String(layout_content))
-    answer = _translate(; not_found=ModelFileNotFoundError, capabilities=(CAPABILITY_MIGRATE,),
+    answer = _translate(; not_found=ModelFileNotFoundError, capabilities=needed,
                         connection=conn) do
         call(conn, "Migrate", request)
     end
@@ -145,7 +150,8 @@ end
 
 """
     migrate_file(conn, path, to_format; from_format="", report=false, results=false,
-                 layout_path=nothing, layout_content=nothing, image_base_url="", strict=false)
+                 layout_path=nothing, layout_content=nothing, image_base_url="", strict=false,
+                 project_id="")
 
 Migrate a SysML v1 model — a Cameo/MagicDraw `.mdzip`, a UML XMI `.xmi` or an Eclipse UML2
 `.uml` export the service can read — to `to_format`: `sysml`, `kerml`, `ttl`, `turtle` or `rdf`.
@@ -153,7 +159,11 @@ Migrate a SysML v1 model — a Cameo/MagicDraw `.mdzip`, a UML XMI `.xmi` or an 
 A migration is ledgered, not lossless: every v1 element lands in the result's `report` as
 `mapped`, `approximated`, `unmapped` or `skipped`; `report=true` asks for every element's
 verdict and the report text, `results=true` for the JSON index of the v1 tool's result
-snapshots. Migration is experimental and says so with `@warn`.
+snapshots. `project_id` binds the migrated model to that repository project and writes each
+v1 element's `xmi:id` as the identity of the named declaration written for it, as
+`-project-id`, so a later migration of the same model writes the same ids; `strict` writes
+none, and the service must report `CAPABILITY_MIGRATE_PROJECT_ID`. Migration is experimental
+and says so with `@warn`.
 """
 migrate_file(conn::Connection, path::AbstractString, to_format::AbstractString; kwargs...) =
     _migrate(conn, to_format; file_path=path, kwargs...)

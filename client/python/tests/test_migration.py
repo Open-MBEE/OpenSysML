@@ -18,7 +18,11 @@ import grpc
 import pytest
 
 import opensysml
-from opensysml.capabilities import CAPABILITY_MIGRATE, MissingCapabilityError
+from opensysml.capabilities import (
+    CAPABILITY_MIGRATE,
+    CAPABILITY_MIGRATE_PROJECT_ID,
+    MissingCapabilityError,
+)
 from opensysml.connection import Connection
 from opensysml.conversion import (
     ExperimentalFeatureWarning,
@@ -248,6 +252,28 @@ def test_migrate_requires_the_capability(fake_service):
     assert service.requests == []
 
 
+def test_migrate_sends_the_project_id_to_a_service_that_takes_it(fake_service):
+    port, service = fake_service(capabilities=(CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID))
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.warns(ExperimentalFeatureWarning):
+            conn.migrate("sysml", file_path="Model.mdzip", project_id="proj-1")
+            conn.migrate("sysml", file_path="Model.mdzip")
+    asked, plain = service.requests
+    assert asked.project_id == "proj-1"
+    assert plain.project_id == ""
+
+
+def test_a_project_id_is_refused_by_a_service_that_would_ignore_it(fake_service):
+    """An older service drops the field, so the model would come back without
+    the identities asked for; the client refuses before sending."""
+    port, service = fake_service()
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.raises(MissingCapabilityError) as excinfo:
+            conn.migrate("sysml", file_path="Model.mdzip", project_id="proj-1")
+    assert excinfo.value.capability == CAPABILITY_MIGRATE_PROJECT_ID
+    assert service.requests == []
+
+
 def test_service_side_refusal_is_a_missing_capability_error(fake_service):
     port, service = fake_service(refuse=True)
     with Connection(port=port, auto_start=False) as conn:
@@ -285,6 +311,21 @@ def test_module_level_migrate_forwards_every_option(fake_service, monkeypatch):
     assert request.report is True
     assert request.strict is True
     assert isinstance(result, Migration)
+
+
+def test_module_level_migrate_keeps_host_and_port_where_callers_pass_them(fake_service, monkeypatch):
+    port, service = fake_service(capabilities=(CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID))
+    monkeypatch.setattr(opensysml, "_default_connection", None)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ExperimentalFeatureWarning)
+        opensysml.migrate(
+            "sysml", "Model.xmi", None, "", False, False, None, None, "", False,
+            "localhost", port, "proj-1",
+        )
+    opensysml._default_connection.close()
+    (request,) = service.requests
+    assert request.file_path == "Model.xmi"
+    assert request.project_id == "proj-1"
 
 
 @pytest.fixture(scope="module")

@@ -482,8 +482,8 @@ The response marks it `experimental` with the notice above, which the Python cli
 `ExperimentalFeatureWarning` and the Go client reports on the `Migration`, and it always carries
 the report's summary and the mapped, approximated, unmapped and skipped counts; `report` adds
 every element's verdict and the text `-migration-report` writes, `results` the sidecar
-`-migration-results` writes, and `layout_path`/`layout_content`, `image_base_url` and `strict`
-are the other companion flags. `Convert` refuses a v1 model with the help the command prints.
+`-migration-results` writes, and `layout_path`/`layout_content`, `image_base_url`, `strict` and
+`project_id` are the other companion flags. `Convert` refuses a v1 model with the help the command prints.
 How each client exposes the migration is in
 [the Python client guide](../clients/python/editing-and-saving.md#saving-and-source-fidelity), and the wire fields in
 [reference/wire-contract.md](../reference/wire-contract.md#migration-migrate).

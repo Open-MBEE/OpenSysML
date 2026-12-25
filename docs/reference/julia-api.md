@@ -276,7 +276,7 @@ or `mdzip`, or a path with that extension — is refused by every `convert_*`
 with an `ArgumentError`: it is migrated, not converted.
 
 Migration is `migrate_file(conn, path, to_format; from_format, report,
-results, layout_path, layout_content, image_base_url, strict)` and
+results, layout_path, layout_content, image_base_url, strict, project_id)` and
 `migrate_source(conn, bytes, to_format; from_format, ...)`, answering a
 `Migration` with `content`, `from_format`, `to_format`, a `MigrationReport`
 (`summary` and the `mapped`, `approximated`, `unmapped` and `skipped` counts

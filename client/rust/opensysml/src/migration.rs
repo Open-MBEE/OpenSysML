@@ -84,6 +84,11 @@ pub struct MigrateOptions {
     pub image_base_url: String,
     /// Refuse a model whose probabilities do not sum to one.
     pub strict: bool,
+    /// The repository project the migrated model is bound to, as `-project-id`: each v1
+    /// element's `xmi:id` is written as the identity of the named declaration written for it,
+    /// so a later migration of the same model writes the same ids. Empty writes none, and so
+    /// does `strict`. Needs [`CAPABILITY_MIGRATE_PROJECT_ID`](crate::CAPABILITY_MIGRATE_PROJECT_ID).
+    pub project_id: String,
 }
 
 /// One SysML v1 element's verdict in a migration.
@@ -359,6 +364,7 @@ pub(crate) fn request_of(
         results: options.results,
         image_base_url: options.image_base_url.clone(),
         strict: options.strict,
+        project_id: options.project_id.clone(),
         source: Some(match source {
             MigrateSource::File(path) => Source::FilePath(path.to_string_lossy().into_owned()),
             MigrateSource::Content(bytes) => Source::Content(bytes.clone()),

@@ -158,10 +158,10 @@ public sealed partial class Connection
         ArgumentNullException.ThrowIfNull(toFormat);
         ThrowIfDisposed();
         options ??= MigrateOptions.Default;
-        if (options.FromFormat is { Length: 0 } || options.LayoutPath is { Length: 0 } || options.LayoutContent is { Length: 0 } || options.ImageBaseUrl is { Length: 0 })
+        if (options.FromFormat is { Length: 0 } || options.LayoutPath is { Length: 0 } || options.LayoutContent is { Length: 0 } || options.ImageBaseUrl is { Length: 0 } || options.ProjectId is { Length: 0 })
         {
             throw new ArgumentException(
-                "MigrateOptions names an empty form, layout or image base URL; leave FromFormat, LayoutPath, LayoutContent or ImageBaseUrl null for none.");
+                "MigrateOptions names an empty form, layout, image base URL or project; leave FromFormat, LayoutPath, LayoutContent, ImageBaseUrl or ProjectId null for none.");
         }
 
         if (options.LayoutPath is not null && options.LayoutContent is not null)
@@ -170,6 +170,11 @@ public sealed partial class Connection
         }
 
         Capabilities.Require(OpenSysML.Capabilities.Migrate);
+        if (options.ProjectId is not null)
+        {
+            Capabilities.Require(OpenSysML.Capabilities.MigrateProjectId);
+        }
+
         var request = new Wire.MigrateRequest
         {
             FromFormat = options.FromFormat ?? string.Empty,
@@ -178,6 +183,7 @@ public sealed partial class Connection
             Results = options.Results,
             ImageBaseUrl = options.ImageBaseUrl ?? string.Empty,
             Strict = options.Strict,
+            ProjectId = options.ProjectId ?? string.Empty,
         };
         if (source.FilePath is { } file)
         {

@@ -2725,7 +2725,12 @@ extension when omitted, and required for inline `content`. `toFormat` is notatio
 `results` for the run-configuration index `-migration-results` writes; `layoutPath` or inline
 `layoutContent` (a `oneof`) for an MTIP export whose diagram geometry lays out the migrated
 views (`-layout`); `imageBaseUrl` for the server a comment's relative image is resolved against
-(`-image-base-url`); and `strict` for portable output (`-strict`).
+(`-image-base-url`); `strict` for portable output (`-strict`); and `projectId`, under the
+`migrate_project_id` capability, for the repository project the migrated model is bound to
+(`-project-id`): each v1 element's `xmi:id` is written as the identity of the named declaration
+written for it, so a later migration of the same model writes the same ids. `strict` writes
+none, a blank id or one holding a control character is `invalid_argument`, and a service
+without the capability ignores the field, so a client sends it only to one that reports it.
 
 ```console
 $ … /Migrate -d '{"filePath":"Vehicle.xmi","toFormat":"sysml"}'

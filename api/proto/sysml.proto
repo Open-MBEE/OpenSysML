@@ -1718,6 +1718,14 @@ message MigrateRequest {
   // only v2 form is an OpenSysML extension (a deferred event, a choice,
   // junction or history pseudostate) is reported unmapped instead of written.
   bool strict = 10;
+  // The repository project the migrated model is bound to, as `-project-id`:
+  // each root package is annotated with it and every v1 element written as a
+  // named declaration of its own carries its xmi:id as that declaration's
+  // identity, so a later migration of the same model writes the same ids. Empty
+  // writes neither, and so does strict. An id that names no project (blank, or
+  // holding a control character) is INVALID_ARGUMENT. Capability
+  // "migrate_project_id"; a service without it ignores the field.
+  string project_id = 11;
 }
 
 // MigrateResponse carries the migrated model and the account of what the

@@ -211,6 +211,13 @@ export interface MigrateOptions {
   imageBaseUrl?: string;
   /** Refuse a model with an unmapped element rather than reporting it, as `-strict` does. */
   strict?: boolean;
+  /**
+   * Bind the migrated model to this repository project and write each v1 element's `xmi:id`
+   * as the identity of the named declaration written for it, as `-project-id` does, so a later
+   * migration of the same model writes the same ids. `strict` writes neither. Needs the
+   * `migrate_project_id` capability.
+   */
+  projectId?: string;
 }
 
 /** One SysML v1 element's verdict in a migration. */

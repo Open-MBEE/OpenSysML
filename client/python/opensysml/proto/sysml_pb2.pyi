@@ -1399,7 +1399,7 @@ class LibraryReference(_message.Message):
     def __init__(self, id: _Optional[str] = ..., qualified_name: _Optional[str] = ..., type: _Optional[str] = ..., library_path: _Optional[str] = ...) -> None: ...
 
 class MigrateRequest(_message.Message):
-    __slots__ = ("file_path", "content", "from_format", "to_format", "report", "results", "layout_path", "layout_content", "image_base_url", "strict")
+    __slots__ = ("file_path", "content", "from_format", "to_format", "report", "results", "layout_path", "layout_content", "image_base_url", "strict", "project_id")
     FILE_PATH_FIELD_NUMBER: _ClassVar[int]
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     FROM_FORMAT_FIELD_NUMBER: _ClassVar[int]
@@ -1410,6 +1410,7 @@ class MigrateRequest(_message.Message):
     LAYOUT_CONTENT_FIELD_NUMBER: _ClassVar[int]
     IMAGE_BASE_URL_FIELD_NUMBER: _ClassVar[int]
     STRICT_FIELD_NUMBER: _ClassVar[int]
+    PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
     file_path: str
     content: bytes
     from_format: str
@@ -1420,7 +1421,8 @@ class MigrateRequest(_message.Message):
     layout_content: str
     image_base_url: str
     strict: bool
-    def __init__(self, file_path: _Optional[str] = ..., content: _Optional[bytes] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., report: _Optional[bool] = ..., results: _Optional[bool] = ..., layout_path: _Optional[str] = ..., layout_content: _Optional[str] = ..., image_base_url: _Optional[str] = ..., strict: _Optional[bool] = ...) -> None: ...
+    project_id: str
+    def __init__(self, file_path: _Optional[str] = ..., content: _Optional[bytes] = ..., from_format: _Optional[str] = ..., to_format: _Optional[str] = ..., report: _Optional[bool] = ..., results: _Optional[bool] = ..., layout_path: _Optional[str] = ..., layout_content: _Optional[str] = ..., image_base_url: _Optional[str] = ..., strict: _Optional[bool] = ..., project_id: _Optional[str] = ...) -> None: ...
 
 class MigrateResponse(_message.Message):
     __slots__ = ("content", "from_format", "to_format", "error", "experimental", "experimental_notice", "report", "results", "files", "stability")

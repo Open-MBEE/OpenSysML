@@ -1151,13 +1151,13 @@ its own pull request:
    script gates on the `.json` report. Node, Java and Rust read the field from the generated code
    without a wrapper, as they do the notice. A Track I change to the wire contract in the same
    pull request.
-3. **Stable identity for a re-migration.** **Landed** for the command line: `-project-id`
-   writes each v1 `xmi:id` as the identity of the named declaration written for it, through
+3. **Stable identity for a re-migration.** **Landed** for the command line and the service:
+   `-project-id`, or `MigrateRequest.project_id` over gRPC and in every client, writes each v1
+   `xmi:id` as the identity of the named declaration written for it, through
    [element identity annotations](element-identity-annotations.md), and the id follows a
    rename or a move ([reference](../reference/sysml-v1-migration.md#stable-identity-with--project-id)).
-   **Open:** `Migrate` over gRPC takes no project id; an element written without a name
-   carries no identity, so an edit made in v2 moves it; and nothing yet merges a later v1
-   export into a model edited in v2.
+   **Open:** an element written without a name carries no identity, so an edit made in v2
+   moves it; and nothing yet merges a later v1 export into a model edited in v2.
 4. **Stable, then measured.** With 1–3 landed, re-run the TMT measurement the reference quotes
    and pin the per-verdict counts as the corpus ratchet pins round trips; the mapping's forms
    become subject to the compatibility path that lifting the experimental notice promises, and

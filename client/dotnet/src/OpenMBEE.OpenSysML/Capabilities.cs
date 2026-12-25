@@ -302,6 +302,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string Migrate = "migrate";
 
     /// <summary>
+    /// Names the capability of <c>MigrateRequest.project_id</c>: the migrated model is bound to a repository project
+    /// and each v1 <c>xmi:id</c> is written as its declaration's identity. A service without it ignores the field.
+    /// </summary>
+    public const string MigrateProjectId = "migrate_project_id";
+
+    /// <summary>
     /// Names the capability of reporting what a run's values stand only up to: <c>order_dependent</c> on
     /// FeatureValue, ExecuteActionResponse and ExecuteStateResponse, and <c>order_dependent</c> and
     /// <c>independent</c> on a choice-point Diagnostic. Without it the fields are empty and a value prints

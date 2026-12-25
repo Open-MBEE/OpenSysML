@@ -738,6 +738,7 @@ impl Runner {
             }),
             image_base_url: request.image_base_url,
             strict: request.strict,
+            project_id: request.project_id,
         };
         match self
             .connection

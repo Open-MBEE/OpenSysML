@@ -28,6 +28,10 @@ type Migration struct {
 // named here so a caller drives the migration through this package alone.
 type MigrateOptions = migrate.Options
 
+// CheckMigrateProjectID reports why id names no repository project, or nil when
+// MigrateOptions.ProjectID may carry it: the check `sysml -migrate -project-id` makes.
+func CheckMigrateProjectID(id string) error { return migrate.CheckProjectID(id) }
+
 // MigrationReport is the ledger a migration writes: one entry per v1 element
 // with its Verdict.
 type MigrationReport = migrate.Report
