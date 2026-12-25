@@ -141,13 +141,35 @@ func integerLiteral(lit string) (string, bool) {
 // carries them: the SDK's validated copy spells a whole real as an integer, so -0.0 arrives as 0.
 func AddTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		var zero Out
+		raw, err := lastMembers(req.Params.Arguments)
+		if err != nil {
+			return nil, zero, fmt.Errorf("reading arguments: %w", err)
+		}
 		// Decoding over the validated input keeps the schema defaults of members the call left out.
-		if raw := req.Params.Arguments; len(bytes.TrimSpace(raw)) > 0 {
+		if raw != nil {
 			if err := json.Unmarshal(raw, &in); err != nil {
-				var zero Out
 				return nil, zero, fmt.Errorf("reading arguments: %w", err)
 			}
 		}
 		return h(ctx, req, in)
 	})
+}
+
+// lastMembers is raw with a member an object repeats written once, as its last occurrence and as
+// the SDK validated it, each number as written; nil for no arguments. A decoder would merge the repeats.
+func lastMembers(raw json.RawMessage) (json.RawMessage, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	if v == nil {
+		return nil, nil
+	}
+	return json.Marshal(v)
 }
