@@ -478,22 +478,89 @@ func TestStructureConjugatedFeatureTypeUsesOriginalType(t *testing.T) {
 	}
 }
 
-func TestStructureFeatureTypeIsUnsupportedWhenSubsettingInputHasNoType(t *testing.T) {
-	evaluator, _ := newTestEvaluator(t, "feature-type-untyped-subset.sysml", "package P {}")
-	feature := Element{Aspect: "feature-type-untyped-subset"}
-	target := Element{Aspect: "feature-type-untyped-target"}
-	subsetting := Element{Aspect: "feature-type-untyped-relationship"}
+// A feature has the types of the features it subsets, redefines or references (KerML 8.3.3.3.4
+// deriveFeatureType) and none where those have none: it answers what they answer.
+func TestStructureFeatureTypeIsEmptyWhenWhatItSpecializesHasNoType(t *testing.T) {
+	for _, relationship := range []struct{ metaclass, end string }{
+		{"Subsetting", "subsettedFeature"},
+		{"Redefinition", "redefinedFeature"},
+		{"ReferenceSubsetting", "referencedFeature"},
+	} {
+		t.Run(relationship.metaclass, func(t *testing.T) {
+			evaluator, _ := newTestEvaluator(t, "feature-type-untyped-subset.sysml", "package P {}")
+			feature := Element{Aspect: "feature-type-untyped-subset"}
+			middle := Element{Aspect: "feature-type-untyped-middle"}
+			target := Element{Aspect: "feature-type-untyped-target"}
+			first := Element{Aspect: "feature-type-untyped-relationship"}
+			second := Element{Aspect: "feature-type-untyped-second-relationship"}
+			structure := evaluator.options.Structure.(testStructure)
+			for _, usage := range []Element{feature, middle, target} {
+				structure.metaclasses[usage.Key()] = "PartUsage"
+			}
+			structure.metaclasses[first.Key()] = relationship.metaclass
+			structure.metaclasses[second.Key()] = relationship.metaclass
+			structure.ownedRelationships[feature.Key()] = []Element{first}
+			structure.ownedRelationships[middle.Key()] = []Element{second}
+			structure.ownedRelationships[target.Key()] = []Element{}
+			structure.relatedElements[testRelatedKey{element: first.Key(), property: relationship.end}] = []Element{middle}
+			structure.relatedElements[testRelatedKey{element: second.Key(), property: relationship.end}] = []Element{target}
+			evaluator.options.Structure = structure
+
+			for _, usage := range []Element{target, middle, feature} {
+				if types := valueElements(t, testProperty(t, evaluator, usage, "Feature", "type")); len(types) != 0 {
+					t.Errorf("Feature::type of %s = %#v; want none", usage.Aspect, types)
+				}
+			}
+		})
+	}
+}
+
+// A feature that subsets a typed and an untyped feature has the typed one's types.
+func TestStructureFeatureTypeUnionsTypedAndUntypedSubsettedFeatures(t *testing.T) {
+	evaluator, _ := newTestEvaluator(t, "feature-type-mixed-subset.sysml", "package P {}")
+	feature := Element{Aspect: "feature-type-mixed-subset"}
+	typed := Element{Aspect: "feature-type-mixed-typed"}
+	untyped := Element{Aspect: "feature-type-mixed-untyped"}
+	definition := Element{Aspect: "feature-type-mixed-definition"}
+	typing := Element{Aspect: "feature-type-mixed-typing"}
+	toTyped := Element{Aspect: "feature-type-mixed-to-typed"}
+	toUntyped := Element{Aspect: "feature-type-mixed-to-untyped"}
+	structure := evaluator.options.Structure.(testStructure)
+	for _, usage := range []Element{feature, typed, untyped} {
+		structure.metaclasses[usage.Key()] = "PartUsage"
+	}
+	structure.metaclasses[definition.Key()] = "PartDefinition"
+	structure.metaclasses[typing.Key()] = "FeatureTyping"
+	structure.metaclasses[toTyped.Key()] = "Subsetting"
+	structure.metaclasses[toUntyped.Key()] = "Subsetting"
+	structure.ownedRelationships[feature.Key()] = []Element{toUntyped, toTyped}
+	structure.ownedRelationships[typed.Key()] = []Element{typing}
+	structure.ownedRelationships[untyped.Key()] = []Element{}
+	structure.ownedRelationships[definition.Key()] = []Element{}
+	structure.relatedElements[testRelatedKey{element: typing.Key(), property: "type"}] = []Element{definition}
+	structure.relatedElements[testRelatedKey{element: toTyped.Key(), property: "subsettedFeature"}] = []Element{typed}
+	structure.relatedElements[testRelatedKey{element: toUntyped.Key(), property: "subsettedFeature"}] = []Element{untyped}
+	evaluator.options.Structure = structure
+
+	types := valueElements(t, testProperty(t, evaluator, feature, "Feature", "type"))
+	if len(types) != 1 || types[0].Key() != definition.Key() {
+		t.Fatalf("Feature::type = %#v; want only the typed feature's type", types)
+	}
+}
+
+// A subsetted feature the structure does not hold decides nothing: the type stays underived.
+func TestStructureFeatureTypeIsUnsupportedWhenSubsettingTargetIsUnavailable(t *testing.T) {
+	evaluator, _ := newTestEvaluator(t, "feature-type-missing-subset.sysml", "package P {}")
+	feature := Element{Aspect: "feature-type-missing-subset"}
+	subsetting := Element{Aspect: "feature-type-missing-relationship"}
 	structure := evaluator.options.Structure.(testStructure)
 	structure.metaclasses[feature.Key()] = "PartUsage"
-	structure.metaclasses[target.Key()] = "PartUsage"
 	structure.metaclasses[subsetting.Key()] = "Subsetting"
 	structure.ownedRelationships[feature.Key()] = []Element{subsetting}
-	structure.ownedRelationships[target.Key()] = []Element{}
-	structure.relatedElements[testRelatedKey{element: subsetting.Key(), property: "subsettedFeature"}] = []Element{target}
 	evaluator.options.Structure = structure
 
 	if _, ok := evaluator.Property(feature, "Feature", "type"); ok {
-		t.Fatal("Feature::type is supported despite an untyped subsetting input")
+		t.Fatal("Feature::type is supported although the subsetted feature is unavailable")
 	}
 }
 

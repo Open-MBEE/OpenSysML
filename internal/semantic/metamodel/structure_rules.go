@@ -6679,9 +6679,6 @@ func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[Ele
 	if len(value.Values) != 0 {
 		return value, handled, ok
 	}
-	if reason, ok := e.structureUnavailableTyping(element); !ok {
-		return unsupported(reason)
-	}
 	chaining, handled, ok := e.structureFeatureChaining(element)
 	if !handled || !ok {
 		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type FeatureChaining endpoints are unavailable"})
@@ -6726,38 +6723,6 @@ func (e *Evaluator) symbolFeatureTypes(element Element) (Value, bool) {
 		}
 	}
 	return Value{}, false
-}
-
-// structureUnavailableTyping checks the typing and subsetting relationships element owns when the
-// structure found no type for it: one that is present names a target the structure lacks, and ok is
-// false with the reason.
-func (e *Evaluator) structureUnavailableTyping(element Element) (Reason, bool) {
-	relationships, known := e.options.Structure.OwnedRelationships(element)
-	if !known {
-		return Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type owned typing and subsetting relationships are unavailable"}, false
-	}
-	for _, relationship := range relationships {
-		isCrossSubsetting, known := e.isMetaclass(relationship, "CrossSubsetting")
-		if !known {
-			return Reason{Category: ReasonUnrepresentedElement, Detail: "Feature::type owned relationship metaclass is unavailable"}, false
-		}
-		if isCrossSubsetting {
-			continue
-		}
-		for _, metaclass := range []string{"FeatureTyping", "Subsetting"} {
-			matches, known := e.isMetaclass(relationship, metaclass)
-			if !known {
-				return Reason{Category: ReasonUnrepresentedElement, Detail: "Feature::type owned relationship metaclass is unavailable"}, false
-			}
-			if matches {
-				return Reason{
-					Category: ReasonUnrepresentedEndpoint,
-					Detail:   "Feature::type owned " + metaclass + " target is unavailable",
-				}, false
-			}
-		}
-	}
-	return Reason{}, true
 }
 
 func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[ElementKey]bool) (Value, bool, bool) {
