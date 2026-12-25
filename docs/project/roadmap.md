@@ -1163,8 +1163,10 @@ its own pull request:
    **Open:** an element written without a name carries no identity, so an edit made in v2
    moves it; and nothing yet merges a later v1 export into a model edited in v2.
 4. **Stable, then measured.** With 1–3 landed, re-run the TMT measurement the reference quotes
-   and pin the per-verdict counts as the corpus ratchet pins round trips; the mapping's forms
-   become subject to the compatibility path that lifting the experimental notice promises, and
+   and pin the per-verdict counts as the corpus ratchet pins round trips; what a verdict means,
+   the report and identity become subject to the compatibility path that lifting the
+   experimental notice promises, while the mapping's forms stay free to improve
+   ([contract](../reference/sysml-v1-migration.md#compatibility-contract)), and
    the notice is removed from every surface at once (`convert.IsExperimental`, the Python warning,
    the Go `Conversion`).
 
@@ -1176,7 +1178,7 @@ Python client's `migrate()` answers it, and the other clients read the field fro
 code. `-portable` makes the migration one self-contained file (`CHANGELOG.md` **0.10.0**). Item
 3 landed in part, as it says above. Item 4 is measured and not lifted: the TMT and PSSM
 figures are pinned ([TMT gate](tmt-migration.md), [PSSM gate](pssm-migration.md)), the forms
-are not yet under a compatibility path, and the notice stands. What the migration gained from `v0.9.0`
+stay free to improve under the stable contract, and the notice stands. What the migration gained from `v0.9.0`
 to `v0.11.0` — every diagram as a view, the `-layout` augment, Cameo tables and documents,
 conforming SysML v2 under `-strict`, standard deferred signals, the collapsed compartments of a
 Cameo symbol, owned rules as `constraint def`s asserted by a usage, operations in generic tables

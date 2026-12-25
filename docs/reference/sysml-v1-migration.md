@@ -2305,9 +2305,10 @@ in one line: `results of 3 run configuration(s): 2 with 15 stored snapshot(s)`.
 ## Compatibility contract
 
 The migration is experimental, so most of what it writes may change between releases. This
-section names the part that is already held, and the part that is not, so that lifting the
-experimental status is a matter of closing the second list rather than of deciding what
-"stable" means then. Each clause that is held is pinned by a test.
+section names the part that is already held, the part that stays free to improve whatever the
+status, and the part that is not held yet, so that lifting the experimental status is a matter
+of closing the last list rather than of deciding what "stable" means then. Each clause that is
+held is pinned by a test.
 
 **Held today**
 
@@ -2321,20 +2322,29 @@ experimental status is a matter of closing the second list rather than of decidi
 | One model in every container | A document is migrated to the same notation and the same report entries whether it arrives as `.xmi`, `.xml` or `.uml`, or inside an `.mdzip` or `.zip` archive under any entry name the reader reads. | `TestMigrationReadsTheSameModelFromEveryContainer` |
 | Checkable output | What is written parses and analyses clean, and `-strict` output refers to no library beyond the standard's. | [Guarantees](#guarantees) |
 
-**Not held yet**
+**Free to improve, experimental or stable**
+
+Stable promises what a verdict means, the report and identity. It does not promise the text
+written for an element, so these may change from one release to the next after the experimental
+status is lifted as they may today:
 
 - **The v2 form of a v1 element.** What an element is written as, the names the migration makes
-  up, the wording of a note and the verdict an element gets may all change from one release to
-  the next. The measured corpora pin the count of each verdict, so a change that moves one
-  shows it.
+  up and the wording of a note. A release that writes an element in a better form may move the
+  verdict that element gets with it, an `approximated` element becoming `mapped`; what each
+  verdict means does not move. The measured corpora pin the count of each verdict, so a change
+  that moves one shows it. A caller that follows an element from one release to the next goes
+  by its identity, not by its text.
 - **Text report layout.** The text form is for reading. A program reads the JSON form.
+- **Order of `entries`.** It is repeatable and not otherwise specified, so a reader matches
+  entries by `id`.
+
+**Not held yet**
+
 - **Identity across migrations.** With `-project-id`, or `MigrateRequest.project_id` over the
   service, each v1 element written as a named declaration of its own carries its `xmi:id`,
   which follows a rename or a move ([Stable identity](#stable-identity-with--project-id)).
   Not held: an element written without a name has no identity an edit leaves in place, and
   nothing merges a later v1 export into a model edited in v2.
-- **Order of `entries`.** It is repeatable and not otherwise specified, so a reader matches
-  entries by `id`.
 
 A change to a held clause is a breaking change: it is announced in the changelog under
 **Changed**, and where it concerns the report it moves `formatVersion`.
