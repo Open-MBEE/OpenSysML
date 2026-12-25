@@ -36,6 +36,8 @@ type apiJSONNameIndex struct {
 	ownedNames          map[apiJSONScopeName][]rdf.Term
 	imports             [][]rdf.Term
 	importedNames       map[apiJSONScopeName][]rdf.Term
+	// owningMemberships is element -> the membership that states it as its owned member.
+	owningMemberships map[string]rdf.Term
 }
 
 type apiJSONChainTarget struct {
@@ -81,6 +83,7 @@ func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJS
 		ownedNames:         make(map[apiJSONScopeName][]rdf.Term),
 		imports:            make([][]rdf.Term, len(subjects)),
 		importedNames:      make(map[apiJSONScopeName][]rdf.Term),
+		owningMemberships:  make(map[string]rdf.Term),
 	}
 	for _, subject := range graph.SubjectsView() {
 		position := subjectSlots[subject.Value]
@@ -106,6 +109,11 @@ func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJS
 		}
 	}
 	for _, membership := range graph.SubjectsView() {
+		if owned, ok := graph.Object(membership, rdf.SysML+pOwnedMemberElement); ok && owned.IsIRI() {
+			if _, stated := index.owningMemberships[owned.Value]; !stated {
+				index.owningMemberships[owned.Value] = membership
+			}
+		}
 		name, ok := graph.Lexical(membership, rdf.SysML+pMemberShortName)
 		if !ok {
 			continue
@@ -945,9 +953,12 @@ func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rd
 }
 
 // apiJSONOwningMembershipOf is the membership through which element is owned, as the graph states it
-// or as the library declares it; the zero term where neither does.
+// on the element or on the membership, or as the library declares it; the zero term where none does.
 func apiJSONOwningMembershipOf(graph *rdf.Graph, index *apiJSONNameIndex, element rdf.Term) rdf.Term {
 	if membership, ok := graph.Object(element, rdf.SysML+pOwningMembership); ok && membership.IsIRI() {
+		return membership
+	}
+	if membership, ok := index.owningMemberships[element.Value]; ok {
 		return membership
 	}
 	if index.catalog != nil {

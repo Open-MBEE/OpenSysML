@@ -320,3 +320,72 @@ func TestMixedDependencyEndsFollowTheRecordedOrder(t *testing.T) {
 		t.Errorf("the notation read back lacks %q\n%s", want, back)
 	}
 }
+
+// A graph another tool wrote may state the membership that owns a member on the membership alone,
+// as its ownedMemberElement, and leave the member's owningMembership out. The membership an import
+// imports is found there too, whether the import states it as a reference or by the member's name.
+func TestMembershipImportFindsTheMembershipStatedOnTheMembership(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+    part x;
+    package R {
+        private import P::x;
+    }
+}
+`
+	turtle, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle, convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"importedMembership": {"P__x_om"}, "target": {"P__x_om"}, "relatedElement": {"P__R", "P__x_om"},
+	}
+	for _, named := range []bool{false, true} {
+		for _, interchange := range []bool{false, true} {
+			graph, err := rdf.ParseTurtle(turtle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var imports rdf.Term
+			dropped := 0
+			graph.RewriteTriples(func(triple *rdf.Triple) bool {
+				key, _ := strings.CutPrefix(triple.Predicate.Value, rdf.SysML)
+				switch {
+				case key == "owningMembership" && strings.HasSuffix(triple.Subject.Value, "P__x"):
+					dropped++
+					return false
+				case graph.Type(triple.Subject) != rdf.SysML+"MembershipImport":
+				case triple.Predicate.Value == rdf.AnnotationJSON+"relatedElement":
+					return false
+				case key == "importedMembership" || key == "target":
+					imports = triple.Subject
+					if named {
+						triple.Object = rdf.String("P::x")
+					}
+				}
+				return true
+			})
+			if dropped != 1 || imports.Value == "" {
+				t.Fatalf("the graph drops %d owning memberships of x for the import %q, want 1 of an import", dropped, imports.Value)
+			}
+			triples := graph.Triples()
+			for _, related := range []rdf.Term{rdf.IRI(rdf.Element + "P__R"), rdf.String("P::x")} {
+				triples = append(triples, rdf.Triple{Subject: imports, Predicate: rdf.IRI(rdf.SysML + "relatedElement"), Object: related})
+			}
+			document, err := export.WriteAPIJSONWithOptions(rdf.NewGraphOf(triples, graph.Prefixes), export.APIJSONOptions{Interchange: interchange})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for key, want := range want {
+				if got := referencesOf(t, document, "MembershipImport", key); !slices.Equal(got, want) {
+					t.Errorf("named %t, interchange %t: %s of the import is %v, want %v", named, interchange, key, got, want)
+				}
+			}
+			if interchange {
+				if _, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err != nil {
+					t.Errorf("named %t: the interchange form does not read back: %v", named, err)
+				}
+			}
+		}
+	}
+}
