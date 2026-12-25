@@ -25,6 +25,9 @@ const untypedSpecializationModel = `package N {
     part loop1 :> loop2;
     part loop2 :> loop1;
     part reach :> loop1;
+    part selfSubset :> selfSubset;
+    part selfRedef :>> selfRedef;
+    part selfRef references selfRef;
     part typedLoop1 : D :> typedLoop2;
     part typedLoop2 :> typedLoop1;
     action def A {
@@ -40,10 +43,8 @@ const untypedSpecializationModel = `package N {
 }
 `
 
-// A feature answers Feature::type as the features it subsets, redefines or references do (KerML
-// 8.3.3.3.4 deriveFeatureType), none included: the form writes no implied relationship, so a usage
-// with no typing has no type and neither has what specializes it. A name that resolves to nothing
-// leaves the property out.
+// A feature answers Feature::type as the features it subsets, redefines or references do, none
+// included (KerML 8.3.3.3.4 deriveFeatureType); an unresolved name or an untyped cycle leaves it out.
 func TestInterchangeStatesTheTypeOfAFeatureThatSpecializesAnUntypedOne(t *testing.T) {
 	document, err := convert.ConvertWith("m.sysml", []byte(untypedSpecializationModel),
 		convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
@@ -103,6 +104,10 @@ func TestInterchangeStatesTheTypeOfAFeatureThatSpecializesAnUntypedOne(t *testin
 		"N::loop1":  nil,  // a specialization cycle stating no type decides none
 		"N::loop2":  nil,
 		"N::reach":  nil,
+		// A feature that subsets, redefines or references itself.
+		"N::selfSubset": nil,
+		"N::selfRedef":  nil,
+		"N::selfRef":    nil,
 		// A cycle that states a type answers it.
 		"N::typedLoop1": {"N::D"},
 		"N::typedLoop2": {"N::D"},
