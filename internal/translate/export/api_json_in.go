@@ -558,11 +558,14 @@ func (object *apiJSONElementValues) add(member apiJSONMember) {
 	object.members = append(object.members, member)
 }
 
-// statements is how many triples the element's properties can state: one for
-// its type and for each value, a collection counting its members.
+// statements is how many triples the element's properties can state: one for its type
+// and for each value outside the completed properties, which state none.
 func (object *apiJSONElementValues) statements() int {
 	count := 1
 	for _, member := range object.members {
+		if object.completedProperties[member.key] {
+			continue
+		}
 		if values, ok := member.value.([]any); ok {
 			count += len(values)
 		} else {
