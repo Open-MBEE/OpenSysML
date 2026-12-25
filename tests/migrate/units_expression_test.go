@@ -204,9 +204,11 @@ func TestReceiverOfACallIsReadForItsQuantities(t *testing.T) {
 	r := roverWithQuantities(t,
 		opaqueBehavior("_count", "count", "", "k = (m + 5)->SequenceFunctions::size() + 1")+
 			opaqueBehavior("_pick", "pick", "", "k = (if m > 5 [SI::kg] ? 1 else 2)->NumericalFunctions::abs() + 1")+
+			opaqueBehavior("_lit", "lit", "", "k = (if 1 [SI::kg] &lt; 2 [SI::kg] ? 3 else 4)->NumericalFunctions::abs() + 1")+
 			opaqueBehavior("_mix", "mix", "", "k = (m + l)->SequenceFunctions::size() + 1"))
 	wantLine(t, r.Notation, "assign context.k := (context.m + 5 [SI::kg])->SequenceFunctions::size() + 1;")
 	wantLine(t, r.Notation, "assign context.k := (if context.m > 5 [SI::kg] ? 1 else 2)->NumericalFunctions::abs() + 1;")
+	wantLine(t, r.Notation, "assign context.k := (if 1 [SI::kg] < 2 [SI::kg] ? 3 else 4)->NumericalFunctions::abs() + 1;")
 	wantNote(t, r, "_mix", migrate.Approximated, "stands beside ISQBase::LengthValue in SI::m")
 	wantClean(t, "quantities.sysml", r)
 }
