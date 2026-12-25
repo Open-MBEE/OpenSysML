@@ -75,7 +75,7 @@ func (r reduction) combined(other reduction, sign float64) reduction {
 	case r.spelt != "":
 		spelt = r.spelt + "·" + spelt
 	}
-	return reduction{known: true, term: term, spelt: spelt, ones: powers(r.ones, 1, other.ones, int(sign))}
+	return reduction{known: true, term: term, spelt: spelt, ones: named(term, powers(r.ones, 1, other.ones, int(sign)))}
 }
 
 // raised is r to a whole power.
@@ -90,13 +90,30 @@ func (r reduction) raised(exponent int) reduction {
 	if spelt != "" {
 		spelt += "^" + strconv.Itoa(exponent)
 	}
-	return reduction{known: true, term: r.term.Pow(float64(exponent)), spelt: spelt, ones: powers(r.ones, exponent, nil, 0)}
+	term := r.term.Pow(float64(exponent))
+	return reduction{known: true, term: term, spelt: spelt, ones: named(term, powers(r.ones, exponent, nil, 0))}
 }
 
 // decided reports whether r is known down to the unit v2 names: a number in no
 // unit made of units of dimension one may be one in `rad**2`.
 func (r reduction) decided() bool {
 	return r.known && !(len(r.ones) != 0 && r.term.Dimensionless())
+}
+
+// named is the powers v2 keeps named in a value of term: of a number in no base
+// unit only those all over or all under, `rad·sr`, a ratio `rad/sr` being a plain number.
+func named(term semantics.UnitTerm, ones map[string]int) map[string]int {
+	if !term.Dimensionless() {
+		return ones
+	}
+	over, under := false, false
+	for _, n := range ones {
+		over, under = over || n > 0, under || n < 0
+	}
+	if over && under {
+		return map[string]int{}
+	}
+	return ones
 }
 
 // powers is the powers in a, each times by, with those in b, each times with; none left at 0.

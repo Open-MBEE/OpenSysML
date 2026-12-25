@@ -21,6 +21,7 @@ func roverWithDerivedUnits(t *testing.T, members string) *migrate.Result {
 		{"_ms2", "metre second to the power minus 2", "m⋅s⁻²", "Acc", "acc"},
 		{"_fur", "furlong", "fur", "Bad", "b"},
 		{"_rad", "radian", "rad", "Angle", "an"},
+		{"_sr", "steradian", "sr", "Solid", "so"},
 	}
 	var instances, types, features, applied strings.Builder
 	for _, u := range units {
@@ -223,7 +224,6 @@ func TestUnitsTheMigratorCannotDecideAreNoted(t *testing.T) {
 		// A unit of dimension one stays named in what v2 makes of it.
 		{typ: "_t_rad", body: "an * an", written: "default = an * an;", refused: note},
 		{typ: "_t_rad", body: "an * an / an", written: "default = an * an / an;", refused: note},
-		{typ: "_t_rad", body: "an * an", written: "default = an * an;", refused: note},
 		{typ: "body", body: "m = Math.sqrt(m * n)", written: "RealFunctions::sqrt(context.m * context.n)", refused: note},
 	})
 }
@@ -310,6 +310,9 @@ func TestStatedUnitIsReadAsV2ReadsIt(t *testing.T) {
 		{typ: "Real", body: "(if k &gt; 1 ? 2 else m / n) / an", refused: "which v2 keeps a quantity and is not the number in no unit wanted"},
 		{typ: "_t_rad", body: "(if k &gt; 1 ? 1 [SI::rad] else 1 [SI::rad] * 1 [SI::rad]) / 1 [SI::rad]",
 			refused: "one branch of the value is a number in no unit, which is not the ISQSpaceTime::AngularMeasureValue in SI::rad wanted"},
+		{typ: "Real", body: "an / so", written: "default = an / so;"},
+		{typ: "Real", body: "an * an / so", written: "default = an * an / so;"},
+		{typ: "_t_rad", body: "an / so * an", written: "default = an / so * an;"},
 		{typ: "Real", body: "an * an", refused: "which v2 keeps a quantity and is not the number in no unit wanted"},
 		{typ: "Real", body: "2 / an", refused: "which v2 keeps a quantity and is not the number in no unit wanted"},
 		{typ: "_t_rad", body: "if k &gt; 1 ? 1 [SI::rad] else 2", refused: "one branch of the value is a number in no unit"},
