@@ -355,6 +355,8 @@ func TestBranchesOfAConditionalAreEachReadOnTheirOwn(t *testing.T) {
 		{typ: "_t_kg", body: "(if k > 1 ? u else m) + n", written: "default = (if k > 1 ? u else m) + n;"},
 		{typ: "_t_kg", body: "(if k > 1 ? u else l) + m", refused: "stands beside"},
 		{typ: "_t_kg", body: "(if k > 1 ? u ** 2 else m) + 1", refused: "on one branch and a value of no stated type on another, so no one unit states it"},
+		{typ: "", body: "(if k > 1 ? l else u ** 2) > 1",
+			refused: "a number in no unit stands beside ISQBase::LengthValue in SI::m on one branch and a value of no stated type on another, so no one unit states it"},
 		{typ: "_t_kg", body: "if k > 1 ? u else 2", refused: "one branch of the value is a number in no unit"},
 		{typ: "_t_kg", body: "(if k > 1 ? u else l) * n", refused: "is not the ISQBase::MassValue in SI::kg wanted"},
 		{typ: "", body: "(if k > 1 ? u else an) > 1", written: "(if context.k > 1 ? context.u else context.an) > 1"},
