@@ -105,10 +105,10 @@ func measuredInto(token string, target dimension, value translated) (translated,
 	switch {
 	case target.plain() && value.dim.plain():
 		return value, nil
+	case target.derived || value.dim.derived:
+		return value, nil // what a product, a quotient or a function yields is not checked
 	case target.plain():
 		return value, &refusal{kind: refusedType, token: token, why: value.dim.held() + " is not the number in no unit wanted"}
-	case target.derived || value.dim.derived:
-		return value, nil
 	case value.dim.plain() && target.unit == "":
 		return value, &refusal{kind: refusedType, token: token,
 			why: "the number " + value.expr + notValueOf + target.quantity + " without a unit, and the unit of its type is not kept"}
@@ -124,6 +124,10 @@ func measuredInto(token string, target dimension, value translated) (translated,
 func (w wanted) dimension() dimension {
 	return dimension{quantity: w.quantity, unit: w.unit, spelled: w.unitRef}
 }
+
+// measured reports whether w says what the number wanted measures: a quantity,
+// or a number in no unit. A wanted value of no known numeric type says neither.
+func (w wanted) measured() bool { return w.quantity != "" || isNumeric(w.scalar) }
 
 // dimensionOf is the dimension of what feature f holds, its unit referred to from scope.
 func (m *migration) dimensionOf(f, scope *sysmlv1.Element) dimension {
@@ -150,7 +154,7 @@ type textEdit struct {
 // would not read as v1 does.
 func (m *migration) measuredV2(text string, refs []reference, scope *sysmlv1.Element, want wanted) (string, string) {
 	text, d, why := m.measuredV2Operands(text, refs, scope)
-	if kind, _ := exprLiteral(text); why != "" || kind != "" || want.quantity == "" {
+	if kind, _ := exprLiteral(text); why != "" || kind != "" || !want.measured() {
 		return text, why // a literal is stated in the wanted unit where its spelling is checked
 	}
 	stated, refused := measuredInto(text, want.spelledAt(m, scope).dimension(), translated{expr: text, dim: d})
@@ -170,7 +174,7 @@ func (m *migration) measuredV2Operands(text string, refs []reference, scope *sys
 	v := &v2Measures{text: text, dims: map[int]dimension{}}
 	visible, _ := m.visibleFrom(scope)
 	for _, r := range refs {
-		if e, _, missing := m.resolve(r, visible, nil); missing == "" && e != nil && (e.Type == "Property" || e.Type == "Port") {
+		if e, _, missing := m.resolve(r, visible, nil); missing == "" && e != nil && (e.Type == "Property" || e.Type == "Port" || e.Type == "Parameter") {
 			v.dims[r.start] = m.dimensionOf(e, scope)
 		}
 	}
@@ -235,6 +239,12 @@ func (v *v2Measures) state(n ast.Node, d dimension) {
 // alike reads two operands taken as numbers of one unit.
 func (v *v2Measures) alike(left, right ast.Node) dimension {
 	l, r := v.walk(left), v.walk(right)
+	if _, absent := left.(*ast.NullExpr); absent {
+		return r // no value is no number to state in a unit
+	}
+	if _, absent := right.(*ast.NullExpr); absent {
+		return l
+	}
 	d, stateLeft, stateRight, why := alike(l, r)
 	if why != "" && v.why == "" {
 		v.why = why
@@ -268,13 +278,27 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		for _, a := range e.NamedArgs {
 			measured = measured || !v.walk(a.Value).plain()
 		}
-		if measured || e.Operand != nil {
+		if measured || e.Operand != nil && v.readsQuantity(e.Operand) {
 			return derivedDimension
 		}
 	case *ast.CollectExpr, *ast.SelectExpr, *ast.BodyExpr, *ast.SequenceExpr, *ast.ConstructorExpr:
-		return derivedDimension // not read: what it yields is left as written
+		if v.readsQuantity(n) {
+			return derivedDimension // not read: what it yields is left as written
+		}
 	}
 	return dimension{}
+}
+
+// readsQuantity reports whether a name within n holds a quantity, so that what
+// n yields may be one; an expression reading none yields a number in no unit.
+func (v *v2Measures) readsQuantity(n ast.Node) bool {
+	start, end := v.span(n)
+	for at, d := range v.dims {
+		if at >= start && at < end && !d.plain() {
+			return true
+		}
+	}
+	return false
 }
 
 func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {

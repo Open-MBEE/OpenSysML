@@ -310,7 +310,7 @@ func translateExprKerml(body, lang string, sc featureResolver, want wanted, kerm
 		return translated{}, &refusal{kind: refusedType, token: body,
 			why: "the expression is a " + t.held() + ", not the " + target.held() + " wanted"}
 	}
-	if want.quantity != "" && isNumeric(t.scalar) && !t.plural {
+	if want.measured() && isNumeric(t.scalar) && !t.plural {
 		return measuredInto(body, want.dimension(), t)
 	}
 	return t, nil

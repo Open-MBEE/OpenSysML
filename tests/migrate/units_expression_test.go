@@ -134,3 +134,89 @@ func TestAssignmentToAQuantityIsStatedInItsUnit(t *testing.T) {
 	wantNote(t, r, "_badjs", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
 	wantClean(t, "quantities.sysml", r)
 }
+
+const plainReal = `<type href="http://www.omg.org/spec/SysML/20181001/PrimitiveValueTypes.xmi#Real"/>`
+
+func opaqueRealDefault(id, name, language, body string) string {
+	lang := ""
+	if language != "" {
+		lang = "<language>" + language + "</language>"
+	}
+	return `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="` + id + `" name="` + name + `">` + plainReal + `
+        <defaultValue xmi:type="uml:OpaqueExpression" xmi:id="` + id + `_v">` + lang + `<body>` + body + `</body></defaultValue>
+      </ownedAttribute>`
+}
+
+// v1 hands a plain number the number of a quantity; a v2 Real does not hold
+// a quantity, so the value is not written and the report says why. What a
+// quotient of quantities yields is not checked and is copied.
+func TestQuantityIntoAPlainNumberIsRefused(t *testing.T) {
+	r := roverWithQuantities(t,
+		opaqueRealDefault("_a", "a", "", "m")+
+			opaqueRealDefault("_c", "c", "JavaScript", "m")+
+			opaqueRealDefault("_d", "d", "", "m + 1")+
+			opaqueRealDefault("_e", "e", "JavaScript", "m + 1")+
+			opaqueRealDefault("_f", "f", "", "k + 1")+
+			opaqueRealDefault("_g", "g", "", "m / n")+
+			opaqueBehavior("_set", "set", "", "k = m"))
+	wantLine(t, r.Notation, "attribute f : ScalarValues::Real default = k + 1;")
+	wantLine(t, r.Notation, "attribute g : ScalarValues::Real default = m / n;")
+	for _, id := range []string{"_a", "_c", "_d", "_e"} {
+		wantNote(t, r, id, migrate.Approximated, "ISQBase::MassValue in SI::kg is not the number in no unit wanted")
+	}
+	if got := strings.Count(string(r.Notation), "default ="); got != 2 {
+		t.Errorf("%d defaults are written, want the 2 that hold a number in no unit:\n%s", got, r.Notation)
+	}
+	wantClean(t, "quantities.sysml", r)
+}
+
+// An expression that reads no quantity yields a number in no unit however it
+// is built, so a call on a collection is assigned to a number and added to
+// one as before.
+func TestExpressionReadingNoQuantityIsAPlainNumber(t *testing.T) {
+	r := roverWithQuantities(t, `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_parts" name="parts" type="_b"/>`+
+		opaqueBehavior("_set", "set", "", "k = parts->SequenceFunctions::size(); k = parts->SequenceFunctions::size() + 1")+
+		opaqueRealDefault("_a", "a", "", "parts->SequenceFunctions::size() + 1"))
+	wantLine(t, r.Notation, "assign context.k := context.parts->SequenceFunctions::size();")
+	wantLine(t, r.Notation, "assign context.k := context.parts->SequenceFunctions::size() + 1;")
+	wantLine(t, r.Notation, "attribute a : ScalarValues::Real default = parts->SequenceFunctions::size() + 1;")
+	wantClean(t, "quantities.sysml", r)
+}
+
+// null is the absence of a value, not a number: a quantity tested against it
+// is left as written.
+func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {
+	r := roverWithQuantities(t, `
+      <ownedRule xmi:type="uml:Constraint" xmi:id="_set" name="set">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="_set_s"><body>m != null and null == m</body></specification>
+      </ownedRule>`+
+		opaqueDefault("_a", "a", "_mass", "", "m ?? n")+
+		opaqueDefault("_c", "c", "_mass", "", "if m == null ? 5 else m"))
+	wantLine(t, r.Notation, "context.m != null and null == context.m")
+	wantLine(t, r.Notation, "attribute a : Mass default = m ?? n;")
+	wantLine(t, r.Notation, "attribute c : Mass default = if m == null ? 5 [SI::kg] else m;")
+	wantClean(t, "quantities.sysml", r)
+}
+
+// A parameter holds a quantity as an attribute does, so a number beside one
+// in a behavior's result is stated in the parameter's unit.
+func TestNumberBesideAQuantityParameterIsStatedInItsUnit(t *testing.T) {
+	r := roverWithQuantities(t, `
+      <ownedBehavior xmi:type="uml:OpaqueBehavior" xmi:id="_calc" name="heavier">
+        <ownedParameter xmi:type="uml:Parameter" xmi:id="_in" name="mass" type="_mass"/>
+        <ownedParameter xmi:type="uml:Parameter" xmi:id="_out" name="result" type="_mass" direction="return"/>
+        <body>mass + 5</body>
+      </ownedBehavior>
+      <ownedBehavior xmi:type="uml:OpaqueBehavior" xmi:id="_bad" name="longer">
+        <ownedParameter xmi:type="uml:Parameter" xmi:id="_bin" name="mass" type="_mass"/>
+        <ownedParameter xmi:type="uml:Parameter" xmi:id="_bout" name="result" type="_len" direction="return"/>
+        <body>mass + 5</body>
+      </ownedBehavior>`)
+	wantLine(t, r.Notation, "mass + 5 [SI::kg]")
+	wantNoLine(t, r.Notation, "(mass + 5) [SI::kg]")
+	wantNoLine(t, r.Notation, "(mass + 5) [SI::m]")
+	wantNote(t, r, "_bad", migrate.Approximated, "ISQBase::MassValue in SI::kg is not the ISQBase::LengthValue in SI::m wanted")
+	wantClean(t, "quantities.sysml", r)
+}
