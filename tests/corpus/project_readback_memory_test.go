@@ -10,17 +10,12 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 )
 
-// apiJSONReadBackHeapFactor bounds the heap a read-back may hold beyond the
-// document it reads, as a multiple of that document's size. The model below
-// reads back holding about 3.3 times its document: the graph of the document
-// and, for a moment, what the graph is rewritten through. Holding every parsed
-// value of the document, a second copy of the graph and a set of its triples
-// beside those, as the reader once did, came to 12.9 times.
+// apiJSONReadBackHeapFactor bounds the heap a read-back may hold as a multiple of its
+// document: about 3.3 now, 12.9 when the reader held every parsed value and a graph copy.
 const apiJSONReadBackHeapFactor = 5
 
-// fanOutModel is a model whose interchange form is large for its source the
-// way examples/self-model is: every one of definitions specializes one base of
-// features features, so each repeats the base's members as inherited ones.
+// fanOutModel is a model whose interchange form is large for its source, as examples/self-model's
+// is: each of definitions specializes one base and repeats its features as inherited members.
 func fanOutModel(definitions, features int) []byte {
 	var model strings.Builder
 	model.WriteString("package FanOut {\n\tpart def Base {\n")
@@ -35,9 +30,8 @@ func fanOutModel(definitions, features int) []byte {
 	return []byte(model.String())
 }
 
-// liveHeapPeak runs work and reports the most heap that stayed reachable
-// during it beyond what was reachable before: it collects continuously, so
-// what it reads is what the work holds and not what it has yet to free.
+// liveHeapPeak runs work, collecting continuously, and reports the most heap that
+// stayed reachable during it beyond what was reachable before.
 func liveHeapPeak(work func()) uint64 {
 	live := func() uint64 {
 		runtime.GC()
@@ -70,9 +64,8 @@ func liveHeapPeak(work func()) uint64 {
 	return peak.Load() - before
 }
 
-// TestAPIJSONReadBackMemory guards the memory a project's interchange form
-// reads back in: proportionate to the document, whatever the model's shape.
-// It is not parallel, for the heap it measures is the process's.
+// TestAPIJSONReadBackMemory guards the memory an interchange document reads back in:
+// proportionate to the document. Not parallel: the heap it measures is the process's.
 func TestAPIJSONReadBackMemory(t *testing.T) {
 	if testing.Short() {
 		t.Skip("measures the heap of a multi-megabyte read-back")

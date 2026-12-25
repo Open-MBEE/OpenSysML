@@ -396,9 +396,8 @@ func TestReorderObjectsLeavesASharedBaseAlone(t *testing.T) {
 	}
 }
 
-// Adding to a graph made by NewGraphOf tells a repeat by the subject index, so
-// it builds no set of the triples it was given, and it tells an IRI from a
-// literal of the same text.
+// Adding to a graph made by NewGraphOf tells a repeat by the subject index, not
+// by a set of its triples, and tells an IRI from a literal of the same text.
 func TestNewGraphOfAddsWithoutASetOfItsTriples(t *testing.T) {
 	a, b := IRI(Element+"A"), IRI(Element+"B")
 	member := SysMLTerm("ownedMember")
@@ -423,9 +422,8 @@ func TestNewGraphOfAddsWithoutASetOfItsTriples(t *testing.T) {
 	}
 }
 
-// A rewrite that turns one triple into another the graph holds keeps the first
-// of the two where it stood, whichever of them was the rewritten one, and
-// keeps every other triple in order around the ones it drops.
+// A rewrite that makes two triples equal keeps the first where it stood and
+// every other triple in order around the ones it drops.
 func TestRewriteTriplesKeepsTheFirstOfTriplesItMakesEqual(t *testing.T) {
 	a, b, c := IRI(Element+"A"), IRI(Element+"B"), IRI(Element+"C")
 	name := SysMLTerm("declaredName")

@@ -524,11 +524,8 @@ func (e *APIJSONReadError) Unwrap() error {
 	return e.err
 }
 
-// apiJSONElementData is what the reader keeps of one element object while it
-// reads the document: its identity, its class as an expression node, and the
-// keys of its properties in written order. The property values are held only
-// while the element itself is read (apiJSONElementValues), so what the reader
-// keeps grows with the elements of the document and not with their lists.
+// apiJSONElementData is what the reader keeps of one element object: its identity
+// and property keys, never the property values (apiJSONElementValues).
 type apiJSONElementData struct {
 	id                   string
 	typ                  string
@@ -672,10 +669,8 @@ func apiJSONExpressionIDs(data []byte, library *Library) (*apiJSONImportPlan, er
 	}, nil
 }
 
-// apiJSONMappingGraph reads the element objects of data a second time and
-// writes each one's triples as it is read, so the property values of the whole
-// document are never held at once. statements is how many the first reading
-// counted (apiJSONElementValues.statements): the graph is sized once.
+// apiJSONMappingGraph reads data a second time, writing each element's triples as
+// it is read into a graph sized once for the statements the first reading counted.
 func apiJSONMappingGraph(data []byte, objects []apiJSONElementData, statements int, statedDefaults bool) (*rdf.Graph, map[rdf.Triple]struct{}, []apiJSONAnnotation, *apiJSONGraphIndex, error) {
 	builder := rdf.NewGraphBuilder(statements)
 	cache := newAPIJSONTermCache()

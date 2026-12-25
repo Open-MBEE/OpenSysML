@@ -185,9 +185,8 @@ type Triple struct {
 // conversion of the same model is idempotent.
 type Graph struct {
 	triples []Triple
-	// seen is the set of triples, for dropping duplicates. Nil on a graph made
-	// by NewGraphOf, whose triples are distinct already and whose subject index
-	// tells a repeat.
+	// seen is the set of triples, for dropping duplicates. Nil on a graph made by
+	// NewGraphOf, whose triples are distinct and whose subject index tells a repeat.
 	seen map[Triple]bool
 	// Prefixes maps prefix label to namespace IRI for serialization. It never
 	// affects the meaning of the graph.
@@ -287,9 +286,8 @@ func (b *GraphBuilder) Build() *Graph {
 	return NewGraphOf(triples, b.prefixes)
 }
 
-// distinctTriples removes the duplicates of triples in place, keeping the first
-// of each in order. It tells triples apart by a hash of each and compares only
-// those whose hashes meet, so it holds a word per triple and no copy of any.
+// distinctTriples removes the duplicates of triples in place, keeping the first of
+// each in order; it compares by hash, holding a word per triple and no copy of any.
 func distinctTriples(all []Triple) []Triple {
 	seed := maphash.MakeSeed()
 	seen := make(map[uint64]int, len(all))
