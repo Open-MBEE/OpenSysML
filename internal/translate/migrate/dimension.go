@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -64,8 +65,8 @@ func (d dimension) held() string {
 // alike is the dimension of two values an operator takes as numbers of one
 // unit: the sides of a sum, a difference, a comparison, a conditional's branches.
 // state says which plain side is to be stated in the other's unit, and why is
-// the refusal when v2 would not read the two as v1 does.
-func alike(left, right dimension) (result dimension, stateLeft, stateRight bool, why string) {
+// the refusal when v2 would not read the two as v1 does; sum is false for branches, of which one is taken.
+func alike(left, right dimension, sum bool) (result dimension, stateLeft, stateRight bool, why string) {
 	switch {
 	case left.untyped || right.untyped:
 		return dimension{untyped: true}, false, false, ""
@@ -75,6 +76,10 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 		measured := left
 		if left.plain() {
 			measured = right
+		}
+		if one := measured.reduced; (measured.stated || measured.authored) && one.known && one.term.Dimensionless() {
+			// v2 adds a plain number to a quantity stated in a unit of dimension one, `1 [SI::rad] + 2`.
+			return made(one.beside(plainReduction, sum), measured), false, false, ""
 		}
 		if measured.derived || measured.unit == "" {
 			return dimension{}, false, false, "a number in no unit stands beside " + measured.held() + ", so it has no unit to be stated in"
@@ -86,11 +91,17 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 		}
 		if left.stated || left.authored || right.stated || right.authored {
 			// The body states the unit: v2 converts the sum, in the dimension known of either side.
-			known := left.reduction()
-			if !known.known {
-				known = right.reduction()
+			known, other := left.reduction(), right.reduction()
+			switch {
+			case !known.known:
+				known = other
+			case other.known:
+				known = known.beside(other, sum)
 			}
 			return made(known, left, right), false, false, ""
+		}
+		if l, r := left.reduction(), right.reduction(); !sum && l.known && r.known && !maps.Equal(l.ones, r.ones) {
+			return made(l.beside(r, false), left, right), false, false, ""
 		}
 		if left.derived {
 			return right, false, false, ""
@@ -128,12 +139,13 @@ func scaled(op string, left, right dimension) dimension {
 // made is the dimension of what an operator makes of quantities, which comes
 // to r: a number in no unit where the units cancel, as v2 evaluates it.
 func made(r reduction, of ...dimension) dimension {
-	if r.decided() && r.same(plainReduction) {
-		return dimension{}
-	}
 	d := dimension{derived: true, reduced: r}
 	for _, operand := range of {
 		d.authored = d.authored || operand.stated || operand.authored
+	}
+	// Units the body states cancel at any scale, which v2 converts: `1 [SI::kg] / 1 [SI::g]` is 1000.
+	if r.decided() && (r.same(plainReduction) || d.authored && r.sameDimension(plainReduction)) {
+		return dimension{}
 	}
 	return d
 }
@@ -247,7 +259,7 @@ func (t translated) stated(d dimension) translated {
 
 // measuredAlike states the plain one of two operands of op in the other's unit.
 func measuredAlike(op string, left, right translated) (translated, translated, dimension, *refusal) {
-	d, stateLeft, stateRight, why := alike(left.dim, right.dim)
+	d, stateLeft, stateRight, why := alike(left.dim, right.dim, true)
 	if why != "" {
 		return left, right, d, &refusal{kind: refusedType, token: op, why: why}
 	}
@@ -424,7 +436,7 @@ func (v *v2Measures) state(n ast.Node, d dimension) {
 }
 
 // alike reads two operands taken as numbers of one unit.
-func (v *v2Measures) alike(left, right ast.Node) dimension {
+func (v *v2Measures) alike(left, right ast.Node, sum bool) dimension {
 	l, r := v.walk(left), v.walk(right)
 	if _, absent := left.(*ast.NullExpr); absent {
 		return r // no value is no number to state in a unit
@@ -432,7 +444,7 @@ func (v *v2Measures) alike(left, right ast.Node) dimension {
 	if _, absent := right.(*ast.NullExpr); absent {
 		return l
 	}
-	d, stateLeft, stateRight, why := alike(l, r)
+	d, stateLeft, stateRight, why := alike(l, r, sum)
 	if why != "" && v.why == "" {
 		v.why = why
 	}
@@ -552,11 +564,11 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	switch e.Operator {
 	case ast.OpAdd, ast.OpSub, ast.OpNullCoalesce:
 		if binary {
-			return v.alike(e.Operands[0], e.Operands[1])
+			return v.alike(e.Operands[0], e.Operands[1], e.Operator != ast.OpNullCoalesce)
 		}
 	case ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe, ast.OpEq, ast.OpNeq, ast.OpEqEqEq, ast.OpNeqEqEq:
 		if binary {
-			v.alike(e.Operands[0], e.Operands[1])
+			v.alike(e.Operands[0], e.Operands[1], true)
 			return dimension{}
 		}
 	case ast.OpMul, ast.OpDiv, ast.OpMod:
@@ -584,7 +596,7 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	case ast.OpConditional:
 		if len(e.Operands) == 3 {
 			v.walk(e.Operands[0])
-			return v.alike(e.Operands[1], e.Operands[2])
+			return v.alike(e.Operands[1], e.Operands[2], false)
 		}
 	}
 	for _, o := range e.Operands {

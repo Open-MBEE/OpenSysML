@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // reduction is a unit as the library reduces it to a scale over base units, from
@@ -37,11 +38,12 @@ func (m *migration) reductionOf(unit string) reduction {
 	}
 	result := reduction{}
 	if i := strings.LastIndex(unit, "::"); i >= 0 {
-		if sym := m.unitNamed(strings.Trim(unit[i+2:], "'")); sym != nil && unitSpelling(sym) == unit {
+		// A body may state the unit by its name, `SI::kilogram`, where the migrator writes `SI::kg`.
+		if sym := m.unitNamed(strings.Trim(unit[i+2:], "'")); sym != nil && (unitSpelling(sym) == unit || symbols.FQNOf(sym) == unit) {
 			if term, ok := m.librarySem().UnitTermOf(sym); ok {
 				result = reduction{known: true, term: term, spelt: strings.Trim(unit[i+2:], "'")}
 				if term.Dimensionless() {
-					result.ones = map[string]int{unit: 1}
+					result.ones = map[string]int{unitSpelling(sym): 1}
 				}
 			}
 		}
@@ -113,6 +115,19 @@ func powers(a map[string]int, by int, b map[string]int, with int) map[string]int
 // sameDimension reports whether r and other are over the same base units.
 func (r reduction) sameDimension(other reduction) bool {
 	return r.term.Commensurable(other.term)
+}
+
+// eitherUnit stands, among the units of dimension one, for one only the run decides.
+const eitherUnit = ""
+
+// beside is what r and other, of one dimension, come to as the sides of a sum, which v2
+// states in r's unit, or as branches, where `rad` or `rad**2` is which only the run decides.
+func (r reduction) beside(other reduction, sum bool) reduction {
+	if sum || maps.Equal(r.ones, other.ones) {
+		return r
+	}
+	r.ones = map[string]int{eitherUnit: 1}
+	return r
 }
 
 // same reports whether a number in r is the same number in other.
