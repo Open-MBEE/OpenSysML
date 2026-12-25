@@ -292,6 +292,57 @@ func TestOneOfACollectionOfQuantitiesIsThatQuantity(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
+// A collection of plain numbers is plain, though one is counted from a
+// collection of quantities: bound to a mass, one of it is stated in the unit.
+func TestCollectionOfCountsIsPlain(t *testing.T) {
+	r := roverWithQuantities(t, `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_ms" name="ms" type="_mass">
+        <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_msu" value="*"/>
+      </ownedAttribute>`+
+		opaqueDefault("_d", "d", "_mass", "", "(ms->SequenceFunctions::size(), 1)#(1)")+
+		opaqueBehavior("_num", "num", "", "k = (ms->SequenceFunctions::size(), 1)#(1)"))
+	wantLine(t, r.Notation, "attribute d : Mass default = (ms->SequenceFunctions::size(), 1)#(1) [SI::kg];")
+	wantLine(t, r.Notation, "assign context.k := (context.ms->SequenceFunctions::size(), 1)#(1);")
+	wantClean(t, "quantities.sysml", r)
+}
+
+// An untyped property subsetting features of two types that both measure a
+// mass in kilograms holds a mass in kilograms.
+func TestFeatureSubsettingTwoTypesOfOneUnitHoldsThatQuantity(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_kg" name="kilogram"/>
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_met" name="metre"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_mass" name="Mass"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_wt" name="Weight"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_len" name="Length"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_m_prop" name="m" type="_mass"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_w_prop" name="w" type="_wt"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_l_prop" name="l" type="_len"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="p" subsettedProperty="_m_prop _w_prop"/>`+
+		opaqueBehavior("_add", "add", "", "p += 5")+
+		opaqueBehavior("_sum", "sum", "", "p = m + w")+
+		opaqueBehavior("_mix", "mix", "", "p = l + l")+`
+      <ownedRule xmi:type="uml:Constraint" xmi:id="_heavy" name="heavy">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="_heavy_s"><body>p &gt; m</body></specification>
+      </ownedRule>
+    </packagedElement>`, `
+  <sysml:Unit xmi:id="_su1" base_InstanceSpecification="_kg" symbol="kg"/>
+  <sysml:Unit xmi:id="_su2" base_InstanceSpecification="_met" symbol="m"/>
+  <sysml:ValueType xmi:id="_s4" base_DataType="_mass" unit="_kg"/>
+  <sysml:ValueType xmi:id="_s5" base_DataType="_wt" unit="_kg"/>
+  <sysml:ValueType xmi:id="_s7" base_DataType="_len" unit="_met"/>
+  <sysml:Block xmi:id="_s3" base_Class="_b"/>`)
+	wantLine(t, r.Notation, "assign context.p := context.p + 5 [SI::kg];")
+	wantLine(t, r.Notation, "context.p == context.m + context.w")
+	wantLine(t, r.Notation, "context.p > context.m")
+	wantNote(t, r, "_mix", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
+	if strings.Contains(string(r.Notation), "p [SI::kg]") {
+		t.Errorf("p is read as a plain number and stated in a unit:\n%s", r.Notation)
+	}
+	wantClean(t, "quantities.sysml", r)
+}
+
 // null is the absence of a value, not a number: a quantity tested against it
 // is left as written.
 func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {

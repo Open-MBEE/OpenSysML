@@ -150,7 +150,28 @@ func (m *migration) dimensionOf(f, scope *sysmlv1.Element) dimension {
 	if typ == nil && m.mixedTypesNote(f) == "" {
 		return dimension{untyped: true}
 	}
+	if typ == nil {
+		if in := m.inherited(f); in.depth <= inheritedDepth {
+			return m.sharedDimension(in.types, scope)
+		}
+	}
+	return m.dimensionOfType(typ, scope)
+}
+
+func (m *migration) dimensionOfType(typ, scope *sysmlv1.Element) dimension {
 	return wanted{}.measuredAs(m.measureOf(typ)).spelledAt(m, scope).dimension()
+}
+
+// sharedDimension is the one quantity in one unit every one of types measures,
+// plain where they differ.
+func (m *migration) sharedDimension(types []*sysmlv1.Element, scope *sysmlv1.Element) dimension {
+	shared := m.dimensionOfType(types[0], scope)
+	for _, t := range types[1:] {
+		if m.dimensionOfType(t, scope) != shared {
+			return dimension{}
+		}
+	}
+	return shared
 }
 
 // v2Measures reads the dimensions of an expression already in v2 syntax, whose
@@ -309,12 +330,11 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 			return derivedDimension
 		}
 	case *ast.SequenceExpr:
-		if d, ok := v.allOf(e.Elements); ok {
-			return d
+		d, same := v.allOf(e.Elements)
+		if same {
+			return d // of plain numbers alone it is plain, whatever they are counted from
 		}
-		if v.readsQuantity(n) {
-			return derivedDimension
-		}
+		return derivedDimension
 	case *ast.CollectExpr, *ast.SelectExpr, *ast.BodyExpr, *ast.ConstructorExpr:
 		if v.readsQuantity(n) {
 			return derivedDimension // not read: what it yields is left as written
@@ -323,21 +343,18 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 	return dimension{}
 }
 
-// allOf is the one quantity in one unit every element holds, where they agree.
+// allOf is the one dimension every element holds, where they agree: a quantity
+// in one unit, or a number in no unit.
 func (v *v2Measures) allOf(elements []ast.Node) (dimension, bool) {
 	if len(elements) == 0 {
-		return dimension{}, false
+		return dimension{}, true
 	}
 	first := v.walk(elements[0])
-	if first.plain() || first.untyped {
-		return dimension{}, false
-	}
+	same := !first.untyped && !first.derived
 	for _, e := range elements[1:] {
-		if v.walk(e) != first {
-			return dimension{}, false
-		}
+		same = v.walk(e) == first && same // every element is read, for the numbers it states
 	}
-	return first, true
+	return first, same
 }
 
 // countsOrTests are the SequenceFunctions the library declares to return a
