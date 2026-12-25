@@ -790,10 +790,15 @@ func (s *apiJSONGraphStructure) namedAlone(subject, object rdf.Term) bool {
 // namesUndeclaredElement reports a relationship that states one of its ends by a name alone,
 // itself or through an end feature it owns and the relationships under that end.
 func (s *apiJSONGraphStructure) namesUndeclaredElement(subject rdf.Term) bool {
-	return s.ownsUnresolvedName(subject, true)
+	return s.ownsUnresolvedName(subject, true, map[rdf.Term]bool{})
 }
 
-func (s *apiJSONGraphStructure) ownsUnresolvedName(subject rdf.Term, endsOnly bool) bool {
+// ownsUnresolvedName walks each element once, so a graph whose ownership loops still ends.
+func (s *apiJSONGraphStructure) ownsUnresolvedName(subject rdf.Term, endsOnly bool, seen map[rdf.Term]bool) bool {
+	if seen[subject] {
+		return false
+	}
+	seen[subject] = true
 	for _, relationship := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("ownedRelationship")) {
 		class, _ := s.metaclass(relationship)
 		end := ontology.IsAncestorOrSelf(class, "EndFeatureMembership")
@@ -801,11 +806,11 @@ func (s *apiJSONGraphStructure) ownsUnresolvedName(subject rdf.Term, endsOnly bo
 			if language, _ := s.graph.Lexical(owned, rdf.SysML+"language"); language == unresolvedReferenceLanguage {
 				return true
 			}
-			if (end || !endsOnly) && s.ownsUnresolvedName(owned, false) {
+			if (end || !endsOnly) && s.ownsUnresolvedName(owned, false, seen) {
 				return true
 			}
 		}
-		if !endsOnly && s.ownsUnresolvedName(relationship, false) {
+		if !endsOnly && s.ownsUnresolvedName(relationship, false, seen) {
 			return true
 		}
 	}
