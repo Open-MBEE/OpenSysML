@@ -20,7 +20,7 @@ type DiagnosticsInput struct {
 }
 
 func (g *group) registerDiagnostics(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "diagnostics",
 		Description: "Report every diagnostic of a parsed model (the GetDiagnostics RPC), as `sysml -validate` does: each with its " +
 			"severity, code, message and position. Parse with `strictConformance` for the strict mode of `sysml -validate -strict`; " +

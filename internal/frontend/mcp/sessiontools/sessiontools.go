@@ -207,7 +207,7 @@ type CommandResult struct {
 
 // Register adds the session tools to s over m.
 func Register(s *mcp.Server, m *Manager) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_open",
 		Description: "Open a named REPL session: an empty model that declarations, instances and runs accumulate into across calls. The default session opens itself on first use, so this is only needed for a second, independent session, or for one with a root: a directory under the workspace root whose model files load on demand, as %load would load them, when a submission imports or qualifies a root namespace that neither the session nor the library declares.",
 		Annotations: toolkit.Mutating("Open session", false),
@@ -215,7 +215,7 @@ func Register(s *mcp.Server, m *Manager) {
 		name, err := m.OpenIn(owner(ctx), in.Session, in.Root)
 		return nil, SessionOpened{Session: name}, err
 	})
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_close",
 		Description: "Close a REPL session of your own, discarding its model, instances and any run in progress; with owner, another principal's session, which takes the sysml:admin scope.",
 		Annotations: toolkit.Mutating("Close session", false),
@@ -234,7 +234,7 @@ func Register(s *mcp.Server, m *Manager) {
 		}
 		return nil, SessionOpened{Session: name, Owner: other}, m.Close(target, in.Session)
 	})
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_list",
 		Description: "List your open REPL sessions; with the sysml:admin scope, every principal's as well, each with its owner.",
 		Annotations: toolkit.ReadOnly("List sessions"),
@@ -248,7 +248,7 @@ func Register(s *mcp.Server, m *Manager) {
 		}
 		return nil, out, nil
 	})
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_load",
 		Description: "Load model files into a session, as %load does: files, directories or globs, resolved against the workspace root and refused outside it. Every file is accepted before the model is analyzed, so load order does not matter, and files beside the paths that declare a namespace they import load too. Returns what loaded and the diagnostics.",
 		Annotations: toolkit.Mutating("Load files", true),
@@ -281,7 +281,7 @@ func Register(s *mcp.Server, m *Manager) {
 			Text:        text(lines),
 		}, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_submit",
 		Description: "Submit SysML declarations to a session, as typing them at the prompt does: the text joins the model, the whole model is re-analyzed, and what it declared and the diagnostics about it come back. Submitting a name again replaces its earlier declaration. For an expression use session_eval; for a % command use repl_command.",
 		Annotations: toolkit.Mutating("Submit declarations", false),
@@ -303,7 +303,7 @@ func Register(s *mcp.Server, m *Manager) {
 		}
 		return out, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_eval",
 		Description: "Evaluate an expression in a session, as %eval does: a literal, a declared feature or qualified name, an enumeration literal, a unit, or a compound expression over the session's declarations. Returns the value as data and as the prompt prints it.",
 		Annotations: toolkit.ReadOnly("Evaluate expression"),
@@ -321,7 +321,7 @@ func Register(s *mcp.Server, m *Manager) {
 		}
 		return EvalResult{Expression: in.Expression, Value: value, Text: ev.Text, Output: text(ev.Lines)}, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_print",
 		Description: "Print a session's model as SysML notation, or one named element with its body, as %print does. Comments are kept, and what is printed can be submitted back.",
 		Annotations: toolkit.ReadOnly("Print notation"),
@@ -332,7 +332,7 @@ func Register(s *mcp.Server, m *Manager) {
 		}
 		return Notation{Text: text(lines)}, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_save",
 		Description: "Write a session's model to a file under the workspace root, as %save does: .sysml notation with comments preserved, or .ttl/.json RDF (experimental). A path outside the root is refused. Without apply nothing is written and the file's content, in the format the extension names, is returned as content.",
 		Annotations: toolkit.Mutating("Save model", true),
@@ -354,14 +354,14 @@ func Register(s *mcp.Server, m *Manager) {
 		}
 		return SaveResult{Path: path, Applied: written, Text: text(lines)}, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_clear",
 		Description: "Reset a session, as %clear does: every declaration, object and debugging session goes; the session stays open and empty.",
 		Annotations: toolkit.Mutating("Clear session", true),
 	}, handler(m, func(_ context.Context, sess *repl.Session, _ SessionName) (ClearResult, error) {
 		return ClearResult{Notices: orEmpty(sess.Clear())}, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "repl_command",
 		Description: "Run one sysml prompt command (a % line) in a session and return what it printed. Prefer the typed tools, which return the same data structured: session_load/session_submit/session_eval/session_print/session_save/session_clear, session_run, debug_*, send, advance, features, instances, check/explain/solve/configure/optimize, sweep, runs, render_run. " +
 			"This tool reaches everything else the prompt can do — %instantiate, %invoke, %constraint, %requirement, %satisfy, %validate, %calc, %analysis, %record, %import, %run-query, %render, %viz, %render-document, %trace, %schedule, %seed, %engine, %jobs, %budget, %verbosity, %strict, %lint, %search, %views, %documents, %list, the %check-* settings and the repository commands. " +

@@ -31,7 +31,7 @@ type CompareResultsInput struct {
 }
 
 func (g *group) registerCompareResults(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "compare_results",
 		Description: "Run every configuration a SysML v1 tool's results sidecar indexes against the migrated model (the CompareResults " +
 			"RPC, the CLI's -compare-results with -action, -runs, -seed, -draws, -clock-step and -observe): each on its target, for " +

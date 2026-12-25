@@ -423,7 +423,7 @@ var diskWrites sync.Mutex
 
 // Register adds the workspace tools and resources to s.
 func Register(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "workspace_info",
 		Description: "Describe the SysML v2 workspace the server has indexed: its root folder and the model documents found under it.",
 		Annotations: toolkit.ReadOnly("Workspace info"),

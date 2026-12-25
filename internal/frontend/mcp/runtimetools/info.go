@@ -140,7 +140,7 @@ type ListEnginesInput struct {
 }
 
 func (g *group) registerInfo(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "server_info",
 		Description: "Report the OpenSysML runtime's version and the named capabilities this build supports.",
 		Annotations: toolkit.ReadOnly("Server info"),
@@ -156,7 +156,7 @@ func (g *group) registerInfo(s *mcp.Server) {
 		return nil, ServerInfo{Version: resp.GetVersion(), Capabilities: caps, UserLibraryConfigured: resp.GetUserLibraryConfigured()}, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "list_engines",
 		Description: "List the analysis engines this build registers (the ListEngines RPC, as the CLI's -engines does): each with the " +
 			"questions it answers (evaluate, outcomes, holds, sensitive, satisfiable, sweep, compute), the strongest evidence it can " +

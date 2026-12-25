@@ -40,7 +40,7 @@ func (g *group) referenceAnnotations(title string) *mcp.ToolAnnotations {
 }
 
 func (g *group) registerReference(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "reference_releases",
 		Description: "Name the SysML v2 / KerML release the reference tools answer about: its tag in the OMG submission team's " +
 			"repository, the commit, and the metamodel version. It is the release this build was generated from and analyzes models against. " +
@@ -51,7 +51,7 @@ func (g *group) registerReference(s *mcp.Server) {
 		return referenceText(out.Text()), out, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "reference_lookup",
 		Description: "Look a name up in a SysML v2 / KerML release, with no model: a metaclass with its own and inherited properties, " +
 			"an enumeration with its literals, one metamodel property (type, multiplicity, derivation, what it subsets and redefines), " +
@@ -71,7 +71,7 @@ func (g *group) registerReference(s *mcp.Server) {
 		return referenceText(a.Text()), a, nil
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "reference_search",
 		Description: "Search a SysML v2 / KerML release by name, with no model: the metamodel's classes and enumerations and every named " +
 			"declaration of the standard library, the bundled OpenSysML extension libraries included. Exact names come first, then " +

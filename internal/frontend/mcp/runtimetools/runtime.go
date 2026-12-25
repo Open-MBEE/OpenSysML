@@ -71,7 +71,7 @@ type ExecuteStateInput struct {
 }
 
 func (g *group) registerRuntime(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "evaluate",
 		Description: "Evaluate a SysML expression against a parsed model (the Evaluate RPC, the REPL's %eval): arithmetic, feature " +
 			"reads, quantities with units, collection operators. The result is the EvaluateResponse as protojson writes it: `result` is a " +
@@ -99,7 +99,7 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		return answer(resp, m, text+diagnosticsText(resp.GetDiagnostics()))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "instantiate",
 		Description: "Build an object of a part definition or usage and report its feature values (the Instantiate RPC, the REPL's " +
 			"%instantiate): every attribute's value or default, nested parts as instance ids, with every reachable instance in " +
@@ -127,7 +127,7 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		return answer(resp, m, b.String())
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "instance_paths",
 		Description: "List every root-relative usage path that reaches one object the model's population holds (the InstancePaths " +
 			"RPC): from each object instantiate created, the features walked to reach it, aliases through connector ends and " +
@@ -149,7 +149,7 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		return answer(resp, m, instancePathsText(resp))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "get_instance",
 		Description: "Fetch one object the model's population already holds, with the objects reachable from it (the GetInstance " +
 			"RPC): how to read on from an instance id a graph names but, cut at the service's bound, does not hold. Nothing is " +
@@ -180,7 +180,7 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		return answer(resp, m, b.String())
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "execute_action",
 		Description: "Run an action definition or usage to completion and report its output parameters (the ExecuteAction RPC, the " +
 			"REPL's %run). Inputs are bound by parameter name. Under an explore schedule every linearization the model admits is run " +
@@ -212,7 +212,7 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		return answer(resp, m, actionRunText(resp))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "execute_state",
 		Description: "Run a state machine over a sequence of events and report the states visited, the final context and the " +
 			"simulation clock (the ExecuteState RPC, the REPL's %run on a state). With trace the answer also carries every record the " +

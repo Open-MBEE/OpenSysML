@@ -4,6 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -160,5 +164,26 @@ func TestIntegerInputsLeaveRealsAsWritten(t *testing.T) {
 		if failed || !strings.Contains(got, "("+c.want+")") {
 			t.Errorf("evaluate_calc with realValue %s:\n%s\nwant (%s)", c.real, got, c.want)
 		}
+	}
+}
+
+// Every tool registers through toolkit.AddTool, the one place a call's reals are read as written.
+func TestToolsRegisterThroughToolkit(t *testing.T) {
+	direct := regexp.MustCompile(`\b(mcp|sdk)\.AddTool\(`)
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if n := len(direct.FindAll(src, -1)); n > 0 && filepath.ToSlash(path) != "toolkit/numbers.go" {
+			t.Errorf("%s registers %d tool(s) with the SDK's AddTool; use toolkit.AddTool", path, n)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

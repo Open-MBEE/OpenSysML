@@ -36,7 +36,7 @@ type CatalogOutput struct {
 // groups this server serves, so a client discovers the surface and what each
 // tool stands for without the manual page.
 func registerCatalog(s *sdk.Server, groups []Group) {
-	sdk.AddTool(s, &sdk.Tool{
+	toolkit.AddTool(s, &sdk.Tool{
 		Name: "tool_catalog",
 		Description: "List the tools this server serves: each tool's name, group, the scope a caller needs to call it, the " +
 			"sysml-grpc RPC or `sysml` CLI flag it stands for, and a one-line summary. Pass `group` (lsp, runtime, session) " +

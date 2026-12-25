@@ -178,7 +178,7 @@ func registerQueries(s *mcp.Server, h *Host) {
 
 // registerDiagnosticTools adds the tool that analyzes a document or the workspace.
 func registerDiagnosticTools(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "workspace_diagnostics",
 		Description: "Analyze a SysML v2 / KerML document, or the whole workspace, and list the errors, warnings and hints: " +
 			"syntax, unresolved names, type and constraint violations. Positions are 1-based lines and columns.",
@@ -199,7 +199,7 @@ func registerDiagnosticTools(s *mcp.Server, h *Host) {
 
 // registerNavigationTools adds the tools that explain and follow the name at a position.
 func registerNavigationTools(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "hover",
 		Description: "Explain the element at a position: its kind, qualified name, type, value and documentation, as Markdown.",
 		Annotations: toolkit.ReadOnly("Hover"),
@@ -222,7 +222,7 @@ func registerNavigationTools(s *mcp.Server, h *Host) {
 		}
 		return text(res.Markdown), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "definition",
 		Description: "Find where the name at a position is declared. Standard library declarations are reported as sysml://stdlib/<file> resources.",
 		Annotations: toolkit.ReadOnly("Go to definition"),
@@ -238,7 +238,7 @@ func registerNavigationTools(s *mcp.Server, h *Host) {
 		locs, _ := res.(protocol.LocationSlice)
 		return h.locations(locs)
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "references",
 		Description: "Find every place in the workspace that refers to the element at a position.",
 		Annotations: toolkit.ReadOnly("Find references"),
@@ -260,7 +260,7 @@ func registerNavigationTools(s *mcp.Server, h *Host) {
 
 // registerSymbolTools adds the tools that outline a document and search the workspace.
 func registerSymbolTools(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:         "document_symbols",
 		Description:  "Outline a document: the elements it declares, nested as they are owned, with their kinds and ranges.",
 		Annotations:  toolkit.ReadOnly("Document symbols"),
@@ -287,7 +287,7 @@ func registerSymbolTools(s *mcp.Server, h *Host) {
 		writeOutline(&b, res.Symbols, 0)
 		return text(strings.TrimSpace(b.String())), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "workspace_symbols",
 		Description: "Search the workspace's declared elements by name substring.",
 		Annotations: toolkit.ReadOnly("Workspace symbols"),
@@ -322,7 +322,7 @@ func registerSymbolTools(s *mcp.Server, h *Host) {
 // registerEditingTools adds the tools an editor offers while typing: completion
 // and signature help.
 func registerEditingTools(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "completion",
 		Description: "Propose completions at a position: keywords, names in scope and members of the type being accessed.",
 		Annotations: toolkit.ReadOnly("Completion"),
@@ -346,7 +346,7 @@ func registerEditingTools(s *mcp.Server, h *Host) {
 		}
 		return text(strings.TrimSpace(b.String())), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "signature_help",
 		Description: "Describe the invocation enclosing a position: the callable's parameters and which one the position is at.",
 		Annotations: toolkit.ReadOnly("Signature help"),
@@ -385,7 +385,7 @@ func registerEditingTools(s *mcp.Server, h *Host) {
 // registerAnnotationTools adds the tools that annotate a document or range: inlay
 // hints and code actions.
 func registerAnnotationTools(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "inlay_hints",
 		Description: "List the inferred types and values the editor would show inline for the features of a document or range.",
 		Annotations: toolkit.ReadOnly("Inlay hints"),
@@ -413,7 +413,7 @@ func registerAnnotationTools(s *mcp.Server, h *Host) {
 		}
 		return text(strings.TrimSpace(b.String())), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "code_actions",
 		Description: "List the quick fixes and refactorings available for a range of a document, and the one action applying every fix of the document that needs no choosing (kind source.fixAll), each with the edits it would make; a refactoring that is not available says why in disabled. Nothing is applied; write the edits with your own file tools or use the rename/format/apply_model_edit tools with apply=true.",
 		Annotations: toolkit.ReadOnly("Code actions"),

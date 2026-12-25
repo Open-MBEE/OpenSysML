@@ -24,7 +24,7 @@ type ImportModelDiagramInput struct {
 }
 
 func (g *group) registerImportDiagram(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "import_model_diagram",
 		Description: "Import a draw.io file into a model given by modelHash, paths or sources (the ImportDiagram RPC, the CLI's " +
 			"-import-diagram with -view, -import-structure and -dry-run; the workspace group's import_diagram imports into the documents under the " +

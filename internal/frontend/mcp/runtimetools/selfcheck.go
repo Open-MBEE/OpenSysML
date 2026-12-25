@@ -18,7 +18,7 @@ type SelfCheckInput struct {
 }
 
 func (g *group) registerSelfCheck(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "self_check",
 		Description: "Apply the SysMLValidation constraints, and those of any rule packages named, reflectively to every element of a " +
 			"model (the SelfCheck RPC, the CLI's -self-check and -self-check-package): each element is handed to every constraint " +

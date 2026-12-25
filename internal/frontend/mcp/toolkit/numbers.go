@@ -2,6 +2,7 @@ package toolkit
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // IntegralArguments is a tool call's arguments with each whole number that schema types an integer
@@ -133,4 +135,19 @@ func integerLiteral(lit string) (string, bool) {
 		return "", false
 	}
 	return r.Num().String(), true
+}
+
+// AddTool registers a typed tool whose input reads its numbers from the arguments as the call
+// carries them: the SDK's validated copy spells a whole real as an integer, so -0.0 arrives as 0.
+func AddTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
+	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		// Decoding over the validated input keeps the schema defaults of members the call left out.
+		if raw := req.Params.Arguments; len(bytes.TrimSpace(raw)) > 0 {
+			if err := json.Unmarshal(raw, &in); err != nil {
+				var zero Out
+				return nil, zero, fmt.Errorf("reading arguments: %w", err)
+			}
+		}
+		return h(ctx, req, in)
+	})
 }

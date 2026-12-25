@@ -60,7 +60,7 @@ type ExportGraphsInput struct {
 }
 
 func (g *group) registerQueries(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "query",
 		Description: "Select elements of a parsed model with a SysML v2 API & Services Query — scope, select, where, orderBy — or OSLC query " +
 			"text (the Query RPC), run as a document-query plan over the model's elements, or over the objects instantiate created " +
@@ -87,7 +87,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		return answer(resp, m, queryText(resp))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "run_document_query",
 		Description: "Run a named document query, or a query expression written in inlineQuery in place of a name, with parameter " +
 			"bindings and answer its typed rows (the RunDocumentQuery RPC, the REPL's %run-query); asView also writes the answer as a QVTSView::QueryResult view, in resultView, and a failed query's error carries its view after resultView:. The query runs over the model and " +
@@ -110,7 +110,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		return answer(resp, m, documentQueryText(resp))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "render_model_document",
 		Description: "Render a named document of a model given by modelHash, paths or sources (the workspace group's render_document renders by name over the root) — a part def specializing DocumentQueries::Document — to Markdown, HTML or AsciiDoc (the " +
 			"RenderDocument RPC, the CLI's -render-document), byte for byte what the CLI writes. The text is the rendered document; " +
@@ -135,7 +135,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		return answer(resp, m, text)
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "render_model_view",
 		Description: "Render a declared view or a targeted pseudo-view of a model given by modelHash, paths or sources as diagram data (the RenderView RPC; the workspace group's render_view renders by name over the root): nodes flattened " +
 			"parents first, edges with their ports, table columns and rows, canvas, notes and notices. With `form` the rendering is " +
@@ -162,7 +162,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		return answer(resp, m, viewText(resp))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "export_graphs",
 		Description: "Export the lowered graph of an action or state machine — the subject's and every behavior it performs — as " +
 			"the canonical graphs:<version> JSON external analysis engines read (the ExportGraphs RPC). The result is the " +

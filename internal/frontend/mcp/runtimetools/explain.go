@@ -35,7 +35,7 @@ type DiagnosticSummary struct {
 }
 
 func (g *group) registerExplain(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "explain_diagnostic",
 		Description: "Explain a diagnostic code (as the CLI's -explain does): what it means, how to resolve it and the specification clause or " +
 			"validation constraint behind it. Every diagnostic the `parse`, `diagnostics` and `workspace_diagnostics` tools report carries one of these codes. " +
