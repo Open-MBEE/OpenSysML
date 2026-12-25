@@ -43,6 +43,11 @@ type dimension struct {
 	// either is what each branch of a conditional yields, where they differ:
 	// only the run decides which, so each is judged on its own.
 	either []dimension
+	// known is what the typed branches of a conditional yield, where another
+	// branch holds what no type says: a binding still refuses one of another dimension.
+	known []dimension
+	// present, where the value may be none, writes it with only its number stated in a unit.
+	present func(in dimension) string
 }
 
 var (
@@ -126,7 +131,15 @@ func across(left, right dimension, f func(l, r dimension) dimension) dimension {
 // read both as numbers; branches that differ otherwise are each kept.
 func branched(left, right dimension) (result dimension, stateLeft, stateRight bool) {
 	if left.untyped || right.untyped {
-		return dimension{untyped: true}, false, false
+		var known []dimension
+		for _, side := range []dimension{left, right} {
+			if side.untyped {
+				known = append(known, side.known...)
+			} else {
+				known = append(known, side.branches()...)
+			}
+		}
+		return dimension{untyped: true, known: known}, false, false
 	}
 	states := func(plain, measured dimension) bool {
 		return plain.plain() && !plain.cancelled && len(measured.either) == 0 &&
@@ -146,6 +159,9 @@ func branched(left, right dimension) (result dimension, stateLeft, stateRight bo
 // side is to be stated in the other's unit, and why is the refusal when v2
 // would not read the two as v1 does; each branch of a conditional is read on its own.
 func alike(left, right dimension) (result dimension, stateLeft, stateRight bool, why string) {
+	if left.untyped || right.untyped {
+		return alikeKnown(left, right)
+	}
 	if len(left.either) == 0 && len(right.either) == 0 {
 		return alikeOne(left, right)
 	}
@@ -161,7 +177,8 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 			if sl || sr {
 				stated++
 				stateLeft, stateRight = sl, sr
-				plainOnly = plainOnly && d.reduction().known && d.reduction().term.Dimensionless()
+				// Of a unit of dimension one only the coherent one reads a plain number as v1 does, `1` as 1 rad.
+				plainOnly = plainOnly && d.reduction().known && d.reduction().same(plainReduction)
 				unstated = append(unstated, len(all))
 				lefts = append(lefts, l)
 			}
@@ -184,6 +201,59 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 }
 
 // alikeOne is alike of two values that are each of one dimension.
+// knownOf is what is known of the branches of d: all of them, or those with a stated type.
+func knownOf(d dimension) []dimension {
+	if d.untyped {
+		return d.known
+	}
+	return d.branches()
+}
+
+// acrossKnown is what f makes of each known branch of left and of right, in a value of no stated type.
+func acrossKnown(left, right dimension, f func(l, r dimension) dimension) dimension {
+	result := dimension{untyped: true}
+	for _, l := range knownOf(left) {
+		for _, r := range knownOf(right) {
+			result.known = append(result.known, f(l, r).branches()...)
+		}
+	}
+	return result
+}
+
+// alikeKnown sets a value with a branch of no stated type beside another: the
+// branches that are known are each read beside the other side as the run takes one.
+func alikeKnown(left, right dimension) (result dimension, stateLeft, stateRight bool, why string) {
+	result = dimension{untyped: true}
+	for _, l := range knownOf(left) {
+		for _, r := range knownOf(right) {
+			d, sl, sr, why := alikeOne(l, r)
+			measured := l
+			if l.plain() {
+				measured = r
+			}
+			one := measured.reduction()
+			switch {
+			case l.plain() != r.plain() && one.known && one.same(plainReduction):
+				// v2 adds a number in no unit and a quantity in the coherent unit of dimension one as they are.
+				d = measured
+			case l.plain() != r.plain() && why != "" && one.known && one.term.Dimensionless():
+				d = measured
+			case why != "":
+				return dimension{}, false, false, why
+			case sl || sr:
+				return dimension{}, false, false, "a number in no unit stands beside " + measured.held() + " on one branch and a value of no stated type on another, so no one unit states it"
+			}
+			result.known = append(result.known, d.branches()...)
+		}
+	}
+	for _, side := range []dimension{left, right} {
+		if side.untyped && !(left.untyped && right.untyped) {
+			result.known = append(result.known, side.known...)
+		}
+	}
+	return result, false, false, ""
+}
+
 func alikeOne(left, right dimension) (result dimension, stateLeft, stateRight bool, why string) {
 	switch {
 	case left.untyped || right.untyped:
@@ -232,12 +302,12 @@ func alikeOne(left, right dimension) (result dimension, stateLeft, stateRight bo
 // scaled is the dimension of left op right for a multiplicative operator: a
 // quantity times or over a plain number is still that quantity in its unit.
 func scaled(op string, left, right dimension) dimension {
-	if len(left.either) != 0 || len(right.either) != 0 {
+	if !left.untyped && !right.untyped && (len(left.either) != 0 || len(right.either) != 0) {
 		return across(left, right, func(l, r dimension) dimension { return scaled(op, l, r) })
 	}
 	switch {
 	case left.untyped || right.untyped:
-		return dimension{untyped: true}
+		return acrossKnown(left, right, func(l, r dimension) dimension { return scaled(op, l, r) })
 	case left.plain() && right.plain():
 		return dimension{cancelled: left.cancelled || right.cancelled}
 	case right.plain() && !left.derived && (op == "*" || op == "/"):
@@ -286,14 +356,12 @@ func (d dimension) reduction() reduction {
 
 // powered is the dimension of base raised to exponent, a whole number where whole.
 func powered(base, exponent dimension, power string, whole bool) dimension {
-	if len(base.either) != 0 || len(exponent.either) != 0 {
+	if !base.untyped && !exponent.untyped && (len(base.either) != 0 || len(exponent.either) != 0) {
 		return across(base, exponent, func(b, e dimension) dimension { return powered(b, e, power, whole) })
 	}
 	switch {
-	case base.untyped && exponent.plain():
-		return dimension{} // read as a number, which a power of anything else is not
 	case base.untyped || exponent.untyped:
-		return dimension{untyped: true}
+		return acrossKnown(base, exponent, func(b, e dimension) dimension { return powered(b, e, power, whole) })
 	case base.plain() && exponent.plain():
 		return dimension{cancelled: base.cancelled}
 	case !exponent.plain() || !whole:
@@ -392,7 +460,11 @@ func wantedAs(target dimension) string {
 
 // stated writes t, a plain number, as a quantity in d's unit.
 func (t translated) stated(d dimension) translated {
-	return translated{expr: inUnit(t.expr, d.spelled), scalar: t.scalar, plural: t.plural, atomic: true, dim: d}
+	expr := inUnit(t.expr, d.spelled)
+	if t.dim.present != nil {
+		expr = t.dim.present(d)
+	}
+	return translated{expr: expr, scalar: t.scalar, plural: t.plural, atomic: true, dim: d}
 }
 
 // measuredAlike states the plain one of two operands of op in the other's unit.
@@ -413,6 +485,20 @@ func measuredAlike(op string, left, right translated) (translated, translated, d
 // measuredInto states value as what target holds: a plain number in the
 // target's unit, a quantity only where the target is that quantity in that unit.
 func measuredInto(token string, target dimension, value translated) (translated, *refusal) {
+	if value.dim.untyped && !target.untyped {
+		for _, branch := range value.dim.known {
+			one := value
+			one.dim = branch
+			into, refused := measuredIntoOne(token, target, one)
+			if refused != nil {
+				return value, refused
+			}
+			if into.expr != value.expr {
+				return value, &refusal{kind: refusedType, token: token, why: "one branch of the value is a number in no unit, which is not " + wantedAs(target)}
+			}
+		}
+		return value, nil
+	}
 	if len(value.dim.either) == 0 {
 		return measuredIntoOne(token, target, value)
 	}
@@ -534,11 +620,39 @@ func (m *migration) measuredV2Operands(text string, refs []reference, scope *sys
 	if v.why != "" {
 		return text, d, v.why, ""
 	}
+	if within := present(root); within != root {
+		operands := v.edits
+		d.present = func(in dimension) string {
+			v.edits = append([]textEdit(nil), operands...)
+			v.state(within, in)
+			return v.edited()
+		}
+	}
+	return v.edited(), d, "", v.note
+}
+
+// edited is the text with its edits made.
+func (v *v2Measures) edited() string {
+	text := v.text
 	sort.SliceStable(v.edits, func(i, j int) bool { return v.edits[i].at > v.edits[j].at })
 	for _, e := range v.edits {
 		text = text[:e.at] + e.text + text[e.at:]
 	}
-	return text, d, "", v.note
+	return text
+}
+
+// present is the part of n that is a value where n may be none: the other
+// branch of a conditional with a null branch.
+func present(n ast.Node) ast.Node {
+	if e, ok := n.(*ast.OperatorExpr); ok && e.Operator == ast.OpConditional && len(e.Operands) == 3 {
+		if _, absent := e.Operands[1].(*ast.NullExpr); absent {
+			return present(e.Operands[2])
+		}
+		if _, absent := e.Operands[2].(*ast.NullExpr); absent {
+			return present(e.Operands[1])
+		}
+	}
+	return n
 }
 
 // measuredV2Assigned states the right-hand side of a v2 assignment `target op
@@ -586,6 +700,10 @@ func (v *v2Measures) span(n ast.Node) (start, end int) {
 
 // state edits the plain number n into a quantity in d's unit.
 func (v *v2Measures) state(n ast.Node, d dimension) {
+	n = present(n)
+	if _, absent := n.(*ast.NullExpr); absent {
+		return
+	}
 	start, end := v.span(n)
 	switch n.(type) {
 	case *ast.LiteralInteger, *ast.LiteralReal:
@@ -723,6 +841,15 @@ func (v *v2Measures) readsQuantity(n ast.Node) bool {
 func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	binary := len(e.Operands) == 2
 	switch e.Operator {
+	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod, ast.OpPow, ast.OpNeg, ast.OpPos, ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe:
+		for _, o := range e.Operands {
+			if present(o) != o && v.why == "" {
+				start, end := v.span(o)
+				v.why = "`" + v.text[start:end] + "` may be no value, which v2 has no arithmetic and no order for, so the expression evaluates on one branch alone"
+			}
+		}
+	}
+	switch e.Operator {
 	case ast.OpAdd, ast.OpSub, ast.OpNullCoalesce:
 		if binary {
 			return v.alike(e.Operands[0], e.Operands[1])
@@ -758,6 +885,12 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 		if len(e.Operands) == 3 {
 			v.walk(e.Operands[0])
 			yes, no := v.walk(e.Operands[1]), v.walk(e.Operands[2])
+			if _, absent := e.Operands[1].(*ast.NullExpr); absent {
+				return no // no value is no number to state in a unit
+			}
+			if _, absent := e.Operands[2].(*ast.NullExpr); absent {
+				return yes
+			}
 			d, stateYes, stateNo := branched(yes, no)
 			if stateYes {
 				v.state(e.Operands[1], d)

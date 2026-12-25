@@ -22,6 +22,7 @@ func roverWithDerivedUnits(t *testing.T, members string) *migrate.Result {
 		{"_fur", "furlong", "fur", "Bad", "b"},
 		{"_rad", "radian", "rad", "Angle", "an"},
 		{"_sr", "steradian", "sr", "Solid", "so"},
+		{"_deg", "degree", "°", "AngleD", "ad"},
 	}
 	var instances, types, features, applied strings.Builder
 	for _, u := range units {
@@ -318,7 +319,6 @@ func TestStatedUnitIsReadAsV2ReadsIt(t *testing.T) {
 		{typ: "_t_rad", body: "if k &gt; 1 ? 1 [SI::rad] else 2", refused: "one branch of the value is a number in no unit"},
 		{typ: "_t_rad", body: "2 + an", written: "default = 2 [SI::rad] + an;"},
 		{typ: "_t_rad", body: "an + 2", written: "default = an + 2 [SI::rad];"},
-		{typ: "_t_kg", body: "u ** 2", written: "default = (u ** 2) [SI::kg];"},
 	})
 }
 
@@ -331,4 +331,49 @@ func TestCompoundQuotientQuotesTheFeatureItReads(t *testing.T) {
 	if want := "assign context.'dry mass' := (context.'dry mass' / (context.n)) [SI::kg];"; !strings.Contains(string(r.Notation), want) {
 		t.Errorf("notation lacks %q:\n%s", want, r.Notation)
 	}
+}
+
+// Each branch of a conditional is read on its own: no value is no number to
+// state in a unit, a branch of no stated type does not hide one of another
+// dimension, and one bare number is not both a degree and a number in no unit.
+func TestBranchesOfAConditionalAreEachReadOnTheirOwn(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_kg", body: "if k > 1 ? m else null", written: "default = if k > 1 ? m else null;"},
+		{typ: "_t_kg", body: "if k > 1 ? null else m", written: "default = if k > 1 ? null else m;"},
+		{typ: "_t_kg", body: "if k > 1 ? 1 [SI::kg] else null", written: "default = if k > 1 ? 1 [SI::kg] else null;"},
+		{typ: "_t_kg", body: "if k > 1 ? null else null", written: "default = if k > 1 ? null else null;"},
+		{typ: "_t_kg", body: "if k > 1 ? 2 else null", written: "default = if k > 1 ? 2 [SI::kg] else null;"},
+		{typ: "_t_kg", body: "if k > 1 ? null else m / n", written: "default = if k > 1 ? null else (m / n) [SI::kg];"},
+		{typ: "_t_kg", body: "(if k > 1 ? m else null) + m", refused: "may be no value, which v2 has no arithmetic and no order for"},
+		{typ: "Real", body: "(if k > 1 ? null else m / n) + 1", refused: "may be no value, which v2 has no arithmetic and no order for"},
+		{typ: "", body: "(if k > 1 ? null else m / n) > 1", refused: "may be no value, which v2 has no arithmetic and no order for"},
+		{typ: "_t_kg", body: "if k > 1 ? u else m", written: "default = if k > 1 ? u else m;"},
+		{typ: "_t_kg", body: "if k > 1 ? u else l",
+			refused: "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "_t_kg", body: "if k > 1 ? l else u",
+			refused: "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "_t_kg", body: "(if k > 1 ? u else m) + n", written: "default = (if k > 1 ? u else m) + n;"},
+		{typ: "_t_kg", body: "(if k > 1 ? u else l) + m", refused: "stands beside"},
+		{typ: "_t_kg", body: "(if k > 1 ? u ** 2 else m) + 1", refused: "on one branch and a value of no stated type on another, so no one unit states it"},
+		{typ: "_t_kg", body: "if k > 1 ? u else 2", refused: "one branch of the value is a number in no unit"},
+		{typ: "_t_kg", body: "(if k > 1 ? u else l) * n", refused: "is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "", body: "(if k > 1 ? u else an) > 1", written: "(if context.k > 1 ? context.u else context.an) > 1"},
+		{typ: "", body: "(if k > 1 ? ad else m / n) > 1",
+			refused: "a number in no unit stands beside a value whose branches come to different units, so no one unit states it"},
+		{typ: "", body: "(if k > 1 ? an else m / n) > 1",
+			written: "(if context.k > 1 ? context.an else context.m / context.n) > 1"},
+		{typ: "", body: "(if k > 1 ? ad else ad) > 1",
+			written: "(if context.k > 1 ? context.ad else context.ad) > 1 [SI::'°']"},
+	})
+}
+
+// A power of a feature whose type does not say what it holds is left as
+// written, as its product is: stated in a unit it would fail where it holds a quantity.
+func TestPowerOfAnUntypedFeatureIsLeftAsWritten(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_m2", body: "u ** 2", written: "default = u ** 2;"},
+		{typ: "_t_m2", body: "u * u", written: "default = u * u;"},
+		{typ: "_t_kg", body: "u ** 2 + m", written: "default = u ** 2 + m;"},
+		{typ: "_t_kg", body: "if k > 1 ? u ** 2 else m", written: "default = if k > 1 ? u ** 2 else m;"},
+	})
 }
