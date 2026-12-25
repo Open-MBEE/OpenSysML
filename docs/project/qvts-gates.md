@@ -14,7 +14,7 @@ and reports each gate's result and wall seconds.
 | Tier | Gates | When | Measured (4 cores, gates alone) |
 |---|---|---|---|
 | light | 17: the 8 gates of QVTS's `make check`, `native`, `vocabulary`, `sysml-kind`, `reflection`, `reflection-edit`, `reflection-compare`, `reflection-edits`, `reflection-lean`, `synthetic-compose --coverage` | every merge-queue commit and the dispatched full tier (`pr.yml` calls the workflow) | about 3 minutes |
-| heavy | all 23: the light tier and `synthetic`, `synthetic-run`, `synthetic-edit`, `reflection-sparql`, `reflection-run`, `synthetic-values`, `synthetic-compose --admissibility` | each night on `develop` (09:41 UTC) and on a dispatch of the workflow | about 39 minutes |
+| heavy | all 23, in 24 runs (`synthetic-compose` runs in both its modes): the light tier and `synthetic`, `synthetic-run`, `synthetic-edit`, `reflection-sparql`, `reflection-run`, `synthetic-values`, `synthetic-compose --admissibility` | each night on `develop` (09:41 UTC) and on a dispatch of the workflow | about 39 minutes |
 
 A pull-request push runs neither. Neither is a required check, and `Build and test` does not wait
 for the light tier, so the merge queue is not slowed and not blocked by it.

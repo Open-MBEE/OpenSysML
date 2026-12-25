@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tier:
-        description: The tier to run on the dispatched ref (light is the 17 gates that take seconds, heavy all 23)
+        description: The tier to run on the dispatched ref (light is the 17 gates that take seconds, heavy all 23, in 24 runs)
         type: choice
         options: [heavy, light]
         default: heavy
