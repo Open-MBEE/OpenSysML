@@ -412,6 +412,42 @@ func TestFeatureWhoseTypeDoesNotSayIsLeftAsWritten(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
+// A UML literal default is read as an opaque one is: stated in the unit where
+// the several subsetted types measure one quantity in it, also through another
+// untyped feature, and left as written where they differ.
+func TestLiteralDefaultOfFeatureSubsettingSeveralTypes(t *testing.T) {
+	literal := func(name, subsetted, kind, value string) string {
+		return `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_d` + name + `" name="` + name + `" subsettedProperty="` + subsetted + `">
+        <defaultValue xmi:type="uml:` + kind + `" xmi:id="_d` + name + `v" value="` + value + `"/>
+      </ownedAttribute>`
+	}
+	r := subsettingRover(t, "k = 1",
+		literal("r1", "_m_prop _w_prop", "LiteralReal", "5.0")+
+			literal("i1", "_m_prop _w_prop", "LiteralInteger", "5")+
+			literal("s1", "_m_prop _w_prop", "LiteralString", "x")+
+			literal("b1", "_m_prop _w_prop", "LiteralBoolean", "true")+
+			literal("r2", "_pmw", "LiteralReal", "5.0")+
+			literal("i2", "_pmw", "LiteralInteger", "5")+
+			literal("r3", "_m_prop _l_prop", "LiteralReal", "5.0")+
+			literal("i3", "_m_prop _l_prop", "LiteralInteger", "5")+
+			literal("s3", "_m_prop _l_prop", "LiteralString", "x")+
+			literal("r4", "_pml", "LiteralReal", "5.0")+
+			literal("r5", "_m_prop _k_prop", "LiteralReal", "5.0"))
+	wantLine(t, r.Notation, "attribute r1 :> m :> w default = 5.0 [SI::kg];")
+	wantLine(t, r.Notation, "attribute i1 :> m :> w default = 5 [SI::kg];")
+	wantNote(t, r, "_ds1", migrate.Approximated, `the string "x" is not a value of Real`)
+	wantNote(t, r, "_db1", migrate.Approximated, "the boolean true is not a value of Real")
+	wantLine(t, r.Notation, "attribute r2 :> pmw default = 5.0 [SI::kg];")
+	wantLine(t, r.Notation, "attribute i2 :> pmw default = 5 [SI::kg];")
+	wantLine(t, r.Notation, "attribute r3 :> m :> l default = 5.0;")
+	wantLine(t, r.Notation, "attribute i3 :> m :> l default = 5;")
+	wantLine(t, r.Notation, `attribute s3 :> m :> l default = "x";`)
+	wantLine(t, r.Notation, "attribute r4 :> pml default = 5.0;")
+	wantLine(t, r.Notation, "attribute r5 :> m :> k default = 5.0;")
+	wantClean(t, "quantities.sysml", r)
+}
+
 // Two types whose unit is not kept are not shown to measure alike: a feature
 // subsetting features of both is left as written, as one of differing units is.
 func TestFeatureSubsettingTwoTypesOfNoKeptUnitIsLeftAsWritten(t *testing.T) {
