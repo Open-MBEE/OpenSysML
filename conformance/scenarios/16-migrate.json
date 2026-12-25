@@ -2,7 +2,7 @@
   "scenarios": [
     {
       "id": "migrate/a_v1_model_is_migrated_with_its_summary",
-      "description": "A SysML v1 model carried inline as bytes is migrated to notation, says it is experimental, and accounts for itself: the summary and the verdict counts come back without the full report.",
+      "description": "A SysML v1 model carried inline as bytes is migrated to notation, states its stability as experimental beside the older mark, and accounts for itself: the summary and the verdict counts come back without the full report.",
       "rpc": "Migrate",
       "requires_capabilities": [
         "migrate"
@@ -26,6 +26,7 @@
         "response": {
           "from_format": "xmi",
           "to_format": "sysml",
+          "stability": "STABILITY_STATUS_EXPERIMENTAL",
           "experimental": true
         },
         "contains": {

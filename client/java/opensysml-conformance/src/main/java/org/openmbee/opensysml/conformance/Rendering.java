@@ -774,6 +774,10 @@ final class Rendering {
             .setContent(migration.content())
             .setFromFormat(migration.fromFormat())
             .setToFormat(migration.toFormat())
+            .setStability(
+                migration.experimental()
+                    ? org.openmbee.opensysml.proto.StabilityStatus.STABILITY_STATUS_EXPERIMENTAL
+                    : org.openmbee.opensysml.proto.StabilityStatus.STABILITY_STATUS_STABLE)
             .setExperimental(migration.experimental())
             .setExperimentalNotice(migration.experimentalNotice())
             .setReport(rendered)
