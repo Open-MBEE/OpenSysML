@@ -185,6 +185,19 @@ func TestExpressionReadingNoQuantityIsAPlainNumber(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
+// The size of a collection is a count whatever the collection holds, so the
+// size of a collection of quantities is added to a number and assigned to one.
+func TestSizeOfACollectionOfQuantitiesIsAPlainNumber(t *testing.T) {
+	r := roverWithQuantities(t,
+		opaqueBehavior("_set", "set", "", "k = m->SequenceFunctions::size() + 1")+
+			opaqueRealDefault("_a", "a", "", "m->SequenceFunctions::size() + 1")+
+			opaqueDefault("_c", "c", "_mass", "", "m->SequenceFunctions::size() + 1"))
+	wantLine(t, r.Notation, "assign context.k := context.m->SequenceFunctions::size() + 1;")
+	wantLine(t, r.Notation, "attribute a : ScalarValues::Real default = m->SequenceFunctions::size() + 1;")
+	wantLine(t, r.Notation, "attribute c : Mass default = (m->SequenceFunctions::size() + 1) [SI::kg];")
+	wantClean(t, "quantities.sysml", r)
+}
+
 // null is the absence of a value, not a number: a quantity tested against it
 // is left as written.
 func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {
@@ -206,12 +219,13 @@ func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {
 func TestNumberStatedInAUnitByTheBodyIsAQuantity(t *testing.T) {
 	r := roverWithQuantities(t,
 		opaqueBehavior("_add", "add", "", "k += 5 [SI::kg]")+
+			opaqueBehavior("_put", "put", "", "k = 5 [SI::kg]")+
 			opaqueBehavior("_set", "set", "", "m = 5 [SI::kg]")+
 			opaqueDefault("_a", "a", "_mass", "", "(1 [SI::kg], 2 [SI::kg])")+
 			opaqueRealDefault("_c", "c", "", "5 [SI::kg]"))
 	wantLine(t, r.Notation, "assign context.m := 5 [SI::kg];")
 	wantLine(t, r.Notation, "attribute a : Mass default = (1 [SI::kg], 2 [SI::kg]);")
-	for _, id := range []string{"_add", "_c"} {
+	for _, id := range []string{"_add", "_put", "_c"} {
 		wantNote(t, r, id, migrate.Approximated, "a quantity the expression states in a unit is not the number in no unit wanted")
 	}
 	if strings.Contains(string(r.Notation), "context.k") {

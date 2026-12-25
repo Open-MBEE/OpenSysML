@@ -288,6 +288,9 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		for _, a := range e.NamedArgs {
 			measured = measured || !v.walk(a.Value).plain()
 		}
+		if e.Type != nil && countsOrTests[e.Type.Text()] {
+			return dimension{} // a count or a truth value, whatever the collection holds
+		}
 		if measured || e.Operand != nil && v.readsQuantity(e.Operand) {
 			return derivedDimension
 		}
@@ -297,6 +300,13 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		}
 	}
 	return dimension{}
+}
+
+// countsOrTests are the SequenceFunctions the library declares to return a
+// Natural or a Boolean: what they yield of a collection of quantities is no quantity.
+var countsOrTests = map[string]bool{
+	"SequenceFunctions::size": true, "SequenceFunctions::isEmpty": true, "SequenceFunctions::notEmpty": true,
+	"SequenceFunctions::includes": true, "SequenceFunctions::includesOnly": true, "SequenceFunctions::excludes": true,
 }
 
 // readsQuantity reports whether n holds a quantity, a name of one or a number
