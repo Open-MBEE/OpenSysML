@@ -389,3 +389,71 @@ func TestMembershipImportFindsTheMembershipStatedOnTheMembership(t *testing.T) {
 		}
 	}
 }
+
+// An import a graph states by the name of an alias imports the alias membership, which gives the
+// member that name, and not the membership the member is owned through, which gives it its own.
+func TestNamedMembershipImportOfAnAliasIsTheAliasMembership(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+    part x;
+    alias <z> y for x;
+    package R {
+        private import P::y;
+    }
+}
+`
+	turtle, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle, convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"P::y", "z", "P::x"} {
+		membership := "P__y"
+		if name == "P::x" {
+			membership = "P__x_om"
+		}
+		want := map[string][]string{
+			"importedMembership": {membership}, "target": {membership}, "relatedElement": {"P__R", membership},
+		}
+		for _, interchange := range []bool{false, true} {
+			graph, err := rdf.ParseTurtle(turtle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var imports rdf.Term
+			graph.RewriteTriples(func(triple *rdf.Triple) bool {
+				key, _ := strings.CutPrefix(triple.Predicate.Value, rdf.SysML)
+				switch {
+				case graph.Type(triple.Subject) != rdf.SysML+"MembershipImport":
+				case triple.Predicate.Value == rdf.AnnotationJSON+"relatedElement":
+					return false
+				case key == "importedMembership" || key == "target":
+					imports = triple.Subject
+					triple.Object = rdf.String(name)
+				}
+				return true
+			})
+			if imports.Value == "" {
+				t.Fatal("the graph states no membership import")
+			}
+			triples := graph.Triples()
+			for _, related := range []rdf.Term{rdf.IRI(rdf.Element + "P__R"), rdf.String(name)} {
+				triples = append(triples, rdf.Triple{Subject: imports, Predicate: rdf.IRI(rdf.SysML + "relatedElement"), Object: related})
+			}
+			document, err := export.WriteAPIJSONWithOptions(rdf.NewGraphOf(triples, graph.Prefixes), export.APIJSONOptions{Interchange: interchange})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for key, want := range want {
+				if got := referencesOf(t, document, "MembershipImport", key); !slices.Equal(got, want) {
+					t.Errorf("%s, interchange %t: %s of the import is %v, want %v", name, interchange, key, got, want)
+				}
+			}
+			// The reader refuses an import of an alias in the interchange form, stated by name or not.
+			if interchange && name == "P::x" {
+				if _, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err != nil {
+					t.Errorf("%s: the interchange form does not read back: %v", name, err)
+				}
+			}
+		}
+	}
+}

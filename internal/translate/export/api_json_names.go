@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
@@ -38,6 +39,8 @@ type apiJSONNameIndex struct {
 	importedNames       map[apiJSONScopeName][]rdf.Term
 	// owningMemberships is element -> the membership that states it as its owned member.
 	owningMemberships map[string]rdf.Term
+	// memberships is element -> the memberships that state it as their member, in subject order.
+	memberships map[string][]rdf.Term
 }
 
 type apiJSONChainTarget struct {
@@ -84,6 +87,7 @@ func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJS
 		imports:            make([][]rdf.Term, len(subjects)),
 		importedNames:      make(map[apiJSONScopeName][]rdf.Term),
 		owningMemberships:  make(map[string]rdf.Term),
+		memberships:        make(map[string][]rdf.Term),
 	}
 	for _, subject := range graph.SubjectsView() {
 		position := subjectSlots[subject.Value]
@@ -114,12 +118,12 @@ func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJS
 				index.owningMemberships[owned.Value] = membership
 			}
 		}
-		name, ok := graph.Lexical(membership, rdf.SysML+pMemberShortName)
-		if !ok {
+		member, ok := graph.Object(membership, rdf.SysML+pMemberElement)
+		if !ok || !member.IsIRI() {
 			continue
 		}
-		member, ok := graph.Object(membership, rdf.SysML+pMemberElement)
-		if ok && member.IsIRI() {
+		index.memberships[member.Value] = append(index.memberships[member.Value], membership)
+		if name, ok := graph.Lexical(membership, rdf.SysML+pMemberShortName); ok {
 			index.addOwnedNameInScope(index.ownerForSubject(membership), member, name)
 		}
 	}
@@ -917,7 +921,7 @@ func apiJSONCatalogResolveName(index *apiJSONNameIndex, name string) rdf.Term {
 
 // apiJSONResolveEndName is what the property key of subject states by name alone: the element the
 // name resolves to from subject, or where key is what a membership import imports the membership that
-// makes that element a member. Among the elements such an import relates, the name is that membership
+// makes that element a member under that name. Among the elements such an import relates, the name is that membership
 // where the import imports it and the element otherwise, which is the namespace it imports into. It is
 // the zero term where the name does not resolve.
 func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rdf.Term, key, name string) rdf.Term {
@@ -935,9 +939,9 @@ func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rd
 	}
 	switch key {
 	case pImportedMembership, pTarget:
-		return apiJSONOwningMembershipOf(graph, index, target)
+		return apiJSONMembershipNamed(graph, index, target, name)
 	case pRelatedElement:
-		membership := apiJSONOwningMembershipOf(graph, index, target)
+		membership := apiJSONMembershipNamed(graph, index, target, name)
 		for _, end := range []string{pImportedMembership, pTarget} {
 			for _, imported := range graph.ObjectsView(subject, rdf.SysML+end) {
 				if !imported.IsIRI() {
@@ -950,6 +954,31 @@ func apiJSONResolveEndName(graph *rdf.Graph, index *apiJSONNameIndex, subject rd
 		}
 	}
 	return target
+}
+
+// apiJSONMembershipNamed is the membership name names where it resolves to target: target itself where
+// that is a membership, as an alias addressed by its qualified name is; the one membership that gives
+// target the last name of name, which is an alias where the element declares another; and otherwise
+// the membership target is owned through.
+func apiJSONMembershipNamed(graph *rdf.Graph, index *apiJSONNameIndex, target rdf.Term, name string) rdf.Term {
+	if member, ok := graph.Object(target, rdf.SysML+pMemberElement); ok && member.IsIRI() {
+		return target
+	}
+	if names, ok := source.QualifiedNameSegments(name); ok {
+		last := names[len(names)-1]
+		var named []rdf.Term
+		for _, membership := range index.memberships[target.Value] {
+			for _, key := range []string{pMemberName, pMemberShortName} {
+				if stated, ok := graph.Lexical(membership, rdf.SysML+key); ok && stated == last {
+					named = appendUniqueTerm(named, membership)
+				}
+			}
+		}
+		if len(named) == 1 {
+			return named[0]
+		}
+	}
+	return apiJSONOwningMembershipOf(graph, index, target)
 }
 
 // apiJSONOwningMembershipOf is the membership through which element is owned, as the graph states it
