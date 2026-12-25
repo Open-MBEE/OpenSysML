@@ -198,6 +198,32 @@ func TestSizeOfACollectionOfQuantitiesIsAPlainNumber(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
+// What a call is made on is read like any operand: a number in it beside a
+// quantity is stated, and a choice between numbers stays a number.
+func TestReceiverOfACallIsReadForItsQuantities(t *testing.T) {
+	r := roverWithQuantities(t,
+		opaqueBehavior("_count", "count", "", "k = (m + 5)->SequenceFunctions::size() + 1")+
+			opaqueBehavior("_pick", "pick", "", "k = (if m > 5 [SI::kg] ? 1 else 2)->NumericalFunctions::abs() + 1")+
+			opaqueBehavior("_mix", "mix", "", "k = (m + l)->SequenceFunctions::size() + 1"))
+	wantLine(t, r.Notation, "assign context.k := (context.m + 5 [SI::kg])->SequenceFunctions::size() + 1;")
+	wantLine(t, r.Notation, "assign context.k := (if context.m > 5 [SI::kg] ? 1 else 2)->NumericalFunctions::abs() + 1;")
+	wantNote(t, r, "_mix", migrate.Approximated, "stands beside ISQBase::LengthValue in SI::m")
+	wantClean(t, "quantities.sysml", r)
+}
+
+// A feature of no type holds whatever it is handed, a quantity included.
+func TestFeatureOfNoTypeTakesAQuantity(t *testing.T) {
+	r := roverWithQuantities(t, `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_u_prop" name="u"/>`+
+		opaqueBehavior("_set", "set", "", "u = 5 [SI::kg]")+
+		opaqueBehavior("_add", "add", "", "u += 5 [SI::kg]")+`
+      <ownedBehavior xmi:type="uml:OpaqueBehavior" xmi:id="_out" name="out"><ownedParameter xmi:type="uml:Parameter" xmi:id="_r" name="r" direction="out"/><body>r = 5 [SI::kg]</body></ownedBehavior>`)
+	wantLine(t, r.Notation, "assign context.u := 5 [SI::kg];")
+	wantLine(t, r.Notation, "assign context.u := context.u + (5 [SI::kg]);")
+	wantLine(t, r.Notation, "assign r := 5 [SI::kg];")
+	wantClean(t, "quantities.sysml", r)
+}
+
 // null is the absence of a value, not a number: a quantity tested against it
 // is left as written.
 func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {

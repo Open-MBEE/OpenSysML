@@ -23,6 +23,8 @@ type dimension struct {
 	// stated marks a derived quantity the expression itself writes in a unit,
 	// `5 [SI::kg]`: a quantity for certain, where a quotient may be a number.
 	stated bool
+	// untyped marks what a feature of no type holds: anything handed to it.
+	untyped bool
 }
 
 var (
@@ -111,7 +113,7 @@ func measuredAlike(op string, left, right translated) (translated, translated, d
 // target's unit, a quantity only where the target is that quantity in that unit.
 func measuredInto(token string, target dimension, value translated) (translated, *refusal) {
 	switch {
-	case target.plain() && value.dim.plain():
+	case target.untyped, target.plain() && value.dim.plain():
 		return value, nil
 	case target.plain() && value.dim.stated:
 		return value, &refusal{kind: refusedType, token: token, why: value.dim.held() + " is not the number in no unit wanted"}
@@ -141,7 +143,11 @@ func (w wanted) measured() bool { return w.quantity != "" || isNumeric(w.scalar)
 
 // dimensionOf is the dimension of what feature f holds, its unit referred to from scope.
 func (m *migration) dimensionOf(f, scope *sysmlv1.Element) dimension {
-	return wanted{}.measuredAs(m.measureOf(m.typedAs(f))).spelledAt(m, scope).dimension()
+	typ := m.typedAs(f)
+	if typ == nil {
+		return dimension{untyped: true}
+	}
+	return wanted{}.measuredAs(m.measureOf(typ)).spelledAt(m, scope).dimension()
 }
 
 // v2Measures reads the dimensions of an expression already in v2 syntax, whose
@@ -288,10 +294,13 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		for _, a := range e.NamedArgs {
 			measured = measured || !v.walk(a.Value).plain()
 		}
+		if e.Operand != nil {
+			measured = measured || !v.walk(e.Operand).plain()
+		}
 		if e.Type != nil && countsOrTests[e.Type.Text()] {
 			return dimension{} // a count or a truth value, whatever the collection holds
 		}
-		if measured || e.Operand != nil && v.readsQuantity(e.Operand) {
+		if measured {
 			return derivedDimension
 		}
 	case *ast.CollectExpr, *ast.SelectExpr, *ast.BodyExpr, *ast.SequenceExpr, *ast.ConstructorExpr:
