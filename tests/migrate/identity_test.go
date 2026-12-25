@@ -525,3 +525,60 @@ func TestIdentityHoldsThroughAnEditOfTheMigratedText(t *testing.T) {
 		}
 	}
 }
+
+// A rule's usage, its definition and the context parameter, and a port's payload, are
+// named declarations of their own: each takes an identity that comes of the v1 xmi:id.
+func TestIdentityReachesTheDeclarationsWrittenBesideARuleAndAPort(t *testing.T) {
+	r := migrateProject(t, vehicleXMI(t), "proj-1")
+	wantClean(t, "vehicle.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	for fqn, id := range map[string]string{
+		"Model::Vehicle Design::Vehicle::positive mass":          "_rule_positive",
+		"Model::Vehicle Design::Vehicle::Positive mass":          "_rule_positive-def",
+		"Model::Vehicle Design::Vehicle::Positive mass::context": "_rule_positive-context",
+		"Model::Vehicle Design::Vehicle::speedOut":               "_port_speedOut",
+		"Model::Vehicle Design::Vehicle::speedOut::speedOut":     "_port_speedOut-payload",
+	} {
+		wantIdentity(t, table, idx, fqn, id, "proj-1")
+	}
+	again := migrateProject(t, vehicleXMI(t), "proj-1")
+	if !bytes.Equal(r.Notation, again.Notation) {
+		t.Error("a second migration writes other bytes")
+	}
+	renamed := migrateProject(t, bytes.ReplaceAll(vehicleXMI(t), []byte(`name="positive mass"`), []byte(`name="mass above zero"`)), "proj-1")
+	wantClean(t, "vehicle.sysml", renamed)
+	table, idx = identityTable(t, renamed.Notation)
+	wantIdentity(t, table, idx, "Model::Vehicle Design::Vehicle::mass above zero", "_rule_positive", "proj-1")
+	wantIdentity(t, table, idx, "Model::Vehicle Design::Vehicle::Mass above zero", "_rule_positive-def", "proj-1")
+}
+
+// An identity that comes of a rule's xmi:id and is another element's own is left to that element, with a note.
+func TestIdentityOfARulesDefinitionThatIsAnotherElementsIsNotWritten(t *testing.T) {
+	r := migrateDocumentOptions(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_mass" name="mass"/>
+      <ownedRule xmi:type="uml:Constraint" xmi:id="_r" name="heavy" constrainedElement="_b">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="_r_spec">
+          <language>SysML</language>
+          <body>mass > 0</body>
+        </specification>
+      </ownedRule>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_r-def" name="Other"/>`, `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`, migrate.Options{ProjectID: "p"})
+	wantClean(t, "t.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Other", "_r-def", "p")
+	wantIdentity(t, table, idx, "Model::Rover::heavy", "_r", "p")
+	wantIdentity(t, table, idx, "Model::Rover::Heavy::context", "_r-context", "p")
+	if n := bytes.Count(r.Notation, []byte(`id = "_r-def"`)); n != 1 {
+		t.Errorf("_r-def identifies %d declarations:\n%s", n, r.Notation)
+	}
+	notes := ""
+	for _, e := range entriesFor(r, "_r") {
+		notes += e.Note
+	}
+	if !strings.Contains(notes, "no identity is written for Model::Rover::Heavy: _r-def is the xmi:id of another element") {
+		t.Errorf("_r notes = %q", notes)
+	}
+}

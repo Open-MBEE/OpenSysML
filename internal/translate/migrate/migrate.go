@@ -287,6 +287,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		identities:        map[string]*sysmlv1.Element{},
 		privateLocals:     map[*sysmlv1.Element]bool{},
 		identifiedBy:      map[string]*sysmlv1.Element{},
+		alsoDeclared:      map[*sysmlv1.Element][]alsoDeclared{},
 		projectID:         identityProject(opts),
 		layout:            opts.Layout,
 		layoutSource:      opts.LayoutSource,
@@ -442,6 +443,8 @@ type migration struct {
 	// identityRoots lists, in the order met, the roots whose bodies state an identity.
 	identityRoots []string
 	identifiedBy  map[string]*sysmlv1.Element
+	// alsoDeclared lists the further named declarations written for a v1 element.
+	alsoDeclared map[*sysmlv1.Element][]alsoDeclared
 	// results index the run configurations' result snapshots.
 	results *simresults.Results
 	w       *writer
@@ -2880,6 +2883,7 @@ func (m *migration) feature(p *sysmlv1.Element) {
 	note = m.featureDefault(&b, &bodyLines, p, kw, payload, note)
 	if payload != "" {
 		line, plnote := m.portPayloadLine(p, payload, typ, t)
+		m.declares(p, p, writeName(m.nameFor(p)), "payload")
 		bodyLines = append(bodyLines, line)
 		note = joinNotes(note, plnote)
 	}
@@ -4045,8 +4049,9 @@ func (m *migration) rule(r *sysmlv1.Element) {
 		name = m.freshName(owner, lowerFirst(name))
 		m.names[r] = name
 	}
+	var parameter string
 	m.w.block("constraint def "+writeName(def), func() {
-		m.bodyWithContext(r, func() { m.w.line(expr) })
+		parameter = m.bodyWithContext(r, func() { m.w.line(expr) })
 	})
 	ins, _ := m.contextIns(m.contextOf(r), owner)
 	decl := "assert constraint"
@@ -4058,6 +4063,16 @@ func (m *migration) rule(r *sysmlv1.Element) {
 		m.w.line(decl + " { " + ins + "; }")
 	} else {
 		m.w.line(decl + ";")
+	}
+	// The usage holds the rule's own name, so it takes its identity where it has one.
+	if name != "" {
+		m.declares(r, owner, writeName(name), "")
+		m.declares(r, owner, writeName(def), "def")
+	} else {
+		m.declares(r, owner, writeName(def), "")
+	}
+	if parameter != "" {
+		m.declares(r, owner, writeName(def)+"::"+writeName(parameter), "context")
 	}
 	m.add(r, verdictFor(note), m.v2Name(r), joinNotes("the constraint def "+def+" holds the specification as its result, asserted by the usage typed by it", note))
 }

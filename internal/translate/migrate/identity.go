@@ -72,6 +72,12 @@ func (m *migration) identityNotes() {
 			bind(rootSegment(name))
 			m.identityLine(e, name)
 		}
+		for _, d := range m.alsoDeclared[e] {
+			if name, id, ok := m.identifiedAlso(e, d); ok {
+				bind(rootSegment(name))
+				m.identityLineOf(e, name, id)
+			}
+		}
 		for _, c := range e.Children {
 			visit(c)
 		}
@@ -89,6 +95,12 @@ func (m *migration) hiddenIdentity(owner *sysmlv1.Element) {
 		if top, ok := m.identified(e); ok {
 			m.identityLine(e, m.qualifiedRef(e, owner))
 			m.identityRoot(top)
+		}
+		for _, d := range m.alsoDeclared[e] {
+			if top, id, ok := m.identifiedAlso(e, d); ok {
+				m.identityLineOf(e, m.qualifiedRef(d.under, owner)+"::"+d.name, id)
+				m.identityRoot(top)
+			}
 		}
 		for _, c := range e.Children {
 			visit(c)
@@ -171,9 +183,64 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 
 // identityLine writes e's xmi:id as the identity of the declaration name refers to.
 func (m *migration) identityLine(e *sysmlv1.Element, name string) {
-	m.identifiedBy[e.ID] = e
+	m.identityLineOf(e, name, e.ID)
+}
+
+// identityLineOf writes id, which comes of e's xmi:id, as the identity of the declaration name refers to.
+func (m *migration) identityLineOf(e *sysmlv1.Element, name, id string) {
+	m.identifiedBy[id] = e
 	m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
-		" { id = " + source.StandardStringText(e.ID) + "; }")
+		" { id = " + source.StandardStringText(id) + "; }")
+}
+
+// alsoDeclared is a named declaration written for a v1 element beside the one that
+// takes its xmi:id, or in its place: the member name of the declaration written for under.
+type alsoDeclared struct {
+	under *sysmlv1.Element
+	name  string
+	// role tells the declaration from the element's others; "" takes the xmi:id itself.
+	role string
+}
+
+// declares records that the member name of under's declaration is written for e as well.
+func (m *migration) declares(e, under *sysmlv1.Element, name, role string) {
+	if m.projectID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role})
+	}
+}
+
+// identifiedAlso returns the top-level qualified name of d, written for e, and the
+// identity it takes: e's xmi:id, followed by d's role where another declaration has it.
+func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id string, ok bool) {
+	if e.ID == "" || !elementIDShape.MatchString(e.ID) {
+		return "", "", false
+	}
+	if i, indexed := m.indexed[e.ID]; !indexed || m.report.Entries[i].Target == "" {
+		return "", "", false
+	}
+	if v, known := m.verdicts[e]; !known || (v != Mapped && v != Approximated) {
+		return "", "", false
+	}
+	if d.under != e {
+		if d.under == nil || !m.written(d.under) {
+			return "", "", false
+		}
+	}
+	name = m.qualifiedRef(d.under, nil) + "::" + d.name
+	id = e.ID
+	if d.role != "" {
+		id += "-" + d.role
+	}
+	if _, own := m.indexed[id]; own && d.role != "" {
+		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
+		return "", "", false
+	}
+	if first, taken := m.identities[name]; taken && first != e {
+		m.note(e, "its xmi:id is not written as the identity of "+name+", which is identified by "+first.ID)
+		return "", "", false
+	}
+	m.identities[name] = e
+	return name, id, true
 }
 
 // identityPrefix reaches the library's IdentityMetadata past a model package of that name.
