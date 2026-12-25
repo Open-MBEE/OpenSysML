@@ -20,6 +20,7 @@ func roverWithDerivedUnits(t *testing.T, members string) *migrate.Result {
 		{"_m2", "metre squared", "m²", "Area", "ar"},
 		{"_ms2", "metre second to the power minus 2", "m⋅s⁻²", "Acc", "acc"},
 		{"_fur", "furlong", "fur", "Bad", "b"},
+		{"_rad", "radian", "rad", "Angle", "an"},
 	}
 	var instances, types, features, applied strings.Builder
 	for _, u := range units {
@@ -71,14 +72,19 @@ func opaqueRule(id, language, body string) string {
 // behavior), with the notation it is written as or the reason the report gives.
 type derivedCase struct {
 	typ, body, written, refused string
+	// sysml is what a body in the language SysML is written as, where it differs.
+	sysml string
 }
 
 func runDerivedCases(t *testing.T, cases []derivedCase) {
 	t.Helper()
 	for _, c := range cases {
-		for _, lang := range []string{"", "JavaScript"} {
-			if lang != "" && strings.ContainsAny(c.body, ":#") {
+		for _, lang := range []string{"", "JavaScript", "SysML"} {
+			if lang == "JavaScript" && strings.ContainsAny(c.body, ":#") {
 				continue // v2 syntax only
+			}
+			if lang == "SysML" && strings.Contains(c.body, "Math.") {
+				continue // JavaScript only
 			}
 			var member string
 			switch c.typ {
@@ -99,7 +105,11 @@ func runDerivedCases(t *testing.T, cases []derivedCase) {
 					notes += e.Note + "\n"
 				}
 			}
-			if c.written != "" && !strings.Contains(string(r.Notation), c.written) {
+			written := c.written
+			if lang == "SysML" && c.sysml != "" {
+				written = c.sysml
+			}
+			if written != "" && !strings.Contains(string(r.Notation), written) {
 				t.Errorf("%s: notation lacks %q:\n%s", name, c.written, r.Notation)
 			}
 			if c.refused != "" && !strings.Contains(notes, c.refused) {
@@ -125,6 +135,9 @@ func TestProductOfAnotherDimensionThanItsTargetIsRefused(t *testing.T) {
 		{typ: "_t_kg", body: "2 / m", refused: "the value comes to 1/kg, which is not"},
 		{typ: "_t_kg", body: "m ** 2", refused: "the value comes to kg^2, which is not"},
 		{typ: "_t_kg", body: "m ** -1", refused: "the value comes to kg^-1, which is not"},
+		{typ: "_t_kg", body: "m ** +2", refused: "the value comes to kg^2, which is not"},
+		{typ: "_t_kg", body: "an * an", refused: "the value comes to rad·rad, which is not"},
+		{typ: "_t_rad", body: "l * l", refused: "the value comes to m·m, which is not"},
 		{typ: "_t_kg", body: "-(m * n)", refused: "the value comes to kg·kg, which is not"},
 		{typ: "_t_kg", body: "m * l", refused: "the value comes to kg·m, which is not"},
 		{typ: "_t_nw", body: "m * l", refused: "the value comes to kg·m, which is not the ISQMechanics::ForceValue in SI::N wanted"},
@@ -136,8 +149,8 @@ func TestProductOfAnotherDimensionThanItsTargetIsRefused(t *testing.T) {
 		{typ: "body", body: "m += m * n", refused: "kg·kg"},
 		{typ: "body", body: "m -= m * n", refused: "kg·kg"},
 		{typ: "body", body: "m *= n", refused: "ISQBase::MassValue in SI::kg"},
-		{typ: "body", body: "k = m * n", refused: "a number in no unit stands beside a value that comes to kg·kg"},
-		{typ: "body", body: "m = m ** 2", refused: "stands beside a value that comes to kg^2"},
+		{typ: "body", body: "k = m * n", refused: "kg·kg"},
+		{typ: "body", body: "m = m ** 2", refused: "kg^2"},
 		{body: "m * n &gt; m", refused: "a value that comes to kg·kg stands beside ISQBase::MassValue in SI::kg"},
 		{body: "m * n == l * l", refused: "a value that comes to kg·kg stands beside a value that comes to m·m"},
 		{body: "m * l &gt; ar", refused: "a value that comes to kg·m stands beside ISQSpaceTime::AreaValue"},
@@ -170,6 +183,8 @@ func TestProductThatComesToTheUnitOfItsTargetIsWritten(t *testing.T) {
 		{typ: "_t_kg", body: "m * engine.mass / engine.mass", written: "default = m * engine.mass / engine.mass;"},
 		{typ: "_t_kg", body: "f / acc", written: "default = f / acc;"},
 		{typ: "_t_nw", body: "m * acc", written: "default = m * acc;"},
+		{typ: "_t_kg", body: "m * an", written: "default = m * an;"},
+		{typ: "_t_rad", body: "l / l", written: "default = (l / l) [SI::rad];"},
 		{typ: "_t_nw", body: "2 * m * acc", written: "default = 2 * m * acc;"},
 		{typ: "_t_nw", body: "m * l / (tt * tt)", written: "default = m * l / (tt * tt);"},
 		{typ: "_t_nw", body: "m * l / tt ** 2", written: "default = m * l / tt ** 2;"},
@@ -185,7 +200,9 @@ func TestProductThatComesToTheUnitOfItsTargetIsWritten(t *testing.T) {
 		{typ: "_t_kg", body: "m / n", written: "default = (m / n) [SI::kg];"},
 		{typ: "_t_kg", body: "m ** 0", written: "default = (m ** 0) [SI::kg];"},
 		{typ: "_t_kg", body: "m / n + m", written: "default = (m / n) [SI::kg] + m;"},
-		{typ: "body", body: "m /= n", written: "assign context.m := (context.m / context.n) [SI::kg];"},
+		{typ: "body", body: "m /= n", written: "assign context.m := (context.m / context.n) [SI::kg];",
+			sysml: "assign context.m := (context.m / (context.n)) [SI::kg];"},
+		{typ: "body", body: "u *= m", written: "assign context.u := context.u * context.m;", sysml: "assign context.u := context.u * (context.m);"},
 		{body: "m * n == n * m", written: "context.m * context.n == context.n * context.m"},
 		{body: "m * acc &gt; f", written: "context.m * context.acc > context.f"},
 		{body: "m / n &gt; 1", written: "context.m / context.n > 1"},
@@ -193,16 +210,20 @@ func TestProductThatComesToTheUnitOfItsTargetIsWritten(t *testing.T) {
 	})
 }
 
-// What a function, a remainder or a power by no whole number literal makes of
-// quantities is written as it reads, and the report says its units are not checked.
+// What a function, a remainder, a power by no whole number literal or a unit of
+// dimension one makes of quantities is written as it reads, and the report says its units are not checked.
 func TestUnitsTheMigratorCannotDecideAreNoted(t *testing.T) {
-	const note = "are not checked: the migrator does not know the unit a function, a remainder or a power of quantities comes to"
+	const note = "are not checked: the migrator does not know the unit a function, a remainder, a power of quantities or a product of quantities of dimension one comes to"
 	runDerivedCases(t, []derivedCase{
 		{typ: "_t_kg", body: "m ** k", written: "default = m ** k;", refused: note},
 		{typ: "_t_kg", body: "(m * n) ** 0.5", written: "default = (m * n) ** 0.5;", refused: note},
 		{typ: "_t_kg", body: "m % n", written: "default = m % n;", refused: note},
 		{typ: "_t_kg", body: "NumericalFunctions::max(m, n)", written: "default = NumericalFunctions::max(m, n);", refused: note},
 		{typ: "_t_kg", body: "(m * n, n)#(1)", written: "default = (m * n, n)#(1);", refused: note},
+		// A unit of dimension one stays named in what v2 makes of it.
+		{typ: "Real", body: "an * an", written: "default = an * an;", refused: note},
+		{typ: "Real", body: "an / an", written: "default = an / an;", refused: note},
+		{typ: "_t_rad", body: "an * an", written: "default = an * an;", refused: note},
 		{typ: "body", body: "m = Math.sqrt(m * n)", written: "RealFunctions::sqrt(context.m * context.n)", refused: note},
 	})
 }
@@ -214,6 +235,8 @@ func TestProductOfAnUntypedFeatureOrAStatedNumberIsLeftAsWritten(t *testing.T) {
 		{typ: "_t_kg", body: "m * u", written: "default = m * u;"},
 		{typ: "Real", body: "u * m", written: "default = u * m;"},
 		{typ: "_t_kg", body: "5 [SI::kg] * 2", written: "default = 5 [SI::kg] * 2;"},
+		{typ: "_t_kg", body: "1 [SI::kg] + g", written: "default = 1 [SI::kg] + g;"},
+		{typ: "_t_kg", body: "g * 2 + 1 [SI::kg]", written: "default = g * 2 + 1 [SI::kg];"},
 		{typ: "_t_kg", body: "m * n / (1 [SI::kg])", written: "default = m * n / (1 [SI::kg]);"},
 		{typ: "_t_kg", body: "m * 2", written: "default = m * 2;"},
 		{typ: "_t_kg", body: "(m + n) / 2", written: "default = (m + n) / 2;"},

@@ -15,6 +15,9 @@ type reduction struct {
 	// spelt is the units as the expression combines them, for a refusal:
 	// "kg·m/s^2"; "" for a number in no unit.
 	spelt string
+	// named marks a unit of dimension one (rad, percent) among those combined,
+	// which v2 keeps named where the rest cancels.
+	named bool
 }
 
 // plainReduction is the reduction of a number in no unit.
@@ -35,7 +38,7 @@ func (m *migration) reductionOf(unit string) reduction {
 	if i := strings.LastIndex(unit, "::"); i >= 0 {
 		if sym := m.unitNamed(strings.Trim(unit[i+2:], "'")); sym != nil && unitSpelling(sym) == unit {
 			if term, ok := m.librarySem().UnitTermOf(sym); ok {
-				result = reduction{known: true, term: term, spelt: strings.Trim(unit[i+2:], "'")}
+				result = reduction{known: true, term: term, spelt: strings.Trim(unit[i+2:], "'"), named: term.Dimensionless()}
 			}
 		}
 	}
@@ -66,7 +69,7 @@ func (r reduction) combined(other reduction, sign float64) reduction {
 	case r.spelt != "":
 		spelt = r.spelt + "·" + spelt
 	}
-	return reduction{known: true, term: term, spelt: spelt}
+	return reduction{known: true, term: term, spelt: spelt, named: r.named || other.named}
 }
 
 // raised is r to a whole power.
@@ -81,7 +84,13 @@ func (r reduction) raised(exponent int) reduction {
 	if spelt != "" {
 		spelt += "^" + strconv.Itoa(exponent)
 	}
-	return reduction{known: true, term: r.term.Pow(float64(exponent)), spelt: spelt}
+	return reduction{known: true, term: r.term.Pow(float64(exponent)), spelt: spelt, named: r.named}
+}
+
+// decided reports whether r is known down to the unit v2 names: a number in no
+// unit made of units of dimension one may be one in `rad**2`.
+func (r reduction) decided() bool {
+	return r.known && !(r.named && r.term.Dimensionless())
 }
 
 // sameDimension reports whether r and other are over the same base units.

@@ -85,6 +85,9 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 		if why := unlike(left, right); why != "" {
 			return dimension{}, false, false, why
 		}
+		if left.stated || left.authored || right.stated || right.authored {
+			return made(reduction{}, left, right), false, false, "" // the body states the unit: v2 reads the sum
+		}
 		if left.derived {
 			return right, false, false, ""
 		}
@@ -121,7 +124,7 @@ func scaled(op string, left, right dimension) dimension {
 // made is the dimension of what an operator makes of quantities, which comes
 // to r: a number in no unit where the units cancel, as v2 evaluates it.
 func made(r reduction, of ...dimension) dimension {
-	if r.known && r.same(plainReduction) {
+	if r.decided() && r.same(plainReduction) {
 		return dimension{}
 	}
 	d := dimension{derived: true, reduced: r}
@@ -172,6 +175,8 @@ func unlike(left, right dimension) string {
 		return ""
 	case !l.sameDimension(r):
 		return left.held() + " stands beside " + right.held() + ", which v1 reads as two plain numbers and v2 does not"
+	case !l.decided() || !r.decided():
+		return ""
 	case !l.same(r):
 		return left.held() + " stands beside " + right.held() + ", which v2 converts to one unit and v1 reads as they are"
 	}
@@ -188,6 +193,8 @@ func derivedInto(token string, target dimension, value translated) *refusal {
 	case !got.sameDimension(want):
 		return &refusal{kind: refusedType, token: token,
 			why: "the value comes to " + got.shown() + ", which is not " + wantedAs(target)}
+	case !got.decided():
+		return nil
 	case !got.same(want):
 		return &refusal{kind: refusedType, token: token,
 			why: "the value comes to " + got.shown() + ", which v2 converts to " + wantedAs(target) +
@@ -201,10 +208,10 @@ func derivedInto(token string, target dimension, value translated) *refusal {
 func undecided(token string, a, b dimension) string {
 	made := a.derived && !a.stated || b.derived && !b.stated
 	authored := a.stated || a.authored || b.stated || b.authored
-	if !made || authored || a.untyped || b.untyped || a.reduction().known && b.reduction().known {
+	if !made || authored || a.untyped || b.untyped || a.reduction().decided() && b.reduction().decided() {
 		return ""
 	}
-	return "the units at `" + token + "` are not checked: the migrator does not know the unit a function, a remainder or a power of quantities comes to"
+	return "the units at `" + token + "` are not checked: the migrator does not know the unit a function, a remainder, a power of quantities or a product of quantities of dimension one comes to"
 }
 
 // uncheckedNoter is a featureResolver keeping the notes of units not checked.
@@ -357,34 +364,39 @@ func (m *migration) measuredV2Operands(text string, refs []reference, scope *sys
 
 // measuredV2Assigned states the right-hand side of a v2 assignment `target op
 // rhs` as what the target holds; rhs is "" for `++` and `--`, whose 1 it returns.
-func (m *migration) measuredV2Assigned(a v2Assignment, scope *sysmlv1.Element) (written, why, note string) {
+// whole says it returns all that is assigned, `target * (rhs)`, not the right-hand side.
+func (m *migration) measuredV2Assigned(a v2Assignment, scope *sysmlv1.Element) (written, why, note string, whole bool) {
 	target := m.dimensionOf(a.feature, scope)
 	value := translated{expr: "1", atomic: true}
 	if a.rhs != "" {
 		text, d, why, operands := m.measuredV2Operands(a.rhs, a.refs, scope)
 		if why != "" {
-			return "", why, ""
+			return "", why, "", false
 		}
 		value, note = translated{expr: text, dim: d}, operands
 	}
 	switch a.op {
 	case "*=", "/=", "%=":
-		if !value.dim.plain() && !target.plain() {
-			return "", a.name + ", " + target.held() + ", is scaled by " + value.dim.held() + ", which is no longer that quantity", ""
+		switch {
+		case target.untyped || value.dim.plain():
+			return value.expr, "", note, false
+		case target.plain():
+			return "", "the number " + a.name + " is scaled by " + value.dim.held(), "", false
+		case value.dim.stated || value.dim.authored:
+			return "", a.name + ", " + target.held() + ", is scaled by " + value.dim.held() + ", which is no longer that quantity", "", false
 		}
-		if target.plain() && !value.dim.plain() {
-			return "", "the number " + a.name + " is scaled by " + value.dim.held(), ""
-		}
-		return value.expr, "", note
+		// A quantity scaled by a quantity is read as the product it assigns.
+		whole = true
+		value = translated{expr: a.name + " " + a.op[:1] + " (" + value.expr + ")", dim: scaled(a.op[:1], target, value.dim)}
 	}
 	stated, refused := measuredInto(a.name+" "+a.op, target, value)
 	if refused != nil {
-		return "", refused.why, ""
+		return "", refused.why, "", false
 	}
 	if note == "" {
 		note = undecided(a.name+" "+a.op, target, value.dim)
 	}
-	return stated.expr, "", note
+	return stated.expr, "", note, whole
 }
 
 // span is the text n covers.
@@ -549,7 +561,7 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 		if binary {
 			power, whole := "", false
 			exponent := e.Operands[1]
-			if neg, ok := exponent.(*ast.OperatorExpr); ok && neg.Operator == ast.OpNeg && len(neg.Operands) == 1 {
+			if neg, ok := exponent.(*ast.OperatorExpr); ok && (neg.Operator == ast.OpNeg || neg.Operator == ast.OpPos) && len(neg.Operands) == 1 {
 				exponent = neg.Operands[0]
 			}
 			if _, ok := exponent.(*ast.LiteralInteger); ok {

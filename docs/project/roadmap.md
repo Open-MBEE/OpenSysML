@@ -1143,8 +1143,8 @@ its own pull request:
    a length, a number added to a product of quantities) is not written, with the reason in
    the report. A product, a quotient or a whole power of quantities is read as the unit it
    comes to: one of another dimension or scale than what it is bound to or set beside is not
-   written, and one whose units cancel is a plain number. What a function, a remainder or
-   another power makes of quantities is copied as written, with a note that its units are
+   written, and one whose units cancel is a plain number. What a function, a remainder,
+   another power or a product of units of dimension one (`rad`) makes of quantities is copied as written, with a note that its units are
    not checked. Over the TMT model no
    declared unit resolves (`km/hr`, and a unit the export only references), so the two value
    types' notes name the unit that was refused; its one value type of the referenced library,

@@ -734,7 +734,7 @@ func (m *migration) v2Assignments(body, lang string, scope *sysmlv1.Element) (as
 			if a.rhs != "" {
 				return nil, false, stmtNote + strconv.Quote(st) + " is not an assignment" + langNote(lang)
 			}
-			one, why, _ := m.measuredV2Assigned(a, scope)
+			one, why, _, _ := m.measuredV2Assigned(a, scope)
 			if why != "" {
 				return nil, false, stmtNote + strconv.Quote(st) + " is not migrated: " + why + langNote(lang)
 			}
@@ -747,10 +747,13 @@ func (m *migration) v2Assignments(body, lang string, scope *sysmlv1.Element) (as
 			return nil, false, stmtNote + strconv.Quote(st) + " assigns a value whose expression is not migrated: " + enote
 		}
 		a.refs = refs
-		rhs, why, unchecked := m.measuredV2Assigned(a, scope)
+		rhs, why, unchecked, whole := m.measuredV2Assigned(a, scope)
 		note = joinNotes(note, unchecked)
 		if why != "" {
 			return nil, false, stmtNote + strconv.Quote(st) + " assigns a value whose expression is not migrated: " + why + langNote(lang)
+		}
+		if whole {
+			a.op = "="
 		}
 		a.rhs = rhs
 		a.refs, _ = exprRefs(rhs)
