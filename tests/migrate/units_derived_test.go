@@ -221,8 +221,8 @@ func TestUnitsTheMigratorCannotDecideAreNoted(t *testing.T) {
 		{typ: "_t_kg", body: "NumericalFunctions::max(m, n)", written: "default = NumericalFunctions::max(m, n);", refused: note},
 		{typ: "_t_kg", body: "(m * n, n)#(1)", written: "default = (m * n, n)#(1);", refused: note},
 		// A unit of dimension one stays named in what v2 makes of it.
-		{typ: "Real", body: "an * an", written: "default = an * an;", refused: note},
-		{typ: "Real", body: "an * an / an", written: "default = an * an / an;", refused: note},
+		{typ: "_t_rad", body: "an * an", written: "default = an * an;", refused: note},
+		{typ: "_t_rad", body: "an * an / an", written: "default = an * an / an;", refused: note},
 		{typ: "_t_rad", body: "an * an", written: "default = an * an;", refused: note},
 		{typ: "body", body: "m = Math.sqrt(m * n)", written: "RealFunctions::sqrt(context.m * context.n)", refused: note},
 	})
@@ -303,13 +303,19 @@ func TestStatedUnitIsReadAsV2ReadsIt(t *testing.T) {
 		{typ: "_t_rad", body: "1 [SI::rad] + m / n", written: "default = 1 [SI::rad] + m / n;"},
 		{typ: "_t_rad", body: "1 [SI::radian] / 1 [SI::rad] + an", written: "default = (1 [SI::radian] / 1 [SI::rad]) [SI::rad] + an;"},
 		{typ: "_t_kg", body: "1 [SI::kg] + m / n", refused: "a number in no unit stands beside a quantity the expression states in a unit"},
-		{typ: "_t_rad", body: "(if k &gt; 1 ? 1 [SI::rad] else 1 [SI::rad] * 1 [SI::rad]) / an",
-			written: "default = (if k > 1 ? 1 [SI::rad] else 1 [SI::rad] * 1 [SI::rad]) / an;"},
-		{typ: "_t_rad", body: "(if k &gt; 1 ? an else an * an) / an", written: "default = (if k > 1 ? an else an * an) / an;",
-			refused: "are not checked: the migrator does not know the unit"},
-		{typ: "_t_rad", body: "(if k &gt; 1 ? m / n else 1 [SI::rad]) / an", written: "default = (if k > 1 ? m / n else 1 [SI::rad]) / an;",
-			refused: "are not checked: the migrator does not know the unit"},
+		{typ: "_t_rad", body: "(if k &gt; 1 ? 1 [SI::rad] else 1 [SI::rad] * 1 [SI::rad]) / an", refused: "one branch of the value is a number in no unit, which is not the ISQSpaceTime::AngularMeasureValue in SI::rad wanted"},
+		{typ: "_t_rad", body: "(if k &gt; 1 ? an else an * an) / an", refused: "one branch of the value is a number in no unit, which is not the ISQSpaceTime::AngularMeasureValue in SI::rad wanted"},
+		{typ: "_t_rad", body: "(if k &gt; 1 ? m / n else 1 [SI::rad]) / an", refused: "one branch of the value is a number in no unit, which is not the ISQSpaceTime::AngularMeasureValue in SI::rad wanted"},
 		{typ: "_t_kg", body: "(if k &gt; 1 ? m / n else 1 [SI::rad]) / an", refused: "which is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "Real", body: "(if k &gt; 1 ? 2 else m / n) / an", refused: "which v2 keeps a quantity and is not the number in no unit wanted"},
+		{typ: "_t_rad", body: "(if k &gt; 1 ? 1 [SI::rad] else 1 [SI::rad] * 1 [SI::rad]) / 1 [SI::rad]",
+			refused: "one branch of the value is a number in no unit, which is not the ISQSpaceTime::AngularMeasureValue in SI::rad wanted"},
+		{typ: "Real", body: "an * an", refused: "which v2 keeps a quantity and is not the number in no unit wanted"},
+		{typ: "Real", body: "2 / an", refused: "which v2 keeps a quantity and is not the number in no unit wanted"},
+		{typ: "_t_rad", body: "if k &gt; 1 ? 1 [SI::rad] else 2", refused: "one branch of the value is a number in no unit"},
+		{typ: "_t_rad", body: "2 + an", written: "default = 2 [SI::rad] + an;"},
+		{typ: "_t_rad", body: "an + 2", written: "default = an + 2 [SI::rad];"},
+		{typ: "_t_kg", body: "u ** 2", written: "default = (u ** 2) [SI::kg];"},
 	})
 }
 

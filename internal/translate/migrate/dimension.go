@@ -149,7 +149,8 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 	if len(left.either) == 0 && len(right.either) == 0 {
 		return alikeOne(left, right)
 	}
-	var all []dimension
+	var all, lefts []dimension
+	var unstated []int
 	stated, plainOnly := 0, true
 	for _, l := range left.branches() {
 		for _, r := range right.branches() {
@@ -161,6 +162,8 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 				stated++
 				stateLeft, stateRight = sl, sr
 				plainOnly = plainOnly && d.reduction().known && d.reduction().term.Dimensionless()
+				unstated = append(unstated, len(all))
+				lefts = append(lefts, l)
 			}
 			all = append(all, d)
 		}
@@ -169,7 +172,12 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 	case stated == 0 || stated == len(all) && anyOf(all).unit != "":
 		return anyOf(all), stateLeft && stated != 0, stateRight && stated != 0, ""
 	case plainOnly:
-		// v2 adds a number in no unit to a quantity of dimension one as it is.
+		// v2 adds a number in no unit and a quantity of dimension one as they are, to what the left one is.
+		for i, at := range unstated {
+			if all[at] = lefts[i]; lefts[i].plain() {
+				all[at] = dimension{cancelled: true}
+			}
+		}
 		return anyOf(all), false, false, ""
 	}
 	return dimension{}, false, false, "a number in no unit stands beside " + anyOf(append(left.branches(), right.branches()...)).held() + ", so no one unit states it"
@@ -188,7 +196,11 @@ func alikeOne(left, right dimension) (result dimension, stateLeft, stateRight bo
 			measured = right
 		}
 		if one := measured.reduced; (measured.stated || measured.authored) && one.known && one.term.Dimensionless() {
-			// v2 adds a plain number to a quantity stated in a unit of dimension one, `1 [SI::rad] + 2`.
+			// v2 adds a plain number to a quantity stated in a unit of dimension one, `1 [SI::rad] + 2`,
+			// and the sum is what its left side is.
+			if left.plain() {
+				return dimension{cancelled: true}, false, false, ""
+			}
 			return made(one, measured), false, false, ""
 		}
 		if measured.derived || measured.unit == "" {
@@ -278,6 +290,8 @@ func powered(base, exponent dimension, power string, whole bool) dimension {
 		return across(base, exponent, func(b, e dimension) dimension { return powered(b, e, power, whole) })
 	}
 	switch {
+	case base.untyped && exponent.plain():
+		return dimension{} // read as a number, which a power of anything else is not
 	case base.untyped || exponent.untyped:
 		return dimension{untyped: true}
 	case base.plain() && exponent.plain():
@@ -319,6 +333,10 @@ func derivedInto(token string, target dimension, value translated) *refusal {
 	case !got.sameDimension(want):
 		return &refusal{kind: refusedType, token: token,
 			why: "the value comes to " + got.shown() + ", which is not " + wantedAs(target)}
+	case target.plain() && len(got.ones) != 0:
+		// What is left in a unit of dimension one v2 keeps a quantity, which a number is not.
+		return &refusal{kind: refusedType, token: token,
+			why: "the value comes to " + got.shown() + ", which v2 keeps a quantity and is not " + wantedAs(target)}
 	case !got.decided() || value.dim.stated || value.dim.authored:
 		return nil
 	case !got.same(want):
@@ -410,7 +428,7 @@ func measuredInto(token string, target dimension, value translated) (translated,
 			stated++
 		}
 	}
-	if want := target.reduction(); stated != 0 && !(want.known && want.term.Dimensionless()) {
+	if stated != 0 {
 		return value, &refusal{kind: refusedType, token: token, why: "one branch of the value is a number in no unit, which is not " + wantedAs(target)}
 	}
 	return value, nil
