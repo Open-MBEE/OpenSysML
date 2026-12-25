@@ -568,16 +568,20 @@ func (object *apiJSONElementValues) add(member apiJSONMember) {
 	object.members = append(object.members, member)
 }
 
-// statements is how many triples the element's properties can state: one for its type
-// and for each value outside the completed properties, which state none.
+// statements is how many triples the element can come to state: its type, its address,
+// each value outside the completed properties and the annotation of each collection.
+// A null states none, and the graph keeps this room for as long as it is held.
 func (object *apiJSONElementValues) statements() int {
-	count := 1
+	count := 2
 	for _, member := range object.members {
-		if object.completedProperties[member.key] {
+		if object.completedProperties[member.key] || member.value == nil {
 			continue
 		}
 		if values, ok := member.value.([]any); ok {
 			count += len(values)
+			if len(values) >= 2 {
+				count++
+			}
 		} else {
 			count++
 		}

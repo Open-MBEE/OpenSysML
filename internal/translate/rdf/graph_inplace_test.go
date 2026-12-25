@@ -151,4 +151,7 @@ func TestInsertingStatesTriplesInPlace(t *testing.T) {
 	if want := []Triple{triple("0"), triple("x"), triple("1"), triple("2")}; !slices.Equal(grown.Triples(), want) {
 		t.Errorf("without room: triples = %v, want %v", grown.Triples(), want)
 	}
+	if got := cap(grown.Triples()); got != 4 {
+		t.Errorf("without room: the triples stand in storage for %d, want the 4 needed", got)
+	}
 }

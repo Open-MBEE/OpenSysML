@@ -371,7 +371,13 @@ type Insertion struct {
 // repeated) stated in place and room for more; it takes over g's storage, ending g's use.
 func (g *Graph) Inserting(insertions []Insertion, more int) *Graph {
 	held := len(g.triples)
-	triples := slices.Grow(g.triples, len(insertions)+more)[:held+len(insertions)]
+	triples := g.triples
+	if need := held + len(insertions) + more; cap(triples) < need {
+		// Sized to the need: growing as append does would hold a quarter more.
+		triples = make([]Triple, held, need)
+		copy(triples, g.triples)
+	}
+	triples = triples[:held+len(insertions)]
 	write, read := len(triples)-1, held-1
 	for i := len(insertions) - 1; i >= 0; i-- {
 		for ; read >= insertions[i].Before; read-- {
