@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 
@@ -15,9 +16,9 @@ type reduction struct {
 	// spelt is the units as the expression combines them, for a refusal:
 	// "kg·m/s^2"; "" for a number in no unit.
 	spelt string
-	// named marks a unit of dimension one (rad, percent) among those combined,
+	// ones is the power each unit of dimension one (rad, percent) is left in,
 	// which v2 keeps named where the rest cancels.
-	named bool
+	ones map[string]int
 }
 
 // plainReduction is the reduction of a number in no unit.
@@ -38,7 +39,10 @@ func (m *migration) reductionOf(unit string) reduction {
 	if i := strings.LastIndex(unit, "::"); i >= 0 {
 		if sym := m.unitNamed(strings.Trim(unit[i+2:], "'")); sym != nil && unitSpelling(sym) == unit {
 			if term, ok := m.librarySem().UnitTermOf(sym); ok {
-				result = reduction{known: true, term: term, spelt: strings.Trim(unit[i+2:], "'"), named: term.Dimensionless()}
+				result = reduction{known: true, term: term, spelt: strings.Trim(unit[i+2:], "'")}
+				if term.Dimensionless() {
+					result.ones = map[string]int{unit: 1}
+				}
 			}
 		}
 	}
@@ -69,7 +73,7 @@ func (r reduction) combined(other reduction, sign float64) reduction {
 	case r.spelt != "":
 		spelt = r.spelt + "·" + spelt
 	}
-	return reduction{known: true, term: term, spelt: spelt, named: r.named || other.named}
+	return reduction{known: true, term: term, spelt: spelt, ones: powers(r.ones, 1, other.ones, int(sign))}
 }
 
 // raised is r to a whole power.
@@ -84,13 +88,26 @@ func (r reduction) raised(exponent int) reduction {
 	if spelt != "" {
 		spelt += "^" + strconv.Itoa(exponent)
 	}
-	return reduction{known: true, term: r.term.Pow(float64(exponent)), spelt: spelt, named: r.named}
+	return reduction{known: true, term: r.term.Pow(float64(exponent)), spelt: spelt, ones: powers(r.ones, exponent, nil, 0)}
 }
 
 // decided reports whether r is known down to the unit v2 names: a number in no
 // unit made of units of dimension one may be one in `rad**2`.
 func (r reduction) decided() bool {
-	return r.known && !(r.named && r.term.Dimensionless())
+	return r.known && !(len(r.ones) != 0 && r.term.Dimensionless())
+}
+
+// powers is the powers in a, each times by, with those in b, each times with; none left at 0.
+func powers(a map[string]int, by int, b map[string]int, with int) map[string]int {
+	out := map[string]int{}
+	for unit, n := range a {
+		out[unit] += n * by
+	}
+	for unit, n := range b {
+		out[unit] += n * with
+	}
+	maps.DeleteFunc(out, func(_ string, n int) bool { return n == 0 })
+	return out
 }
 
 // sameDimension reports whether r and other are over the same base units.

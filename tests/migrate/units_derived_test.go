@@ -222,7 +222,7 @@ func TestUnitsTheMigratorCannotDecideAreNoted(t *testing.T) {
 		{typ: "_t_kg", body: "(m * n, n)#(1)", written: "default = (m * n, n)#(1);", refused: note},
 		// A unit of dimension one stays named in what v2 makes of it.
 		{typ: "Real", body: "an * an", written: "default = an * an;", refused: note},
-		{typ: "Real", body: "an / an", written: "default = an / an;", refused: note},
+		{typ: "Real", body: "an * an / an", written: "default = an * an / an;", refused: note},
 		{typ: "_t_rad", body: "an * an", written: "default = an * an;", refused: note},
 		{typ: "body", body: "m = Math.sqrt(m * n)", written: "RealFunctions::sqrt(context.m * context.n)", refused: note},
 	})
@@ -262,4 +262,43 @@ func TestExpressionTreeProductIsReadAsABodyIs(t *testing.T) {
 	r = roverWithDerivedUnits(t, tree("/", "f", "acc"))
 	wantLine(t, r.Notation, "attribute w : Mass default = f / acc;")
 	wantClean(t, "tree.sysml", r)
+}
+
+// A unit of dimension one cancels against itself like any other, so the quotient
+// is a plain number; one at another scale beside it is refused like any other.
+func TestUnitOfDimensionOneCancelsAgainstItself(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "Real", body: "an / an", written: "default = an / an;"},
+		{typ: "", body: "an / an &gt; 1", written: "context.an / context.an > 1"},
+		{typ: "", body: "g / m &gt; an", refused: "which v2 converts to one unit and v1 reads as they are"},
+	})
+}
+
+// A sum the body states in a unit is left to v2 within its dimension, and is
+// refused where it is bound to a quantity of another.
+func TestAuthoredSumOfAnotherDimensionThanItsTargetIsRefused(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_met", body: "1 [SI::kg] + g", refused: "which is not the ISQBase::LengthValue in SI::m wanted"},
+		{typ: "_t_met", body: "g + 1 [SI::kg]", refused: "which is not the ISQBase::LengthValue in SI::m wanted"},
+		{typ: "_t_gr", body: "1 [SI::kg] + m", written: "default = 1 [SI::kg] + m;"},
+		{typ: "_t_kg", body: "1 [SI::kg] + g", written: "default = 1 [SI::kg] + g;"},
+		{typ: "_t_met", body: "1 [SI::kg] + 1 [SI::g]", refused: "which is not the ISQBase::LengthValue in SI::m wanted"},
+		{typ: "_t_kg", body: "1 [SI::kg] + 1 [SI::g]", written: "default = 1 [SI::kg] + 1 [SI::g];"},
+		{typ: "_t_kg", body: "m * 1 [SI::kg]", refused: "the value comes to kg·kg"},
+		{typ: "_t_met", body: "2 * 1 [SI::kg]", refused: "which is not the ISQBase::LengthValue in SI::m wanted"},
+		{typ: "_t_kg", body: "2 * 1 [SI::kg]", written: "default = 2 * 1 [SI::kg];"},
+		{typ: "_t_kg", body: "5 [SI::m]", refused: "which is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "", body: "1 [SI::kg] + l &gt; m", refused: "which v1 reads as two plain numbers and v2 does not"},
+	})
+}
+
+// A compound quotient of a feature whose name needs quoting reads it quoted.
+func TestCompoundQuotientQuotesTheFeatureItReads(t *testing.T) {
+	r := roverWithDerivedUnits(t, `
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_dm_prop" name="dry mass" type="_t_kg"/>`+
+		opaqueBehavior("_w", "w", "SysML", "dry mass /= n"))
+	wantClean(t, "quoted.sysml", r)
+	if want := "assign context.'dry mass' := (context.'dry mass' / (context.n)) [SI::kg];"; !strings.Contains(string(r.Notation), want) {
+		t.Errorf("notation lacks %q:\n%s", want, r.Notation)
+	}
 }

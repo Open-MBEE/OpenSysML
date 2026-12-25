@@ -39,7 +39,6 @@ type dimension struct {
 
 var (
 	derivedDimension = dimension{derived: true}
-	statedDimension  = dimension{derived: true, stated: true}
 )
 
 // plain reports whether the expression yields a number in no unit.
@@ -86,7 +85,12 @@ func alike(left, right dimension) (result dimension, stateLeft, stateRight bool,
 			return dimension{}, false, false, why
 		}
 		if left.stated || left.authored || right.stated || right.authored {
-			return made(reduction{}, left, right), false, false, "" // the body states the unit: v2 reads the sum
+			// The body states the unit: v2 converts the sum, in the dimension known of either side.
+			known := left.reduction()
+			if !known.known {
+				known = right.reduction()
+			}
+			return made(known, left, right), false, false, ""
 		}
 		if left.derived {
 			return right, false, false, ""
@@ -175,7 +179,7 @@ func unlike(left, right dimension) string {
 		return ""
 	case !l.sameDimension(r):
 		return left.held() + " stands beside " + right.held() + ", which v1 reads as two plain numbers and v2 does not"
-	case !l.decided() || !r.decided():
+	case left.stated || left.authored || right.stated || right.authored:
 		return ""
 	case !l.same(r):
 		return left.held() + " stands beside " + right.held() + ", which v2 converts to one unit and v1 reads as they are"
@@ -193,7 +197,7 @@ func derivedInto(token string, target dimension, value translated) *refusal {
 	case !got.sameDimension(want):
 		return &refusal{kind: refusedType, token: token,
 			why: "the value comes to " + got.shown() + ", which is not " + wantedAs(target)}
-	case !got.decided():
+	case !got.decided() || value.dim.stated || value.dim.authored:
 		return nil
 	case !got.same(want):
 		return &refusal{kind: refusedType, token: token,
@@ -310,6 +314,8 @@ type v2Measures struct {
 	edits []textEdit
 	why   string
 	note  string // the first place whose units are not decided
+	// unit is the reduction of a library unit the text states a number in.
+	unit func(spelled string) reduction
 }
 
 type textEdit struct {
@@ -344,7 +350,7 @@ func (m *migration) measuredV2Operands(text string, refs []reference, scope *sys
 	if !ok {
 		return text, dimension{}, "", ""
 	}
-	v := &v2Measures{text: text, dims: map[int]dimension{}}
+	v := &v2Measures{text: text, dims: map[int]dimension{}, unit: m.reductionOf}
 	visible, _ := m.visibleFrom(scope)
 	for _, r := range refs {
 		if e, _, missing := m.resolve(r, visible, nil); missing == "" && e != nil && (e.Type == "Property" || e.Type == "Port" || e.Type == "Parameter") {
@@ -387,7 +393,7 @@ func (m *migration) measuredV2Assigned(a v2Assignment, scope *sysmlv1.Element) (
 		}
 		// A quantity scaled by a quantity is read as the product it assigns.
 		whole = true
-		value = translated{expr: a.name + " " + a.op[:1] + " (" + value.expr + ")", dim: scaled(a.op[:1], target, value.dim)}
+		value = translated{expr: writeName(a.name) + " " + a.op[:1] + " (" + value.expr + ")", dim: scaled(a.op[:1], target, value.dim)}
 	}
 	stated, refused := measuredInto(a.name+" "+a.op, target, value)
 	if refused != nil {
@@ -454,7 +460,8 @@ func (v *v2Measures) walk(n ast.Node) dimension {
 		return v.operator(e)
 	case *ast.IndexExpr:
 		if e.Bracket {
-			return statedDimension
+			start, end := v.span(e.Index)
+			return dimension{derived: true, stated: true, reduced: v.unit(strings.TrimSpace(v.text[start:end]))}
 		}
 		v.walk(e.Index)
 		return v.walk(e.Operand) // one of a collection is what the collection holds
