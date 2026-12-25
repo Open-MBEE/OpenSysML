@@ -213,9 +213,8 @@ func TestQuantityTestedAgainstNullIsLeftAsWritten(t *testing.T) {
 	wantClean(t, "quantities.sysml", r)
 }
 
-// A number the body states in a unit itself is a quantity for certain: it is
-// not handed to a plain number, and a collection of such numbers is already
-// in a unit, so no second one is written around it.
+// A number the body states in a unit is a quantity: it is not handed to a
+// plain number, and a collection of such numbers gets no second unit.
 func TestNumberStatedInAUnitByTheBodyIsAQuantity(t *testing.T) {
 	r := roverWithQuantities(t,
 		opaqueBehavior("_add", "add", "", "k += 5 [SI::kg]")+

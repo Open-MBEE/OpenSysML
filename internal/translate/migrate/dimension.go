@@ -309,9 +309,8 @@ var countsOrTests = map[string]bool{
 	"SequenceFunctions::includes": true, "SequenceFunctions::includesOnly": true, "SequenceFunctions::excludes": true,
 }
 
-// readsQuantity reports whether n holds a quantity, a name of one or a number
-// it states in a unit, so that what n yields may be one; an expression reading
-// none yields a number in no unit.
+// readsQuantity reports whether n holds a name of a quantity or a number it
+// states in a unit; an expression holding neither yields a number in no unit.
 func (v *v2Measures) readsQuantity(n ast.Node) bool {
 	start, end := v.span(n)
 	for at, d := range v.dims {
