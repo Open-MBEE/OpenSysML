@@ -242,6 +242,12 @@ func TestRedefiningFeatureHoldsTheQuantityItRedefines(t *testing.T) {
       <ownedAttribute xmi:type="uml:Property" xmi:id="_l_prop" name="l" type="_len"/>`+
 		opaqueBehavior("_mix", "mix", "", "m2 = l")+
 		opaqueBehavior("_add", "add", "", "m2 += 5")+`
+      <ownedRule xmi:type="uml:Constraint" xmi:id="_heavy" name="heavy">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="_heavy_s"><body>m2 &gt; 5</body></specification>
+      </ownedRule>
+      <ownedRule xmi:type="uml:Constraint" xmi:id="_same" name="same">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="_same_s"><body>m2 == l</body></specification>
+      </ownedRule>
     </packagedElement>`, `
   <sysml:Unit xmi:id="_su1" base_InstanceSpecification="_kg" symbol="kg"/>
   <sysml:Unit xmi:id="_su2" base_InstanceSpecification="_met" symbol="m"/>
@@ -250,7 +256,14 @@ func TestRedefiningFeatureHoldsTheQuantityItRedefines(t *testing.T) {
   <sysml:Block xmi:id="_s3" base_Class="_b"/>
   <sysml:Block xmi:id="_s6" base_Class="_c"/>`)
 	wantLine(t, r.Notation, "assign context.m2 := context.m2 + 5 [SI::kg];")
+	wantLine(t, r.Notation, "m2 > 5 [SI::kg]")
 	wantNote(t, r, "_mix", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
+	wantNote(t, r, "_same", migrate.Unmapped, "ISQBase::MassValue in SI::kg stands beside ISQBase::LengthValue in SI::m")
+	for _, wrong := range []string{"m2 [SI::m]", "[SI::m] == "} {
+		if strings.Contains(string(r.Notation), wrong) {
+			t.Errorf("m2 is not read as the mass it redefines, %q is written:\n%s", wrong, r.Notation)
+		}
+	}
 	wantClean(t, "quantities.sysml", r)
 }
 
@@ -261,12 +274,16 @@ func TestOneOfACollectionOfQuantitiesIsThatQuantity(t *testing.T) {
         <upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="_msu" value="*"/>
       </ownedAttribute>`+
 		opaqueBehavior("_head", "head", "", "m = ms#(1)->SequenceFunctions::head()")+
+		opaqueBehavior("_self", "self", "", "m = m#(1)")+
+		opaqueDefault("_d", "d", "_mass", "", "ms#(1)->SequenceFunctions::head()")+
 		opaqueBehavior("_one", "one", "", "m = ms#(1) + 5")+
 		opaqueBehavior("_lit", "lit", "", "m = (m, n)#(1)")+
 		opaqueBehavior("_sum", "sum", "", "m = (m, n)#(1) + 5")+
 		opaqueBehavior("_num", "num", "", "k = (m, n)#(1)")+
 		opaqueBehavior("_mix", "mix", "", "l = ms#(1)"))
 	wantLine(t, r.Notation, "assign context.m := context.ms#(1)->SequenceFunctions::head();")
+	wantLine(t, r.Notation, "assign context.m := context.m#(1);")
+	wantLine(t, r.Notation, "attribute d : Mass default = ms#(1)->SequenceFunctions::head();")
 	wantLine(t, r.Notation, "assign context.m := context.ms#(1) + 5 [SI::kg];")
 	wantLine(t, r.Notation, "assign context.m := (context.m, context.n)#(1);")
 	wantLine(t, r.Notation, "assign context.m := (context.m, context.n)#(1) + 5 [SI::kg];")
