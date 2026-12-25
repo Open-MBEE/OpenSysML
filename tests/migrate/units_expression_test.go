@@ -364,9 +364,13 @@ func TestFeatureSubsettingTwoTypesOfOneUnitHoldsThatQuantity(t *testing.T) {
 	r := subsettingRover(t, "pmw = l + l",
 		subsettingDefault("_e1", "e1", "_m_prop _w_prop", "5")+
 			subsettingDefault("_e2", "e2", "_m_prop _w_prop", "m + 5")+
-			subsettingDefault("_e3", "e3", "_m_prop _w_prop", "l"))
+			subsettingDefault("_e3", "e3", "_m_prop _w_prop", "l")+`
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_e4" name="e4" subsettedProperty="_m_prop _w_prop">
+        <defaultValue xmi:type="uml:LiteralReal" xmi:id="_e4v" value="5.0"/>
+      </ownedAttribute>`)
 	wantNote(t, r, "_x", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
 	wantLine(t, r.Notation, "attribute e1 :> m :> w default = 5 [SI::kg];")
+	wantLine(t, r.Notation, "attribute e4 :> m :> w default = 5.0 [SI::kg];")
 	wantLine(t, r.Notation, "attribute e2 :> m :> w default = m + 5 [SI::kg];")
 	wantNote(t, r, "_e3", migrate.Approximated, "ISQBase::LengthValue in SI::m is not the ISQBase::MassValue in SI::kg wanted")
 	wantClean(t, "quantities.sysml", r)
@@ -406,6 +410,33 @@ func TestFeatureWhoseTypeDoesNotSayIsLeftAsWritten(t *testing.T) {
 	wantLine(t, r.Notation, "attribute e2 :> m :> l default = m + 5 [SI::kg];")
 	wantNote(t, r, "_e1", migrate.Approximated, "is of different types (Length, Mass)")
 	wantClean(t, "quantities.sysml", r)
+}
+
+// Two types whose unit is not kept are not shown to measure alike: a feature
+// subsetting features of both is left as written, as one of differing units is.
+func TestFeatureSubsettingTwoTypesOfNoKeptUnitIsLeftAsWritten(t *testing.T) {
+	for body, want := range map[string]string{
+		"p = 5 [SI::kg]": "assign context.p := 5 [SI::kg];",
+		"p += 5":         "assign context.p := context.p + 5;",
+		"p = a":          "context.p == context.a",
+	} {
+		r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:InstanceSpecification" xmi:id="_qk" name="mass"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_ma" name="MassA"/>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_mb" name="MassB"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_a_prop" name="a" type="_ma"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_b_prop" name="b" type="_mb"/>
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_p" name="p" subsettedProperty="_a_prop _b_prop"/>`+
+			opaqueBehavior("_x", "x", "", body)+`
+    </packagedElement>`, `
+  <sysml:QuantityKind xmi:id="_sq" base_InstanceSpecification="_qk"/>
+  <sysml:ValueType xmi:id="_s4" base_DataType="_ma" quantityKind="_qk"/>
+  <sysml:ValueType xmi:id="_s5" base_DataType="_mb" quantityKind="_qk"/>
+  <sysml:Block xmi:id="_s3" base_Class="_b"/>`)
+		wantLine(t, r.Notation, want)
+		wantClean(t, "quantities.sysml", r)
+	}
 }
 
 // null is the absence of a value, not a number: a quantity tested against it
