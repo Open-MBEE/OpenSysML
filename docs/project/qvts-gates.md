@@ -28,7 +28,8 @@ the pinned QVTS is itself sound in this environment, and cannot fail because of 
    fine-grained token with *Contents: read* on `Open-MBEE/qvts` alone. A run that does not receive
    it (a fork's, or a repository without the secret) reports the skip and passes.
 2. **Builds the candidate `sysml`**, and in the merge queue the base's (the commit the entry is
-   queued on), both with `-trimpath -buildvcs=false` and no version stamp. When the two are byte
+   queued on), both with `-trimpath -buildvcs=false`, no version stamp and the Go release their own `go.mod` names
+   (`scripts/qvts-build-sysml.sh`), so a toolchain bump is two different binaries. When the two are byte
    for byte the same, the gates are skipped: the change cannot have moved them.
 3. **Checks out QVTS at the pinned commit** and verifies it: the workflow's `QVTS_COMMIT` and
    `QVTS_SHA256`, the sha256 of `git archive --format=tar` of that commit. Nothing of QVTS is
