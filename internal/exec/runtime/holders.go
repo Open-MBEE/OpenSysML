@@ -398,7 +398,7 @@ func (w *returnedWalk) walk(stmts []lower.Statement, exprs *lower.ExprTable) {
 			}
 		case lower.Loop:
 			if s.Bound {
-				w.written(s.Body.Scope, s.Variable, valueSource{scope: s.Sequence(), expr: treeOf(exprs, s.CollectionID)})
+				w.written(s.Body.Scope, s.Variable, valueSource{scope: s.Scope, expr: treeOf(exprs, s.CollectionID)})
 			}
 			w.walk(s.Body.Steps(), blockExprs(s.Body, exprs))
 		case lower.Block:

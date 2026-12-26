@@ -143,7 +143,7 @@ func (ctx *Context) analyzeOrderStatements(stmts []lower.Statement, exprs *lower
 		case lower.Loop:
 			ctx.analyzeOrderExpression(treeOf(exprs, statement.ConditionID), statement.Scope, analysis)
 			ctx.analyzeOrderExpression(treeOf(exprs, statement.UntilID), statement.Scope, analysis)
-			ctx.analyzeOrderExpression(treeOf(exprs, statement.CollectionID), statement.Sequence(), analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.CollectionID), statement.Scope, analysis)
 			ctx.analyzeOrderStatements(statement.Body.Statements, exprs, analysis)
 			ctx.analyzeOrderGraph(statement.Body.Graph, analysis)
 			if statement.Body.Order != nil && statement.Body.Order.Reorders(false) {

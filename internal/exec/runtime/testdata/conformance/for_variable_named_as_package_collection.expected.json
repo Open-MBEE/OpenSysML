@@ -1,0 +1,1 @@
+{"type":"action","evaluate":"test::a","outputs":{"total":{"type":"Integer","value":6}}}

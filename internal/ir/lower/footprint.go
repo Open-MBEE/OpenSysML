@@ -2130,7 +2130,7 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		if !bodyReturns {
 			b.reads(s.Body.Scope.LoopGuard(), s.until)
 		}
-		b.reads(s.Sequence(), s.collection)
+		b.reads(s.Scope, s.collection)
 		if s.Bound {
 			b.write(Place{Name: s.Variable})
 		}
