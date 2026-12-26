@@ -20,10 +20,6 @@ var updateAPIJSONProjectReadBack = flag.Bool("update-api-json-project-readback",
 
 const apiJSONProjectReadBackExpected = "testdata/api_json_project_readback_expected.txt"
 
-// projectReadBackRaceSkipped is the one directory TestExamplesProjectReadBack leaves out under
-// the race detector.
-const projectReadBackRaceSkipped = "self-model"
-
 // Byte-identical to the committed file's header, so regenerating without a
 // movement rewrites it unchanged.
 const apiJSONProjectReadBackHeader = "# Read-back verdict for every directory of two or more models committed under\n" +
@@ -83,28 +79,9 @@ func TestExamplesProjectReadBack(t *testing.T) {
 	}
 	sort.Strings(dirs)
 
-	// The converter holds a directory's models as one graph several times over, and for
-	// examples/self-model that passes 20 GB under the race detector, more than the merge
-	// queue's runner has. Until the converter's memory for that directory is brought down,
-	// the runs without -race (make test-quick, every pull-request push) are what measure it.
-	skipped := map[string]bool{}
-	if raceBuild {
-		if *updateAPIJSONProjectReadBack {
-			t.Fatalf("-update-api-json-project-readback under -race would drop %s; regenerate without -race", projectReadBackRaceSkipped)
-		}
-		kept := dirs[:0]
-		for _, dir := range dirs {
-			if dir == projectReadBackRaceSkipped {
-				skipped[dir] = true
-				fmt.Fprintf(os.Stderr, "\n!!! GATE NOT RUN: the read-back of %s in %s SKIPPED - converting it takes about 20 GB under the race detector.\n"+
-					"    It is measured without -race; remove this skip once the converter's memory for it is brought down.\n\n", dir, t.Name())
-				continue
-			}
-			kept = append(kept, dir)
-		}
-		dirs = kept
-	}
-
+	// examples/self-model is the large one: converted as one model and read back it peaks near
+	// 9.4 GB under the race detector at the collector's default pace and 6.8 GB at GOGC=25,
+	// which is what CircleCI's corpus shard sets to stay inside its 8 GB.
 	verdicts, failures := make([]string, len(dirs)), make([]error, len(dirs))
 	var measuring sync.WaitGroup
 	for i, dir := range dirs {
@@ -154,7 +131,7 @@ func TestExamplesProjectReadBack(t *testing.T) {
 		}
 	}
 	for _, dir := range sortedStringKeys(want) {
-		if _, measured := got[dir]; !measured && !skipped[dir] {
+		if _, measured := got[dir]; !measured {
 			t.Errorf("%s: recorded %s but the directory no longer holds two models; %s", dir, want[dir], regenerate)
 		}
 	}

@@ -387,7 +387,8 @@ func TestGRPCShardRunsOnThreeNodes(t *testing.T) {
 }
 
 // TestRuntimeRaceNodeBoundsItsMemory: CircleCI gives every go-race-test process a soft heap ceiling under its class's
-// 8 GB and runs the runtime shard as two processes, the robustness suite then the rest, split by the pattern coverage splits it by.
+// 8 GB and runs the runtime shard as two processes, the robustness suite then the rest, split by the pattern coverage splits it by;
+// the corpus shard, which converts examples/self-model as one model, collects at GOGC=25.
 func TestRuntimeRaceNodeBoundsItsMemory(t *testing.T) {
 	config := readRepoFile(t, ".circleci/config.yml")
 	robustness := firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_RUNTIME_ROBUSTNESS := (.+)$`), readRepoFile(t, "Makefile"), "Makefile COVERAGE_RUNTIME_ROBUSTNESS")
@@ -400,6 +401,7 @@ func TestRuntimeRaceNodeBoundsItsMemory(t *testing.T) {
 	}
 	for _, want := range []string{
 		"\n            GOMEMLIMIT: 6GiB\n",
+		"\n" + `              corpus) GOGC=25 go test -json -race -pgo=off -timeout 30m -skip "$corpussweep" $pkgs | stream ;;` + "\n",
 		"\n              runtime)\n" +
 			`                go test -json -race -pgo=off -timeout 30m -run "$robustness" $pkgs | stream` + "\n" +
 			`                go test -json -race -pgo=off -timeout 30m -skip "$corpus|$robustness" $pkgs | stream` + "\n" +
