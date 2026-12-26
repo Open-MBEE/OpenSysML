@@ -60,7 +60,7 @@ func TestRenderToolMissing(t *testing.T) {
 	}
 	document := plainDocument(t)
 	for _, engine := range Engines() {
-		_, err := Render(document, engine, Options{})
+		_, err := Render(t.Context(), document, engine, Options{})
 		var docErr *Error
 		if !errors.As(err, &docErr) || docErr.Kind != ErrorToolMissing {
 			t.Fatalf("engine %s: got %v, want ErrorToolMissing", engine, err)
@@ -84,7 +84,7 @@ func TestRenderUnsupportedOptionBeforeTools(t *testing.T) {
 		"-html-theme":          {Theme: "report"},
 		"-html-no-default-css": {NoDefaultStylesheet: true},
 	} {
-		_, err := Render(document, "pandoc", opts)
+		_, err := Render(t.Context(), document, "pandoc", opts)
 		var docErr *Error
 		if !errors.As(err, &docErr) || docErr.Kind != ErrorUnsupportedOption {
 			t.Fatalf("%s: got %v, want ErrorUnsupportedOption", option, err)
@@ -112,7 +112,7 @@ func TestRenderMalformedStylesheetEveryEngine(t *testing.T) {
 	}
 	for _, engine := range Engines() {
 		for kind, sheet := range malformed {
-			_, err := Render(document, engine, Options{Stylesheets: []docrender.Stylesheet{sheet}})
+			_, err := Render(t.Context(), document, engine, Options{Stylesheets: []docrender.Stylesheet{sheet}})
 			var renderErr *docrender.Error
 			if !errors.As(err, &renderErr) || renderErr.Kind != kind {
 				t.Fatalf("engine %s, %s: got %v, want %s", engine, kind, err, kind)
@@ -123,7 +123,7 @@ func TestRenderMalformedStylesheetEveryEngine(t *testing.T) {
 	fakeTool(t, dir, "pandoc", PandocEnv,
 		`echo "$@" > "`+dir+`/args"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
-	if _, err := Render(document, "pandoc", Options{Stylesheets: []docrender.Stylesheet{docrender.InlineStylesheet("")}}); err != nil {
+	if _, err := Render(t.Context(), document, "pandoc", Options{Stylesheets: []docrender.Stylesheet{docrender.InlineStylesheet("")}}); err != nil {
 		t.Fatalf("empty inline stylesheet for pandoc: %v", err)
 	}
 	args, err := os.ReadFile(filepath.Join(dir, "args"))
@@ -160,7 +160,7 @@ func TestRenderBaseDirEveryEngine(t *testing.T) {
 	fakeTool(t, dir, "pandoc", PandocEnv, record+`cp "$(pwd)/reader-stylesheets.html" "`+capture+`.head"; `+writePDF)
 
 	for _, engine := range []string{"weasyprint", "prince"} {
-		if _, err := Render(document, engine, Options{Stylesheets: sheets, BaseDir: out}); err != nil {
+		if _, err := Render(t.Context(), document, engine, Options{Stylesheets: sheets, BaseDir: out}); err != nil {
 			t.Fatalf("%s: Render: %v", engine, err)
 		}
 		args, err := os.ReadFile(capture + ".args")
@@ -193,7 +193,7 @@ func TestRenderBaseDirEveryEngine(t *testing.T) {
 		}
 	}
 
-	if _, err := Render(document, "pandoc", Options{Stylesheets: sheets, BaseDir: out}); err != nil {
+	if _, err := Render(t.Context(), document, "pandoc", Options{Stylesheets: sheets, BaseDir: out}); err != nil {
 		t.Fatalf("pandoc: Render: %v", err)
 	}
 	args, err := os.ReadFile(capture + ".args")
@@ -222,7 +222,7 @@ func TestRenderBaseDirEveryEngine(t *testing.T) {
 		t.Errorf("pandoc header include is not the reader's sheets as the HTML backend attaches them:\n%s", head)
 	}
 
-	if _, err := Render(document, "weasyprint", Options{}); err != nil {
+	if _, err := Render(t.Context(), document, "weasyprint", Options{}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	if args, err = os.ReadFile(capture + ".args"); err != nil {
@@ -296,7 +296,7 @@ func readCapture(t *testing.T, capture string) (page, listing string) {
 func TestRenderWithFakeConverter(t *testing.T) {
 	dir := t.TempDir()
 	capture := captureWeasyPrint(t, dir)
-	pdf, err := Render(plainDocument(t), "weasyprint", Options{TOC: true, TitlePage: true, NumberSections: true})
+	pdf, err := Render(t.Context(), plainDocument(t), "weasyprint", Options{TOC: true, TitlePage: true, NumberSections: true})
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}
@@ -324,7 +324,7 @@ func TestRenderHTMLIsTheBackendsPage(t *testing.T) {
 	fakeMermaid(t, dir)
 	capture := captureWeasyPrint(t, dir)
 	document := telescopeDocument(t)
-	if _, err := Render(document, "weasyprint", Options{TitlePage: true, TOC: true, NumberSections: true}); err != nil {
+	if _, err := Render(t.Context(), document, "weasyprint", Options{TitlePage: true, TOC: true, NumberSections: true}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, listing := readCapture(t, capture)
@@ -593,7 +593,7 @@ func TestRenderReaderStylesheets(t *testing.T) {
 	dir := t.TempDir()
 	fakeKatex(t, dir)
 	capture := captureWeasyPrint(t, dir)
-	if _, err := Render(mathDocument(t), "weasyprint", Options{
+	if _, err := Render(t.Context(), mathDocument(t), "weasyprint", Options{
 		Theme: "report",
 		Stylesheets: []docrender.Stylesheet{
 			docrender.InlineStylesheet(".sysml-document { --sysml-accent: teal }"),
@@ -638,7 +638,7 @@ func TestRenderReaderStylesheets(t *testing.T) {
 		t.Fatalf("print stylesheet does not declare the companion's layer after its own:\n%s", page)
 	}
 
-	if _, err := Render(plainDocument(t), "weasyprint", Options{Theme: "modern"}); err != nil {
+	if _, err := Render(t.Context(), plainDocument(t), "weasyprint", Options{Theme: "modern"}); err != nil {
 		t.Fatalf("Render with a theme without a companion: %v", err)
 	}
 	page, _ = readCapture(t, capture)
@@ -646,7 +646,7 @@ func TestRenderReaderStylesheets(t *testing.T) {
 		t.Fatalf("a theme without a print companion gets none:\n%s", page)
 	}
 
-	if _, err := Render(plainDocument(t), "weasyprint", Options{
+	if _, err := Render(t.Context(), plainDocument(t), "weasyprint", Options{
 		Theme:               "report",
 		NoDefaultStylesheet: true,
 		Stylesheets:         []docrender.Stylesheet{docrender.InlineStylesheet("@page { size: letter }")},
@@ -667,7 +667,7 @@ func TestRenderDiagramFormKeepsSourceForOtherForms(t *testing.T) {
 	withoutDiagramTools(t)
 	capture := captureWeasyPrint(t, dir)
 	for _, form := range []view.Form{view.FormDot, view.FormPlantUML, view.FormD2} {
-		if _, err := Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: form}); err != nil {
+		if _, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: form}); err != nil {
 			t.Fatalf("Render %s: %v", form, err)
 		}
 		page, listing := readCapture(t, capture)
@@ -706,7 +706,7 @@ func TestRenderRejectsCaseAndMixedD2AndReportsMissingConverter(t *testing.T) {
 					}
 				}
 			}`, "Unsupported::Report")
-			_, err := Render(document, "weasyprint", Options{DiagramForm: view.FormD2})
+			_, err := Render(t.Context(), document, "weasyprint", Options{DiagramForm: view.FormD2})
 			var renderErr *docrender.Error
 			if !errors.As(err, &renderErr) || renderErr.Kind != docrender.ErrorUnrenderableForm ||
 				renderErr.Actual != string(test.kind) || renderErr.DiagramForm != view.FormD2 {
@@ -724,7 +724,7 @@ func TestRenderDiagramToolMissing(t *testing.T) {
 	dir := t.TempDir()
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, `printf '%%PDF-1.7 fake' > "$2"`+"\n")
 	t.Setenv(MermaidEnv, filepath.Join(dir, "no-mmdc-here"))
-	_, err := Render(telescopeDocument(t), "weasyprint", Options{})
+	_, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{})
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolMissing {
 		t.Fatalf("got %v, want ErrorToolMissing", err)
@@ -738,7 +738,7 @@ func TestRenderDiagramToolWritesNothing(t *testing.T) {
 	dir := t.TempDir()
 	fakeTool(t, dir, "mmdc", MermaidEnv, "exit 0\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, `printf '%%PDF-1.7 fake' > "$2"`+"\n")
-	_, err := Render(telescopeDocument(t), "weasyprint", Options{})
+	_, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{})
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != "mmdc" {
 		t.Fatalf("got %v, want ErrorToolFailed for mmdc", err)
@@ -753,7 +753,7 @@ func TestRenderToolFailed(t *testing.T) {
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, `echo "boom: bad input" >&2
 exit 3
 `)
-	_, err := Render(plainDocument(t), "weasyprint", Options{})
+	_, err := Render(t.Context(), plainDocument(t), "weasyprint", Options{})
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed {
 		t.Fatalf("got %v, want ErrorToolFailed", err)
@@ -766,7 +766,7 @@ exit 3
 func TestRenderNoPDF(t *testing.T) {
 	dir := t.TempDir()
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
-	_, err := Render(plainDocument(t), "weasyprint", Options{})
+	_, err := Render(t.Context(), plainDocument(t), "weasyprint", Options{})
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorNoPDF {
 		t.Fatalf("got %v, want ErrorNoPDF", err)
@@ -776,7 +776,7 @@ func TestRenderNoPDF(t *testing.T) {
 func TestRenderNilDocument(t *testing.T) {
 	dir := t.TempDir()
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
-	_, err := Render(nil, "weasyprint", Options{})
+	_, err := Render(t.Context(), nil, "weasyprint", Options{})
 	var docErr *docrender.Error
 	if !errors.As(err, &docErr) || docErr.Kind != docrender.ErrorNilDocument {
 		t.Fatalf("got %v, want docrender.ErrorNilDocument", err)
@@ -794,7 +794,7 @@ func TestRenderForPandoc(t *testing.T) {
 		`echo "$@" > "`+capture+`.args"; pwd > "`+capture+`.dir"; cp "$1" "`+capture+`.md"; cp "$(dirname "$1")/artwork.lua" "`+capture+`.lua"; cp "$(dirname "$1")/pandoc.css" "`+capture+`.css"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
 	document := telescopeDocument(t)
-	if _, err := Render(document, "pandoc", Options{TitlePage: true, TOC: true, NumberSections: true}); err != nil {
+	if _, err := Render(t.Context(), document, "pandoc", Options{TitlePage: true, TOC: true, NumberSections: true}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	args, err := os.ReadFile(capture + ".args")
@@ -849,7 +849,7 @@ func TestRenderForPandocLeavesDefaultStylesOff(t *testing.T) {
 	fakeTool(t, dir, "pandoc", PandocEnv,
 		`echo "$@" > "`+capture+`"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
-	if _, err := Render(plainDocument(t), "pandoc", Options{}); err != nil {
+	if _, err := Render(t.Context(), plainDocument(t), "pandoc", Options{}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	args, err := os.ReadFile(capture)
@@ -876,7 +876,7 @@ func TestRenderForPandocKeepsOtherFormsUnderNotice(t *testing.T) {
 		`cp "$(dirname "$1")/artwork.lua" "`+capture+`.lua"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
 	for form, notice := range map[view.Form]string{view.FormDot: dotNotice, view.FormPlantUML: plantumlNotice, view.FormD2: d2Notice} {
-		if _, err := Render(telescopeDocument(t), "pandoc", Options{DiagramForm: form}); err != nil {
+		if _, err := Render(t.Context(), telescopeDocument(t), "pandoc", Options{DiagramForm: form}); err != nil {
 			t.Fatalf("Render %s: %v", form, err)
 		}
 		filter, err := os.ReadFile(capture + ".lua")
@@ -902,7 +902,7 @@ func TestRenderForPandocWithoutArtwork(t *testing.T) {
 	fakeTool(t, dir, "pandoc", PandocEnv,
 		`echo "$@" > "`+capture+`.args"; ls "$(dirname "$1")" > "`+capture+`.ls"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
-	if _, err := Render(plainDocument(t), "pandoc", Options{}); err != nil {
+	if _, err := Render(t.Context(), plainDocument(t), "pandoc", Options{}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	args, err := os.ReadFile(capture + ".args")
@@ -941,7 +941,7 @@ func TestRenderStateReportPage(t *testing.T) {
 	dir := t.TempDir()
 	capture := captureWeasyPrint(t, dir)
 	document := stateDocument(t)
-	if _, err := Render(document, "weasyprint", Options{TOC: true}); err != nil {
+	if _, err := Render(t.Context(), document, "weasyprint", Options{TOC: true}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, _ := readCapture(t, capture)
@@ -989,7 +989,7 @@ func TestRenderTableColumnsOfOneRefused(t *testing.T) {
 	document := plainDocument(t)
 	for _, columns := range []int{1, -3} {
 		for _, engine := range Engines() {
-			_, err := Render(document, engine, Options{TableColumns: columns})
+			_, err := Render(t.Context(), document, engine, Options{TableColumns: columns})
 			var docErr *Error
 			if !errors.As(err, &docErr) || docErr.Kind != ErrorTableColumns || docErr.Columns != columns {
 				t.Fatalf("engine %s, %d columns: got %v, want ErrorTableColumns", engine, columns, err)

@@ -160,7 +160,7 @@ func graphvizVersion(ctx context.Context) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, layeredTimeout)
 	defer cancel()
-	version, err := layout.VersionContext(ctx, path)
+	version, err := layout.Version(ctx, path)
 	if err != nil {
 		return "", err
 	}

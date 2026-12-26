@@ -45,7 +45,10 @@ func (s *Service) engineSelection(spelling string) (analysis.Selection, error) {
 }
 
 // ListEngines lists the engines this build registers, in name order.
-func (s *Service) ListEngines(_ context.Context, req *pb.ListEnginesRequest) (*pb.ListEnginesResponse, error) {
+func (s *Service) ListEngines(ctx context.Context, req *pb.ListEnginesRequest) (*pb.ListEnginesResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityEngines); err != nil {
 		return nil, err
 	}

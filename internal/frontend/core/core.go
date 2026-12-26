@@ -104,7 +104,20 @@ func (c *Core) Call(ctx context.Context, method string, params []byte) (result [
 			}
 		}
 	}()
+	// A caller already gone is refused before any work, and one that leaves
+	// during the call gets its status rather than the result.
+	if gone := ctx.Err(); gone != nil {
+		return nil, jsonrpc.ContextError(gone)
+	}
+	result, err = c.dispatch(method, params)
+	if gone := ctx.Err(); gone != nil {
+		return nil, jsonrpc.ContextError(gone)
+	}
+	return result, err
+}
 
+// dispatch decodes params as the request of method and runs it.
+func (c *Core) dispatch(method string, params []byte) ([]byte, error) {
 	switch method {
 	case "ParseSources":
 		var req JParseSourcesRequest

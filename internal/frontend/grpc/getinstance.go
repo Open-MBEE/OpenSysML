@@ -15,6 +15,9 @@ import (
 // GetInstance answers the graph of an object the model's population already
 // holds, serialized from that object under the bounds Instantiate uses.
 func (s *Service) GetInstance(ctx context.Context, req *pb.GetInstanceRequest) (*pb.GetInstanceResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityInstanceFetch); err != nil {
 		return nil, err
 	}

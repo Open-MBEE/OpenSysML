@@ -19,7 +19,7 @@ func TestRenderImageMissing(t *testing.T) {
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
 	model := t.TempDir()
 	document := imageDocSource(t, filepath.Join(model, "image.sysml"), `"images/mark.png"`)
-	_, err := Render(document, "weasyprint", Options{BaseDir: t.TempDir()})
+	_, err := Render(t.Context(), document, "weasyprint", Options{BaseDir: t.TempDir()})
 	var render *Error
 	if !errors.As(err, &render) || render.Kind != ErrorImageMissing {
 		t.Fatalf("Render error = %v, want missing-image", err)
@@ -36,7 +36,7 @@ func TestRenderRemoteImageSkipsTheCheck(t *testing.T) {
 	fakeMermaid(t, dir)
 	capture := captureWeasyPrint(t, dir)
 	document := imageDocSource(t, "image.sysml", `"https://example.test/plate.png"`)
-	if _, err := Render(document, "weasyprint", Options{BaseDir: dir}); err != nil {
+	if _, err := Render(t.Context(), document, "weasyprint", Options{BaseDir: dir}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, _ := readCapture(t, capture)
@@ -59,7 +59,7 @@ func TestRenderLocalImageResolvesBesideTheSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	document := imageDocSource(t, filepath.Join(model, "image.sysml"), `"images/mark.png"`)
-	if _, err := Render(document, "weasyprint", Options{BaseDir: out}); err != nil {
+	if _, err := Render(t.Context(), document, "weasyprint", Options{BaseDir: out}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, _ := readCapture(t, capture)
@@ -77,7 +77,7 @@ func TestRenderLocalImageOfSourcelessModelResolvesAgainstBase(t *testing.T) {
 	base := t.TempDir()
 	writeMark(t, filepath.Join(base, "images", "mark.png"))
 	document := imageDocSource(t, "<stdin>", `"images/mark.png"`)
-	if _, err := Render(document, "weasyprint", Options{BaseDir: base}); err != nil {
+	if _, err := Render(t.Context(), document, "weasyprint", Options{BaseDir: base}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, _ := readCapture(t, capture)

@@ -36,11 +36,13 @@ func (e *Engine) renderDocument(ctx context.Context, req *JRenderDocumentRequest
 		return nil, statusErrorf(codeNotFound, "symbol not found: %s", req.DocumentId)
 	}
 	sem := cached.typedModel()
+	rt, release := e.newRuntime(ctx, cached)
+	defer release()
 	qctx := queryexec.Context{
 		Index:      cached.Index,
 		Resolver:   cached.resolver,
 		Model:      sem,
-		Runtime:    e.newRuntime(ctx, cached),
+		Runtime:    rt,
 		ElementID:  cached.elementIDs(),
 		Properties: queryexec.OpenProperties(cached.Index, cached.elementIDDocuments(), cached.sourceText()),
 	}

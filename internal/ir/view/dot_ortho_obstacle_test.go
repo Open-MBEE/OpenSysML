@@ -121,7 +121,7 @@ func requireObstacleDot(t *testing.T) {
 		}
 		t.Skip(err)
 	}
-	version, err := layout.Version(path)
+	version, err := layout.Version(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

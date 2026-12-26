@@ -800,7 +800,7 @@ func (r *Rendering) layeredContext(ctx context.Context, a *arranger, direction D
 	}
 	ctx, cancel := context.WithTimeout(ctx, layeredTimeout)
 	defer cancel()
-	placed, err := layout.PlaceContext(ctx, path, g)
+	placed, err := layout.Place(ctx, path, g)
 	if err != nil {
 		return nil, err
 	}

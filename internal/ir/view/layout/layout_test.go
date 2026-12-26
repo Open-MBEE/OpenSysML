@@ -163,7 +163,7 @@ func TestLocate(t *testing.T) {
 	if err != nil || path != fake {
 		t.Fatalf("Locate() = %q, %v; want the override %s", path, err, fake)
 	}
-	version, err := Version(path)
+	version, err := Version(t.Context(), path)
 	if err != nil || version != "16.1.0" {
 		t.Errorf("Version() = %q, %v; want 16.1.0", version, err)
 	}
@@ -189,7 +189,7 @@ func TestLocate(t *testing.T) {
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho 'something else'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Version(fake); err == nil || !strings.Contains(err.Error(), "not a graphviz version") {
+	if _, err := Version(t.Context(), fake); err == nil || !strings.Contains(err.Error(), "not a graphviz version") {
 		t.Errorf("Version() of a stranger: %v", err)
 	}
 }
@@ -203,7 +203,7 @@ func TestPlaceFailure(t *testing.T) {
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho 'Error: broken' >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Place(fake, Graph{Nodes: []Node{{ID: "a", Width: 10, Height: 10}}})
+	_, err := Place(t.Context(), fake, Graph{Nodes: []Node{{ID: "a", Width: 10, Height: 10}}})
 	var failed *Error
 	if !errors.As(err, &failed) || !strings.Contains(err.Error(), "Error: broken") {
 		t.Errorf("Place() with a failing dot: %v", err)
@@ -211,7 +211,7 @@ func TestPlaceFailure(t *testing.T) {
 }
 
 // A caller that gives up stops a dot that has not answered, and is told it gave up.
-func TestPlaceContextStopsDot(t *testing.T) {
+func TestPlaceStopsDot(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake dot is a shell script")
 	}
@@ -222,12 +222,12 @@ func TestPlaceContextStopsDot(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	began := time.Now()
-	_, err := PlaceContext(ctx, fake, Graph{Nodes: []Node{{ID: "a", Width: 10, Height: 10}}})
+	_, err := Place(ctx, fake, Graph{Nodes: []Node{{ID: "a", Width: 10, Height: 10}}})
 	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("PlaceContext() past its deadline: %v", err)
+		t.Errorf("Place() past its deadline: %v", err)
 	}
 	if waited := time.Since(began); waited > 10*time.Second {
-		t.Errorf("PlaceContext() answered after %v, not when its caller gave up", waited)
+		t.Errorf("Place() answered after %v, not when its caller gave up", waited)
 	}
 }
 

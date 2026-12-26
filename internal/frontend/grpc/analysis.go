@@ -19,6 +19,9 @@ import (
 // the response carries every output with the verdict of each objective and
 // assertion (SysML 7.22).
 func (s *Service) RunAnalysis(ctx context.Context, req *pb.RunAnalysisRequest) (*pb.RunAnalysisResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	unitSystem, err := s.unitSystemOf(req.UnitSystem)
 	if err != nil {
 		return nil, err

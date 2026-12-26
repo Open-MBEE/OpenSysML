@@ -22,6 +22,9 @@ var unlinkedCapabilities []string
 // Migrate writes a SysML v1 model as a v2 one, with the account of every v1 element.
 // Argument faults fail the call; a refused model is reported in the response's error.
 func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.MigrateResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityMigrate); err != nil {
 		return nil, err
 	}

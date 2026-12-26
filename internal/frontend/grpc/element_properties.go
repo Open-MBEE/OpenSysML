@@ -25,6 +25,9 @@ import (
 // GetElementProperties reads one element's metamodel properties by their specification names over the symbols the model resolved
 // to (metamodel.SymbolStructure), a library element from its document's form; an excluded document's element answers its error.
 func (s *Service) GetElementProperties(ctx context.Context, req *pb.GetElementPropertiesRequest) (*pb.GetElementPropertiesResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityElementProperties); err != nil {
 		return nil, err
 	}

@@ -28,6 +28,9 @@ import (
 // predating documents: a model of several is refused, a named document is
 // refused with UNIMPLEMENTED, and the response carries content alone.
 func (s *Service) ApplyEdits(ctx context.Context, req *pb.ApplyEditsRequest) (*pb.ApplyEditsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityApplyEdits); err != nil {
 		return nil, err
 	}

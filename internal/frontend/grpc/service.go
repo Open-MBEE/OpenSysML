@@ -819,6 +819,9 @@ func (s *Service) Close() {
 // too old to have this RPC fails the call with UNIMPLEMENTED, which is itself
 // the answer that it predates every capability.
 func (s *Service) GetServerInfo(ctx context.Context, req *pb.ServerInfoRequest) (*pb.ServerInfoResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return &pb.ServerInfoResponse{
 		Version:               s.version,
 		Capabilities:          s.capabilities.names(),
@@ -973,6 +976,9 @@ type sourceInput struct {
 
 // ParseFile parses a SysML file and caches the result
 func (s *Service) ParseFile(ctx context.Context, req *pb.ParseFileRequest) (*pb.ParseFileResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if req.StrictConformance {
 		if err := s.requireCapability(CapabilityStrictConformance); err != nil {
 			return nil, err
@@ -1009,6 +1015,9 @@ func (s *Service) ParseFile(ctx context.Context, req *pb.ParseFileRequest) (*pb.
 // ParseSources parses several documents as one model, so a name one document
 // declares resolves in another.
 func (s *Service) ParseSources(ctx context.Context, req *pb.ParseSourcesRequest) (*pb.ParseSourcesResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityParseSources); err != nil {
 		return nil, err
 	}
@@ -1384,6 +1393,9 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 // GetSymbol retrieves symbol information by qualified name or by element id, as the
 // request's lookup states; without one, symbol_id is read name first, then id.
 func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.SymbolResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// Lookup cached model
 	cached, ok := s.cache.Get(req.ModelHash)
 	if !ok {
@@ -1487,6 +1499,9 @@ func (r *elementReader) completeSymbol(info *pb.SymbolInfo, sym *symbols.Symbol,
 
 // GetDiagnostics retrieves all diagnostics for a parsed model (parser + semantic passes)
 func (s *Service) GetDiagnostics(ctx context.Context, req *pb.DiagnosticsRequest) (*pb.DiagnosticsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// Lookup cached model
 	disabled, err := lintSelection(req.DisableLint)
 	if err != nil {
@@ -1602,6 +1617,9 @@ func (s *Service) diagnosticsToProto(doc *CachedDocument, diagnostics []diag.Dia
 
 // Evaluate evaluates a SysML expression in the context of a parsed model
 func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.EvaluateResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if req.SubjectSymbolId != "" {
 		if err := s.requireCapability(CapabilityEvaluateSubject); err != nil {
 			return nil, err
@@ -1754,6 +1772,9 @@ func evalScope(sym *symbols.Symbol, cached *CachedModel) *symbols.Scope {
 
 // Instantiate creates a runtime instance of a part/usage
 func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (*pb.InstantiateResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// Lookup cached model
 	cached, ok := s.cache.Get(req.ModelHash)
 	if !ok {
@@ -1831,6 +1852,9 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 
 // ExecuteAction executes an action definition
 func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionRequest) (*pb.ExecuteActionResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	unitSystem, err := s.unitSystemOf(req.UnitSystem)
 	if err != nil {
 		return nil, err
@@ -2058,6 +2082,9 @@ func (s *Service) performer(cached *CachedModel, rt *runtime.Context, symbolID s
 
 // ExecuteState executes a state machine
 func (s *Service) ExecuteState(ctx context.Context, req *pb.ExecuteStateRequest) (*pb.ExecuteStateResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	schedule, err := s.schedulePolicy(req.Schedule)
 	if err != nil {
 		return nil, err

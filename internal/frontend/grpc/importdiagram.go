@@ -19,6 +19,9 @@ import (
 // ImportDiagram imports a draw.io file the drawio form wrote and a user edited, as
 // `sysml -import-diagram` does; a file the model refuses leaves the model as it was.
 func (s *Service) ImportDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityImportDiagram); err != nil {
 		return nil, err
 	}

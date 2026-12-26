@@ -67,7 +67,7 @@ func installedConverter(t *testing.T, engine string) Converter {
 func renderInstalled(t *testing.T, document *docir.Document, engine string, opts Options) (pdf []byte, text string) {
 	t.Helper()
 	installedConverter(t, engine)
-	pdf, err := Render(document, engine, opts)
+	pdf, err := Render(t.Context(), document, engine, opts)
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}
@@ -804,7 +804,7 @@ func TestRenderThemesWithInstalledEngines(t *testing.T) {
 				opts := Options{Theme: tc.theme, TitlePage: true, TOC: true, NumberSections: true}
 				if engine == pandocTool.name && tc.theme != "" {
 					installedConverter(t, engine)
-					_, err := Render(telescope, engine, opts)
+					_, err := Render(t.Context(), telescope, engine, opts)
 					var docErr *Error
 					if !errors.As(err, &docErr) || docErr.Kind != ErrorUnsupportedOption || docErr.Option != "-html-theme" {
 						t.Fatalf("pandoc took -html-theme %s: %v", tc.theme, err)
@@ -1293,7 +1293,7 @@ func TestRenderLongWideTablePromptlyWithInstalledEngines(t *testing.T) {
 		t.Run(engine, func(t *testing.T) {
 			installedConverter(t, engine)
 			started := time.Now()
-			pdf, err := Render(document, engine, Options{})
+			pdf, err := Render(t.Context(), document, engine, Options{})
 			elapsed := time.Since(started)
 			if err != nil {
 				t.Fatalf("Render: %v", err)

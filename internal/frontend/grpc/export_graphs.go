@@ -16,6 +16,9 @@ import (
 // engine is sent. An unknown subject is NOT_FOUND; one that is no behavior, or
 // a name several elements share, is INVALID_ARGUMENT.
 func (s *Service) ExportGraphs(ctx context.Context, req *pb.ExportGraphsRequest) (*pb.ExportGraphsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityExportGraphs); err != nil {
 		return nil, err
 	}

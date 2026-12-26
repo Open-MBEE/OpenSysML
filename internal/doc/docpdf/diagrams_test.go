@@ -173,7 +173,7 @@ func TestRenderReportsMermaidPictureDroppedDuringInlining(t *testing.T) {
 	capture := captureWeasyPrint(t, dir)
 	const reason = "inlining would exceed Mermaid's text ceiling"
 	t.Run("HTML input", func(t *testing.T) {
-		if _, err := Render(document, "weasyprint", opts); err != nil {
+		if _, err := Render(t.Context(), document, "weasyprint", opts); err != nil {
 			t.Fatal(err)
 		}
 		page, _ := readCapture(t, capture)
@@ -184,7 +184,7 @@ func TestRenderReportsMermaidPictureDroppedDuringInlining(t *testing.T) {
 	t.Run("Markdown input", func(t *testing.T) {
 		fakeTool(t, dir, "pandoc", PandocEnv,
 			`cp "$(dirname "$1")/artwork.lua" "`+capture+`.lua"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
-		if _, err := Render(document, "pandoc", opts); err != nil {
+		if _, err := Render(t.Context(), document, "pandoc", opts); err != nil {
 			t.Fatal(err)
 		}
 		filter, err := os.ReadFile(capture + ".lua")
@@ -263,7 +263,7 @@ func TestRenderDOTWithFakeGraphviz(t *testing.T) {
 	withoutDiagramTools(t)
 	log := fakeSVGTool(t, dir, "dot", DotEnv)
 	capture := captureWeasyPrint(t, dir)
-	if _, err := Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot}); err != nil {
+	if _, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, listing := readCapture(t, capture)
@@ -316,7 +316,7 @@ func TestRenderD2WithFakeD2(t *testing.T) {
 	withoutDiagramTools(t)
 	log := fakeD2(t, dir)
 	capture := captureWeasyPrint(t, dir)
-	if _, err := Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormD2}); err != nil {
+	if _, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormD2}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, listing := readCapture(t, capture)
@@ -683,7 +683,7 @@ func TestRenderPlantUMLWithFakeJava(t *testing.T) {
 	jar := fakeJar(t, dir)
 	log := fakeSVGTool(t, dir, "java", JavaEnv)
 	capture := captureWeasyPrint(t, dir)
-	if _, err := Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormPlantUML}); err != nil {
+	if _, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormPlantUML}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, listing := readCapture(t, capture)
@@ -735,7 +735,7 @@ func TestRenderPlantUMLWithRelativeJarAndJava(t *testing.T) {
 	t.Chdir(dir)
 	t.Setenv(PlantUMLJarEnv, "plantuml.jar")
 	t.Setenv(JavaEnv, "./java")
-	if _, err := Render(document, "weasyprint", Options{DiagramForm: view.FormPlantUML}); err != nil {
+	if _, err := Render(t.Context(), document, "weasyprint", Options{DiagramForm: view.FormPlantUML}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	logged, _ := os.ReadFile(log)
@@ -751,7 +751,7 @@ func TestRenderPlantUMLWithoutJavaKeepsSource(t *testing.T) {
 	withoutDiagramTools(t)
 	fakeJar(t, dir)
 	capture := captureWeasyPrint(t, dir)
-	if _, err := Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormPlantUML}); err != nil {
+	if _, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormPlantUML}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, listing := readCapture(t, capture)
@@ -769,7 +769,7 @@ func TestRenderDiagramToolFailed(t *testing.T) {
 	fakeTool(t, dir, "dot", DotEnv, `echo "syntax error in line 2 near '->'" >&2
 exit 1
 `)
-	_, err := Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot})
+	_, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot})
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != "dot" {
 		t.Fatalf("failing dot: got %v, want ErrorToolFailed from dot", err)
@@ -785,7 +785,7 @@ echo "2" >&2
 echo "Syntax Error? (Assumed diagram type: class)" >&2
 exit 200
 `)
-	_, err = Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormPlantUML})
+	_, err = Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormPlantUML})
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != "java" {
 		t.Fatalf("failing PlantUML: got %v, want ErrorToolFailed from java", err)
 	}
@@ -950,7 +950,7 @@ func TestRenderForPandocDrawsDOTAndPlantUML(t *testing.T) {
 		`pwd > "`+capture+`.dir"; cp "$(dirname "$1")/artwork.lua" "`+capture+`.lua"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
 	for _, form := range []view.Form{view.FormDot, view.FormPlantUML} {
-		if _, err := Render(telescopeDocument(t), "pandoc", Options{DiagramForm: form}); err != nil {
+		if _, err := Render(t.Context(), telescopeDocument(t), "pandoc", Options{DiagramForm: form}); err != nil {
 			t.Fatalf("Render %s: %v", form, err)
 		}
 		filter, err := os.ReadFile(capture + ".lua")
@@ -976,7 +976,7 @@ func TestRenderDOTStyleReachesGraphviz(t *testing.T) {
 	fakeSVGTool(t, dir, "dot", DotEnv)
 	capture := captureWeasyPrint(t, dir)
 	for _, style := range []view.DrawingStyle{"", view.StyleCameo} {
-		if _, err := Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot, Style: style}); err != nil {
+		if _, err := Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot, Style: style}); err != nil {
 			t.Fatalf("Render(%q): %v", style, err)
 		}
 		page, _ := readCapture(t, capture)
@@ -996,7 +996,7 @@ func TestRenderDOTStyleReachesGraphviz(t *testing.T) {
 	if err != nil || !strings.Contains(string(source), `subgraph "cluster_frame"`) || !strings.Contains(string(source), `fontname="Arial"`) {
 		t.Fatalf("dot input under cameo: %v\n%s", err, source)
 	}
-	_, err = Render(telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot, Style: "magicdraw"})
+	_, err = Render(t.Context(), telescopeDocument(t), "weasyprint", Options{DiagramForm: view.FormDot, Style: "magicdraw"})
 	if err == nil || !strings.Contains(err.Error(), `unknown drawing style "magicdraw"`) {
 		t.Fatalf("an unknown drawing style: %v", err)
 	}

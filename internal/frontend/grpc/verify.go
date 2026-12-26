@@ -318,6 +318,9 @@ func (v *verifyContext) instanceGraph(inst *runtime.Instance) []*pb.Instance {
 // VerifyConstraint evaluates a constraint definition or usage, as the REPL's
 // %constraint does.
 func (s *Service) VerifyConstraint(ctx context.Context, req *pb.VerifyConstraintRequest) (*pb.VerifyConstraintResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityVerification); err != nil {
 		return nil, err
 	}
@@ -419,6 +422,9 @@ func wrapArgumentRead(err error) error {
 // VerifyRequirement evaluates a requirement definition or usage, as the REPL's
 // %requirement does.
 func (s *Service) VerifyRequirement(ctx context.Context, req *pb.VerifyRequirementRequest) (*pb.VerifyRequirementResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityVerification); err != nil {
 		return nil, err
 	}
@@ -480,6 +486,9 @@ func (s *Service) VerifyRequirement(ctx context.Context, req *pb.VerifyRequireme
 // REPL's %satisfy does: every one, or, given a symbol, the ones that element
 // states — or that element itself when it is a named satisfy assertion.
 func (s *Service) VerifySatisfaction(ctx context.Context, req *pb.VerifySatisfactionRequest) (*pb.VerifySatisfactionResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityVerification); err != nil {
 		return nil, err
 	}
@@ -679,6 +688,9 @@ func subjectOf(result runtime.CheckResult, fallback *runtime.Instance) *runtime.
 // output feature it computes (SysML 7.17); anything else is invoked with the
 // arguments given, bound positionally.
 func (s *Service) EvaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest) (*pb.EvaluateCalcResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	unitSystem, err := s.unitSystemOf(req.UnitSystem)
 	if err != nil {
 		return nil, err

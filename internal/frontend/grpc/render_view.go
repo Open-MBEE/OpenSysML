@@ -13,6 +13,9 @@ import (
 
 // RenderView renders a declared view or targeted pseudo-view as diagram data.
 func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*pb.RenderViewResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityRenderView); err != nil {
 		return nil, err
 	}

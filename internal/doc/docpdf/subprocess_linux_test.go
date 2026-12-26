@@ -17,7 +17,7 @@ import (
 
 func TestConverterBoundsStderr(t *testing.T) {
 	t.Setenv(WeasyPrintEnv, processtest.Script(t, processtest.NoisyFailure))
-	_, err := Render(plainDocument(t), "weasyprint", Options{})
+	_, err := Render(t.Context(), plainDocument(t), "weasyprint", Options{})
 	var failure *Error
 	if !errors.As(err, &failure) || failure.Kind != ErrorToolFailed {
 		t.Fatalf("got %v, want tool failure", err)
@@ -30,12 +30,12 @@ func TestConverterBoundsStderr(t *testing.T) {
 	}
 }
 
-func TestRenderContextStopsConverterTree(t *testing.T) {
+func TestRenderStopsConverterTree(t *testing.T) {
 	path := processtest.Script(t, processtest.Hanging)
 	t.Setenv(WeasyPrintEnv, path)
 	doc := plainDocument(t)
 	processtest.CheckCancellation(t, path, func(ctx context.Context) error {
-		_, err := RenderContext(ctx, doc, "weasyprint", Options{})
+		_, err := Render(ctx, doc, "weasyprint", Options{})
 		return err
 	})
 }

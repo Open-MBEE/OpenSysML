@@ -18,6 +18,9 @@ const maxInstancePaths = 1000
 // request names, from each root the model's population holds, in traversal
 // order (see runtime.Context.PathsTo).
 func (s *Service) InstancePaths(ctx context.Context, req *pb.InstancePathsRequest) (*pb.InstancePathsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityInstancePaths); err != nil {
 		return nil, err
 	}

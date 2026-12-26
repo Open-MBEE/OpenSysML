@@ -34,15 +34,8 @@ func Locate() (string, error) {
 
 var versionLine = regexp.MustCompile(`graphviz version (\S+)`)
 
-// Version is the Graphviz version the dot at path reports with -V, "16.1.0" say.
-func Version(path string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), defaultTimeout)
-	defer cancel()
-	return VersionContext(ctx, path)
-}
-
-// VersionContext is Version for a caller that gives up: dot is killed when ctx ends.
-func VersionContext(ctx context.Context, path string) (string, error) {
+// Version is the Graphviz version the dot at path reports with -V, "16.1.0" say; dot is killed when ctx ends.
+func Version(ctx context.Context, path string) (string, error) {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	const versionLimit = 16 << 10
