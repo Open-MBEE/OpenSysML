@@ -165,6 +165,13 @@ func (m *migration) connectTyped(e, def, host *sysmlv1.Element, ends connectionE
 	c := &defConn{of: e, host: host, name: name, from: fu, to: tu, def: def}
 	if m.conns[e] == nil {
 		m.conns[e] = c
+		// The connection is e's own declaration, or its usage beside the def written for
+		// it; a relationship written once per pair of ends has no one declaration.
+		role := "usage"
+		if def == nil {
+			role, m.givesWay[e] = "", true
+		}
+		m.declares(e, host, writeName(name), role)
 	} else {
 		m.moreConns[e] = append(m.moreConns[e], c)
 	}
