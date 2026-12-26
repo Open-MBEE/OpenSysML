@@ -30,6 +30,13 @@ type bodyScope struct {
 	viaLane bool   // a name resolved against the lane's object
 	clock   string // the clock variable the body reads and who names it; "" when it does not
 	probe   bool   // an analysis asks what the names resolve to: nothing is spelled or recorded
+	units   string // the first place of the body whose units are not checked; "" when all are
+}
+
+func (s *bodyScope) unchecked(note string) {
+	if s.units == "" {
+		s.units = note
+	}
 }
 
 // bodyScope makes the scope an opaque body read at scope is translated in.
@@ -631,7 +638,7 @@ func (s *bodyScope) note(lang string) string {
 	if s.clock != "" {
 		note = joinNotes(note, "the clock variable "+s.clock+", reads the local clock")
 	}
-	return note
+	return joinNotes(note, s.units)
 }
 
 // noted records on scope's report entry how a body read there was translated,

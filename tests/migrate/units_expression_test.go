@@ -87,7 +87,7 @@ func TestQuantityExpressionV2ReadsOtherwiseIsRefused(t *testing.T) {
 	wantNoLine(t, r.Notation, "default =")
 	wantNote(t, r, "_a", migrate.Approximated, "ISQBase::MassValue in SI::kg stands beside ISQBase::LengthValue in SI::m")
 	wantNote(t, r, "_c", migrate.Approximated, "ISQBase::MassValue in SI::kg stands beside ISQBase::LengthValue in SI::m")
-	wantNote(t, r, "_d", migrate.Approximated, "a number in no unit stands beside a quantity no one library unit states")
+	wantNote(t, r, "_d", migrate.Approximated, "a number in no unit stands beside a value that comes to kg·m")
 	wantNote(t, r, "_e", migrate.Approximated, "ISQBase::MassValue in SI::kg is not the ISQBase::LengthValue in SI::m wanted")
 	wantClean(t, "quantities.sysml", r)
 }

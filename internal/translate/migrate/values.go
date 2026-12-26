@@ -205,7 +205,7 @@ func (m *migration) opaqueValue(v, scope *sysmlv1.Element, want wanted) (expr st
 	if problem := m.invisible(refs, scope); problem != "" {
 		return "", false, "opaque expression " + problem + langNote(lang)
 	}
-	body, why := m.measuredV2(body, refs, scope, want)
+	body, why, unchecked := m.measuredV2(body, refs, scope, want)
 	if why != "" {
 		return "", false, "opaque expression is not written: " + why + langNote(lang)
 	}
@@ -216,7 +216,7 @@ func (m *migration) opaqueValue(v, scope *sysmlv1.Element, want wanted) (expr st
 		refs, _ = exprRefs(body)
 		body = m.qualifySelf(body, refs, scope)
 	}
-	return body, true, "opaque expression copied verbatim" + langNote(lang)
+	return body, true, joinNotes("opaque expression copied verbatim"+langNote(lang), unchecked)
 }
 
 func langNote(lang string) string {

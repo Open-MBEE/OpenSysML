@@ -124,6 +124,22 @@ type libraryAnswers interface {
 	IsMeasurementUnit(*symbols.Symbol) bool
 	FeatureTypes(*symbols.Symbol) []*symbols.Symbol
 	Conforms(a, b *symbols.Symbol) bool
+	UnitTermOf(*symbols.Symbol) (semantics.UnitTerm, bool)
+}
+
+// libraryModel is a semantic model over a library the migration was handed.
+type libraryModel struct{ *semantics.Model }
+
+func (l libraryModel) UnitTermOf(sym *symbols.Symbol) (semantics.UnitTerm, bool) {
+	term, err := l.Model.UnitTermOf(sym)
+	return term.Clone(), err == nil
+}
+
+func (s *sharedSemantics) UnitTermOf(sym *symbols.Symbol) (semantics.UnitTerm, bool) {
+	model, done := s.asked()
+	defer done()
+	term, err := model.UnitTermOf(sym)
+	return term.Clone(), err == nil
 }
 
 func newLibrarySemantics(idx *symbols.Index) *semantics.Model {
