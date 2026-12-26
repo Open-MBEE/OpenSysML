@@ -1,0 +1,8 @@
+{
+  "name": "opensysml-katex",
+  "private": true,
+  "description": "The pinned KaTeX scripts/download-doc-pdf-toolchain.sh installs.",
+  "dependencies": {
+    "katex": "0.16.47"
+  }
+}

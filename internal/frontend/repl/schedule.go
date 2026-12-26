@@ -3,6 +3,7 @@ package repl
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
@@ -35,9 +36,11 @@ func (s *Session) setSchedule(policy runtime.SchedulePolicy) error {
 // once the session's file guard has passed the witness file a replay names.
 func (s *Session) ParseSchedule(spelling string) (runtime.SchedulePolicy, error) {
 	if file, names := runtime.ReplayFile(spelling); names {
-		if err := s.guardFile(file, false); err != nil {
+		named := s.pathNamed(file)
+		if err := s.guardFile(named, false); err != nil {
 			return runtime.SchedulePolicy{}, &runtime.SchedulePolicyError{Spelling: spelling, Reason: err.Error()}
 		}
+		spelling = strings.TrimSuffix(spelling, file) + named
 	}
 	return runtime.ParseSchedulePolicy(spelling)
 }

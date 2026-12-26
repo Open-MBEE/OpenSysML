@@ -233,6 +233,7 @@ quick_case_ unclaimed go some-new-top-level/thing.txt
 quick_case_ action-apt-install docs,go,matlab,node,python .github/actions/apt-install/action.yml
 quick_case_ action-maven-cache go,java,mdk,syson .github/actions/maven-cache/action.yml
 quick_case_ action-pip-install docs,go,jupyterlab,python .github/actions/pip-install/action.yml
+quick_case_ pip-lock docs,go,jupyterlab,python scripts/pip-lock.txt
 quick_case_ action-fuml-suite go .github/actions/fuml-suite/action.yml
 quick_case_ action-corpora apijson,go,pilotdiff .github/actions/corpora/action.yml
 quick_case_ action-pilot-validator apijson,go,pilotdiff .github/actions/pilot-validator/action.yml

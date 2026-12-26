@@ -41,6 +41,21 @@ func (s *Session) SetWorkspaceRoot(dir string) error {
 	return nil
 }
 
+// SetBaseDir names the absolute directory the relative paths of commands are
+// taken from; the empty string takes them from the working directory.
+func (s *Session) SetBaseDir(dir string) { s.baseDir = dir }
+
+// pathNamed is the file a command's path argument names: a leading ~ expanded
+// and a relative path joined, as spelled, to the base directory.
+func (s *Session) pathNamed(path string) string {
+	path = expandHome(path)
+	if s.baseDir == "" || path == "" || filepath.IsAbs(path) || project.IsStdin(path) {
+		return path
+	}
+	// Not filepath.Join, which would clean a `..` after a link out of the guard's sight.
+	return strings.TrimSuffix(s.baseDir, string(filepath.Separator)) + string(filepath.Separator) + path
+}
+
 // WorkspaceRoot is the directory unresolved root namespaces are looked for
 // under, empty when they are looked for nowhere.
 func (s *Session) WorkspaceRoot() string {

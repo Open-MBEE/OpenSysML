@@ -32,7 +32,7 @@ func TestDockerfileBuildsWithThePinnedToolchain(t *testing.T) {
 	scanner := bufio.NewScanner(dockerfile)
 	for scanner.Scan() {
 		if m := from.FindStringSubmatch(strings.TrimSpace(scanner.Text())); m != nil {
-			if m[1] != want {
+			if image, _, _ := strings.Cut(m[1], "@"); image != want {
 				t.Errorf("Dockerfile build stage runs %s; go.mod pins toolchain go%s, so it must run %s", m[1], pinned[1], want)
 			}
 			return
@@ -42,6 +42,27 @@ func TestDockerfileBuildsWithThePinnedToolchain(t *testing.T) {
 		t.Fatalf("read Dockerfile: %v", err)
 	}
 	t.Fatal("Dockerfile has no `FROM … AS build` stage")
+}
+
+// TestDockerfileBaseImagesArePinnedByDigest: a tag can be moved to other content, so every base image
+// names its digest beside the tag that says what it is.
+func TestDockerfileBaseImagesArePinnedByDigest(t *testing.T) {
+	raw, err := os.ReadFile("../../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stages := map[string]bool{}
+	pinned := regexp.MustCompile(`^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$`)
+	froms := regexp.MustCompile(`(?mi)^FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?\s*$`).FindAllStringSubmatch(string(raw), -1)
+	if len(froms) < 2 {
+		t.Fatalf("found %d FROM lines; the scan no longer finds the stages", len(froms))
+	}
+	for _, from := range froms {
+		if !stages[from[1]] && !pinned.MatchString(from[1]) {
+			t.Errorf("Dockerfile builds from %s, which is not pinned as <image>:<tag>@sha256:<digest>", from[1])
+		}
+		stages[from[2]] = from[2] != ""
+	}
 }
 
 // TestContainerImageIsVerifiedBeforeItIsPushed holds publish-docker to the

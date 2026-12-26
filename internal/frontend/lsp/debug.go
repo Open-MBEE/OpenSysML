@@ -60,6 +60,10 @@ const (
 // field a client relies on changes meaning.
 const debugProtocolVersion = 1
 
+// maxDebugSessions bounds the sessions held at once, each keeping a runtime: a
+// start beyond it ends the session longest without a request.
+const maxDebugSessions = 8
+
 // Debug session states, as debugSnapshot.State reports them.
 const (
 	debugReady      = "ready"
@@ -203,7 +207,9 @@ func (e *debugRequestError) Unwrap() []error { return []error{e.cause, e.wire} }
 
 // debugSession runs one behavior against the rendering drawing it.
 type debugSession struct {
-	id     string
+	id string
+	// used is the service's request count when a request last named the session.
+	used   int
 	doc    string
 	view   string
 	kind   view.Kind
@@ -276,11 +282,39 @@ func (n debugNode) same(other debugNode) bool {
 type debugService struct {
 	mu       sync.Mutex
 	next     int
+	requests int
 	sessions map[string]*debugSession
 }
 
 func newDebugService() *debugService {
 	return &debugService{sessions: make(map[string]*debugSession)}
+}
+
+// touch marks sess as the session used last; the caller holds the lock.
+func (d *debugService) touch(sess *debugSession) {
+	d.requests++
+	sess.used = d.requests
+}
+
+// evict ends the sessions longest without a request until keep are left, answering
+// the last snapshot of each; the caller holds the lock.
+func (d *debugService) evict(keep int) []*debugSnapshot {
+	var evicted []*debugSnapshot
+	for len(d.sessions) > keep {
+		var oldest *debugSession
+		for _, sess := range d.sessions {
+			if oldest == nil || sess.used < oldest.used {
+				oldest = sess
+			}
+		}
+		delete(d.sessions, oldest.id)
+		if oldest.ended == "" {
+			oldest.ended = fmt.Sprintf("the server holds %d debug sessions and this one was idle longest", maxDebugSessions)
+		}
+		evicted = append(evicted, oldest.snapshot())
+		oldest.release()
+	}
+	return evicted
 }
 
 // debugHandler answers the opensysml/debug/* requests.
@@ -292,7 +326,7 @@ func (s *Server) debugHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 			if err != nil {
 				return nil, err
 			}
-			return s.DebugStart(params)
+			return s.debugStart(ctx, params)
 		case MethodDebugStep, MethodDebugContinue, MethodDebugStop:
 			params, err := decodeParams[debugSessionParams](req)
 			if err != nil {
@@ -331,11 +365,17 @@ func (s *Server) debugHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 
 // DebugStart answers opensysml/debug/start.
 func (s *Server) DebugStart(params *debugStartParams) (*debugSnapshot, error) {
+	return s.debugStart(context.Background(), params)
+}
+
+func (s *Server) debugStart(ctx context.Context, params *debugStartParams) (*debugSnapshot, error) {
 	sess, err := s.debugPrepare(params)
 	if err != nil {
 		return nil, err
 	}
-	return s.debugRegister(sess)
+	snap, evicted, err := s.debugRegister(sess)
+	s.notifyDebugChanged(ctx, evicted)
+	return snap, err
 }
 
 // debugPrepare builds the session params asks for, run and located in the
@@ -422,8 +462,9 @@ func (s *Server) debugPrepare(params *debugStartParams) (*debugSession, error) {
 	return sess, nil
 }
 
-// debugRegister gives a prepared session its ID and starts answering for it.
-func (s *Server) debugRegister(sess *debugSession) (*debugSnapshot, error) {
+// debugRegister gives a prepared session its ID and starts answering for it, with
+// the last snapshots of the sessions it ended to stay within maxDebugSessions.
+func (s *Server) debugRegister(sess *debugSession) (*debugSnapshot, []*debugSnapshot, error) {
 	s.debug.mu.Lock()
 	defer s.debug.mu.Unlock()
 	// An edit since the session's reading is reconciled under the lock edits
@@ -431,12 +472,14 @@ func (s *Server) debugRegister(sess *debugSession) (*debugSnapshot, error) {
 	// to answer, so a move is reported by its first snapshot rather than a notification.
 	if s.ws.Generation() != sess.runtime.Generation() && s.rebindNow(sess) && sess.ended != "" {
 		sess.release()
-		return nil, debugInvalid(fmt.Errorf("%w: %s", ErrDebugTarget, sess.ended))
+		return nil, nil, debugInvalid(fmt.Errorf("%w: %s", ErrDebugTarget, sess.ended))
 	}
+	evicted := s.debug.evict(maxDebugSessions - 1)
 	s.debug.next++
 	sess.id = "debug-" + strconv.Itoa(s.debug.next)
 	s.debug.sessions[sess.id] = sess
-	return sess.snapshot(), nil
+	s.debug.touch(sess)
+	return sess.snapshot(), evicted, nil
 }
 
 // attach gives the session the executor of target: the one performer already
@@ -636,6 +679,7 @@ func (s *Server) session(id string) (*debugSession, error) {
 		s.debug.mu.Unlock()
 		return nil, debugInvalid(fmt.Errorf("%w: %q", ErrDebugSession, id))
 	}
+	s.debug.touch(sess)
 	return sess, nil
 }
 

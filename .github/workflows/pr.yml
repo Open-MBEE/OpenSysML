@@ -421,8 +421,8 @@ jobs:
           make build-mcp
           scripts/npm-mcp-test.sh
 
-      - name: Audit the npm runner's and Asciidoctor's dependencies
-        run: make audit-npm NPM_LOCK_DIRS="packaging/npm/sysml-mcp scripts/asciidoc"
+      - name: Audit the npm runner's and the document converters' dependencies
+        run: make audit-npm NPM_LOCK_DIRS="packaging/npm/sysml-mcp scripts/asciidoc scripts/mermaid scripts/katex"
 
       - name: Provision the pinned corpora
         if: needs.changes.outputs.tier != 'quick'
@@ -1336,14 +1336,14 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # Keyed on the provisioning script, whose pins and digests are the
-      # toolchain's identity; the venv is not restored across Python builds.
+      # Keyed on the provisioning script and the lockfiles it installs from, whose pins and digests
+      # are the toolchain's identity; the venv is not restored across Python builds.
       - name: Cache the PDF toolchain
         id: toolchain-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/doc-pdf
-          key: doc-pdf-toolchain-${{ runner.os }}-${{ hashFiles('scripts/download-doc-pdf-toolchain.sh') }}-py${{ steps.setup-python.outputs.python-version }}
+          key: doc-pdf-toolchain-${{ runner.os }}-${{ hashFiles('scripts/download-doc-pdf-toolchain.sh', 'scripts/pip-lock.txt', 'scripts/asciidoc/**', 'scripts/mermaid/**', 'scripts/katex/**') }}-py${{ steps.setup-python.outputs.python-version }}
 
       # WeasyPrint's venv links against the system's Pango, the browser
       # mermaid-cli launches needs its shared libraries, Graphviz's neato

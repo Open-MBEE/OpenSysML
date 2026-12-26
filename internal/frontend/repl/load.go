@@ -142,7 +142,7 @@ func conversionWarnings(files []SourceFile, verbosity Verbosity) []string {
 // short of as warnings located at their file (code project.load), less and counting the suppressed.
 func (s *Session) LoadWarnings(paths []string) ([]Diagnostic, int) {
 	defer s.enter()()
-	return s.loadWarnings(expandHomes(paths))
+	return s.loadWarnings(s.pathsNamed(paths))
 }
 
 func (s *Session) loadWarnings(paths []string) (out []Diagnostic, suppressed int) {
@@ -191,7 +191,7 @@ func (s *Session) ExpandPaths(paths []string) ([]string, error) {
 }
 
 func (s *Session) expandPaths(paths []string) ([]string, error) {
-	files, err := s.discovery().Expand(expandHomes(paths))
+	files, err := s.discovery().Expand(s.pathsNamed(paths))
 	if err != nil {
 		return nil, err
 	}
@@ -237,11 +237,11 @@ type reading struct {
 	notes []string
 }
 
-// expandHomes expands a leading ~ in every path.
-func expandHomes(paths []string) []string {
+// pathsNamed is pathNamed over every path.
+func (s *Session) pathsNamed(paths []string) []string {
 	out := make([]string, 0, len(paths))
 	for _, p := range paths {
-		out = append(out, expandHome(p))
+		out = append(out, s.pathNamed(p))
 	}
 	return out
 }

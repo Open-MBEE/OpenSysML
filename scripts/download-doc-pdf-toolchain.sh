@@ -24,10 +24,9 @@ PANDOC_VERSION="3.10.2"
 PANDOC_SHA256_AMD64="c7edd535941c48be6a362081a748272837de81ae11777202d9c341d3d8261c9a"
 PANDOC_SHA256_ARM64="1c4d69f2a092bd47cb180e58a4aab7b9637101ced928252458c7d41a7f7fa71d"
 WEASYPRINT_VERSION="70.0"
-MERMAID_CLI_VERSION="11.16.0"
-KATEX_VERSION="0.16.47"
-# Asciidoctor.js is pinned by scripts/asciidoc/package.json and its lockfile,
-# which are installed as they stand under build/doc-pdf/asciidoctor.
+# mermaid-cli, KaTeX and Asciidoctor.js are pinned by the package.json and lockfile under
+# scripts/mermaid, scripts/katex and scripts/asciidoc, installed as they stand under build/doc-pdf.
+
 # Graphviz publishes x86_64 Debian packages per Ubuntu release; the tarball for
 # the host's release is unpacked (not installed) under build/doc-pdf/graphviz.
 GRAPHVIZ_VERSION="16.1.0"
@@ -77,21 +76,33 @@ if [[ -x "$venv/bin/weasyprint" ]]; then
 else
 	echo "Installing WeasyPrint $WEASYPRINT_VERSION into a virtual environment ..."
 	python3 -m venv "$venv"
-	"$venv/bin/pip" install --quiet "weasyprint==$WEASYPRINT_VERSION"
+	"$venv/bin/python" "$repo_root/scripts/pip-locked.py" "weasyprint==$WEASYPRINT_VERSION" >"$dest/weasyprint.txt"
+	"$venv/bin/python" -m pip install --quiet --require-hashes --only-binary :all: --requirement "$dest/weasyprint.txt"
 fi
+
+# locked <name>: build/doc-pdf/<name> was installed from the lockfile scripts/<name> commits.
+locked() {
+	cmp -s "$repo_root/scripts/$1/package.json" "$dest/$1/package.json" &&
+		cmp -s "$repo_root/scripts/$1/package-lock.json" "$dest/$1/package-lock.json"
+}
+
+# install_locked <name>: installs exactly the packages the lockfile names, each against its digest.
+# No dependency's lifecycle script runs.
+install_locked() {
+	mkdir -p "$dest/$1"
+	cp "$repo_root/scripts/$1/package.json" "$repo_root/scripts/$1/package-lock.json" "$dest/$1/"
+	(cd "$dest/$1" && npm ci --silent --no-fund --no-audit --ignore-scripts)
+}
 
 mermaid="$dest/mermaid"
 # puppeteer.json is written last, so it is what says the install finished: mmdc
 # exists before the browser it launches has been downloaded.
-if [[ -x "$mermaid/node_modules/.bin/mmdc" && -s "$mermaid/puppeteer.json" ]]; then
+if [[ -x "$mermaid/node_modules/.bin/mmdc" && -s "$mermaid/puppeteer.json" ]] && locked mermaid; then
 	echo "mermaid-cli already present at $mermaid"
 else
-	echo "Installing @mermaid-js/mermaid-cli $MERMAID_CLI_VERSION ..."
-	mkdir -p "$mermaid"
-	printf '{"dependencies":{"@mermaid-js/mermaid-cli":"%s"}}' "$MERMAID_CLI_VERSION" >"$mermaid/package.json"
-	# No dependency's lifecycle script runs; the one that is needed, puppeteer's
-	# browser download, is run below on its own, into build/doc-pdf.
-	(cd "$mermaid" && npm install --silent --no-fund --no-audit --ignore-scripts)
+	echo "Installing mermaid-cli (scripts/mermaid/package-lock.json) ..."
+	rm -f "$mermaid/puppeteer.json"
+	install_locked mermaid
 	# The installer answers "chrome@<version> <path to the executable>"; the path
 	# is the rest of the line, spaces and all.
 	installed="$(PUPPETEER_CACHE_DIR="$mermaid/browsers" \
@@ -112,13 +123,11 @@ PY
 fi
 
 katex="$dest/katex"
-if [[ -x "$katex/node_modules/.bin/katex" && -s "$katex/node_modules/katex/dist/katex.min.css" ]]; then
+if [[ -x "$katex/node_modules/.bin/katex" && -s "$katex/node_modules/katex/dist/katex.min.css" ]] && locked katex; then
 	echo "KaTeX already present at $katex"
 else
-	echo "Installing katex $KATEX_VERSION ..."
-	mkdir -p "$katex"
-	printf '{"dependencies":{"katex":"%s"}}' "$KATEX_VERSION" >"$katex/package.json"
-	(cd "$katex" && npm install --silent --no-fund --no-audit --ignore-scripts)
+	echo "Installing KaTeX (scripts/katex/package-lock.json) ..."
+	install_locked katex
 fi
 
 asciidoctor="$dest/asciidoctor"

@@ -412,7 +412,7 @@ func TestJupyterKernelDistributionIsStampedWithItsReleaseDigests(t *testing.T) {
 	if !config.jobRunsOnImage(t, "build-jupyter-kernel-package", "cimg/python:3.11-node") {
 		t.Error("build-jupyter-kernel-package does not run on an image with Node, which make jupyterlab-build needs")
 	}
-	tooling := stepIndex(kernelSteps, "pip install", "jupyterlab==")
+	tooling := stepIndex(kernelSteps, pipInstallScript, "jupyterlab==")
 	switch {
 	case tooling < 0:
 		t.Error("build-jupyter-kernel-package does not install jupyterlab, which provides `jupyter labextension build`")

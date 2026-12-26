@@ -4,9 +4,32 @@
 # PyPI, so the retry and the offline paths a real one takes are exercised on every pull request.
 set -euo pipefail
 
-script=$(cd "$(dirname "$0")" && pwd)/ci-pip-install.sh
+scripts=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# The installer reads the lock beside it, so it runs here from a copy beside a lock of this test's.
+cp "$scripts/ci-pip-install.sh" "$scripts/pip-locked.py" "$work/"
+script=$work/ci-pip-install.sh
+# digest <hex digit>: the --hash option of a digest that is that digit throughout.
+digest() { printf -- '--hash=sha256:'; printf "$1%.0s" $(seq 64); }
+cat >"$work/pip-lock.txt" <<LOCK
+fmpy==0.3.32 \\
+    $(digest 1)
+    # via -r scripts/pip-lock.in
+grpcio==1.86.1 \\
+    $(digest 2)
+    # via opensysml (client/python/pyproject.toml)
+lark==1.3.1 \\
+    $(digest 3)
+    # via
+    #   fmpy
+mkdocs==1.6.1 \\
+    $(digest 4)
+    # via -r -
+setuptools==84.2.1 \\
+    $(digest 5)
+    # via -r scripts/pip-lock.in
+LOCK
 stubs=$work/bin
 mkdir -p "$stubs"
 
@@ -24,6 +47,7 @@ printf '%s\n' "$*" >>"$FAKE_PIP_LOG"
 dest= previous=
 for arg in "$@"; do
   [[ $previous == --dest ]] && dest=$arg
+  [[ $previous == --requirement ]] && cp "$arg" "${FAKE_PIP_LOG%/*}/$1.txt"
   previous=$arg
 done
 case $1 in
@@ -95,14 +119,23 @@ holds() {
   [[ $actual == "$expected" ]] || fail "$name: the directory holds [$actual], expected [$expected]"
 }
 
+# pins <name> <command> <line...>: the requirements file the case's last such pip call was given.
+pins() {
+  local name=$1 command=$2
+  shift 2
+  [[ $(<"$work/$name/$command.txt") == "$(printf '%s\n' "$@")" ]] || fail "$name: pip $command was given: $(<"$work/$name/$command.txt")"
+}
+
 fmpy="fmpy-0.3.32-py3-none-any.whl lark-1.3.1-py3-none-any.whl"
 
 # Cold: one download, then an install from the directory alone.
 if run_case cold 0 FAKE_PIP_SET="$fmpy" -- fmpy==0.3.32; then
   expect_calls cold download 1
   expect_calls cold install 1
-  grep -q "^download .*--only-binary :all: .*--dest $work/cold/wheels.partial fmpy==0.3.32$" "$work/cold/pip.log" || fail "cold: the download is not wheel-only into the partial directory: $(grep '^download' "$work/cold/pip.log")"
-  grep -q "^install .*--no-index --find-links $work/cold/wheels --only-binary :all: fmpy==0.3.32$" "$work/cold/pip.log" || fail "cold: the install does not read the directory alone: $(grep '^install' "$work/cold/pip.log")"
+  grep -q "^download .*--require-hashes --only-binary :all: .*--dest $work/cold/wheels.partial --requirement [^ ]*$" "$work/cold/pip.log" || fail "cold: the download is not wheel-only into the partial directory: $(grep '^download' "$work/cold/pip.log")"
+  grep -q "^install .*--no-index --find-links $work/cold/wheels --require-hashes --only-binary :all: --requirement [^ ]*$" "$work/cold/pip.log" || fail "cold: the install does not read the directory alone: $(grep '^install' "$work/cold/pip.log")"
+  pins cold download "fmpy==0.3.32 $(digest 1)" "lark==1.3.1 $(digest 3)"
+  pins cold install "fmpy==0.3.32 $(digest 1)" "lark==1.3.1 $(digest 3)"
   holds cold "$fmpy"
   [[ ! -e $work/cold/wheels.partial ]] || fail "cold: the partial directory was left behind"
 fi
@@ -127,9 +160,24 @@ if run_case cold 0 FAKE_PIP_SET="$fmpy" -- fmpy==0.3.32; then
 fi
 
 # Another request is a miss too, whatever the directory holds.
-if run_case cold 0 FAKE_PIP_SET="$fmpy" -- fmpy==0.3.33; then
+if run_case cold 0 FAKE_PIP_SET="$fmpy" -- lark==1.3.1; then
   expect_calls cold download 4
 fi
+
+# The same request under other digests is one too.
+sed -i "s/$(digest 3)/$(digest 6)/" "$work/pip-lock.txt"
+if run_case cold 0 FAKE_PIP_SET="$fmpy" -- lark==1.3.1; then
+  expect_calls cold download 5
+  pins cold download "lark==1.3.1 $(digest 6)"
+fi
+
+# What the lock does not hold, at that version or at all, is refused before PyPI is asked.
+for unlocked in fmpy==0.3.33 requests==2.0.0; do
+  if run_case "unlocked-$unlocked" 1 FAKE_PIP_SET="$fmpy" -- "$unlocked"; then
+    [[ ! -e $work/unlocked-$unlocked/pip.log ]] || fail "unlocked-$unlocked: pip was run"
+    mentions "unlocked-$unlocked" "does not answer $unlocked"
+  fi
+done
 
 # A truncated index page twice, then an answer: the third attempt installs.
 if run_case truncated 0 FAKE_PIP_SET="$fmpy" FAKE_PIP_FAILURES=2 -- fmpy==0.3.32; then
@@ -158,15 +206,15 @@ fi
 mkdir -p "$work/project"
 printf '[build-system]\nrequires = ["setuptools>=77"]\n[project]\ndependencies = ["grpcio>=1.83.0"]\n' >"$work/project/pyproject.toml"
 if run_case project 0 FAKE_PIP_SET="$fmpy" -- --project "$work/project"; then
-  grep -q '^download .* setuptools>=77 grpcio>=1.83.0$' "$work/project/pip.log" || fail "project: the download lacks the project's requirements: $(grep '^download' "$work/project/pip.log")"
+  pins project download "grpcio==1.86.1 $(digest 2)" "setuptools==84.2.1 $(digest 5)"
   expect_calls project install 0
 fi
 
 # A requirements file is downloaded and installed by name, and its contents are part of the request.
 echo "mkdocs==1.6.1" >"$work/requirements.txt"
 if run_case file 0 FAKE_PIP_SET="$fmpy" -- --requirements "$work/requirements.txt"; then
-  grep -q "^install .* --requirement $work/requirements.txt$" "$work/file/pip.log" || fail "file: the install does not name the file: $(grep '^install' "$work/file/pip.log")"
-  echo "mkdocs==1.6.2" >"$work/requirements.txt"
+  pins file install "mkdocs==1.6.1 $(digest 4)"
+  echo "fmpy==0.3.32" >"$work/requirements.txt"
   run_case file 0 FAKE_PIP_SET="$fmpy" -- --requirements "$work/requirements.txt" && expect_calls file download 2
 fi
 

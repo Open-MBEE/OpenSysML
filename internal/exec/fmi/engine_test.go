@@ -461,6 +461,20 @@ func TestFMUURIRoundTrips(t *testing.T) {
 	}
 }
 
+// TestRelativeURIWithoutActionIsRefused: a call that carries no declaration has no file to take a
+// relative uri from, which is an error and not a panic, for the covering check and the run alike.
+func TestRelativeURIWithoutActionIsRefused(t *testing.T) {
+	call := &runtime.ToolCall{ToolName: "fmi", URI: "ball.fmu"}
+	if got, err := resolveURI(call); err == nil || !strings.Contains(err.Error(), "the declaration has no file") {
+		t.Errorf("resolveURI = %q, %v; want the relative uri refused", got, err)
+	}
+	engine := New(func() (string, error) { return "/bin/true", nil })
+	ask := analysis.Question{Kind: analysis.Compute, Compute: &analysis.ComputeAsk{Call: call}}
+	if engine.Covers(nil, ask).Covered {
+		t.Error("the engine covers a call whose FMU it cannot find")
+	}
+}
+
 // TestTimeout: a runner that never answers is cut off.
 func TestTimeout(t *testing.T) {
 	t.Setenv(analysis.ToolTimeoutEnv, "150ms")

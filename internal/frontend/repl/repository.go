@@ -132,13 +132,13 @@ func (s *Session) loadsRepository(args []string) bool {
 	if len(args) != 1 || args[0] == "-" || strings.HasPrefix(args[0], "--") {
 		return false
 	}
-	return !namesPath(nameText(args[0]))
+	return !s.namesPath(nameText(args[0]))
 }
 
 // namesPath tells a file argument from a project name: a path has a separator,
 // a model file's extension, a glob's wildcard, a home or relative prefix, or
 // is on disk. A project whose name reads as one is loaded by --name.
-func namesPath(arg string) bool {
+func (s *Session) namesPath(arg string) bool {
 	if strings.ContainsAny(arg, `/\*?[`) || strings.HasPrefix(arg, "~") || strings.HasPrefix(arg, ".") {
 		return true
 	}
@@ -146,7 +146,7 @@ func namesPath(arg string) bool {
 	case ".sysml", ".kerml", ".ipynb":
 		return true
 	}
-	_, err := os.Stat(expandHome(arg))
+	_, err := os.Stat(s.pathNamed(arg))
 	return err == nil
 }
 
@@ -319,7 +319,7 @@ func (s *Session) repositoryCompletions(command, word string) ([]string, bool) {
 		return matchingPrefix(flags, word), true
 	}
 	if command == "%load" {
-		return append(pathCompletions(word), matchingPrefix(s.projectNames(), word)...), true
+		return append(s.pathCompletions(word), matchingPrefix(s.projectNames(), word)...), true
 	}
 	return nil, false
 }

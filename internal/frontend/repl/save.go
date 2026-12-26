@@ -47,7 +47,7 @@ func (s *Session) savePreview(path string) ([]byte, []string, bool) {
 // saveSource is what a save of the session to path converts, with the path
 // expanded, or the lines saying why nothing would be written.
 func (s *Session) saveSource(path string) ([]byte, string, []string, bool) {
-	path = expandHome(path)
+	path = s.pathNamed(path)
 	// The text as typed, not the analyzed buffer: work the parser could not read
 	// is masked out of that buffer and is exactly what this save exists for.
 	src := s.savedText(path)

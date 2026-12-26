@@ -9,6 +9,8 @@ on:
       - .github/workflows/**
       - .github/actions/**
       - scripts/ci-pip-install.sh
+      - scripts/pip-lock.txt
+      - scripts/pip-locked.py
       - scripts/download-sca-tools.sh
       - scripts/download-doc-pdf-toolchain.sh
       - docs-requirements.txt
@@ -20,6 +22,8 @@ on:
       - .github/workflows/pip-cache.yml
       - .github/actions/pip-install/**
       - scripts/ci-pip-install.sh
+      - scripts/pip-lock.txt
+      - scripts/pip-locked.py
   # An entry no run read for a week is evicted: the daily run reads it, or saves it again.
   schedule:
     # 10:41 UTC (02:41 PST): overnight Pacific time, off the PR runs' hours.

@@ -224,6 +224,9 @@ type Session struct {
 	progress *progressPrinter
 
 	verbosity Verbosity
+	// baseDir is the directory a command's relative paths are taken from, empty
+	// for the working directory.
+	baseDir string
 	// fileGuard, when set, is asked before the session reads or writes a file
 	// a command named, so a host can confine the session to a workspace.
 	fileGuard func(path string, exempt []string) error

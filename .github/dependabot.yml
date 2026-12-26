@@ -34,6 +34,8 @@ updates:
       - /editors/jupyterlab
       - /editors/syson/frontend
       - /scripts/asciidoc
+      - /scripts/mermaid
+      - /scripts/katex
     schedule:
       interval: weekly
       day: monday

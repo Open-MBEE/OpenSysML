@@ -616,8 +616,11 @@ done
 
 if [ "$is_host_platform" = true ]; then
 	for tool in $tool_list; do
-		reported=$("$bin_dir/$tool$exe" --version 2>&1 | head -n 1) ||
-			fail "$bin_dir/$tool$exe does not run: $reported"
+		# Not piped into head: a pipeline's status is its last command's, not the binary's.
+		status=0
+		reported=$("$bin_dir/$tool$exe" --version 2>&1) || status=$?
+		reported=$(printf '%s\n' "$reported" | sed -n 1p)
+		[ "$status" -eq 0 ] || fail "$bin_dir/$tool$exe does not run: $reported"
 		if [ -n "$tag" ] && [ "$version" != nightly ]; then
 			case " $reported " in
 			*" $tag "*) ;;

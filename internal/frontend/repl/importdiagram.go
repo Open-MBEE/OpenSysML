@@ -63,10 +63,10 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 	fail := func(err error) Verdict {
 		return Verdict{Subject: path, Status: VerdictFails, Lines: []string{errPrefix + err.Error(), "  the model was left unchanged"}}
 	}
-	if err := s.guardFiles([]string{expandHome(path)}, false); err != nil {
+	if err := s.guardFiles([]string{s.pathNamed(path)}, false); err != nil {
 		return fail(err)
 	}
-	data, err := view.LoadDrawio(expandHome(path))
+	data, err := view.LoadDrawio(s.pathNamed(path))
 	if err != nil {
 		return fail(err)
 	}

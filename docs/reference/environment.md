@@ -83,7 +83,8 @@ metadata is computed the same way — its `in` parameters go to the tool, its re
 and `out` parameters are bound from the reply, and its body is never evaluated — wherever a
 calc is invoked: `sysml -calc`, `%calc`, `EvaluateCalc`, a derived attribute (`attribute x =
 toolCalc(a, b)`) and the formulas a rendered document evaluates. The tools a `sysml` or `sysml-grpc` process may
-run are the entries of the directory `OPENSYSML_TOOLS` names, read once at startup; each
+run are the entries of the directory `OPENSYSML_TOOLS` names, read once at startup (a `sysml-mcp`
+server reads it as it opens each session); each
 becomes an engine `tool:<toolName>` that `-engines`, `%engines` and `ListEngines` list with its
 status, and a manifest that cannot be read is reported at startup, as a bad run bound is.
 

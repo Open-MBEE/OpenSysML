@@ -58,7 +58,7 @@ pilotdiff_pattern='^(internal/syntax/|internal/semantic/|internal/check/|interna
 # A composite action is a service path (Go tests read it); these three also run the other jobs that use them, even under quick.
 apt_install_action_pattern='^\.github/actions/apt-install/'
 maven_cache_action_pattern='^\.github/actions/maven-cache/'
-pip_install_action_pattern='^\.github/actions/pip-install/'
+pip_install_action_pattern='^(\.github/actions/pip-install/|scripts/(ci-pip-install\.sh|pip-lock\.txt|pip-locked\.py)$)'
 
 known_pattern="$service_pattern|$docs_pattern|$node_pattern|$python_pattern|$java_pattern|$rust_pattern|$dotnet_pattern|$julia_pattern|$matlab_pattern|$vscode_pattern|$jupyterlab_pattern|$emacs_pattern|$mdk_pattern|$syson_pattern|^\.agents/|^\.github/(CODEOWNERS|FUNDING\.yml)$|^\.github/ISSUE_TEMPLATE/|^\.gitignore$|^\.gitattributes$|^LICENSE|$packaging_pattern"
 

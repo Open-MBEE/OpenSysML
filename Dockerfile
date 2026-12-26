@@ -9,7 +9,7 @@
 # archives; tests/hygiene/container_image_test.go holds the two in lockstep. The
 # stage always runs on the build host's own platform and cross-compiles for
 # the target, which Go does without an emulator.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 
 # Release metadata the Makefile stamps into the binaries with -ldflags; the
 # defaults name a local development build. GO_VERSION is left to the
@@ -39,7 +39,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # shell or package manager: distroless static carries CA certificates, tzdata
 # and a non-root user and nothing else, which is the smallest surface that
 # still lets sysml-grpc fetch an https library archive and log in local time.
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 ARG VERSION=dev
 ARG COMMIT=unknown

@@ -91,7 +91,8 @@ install_pip_audit() {
 	fi
 	echo "Installing pip-audit $PIP_AUDIT_VERSION ..."
 	python3 -m venv "$venv"
-	"$venv/bin/python" -m pip install --quiet --only-binary :all: "pip-audit==$PIP_AUDIT_VERSION"
+	"$venv/bin/python" "$root/scripts/pip-locked.py" "pip-audit==$PIP_AUDIT_VERSION" >"$dest/pip-audit.txt"
+	"$venv/bin/python" -m pip install --quiet --require-hashes --only-binary :all: --requirement "$dest/pip-audit.txt"
 	[[ "$("$venv/bin/pip-audit" --version)" == "pip-audit $PIP_AUDIT_VERSION" ]]
 }
 
