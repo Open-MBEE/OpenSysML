@@ -24,6 +24,7 @@ func (a *activity) targetPin(n, t, op *sysmlv1.Element, used map[string]bool) (p
 // targetNote says what the object a call's target pin holds is, and records the pin.
 func (a *activity) targetNote(n, t, op *sysmlv1.Element, pname string) string {
 	a.m.add(t, Mapped, a.m.v2Name(n)+"."+pname, "the target pin is the parameter "+pname+", typed by "+qualifiedName(op.Parent)+", the class owning the operation")
+	a.m.declares(t, n, writeName(pname), "")
 	note := "the call runs on the object its target pin " + pname + " holds"
 	for _, s := range a.sources[t] {
 		if s.Parent != nil && s.Parent.Type == "CreateObjectAction" {

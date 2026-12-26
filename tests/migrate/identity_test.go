@@ -758,3 +758,27 @@ func TestIdentityOfABehaviorsDeclarationsFollowsARenameAndGivesWay(t *testing.T)
 		t.Errorf("_rcvReset notes = %q", notes)
 	}
 }
+
+// The parameter a call declares for its target pin takes the pin's xmi:id.
+func TestIdentityReachesTheTargetPinOfACall(t *testing.T) {
+	r := migrateDocumentOptions(t, motorNetwork, motorNetworkApplications, migrate.Options{ProjectID: "proj-1"})
+	wantLine(t, r.Notation, "in target : Motor[1];")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Net::Turn::spin::target", "_callTgt", "proj-1")
+}
+
+// An accept that is not written keeps its place as an action declaring its pin: the pin
+// is identified under the name it is declared by, and no payload is, none being written.
+func TestIdentityOfAnAcceptThatIsNotWrittenIsItsPins(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureXMI(t, "accept_payload_name"),
+		[]byte(`<packagedElement xmi:type="uml:SignalEvent" xmi:id="_event" signal="_signal"/>`),
+		[]byte(`<packagedElement xmi:type="uml:AnyReceiveEvent" xmi:id="_event"/>`))
+	data = bytes.ReplaceAll(data, []byte(`xmi:id="_payload" name="s3"`), []byte(`xmi:id="_payload"`))
+	r := migrateProject(t, data, "proj-1")
+	wantLine(t, r.Notation, "out 'out'[1];")
+	if strings.Contains(string(r.Notation), "Wait::wait::result") {
+		t.Errorf("an identity is written for a payload that is not declared:\n%s", r.Notation)
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::AccProbe::Wait::wait::out", "_payload", "proj-1")
+}

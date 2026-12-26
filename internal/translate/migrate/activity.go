@@ -3731,6 +3731,10 @@ func (a *activity) acceptEvent(n *sysmlv1.Element, name string) {
 	}
 	a.m.w.line(actionKw + name + " " + accept + ";")
 	a.m.add(n, verdictFor(note), name, note)
+	// Only a written accept declares the payload; a placeholder declares the pin itself.
+	if results := n.Owned("result"); len(results) > 0 {
+		a.m.declares(results[0], n, writeName(a.names[results[0]]), "")
+	}
 }
 
 // trigger writes the accept clause a trigger stands for; result, when set,
@@ -3769,7 +3773,6 @@ func (a *activity) resultName(n *sysmlv1.Element) string {
 	}
 	a.names[r] = pname
 	a.m.add(r, Mapped, a.m.v2Name(n)+"."+pname, "")
-	a.m.declares(r, n, writeName(pname), "")
 	return pname
 }
 
