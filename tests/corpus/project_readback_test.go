@@ -81,7 +81,8 @@ func TestExamplesProjectReadBack(t *testing.T) {
 
 	// examples/self-model is the large one: converted as one model and read back it peaks near
 	// 9.4 GB under the race detector at the collector's default pace and 6.8 GB at GOGC=25,
-	// which is what CircleCI's corpus shard sets to stay inside its 8 GB.
+	// which is what the corpus shard sets wherever it runs under -race: make test-shard (the merge
+	// queue, the nightly full scan) and CircleCI's corpus node, whose class has 8 GB.
 	verdicts, failures := make([]string, len(dirs)), make([]error, len(dirs))
 	var measuring sync.WaitGroup
 	for i, dir := range dirs {
