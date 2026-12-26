@@ -33,6 +33,8 @@ const redefiningPropertiesModel = `package N {
         action incr { assign count := count + 1; }
         action deep { assign sub.n := 1; }
         action bad { assign Gone := 1; }
+        action badLink { assign sub.n.missing := 1; }
+        action badMiddle { assign sub.missing.n := 1; }
         action stop { terminate; }
         action stopIt { terminate sub; }
     }
@@ -154,6 +156,9 @@ func TestInterchangeStatesAssignmentAndTerminateArguments(t *testing.T) {
 		{"N::Counter::incr/AssignmentActionUsage#1", "N::Counter::count", nil},
 		{"N::Counter::deep/AssignmentActionUsage#1", "N::Counter::sub::n", "FeatureReferenceExpression"},
 		{"N::Counter::bad/AssignmentActionUsage#1", "absent", "absent"},
+		// A chain with a link that resolves to nothing, last or in the middle, names no feature either.
+		{"N::Counter::badLink/AssignmentActionUsage#1", "absent", "absent"},
+		{"N::Counter::badMiddle/AssignmentActionUsage#1", "absent", "absent"},
 	} {
 		if referent[test.action] != test.referent || target[test.action] != test.target {
 			t.Errorf("%s: referent %v, targetArgument %v; want %v, %v",
@@ -234,5 +239,56 @@ func TestInterchangeReadsAnAssignmentReferentFromItsMemberships(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Metadata an assignment owns is a Feature under a membership that is no FeatureMembership, and is not the
+// referent even where another writer lists it first (SysML 8.3.17.5: "not a MetadataFeature").
+func TestInterchangeAssignmentReferentIsNotItsMetadata(t *testing.T) {
+	t.Parallel()
+	const model = `package N {
+    metadata def M;
+    part def Counter {
+        attribute count : ScalarValues::Integer := 0;
+        action incr { assign count := count + 1 { @M; } }
+    }
+}
+`
+	var count string
+	elements := externalInterchange(t, model, func(elements []map[string]any) {
+		types := map[string]any{}
+		for _, element := range elements {
+			types[element["@id"].(string)] = element["@type"]
+			if element["qualifiedName"] == "N::Counter::count" {
+				count = element["@id"].(string)
+			}
+		}
+		moved := false
+		for _, element := range elements {
+			if element["@type"] != "AssignmentActionUsage" {
+				continue
+			}
+			delete(element, "referent")
+			delete(element, "targetArgument")
+			owned := element["ownedRelationship"].([]any)
+			for i, relationship := range owned {
+				if id := referenceIDs(relationship); len(id) == 1 && types[id[0]] == "OwningMembership" {
+					element["ownedRelationship"] = append([]any{relationship}, append(owned[:i:i], owned[i+1:]...)...)
+					moved = true
+					break
+				}
+			}
+		}
+		if !moved || count == "" {
+			t.Fatalf("metadata membership moved first: %t, count %q", moved, count)
+		}
+	})
+	for _, element := range elements {
+		if element["@type"] != "AssignmentActionUsage" {
+			continue
+		}
+		if got := referenceIDs(element["referent"]); len(got) != 1 || got[0] != count {
+			t.Errorf("referent is %v, want the assigned feature %s", element["referent"], count)
+		}
 	}
 }

@@ -1,7 +1,7 @@
 package metamodel
 
 // structureStatedAssignmentReferent reads AssignmentActionUsage::referent off the structure alone: the first
-// Feature among the members of the owned memberships that are no FeatureMembership (SysML 8.3.17.5 deriveAssignmentActionUsageReferent).
+// Feature, no MetadataFeature, among the members of the owned memberships that are no FeatureMembership (SysML 8.3.17.5 deriveAssignmentActionUsageReferent).
 func (e *Evaluator) structureStatedAssignmentReferent(element Element) (Value, bool, bool) {
 	unsupported := func(category ReasonCategory, detail string) (Value, bool, bool) {
 		e.recordUnsupportedReason(element, "AssignmentActionUsage", "referent", Reason{
@@ -34,9 +34,21 @@ func (e *Evaluator) structureStatedAssignmentReferent(element Element) (Value, b
 		if !known {
 			return unsupported(ReasonUnrepresentedElement, "the assigned member has no represented metaclass")
 		}
-		if feature {
-			return elementValue(members[0]), true, true
+		if !feature {
+			continue
 		}
+		metadata, known := e.isMetaclass(members[0], "MetadataFeature")
+		if !known {
+			return unsupported(ReasonUnrepresentedElement, "the assigned member has no represented metaclass")
+		}
+		if metadata {
+			continue
+		}
+		// A chain with a link that resolves to nothing names no feature to assign.
+		if _, ok := e.Property(members[0], "Feature", "chainingFeature"); !ok {
+			return unsupported(ReasonUnresolvedReference, "the assigned feature chain has a link that does not resolve")
+		}
+		return elementValue(members[0]), true, true
 	}
 	return nullValue(), true, true
 }

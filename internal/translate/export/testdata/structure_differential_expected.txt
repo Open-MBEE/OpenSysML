@@ -386,8 +386,8 @@ root examples/spec-examples: models 474, skipped 37, matched 12812, unmatched 19
   AnnotatingElement::owningAnnotatingRelationship: equal 58, different 12, symbol-missing 0, symbol-extra 0
   Annotation::annotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
   Annotation::owningAnnotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
-  AssignmentActionUsage::referent: equal 2, different 1, symbol-missing 0, symbol-extra 13
-  AssignmentActionUsage::targetArgument: equal 3, different 0, symbol-missing 0, symbol-extra 13
+  AssignmentActionUsage::referent: equal 2, different 0, symbol-missing 0, symbol-extra 14
+  AssignmentActionUsage::targetArgument: equal 2, different 0, symbol-missing 0, symbol-extra 14
   Association::relatedType: equal 32, different 1, symbol-missing 0, symbol-extra 0
   Association::sourceType: equal 32, different 1, symbol-missing 0, symbol-extra 0
   Association::targetType: equal 32, different 1, symbol-missing 0, symbol-extra 0
