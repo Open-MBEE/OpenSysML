@@ -29,6 +29,7 @@ const (
 	DefaultMaxSessionsPerOwner = 16
 	DefaultMaxSessions         = 128
 	DefaultSessionIdleTimeout  = 30 * time.Minute
+	maxExpiredDefaults         = 1024
 )
 
 // ErrTooManySessions reports an open refused because the owner's or server's
@@ -45,7 +46,7 @@ type Manager struct {
 	factory         Factory
 	mu              sync.Mutex
 	sessions        map[Key]*held
-	expiredDefaults map[string]struct{}
+	expiredDefaults map[string]int64
 	maxPerOwner     int
 	maxTotal        int
 	idleTimeout     time.Duration
@@ -82,7 +83,7 @@ func NewManager(root string, factory Factory) (*Manager, error) {
 		root:            r,
 		factory:         factory,
 		sessions:        map[Key]*held{},
-		expiredDefaults: map[string]struct{}{},
+		expiredDefaults: map[string]int64{},
 		maxPerOwner:     DefaultMaxSessionsPerOwner,
 		maxTotal:        DefaultMaxSessions,
 		idleTimeout:     DefaultSessionIdleTimeout,
@@ -109,13 +110,14 @@ func (m *Manager) reapIdle() {
 		m.mu.Unlock()
 		return
 	}
-	cutoff := m.now().Add(-timeout).UnixNano()
+	nowNano := m.now().UnixNano()
+	cutoff := nowNano - int64(timeout)
 	var stale []*held
 	for key, h := range m.sessions {
 		if h.active.Load() == 0 && h.lastUsed.Load() <= cutoff {
 			delete(m.sessions, key)
 			if key.Name == DefaultSession {
-				m.expiredDefaults[key.Owner] = struct{}{}
+				m.recordExpiredDefaultLocked(key.Owner, nowNano)
 			}
 			stale = append(stale, h)
 		}
@@ -124,6 +126,29 @@ func (m *Manager) reapIdle() {
 	for _, h := range stale {
 		h.close()
 	}
+}
+
+func (m *Manager) recordExpiredDefaultLocked(owner string, nowNano int64) {
+	m.expiredDefaults[owner] = nowNano
+	if len(m.expiredDefaults) <= maxExpiredDefaults {
+		return
+	}
+	var oldestOwner string
+	var oldest int64
+	first := true
+	for k, ts := range m.expiredDefaults {
+		if first || ts < oldest {
+			oldestOwner, oldest, first = k, ts, false
+		}
+	}
+	delete(m.expiredDefaults, oldestOwner)
+}
+
+// ForgetExpired drops any default-session expiry marker held for owner.
+func (m *Manager) ForgetExpired(owner string) {
+	m.mu.Lock()
+	delete(m.expiredDefaults, owner)
+	m.mu.Unlock()
 }
 
 func (m *Manager) checkLimitsLocked(owner string) error {
@@ -306,9 +331,9 @@ func (m *Manager) Close(owner, name string) error {
 	h, ok := m.sessions[key]
 	if ok {
 		delete(m.sessions, key)
-	}
-	if name == DefaultSession {
-		delete(m.expiredDefaults, owner)
+		if name == DefaultSession {
+			delete(m.expiredDefaults, owner)
+		}
 	}
 	m.mu.Unlock()
 	if !ok {

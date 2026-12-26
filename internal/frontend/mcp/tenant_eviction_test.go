@@ -311,3 +311,76 @@ func TestPrincipalWorkspaceRetainsUnsavedDraftsUntilIdleTimeout(t *testing.T) {
 	_, close32 := connectInMem(sdk32)
 	_ = close32()
 }
+
+// TestPrincipalWorkspaceEvictsCleanOpenDocument checks that an open_document
+// buffer matching disk does not block eviction of a disconnected tenant.
+func TestPrincipalWorkspaceEvictsCleanOpenDocument(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "model.sysml"), []byte("package Disk;\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	srv, err := New(ctx, Config{Root: root, Groups: []Group{GroupLSP}, Version: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close(ctx)
+
+	principal := func(i int) guard.Principal {
+		return guard.Principal{
+			Subject: fmt.Sprintf("clean-%d", i),
+			Source:  "api-key",
+			Scopes:  []string{string(catalog.ScopeRead), string(catalog.ScopeWrite)},
+		}
+	}
+	connectInMem := func(sdkSrv *sdk.Server) (*sdk.ClientSession, func() error) {
+		t.Helper()
+		ct, st := sdk.NewInMemoryTransports()
+		ss, err := sdkSrv.Connect(ctx, st, nil)
+		if err != nil {
+			t.Fatalf("server connect: %v", err)
+		}
+		client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil)
+		cs, err := client.Connect(ctx, ct, nil)
+		if err != nil {
+			t.Fatalf("client connect: %v", err)
+		}
+		return cs, func() error {
+			err := cs.Close()
+			_ = ss.Wait()
+			return err
+		}
+	}
+
+	// user-0 opens model.sysml with the exact on-disk text and disconnects.
+	cs0, close0 := connectInMem(srv.serverFor(ctx, principal(0)))
+	res, err := cs0.CallTool(ctx, &sdk.CallToolParams{
+		Name:      "open_document",
+		Arguments: map[string]any{"path": "model.sysml", "text": "package Disk;\n"},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("open_document: err=%v res=%+v", err, res)
+	}
+	if err := close0(); err != nil {
+		t.Fatalf("close user-0: %v", err)
+	}
+
+	others := make([]func() error, 0, MaxPrincipalWorkspaces-1)
+	for i := 1; i < MaxPrincipalWorkspaces; i++ {
+		_, closeI := connectInMem(srv.serverFor(ctx, principal(i)))
+		others = append(others, closeI)
+	}
+	t.Cleanup(func() {
+		for _, closeFn := range others {
+			_ = closeFn()
+		}
+	})
+
+	// Clean open buffer has no unsaved edits, so p32 can evict user-0 immediately.
+	sdk32 := srv.serverFor(ctx, principal(MaxPrincipalWorkspaces))
+	if sdk32 == nil {
+		t.Fatal("p32 refused even though user-0 only held a clean open buffer")
+	}
+	_, close32 := connectInMem(sdk32)
+	_ = close32()
+}

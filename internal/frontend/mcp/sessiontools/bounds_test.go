@@ -172,6 +172,14 @@ func TestManagerDefaultSessionExpiryDoesNotReset(t *testing.T) {
 		t.Fatalf("post-expiry save = %v, want ErrSessionExpired", err)
 	}
 
+	// A failed Close on the already-expired default session must not clear expiry.
+	if err := m.Close("alice", ""); !errors.Is(err, ErrNoSession) {
+		t.Fatalf("Close after expiry = %v, want ErrNoSession", err)
+	}
+	if err := submit("package Delta2 { part def B2; }"); !errors.Is(err, ErrSessionExpired) {
+		t.Fatalf("submit after failed Close = %v, want ErrSessionExpired", err)
+	}
+
 	saved, err := os.ReadFile(filepath.Join(root, "model.sysml"))
 	if err != nil {
 		t.Fatalf("read model.sysml: %v", err)
@@ -186,5 +194,48 @@ func TestManagerDefaultSessionExpiryDoesNotReset(t *testing.T) {
 	}
 	if err := submit("package Fresh { part def C; }"); err != nil {
 		t.Fatalf("submit after reopen: %v", err)
+	}
+}
+
+func TestManagerExpiredDefaultsBounded(t *testing.T) {
+	m := newTestManager(t)
+	var mu sync.Mutex
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m.now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return clock
+	}
+	advance := func(d time.Duration) {
+		mu.Lock()
+		clock = clock.Add(d)
+		mu.Unlock()
+	}
+	m.SetLimits(1, 4, time.Minute)
+
+	// Expire more ephemeral principals than maxExpiredDefaults and verify the map stays bounded.
+	for i := range maxExpiredDefaults + 20 {
+		owner := fmt.Sprintf("ephemeral-%d", i)
+		if _, err := m.Open(owner, ""); err != nil {
+			t.Fatalf("open %s: %v", owner, err)
+		}
+		advance(2 * time.Minute)
+		m.reapIdle()
+	}
+	m.mu.Lock()
+	got := len(m.expiredDefaults)
+	m.mu.Unlock()
+	if got > maxExpiredDefaults {
+		t.Fatalf("expiredDefaults len = %d, want <= %d", got, maxExpiredDefaults)
+	}
+
+	// ForgetExpired drops an owner's expiry marker (called on workspace eviction).
+	lastOwner := fmt.Sprintf("ephemeral-%d", maxExpiredDefaults+19)
+	m.ForgetExpired(lastOwner)
+	m.mu.Lock()
+	_, stillPresent := m.expiredDefaults[lastOwner]
+	m.mu.Unlock()
+	if stillPresent {
+		t.Fatalf("expiredDefaults still contains %s after ForgetExpired", lastOwner)
 	}
 }

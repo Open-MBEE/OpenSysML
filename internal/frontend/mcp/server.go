@@ -179,7 +179,7 @@ func (t *tenant) evictable(now int64, draftIdle time.Duration) bool {
 	for range t.sdk.Sessions() {
 		return false
 	}
-	if t.lsp != nil && t.lsp.HasOpenDocuments() && draftIdle > 0 && now-t.lastUsed.Load() < int64(draftIdle) {
+	if t.lsp != nil && t.lsp.HasUnsavedDocuments() && draftIdle > 0 && now-t.lastUsed.Load() < int64(draftIdle) {
 		return false
 	}
 	return true
@@ -343,6 +343,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	nowNano := now.UnixNano()
 	graceNano := now.Add(tenantConnectGrace).UnixNano()
 	var evicted *tenant
+	var evictID string
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -351,7 +352,6 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	t, held := s.tenants[p.ID()]
 	if !held {
 		if len(s.tenants) >= MaxPrincipalWorkspaces {
-			var evictID string
 			var oldest int64
 			for id, cand := range s.tenants {
 				if !cand.evictable(nowNano, s.draftIdleTimeout) {
@@ -381,6 +381,9 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	}
 	s.mu.Unlock()
 	if evicted != nil {
+		if s.sessions != nil {
+			s.sessions.ForgetExpired(evictID)
+		}
 		evicted.close(context.WithoutCancel(ctx))
 	}
 	if held {
