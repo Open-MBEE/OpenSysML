@@ -1852,7 +1852,13 @@ func (s *scenario) other(f *sysmlv1.Element) {
 	case "StateInvariant":
 		s.m.add(f, Unmapped, "", s.unwritten[f])
 	case "DestructionOccurrenceSpecification":
-		s.m.add(f, Unmapped, "", "the destruction has no form in v2 sequence notation; the object exists for as long as its owner does")
+		const note = "the destruction has no form in v2 sequence notation; the object exists for as long as its owner does"
+		if i, ok := s.m.indexed[f.ID]; ok && s.m.report.Entries[i].Target != "" {
+			// The end of a written message: its event occurrence stands for the occurrence.
+			s.m.add(f, Approximated, "", note)
+		} else {
+			s.m.add(f, Unmapped, "", note)
+		}
 	default:
 		s.m.add(f, Skipped, "", "the occurrence orders nothing beyond the events' order")
 	}

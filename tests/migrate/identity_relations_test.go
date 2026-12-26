@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
 // The connection written for an association beside its connection def, the connection
@@ -120,5 +122,23 @@ func TestIdentityOfADerivationGivesWayToAnIDDerivedUnderIt(t *testing.T) {
 	}
 	if want := "its xmi:id is not written as its identity: the xmi:id _dep_derive_om of another element is an id derived of it"; !strings.Contains(notes, want) {
 		t.Errorf("_dep_derive notes = %q, want %q", notes, want)
+	}
+}
+
+// The destruction occurrence a delete message reaches is written as that message's receive
+// event, so it is approximated as the event and the event takes its xmi:id.
+func TestIdentityReachesTheEventADeleteMessageReaches(t *testing.T) {
+	x := fixtureXMI(t, "rig_interactions")
+	x = bytes.Replace(x, []byte(`<fragment xmi:type="uml:MessageOccurrenceSpecification" xmi:id="_rBrake"`),
+		[]byte(`<fragment xmi:type="uml:DestructionOccurrenceSpecification" xmi:id="_rBrake"`), 1)
+	x = bytes.Replace(x, []byte(`name="brake" messageSort="asynchCall" signature="_brake"`),
+		[]byte(`name="brake" messageSort="deleteMessage"`), 1)
+	r := migrateProject(t, x, "proj-1")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rig::Spinup::m::brakeReceived", "_rBrake", "proj-1")
+	wantIdentity(t, table, idx, "Model::Rig::Spinup::c::brakeSent", "_sBrake", "proj-1")
+	entries := entriesFor(r, "_rBrake")
+	if len(entries) != 1 || entries[0].Verdict != migrate.Approximated || !strings.Contains(entries[0].Note, "the destruction has no form in v2 sequence notation") {
+		t.Errorf("_rBrake is reported as %+v, want one approximated entry noting the destruction", entries)
 	}
 }
