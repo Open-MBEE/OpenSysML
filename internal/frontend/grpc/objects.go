@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 
@@ -26,15 +27,15 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// HeldObjectsEnvVar names the variable bounding the objects one cached model
-// holds, nested objects counted: a materialization that would pass it fails
+// HeldObjectsEnvVar names the variable bounding the objects one cached model holds
+// for one principal, nested objects counted: a materialization that would pass it fails
 // whole, and the model leaving the cache releases them all.
 const HeldObjectsEnvVar = "OPENSYSML_GRPC_MAX_HELD_OBJECTS"
 
 // DefaultMaxHeldObjects is the bound HeldObjectsEnvVar takes when unset.
 const DefaultMaxHeldObjects = 10000
 
-// HeldEventsEnvVar names the variable bounding the event records a cached population
+// HeldEventsEnvVar names the variable bounding the event records one principal's population
 // keeps for Events; the oldest are dropped and a query reaching them fails.
 const HeldEventsEnvVar = "OPENSYSML_GRPC_MAX_HELD_EVENTS"
 
@@ -67,7 +68,7 @@ func positiveFromEnv(name string, fallback int, what string) (int, error) {
 }
 
 // maxHeldPopulations bounds the principals one cached model holds objects for: past
-// it the population least recently used is released, as a model leaving the cache is.
+// it an Instantiate releases one holding nothing, else the least recently used.
 const maxHeldPopulations = 64
 
 // heldOwner keys a population by the principal ctx was accepted for (guard.Principal.ID),
@@ -83,12 +84,14 @@ func heldOwner(ctx context.Context) string {
 // the requests and the names of its roots. Requests hold mu while they use the runtime.
 type heldObjects struct {
 	// used is the model's objectsClock at the population's last use, under objectsMu.
-	used  uint64
-	mu    sync.Mutex
-	rt    *runtime.Context
-	idx   *symbols.Index
-	model *CachedModel
-	named map[string]*runtime.Instance // fqn -> the object the name denotes now
+	used uint64
+	// holding is set once the population holds a root, and read under no lock.
+	holding atomic.Bool
+	mu      sync.Mutex
+	rt      *runtime.Context
+	idx     *symbols.Index
+	model   *CachedModel
+	named   map[string]*runtime.Instance // fqn -> the object the name denotes now
 	// displaced are objects a later Instantiate of their name displaced, still
 	// roots of their own reached by id.
 	displaced []*runtime.Instance
@@ -144,13 +147,22 @@ func (m *CachedModel) populationOver(rt *runtime.Context) (*heldObjects, bool) {
 	return nil, false
 }
 
-// releaseLeastUsed drops the population used longest ago, under objectsMu; a request
-// still holding it finishes on it, and a reference into it is stale afterwards.
+// releaseLeastUsed drops, under objectsMu, the population used longest ago of those
+// holding nothing, else of all; a request on it finishes, and a reference into it is stale.
 func (m *CachedModel) releaseLeastUsed() {
 	oldest, found := "", false
 	for owner, held := range m.objects {
-		if !found || held.used < m.objects[oldest].used {
+		if !found {
 			oldest, found = owner, true
+			continue
+		}
+		least := m.objects[oldest]
+		if holds, leastHolds := held.holding.Load(), least.holding.Load(); holds != leastHolds {
+			if leastHolds {
+				oldest = owner
+			}
+		} else if held.used < least.used {
+			oldest = owner
 		}
 	}
 	delete(m.objects, oldest)
@@ -164,37 +176,65 @@ func (s *Service) objects(ctx context.Context, cached *CachedModel) *heldObjects
 	defer cached.objectsMu.Unlock()
 	held, ok := cached.objects[owner]
 	if !ok {
-		model, _ := cached.Semantics()
-		// The held runtime outlives any one call: lock rebinds the runner to the
-		// request holding the lock.
-		rt := s.newRuntimeContext(context.Background(), model)
-		rt.SetMaxInstances(s.maxHeldObjects)
-		// Events reads the population's run, so its records are kept from the start.
-		rt.SetTrace(runtime.NewEventRecorder(s.maxHeldEvents))
-		schedule := rt.Schedule()
-		if schedule == (runtime.SchedulePolicy{}) {
-			schedule = runtime.DefaultSchedulePolicy
-		}
-		held = &heldObjects{
-			rt:         rt,
-			idx:        cached.Index,
-			model:      cached,
-			named:      make(map[string]*runtime.Instance),
-			generation: newGeneration(),
-			runner: func(ctx context.Context) runtime.ToolRunner {
-				return s.engines.ToolRunner(ctx, rt, analysis.BudgetOf(s.budgets, schedule, analysis.Compute, s.jobs), analysis.Auto())
-			},
-		}
-		if cached.objects == nil {
-			cached.objects = make(map[string]*heldObjects)
-		}
+		held = s.newHeldObjects(cached)
 		if len(cached.objects) >= maxHeldPopulations {
 			cached.releaseLeastUsed()
 		}
-		cached.objects[owner] = held
+		cached.keep(owner, held)
 	}
 	cached.touch(held)
 	return held
+}
+
+// reading is the population a request that creates no root reads for the caller of ctx.
+// It releases no other principal's: at the bound, a caller holding none reads one of the request's own.
+func (s *Service) reading(ctx context.Context, cached *CachedModel) *heldObjects {
+	owner := heldOwner(ctx)
+	cached.objectsMu.Lock()
+	defer cached.objectsMu.Unlock()
+	held, ok := cached.objects[owner]
+	if !ok {
+		held = s.newHeldObjects(cached)
+		if len(cached.objects) >= maxHeldPopulations {
+			return held
+		}
+		cached.keep(owner, held)
+	}
+	cached.touch(held)
+	return held
+}
+
+// keep records held as owner's population of the model, under objectsMu.
+func (m *CachedModel) keep(owner string, held *heldObjects) {
+	if m.objects == nil {
+		m.objects = make(map[string]*heldObjects)
+	}
+	m.objects[owner] = held
+}
+
+// newHeldObjects is an empty population over cached, on a runtime of its own.
+func (s *Service) newHeldObjects(cached *CachedModel) *heldObjects {
+	model, _ := cached.Semantics()
+	// The held runtime outlives any one call: lock rebinds the runner to the
+	// request holding the lock.
+	rt := s.newRuntimeContext(context.Background(), model)
+	rt.SetMaxInstances(s.maxHeldObjects)
+	// Events reads the population's run, so its records are kept from the start.
+	rt.SetTrace(runtime.NewEventRecorder(s.maxHeldEvents))
+	schedule := rt.Schedule()
+	if schedule == (runtime.SchedulePolicy{}) {
+		schedule = runtime.DefaultSchedulePolicy
+	}
+	return &heldObjects{
+		rt:         rt,
+		idx:        cached.Index,
+		model:      cached,
+		named:      make(map[string]*runtime.Instance),
+		generation: newGeneration(),
+		runner: func(ctx context.Context) runtime.ToolRunner {
+			return s.engines.ToolRunner(ctx, rt, analysis.BudgetOf(s.budgets, schedule, analysis.Compute, s.jobs), analysis.Auto())
+		},
+	}
 }
 
 // lock takes exclusive use of the population and its runtime, binding the
@@ -214,6 +254,7 @@ func (h *heldObjects) hold(sym *symbols.Symbol, inst *runtime.Instance) {
 		h.displaced = append(h.displaced, previous)
 	}
 	h.named[fqn] = inst
+	h.holding.Store(true)
 }
 
 // empty reports whether no Instantiate has created an object for the model.
@@ -228,7 +269,7 @@ func (h *heldObjects) exhausted(err error) error {
 		return nil
 	}
 	return statusErrorf(connect.CodeResourceExhausted,
-		"the model holds %d objects, and one more would pass the %d that %s allows; raise it to hold more (the objects are released when the model leaves the cache)",
+		"the model holds %d objects for the caller, and one more would pass the %d that %s allows each principal; raise it to hold more (the objects are released when the model leaves the cache)",
 		h.rt.InstanceCount(), h.rt.MaxInstances(), HeldObjectsEnvVar)
 }
 

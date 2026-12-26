@@ -119,3 +119,77 @@ func TestHeldObjects_PopulationsAreBounded(t *testing.T) {
 		t.Errorf("the principal used longest ago kept their object: %v", err)
 	}
 }
+
+// A principal holding nothing who reads at the bound releases no other principal's objects.
+func TestHeldObjects_ReadsAtTheBoundReleaseNothing(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 8)
+	holders := make([]context.Context, maxHeldPopulations)
+	held := make([]*pb.Instance, maxHeldPopulations)
+	hash := parseAs(t, asPrincipal("p0"), srv)
+	for i := range holders {
+		holders[i] = asPrincipal(fmt.Sprintf("p%d", i))
+		held[i] = instantiateAs(t, holders[i], srv, hash)
+	}
+	reads := map[string]func(ctx context.Context) error{
+		"GetInstance": func(ctx context.Context) error {
+			_, err := srv.GetInstance(ctx, &pb.GetInstanceRequest{ModelHash: hash, Object: &pb.DocumentObject{InstanceId: held[0].GetId()}})
+			return err
+		},
+		"InstancePaths": func(ctx context.Context) error {
+			_, err := pathsAs(ctx, srv, hash, held[0].GetId())
+			return err
+		},
+		"Query": func(ctx context.Context) error {
+			_, err := srv.Query(ctx, &pb.QueryRequest{ModelHash: hash, Query: &pb.Query{Select: []string{"name"}}})
+			return err
+		},
+		"RunDocumentQuery": func(ctx context.Context) error {
+			_, err := srv.RunDocumentQuery(ctx, &pb.RunDocumentQueryRequest{ModelHash: hash, QueryId: "P::none"})
+			return err
+		},
+		"RenderDocument": func(ctx context.Context) error {
+			_, err := srv.RenderDocument(ctx, &pb.RenderDocumentRequest{ModelHash: hash, DocumentId: "P::none"})
+			return err
+		},
+	}
+	for name, read := range reads {
+		// Each read answers as it does for a caller holding nothing; none may cost a holder.
+		_ = read(asPrincipal("reader of " + name))
+	}
+	if err := reads["Query"](asPrincipal("reader of Query")); err != nil {
+		t.Errorf("a Query at the bound from a principal holding nothing: %v", err)
+	}
+	cached, _ := srv.cache.Peek(hash)
+	if got := len(cached.objects); got != maxHeldPopulations {
+		t.Errorf("the model holds %d populations, want %d", got, maxHeldPopulations)
+	}
+	for i, ctx := range holders {
+		if _, err := pathsAs(ctx, srv, hash, held[i].GetId()); err != nil {
+			t.Errorf("p%d lost their object to a read: %v", i, err)
+		}
+	}
+}
+
+// At the bound an Instantiate releases a population holding nothing before one that holds objects.
+func TestHeldObjects_EmptyPopulationsAreReleasedFirst(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 8)
+	holders := make([]context.Context, maxHeldPopulations-1)
+	held := make([]*pb.Instance, len(holders))
+	hash := parseAs(t, asPrincipal("p0"), srv)
+	for i := range holders {
+		holders[i] = asPrincipal(fmt.Sprintf("p%d", i))
+		held[i] = instantiateAs(t, holders[i], srv, hash)
+	}
+	// The reader takes the last room and is the population used last.
+	if _, err := srv.Query(asPrincipal("reader"), &pb.QueryRequest{ModelHash: hash, Query: &pb.Query{Select: []string{"name"}}}); err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	instantiateAs(t, asPrincipal("one more"), srv, hash)
+	for i, ctx := range holders {
+		if _, err := pathsAs(ctx, srv, hash, held[i].GetId()); err != nil {
+			t.Errorf("p%d lost their object while a population held nothing: %v", i, err)
+		}
+	}
+}

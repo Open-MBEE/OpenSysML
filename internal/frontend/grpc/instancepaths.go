@@ -29,7 +29,7 @@ func (s *Service) InstancePaths(ctx context.Context, req *pb.InstancePathsReques
 	if object == nil {
 		object = &pb.DocumentObject{}
 	}
-	held := s.objects(ctx, cached)
+	held := s.reading(ctx, cached)
 	defer held.lock(ctx)()
 	target, _, err := held.resolve("object", object)
 	if err != nil {

@@ -127,7 +127,7 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 	}
 
 	// The held objects are locked first, as every request that looks a symbol up under them does.
-	held := s.objects(ctx, cached)
+	held := s.reading(ctx, cached)
 	defer held.lock(ctx)()
 	if err := ctx.Err(); err != nil {
 		return nil, err

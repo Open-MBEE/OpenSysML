@@ -34,6 +34,9 @@ func TestHeldObjects_QueryReadsNoOtherPrincipalsRuntime(t *testing.T) {
 			instantiateAs(t, alice, srv, hash)
 		}
 	}()
+	if _, err := srv.Query(bob, &pb.QueryRequest{ModelHash: hash, OslcQuery: "oslc.where=sysml:isComposite=true"}); err != nil {
+		t.Errorf("bob's OSLC Query: %v", err)
+	}
 	for _, name := range names {
 		// A property that is no text refuses the comparison once its kind is settled.
 		if _, err := srv.Query(bob, query(name)); err != nil && connect.CodeOf(err) != connect.CodeInvalidArgument {
