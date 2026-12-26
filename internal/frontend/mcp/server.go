@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -123,10 +125,38 @@ type tenant struct {
 	lsp *lsptools.Host
 	// ready closes once the server is built or could not be, which leaves sdk nil.
 	ready chan struct{}
+	// lastUsed records the last time this tenant served a request or was handed to a new session.
+	lastUsed atomic.Int64
+	// connectingUntil holds a brief handshake grace deadline while StreamableHTTPHandler
+	// attaches a session to sdk; cleared once the tenant handles its first request.
+	connectingUntil atomic.Int64
 }
 
+func (t *tenant) touch(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+		t.lastUsed.Store(time.Now().UnixNano())
+		t.connectingUntil.Store(0)
+		return next(ctx, method, req)
+	}
+}
+
+func (t *tenant) evictable(now int64) bool {
+	if t.sdk == nil || now < t.connectingUntil.Load() {
+		return false
+	}
+	for range t.sdk.Sessions() {
+		return false
+	}
+	return true
+}
+
+// tenantConnectGrace protects a newly returned tenant from eviction during the
+// window between serverFor returning sdk and the transport attaching its session.
+const tenantConnectGrace = 30 * time.Second
+
 // MaxPrincipalWorkspaces bounds the principals holding a workspace or runtime
-// cache of their own at once; a further principal's session is refused until the server restarts.
+// cache of their own at once; when full, an inactive principal with no live
+// protocol sessions is evicted least-recently-used first.
 const MaxPrincipalWorkspaces = 32
 
 // New builds a server from cfg that loads no library and indexes nothing until a
@@ -185,7 +215,7 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("unknown tool group %q", g)
 		}
 	}
-	own, err := s.build(ctx, cfg.Workspace, s.runtime)
+	own, err := s.build(ctx, cfg.Workspace, s.runtime, nil)
 	if err != nil {
 		s.Close(ctx)
 		return nil, err
@@ -197,14 +227,18 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 // build is a protocol server with the groups' tools registered over the server's
 // sessions, the runtime service given and a language server of its own: over ws,
 // indexed now, or with none given over a workspace made on the first workspace call.
-func (s *Server) build(ctx context.Context, ws *model.Workspace, runtime *sysmlgrpc.Service) (*tenant, error) {
+func (s *Server) build(ctx context.Context, ws *model.Workspace, runtime *sysmlgrpc.Service, onRequest sdk.Middleware) (*tenant, error) {
 	t := &tenant{sdk: sdk.NewServer(&sdk.Implementation{
 		Name:       "sysml-mcp",
 		Title:      "OpenSysML",
 		Version:    s.cfg.Version,
 		WebsiteURL: "https://github.com/Open-MBEE/OpenSysML",
 	}, &sdk.ServerOptions{Logger: s.cfg.Logger, Instructions: s.cfg.Instructions})}
-	t.sdk.AddReceivingMiddleware(s.authorize, integralArguments)
+	if onRequest != nil {
+		t.sdk.AddReceivingMiddleware(onRequest, s.authorize, integralArguments)
+	} else {
+		t.sdk.AddReceivingMiddleware(s.authorize, integralArguments)
+	}
 	for _, g := range s.groups {
 		switch g {
 		case GroupLSP:
@@ -263,6 +297,10 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	now := time.Now()
+	nowNano := now.UnixNano()
+	graceNano := now.Add(tenantConnectGrace).UnixNano()
+	var evicted *tenant
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -271,14 +309,36 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	t, held := s.tenants[p.ID()]
 	if !held {
 		if len(s.tenants) >= MaxPrincipalWorkspaces {
-			s.mu.Unlock()
-			logger.Warn("refusing a session: the bound on principals holding a workspace is reached", "principal", p.Subject, "source", p.Source, "bound", MaxPrincipalWorkspaces)
-			return nil
+			var evictID string
+			var oldest int64
+			for id, cand := range s.tenants {
+				if !cand.evictable(nowNano) {
+					continue
+				}
+				used := cand.lastUsed.Load()
+				if evicted == nil || used < oldest {
+					evictID, evicted, oldest = id, cand, used
+				}
+			}
+			if evicted == nil {
+				s.mu.Unlock()
+				logger.Warn("refusing a session: the bound on principals holding a workspace is reached", "principal", p.Subject, "source", p.Source, "bound", MaxPrincipalWorkspaces)
+				return nil
+			}
+			delete(s.tenants, evictID)
 		}
 		t = &tenant{ready: make(chan struct{})}
+		t.lastUsed.Store(nowNano)
+		t.connectingUntil.Store(graceNano)
 		s.tenants[p.ID()] = t
+	} else {
+		t.lastUsed.Store(nowNano)
+		t.connectingUntil.Store(graceNano)
 	}
 	s.mu.Unlock()
+	if evicted != nil {
+		evicted.close(context.WithoutCancel(ctx))
+	}
 	if held {
 		select {
 		case <-t.ready:
@@ -288,7 +348,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 		return t.sdk
 	}
 	// The build runs outside the lock, under the request.
-	built, err := s.buildFor(ctx)
+	built, err := s.buildFor(ctx, t.touch)
 	if err == nil && ctx.Err() != nil {
 		built.close(context.WithoutCancel(ctx))
 		err = ctx.Err()
@@ -316,7 +376,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 
 // buildFor is build for a further principal: a workspace of its own, made on its
 // first workspace call, and runtime models no other principal reads.
-func (s *Server) buildFor(ctx context.Context) (*tenant, error) {
+func (s *Server) buildFor(ctx context.Context, onRequest sdk.Middleware) (*tenant, error) {
 	runtime := s.runtime
 	if runtime != nil {
 		var err error
@@ -324,7 +384,7 @@ func (s *Server) buildFor(ctx context.Context) (*tenant, error) {
 			return nil, err
 		}
 	}
-	return s.build(ctx, nil, runtime)
+	return s.build(ctx, nil, runtime, onRequest)
 }
 
 // protocolServers are the protocol servers built so far: the operator's, then
