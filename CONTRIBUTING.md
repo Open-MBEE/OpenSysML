@@ -573,12 +573,12 @@ configuration file only schedules version updates.
 
 ### Pinned Python packages and base images
 
-The tooling CI and the provisioning scripts install from PyPI, and the backends the distributions are
-built with, are held to the digests in `scripts/pip-lock.txt`, dependencies included. After changing a pin in a workflow, a script,
-`docs-requirements.txt` or a `client/` project, make the same change in `scripts/pip-lock.in` when the
-package is listed there and run `make pip-lock` (it needs [uv](https://docs.astral.sh/uv/));
-`tests/hygiene` fails while the lock does not answer a pin. `make pip-lock PIP_LOCK_ARGS=--upgrade`
-moves the unpinned dependencies to their current releases.
+The tooling CI and the provisioning scripts install from PyPI, and the backends the distributions
+are built with, are held to the digests in `scripts/pip-lock.txt`, dependencies included. After
+changing a pin in a workflow, a script, `docs-requirements.txt` or a `client/` project, make the
+same change in `scripts/pip-lock.in` when the package is listed there and run `make pip-lock` (it
+needs [uv](https://docs.astral.sh/uv/)); `tests/hygiene` fails while the lock does not answer a pin.
+`make pip-lock PIP_LOCK_ARGS=--upgrade` moves the unpinned dependencies to their current releases.
 
 The `Dockerfile` names each base image by tag and digest. To move one, change the tag and take the
 digest of its multi-platform index from `docker buildx imagetools inspect <image>:<tag>`.
