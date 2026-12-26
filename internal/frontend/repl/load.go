@@ -223,7 +223,7 @@ func (s *Session) LibraryRoots() []string {
 
 // discovery is the search for installed projects under the session's library roots.
 func (s *Session) discovery() project.Discovery {
-	d := project.Discovery{Roots: s.libraryRoots, Scan: s.loadScan}
+	d := project.Discovery{Roots: s.libraryRoots, Scan: s.loadScan, Dir: s.baseDir}
 	if s.fileGuard != nil {
 		d.Guard = func(path string) error { return s.guardFile(path, true) }
 	}

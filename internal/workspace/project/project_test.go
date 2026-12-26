@@ -247,3 +247,19 @@ func TestExpandNamedEmptyDirectoryStillErrors(t *testing.T) {
 		t.Fatal("want an error naming the model-free directory")
 	}
 }
+
+// A directory's name quoted as a pattern matches that directory alone, whatever it holds.
+func TestQuoteMetaMatchesOnlyThePathItself(t *testing.T) {
+	names := []string{"plain", "[demo]", "a*b?c", "d[x"}
+	if filepath.Separator != '\\' {
+		names = append(names, `back\slash`)
+	}
+	for _, name := range names {
+		if ok, err := filepath.Match(quoteMeta(name), name); !ok || err != nil {
+			t.Errorf("quoteMeta(%q) = %q does not match it: %v, %v", name, quoteMeta(name), ok, err)
+		}
+	}
+	if ok, _ := filepath.Match(quoteMeta("[demo]"), "d"); ok {
+		t.Error("[demo] quoted still matches d")
+	}
+}

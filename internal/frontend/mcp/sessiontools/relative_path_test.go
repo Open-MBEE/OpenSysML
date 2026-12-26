@@ -117,3 +117,28 @@ func TestADashIsAFileOfTheWorkspaceRootToAReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Wildcards in the workspace root's own name are not a pattern; those below it still are.
+func TestAGlobIsTakenBelowARootNamedLikeAPattern(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "[demo]")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "model.sysml"), []byte("package InRoot;"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := mustManager(t, root, func() (*repl.Session, error) { return repl.NewSession(), nil })
+	t.Cleanup(m.CloseAll)
+	err := m.Use(context.Background(), local, "default", func(s *repl.Session) error {
+		if files, err := s.ExpandPaths([]string{"*.sysml"}); err != nil || len(files) != 1 || files[0] != filepath.Join(root, "model.sysml") {
+			t.Errorf("*.sysml = %v, %v; want the root's model.sysml", files, err)
+		}
+		if files, err := s.ExpandPaths([]string{"absent.sysml"}); err != nil || len(files) != 1 {
+			t.Errorf("absent.sysml = %v, %v; want it kept for the load to report", files, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
