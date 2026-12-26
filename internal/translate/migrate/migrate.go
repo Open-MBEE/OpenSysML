@@ -715,8 +715,8 @@ type migration struct {
 	entries map[*sysmlv1.Element]*regionEntry
 	// stateUsed holds the member names each state's body has taken.
 	stateUsed map[*sysmlv1.Element]map[string]bool
-	// nestedIn names the generated action a state's behavior is written
-	// within, for those the strict deferral encoding nests.
+	// nestedIn names the generated action an element is written within: a state's
+	// behavior the strict deferral encoding nests, a node of a loop's setup part.
 	nestedIn map[*sysmlv1.Element]string
 	// deferralPlans holds how each state's deferrals are written, planned
 	// once so the names the encoding nests a behavior under are known early.
@@ -4729,6 +4729,7 @@ func (m *migration) derive(d *sysmlv1.Element, name string, derived, original *s
 	}
 	if name == "" {
 		name = m.freshName(m.scope, "Derive "+derived.Name)
+		m.synthesized[d] = true
 	} else {
 		m.take(m.scope, name)
 	}

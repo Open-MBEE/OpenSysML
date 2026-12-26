@@ -463,6 +463,12 @@ func (a *activity) loopParts(n *sysmlv1.Element, s *loopShape, partName [3]strin
 	for part := loopSetup; part <= loopBody; part++ {
 		inner := a.m.newActivity(n, n)
 		inner.nodes = s.parts[part]
+		if part == loopSetup {
+			// The setup block is a named action of the loop: its nodes are members of it.
+			for _, node := range inner.nodes {
+				a.m.nestedIn[node] = partName[part]
+			}
+		}
 		inner.edges = s.edges[part]
 		for v, declared := range a.vars {
 			inner.vars[v] = declared

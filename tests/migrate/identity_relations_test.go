@@ -1,0 +1,93 @@
+package migrate_test
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+// The connection written for an association beside its connection def, the connection
+// written for a derivation or a refinement under a made name, and the event occurrences
+// of a lifeline are each declared in v2 and take an identity of their own.
+func TestIdentityReachesConnectionsAndEventOccurrences(t *testing.T) {
+	for fixture, want := range map[string]map[string]string{
+		"vehicle": {
+			"Model::Vehicle Design::EngineToVehicle":              "_assoc_vehicle_engine",
+			"Model::Vehicle Design::engine to vehicle":            "_assoc_vehicle_engine-usage",
+			"Model::Requirements::Derive Engine Mass Requirement": "_dep_derive",
+			"Model::Drive refines Speed Requirement":              "_dep_refine",
+		},
+		"rig_interactions": {
+			"Model::Rig::Spinup::c::spinSent":     "_sSpin",
+			"Model::Rig::Spinup::m::spinReceived": "_rSpin",
+		},
+	} {
+		r := migrateProject(t, fixtureXMI(t, fixture), "proj-1")
+		table, idx := identityTable(t, r.Notation)
+		for fqn, id := range want {
+			wantIdentity(t, table, idx, fqn, id, "proj-1")
+		}
+		if again := migrateProject(t, fixtureXMI(t, fixture), "proj-1"); !bytes.Equal(r.Notation, again.Notation) {
+			t.Errorf("%s: a second migration writes other bytes", fixture)
+		}
+	}
+}
+
+// An event occurrence is named after its message, so renaming the message moves the
+// name and leaves the identity.
+func TestIdentityOfAnEventOccurrenceFollowsARenameOfItsMessage(t *testing.T) {
+	data := fixtureXMI(t, "rig_interactions")
+	renamed := bytes.ReplaceAll(data, []byte(`xmi:id="_mSpin" name="spin"`), []byte(`xmi:id="_mSpin" name="turn"`))
+	if bytes.Equal(data, renamed) {
+		t.Fatal("the fixture names the message otherwise")
+	}
+	table, idx := identityTable(t, migrateProject(t, renamed, "proj-1").Notation)
+	wantIdentity(t, table, idx, "Model::Rig::Spinup::c::turnSent", "_sSpin", "proj-1")
+	wantIdentity(t, table, idx, "Model::Rig::Spinup::m::turnReceived", "_rSpin", "proj-1")
+}
+
+// The identity of a connection written under a made name gives way to an element whose
+// own xmi:id would be an id derived under it: that element keeps its identity.
+func TestIdentityOfAConnectionGivesWayToAnIDDerivedUnderIt(t *testing.T) {
+	r := migrateProject(t, fixtureXMI(t, "refine_on_activity"), "proj-1")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Ops::pump refines Fill Rate", "_dep_refine_pump", "proj-1")
+	if fqn, written := declaredIdentities(t, table)["_dep_refine"]; written {
+		t.Errorf("_dep_refine identifies %s beside _dep_refine_pump, an id derived under it", fqn)
+	}
+	notes := ""
+	for _, e := range entriesFor(r, "_dep_refine") {
+		notes += e.Note
+	}
+	if want := "no identity is written for Model::Ops::'Fill Tank refines Fill Rate': the xmi:id _dep_refine_pump of another element is an id derived of _dep_refine"; !strings.Contains(notes, want) {
+		t.Errorf("_dep_refine notes = %q, want %q", notes, want)
+	}
+}
+
+// A relationship written once for each pair of its ends has no one declaration, so none
+// of its connections takes its xmi:id.
+func TestRelationshipWrittenOncePerPairOfEndsTakesNoIdentity(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureXMI(t, "nested_requirement_refs"),
+		[]byte(`client="_uc_operate" supplier="_req_inner"`), []byte(`client="_uc_operate" supplier="_req_inner _req_nested"`))
+	r := migrateProject(t, data, "proj-1")
+	wantLine(t, r.Notation, "connection 'Operate refines Innermost Requirement' connect Cases::Operate to Requirements::'Outer Requirement'.'Nested Requirement'.'Innermost Requirement';")
+	wantLine(t, r.Notation, "connection 'Operate refines Nested Requirement' connect Cases::Operate to Requirements::'Outer Requirement'.'Nested Requirement';")
+	table, _ := identityTable(t, r.Notation)
+	if fqn, written := declaredIdentities(t, table)["_dep_refine_uc"]; written {
+		t.Errorf("_dep_refine_uc identifies %s, one of the two connections written for it", fqn)
+	}
+}
+
+// A node of a loop's setup part is a member of the setup action and is identified there
+// with its pins; a node of the test or the body is written inside the loop's unnamed
+// body, where no qualified name leads.
+func TestIdentityReachesTheSetupPartOfALoop(t *testing.T) {
+	r := migrateProject(t, fixtureXMI(t, "loops"), "proj-1")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Loops::Looping::loop::setup::zero", "_zero", "proj-1")
+	wantIdentity(t, table, idx, "Model::Loops::Looping::loop::setup::zero::r", "_zeroR", "proj-1")
+	wantIdentity(t, table, idx, "Model::Loops::VarLoop::acc::setup::init", "_vzero", "proj-1")
+	if es := entriesFor(r, "_le"); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity: no name written at its annotation reaches") {
+		t.Errorf("entries for the test node = %+v", es)
+	}
+}

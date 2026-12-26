@@ -239,15 +239,16 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 	if d.role != "" {
 		id += "-" + d.role
 	}
-	if d.role != "" {
-		if m.inSource(id) {
-			m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
-			return "", "", false
-		}
-		if other, held := m.sourceSpaces[id]; held {
-			m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
-			return "", "", false
-		}
+	// An identity written beside the element's own declaration gives way to the xmi:ids
+	// the document writes: a made id that is one of them, and any id one of them would
+	// be an id derived under.
+	if m.inSource(id) && d.role != "" {
+		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
+		return "", "", false
+	}
+	if other, held := m.sourceSpaces[id]; held {
+		m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
+		return "", "", false
 	}
 	if first, taken := m.identities[name]; taken {
 		// Its own declaration, already identified, is the one a companion names again.

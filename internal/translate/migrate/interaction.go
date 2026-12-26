@@ -1490,6 +1490,9 @@ func (s *scenario) event(ref *lifelineRef, ev *sysmlv1.Element, fallback string)
 	}
 	e := &sequenceEvent{name: freshIn(ref.used, name)}
 	ref.events = append(ref.events, e)
+	if ev != nil {
+		s.m.declares(ev, ref.line, writeName(e.name), "")
+	}
 	if ref.after != "" {
 		s.body = append(s.body, "succession first "+ref.after+" then "+endRef(ref, e)+";")
 		ref.after = ""

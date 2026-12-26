@@ -375,6 +375,17 @@ ties each of its mapping classes to the code that carries it out (or records why
 | The standard profiles, the SysML/UML libraries themselves | — | skipped |
 | The modeling tool's own profiles and their content, by exact namespace path: MagicDraw's SysML customization (`…/spec/Customization/…`), `DSL_Customization.xmi` («Customization» classes, «derivedPropertySpecification» properties and their structured-expression bodies), `UI_Prototyping_Profile.xmi` («Label», «Button», «GroupBox», … mockups), `SimulationProfile.xmi` classes other than run configurations («SequenceDiagramGeneratorConfig», …); a marked model or package, an element marked by a stereotype extending an abstract metaclass, and a marked element that has or owns, at any depth, a standard stereotype, a behavior or a package are model content and migrate as such | — ; the reason names what the content configures | skipped |
 
+**Limitations of the unit check.** The units of an expression are checked for sums,
+comparisons, products, quotients and whole powers. Four shapes come to a unit the migrator
+does not know; each is copied as written, and its entry's note says the units at that place
+are not checked:
+
+- what a function makes of quantities, `RealFunctions::sqrt(m * n)`;
+- a remainder of quantities, `m % n`;
+- a power of a quantity by anything but a whole number literal, `m ** k`;
+- a product or a quotient that leaves units of dimension one where the rest cancels,
+  `angle * angle`.
+
 The v1 element's `xmi:id` is kept as the reason a report line can be found in the source
 model; the notation itself carries no IDs unless `-project-id` asks for them (see
 [stable identity](#stable-identity-with--project-id)).
@@ -2404,17 +2415,21 @@ Not every v1 element takes its id along, and the report says which do not:
 | Written as a declaration of its own, under a name | Its `xmi:id` |
 | A constraint written as a rule of its owner (a constraint usage, the constraint definition it asserts and that definition's `context` parameter) | The usage takes the `xmi:id`, the definition `<xmi:id>-def`, the parameter `<xmi:id>-context`; a rule with no name writes the definition alone, which takes the `xmi:id` |
 | A port typed by a value type, a signal or a block (the port and the directed feature it holds, written under the port's name inside it) | The port takes the `xmi:id`, the feature `<xmi:id>-payload` |
+| An association written as a connection def with its one connection usage beside it | The def takes the `xmi:id`, the usage `<xmi:id>-usage` |
+| A relationship written as one connection between usages of its ends, under its own name or a made one (a derivation, a refinement, a use case relationship) | Its `xmi:id`; one written once for each pair of its ends takes none |
+| The event occurrence a lifeline holds for the end of a message | Its `xmi:id`, of the occurrence specification |
 | A pin an action declares, the result an action writes for its output pin and the payload an accept names | Its `xmi:id`; a pin standing for a parameter of the called definition takes none, as below |
 | A reception (the action usage its owner performs, and the action definition that usage is typed by when one is written, with that definition's `context` parameter) | The usage takes the `xmi:id`, the definition `<xmi:id>-def`, the parameter `<xmi:id>-context` |
 | The `context` parameter written in the definition of an operation, an activity, an opaque behavior or a state machine | `<xmi:id>-context`, of the behavior's `xmi:id` |
-| An id made this way (`<xmi:id>-def`) that is an `xmi:id` the document writes (of an element, a stereotype application, a diagram or a diagram's symbol), or that an `xmi:id` of the document would be an id derived under (`<xmi:id>-def_om`, `<xmi:id>-def_p0`) | None for that declaration: the made id gives way and the other element keeps its id; the entry's note names the made id |
+| An id made this way (`<xmi:id>-def`) that is an `xmi:id` the document writes (of an element, a stereotype application, a diagram or a diagram's symbol), or that an `xmi:id` of the document would be an id derived under (`<xmi:id>-def_om`, `<xmi:id>-def_p0`); a connection's or an event occurrence's `xmi:id` that another `xmi:id` of the document would be derived under | None for that declaration: the id gives way and the other element keeps its id; the entry's note names the id |
 | Any other named declaration written beside the element's own or for no single element (the other end of an association, an instance usage written for a slot, the calculations and viewpoints of a document, the nodes written for a behavior's control flow, the actions written inside a reception) | None, a known limit: such a declaration is identified by its qualified name, so it reads as removed and added when a name on its path changes |
 | An `xmi:id` holding anything but letters, digits, `_` and `-` | None; the entry's note says the id is not an element id |
 | Written without a name (an anonymous private part) | None; the entry's note says no name refers to it |
 | A behavior written as the body of its operation | The operation's; the behavior's entry says so |
 | A pin standing for a parameter of the called definition | The parameter's |
 | An `xmi:id` that is another element's id in the migrated model, or an id derived under one (its owning membership, a node of its expressions) | None; the entry's note names what the id meets. Ids meet only within the project: a root with no identity of its own is bound to none, and its derived ids are a space apart. An id that meets only an identity taken back is kept, and a root left with no identity loses its binding, so an id that meets only an id derived in that root is kept as well, also where such roots meet each other in a circle |
-| A declaration no name written at its annotation reaches (a node inside a part of a loop) | None; the entry's note says so |
+| A node of a loop's setup part, with its pins | Its `xmi:id`, as a member of the loop's `setup` action |
+| A declaration no name written at its annotation reaches (a node inside the test or the body of a loop, which are written in the loop's unnamed body) | None; the entry's note says so |
 | A diagram, written as a view | None, a known limit: a view written for a diagram carries no identity, so a renamed diagram reads as a view removed and another added; the diagram's entry says so |
 | Mapped onto a relationship or a clause of another declaration, unmapped or skipped | None |
 
