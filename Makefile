@@ -505,6 +505,10 @@ SHARD_SELECT_translate = -skip '$(RACE_SHARD_SKIP)|$(RACE_TRANSLATE_STRUCTURE)'
 SHARD_SELECT = $(or $(SHARD_SELECT_$(SHARD)),-skip '$(RACE_SHARD_SKIP)')
 # -race for the race suite (test-shard); test-quick runs the same shards with it empty.
 TEST_SHARD_RACE ?= -race
+# A shard's environment under -race. TestExamplesProjectReadBack converts examples/self-model as one model: the corpus
+# shard peaked at 9.4 GB at the default GOGC and near 6.8 at 25, in the same time; CircleCI's corpus node sets the same.
+SHARD_RACE_ENV_corpus := GOGC=25
+SHARD_RACE_ENV = $(if $(TEST_SHARD_RACE),$(SHARD_RACE_ENV_$(SHARD)))
 # SKIP_STDLIB_SNAPSHOT lets the runner write the snapshot once for all shards;
 # it reaches recursive make calls, unlike -o, and the literal prerequisite stays.
 SKIP_STDLIB_SNAPSHOT ?=
@@ -526,7 +530,7 @@ test-shard: $(if $(SKIP_STDLIB_SNAPSHOT),,stdlib-snapshot) ## Run one CI shard o
 	@# Both suites are attempted even if the first fails, so a WebAssembly
 	@# failure cannot suppress the module's independent tests.
 	@status=0; \
-	pkgs=$$(scripts/race-shard.sh $(SHARD)) && go test $(SHARD_SELECT) -v $(TEST_SHARD_RACE) -pgo=off -timeout 55m $(COMPILE_ONLY_RUN) $$pkgs || status=1; \
+	pkgs=$$(scripts/race-shard.sh $(SHARD)) && $(SHARD_RACE_ENV) go test $(SHARD_SELECT) -v $(TEST_SHARD_RACE) -pgo=off -timeout 55m $(COMPILE_ONLY_RUN) $$pkgs || status=1; \
 	case "$(SHARD)" in rest|tools) $(if $(SKIP_TOOLS_TESTS),printf 'tools module tests owned by the tools shard in this plan\n',go test -C $(TOOLS_DIR) -skip '$(RACE_SHARD_TOOLS_SKIP)' -v $(TEST_SHARD_RACE) -pgo=off -timeout 55m $(COMPILE_ONLY_RUN) ./... || status=1) ;; esac; \
 	exit $$status
 

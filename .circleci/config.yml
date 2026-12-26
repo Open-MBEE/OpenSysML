@@ -824,7 +824,9 @@ jobs:
               export-library) go test -json -race -pgo=off -timeout 55m -run "$exportlibrary" $pkgs | stream ;;
               export-examples) go test -json -race -pgo=off -timeout 55m -run "$exportexamples" $pkgs | stream ;;
               export) go test -json -race -pgo=off -timeout 55m -skip "$exportcorpus|$exportlibrary|$exportexamples" $pkgs | stream ;;
-              corpus) go test -json -race -pgo=off -timeout 30m -skip "$corpussweep" $pkgs | stream ;;
+              # TestExamplesProjectReadBack converts examples/self-model as one model: the shard peaked at 9.4 GB under -race at
+              # the default GOGC and 8.0 at GOGC=50; GOGC=25 keeps it near 6.8 of this class's 8 GB in the same time.
+              corpus) GOGC=25 go test -json -race -pgo=off -timeout 30m -skip "$corpussweep" $pkgs | stream ;;
               graph-corpora) go test -json -race -pgo=off -timeout 55m -run "$graphcorpora" $pkgs | stream ;;
               graph) go test -json -race -pgo=off -timeout 55m -skip "$graphcorpora" $pkgs | stream ;;
               translate-structure) go test -json -race -pgo=off -timeout 55m -run "$translatestructure" $pkgs | stream ;;
