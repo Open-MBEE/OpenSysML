@@ -380,7 +380,7 @@ func (p *parser) readLocalName() (string, error) {
 			trailingDot = false
 			continue
 		}
-		if unicode.IsSpace(rune(c)) || c == ';' || c == ',' || c == '.' && p.atStatementEnd() {
+		if unicode.IsSpace(rune(c)) || c == ';' || c == ',' || c == '#' || c == '.' && p.atStatementEnd() {
 			break
 		}
 		b.WriteByte(p.next())

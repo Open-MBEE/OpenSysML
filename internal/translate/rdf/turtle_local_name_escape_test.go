@@ -91,3 +91,16 @@ func TestTurtleLocalNameTerminatorsStillEndIt(t *testing.T) {
 		t.Errorf("read %q, want %q", strings.Join(got, "|"), want)
 	}
 }
+
+// An unescaped '#' is no PN_LOCAL character: it ends the name and opens a
+// comment, whose text is not read as escapes of the name.
+func TestTurtleCommentRightAfterALocalNameEndsIt(t *testing.T) {
+	for _, comment := range []string{"#note", "#50% done", "#a\\b", "#100%"} {
+		got, err := localNameObject(t, "a", comment+"\n.")
+		if err != nil {
+			t.Errorf("ex:a%s: %v", comment, err)
+		} else if got != "urn:n#a" {
+			t.Errorf("ex:a%s read as %q, want urn:n#a", comment, got)
+		}
+	}
+}
