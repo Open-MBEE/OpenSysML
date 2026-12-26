@@ -63,7 +63,7 @@ func fleetWithObjects(t *testing.T, srv *Service, pkg string) (string, int64) {
 
 func heldObjectCount(srv *Service, hash string) int {
 	cached, _ := srv.cache.Get(hash)
-	held := srv.objects(cached)
+	held := srv.objects(context.Background(), cached)
 	defer held.lock(context.Background())()
 	return held.rt.InstanceCount()
 }

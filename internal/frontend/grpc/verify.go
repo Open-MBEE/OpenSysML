@@ -93,7 +93,7 @@ func (v *verifyContext) overHeld(ctx context.Context, subject *runtime.Instance)
 	if subject != nil {
 		return v, releaseNothing
 	}
-	held, ok := v.service.heldObjects(v.cached)
+	held, ok := v.service.heldObjects(ctx, v.cached)
 	if !ok {
 		return v, releaseNothing
 	}
@@ -590,7 +590,7 @@ func (v *verifyContext) satisfyVerdicts(ctx context.Context, a *runtime.SatisfyA
 	if a.StatingType() == nil {
 		return one(v.satisfyVerdict(ctx, a))
 	}
-	held, ok := v.service.heldObjects(v.cached)
+	held, ok := v.service.heldObjects(ctx, v.cached)
 	if !ok {
 		return one(v.satisfyVerdict(ctx, a))
 	}

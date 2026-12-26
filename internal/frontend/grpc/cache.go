@@ -139,10 +139,12 @@ type CachedModel struct {
 	idleMu sync.Mutex
 	idle   []*analysis.Worker
 
-	// objects are the objects Instantiate created for the model, on a runtime of
-	// their own that outlives the requests; nil until the first Instantiate.
+	// objects are the objects Instantiate created for the model, one population a
+	// principal (heldOwner), each on a runtime of its own that outlives the requests.
 	objectsMu sync.Mutex
-	objects   *heldObjects
+	objects   map[string]*heldObjects
+	// objectsClock orders the populations by use, for the one to release at the bound.
+	objectsClock uint64
 }
 
 // maxIdleWorkers bounds the warm workers a model keeps: as many as can run at once, so a

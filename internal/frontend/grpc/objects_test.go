@@ -338,7 +338,7 @@ func TestHeldObjectsAreBounded(t *testing.T) {
 	holdObject(t, srv, hash, "Garage::car")
 	exhausted("Garage::car", 4)
 	cached, _ := srv.cache.Get(hash)
-	if got := srv.objects(cached).rt.InstanceCount(); got != 4 {
+	if got := srv.objects(context.Background(), cached).rt.InstanceCount(); got != 4 {
 		t.Errorf("held after the refused car = %d, want 4", got)
 	}
 

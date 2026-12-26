@@ -29,7 +29,7 @@ func heldCount(t *testing.T, srv *Service, hash string) int {
 	if !ok {
 		t.Fatalf("model %s is not cached", hash)
 	}
-	return srv.objects(cached).rt.InstanceCount()
+	return srv.objects(context.Background(), cached).rt.InstanceCount()
 }
 
 // A fetch that runs into the held-objects bound keeps none of the objects it
