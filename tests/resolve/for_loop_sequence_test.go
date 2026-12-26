@@ -50,3 +50,13 @@ func TestForSequenceStillNamesOuterFeaturesAndNothingOfABlockBody(t *testing.T) 
 func TestForSequenceNamesNothingABlockBodyImports(t *testing.T) {
 	wantDiagnostics(t, "package Q { part def Other; part items : Other; }\n"+forSequenceModel(`for v in items.q { private import Q::*; }`))
 }
+
+// A body expression written in the sequence names the variable as the sequence does, with its own
+// parameters and locals beside it.
+func TestForSequenceBodyExpressionNamesTheLoopVariable(t *testing.T) {
+	for _, body := range []string{`{ }`, `action fb { }`} {
+		wantDiagnostics(t, forSequenceModel(`for items in (1, 2).{ in y; attribute k = y; items.q } `+body),
+			"no scope for member lookup in items")
+		wantDiagnostics(t, forSequenceModel(`for v in items.q.{ in y; attribute k = y; items.q.{ in z; k } } `+body))
+	}
+}

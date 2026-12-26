@@ -137,6 +137,21 @@ func (s *Scope) LoopSequence(enclosing *Scope) *Scope {
 	return enclosing
 }
 
+// mirror returns a copy of s and the scopes under it, declaring the same symbols, under parent.
+func (s *Scope) mirror(parent *Scope) *Scope {
+	m := &Scope{
+		parent: parent, owner: s.owner, node: s.node, names: s.names, syms: s.syms, members: s.members,
+		anonymousMembers: s.anonymousMembers, bodyLocal: s.bodyLocal, annotated: s.annotated, docName: s.docName,
+	}
+	if s.sequence != nil {
+		m.sequence = s.sequence.mirror(parent)
+	}
+	for _, ch := range s.children {
+		m.children = append(m.children, ch.mirror(m))
+	}
+	return m
+}
+
 // BodyLocal reports whether this scope's names exist only inside the body that
 // declares them, so a subtree search such as a recursive import must skip it.
 func (s *Scope) BodyLocal() bool { return s.bodyLocal }

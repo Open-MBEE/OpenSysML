@@ -251,4 +251,7 @@ func TestLowerExprFindsABodyInAForSequenceFromTheDeclaringScope(t *testing.T) {
 	if body.Answer.Scope == a[0].Scope || len(body.Answer.Scope.LookupLocalAll("doubled")) != 1 {
 		t.Errorf("the result was lowered outside the body's scope")
 	}
+	if body.Answer.Scope.Parent() != a[0].Scope {
+		t.Errorf("the body's scope lies under the loop variable's, which is not bound when the collection is read")
+	}
 }

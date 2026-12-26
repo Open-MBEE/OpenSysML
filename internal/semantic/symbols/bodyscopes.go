@@ -14,6 +14,9 @@ type ExprWalker struct {
 	// Applied, when set, is called for each body expression written as the argument
 	// of an operation (`xs.{…}`, `xs.?{…}`, `xs->f {…}`), with the operation's scope.
 	Applied func(scope *Scope, op ast.Node, body *ast.BodyExpr)
+	// Sequence, when set, is called once a `for` loop's sequence was walked in the scope the loop
+	// is declared in, with the scope the sequence resolves in when that is another.
+	Sequence func(declared, sequence *Scope, collection ast.Node)
 }
 
 // buildBodyScopes links the scope each body expression declares its parameters
@@ -21,7 +24,20 @@ type ExprWalker struct {
 // Body expressions sit inside expressions, which the declaration builder does
 // not walk, so this second pass walks them once the declarations exist.
 func buildBodyScopes(scope *Scope, members []ast.Node) {
-	ExprWalker{Body: newBodyExprScope, Members: buildBodyScopes}.WalkMembers(scope, members)
+	ExprWalker{Body: newBodyExprScope, Members: buildBodyScopes, Sequence: mirrorSequenceBodies}.WalkMembers(scope, members)
+}
+
+// mirrorSequenceBodies gives the scope a `for` loop's sequence resolves in a copy of each body
+// expression scope of the sequence, which the run time reads where the loop is declared.
+func mirrorSequenceBodies(declared, sequence *Scope, collection ast.Node) {
+	within := collection.Span()
+	for _, ch := range declared.Children() {
+		body, ok := ch.Node().(*ast.BodyExpr)
+		if !ok || body.Span().Offset < within.Offset || body.Span().End() > within.End() {
+			continue
+		}
+		sequence.AddChild(ch.mirror(sequence))
+	}
 }
 
 // WalkMembers walks the declaration each member wraps, in scope.
@@ -46,18 +62,6 @@ func BodyExprScope(parent *Scope, body *ast.BodyExpr) *Scope {
 			return ch
 		}
 	}
-	// A body written in a `for` loop's sequence is declared under the scope the sequence resolves in.
-	for _, loop := range parent.Children() {
-		sequence := loop.LoopSequence(parent)
-		if !loop.BodyLocal() || sequence == parent {
-			continue
-		}
-		for _, ch := range sequence.Children() {
-			if ch.Node() == body {
-				return ch
-			}
-		}
-	}
 	return parent
 }
 
@@ -68,9 +72,16 @@ func BodyParamScope(body *Scope, p *ast.BodyParam) *Scope {
 		return body
 	}
 	for _, sym := range body.LookupLocalAll(p.Name) {
-		if sym.DeclSpan == p.Span && sym.Scope != nil {
-			return sym.Scope
+		if sym.DeclSpan != p.Span || sym.Scope == nil {
+			continue
 		}
+		// A copy of the body in a `for` sequence holds its own copy of the parameter's scope.
+		for _, ch := range body.Children() {
+			if ch.Owner() == sym {
+				return ch
+			}
+		}
+		return sym.Scope
 	}
 	return body
 }
@@ -244,7 +255,12 @@ func (w ExprWalker) Decl(scope *Scope, decl ast.Node) {
 		w.Expr(scope, d.ActionRef)
 	case *ast.WhileLoopActionNode:
 		body := nodeBodyScope(scope, d)
-		w.Expr(body.LoopSequence(scope), d.Collection)
+		if sequence := body.LoopSequence(scope); sequence != scope && w.Sequence != nil && d.Collection != nil {
+			w.Expr(scope, d.Collection)
+			w.Sequence(scope, sequence, d.Collection)
+		} else {
+			w.Expr(sequence, d.Collection)
+		}
 		w.Expr(body.LoopGuard(), d.Condition)
 		w.Expr(body.LoopGuard(), d.Until)
 		w.Members(body, d.Body)
