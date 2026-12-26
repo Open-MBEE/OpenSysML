@@ -307,7 +307,7 @@ jobs:
         run: scripts/wait-for-release-gate.sh "$TAG" "$COMMIT"
 
       - name: Upload the unsigned MSI to the GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ needs.build.outputs.version }}
           files: dist/release/*
@@ -349,7 +349,7 @@ jobs:
 
       - name: Submit the signing request to SignPath
         id: signpath
-        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -476,7 +476,7 @@ jobs:
       - name: Submit the MSI signing request to SignPath
         # The MSI artifact configuration must sign only the MSI itself: the
         # .exe files inside are already signed and z3.exe must stay unsigned.
-        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -579,7 +579,7 @@ jobs:
 
       - name: Upload signed assets to the GitHub Release
         if: github.ref_type == 'tag' || inputs.tag != ''
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ needs.build.outputs.version }}
           files: dist/release/*

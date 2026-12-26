@@ -233,6 +233,9 @@ type Session struct {
 	// fileWriter, when set, writes the files the session saves, so a host can
 	// decide where the bytes land; nil writes each path directly.
 	fileWriter replext.FileWriter
+	// witnessWriter, when set, writes check and SMT witness files so a host can
+	// confine witness output to its workspace root.
+	witnessWriter func(path, text string) error
 
 	// renderWidth is the width a text rendering's table is written to fit, 0 for
 	// as wide as its widest cell.
@@ -1882,6 +1885,12 @@ func (s *Session) SetFileGuard(guard func(path string, exempt []string) error) {
 // through the workspace root itself. A nil writer writes each path directly.
 func (s *Session) SetFileWriter(write replext.FileWriter) {
 	s.fileWriter = write
+}
+
+// SetWitnessWriter installs the writer check and SMT engines use to write
+// witness files, so a host can confine witness writes to its workspace root.
+func (s *Session) SetWitnessWriter(write func(path, text string) error) {
+	s.witnessWriter = write
 }
 
 // guardFiles asks the file guard about each file; with libraries true, the

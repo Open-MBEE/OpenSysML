@@ -257,11 +257,27 @@ func (m *Manager) Resolve(path string) (string, error) {
 }
 
 // confine keeps every file sess reads or writes under the workspace root: its
-// paths are checked by Guard, and its saves are written through WriteFile.
+// paths are checked by Guard, its saves are written through WriteFile, and its
+// check/SMT witnesses are written through WriteWitness.
 func (m *Manager) confine(sess *repl.Session) {
 	sess.SetBaseDir(m.root.Dir)
 	sess.SetFileGuard(m.Guard)
 	sess.SetFileWriter(m.WriteFile)
+	sess.SetWitnessWriter(m.WriteWitness)
+}
+
+// WriteWitness writes a check or SMT witness file through the workspace root's
+// os.Root handle, creating missing subdirectories inside the root and refusing
+// any symlink repointed outside it.
+func (m *Manager) WriteWitness(path, text string) error {
+	if !filepath.IsAbs(path) {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return fmt.Errorf("resolving %s: %w", path, err)
+		}
+		path = abs
+	}
+	return m.root.WriteFileCreateDir(path, []byte(text))
 }
 
 // WriteFile writes a file a session saves through the workspace root's directory handle, which a

@@ -445,8 +445,10 @@ func (s *Session) checkAsks(inv *freshInvocation) (checkAsks, error) {
 		return checkAsks{}, err
 	}
 	asks.check.Properties = properties
+	asks.check.WitnessWriter = s.witnessWriter
 	if asks.holds != nil {
 		asks.holds.Conditions, asks.holds.Scope, asks.holds.Assume = conditions, scope, assume
+		asks.holds.WitnessWriter = s.witnessWriter
 	}
 	return asks, nil
 }
