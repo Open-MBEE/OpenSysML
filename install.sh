@@ -616,11 +616,18 @@ done
 
 if [ "$is_host_platform" = true ]; then
 	for tool in $tool_list; do
-		# Not piped into head: a pipeline's status is its last command's, not the binary's.
-		status=0
-		reported=$("$bin_dir/$tool$exe" --version 2>&1) || status=$?
+		# The binary's status goes through a file, a pipeline's being its last command's. 4 KiB of
+		# the report is kept and 16 MiB read; a binary that writes on past that fails on the closed pipe.
+		reported=$({
+			status=0
+			"$bin_dir/$tool$exe" --version 2>&1 || status=$?
+			echo "$status" >"$work/status"
+		} | {
+			head -c 4096
+			head -c 16777216 >/dev/null
+		})
 		reported=$(printf '%s\n' "$reported" | sed -n 1p)
-		[ "$status" -eq 0 ] || fail "$bin_dir/$tool$exe does not run: $reported"
+		[ "$(cat "$work/status")" -eq 0 ] || fail "$bin_dir/$tool$exe does not run: $reported"
 		if [ -n "$tag" ] && [ "$version" != nightly ]; then
 			case " $reported " in
 			*" $tag "*) ;;
