@@ -288,6 +288,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		privateLocals:     map[*sysmlv1.Element]bool{},
 		identifiedBy:      map[string]*sysmlv1.Element{},
 		alsoDeclared:      map[*sysmlv1.Element][]alsoDeclared{},
+		givesWay:          map[*sysmlv1.Element]bool{},
 		projectID:         identityProject(opts),
 		layout:            opts.Layout,
 		layoutSource:      opts.LayoutSource,
@@ -449,6 +450,9 @@ type migration struct {
 	// lands in a derived id space, by that space's owner; both are read once, on first use.
 	sourceIDs    map[string]bool
 	sourceSpaces map[string]string
+	// givesWay are the elements whose own xmi:id, written as an identity, gives way to an
+	// xmi:id of the document that would be an id derived under it.
+	givesWay map[*sysmlv1.Element]bool
 	// alsoDeclared lists the further named declarations written for a v1 element.
 	alsoDeclared map[*sysmlv1.Element][]alsoDeclared
 	// results index the run configurations' result snapshots.
@@ -4729,7 +4733,7 @@ func (m *migration) derive(d *sysmlv1.Element, name string, derived, original *s
 	}
 	if name == "" {
 		name = m.freshName(m.scope, "Derive "+derived.Name)
-		m.synthesized[d] = true
+		m.synthesized[d], m.givesWay[d] = true, true
 	} else {
 		m.take(m.scope, name)
 	}

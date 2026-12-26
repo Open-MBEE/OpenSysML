@@ -1491,6 +1491,7 @@ func (s *scenario) event(ref *lifelineRef, ev *sysmlv1.Element, fallback string)
 	e := &sequenceEvent{name: freshIn(ref.used, name)}
 	ref.events = append(ref.events, e)
 	if ev != nil {
+		s.m.givesWay[ev] = true
 		s.m.declares(ev, ref.line, writeName(e.name), "")
 	}
 	if ref.after != "" {

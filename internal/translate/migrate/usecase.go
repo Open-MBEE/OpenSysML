@@ -171,6 +171,7 @@ func (m *migration) connectTyped(e, def, host *sysmlv1.Element, ends connectionE
 		if def != nil {
 			role = "usage"
 		}
+		m.givesWay[e] = true
 		m.declares(e, host, writeName(name), role)
 	} else {
 		m.moreConns[e] = append(m.moreConns[e], c)

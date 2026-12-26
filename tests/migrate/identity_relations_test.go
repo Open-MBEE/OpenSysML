@@ -91,3 +91,34 @@ func TestIdentityReachesTheSetupPartOfALoop(t *testing.T) {
 		t.Errorf("entries for the test node = %+v", es)
 	}
 }
+
+// An identity this migration has written before stays: a reception's own xmi:id holds beside
+// a stereotype application whose id would be derived under it, which declares nothing.
+func TestIdentityOfAReceptionStandsBesideAnApplicationIDDerivedUnderIt(t *testing.T) {
+	x := bytes.Replace(fixtureXMI(t, "heater_receptions"), []byte("</xmi:XMI>"),
+		[]byte(`<sysml:Block xmi:id="_rcvSet_om" base_Class="_absent"/></xmi:XMI>`), 1)
+	r := migrateProject(t, x, "proj-1")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::setLevel", "_rcvSet", "proj-1")
+}
+
+// A derivation written under a made name gives way to an element whose xmi:id would be an
+// id derived under its own, and that element keeps the identity it had.
+func TestIdentityOfADerivationGivesWayToAnIDDerivedUnderIt(t *testing.T) {
+	const derive = `<packagedElement xmi:type="uml:Abstraction" xmi:id="_dep_derive"`
+	x := bytes.Replace(fixtureXMI(t, "vehicle"), []byte(derive),
+		[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="_dep_derive_om" name="Other"/>`+derive), 1)
+	r := migrateProject(t, x, "proj-1")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Requirements::Other", "_dep_derive_om", "proj-1")
+	if fqn, written := declaredIdentities(t, table)["_dep_derive"]; written {
+		t.Errorf("_dep_derive identifies %s beside _dep_derive_om, an id derived under it", fqn)
+	}
+	notes := ""
+	for _, e := range entriesFor(r, "_dep_derive") {
+		notes += e.Note
+	}
+	if want := "its xmi:id is not written as its identity: the xmi:id _dep_derive_om of another element is an id derived of it"; !strings.Contains(notes, want) {
+		t.Errorf("_dep_derive notes = %q, want %q", notes, want)
+	}
+}

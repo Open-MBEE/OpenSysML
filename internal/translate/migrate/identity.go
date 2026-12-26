@@ -172,6 +172,14 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 		m.note(e, "its xmi:id is not written as its identity: its declaration is written without a name to refer to it by")
 		return "", false
 	}
+	if m.givesWay[e] || m.givesWay[e.Parent] {
+		// The element, or the node whose pin it is, is identified beside what the document writes.
+		m.inSource(e.ID)
+		if other, held := m.sourceSpaces[e.ID]; held {
+			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
+			return "", false
+		}
+	}
 	name := m.qualifiedRef(e, nil)
 	if first, taken := m.identities[name]; taken && first != e {
 		m.note(e, "its xmi:id is not written as its identity: "+name+" is identified by "+first.ID)
@@ -246,7 +254,7 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
 		return "", "", false
 	}
-	if other, held := m.sourceSpaces[id]; held {
+	if other, held := m.sourceSpaces[id]; held && (d.role != "" || m.givesWay[e]) {
 		m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
 		return "", "", false
 	}
