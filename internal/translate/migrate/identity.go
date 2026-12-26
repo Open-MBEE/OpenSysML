@@ -247,9 +247,8 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 	if d.role != "" {
 		id += "-" + d.role
 	}
-	// An identity written beside the element's own declaration gives way to the xmi:ids
-	// the document writes: a made id that is one of them, and any id one of them would
-	// be an id derived under.
+	// A made id gives way to the xmi:ids the document writes: one that is the made id,
+	// and one that would be an id derived under it.
 	if m.inSource(id) && d.role != "" {
 		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
 		return "", "", false

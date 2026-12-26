@@ -8,9 +8,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
-// The connection written for an association beside its connection def, the connection
-// written for a derivation or a refinement under a made name, and the event occurrences
-// of a lifeline are each declared in v2 and take an identity of their own.
+// An association's connection beside its def, a derivation's or a refinement's connection
+// under a made name, and a lifeline's event occurrences each take an identity of their own.
 func TestIdentityReachesConnectionsAndEventOccurrences(t *testing.T) {
 	for fixture, want := range map[string]map[string]string{
 		"vehicle": {
@@ -80,9 +79,8 @@ func TestRelationshipWrittenOncePerPairOfEndsTakesNoIdentity(t *testing.T) {
 	}
 }
 
-// A node of a loop's setup part is a member of the setup action and is identified there
-// with its pins; a node of the test or the body is written inside the loop's unnamed
-// body, where no qualified name leads.
+// A node of a loop's setup part is identified in the setup action with its pins; a node
+// of the test or the body is written in the loop's unnamed body, where no name leads.
 func TestIdentityReachesTheSetupPartOfALoop(t *testing.T) {
 	r := migrateProject(t, fixtureXMI(t, "loops"), "proj-1")
 	table, idx := identityTable(t, r.Notation)
@@ -94,14 +92,28 @@ func TestIdentityReachesTheSetupPartOfALoop(t *testing.T) {
 	}
 }
 
-// An identity this migration has written before stays: a reception's own xmi:id holds beside
-// a stereotype application whose id would be derived under it, which declares nothing.
-func TestIdentityOfAReceptionStandsBesideAnApplicationIDDerivedUnderIt(t *testing.T) {
-	x := bytes.Replace(fixtureXMI(t, "heater_receptions"), []byte("</xmi:XMI>"),
-		[]byte(`<sysml:Block xmi:id="_rcvSet_om" base_Class="_absent"/></xmi:XMI>`), 1)
-	r := migrateProject(t, x, "proj-1")
-	table, idx := identityTable(t, r.Notation)
-	wantIdentity(t, table, idx, "Model::Heater::setLevel", "_rcvSet", "proj-1")
+// An identity develop writes stays: an element's own xmi:id holds beside a stereotype
+// application whose id would be derived under it, which declares nothing.
+func TestIdentityOfAnElementStandsBesideAnApplicationIDDerivedUnderIt(t *testing.T) {
+	for _, c := range []struct{ fixture, fqn, id string }{
+		{"heater_receptions", "Model::Heater::setLevel", "_rcvSet"},
+		{"heater_receptions", "Model::Heater::reset", "_rcvReset"},
+		{"heater_receptions", "", "_setVal"},
+		{"stub_actions", "Model::Rig::sampling::gain::result", "_gainOut"},
+		{"accept_payload_name", "Model::AccProbe::Wait::wait::s3", "_payload"},
+	} {
+		plain := migrateProject(t, fixtureXMI(t, c.fixture), "proj-1")
+		table, _ := identityTable(t, plain.Notation)
+		fqn, written := declaredIdentities(t, table)[c.id]
+		if !written || (c.fqn != "" && fqn != c.fqn) {
+			t.Fatalf("%s: %s identifies %q, want %q", c.fixture, c.id, fqn, c.fqn)
+		}
+		x := bytes.Replace(fixtureXMI(t, c.fixture), []byte("</xmi:XMI>"),
+			[]byte(`<sysml:Block xmi:id="`+c.id+`_om" base_Class="_absent"/></xmi:XMI>`), 1)
+		r := migrateProject(t, x, "proj-1")
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, fqn, c.id, "proj-1")
+	}
 }
 
 // A derivation written under a made name gives way to an element whose xmi:id would be an
