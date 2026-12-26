@@ -16,6 +16,9 @@ import (
 // created with: readable like any document the user writes, as a model is no secret.
 const savedFileMode = 0o644
 
+// privateFileMode is the permission for new witness files, matching analysis.WriteWitness.
+const privateFileMode = 0o600
+
 // Target is the file a write to path reaches, relative to Real: path with its
 // symlinks resolved, re-checked now since a link may have been repointed since.
 func (r Root) Target(path string) (string, error) {
@@ -29,7 +32,40 @@ func (r Root) Target(path string) (string, error) {
 // WriteFile replaces the regular file path names with content through an os.Root
 // at Real, so a link repointed out of the root cannot carry the write outside it.
 func (r Root) WriteFile(path string, content []byte) (replaced bool, err error) {
-	name, err := r.Target(path)
+	return r.writeFile(path, content, savedFileMode, false)
+}
+
+// WriteFileCreateDir writes a 0600 file inside the root, creating missing parent
+// directories through os.Root and replacing any leaf symlink rather than following it.
+func (r Root) WriteFileCreateDir(path string, content []byte) error {
+	_, err := r.writeFile(path, content, privateFileMode, true)
+	return err
+}
+
+func (r Root) targetParent(path string) (string, error) {
+	clean := filepath.Clean(path)
+	base := filepath.Base(clean)
+	if base == "" || base == "." || base == ".." {
+		return "", fmt.Errorf("cannot write %s: invalid file name", path)
+	}
+	parentRes, err := r.Resolve(filepath.Dir(clean))
+	if err != nil {
+		return "", err
+	}
+	dirRel, err := filepath.Rel(r.Real, parentRes.Real)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dirRel, base), nil
+}
+
+func (r Root) writeFile(path string, content []byte, created os.FileMode, replaceLeaf bool) (replaced bool, err error) {
+	var name string
+	if replaceLeaf {
+		name, err = r.targetParent(path)
+	} else {
+		name, err = r.Target(path)
+	}
 	if err != nil {
 		return false, err
 	}
@@ -38,11 +74,25 @@ func (r Root) WriteFile(path string, content []byte) (replaced bool, err error) 
 		return false, err
 	}
 	defer func() { _ = root.Close() }()
-	info, err := root.Stat(name)
+	if replaceLeaf {
+		if dir := filepath.Dir(name); dir != "." {
+			if err := root.MkdirAll(dir, 0o750); err != nil {
+				return false, fmt.Errorf("cannot write %s: %w", path, err)
+			}
+		}
+	}
+	var info fs.FileInfo
+	if replaceLeaf {
+		info, err = root.Lstat(name)
+	} else {
+		info, err = root.Stat(name)
+	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		return false, fmt.Errorf("cannot write %s: %w", path, err)
+	case replaceLeaf && info.Mode()&os.ModeSymlink != 0:
+		replaced = true
 	case info.IsDir():
 		return false, fmt.Errorf("cannot write %s: it is a directory", path)
 	case !info.Mode().IsRegular():
@@ -50,8 +100,8 @@ func (r Root) WriteFile(path string, content []byte) (replaced bool, err error) 
 	default:
 		replaced = true
 	}
-	err = WriteFile(root, name, content, savedFileMode)
-	if replaced && errors.Is(err, fs.ErrPermission) {
+	err = WriteFile(root, name, content, created)
+	if replaced && !replaceLeaf && errors.Is(err, fs.ErrPermission) {
 		// The file is writable but its directory is not, so no temporary file
 		// can be made beside it; the model is what the user wants saved.
 		if writeThrough(root, name, content) == nil {
@@ -81,7 +131,7 @@ func writeThrough(root *os.Root, name string, content []byte) error {
 // file beside it is renamed over it. An existing file keeps its mode, a new one gets created.
 func WriteFile(root *os.Root, name string, content []byte, created os.FileMode) error {
 	mode := created
-	if info, err := root.Stat(name); err == nil {
+	if info, err := root.Lstat(name); err == nil && info.Mode().IsRegular() {
 		mode = info.Mode().Perm()
 	}
 	var suffix [6]byte
