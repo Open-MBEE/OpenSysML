@@ -292,3 +292,43 @@ func TestInterchangeAssignmentReferentIsNotItsMetadata(t *testing.T) {
 		}
 	}
 }
+
+// A library feature is named by reference, so its own relationships are not in the document; an assignment
+// to one, directly or as the last link of a resolved chain, still states it.
+func TestInterchangeAssignmentReferentMayBeALibraryFeature(t *testing.T) {
+	t.Parallel()
+	const model = `package N {
+    part def P {
+        part sub;
+        action direct { assign done := null; }
+        action qualified { assign Occurrences::Occurrence::startShot := null; }
+        action chained { assign sub.startShot := null; }
+    }
+}
+`
+	document, err := convert.ConvertWith("m.sysml", []byte(model),
+		convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	assignments := 0
+	for _, element := range elements {
+		if element["@type"] != "AssignmentActionUsage" {
+			continue
+		}
+		assignments++
+		if _, stated := element["referent"].(map[string]any); !stated {
+			t.Errorf("assignment %v states referent %v, want the library feature", element["@id"], element["referent"])
+		}
+		if _, stated := element["targetArgument"]; !stated {
+			t.Errorf("assignment %v states no targetArgument", element["@id"])
+		}
+	}
+	if assignments != 3 {
+		t.Fatalf("%d assignments, want 3", assignments)
+	}
+}

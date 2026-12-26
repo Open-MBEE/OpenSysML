@@ -44,9 +44,15 @@ func (e *Evaluator) structureStatedAssignmentReferent(element Element) (Value, b
 		if metadata {
 			continue
 		}
-		// A chain with a link that resolves to nothing names no feature to assign.
-		if _, ok := e.Property(members[0], "Feature", "chainingFeature"); !ok {
-			return unsupported(ReasonUnresolvedReference, "the assigned feature chain has a link that does not resolve")
+		owned, known := e.isMetaclass(owner, "OwningMembership")
+		if !known {
+			return unsupported(ReasonUnrepresentedElement, "an owned membership has no represented metaclass")
+		}
+		// An owned member is the chain the assignment names; with a link that resolves to nothing it names no feature.
+		if owned {
+			if _, ok := e.Property(members[0], "Feature", "chainingFeature"); !ok {
+				return unsupported(ReasonUnresolvedReference, "the assigned feature chain has a link that does not resolve")
+			}
 		}
 		return elementValue(members[0]), true, true
 	}
