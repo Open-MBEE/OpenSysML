@@ -405,7 +405,11 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		}
 	case "Documentation":
 		if name == "documentedElement" {
-			return e.structureDocumentedElement(element)
+			return e.structureOwnerAs(element, class, name)
+		}
+	case "TextualRepresentation":
+		if name == "representedElement" {
+			return e.structureOwnerAs(element, class, name)
 		}
 	case "AnnotatingElement":
 		switch name {
@@ -523,8 +527,27 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureReferencedTarget(element, class, name, "OccurrenceUsage")
 		}
 	case "SatisfyRequirementUsage":
-		if name == "satisfyingFeature" {
+		switch name {
+		case "satisfyingFeature":
 			return e.structureSatisfyingFeature(element)
+		case "satisfiedRequirement":
+			return e.structureReferencedTarget(element, class, name, "RequirementUsage")
+		}
+	case "IncludeUseCaseUsage":
+		if name == "useCaseIncluded" {
+			return e.structureReferencedTarget(element, class, name, "UseCaseUsage")
+		}
+	case "ConnectionDefinition":
+		if name == "connectionEnd" {
+			return e.structureRedefinedEnds(element, class, name, "Usage")
+		}
+	case "InterfaceDefinition":
+		if name == "interfaceEnd" {
+			return e.structureRedefinedEnds(element, class, name, "PortUsage")
+		}
+	case "EnumerationDefinition":
+		if name == "enumeratedValue" {
+			return e.structureEnumeratedValues(element)
 		}
 	case "PerformActionUsage":
 		if name == "performedAction" {
@@ -643,6 +666,8 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		switch name {
 		case "relatedType", "sourceType", "targetType":
 			return e.structureAssociationTypes(element, name)
+		case "associationEnd":
+			return e.structureRedefinedEnds(element, class, name, "Feature")
 		}
 	case "ConstructorExpression":
 		if name == "argument" {
@@ -8004,7 +8029,7 @@ func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, b
 	sym, ok := e.structureSymbolOf(element)
 	structure, backed := e.options.Structure.(symbolBackedStructure)
 	if !ok || !backed || e.model == nil {
-		return Value{}, true, false
+		return e.structureStatedAssignmentReferent(element)
 	}
 	referent := e.model.AssignmentReferent(sym)
 	if referent == nil {
@@ -8034,7 +8059,7 @@ func (e *Evaluator) structureControlArgument(element Element, parameter string) 
 	sym, ok := e.structureSymbolOf(element)
 	structure, backed := e.options.Structure.(symbolBackedStructure)
 	if !ok || !backed || e.model == nil {
-		return Value{}, true, false
+		return e.structureStatedControlArgument(element, parameter+"Argument")
 	}
 	argument := e.model.ControlArgument(sym, parameter)
 	if argument == nil {
@@ -8491,7 +8516,7 @@ func (e *Evaluator) structureRelationshipProperty(element Element, class, name s
 		}
 		return structureRelationshipValues(endpoints, class, name), true, true
 	case "documentedElement":
-		return e.structureDocumentedElement(element)
+		return e.structureOwnerAs(element, "Documentation", name)
 	case "owningClassifier":
 		return e.structureRelationshipOwner(element, "Classifier")
 	case "owningFeatureOfType":
@@ -8597,13 +8622,13 @@ func (e *Evaluator) structureFeatureReferenceReferent(element Element) (Value, b
 	return nullValue(), true, true
 }
 
-// structureDocumentedElement derives Documentation::documentedElement, which subsets
-// owner (KerML 1.1 §8.3.2.3.5): always the element owning the documentation (§7.2.4.2).
-func (e *Evaluator) structureDocumentedElement(element Element) (Value, bool, bool) {
+// structureOwnerAs derives a property that subsets Element::owner and redefines annotatedElement:
+// Documentation::documentedElement and TextualRepresentation::representedElement (KerML 8.3.2.3.5, 8.3.2.3.6).
+func (e *Evaluator) structureOwnerAs(element Element, class, name string) (Value, bool, bool) {
 	owner, handled, ok := e.structureOwner(element)
 	if !handled || !ok {
-		e.recordUnsupportedReason(element, "Documentation", "documentedElement",
-			Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Documentation::documentedElement has no represented owner"})
+		e.recordUnsupportedReason(element, class, name,
+			Reason{Category: ReasonUnrepresentedEndpoint, Detail: class + "::" + name + " has no represented owner"})
 		return Value{}, true, false
 	}
 	return owner, true, true
