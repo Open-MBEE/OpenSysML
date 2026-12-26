@@ -267,6 +267,18 @@ func TestCompletionOnDotInAForSequenceNamesTheLoopVariable(t *testing.T) {
 	}
 }
 
+// A body expression written in the sequence declares its own parameters, which completion inside it reads.
+func TestCompletionOnDotInABodyExpressionOfAForSequence(t *testing.T) {
+	t.Parallel()
+	items := completionAt(t, "package P {\n"+
+		"\tprivate import ControlFunctions::*;\n"+
+		"\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n"+
+		"\taction def A {\n\t\tpart vs : Vehicle[*];\n\t\tfor x in vs->select { in y : Vehicle; y.m } { }\n\t}\n}\n", "y.m")
+	if _, ok := items["mass"]; !ok {
+		t.Errorf("completion in a body expression of the sequence missing 'mass'; got %v", labelsOf(items))
+	}
+}
+
 func TestCompletionOnDotStillFiltersOnTheTypedPrefix(t *testing.T) {
 	t.Parallel()
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tv.whe\n", 1)

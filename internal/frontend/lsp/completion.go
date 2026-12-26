@@ -877,7 +877,11 @@ func enclosingScope(root *symbols.Scope, offset int) *symbols.Scope {
 		sp := child.Node().Span()
 		if loop, isLoop := child.Node().(*ast.WhileLoopActionNode); isLoop && loop.Collection != nil {
 			if seq := loop.Collection.Span(); offset >= seq.Offset && offset <= seq.End() {
-				return child.LoopSequence(root)
+				// A body expression in the sequence is a scope of its own under the sequence's.
+				if sequence := child.LoopSequence(root); sequence != root {
+					return enclosingScope(sequence, offset)
+				}
+				continue
 			}
 		}
 		if offset >= sp.Offset && offset < sp.End() && !resolvesOutsideBody(child, offset) {
