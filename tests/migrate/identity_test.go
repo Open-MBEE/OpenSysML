@@ -683,3 +683,158 @@ func TestIdentityMadeOfAnXMIIDGivesWayToEveryIDOfTheDocument(t *testing.T) {
 		})
 	}
 }
+
+func fixtureXMI(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/xmi/" + name + ".xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// A pin, the result of an action, the payload of an accept, a reception and the context
+// parameter of a behavior are each declared in v2 and take an identity of their own.
+func TestIdentityReachesTheDeclarationsOfABehavior(t *testing.T) {
+	for fixture, want := range map[string]map[string]string{
+		"object_flows": {
+			"Model::Pipeline::gate::produce::y": "_gpy",
+			"Model::Pipeline::gate::consume::v": "_gcv",
+			"Model::Pipeline::Stream::context":  "_stream-context",
+		},
+		"stub_actions": {
+			"Model::Rig::sampling::gain::result":  "_gainOut",
+			"Model::Rig::record::set last::value": "_rSetVal",
+		},
+		"accept_payload_name": {
+			"Model::AccProbe::Wait::wait::s3": "_payload",
+		},
+		"heater_receptions": {
+			"Model::Heater::setLevel": "_rcvSet",
+			"Model::Heater::reset":    "_rcvReset",
+			"Model::Heater::Reset":    "_rcvReset-def",
+		},
+	} {
+		r := migrateProject(t, fixtureXMI(t, fixture), "proj-1")
+		table, idx := identityTable(t, r.Notation)
+		for fqn, id := range want {
+			wantIdentity(t, table, idx, fqn, id, "proj-1")
+		}
+		if again := migrateProject(t, fixtureXMI(t, fixture), "proj-1"); !bytes.Equal(r.Notation, again.Notation) {
+			t.Errorf("%s: a second migration writes other bytes", fixture)
+		}
+		seen := map[string]bool{}
+		for _, line := range strings.Split(string(r.Notation), "\n") {
+			if strings.Contains(line, "ElementId about ") {
+				if seen[line] {
+					t.Errorf("%s: identified twice: %s", fixture, strings.TrimSpace(line))
+				}
+				seen[line] = true
+			}
+		}
+	}
+}
+
+// A pin's identity follows it through a rename, and an identity made of a reception's
+// xmi:id gives way to the element whose own xmi:id it is.
+func TestIdentityOfABehaviorsDeclarationsFollowsARenameAndGivesWay(t *testing.T) {
+	renamed := migrateProject(t, bytes.ReplaceAll(fixtureXMI(t, "object_flows"),
+		[]byte(`xmi:id="_gpy" name="y"`), []byte(`xmi:id="_gpy" name="made"`)), "proj-1")
+	table, idx := identityTable(t, renamed.Notation)
+	wantIdentity(t, table, idx, "Model::Pipeline::gate::produce::made", "_gpy", "proj-1")
+
+	taken := migrateProject(t, bytes.ReplaceAll(fixtureXMI(t, "heater_receptions"),
+		[]byte(`"_bpnAmount"`), []byte(`"_rcvReset-def"`)), "proj-1")
+	table, idx = identityTable(t, taken.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::reset", "_rcvReset", "proj-1")
+	if got := declaredIdentities(t, table)["_rcvReset-def"]; got == "Model::Heater::Reset" {
+		t.Error("Model::Heater::Reset is identified by _rcvReset-def, the xmi:id of another element")
+	}
+	notes := ""
+	for _, e := range entriesFor(taken, "_rcvReset") {
+		notes += e.Note
+	}
+	if !strings.Contains(notes, "no identity is written for Model::Heater::Reset: _rcvReset-def is the xmi:id of another element") {
+		t.Errorf("_rcvReset notes = %q", notes)
+	}
+}
+
+// interfaceTarget calls an operation of an interface on the object a parameter holds.
+const interfaceTarget = `
+    <packagedElement xmi:type="uml:Interface" xmi:id="_motor" name="Motor">
+      <ownedOperation xmi:type="uml:Operation" xmi:id="_spin" name="Spin"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Activity" xmi:id="_turn" name="Turn">
+      <ownedParameter xmi:type="uml:Parameter" xmi:id="_turnMotor" name="motor" direction="in" type="_motor"/>
+      <node xmi:type="uml:ActivityParameterNode" xmi:id="_turnMotorN" name="motor" parameter="_turnMotor"/>
+      <node xmi:type="uml:InitialNode" xmi:id="_ti"/>
+      <node xmi:type="uml:CallOperationAction" xmi:id="_call" name="spin" operation="_spin">
+        <target xmi:type="uml:InputPin" xmi:id="_callTgt" name="target"/>
+      </node>
+      <node xmi:type="uml:ActivityFinalNode" xmi:id="_tf"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_te1" source="_ti" target="_call"/>
+      <edge xmi:type="uml:ObjectFlow" xmi:id="_tof" source="_turnMotorN" target="_callTgt"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_te2" source="_call" target="_tf"/>
+    </packagedElement>`
+
+// The parameter a call declares for its target pin takes the pin's xmi:id, whether the
+// call performs the operation's usage on the object or is typed by the operation's def.
+func TestIdentityReachesTheTargetPinOfACall(t *testing.T) {
+	r := migrateDocumentOptions(t, motorNetwork, motorNetworkApplications, migrate.Options{ProjectID: "proj-1"})
+	wantLine(t, r.Notation, "in target : Motor[1];")
+	wantLine(t, r.Notation, "perform action 'spin on target' ::> target.spin;")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Net::Turn::spin::target", "_callTgt", "proj-1")
+
+	r = migrateDocumentOptions(t, interfaceTarget, "", migrate.Options{ProjectID: "proj-1"})
+	wantLine(t, r.Notation, "action spin : Motor::Spin {")
+	wantLine(t, r.Notation, "in target : Motor[1];")
+	table, idx = identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Turn::spin::target", "_callTgt", "proj-1")
+}
+
+// An accept that is not written keeps its place as an action declaring its pin: the pin
+// is identified under the name it is declared by, and no payload is, none being written.
+func TestIdentityOfAnAcceptThatIsNotWrittenIsItsPins(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureXMI(t, "accept_payload_name"),
+		[]byte(`<packagedElement xmi:type="uml:SignalEvent" xmi:id="_event" signal="_signal"/>`),
+		[]byte(`<packagedElement xmi:type="uml:AnyReceiveEvent" xmi:id="_event"/>`))
+	data = bytes.ReplaceAll(data, []byte(`xmi:id="_payload" name="s3"`), []byte(`xmi:id="_payload"`))
+	r := migrateProject(t, data, "proj-1")
+	wantLine(t, r.Notation, "out 'out'[1];")
+	if strings.Contains(string(r.Notation), "Wait::wait::result") {
+		t.Errorf("an identity is written for a payload that is not declared:\n%s", r.Notation)
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::AccProbe::Wait::wait::out", "_payload", "proj-1")
+}
+
+// An accept of a time or of a change binds no payload, so its result pin is not declared
+// and no identity is written for it, nor a note that one was withdrawn.
+func TestIdentityOfAnAcceptOfATimeOrAChangeHasNoPayload(t *testing.T) {
+	for name, event := range map[string]string{
+		"time":   `<packagedElement xmi:type="uml:TimeEvent" xmi:id="_event" isRelative="true"><when xmi:type="uml:TimeExpression" xmi:id="_w"><expr xmi:type="uml:Duration" xmi:id="_d"><expr xmi:type="uml:LiteralString" xmi:id="_l" value="5 s"/></expr></when></packagedElement>`,
+		"change": `<packagedElement xmi:type="uml:ChangeEvent" xmi:id="_event"><changeExpression xmi:type="uml:OpaqueExpression" xmi:id="_cx"><body>1 > 0</body></changeExpression></packagedElement>`,
+	} {
+		for _, pin := range []string{`xmi:id="_payload" name="got"`, `xmi:id="_payload"`} {
+			t.Run(name, func(t *testing.T) {
+				data := bytes.ReplaceAll(fixtureXMI(t, "accept_payload_name"),
+					[]byte(`<packagedElement xmi:type="uml:SignalEvent" xmi:id="_event" signal="_signal"/>`), []byte(event))
+				data = bytes.ReplaceAll(data, []byte(`xmi:id="_payload" name="s3"`), []byte(pin))
+				r := migrateProject(t, data, "proj-1")
+				if !strings.Contains(string(r.Notation), "action wait accept ") {
+					t.Fatalf("the accept is not written:\n%s", r.Notation)
+				}
+				if strings.Contains(string(r.Notation), `"_payload"`) {
+					t.Errorf("an identity is written for a payload that is not declared:\n%s", r.Notation)
+				}
+				for _, e := range entriesFor(r, "_payload") {
+					if strings.Contains(e.Note, "identity") {
+						t.Errorf("_payload note = %q", e.Note)
+					}
+				}
+				identityTable(t, r.Notation)
+			})
+		}
+	}
+}

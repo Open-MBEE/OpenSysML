@@ -123,7 +123,7 @@ func (m *migration) stateMachineBody(sm *sysmlv1.Element) {
 			m.member(c)
 		}
 	}
-	m.bodyWithContext(sm, func() {
+	m.contextIdentity(sm, m.bodyWithContext(sm, func() {
 		used := m.nameMachine(sm)
 		m.instants(sm, used)
 		m.carriers(sm, used)
@@ -132,7 +132,7 @@ func (m *migration) stateMachineBody(sm *sysmlv1.Element) {
 		}
 		m.regions(sm, m.populatedRegions(sm), false, func() { /* a machine has no actions between its entry and its regions */ }, nil)
 		m.writeRelocatedTransitions(sm)
-	})
+	}))
 }
 
 // nameMachine names every vertex of a machine down through its nested regions ahead of writing,

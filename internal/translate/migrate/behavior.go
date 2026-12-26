@@ -160,9 +160,9 @@ func (m *migration) behaviorBody(e *sysmlv1.Element, cat category) {
 	switch {
 	case m.contextLeads(e, cat):
 		if e.Type == "Operation" {
-			m.bodyWithContext(e, func() { m.operationBody(e) })
+			m.contextIdentity(e, m.bodyWithContext(e, func() { m.operationBody(e) }))
 		} else {
-			m.bodyWithContext(e, func() { m.calcBody(e) })
+			m.contextIdentity(e, m.bodyWithContext(e, func() { m.calcBody(e) }))
 		}
 	case cat == catStateDef:
 		m.stateMachineBody(e)
@@ -171,10 +171,10 @@ func (m *migration) behaviorBody(e *sysmlv1.Element, cat category) {
 		m.views(e)
 	case e.Type == "Activity":
 		m.parameters(e, e)
-		m.bodyWithContext(e, func() { m.activityBody(e, e) })
+		m.contextIdentity(e, m.bodyWithContext(e, func() { m.activityBody(e, e) }))
 	default:
 		m.parameters(e, e)
-		m.bodyWithContext(e, func() { m.opaqueBehaviorBody(e, e) })
+		m.contextIdentity(e, m.bodyWithContext(e, func() { m.opaqueBehaviorBody(e, e) }))
 	}
 	m.stereotypeAnnotations(e)
 	m.w.markMadeUp()
@@ -1240,9 +1240,16 @@ func (m *migration) reception(r *sysmlv1.Element) {
 		// The loop reaches the object's ports or usages, which only a usage of the block does.
 		m.names[r], m.asUsage[r] = usage, true
 		m.w.block(performActionKeyword+writeName(usage), body)
+		m.declares(r, owner, writeName(usage), "")
 		desc = "written as an action usage accepting " + m.nameFor(sig)
 	} else {
-		m.w.block("action def "+writeName(name), func() { m.bodyWithContext(r, body) })
+		parameter := ""
+		m.w.block("action def "+writeName(name), func() { parameter = m.bodyWithContext(r, body) })
+		m.declares(r, owner, writeName(usage), "")
+		m.declares(r, owner, writeName(name), "def")
+		if parameter != "" {
+			m.declares(r, owner, writeName(name)+"::"+writeName(parameter), "context")
+		}
 		ins, _ := m.contextIns(m.contextOf(r), owner)
 		if ins == "" {
 			m.w.line(performActionKeyword + writeName(usage) + " : " + writeName(name) + ";")

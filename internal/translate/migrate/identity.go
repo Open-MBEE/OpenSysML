@@ -209,6 +209,14 @@ func (m *migration) declares(e, under *sysmlv1.Element, name, role string) {
 	}
 }
 
+// contextIdentity records the context parameter written in the definition of behavior b,
+// which is no v1 element of its own, as a declaration made of b.
+func (m *migration) contextIdentity(b *sysmlv1.Element, parameter string) {
+	if parameter != "" {
+		m.declares(b, b, writeName(parameter), "context")
+	}
+}
+
 // identifiedAlso returns the top-level qualified name of d, written for e, and the
 // identity it takes: e's xmi:id, followed by d's role where another declaration has it.
 func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id string, ok bool) {
@@ -241,8 +249,11 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 			return "", "", false
 		}
 	}
-	if first, taken := m.identities[name]; taken && first != e {
-		m.note(e, "its xmi:id is not written as the identity of "+name+", which is identified by "+first.ID)
+	if first, taken := m.identities[name]; taken {
+		// Its own declaration, already identified, is the one a companion names again.
+		if first != e {
+			m.note(e, "its xmi:id is not written as the identity of "+name+", which is identified by "+first.ID)
+		}
 		return "", "", false
 	}
 	m.identities[name] = e
