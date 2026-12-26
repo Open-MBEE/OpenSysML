@@ -117,6 +117,10 @@ func (m *Model) nestedSubsettingFQN(sym *symbols.Symbol) string {
 	if owner == nil {
 		return m.loopBodyNestedFQN(sym)
 	}
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
+		// The action a loop or `if` is written with is its parameter and no subaction (SysML.xtext ActionBodyParameterMember).
+		return ""
+	}
 	switch owner.Decl.(type) {
 	case *ast.Definition, *ast.Usage, *ast.SubstateMember, *ast.TransitionMember,
 		*ast.SendStatement, *ast.AssignmentActionNode, *ast.AssumeMember, *ast.RequireMember:

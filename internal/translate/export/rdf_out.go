@@ -3872,8 +3872,12 @@ func (e *encoder) loopVariableReference(name *ast.QualifiedName) (rdf.Term, bool
 		return rdf.Term{}, false
 	}
 	// A loop an action usage is written as (`action a for …`) is that usage's element.
-	node := sym.Decl
-	if usage, ok := sym.OwnerScope.Parent().Node().(*ast.Usage); ok && naming.NodeStatement(usage) == node {
+	node, written := sym.Decl, sym.OwnerScope
+	if written.Node() == node {
+		// A loop with a `{ … }` body declares its variable in a scope of its own.
+		written = written.Parent()
+	}
+	if usage, ok := written.Node().(*ast.Usage); ok && naming.NodeStatement(usage) == node {
 		node = usage
 	}
 	fqn, declared := e.names.FQN[node]

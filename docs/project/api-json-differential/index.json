@@ -1105,7 +1105,7 @@
       "pilotLibraryElements": 127157,
       "elements": {
         "matched": 271350,
-        "oursOnly": 44394,
+        "oursOnly": 44393,
         "pilotOnly": 66595,
         "pilotOnlyImplied": 19175,
         "typeMismatch": 466
@@ -1292,7 +1292,7 @@
         "pilotLibraryElements": 4106,
         "elements": {
           "matched": 17590,
-          "oursOnly": 4717,
+          "oursOnly": 4716,
           "pilotOnly": 7450,
           "pilotOnlyImplied": 2725,
           "typeMismatch": 108

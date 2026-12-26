@@ -45,7 +45,6 @@ model	rows.sysml	Specialization	R::Fl::dst/Multiplicity[0]	Base::naturals	defaul
 model	rows.sysml	Specialization	R::Fl::dst::i/Multiplicity[0]	Base::naturals	default-multiplicity
 model	rows.sysml	Specialization	R::Fl::src/Multiplicity[0]	Base::naturals	default-multiplicity
 model	rows.sysml	Specialization	R::Fl::src::o/Multiplicity[0]	Base::naturals	default-multiplicity
-model	rows.sysml	Specialization	R::I3::ifc::t	Actions::actions	branch-action
 model	rows.sysml	Specialization	R::LoopT::lt::j	Base::dataValues	loop-variable-data-value
 model	rows.sysml	Specialization	R::Occ::t/Multiplicity[0]	Base::naturals	default-multiplicity
 model	expressions.sysml	Specialization	X::P2::px/Multiplicity[0]	Base::naturals	default-multiplicity

@@ -195,7 +195,7 @@ func buildBehaviorDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia [
 	case *ast.SendStatement:
 		// The send is the action usage it was written on (`action a send x { in x; }`),
 		// whose body declares the parameters; anywhere else it is a node of its own.
-		if usage, ok := scope.Node().(*ast.Usage); ok && ActionNodeStatementOf(usage) == ast.Node(d) {
+		if writtenAs(scope, d) {
 			buildMembers(scope, d.Members)
 			return true
 		}
@@ -289,6 +289,11 @@ func buildBehaviorDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia [
 		// behavior. The condition is evaluated outside both branches, so it is not
 		// resolved against them.
 		for _, branch := range d.Branches() {
+			if _, action := branch.Parameter().(*ast.Usage); action && writtenAs(scope, d) {
+				// A branch written as an action is a parameter the conditional owns (SysML v2 §8.2.2.17.7 ActionBodyParameterMember).
+				buildMembers(scope, branch.Body)
+				continue
+			}
 			buildDecl(scope, branch, vis, trivia)
 		}
 		return true
@@ -362,13 +367,22 @@ func buildStateNode(scope *Scope, d *ast.StateNode, vis ast.Visibility, trivia [
 	}
 }
 
-// buildLoopNode gives a loop its anonymous action namespace, declaring a `for` loop's iteration variable in it.
+// writtenAs reports whether statement is the one the action usage owning scope is written as (`action a loop …`).
+func writtenAs(scope *Scope, statement ast.Node) bool {
+	usage, ok := scope.Node().(*ast.Usage)
+	return ok && ActionNodeStatementOf(usage) == statement
+}
+
+// buildLoopNode gives a loop its action namespace, declaring a `for` loop's iteration variable in it.
 func buildLoopNode(scope *Scope, d *ast.WhileLoopActionNode) {
-	// A loop is an anonymous action namespace: its body's declarations (and a
-	// `for` iteration variable) are members visible to the body; its conditions read LoopGuard.
-	child := NewScope(scope, d)
-	child.markBodyLocal()
-	scope.AddChild(child)
+	// A bare loop, or one with a `{ … }` body, is an anonymous namespace of its body's declarations; a body
+	// written as an action is a parameter of the action usage the loop is written on (ActionBodyParameterMember).
+	child := scope
+	if !writtenAs(scope, d) || d.BodyParameter() == nil {
+		child = NewScope(scope, d)
+		child.markBodyLocal()
+		scope.AddChild(child)
+	}
 	if d.Kind == ast.LoopFor && d.Variable.Declared() {
 		// The variable's own span, not the whole loop's: the editor renames
 		// through NameSpan and jumps to DeclSpan.
@@ -1011,7 +1025,7 @@ func classifyUsage(u *ast.Usage) SymbolKind {
 // statementNodeKind is the kind of the action usage a bare statement declares in scope; SymbolUnknown
 // where it is the statement an action usage is written as (`action a assign …`), which is that usage.
 func statementNodeKind(scope *Scope, statement ast.Node) SymbolKind {
-	if usage, ok := scope.Node().(*ast.Usage); ok && ActionNodeStatementOf(usage) == statement {
+	if writtenAs(scope, statement) {
 		return SymbolUnknown
 	}
 	switch statement.(type) {

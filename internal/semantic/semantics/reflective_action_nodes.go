@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -90,7 +92,12 @@ func (m *Model) statementNode(sym *symbols.Symbol, lookup *symbols.Scope, member
 	if branch, ok := member.(*ast.IfBranchNode); ok && branch.Parameter() != nil && lookup != nil {
 		// A branch written as `action a { … }`, or as the `if` after `else`, is that element,
 		// which the conditional owns as it stands (SysML v2 § 8.2.2.17.7).
-		if written := m.writtenBranch(sym, lookup.ChildFor(branch), branch.Parameter()); written != nil {
+		scope := lookup.ChildFor(branch)
+		if scope == nil {
+			// An action written as the conditional declares a branch written as an action itself.
+			scope = lookup
+		}
+		if written := m.writtenBranch(sym, scope, branch.Parameter()); written != nil {
 			return written
 		}
 	}
@@ -176,8 +183,14 @@ func isWrittenBranch(sym *symbols.Symbol) bool {
 	if sym == nil || sym.Expr != nil || sym.Implicit != nil || sym.OwnerScope == nil {
 		return false
 	}
-	branch, ok := sym.OwnerScope.Node().(*ast.IfBranchNode)
-	return ok && branch.Parameter() == sym.Decl
+	if branch, ok := sym.OwnerScope.Node().(*ast.IfBranchNode); ok {
+		return branch.Parameter() == sym.Decl
+	}
+	// An action written as the conditional declares the branches written as actions itself.
+	conditional, _ := nodeStatementOf(sym.OwnerScope.Node()).(*ast.IfActionNode)
+	return conditional != nil && slices.ContainsFunc(conditional.Branches(), func(branch *ast.IfBranchNode) bool {
+		return branch.Parameter() == sym.Decl
+	})
 }
 
 // statementOwner is the owner the scope table cannot name: a synthesized node's
@@ -228,6 +241,10 @@ func isWrittenLoopBody(sym *symbols.Symbol) bool {
 		return false
 	}
 	loop, ok := sym.OwnerScope.Node().(*ast.WhileLoopActionNode)
+	if !ok {
+		// An action written as the loop declares a body written as an action itself.
+		loop, ok = nodeStatementOf(sym.OwnerScope.Node()).(*ast.WhileLoopActionNode)
+	}
 	return ok && loop.BodyParameter() == sym.Decl
 }
 
