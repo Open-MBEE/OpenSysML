@@ -180,6 +180,7 @@ exclude_docs: |
   project/construct-cover-subset.md
   project/pssm-migration.md
   project/tmt-migration.md
+  project/qvts-gates.md
   project/pilot-xpect.md
   project/pilot-rejection.md
   project/pilot-execution-referee.md
