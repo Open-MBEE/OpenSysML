@@ -443,6 +443,10 @@ type migration struct {
 	// identityRoots lists, in the order met, the roots whose bodies state an identity.
 	identityRoots []string
 	identifiedBy  map[string]*sysmlv1.Element
+	// sourceIDs are the xmi:ids the document writes, and sourceSpaces the id of each that
+	// lands in a derived id space, by that space's owner; both are read once, on first use.
+	sourceIDs    map[string]bool
+	sourceSpaces map[string]string
 	// alsoDeclared lists the further named declarations written for a v1 element.
 	alsoDeclared map[*sysmlv1.Element][]alsoDeclared
 	// results index the run configurations' result snapshots.

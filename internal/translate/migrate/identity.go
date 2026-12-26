@@ -231,9 +231,15 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 	if d.role != "" {
 		id += "-" + d.role
 	}
-	if _, own := m.indexed[id]; own && d.role != "" {
-		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
-		return "", "", false
+	if d.role != "" {
+		if m.inSource(id) {
+			m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
+			return "", "", false
+		}
+		if other, held := m.sourceSpaces[id]; held {
+			m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
+			return "", "", false
+		}
 	}
 	if first, taken := m.identities[name]; taken && first != e {
 		m.note(e, "its xmi:id is not written as the identity of "+name+", which is identified by "+first.ID)
@@ -241,6 +247,45 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 	}
 	m.identities[name] = e
 	return name, id, true
+}
+
+// inSource reports whether the document writes id as an xmi:id: of an element, a
+// stereotype application, a diagram or a diagram's symbol.
+func (m *migration) inSource(id string) bool {
+	if m.sourceIDs == nil {
+		m.sourceIDs, m.sourceSpaces = map[string]bool{}, map[string]string{}
+		add := func(id string) {
+			if id == "" || m.sourceIDs[id] {
+				return
+			}
+			m.sourceIDs[id] = true
+			for _, space := range identity.DerivedSpaces(id) {
+				if _, held := m.sourceSpaces[space.Base]; !held {
+					m.sourceSpaces[space.Base] = id
+				}
+			}
+		}
+		var visit func(e *sysmlv1.Element)
+		visit = func(e *sysmlv1.Element) {
+			add(e.ID)
+			for _, c := range e.Children {
+				visit(c)
+			}
+		}
+		for _, root := range m.model.Roots {
+			visit(root)
+		}
+		for _, s := range m.model.Stereotypes {
+			add(s.ID)
+		}
+		for i := range m.model.Diagrams {
+			add(m.model.Diagrams[i].ID)
+			for _, sym := range m.model.Diagrams[i].Symbols {
+				add(sym.ID)
+			}
+		}
+	}
+	return m.sourceIDs[id]
 }
 
 // identityPrefix reaches the library's IdentityMetadata past a model package of that name.
@@ -312,7 +357,11 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 		notation = []byte(strings.Join(kept, ""))
 		for id, clash := range clashes {
-			m.note(m.identifiedBy[id], "its xmi:id is not written as its identity: "+clash.why)
+			if e := m.identifiedBy[id]; e.ID == id {
+				m.note(e, "its xmi:id is not written as its identity: "+clash.why)
+			} else {
+				m.note(e, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
+			}
 			delete(m.identifiedBy, id)
 		}
 	}

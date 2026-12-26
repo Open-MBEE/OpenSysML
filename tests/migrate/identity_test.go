@@ -582,3 +582,104 @@ func TestIdentityOfARulesDefinitionThatIsAnotherElementsIsNotWritten(t *testing.
 		t.Errorf("_r notes = %q", notes)
 	}
 }
+
+// A made id gives way to every xmi:id the document writes and to one that would be an id
+// derived under it; where the conversion takes one back, the note names the made id.
+func TestIdentityMadeOfAnXMIIDGivesWayToEveryIDOfTheDocument(t *testing.T) {
+	rover := func(rule, spec string) string {
+		return `
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_mass" name="mass"/>
+      <ownedAttribute xmi:type="uml:Port" xmi:id="_p" name="feed" type="_speed" aggregation="composite"/>
+      <ownedRule xmi:type="uml:Constraint" xmi:id="` + rule + `" name="heavy" constrainedElement="_b">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="` + spec + `">
+          <language>SysML</language>
+          <body>mass > 0</body>
+        </specification>
+      </ownedRule>
+    </packagedElement>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_speed" name="Speed"/>`
+	}
+	other := func(id string) string {
+		return `
+    <packagedElement xmi:type="uml:Class" xmi:id="` + id + `" name="Other"/>`
+	}
+	diagram := func(id string) string {
+		return `
+    <xmi:Extension extender="Example UML Tool 1.0">
+      <modelExtension>
+        <ownedDiagram xmi:type="uml:Diagram" xmi:id="` + id + `" name="Rover BDD" ownerOfDiagram="_b">
+          <xmi:Extension extender="Example UML Tool 1.0">
+            <diagramRepresentation>
+              <diagram:DiagramRepresentationObject xmlns:diagram="http://www.example.com/tool/diagram" type="SysML Block Definition Diagram" umlType="Class Diagram">
+                <diagramContents><usedElements>_b</usedElements></diagramContents>
+              </diagram:DiagramRepresentationObject>
+            </diagramRepresentation>
+          </xmi:Extension>
+        </ownedDiagram>
+      </modelExtension>
+    </xmi:Extension>`
+	}
+	const applied = `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>
+  <sysml:FlowPort xmi:id="_fp" base_Port="_p" direction="out"/>`
+	const heavy, payload = "Model::Rover::Heavy", "Model::Rover::feed::feed"
+	derived := func(name, id, made string) string {
+		return "no identity is written for " + name + ": the xmi:id " + id + " of another element is an id derived of " + made
+	}
+	written := func(name, made string) string {
+		return "no identity is written for " + name + ": " + made + " is the xmi:id of another element"
+	}
+	for _, c := range []struct {
+		name, members, applications string
+		// made is the id that gives way, of is the element it is made of, kept the Other that keeps its own.
+		made, of, note, kept string
+	}{
+		{name: "an owning-membership id under a definition's", members: rover("_r", "_r_spec") + other("_r-def_om"), applications: applied,
+			made: "_r-def", of: "_r", note: derived(heavy, "_r-def_om", "_r-def"), kept: "_r-def_om"},
+		{name: "an expression-node id under a definition's", members: rover("_r", "_r_spec") + other("_r-def_p0"), applications: applied,
+			made: "_r-def", of: "_r", note: derived(heavy, "_r-def_p0", "_r-def"), kept: "_r-def_p0"},
+		{name: "an owning-membership id under a context parameter's", members: rover("_r", "_r_spec") + other("_r-context_om"), applications: applied,
+			made: "_r-context", of: "_r", note: derived(heavy+"::context", "_r-context_om", "_r-context"), kept: "_r-context_om"},
+		{name: "an owning-membership id under a payload's", members: rover("_r", "_r_spec") + other("_p-payload_om"), applications: applied,
+			made: "_p-payload", of: "_p", note: derived(payload, "_p-payload_om", "_p-payload"), kept: "_p-payload_om"},
+		{name: "an element's", members: rover("_r", "_r_spec") + other("_p-payload"), applications: applied,
+			made: "", of: "_p", note: written(payload, "_p-payload"), kept: "_p-payload"},
+		{name: "a child's that is not reported", members: rover("_r", "_r-def"), applications: applied,
+			made: "_r-def", of: "_r", note: written(heavy, "_r-def")},
+		{name: "a diagram's", members: rover("_r", "_r_spec") + diagram("_r-def"), applications: applied,
+			made: "_r-def", of: "_r", note: written(heavy, "_r-def")},
+		{name: "a stereotype application's", members: rover("_r", "_r_spec"), applications: applied + `
+  <sysml:Block xmi:id="_r-context" base_Class="_speed"/>`,
+			made: "_r-context", of: "_r", note: written(heavy+"::context", "_r-context")},
+		{name: "a table's", members: rover("_r", "_r_spec") + diagram("_d"), applications: applied + `
+  <MagicDraw_Profile:DiagramTable xmlns:MagicDraw_Profile="http://www.omg.org/spec/UML/20131001/MagicDrawProfile" xmi:id="_r-def" base_Diagram="_d" scope="_b"/>`,
+			made: "_r-def", of: "_r", note: written(heavy, "_r-def")},
+		{name: "one the conversion takes back", members: rover("_b_p", "_r_spec"), applications: applied,
+			made: "_b_p-def", of: "_b_p", note: "the identity _b_p-def made of its xmi:id is not written: it is an expression-node id of Model::Rover"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := migrateDocumentOptions(t, c.members, c.applications, migrate.Options{ProjectID: "p"})
+			wantClean(t, "t.sysml", r)
+			if c.made != "" && bytes.Contains(r.Notation, []byte(`id = "`+c.made+`"`)) {
+				t.Errorf("%s is written as an identity:\n%s", c.made, r.Notation)
+			}
+			table, idx := identityTable(t, r.Notation)
+			if c.kept != "" {
+				wantIdentity(t, table, idx, "Model::Other", c.kept, "p")
+			}
+			wantIdentity(t, table, idx, "Model::Rover", "_b", "p")
+			notes := ""
+			for _, e := range entriesFor(r, c.of) {
+				notes += e.Note
+			}
+			if !strings.Contains(notes, c.note) {
+				t.Errorf("%s notes = %q, want %q", c.of, notes, c.note)
+			}
+			if strings.Contains(notes, "its xmi:id is not written as its identity") {
+				t.Errorf("%s notes = %q: its own xmi:id is written", c.of, notes)
+			}
+			wantIdentity(t, table, idx, map[string]string{"_r": "Model::Rover::heavy", "_p": "Model::Rover::feed", "_b_p": "Model::Rover::heavy"}[c.of], c.of, "p")
+		})
+	}
+}
