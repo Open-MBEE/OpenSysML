@@ -34,7 +34,7 @@ func TestTurtlePrefixNamespaceIsEscaped(t *testing.T) {
 // A prefix label is a PN_PREFIX or empty; one holding anything else is refused
 // where it is read, since WriteTurtle writes a label as it stands.
 func TestTurtlePrefixLabelIsChecked(t *testing.T) {
-	for _, label := range []string{"", "ex", "a-b", "a.b", "é1", "x_1", "a·b", "e\u0301x", "a\u203fb", "日本"} {
+	for _, label := range []string{"", "ex", "a-b", "a.b", "é1", "x_1", "a·b", "e\u0301x", "a\u203fb", "日本", "e\u0301", "a\u2040b", "a\u200cb"} {
 		if _, err := ParseTurtle([]byte("@prefix " + label + ": <urn:n#> .\n")); err != nil {
 			t.Errorf("label %q refused: %v", label, err)
 		}
