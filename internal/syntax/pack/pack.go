@@ -309,6 +309,12 @@ func (r *Reader) Len() int {
 	return int(v) // #nosec G115 -- at most the bytes left, which is an int
 }
 
+// Fits reports whether the reader still holds that many signed varints and that
+// many lengths, each of which takes at least one byte of its own stream.
+func (r *Reader) Fits(ints, lens uint64) bool {
+	return r.err == nil && ints <= uint64(len(r.streams[streamInt])) && lens <= uint64(len(r.streams[streamLen]))
+}
+
 // Bool reads one byte.
 func (r *Reader) Bool() bool {
 	if r.err != nil {

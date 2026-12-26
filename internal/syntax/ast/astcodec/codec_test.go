@@ -1,6 +1,7 @@
 package astcodec
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	goast "go/ast"
@@ -327,5 +328,40 @@ func TestReachable(t *testing.T) {
 	}
 	if len(got) != 3 || got[nil] {
 		t.Errorf("reached %d nodes, want 3 without nil", len(got))
+	}
+}
+
+// A node table claiming more nodes than its field section could fill is refused
+// before the nodes are allocated, however many bytes the other streams hold.
+func TestAllocateRefusesNodeCountsPastTheFieldSection(t *testing.T) {
+	const claimed = 20000
+	head := []byte{byte(numKinds)}
+	for k := kind(0); k < numKinds; k++ {
+		head = binary.AppendUvarint(head, claimed)
+	}
+	head = append(head, make([]byte, 9)...) // an empty field section
+	data := []byte{0}                       // an empty string table
+	for _, size := range []int{len(head), claimed, 0, 0, 0, 0, 0, 0, 0} {
+		data = binary.AppendUvarint(data, uint64(size))
+	}
+	data = append(append(data, head...), make([]byte, claimed)...)
+
+	var dec *Decoder
+	allocated := testing.AllocsPerRun(1, func() {
+		r, err := pack.NewReader(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dec = NewDecoder(r)
+		dec.Allocate()
+	})
+	if !errors.Is(dec.Err(), pack.ErrCorrupt) {
+		t.Errorf("Allocate of %d claimed nodes over an empty field section: got %v, want ErrCorrupt", claimed*int(numKinds), dec.Err())
+	}
+	if _, ok := dec.Node(1); ok {
+		t.Error("the refused table still holds nodes")
+	}
+	if allocated > 16 {
+		t.Errorf("refusing the table took %v allocations, want none per claimed node", allocated)
 	}
 }

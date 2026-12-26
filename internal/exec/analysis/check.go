@@ -44,6 +44,9 @@ type CheckAsk struct {
 	// WitnessDir is where every violation's and divergent value's witness is
 	// written, a file per witness; empty writes none.
 	WitnessDir string
+	// WitnessWriter, when set, writes each witness file instead of WriteWitness
+	// so a host can confine writes to its workspace root.
+	WitnessWriter func(path, text string) error
 }
 
 // Checked is a check's report with where its witnesses were written: a path per
@@ -312,12 +315,20 @@ func (e checkEngine) replayOne(ctx context.Context, fresh func() (*runtime.Conte
 	}
 	if w.path != nil {
 		*w.path = filepath.Join(q.Check.WitnessDir, w.file)
-		if err := WriteWitness(*w.path, w.witness.String()); err != nil {
+		if err := WriteWitnessWith(q.Check.WitnessWriter, *w.path, w.witness.String()); err != nil {
 			return err
 		}
 	}
 	_, err := runtime.Replay(ctx, fresh, q.Check.Start, w.witness, q.Check.Properties)
 	return err
+}
+
+// WriteWitnessWith writes the witness through writer when set, or WriteWitness otherwise.
+func WriteWitnessWith(writer func(path, text string) error, path, text string) error {
+	if writer != nil {
+		return writer(path, text)
+	}
+	return WriteWitness(path, text)
 }
 
 // WriteWitness writes the witness text beside path and moves it into place over what

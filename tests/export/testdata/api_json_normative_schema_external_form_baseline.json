@@ -3,8 +3,6 @@
   "elements": 990,
   "invalidElements": 454,
   "missingRequired": {
-    "associationEnd": 1,
-    "connectionEnd": 1,
     "directedFeature": 2,
     "directedUsage": 2,
     "endFeature": 2,
@@ -15,7 +13,6 @@
     "inheritedFeature": 2,
     "inheritedMembership": 2,
     "input": 2,
-    "interfaceEnd": 1,
     "isAbstract": 71,
     "isComposite": 53,
     "isConstant": 68,
@@ -39,15 +36,13 @@
     "membership": 2,
     "output": 2,
     "referent": 2,
-    "satisfiedRequirement": 3,
     "satisfyingFeature": 3,
     "source": 4,
     "specific": 57,
     "subsettedFeature": 23,
     "subsettingFeature": 7,
     "target": 2,
-    "usage": 2,
-    "useCaseIncluded": 2
+    "usage": 2
   },
   "nonSchemaKeys": {},
   "invalidValues": {

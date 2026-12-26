@@ -158,6 +158,27 @@ func (h *Host) Start(ctx context.Context) error {
 // workspace refreshes it first.
 func (h *Host) Refresh(ctx context.Context) { h.Server.Rescan(indexing(ctx)) }
 
+// HasUnsavedDocuments reports whether any open_document buffer differs from disk.
+func (h *Host) HasUnsavedDocuments() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if len(h.opened) == 0 {
+		return false
+	}
+	h.held.Lock()
+	ws := h.Workspace
+	h.held.Unlock()
+	for name, disk := range h.opened {
+		if !disk.existed || ws == nil {
+			return true
+		}
+		if doc := ws.Document(name); doc == nil || !bytes.Equal(disk.content, doc.Content) {
+			return true
+		}
+	}
+	return false
+}
+
 // indexing is the context the server indexes under for a tool call: a call that
 // is cancelled must not leave the workspace, which outlives it, half reconciled.
 func indexing(ctx context.Context) context.Context { return context.WithoutCancel(ctx) }

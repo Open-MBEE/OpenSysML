@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -110,8 +112,10 @@ type Server struct {
 	requests liveRequests
 	// mu guards tenants: the protocol server, workspace and runtime models of each principal
 	// other than the operator's, keyed by guard.Principal.ID and made on its first session.
-	mu      sync.Mutex
-	tenants map[string]*tenant
+	mu               sync.Mutex
+	tenants          map[string]*tenant
+	now              func() time.Time
+	draftIdleTimeout time.Duration
 	// closed is set by Close: a principal's server still being built then is closed, not held.
 	closed bool
 }
@@ -122,11 +126,72 @@ type tenant struct {
 	sdk *sdk.Server
 	lsp *lsptools.Host
 	// ready closes once the server is built or could not be, which leaves sdk nil.
-	ready chan struct{}
+	ready           chan struct{}
+	lastUsed        atomic.Int64
+	connectingUntil atomic.Int64
+	pending         atomic.Int32
 }
 
-// MaxPrincipalWorkspaces bounds the principals holding a workspace or runtime
-// cache of their own at once; a further principal's session is refused until the server restarts.
+func (s *Server) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+func extendDeadline(target *atomic.Int64, deadline int64) {
+	for {
+		cur := target.Load()
+		if cur >= deadline || target.CompareAndSwap(cur, deadline) {
+			return
+		}
+	}
+}
+
+func (t *tenant) decPending() {
+	for {
+		cur := t.pending.Load()
+		if cur <= 0 || t.pending.CompareAndSwap(cur, cur-1) {
+			return
+		}
+	}
+}
+
+func (t *tenant) touch(now func() time.Time) sdk.Middleware {
+	return func(next sdk.MethodHandler) sdk.MethodHandler {
+		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+			t.lastUsed.Store(now().UnixNano())
+			if method == "initialize" || method == "server/discover" {
+				t.decPending()
+			}
+			return next(ctx, method, req)
+		}
+	}
+}
+
+func (t *tenant) evictable(now int64, draftIdle time.Duration) bool {
+	if t.sdk == nil {
+		return false
+	}
+	if t.pending.Load() > 0 && now < t.connectingUntil.Load() {
+		return false
+	}
+	for range t.sdk.Sessions() {
+		return false
+	}
+	if t.lsp != nil && t.lsp.HasUnsavedDocuments() && draftIdle > 0 && now-t.lastUsed.Load() < int64(draftIdle) {
+		return false
+	}
+	return true
+}
+
+// tenantConnectGrace protects an attaching session before initialize arrives.
+const tenantConnectGrace = 30 * time.Second
+
+// DefaultWorkspaceDraftIdleTimeout keeps disconnected unsaved open_document drafts before eviction.
+const DefaultWorkspaceDraftIdleTimeout = sessiontools.DefaultSessionIdleTimeout
+
+// MaxPrincipalWorkspaces bounds concurrent principal workspaces; inactive ones evict LRU.
 const MaxPrincipalWorkspaces = 32
 
 // New builds a server from cfg that loads no library and indexes nothing until a
@@ -138,7 +203,14 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 		groups = AllGroups
 	}
 	groups = slices.Compact(slices.Sorted(slices.Values(groups)))
-	s := &Server{logger: cfg.Logger, cfg: cfg, groups: groups, tenants: map[string]*tenant{}}
+	s := &Server{
+		logger:           cfg.Logger,
+		cfg:              cfg,
+		groups:           groups,
+		tenants:          map[string]*tenant{},
+		now:              time.Now,
+		draftIdleTimeout: DefaultWorkspaceDraftIdleTimeout,
+	}
 	s.served = map[string]catalog.Entry{}
 	for _, e := range catalog.Entries(groups...) {
 		s.served[e.Name] = e
@@ -185,7 +257,7 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("unknown tool group %q", g)
 		}
 	}
-	own, err := s.build(ctx, cfg.Workspace, s.runtime)
+	own, err := s.build(ctx, cfg.Workspace, s.runtime, nil)
 	if err != nil {
 		s.Close(ctx)
 		return nil, err
@@ -197,14 +269,18 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 // build is a protocol server with the groups' tools registered over the server's
 // sessions, the runtime service given and a language server of its own: over ws,
 // indexed now, or with none given over a workspace made on the first workspace call.
-func (s *Server) build(ctx context.Context, ws *model.Workspace, runtime *sysmlgrpc.Service) (*tenant, error) {
+func (s *Server) build(ctx context.Context, ws *model.Workspace, runtime *sysmlgrpc.Service, onRequest sdk.Middleware) (*tenant, error) {
 	t := &tenant{sdk: sdk.NewServer(&sdk.Implementation{
 		Name:       "sysml-mcp",
 		Title:      "OpenSysML",
 		Version:    s.cfg.Version,
 		WebsiteURL: "https://github.com/Open-MBEE/OpenSysML",
 	}, &sdk.ServerOptions{Logger: s.cfg.Logger, Instructions: s.cfg.Instructions})}
-	t.sdk.AddReceivingMiddleware(s.authorize, integralArguments)
+	if onRequest != nil {
+		t.sdk.AddReceivingMiddleware(onRequest, s.authorize, integralArguments)
+	} else {
+		t.sdk.AddReceivingMiddleware(s.authorize, integralArguments)
+	}
 	for _, g := range s.groups {
 		switch g {
 		case GroupLSP:
@@ -263,6 +339,11 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	now := s.clock()
+	nowNano := now.UnixNano()
+	graceNano := now.Add(tenantConnectGrace).UnixNano()
+	var evicted *tenant
+	var evictID string
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -271,24 +352,54 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	t, held := s.tenants[p.ID()]
 	if !held {
 		if len(s.tenants) >= MaxPrincipalWorkspaces {
-			s.mu.Unlock()
-			logger.Warn("refusing a session: the bound on principals holding a workspace is reached", "principal", p.Subject, "source", p.Source, "bound", MaxPrincipalWorkspaces)
-			return nil
+			var oldest int64
+			for id, cand := range s.tenants {
+				if !cand.evictable(nowNano, s.draftIdleTimeout) {
+					continue
+				}
+				used := cand.lastUsed.Load()
+				if evicted == nil || used < oldest {
+					evictID, evicted, oldest = id, cand, used
+				}
+			}
+			if evicted == nil {
+				s.mu.Unlock()
+				logger.Warn("refusing a session: all principal workspaces are active or hold recent unsaved drafts", "principal", p.Subject, "source", p.Source, "bound", MaxPrincipalWorkspaces)
+				return nil
+			}
+			delete(s.tenants, evictID)
 		}
 		t = &tenant{ready: make(chan struct{})}
+		t.lastUsed.Store(nowNano)
+		t.pending.Store(1)
+		t.connectingUntil.Store(graceNano)
 		s.tenants[p.ID()] = t
+	} else {
+		t.lastUsed.Store(nowNano)
+		t.pending.Add(1)
+		extendDeadline(&t.connectingUntil, graceNano)
 	}
 	s.mu.Unlock()
+	if evicted != nil {
+		if s.sessions != nil {
+			s.sessions.ForgetExpired(evictID)
+		}
+		evicted.close(context.WithoutCancel(ctx))
+	}
 	if held {
 		select {
 		case <-t.ready:
 		case <-ctx.Done():
+			t.decPending()
 			return nil
+		}
+		if t.sdk == nil {
+			t.decPending()
 		}
 		return t.sdk
 	}
 	// The build runs outside the lock, under the request.
-	built, err := s.buildFor(ctx)
+	built, err := s.buildFor(ctx, t.touch(s.clock))
 	if err == nil && ctx.Err() != nil {
 		built.close(context.WithoutCancel(ctx))
 		err = ctx.Err()
@@ -316,7 +427,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 
 // buildFor is build for a further principal: a workspace of its own, made on its
 // first workspace call, and runtime models no other principal reads.
-func (s *Server) buildFor(ctx context.Context) (*tenant, error) {
+func (s *Server) buildFor(ctx context.Context, onRequest sdk.Middleware) (*tenant, error) {
 	runtime := s.runtime
 	if runtime != nil {
 		var err error
@@ -324,7 +435,7 @@ func (s *Server) buildFor(ctx context.Context) (*tenant, error) {
 			return nil, err
 		}
 	}
-	return s.build(ctx, nil, runtime)
+	return s.build(ctx, nil, runtime, onRequest)
 }
 
 // protocolServers are the protocol servers built so far: the operator's, then

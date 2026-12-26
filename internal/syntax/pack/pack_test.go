@@ -257,3 +257,27 @@ func TestDiscardKeepsNothing(t *testing.T) {
 		t.Fatalf("a discarding writer produced %v, want the empty stream %v", got, empty)
 	}
 }
+
+func TestReaderFitsCountsItsOwnStreams(t *testing.T) {
+	w := NewWriter()
+	w.Int(1)
+	w.Int(-2)
+	w.Len(3)
+	w.Bool(true)
+	w.Bool(true)
+	w.Bool(true)
+	r, err := NewReader(w.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Fits(2, 1) {
+		t.Error("Fits refuses the varints and length the stream holds")
+	}
+	if r.Fits(3, 1) || r.Fits(2, 2) {
+		t.Error("Fits counts another stream's bytes toward the varints or lengths")
+	}
+	r.Fail("test")
+	if r.Fits(0, 0) {
+		t.Error("Fits answers for a failed reader")
+	}
+}
