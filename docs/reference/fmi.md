@@ -49,7 +49,9 @@ package BouncingBall {
 ```
 
 - **Parameters and inputs** — FMU variables of `parameter` or `input` causality — are `in`
-  parameters, carrying the start values a `start` attribute declares. An FMI 3.0 `String`
+  parameters, carrying the start values a `start` attribute declares. A `start` text that is not a
+  value of its variable's type (an integer that is no integer, a real that is not finite) fails the
+  import with an error naming the variable. An FMI 3.0 `String`
   variable's `<Start value="…"/>` child elements are not read, so it imports with no value.
 - **The experiment** is four reserved parameters: `startTime` and `stopTime` always, `stepSize`
   and `tolerance` where the description's `DefaultExperiment` declares them. They take the
