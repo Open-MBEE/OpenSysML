@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
@@ -102,7 +103,7 @@ func (s *Server) ImportDiagramContext(ctx context.Context, params *ImportDiagram
 		return nil, fmt.Errorf("%s: path and content are alternatives; give one", jsonrpc2.ErrInvalidParams)
 	case params.Path != "":
 		var err error
-		if data, err = loadDrawio(ctx, params.Path); err != nil {
+		if data, err = loadDrawio(params.Path); err != nil {
 			return nil, err
 		}
 	case params.Content == "":
@@ -134,24 +135,17 @@ func (s *Server) ImportDiagramContext(ctx context.Context, params *ImportDiagram
 	})
 }
 
-// loadDrawio reads the file at path, or gives up with ctx's error when ctx ends
-// first: a path may name a pipe or a mount that never answers.
-func loadDrawio(ctx context.Context, path string) ([]byte, error) {
-	type read struct {
-		data []byte
-		err  error
+// loadDrawio reads the regular file at path; a pipe or device is refused, as
+// reading one may never end and nothing could stop it.
+func loadDrawio(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
 	}
-	done := make(chan read, 1)
-	go func() {
-		data, err := view.LoadDrawio(path)
-		done <- read{data, err}
-	}()
-	select {
-	case r := <-done:
-		return r.data, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	if !info.Mode().IsRegular() {
+		return nil, &view.DrawioFileError{Message: path + " is not a regular file"}
 	}
+	return view.LoadDrawio(path)
 }
 
 // importDiagram plans the import of file over the documents as r reads them. A held document is the

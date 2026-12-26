@@ -58,6 +58,11 @@ func (h *held) take(ctx context.Context) (func(), error) {
 	}
 	select {
 	case h.turn <- struct{}{}:
+		// Both may be ready at once: a ctx that ended does not keep the turn.
+		if err := ctx.Err(); err != nil {
+			<-h.turn
+			return nil, err
+		}
 		return func() { <-h.turn }, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()

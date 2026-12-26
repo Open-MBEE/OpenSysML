@@ -7,6 +7,7 @@ import (
 	"context"
 	"net"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -14,9 +15,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-// A cancelled opensysml/importDiagram reading a pipe nothing writes to is
-// answered RequestCancelled and frees the requests queued behind it.
-func TestCancelRequestStopsImportDiagramFileRead(t *testing.T) {
+// An opensysml/importDiagram of a pipe nothing writes to is refused unread, so
+// it holds neither a reader nor the requests queued behind it.
+func TestImportDiagramRefusesAPipe(t *testing.T) {
 	fifo := filepath.Join(t.TempDir(), "block.drawio")
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		t.Skipf("mkfifo: %v", err)
@@ -83,14 +84,13 @@ func TestCancelRequestStopsImportDiagramFileRead(t *testing.T) {
 		"textDocument": map[string]any{"uri": uri}, "path": fifo,
 	}})
 	send(map[string]any{"id": 3, "method": MethodDocuments, "params": map[string]any{}})
-	send(map[string]any{"method": "$/cancelRequest", "params": map[string]any{"id": 2}})
 
-	cancelled := reply(2)
-	failure, _ := cancelled["error"].(map[string]any)
-	if failure == nil || failure["code"] != float64(-32800) {
-		t.Errorf("cancelled importDiagram answered %v, want error -32800 RequestCancelled", cancelled)
+	refused := reply(2)
+	failure, _ := refused["error"].(map[string]any)
+	if said, _ := failure["message"].(string); !strings.Contains(said, "not a regular file") {
+		t.Errorf("importDiagram of a pipe answered %v, want it refused as not a regular file", refused)
 	}
 	if later := reply(3); later["error"] != nil {
-		t.Errorf("the request behind the cancelled import answered %v", later)
+		t.Errorf("the request behind the refused import answered %v", later)
 	}
 }
