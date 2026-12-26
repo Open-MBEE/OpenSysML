@@ -83,7 +83,7 @@ func runDerivedCases(t *testing.T, cases []derivedCase) {
 	t.Helper()
 	for _, c := range cases {
 		for _, lang := range []string{"", "JavaScript", "SysML"} {
-			if lang == "JavaScript" && (strings.ContainsAny(c.body, ":#") || strings.Contains(c.body, "if ")) {
+			if lang == "JavaScript" && (strings.ContainsAny(c.body, ":#") || strings.Contains(c.body, "if ") || strings.Contains(c.body, "null") || strings.Contains(c.body, "??")) {
 				continue // v2 syntax only
 			}
 			if lang == "SysML" && strings.Contains(c.body, "Math.") {
@@ -427,6 +427,27 @@ func TestSidesOfAFallbackAreEachReadOnTheirOwn(t *testing.T) {
 			refused: "ISQBase::MassValue in SI::g is not the ISQBase::MassValue in SI::kg wanted"},
 		{typ: "", body: "(m ?? 1 [SI::kg]) > m",
 			written: "(context.m ?? 1 [SI::kg]) > context.m"},
+		// A sum beside a number that states its unit is v2's to convert, whichever side the run takes.
+		{typ: "_t_kg", body: "1 [SI::kg] + (m ?? g)", written: "1 [SI::kg] + (m ?? g)"},
+		{typ: "_t_kg", body: "m + (m ?? g)", refused: "ISQBase::MassValue in SI::kg stands beside ISQBase::MassValue in SI::g"},
+	})
+}
+
+// No value reaches arithmetic and ordering through a nested conditional and a fallback that may itself be none.
+func TestValueThatMayBeNoneThroughAFallbackOrANestedConditionalIsRefused(t *testing.T) {
+	const none = "may be no value, which v2 has no arithmetic and no order for"
+	runDerivedCases(t, []derivedCase{
+		{typ: "", body: "((if k > 1 ? m else null) ?? (if k > 2 ? m else null)) > 0", refused: none},
+		{typ: "", body: "(if k > 1 ? (if k > 2 ? m else null) else m) > m", refused: none},
+		{typ: "_t_kg", body: "(if k > 1 ? (if k > 2 ? m else null) else m) + m", refused: none},
+		{typ: "_t_kg", body: "(if k > 1 ? (if k > 2 ? m else null) else m) * m", refused: none},
+		{typ: "_t_kg", body: "m * (if k > 1 ? (if k > 2 ? m else null) else m)", refused: none},
+		{typ: "_t_kg", body: "((if k > 1 ? m else null) ?? null) + 1 [SI::kg]", refused: none},
+		{typ: "", body: "(null ?? null) > 0", refused: none},
+		{typ: "_t_kg", body: "(null ?? null) * m", refused: none},
+		{typ: "_t_kg", body: "1 [SI::kg] + (if k > 1 ? (if k > 2 ? m else null) else m)", refused: none},
+		{typ: "", body: "((if k > 1 ? m else null) ?? m) > m",
+			written: "((if context.k > 1 ? context.m else null) ?? context.m) > context.m"},
 	})
 }
 

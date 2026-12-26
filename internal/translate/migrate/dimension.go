@@ -707,6 +707,24 @@ func present(n ast.Node) ast.Node {
 	return n
 }
 
+// mayBeNone reports whether n is a conditional or a fallback some run of which yields no value.
+func mayBeNone(n ast.Node) bool {
+	none := func(n ast.Node) bool {
+		_, absent := n.(*ast.NullExpr)
+		return absent || mayBeNone(n)
+	}
+	e, ok := n.(*ast.OperatorExpr)
+	switch {
+	case !ok:
+		return false
+	case e.Operator == ast.OpConditional && len(e.Operands) == 3:
+		return none(e.Operands[1]) || none(e.Operands[2])
+	case e.Operator == ast.OpNullCoalesce && len(e.Operands) == 2:
+		return none(e.Operands[0]) && none(e.Operands[1])
+	}
+	return false
+}
+
 // measuredV2Assigned states the right-hand side of a v2 assignment `target op
 // rhs` as what the target holds; rhs is "" for `++` and `--`, whose 1 it returns.
 // whole says it returns all that is assigned, `target * (rhs)`, not the right-hand side.
@@ -939,7 +957,7 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	switch e.Operator {
 	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod, ast.OpPow, ast.OpNeg, ast.OpPos, ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe:
 		for _, o := range e.Operands {
-			if present(o) != o && v.why == "" {
+			if mayBeNone(o) && v.why == "" {
 				start, end := v.span(o)
 				v.why = "`" + v.text[start:end] + "` may be no value, which v2 has no arithmetic and no order for, so the expression evaluates on one branch alone"
 			}
