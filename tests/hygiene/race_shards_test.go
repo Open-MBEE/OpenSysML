@@ -388,9 +388,19 @@ func TestGRPCShardRunsOnThreeNodes(t *testing.T) {
 
 // TestRuntimeRaceNodeBoundsItsMemory: CircleCI gives every go-race-test process a soft heap ceiling under its class's
 // 8 GB and runs the runtime shard as two processes, the robustness suite then the rest, split by the pattern coverage splits it by;
-// the corpus shard, which converts examples/self-model as one model, collects at GOGC=25.
+// the corpus shard, which converts examples/self-model as one model, collects at GOGC=25, there and in make test-shard under -race.
 func TestRuntimeRaceNodeBoundsItsMemory(t *testing.T) {
 	config := readRepoFile(t, ".circleci/config.yml")
+	makefile := readRepoFile(t, "Makefile")
+	for _, want := range []string{
+		"\nSHARD_RACE_ENV_corpus := GOGC=25\n",
+		"\nSHARD_RACE_ENV = $(if $(TEST_SHARD_RACE),$(SHARD_RACE_ENV_$(SHARD)))\n",
+		"&& $(SHARD_RACE_ENV) go test $(SHARD_SELECT) -v $(TEST_SHARD_RACE) ",
+	} {
+		if strings.Count(makefile, want) != 1 {
+			t.Errorf("Makefile: expected once %q", want)
+		}
+	}
 	robustness := firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_RUNTIME_ROBUSTNESS := (.+)$`), readRepoFile(t, "Makefile"), "Makefile COVERAGE_RUNTIME_ROBUSTNESS")
 	if circle := firstSubmatch(t, circleRobustness, config, ".circleci/config.yml robustness="); circle != robustness {
 		t.Errorf(".circleci/config.yml robustness pattern %q, Makefile COVERAGE_RUNTIME_ROBUSTNESS %q", circle, robustness)
