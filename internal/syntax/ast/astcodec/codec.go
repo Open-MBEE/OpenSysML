@@ -231,6 +231,13 @@ type Decoder struct {
 	maxNodes int
 }
 
+// What base reads for every node: the two signed varints of its span, and the
+// lengths of its leading and trailing trivia.
+const (
+	spanVarints = 2
+	triviaLists = 2
+)
+
 // NewDecoder returns a Decoder reading from r.
 func NewDecoder(r *pack.Reader) *Decoder {
 	return &Decoder{r: r, head: r}
@@ -255,18 +262,24 @@ func (d *Decoder) Allocate() {
 		return
 	}
 	var counts [numKinds]int
-	total := 0
+	var total uint64
 	for k := range counts {
 		count := d.r.Len()
-		if count < 0 || (d.maxNodes > 0 && (count > d.maxNodes || total > d.maxNodes-count)) {
+		total += uint64(count)                            // #nosec G115 -- a length the reader accepted is not negative
+		if d.maxNodes > 0 && total > uint64(d.maxNodes) { // #nosec G115 -- a positive limit
 			d.r.Fail("node count")
 			return
 		}
 		counts[k] = count
-		total += count
 	}
 	d.fields = d.r.Section()
 	if d.r.Err() != nil {
+		return
+	}
+	// A node's fields open with its span and two trivia counts, so a table the
+	// field section could not fill is refused before any node is allocated.
+	if !d.fields.Fits(spanVarints*total, triviaLists*total) {
+		d.r.Fail("node count")
 		return
 	}
 	d.table = make([]ast.Node, 1, total+1)

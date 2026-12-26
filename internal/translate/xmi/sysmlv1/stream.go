@@ -691,16 +691,22 @@ func attr(t xml.StartElement, local string) string {
 	return ""
 }
 
-// readStreams lists what each diagram's symbols display: the elements they stand
-// for and the listed elements shown under one; an unreadable stream leaves the list.
-func (m *Model) readStreams(entries map[string]*zip.File) {
+// readStreams lists what each diagram's symbols display; an unreadable stream
+// leaves the list, and one over the entry bound or the archive's budget fails the read.
+func (m *Model) readStreams(entries map[string]*zip.File, budget *sizeBudget) error {
 	for i := range m.Diagrams {
 		d := &m.Diagrams[i]
 		f := entries[d.Stream]
 		if d.Stream == "" || f == nil {
 			continue
 		}
+		if err := budget.admit([]*zip.File{f}); err != nil {
+			return err
+		}
 		data, err := readEntry(f)
+		if errors.Is(err, errEntrySize) {
+			return err
+		}
 		if err != nil {
 			continue
 		}
@@ -714,6 +720,7 @@ func (m *Model) readStreams(entries map[string]*zip.File) {
 		d.Frame = syms.frame
 		d.Shown = m.shownRefs(d, syms)
 	}
+	return nil
 }
 
 // shownRefs lists the elements a drawn diagram shows: those of its list a

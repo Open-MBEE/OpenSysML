@@ -408,18 +408,24 @@ func (m *Model) finish() (*Model, error) {
 const maxEntrySize = 512 << 20
 
 // maxModelSize bounds the uncompressed entries one archive's model is read from
-// together, since every one of them is held until the model is built.
+// together: the documents, held until the model is built, and the diagram streams.
 const maxModelSize = 2 << 30
 
-// checkModelSize refuses entries whose declared sizes pass maxModelSize together; the
-// zip reader fails an entry that holds more than it declares.
-func checkModelSize(groups ...[]*zip.File) error {
-	var total uint64
+// errEntrySize reports an archive entry refused for its size, alone or with the others read.
+var errEntrySize = errors.New("archive entry size")
+
+// sizeBudget counts the declared sizes of the entries read from one archive.
+type sizeBudget struct{ used uint64 }
+
+// admit refuses entries whose declared sizes pass maxModelSize with those already
+// admitted; the zip reader fails an entry that holds more than it declares.
+func (b *sizeBudget) admit(groups ...[]*zip.File) error {
 	for _, group := range groups {
 		for _, f := range group {
-			if total += f.UncompressedSize64; total > maxModelSize {
-				return fmt.Errorf("archive model entries exceed the %d byte limit together, at %s", maxModelSize, f.Name)
+			if f.UncompressedSize64 > maxModelSize-b.used {
+				return fmt.Errorf("%w: archive model entries exceed the %d byte limit together, at %s", errEntrySize, maxModelSize, f.Name)
 			}
+			b.used += f.UncompressedSize64
 		}
 	}
 	return nil
@@ -460,8 +466,9 @@ func parseArchive(zr *zip.Reader) (*Model, error) {
 	}
 	m := newModel()
 	read := 0
+	var budget sizeBudget
 	if len(project) > 0 {
-		if err := checkModelSize(project, modules); err != nil {
+		if err := budget.admit(project, modules); err != nil {
 			return nil, err
 		}
 		for _, f := range project {
@@ -478,7 +485,7 @@ func parseArchive(zr *zip.Reader) (*Model, error) {
 			m.indexModule(content)
 		}
 	} else {
-		if err := checkModelSize(documents); err != nil {
+		if err := budget.admit(documents); err != nil {
 			return nil, err
 		}
 		for _, f := range documents {
@@ -496,7 +503,9 @@ func parseArchive(zr *zip.Reader) (*Model, error) {
 		sort.Strings(names)
 		return nil, fmt.Errorf("archive holds no model document (expected a MagicDraw uml_model.model entry or an .xmi file); entries: %s", strings.Join(names, ", "))
 	}
-	m.readStreams(entries)
+	if err := m.readStreams(entries, &budget); err != nil {
+		return nil, err
+	}
 	m.entries = entries
 	model, err := m.finish()
 	if err != nil {
@@ -536,7 +545,7 @@ func (m *Model) AttachmentNames() []string {
 // readEntry reads one archive entry within the size bound.
 func readEntry(f *zip.File) ([]byte, error) {
 	if f.UncompressedSize64 > maxEntrySize {
-		return nil, fmt.Errorf("archive entry %s: %d bytes exceeds the %d byte limit", f.Name, f.UncompressedSize64, maxEntrySize)
+		return nil, fmt.Errorf("%w: archive entry %s: %d bytes exceeds the %d byte limit", errEntrySize, f.Name, f.UncompressedSize64, maxEntrySize)
 	}
 	rc, err := f.Open()
 	if err != nil {
@@ -550,7 +559,7 @@ func readEntry(f *zip.File) ([]byte, error) {
 		return nil, fmt.Errorf("archive entry %s: %w", f.Name, err)
 	}
 	if len(content) > maxEntrySize {
-		return nil, fmt.Errorf("archive entry %s: exceeds the %d byte limit", f.Name, maxEntrySize)
+		return nil, fmt.Errorf("%w: archive entry %s: exceeds the %d byte limit", errEntrySize, f.Name, maxEntrySize)
 	}
 	return content, nil
 }
