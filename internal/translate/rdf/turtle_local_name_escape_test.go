@@ -149,6 +149,7 @@ func TestTurtleCommentEndsAtACarriageReturn(t *testing.T) {
 		"@prefix ex: <urn:n#> .\r<urn:s> <urn:p> ex:a #note\r, ex:b .\r",
 		"@prefix ex: <urn:n#> .\r\n<urn:s> <urn:p> ex:a#note\r\n, ex:b .\r\n",
 		"@prefix ex: <urn:n#> .\n<urn:s> <urn:p> ex:a#note\r, ex:b\n.\n",
+		"@prefix ex: <urn:n#> .\n<urn:s> <urn:p> ex:a #note\r, ex:b\n .\n",
 	} {
 		g, err := ParseTurtle([]byte(src))
 		if err != nil {
