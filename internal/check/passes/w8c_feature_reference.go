@@ -275,7 +275,7 @@ func (c *featureReferenceChecker) walkMember(site refSite, scope *symbols.Scope,
 		c.walkMembers(siteForActionBody(site, scope, body), body, n.Body)
 	case *ast.WhileLoopActionNode:
 		body := childScopeOr(scope, n)
-		c.walkExpr(site, scope, n.Collection)
+		c.walkExpr(site, body.LoopSequence(scope), n.Collection)
 		c.walkExpr(site, body.LoopGuard(), n.Condition)
 		c.walkExpr(site, body.LoopGuard(), n.Until)
 		c.walkMembers(siteForActionBody(site, scope, body), body, n.Body)
