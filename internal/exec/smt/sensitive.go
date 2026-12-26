@@ -296,7 +296,7 @@ func (r *run) replayRun(ctx context.Context, w *Witness, feature, expected, labe
 	file.Trace = replayed.Ctx.Trace().String()
 	if r.q.Holds.WitnessDir != "" {
 		path := filepath.Join(r.q.Holds.WitnessDir, analysis.SensitivityFile(r.q.Subject, r.q.Holds.Performer, feature, label))
-		if err := analysis.WriteWitness(path, file.String()); err != nil {
+		if err := analysis.WriteWitnessWith(r.q.Holds.WitnessWriter, path, file.String()); err != nil {
 			return nil, "", err
 		}
 		witness.Written = path

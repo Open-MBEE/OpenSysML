@@ -29,6 +29,17 @@ func (r Root) Target(path string) (string, error) {
 // WriteFile replaces the regular file path names with content through an os.Root
 // at Real, so a link repointed out of the root cannot carry the write outside it.
 func (r Root) WriteFile(path string, content []byte) (replaced bool, err error) {
+	return r.writeFile(path, content, false)
+}
+
+// WriteFileCreateDir is WriteFile creating missing parent directories inside the
+// root through os.Root, so witness output into a new subdirectory stays confined.
+func (r Root) WriteFileCreateDir(path string, content []byte) error {
+	_, err := r.writeFile(path, content, true)
+	return err
+}
+
+func (r Root) writeFile(path string, content []byte, mkdir bool) (replaced bool, err error) {
 	name, err := r.Target(path)
 	if err != nil {
 		return false, err
@@ -38,6 +49,13 @@ func (r Root) WriteFile(path string, content []byte) (replaced bool, err error) 
 		return false, err
 	}
 	defer func() { _ = root.Close() }()
+	if mkdir {
+		if dir := filepath.Dir(name); dir != "." {
+			if err := root.MkdirAll(dir, 0o750); err != nil {
+				return false, fmt.Errorf("cannot write %s: %w", path, err)
+			}
+		}
+	}
 	info, err := root.Stat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
