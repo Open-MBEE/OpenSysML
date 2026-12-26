@@ -101,6 +101,7 @@ func TestIdentityOfAnElementStandsBesideAnApplicationIDDerivedUnderIt(t *testing
 		{"heater_receptions", "", "_setVal"},
 		{"stub_actions", "Model::Rig::sampling::gain::result", "_gainOut"},
 		{"accept_payload_name", "Model::AccProbe::Wait::wait::s3", "_payload"},
+		{"vehicle", "Model::Vehicle Design::EngineToVehicle", "_assoc_vehicle_engine"},
 	} {
 		plain := migrateProject(t, fixtureXMI(t, c.fixture), "proj-1")
 		table, _ := identityTable(t, plain.Notation)

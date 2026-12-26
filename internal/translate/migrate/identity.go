@@ -172,8 +172,7 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 		m.note(e, "its xmi:id is not written as its identity: its declaration is written without a name to refer to it by")
 		return "", false
 	}
-	if m.givesWay[e] || m.givesWay[e.Parent] {
-		// The element, or the node whose pin it is, is identified beside what the document writes.
+	if m.yields(e) {
 		m.inSource(e.ID)
 		if other, held := m.sourceSpaces[e.ID]; held {
 			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
@@ -225,6 +224,12 @@ func (m *migration) contextIdentity(b *sysmlv1.Element, parameter string) {
 	}
 }
 
+// yields reports whether the identity of e, or of the node whose pin e is, gives way to
+// an xmi:id of the document that would be an id derived under it.
+func (m *migration) yields(e *sysmlv1.Element) bool {
+	return m.givesWay[e] || m.givesWay[e.Parent]
+}
+
 // identifiedAlso returns the top-level qualified name of d, written for e, and the
 // identity it takes: e's xmi:id, followed by d's role where another declaration has it.
 func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id string, ok bool) {
@@ -253,7 +258,7 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
 		return "", "", false
 	}
-	if other, held := m.sourceSpaces[id]; held && (d.role != "" || m.givesWay[e]) {
+	if other, held := m.sourceSpaces[id]; held && (d.role != "" || m.yields(e)) {
 		m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
 		return "", "", false
 	}
