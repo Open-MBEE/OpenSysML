@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -114,5 +117,74 @@ func TestManagerIdleReaping(t *testing.T) {
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatalf("active Use returned %v", err)
+	}
+}
+
+func TestManagerDefaultSessionExpiryDoesNotReset(t *testing.T) {
+	root := t.TempDir()
+	m, err := NewManager(root, func() (*repl.Session, error) {
+		return repl.NewSession(), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.CloseAll)
+
+	var mu sync.Mutex
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m.now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return clock
+	}
+	advance := func(d time.Duration) {
+		mu.Lock()
+		clock = clock.Add(d)
+		mu.Unlock()
+	}
+
+	submit := func(text string) error {
+		return m.Use(context.Background(), "alice", "", func(s *repl.Session) error {
+			s.Submit(text)
+			return nil
+		})
+	}
+	save := func(path string) error {
+		return m.Use(context.Background(), "alice", "", func(s *repl.Session) error {
+			_, _, err := s.Save(path)
+			return err
+		})
+	}
+	if err := submit("package Original { part def A; }"); err != nil {
+		t.Fatalf("initial submit: %v", err)
+	}
+	if err := save(filepath.Join(root, "model.sysml")); err != nil {
+		t.Fatalf("initial save: %v", err)
+	}
+
+	advance(DefaultSessionIdleTimeout + time.Second)
+	err = submit("package Delta { part def B; }")
+	if !errors.Is(err, ErrSessionExpired) || !errors.Is(err, ErrNoSession) {
+		t.Fatalf("post-expiry submit = %v, want ErrSessionExpired/ErrNoSession", err)
+	}
+	err = save(filepath.Join(root, "model.sysml"))
+	if !errors.Is(err, ErrSessionExpired) {
+		t.Fatalf("post-expiry save = %v, want ErrSessionExpired", err)
+	}
+
+	saved, err := os.ReadFile(filepath.Join(root, "model.sysml"))
+	if err != nil {
+		t.Fatalf("read model.sysml: %v", err)
+	}
+	if !strings.Contains(string(saved), "Original") || strings.Contains(string(saved), "Delta") {
+		t.Fatalf("model.sysml was overwritten after expiry: %q", string(saved))
+	}
+
+	// Explicitly reopening the default session clears expiry and starts fresh.
+	if _, err := m.Open("alice", ""); err != nil {
+		t.Fatalf("reopen default session: %v", err)
+	}
+	if err := submit("package Fresh { part def C; }"); err != nil {
+		t.Fatalf("submit after reopen: %v", err)
 	}
 }

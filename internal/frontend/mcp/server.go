@@ -112,8 +112,10 @@ type Server struct {
 	requests liveRequests
 	// mu guards tenants: the protocol server, workspace and runtime models of each principal
 	// other than the operator's, keyed by guard.Principal.ID and made on its first session.
-	mu      sync.Mutex
-	tenants map[string]*tenant
+	mu               sync.Mutex
+	tenants          map[string]*tenant
+	now              func() time.Time
+	draftIdleTimeout time.Duration
 	// closed is set by Close: a principal's server still being built then is closed, not held.
 	closed bool
 }
@@ -124,39 +126,72 @@ type tenant struct {
 	sdk *sdk.Server
 	lsp *lsptools.Host
 	// ready closes once the server is built or could not be, which leaves sdk nil.
-	ready chan struct{}
-	// lastUsed records the last time this tenant served a request or was handed to a new session.
-	lastUsed atomic.Int64
-	// connectingUntil holds a brief handshake grace deadline while StreamableHTTPHandler
-	// attaches a session to sdk; cleared once the tenant handles its first request.
+	ready           chan struct{}
+	lastUsed        atomic.Int64
 	connectingUntil atomic.Int64
+	pending         atomic.Int32
 }
 
-func (t *tenant) touch(next sdk.MethodHandler) sdk.MethodHandler {
-	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
-		t.lastUsed.Store(time.Now().UnixNano())
-		t.connectingUntil.Store(0)
-		return next(ctx, method, req)
+func (s *Server) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+func extendDeadline(target *atomic.Int64, deadline int64) {
+	for {
+		cur := target.Load()
+		if cur >= deadline || target.CompareAndSwap(cur, deadline) {
+			return
+		}
 	}
 }
 
-func (t *tenant) evictable(now int64) bool {
-	if t.sdk == nil || now < t.connectingUntil.Load() {
+func (t *tenant) decPending() {
+	for {
+		cur := t.pending.Load()
+		if cur <= 0 || t.pending.CompareAndSwap(cur, cur-1) {
+			return
+		}
+	}
+}
+
+func (t *tenant) touch(now func() time.Time) sdk.Middleware {
+	return func(next sdk.MethodHandler) sdk.MethodHandler {
+		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+			t.lastUsed.Store(now().UnixNano())
+			if method == "initialize" || method == "server/discover" {
+				t.decPending()
+			}
+			return next(ctx, method, req)
+		}
+	}
+}
+
+func (t *tenant) evictable(now int64, draftIdle time.Duration) bool {
+	if t.sdk == nil {
+		return false
+	}
+	if t.pending.Load() > 0 && now < t.connectingUntil.Load() {
 		return false
 	}
 	for range t.sdk.Sessions() {
 		return false
 	}
+	if t.lsp != nil && t.lsp.HasOpenDocuments() && draftIdle > 0 && now-t.lastUsed.Load() < int64(draftIdle) {
+		return false
+	}
 	return true
 }
 
-// tenantConnectGrace protects a newly returned tenant from eviction during the
-// window between serverFor returning sdk and the transport attaching its session.
+// tenantConnectGrace protects an attaching session before initialize arrives.
 const tenantConnectGrace = 30 * time.Second
 
-// MaxPrincipalWorkspaces bounds the principals holding a workspace or runtime
-// cache of their own at once; when full, an inactive principal with no live
-// protocol sessions is evicted least-recently-used first.
+// DefaultWorkspaceDraftIdleTimeout keeps disconnected unsaved open_document drafts before eviction.
+const DefaultWorkspaceDraftIdleTimeout = sessiontools.DefaultSessionIdleTimeout
+
+// MaxPrincipalWorkspaces bounds concurrent principal workspaces; inactive ones evict LRU.
 const MaxPrincipalWorkspaces = 32
 
 // New builds a server from cfg that loads no library and indexes nothing until a
@@ -168,7 +203,14 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 		groups = AllGroups
 	}
 	groups = slices.Compact(slices.Sorted(slices.Values(groups)))
-	s := &Server{logger: cfg.Logger, cfg: cfg, groups: groups, tenants: map[string]*tenant{}}
+	s := &Server{
+		logger:           cfg.Logger,
+		cfg:              cfg,
+		groups:           groups,
+		tenants:          map[string]*tenant{},
+		now:              time.Now,
+		draftIdleTimeout: DefaultWorkspaceDraftIdleTimeout,
+	}
 	s.served = map[string]catalog.Entry{}
 	for _, e := range catalog.Entries(groups...) {
 		s.served[e.Name] = e
@@ -297,7 +339,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	now := time.Now()
+	now := s.clock()
 	nowNano := now.UnixNano()
 	graceNano := now.Add(tenantConnectGrace).UnixNano()
 	var evicted *tenant
@@ -312,7 +354,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 			var evictID string
 			var oldest int64
 			for id, cand := range s.tenants {
-				if !cand.evictable(nowNano) {
+				if !cand.evictable(nowNano, s.draftIdleTimeout) {
 					continue
 				}
 				used := cand.lastUsed.Load()
@@ -322,18 +364,20 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 			}
 			if evicted == nil {
 				s.mu.Unlock()
-				logger.Warn("refusing a session: the bound on principals holding a workspace is reached", "principal", p.Subject, "source", p.Source, "bound", MaxPrincipalWorkspaces)
+				logger.Warn("refusing a session: all principal workspaces are active or hold recent unsaved drafts", "principal", p.Subject, "source", p.Source, "bound", MaxPrincipalWorkspaces)
 				return nil
 			}
 			delete(s.tenants, evictID)
 		}
 		t = &tenant{ready: make(chan struct{})}
 		t.lastUsed.Store(nowNano)
+		t.pending.Store(1)
 		t.connectingUntil.Store(graceNano)
 		s.tenants[p.ID()] = t
 	} else {
 		t.lastUsed.Store(nowNano)
-		t.connectingUntil.Store(graceNano)
+		t.pending.Add(1)
+		extendDeadline(&t.connectingUntil, graceNano)
 	}
 	s.mu.Unlock()
 	if evicted != nil {
@@ -343,12 +387,16 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 		select {
 		case <-t.ready:
 		case <-ctx.Done():
+			t.decPending()
 			return nil
+		}
+		if t.sdk == nil {
+			t.decPending()
 		}
 		return t.sdk
 	}
 	// The build runs outside the lock, under the request.
-	built, err := s.buildFor(ctx, t.touch)
+	built, err := s.buildFor(ctx, t.touch(s.clock))
 	if err == nil && ctx.Err() != nil {
 		built.close(context.WithoutCancel(ctx))
 		err = ctx.Err()

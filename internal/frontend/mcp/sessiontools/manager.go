@@ -35,17 +35,21 @@ const (
 // session bound is reached.
 var ErrTooManySessions = errors.New("session limit reached")
 
+// ErrSessionExpired reports a default session reaped for inactivity before its next call.
+var ErrSessionExpired = errors.New("session expired")
+
 // Manager holds the sessions by owner and name, an owner's default made on first
 // use; a session answers one call at a time, and a call whose context ends interrupts it.
 type Manager struct {
-	root        toolkit.Root
-	factory     Factory
-	mu          sync.Mutex
-	sessions    map[Key]*held
-	maxPerOwner int
-	maxTotal    int
-	idleTimeout time.Duration
-	now         func() time.Time
+	root            toolkit.Root
+	factory         Factory
+	mu              sync.Mutex
+	sessions        map[Key]*held
+	expiredDefaults map[string]struct{}
+	maxPerOwner     int
+	maxTotal        int
+	idleTimeout     time.Duration
+	now             func() time.Time
 }
 
 // Key names a session: the principal that owns it (guard.Principal.ID) and
@@ -75,13 +79,14 @@ func NewManager(root string, factory Factory) (*Manager, error) {
 		return nil, err
 	}
 	return &Manager{
-		root:        r,
-		factory:     factory,
-		sessions:    map[Key]*held{},
-		maxPerOwner: DefaultMaxSessionsPerOwner,
-		maxTotal:    DefaultMaxSessions,
-		idleTimeout: DefaultSessionIdleTimeout,
-		now:         time.Now,
+		root:            r,
+		factory:         factory,
+		sessions:        map[Key]*held{},
+		expiredDefaults: map[string]struct{}{},
+		maxPerOwner:     DefaultMaxSessionsPerOwner,
+		maxTotal:        DefaultMaxSessions,
+		idleTimeout:     DefaultSessionIdleTimeout,
+		now:             time.Now,
 	}, nil
 }
 
@@ -109,6 +114,9 @@ func (m *Manager) reapIdle() {
 	for key, h := range m.sessions {
 		if h.active.Load() == 0 && h.lastUsed.Load() <= cutoff {
 			delete(m.sessions, key)
+			if key.Name == DefaultSession {
+				m.expiredDefaults[key.Owner] = struct{}{}
+			}
 			stale = append(stale, h)
 		}
 	}
@@ -190,6 +198,9 @@ func (m *Manager) OpenIn(owner, name, root string) (string, error) {
 	h := &held{key: key, sess: sess}
 	h.lastUsed.Store(m.now().UnixNano())
 	m.sessions[key] = h
+	if name == DefaultSession {
+		delete(m.expiredDefaults, owner)
+	}
 	return name, nil
 }
 
@@ -229,6 +240,9 @@ func (m *Manager) get(owner, name string, holdActive bool) (*held, error) {
 	}
 	if name != DefaultSession {
 		return nil, fmt.Errorf("%w: %q (session_list names the open ones; session_open opens another)", ErrNoSession, name)
+	}
+	if _, expired := m.expiredDefaults[owner]; expired {
+		return nil, fmt.Errorf("%w (%w): %q expired after inactivity; open a new session with session_open", ErrSessionExpired, ErrNoSession, DefaultSession)
 	}
 	if err := m.checkLimitsLocked(owner); err != nil {
 		return nil, err
@@ -293,6 +307,9 @@ func (m *Manager) Close(owner, name string) error {
 	if ok {
 		delete(m.sessions, key)
 	}
+	if name == DefaultSession {
+		delete(m.expiredDefaults, owner)
+	}
 	m.mu.Unlock()
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoSession, name)
@@ -340,6 +357,9 @@ func (m *Manager) CloseAll() {
 	for _, key := range m.Keys() {
 		_ = m.Close(key.Owner, key.Name)
 	}
+	m.mu.Lock()
+	clear(m.expiredDefaults)
+	m.mu.Unlock()
 }
 
 // Resolve makes a path absolute against the workspace root and refuses one
