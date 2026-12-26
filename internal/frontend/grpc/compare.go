@@ -35,6 +35,9 @@ const clockObservable = "clock"
 // CompareResults runs each configuration the sidecar indexes as its tool ran it
 // and tables the tool's distribution of every observable beside the runs'.
 func (s *Service) CompareResults(ctx context.Context, req *pb.CompareResultsRequest) (*pb.CompareResultsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityCompareResults); err != nil {
 		return nil, err
 	}

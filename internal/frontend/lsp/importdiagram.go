@@ -102,7 +102,7 @@ func (s *Server) ImportDiagramContext(ctx context.Context, params *ImportDiagram
 		return nil, fmt.Errorf("%s: path and content are alternatives; give one", jsonrpc2.ErrInvalidParams)
 	case params.Path != "":
 		var err error
-		if data, err = view.LoadDrawio(params.Path); err != nil {
+		if data, err = loadDrawio(ctx, params.Path); err != nil {
 			return nil, err
 		}
 	case params.Content == "":
@@ -132,6 +132,26 @@ func (s *Server) ImportDiagramContext(ctx context.Context, params *ImportDiagram
 		out, err = s.importDiagram(ctx, r, params, name, file, held)
 		return err
 	})
+}
+
+// loadDrawio reads the file at path, or gives up with ctx's error when ctx ends
+// first: a path may name a pipe or a mount that never answers.
+func loadDrawio(ctx context.Context, path string) ([]byte, error) {
+	type read struct {
+		data []byte
+		err  error
+	}
+	done := make(chan read, 1)
+	go func() {
+		data, err := view.LoadDrawio(path)
+		done <- read{data, err}
+	}()
+	select {
+	case r := <-done:
+		return r.data, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // importDiagram plans the import of file over the documents as r reads them. A held document is the

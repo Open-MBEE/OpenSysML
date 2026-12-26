@@ -21,6 +21,9 @@ import (
 // `sysml` command's -check-* flags do about -action/-state: a violated property, a
 // deadlock, a failure or a divergent feature is witnessed, replayed and reported.
 func (s *Service) CheckBehavior(ctx context.Context, req *pb.CheckBehaviorRequest) (*pb.CheckBehaviorResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityCheck); err != nil {
 		return nil, err
 	}

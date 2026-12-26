@@ -26,6 +26,9 @@ const sweepResultName = "result"
 // request's runtime, which answers one that cannot be read, and again in every
 // row's, which is what the row's run binds.
 func (s *Service) RunSweep(ctx context.Context, req *pb.RunSweepRequest) (*pb.RunSweepResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityVerification); err != nil {
 		return nil, err
 	}

@@ -16,7 +16,10 @@ var unlinkedCapabilities = []string{CapabilityMigrate, CapabilityMigrateProjectI
 
 // Migrate refuses the call in a build made without the SysML v1 migration, as
 // any call for a capability the service does not report is refused.
-func (s *Service) Migrate(context.Context, *pb.MigrateRequest) (*pb.MigrateResponse, error) {
+func (s *Service) Migrate(ctx context.Context, _ *pb.MigrateRequest) (*pb.MigrateResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityMigrate); err != nil {
 		return nil, err
 	}

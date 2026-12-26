@@ -37,15 +37,31 @@ type Key struct {
 	Owner, Name string
 }
 
-// held is one open session and the lock serializing the calls made on it.
-// closed is set under that lock when the session is closed, so a call that
-// was waiting for the lock finds the session gone rather than cleared; it is
-// atomic so a lookup can read it without the lock, from inside a call too.
+// held is one open session and the turn serializing its calls, a one-slot channel so a wait
+// for it can end with the context; closed is set holding the turn and read without it.
 type held struct {
 	key    Key
-	mu     sync.Mutex
+	turn   chan struct{}
 	sess   *repl.Session
 	closed atomic.Bool
+}
+
+func newHeld(key Key, sess *repl.Session) *held {
+	return &held{key: key, turn: make(chan struct{}, 1), sess: sess}
+}
+
+// take waits for the session's turn and returns what gives it back, or the
+// error of a ctx that ended first.
+func (h *held) take(ctx context.Context) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	select {
+	case h.turn <- struct{}{}:
+		return func() { <-h.turn }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // NewManager returns a manager with no sessions open; root is the workspace
@@ -95,7 +111,7 @@ func (m *Manager) OpenIn(owner, name, root string) (string, error) {
 	if err := sess.SetWorkspaceRoot(root); err != nil {
 		return name, err
 	}
-	m.sessions[key] = &held{key: key, sess: sess}
+	m.sessions[key] = newHeld(key, sess)
 	return name, nil
 }
 
@@ -135,25 +151,25 @@ func (m *Manager) get(owner, name string) (*held, error) {
 		return nil, err
 	}
 	m.confine(sess)
-	h := &held{key: key, sess: sess}
+	h := newHeld(key, sess)
 	m.sessions[key] = h
 	return h, nil
 }
 
-// Use runs fn on owner's session called name after any call running on it, a
-// session closed meanwhile being ErrNoSession; a ctx that ends interrupts the command under way.
+// Use runs fn on owner's session called name after any call running on it, a session closed
+// meanwhile being ErrNoSession; a ctx that ends stops the wait or interrupts the command under way.
 func (m *Manager) Use(ctx context.Context, owner, name string, fn func(*repl.Session) error) error {
 	h, err := m.get(owner, name)
 	if err != nil {
 		return err
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	release, err := h.take(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if h.closed.Load() {
 		return h.closedErr()
-	}
-	if err := ctx.Err(); err != nil {
-		return err
 	}
 	// Expected before the callback is armed, so a cancellation that lands
 	// before fn's first command begins still stops that command.
@@ -189,8 +205,8 @@ func (m *Manager) Close(owner, name string) error {
 		return fmt.Errorf("%w: %q", ErrNoSession, name)
 	}
 	h.sess.Interrupt()
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	h.turn <- struct{}{}
+	defer func() { <-h.turn }()
 	h.closed.Store(true)
 	h.sess.Clear()
 	return nil

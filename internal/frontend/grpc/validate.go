@@ -16,6 +16,9 @@ const verdictObject = "object"
 // ValidateInstance checks every assertion about an object of the part named and the
 // objects it holds, reporting one verdict per assertion beside a summary for the object.
 func (s *Service) ValidateInstance(ctx context.Context, req *pb.ValidateInstanceRequest) (*pb.ValidateInstanceResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityVerification); err != nil {
 		return nil, err
 	}

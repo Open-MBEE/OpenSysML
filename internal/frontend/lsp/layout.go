@@ -96,7 +96,7 @@ func (s *Server) Layout(ctx context.Context, params *LayoutParams) (*LayoutResul
 	}
 	ctx, cancel := context.WithTimeout(ctx, LayoutTimeout)
 	defer cancel()
-	placed, err := layout.PlaceContext(ctx, path, laid)
+	placed, err := layout.Place(ctx, path, laid)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", MethodLayout, err)
 	}

@@ -148,11 +148,10 @@ func (p peerWriter) Write(b []byte) (int, error) {
 // giveUp marks the peer as no longer reading.
 func (s *Server) giveUp() { s.stallOnce.Do(func() { close(s.stalled) }) }
 
-// Serve reads frames from r and writes answers to w until r reaches its end.
-// Calls are handled concurrently and answered as they finish, so a slow call
-// does not hold up the ones behind it; a client correlates answers by id.
-func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
-	ctx, cancel := context.WithCancel(ctx)
+// Serve answers frames from r on w, concurrently and correlated by id, until r
+// ends, or ctx ends: its calls are then cancelled and ctx's error returned.
+func (s *Server) Serve(parent context.Context, r io.Reader, w io.Writer) error {
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	s.stalled, s.stallOnce = make(chan struct{}), new(sync.Once)
 	s.writing, s.slots = make(chan struct{}, 1), make(chan struct{}, maxInFlight)
@@ -171,6 +170,9 @@ func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 		}
 	case <-s.stalled:
 		return ErrPeerStalled
+	case <-parent.Done():
+		s.giveUp()
+		return parent.Err()
 	}
 }
 
@@ -370,6 +372,10 @@ func errorParts(err error) (uint32, string) {
 	var ce *connect.Error
 	if errors.As(err, &ce) {
 		return uint32(ce.Code()), ce.Message()
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		gone := jsonrpc.ContextError(err)
+		return uint32(gone.Code), gone.Message
 	}
 	return uint32(connect.CodeUnknown), err.Error()
 }

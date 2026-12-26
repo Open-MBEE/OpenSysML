@@ -13,11 +13,11 @@ import (
 func TestGraphvizBoundsOutputAndStopsTree(t *testing.T) {
 	for name, run := range map[string]func(context.Context, string) error{
 		"place": func(ctx context.Context, path string) error {
-			_, err := PlaceContext(ctx, path, Graph{})
+			_, err := Place(ctx, path, Graph{})
 			return err
 		},
 		"version": func(ctx context.Context, path string) error {
-			_, err := VersionContext(ctx, path)
+			_, err := Version(ctx, path)
 			return err
 		},
 	} {

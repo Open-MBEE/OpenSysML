@@ -24,6 +24,9 @@ import (
 // Carlo sample, and records the runs into the model as AnalysisRecords
 // declarations, the way `sysml -record-run` does.
 func (s *Service) RecordRun(ctx context.Context, req *pb.RecordRunRequest) (*pb.RecordRunResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityRecordRun); err != nil {
 		return nil, err
 	}

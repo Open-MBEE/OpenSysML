@@ -50,7 +50,7 @@ func TestRenderFormulasWithFakeTools(t *testing.T) {
 	dir := t.TempDir()
 	fakeKatex(t, dir)
 	capture := captureWeasyPrint(t, dir)
-	pdf, err := Render(mathDocument(t), "weasyprint", Options{})
+	pdf, err := Render(t.Context(), mathDocument(t), "weasyprint", Options{})
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestRenderFormulasForPandoc(t *testing.T) {
 		`echo "$@" > "`+capture+`.args"; pwd > "`+capture+`.dir"; cp "$1" "`+capture+`.md"; cp "$(dirname "$1")/artwork.lua" "`+capture+`.lua"; out=""; while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done; printf '%%PDF-1.7 fake' > "$out"`+"\n")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
 	document := mathDocument(t)
-	if _, err := Render(document, "pandoc", Options{}); err != nil {
+	if _, err := Render(t.Context(), document, "pandoc", Options{}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	args, err := os.ReadFile(capture + ".args")
@@ -151,7 +151,7 @@ func TestRenderWithoutFormulasNeedsNoKatex(t *testing.T) {
 	dir := t.TempDir()
 	capture := captureWeasyPrint(t, dir)
 	t.Setenv(KatexEnv, filepath.Join(dir, "no-katex-here"))
-	if _, err := Render(plainDocument(t), "weasyprint", Options{}); err != nil {
+	if _, err := Render(t.Context(), plainDocument(t), "weasyprint", Options{}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	page, listing := readCapture(t, capture)
@@ -168,7 +168,7 @@ func TestRenderFormulasKatexMissing(t *testing.T) {
 	t.Setenv(KatexEnv, "")
 	t.Setenv(KatexCSSEnv, "")
 	document := mathDocument(t)
-	_, err := Render(document, "weasyprint", Options{})
+	_, err := Render(t.Context(), document, "weasyprint", Options{})
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolMissing || docErr.Tool != "katex" || docErr.EnvVar != KatexEnv {
 		t.Fatalf("got %v, want ErrorToolMissing for katex", err)
@@ -184,7 +184,7 @@ func TestRenderFormulasKatexMissing(t *testing.T) {
 	}
 
 	fakeTool(t, dir, "katex", KatexEnv, "exit 0\n")
-	_, err = Render(document, "weasyprint", Options{})
+	_, err = Render(t.Context(), document, "weasyprint", Options{})
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolMissing || docErr.Tool != "katex.min.css" || docErr.EnvVar != KatexCSSEnv {
 		t.Fatalf("got %v, want ErrorToolMissing for the stylesheet", err)
 	}
@@ -193,7 +193,7 @@ func TestRenderFormulasKatexMissing(t *testing.T) {
 	}
 
 	t.Setenv(KatexCSSEnv, filepath.Join(dir, "nowhere.css"))
-	_, err = Render(document, "weasyprint", Options{})
+	_, err = Render(t.Context(), document, "weasyprint", Options{})
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolMissing || docErr.Tool != filepath.Join(dir, "nowhere.css") {
 		t.Fatalf("got %v, want ErrorToolMissing for the named stylesheet", err)
 	}
@@ -218,7 +218,7 @@ func TestRenderFormulasStylesheetOverride(t *testing.T) {
 	capture := filepath.Join(dir, "capture")
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv,
 		`cat "$(dirname "$1")/katex/katex.min.css" > "`+capture+`.css"; ls "$(dirname "$1")/katex/fonts" > "`+capture+`.fonts"; printf '%%PDF-1.7 fake' > "$2"`+"\n")
-	if _, err := Render(mathDocument(t), "weasyprint", Options{}); err != nil {
+	if _, err := Render(t.Context(), mathDocument(t), "weasyprint", Options{}); err != nil {
 		t.Fatalf("Render: %v", err)
 	}
 	copied, err := os.ReadFile(capture + ".css")
@@ -248,7 +248,7 @@ func TestRenderFormulasKatexFails(t *testing.T) {
 	}, "\n"))
 	fakeTool(t, dir, "weasyprint", WeasyPrintEnv, "exit 0\n")
 	document := mathDocument(t)
-	_, err := Render(document, "weasyprint", Options{})
+	_, err := Render(t.Context(), document, "weasyprint", Options{})
 	var docErr *Error
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || docErr.Tool != "katex" {
 		t.Fatalf("got %v, want ErrorToolFailed for katex", err)
@@ -258,7 +258,7 @@ func TestRenderFormulasKatexFails(t *testing.T) {
 	}
 
 	fakeTool(t, filepath.Join(dir, "katex-pkg"), "katex", KatexEnv, "exit 0\n")
-	_, err = Render(document, "weasyprint", Options{})
+	_, err = Render(t.Context(), document, "weasyprint", Options{})
 	if !errors.As(err, &docErr) || docErr.Kind != ErrorToolFailed || !strings.Contains(docErr.Detail, "wrote no HTML for formula-1.tex") {
 		t.Fatalf("got %v, want ErrorToolFailed for missing output", err)
 	}

@@ -589,7 +589,7 @@ func installedDot(t *testing.T) string {
 		}
 		t.Skipf("%v; the layered goldens are unchecked", err)
 	}
-	version, err := layout.Version(path)
+	version, err := layout.Version(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

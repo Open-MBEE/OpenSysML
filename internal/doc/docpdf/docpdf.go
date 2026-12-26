@@ -131,16 +131,9 @@ const (
 	htmlFileName     = "document.html"
 )
 
-// Render lays an evaluated document out as PDF with the named engine: its
-// graph-shaped diagrams drawn and its formulas typeset ahead of conversion,
-// then the HTML backend's markup with the print stylesheet for an engine
-// reading HTML, or the Markdown backend's text for one reading Markdown.
-func Render(document *docir.Document, engine string, opts Options) ([]byte, error) {
-	return RenderContext(context.Background(), document, engine, opts)
-}
-
-// RenderContext renders a PDF and stops its tools when ctx ends.
-func RenderContext(ctx context.Context, document *docir.Document, engine string, opts Options) ([]byte, error) {
+// Render lays an evaluated document out as PDF with the named engine, drawing
+// diagrams and typesetting formulas first; its tools are stopped when ctx ends.
+func Render(ctx context.Context, document *docir.Document, engine string, opts Options) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

@@ -294,7 +294,7 @@ func TestDocGenLoopTablesRenderInstalledPDF(t *testing.T) {
 	if err != nil {
 		t.Fatalf("evaluate %s: %v", icdDocument, err)
 	}
-	pdf, err := docpdf.Render(document, engine, docpdf.Options{NumberSections: true, NumberFigures: true})
+	pdf, err := docpdf.Render(t.Context(), document, engine, docpdf.Options{NumberSections: true, NumberFigures: true})
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}

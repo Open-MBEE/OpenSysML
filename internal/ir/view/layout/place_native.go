@@ -19,15 +19,8 @@ const (
 )
 
 // Place lays g out with the dot at path and returns a box for every node,
-// containers included, in pixels from the drawing's top-left corner.
-func Place(path string, g Graph) (map[string]Box, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), defaultTimeout)
-	defer cancel()
-	return PlaceContext(ctx, path, g)
-}
-
-// PlaceContext is Place for a caller that gives up: dot is killed when ctx ends.
-func PlaceContext(ctx context.Context, path string, g Graph) (map[string]Box, error) {
+// containers included, in pixels from the drawing's top-left corner; dot is killed when ctx ends.
+func Place(ctx context.Context, path string, g Graph) (map[string]Box, error) {
 	answer, diagnostics, err := runDOT(ctx, path, g.dot(), nil)
 	if err != nil {
 		return nil, err

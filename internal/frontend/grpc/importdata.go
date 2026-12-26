@@ -18,6 +18,9 @@ import (
 // its value set, one it inherits is redefined in the element's body with the
 // value. A file the model refuses leaves the model as it was.
 func (s *Service) ImportData(ctx context.Context, req *pb.ImportDataRequest) (*pb.ImportDataResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityImportData); err != nil {
 		return nil, err
 	}
@@ -47,7 +50,7 @@ func (s *Service) ImportData(ctx context.Context, req *pb.ImportDataRequest) (*p
 	current := cached
 	for _, in := range req.Imports {
 		if err := ctx.Err(); err != nil {
-			return nil, statusError(connect.CodeCanceled, err.Error())
+			return nil, err
 		}
 		ops, file, err := lowerImport(current, own, in)
 		if err != nil {

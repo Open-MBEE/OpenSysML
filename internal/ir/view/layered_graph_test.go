@@ -17,7 +17,7 @@ func placeLayered(g LayeredGraph, path string) (map[string]layout.Box, error) {
 	if err != nil {
 		return nil, err
 	}
-	return layout.PlaceContext(context.Background(), path, laid)
+	return layout.Place(context.Background(), path, laid)
 }
 
 // A client's drawing becomes the graph Graphviz lays out: nodes nested under their parents in the order
@@ -219,7 +219,7 @@ func TestLayeredGraphKeepsAGapBetweenAContainerAndTheBoxBesideIt(t *testing.T) {
 	if err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}
-	boxes, err := layout.PlaceContext(context.Background(), path, laid)
+	boxes, err := layout.Place(context.Background(), path, laid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestLayeredGraphKeepsTheRankGapOutsideANestedContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	apart := func(graph layout.Graph) float64 {
-		boxes, err := layout.PlaceContext(context.Background(), path, graph)
+		boxes, err := layout.Place(context.Background(), path, graph)
 		if err != nil {
 			t.Fatal(err)
 		}

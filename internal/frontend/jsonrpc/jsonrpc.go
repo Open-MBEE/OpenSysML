@@ -17,6 +17,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // Content types a frame may carry. Serve answers only JSON and refuses a protobuf
@@ -59,6 +60,18 @@ func (e *Error) Error() string { return e.Message }
 // Errorf is a refused call with a formatted message.
 func Errorf(code uint32, format string, args ...any) *Error {
 	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
+// ContextError reports a caller-gone context under the codes connect.CodeOf
+// maps it to on the gRPC path: Canceled as 1, DeadlineExceeded as 4.
+func ContextError(err error) *Error {
+	if errors.Is(err, context.Canceled) {
+		return &Error{Code: CodeCanceled, Message: err.Error()}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &Error{Code: CodeDeadlineExceeded, Message: err.Error()}
+	}
+	return &Error{Code: CodeUnknown, Message: err.Error()}
 }
 
 // Decode reads the request body as protojson does over the lowerCamel field
@@ -133,15 +146,25 @@ type Frame struct {
 // Handler answers one call's params body, as an engine does.
 type Handler func(ctx context.Context, method string, params []byte) ([]byte, error)
 
-// Serve reads Content-Length-delimited frames from r and writes answers to w
-// until r reaches its end, speaking the JSON half of stdiorpc's protocol: the
-// same framing, envelope and error codes, with a protobuf frame refused since
-// this product carries no protobuf. Calls are handled sequentially and answered
-// in order.
+// Serve answers the JSON half of stdiorpc's protocol from r to w, in order, until
+// r or ctx ends; no write starts after ctx ends, which is then Serve's error.
 func Serve(ctx context.Context, r io.Reader, w io.Writer, call Handler) error {
-	out := bufio.NewWriter(w)
-	reader := bufio.NewReader(r)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	gate := &gatedWriter{w: w}
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, bufio.NewReader(r), bufio.NewWriter(gate), call) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		gate.shut()
+		return ctx.Err()
+	}
+}
 
+// serve is the read loop of Serve.
+func serve(ctx context.Context, reader *bufio.Reader, out *bufio.Writer, call Handler) error {
 	for {
 		f, err := ReadFrame(reader)
 		if err != nil {
@@ -150,9 +173,30 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, call Handler) error {
 			}
 			return err
 		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		handle(ctx, f, out, call)
 	}
 }
+
+// errShut is what a write gets once Serve has returned.
+var errShut = errors.New("jsonrpc: the session has ended")
+
+// gatedWriter passes writes to w until it is shut, and starts none after.
+type gatedWriter struct {
+	w      io.Writer
+	closed atomic.Bool
+}
+
+func (g *gatedWriter) Write(b []byte) (int, error) {
+	if g.closed.Load() {
+		return 0, errShut
+	}
+	return g.w.Write(b)
+}
+
+func (g *gatedWriter) shut() { g.closed.Store(true) }
 
 // handle answers one frame; a frame that is not a call at all is still
 // answered, under a null id, so a client sees the failure.

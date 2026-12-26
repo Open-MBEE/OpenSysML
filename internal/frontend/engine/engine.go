@@ -13,6 +13,7 @@ import (
 	"math"
 	"os"
 	"strings"
+	"sync/atomic"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
@@ -61,17 +62,8 @@ func statusErrorf(code uint32, format string, args ...any) *Error {
 	return jsonrpc.Errorf(code, format, args...)
 }
 
-// contextError reports a caller-gone context under the codes connect.CodeOf
-// maps it to on the gRPC path: Canceled as 1, DeadlineExceeded as 4.
-func contextError(err error) *Error {
-	if errors.Is(err, context.Canceled) {
-		return statusError(codeCanceled, err.Error())
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return statusError(codeDeadlineExceeded, err.Error())
-	}
-	return statusError(codeUnknown, err.Error())
-}
+// contextError reports a caller-gone context under its status code.
+func contextError(err error) *Error { return jsonrpc.ContextError(err) }
 
 // msgModelNotFound formats the not-found status for an unknown model hash.
 const msgModelNotFound = "model not found: %s"
@@ -322,6 +314,20 @@ func (e *Engine) Call(ctx context.Context, method string, params []byte) (result
 			err = &Error{Code: codeInternal, Message: fmt.Sprintf("internal error in %s: %v", method, r)}
 		}
 	}()
+	// A caller already gone is refused before any work, and one that leaves
+	// during the call gets its status rather than what the stopped run left.
+	if gone := ctx.Err(); gone != nil {
+		return nil, contextError(gone)
+	}
+	result, err = e.dispatch(ctx, method, params)
+	if gone := ctx.Err(); gone != nil {
+		return nil, contextError(gone)
+	}
+	return result, err
+}
+
+// dispatch decodes params as the request of method and runs it.
+func (e *Engine) dispatch(ctx context.Context, method string, params []byte) ([]byte, error) {
 	switch method {
 	case "ParseSources":
 		var req JParseSourcesRequest
@@ -685,16 +691,17 @@ func (e *Engine) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (st
 	return modelHash, model
 }
 
-// newRuntime builds a runtime context over the model under the engine's
-// budgets. The engine sets no tool runner: tool-computed behavior is served by
-// sysml-grpc, not by a build that can start no process.
-func (e *Engine) newRuntime(_ context.Context, model *cachedModel) *runtime.Context {
+// newRuntime builds a runtime context over the model under the engine's budgets, with no tool runner
+// (sysml-grpc serves those); a ctx that ends interrupts its runs until the release returned is called.
+func (e *Engine) newRuntime(ctx context.Context, model *cachedModel) (*runtime.Context, func() bool) {
 	rt := runtime.NewContext(model.semantics(), e.budgets.MaxSteps)
 	if err := rt.SetBudgets(e.budgets); err != nil {
 		// Unreachable: New validated these budgets.
 		panic(fmt.Sprintf("engine: invalid budgets: %v", err))
 	}
-	return rt
+	gone := new(atomic.Bool)
+	rt.SetInterrupt(gone)
+	return rt, context.AfterFunc(ctx, func() { gone.Store(true) })
 }
 
 // schedulePolicy reads a request's schedule field. Empty is the default policy;
@@ -819,7 +826,8 @@ func (e *Engine) evaluate(ctx context.Context, req *JEvaluateRequest) ([]byte, e
 		scope = cached.primaryRoot()
 	}
 
-	runtimeCtx := e.newRuntime(ctx, cached)
+	runtimeCtx, release := e.newRuntime(ctx, cached)
+	defer release()
 
 	var self *runtime.Instance
 	if subject != nil {
@@ -881,7 +889,8 @@ func (e *Engine) instantiate(ctx context.Context, req *JInstantiateRequest) ([]b
 	}
 	sym := syms[0]
 
-	runtimeCtx := e.newRuntime(ctx, cached)
+	runtimeCtx, release := e.newRuntime(ctx, cached)
+	defer release()
 
 	var graph instanceGraph
 	inst, err := runtimeCtx.InstantiateRead(sym, func(inst *runtime.Instance) error {
@@ -999,7 +1008,8 @@ func (e *Engine) executeAction(ctx context.Context, req *JExecuteActionRequest) 
 	}
 	action := syms[0]
 
-	runtimeCtx := e.newRuntime(ctx, cached)
+	runtimeCtx, release := e.newRuntime(ctx, cached)
+	defer release()
 	opts.apply(runtimeCtx)
 
 	// Converted against the model's index, so a quantity input keeps the base
@@ -1119,7 +1129,8 @@ func (e *Engine) executeState(ctx context.Context, req *JExecuteStateRequest) ([
 	}
 	stateMachine := syms[0]
 
-	runtimeCtx := e.newRuntime(ctx, cached)
+	runtimeCtx, release := e.newRuntime(ctx, cached)
+	defer release()
 	opts.apply(runtimeCtx)
 	if err := runtimeCtx.SetSchedule(schedule); err != nil {
 		return nil, statusError(codeInvalidArgument, err.Error())

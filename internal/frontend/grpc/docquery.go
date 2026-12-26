@@ -30,6 +30,9 @@ const (
 // in place of a name, with parameter bindings: the answer %run-query gives, as
 // typed rows rather than formatted lines.
 func (s *Service) RunDocumentQuery(ctx context.Context, req *pb.RunDocumentQueryRequest) (*pb.RunDocumentQueryResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityDocumentQuery); err != nil {
 		return nil, err
 	}
@@ -191,6 +194,9 @@ func rowHoldsBigInt(row *pb.DocumentQueryRow) bool {
 // RenderDocument renders a named document to Markdown, HTML or AsciiDoc, as
 // -render-document does.
 func (s *Service) RenderDocument(ctx context.Context, req *pb.RenderDocumentRequest) (*pb.RenderDocumentResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityRenderDocument); err != nil {
 		return nil, err
 	}

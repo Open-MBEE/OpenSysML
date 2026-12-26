@@ -17,6 +17,9 @@ import (
 // SelfCheck applies the SysMLValidation constraints, and those of the rule
 // packages named, reflectively to every element of a parsed model.
 func (s *Service) SelfCheck(ctx context.Context, req *pb.SelfCheckRequest) (*pb.SelfCheckResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilitySelfCheck); err != nil {
 		return nil, err
 	}
@@ -54,7 +57,7 @@ func (s *Service) SelfCheck(ctx context.Context, req *pb.SelfCheckRequest) (*pb.
 		release()
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, statusError(connect.CodeCanceled, err.Error())
+		return nil, err
 	}
 	return selfCheckResponse(report), nil
 }

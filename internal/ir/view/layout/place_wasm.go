@@ -9,9 +9,6 @@ func Snapshot(ctx context.Context, path, source string, positioned, routed bool)
 }
 
 // Place reports that no host of this build starts Graphviz.
-func Place(path string, g Graph) (map[string]Box, error) { return nil, ErrUnavailable }
-
-// PlaceContext reports that no host of this build starts Graphviz.
-func PlaceContext(ctx context.Context, path string, g Graph) (map[string]Box, error) {
+func Place(ctx context.Context, path string, g Graph) (map[string]Box, error) {
 	return nil, ErrUnavailable
 }

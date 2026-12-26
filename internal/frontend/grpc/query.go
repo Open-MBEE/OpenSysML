@@ -97,6 +97,9 @@ func queryErrorf(kind QueryErrorKind, format string, args ...any) *QueryError {
 // a parsed model: either is translated to a document-query plan and run by the
 // evaluator over the model's elements, or the objects the model's session holds.
 func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityQuery); err != nil {
 		return nil, err
 	}

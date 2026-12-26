@@ -27,6 +27,9 @@ const monteCarloObservable = "observed"
 // what each run observed with each observable's distribution. A run that
 // failed is that row's error; only a request no run follows from fails the table.
 func (s *Service) RunRuns(ctx context.Context, req *pb.RunRunsRequest) (*pb.RunRunsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := s.requireCapability(CapabilityRuns); err != nil {
 		return nil, err
 	}
