@@ -46,6 +46,18 @@ func BodyExprScope(parent *Scope, body *ast.BodyExpr) *Scope {
 			return ch
 		}
 	}
+	// A body written in a `for` loop's sequence is declared under the scope the sequence resolves in.
+	for _, loop := range parent.Children() {
+		sequence := loop.LoopSequence(parent)
+		if !loop.BodyLocal() || sequence == parent {
+			continue
+		}
+		for _, ch := range sequence.Children() {
+			if ch.Node() == body {
+				return ch
+			}
+		}
+	}
 	return parent
 }
 
