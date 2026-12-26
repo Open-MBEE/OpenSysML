@@ -45,3 +45,9 @@ func TestForSequenceStillNamesOuterFeaturesAndNothingOfABlockBody(t *testing.T) 
 	wantUnresolved(t, forSequenceModel(`for v in inner { attribute inner; }`), "inner")
 	wantUnresolved(t, forSequenceModel(`for w in w { }`))
 }
+
+// A `{ … }` body's imports are the body's and not the loop's, so the sequence does not read them:
+// `items` stays the part outside the loop, which has q, and not the imported one, which has none.
+func TestForSequenceNamesNothingABlockBodyImports(t *testing.T) {
+	wantDiagnostics(t, "package Q { part def Other; part items : Other; }\n"+forSequenceModel(`for v in items.q { private import Q::*; }`))
+}
