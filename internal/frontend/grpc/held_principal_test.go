@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -223,4 +224,30 @@ func TestHeldObjects_AnInstantiateAtWorkIsNotReleased(t *testing.T) {
 			t.Errorf("p%d lost their object: %v", i+1, err)
 		}
 	}
+}
+
+// New principals instantiating at once at the bound each keep the object their call answered.
+func TestHeldObjects_ConcurrentNewPrincipalsAtTheBoundKeepTheirObjects(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 8)
+	hash := parseAs(t, asPrincipal("p0"), srv)
+	for i := range maxHeldPopulations {
+		instantiateAs(t, asPrincipal(fmt.Sprintf("p%d", i)), srv, hash)
+	}
+	const newcomers = 8
+	var wg sync.WaitGroup
+	for i := range newcomers {
+		wg.Go(func() {
+			ctx := asPrincipal(fmt.Sprintf("new%d", i))
+			resp, err := srv.Instantiate(ctx, &pb.InstantiateRequest{ModelHash: hash, SymbolId: "P::car"})
+			if err != nil || resp.GetError() != "" {
+				t.Errorf("new%d Instantiate: %v %s", i, err, resp.GetError())
+				return
+			}
+			if _, err := pathsAs(ctx, srv, hash, resp.GetInstance().GetId()); err != nil {
+				t.Errorf("new%d lost the object its Instantiate answered: %v", i, err)
+			}
+		})
+	}
+	wg.Wait()
 }
