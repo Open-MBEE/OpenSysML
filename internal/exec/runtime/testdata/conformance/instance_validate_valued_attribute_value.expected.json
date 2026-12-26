@@ -13,6 +13,9 @@
       {"kind": "constraint", "assertion": "assert constraint positive", "object": "inherited", "status": "violated", "error": "evaluated to false"},
       {"kind": "constraint", "assertion": "assert constraint counted", "object": "general", "status": "violated", "error": "evaluated to false"},
       {"kind": "constraint", "assertion": "assert constraint positive", "object": "untyped", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "anything", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "listed[1]", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "listed[2]", "status": "violated", "error": "evaluated to false"},
       {"kind": "constraint", "assertion": "assert constraint positive", "object": "batch.lead", "status": "violated", "error": "evaluated to false"},
       {"kind": "constraint", "assertion": "assert constraint positive", "object": "valuedBatch.lead", "status": "violated", "error": "evaluated to false"},
       {"kind": "constraint", "assertion": "assert constraint positive", "object": "sound", "status": "holds"}

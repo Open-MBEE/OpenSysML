@@ -183,6 +183,30 @@ func (m *Model) exprConformance(scope *symbols.Scope, node ast.Node, want *symbo
 	return conformanceUnknown()
 }
 
+// StatedValueTypes is the type of each value a usage states, read in the scope that
+// declares it: ExprResultType of its value, or of each element of a sequence it writes.
+func (m *Model) StatedValueTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil {
+		return nil
+	}
+	var types []*symbols.Symbol
+	var collect func(node ast.Node)
+	collect = func(node ast.Node) {
+		if seq, ok := node.(*ast.SequenceExpr); ok {
+			for _, element := range seq.Elements {
+				collect(element)
+			}
+			return
+		}
+		if typ := m.ExprResultType(sym.OwnerScope, node); typ != nil {
+			types = append(types, typ)
+		}
+	}
+	collect(usage.Value)
+	return types
+}
+
 // ExprResultType is the type of an expression's result: that of the feature it
 // names, else what its syntax declares (literal, operator, constructor); nil if unknown.
 func (m *Model) ExprResultType(scope *symbols.Scope, node ast.Node) *symbols.Symbol {

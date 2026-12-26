@@ -284,8 +284,6 @@ package Fleet {
 }
 `
 
-// TestValidateObjectThroughCLI checks that -validate=<object> reports every assertion about
-// an object and what it holds, instantiating an unheld usage; bare -validate reports the model.
 // valuedAttributeModel holds a container whose own assertion holds and whose
 // structured attribute is given a value its definition's assertion fails on.
 const valuedAttributeModel = `
@@ -301,9 +299,8 @@ package Example {
 }
 `
 
-// TestValidateReachesAValuedStructuredAttributeThroughCLI checks that validating an
-// object reports the assertion its valued structured attribute fails, as validating
-// the attribute itself does.
+// TestValidateReachesAValuedStructuredAttributeThroughCLI checks that validating an object
+// reports the assertion its valued structured attribute fails, as validating the attribute does.
 func TestValidateReachesAValuedStructuredAttributeThroughCLI(t *testing.T) {
 	binary := buildCLI(t)
 
@@ -317,6 +314,8 @@ func TestValidateReachesAValuedStructuredAttributeThroughCLI(t *testing.T) {
 		"✗ Example::Container.value is not valid: 1 of 1 assertion fails")
 }
 
+// TestValidateObjectThroughCLI checks that -validate=<object> reports every assertion about
+// an object and what it holds, instantiating an unheld usage; bare -validate reports the model.
 func TestValidateObjectThroughCLI(t *testing.T) {
 	binary := buildCLI(t)
 

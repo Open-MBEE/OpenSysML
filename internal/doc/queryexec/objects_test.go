@@ -445,6 +445,9 @@ attribute def Centroid { attribute x : Real; attribute y : Real; }
 part def Car {
 	attribute center : Centroid = new Centroid(3.0, 4.0);
 	attribute mass : Real = 2.0;
+	attribute unset : Integer;
+	attribute next = unset + 1;
+	attribute span[*] = 1..15000;
 }
 part car : Car;
 calc def Points :> Query {

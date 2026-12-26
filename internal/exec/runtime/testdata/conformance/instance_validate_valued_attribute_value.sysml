@@ -2,8 +2,8 @@
 // validation reaches like one the attribute holds of itself: a constructed
 // value, a calculation's result, each element of a multi-valued attribute, a
 // default, a value given by a redefinition, a value of a more specific type
-// than the attribute states or of an attribute stating none, and one nested
-// in another structured value. A scalar value adds no verdict.
+// than the attribute states or of an attribute stating none or a general one,
+// and one nested in another structured value. A scalar value adds no verdict.
 package test {
     private import ScalarValues::Integer;
 
@@ -40,6 +40,8 @@ package test {
         attribute :>> inherited = new Sample(-6);
         attribute general : Reading = new Counted(-7);
         attribute untyped = new Sample(-8);
+        attribute anything : Base::Anything = new Sample(-9);
+        attribute listed : Base::Anything[*] = (new Sample(4), new Sample(-10));
         attribute batch : Batch;
         attribute valuedBatch : Batch = new Batch();
         attribute sound : Sample = new Sample(2);

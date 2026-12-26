@@ -1,14 +1,22 @@
-// An attribute given plain data under no declared type — a range, a list of
-// numbers, a sum — states no structured value: validating its
-// owner does not read it, so the object is shown valid on its assertions alone.
+// An attribute given plain data states no structured value, so validating its
+// owner does not read it: a range past the walk's limit, arithmetic over an
+// unset scalar, a tuple or null, under no type or under Base's general ones.
 package test {
-    private import ScalarValues::Integer;
+    private import ScalarValues::*;
 
     part example {
         attribute scale : Integer = 3;
-        attribute span = 1..5000;
+        attribute unset : Integer;
+        attribute span[*] = 1..15000;
+        attribute dataSpan : Base::DataValue[*] = 1..15000;
+        attribute scalarSpan : ScalarValue[*] = 1..15000;
+        attribute anySpan : Base::Anything[*] = 1..15000;
+        attribute sum = unset + 1;
+        attribute dataSum : Base::DataValue = unset + 1;
+        attribute scalarSum : ScalarValue = unset + 1;
+        attribute range = 1..5000;
         attribute few = (1, 2, 3);
-        attribute sum = scale + 1;
+        attribute nothing = null;
         assert constraint rootRule { scale > 0 }
     }
 }
