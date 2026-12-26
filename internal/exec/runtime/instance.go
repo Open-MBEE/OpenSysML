@@ -879,18 +879,18 @@ func (ctx *Context) namesStructuredValue(sym *symbols.Symbol) bool {
 }
 
 // statesStructuredValue reports whether an attribute usage states a value that may be a
-// structured one: under a type no scalar is of, or under no type when the value's own is such.
+// structured one: its declared type or the value's own is a non-scalar type carrying a value
+// of its own, so plain data (`attribute span = 1..3;`) is left to the read that asks for it.
 func (ctx *Context) statesStructuredValue(sym *symbols.Symbol) bool {
 	usage, ok := sym.Decl.(*ast.Usage)
 	if !ok || usage.Value == nil || !ctx.nonScalarAttribute(sym) {
 		return false
 	}
-	if ctx.extractType(sym) != nil {
-		return true
-	}
 	sem := ctx.model.semantics
-	typ := sem.ExprResultType(sym.OwnerScope, usage.Value)
-	return typ != nil && sem.PrimTypeOf(typ) == semantics.PrimUnknown
+	structured := func(typ *symbols.Symbol) bool {
+		return typ != nil && sem.PrimTypeOf(typ) == semantics.PrimUnknown && ctx.shapeHoldsValue(typ)
+	}
+	return structured(ctx.extractType(sym)) || structured(sem.ExprResultType(sym.OwnerScope, usage.Value))
 }
 
 // nonScalarAttribute reports whether sym is an attribute usage no scalar type types.
