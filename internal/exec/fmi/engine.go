@@ -215,7 +215,10 @@ func resolveURI(call *runtime.ToolCall) (string, error) {
 		return "", fmt.Errorf("fmi: the FMU uri %q names scheme %s; a file or a path is needed", call.URI, u.Scheme)
 	}
 	if !filepath.IsAbs(uri) {
-		doc := call.Action.DocName
+		doc := ""
+		if call.Action != nil {
+			doc = call.Action.DocName
+		}
 		if !source.IsFile(doc) {
 			return "", fmt.Errorf("fmi: the FMU uri is relative and the declaration has no file")
 		}

@@ -99,8 +99,9 @@ func (d Discovery) expandOne(input string) ([]string, error) {
 		return d.archiveFiles(input)
 	case err == nil:
 		return []string{input}, nil
-	case hasMeta(input):
-		return d.expandPattern(input)
+	case hasMeta(input[len(d.literalDir(input)):]):
+		dir := d.literalDir(input)
+		return d.expandPattern(quoteMeta(dir) + input[len(dir):])
 	case errors.Is(err, fs.ErrNotExist):
 		// Reported by the loader, which names the file it could not read.
 		return []string{input}, nil
@@ -259,6 +260,27 @@ func absKey(path string) string {
 		return path
 	}
 	return abs
+}
+
+// literalDir is the leading part of input that spells d.Dir, empty for an input elsewhere.
+func (d Discovery) literalDir(input string) string {
+	if d.Dir == "" {
+		return ""
+	}
+	dir := strings.TrimSuffix(d.Dir, string(filepath.Separator)) + string(filepath.Separator)
+	if !strings.HasPrefix(input, dir) {
+		return ""
+	}
+	return dir
+}
+
+// quoteMeta is the pattern matching path alone. Wildcards are quoted as classes,
+// since a backslash quotes nothing on Windows.
+func quoteMeta(path string) string {
+	if filepath.Separator != '\\' {
+		path = strings.ReplaceAll(path, `\`, `\\`)
+	}
+	return strings.NewReplacer("*", "[*]", "?", "[?]", "[", "[[]").Replace(path)
 }
 
 // hasMeta reports whether path is written as a glob pattern.

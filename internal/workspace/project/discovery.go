@@ -56,6 +56,9 @@ type Discovery struct {
 	// Scan, when set, keeps what each library root was found to hold, so the
 	// discoveries of one load walk a root once. Nil walks afresh every time.
 	Scan *Scan
+	// Dir, when set, is a directory whose own name is no pattern, whatever
+	// wildcards it holds: only what an input names below it is.
+	Dir string
 }
 
 // Scan remembers the projects and archives found under library roots. It

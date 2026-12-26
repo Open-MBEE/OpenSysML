@@ -237,7 +237,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		UserLibraryPath:         opts.userLibraryPath,
 		Records:                 cache,
 		UnavailableCapabilities: sysmlgrpc.WithheldCapabilitiesForTesting(),
-		NewSession:              sessionFactory(info, cache, stderr),
+		NewSession:              sessionFactory(root, info, cache, stderr),
 		Logger:                  logger,
 		Instructions:            instructions,
 	}

@@ -1,0 +1,3 @@
+- **`sysml-mcp` sessions load the external engines `OPENSYSML_TOOLS` and `OPENSYSML_ENGINES` name**, as `sysml` and the Jupyter kernel do. A manifest inside the served workspace is refused.
+- **Commands run in a `sysml-mcp` session take relative paths from the workspace root.** `%load`, `%save`, `%check-witness`, the import commands and `replay:` schedules took them from the directory the server was started in, so a relative path was refused or named another file.
+- **A co-simulation call with a relative FMU `uri` and no declaring file is refused** instead of ending the process.

@@ -547,6 +547,9 @@ Models are still analyzed against the bundled release: a fetched one is referenc
 - **Results** are structured JSON (`structuredContent`, the same shape the CLI, the REPL or the
   RPC answers) and a readable text with the same content; a tool-level failure is an `isError`
   result with the message, not a protocol error.
+- **External engines.** A session loads the tools and engines the directories `OPENSYSML_TOOLS`
+  and `OPENSYSML_ENGINES` name ([external engines](external-engines.md)) when it is opened. A
+  manifest that cannot be read, or one inside the workspace root, refuses the session.
 - **Budgets.** Long-running work honours the runtime's budgets — `OPENSYSML_MAX_STEPS`,
   `OPENSYSML_MAX_ACTION_STEPS`, `OPENSYSML_MAX_EVENTS`, `OPENSYSML_MAX_DO_STEPS` and
   `OPENSYSML_MAX_ELEMENTS` ([environment variables](environment.md)) — set in the environment the

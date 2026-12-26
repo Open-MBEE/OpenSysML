@@ -31,31 +31,24 @@ wheels=${CI_PIP_WHEELS:-}
 
 # A project adds what building and running it needs, not itself: a later `pip install -e` of it
 # under PIP_NO_INDEX and PIP_FIND_LINKS then finds its build backend and its dependencies here.
-needs=()
-if ((${#projects[@]} > 0)); then
-  mapfile -t needs < <("$python" - "${projects[@]}" <<'PY'
-import sys
-import tomllib
-
-for directory in sys.argv[1:]:
-    with open(f"{directory}/pyproject.toml", "rb") as source:
-        project = tomllib.load(source)
-    for requirement in project.get("build-system", {}).get("requires", []) + project.get("project", {}).get("dependencies", []):
-        print(requirement)
-PY
-  )
-  ((${#needs[@]} > 0)) || { echo "error: ${projects[*]} declare no build requirement and no dependency" >&2; exit 1; }
-fi
+locker=$(cd "$(dirname "$0")" && pwd)/pip-locked.py
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+asked=("${requirements[@]}")
+for file in "${files[@]}"; do
+  asked+=("--requirements=$file")
+done
+for project in "${projects[@]}"; do
+  asked+=("--project=$project")
+done
+"$python" "$locker" "${asked[@]}" >"$work/locked.txt"
 
 # What is asked for, with the interpreter the wheels are for: a directory filled for another
 # request, or for another Python, is not this one's.
 request() {
   "$python" -c 'import sys, sysconfig; print("python", "%d.%d" % sys.version_info[:2], sysconfig.get_platform())'
-  printf 'requirement %s\n' "${requirements[@]}" "${needs[@]}"
-  local file
-  for file in "${files[@]}"; do
-    echo "requirements $(sha256sum <"$file" | cut -d ' ' -f 1)"
-  done
+  printf 'requirement %s\n' "${asked[@]}"
+  echo "locked $(sha256sum <"$work/locked.txt" | cut -d ' ' -f 1)"
 }
 wanted=$(request)
 
@@ -68,11 +61,6 @@ complete() {
   [[ $(cd "$dir" && find . -maxdepth 1 -name '*.whl' -printf '%f\n' | sort) == $(awk '{print $2}' "$dir/SHA256SUMS" | sort) ]]
 }
 
-download=("${requirements[@]}" "${needs[@]}")
-for file in "${files[@]}"; do
-  download+=(--requirement "$file")
-done
-
 # pip retries a connection, not an index page or a wheel that arrived truncated, so the whole download
 # is retried, uncached and bounded (CI_PIP_ATTEMPTS, CI_PIP_TIMEOUT_SECONDS), keeping the wheels it has.
 fetch() {
@@ -81,13 +69,13 @@ fetch() {
   mkdir -p "$partial"
   for ((attempt = 1; attempt <= attempts; attempt++)); do
     if timeout --kill-after=10s "$bound" "$python" -m pip download --disable-pip-version-check --no-cache-dir \
-      --only-binary :all: --retries 5 --timeout 30 --dest "$partial" "${download[@]}" &&
+      --require-hashes --only-binary :all: --retries 5 --timeout 30 --dest "$partial" --requirement "$work/locked.txt" &&
       "$python" - "$partial" <<'PY'; then
 import pathlib
 import sys
 import zipfile
 
-# pip checked each wheel against the digest its index page gave; this reads every member back.
+# pip checked each wheel against the digests committed for it; this reads every member back.
 wheels = sorted(pathlib.Path(sys.argv[1]).glob("*.whl"))
 if not wheels:
     sys.exit("no wheel was downloaded")
@@ -115,7 +103,7 @@ if complete "$wheels"; then
   echo "$(grep -c . "$wheels/SHA256SUMS") wheels in $wheels answer the request; PyPI is not asked"
 else
   [[ ! -e $wheels ]] || echo "$wheels does not answer the request; downloading it again" >&2
-  fetch || { echo "error: PyPI did not serve ${download[*]} in ${CI_PIP_ATTEMPTS:-4} attempts; nothing was installed" >&2; exit 1; }
+  fetch || { echo "error: PyPI did not serve ${asked[*]} with the committed digests in ${CI_PIP_ATTEMPTS:-4} attempts; nothing was installed" >&2; exit 1; }
   echo "$(grep -c . "$wheels/SHA256SUMS") wheels downloaded into $wheels"
 fi
 
@@ -124,7 +112,8 @@ fi
 if ((install)) && ((${#requirements[@]} + ${#files[@]} > 0)); then
   only=("${requirements[@]}")
   for file in "${files[@]}"; do
-    only+=(--requirement "$file")
+    only+=("--requirements=$file")
   done
-  "$python" -m pip install --disable-pip-version-check --no-index --find-links "$wheels" --only-binary :all: "${only[@]}"
+  "$python" "$locker" "${only[@]}" >"$work/installed.txt"
+  "$python" -m pip install --disable-pip-version-check --no-index --find-links "$wheels" --require-hashes --only-binary :all: --requirement "$work/installed.txt"
 fi

@@ -353,6 +353,8 @@ jobs:
       - name: Build the Python wheel and sdist
         env:
           PYPI_VERSION: ${{ steps.version.outputs.pypi }}
+          PIP_NO_INDEX: '1'
+          PIP_FIND_LINKS: ${{ steps.wheels.outputs.wheels }}
         run: |
           rm -rf client/python/dist
           python -m build --outdir client/python/dist client/python/
@@ -453,6 +455,8 @@ jobs:
         env:
           PYPI_VERSION: ${{ steps.version.outputs.pypi }}
           NPM_VERSION: ${{ steps.version.outputs.npm }}
+          PIP_NO_INDEX: '1'
+          PIP_FIND_LINKS: ${{ steps.wheels.outputs.wheels }}
         run: |
           # `jupyter labextension list` reports the extension's manifest version, so the
           # manifest is stamped with the snapshot's npm version first; `npm version` keeps

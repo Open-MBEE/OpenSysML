@@ -16,6 +16,7 @@ import (
 const (
 	pipInstallAction = "./.github/actions/pip-install"
 	pipInstallScript = "scripts/ci-pip-install.sh"
+	pipLockScript    = "scripts/pip-locked.py"
 	pipCacheWorkflow = "../../.github/workflows/pip-cache.yml"
 )
 
@@ -48,12 +49,18 @@ func pipScripts(t *testing.T) map[string][]string {
 		}
 		scripts[name] = []string{}
 		for _, line := range strings.Split(string(raw), "\n") {
-			if !pipCommand.MatchString(line) {
+			if pipCommand.MatchString(line) {
+				if !strings.Contains(line, "--require-hashes") {
+					t.Errorf("%s runs pip without --require-hashes: %s", name, strings.TrimSpace(line))
+				}
+				continue
+			}
+			if !strings.Contains(line, pipLockScript) {
 				continue
 			}
 			pins := pipScriptPin.FindAllStringSubmatch(line, -1)
 			if len(pins) == 0 {
-				t.Errorf("%s runs pip without a requirement pinned through a variable of the script: %s", name, strings.TrimSpace(line))
+				t.Errorf("%s asks %s for no requirement pinned through a variable of the script: %s", name, pipLockScript, strings.TrimSpace(line))
 			}
 			for _, pin := range pins {
 				value := regexp.MustCompile(`(?m)^` + pin[2] + `="([^"]+)"$`).FindSubmatch(raw)
@@ -63,6 +70,9 @@ func pipScripts(t *testing.T) map[string][]string {
 				}
 				scripts[name] = append(scripts[name], pin[1]+"=="+string(value[1]))
 			}
+		}
+		if len(scripts[name]) == 0 {
+			t.Errorf("%s runs pip on nothing %s answered", name, pipLockScript)
 		}
 	}
 	if len(scripts) < 2 {
@@ -229,7 +239,7 @@ func TestPipInstallActionInstallsFromTheRestoredWheels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`pip install --disable-pip-version-check --no-index --find-links "$wheels"`, "pip download --disable-pip-version-check --no-cache-dir", "CI_PIP_ATTEMPTS", "sha256sum --check --strict"} {
+	for _, want := range []string{`pip install --disable-pip-version-check --no-index --find-links "$wheels"`, "pip download --disable-pip-version-check --no-cache-dir", "--require-hashes --only-binary :all: --requirement", "CI_PIP_ATTEMPTS", "sha256sum --check --strict"} {
 		if !strings.Contains(string(script), want) {
 			t.Errorf("%s lacks %q", pipInstallScript, want)
 		}

@@ -230,7 +230,7 @@ func (s *Session) doCheckWitness(args []string) []string {
 		if args[0] == "off" {
 			s.checker.witnessDir = ""
 		} else {
-			dir := expandHome(args[0])
+			dir := s.pathNamed(args[0])
 			if err := s.guardFile(dir, false); err != nil {
 				return []string{"error: check-witness: " + err.Error()}
 			}

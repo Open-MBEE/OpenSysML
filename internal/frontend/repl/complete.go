@@ -60,7 +60,7 @@ func (s *Session) Complete(line string, pos int) Completion {
 	}
 	if command == "%load" || command == "%save" {
 		word := lastField(head)
-		return completion(word, pathCompletions(word))
+		return completion(word, s.pathCompletions(word))
 	}
 	if command == "%documents" {
 		return completion(lastField(head), nil)
@@ -321,13 +321,13 @@ func splitPath(word string) (dir, base string) {
 // pathCompletions returns the files and directories the typed path can name.
 // Candidates extend what was typed, so a directory keeps its trailing separator
 // and a "~" is left as written.
-func pathCompletions(word string) []string {
+func (s *Session) pathCompletions(word string) []string {
 	dir, base := splitPath(word)
 	read := dir
 	if read == "" {
 		read = "."
 	}
-	entries, err := os.ReadDir(expandHome(read))
+	entries, err := os.ReadDir(s.pathNamed(read))
 	if err != nil {
 		return nil
 	}

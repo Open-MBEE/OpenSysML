@@ -118,7 +118,7 @@ func (s *Session) LoadFileSummary(path string) ([]string, error) {
 // namespace they reference load too.
 func (s *Session) LoadFilesSummary(paths []string) ([]string, error) {
 	defer s.enter()()
-	paths, err := s.expandArchives(expandHomes(paths))
+	paths, err := s.expandArchives(s.pathsNamed(paths))
 	if err != nil {
 		return nil, err
 	}

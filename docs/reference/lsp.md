@@ -1007,6 +1007,10 @@ event is due later included.
 unknown to the server, and any request naming it is answered with
 `InvalidParams`.
 
+The server holds at most eight sessions. A `start` beyond that ends the one
+longest without a request, as `stop` would, and sends its last snapshot, `ended`
+with the `reason`, as `opensysml/debugChanged`.
+
 ### `opensysml/debug/send`
 
 ```json
@@ -1111,7 +1115,8 @@ absence.
 
 ### `opensysml/debugChanged` (notification, server → client)
 
-Carries a snapshot, sent when a document change moved a session. An edit that
+Carries a snapshot, sent when a document change moved a session or a `start`
+ended one to stay within the server's limit. An edit that
 leaves as they were the declarations the run reads — the target's, the
 performer's when there is one, and every declaration those name and the named
 name in turn: the definitions a machine, its states or its performer specialize

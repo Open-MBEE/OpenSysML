@@ -561,8 +561,8 @@ diagram's edge routing is written against and generates JavaScript at load, whic
 content security policy refuses, so that minor is taken by hand together with the routing adapter.
 The npm entry updates with `versioning-strategy: increase-if-necessary`, so a `package.json`
 requirement is rewritten only when the new version falls outside it: the exact pins of
-`client/node`, `editors/vscode`, `editors/syson/frontend` and `scripts/asciidoc` still move with
-every update, while `editors/jupyterlab`'s `^4.0.0` ranges on `@jupyterlab/application` and
+`client/node`, `editors/vscode`, `editors/syson/frontend`, `scripts/asciidoc`, `scripts/mermaid` and
+`scripts/katex` still move with every update, while `editors/jupyterlab`'s `^4.0.0` ranges on `@jupyterlab/application` and
 `@jupyterlab/codemirror` — the JupyterLab 4 hosts the extension supports, not what it is built
 against; the lockfile and the `jupyterlab==` pins of the workflows decide that — stay as written.
 `jupyterlab.sharedPackages` in that `package.json` repeats each runtime range as the version the
@@ -570,6 +570,18 @@ built bundle asks its host for, which the builder would otherwise take from the 
 `@jupyterlab/core-meta`; the extension's `manifest.test.ts` fails when the two disagree.
 Dependabot alerts and security updates are repository settings a maintainer switches on; the
 configuration file only schedules version updates.
+
+### Pinned Python packages and base images
+
+The tooling CI and the provisioning scripts install from PyPI, and the backends the distributions
+are built with, are held to the digests in `scripts/pip-lock.txt`, dependencies included. After
+changing a pin in a workflow, a script, `docs-requirements.txt` or a `client/` project, make the
+same change in `scripts/pip-lock.in` when the package is listed there and run `make pip-lock` (it
+needs [uv](https://docs.astral.sh/uv/)); `tests/hygiene` fails while the lock does not answer a pin.
+`make pip-lock PIP_LOCK_ARGS=--upgrade` moves the unpinned dependencies to their current releases.
+
+The `Dockerfile` names each base image by tag and digest. To move one, change the tag and take the
+digest of its multi-platform index from `docker buildx imagetools inspect <image>:<tag>`.
 
 ### CircleCI
 

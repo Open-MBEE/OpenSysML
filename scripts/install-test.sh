@@ -35,6 +35,11 @@ nokernel=v9.9.4-test   # one published before the kernel was, so it has no kerne
 nogrpc=v9.9.3-test     # one published before sysml-grpc was, so it has neither grpc, kernel nor sysml-mcp
 repeated=v9.9.2-test   # one whose manifest lists the bundle twice, verbatim, as appends can
 conflicting=v9.9.1-test # one whose manifest lists the bundle twice with different digests
+broken=v9.9.0-test     # one whose binaries report the version and then fail
+noisy=v9.8.9-test      # one whose binaries write 8 MiB after the version
+noisybroken=v9.8.8-test # one whose binaries write 8 MiB after the version and then fail
+overlong=v9.8.7-test   # one whose binaries write 8 KiB past 16 MiB and succeed
+endless=v9.8.6-test    # one whose binaries write 20 MiB and succeed though the pipe closes
 
 sha256() {
 	if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
@@ -44,7 +49,10 @@ sha256() {
 # answering it over the several lines the real ones do.
 fake_tool() {
 	local path=$1 tool=$2 version=$3
-	printf '#!/bin/sh\necho "%s"\necho "  Commit:     0000000"\necho "  Build time: 2000-01-01_00:00:00"\necho "  Go version: go1.0"\n' "$tool $version" >"$path"
+	printf '#!/bin/sh\necho "%s"\necho "  Commit:     0000000"\necho "  Build time: 2000-01-01_00:00:00"\necho "  Go version: go1.0"\nexit %s\n' "$tool $version" "${FAKE_TOOL_STATUS:-0}" >"$path"
+	if [[ -n "${FAKE_TOOL_NOISE:-}" ]]; then
+		printf '#!/bin/sh\ntrap "" PIPE\necho "%s"\nhead -c %s /dev/zero | tr "\\0" x\nexit %s\n' "$tool $version" "$FAKE_TOOL_NOISE" "${FAKE_TOOL_STATUS:-0}" >"$path"
+	fi
 	chmod +x "$path"
 }
 
@@ -98,6 +106,13 @@ release() {
 release "$good" "${good#v}"
 release nightly "${good#v}-5-gabcdef0"
 release "$mismatch" "${good#v}"
+
+# The stand-ins exit as FAKE_TOOL_STATUS says, so the bundles built here fail after answering.
+FAKE_TOOL_STATUS=3 release "$broken" "${broken#v}"
+FAKE_TOOL_NOISE=8388608 release "$noisy" "${noisy#v}"
+FAKE_TOOL_NOISE=8388608 FAKE_TOOL_STATUS=3 release "$noisybroken" "${noisybroken#v}"
+FAKE_TOOL_NOISE=16785408 release "$overlong" "${overlong#v}"
+FAKE_TOOL_NOISE=20971520 release "$endless" "${endless#v}"
 
 release "$signed" "${signed#v}"
 signed_dir="$work/site/releases/download/$signed"
@@ -564,6 +579,14 @@ fi
 if fails "binary reporting another version" "reports 'sysml $good', not $mismatch" --version "$mismatch" --prefix @P@; then
 	installed bin/sysml
 fi
+fails "binary failing its version check" "bin/sysml does not run: sysml $broken" --version "$broken" --prefix @P@
+if ok "binary writing on after its version" --version "$noisy" --prefix @P@; then
+	installed bin/sysml bin/sysml-lsp
+	said "sysml $noisy"
+fi
+fails "binary writing on after its version and failing" "bin/sysml does not run: sysml $noisybroken" --version "$noisybroken" --prefix @P@
+fails "binary writing just past the limit" "bin/sysml writes more than 16 MiB for --version: sysml $overlong" --version "$overlong" --prefix @P@
+fails "binary writing past the limit and ignoring the closed pipe" "bin/sysml writes more than 16 MiB for --version: sysml $endless" --version "$endless" --prefix @P@
 fails "unpublished release" "could not download $base/download/v0.0.0/SHA256SUMS.txt" --version v0.0.0 --prefix @P@
 fails "unpublished windows arm64" "no windows/arm64 build is published" --os windows --arch arm64 --prefix @P@
 fails "bad version" "--version must be a release tag" --version main --prefix @P@

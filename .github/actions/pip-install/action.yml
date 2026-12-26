@@ -4,6 +4,7 @@ description: >-
   in the Actions cache, keyed on the request and the interpreter. A run that restores the
   directory never asks PyPI; one that does not downloads it with retries that also cover a
   truncated index page or wheel, and fails with nothing installed when PyPI serves neither.
+  Every wheel must match a digest committed in scripts/pip-lock.txt.
 
 inputs:
   packages:
@@ -44,7 +45,7 @@ outputs:
 runs:
   using: composite
   steps:
-    # The first name and a digest of the whole request, the files' contents included, name the
+    # The first name and a digest of the whole request, the files' and the lock's contents included, name the
     # set; wheels are per interpreter version and platform, so the key carries both.
     - name: Name the wheel set
       id: set
@@ -59,14 +60,14 @@ runs:
         read -r -d '' -a packages <<<"$PACKAGES" || true
         read -r -d '' -a files <<<"$REQUIREMENTS" || true
         read -r -d '' -a projects <<<"$PROJECTS" || true
-        sources=("${files[@]}")
+        sources=(scripts/pip-lock.txt "${files[@]}")
         for project in "${projects[@]}"; do
           sources+=("$project/pyproject.toml")
         done
         name=${packages[0]:-${files[0]:-${projects[0]:-}}}
         [[ -n $name ]] || { echo "error: no packages, requirements or projects to install" >&2; exit 2; }
         name=$(sed -E 's/[^A-Za-z0-9._-]+/-/g' <<<"${name%%[=\[]*}")
-        digest=$({ printf '%s\n' "${packages[@]}" -- "${sources[@]}"; ((${#sources[@]} == 0)) || sha256sum "${sources[@]}"; } | sha256sum | cut -c1-16)
+        digest=$({ printf '%s\n' "${packages[@]}" -- "${sources[@]}"; sha256sum "${sources[@]}"; } | sha256sum | cut -c1-16)
         interpreter=$("$PYTHON" -c 'import sys, sysconfig; print("py%d.%d-%s" % (*sys.version_info[:2], sysconfig.get_platform()))')
         echo "key=pip-wheels-$interpreter-$name-$digest" >> "$GITHUB_OUTPUT"
         echo "path=$RUNNER_TEMP/pip-wheels/$name-$digest" >> "$GITHUB_OUTPUT"

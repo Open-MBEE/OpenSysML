@@ -616,8 +616,17 @@ done
 
 if [ "$is_host_platform" = true ]; then
 	for tool in $tool_list; do
-		reported=$("$bin_dir/$tool$exe" --version 2>&1 | head -n 1) ||
-			fail "$bin_dir/$tool$exe does not run: $reported"
+		# The binary's status goes through a file, a pipeline's being its last command's. At most
+		# 16 MiB of the report is accepted, and 4 KiB of it read for the version.
+		{
+			status=0
+			"$bin_dir/$tool$exe" --version 2>&1 || status=$?
+			echo "$status" >"$work/status"
+		} | head -c 16777217 >"$work/report"
+		reported=$(head -c 4096 "$work/report" | sed -n 1p)
+		tail -c +16777217 "$work/report" >"$work/excess"
+		[ ! -s "$work/excess" ] || fail "$bin_dir/$tool$exe writes more than 16 MiB for --version: $reported"
+		[ "$(cat "$work/status")" -eq 0 ] || fail "$bin_dir/$tool$exe does not run: $reported"
 		if [ -n "$tag" ] && [ "$version" != nightly ]; then
 			case " $reported " in
 			*" $tag "*) ;;

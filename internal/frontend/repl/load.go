@@ -142,7 +142,7 @@ func conversionWarnings(files []SourceFile, verbosity Verbosity) []string {
 // short of as warnings located at their file (code project.load), less and counting the suppressed.
 func (s *Session) LoadWarnings(paths []string) ([]Diagnostic, int) {
 	defer s.enter()()
-	return s.loadWarnings(expandHomes(paths))
+	return s.loadWarnings(s.pathsNamed(paths))
 }
 
 func (s *Session) loadWarnings(paths []string) (out []Diagnostic, suppressed int) {
@@ -191,7 +191,7 @@ func (s *Session) ExpandPaths(paths []string) ([]string, error) {
 }
 
 func (s *Session) expandPaths(paths []string) ([]string, error) {
-	files, err := s.discovery().Expand(expandHomes(paths))
+	files, err := s.discovery().Expand(s.pathsNamed(paths))
 	if err != nil {
 		return nil, err
 	}
@@ -223,7 +223,7 @@ func (s *Session) LibraryRoots() []string {
 
 // discovery is the search for installed projects under the session's library roots.
 func (s *Session) discovery() project.Discovery {
-	d := project.Discovery{Roots: s.libraryRoots, Scan: s.loadScan}
+	d := project.Discovery{Roots: s.libraryRoots, Scan: s.loadScan, Dir: s.baseDir}
 	if s.fileGuard != nil {
 		d.Guard = func(path string) error { return s.guardFile(path, true) }
 	}
@@ -237,11 +237,14 @@ type reading struct {
 	notes []string
 }
 
-// expandHomes expands a leading ~ in every path.
-func expandHomes(paths []string) []string {
+// pathsNamed is pathNamed over every path of a load, where - is standard input and not a file.
+func (s *Session) pathsNamed(paths []string) []string {
 	out := make([]string, 0, len(paths))
 	for _, p := range paths {
-		out = append(out, expandHome(p))
+		if !project.IsStdin(p) {
+			p = s.pathNamed(p)
+		}
+		out = append(out, p)
 	}
 	return out
 }

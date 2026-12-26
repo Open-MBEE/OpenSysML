@@ -1618,7 +1618,7 @@ func TestDebugStartSeesAnEditSinceItsReading(t *testing.T) {
 	if changed := rec.debugChanged(); len(changed) != 0 {
 		t.Fatalf("debugChanged for a session not yet registered: %v", changed)
 	}
-	snap, err := s.debugRegister(sess)
+	snap, _, err := s.debugRegister(sess)
 	if err != nil {
 		t.Fatalf("register after an unrelated edit: %v", err)
 	}
@@ -1654,7 +1654,7 @@ func TestDebugStartSeesAnEditSinceItsReading(t *testing.T) {
 	if changed := rec.debugChanged(); len(changed) != 1 || changed[0].Session != snap.Session || changed[0].State != debugEnded {
 		t.Fatalf("debugChanged after editing the machine = %v, want the end of %s", changed, snap.Session)
 	}
-	if _, err := s.debugRegister(sess); !errors.Is(err, ErrDebugTarget) || !strings.Contains(err.Error(), "Machines::Ops was edited") {
+	if _, _, err := s.debugRegister(sess); !errors.Is(err, ErrDebugTarget) || !strings.Contains(err.Error(), "Machines::Ops was edited") {
 		t.Errorf("register after the machine was edited: err = %v, want %v saying Machines::Ops was edited", err, ErrDebugTarget)
 	}
 	s.debug.mu.Lock()

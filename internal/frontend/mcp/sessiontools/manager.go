@@ -433,6 +433,7 @@ func (m *Manager) Resolve(path string) (string, error) {
 // paths are checked by Guard, its saves are written through WriteFile, and its
 // check/SMT witnesses are written through WriteWitness.
 func (m *Manager) confine(sess *repl.Session) {
+	sess.SetBaseDir(m.root.Dir)
 	sess.SetFileGuard(m.Guard)
 	sess.SetFileWriter(m.WriteFile)
 	sess.SetWitnessWriter(m.WriteWitness)
@@ -452,35 +453,19 @@ func (m *Manager) WriteWitness(path, text string) error {
 	return m.root.WriteFileCreateDir(path, []byte(text))
 }
 
-// WriteFile writes a file a session saves through the workspace root, so the
-// bytes land where the root's directory handle says, not where a path resolved
-// again at write time leads: a link repointed out of the root after Guard
-// passed it is refused. A relative path is taken from the working directory.
+// WriteFile writes a file a session saves through the workspace root's directory handle, which a
+// relative path is taken from, so a link repointed out of the root after Guard passed it is refused.
 func (m *Manager) WriteFile(path string, content []byte) (replaced bool, err error) {
-	if !filepath.IsAbs(path) {
-		abs, err := filepath.Abs(path)
-		if err != nil {
-			return false, fmt.Errorf("resolving %s: %w", path, err)
-		}
-		path = abs
-	}
 	return m.root.WriteFile(path, content)
 }
 
-// Guard is the check every file a session reads or writes must pass, however
-// it was named — by a typed tool, by a %load or %save through repl_command, or
-// found by walking a directory or following a dependency: the file must lie
-// under the workspace root as spelled and once its symlinks are followed, or
-// really under one of the exempt directories (the library roots, for a load).
-// A relative path is taken from the working directory, as the prompt takes it.
+// Guard passes a file a session reads or writes, relative paths taken from the workspace root, only
+// under the root as spelled and once symlinks are followed, or really under an exempt directory.
 func (m *Manager) Guard(path string, exempt []string) error {
 	spelled := path
 	if !filepath.IsAbs(path) {
-		abs, err := filepath.Abs(path)
-		if err != nil {
-			return fmt.Errorf("resolving %s: %w", path, err)
-		}
-		path = abs
+		// Not filepath.Join, which would clean a `..` after a link out of sight.
+		spelled = m.root.Dir + string(filepath.Separator) + path
 	}
 	if _, err := m.root.Resolve(path, toolkit.Exempt(exempt...)); err != nil {
 		return err
