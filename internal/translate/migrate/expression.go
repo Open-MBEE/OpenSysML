@@ -49,6 +49,8 @@ type treeLowering struct {
 	spelled map[string]bool
 }
 
+func (l *treeLowering) unchecked(note string) { l.s.unchecked(note) }
+
 // feature answers a placeholder for an instance operand, else asks the scope.
 func (l *treeLowering) strictMigration() bool { return l.s.strictMigration() }
 
