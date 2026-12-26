@@ -104,3 +104,39 @@ func TestTurtleCommentRightAfterALocalNameEndsIt(t *testing.T) {
 		}
 	}
 }
+
+// The comment rule holds wherever a prefixed name stands: subject, predicate,
+// object and datatype, and after a name that itself holds an escaped '#'.
+func TestTurtleCommentAfterANameInEveryPosition(t *testing.T) {
+	const s, p = "<urn:s> <urn:p> ", "urn:s urn:p "
+	for _, c := range []struct{ body, want string }{
+		{s + "ex:a#50% done\n .", p + "urn:n#a"},
+		{s + "ex:a#50%\n .", p + "urn:n#a"},
+		{s + "ex:a\\#b#50%\n .", p + "urn:n#a#b"},
+		{s + "\"1\"^^ex:t#50%\n .", p + "1^^urn:n#t"},
+		{"<urn:s> ex:p#50%\n ex:o .", "urn:s urn:n#p urn:n#o"},
+		{"ex:s#50%\n <urn:p> ex:o .", "urn:n#s urn:p urn:n#o"},
+		{s + "ex:a#c:\\tmp\n .", p + "urn:n#a"},
+		{s + "ex:a#note;ignored\n .", p + "urn:n#a"},
+		{s + "ex:a#note\n .", p + "urn:n#a"},
+	} {
+		g, err := ParseTurtle([]byte("@prefix ex: <urn:n#> .\n" + c.body + "\n"))
+		if err != nil {
+			t.Errorf("%q: %v", c.body, err)
+			continue
+		}
+		triples := g.Triples()
+		if len(triples) != 1 {
+			t.Errorf("%q read as %d triples, want 1", c.body, len(triples))
+			continue
+		}
+		tr := triples[0]
+		got := tr.Subject.Value + " " + tr.Predicate.Value + " " + tr.Object.Value
+		if tr.Object.Datatype() != "" {
+			got += "^^" + tr.Object.Datatype()
+		}
+		if got != c.want {
+			t.Errorf("%q read as %q, want %q", c.body, got, c.want)
+		}
+	}
+}
