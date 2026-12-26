@@ -671,3 +671,30 @@ func TestW8BDirectionConformanceOfAGeneralMessageEvent(t *testing.T) {
 		t.Fatalf("got %d direction violations on %d lines, want one on each of t1, t5, t6 and t7: %v", len(diags), len(lines), codes(diags))
 	}
 }
+
+// The action a loop or `if` is written with is its `in` parameter (SysML.xtext ActionBodyParameterMember),
+// so a redefinition of it restates the direction as one of any other parameter does.
+func TestW8BDirectionConformanceOfAWrittenLoopBodyAndBranch(t *testing.T) {
+	const src = `package P {
+		action def A {
+			attribute ended;
+			action iterate loop action cycle { } until ended;
+			action choose if ended action yes { } else action no { }
+		}
+		action bare : A {
+			action :>> iterate { action :>> cycle; }
+			action :>> choose { action :>> yes; action :>> no; }
+		}
+		action directed : A {
+			action :>> iterate { in action :>> cycle; }
+			action :>> choose { in action :>> yes; in action :>> no; }
+		}
+	}`
+	var at []string
+	for _, d := range directionDiags(t, src) {
+		at = append(at, spanText(src, d))
+	}
+	if want := "cycle yes no"; strings.Join(at, " ") != want {
+		t.Fatalf("direction diagnostics at %q, want %q", at, want)
+	}
+}

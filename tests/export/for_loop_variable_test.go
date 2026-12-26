@@ -74,3 +74,31 @@ func TestForLoopVariableReadsTheNameAnOlderGraphStates(t *testing.T) {
 		t.Errorf("the notation lacks the variable the older graph names:\n%s", notation)
 	}
 }
+
+// A read of the variable from a body written as an action names the variable's one element, whether
+// the loop is a bare statement or the statement an action usage is written as.
+func TestForLoopVariableReadFromABodyWrittenAsAnActionNamesItsElement(t *testing.T) {
+	t.Parallel()
+	for name, loop := range map[string]string{
+		"bare statement":     `for x in (1, 2) action body { assign last := x; }`,
+		"written on a usage": `action each for x in (1, 2) action body { assign last := x; }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := "package P {\n\taction def A {\n\t\tattribute last : ScalarValues::Integer := 0;\n\t\t" + loop + "\n\t}\n}\n"
+			graph, err := convert.Convert("loop.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			variables := map[string]bool{}
+			for _, word := range strings.Fields(string(graph)) {
+				if word = strings.TrimRight(word, ",;"); strings.HasPrefix(word, "expr:") && strings.HasSuffix(word, "_ploopVariable") {
+					variables[word] = true
+				}
+			}
+			if len(variables) != 1 {
+				t.Errorf("the graph names %d loop variables, want the one the loop declares: %v", len(variables), variables)
+			}
+		})
+	}
+}
