@@ -23,9 +23,8 @@ func forSequenceModel(loop string) string {
 	return "package P {\n\tpart def Thing { attribute q[*]; }\n\taction def A {\n\t\tpart items : Thing;\n\t\t" + loop + "\n\t}\n}"
 }
 
-// A `for` loop owns its variable beside its sequence expression (SysML v2 §8.2.2.17.7 ForLoopNode,
-// ForVariableDeclarationMember), so the sequence names the variable before a feature of the same
-// name outside the loop (KerML §8.2.3.5.4): the variable has no q.
+// A `for` loop owns its variable beside its sequence (SysML v2 §8.2.2.17.7 ForLoopNode), so the sequence
+// names the variable before an outer feature of that name (KerML §8.2.3.5.4): the variable has no q.
 func TestForSequenceNamesTheLoopVariableWithABlockBody(t *testing.T) {
 	wantDiagnostics(t, forSequenceModel(`for items in items.q { }`), "no scope for member lookup in items")
 }

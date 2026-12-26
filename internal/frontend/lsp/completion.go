@@ -901,8 +901,7 @@ func enclosingScope(root *symbols.Scope, offset int) *symbols.Scope {
 }
 
 // resolvesOutsideBody reports whether offset lies in a part of body-local scope's node the resolver
-// reads in the enclosing scope: a body parameter's declaration, a `for` loop's variable declaration
-// or a loop's outer guard.
+// reads in the enclosing scope: a body parameter's or `for` variable's declaration, a loop's outer guard.
 func resolvesOutsideBody(scope *symbols.Scope, offset int) bool {
 	within := func(n ast.Node) bool {
 		return n != nil && offset >= n.Span().Offset && offset <= n.Span().End()

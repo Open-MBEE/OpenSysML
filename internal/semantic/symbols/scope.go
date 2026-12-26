@@ -122,10 +122,8 @@ func (s *Scope) LoopGuard() *Scope {
 	return s
 }
 
-// LoopSequence returns the scope a `for` loop's sequence expression resolves in, given the loop's own
-// and the one the loop is declared in: the loop owns the expression beside its variable (SysML v2
-// §8.2.2.17.7 ForLoopNode), so it names the variable ahead of anything outside the loop (KerML
-// §8.2.3.5.4), a body written as an action, and nothing a `{ … }` body declares.
+// LoopSequence returns the scope a `for` loop's sequence resolves in, given the loop's own and its enclosing one:
+// the variable ahead of anything outside the loop (SysML v2 §8.2.2.17.7), and nothing a `{ … }` body declares.
 func (s *Scope) LoopSequence(enclosing *Scope) *Scope {
 	if s == nil || s == enclosing {
 		return enclosing

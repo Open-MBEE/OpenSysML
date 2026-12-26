@@ -33,8 +33,7 @@ func TestReturnedParametersReadAFlowsOwnTable(t *testing.T) {
 }
 
 // TestReturnedParametersReadAForLoopsCollectionWhereTheLoopIsDeclared pins that a loop variable named as
-// the parameter it iterates over still passes that parameter on: the collection is read in the scope the
-// loop is declared in, before the variable is bound.
+// the parameter it iterates over passes that parameter on: the collection is read outside the loop.
 func TestReturnedParametersReadAForLoopsCollectionWhereTheLoopIsDeclared(t *testing.T) {
 	t.Parallel()
 	src := `
