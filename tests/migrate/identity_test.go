@@ -683,3 +683,78 @@ func TestIdentityMadeOfAnXMIIDGivesWayToEveryIDOfTheDocument(t *testing.T) {
 		})
 	}
 }
+
+func fixtureXMI(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/xmi/" + name + ".xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// A pin, the result of an action, the payload of an accept, a reception and the context
+// parameter of a behavior are each declared in v2 and take an identity of their own.
+func TestIdentityReachesTheDeclarationsOfABehavior(t *testing.T) {
+	for fixture, want := range map[string]map[string]string{
+		"object_flows": {
+			"Model::Pipeline::gate::produce::y": "_gpy",
+			"Model::Pipeline::gate::consume::v": "_gcv",
+			"Model::Pipeline::Stream::context":  "_stream-context",
+		},
+		"stub_actions": {
+			"Model::Rig::sampling::gain::result":  "_gainOut",
+			"Model::Rig::record::set last::value": "_rSetVal",
+		},
+		"accept_payload_name": {
+			"Model::AccProbe::Wait::wait::s3": "_payload",
+		},
+		"heater_receptions": {
+			"Model::Heater::setLevel": "_rcvSet",
+			"Model::Heater::reset":    "_rcvReset",
+			"Model::Heater::Reset":    "_rcvReset-def",
+		},
+	} {
+		r := migrateProject(t, fixtureXMI(t, fixture), "proj-1")
+		table, idx := identityTable(t, r.Notation)
+		for fqn, id := range want {
+			wantIdentity(t, table, idx, fqn, id, "proj-1")
+		}
+		if again := migrateProject(t, fixtureXMI(t, fixture), "proj-1"); !bytes.Equal(r.Notation, again.Notation) {
+			t.Errorf("%s: a second migration writes other bytes", fixture)
+		}
+		seen := map[string]bool{}
+		for _, line := range strings.Split(string(r.Notation), "\n") {
+			if strings.Contains(line, "ElementId about ") {
+				if seen[line] {
+					t.Errorf("%s: identified twice: %s", fixture, strings.TrimSpace(line))
+				}
+				seen[line] = true
+			}
+		}
+	}
+}
+
+// A pin's identity follows it through a rename, and an identity made of a reception's
+// xmi:id gives way to the element whose own xmi:id it is.
+func TestIdentityOfABehaviorsDeclarationsFollowsARenameAndGivesWay(t *testing.T) {
+	renamed := migrateProject(t, bytes.ReplaceAll(fixtureXMI(t, "object_flows"),
+		[]byte(`xmi:id="_gpy" name="y"`), []byte(`xmi:id="_gpy" name="made"`)), "proj-1")
+	table, idx := identityTable(t, renamed.Notation)
+	wantIdentity(t, table, idx, "Model::Pipeline::gate::produce::made", "_gpy", "proj-1")
+
+	taken := migrateProject(t, bytes.ReplaceAll(fixtureXMI(t, "heater_receptions"),
+		[]byte(`"_bpnAmount"`), []byte(`"_rcvReset-def"`)), "proj-1")
+	table, idx = identityTable(t, taken.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::reset", "_rcvReset", "proj-1")
+	if got := declaredIdentities(t, table)["_rcvReset-def"]; got == "Model::Heater::Reset" {
+		t.Error("Model::Heater::Reset is identified by _rcvReset-def, the xmi:id of another element")
+	}
+	notes := ""
+	for _, e := range entriesFor(taken, "_rcvReset") {
+		notes += e.Note
+	}
+	if !strings.Contains(notes, "no identity is written for Model::Heater::Reset: _rcvReset-def is the xmi:id of another element") {
+		t.Errorf("_rcvReset notes = %q", notes)
+	}
+}

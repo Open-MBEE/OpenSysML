@@ -1876,6 +1876,7 @@ func (a *activity) declarePinsReserving(n *sysmlv1.Element, ins, outs []*sysmlv1
 		}
 		a.m.w.line(decl + ";")
 		a.m.add(pin, verdictFor(note), a.m.v2Name(n)+"."+pname, note)
+		a.m.declares(pin, n, writeName(pname), "")
 	}
 	for i, pin := range ins {
 		declare(pin, "in", inParams, i)
@@ -2741,6 +2742,7 @@ func (a *activity) valueAction(n *sysmlv1.Element, name string) {
 		tnote = joinNotes(tnote, mnote)
 		a.m.w.line(decl + shaped(mult, r, true, false) + " = " + expr + ";")
 		a.m.add(r, verdictFor(tnote), a.m.v2Name(n)+"."+pname, tnote)
+		a.m.declares(r, n, writeName(pname), "")
 	})
 	a.m.add(n, verdictFor(note), name, note)
 }
@@ -2830,6 +2832,7 @@ func (a *activity) readSelf(n *sysmlv1.Element, name string) {
 		a.names[r] = pname
 		a.m.w.line(decl + shaped(mult, r, true, false) + " = " + a.m.respellThis(a.self(), a.act) + ";")
 		a.m.add(r, verdictFor(note), a.m.v2Name(n)+"."+pname, note)
+		a.m.declares(r, n, writeName(pname), "")
 	})
 	a.m.add(n, Mapped, name, "")
 }
@@ -2876,6 +2879,7 @@ func (a *activity) readFeature(n *sysmlv1.Element, name string) {
 		mult, mnote := a.m.multiplicity(r)
 		a.m.w.line("out " + writeName(pname) + shaped(mult, r, true, false) + " = " + expr + ";")
 		a.m.add(r, verdictFor(mnote), a.m.v2Name(n)+"."+pname, mnote)
+		a.m.declares(r, n, writeName(pname), "")
 		a.m.add(n, Mapped, name, "")
 	})
 }
@@ -3358,6 +3362,7 @@ func (a *activity) readVariable(n *sysmlv1.Element, name string) {
 		tnote = joinNotes(tnote, mnote)
 		a.m.w.line(decl + shaped(mult, r, true, false) + " = " + vname + ";")
 		a.m.add(r, verdictFor(tnote), a.m.v2Name(n)+"."+pname, tnote)
+		a.m.declares(r, n, writeName(pname), "")
 	})
 	a.m.add(n, Mapped, name, "")
 }
@@ -3498,6 +3503,7 @@ func (a *activity) reduceAction(n *sysmlv1.Element, name string) {
 		body := "{in x; in y; " + fn + "(x, y)}"
 		a.m.w.line(decl + shaped(mult, r, true, false) + " = " + writeName(a.names[collection]) + "->ControlFunctions::reduce " + body + ";")
 		a.m.add(r, verdictFor(tnote), a.m.v2Name(n)+"."+pname, tnote)
+		a.m.declares(r, n, writeName(pname), "")
 	})
 	a.m.add(n, Mapped, name, "")
 }
@@ -3763,6 +3769,7 @@ func (a *activity) resultName(n *sysmlv1.Element) string {
 	}
 	a.names[r] = pname
 	a.m.add(r, Mapped, a.m.v2Name(n)+"."+pname, "")
+	a.m.declares(r, n, writeName(pname), "")
 	return pname
 }
 
