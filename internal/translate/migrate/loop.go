@@ -468,6 +468,9 @@ func (a *activity) loopParts(n *sysmlv1.Element, s *loopShape, partName [3]strin
 			for _, node := range inner.nodes {
 				a.m.nestedIn[node] = partName[part]
 				a.m.givesWay[node] = true
+				for _, pin := range node.Children {
+					a.m.givesWay[pin] = true
+				}
 			}
 		}
 		inner.edges = s.edges[part]

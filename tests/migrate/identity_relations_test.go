@@ -102,6 +102,7 @@ func TestIdentityOfAnElementStandsBesideAnApplicationIDDerivedUnderIt(t *testing
 		{"stub_actions", "Model::Rig::sampling::gain::result", "_gainOut"},
 		{"accept_payload_name", "Model::AccProbe::Wait::wait::s3", "_payload"},
 		{"vehicle", "Model::Vehicle Design::EngineToVehicle", "_assoc_vehicle_engine"},
+		{"vehicle", "Model::Vehicle Design::EngineToVehicle::vehicle", "_ae_vehicle_1"},
 	} {
 		plain := migrateProject(t, fixtureXMI(t, c.fixture), "proj-1")
 		table, _ := identityTable(t, plain.Notation)
@@ -156,22 +157,38 @@ func TestIdentityReachesTheEventADeleteMessageReaches(t *testing.T) {
 	}
 }
 
-// An unnamed pin of a loop's setup node, written under a made name, gives way like its
+// A pin of a loop's setup node, named or written under a made name, gives way like its
 // node to an element whose xmi:id would be an id derived under its own.
 func TestIdentityOfASetupPinGivesWayToAnIDDerivedUnderIt(t *testing.T) {
-	x := bytes.Replace(fixtureXMI(t, "loops"), []byte(`xmi:id="_zeroR" name="r"`), []byte(`xmi:id="_zeroR"`), 1)
-	const pin = "Model::Loops::Looping::loop::setup::zero::out"
-	table, idx := identityTable(t, migrateProject(t, x, "proj-1").Notation)
-	wantIdentity(t, table, idx, pin, "_zeroR", "proj-1")
-	x = bytes.Replace(x, []byte(`<packagedElement `),
-		[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="_zeroR_om" name="Other"/><packagedElement `), 1)
-	r := migrateProject(t, x, "proj-1")
-	table, idx = identityTable(t, r.Notation)
-	wantIdentity(t, table, idx, "Model::Other", "_zeroR_om", "proj-1")
-	if fqn, written := declaredIdentities(t, table)["_zeroR"]; written {
-		t.Errorf("_zeroR identifies %s beside _zeroR_om, an id derived under it", fqn)
-	}
-	if es := entriesFor(r, "_zeroR"); len(es) != 1 || !strings.Contains(es[0].Note, "the xmi:id _zeroR_om of another element is an id derived of _zeroR") {
-		t.Errorf("entries for _zeroR = %+v", es)
+	named := fixtureXMI(t, "loops")
+	unnamed := bytes.Replace(named, []byte(`xmi:id="_zeroR" name="r"`), []byte(`xmi:id="_zeroR"`), 1)
+	input := bytes.Replace(named, []byte(`<language>JavaScript</language>
+            <body>r = 0;</body>`), []byte(`<inputValue xmi:type="uml:InputPin" xmi:id="_setupPin"/>
+            <language>JavaScript</language>
+            <body>r = 0;</body>`), 1)
+	for _, c := range []struct {
+		xmi     []byte
+		id, pin string
+	}{
+		{named, "_zeroR", "Model::Loops::Looping::loop::setup::zero::r"},
+		{unnamed, "_zeroR", "Model::Loops::Looping::loop::setup::zero::out"},
+		{input, "_setupPin", ""},
+	} {
+		table, _ := identityTable(t, migrateProject(t, c.xmi, "proj-1").Notation)
+		pin, written := declaredIdentities(t, table)[c.id]
+		if !written || (c.pin != "" && pin != c.pin) {
+			t.Fatalf("%s identifies %q, want %q", c.id, pin, c.pin)
+		}
+		x := bytes.Replace(c.xmi, []byte(`<packagedElement `),
+			[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="`+c.id+`_om" name="Other"/><packagedElement `), 1)
+		r := migrateProject(t, x, "proj-1")
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, "Model::Other", c.id+"_om", "proj-1")
+		if fqn, written := declaredIdentities(t, table)[c.id]; written {
+			t.Errorf("%s identifies %s beside %s_om, an id derived under it", c.id, fqn, c.id)
+		}
+		if es := entriesFor(r, c.id); len(es) != 1 || !strings.Contains(es[0].Note, "the xmi:id "+c.id+"_om of another element is an id derived of") {
+			t.Errorf("entries for %s = %+v", c.id, es)
+		}
 	}
 }
