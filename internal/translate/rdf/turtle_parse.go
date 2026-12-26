@@ -290,20 +290,19 @@ func (p *parser) readIRIRef() (string, error) {
 	return iri, nil
 }
 
-// validPrefixLabel reports whether label has the shape of a Turtle PN_PREFIX, or
-// is the empty default label: a letter, then letters, digits, '_', '-' and '.',
-// not ending in '.'. Anything else, written back by WriteTurtle, would be read
-// as something other than the label.
+// validPrefixLabel reports whether label is a Turtle PN_PREFIX (Turtle 1.1
+// §6.5, production 167s) or the empty default label. Anything else, written
+// back by WriteTurtle, would be read as something other than the label.
 func validPrefixLabel(label string) bool {
 	for i, r := range label {
 		switch {
-		case unicode.IsLetter(r):
-		case unicode.IsDigit(r), r == '_', r == '-':
-			if i == 0 {
-				return false
-			}
+		case pnCharsBase(r):
 		case r == '.':
 			if i == 0 || i == len(label)-1 {
+				return false
+			}
+		case pnCharsRest(r):
+			if i == 0 {
 				return false
 			}
 		default:
@@ -311,6 +310,23 @@ func validPrefixLabel(label string) bool {
 		}
 	}
 	return true
+}
+
+// pnCharsBase is the Turtle PN_CHARS_BASE production (163s).
+func pnCharsBase(r rune) bool {
+	return r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' ||
+		r >= 0x00C0 && r <= 0x00D6 || r >= 0x00D8 && r <= 0x00F6 ||
+		r >= 0x00F8 && r <= 0x02FF || r >= 0x0370 && r <= 0x037D ||
+		r >= 0x037F && r <= 0x1FFF || r >= 0x200C && r <= 0x200D ||
+		r >= 0x2070 && r <= 0x218F || r >= 0x2C00 && r <= 0x2FEF ||
+		r >= 0x3001 && r <= 0xD7FF || r >= 0xF900 && r <= 0xFDCF ||
+		r >= 0xFDF0 && r <= 0xFFFD || r >= 0x10000 && r <= 0xEFFFF
+}
+
+// pnCharsRest is what PN_CHARS (166s) adds to PN_CHARS_BASE.
+func pnCharsRest(r rune) bool {
+	return r == '_' || r == '-' || r >= '0' && r <= '9' || r == 0x00B7 ||
+		r >= 0x0300 && r <= 0x036F || r >= 0x203F && r <= 0x2040
 }
 
 func (p *parser) readPrefixedName() (Term, error) {
