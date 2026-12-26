@@ -613,7 +613,7 @@ type Service struct {
 	// jobs is how many runs of one plan go concurrently, OPENSYSML_JOBS read once at
 	// construction; no request sets it.
 	jobs int
-	// maxHeldObjects bounds the objects one cached model holds for its queries,
+	// maxHeldObjects bounds the objects one cached model holds for one principal,
 	// HeldObjectsEnvVar read once at construction.
 	maxHeldObjects int
 	// maxHeldEvents bounds the event records one cached model's population keeps
