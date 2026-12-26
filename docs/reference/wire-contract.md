@@ -2287,8 +2287,8 @@ from the root it was instantiated under (`cheap[2]`; `small` or `smalls[2]` for 
 subsetting usage declares), as `ValidateInstance` spells it. The
 `instances` carry every object a verdict is about. With nothing held, the answer is about
 declared defaults, and a definition-owned case is `inconclusive` asking for an object. A
-sweep that would make one more object than `OPENSYSML_GRPC_MAX_HELD_OBJECTS` allows is
-`RESOURCE_EXHAUSTED`, as `Instantiate` is, and leaves the population as it was. A `RunAnalysis`
+sweep that would make one more object than `OPENSYSML_GRPC_MAX_HELD_OBJECTS` allows the calling
+principal is `RESOURCE_EXHAUSTED`, as `Instantiate` is, and leaves the population as it was. A `RunAnalysis`
 tool dry run over the held population leaves it as it was too: the preview's writes are undone
 and the runner it previewed with is taken off. An `explore` schedule is the exception: its runs
 are made on runtimes of their own, one per linearization, holding nothing, as the REPL's are.

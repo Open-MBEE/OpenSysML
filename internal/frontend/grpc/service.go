@@ -613,10 +613,10 @@ type Service struct {
 	// jobs is how many runs of one plan go concurrently, OPENSYSML_JOBS read once at
 	// construction; no request sets it.
 	jobs int
-	// maxHeldObjects bounds the objects one cached model holds for its queries,
+	// maxHeldObjects bounds the objects one cached model holds for one principal,
 	// HeldObjectsEnvVar read once at construction.
 	maxHeldObjects int
-	// maxHeldEvents bounds the event records one cached model's population keeps
+	// maxHeldEvents bounds the event records one principal's population keeps
 	// for Events, HeldEventsEnvVar read once at construction.
 	maxHeldEvents int
 	// engines answers every analysis question the runtime RPCs put, under auto.
@@ -1796,7 +1796,8 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 
 	// The object outlives the request: a later RunDocumentQuery on the model
 	// binds it by id or by the name it was created under.
-	held := s.objects(cached)
+	held, built := s.objects(ctx, cached)
+	defer built()
 	defer held.lock(ctx)()
 	runtimeCtx := held.rt
 

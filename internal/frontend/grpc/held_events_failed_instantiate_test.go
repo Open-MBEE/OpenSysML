@@ -30,7 +30,7 @@ const heldEventsModel = `package Lamps {
 // record, headed by how many records its bound has discarded.
 func heldHistory(srv *Service, hash string) string {
 	cached, _ := srv.cache.Get(hash)
-	held := srv.objects(cached)
+	held := srv.reading(context.Background(), cached)
 	defer held.lock(context.Background())()
 	recorder := held.rt.Trace()
 	dropped, upTo := recorder.Dropped()

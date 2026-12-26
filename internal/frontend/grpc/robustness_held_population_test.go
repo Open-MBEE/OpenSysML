@@ -45,7 +45,7 @@ func TestGRPCRobustnessHeldPopulation(t *testing.T) {
 	})
 	t.Run("population unchanged", func(t *testing.T) {
 		cached, _ := srv.cache.Get(hash)
-		if got := srv.objects(cached).rt.InstanceCount(); got != 3 {
+		if got := srv.reading(context.Background(), cached).rt.InstanceCount(); got != 3 {
 			t.Errorf("held after the refused sweeps = %d, want 3", got)
 		}
 	})

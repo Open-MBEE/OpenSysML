@@ -130,7 +130,7 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 	}
 
 	// The held objects are locked first, as every request that looks a symbol up under them does.
-	held := s.objects(cached)
+	held := s.reading(ctx, cached)
 	defer held.lock(ctx)()
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -140,7 +140,7 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 	qctx := held.queryContext(ctx)
 	eval := &queryEval{sc: sc, cached: cached}
 	qctx.Identity = eval.identity
-	table := cached.queryTable(qctx)
+	table := cached.queryTable(sc)
 
 	text := req.OslcQuery
 	if text == "" {
@@ -525,10 +525,11 @@ func (m *CachedModel) elementIDReader() *export.ElementIDReader {
 	return m.elementIDs
 }
 
-// queryTable is the model's reflective property table, built once per model.
-func (m *CachedModel) queryTable(qctx queryexec.Context) *querytranslate.Table {
+// queryTable is the model's reflective property table, built once per model over the
+// symbol context's semantics: a caller holds sc's lock, and no principal's runtime is read.
+func (m *CachedModel) queryTable(sc *symbolfacts.Context) *querytranslate.Table {
 	m.queryTableOnce.Do(func() {
-		m.propertyTable = querytranslate.NewTable(qctx.Index, qctx.Model)
+		m.propertyTable = querytranslate.NewTable(sc.Index, sc.Semantics)
 	})
 	return m.propertyTable
 }

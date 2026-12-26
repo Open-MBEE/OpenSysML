@@ -29,7 +29,7 @@ func (s *Service) GetInstance(ctx context.Context, req *pb.GetInstanceRequest) (
 	if object == nil {
 		object = &pb.DocumentObject{}
 	}
-	held := s.objects(cached)
+	held := s.reading(ctx, cached)
 	defer held.lock(ctx)()
 
 	// Reading the graph makes the objects it holds lazily; a caller that goes away stops that.

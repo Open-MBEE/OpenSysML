@@ -21,7 +21,7 @@ func TestHeldEventsAreBounded(t *testing.T) {
 	holdObject(t, srv, hash, "Lamps::lamp")
 
 	cached, _ := srv.cache.Get(hash)
-	if dropped, _ := srv.objects(cached).rt.Trace().Dropped(); dropped != 1 {
+	if dropped, _ := srv.reading(context.Background(), cached).rt.Trace().Dropped(); dropped != 1 {
 		t.Fatalf("dropped %d records under a bound of 1, want the first lamp's entry", dropped)
 	}
 	_, err := srv.RunDocumentQuery(context.Background(), &pb.RunDocumentQueryRequest{

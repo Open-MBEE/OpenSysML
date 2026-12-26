@@ -1459,7 +1459,7 @@ package Test {
 
 			// Expose the session's runtime population through Service.GetInstance
 			// so Go Connect and Rust both fetch the exact post-run graph over the wire.
-			held := srv.objects(ss.cached)
+			held := srv.reading(context.Background(), ss.cached)
 			held.rt = ss.rt
 			for _, id := range rootIDs {
 				inst, err := ss.object(id)

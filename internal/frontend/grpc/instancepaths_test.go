@@ -181,7 +181,7 @@ func TestInstancePaths_OneLimitOverEveryRoot(t *testing.T) {
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, instancePathsModel, "Fuel::vehicle")
 	cached, _ := srv.cache.Get(hash)
-	held := srv.objects(cached)
+	held := srv.reading(context.Background(), cached)
 	defer held.lock(context.Background())()
 	root, _, err := held.resolve("object", &pb.DocumentObject{InstanceId: resp.Instance.Id})
 	if err != nil {

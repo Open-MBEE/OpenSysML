@@ -189,7 +189,10 @@ shared so the two commands read the same flags and refuse alike: the static toke
 `-oidc-issuer` the access tokens of an OpenID provider as [`sysml-mcp`](sysml-mcp.md#single-sign-on)
 describes, `-oidc-audience` naming what their `aud` must hold since this service has no resource
 URL of its own. A call the chain admits is served knowing its principal (the subject and the
-kind of authenticator that accepted it), which the access log names. A call without a credential is
+kind of authenticator that accepted it), which the access log names. The objects `Instantiate`
+holds for a model are that principal's own: two principals who load the same model share its hash
+and none of its objects, and the service keeps them for 64 principals a model: past that, an `Instantiate` releases a population holding nothing, else the one used longest ago, and a call that only reads releases none.
+A call without a credential is
 answered `unauthenticated` (HTTP 401 with `WWW-Authenticate: Bearer realm="sysml-grpc"`; the
 grpc-go trailer carries the same), one whose credential lacks a scope the service requires
 `permission_denied` (HTTP 403, `error="insufficient_scope"`), one whose credential cannot be
