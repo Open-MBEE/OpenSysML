@@ -24,6 +24,8 @@ ActionUsage::occurrenceDefinition	278	symbol-41
 ActionUsage::parameter	84	symbol-27
 ActionUsage::type	275	symbol-19
 AllocationDefinition::allocation	1	symbol-45
+AllocationDefinition::associationEnd	5	symbol-96
+AllocationDefinition::connectionEnd	5	symbol-96
 AllocationDefinition::ownedAllocation	1	symbol-45
 AllocationDefinition::relatedType	4	symbol-45
 AllocationDefinition::sourceType	4	symbol-45
@@ -79,12 +81,14 @@ AssignmentActionUsage::referent	122	symbol-88
 AssignmentActionUsage::targetArgument	9	symbol-90
 AssignmentActionUsage::type	136	symbol-19
 AssignmentActionUsage::valueExpression	136	symbol-89
+Association::associationEnd	7	symbol-96
 Association::relatedElement	8	symbol-10
 Association::relatedType	1	symbol-45
 Association::source	8	symbol-11
 Association::sourceType	1	symbol-45
 Association::target	7	symbol-12
 Association::targetType	1	symbol-45
+AssociationStructure::associationEnd	4	symbol-96
 AssociationStructure::relatedElement	4	symbol-10
 AssociationStructure::relatedType	2	symbol-45
 AssociationStructure::source	4	symbol-11
@@ -169,6 +173,8 @@ Conjugation::ownedElement	1	symbol-50
 Conjugation::relatedElement	2	symbol-10
 Conjugation::source	2	symbol-11
 Conjugation::target	2	symbol-12
+ConnectionDefinition::associationEnd	22	symbol-96
+ConnectionDefinition::connectionEnd	22	symbol-96
 ConnectionDefinition::relatedType	15	symbol-45
 ConnectionDefinition::sourceType	15	symbol-45
 ConnectionDefinition::targetType	15	symbol-45
@@ -239,6 +245,7 @@ Documentation::annotation	9	symbol-04
 Documentation::documentedElement	9	symbol-78
 Documentation::owningAnnotatingRelationship	9	symbol-45
 EndFeatureMembership::ownedMemberFeature	2287	symbol-16
+EnumerationDefinition::enumeratedValue	13	symbol-97
 EnumerationUsage::attributeDefinition	47	symbol-40
 EnumerationUsage::definition	47	symbol-37
 EnumerationUsage::enumerationDefinition	47	symbol-45
@@ -294,6 +301,7 @@ FeatureTyping::documentation	1	symbol-50
 FeatureTyping::ownedAnnotation	1	symbol-05
 FeatureTyping::ownedElement	1	symbol-50
 FlowDefinition::action	6	symbol-45
+FlowDefinition::associationEnd	4	symbol-96
 FlowDefinition::parameter	2	symbol-73
 FlowDefinition::relatedType	1	symbol-45
 FlowDefinition::sourceType	1	symbol-45
@@ -362,13 +370,18 @@ IncludeUseCaseUsage::parameter	13	symbol-27
 IncludeUseCaseUsage::performedAction	12	symbol-45
 IncludeUseCaseUsage::type	2	symbol-19
 IncludeUseCaseUsage::useCaseDefinition	10	symbol-45
+IncludeUseCaseUsage::useCaseIncluded	12	symbol-99
 IndexExpression::instantiatedType	17	symbol-29
 IndexExpression::isModelLevelEvaluable	15	symbol-45
 IndexExpression::operand	17	symbol-30
+Interaction::associationEnd	1	symbol-96
 Interaction::relatedElement	1	symbol-10
 Interaction::source	1	symbol-11
 Interaction::step	1	symbol-24
 Interaction::target	1	symbol-12
+InterfaceDefinition::associationEnd	14	symbol-96
+InterfaceDefinition::connectionEnd	14	symbol-96
+InterfaceDefinition::interfaceEnd	14	symbol-96
 InterfaceDefinition::ownedFlow	2	symbol-45
 InterfaceDefinition::relatedType	12	symbol-45
 InterfaceDefinition::sourceType	12	symbol-45
@@ -531,6 +544,7 @@ SatisfyRequirementUsage::occurrenceDefinition	2	symbol-41
 SatisfyRequirementUsage::parameter	76	symbol-27
 SatisfyRequirementUsage::predicate	57	symbol-45
 SatisfyRequirementUsage::requirementDefinition	2	symbol-45
+SatisfyRequirementUsage::satisfiedRequirement	79	symbol-98
 SatisfyRequirementUsage::satisfyingFeature	49	symbol-91
 SatisfyRequirementUsage::type	2	symbol-19
 SelectExpression::instantiatedType	1	symbol-29
@@ -598,6 +612,7 @@ TerminateActionUsage::occurrenceDefinition	6	symbol-41
 TerminateActionUsage::parameter	1	symbol-27
 TerminateActionUsage::terminatedOccurrenceArgument	5	symbol-90
 TerminateActionUsage::type	6	symbol-19
+TextualRepresentation::representedElement	26	symbol-100
 TransitionUsage::actionDefinition	187	symbol-35
 TransitionUsage::behavior	187	symbol-26
 TransitionUsage::definition	187	symbol-37

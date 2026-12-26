@@ -31,6 +31,7 @@ var servedRules = []Rule{
 	{DefiningClass: "AnnotatingElement", Property: "annotation", Constraint: "deriveAnnotatingElementAnnotation"},
 	{DefiningClass: "AnnotatingElement", Property: "ownedAnnotatingRelationship", Constraint: "deriveAnnotatingElementOwnedAnnotatingRelationship"},
 	{DefiningClass: "Documentation", Property: "documentedElement", Basis: "owning namespace of the Documentation"},
+	{DefiningClass: "TextualRepresentation", Property: "representedElement", Basis: "owner of the TextualRepresentation (subsets owner)"},
 	{DefiningClass: "Conjugation", Property: "owningType", Basis: "opposite of Type::ownedConjugator"},
 	{DefiningClass: "Disjoining", Property: "owningType", Basis: "opposite of Type::ownedDisjoining"},
 	{DefiningClass: "FeatureTyping", Property: "owningFeature", Basis: "opposite of Feature::ownedTyping"},
@@ -163,6 +164,12 @@ var servedRules = []Rule{
 	{DefiningClass: "StateUsage", Property: "entryAction", Constraint: "deriveStateUsageEntryAction"},
 	{DefiningClass: "StateUsage", Property: "exitAction", Constraint: "deriveStateUsageExitAction"},
 	{DefiningClass: "Connector", Property: "relatedFeature", Constraint: "deriveConnectorRelatedFeature"},
+	{DefiningClass: "Association", Property: "associationEnd", Basis: "redefinition of Type::endFeature"},
+	{DefiningClass: "ConnectionDefinition", Property: "connectionEnd", Basis: "redefinition of Association::associationEnd as Usages"},
+	{DefiningClass: "InterfaceDefinition", Property: "interfaceEnd", Basis: "redefinition of ConnectionDefinition::connectionEnd as PortUsages"},
+	{DefiningClass: "EnumerationDefinition", Property: "enumeratedValue", Basis: "redefinition of Definition::variant as EnumerationUsages"},
+	{DefiningClass: "IncludeUseCaseUsage", Property: "useCaseIncluded", Constraint: "deriveIncludeUseCaseUsageUseCaseIncluded"},
+	{DefiningClass: "SatisfyRequirementUsage", Property: "satisfiedRequirement", Basis: "redefinition of AssertConstraintUsage::assertedConstraint as a RequirementUsage"},
 	{DefiningClass: "Association", Property: "relatedType", Constraint: "deriveAssociationRelatedType"},
 	{DefiningClass: "Association", Property: "sourceType", Constraint: "deriveAssociationSourceType"},
 	{DefiningClass: "Association", Property: "targetType", Constraint: "deriveAssociationTargetType"},
@@ -527,7 +534,6 @@ Step::parameter
 Subclassification::owningClassifier
 SubjectMembership::ownedSubjectParameter
 Subsetting::owningFeature
-TextualRepresentation::representedElement
 TransitionFeatureMembership::transitionFeature
 TransitionUsage::effectAction
 TransitionUsage::guardExpression
