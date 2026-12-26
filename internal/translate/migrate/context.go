@@ -1034,16 +1034,16 @@ func (m *migration) mostSpecific(cs []*sysmlv1.Element) *sysmlv1.Element {
 // contextParameter declares the reference parameter an activity takes for the
 // object its actions act on, or reports why none is written. A def's own
 // context parameter is written only once the body or a call settled on it.
-func (m *migration) contextParameter(b *sysmlv1.Element) {
+func (m *migration) contextParameter(b *sysmlv1.Element) string {
 	c := m.selfContext(b)
 	if c == nil {
 		if note := m.contextNotes[b]; note != "" {
 			m.add(b, Approximated, "", note)
 		}
-		return
+		return ""
 	}
 	if c.owner && !c.used && !c.bound {
-		return
+		return ""
 	}
 	objectType := c.objectType()
 	typing := m.typing(objectType)
@@ -1058,26 +1058,28 @@ func (m *migration) contextParameter(b *sysmlv1.Element) {
 	}
 	if c.owner {
 		m.add(b, Mapped, "", "acts on its owner "+qualifiedName(c.classifier)+", which it takes as its parameter "+c.name+", since its this names no feature of the owner"+usageNote)
-		return
+		return c.name
 	}
 	note := "acts on a " + qualifiedName(c.classifier) + " through its ports, which it takes as its parameter " + c.name
 	if owner := classifierOf(b); owner != nil {
 		m.add(b, Approximated, "", note+usageNote+" rather than its owner "+qualifiedName(owner)+", which is no such object and holds no one part that is: v1 ran it on whichever object called it")
-		return
+		return c.name
 	}
 	m.add(b, Mapped, "", note+usageNote)
+	return c.name
 }
 
 // bodyWithContext writes e's body after its parameters were written, declaring
 // the context parameter the body's reads and the calls passing the object on
 // settled: it is evaluated by the time the parameter is decided.
-func (m *migration) bodyWithContext(e *sysmlv1.Element, body func()) {
+func (m *migration) bodyWithContext(e *sysmlv1.Element, body func()) string {
 	inner := m.w.captureAt(body)
 	if c := m.contextOf(e); c != nil {
 		c.evaluated = true
 	}
-	m.contextParameter(e)
+	name := m.contextParameter(e)
 	_, _ = m.w.buf().WriteString(inner)
+	return name
 }
 
 // enclosingActivity is the activity whose object the nodes written for e act

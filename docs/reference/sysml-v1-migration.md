@@ -2342,9 +2342,12 @@ status is lifted as they may today:
 
 - **Identity across migrations.** With `-project-id`, or `MigrateRequest.project_id` over the
   service, each v1 element written as a named declaration of its own carries its `xmi:id`,
-  which follows a rename or a move ([Stable identity](#stable-identity-with--project-id)).
-  Not held: an element written without a name has no identity an edit leaves in place, and
-  nothing merges a later v1 export into a model edited in v2.
+  which follows a rename or a move ([Stable identity](#stable-identity-with--project-id)); so
+  do the declarations written beside a rule and a port's payload, under ids made of it.
+  Not held: an element written without a name has no identity an edit leaves in place, the
+  other named declarations a migration writes beside an element's own are identified by
+  their qualified names and move with a rename (the table under Stable identity says
+  which), and nothing merges a later v1 export into a model edited in v2.
 
 A change to a held clause is a breaking change: it is announced in the changelog under
 **Changed**, and where it concerns the report it moves `formatVersion`.
@@ -2398,6 +2401,10 @@ Not every v1 element takes its id along, and the report says which do not:
 | v1 element | Identity |
 |---|---|
 | Written as a declaration of its own, under a name | Its `xmi:id` |
+| A constraint written as a rule of its owner (a constraint usage, the constraint definition it asserts and that definition's `context` parameter) | The usage takes the `xmi:id`, the definition `<xmi:id>-def`, the parameter `<xmi:id>-context`; a rule with no name writes the definition alone, which takes the `xmi:id` |
+| A port typed by a value type, a signal or a block (the port and the directed feature it holds, written under the port's name inside it) | The port takes the `xmi:id`, the feature `<xmi:id>-payload` |
+| An id made this way (`<xmi:id>-def`) that is an `xmi:id` the document writes (of an element, a stereotype application, a diagram or a diagram's symbol), or that an `xmi:id` of the document would be an id derived under (`<xmi:id>-def_om`, `<xmi:id>-def_p0`) | None for that declaration: the made id gives way and the other element keeps its id; the entry's note names the made id |
+| Any other named declaration written beside the element's own or for no single element (the other end of an association, an instance usage written for a slot, the calculations and viewpoints of a document, the nodes written for a behavior's control flow) | None, a known limit: such a declaration is identified by its qualified name, so it reads as removed and added when a name on its path changes |
 | An `xmi:id` holding anything but letters, digits, `_` and `-` | None; the entry's note says the id is not an element id |
 | Written without a name (an anonymous private part) | None; the entry's note says no name refers to it |
 | A behavior written as the body of its operation | The operation's; the behavior's entry says so |
