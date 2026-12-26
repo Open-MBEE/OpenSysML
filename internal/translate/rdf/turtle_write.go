@@ -28,7 +28,7 @@ func writePrefixes(b *strings.Builder, g *Graph) {
 	}
 	sort.Strings(labels)
 	for _, label := range labels {
-		b.WriteString("@prefix " + label + ": <" + g.Prefixes[label] + "> .\n")
+		b.WriteString("@prefix " + label + ": <" + escapeIRI(g.Prefixes[label]) + "> .\n")
 	}
 	if len(labels) > 0 {
 		b.WriteString("\n")

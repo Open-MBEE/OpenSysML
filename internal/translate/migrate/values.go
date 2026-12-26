@@ -122,7 +122,11 @@ func (m *migration) directValue(v, scope *sysmlv1.Element, want wanted) (expr st
 		if val == "*" {
 			return "", false, "an unlimited natural value has no v2 expression outside a multiplicity"
 		}
-		return val, true, ""
+		n, isInt := new(big.Int).SetString(strings.TrimSpace(val), 10)
+		if !isInt {
+			return "", false, "integer literal " + strconv.Quote(val) + " is not an integer"
+		}
+		return n.String(), true, ""
 	case "LiteralReal":
 		val := v.Attrs["value"]
 		if val == "" {

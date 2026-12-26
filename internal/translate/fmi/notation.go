@@ -6,10 +6,12 @@ package fmi
 import (
 	"fmt"
 	"math"
+	"math/big"
 	"strconv"
 	"strings"
 
 	execfmi "github.com/Open-MBEE/OpenSysML/internal/exec/fmi"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // Options are the choices an import makes beyond the model description itself.
@@ -46,7 +48,7 @@ func Notation(d *execfmi.Description, opts Options) ([]byte, error) {
 	if d.Description != "" {
 		fmt.Fprintf(&b, "\t\tdoc /* %s */\n", docText(d.Description))
 	}
-	fmt.Fprintf(&b, "\t\tmetadata ToolExecution {\n\t\t\ttoolName = \"fmi\";\n\t\t\turi = %s;\n\t\t}\n", strconv.Quote(opts.URI))
+	fmt.Fprintf(&b, "\t\tmetadata ToolExecution {\n\t\t\ttoolName = \"fmi\";\n\t\t\turi = %s;\n\t\t}\n", source.StringText(opts.URI))
 
 	// The experiment parameters take their identifiers first so a model
 	// variable of the same name is suffixed, not them.
@@ -56,6 +58,13 @@ func Notation(d *execfmi.Description, opts Options) ([]byte, error) {
 	for i, it := range inputs {
 		if m, ok := it.(member); ok {
 			m.ident = names.take(m.v.Name)
+			if m.v.HasStart {
+				start, err := literal(m.v)
+				if err != nil {
+					return nil, err
+				}
+				m.start = start
+			}
 			inputs[i] = m
 		}
 	}
@@ -182,6 +191,8 @@ type member struct {
 	direction string
 	ident     string
 	typ, unit string
+	// start is the literal of an input's start value, "" when it has none.
+	start string
 }
 
 // comment is one `// …` line documenting a variable that was not imported.
@@ -221,12 +232,12 @@ func (m member) write(b *strings.Builder) {
 		fmt.Fprintf(b, "[1]")
 	}
 	if v.HasStart && m.direction == "in" {
-		fmt.Fprintf(b, " = %s", literal(v))
+		fmt.Fprintf(b, " = %s", m.start)
 		if m.unit != "" {
 			fmt.Fprintf(b, " [%s]", m.unit)
 		}
 	}
-	fmt.Fprintf(b, " { @ToolVariable { name = %s; } }", strconv.Quote(v.Name))
+	fmt.Fprintf(b, " { @ToolVariable { name = %s; } }", source.StringText(v.Name))
 	if note := memberNote(v, m.unit != ""); note != "" {
 		fmt.Fprintf(b, " // %s", lineCommentText(note))
 	}
@@ -312,40 +323,49 @@ var isqTypes = map[string]string{
 // literal renders a start value as a SysML literal of the variable's kind: an
 // array's space-separated fields become a list, a Real always carries a
 // decimal point or exponent, strings are quoted, booleans are true/false,
-// integers bare.
-func literal(v execfmi.Variable) string {
+// integers bare. A start text that is not a value of the kind is an error, so
+// no text of the model description is written as notation.
+func literal(v execfmi.Variable) (string, error) {
 	if len(v.Dimensions) != 0 {
 		fields := strings.Fields(v.Start)
 		parts := make([]string, 0, len(fields))
 		for _, field := range fields {
-			parts = append(parts, scalarLiteral(v.Kind, field))
+			part, err := scalarLiteral(v, field)
+			if err != nil {
+				return "", err
+			}
+			parts = append(parts, part)
 		}
-		return "(" + strings.Join(parts, ", ") + ")"
+		return "(" + strings.Join(parts, ", ") + ")", nil
 	}
-	return scalarLiteral(v.Kind, v.Start)
+	return scalarLiteral(v, v.Start)
 }
 
-// scalarLiteral renders one field of a start value.
-func scalarLiteral(k execfmi.Kind, text string) string {
-	switch k {
+// scalarLiteral renders one field of v's start value.
+func scalarLiteral(v execfmi.Variable, text string) (string, error) {
+	switch v.Kind {
 	case execfmi.KindReal:
-		f, err := strconv.ParseFloat(text, 64)
-		if err != nil {
-			return text
+		f, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return "", fmt.Errorf("variable %q: start value %q is not a finite real number", v.Name, text)
 		}
 		out := strconv.FormatFloat(f, 'g', -1, 64)
 		if !strings.ContainsAny(out, ".eE") {
 			out += ".0"
 		}
-		return out
+		return out, nil
 	case execfmi.KindInteger, execfmi.KindEnumeration:
-		return text
+		n, ok := new(big.Int).SetString(strings.TrimSpace(text), 10)
+		if !ok {
+			return "", fmt.Errorf("variable %q: start value %q is not an integer", v.Name, text)
+		}
+		return n.String(), nil
 	case execfmi.KindBoolean:
-		return strconv.FormatBool(strings.TrimSpace(text) == "true" || text == "1")
+		return strconv.FormatBool(strings.TrimSpace(text) == "true" || text == "1"), nil
 	case execfmi.KindString:
-		return strconv.Quote(text)
+		return source.StringText(text), nil
 	}
-	return text
+	return "", fmt.Errorf("variable %q: a %s start value is not imported", v.Name, v.Kind)
 }
 
 // writeExperiment writes the reserved experiment parameters: startTime and

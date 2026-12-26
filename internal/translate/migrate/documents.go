@@ -685,13 +685,14 @@ func isRemoteImage(src string) bool {
 }
 
 // serverImagePath reports a src the View Editor could serve: a root-relative
-// or relative path, not a URL or a Windows file path.
+// or relative path, not a URL, a Windows file path, or a `//host/path` reference,
+// which names another server than the base URL.
 func serverImagePath(src string) bool {
 	if src == "" || isRemoteImage(src) || strings.HasPrefix(src, `\\`) {
 		return false
 	}
 	u, err := url.Parse(src)
-	return err == nil && !u.IsAbs()
+	return err == nil && !u.IsAbs() && u.Host == ""
 }
 
 // imageLocation resolves an <img src> to a location the document renders where
