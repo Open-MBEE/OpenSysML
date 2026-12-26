@@ -573,8 +573,8 @@ configuration file only schedules version updates.
 
 ### Pinned Python packages and base images
 
-Everything CI and the provisioning scripts install from PyPI is held to the digests in
-`scripts/pip-lock.txt`, dependencies included. After changing a pin in a workflow, a script,
+The tooling CI and the provisioning scripts install from PyPI, and the backends the distributions are
+built with, are held to the digests in `scripts/pip-lock.txt`, dependencies included. After changing a pin in a workflow, a script,
 `docs-requirements.txt` or a `client/` project, make the same change in `scripts/pip-lock.in` when the
 package is listed there and run `make pip-lock` (it needs [uv](https://docs.astral.sh/uv/));
 `tests/hygiene` fails while the lock does not answer a pin. `make pip-lock PIP_LOCK_ARGS=--upgrade`
