@@ -343,15 +343,61 @@ func (p *parser) readPrefixedName() (Term, error) {
 		return Term{}, p.errf("unrecognized term")
 	}
 	p.next()
-	local := p.readWhile(func(r rune) bool {
-		return !unicode.IsSpace(r) && r != ';' && r != ',' && !(r == '.' && p.atStatementEnd())
-	})
-	local = strings.TrimSuffix(local, ".")
+	local, err := p.readLocalName()
+	if err != nil {
+		return Term{}, err
+	}
 	ns, ok := p.prefixes[label]
 	if !ok {
 		return Term{}, p.errf("undefined prefix %q", label)
 	}
 	return IRI(ns + local), nil
+}
+
+// readLocalName reads the local part of a prefixed name, resolving the PLX
+// forms of Turtle 1.1 PN_LOCAL: a PN_LOCAL_ESC stands for its character and a
+// PERCENT stands for its own three characters.
+func (p *parser) readLocalName() (string, error) {
+	var b strings.Builder
+	trailingDot := false
+	for !p.eof() {
+		c := p.peek()
+		if c == '\\' {
+			p.next()
+			if p.eof() || !strings.ContainsRune(localNameEscapes, rune(p.peek())) {
+				return "", p.errf("unknown escape in a local name")
+			}
+			b.WriteByte(p.next())
+			trailingDot = false
+			continue
+		}
+		if c == '%' {
+			if len(p.src)-p.pos < 3 || !isHex(p.src[p.pos+1]) || !isHex(p.src[p.pos+2]) {
+				return "", p.errf("'%%' in a local name must be followed by two hex digits")
+			}
+			b.WriteString(p.src[p.pos : p.pos+3])
+			p.pos += 3
+			trailingDot = false
+			continue
+		}
+		if unicode.IsSpace(rune(c)) || c == ';' || c == ',' || c == '.' && p.atStatementEnd() {
+			break
+		}
+		b.WriteByte(p.next())
+		trailingDot = c == '.'
+	}
+	if trailingDot {
+		return strings.TrimSuffix(b.String(), "."), nil
+	}
+	return b.String(), nil
+}
+
+// localNameEscapes is the set of characters a PN_LOCAL_ESC (172s) may escape.
+const localNameEscapes = "_~.-!$&'()*+,;=/?#@%"
+
+func isHex(c byte) bool {
+	_, ok := hexDigit(c)
+	return ok
 }
 
 // atStatementEnd reports whether the '.' at the cursor terminates a statement
