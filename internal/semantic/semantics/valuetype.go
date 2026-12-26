@@ -183,41 +183,89 @@ func (m *Model) exprConformance(scope *symbols.Scope, node ast.Node, want *symbo
 	return conformanceUnknown()
 }
 
-// StatedValueTypes is the type of each value a usage states, read in the scope that
-// declares it: ExprResultType of its value, of each element of a sequence it writes, or
-// of each result a conditional (`if c ? a else b`, `a ?? b`) chooses between.
+// StatedValueTypes is the type of each value a usage may state, read in the scope that
+// declares it through what chooses or passes a value on: see statedTypes.of.
 func (m *Model) StatedValueTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	stated := statedTypes{model: m, reading: map[*symbols.Symbol]bool{}}
+	stated.ofFeature(sym)
+	return stated.types
+}
+
+// statedTypes gathers the types of the values an expression may result in.
+type statedTypes struct {
+	model   *Model
+	reading map[*symbols.Symbol]bool
+	types   []*symbols.Symbol
+}
+
+// ofFeature reads the value sym states, once: a feature valued through itself adds nothing.
+func (s *statedTypes) ofFeature(sym *symbols.Symbol) {
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Value == nil {
-		return nil
+	if !ok || usage.Value == nil || s.reading[sym] {
+		return
 	}
-	var types []*symbols.Symbol
-	var collect func(node ast.Node)
-	collect = func(node ast.Node) {
-		if seq, ok := node.(*ast.SequenceExpr); ok {
-			for _, element := range seq.Elements {
-				collect(element)
-			}
+	s.reading[sym] = true
+	s.of(sym.OwnerScope, usage.Value)
+}
+
+// of adds ExprResultType of node and of every value it may pass on: a sequence's elements, the
+// branches of `if c ? a else b` and `a ?? b`, the sequence `xs#(i)` indexes, the value of a
+// feature it names or of the result of a function it calls, and the arguments of a call whose
+// declared result says nothing (`xs->last()`, `union(a, b)`).
+func (s *statedTypes) of(scope *symbols.Scope, node ast.Node) {
+	m := s.model
+	switch n := node.(type) {
+	case *ast.SequenceExpr:
+		for _, element := range n.Elements {
+			s.of(scope, element)
+		}
+		return
+	case *ast.OperatorExpr:
+		switch {
+		case n.Operator == ast.OpConditional && len(n.Operands) == 3:
+			s.of(scope, n.Operands[1])
+			s.of(scope, n.Operands[2])
+			return
+		case n.Operator == ast.OpNullCoalesce && len(n.Operands) == 2:
+			s.of(scope, n.Operands[0])
+			s.of(scope, n.Operands[1])
 			return
 		}
-		if op, ok := node.(*ast.OperatorExpr); ok {
-			switch {
-			case op.Operator == ast.OpConditional && len(op.Operands) == 3:
-				collect(op.Operands[1])
-				collect(op.Operands[2])
-				return
-			case op.Operator == ast.OpNullCoalesce && len(op.Operands) == 2:
-				collect(op.Operands[0])
-				collect(op.Operands[1])
-				return
+	case *ast.IndexExpr:
+		if !n.Bracket {
+			s.of(scope, n.Operand)
+			return
+		}
+	case *ast.FeatureReference, *ast.QualifiedName, *ast.FeatureChainExpr:
+		if m.resolver != nil {
+			if named, ok := m.resolver.ResolveTarget(scope, n); ok && named != nil {
+				s.ofFeature(named)
 			}
 		}
-		if typ := m.ExprResultType(sym.OwnerScope, node); typ != nil {
-			types = append(types, typ)
+	case *ast.InvocationExpr:
+		called := m.invocationCallee(scope, n)
+		if called == nil {
+			break
+		}
+		result := m.typedResultOf(called)
+		if result != nil {
+			s.ofFeature(result)
+		}
+		if result == nil || len(informativeTypes(m.featureResultTypes(result))) == 0 {
+			if n.Operand != nil {
+				s.of(scope, n.Operand)
+			}
+			for _, arg := range n.Args {
+				s.of(scope, arg)
+			}
+			for _, arg := range n.NamedArgs {
+				s.of(scope, arg.Value)
+			}
 		}
 	}
-	collect(usage.Value)
-	return types
+	if typ := m.ExprResultType(scope, node); typ != nil {
+		s.types = append(s.types, typ)
+	}
 }
 
 // ExprResultType is the type of an expression's result: that of the feature it
