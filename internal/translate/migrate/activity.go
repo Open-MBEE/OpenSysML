@@ -3731,8 +3731,9 @@ func (a *activity) acceptEvent(n *sysmlv1.Element, name string) {
 	}
 	a.m.w.line(actionKw + name + " " + accept + ";")
 	a.m.add(n, verdictFor(note), name, note)
-	// Only a written accept declares the payload; a placeholder declares the pin itself.
-	if results := n.Owned("result"); len(results) > 0 {
+	// Only an accept written for a signal declares the payload: a placeholder declares the
+	// pin itself, and an accept of a time or a change binds none.
+	if results := n.Owned("result"); len(results) > 0 && a.payload[results[0]] != nil {
 		a.m.declares(results[0], n, writeName(a.names[results[0]]), "")
 	}
 }

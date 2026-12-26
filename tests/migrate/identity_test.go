@@ -759,12 +759,38 @@ func TestIdentityOfABehaviorsDeclarationsFollowsARenameAndGivesWay(t *testing.T)
 	}
 }
 
-// The parameter a call declares for its target pin takes the pin's xmi:id.
+// interfaceTarget calls an operation of an interface on the object a parameter holds.
+const interfaceTarget = `
+    <packagedElement xmi:type="uml:Interface" xmi:id="_motor" name="Motor">
+      <ownedOperation xmi:type="uml:Operation" xmi:id="_spin" name="Spin"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Activity" xmi:id="_turn" name="Turn">
+      <ownedParameter xmi:type="uml:Parameter" xmi:id="_turnMotor" name="motor" direction="in" type="_motor"/>
+      <node xmi:type="uml:ActivityParameterNode" xmi:id="_turnMotorN" name="motor" parameter="_turnMotor"/>
+      <node xmi:type="uml:InitialNode" xmi:id="_ti"/>
+      <node xmi:type="uml:CallOperationAction" xmi:id="_call" name="spin" operation="_spin">
+        <target xmi:type="uml:InputPin" xmi:id="_callTgt" name="target"/>
+      </node>
+      <node xmi:type="uml:ActivityFinalNode" xmi:id="_tf"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_te1" source="_ti" target="_call"/>
+      <edge xmi:type="uml:ObjectFlow" xmi:id="_tof" source="_turnMotorN" target="_callTgt"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_te2" source="_call" target="_tf"/>
+    </packagedElement>`
+
+// The parameter a call declares for its target pin takes the pin's xmi:id, whether the
+// call performs the operation's usage on the object or is typed by the operation's def.
 func TestIdentityReachesTheTargetPinOfACall(t *testing.T) {
 	r := migrateDocumentOptions(t, motorNetwork, motorNetworkApplications, migrate.Options{ProjectID: "proj-1"})
 	wantLine(t, r.Notation, "in target : Motor[1];")
+	wantLine(t, r.Notation, "perform action 'spin on target' ::> target.spin;")
 	table, idx := identityTable(t, r.Notation)
 	wantIdentity(t, table, idx, "Model::Net::Turn::spin::target", "_callTgt", "proj-1")
+
+	r = migrateDocumentOptions(t, interfaceTarget, "", migrate.Options{ProjectID: "proj-1"})
+	wantLine(t, r.Notation, "action spin : Motor::Spin {")
+	wantLine(t, r.Notation, "in target : Motor[1];")
+	table, idx = identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Turn::spin::target", "_callTgt", "proj-1")
 }
 
 // An accept that is not written keeps its place as an action declaring its pin: the pin
@@ -781,4 +807,34 @@ func TestIdentityOfAnAcceptThatIsNotWrittenIsItsPins(t *testing.T) {
 	}
 	table, idx := identityTable(t, r.Notation)
 	wantIdentity(t, table, idx, "Model::AccProbe::Wait::wait::out", "_payload", "proj-1")
+}
+
+// An accept of a time or of a change binds no payload, so its result pin is not declared
+// and no identity is written for it, nor a note that one was withdrawn.
+func TestIdentityOfAnAcceptOfATimeOrAChangeHasNoPayload(t *testing.T) {
+	for name, event := range map[string]string{
+		"time":   `<packagedElement xmi:type="uml:TimeEvent" xmi:id="_event" isRelative="true"><when xmi:type="uml:TimeExpression" xmi:id="_w"><expr xmi:type="uml:Duration" xmi:id="_d"><expr xmi:type="uml:LiteralString" xmi:id="_l" value="5 s"/></expr></when></packagedElement>`,
+		"change": `<packagedElement xmi:type="uml:ChangeEvent" xmi:id="_event"><changeExpression xmi:type="uml:OpaqueExpression" xmi:id="_cx"><body>1 > 0</body></changeExpression></packagedElement>`,
+	} {
+		for _, pin := range []string{`xmi:id="_payload" name="got"`, `xmi:id="_payload"`} {
+			t.Run(name, func(t *testing.T) {
+				data := bytes.ReplaceAll(fixtureXMI(t, "accept_payload_name"),
+					[]byte(`<packagedElement xmi:type="uml:SignalEvent" xmi:id="_event" signal="_signal"/>`), []byte(event))
+				data = bytes.ReplaceAll(data, []byte(`xmi:id="_payload" name="s3"`), []byte(pin))
+				r := migrateProject(t, data, "proj-1")
+				if !strings.Contains(string(r.Notation), "action wait accept ") {
+					t.Fatalf("the accept is not written:\n%s", r.Notation)
+				}
+				if strings.Contains(string(r.Notation), `"_payload"`) {
+					t.Errorf("an identity is written for a payload that is not declared:\n%s", r.Notation)
+				}
+				for _, e := range entriesFor(r, "_payload") {
+					if strings.Contains(e.Note, "identity") {
+						t.Errorf("_payload note = %q", e.Note)
+					}
+				}
+				identityTable(t, r.Notation)
+			})
+		}
+	}
 }
