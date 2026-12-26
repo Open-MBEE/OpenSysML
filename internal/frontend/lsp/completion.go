@@ -875,6 +875,11 @@ func enclosingScope(root *symbols.Scope, offset int) *symbols.Scope {
 			continue
 		}
 		sp := child.Node().Span()
+		if loop, isLoop := child.Node().(*ast.WhileLoopActionNode); isLoop && loop.Collection != nil {
+			if seq := loop.Collection.Span(); offset >= seq.Offset && offset <= seq.End() {
+				return child.LoopSequence(root)
+			}
+		}
 		if offset >= sp.Offset && offset < sp.End() && !resolvesOutsideBody(child, offset) {
 			return enclosingScope(child, offset)
 		}
@@ -892,7 +897,8 @@ func enclosingScope(root *symbols.Scope, offset int) *symbols.Scope {
 }
 
 // resolvesOutsideBody reports whether offset lies in a part of body-local scope's node the resolver
-// reads in the enclosing scope: a body parameter's declaration, a loop's header or outer guard.
+// reads in the enclosing scope: a body parameter's declaration, a `for` loop's variable declaration
+// or a loop's outer guard.
 func resolvesOutsideBody(scope *symbols.Scope, offset int) bool {
 	within := func(n ast.Node) bool {
 		return n != nil && offset >= n.Span().Offset && offset <= n.Span().End()

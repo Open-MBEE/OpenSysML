@@ -1648,7 +1648,7 @@ func (e *stmtEngine) forLoop(stmt lower.Loop) (stmtFlow, error) {
 	if !resumed {
 		// The collection is evaluated once, before the loop is entered, so the
 		// iteration is over the value the loop started with.
-		value, err := e.eval(stmt.CollectionID, stmt.Scope)
+		value, err := e.eval(stmt.CollectionID, stmt.Sequence())
 		if err != nil {
 			return flowNext, fmt.Errorf("eval 'for' collection: %w", err)
 		}
@@ -1656,7 +1656,7 @@ func (e *stmtEngine) forLoop(stmt lower.Loop) (stmtFlow, error) {
 		if err != nil {
 			return flowNext, fmt.Errorf("%s: %w", e.host.describe(), err)
 		}
-		f = &loopFrame{elements: elements, control: e.ctx.standingOfFor(e.host.performer(), e.ctx.model.expressionFootprint(stmt.Scope, treeOf(e.exprs, stmt.CollectionID)), true)}
+		f = &loopFrame{elements: elements, control: e.ctx.standingOfFor(e.host.performer(), e.ctx.model.expressionFootprint(stmt.Sequence(), treeOf(e.exprs, stmt.CollectionID)), true)}
 		if f.perf, err = e.beginLoopPerformance(stmt); err != nil {
 			return flowNext, err
 		}

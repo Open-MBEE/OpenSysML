@@ -232,7 +232,7 @@ func (w ExprWalker) Decl(scope *Scope, decl ast.Node) {
 		w.Expr(scope, d.ActionRef)
 	case *ast.WhileLoopActionNode:
 		body := nodeBodyScope(scope, d)
-		w.Expr(scope, d.Collection)
+		w.Expr(body.LoopSequence(scope), d.Collection)
 		w.Expr(body.LoopGuard(), d.Condition)
 		w.Expr(body.LoopGuard(), d.Until)
 		w.Members(body, d.Body)

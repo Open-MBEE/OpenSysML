@@ -517,10 +517,13 @@ type Loop struct {
 	// body { … }`, `loop action { … }`), nil for a body of statements alone.
 	BodyAction *symbols.Symbol
 	Node       ast.Node // the loop itself, for diagnostics
-	// Scope is the scope the loop was declared in, which its collection resolves
-	// in; its condition resolves in Body.Scope, which the body declares into.
+	// Scope is the scope the loop was declared in; its condition resolves in
+	// Body.Scope, which the body declares into.
 	Scope *symbols.Scope
 }
+
+// Sequence is the scope a `for` loop's collection resolves in (symbols.Scope.LoopSequence).
+func (l Loop) Sequence() *symbols.Scope { return l.Body.Scope.LoopSequence(l.Scope) }
 
 func (Loop) statement() { /* marker: closed Statement set */ }
 

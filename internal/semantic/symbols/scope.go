@@ -28,6 +28,7 @@ type Scope struct {
 	imports          []*ast.Import                       // a recorded scope's import declarations
 	nodeImports      atomic.Pointer[[]*ast.Import]       // lazily collected import declarations of node
 	filters          []ElementFilter                     // a recorded scope's `filter` conditions
+	sequence         *Scope                              // for a `for` loop with a `{ … }` body, the scope holding its variable alone
 }
 
 // scopeIndexes holds the lookup maps a larger scope builds on demand; a nil map is
@@ -119,6 +120,23 @@ func (s *Scope) LoopGuard() *Scope {
 		return s.parent
 	}
 	return s
+}
+
+// LoopSequence returns the scope a `for` loop's sequence expression resolves in, given the loop's own
+// and the one the loop is declared in: the loop owns the expression beside its variable (SysML v2
+// §8.2.2.17.7 ForLoopNode), so it names the variable ahead of anything outside the loop (KerML
+// §8.2.3.5.4), a body written as an action, and nothing a `{ … }` body declares.
+func (s *Scope) LoopSequence(enclosing *Scope) *Scope {
+	if s == nil || s == enclosing {
+		return enclosing
+	}
+	if guard := s.LoopGuard(); guard == s {
+		return s
+	}
+	if s.sequence != nil {
+		return s.sequence
+	}
+	return enclosing
 }
 
 // BodyLocal reports whether this scope's names exist only inside the body that

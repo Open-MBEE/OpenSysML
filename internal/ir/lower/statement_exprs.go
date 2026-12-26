@@ -37,7 +37,7 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 		// A loop's conditions read what its body declares; its collection is read before it.
 		id(&s.ConditionID, s.condition, s.Body.Scope.LoopGuard())
 		id(&s.UntilID, s.until, s.Body.Scope.LoopGuard())
-		id(&s.CollectionID, s.collection, s.Scope)
+		id(&s.CollectionID, s.collection, s.Sequence())
 		return s
 	case Send:
 		id(&s.MessageID, s.message, s.Scope)

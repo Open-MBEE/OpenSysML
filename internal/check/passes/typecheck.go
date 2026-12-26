@@ -227,7 +227,7 @@ func (tc *typeChecker) checkBehaviorMember(scope *symbols.Scope, n ast.Node) {
 		if child := childScopeOf(scope, m); child != nil {
 			body = child
 		}
-		tc.expr.infer(scope, m.Collection)
+		tc.expr.infer(body.LoopSequence(scope), m.Collection)
 		tc.expr.checkBoolean(body.LoopGuard(), m.Condition, "condition of '"+m.Kind.String()+"'")
 		tc.expr.checkBoolean(body.LoopGuard(), m.Until, "condition of 'until'")
 		tc.walk(body, m.Body)

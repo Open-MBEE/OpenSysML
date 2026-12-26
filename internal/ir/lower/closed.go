@@ -552,7 +552,7 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 			Variable:        s.Variable,
 			VariableElement: c.element(s.VariableSymbol),
 			Bound:           s.Bound,
-			Collection:      c.expr(in, s.CollectionID, s.collection, s.Scope),
+			Collection:      c.expr(in, s.CollectionID, s.collection, s.Sequence()),
 			Block:           c.block(in, s.Body),
 			BodyAction:      c.element(s.BodyAction),
 		}
