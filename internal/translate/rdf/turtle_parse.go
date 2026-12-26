@@ -131,7 +131,11 @@ func (p *parser) directive() error {
 		if err != nil {
 			return err
 		}
-		p.prefixes[strings.TrimSpace(label)] = iri
+		label = strings.TrimSpace(label)
+		if !validPrefixLabel(label) {
+			return p.errf("malformed prefix label %q", label)
+		}
+		p.prefixes[label] = iri
 	case "base":
 		p.skipIgnorable()
 		iri, err := p.readIRIRef()
@@ -284,6 +288,29 @@ func (p *parser) readIRIRef() (string, error) {
 		iri = resolveIRI(p.base, iri)
 	}
 	return iri, nil
+}
+
+// validPrefixLabel reports whether label has the shape of a Turtle PN_PREFIX, or
+// is the empty default label: a letter, then letters, digits, '_', '-' and '.',
+// not ending in '.'. Anything else, written back by WriteTurtle, would be read
+// as something other than the label.
+func validPrefixLabel(label string) bool {
+	for i, r := range label {
+		switch {
+		case unicode.IsLetter(r):
+		case unicode.IsDigit(r), r == '_', r == '-':
+			if i == 0 {
+				return false
+			}
+		case r == '.':
+			if i == 0 || i == len(label)-1 {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (p *parser) readPrefixedName() (Term, error) {
