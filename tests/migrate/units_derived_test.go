@@ -433,6 +433,20 @@ func TestSidesOfAFallbackAreEachReadOnTheirOwn(t *testing.T) {
 	})
 }
 
+// A plain number bound to a quantity is stated in its unit where it stands, on each side of a value that may be none.
+func TestUnitOfANumberThatMayBeNoneIsStatedOnTheNumberAlone(t *testing.T) {
+	runDerivedCases(t, []derivedCase{
+		{typ: "_t_kg", body: "(if k > 1 ? 2 else null) ?? null", written: "(if k > 1 ? 2 [SI::kg] else null) ?? null"},
+		{typ: "_t_kg", body: "(if k > 1 ? 2 else null) ?? (if k > 2 ? 3 else null)",
+			written: "(if k > 1 ? 2 [SI::kg] else null) ?? (if k > 2 ? 3 [SI::kg] else null)"},
+		{typ: "_t_kg", body: "if k > 1 ? (if k > 2 ? 2 else null) else 3",
+			written: "if k > 1 ? (if k > 2 ? 2 [SI::kg] else null) else 3 [SI::kg]"},
+		{typ: "_t_kg", body: "(if k > 1 ? 2 else null) ?? 3", written: "((if k > 1 ? 2 else null) ?? 3) [SI::kg]"},
+		{typ: "_t_kg", body: "null ?? null", written: "= null ?? null;"},
+		{typ: "_t_kg", body: "null", written: "= null;"},
+	})
+}
+
 // No value reaches arithmetic and ordering through a nested conditional and a fallback that may itself be none.
 func TestValueThatMayBeNoneThroughAFallbackOrANestedConditionalIsRefused(t *testing.T) {
 	const none = "may be no value, which v2 has no arithmetic and no order for"
@@ -446,6 +460,9 @@ func TestValueThatMayBeNoneThroughAFallbackOrANestedConditionalIsRefused(t *test
 		{typ: "", body: "(null ?? null) > 0", refused: none},
 		{typ: "_t_kg", body: "(null ?? null) * m", refused: none},
 		{typ: "_t_kg", body: "1 [SI::kg] + (if k > 1 ? (if k > 2 ? m else null) else m)", refused: none},
+		// The conditions are not compared: sides that are none in turn are refused as two that may both be.
+		{typ: "", body: "((if k > 1 ? m else null) ?? (if k > 1 ? null else m)) > m", refused: none},
+		{typ: "", body: "((if k > 1 ? m else null) ?? (if 1 >= k ? m else null)) > m", refused: none},
 		{typ: "", body: "((if k > 1 ? m else null) ?? m) > m",
 			written: "((if context.k > 1 ? context.m else null) ?? context.m) > context.m"},
 	})

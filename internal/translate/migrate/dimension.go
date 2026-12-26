@@ -672,11 +672,11 @@ func (m *migration) measuredV2Operands(text string, refs []reference, scope *sys
 	if v.why != "" {
 		return text, d, v.why, ""
 	}
-	if within := present(root); within != root {
+	if _, absent := root.(*ast.NullExpr); absent || mayBeNone(root) {
 		operands := v.edits
 		d.present = func(in dimension) string {
 			v.edits = append([]textEdit(nil), operands...)
-			v.state(within, in)
+			v.state(root, in)
 			return v.edited()
 		}
 	}
@@ -691,20 +691,6 @@ func (v *v2Measures) edited() string {
 		text = text[:e.at] + e.text + text[e.at:]
 	}
 	return text
-}
-
-// present is the part of n that is a value where n may be none: the other
-// branch of a conditional with a null branch.
-func present(n ast.Node) ast.Node {
-	if e, ok := n.(*ast.OperatorExpr); ok && e.Operator == ast.OpConditional && len(e.Operands) == 3 {
-		if _, absent := e.Operands[1].(*ast.NullExpr); absent {
-			return present(e.Operands[2])
-		}
-		if _, absent := e.Operands[2].(*ast.NullExpr); absent {
-			return present(e.Operands[1])
-		}
-	}
-	return n
 }
 
 // mayBeNone reports whether n is a conditional or a fallback some run of which yields no value.
@@ -770,8 +756,14 @@ func (v *v2Measures) span(n ast.Node) (start, end int) {
 
 // state edits the plain number n into a quantity in d's unit.
 func (v *v2Measures) state(n ast.Node, d dimension) {
-	n = present(n)
 	if _, absent := n.(*ast.NullExpr); absent {
+		return
+	}
+	if e, ok := n.(*ast.OperatorExpr); ok && mayBeNone(n) {
+		// Each side that is a value is stated on its own: no value takes no unit.
+		for _, side := range e.Operands[len(e.Operands)-2:] {
+			v.state(side, d)
+		}
 		return
 	}
 	start, end := v.span(n)
