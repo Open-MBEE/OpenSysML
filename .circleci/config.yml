@@ -2385,7 +2385,7 @@ jobs:
 
       - run:
           name: Install build tooling
-          command: CI_PIP_WHEELS="$HOME/pip-wheels" scripts/ci-pip-install.sh pip==26.2.1 build==1.6.1 twine==7.0.0 packaging==26.3
+          command: CI_PIP_WHEELS="$HOME/pip-wheels" scripts/ci-pip-install.sh --project client/python pip==26.2.1 build==1.6.1 twine==7.0.0 packaging==26.3
 
       - run:
           name: Resolve the version from the tag
@@ -2442,6 +2442,8 @@ jobs:
           name: Build the wheel and the sdist
           command: |
             rm -rf client/python/dist
+            # The isolated build takes its backend from the wheels checked above.
+            export PIP_NO_INDEX=1 PIP_FIND_LINKS="$HOME/pip-wheels"
             python -m build --outdir client/python/dist client/python/
             ls -l client/python/dist
             # The version is PEP 440 in canonical form, so these are the names
@@ -2566,7 +2568,7 @@ jobs:
       # extension every distribution ships (make jupyterlab-build).
       - run:
           name: Install build tooling
-          command: CI_PIP_WHEELS="$HOME/pip-wheels" scripts/ci-pip-install.sh pip==26.2.1 build==1.6.1 twine==7.0.0 packaging==26.3 jupyterlab==4.6.5
+          command: CI_PIP_WHEELS="$HOME/pip-wheels" scripts/ci-pip-install.sh --project client/jupyter-kernel pip==26.2.1 build==1.6.1 twine==7.0.0 packaging==26.3 jupyterlab==4.6.5
 
       - run:
           name: Resolve the version from the tag
@@ -2593,6 +2595,8 @@ jobs:
           command: |
             # The sdist, then one wheel per platform bundling the kernel from
             # dist/jupyter; the script opens each and checks what it carries.
+            # The isolated build takes its backend from the wheels checked above.
+            export PIP_NO_INDEX=1 PIP_FIND_LINKS="$HOME/pip-wheels"
             scripts/build-jupyter-kernel-dist.sh dist/jupyter client/jupyter-kernel/dist
             # The version is PEP 440 in canonical form and the build tools
             # normalize the name, so these are the files; the release jobs rely on them.
@@ -2816,7 +2820,7 @@ jobs:
 
       - run:
           name: Install build tooling
-          command: CI_PIP_WHEELS="$HOME/pip-wheels" scripts/ci-pip-install.sh pip==26.2.1 build==1.6.1 twine==7.0.0 packaging==26.3
+          command: CI_PIP_WHEELS="$HOME/pip-wheels" scripts/ci-pip-install.sh --project packaging/pypi-pysysml pip==26.2.1 build==1.6.1 twine==7.0.0 packaging==26.3
 
       - run:
           name: Require the publishing token
@@ -2857,6 +2861,8 @@ jobs:
           name: Build the wheel and the sdist
           command: |
             rm -rf packaging/pypi-pysysml/dist
+            # The isolated build takes its backend from the wheels checked above.
+            export PIP_NO_INDEX=1 PIP_FIND_LINKS="$HOME/pip-wheels"
             python -m build --outdir packaging/pypi-pysysml/dist packaging/pypi-pysysml/
             ls -l packaging/pypi-pysysml/dist
 

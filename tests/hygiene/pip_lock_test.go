@@ -77,6 +77,47 @@ func TestCircleCIInstallsPythonToolingFromTheLock(t *testing.T) {
 	}
 }
 
+// TestDistributionsBuildFromTheLockedBackend: python -m build installs the build backend itself, so each
+// step building a distribution reads the wheels alone, and the backend is asked for among them.
+func TestDistributionsBuildFromTheLockedBackend(t *testing.T) {
+	builds := regexp.MustCompile(`(?m)^\s*(python -m build |scripts/build-jupyter-kernel-dist\.sh |"\$KERNEL_DIST_SCRIPT" )`)
+	raw, err := os.ReadFile("../../.circleci/config.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, step := range strings.Split(string(raw), "- run:") {
+		if !builds.MatchString(step) {
+			continue
+		}
+		found++
+		if !strings.Contains(step, `export PIP_NO_INDEX=1 PIP_FIND_LINKS="$HOME/pip-wheels"`) {
+			t.Errorf(".circleci/config.yml builds a distribution against PyPI:\n%s", step)
+		}
+	}
+	for _, project := range []string{"client/python", "client/jupyter-kernel", "packaging/pypi-pysysml"} {
+		if !strings.Contains(string(raw), pipInstallScript+" --project "+project+" ") {
+			t.Errorf(".circleci/config.yml provides no wheels for building %s", project)
+		}
+	}
+	for _, path := range actionsFiles(t) {
+		for where, steps := range actionsSteps(t, path) {
+			for _, step := range steps {
+				if !builds.MatchString(step.Run) {
+					continue
+				}
+				found++
+				if step.Env["PIP_NO_INDEX"] != "1" || step.Env["PIP_FIND_LINKS"] == "" {
+					t.Errorf("%s step %q builds a distribution against PyPI", where, step.Name)
+				}
+			}
+		}
+	}
+	if found < 5 {
+		t.Errorf("found %d steps building a distribution; the scan no longer finds them", found)
+	}
+}
+
 // TestDocumentConvertersInstallFromLockfiles: the PDF toolchain's npm packages come from committed
 // lockfiles that give every package a digest, and no script resolves one afresh.
 func TestDocumentConvertersInstallFromLockfiles(t *testing.T) {
