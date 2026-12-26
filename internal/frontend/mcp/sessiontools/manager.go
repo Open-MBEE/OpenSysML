@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
@@ -22,13 +23,34 @@ type Factory func() (*repl.Session, error)
 // DefaultSession is the session a tool uses when the call names none.
 const DefaultSession = "default"
 
+// Default session bounds: how many open REPL sessions one owner and the server
+// may hold at once, and how long an unused session stays open before it is reaped.
+const (
+	DefaultMaxSessionsPerOwner = 16
+	DefaultMaxSessions         = 128
+	DefaultSessionIdleTimeout  = 30 * time.Minute
+	maxExpiredDefaults         = 1024
+)
+
+// ErrTooManySessions reports an open refused because the owner's or server's
+// session bound is reached.
+var ErrTooManySessions = errors.New("session limit reached")
+
+// ErrSessionExpired reports a default session reaped for inactivity before its next call.
+var ErrSessionExpired = errors.New("session expired")
+
 // Manager holds the sessions by owner and name, an owner's default made on first
 // use; a session answers one call at a time, and a call whose context ends interrupts it.
 type Manager struct {
-	root     toolkit.Root
-	factory  Factory
-	mu       sync.Mutex
-	sessions map[Key]*held
+	root            toolkit.Root
+	factory         Factory
+	mu              sync.Mutex
+	sessions        map[Key]*held
+	expiredDefaults map[string]int64
+	maxPerOwner     int
+	maxTotal        int
+	idleTimeout     time.Duration
+	now             func() time.Time
 }
 
 // Key names a session: the principal that owns it (guard.Principal.ID) and
@@ -42,10 +64,12 @@ type Key struct {
 // was waiting for the lock finds the session gone rather than cleared; it is
 // atomic so a lookup can read it without the lock, from inside a call too.
 type held struct {
-	key    Key
-	mu     sync.Mutex
-	sess   *repl.Session
-	closed atomic.Bool
+	key      Key
+	mu       sync.Mutex
+	sess     *repl.Session
+	closed   atomic.Bool
+	lastUsed atomic.Int64
+	active   atomic.Int32
 }
 
 // NewManager returns a manager with no sessions open; root is the workspace
@@ -55,7 +79,104 @@ func NewManager(root string, factory Factory) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Manager{root: r, factory: factory, sessions: map[Key]*held{}}, nil
+	return &Manager{
+		root:            r,
+		factory:         factory,
+		sessions:        map[Key]*held{},
+		expiredDefaults: map[string]int64{},
+		maxPerOwner:     DefaultMaxSessionsPerOwner,
+		maxTotal:        DefaultMaxSessions,
+		idleTimeout:     DefaultSessionIdleTimeout,
+		now:             time.Now,
+	}, nil
+}
+
+// SetLimits adjusts the per-owner and server-wide open session caps and idle
+// expiry; a non-positive value leaves that bound unchecked.
+func (m *Manager) SetLimits(maxPerOwner, maxTotal int, idleTimeout time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.maxPerOwner = maxPerOwner
+	m.maxTotal = maxTotal
+	m.idleTimeout = idleTimeout
+}
+
+// reapIdle closes any idle session past idleTimeout that has no call using or
+// waiting on it.
+func (m *Manager) reapIdle() {
+	m.mu.Lock()
+	timeout := m.idleTimeout
+	if timeout <= 0 || len(m.sessions) == 0 {
+		m.mu.Unlock()
+		return
+	}
+	nowNano := m.now().UnixNano()
+	cutoff := nowNano - int64(timeout)
+	var stale []*held
+	for key, h := range m.sessions {
+		if h.active.Load() == 0 && h.lastUsed.Load() <= cutoff {
+			delete(m.sessions, key)
+			if key.Name == DefaultSession {
+				m.recordExpiredDefaultLocked(key.Owner, nowNano)
+			}
+			stale = append(stale, h)
+		}
+	}
+	m.mu.Unlock()
+	for _, h := range stale {
+		h.close()
+	}
+}
+
+func (m *Manager) recordExpiredDefaultLocked(owner string, nowNano int64) {
+	m.expiredDefaults[owner] = nowNano
+	if len(m.expiredDefaults) <= maxExpiredDefaults {
+		return
+	}
+	var oldestOwner string
+	var oldest int64
+	first := true
+	for k, ts := range m.expiredDefaults {
+		if first || ts < oldest {
+			oldestOwner, oldest, first = k, ts, false
+		}
+	}
+	delete(m.expiredDefaults, oldestOwner)
+}
+
+// ForgetExpired drops any default-session expiry marker held for owner.
+func (m *Manager) ForgetExpired(owner string) {
+	m.mu.Lock()
+	delete(m.expiredDefaults, owner)
+	m.mu.Unlock()
+}
+
+func (m *Manager) checkLimitsLocked(owner string) error {
+	if m.maxPerOwner > 0 {
+		owned := 0
+		for key := range m.sessions {
+			if key.Owner == owner {
+				owned++
+			}
+		}
+		if owned >= m.maxPerOwner {
+			return fmt.Errorf("%w: owner already has %d open sessions (limit %d); close one with session_close", ErrTooManySessions, owned, m.maxPerOwner)
+		}
+	}
+	if m.maxTotal > 0 && len(m.sessions) >= m.maxTotal {
+		return fmt.Errorf("%w: server already has %d open sessions (limit %d)", ErrTooManySessions, len(m.sessions), m.maxTotal)
+	}
+	return nil
+}
+
+func (h *held) close() {
+	h.sess.Interrupt()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closed.Swap(true) {
+		return
+	}
+	h.sess.Clear()
 }
 
 // ErrNoSession reports a name no open session of the owner has.
@@ -81,11 +202,15 @@ func (m *Manager) OpenIn(owner, name, root string) (string, error) {
 		}
 		root = resolved
 	}
+	m.reapIdle()
 	key := Key{Owner: owner, Name: name}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, taken := m.sessions[key]; taken {
 		return name, fmt.Errorf("session %q is already open", name)
+	}
+	if err := m.checkLimitsLocked(owner); err != nil {
+		return name, err
 	}
 	sess, err := m.factory()
 	if err != nil {
@@ -95,14 +220,19 @@ func (m *Manager) OpenIn(owner, name, root string) (string, error) {
 	if err := sess.SetWorkspaceRoot(root); err != nil {
 		return name, err
 	}
-	m.sessions[key] = &held{key: key, sess: sess}
+	h := &held{key: key, sess: sess}
+	h.lastUsed.Store(m.now().UnixNano())
+	m.sessions[key] = h
+	if name == DefaultSession {
+		delete(m.expiredDefaults, owner)
+	}
 	return name, nil
 }
 
 // Get returns owner's session called name, the default opened on first use, any
 // other opened and not closed since; it does not wait for the session's calls, as Use does.
 func (m *Manager) Get(owner, name string) (*repl.Session, error) {
-	h, err := m.get(owner, name)
+	h, err := m.get(owner, name, false)
 	if err != nil {
 		return nil, err
 	}
@@ -117,18 +247,30 @@ func (h *held) closedErr() error {
 	return fmt.Errorf("%w: %q was closed while the call waited for it", ErrNoSession, h.key.Name)
 }
 
-func (m *Manager) get(owner, name string) (*held, error) {
+func (m *Manager) get(owner, name string, holdActive bool) (*held, error) {
+	m.reapIdle()
 	if name == "" {
 		name = DefaultSession
 	}
 	key := Key{Owner: owner, Name: name}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	now := m.now().UnixNano()
 	if h, ok := m.sessions[key]; ok {
+		h.lastUsed.Store(now)
+		if holdActive {
+			h.active.Add(1)
+		}
 		return h, nil
 	}
 	if name != DefaultSession {
 		return nil, fmt.Errorf("%w: %q (session_list names the open ones; session_open opens another)", ErrNoSession, name)
+	}
+	if _, expired := m.expiredDefaults[owner]; expired {
+		return nil, fmt.Errorf("%w (%w): %q expired after inactivity; open a new session with session_open", ErrSessionExpired, ErrNoSession, DefaultSession)
+	}
+	if err := m.checkLimitsLocked(owner); err != nil {
+		return nil, err
 	}
 	sess, err := m.factory()
 	if err != nil {
@@ -136,6 +278,10 @@ func (m *Manager) get(owner, name string) (*held, error) {
 	}
 	m.confine(sess)
 	h := &held{key: key, sess: sess}
+	h.lastUsed.Store(now)
+	if holdActive {
+		h.active.Add(1)
+	}
 	m.sessions[key] = h
 	return h, nil
 }
@@ -143,12 +289,14 @@ func (m *Manager) get(owner, name string) (*held, error) {
 // Use runs fn on owner's session called name after any call running on it, a
 // session closed meanwhile being ErrNoSession; a ctx that ends interrupts the command under way.
 func (m *Manager) Use(ctx context.Context, owner, name string, fn func(*repl.Session) error) error {
-	h, err := m.get(owner, name)
+	h, err := m.get(owner, name, true)
 	if err != nil {
 		return err
 	}
+	defer h.active.Add(-1)
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	defer func() { h.lastUsed.Store(m.now().UnixNano()) }()
 	if h.closed.Load() {
 		return h.closedErr()
 	}
@@ -183,21 +331,21 @@ func (m *Manager) Close(owner, name string) error {
 	h, ok := m.sessions[key]
 	if ok {
 		delete(m.sessions, key)
+		if name == DefaultSession {
+			delete(m.expiredDefaults, owner)
+		}
 	}
 	m.mu.Unlock()
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoSession, name)
 	}
-	h.sess.Interrupt()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.closed.Store(true)
-	h.sess.Clear()
+	h.close()
 	return nil
 }
 
 // Names lists owner's open sessions, sorted.
 func (m *Manager) Names(owner string) []string {
+	m.reapIdle()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	names := make([]string, 0, len(m.sessions))
@@ -213,6 +361,7 @@ func (m *Manager) Names(owner string) []string {
 // Keys lists every open session of every owner, sorted by owner then name;
 // what sysml:admin sees.
 func (m *Manager) Keys() []Key {
+	m.reapIdle()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	keys := make([]Key, 0, len(m.sessions))
@@ -233,6 +382,9 @@ func (m *Manager) CloseAll() {
 	for _, key := range m.Keys() {
 		_ = m.Close(key.Owner, key.Name)
 	}
+	m.mu.Lock()
+	clear(m.expiredDefaults)
+	m.mu.Unlock()
 }
 
 // Resolve makes a path absolute against the workspace root and refuses one

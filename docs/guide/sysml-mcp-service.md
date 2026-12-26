@@ -79,6 +79,14 @@ streams end, and waits up to `-shutdown-timeout` (default `30s`) for the connect
 before closing what is left; the exit status is 0. A request body larger than `-max-body-bytes`
 (default `4194304`, 4 MiB) is refused with 413 before it is read in full.
 
+Open REPL sessions are bounded to 16 per principal and 128 across the server and expire after 30
+minutes of inactivity (an expired default session reports expiry rather than silently resetting to
+an empty model; call `session_open` to start a new one). At most 32 principals hold isolated
+workspaces at once; when full, inactive principals with no live sessions are evicted
+least-recently-used. A disconnected principal holding unsaved `open_document` drafts is retained
+until it has been idle for 30 minutes before becoming evictable; while all 32 slots are active or
+holding recent drafts, new principals are refused.
+
 ## Configuring from the environment
 
 Every flag is read from the environment as `OPENSYSML_MCP_<FLAG>`: the flag's name in upper case
