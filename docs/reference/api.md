@@ -1554,11 +1554,15 @@ is followed and must reach the object with that id. Instantiating a name again
 makes the name denote the new object; the earlier one stays held, reached by
 id. What one model holds is bounded: `OPENSYSML_GRPC_MAX_HELD_OBJECTS`
 (default `10000`, nested objects counted) is the most objects a cached model
-keeps for one principal, of the 64 principals it keeps objects for, and an `Instantiate` whose objects would pass it — at the root or at a
+keeps for one principal, of the 64 principals it keeps objects for, and an
+`Instantiate` whose objects would pass it — at the root or at a
 part under it — fails whole with `RESOURCE_EXHAUSTED` naming the variable,
 leaving none of them; a query or render that materializes a part past the
-bound fails the same way. Nothing is evicted behind an id a client still
-holds; the objects are released together when the model leaves the cache
+bound fails the same way. A principal's objects are released together when
+the model leaves the cache, or when the model holds objects for 64 principals
+and another principal's `Instantiate` needs the room: a population holding
+nothing goes first, else the one used longest ago, and its ids answer
+`NOT_FOUND` afterwards. A call that only reads releases none
 ([Environment variables](environment.md)). A row that is an object
 is answered as an object (`DocumentObject`) — its id, its path and the usage
 element it stands for — and so is an object-valued cell such as `car.engine`

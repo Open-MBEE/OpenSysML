@@ -616,7 +616,7 @@ type Service struct {
 	// maxHeldObjects bounds the objects one cached model holds for one principal,
 	// HeldObjectsEnvVar read once at construction.
 	maxHeldObjects int
-	// maxHeldEvents bounds the event records one cached model's population keeps
+	// maxHeldEvents bounds the event records one principal's population keeps
 	// for Events, HeldEventsEnvVar read once at construction.
 	maxHeldEvents int
 	// engines answers every analysis question the runtime RPCs put, under auto.

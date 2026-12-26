@@ -191,7 +191,7 @@ describes, `-oidc-audience` naming what their `aud` must hold since this service
 URL of its own. A call the chain admits is served knowing its principal (the subject and the
 kind of authenticator that accepted it), which the access log names. The objects `Instantiate`
 holds for a model are that principal's own: two principals who load the same model share its hash
-and none of its objects, and the service keeps them for the 64 principals who used the model last.
+and none of its objects, and the service keeps them for 64 principals a model: past that, an `Instantiate` releases a population holding nothing, else the one used longest ago, and a call that only reads releases none.
 A call without a credential is
 answered `unauthenticated` (HTTP 401 with `WWW-Authenticate: Bearer realm="sysml-grpc"`; the
 grpc-go trailer carries the same), one whose credential lacks a scope the service requires
