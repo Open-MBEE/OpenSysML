@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // ParseError reports the line at which a Turtle document could not be read.
@@ -294,6 +295,9 @@ func (p *parser) readIRIRef() (string, error) {
 // §6.5, production 167s) or the empty default label. Anything else, written
 // back by WriteTurtle, would be read as something other than the label.
 func validPrefixLabel(label string) bool {
+	if !utf8.ValidString(label) {
+		return false
+	}
 	for i, r := range label {
 		switch {
 		case pnCharsBase(r):

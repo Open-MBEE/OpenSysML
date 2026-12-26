@@ -39,7 +39,7 @@ func TestTurtlePrefixLabelIsChecked(t *testing.T) {
 			t.Errorf("label %q refused: %v", label, err)
 		}
 	}
-	for _, label := range []string{"x\n<urn-a> a <urn-b> .\n@prefix y", "a b", "1a", "a.", "x .\n# y", "<u>", "_a", "·a", "-a", "a\u00d7b"} {
+	for _, label := range []string{"x\n<urn-a> a <urn-b> .\n@prefix y", "a b", "1a", "a.", "x .\n# y", "<u>", "_a", "·a", "-a", "a\u00d7b", "a\xffb", "\xc3"} {
 		if _, err := ParseTurtle([]byte("@prefix " + label + ": <urn:n#> .\n")); err == nil {
 			t.Errorf("label %q accepted", label)
 		}
