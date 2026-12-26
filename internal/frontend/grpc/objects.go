@@ -87,11 +87,13 @@ type heldObjects struct {
 	used uint64
 	// holding is set once the population holds a root, and read under no lock.
 	holding atomic.Bool
-	mu      sync.Mutex
-	rt      *runtime.Context
-	idx     *symbols.Index
-	model   *CachedModel
-	named   map[string]*runtime.Instance // fqn -> the object the name denotes now
+	// building counts the Instantiate calls at work in the population.
+	building atomic.Int32
+	mu       sync.Mutex
+	rt       *runtime.Context
+	idx      *symbols.Index
+	model    *CachedModel
+	named    map[string]*runtime.Instance // fqn -> the object the name denotes now
 	// displaced are objects a later Instantiate of their name displaced, still
 	// roots of their own reached by id.
 	displaced []*runtime.Instance
@@ -147,8 +149,14 @@ func (m *CachedModel) populationOver(rt *runtime.Context) (*heldObjects, bool) {
 	return nil, false
 }
 
+// inUse reports whether the population holds a root or an Instantiate is building one in it.
+func (h *heldObjects) inUse() bool {
+	return h.holding.Load() || h.building.Load() > 0
+}
+
 // releaseLeastUsed drops, under objectsMu, the population used longest ago of those
-// holding nothing, else of all; a request on it finishes, and a reference into it is stale.
+// holding nothing and building nothing, else of all; a request on it finishes, and a
+// reference into it is stale.
 func (m *CachedModel) releaseLeastUsed() {
 	oldest, found := "", false
 	for owner, held := range m.objects {
@@ -157,7 +165,7 @@ func (m *CachedModel) releaseLeastUsed() {
 			continue
 		}
 		least := m.objects[oldest]
-		if holds, leastHolds := held.holding.Load(), least.holding.Load(); holds != leastHolds {
+		if holds, leastHolds := held.inUse(), least.inUse(); holds != leastHolds {
 			if leastHolds {
 				oldest = owner
 			}
@@ -170,7 +178,9 @@ func (m *CachedModel) releaseLeastUsed() {
 
 // objects is the population the caller of ctx holds for cached, built by their first
 // Instantiate over a runtime of its own so a request's worker never carries objects.
-func (s *Service) objects(ctx context.Context, cached *CachedModel) *heldObjects {
+// Until the caller calls done the population counts as in use, so another principal's
+// Instantiate at the bound does not release it before its first root is held.
+func (s *Service) objects(ctx context.Context, cached *CachedModel) (held *heldObjects, done func()) {
 	owner := heldOwner(ctx)
 	cached.objectsMu.Lock()
 	defer cached.objectsMu.Unlock()
@@ -183,7 +193,8 @@ func (s *Service) objects(ctx context.Context, cached *CachedModel) *heldObjects
 		cached.keep(owner, held)
 	}
 	cached.touch(held)
-	return held
+	held.building.Add(1)
+	return held, func() { held.building.Add(-1) }
 }
 
 // reading is the population a request that creates no root reads for the caller of ctx.

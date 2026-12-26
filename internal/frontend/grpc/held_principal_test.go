@@ -193,3 +193,34 @@ func TestHeldObjects_EmptyPopulationsAreReleasedFirst(t *testing.T) {
 		}
 	}
 }
+
+// A principal's first Instantiate holds no root until it ends; another principal's
+// Instantiate at the bound must not take that for a population holding nothing.
+func TestHeldObjects_AnInstantiateAtWorkIsNotReleased(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 8)
+	holders := make([]context.Context, maxHeldPopulations-1)
+	held := make([]*pb.Instance, len(holders))
+	hash := parseAs(t, asPrincipal("p0"), srv)
+	for i := range holders {
+		holders[i] = asPrincipal(fmt.Sprintf("p%d", i))
+		held[i] = instantiateAs(t, holders[i], srv, hash)
+	}
+	cached, _ := srv.cache.Peek(hash)
+	// The population of an Instantiate that has built no root yet takes the last room.
+	atWork, built := srv.objects(asPrincipal("at work"), cached)
+	instantiateAs(t, asPrincipal("one more"), srv, hash)
+	built()
+	if kept, ok := srv.heldObjects(asPrincipal("at work"), cached); !ok || kept != atWork {
+		t.Error("the population of an Instantiate at work was released at the bound")
+	}
+	// The room came from the population used longest ago, as when all hold objects.
+	if _, err := pathsAs(holders[0], srv, hash, held[0].GetId()); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("p0 after the release: got %v, want NOT_FOUND", err)
+	}
+	for i, ctx := range holders[1:] {
+		if _, err := pathsAs(ctx, srv, hash, held[i+1].GetId()); err != nil {
+			t.Errorf("p%d lost their object: %v", i+1, err)
+		}
+	}
+}

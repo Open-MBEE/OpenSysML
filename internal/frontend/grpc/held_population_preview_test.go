@@ -21,7 +21,7 @@ func TestToolPreviewLeavesTheHeldPopulationAsItWas(t *testing.T) {
 		t.Fatalf("Instantiate(test::fleet): %v %q", err, made.GetError())
 	}
 	cached, _ := srv.cache.Get(hash)
-	rt := srv.objects(context.Background(), cached).rt
+	rt := srv.reading(context.Background(), cached).rt
 	plain := &pb.RunAnalysisRequest{ModelHash: hash, SymbolId: "test::Definition::costTest"}
 	first, err := srv.RunAnalysis(ctx, plain)
 	if err != nil || first.Error != "" {

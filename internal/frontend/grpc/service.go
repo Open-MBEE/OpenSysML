@@ -1775,7 +1775,8 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 
 	// The object outlives the request: a later RunDocumentQuery on the model
 	// binds it by id or by the name it was created under.
-	held := s.objects(ctx, cached)
+	held, built := s.objects(ctx, cached)
+	defer built()
 	defer held.lock(ctx)()
 	runtimeCtx := held.rt
 
