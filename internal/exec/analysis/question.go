@@ -237,6 +237,9 @@ type HoldsAsk struct {
 	Performer string
 	// WitnessDir is where a violation's or a sensitivity's witnesses are written, "" for nowhere.
 	WitnessDir string
+	// WitnessWriter, when set, writes each witness file instead of WriteWitness
+	// so a host can confine writes to its workspace root.
+	WitnessWriter func(path, text string) error
 }
 
 // Start begins one run of a behavior in the given context and returns the executor

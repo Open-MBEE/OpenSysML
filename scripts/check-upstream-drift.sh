@@ -133,7 +133,7 @@ spec_docs_changed() {
 # omg_versions <page url> <language>: the version entries the OMG page links.
 omg_versions() {
 	local page=$1 language=$2
-	curl -fsSL --max-time 60 "$page" | grep -oE "spec/$language/[0-9]+\.[0-9]+(/Beta[0-9]+)?" | sed "s|spec/$language/||" | sort -u
+	curl -fsSL --proto '=https' --proto-redir '=https' --max-time 60 "$page" | grep -oE "spec/$language/[0-9]+\.[0-9]+(/Beta[0-9]+)?" | sed "s|spec/$language/||" | sort -u
 }
 
 check_omg() {
@@ -159,7 +159,7 @@ check_pinned_file() {
 	trap 'rm -f "$body"' RETURN
 	for source in "$@"; do
 		# Into a file, which a retry starts over; a pipe would hash the failed attempt's bytes too.
-		if ! curl -fsSL --retry 2 --max-time 300 --max-filesize "$OMG_PINNED_FILE_MAX_BYTES" -o "$body" "$source" ||
+		if ! curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 300 --max-filesize "$OMG_PINNED_FILE_MAX_BYTES" -o "$body" "$source" ||
 			! got="$(omg_sha256 "$body")"; then
 			unreadable "$name could not be read from $source"
 		elif [[ "$got" != "$pinned" ]]; then

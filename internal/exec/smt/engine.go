@@ -547,7 +547,7 @@ func (r *run) write(w *Witness, p replayed) (string, error) {
 		file.Fails = p.err.Error()
 	}
 	path := filepath.Join(r.q.Holds.WitnessDir, analysis.ViolationFile(r.q.Subject, r.q.Holds.Performer, 1))
-	if err := analysis.WriteWitness(path, file.String()); err != nil {
+	if err := analysis.WriteWitnessWith(r.q.Holds.WitnessWriter, path, file.String()); err != nil {
 		return "", err
 	}
 	return path, nil
