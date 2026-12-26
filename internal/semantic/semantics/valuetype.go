@@ -183,89 +183,138 @@ func (m *Model) exprConformance(scope *symbols.Scope, node ast.Node, want *symbo
 	return conformanceUnknown()
 }
 
-// StatedValueTypes is the type of each value a usage may state, read in the scope that
-// declares it through what chooses or passes a value on: see statedTypes.of.
-func (m *Model) StatedValueTypes(sym *symbols.Symbol) []*symbols.Symbol {
-	stated := statedTypes{model: m, reading: map[*symbols.Symbol]bool{}}
-	stated.ofFeature(sym)
-	return stated.types
+// Stated says how surely a usage states a value of some kind.
+type Stated int
+
+const (
+	// StatedNever: no value the usage may state is of the kind.
+	StatedNever Stated = iota
+	// StatedPossibly: a value it may state is, and another it may state instead is not.
+	StatedPossibly
+	// StatedAlways: whatever it states holds a value of the kind.
+	StatedAlways
+)
+
+// StatesValueOf says how surely the value sym states holds one whose type `is` accepts,
+// read in the scope that declares it through what chooses or passes a value on.
+func (m *Model) StatesValueOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool) Stated {
+	stated := statedValue{model: m, is: is, reading: map[*symbols.Symbol]bool{}}
+	return stated.ofFeature(sym)
 }
 
-// statedTypes gathers the types of the values an expression may result in.
-type statedTypes struct {
+// statedValue reads how surely an expression results in a value of the kind `is` accepts.
+type statedValue struct {
 	model   *Model
+	is      func(*symbols.Symbol) bool
 	reading map[*symbols.Symbol]bool
-	types   []*symbols.Symbol
 }
 
-// ofFeature reads the value sym states, once: a feature valued through itself adds nothing.
-func (s *statedTypes) ofFeature(sym *symbols.Symbol) {
+// ofFeature reads the value sym states; a feature valued through itself adds nothing.
+func (s *statedValue) ofFeature(sym *symbols.Symbol) Stated {
 	usage, ok := sym.Decl.(*ast.Usage)
 	if !ok || usage.Value == nil || s.reading[sym] {
-		return
+		return StatedNever
 	}
 	s.reading[sym] = true
-	s.of(sym.OwnerScope, usage.Value)
+	defer delete(s.reading, sym)
+	return s.of(sym.OwnerScope, usage.Value)
 }
 
-// of adds ExprResultType of node and of every value it may pass on: a sequence's elements, the
-// branches of `if c ? a else b` and `a ?? b`, the sequence `xs#(i)` indexes, the value of a
-// feature it names or of the result of a function it calls, and the arguments of a call whose
-// declared result says nothing (`xs->last()`, `union(a, b)`).
-func (s *statedTypes) of(scope *symbols.Scope, node ast.Node) {
+// of reads node by its result type and through what passes a value on: a sequence holds each
+// element's, `if ? else` and `??` choose one, an index, a named feature and a call hand one over.
+func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 	m := s.model
+	state := StatedNever
 	switch n := node.(type) {
 	case *ast.SequenceExpr:
 		for _, element := range n.Elements {
-			s.of(scope, element)
+			state = max(state, s.of(scope, element))
 		}
-		return
+		return state
 	case *ast.OperatorExpr:
 		switch {
 		case n.Operator == ast.OpConditional && len(n.Operands) == 3:
-			s.of(scope, n.Operands[1])
-			s.of(scope, n.Operands[2])
-			return
+			return oneOf(s.of(scope, n.Operands[1]), s.of(scope, n.Operands[2]))
 		case n.Operator == ast.OpNullCoalesce && len(n.Operands) == 2:
-			s.of(scope, n.Operands[0])
-			s.of(scope, n.Operands[1])
-			return
+			first := s.of(scope, n.Operands[0])
+			if first == StatedAlways {
+				return first
+			}
+			return min(max(first, s.of(scope, n.Operands[1])), StatedPossibly)
 		}
 	case *ast.IndexExpr:
 		if !n.Bracket {
-			s.of(scope, n.Operand)
-			return
+			return min(s.of(scope, n.Operand), StatedPossibly)
 		}
 	case *ast.FeatureReference, *ast.QualifiedName, *ast.FeatureChainExpr:
 		if m.resolver != nil {
 			if named, ok := m.resolver.ResolveTarget(scope, n); ok && named != nil {
-				s.ofFeature(named)
+				state = s.ofFeature(named)
 			}
 		}
 	case *ast.InvocationExpr:
-		called := m.invocationCallee(scope, n)
-		if called == nil {
-			break
-		}
-		result := m.typedResultOf(called)
-		if result != nil {
-			s.ofFeature(result)
-		}
-		if result == nil || len(informativeTypes(m.featureResultTypes(result))) == 0 {
-			if n.Operand != nil {
-				s.of(scope, n.Operand)
-			}
-			for _, arg := range n.Args {
-				s.of(scope, arg)
-			}
-			for _, arg := range n.NamedArgs {
-				s.of(scope, arg.Value)
-			}
+		state = s.ofInvocation(scope, n)
+	}
+	if typ := m.ExprResultType(scope, node); typ != nil && s.is(typ) {
+		return StatedAlways
+	}
+	return state
+}
+
+// oneOf is how surely a choice between two values is of the kind: always when both are.
+func oneOf(a, b Stated) Stated {
+	if a == b {
+		return a
+	}
+	return StatedPossibly
+}
+
+// ofInvocation reads what a call results in: the value its function's result states, and an
+// argument where that result is declared no type and passes a parameter on (`xs->last()`).
+func (s *statedValue) ofInvocation(scope *symbols.Scope, n *ast.InvocationExpr) Stated {
+	m := s.model
+	called := m.invocationCallee(scope, n)
+	if called == nil {
+		return StatedNever
+	}
+	result := m.typedResultOf(called)
+	state := StatedNever
+	if result != nil {
+		state = s.ofFeature(result)
+		if len(informativeTypes(m.featureResultTypes(result))) != 0 || !m.passesParameterOn(called, result) {
+			return state
 		}
 	}
-	if typ := m.ExprResultType(scope, node); typ != nil {
-		s.types = append(s.types, typ)
+	passed := StatedNever
+	if n.Operand != nil {
+		passed = s.of(scope, n.Operand)
 	}
+	for _, arg := range n.Args {
+		passed = max(passed, s.of(scope, arg))
+	}
+	for _, arg := range n.NamedArgs {
+		passed = max(passed, s.of(scope, arg.Value))
+	}
+	return max(state, min(passed, StatedPossibly))
+}
+
+// passesParameterOn reports whether result, the result of called, may hand on what a
+// parameter of called is given: it states no value, or the value it states names one.
+func (m *Model) passesParameterOn(called, result *symbols.Symbol) bool {
+	usage, ok := result.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil || m.resolver == nil {
+		return true
+	}
+	passes := false
+	ast.Inspect(usage.Value, func(node ast.Node) bool {
+		switch node.(type) {
+		case *ast.FeatureReference, *ast.QualifiedName:
+			named, ok := m.resolver.ResolveTarget(result.OwnerScope, node)
+			passes = passes || ok && named != nil && IsParameter(named) && named.Owner() == called
+		}
+		return !passes
+	})
+	return passes
 }
 
 // ExprResultType is the type of an expression's result: that of the feature it

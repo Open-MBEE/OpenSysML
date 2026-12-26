@@ -871,34 +871,51 @@ func (ctx *Context) registersOccurrence(sym *symbols.Symbol) bool {
 // typed by a structured value — a non-scalar `attribute def` with features — so
 // it holds those features rather than one scalar value.
 func (ctx *Context) namesStructuredValue(sym *symbols.Symbol) bool {
-	return ctx.structuredAttribute(sym, false)
+	if !ctx.structuredAttribute(sym, false) {
+		return false
+	}
+	typ := ctx.extractType(sym)
+	return typ != nil && ctx.model.semantics.PrimTypeOf(typ) == semantics.PrimUnknown && ctx.shapeHoldsValue(sym)
 }
 
-// statesStructuredValue reports whether an attribute usage is given a structured value: its declared
-// type, its value's or a written element's is one. Plain data (`= 1..3`, `= a + 1`) is not read.
+// statesStructuredValue reports whether an attribute usage may be given a structured value: its
+// declared type, its value's or a written element's is one. Plain data (`= 1..3`, `= a + 1`) is not read.
 func (ctx *Context) statesStructuredValue(sym *symbols.Symbol) bool {
-	return ctx.structuredAttribute(sym, true)
+	return ctx.statedStructure(sym) != semantics.StatedNever
+}
+
+// mayStatePlainData reports whether the structured value an attribute usage may be given is one
+// its value only chooses or passes on, so that it may as well hold plain data, which is not read.
+func (ctx *Context) mayStatePlainData(sym *symbols.Symbol) bool {
+	return sym != nil && ctx.statedStructure(sym) == semantics.StatedPossibly
 }
 
 // structuredAttribute reports whether sym is an attribute usage, stating a value or not as
 // valued asks, of a non-scalar type that carries a value of its own.
 func (ctx *Context) structuredAttribute(sym *symbols.Symbol, valued bool) bool {
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Kind != ast.UsageAttribute || (usage.Value != nil) != valued {
-		return false
+	return ok && usage.Kind == ast.UsageAttribute && (usage.Value != nil) == valued
+}
+
+// statedStructure says how surely an attribute usage stating a value holds a structured one:
+// always under a structured declared type, never under a scalar one, else as its value reads.
+func (ctx *Context) statedStructure(sym *symbols.Symbol) semantics.Stated {
+	if !ctx.structuredAttribute(sym, true) {
+		return semantics.StatedNever
 	}
 	sem := ctx.model.semantics
-	typ := ctx.extractType(sym)
-	if !valued {
-		return typ != nil && sem.PrimTypeOf(typ) == semantics.PrimUnknown && ctx.shapeHoldsValue(sym)
-	}
-	if typ != nil && sem.PrimTypeOf(typ) != semantics.PrimUnknown {
-		return false
-	}
 	structured := func(typ *symbols.Symbol) bool {
-		return typ != nil && sem.PrimTypeOf(typ) == semantics.PrimUnknown && ctx.shapeHoldsValue(typ)
+		return sem.PrimTypeOf(typ) == semantics.PrimUnknown && ctx.shapeHoldsValue(typ)
 	}
-	return structured(typ) || slices.ContainsFunc(sem.StatedValueTypes(sym), structured)
+	if typ := ctx.extractType(sym); typ != nil {
+		if sem.PrimTypeOf(typ) != semantics.PrimUnknown {
+			return semantics.StatedNever
+		}
+		if structured(typ) {
+			return semantics.StatedAlways
+		}
+	}
+	return sem.StatesValueOf(sym, structured)
 }
 
 // occursOnce reports whether a usage names at most one occurrence; several occurrences, or
