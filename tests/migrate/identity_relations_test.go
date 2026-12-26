@@ -155,3 +155,23 @@ func TestIdentityReachesTheEventADeleteMessageReaches(t *testing.T) {
 		t.Errorf("_rBrake is reported as %+v, want one approximated entry noting the destruction", entries)
 	}
 }
+
+// An unnamed pin of a loop's setup node, written under a made name, gives way like its
+// node to an element whose xmi:id would be an id derived under its own.
+func TestIdentityOfASetupPinGivesWayToAnIDDerivedUnderIt(t *testing.T) {
+	x := bytes.Replace(fixtureXMI(t, "loops"), []byte(`xmi:id="_zeroR" name="r"`), []byte(`xmi:id="_zeroR"`), 1)
+	const pin = "Model::Loops::Looping::loop::setup::zero::out"
+	table, idx := identityTable(t, migrateProject(t, x, "proj-1").Notation)
+	wantIdentity(t, table, idx, pin, "_zeroR", "proj-1")
+	x = bytes.Replace(x, []byte(`<packagedElement `),
+		[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="_zeroR_om" name="Other"/><packagedElement `), 1)
+	r := migrateProject(t, x, "proj-1")
+	table, idx = identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Other", "_zeroR_om", "proj-1")
+	if fqn, written := declaredIdentities(t, table)["_zeroR"]; written {
+		t.Errorf("_zeroR identifies %s beside _zeroR_om, an id derived under it", fqn)
+	}
+	if es := entriesFor(r, "_zeroR"); len(es) != 1 || !strings.Contains(es[0].Note, "the xmi:id _zeroR_om of another element is an id derived of _zeroR") {
+		t.Errorf("entries for _zeroR = %+v", es)
+	}
+}
