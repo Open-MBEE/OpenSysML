@@ -1,0 +1,22 @@
+{
+  "type": "instance",
+  "libraries": true,
+  "instantiate": "test::example",
+  "validation": {
+    "verdicts": [
+      {"kind": "constraint", "assertion": "assert constraint rootRule", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "constructed", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "computed", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "several[1]", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "several[2]", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "defaulted", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "inherited", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint counted", "object": "general", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "untyped", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "batch.lead", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "valuedBatch.lead", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "sound", "status": "holds"}
+    ],
+    "valid": false
+  }
+}

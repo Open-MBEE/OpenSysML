@@ -286,6 +286,37 @@ package Fleet {
 
 // TestValidateObjectThroughCLI checks that -validate=<object> reports every assertion about
 // an object and what it holds, instantiating an unheld usage; bare -validate reports the model.
+// valuedAttributeModel holds a container whose own assertion holds and whose
+// structured attribute is given a value its definition's assertion fails on.
+const valuedAttributeModel = `
+package Example {
+    attribute def Value {
+        attribute amount : ScalarValues::Integer;
+        assert constraint positive { amount > 0 }
+    }
+    part def Container {
+        assert constraint rootRule { true }
+        attribute value : Value = new Value(-1);
+    }
+}
+`
+
+// TestValidateReachesAValuedStructuredAttributeThroughCLI checks that validating an
+// object reports the assertion its valued structured attribute fails, as validating
+// the attribute itself does.
+func TestValidateReachesAValuedStructuredAttributeThroughCLI(t *testing.T) {
+	binary := buildCLI(t)
+
+	wantReport(t, check(t, binary, valuedAttributeModel, "-instantiate", "Container", "-validate=Container"), 1,
+		"✓ assert constraint rootRule holds (on Example::Container ID: 1)",
+		"✗ assert constraint positive fails (on Example::Container.value ID: 2)",
+		"Assertion evaluated to false: amount > 0",
+		"✗ Example::Container is not valid: 1 of 2 assertions fails")
+	wantReport(t, check(t, binary, valuedAttributeModel, "-instantiate", "Container", "-validate=Container.value"), 1,
+		"✗ assert constraint positive fails (on Example::Container.value ID: 2)",
+		"✗ Example::Container.value is not valid: 1 of 1 assertion fails")
+}
+
 func TestValidateObjectThroughCLI(t *testing.T) {
 	binary := buildCLI(t)
 

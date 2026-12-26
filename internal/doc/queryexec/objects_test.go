@@ -437,6 +437,48 @@ part 'my.car' : Car;
 	}
 }
 
+// A structured attribute given its value explicitly holds that value as an object too,
+// so a query reaches it as it reaches one the attribute holds of itself.
+func TestExecuteReachesValuedStructuredAttributeObjects(t *testing.T) {
+	fixture := loadExecutionFixture(t, `
+attribute def Centroid { attribute x : Real; attribute y : Real; }
+part def Car {
+	attribute center : Centroid = new Centroid(3.0, 4.0);
+	attribute mass : Real = 2.0;
+}
+part car : Car;
+calc def Points :> Query {
+	Project(source = Objects(type = "Centroid"), properties = ("qualifiedName", "x", "y"))
+}
+`+objectQueries)
+	ctx := runtime.NewContext(runtime.NewModel(fixture.model, fixture.resolver), runtime.DefaultMaxSteps)
+	car, err := ctx.Instantiate(fixture.symbol(t, "car"))
+	if err != nil {
+		t.Fatalf("Instantiate: %v", err)
+	}
+	context := Context{
+		Index: fixture.index, Resolver: fixture.resolver, Model: fixture.model, Runtime: ctx,
+		Roots: []Root{{Label: "car", Object: car}},
+	}
+	direct, err := Execute(fixture.program(t, "Direct"), context, Bindings{"root": {ObjectValue(car, "car")}}, Options{})
+	if err != nil {
+		t.Fatalf("execute Direct: %v", err)
+	}
+	if got := cellTexts(t, direct, 0); strings.Join(got, ",") != "center" {
+		t.Fatalf("owned names = %v, want center", got)
+	}
+	points, err := Execute(fixture.program(t, "Points"), context, nil, Options{})
+	if err != nil {
+		t.Fatalf("execute Points: %v", err)
+	}
+	if got := cellTexts(t, points, 0); strings.Join(got, ",") != "car.center" {
+		t.Fatalf("points = %v, want car.center", got)
+	}
+	if x, y := cellTexts(t, points, 1), cellTexts(t, points, 2); x[0] != "3.0" || y[0] != "4.0" {
+		t.Fatalf("center = (%v, %v), want (3.0, 4.0)", x, y)
+	}
+}
+
 // A structured attribute is materialized as an object of its own, so the object
 // it holds is reached, populated and owned like a nested part.
 func TestExecuteReachesStructuredAttributeObjects(t *testing.T) {

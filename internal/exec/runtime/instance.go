@@ -872,14 +872,35 @@ func (ctx *Context) registersOccurrence(sym *symbols.Symbol) bool {
 // it holds those features rather than one scalar value.
 func (ctx *Context) namesStructuredValue(sym *symbols.Symbol) bool {
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Value != nil || usage.Kind != ast.UsageAttribute {
-		return false
-	}
-	typ := ctx.extractType(sym)
-	if typ == nil || ctx.model.semantics.PrimTypeOf(typ) != semantics.PrimUnknown {
+	if !ok || usage.Value != nil || ctx.extractType(sym) == nil || !ctx.nonScalarAttribute(sym) {
 		return false
 	}
 	return ctx.shapeHoldsValue(sym)
+}
+
+// statesStructuredValue reports whether an attribute usage states a value that may be a
+// structured one: under a type no scalar is of, or under no type when the value's own is such.
+func (ctx *Context) statesStructuredValue(sym *symbols.Symbol) bool {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil || !ctx.nonScalarAttribute(sym) {
+		return false
+	}
+	if ctx.extractType(sym) != nil {
+		return true
+	}
+	sem := ctx.model.semantics
+	typ := sem.ExprResultType(sym.OwnerScope, usage.Value)
+	return typ != nil && sem.PrimTypeOf(typ) == semantics.PrimUnknown
+}
+
+// nonScalarAttribute reports whether sym is an attribute usage no scalar type types.
+func (ctx *Context) nonScalarAttribute(sym *symbols.Symbol) bool {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Kind != ast.UsageAttribute {
+		return false
+	}
+	typ := ctx.extractType(sym)
+	return typ == nil || ctx.model.semantics.PrimTypeOf(typ) == semantics.PrimUnknown
 }
 
 // occursOnce reports whether a usage names at most one occurrence; several occurrences, or

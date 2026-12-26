@@ -1468,9 +1468,9 @@ func holdsObjects(feat *EffectiveFeature) bool {
 }
 
 // holdsObjectValues reports whether a feature's values are objects its owner holds:
-// an object usage's, or the structured values of an attribute.
+// an object usage's, or the structured values of an attribute, stated explicitly or not.
 func (ctx *Context) holdsObjectValues(feat *EffectiveFeature) bool {
-	return holdsObjects(feat) || feat.Symbol != nil && ctx.namesStructuredValue(feat.Symbol)
+	return holdsObjects(feat) || feat.Symbol != nil && (ctx.namesStructuredValue(feat.Symbol) || ctx.statesStructuredValue(feat.Symbol))
 }
 
 // reachesObjects reports whether a feature's values are objects validating its owner
