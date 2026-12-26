@@ -408,6 +408,25 @@ func TestZeroInNoUnitIsOrderedBesideAnyBranch(t *testing.T) {
 			refused: "on one branch and a value of no stated type on another, so no one unit states it"},
 		{typ: "", body: "m > 0",
 			written: "context.m > 0 [SI::kg]"},
+		{typ: "", body: "(if k > 1 ? m else l) > -0",
+			written: "(if context.k > 1 ? context.m else context.l) > -0"},
+		{typ: "", body: "(if k > 1 ? m else l) > +0",
+			written: "(if context.k > 1 ? context.m else context.l) > +0"},
+		{typ: "", body: "(if k > 1 ? m else l) > -1",
+			refused: "a number in no unit stands beside a value whose branches come to different units"},
+	})
+}
+
+// The run takes one side of `??` as it is, so a fallback stating its unit converts nothing of the other side.
+func TestSidesOfAFallbackAreEachReadOnTheirOwn(t *testing.T) {
+	const scale = "ISQBase::MassValue in SI::g stands beside ISQBase::MassValue in SI::kg"
+	runDerivedCases(t, []derivedCase{
+		{typ: "", body: "((if k > 1 ? u else g) ?? 1 [SI::kg]) > m", refused: scale},
+		{typ: "", body: "(g ?? 1 [SI::kg]) > m", refused: scale},
+		{typ: "_t_kg", body: "g ?? 1 [SI::kg]",
+			refused: "ISQBase::MassValue in SI::g is not the ISQBase::MassValue in SI::kg wanted"},
+		{typ: "", body: "(m ?? 1 [SI::kg]) > m",
+			written: "(context.m ?? 1 [SI::kg]) > context.m"},
 	})
 }
 

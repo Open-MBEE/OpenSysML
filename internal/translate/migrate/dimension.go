@@ -766,8 +766,9 @@ func (v *v2Measures) state(n ast.Node, d dimension) {
 	}
 }
 
-// bareZero reports whether n is a literal zero in no unit.
+// bareZero reports whether n is a literal zero in no unit, signed or not.
 func (v *v2Measures) bareZero(n ast.Node) bool {
+	n = signless(n)
 	switch n.(type) {
 	case *ast.LiteralInteger, *ast.LiteralReal:
 		start, end := v.span(n)
@@ -804,6 +805,36 @@ func (v *v2Measures) alike(left, right ast.Node, ordered bool) dimension {
 		v.state(right, d)
 	}
 	return d
+}
+
+// oneOf is the dimension of a value that is yes or no as the run takes one.
+func (v *v2Measures) oneOf(yes, no ast.Node) dimension {
+	y, n := v.walk(yes), v.walk(no)
+	if _, absent := yes.(*ast.NullExpr); absent {
+		return n // no value is no number to state in a unit
+	}
+	if _, absent := no.(*ast.NullExpr); absent {
+		return y
+	}
+	d, stateYes, stateNo := branched(y, n)
+	if stateYes {
+		v.state(yes, d)
+	}
+	if stateNo {
+		v.state(no, d)
+	}
+	return d
+}
+
+// signless is n without the signs written before it.
+func signless(n ast.Node) ast.Node {
+	for {
+		e, ok := n.(*ast.OperatorExpr)
+		if !ok || len(e.Operands) != 1 || e.Operator != ast.OpNeg && e.Operator != ast.OpPos {
+			return n
+		}
+		n = e.Operands[0]
+	}
 }
 
 // walk is the dimension of n.
@@ -915,9 +946,14 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 		}
 	}
 	switch e.Operator {
-	case ast.OpAdd, ast.OpSub, ast.OpNullCoalesce:
+	case ast.OpAdd, ast.OpSub:
 		if binary {
 			return v.alike(e.Operands[0], e.Operands[1], false)
+		}
+	case ast.OpNullCoalesce:
+		if binary {
+			// The run takes one side as it is: the fallback's unit converts nothing of the other.
+			return v.oneOf(e.Operands[0], e.Operands[1])
 		}
 	case ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe, ast.OpEq, ast.OpNeq, ast.OpEqEqEq, ast.OpNeqEqEq:
 		if binary {
@@ -950,21 +986,7 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	case ast.OpConditional:
 		if len(e.Operands) == 3 {
 			v.walk(e.Operands[0])
-			yes, no := v.walk(e.Operands[1]), v.walk(e.Operands[2])
-			if _, absent := e.Operands[1].(*ast.NullExpr); absent {
-				return no // no value is no number to state in a unit
-			}
-			if _, absent := e.Operands[2].(*ast.NullExpr); absent {
-				return yes
-			}
-			d, stateYes, stateNo := branched(yes, no)
-			if stateYes {
-				v.state(e.Operands[1], d)
-			}
-			if stateNo {
-				v.state(e.Operands[2], d)
-			}
-			return d
+			return v.oneOf(e.Operands[1], e.Operands[2])
 		}
 	}
 	for _, o := range e.Operands {
