@@ -237,11 +237,14 @@ type reading struct {
 	notes []string
 }
 
-// pathsNamed is pathNamed over every path.
+// pathsNamed is pathNamed over every path of a load, where - is standard input and not a file.
 func (s *Session) pathsNamed(paths []string) []string {
 	out := make([]string, 0, len(paths))
 	for _, p := range paths {
-		out = append(out, s.pathNamed(p))
+		if !project.IsStdin(p) {
+			p = s.pathNamed(p)
+		}
+		out = append(out, p)
 	}
 	return out
 }

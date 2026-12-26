@@ -49,7 +49,7 @@ func (s *Session) SetBaseDir(dir string) { s.baseDir = dir }
 // and a relative path joined, as spelled, to the base directory.
 func (s *Session) pathNamed(path string) string {
 	path = expandHome(path)
-	if s.baseDir == "" || path == "" || filepath.IsAbs(path) || project.IsStdin(path) {
+	if s.baseDir == "" || path == "" || filepath.IsAbs(path) {
 		return path
 	}
 	// Not filepath.Join, which would clean a `..` after a link out of the guard's sight.

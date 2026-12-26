@@ -93,3 +93,27 @@ func TestARelativePathThroughALinkOutOfTheRootIsRefused(t *testing.T) {
 		t.Errorf("Guard refused the root's own file: %v", err)
 	}
 }
+
+// A replay file or a witness directory called - is the root's, standard input being neither.
+func TestADashIsAFileOfTheWorkspaceRootToAReplay(t *testing.T) {
+	root, elsewhere := t.TempDir(), t.TempDir()
+	t.Chdir(elsewhere)
+	if err := os.WriteFile(filepath.Join(elsewhere, "-"), []byte("secret of the working directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := mustManager(t, root, func() (*repl.Session, error) { return repl.NewSession(), nil })
+	t.Cleanup(m.CloseAll)
+	err := m.Use(context.Background(), local, "default", func(s *repl.Session) error {
+		if _, err := s.ParseSchedule("replay:-"); err == nil || !strings.Contains(err.Error(), filepath.Join(root, "-")) {
+			t.Errorf("replay:- = %v, want the root's missing file named", err)
+		}
+		lines, _, err := s.RunCommand("%check-witness -")
+		if out := strings.Join(lines, "\n"); err != nil || !strings.Contains(out, filepath.Join(root, "-")) {
+			t.Errorf("%%check-witness - = %q, %v; want the root's directory", out, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
