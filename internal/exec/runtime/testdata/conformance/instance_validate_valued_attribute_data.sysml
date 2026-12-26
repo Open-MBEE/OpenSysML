@@ -1,6 +1,7 @@
 // An attribute given plain data states no structured value, so validating its
 // owner does not read it: a range past the walk's limit, arithmetic over an
-// unset scalar, a tuple or null, under no type or under Base's general ones.
+// unset scalar, a tuple, null or a conditional over them, under no type or
+// under Base's general ones.
 package test {
     private import ScalarValues::*;
 
@@ -17,6 +18,8 @@ package test {
         attribute range = 1..5000;
         attribute few = (1, 2, 3);
         attribute nothing = null;
+        attribute picked = if scale > 0 ? unset + 1 else 2;
+        attribute anyPicked : Base::Anything = unset ?? unset + 1;
         assert constraint rootRule { scale > 0 }
     }
 }
