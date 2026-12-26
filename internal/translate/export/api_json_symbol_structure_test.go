@@ -596,6 +596,10 @@ func (d *structureDifferential) spell(value metamodel.Value, fromGraph bool) str
 
 func (d *structureDifferential) spellElement(element metamodel.Element, fromGraph bool) string {
 	if element.Symbol != nil && !element.IsMembership {
+		// A rule that answers a model's own element by its symbol names the element the graph writes.
+		if id, ok := d.symbolIDs.Of(element.Symbol); ok && !fromGraph && !d.index.Library(element.Symbol) {
+			return "#" + id
+		}
 		return "lib " + d.fqn(element.Symbol)
 	}
 	structure := metamodel.Structure(d.symbolic)

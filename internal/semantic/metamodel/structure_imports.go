@@ -285,6 +285,42 @@ func (e *Evaluator) structureImportedMembershipValue(imported Element) (Value, b
 	return membershipValue(handle.Membership), true
 }
 
+// structureImportedElement reads Import::importedElement from the ends a structure states: the imported
+// namespace (KerML 8.3.2.4.6), or the member element of the imported membership (KerML 8.3.2.4.4).
+func (e *Evaluator) structureImportedElement(el Element) (Element, bool) {
+	metaclass, known := e.options.Structure.Metaclass(el)
+	if !known {
+		return Element{}, false
+	}
+	one := func(element Element, property string) (Element, bool) {
+		values, ok := e.relationshipEndpoints(element, property)
+		if !ok || len(values) != 1 || values[0].Kind != ElementValue {
+			return Element{}, false
+		}
+		return values[0].Element, true
+	}
+	if e.options.Structure.Specializes(metaclass, "NamespaceImport") {
+		return one(el, "importedNamespace")
+	}
+	if !e.options.Structure.Specializes(metaclass, "MembershipImport") {
+		return Element{}, false
+	}
+	membership, ok := one(el, "importedMembership")
+	if !ok {
+		return Element{}, false
+	}
+	if structure, ok := e.options.Structure.(LibraryMembershipResolver); ok {
+		if member, found := structure.LibraryMember(membership); found && member != nil {
+			members, ok := e.structureMembershipMemberElements(ElementOf(member))
+			if !ok || len(members) != 1 {
+				return Element{}, false
+			}
+			return members[0], true
+		}
+	}
+	return one(membership, "memberElement")
+}
+
 // structureVisibleMemberships is Namespace::visibleMemberships (KerML 8.3.2.4.5) with Type's
 // redefinition (8.3.3.1.10): inherited memberships, less implied ones when recursive.
 func (e *Evaluator) structureVisibleMemberships(namespace Element, walk *importWalk, recursive, all bool) ([]Value, bool) {

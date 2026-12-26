@@ -9169,6 +9169,16 @@ func (e *Evaluator) relationshipEndpoints(element Element, property string) ([]V
 		if property == "source" || property == "specific" {
 			alias = e.relationshipEndpointAlias(actual, endpoint)
 		}
+		if specializes("Dependency") {
+			// A dependency's source is its clients (KerML 8.3.2.2.2), whichever element owns it.
+			if clients, stated := e.options.Structure.RelatedElements(element, alias); stated && len(clients) > 0 {
+				values := make([]Value, 0, len(clients))
+				for _, client := range clients {
+					values = append(values, elementValue(client))
+				}
+				return values, true
+			}
+		}
 		owner, present, known := e.options.Structure.OwningRelatedElement(element)
 		if !known {
 			related, known := e.options.Structure.RelatedElements(element, alias)
@@ -9219,6 +9229,17 @@ func (e *Evaluator) relationshipEndpoints(element Element, property string) ([]V
 		return values, true
 	}
 	if endpoint == "importedElement" {
+		if property == "target" {
+			// An import's target is the namespace or membership it imports (KerML 8.3.2.4.4, 8.3.2.4.6).
+			end := e.relationshipEndpointAlias(actual, "owned")
+			if imported, stated := e.options.Structure.RelatedElements(element, end); stated && len(imported) > 0 {
+				values := make([]Value, 0, len(imported))
+				for _, target := range imported {
+					values = append(values, elementValue(target))
+				}
+				return values, true
+			}
+		}
 		related, ok := e.options.Structure.RelatedElements(element, endpoint)
 		if ok {
 			values := make([]Value, 0, len(related))

@@ -91,7 +91,11 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 			continue
 		}
 		// A property the graph owns is stated by the graph or not at all.
-		if !property.Derived || !evaluated {
+		if !(property.Derived || interchangeRelationshipEnd(property)) || !evaluated {
+			continue
+		}
+		// Beside an end stated by a name that resolves to nothing, the other end is not completed.
+		if interchangeRelationshipEnd(property) && w.evaluation.structure.namesUndeclaredElement(subject) {
 			continue
 		}
 		if value, ok := w.interchangeDerived(subject, metaclass, semanticElement, property); ok {
@@ -110,6 +114,12 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 		}
 	}
 	return element
+}
+
+// interchangeRelationshipEnd reports Relationship::source or ::target, which a relationship's own
+// end properties redefine or subset (KerML 8.3.2.1.3), so the ends the graph states determine it.
+func interchangeRelationshipEnd(property ontology.Property) bool {
+	return property.DefiningClass == "Relationship" && (property.Name == pSource || property.Name == pTarget)
 }
 
 // interchangeLibraryStub states every property the schema gives a kept library stub's metaclass: its

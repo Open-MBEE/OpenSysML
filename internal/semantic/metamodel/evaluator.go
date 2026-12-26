@@ -697,6 +697,11 @@ func (e *Evaluator) importProperty(el Element, name string) (Value, bool) {
 			}
 		}
 	}
+	if (!ok || imp == nil) && e.options.Structure != nil {
+		if imported, stated := e.structureImportedElement(el); stated {
+			return elementValue(imported), true
+		}
+	}
 	if !ok || imp == nil {
 		return e.unsupported(el, "Import", name, Reason{
 			Category: ReasonUnrepresentedElement,
