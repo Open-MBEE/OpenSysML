@@ -9,6 +9,17 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
+// withoutDeclaredMembers is statements less the nodes sym's scope declares, which the body's own
+// memberships own: a branch written as an action on an action written as its conditional.
+func withoutDeclaredMembers(sym *symbols.Symbol, statements []*symbols.Symbol) []*symbols.Symbol {
+	if sym.Scope == nil {
+		return statements
+	}
+	return slices.DeleteFunc(slices.Clone(statements), func(node *symbols.Symbol) bool {
+		return node.OwnerScope == sym.Scope && node.Implicit == nil && node.Expr == nil && sym.Scope.MemberDeclaring(node.Decl) == node
+	})
+}
+
 // OwnedMemberships returns the memberships through which the namespace sym owns its members (KerML
 // 8.3.2.5 Namespace::ownedMembership), `#M` prefixes first; an alias is its own Membership.
 func (m *Model) OwnedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
@@ -64,7 +75,7 @@ func (m *Model) OwnedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	// A statement's membership stands where the statement is written among the
 	// body's declared members (mergeMemberships), as the conversion orders them.
-	statementMemberships := m.withAssignmentTarget(sym, statementMembershipsOf(sym, statements))
+	statementMemberships := m.withAssignmentTarget(sym, statementMembershipsOf(sym, withoutDeclaredMembers(sym, statements)))
 	if sym.Scope == nil {
 		out = mergeMemberships(out, statementMemberships)
 		if len(parts) > 0 {
