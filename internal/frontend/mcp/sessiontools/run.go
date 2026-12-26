@@ -193,7 +193,7 @@ func renderRunForm(name string) (view.Form, error) {
 
 // registerRuns adds the tools that run behaviors and table their runs.
 func registerRuns(s *mcp.Server, m *Manager) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "session_run",
 		Description: "Run a behavior in a session to completion and report what it produced: an action (%action then %continue), a state machine (%state, then %advance when a duration is given), a calc (%calc) or an analysis case (%analysis). Objects the run creates stay in the session, and the run's executor stays inspectable with debug_current until the next run or debug_stop. Under %engine check the behavior is checked over every schedule instead.",
 		Annotations: toolkit.Mutating("Run behavior", false),
@@ -225,12 +225,12 @@ func registerRuns(s *mcp.Server, m *Manager) {
 		}
 		return verdict(v), nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "sweep",
 		Description: "Run a calc or analysis case once per row of the ranges given (%sweep), or over rows drawn from them (%samples), and return the table: each row's inputs, outputs, verdicts and timing. The verdict holds when every run completed and every objective was satisfied.",
 		Annotations: toolkit.Mutating("Sweep parameters", false),
 	}, handler(m, sweep))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "runs",
 		Description: "Run an action count times, each run's modeled randomness seeded on its own, and return the table of the observables with each one's distribution (%runs); or run a Simulation::MonteCarlo analysis case count times on fresh subjects and conclude it.",
 		Annotations: toolkit.Mutating("Repeat runs", false),
@@ -243,7 +243,7 @@ func registerRuns(s *mcp.Server, m *Manager) {
 		}
 		return repeatedRuns(sess, in)
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "render_run",
 		Description: "Render the run a session recorded as a state timeline or a message sequence (%render-run), in a text, diagram or SVG form. Recording must be on before the run: repl_command `%trace record` keeps the trace for this tool without echoing it into every later result (`%trace on` records and echoes it). At most limit spans or messages are drawn, 200 when omitted.",
 		Annotations: toolkit.ReadOnly("Render run"),

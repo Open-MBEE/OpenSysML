@@ -31,7 +31,7 @@ type CheckBehaviorInput struct {
 }
 
 func (g *group) registerCheck(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "check_behavior",
 		Description: "Search every schedule of an action or state machine (the CheckBehavior RPC, the REPL's %check-property/%check-diverge " +
 			"settings about %action/%state): a property false at a stable state, a deadlock, a failure or a feature whose final value the " +

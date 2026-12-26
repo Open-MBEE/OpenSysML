@@ -1,10 +1,13 @@
 package toolkit
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // integers types what the cases below send: integers at every depth beside a real and an untyped value.
@@ -108,6 +111,68 @@ func TestIntegralArgumentsRefusesIntegersOutOfRange(t *testing.T) {
 	for _, in := range []string{`{"seed":-1.0}`, `{"ratio":3e19,"unknown":3e19}`, `{"limit":-9223372036854775808,"seed":18446744073709551615}`} {
 		if _, err := IntegralArguments(json.RawMessage(in), integers); err != nil {
 			t.Errorf("IntegralArguments(%s): %v", in, err)
+		}
+	}
+}
+
+// A tool reads -0.0 as the negative zero the call wrote, in a real field and an untyped one,
+// a member the call leaves out keeps its schema default, and of a repeated member only the last is read.
+func TestAddToolReadsRealsAsWritten(t *testing.T) {
+	type in struct {
+		Ratio float64        `json:"ratio,omitempty"`
+		Value map[string]any `json:"value,omitempty"`
+		Count int64          `json:"count,omitempty"`
+		Limit int64          `json:"limit,omitempty"`
+		Steps []struct {
+			Name string `json:"name"`
+			Deep bool   `json:"deep,omitempty"`
+		} `json:"steps,omitempty"`
+	}
+	schema, err := jsonschema.For[in](nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema.Properties["limit"].Default = json.RawMessage("7")
+	ctx := context.Background()
+	srv := mcp.NewServer(&mcp.Implementation{Name: "test"}, nil)
+	AddTool(srv, &mcp.Tool{Name: "echo", InputSchema: schema}, func(_ context.Context, _ *mcp.CallToolRequest, a in) (*mcp.CallToolResult, any, error) {
+		text := fmt.Sprintf("ratio=%g real=%v count=%d limit=%d", a.Ratio, a.Value["realValue"], a.Count, a.Limit)
+		if a.Steps != nil {
+			text += fmt.Sprintf(" steps=%v", a.Steps)
+		}
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, nil, nil
+	})
+	ct, st := mcp.NewInMemoryTransports()
+	if _, err := srv.Connect(ctx, st, nil); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+
+	for _, c := range []struct {
+		args, want string
+		refused    bool
+	}{
+		{args: `{"ratio":-0.0,"value":{"realValue":-0.0},"count":3}`, want: "ratio=-0 real=-0 count=3 limit=7"},
+		{args: `{"ratio":-0e0,"value":{"realValue":-0},"limit":2}`, want: "ratio=-0 real=-0 count=0 limit=2"},
+		{args: `{"ratio":4.0,"value":{"realValue":1e2}}`, want: "ratio=4 real=100 count=0 limit=7"},
+		{args: `{"ratio":0.0,"value":{"realValue":0.0}}`, want: "ratio=0 real=0 count=0 limit=7"},
+		{args: `null`, want: "ratio=0 real=<nil> count=0 limit=7"},
+		{args: `{"steps":[{"name":"a","deep":true},{"name":"b"}],"steps":[{"name":"c"}]}`, want: "ratio=0 real=<nil> count=0 limit=7 steps=[{c false}]"},
+		{args: `{"value":{"realValue":-0.0},"value":{"other":1},"ratio":1,"ratio":-0.0}`, want: "ratio=-0 real=<nil> count=0 limit=7"},
+		{args: `{"Ratio":-0.0}`, refused: true},
+		{args: `{"count":3.5}`, refused: true},
+	} {
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "echo", Arguments: json.RawMessage(c.args)})
+		if err != nil {
+			t.Fatalf("%s: %v", c.args, err)
+		}
+		got := res.Content[0].(*mcp.TextContent).Text
+		if res.IsError != c.refused || (!c.refused && got != c.want) {
+			t.Errorf("%s: refused=%v %q, want refused=%v %q", c.args, res.IsError, got, c.refused, c.want)
 		}
 	}
 }

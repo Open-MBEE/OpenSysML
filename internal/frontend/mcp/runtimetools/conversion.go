@@ -61,7 +61,7 @@ type ApplyEditsInput struct {
 }
 
 func (g *group) registerConversion(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "convert",
 		Description: "Convert a SysML v2 model between the representations OpenSysML writes — textual notation, RDF Turtle, the API's " +
 			"JSON element form — (the Convert RPC, the CLI's -convert). Name the model by modelHash, paths or sources (the source the parse " +
@@ -71,7 +71,7 @@ func (g *group) registerConversion(s *mcp.Server) {
 		Annotations: toolkit.ReadOnly("Convert model"),
 	}, g.convert)
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "migrate",
 		Description: "Migrate a SysML v1 model — UML XMI with the SysML profile, an Eclipse UML2 .uml file or a Cameo/MagicDraw .mdzip " +
 			"archive — to SysML v2 in one of the representations convert writes (the Migrate RPC, the CLI's -migrate). Migration is not " +
@@ -111,7 +111,7 @@ func (g *group) registerConversion(s *mcp.Server) {
 		return answer(resp, model{}, migrateText(resp))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "apply_edits",
 		Description: "Apply source-preserving edits to a parsed model and return the edited notation (the ApplyEdits RPC): set a " +
 			"value, rename with every reference, add a member, import, documentation, comment, connection, transition, satisfy or " +

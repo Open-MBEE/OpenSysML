@@ -173,7 +173,7 @@ func (g *group) verify(ctx context.Context, in any, mi ModelInput, req proto.Mes
 }
 
 func (g *group) registerVerification(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "verify_constraint",
 		Description: "Ask whether a constraint holds (the VerifyConstraint RPC, the REPL's %constraint): against its declared values, or " +
 			"against an object of subjectSymbolId built for the call. The answer is a Verdict: `holds`, the violated `condition`, or an " +
@@ -193,7 +193,7 @@ func (g *group) registerVerification(s *mcp.Server) {
 		})
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "verify_requirement",
 		Description: "Ask whether a requirement is satisfied (the VerifyRequirement RPC, the REPL's %requirement): its require " +
 			"constraints evaluated against declared values or against an object of subjectSymbolId. Beside the Verdict the answer carries " +
@@ -213,7 +213,7 @@ func (g *group) registerVerification(s *mcp.Server) {
 		})
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "verify_satisfaction",
 		Description: "Evaluate the satisfy assertions a model states (the VerifySatisfaction RPC, the REPL's %satisfy): each against " +
 			"an object of its subject built for the call, answering one Verdict per assertion in declaration order. A model stating no " +
@@ -236,7 +236,7 @@ func (g *group) registerVerification(s *mcp.Server) {
 		})
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "validate_instance",
 		Description: "Validate an object of a part as a whole (the ValidateInstance RPC, the REPL's %validate): every assertion about " +
 			"an object of symbolId and about the objects it holds — asserted constraints of their types, the requirements they carry, the " +
@@ -266,7 +266,7 @@ func (g *group) registerVerification(s *mcp.Server) {
 		})
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "evaluate_calc",
 		Description: "Invoke a calculation (the EvaluateCalc RPC, the REPL's %calc): a calc definition with positional arguments " +
 			"answers its `result`; a calc usage named with no arguments binds its inputs from its own members and answers every output " +
@@ -289,7 +289,7 @@ func (g *group) registerVerification(s *mcp.Server) {
 		})
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "run_analysis",
 		Description: "Run an analysis case (the RunAnalysis RPC, the REPL's %analysis): its subject and inputs bound from the " +
 			"arguments and its own declarations, its body run, every declared output answered with the verdict of its objective and of " +
@@ -331,7 +331,7 @@ func (g *group) registerVerification(s *mcp.Server) {
 		})
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "run_sweep",
 		Description: "Run an analysis case or calc once per row of a parameter sweep (the RunSweep RPC, the CLI's -sweep): each row " +
 			"an ordinary run with the swept parameters bound to that row's values, stepped through the ranges' cartesian product or " +

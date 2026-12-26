@@ -30,7 +30,7 @@ type ImportDataInput struct {
 }
 
 func (g *group) registerImportData(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "import_data",
 		Description: "Set the feature values a CSV, TSV, JSON or JSON Lines file assigns, one row per element (the ImportData RPC, " +
 			"the CLI's -import with -import-as, -import-map, -import-format and -import-dry-run): a feature the element declares " +

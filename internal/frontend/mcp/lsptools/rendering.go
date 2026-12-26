@@ -42,7 +42,7 @@ type RenderDocumentInput struct {
 type NoInput struct{}
 
 func registerRendering(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "render_view",
 		Description: "Render a diagram or table of a document: a declared view or a pseudo-view, as Mermaid, Graphviz dot, PlantUML, D2, draw.io (diagrams.net XML), text, Markdown, CSV or TSV. " +
 			"The result also lists the nodes and edges drawn with their qualified names (for apply_model_edit) and their declaration ranges in LSP form (0-based).",
@@ -64,7 +64,7 @@ func registerRendering(s *mcp.Server, h *Host) {
 		}
 		return text(res.Artifact), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "views",
 		Description: "List the views a document declares and the pseudo-views (#tree, #interconnection, ...) render_view can draw of it.",
 		Annotations: toolkit.ReadOnly("Views"),
@@ -87,7 +87,7 @@ func registerRendering(s *mcp.Server, h *Host) {
 		fmt.Fprintf(&b, "pseudo-views: %s", strings.Join(res.PseudoViews, ", "))
 		return text(strings.TrimSpace(b.String())), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "documents",
 		Description: "List the document definitions (doc def) declared across the workspace, which render_document renders to Markdown.",
 		Annotations: toolkit.ReadOnly("Document definitions"),
@@ -103,7 +103,7 @@ func registerRendering(s *mcp.Server, h *Host) {
 		}
 		return text(strings.TrimSpace(b.String())), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "render_document",
 		Description: "Render a document definition (doc def) to Markdown, its queries evaluated over the workspace and its diagrams embedded.",
 		Annotations: toolkit.ReadOnly("Render document"),

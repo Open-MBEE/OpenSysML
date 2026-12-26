@@ -29,7 +29,7 @@ type ConfigureInput struct {
 
 // solverTool registers one tool asking a solver about an element.
 func solverTool(s *mcp.Server, m *Manager, name, title, description string, ask func(*repl.Session, string) []repl.SolveReport) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        name,
 		Description: description,
 		Annotations: toolkit.ReadOnly(title),
@@ -56,7 +56,7 @@ func registerSolve(s *mcp.Server, m *Manager) {
 	solverTool(s, m, "optimize", "Optimize objectives",
 		"Ask an SMT solver for the best values an analysis case's objectives admit (%optimize), each objective improved as its trade-study definition says, within the case's conditions.",
 		(*repl.Session).OptimizeSolve)
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "configure",
 		Description: "Ask an SMT solver which variants an element's conditions permit (%configure): a consistent selection, the check of the selections given, or every consistent selection up to a limit. A part or definition is configured over every assertion about its objects. Read-only: no variant is bound.",
 		Annotations: toolkit.ReadOnly("Configure variants"),

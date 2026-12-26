@@ -59,7 +59,7 @@ func lookupKind(lookup string) (pb.LookupKind, error) {
 }
 
 func (g *group) registerParse(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "parse",
 		Description: "Parse SysML v2 / KerML documents as one model and return its modelHash, the root namespace of each document and " +
 			"every diagnostic (the ParseSources RPC). Parsing is content-addressed: the same documents give the same modelHash, and the " +
@@ -96,7 +96,7 @@ func (g *group) registerParse(s *mcp.Server) {
 		return answer(resp, model{}, b.String())
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "symbol",
 		Description: "Describe one element of a parsed model by qualified name or, with lookup, by a reported id (the GetSymbol RPC): its kind, metadata, children, " +
 			"members (own, then inherited with the type each comes from; standard-library ones withheld unless asked for), " +
@@ -123,7 +123,7 @@ func (g *group) registerParse(s *mcp.Server) {
 		return answer(resp, m, symbolText(resp))
 	})
 
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "element_properties",
 		Description: "Read the metamodel properties of one element of a parsed model by their KerML/SysML specification names — " +
 			"inheritedFeature, connectorEnd, relatedFeature, directedFeature, isComposite, a feature's value… — as the model's API " +

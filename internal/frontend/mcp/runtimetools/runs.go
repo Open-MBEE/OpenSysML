@@ -30,7 +30,7 @@ type RunRunsInput struct {
 }
 
 func (g *group) registerRuns(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "run_runs",
 		Description: "Run an action, or a Simulation::MonteCarlo analysis case, a number of times (the RunRuns RPC, the CLI's -runs/-observe, " +
 			"the REPL's %runs): every run is an ordinary run in a context of its own, drawing its modeled randomness from a seed derived " +

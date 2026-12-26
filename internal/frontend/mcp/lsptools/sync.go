@@ -57,14 +57,14 @@ type DocumentState struct {
 }
 
 func registerSync(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "check_text",
 		Description: "Check proposed text for a document in one call, before writing it: the text is analyzed in place of the document against the rest of the workspace, " +
 			"and the workspace is left as it was: a buffer held open gets its text back, at a later version. Nothing is written to disk and nothing stays open. " +
 			"Returns the diagnostics of the text and those it would add to other documents. The text is at most 1 MiB.",
 		Annotations: toolkit.ReadOnly("Check text"),
 	}, writing(h, h.checkText))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "open_document",
 		Description: "Hold a document open with the given text, as an editor buffer the server analyzes instead of the file on disk, " +
 			"so text can be checked (diagnostics, hover, render) before it is written. Nothing is written to disk; close_document reverts to the file. " +
@@ -97,7 +97,7 @@ func registerSync(s *mcp.Server, h *Host) {
 		h.opened[ref.name] = disk
 		return h.state(ref)
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "update_document",
 		Description: "Replace the text of a document held open by open_document and re-analyze it. Nothing is written to disk. Returns the diagnostics of the new text.",
 		Annotations: toolkit.Mutating("Update document", true),
@@ -114,7 +114,7 @@ func registerSync(s *mcp.Server, h *Host) {
 		}
 		return h.state(ref)
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "close_document",
 		Description: "Release a document held open by open_document: the server goes back to the file on disk (or forgets the document when there is no file). Nothing is written.",
 		Annotations: toolkit.Mutating("Close document", true),

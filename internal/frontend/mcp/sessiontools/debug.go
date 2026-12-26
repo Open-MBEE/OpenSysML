@@ -101,7 +101,7 @@ func debugTool[In sessionNamer](s *mcp.Server, m *Manager, name, title, descript
 	if mutating {
 		annotations = toolkit.Mutating(title, false)
 	}
-	mcp.AddTool(s, &mcp.Tool{Name: name, Description: description, Annotations: annotations},
+	toolkit.AddTool(s, &mcp.Tool{Name: name, Description: description, Annotations: annotations},
 		handler(m, func(_ context.Context, sess *repl.Session, in In) (DebugState, error) {
 			report, err := step(sess, in)
 			if err != nil {
@@ -154,7 +154,7 @@ func registerDebug(s *mcp.Server, m *Manager) {
 			}
 			return sess.SetBreakpoints(in.Set, in.Clear)
 		})
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "debug_stop",
 		Description: "End the debugging session (%stop), letting go of its run; objects the session holds stay.",
 		Annotations: toolkit.Mutating("Stop debugging", true),
@@ -165,7 +165,7 @@ func registerDebug(s *mcp.Server, m *Manager) {
 		}
 		return Output{Text: text(lines)}, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "send",
 		Description: "Send a signal to an object through the runtime's message bus (%send), for the state machine it exhibits or the action parked at a matching accept to take; by default to the object whose behavior is being debugged. The signal is refused when no behavior of the object accepts it now. It is dispatched by the next debug_step or advance.",
 		Annotations: toolkit.Mutating("Send signal", false),
@@ -224,7 +224,7 @@ type Instances struct {
 
 // registerInspect adds the tools reading the instance graph.
 func registerInspect(s *mcp.Server, m *Manager) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "features",
 		Description: "Show an object's feature values and what its behaviors are doing (%features): the values its attributes hold, the objects its parts and ports hold, its connectors, and the state of each machine it exhibits and action it performs. Objects come from repl_command `%instantiate <name>` or from runs.",
 		Annotations: toolkit.ReadOnly("Object features"),
@@ -253,7 +253,7 @@ func registerInspect(s *mcp.Server, m *Manager) {
 		}
 		return out, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name:        "instances",
 		Description: "List the objects a session holds (%instances): each with its id, type and lifetime, the ones a later instantiation displaced included.",
 		Annotations: toolkit.ReadOnly("List instances"),

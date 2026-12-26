@@ -71,7 +71,7 @@ type ModelEditResult struct {
 var formattingOptions = protocol.FormattingOptions{TabSize: 4, InsertSpaces: true}
 
 func registerEdits(s *mcp.Server, h *Host) {
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "format",
 		Description: "Format a SysML v2 / KerML document, or only the lines of a range, in the canonical style. " +
 			"Returns the edits and the resulting text; writes the file only with apply=true. A document that does not parse is left unchanged.",
@@ -111,7 +111,7 @@ func registerEdits(s *mcp.Server, h *Host) {
 		}
 		return text(summary + "\n" + res.Text), res, nil
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "rename",
 		Description: "Rename the element declared or referenced at a position, everywhere in the workspace. " +
 			"Returns the edits per document; writes the files only with apply=true.",
@@ -140,7 +140,7 @@ func registerEdits(s *mcp.Server, h *Host) {
 		}
 		return h.workspaceEdit(ctx, edit, in.Apply, "rename")
 	}))
-	mcp.AddTool(s, &mcp.Tool{
+	toolkit.AddTool(s, &mcp.Tool{
 		Name: "apply_model_edit",
 		Description: "Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, " +
 			"extractDefinition (a usage becomes a definition of its kind and the usage defined by it), inlineDefinition (its inverse, for a definition only one usage names), " +
