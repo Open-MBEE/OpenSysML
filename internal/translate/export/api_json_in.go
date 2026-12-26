@@ -44,7 +44,7 @@ func ReadAPIJSONWithLibrary(data []byte, library *Library) (*rdf.Graph, error) {
 	graph := plan.graph
 	plan.graph = nil
 	expressions := newAPIJSONExpressionTerms(plan.expressionIDs)
-	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+	graph.RewriteTriplesUnread(func(triple *rdf.Triple) bool {
 		if _, synthetic := plan.syntheticRootIndexes[*triple]; synthetic {
 			return false
 		}
@@ -201,29 +201,39 @@ func apiJSONGraphWithQualifiedNames(
 		}
 		afterType[subject] = name
 	}
-	builder := rdf.NewGraphBuilder(len(graph.Triples()) + len(names) + more)
-	for prefix, namespace := range graph.Prefixes {
-		builder.SetPrefix(prefix, namespace)
-	}
+	// The addresses are few and the graph large, so they are stated into its own
+	// storage (rdf.Graph.Inserting), not into a copy of it.
 	triples := graph.Triples()
+	var addresses []rdf.Insertion
+	stated := make(map[rdf.Triple]bool)
+	at := 0
+	add := func(subject, predicate, object rdf.Term) {
+		triple := rdf.Triple{Subject: subject, Predicate: predicate, Object: object}
+		if stated[triple] || graph.Has(triple) {
+			return
+		}
+		stated[triple] = true
+		addresses = append(addresses, rdf.Insertion{Before: at, Triple: triple})
+	}
 	emitted := make(map[apiJSONQualifiedNamePosition]bool)
 	for i, triple := range triples {
 		position := apiJSONQualifiedNamePosition{triple.Subject, triple.Predicate.Value}
+		at = i
 		if name, ok := before[position]; ok && !emitted[position] {
-			stateAddress(builder.Add, triple.Subject, name)
+			stateAddress(add, triple.Subject, name)
 			emitted[position] = true
 		}
-		builder.AddTriple(triple)
+		at = i + 1
 		if name, ok := afterType[triple.Subject]; ok && triple.Predicate.Value == rdf.RDFType {
-			stateAddress(builder.Add, triple.Subject, name)
+			stateAddress(add, triple.Subject, name)
 			delete(afterType, triple.Subject)
 		}
 		if name, ok := after[position]; ok &&
 			(i+1 == len(triples) || triples[i+1].Subject != triple.Subject || triples[i+1].Predicate.Value != triple.Predicate.Value) {
-			stateAddress(builder.Add, triple.Subject, name)
+			stateAddress(add, triple.Subject, name)
 		}
 	}
-	return builder.Build()
+	return graph.Inserting(addresses, more)
 }
 
 func apiJSONQualifiedNameMemberPredicate(key string) (string, bool) {
@@ -558,16 +568,20 @@ func (object *apiJSONElementValues) add(member apiJSONMember) {
 	object.members = append(object.members, member)
 }
 
-// statements is how many triples the element's properties can state: one for its type
-// and for each value outside the completed properties, which state none.
+// statements is how many triples the element can come to state: its type, its address,
+// each value outside the completed properties and the annotation of each collection.
+// A null states none, and the graph keeps this room for as long as it is held.
 func (object *apiJSONElementValues) statements() int {
-	count := 1
+	count := 2
 	for _, member := range object.members {
-		if object.completedProperties[member.key] {
+		if object.completedProperties[member.key] || member.value == nil {
 			continue
 		}
 		if values, ok := member.value.([]any); ok {
 			count += len(values)
+			if len(values) >= 2 {
+				count++
+			}
 		} else {
 			count++
 		}

@@ -1,0 +1,1 @@
+- **Converting to and from a large `api-json` document holds fewer copies of it.** A conversion returns the document in storage of exactly its size instead of a buffer grown past it, and the reader renames expression elements and states element addresses in the graph it has built instead of in copies of it.

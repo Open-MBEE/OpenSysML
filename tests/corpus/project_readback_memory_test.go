@@ -11,16 +11,20 @@ import (
 )
 
 // apiJSONReadBackHeapFactor bounds the heap a read-back may hold as a multiple of its
-// document: about 3.3 now, 12.9 when the reader held every parsed value and a graph copy.
+// document: about 3 now, 12.9 when the reader held every parsed value and a graph copy.
 const apiJSONReadBackHeapFactor = 5
 
-// fanOutModel is a model whose interchange form is large for its source, as examples/self-model's
-// is: each of definitions specializes one base and repeats its features as inherited members.
+// apiJSONWriteHeapFactor bounds the heap a conversion to the interchange form may
+// hold as a multiple of the document it returns: about 3.3 now.
+const apiJSONWriteHeapFactor = 5
+
+// fanOutModel is a model whose interchange form is large for its source, as examples/self-model's is:
+// definitions each inherit the valued features of one base, so it holds expressions too.
 func fanOutModel(definitions, features int) []byte {
 	var model strings.Builder
 	model.WriteString("package FanOut {\n\tpart def Base {\n")
 	for i := range features {
-		fmt.Fprintf(&model, "\t\tattribute a%d;\n", i)
+		fmt.Fprintf(&model, "\t\tattribute a%d = %d + 1;\n", i, i)
 	}
 	model.WriteString("\t}\n")
 	for i := range definitions {
@@ -98,5 +102,35 @@ func TestAPIJSONReadBackMemory(t *testing.T) {
 	if limit := uint64(apiJSONReadBackHeapFactor * len(document)); peak > limit {
 		t.Errorf("reading back a %d byte document held %d bytes at peak, over %d times its size (%d): the reader copies the document or its graph again",
 			len(document), peak, apiJSONReadBackHeapFactor, limit)
+	}
+}
+
+// TestAPIJSONWriteMemory guards the memory an interchange document is written in.
+// Not parallel: the heap it measures is the process's.
+func TestAPIJSONWriteMemory(t *testing.T) {
+	if testing.Short() {
+		t.Skip("measures the heap of a multi-megabyte conversion")
+	}
+	options := convert.Options{Interchange: true}
+	// A first conversion loads what every later one shares.
+	if _, err := convert.ConvertModel([]convert.Input{{Name: "small.sysml", Data: fanOutModel(1, 1)}}, convert.FormatAPIJSON, options); err != nil {
+		t.Fatal(err)
+	}
+	inputs := []convert.Input{{Name: "fanout.sysml", Data: fanOutModel(200, 200)}}
+	var document []byte
+	var writeErr error
+	peak := liveHeapPeak(func() {
+		document, writeErr = convert.ConvertModel(inputs, convert.FormatAPIJSON, options)
+	})
+	if writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if cap(document) != len(document) {
+		t.Errorf("the %d byte document is returned in %d bytes of storage", len(document), cap(document))
+	}
+	t.Logf("wrote %d bytes holding %d at peak, %.1f times the document", len(document), peak, float64(peak)/float64(len(document)))
+	if limit := uint64(apiJSONWriteHeapFactor * len(document)); peak > limit {
+		t.Errorf("writing a %d byte document held %d bytes at peak, over %d times its size (%d): the writer copies the document as it grows",
+			len(document), peak, apiJSONWriteHeapFactor, limit)
 	}
 }
