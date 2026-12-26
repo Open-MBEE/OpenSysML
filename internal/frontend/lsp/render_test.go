@@ -859,6 +859,9 @@ func TestRenderDOTRequestUsesCallerContext(t *testing.T) {
 	handler := s.renderHandler(jsonrpc2.MethodNotFoundHandler)
 	for _, deadline := range []bool{false, true} {
 		d := newDispatcher(t, func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+			// As inOrder does in the served chain: a context derived from the request's
+			// watches it from a goroutine, and one not detached is recycled on return.
+			jsonrpc2.Async(ctx)
 			if deadline {
 				ctx, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
 				defer cancel()
