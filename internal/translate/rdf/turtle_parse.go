@@ -84,7 +84,7 @@ func (p *parser) skipIgnorable() {
 		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
 			p.next()
 		case c == '#':
-			for !p.eof() && p.peek() != '\n' {
+			for !p.eof() && p.peek() != '\n' && p.peek() != '\r' {
 				p.next()
 			}
 		default:

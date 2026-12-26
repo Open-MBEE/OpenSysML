@@ -140,3 +140,27 @@ func TestTurtleCommentAfterANameInEveryPosition(t *testing.T) {
 		}
 	}
 }
+
+// A comment ends at a carriage return as at a line feed (Turtle 1.1 comment,
+// `'#' ( [^#xA#xD] )*`), so what follows on the next line is still read.
+func TestTurtleCommentEndsAtACarriageReturn(t *testing.T) {
+	for _, src := range []string{
+		"@prefix ex: <urn:n#> .\r<urn:s> <urn:p> ex:a#note\r, ex:b .\r",
+		"@prefix ex: <urn:n#> .\r<urn:s> <urn:p> ex:a #note\r, ex:b .\r",
+		"@prefix ex: <urn:n#> .\r\n<urn:s> <urn:p> ex:a#note\r\n, ex:b .\r\n",
+		"@prefix ex: <urn:n#> .\n<urn:s> <urn:p> ex:a#note\r, ex:b\n.\n",
+	} {
+		g, err := ParseTurtle([]byte(src))
+		if err != nil {
+			t.Errorf("%q: %v", src, err)
+			continue
+		}
+		var got []string
+		for _, tr := range g.Triples() {
+			got = append(got, tr.Object.Value)
+		}
+		if strings.Join(got, "|") != "urn:n#a|urn:n#b" {
+			t.Errorf("%q read objects %q, want urn:n#a|urn:n#b", src, got)
+		}
+	}
+}
