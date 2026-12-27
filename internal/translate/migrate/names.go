@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -353,7 +354,7 @@ func (m *migration) path(e *sysmlv1.Element) []segment {
 		}
 		m.planNesting(cur)
 		segs = append([]segment{{name: m.nameFor(cur), feature: m.isUsage(cur), elem: cur}}, segs...)
-		if within, ok := m.nestedIn[cur]; ok {
+		for _, within := range slices.Backward(m.nestedIn[cur]) {
 			segs = append([]segment{{name: within, feature: true}}, segs...)
 		}
 		if wrappedPointRegion != nil {

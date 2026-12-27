@@ -207,7 +207,7 @@ var loopOnExtraPin = strings.NewReplacer(
 func TestLoopDecidedByAnUnpairedPinOfACallOnATargetFallsBack(t *testing.T) {
 	r := migrateDocument(t, loopOnExtraPin, motorNetworkApplications)
 	wantNote(t, r, "_loop", migrate.Approximated, "the decider 'echo' stands for no out parameter of what 'spin' calls, so it is not written: the body is written once")
-	for _, line := range []string{"spin.echo", "loop {", "until"} {
+	for _, line := range []string{"spin.echo", " loop action ", "until"} {
 		wantNoLine(t, r.Notation, line)
 	}
 	session(t, r)

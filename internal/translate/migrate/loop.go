@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
 )
@@ -354,8 +355,24 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 	for _, madeUp := range []string{setup, iterate, test, body, next, results, ended} {
 		a.m.take(n, madeUp)
 	}
+	// A node of a part keeps its name and the made name takes the number.
+	cycle, closing, again := a.besideParts(n, s, "cycle"), "", ""
+	if s.testedFirst {
+		closing, again = a.besideParts(n, s, "closing"), a.besideParts(n, s, "again")
+	}
+	// Taken in the loop alone, so a reference written in a part knows them without a later loop doing so.
+	for _, madeUp := range []string{cycle, closing, again} {
+		if madeUp != "" {
+			a.m.take(n, madeUp)
+		}
+	}
 	partName := [3]string{setup, test, body}
-	writers := a.loopParts(n, s, partName, ended)
+	// Each part is reached through the named actions it is written within.
+	partPath := [3][]string{{setup}, {iterate, cycle, test}, {iterate, cycle, body}}
+	if s.testedFirst {
+		partPath[loopBody] = []string{iterate, cycle, closing, again, body}
+	}
+	writers := a.loopParts(n, s, partName, partPath, ended)
 	a.m.w.block(actionKw+name, func() {
 		for _, madeUp := range []string{iterate, results, ended} {
 			a.madeUp(writeName(madeUp))
@@ -386,11 +403,10 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 		} else {
 			a.m.w.line(firstKw + "start" + thenKw + writeName(iterate) + ";")
 		}
-		a.m.w.block("then "+actionKw+writeName(iterate), func() {
-			a.m.w.line("loop {")
-			a.m.w.indented(func() { a.loopCycle(writers, s, test, body, next, ended) })
-			a.m.w.line("} until " + writeName(ended) + ";")
-		})
+		// The loop and its body are both named, so a qualified name reaches the parts.
+		a.m.w.line("then " + actionKw + writeName(iterate) + " loop " + actionKw + writeName(cycle) + " {")
+		a.m.w.indented(func() { a.loopCycle(writers, s, test, body, next, ended, closing, again) })
+		a.m.w.line("} until " + writeName(ended) + ";")
 		a.m.w.block("then "+actionKw+writeName(results), func() {
 			for i, r := range s.results {
 				then := ""
@@ -407,7 +423,7 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 // loopCycle writes one iteration: test before body when the loop tests first,
 // else body before test — each followed by the assignments feeding the values
 // forward, and the decider closing the loop when false.
-func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, next, ended string) {
+func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, next, ended, closing, again string) {
 	partWriter := func(part int, name string, then bool) {
 		prefix := ""
 		if then {
@@ -433,10 +449,15 @@ func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, nex
 		})
 	}
 	decision := func(withElse bool) {
-		a.m.w.line("then if not " + a.partRef(writers[loopTest], test, s.decider) + " {")
+		cond := "if not " + a.partRef(writers[loopTest], test, s.decider) + " {"
+		if withElse {
+			// The body is a member of the else clause: both are named so a name reaches it.
+			cond = actionKw + writeName(closing) + " " + cond
+		}
+		a.m.w.line("then " + cond)
 		a.m.w.indented(func() { a.m.w.line(assignKeyword + writeName(ended) + " := true;") })
 		if withElse {
-			a.m.w.line("} else {")
+			a.m.w.line("} else " + actionKw + writeName(again) + " {")
 			a.m.w.indented(func() {
 				partWriter(loopBody, body, false)
 				nextAssigns()
@@ -455,23 +476,50 @@ func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, nex
 	decision(false)
 }
 
+// besideParts is base, numbered until it is neither a name visible where the loop is
+// written (a member of an enclosing package or block, inherited or imported, which a part
+// may refer to bare) nor that of a node of its parts. It is a member of the loop's own
+// action, so it is reserved nowhere outside the loop.
+func (a *activity) besideParts(n *sysmlv1.Element, s *loopShape, base string) string {
+	named := func(name string) bool {
+		return slices.ContainsFunc(s.parts[:], func(part []*sysmlv1.Element) bool {
+			return slices.ContainsFunc(part, func(node *sysmlv1.Element) bool { return a.m.nameOf(node) == name })
+		})
+	}
+	visible, hidden := a.m.visibleFrom(a.act)
+	name := base
+	for i := 2; a.used[name] || a.m.taken[a.def][name] || a.m.taken[n][name] || named(name) || visible[name] != nil || hidden[name] != nil; i++ {
+		name = base + strconv.Itoa(i)
+	}
+	return name
+}
+
+// yieldsWithin marks a node of a loop part, the nodes within it and their pins as giving
+// way; a variable, a loop variable among them, keeps the identity it has always taken.
+func (a *activity) yieldsWithin(node *sysmlv1.Element) {
+	a.m.givesWay[node] = true
+	for _, held := range node.Children {
+		switch {
+		case held.Role == "node":
+			a.yieldsWithin(held)
+		case nodeKind(held) == nodePin && held.Role != "loopVariable":
+			a.m.givesWay[held] = true
+		}
+	}
+}
+
 // loopParts builds the writer of each part: one graph over the part's nodes
 // and intra-part edges, with the loop's names reserved so nothing in a part
 // shadows them, and the pins an outside value feeds given their defaults once
 // every writer exists to spell them.
-func (a *activity) loopParts(n *sysmlv1.Element, s *loopShape, partName [3]string, ended string) (writers [3]*activity) {
+func (a *activity) loopParts(n *sysmlv1.Element, s *loopShape, partName [3]string, partPath [3][]string, ended string) (writers [3]*activity) {
 	for part := loopSetup; part <= loopBody; part++ {
 		inner := a.m.newActivity(n, n)
 		inner.nodes = s.parts[part]
-		if part == loopSetup {
-			// The setup block is a named action of the loop: its nodes are members of it.
-			for _, node := range inner.nodes {
-				a.m.nestedIn[node] = partName[part]
-				a.m.givesWay[node] = true
-				for _, pin := range node.Children {
-					a.m.givesWay[pin] = true
-				}
-			}
+		// Each part is a named action within the loop: its nodes are members of it.
+		for _, node := range inner.nodes {
+			a.m.nestedIn[node] = partPath[part]
+			a.yieldsWithin(node)
 		}
 		inner.edges = s.edges[part]
 		for v, declared := range a.vars {

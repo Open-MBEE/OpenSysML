@@ -253,7 +253,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		regionUsed:        map[*sysmlv1.Element]map[string]bool{},
 		entries:           map[*sysmlv1.Element]*regionEntry{},
 		stateUsed:         map[*sysmlv1.Element]map[string]bool{},
-		nestedIn:          map[*sysmlv1.Element]string{},
+		nestedIn:          map[*sysmlv1.Element][]string{},
 		deferralPlans:     map[*sysmlv1.Element]*deferrals{},
 		vertexNames:       map[*sysmlv1.Element]string{},
 		stateMachinesUsed: map[*sysmlv1.Element]bool{},
@@ -719,9 +719,9 @@ type migration struct {
 	entries map[*sysmlv1.Element]*regionEntry
 	// stateUsed holds the member names each state's body has taken.
 	stateUsed map[*sysmlv1.Element]map[string]bool
-	// nestedIn names the generated action an element is written within: a state's
-	// behavior the strict deferral encoding nests, a node of a loop's setup part.
-	nestedIn map[*sysmlv1.Element]string
+	// nestedIn names the generated actions an element is written within, outermost first:
+	// a state's behavior the strict deferral encoding nests, a node of a part of a loop.
+	nestedIn map[*sysmlv1.Element][]string
 	// deferralPlans holds how each state's deferrals are written, planned
 	// once so the names the encoding nests a behavior under are known early.
 	deferralPlans map[*sysmlv1.Element]*deferrals

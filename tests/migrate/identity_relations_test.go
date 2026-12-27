@@ -79,16 +79,50 @@ func TestRelationshipWrittenOncePerPairOfEndsTakesNoIdentity(t *testing.T) {
 	}
 }
 
-// A node of a loop's setup part is identified in the setup action with its pins; a node
-// of the test or the body is written in the loop's unnamed body, where no name leads.
-func TestIdentityReachesTheSetupPartOfALoop(t *testing.T) {
+// A node of a part of a loop is identified with its pins: the loop and its body are
+// written under names, so a qualified name reaches the setup, the test and the body.
+func TestIdentityReachesThePartsOfALoop(t *testing.T) {
 	r := migrateProject(t, fixtureXMI(t, "loops"), "proj-1")
+	wantClean(t, "loops.sysml", r)
 	table, idx := identityTable(t, r.Notation)
-	wantIdentity(t, table, idx, "Model::Loops::Looping::loop::setup::zero", "_zero", "proj-1")
-	wantIdentity(t, table, idx, "Model::Loops::Looping::loop::setup::zero::r", "_zeroR", "proj-1")
-	wantIdentity(t, table, idx, "Model::Loops::VarLoop::acc::setup::init", "_vzero", "proj-1")
-	if es := entriesFor(r, "_le"); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity: no name written at its annotation reaches") {
-		t.Errorf("entries for the test node = %+v", es)
+	for _, c := range []struct{ fqn, id string }{
+		{"Model::Loops::Looping::loop::setup::zero", "_zero"},
+		{"Model::Loops::Looping::loop::setup::zero::r", "_zeroR"},
+		{"Model::Loops::VarLoop::acc::setup::init", "_vzero"},
+		{"Model::Loops::Looping::loop::iterate::cycle::test::le", "_le"},
+		{"Model::Loops::Looping::loop::iterate::cycle::test::le::r", "_leR"},
+		{"Model::Loops::Looping::loop::iterate::cycle::closing::again::body::plus", "_plus"},
+		{"Model::Loops::Looping::loop::iterate::cycle::closing::again::body::plus::x", "_plusX"},
+		{"Model::Loops::PostLoop::post::iterate::cycle::test::lt", "_lt"},
+		{"Model::Loops::PostLoop::post::iterate::cycle::body::grow", "_grow"},
+		{"Model::Loops::PostLoop::post::iterate::cycle::body::grow::r", "_growR"},
+		{"Model::Loops::BadLoops::names::iterate::cycle::test2::nle", "_nmT"},
+		{"Model::Loops::BadLoops::names::iterate::cycle::closing::again::body::nb::v", "_nmbV"},
+	} {
+		wantIdentity(t, table, idx, c.fqn, c.id, "proj-1")
+	}
+	for _, e := range r.Report.Entries {
+		if strings.Contains(e.Note, "no name written at its annotation reaches") {
+			t.Errorf("%s (%s) is written where no name reaches it: %s", e.ID, e.Name, e.Note)
+		}
+	}
+}
+
+// A node of a loop's test or body, and its pin, gives way to an element whose xmi:id
+// would be an id derived under its own, which keeps its id.
+func TestIdentityOfATestOrBodyNodeGivesWayToAnIDDerivedUnderIt(t *testing.T) {
+	for _, id := range []string{"_le", "_leR", "_plus", "_plusX", "_grow", "_ltV"} {
+		x := bytes.Replace(fixtureXMI(t, "loops"), []byte(`<packagedElement `),
+			[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="`+id+`_om" name="Other"/><packagedElement `), 1)
+		r := migrateProject(t, x, "proj-1")
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, "Model::Other", id+"_om", "proj-1")
+		if fqn, written := declaredIdentities(t, table)[id]; written {
+			t.Errorf("%s identifies %s beside %s_om, an id derived under it", id, fqn, id)
+		}
+		if es := entriesFor(r, id); len(es) != 1 || !strings.Contains(es[0].Note, "the xmi:id "+id+"_om of another element is an id derived of") {
+			t.Errorf("entries for %s = %+v", id, es)
+		}
 	}
 }
 
@@ -189,6 +223,38 @@ func TestIdentityOfASetupPinGivesWayToAnIDDerivedUnderIt(t *testing.T) {
 		}
 		if es := entriesFor(r, c.id); len(es) != 1 || !strings.Contains(es[0].Note, "the xmi:id "+c.id+"_om of another element is an id derived of") {
 			t.Errorf("entries for %s = %+v", c.id, es)
+		}
+	}
+}
+
+// A variable of a structured node inside a part of a loop keeps the identity develop
+// writes beside an id derived under its own; a node within that node gives way.
+func TestIdentityOfAVariableInsideALoopPartStandsBesideAnIDDerivedUnderIt(t *testing.T) {
+	const structured = `<node xmi:type="uml:StructuredActivityNode" xmi:id="_sn" name="sn"><variable xmi:type="uml:Variable" xmi:id="_snVar" name="tmp"><type href="http://www.omg.org/spec/SysML/20181001/SysML.xmi#SysML_dataType.Integer"/></variable><node xmi:type="uml:OpaqueAction" xmi:id="_snIn" name="inner"><language>JavaScript</language><body>tmp = 1;</body></node></node>`
+	for _, part := range []struct{ at, ref string }{
+		{`<bodyPart xmi:idref="_grow"/>`, `<bodyPart xmi:idref="_sn"/>`},
+		{`<test xmi:idref="_lt"/>`, `<test xmi:idref="_sn"/>`},
+	} {
+		x := bytes.Replace(fixtureXMI(t, "loops"), []byte(part.at), []byte(part.at+part.ref+structured), 1)
+		x = bytes.Replace(x, []byte(`<packagedElement `),
+			[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="_snVar_om" name="Other"/><packagedElement `), 1)
+		r := migrateProject(t, x, "proj-1")
+		table, _ := identityTable(t, r.Notation)
+		if fqn, written := declaredIdentities(t, table)["_snVar"]; !written || !strings.HasSuffix(fqn, "::sn::tmp") {
+			t.Errorf("%s: _snVar identifies %q, want the variable sn::tmp", part.ref, fqn)
+		}
+		if es := entriesFor(r, "_snVar"); len(es) != 1 || strings.Contains(es[0].Note, "is not written as its identity") {
+			t.Errorf("%s: entries for _snVar = %+v", part.ref, es)
+		}
+		// The node within the structured node is newly identified, so it does give way.
+		x = bytes.Replace(x, []byte(`xmi:id="_snVar_om"`), []byte(`xmi:id="_snIn_om"`), 1)
+		nested, _ := identityTable(t, migrateProject(t, x, "proj-1").Notation)
+		ids := declaredIdentities(t, nested)
+		if _, kept := ids["_snIn_om"]; !kept {
+			t.Errorf("%s: _snIn_om lost its identity to the node within the structured node", part.ref)
+		}
+		if _, written := ids["_snIn"]; written {
+			t.Errorf("%s: _snIn is identified beside _snIn_om", part.ref)
 		}
 	}
 }
