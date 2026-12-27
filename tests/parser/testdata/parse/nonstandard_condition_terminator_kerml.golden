@@ -23,7 +23,7 @@
               (FeatureReference name="x")
               (LiteralReal value="0.0")))))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="C"
+        (Definition kind="class" abstract=false variation=false name="C" keyword="classifier" def=false
           (Membership visibility="default"
             (Usage kind="attribute" name="m" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="feature"
               (Relationship kind="typing" target=Real

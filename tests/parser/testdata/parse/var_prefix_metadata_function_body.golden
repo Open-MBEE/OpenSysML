@@ -2,7 +2,7 @@
   (Membership visibility="default"
     (Package name="P" library=false standard=false
       (Membership visibility="default"
-        (Definition kind="metaclass" abstract=false variation=false name="Safety"))
+        (Definition kind="metaclass" abstract=false variation=false name="Safety" def=false))
       (Membership visibility="default"
         (Usage kind="calc" name="F" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="function"
           (Membership visibility="default"

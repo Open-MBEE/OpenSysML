@@ -31,6 +31,28 @@ func TestQualifiedNameSegments(t *testing.T) {
 	}
 }
 
+// A bare segment is read as written, basic name or not: callers pass names joined
+// unquoted, such as a symbol's qualified name or a run's instance path.
+func TestQualifiedNameSegmentsReadsUnquotedNamesAsWritten(t *testing.T) {
+	for text, want := range map[string][]string{
+		"a b":                             {"a b"},
+		"1x":                              {"1x"},
+		"a/b":                             {"a/b"},
+		"RunTimeline::mission.controller": {"RunTimeline", "mission.controller"},
+		"'a b'":                           {"a b"},
+		"'1x'::'a/b'":                     {"1x", "a/b"},
+	} {
+		if got, ok := QualifiedNameSegments(text); !ok || !slices.Equal(got, want) {
+			t.Errorf("QualifiedNameSegments(%q) = %q, %t, want %q", text, got, ok, want)
+		}
+	}
+	for _, text := range []string{"", "::a", "a::", "a::::b", "a'b", "'a", "'a'b"} {
+		if got, ok := QualifiedNameSegments(text); ok {
+			t.Errorf("QualifiedNameSegments(%q) = %q, want a failure", text, got)
+		}
+	}
+}
+
 func TestMetadataPathSegments(t *testing.T) {
 	for _, tc := range []struct {
 		text       string

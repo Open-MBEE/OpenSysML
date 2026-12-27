@@ -14,9 +14,9 @@
           (Relationship kind="typing" target=VD
             (*ast.QualifiedName))))
       (Membership visibility="default"
-        (Definition kind="analysis case" abstract=false variation=false name="AD2"))
+        (Definition kind="analysis case" abstract=false variation=false name="AD2" keyword="analysis"))
       (Membership visibility="default"
-        (Definition kind="verification case" abstract=false variation=false name="VD2"))
+        (Definition kind="verification case" abstract=false variation=false name="VD2" keyword="verification"))
       (Membership visibility="default"
         (Usage kind="analysis case" name="ad2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="analysis"
           (Relationship kind="typing" target=AD2

@@ -365,3 +365,50 @@ func TestAllocateRefusesNodeCountsPastTheFieldSection(t *testing.T) {
 		t.Errorf("refusing the table took %v allocations, want none per claimed node", allocated)
 	}
 }
+
+// Each Encode writes the table of its own roots: an Encoder used again holds
+// nothing of the tree before, neither its nodes nor the error it met.
+func TestEncoderReuseStartsAFreshTable(t *testing.T) {
+	tree := func(name string) *ast.RootNamespace {
+		return &ast.RootNamespace{Members: []ast.Node{
+			&ast.Package{Ident: ast.Identification{Name: name}, Members: []ast.Node{
+				&ast.Usage{Ident: ast.Identification{Name: "u"}, Value: &ast.LiteralInteger{Value: "1"}},
+			}},
+		}}
+	}
+	first, second := tree("First"), tree("Second")
+
+	fresh := NewEncoder(pack.NewWriter())
+	if err := fresh.Encode([]ast.Node{second}); err != nil {
+		t.Fatal(err)
+	}
+
+	enc := NewEncoder(pack.NewWriter())
+	if err := enc.Encode([]ast.Node{first}); err != nil {
+		t.Fatal(err)
+	}
+	if err := enc.Encode([]ast.Node{second}); err != nil {
+		t.Fatal(err)
+	}
+	// The second table indexes the second tree alone, as a fresh Encoder does.
+	for n := range Reachable(second) {
+		want, _ := fresh.ID(n)
+		if got, ok := enc.ID(n); !ok || got != want {
+			t.Errorf("ID(%T) = %d, %t after reuse, a fresh Encoder gives %d", n, got, ok, want)
+		}
+	}
+	for n := range Reachable(first) {
+		if id, ok := enc.ID(n); ok {
+			t.Errorf("ID still reports %T of the tree encoded before, as %d", n, id)
+		}
+	}
+
+	// An error is the call's own: a clean tree after a rejected one encodes clean.
+	bad := &ast.RootNamespace{Members: []ast.Node{&unknownNode{}}}
+	if err := enc.Encode([]ast.Node{bad}); !errors.Is(err, ErrUnknownNode) {
+		t.Fatalf("Encode of an unknown node type: got %v, want ErrUnknownNode", err)
+	}
+	if err := enc.Encode([]ast.Node{second}); err != nil {
+		t.Errorf("Encode after a rejected tree: %v", err)
+	}
+}

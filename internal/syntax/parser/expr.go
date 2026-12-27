@@ -399,9 +399,11 @@ func (p *Parser) parseBase() ast.Node {
 	start := p.peek().Span.Offset
 	trivia := p.takeTrivia()
 
+	// A parenthesized expression is its operand's own node, which already carries
+	// the trivia written after the `(`: that before the `(` goes ahead of it.
 	setBase := func(n ast.Node) ast.Node {
 		if nb, ok := n.(interface{ SetLeadingTrivia([]ast.Trivia) }); ok {
-			nb.SetLeadingTrivia(trivia)
+			nb.SetLeadingTrivia(append(trivia, n.LeadingTrivia()...))
 		}
 		return n
 	}

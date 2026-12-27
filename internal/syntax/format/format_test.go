@@ -343,3 +343,48 @@ func TestKeepsUnrestrictedNameEscapes(t *testing.T) {
 		t.Fatalf("got:\n%q\nwant:\n%q", got, src)
 	}
 }
+
+// A line comment's own line terminator is part of its token (KerML SL_NOTE), so
+// the white space after it holds one newline fewer than the lines it skips.
+func TestKeepsTheBlankLineAfterALineComment(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"one blank line", "package P {\n// c\n\npart a;\n}\n", "package P {\n    // c\n\n    part a;\n}\n"},
+		{"several collapse to one", "package P {\n// c\n\n\n\npart a;\n}\n", "package P {\n    // c\n\n    part a;\n}\n"},
+		{"none stays none", "package P {\n// c\npart a;\n}\n", "package P {\n    // c\n    part a;\n}\n"},
+		{"trailing comment", "package P {\npart a; // c\n\npart b;\n}\n", "package P {\n    part a; // c\n\n    part b;\n}\n"},
+		{"crlf", "package P {\r\n// c\r\n\r\npart a;\r\n}\r\n", "package P {\r\n    // c\r\n\r\n    part a;\r\n}\r\n"},
+		{"indented blank line", "package P {\n// c\n  \t\npart a;\n}\n", "package P {\n    // c\n\n    part a;\n}\n"},
+		{"between comments", "// a\n\n// b\npackage P;\n", "// a\n\n// b\npackage P;\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := format(t, tc.src)
+			if got != tc.want {
+				t.Fatalf("got:\n%q\nwant:\n%q", got, tc.want)
+			}
+			if again := format(t, got); again != got {
+				t.Fatalf("formatting twice differs:\n%q\nthen:\n%q", got, again)
+			}
+		})
+	}
+}
+
+// A bare `\r` ends a line as `\r\n` and `\n` do (KerML 1.1 §8.2.2.1).
+func TestFormatsBareCarriageReturnLines(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"lines", "package P {\rpart def A;\r}\r", "package P {\r    part def A;\r}\r"},
+		{"blank lines", "package P {\r\r\r\rpart def A;\r}\r", "package P {\r\r    part def A;\r}\r"},
+		{"line comment", "package P {\r// c\r\rpart a;\r}\r", "package P {\r    // c\r\r    part a;\r}\r"},
+		{"block comment", "package P {\r/* a\r * b\r */\rpart a;\r}\r", "package P {\r    /* a\r     * b\r     */\r    part a;\r}\r"},
+		{"mostly line feeds", "package P {\rpart def A;\n}\n", "package P {\n    part def A;\n}\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := format(t, tc.src)
+			if got != tc.want {
+				t.Fatalf("got:\n%q\nwant:\n%q", got, tc.want)
+			}
+			if again := format(t, got); again != got {
+				t.Fatalf("formatting twice differs:\n%q\nthen:\n%q", got, again)
+			}
+		})
+	}
+}

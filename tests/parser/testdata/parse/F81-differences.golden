@@ -2,13 +2,13 @@
   (Membership visibility="default"
     (Package name="F81" library=false standard=false
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="A"))
+        (Definition kind="class" abstract=false variation=false name="A" keyword="classifier" def=false))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="B"))
+        (Definition kind="class" abstract=false variation=false name="B" keyword="classifier" def=false))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="C"))
+        (Definition kind="class" abstract=false variation=false name="C" keyword="classifier" def=false))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="D"
+        (Definition kind="class" abstract=false variation=false name="D" keyword="classifier" def=false
           (Relationship kind="disjoint" target=C
             (*ast.QualifiedName))
           (Relationship kind="differences" target=A

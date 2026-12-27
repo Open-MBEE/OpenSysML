@@ -7,13 +7,30 @@ import (
 )
 
 // DominantNewline reports the line ending text written into content should use:
-// CRLF only when content already uses it more than bare LF.
+// CRLF or a bare CR only when content already uses it more than bare LF.
 func DominantNewline(content []byte) string {
 	crlf := bytes.Count(content, []byte("\r\n"))
-	if crlf > bytes.Count(content, []byte("\n"))-crlf {
+	lf := bytes.Count(content, []byte("\n")) - crlf
+	cr := bytes.Count(content, []byte("\r")) - crlf
+	switch {
+	case crlf > lf && crlf >= cr:
 		return "\r\n"
+	case cr > lf:
+		return "\r"
 	}
 	return "\n"
+}
+
+// endsLine reports whether a line of content starts at offset i > 0: the byte before
+// it closes a line terminator, `\r\n`, `\r` or `\n` (KerML 1.1 §8.2.2.1).
+func endsLine(content []byte, i int) bool {
+	switch content[i-1] {
+	case '\n':
+		return true
+	case '\r':
+		return i == len(content) || content[i] != '\n'
+	}
+	return false
 }
 
 // LineIndex maps byte offsets to 1-based line/column positions.
@@ -26,9 +43,9 @@ type LineIndex struct {
 // NewLineIndex builds the index of content's line starts.
 func NewLineIndex(content []byte) *LineIndex {
 	starts := []int{0}
-	for i, b := range content {
-		if b == '\n' {
-			starts = append(starts, i+1)
+	for i := 1; i <= len(content); i++ {
+		if endsLine(content, i) {
+			starts = append(starts, i)
 		}
 	}
 	return &LineIndex{content: content, lineStarts: starts}
@@ -69,13 +86,15 @@ func (li *LineIndex) OffsetAt(p Pos) int {
 // Splice updates the index in place for an edit that replaced bytes [start, end) by
 // inserted bytes; content is the text after it. Rebuild a shared index instead.
 func (li *LineIndex) Splice(content []byte, start, end, inserted int) {
-	// A line start s follows the newline at s-1, so the edit removes those in (start, end].
-	first := sort.SearchInts(li.lineStarts, start+1)
+	// Whether a line starts at s is read off the bytes at s-1 and s, so the edit
+	// settles the starts in [start, end] anew; the one at 0 is no terminator's.
+	from := max(start, 1)
+	first := sort.SearchInts(li.lineStarts, from)
 	last := sort.SearchInts(li.lineStarts, end+1)
 	var added []int
-	for i, b := range content[start : start+inserted] {
-		if b == '\n' {
-			added = append(added, start+i+1)
+	for i := from; i <= start+inserted; i++ {
+		if endsLine(content, i) {
+			added = append(added, i)
 		}
 	}
 	delta := inserted - (end - start)

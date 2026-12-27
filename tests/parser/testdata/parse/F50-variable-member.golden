@@ -2,9 +2,9 @@
   (Membership visibility="default"
     (Package name="F50" library=false standard=false
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="C"))
+        (Definition kind="class" abstract=false variation=false name="C" keyword="classifier" def=false))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="D"
+        (Definition kind="class" abstract=false variation=false name="D" keyword="classifier" def=false
           (Membership visibility="default"
             (Usage kind="attribute" name="x" ref=false direction="none" composite=false derived=false ordered=false nonunique=false variable=true keyword="feature" prefix="var"
               (Multiplicity range=true

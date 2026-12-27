@@ -83,6 +83,6 @@
               (Multiplicity range=false
                 (LiteralInteger value="1"))))))
       (Membership visibility="default"
-        (Definition kind="metaclass" abstract=false variation=false name="M"))
+        (Definition kind="metaclass" abstract=false variation=false name="M" def=false))
       (Alias visibility="default" name="Motor" for="Engine")
       (Import visibility="default" all=false kind=namespace recursive=false imported="Vehicle" filtered=false))))

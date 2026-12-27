@@ -99,7 +99,7 @@
           (Membership visibility="default"
             (Usage kind="attribute" name="m" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))))
       (Membership visibility="default"
-        (Definition kind="analysis case" abstract=false variation=false name="A"
+        (Definition kind="analysis case" abstract=false variation=false name="A" keyword="analysis"
           (Membership visibility="default"
             (Usage kind="subject" name="v" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
               (Relationship kind="typing" target=V

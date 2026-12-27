@@ -67,7 +67,7 @@
               (Relationship kind="references" target=r
                 (*ast.QualifiedName))))))
       (Membership visibility="default"
-        (Definition kind="verification case" abstract=false variation=false name="V"
+        (Definition kind="verification case" abstract=false variation=false name="V" keyword="verification"
           (Membership visibility="default"
             (Usage kind="objective" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
               (Usage kind="satisfy" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="verify"

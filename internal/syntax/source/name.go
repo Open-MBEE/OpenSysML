@@ -31,8 +31,8 @@ func QualifiedNameOf(names []string) string {
 	return strings.Join(segments, "::")
 }
 
-// QualifiedNameSegments reads a qualified name back into its names, `'x::y'` one
-// and `x::y` two, quotes dropped and escapes decoded; false for malformed text.
+// QualifiedNameSegments reads a qualified name back into its names, quotes dropped and
+// escapes decoded. A bare segment is read as written, so names joined unquoted read back.
 func QualifiedNameSegments(text string) ([]string, bool) {
 	var names []string
 	for {
