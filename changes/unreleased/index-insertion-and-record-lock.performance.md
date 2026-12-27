@@ -1,0 +1,2 @@
+- **Indexing a namespace with many direct members is linear in them.** Each member used to be inserted into the namespace's sorted child list on its own, shifting the ones before it: a package of 64,000 members took 650 ms to index and now takes 83 ms.
+- **Opening a batch of files over a record cache no longer locks the workspace while it reads the cache.** Other requests are answered while the records are read from disk.

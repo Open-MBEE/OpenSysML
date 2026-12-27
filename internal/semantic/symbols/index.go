@@ -2721,24 +2721,39 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 	if nested {
 		join = func(prefix, name string) string { return prefix + fqnSeparator + name }
 	}
-	seen := make(map[*Symbol]bool)
+	type member struct {
+		sym        *Symbol
+		fqn, short string
+	}
+	seen := make(map[*Symbol]bool, len(scope.syms))
+	members := make([]member, 0, len(scope.syms))
+	names := make([]string, 0, len(scope.syms))
 	for _, sym := range scope.syms {
 		if seen[sym] {
 			continue // symbol registered under both short and primary key
 		}
 		seen[sym] = true
-
-		// Index under primary FQN
-		fqn := join(prefix, sym.Name)
+		m := member{sym: sym, fqn: join(prefix, sym.Name)}
+		names = append(names, m.fqn)
+		if shortName, ok := shortNamed(sym); ok && shortName != sym.Name {
+			m.short = join(prefix, shortName)
+			names = append(names, m.short)
+		}
+		members = append(members, m)
+	}
+	// One merge names the scope's members under prefix; link then finds each
+	// present, where inserting them one at a time shifted the slice per member.
+	idx.linkChildren(prefix, names)
+	for _, m := range members {
+		sym, fqn := m.sym, m.fqn
 		idx.register(fqn, sym)
 		idx.declaredAt.set(sym, fqn)
 		idx.addContribution(doc, fqnEntry{fqn: fqn, sym: sym})
 
 		// Also index under short name FQN if different
-		if shortName, ok := shortNamed(sym); ok && shortName != sym.Name {
-			shortFQN := join(prefix, shortName)
-			idx.register(shortFQN, sym)
-			idx.addContribution(doc, fqnEntry{fqn: shortFQN, sym: sym})
+		if m.short != "" {
+			idx.register(m.short, sym)
+			idx.addContribution(doc, fqnEntry{fqn: m.short, sym: sym})
 		}
 
 		// Extract wildcard imports and filters from packages/namespaces
@@ -2752,6 +2767,18 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 		if sym.Scope != nil {
 			idx.indexMembers(doc, sym.Scope, fqn, true)
 		}
+	}
+}
+
+// linkChildren names the qualified names, all directly under parent, among its
+// children: what insertSorted would leave after each, in one pass.
+func (idx *Index) linkChildren(parent string, names []string) {
+	if len(names) == 0 {
+		return
+	}
+	have := idx.children.at(parent)
+	if merged := mergeSorted(have, names); len(merged) != len(have) {
+		idx.children.set(parent, merged)
 	}
 }
 

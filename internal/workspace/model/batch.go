@@ -143,26 +143,32 @@ func (d batchDoc) name() string {
 }
 
 // cachedRecords is the record cache's record of each input's content and the
-// key it was found under; nil where there is none or the record answers another question.
+// key it was found under; nil where there is none or the record answers another
+// question. The question is read under the lock and the cache outside it, so a
+// reader of the workspace does not wait on the batch's disk reads.
 func (w *Workspace) cachedRecords(inputs []Input) ([]*libs.InterfaceRecord, []string) {
 	recs := make([]*libs.InterfaceRecord, len(inputs))
 	keys := make([]string, len(inputs))
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.records == nil {
+	w.mu.RLock()
+	cache, analysis, workers := w.records, w.analysis, w.workers
+	var identity string
+	var known bool
+	if cache != nil {
+		identity, known = w.index.LibraryIdentity()
+	}
+	judged := w.judgedLints()
+	w.mu.RUnlock()
+	if !known {
 		return recs, keys
 	}
-	for i, in := range inputs {
-		if !in.Transient {
-			keys[i], _ = w.recordKeyLocked(in.Name, in.Content)
-		}
-	}
-	ParallelFor(w.workers, len(inputs), func(i int) {
-		if keys[i] == "" {
+	ParallelFor(workers, len(inputs), func(i int) {
+		in := inputs[i]
+		if in.Transient {
 			return
 		}
-		if rec, ok := w.records.LoadInterface(keys[i]); ok && w.recordAcceptedLocked(rec) == nil {
-			if rec.Kind == inputKind(inputs[i]) {
+		keys[i] = cache.InterfaceKey(in.Name, in.Content, identity, analysis.Conformance, judged)
+		if rec, ok := cache.LoadInterface(keys[i]); ok && recordAccepted(rec, analysis) == nil {
+			if rec.Kind == inputKind(in) {
 				recs[i] = rec
 			}
 		}
