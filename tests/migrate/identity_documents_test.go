@@ -313,32 +313,73 @@ func TestMadeIdsGoWithTheirElementsIdentityTakenBack(t *testing.T) {
 	}
 }
 
-// A root whose only identities are a viewpoint's own and the one made of it loses its binding
-// with them, and an xmi:id that is an id derived in that root stands as it does without them.
-func TestMadeIdTakenBackUnbindsItsRootInTheSamePass(t *testing.T) {
-	data := []byte(`<?xml version="1.0" encoding="UTF-8"?>
+// A root whose only identities are an element's or a view's own and the ones made of it loses
+// its binding with them, and an xmi:id that is an id derived in that root stands as before.
+func TestMadeIdsTakenBackUnbindTheirRootInTheSamePass(t *testing.T) {
+	const head = `<?xml version="1.0" encoding="UTF-8"?>
 <xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
          xmlns:uml="http://www.omg.org/spec/UML/20161101"
-         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">
-  <uml:Model xmi:type="uml:Model" xmi:id="_m" name="Model">
-    <packagedElement xmi:type="uml:Class" xmi:id="Other__Alpha" name="Beta"/>
+         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML"
+         xmlns:MagicDraw_Profile="http://www.omg.org/spec/UML/20131001/MagicDrawProfile"
+         xmlns:Document_Profile_="http://www.magicdraw.com/schemas/manual/Document_Profile.xmi"
+         xmlns:diagram="http://www.example.com/tool/diagram">
+  <uml:Model xmi:type="uml:Model" name="A">`
+	keeper := func(id string) string {
+		return `
   </uml:Model>
-  <uml:Model xmi:type="uml:Model" name="Other">
-    <packagedElement xmi:type="uml:Class" name="Alpha"/>
-    <packagedElement xmi:type="uml:Class" name="Ghost"/>
-    <packagedElement xmi:type="uml:Class" xmi:id="Other__Ghost" name="Safety Viewpoint"/>
-  </uml:Model>
-  <sysml:Viewpoint xmi:id="_s" base_Class="Other__Ghost"/>
-</xmi:XMI>`)
-	r := migrateProject(t, data, "p")
-	wantClean(t, "roots.sysml", r)
-	table, idx := identityTable(t, r.Notation)
-	wantIdentity(t, table, idx, "Model::Beta", "Other__Alpha", "p")
-	if bytes.Contains(r.Notation, []byte(`id = "Other__Ghost`)) || bytes.Contains(r.Notation, []byte("about Other ")) {
-		t.Errorf("the viewpoint keeps an id or binds its root:\n%s", r.Notation)
+  <uml:Model xmi:type="uml:Model" xmi:id="_b" name="B">
+    <packagedElement xmi:type="uml:Class" xmi:id="` + id + `" name="Keeper"/>
+  </uml:Model>`
 	}
-	if entries := entriesFor(r, "Other__Alpha"); len(entries) != 1 || strings.Contains(entries[0].Note, "identity") {
-		t.Errorf("Beta entries = %+v", entries)
+	const idless = `
+    <packagedElement xmi:type="uml:Class" name="Ghost"/>
+    <packagedElement xmi:type="uml:Class" name="Ghost2"/>
+    <packagedElement xmi:type="uml:Class" name="Other"/>`
+	for name, c := range map[string]struct {
+		body, kept, made string
+	}{
+		"a viewpoint": {idless + `
+    <packagedElement xmi:type="uml:Class" xmi:id="A__Ghost" name="Safety Viewpoint"/>` + keeper("A__Other") + `
+  <sysml:Viewpoint xmi:id="_s" base_Class="A__Ghost"/>`, "A__Other", "viewpoint 'safety Viewpoint' {"},
+		"a «Document» class": {idless + `
+    <packagedElement xmi:type="uml:Class" xmi:id="A__Ghost" name="Handbook"/>` + keeper("A__Other") + `
+  <Document_Profile_:Document xmi:id="_s" base_Class="A__Ghost"/>`, "A__Other",
+			"part def 'Handbook Document' :> DocumentQueries::Document {"},
+		"a table diagram beside an element": {`
+    <packagedElement xmi:type="uml:Package" name="Bench">` + idless + `
+    <packagedElement xmi:type="uml:Class" xmi:id="A__Bench__Ghost2" name="Elem"/>
+      <xmi:Extension extender="Example UML Tool 1.0">
+        <modelExtension>
+        <ownedDiagram xmi:type="uml:Diagram" xmi:id="A__Bench__Ghost" name="Segments">
+          <xmi:Extension extender="Example UML Tool 1.0">
+            <diagramRepresentation>
+              <diagram:DiagramRepresentationObject type="Generic Table" umlType="Class Diagram">
+                <diagramContents/>
+              </diagram:DiagramRepresentationObject>
+            </diagramRepresentation>
+          </xmi:Extension>
+        </ownedDiagram>
+        </modelExtension>
+      </xmi:Extension>
+    </packagedElement>` + keeper("A__Bench__Other") + `
+  <MagicDraw_Profile:DiagramTable xmi:id="_tbl" base_Diagram="A__Bench__Ghost" scope="A__Bench__Other">
+    <columnIds>QPROP:Element:name</columnIds>
+  </MagicDraw_Profile:DiagramTable>`, "A__Bench__Other", "part def 'Segments Document' :> DocumentQueries::Document {"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := migrateProject(t, []byte(head+c.body+"\n</xmi:XMI>"), "p")
+			wantClean(t, "roots.sysml", r)
+			wantLine(t, r.Notation, c.made)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "B::Keeper", c.kept, "p")
+			if bytes.Contains(r.Notation, []byte(`Ghost`+`"; }`)) || bytes.Contains(r.Notation, []byte(`Ghost-`)) ||
+				bytes.Contains(r.Notation, []byte("about A ")) {
+				t.Errorf("an id is written in A, or A is bound:\n%s", r.Notation)
+			}
+			if entries := entriesFor(r, c.kept); len(entries) != 1 || strings.Contains(entries[0].Note, "identity") {
+				t.Errorf("Keeper entries = %+v", entries)
+			}
+		})
 	}
 }
 
