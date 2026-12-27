@@ -917,8 +917,7 @@ func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
 }
 
 // A join's segment footprints, an unnumbered behavior's footprint and a body order asked for
-// directly are worked out on every call, reading qualified names through nodes made for the
-// reading: the semantics the machine keeps must not retain them.
+// directly read names through nodes made per call: the kept semantics must not retain them.
 func TestPerCallQueriesLeaveKeptSemanticsAlone(t *testing.T) {
 	graph, err := resolvedStateGraph(t, `
 		package M {
