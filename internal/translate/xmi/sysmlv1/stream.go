@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 
@@ -591,7 +592,7 @@ func (p *property) apply(sym *Symbol) {
 		}
 	case p.class == "FontProperty" && p.id == "FONT":
 		font := &Font{Name: p.fontName}
-		if size, err := strconv.ParseFloat(p.fontSize, 64); err == nil {
+		if size, ok := finiteNumber(p.fontSize); ok {
 			font.Size = size
 		}
 		if style, err := strconv.Atoi(p.fontStyle); err == nil {
@@ -659,17 +660,27 @@ func parseGeometry(text string) (*Bounds, []Point) {
 	return &Bounds{nums[0], nums[1], nums[2], nums[3]}, nil
 }
 
-// numbers reads a comma-separated list of numbers.
+// numbers reads a comma-separated list of finite numbers.
 func numbers(text string) ([]float64, bool) {
 	var out []float64
 	for _, field := range strings.Split(text, ",") {
-		n, err := strconv.ParseFloat(strings.TrimSpace(field), 64)
-		if err != nil {
+		n, ok := finiteNumber(field)
+		if !ok {
 			return nil, false
 		}
 		out = append(out, n)
 	}
 	return out, true
+}
+
+// finiteNumber reads one coordinate or size. NaN and the infinities, which
+// ParseFloat accepts by name, are no position or size on a diagram.
+func finiteNumber(text string) (float64, bool) {
+	n, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+	if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+		return 0, false
+	}
+	return n, true
 }
 
 // refOf is the element an idref or href attribute names.
