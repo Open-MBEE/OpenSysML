@@ -332,7 +332,7 @@ func (v *verifyContext) caseEvaluations(evaluations []runtime.AnalysisEvaluation
 
 // namedInstances are the objects a value's wire form refers to by identity: the
 // instance it is or a variant materialized, the object a function was read off,
-// those a frame or transformation and its parts were read from, and those named within a sequence's, a set's or an array's elements.
+// those a frame's parts name, and those within a sequence's, set's or array's elements.
 func (v *verifyContext) namedInstances(val runtime.Value) []*runtime.Instance {
 	if id, ok := val.Object(); ok {
 		if inst, ok := v.runtime.Instance(id); ok {
