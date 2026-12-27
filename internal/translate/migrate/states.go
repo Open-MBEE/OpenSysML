@@ -1846,7 +1846,7 @@ func (m *migration) nestedBehaviorName(b, owner *sysmlv1.Element, used map[strin
 		}
 		return freshIn(used, base)
 	}
-	m.nestedIn[b] = within
+	m.nestedIn[b] = []string{within}
 	if name == "" || used[name] {
 		name = freshIn(used, base)
 		m.names[b], m.synthesized[b] = name, true
