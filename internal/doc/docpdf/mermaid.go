@@ -29,6 +29,8 @@ func (m *mermaidRasterizer) prepare(string) error {
 
 // mermaidConfig is the Mermaid configuration one chart is drawn with.
 type mermaidConfig struct {
+	Look        string     `json:"look"`
+	Layout      string     `json:"layout"`
 	HTMLLabels  bool       `json:"htmlLabels"`
 	MaxTextSize int        `json:"maxTextSize"`
 	MaxEdges    int        `json:"maxEdges"`
@@ -41,10 +43,12 @@ type htmlLabels struct {
 }
 
 // configFor sizes a chart's configuration to its source: plain <text> labels,
-// which PDF-oriented SVG renderers draw where <foreignObject> HTML is lost, and
-// the text and edge limits the whole figure fits under.
+// which PDF-oriented SVG renderers draw where <foreignObject> HTML is lost, the
+// text and edge limits the whole figure fits under, and the classic look over
+// the dagre layout, whose outlines are plain strokes: Mermaid 12's default look
+// strokes them with a gradient the paged-media engines do not draw.
 func configFor(source string) mermaidConfig {
-	var config mermaidConfig
+	config := mermaidConfig{Look: "classic", Layout: "dagre"}
 	config.MaxTextSize, config.MaxEdges = view.MermaidLimits(source)
 	return config
 }

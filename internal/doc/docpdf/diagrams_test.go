@@ -931,6 +931,9 @@ func TestMermaidConfigFitsTheChart(t *testing.T) {
 		if config.HTMLLabels || config.Flowchart.HTMLLabels || config.Class.HTMLLabels {
 			t.Errorf("%s keeps HTML labels: %s", name, raw)
 		}
+		if config.Look != "classic" || config.Layout != "dagre" {
+			t.Errorf("%s does not ask for the classic look over dagre, whose outlines are plain strokes: %s", name, raw)
+		}
 	}
 	if config := configFor(small.Source); config.MaxEdges > 10 {
 		t.Errorf("a two-line chart is capped at %d edges, not sized to the chart", config.MaxEdges)
