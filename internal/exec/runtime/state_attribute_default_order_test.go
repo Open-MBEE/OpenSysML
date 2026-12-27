@@ -1,0 +1,66 @@
+package runtime
+
+import (
+	"errors"
+	"testing"
+)
+
+// A default is evaluated once, when the first reader needs it, whatever slot its
+// attribute holds: a redefinition is lowered after the inherited attributes that read it.
+func TestStateAttributeDefaultsAreEvaluatedOnceInReadOrder(t *testing.T) {
+	for name, tc := range map[string]struct {
+		model   string
+		objects map[string]int64
+		ints    map[string]int64
+	}{
+		"inherited default reads the redefinition": {
+			model: `state def Base { attribute a default = 1; attribute b default = a + 1; }
+				state def Machine :> Base { attribute :>> a default = 5; entry; then s; state s; }`,
+			ints: map[string]int64{"a": 5, "b": 6},
+		},
+		"inherited default reads an object-valued redefinition": {
+			model: `state def Base { attribute a : X default = new X(); attribute b : X default = a; }
+				state def Machine :> Base { attribute :>> a default = new X(); entry; then s; state s; }`,
+			objects: map[string]int64{"a": 1, "b": 1},
+		},
+		"redefinition reads an own attribute": {
+			model: `state def Base { attribute a : X; attribute b : X default = a; }
+				state def Machine :> Base {
+					attribute c : X default = new X(); attribute :>> a default = c; entry; then s; state s; }`,
+			objects: map[string]int64{"a": 1, "b": 1, "c": 1},
+		},
+		"default reads an attribute declared after it": {
+			model: `state def Machine {
+				attribute b : X default = a; attribute a : X default = new X(); entry; then s; state s; }`,
+			objects: map[string]int64{"a": 1, "b": 1},
+		},
+		"each default builds its own object": {
+			model: `state def Machine {
+				attribute b : X default = new X(); attribute a : X default = new X(); entry; then s; state s; }`,
+			objects: map[string]int64{"b": 1, "a": 2},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := runStateMachine(t, "Machine", "package test { item def X; "+tc.model+" }").StateData()
+			for attr, want := range tc.objects {
+				if got, ok := data[attr].Object(); !ok || got != want {
+					t.Errorf("%s = %v, want object #%d", attr, data[attr], want)
+				}
+			}
+			for attr, want := range tc.ints {
+				if got := intValue(t, data, attr); got != want {
+					t.Errorf("%s = %d, want %d", attr, got, want)
+				}
+			}
+		})
+	}
+}
+
+// Defaults that read each other are a cyclic feature value, not a recursion.
+func TestStateAttributeDefaultCycleIsReported(t *testing.T) {
+	ctx, sym := loadState(t, `package test { state def Machine {
+		attribute a default = b; attribute b default = a; entry; then s; state s; } }`, "Machine")
+	if _, err := newStateExecutor(ctx, sym, nil); !errors.Is(err, ErrCyclicFeatureValue) {
+		t.Fatalf("newStateExecutor error = %v, want ErrCyclicFeatureValue", err)
+	}
+}

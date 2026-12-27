@@ -116,6 +116,8 @@ type StateExecutor struct {
 	shadowed *bool
 	// released is set once Release has ended the run for good.
 	released bool
+	// initializing is the pass giving the machine's attributes their first values, nil outside it.
+	initializing *attributeInit
 	// attrIndex indexes the machine's attributes by feature, stateAttrIndex each state's.
 	attrIndex      map[*symbols.Symbol]string
 	stateAttrIndex map[program.StateID]map[*symbols.Symbol]string
@@ -432,52 +434,94 @@ func (e *StateExecutor) initializeAttributes() error {
 			endStep()
 		}
 	}()
+	init := &attributeInit{eval: evalDefaults, pending: make(map[string]int, len(e.graph.Attributes))}
+	for i, attr := range e.graph.Attributes {
+		init.pending[attr.Name] = i
+	}
+	e.initializing = init
+	defer func() { e.initializing = nil }()
 	for _, attr := range e.graph.Attributes {
-		if _, held := e.stateData[attr.Name]; held {
-			continue
-		}
-		if e.occurrence != nil && !attr.Shadowed {
-			fv, err := e.occurrence.GetFeatureValue(e.ctx, attr.Name)
-			if err != nil {
-				return fmt.Errorf("%w: read %s of object #%d: %w",
-					errStatePerformanceOccurrence, attr.Name, e.occurrence.ID, err)
-			}
-			supplies := e.ctx.occurrenceSupplies(attr, fv)
-			if supplies && attr.Binding && !fv.Written && !occurrenceHasRedefinedDefault(fv, attr, e.graph.Scope) {
-				_, seeded, err := e.ctx.seedBodyBindingFromFeatureValue(e.stateCells, attr.Name, fv)
-				if err != nil {
-					return fmt.Errorf("derive state machine attribute %s: %w", attr.Name, err)
-				}
-				if seeded {
-					continue
-				}
-			}
-			if value := fv.HeldValue(); supplies &&
-				(!attr.Binding || fv.Written || occurrenceHasRedefinedDefault(fv, attr, e.graph.Scope)) {
-				e.ctx.writeBodyValue(e.stateCells, e.stateData, attr.Name, value)
-				continue
-			}
-		}
-		if !attr.Valued() {
-			if e.bindContextDefault(attr) {
-				continue
-			}
-			continue
-		}
-		if attr.Binding {
-			continue
-		}
-		value, err := evalDefaults().evalIn(attr.Scope).evalPayload(attr.ValueID)
-		if err != nil {
-			return fmt.Errorf("eval attribute default %s: %w", attr.Name, err)
-		}
-		if value, err = e.mirrorOccurrence(attr.Name, value); err != nil {
+		if err := e.initializeAttribute(init, attr); err != nil {
 			return err
 		}
-		e.ctx.writeBodyValue(e.stateCells, e.stateData, attr.Name, value)
 	}
-
 	return nil
+}
+
+// attributeInit is one pass over a machine's attributes: those still without their
+// first value, by name, and the evaluation their defaults share.
+type attributeInit struct {
+	eval    func() *EvalContext
+	pending map[string]int
+}
+
+// initializeAttribute gives attr its first value unless it holds one or is being given it.
+func (e *StateExecutor) initializeAttribute(init *attributeInit, attr lower.Attribute) error {
+	if _, pending := init.pending[attr.Name]; !pending {
+		return nil
+	}
+	delete(init.pending, attr.Name)
+	if _, held := e.stateData[attr.Name]; held {
+		return nil
+	}
+	if e.occurrence != nil && !attr.Shadowed {
+		fv, err := e.occurrence.GetFeatureValue(e.ctx, attr.Name)
+		if err != nil {
+			return fmt.Errorf("%w: read %s of object #%d: %w",
+				errStatePerformanceOccurrence, attr.Name, e.occurrence.ID, err)
+		}
+		supplies := e.ctx.occurrenceSupplies(attr, fv)
+		if supplies && attr.Binding && !fv.Written && !occurrenceHasRedefinedDefault(fv, attr, e.graph.Scope) {
+			_, seeded, err := e.ctx.seedBodyBindingFromFeatureValue(e.stateCells, attr.Name, fv)
+			if err != nil {
+				return fmt.Errorf("derive state machine attribute %s: %w", attr.Name, err)
+			}
+			if seeded {
+				return nil
+			}
+		}
+		if value := fv.HeldValue(); supplies &&
+			(!attr.Binding || fv.Written || occurrenceHasRedefinedDefault(fv, attr, e.graph.Scope)) {
+			e.ctx.writeBodyValue(e.stateCells, e.stateData, attr.Name, value)
+			return nil
+		}
+	}
+	if !attr.Valued() {
+		if e.bindContextDefault(attr) {
+			return nil
+		}
+		return nil
+	}
+	if attr.Binding {
+		return nil
+	}
+	value, err := init.eval().evalIn(attr.Scope).evalPayload(attr.ValueID)
+	if err != nil {
+		return fmt.Errorf("eval attribute default %s: %w", attr.Name, err)
+	}
+	if value, err = e.mirrorOccurrence(attr.Name, value); err != nil {
+		return err
+	}
+	e.ctx.writeBodyValue(e.stateCells, e.stateData, attr.Name, value)
+	return nil
+}
+
+// initializePending gives the attribute name keys its first value when a default
+// evaluated before it reads it, so each default is evaluated once and read as stored.
+func (e *StateExecutor) initializePending(name string) (Value, bool, error) {
+	init := e.initializing
+	if init == nil {
+		return Value{}, false, nil
+	}
+	i, pending := init.pending[name]
+	if !pending {
+		return Value{}, false, nil
+	}
+	if err := e.initializeAttribute(init, e.graph.Attributes[i]); err != nil {
+		return Value{}, false, err
+	}
+	value, ok := e.stateData[name]
+	return value, ok, nil
 }
 
 // bindContextDefault binds an unbound `in ref` parameter of a machine exhibited on an

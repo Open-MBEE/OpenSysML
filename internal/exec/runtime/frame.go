@@ -209,6 +209,11 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 		f.set(name, held) // the run's data mirrors what its occurrence holds
 		return held, true, nil
 	}
+	if !ok && f.machine != nil {
+		if first, ok, err := f.machine.initializePending(name); ok || err != nil {
+			return first, ok, err
+		}
+	}
 	if !ok && f.perf != nil && f.perf.unvalued[name] {
 		// The performance's own attribute, unvalued: that is the answer, not
 		// a same-named value some enclosing frame holds.
