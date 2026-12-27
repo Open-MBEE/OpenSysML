@@ -239,3 +239,24 @@ func TestToStateGraph_JoinSegmentFromPseudostateFail(t *testing.T) {
 		})
 	}
 }
+
+// A transition written out of a terminate action is never followed, so it is no
+// segment of the join it names: the join's state segments are planned as before.
+func TestToStateGraph_JoinIgnoresTerminateActionSource(t *testing.T) {
+	graph, err := ToStateGraph(stateDefinitionIn(t, joinMachine(
+		`entry; then a; state a;`, `entry; then b; state b;`,
+		`action halt terminate;
+		 transition first rest accept Stop then halt;
+		 transition first halt then sync;
+		 transition first work.left.a then sync;
+		 transition first work.right.b then sync;`)), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph: %v", err)
+	}
+	for join, plan := range joinPlans(graph) {
+		if join.Name == "sync" && len(plan.Regions) == 2 {
+			return
+		}
+	}
+	t.Fatal("join sync has no plan over its two state segments")
+}
