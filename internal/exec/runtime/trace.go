@@ -253,6 +253,14 @@ func NewTraceRecorder() *TraceRecorder {
 	}
 }
 
+// NewBoundedTraceRecorder creates a trace recorder keeping the most recent limit records
+// (all when 0) of those already printed; a line not yet printed is never dropped.
+func NewBoundedTraceRecorder(limit int) *TraceRecorder {
+	tr := NewTraceRecorder()
+	tr.limit = max(limit, 0)
+	return tr
+}
+
 // NewEventRecorder creates a recorder nothing prints, keeping the most recent limit records (all when 0).
 func NewEventRecorder(limit int) *TraceRecorder {
 	return &TraceRecorder{
@@ -289,9 +297,17 @@ func (tr *TraceRecorder) trim() {
 		return
 	}
 	n := len(tr.records) - tr.limit
+	if !tr.queryOnly {
+		n = min(n, tr.printed)
+	}
+	if n <= 0 {
+		return
+	}
 	tr.dropped += n
 	tr.horizon = tr.records[n-1].Origin.At
 	tr.printed = max(tr.printed-n, 0)
+	// The dropped slots stay in the backing array, so they let go of what they refer to.
+	clear(tr.records[:n])
 	tr.records = tr.records[n:]
 }
 
@@ -700,7 +716,8 @@ func (tr *TraceRecorder) String() string {
 	return strings.Join(tr.Entries(), "\n")
 }
 
-// Clear marks every record printed, so Entries starts over, and resets nesting depth.
+// Clear marks every record printed, so Entries starts over, and resets nesting depth. The records
+// stay for the run's queries and renderings; only a recorder made with a limit bounds them.
 func (tr *TraceRecorder) Clear() {
 	tr.printed = len(tr.records)
 	tr.depth = 0

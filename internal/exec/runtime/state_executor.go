@@ -114,6 +114,8 @@ type StateExecutor struct {
 	stateAttrCells map[program.StateID]*bodyCells
 	// shadowed caches holdsShadowed, nil until first asked.
 	shadowed *bool
+	// released is set once Release has ended the run for good.
+	released bool
 	// attrIndex indexes the machine's attributes by feature, stateAttrIndex each state's.
 	attrIndex      map[*symbols.Symbol]string
 	stateAttrIndex map[program.StateID]map[*symbols.Symbol]string
@@ -4000,6 +4002,9 @@ func (e *StateExecutor) run(atCurrentTime bool) error {
 func (e *StateExecutor) runCounting(atCurrentTime, single bool, progress *dueProgress) (moved bool, err error) {
 	defer e.ctx.beginExecutorRun(&e.driven)()
 	defer e.completedWhole(&err)
+	if e.released {
+		return false, e.errReleased()
+	}
 	wasRunning := e.inRun
 	e.inRun = true
 	defer func() { e.inRun = wasRunning }()
@@ -4488,7 +4493,7 @@ func (e *StateExecutor) dispatchOne(progress *dueProgress) (bool, error) {
 	return true, nil
 }
 
-func (e *StateExecutor) finished() bool { return e.state.Ended() }
+func (e *StateExecutor) finished() bool { return e.released || e.state.Ended() }
 func (e *StateExecutor) running() bool  { return e.inRun }
 
 // runUnit is one step of the machine's run: one unit (runOne) where a step is one
@@ -5068,8 +5073,12 @@ func (e *StateExecutor) enqueueSignal(msg Message) {
 	e.nextEventID++
 }
 
-// enqueue queues ev as work the machine's next run takes.
+// enqueue queues ev as work the machine's next run takes; a released machine
+// has no next run, so it takes no event.
 func (e *StateExecutor) enqueue(ev Event) {
+	if e.released {
+		return
+	}
 	e.eventQueue.Push(ev)
 	e.ctx.workChanged()
 }
@@ -6416,12 +6425,20 @@ func (e *StateExecutor) StateDataWithError() (map[string]Value, error) {
 		deriveErr = err
 	}
 	data := copyStateValues(e.stateData, e.stateCells, "")
-	for state, attrs := range e.stateAttrs {
+	// States are read in the order lowering numbered them, so every call reports the
+	// same first error and, of two states written with one path, keeps the first.
+	claimed := make(map[string]bool, len(e.stateAttrs))
+	for _, state := range slices.Sorted(maps.Keys(e.stateAttrs)) {
 		cells := e.stateAttrCells[state]
 		if err := e.ctx.deriveBodyCells(cells); err != nil && deriveErr == nil {
 			deriveErr = err
 		}
-		data = copyStateValuesInto(data, attrs, cells, e.statePath(state)+".")
+		prefix := e.statePath(state) + "."
+		if claimed[prefix] {
+			continue
+		}
+		claimed[prefix] = true
+		data = copyStateValuesInto(data, e.stateAttrs[state], cells, prefix)
 	}
 	return data, deriveErr
 }
@@ -6444,6 +6461,11 @@ func copyStateValuesInto(target, values map[string]Value, cells *bodyCells, pref
 		}
 	}
 	return target
+}
+
+// errReleased is the refusal a released machine answers a step with.
+func (e *StateExecutor) errReleased() error {
+	return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
 }
 
 // statePath is a state's name qualified by the states enclosing it.
@@ -6575,9 +6597,10 @@ func (e *StateExecutor) NextWait() (float64, bool) {
 	return waits[0].Due, true
 }
 
-// Release withdraws a machine its driver is done with from the clock, ending the
-// do behaviors paused on it; safe to call more than once.
+// Release withdraws a machine from the clock for good, ending the do behaviors paused on it; safe to
+// call more than once. Released, it refuses a step with ErrExecutorReleased and drops what is sent.
 func (e *StateExecutor) Release() {
+	e.released = true
 	for _, act := range e.doActions {
 		if act.run != nil {
 			act.run.end(e.ctx)
@@ -6654,6 +6677,9 @@ func (e *StateExecutor) ProcessNextEvent() (err error) {
 	defer e.ctx.beginExecutorRun(&e.driven)()
 	defer e.completedWhole(&err)
 
+	if e.released {
+		return e.errReleased()
+	}
 	e.lastDispatch = nil
 	var progress dueProgress
 	defer e.counting(&progress)()
@@ -6766,6 +6792,9 @@ func (e *StateExecutor) RunDoRound() (ran int, err error) {
 	defer e.ctx.beginExecutorRun(&e.driven)()
 	defer e.completedWhole(&err)
 
+	if e.released {
+		return 0, e.errReleased()
+	}
 	if e.heldReady() {
 		return 0, nil
 	}

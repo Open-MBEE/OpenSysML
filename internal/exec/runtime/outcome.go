@@ -252,7 +252,9 @@ func (s *objectSpeller) value(v Value, depth int) string {
 		}
 		return "Set{" + s.elements(v.Set().Elements(), depth) + "}"
 	case ValArray:
-		return v.Array().Format(func(element Value) string { return s.value(element, depth) })
+		if array := v.Array(); array != nil {
+			return array.Format(func(element Value) string { return s.value(element, depth) })
+		}
 	}
 	if s.reported {
 		v = s.ctx.Reported(v)

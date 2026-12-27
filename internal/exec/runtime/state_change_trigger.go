@@ -474,6 +474,9 @@ func (e *StateExecutor) PollChangeEvents() (dispatched bool, err error) {
 	defer e.ctx.beginExecutorRun(&e.driven)()
 	defer e.completedWhole(&err)
 
+	if e.released {
+		return false, e.errReleased()
+	}
 	if e.heldReady() {
 		return false, nil
 	}

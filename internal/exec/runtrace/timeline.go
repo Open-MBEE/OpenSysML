@@ -36,10 +36,11 @@ type activeState struct {
 }
 
 type timelineGroup struct {
-	at          float64
+	at float64
+	// states are the instant's entries, exits and terminations as recorded, so
+	// an entry after a termination is applied after it.
 	states      []runtime.TraceRecord
 	transitions []runtime.TraceRecord
-	terminated  []runtime.TraceRecord
 }
 
 type transientState struct {
@@ -108,11 +109,7 @@ func timeline(trace *runtime.TraceRecorder, options Options) *view.Rendering {
 				group = &timelineGroup{at: record.Origin.At}
 				groups[lane][record.Origin.At] = group
 			}
-			if record.Kind == runtime.TraceTerminate {
-				group.terminated = append(group.terminated, record)
-			} else {
-				group.states = append(group.states, record)
-			}
+			group.states = append(group.states, record)
 		}
 	}
 	for _, record := range records {
@@ -132,7 +129,7 @@ func timeline(trace *runtime.TraceRecorder, options Options) *view.Rendering {
 			}
 		case runtime.TraceChoice, runtime.TraceGuard:
 			if lane == nil {
-				lane = laneForObject(lanes, key.object)
+				lane = laneForObject(lanes, key)
 			}
 			if lane == nil {
 				out.Notices = append(out.Notices, fmt.Sprintf("t=%s %s", runInstant(record.Origin.At), record.Text()))
@@ -143,7 +140,7 @@ func timeline(trace *runtime.TraceRecorder, options Options) *view.Rendering {
 			})
 		case runtime.TraceTerminate:
 			if lane == nil {
-				lane = laneForObject(lanes, key.object)
+				lane = laneForObject(lanes, key)
 			}
 			if lane == nil {
 				continue
@@ -161,7 +158,7 @@ func timeline(trace *runtime.TraceRecorder, options Options) *view.Rendering {
 		sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].at < ordered[j].at })
 		currentSpan := -1
 		for _, group := range ordered {
-			through, changed := lane.apply(group.states, len(group.terminated) > 0)
+			through, changed := lane.apply(group.states)
 			if !changed {
 				continue
 			}
@@ -283,11 +280,20 @@ func uniqueTrailingPaths(paths []string) ([]string, bool) {
 	return nil, false
 }
 
-func (lane *timelineLane) apply(records []runtime.TraceRecord, terminated bool) ([]transientState, bool) {
+func (lane *timelineLane) apply(records []runtime.TraceRecord) ([]transientState, bool) {
 	entered := make(map[stateKey]runtime.TraceRecord)
 	var exitedLeaves []transientState
 	changed := false
 	for _, record := range records {
+		if record.Kind == runtime.TraceTerminate {
+			// The performance ended holding its states: none is exited, and what it
+			// passed through before ending is not passed through by a later entry.
+			clear(lane.states)
+			clear(entered)
+			exitedLeaves = nil
+			changed = true
+			continue
+		}
 		key := stateKeyOf(record)
 		lane.regionOrder(record.Region)
 		switch record.Kind {
@@ -315,12 +321,6 @@ func (lane *timelineLane) apply(records []runtime.TraceRecord, terminated bool) 
 			delete(lane.states, key)
 			changed = true
 		}
-	}
-	if terminated {
-		for key := range lane.states {
-			delete(lane.states, key)
-		}
-		changed = true
 	}
 	through := make([]transientState, 0)
 	for _, exited := range exitedLeaves {
@@ -432,12 +432,14 @@ func instanceName(instance *runtime.Instance, label func(*runtime.Instance) stri
 	return fmt.Sprintf("#%d", instance.ID)
 }
 
-func laneForObject(lanes []*timelineLane, object int64) *timelineLane {
-	if object == 0 {
+// laneForObject is the object's lane for a record naming no behavior. A record of another
+// behavior of the object, an action it performs beside its machine, has no state lane.
+func laneForObject(lanes []*timelineLane, key laneKey) *timelineLane {
+	if key.object == 0 || key.behavior != nil {
 		return nil
 	}
 	for _, lane := range lanes {
-		if lane.key.object == object {
+		if lane.key.object == key.object {
 			return lane
 		}
 	}

@@ -98,11 +98,20 @@ func sameReal(a, b *float64) bool { return a == nil && b == nil || a != nil && b
 
 func sameCount(a, b *int64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 
+// orEmpty is c, or the configuration that stores nothing when c is nil, so the
+// exported readers answer a missing configuration as an empty one.
+func (c *ConfigurationResults) orEmpty() *ConfigurationResults {
+	if c == nil {
+		return &ConfigurationResults{}
+	}
+	return c
+}
+
 // Values are the numbers the snapshots hold for observable run by run, in snapshot
 // order; a snapshot summarising the observable holds its mean, which is no run's.
 func (c *ConfigurationResults) Values(observable string) []float64 {
 	var out []float64
-	for _, s := range c.Snapshots {
+	for _, s := range c.orEmpty().Snapshots {
 		if s.Statistics != nil && s.Statistics.Observable == observable {
 			continue
 		}
@@ -117,7 +126,7 @@ func (c *ConfigurationResults) Values(observable string) []float64 {
 // order; none when every snapshot stores the observable run by run.
 func (c *ConfigurationResults) Summarised(observable string) []Snapshot {
 	var out []Snapshot
-	for _, s := range c.Snapshots {
+	for _, s := range c.orEmpty().Snapshots {
 		if s.Statistics != nil && s.Statistics.Observable == observable {
 			out = append(out, s)
 		}
@@ -156,7 +165,7 @@ func (s Statistics) Disagrees(o Statistics) bool {
 // counts its runs, every other one run.
 func (c *ConfigurationResults) StoredRuns() int64 {
 	var runs int64
-	for _, s := range c.Snapshots {
+	for _, s := range c.orEmpty().Snapshots {
 		if s.Statistics != nil {
 			runs += s.Statistics.Runs
 			continue
@@ -170,6 +179,9 @@ func (c *ConfigurationResults) StoredRuns() int64 {
 // configuration's snapshot repeats — same name, same statistics, no number apart —
 // since Monte Carlo runs do not come out alike twice, but a stored result is copied.
 func (r *Results) Repeats(i int) []string {
+	if r == nil || i < 0 || i >= len(r.Configurations) {
+		return nil
+	}
 	var notes []string
 	for _, s := range r.Configurations[i].Snapshots {
 		var twins []string
@@ -207,6 +219,9 @@ func (s Snapshot) Repeats(o Snapshot) bool {
 // Summary counts what the sidecar indexes: configurations, those with snapshots,
 // snapshots, and the runs they stand for when a snapshot summarises several.
 func (r *Results) Summary() string {
+	if r == nil {
+		r = &Results{}
+	}
 	stored, snapshots := 0, 0
 	var runs int64
 	for _, c := range r.Configurations {

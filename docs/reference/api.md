@@ -820,6 +820,9 @@ Execution runtime (Tiers 1-5: instances, expressions, behaviors).
   - `StateStack() []*ast.StateNode` — Get active configuration (hierarchical states)
   - `StateData() map[string]Value` — Get state machine variables
   - `EventQueue() *EventQueue` — Get event queue
+  - `Release()` — End the run for good, ending the do behaviors paused on it; a later step
+    (`RunToCompletion()`, `ProcessNextEvent()`, …) returns `ErrExecutorReleased` and a signal
+    sent to it is dropped
   - `CurrentTime() float64` — Read the context's shared simulation clock (`Context.Clock().Now()`)
   - `State() ExecutionState` — Get execution state
   - `StateMachineSymbol() *symbols.Symbol` — Get state machine symbol

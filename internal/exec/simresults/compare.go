@@ -120,6 +120,7 @@ func caseOutput(statistic string) string {
 // runs of table, in the order ComparedObservables lists them. Numbers are read
 // as they are; nothing is scaled or tuned.
 func Compare(cfg *ConfigurationResults, table sweep.SweepTable, observe []ObservablePair) Comparison {
+	cfg = cfg.orEmpty()
 	var c Comparison
 	for _, pair := range ComparedObservables(cfg, table, observe) {
 		c.Observables = append(c.Observables, compareObservable(cfg, table, pair))
@@ -374,6 +375,7 @@ func StoredDeviation(cfg *ConfigurationResults, observable string) (float64, boo
 // target object holds — `target.Time_Total` — or the bare name when the
 // configuration runs on no target.
 func ComparedObservables(cfg *ConfigurationResults, table sweep.SweepTable, observe []ObservablePair) []ObservablePair {
+	cfg = cfg.orEmpty()
 	pairs := make([]ObservablePair, 0, max(len(observe), len(cfg.Observables)))
 	switch {
 	case len(observe) > 0:
@@ -523,6 +525,9 @@ type Refusal struct {
 // name or, failing an exact match, its simple name; a name matching none or
 // several is refused. Every configuration is selected when no name is given.
 func (r *Results) Select(names []string) (selected []bool, refused []Refusal) {
+	if r == nil {
+		r = &Results{}
+	}
 	cfgs := r.Configurations
 	selected = make([]bool, len(cfgs))
 	if len(names) == 0 {
@@ -674,6 +679,7 @@ func renderTable(cells [][]string) []string {
 // StoredRunsText spells how many runs the tool stored of the configuration, and
 // over how many snapshots when one summarises several.
 func (c *ConfigurationResults) StoredRunsText() string {
+	c = c.orEmpty()
 	runs := c.StoredRuns()
 	if len(c.Snapshots) == 0 {
 		return "no stored run"

@@ -100,9 +100,11 @@ func TestTimelineGroupsStateChangesAndOrdersParallelLeaves(t *testing.T) {
 		lane.Transitions[1].From != "awake" || lane.Transitions[1].To != "awake" {
 		t.Errorf("transitions = %+v", lane.Transitions)
 	}
-	if len(lane.Marks) != 2 || lane.Marks[0].Kind != "choice" ||
-		lane.Marks[0].Text == "" || lane.Marks[1].Kind != "guard" || !strings.Contains(lane.Marks[1].Text, "unevaluable guard") {
-		t.Errorf("marks = %+v", lane.Marks)
+	if len(lane.Marks) != 1 || lane.Marks[0].Kind != "choice" || lane.Marks[0].Text == "" {
+		t.Errorf("marks = %+v, want the machine's own choice alone", lane.Marks)
+	}
+	if !strings.Contains(strings.Join(rendering.Notices, "\n"), "unevaluable guard") {
+		t.Errorf("notices = %v, want the guard another behavior of the rover could not evaluate", rendering.Notices)
 	}
 	if rendering.Lanes[1].Name != "drone.Machine" || len(rendering.Lanes[1].Spans) != 1 ||
 		rendering.Lanes[1].Spans[0].State != "ready" {
@@ -447,4 +449,30 @@ func TestSequenceCapsMessagesAndReportsDroppedRecords(t *testing.T) {
 
 func testObject(id int64, typeName string) *runtime.Instance {
 	return &runtime.Instance{ID: id, Type: &symbols.Symbol{Name: typeName}}
+}
+
+// A guard an action of the object could not evaluate is noticed beside the lanes, not
+// marked on the object's state machine; a note naming no behavior still lands there.
+func TestTimelineKeepsAnotherBehaviorsMarkOffTheStateLane(t *testing.T) {
+	machine := &symbols.Symbol{Name: "Machine"}
+	action := &symbols.Symbol{Name: "Action"}
+	object := testObject(1, "Rover")
+	trace := runtime.NewEventRecorder(0)
+	trace.RecordStateEntry(runtime.TraceOrigin{At: 1, Object: object, Behavior: machine}, "s", "s", "", false)
+	guard := runtime.UnevaluableGuard{Where: "decision", Alternative: "1->left", Reason: "division by zero"}
+	trace.RecordNote(runtime.TraceOrigin{At: 2, Object: object, Behavior: action}, guard)
+	unowned := runtime.UnevaluableGuard{Where: "open", Alternative: "stalled", Reason: "value unavailable"}
+	trace.RecordNote(runtime.TraceOrigin{At: 2.5, Object: object}, unowned)
+
+	rendering := Timeline(trace, Options{Until: 3})
+	if len(rendering.Lanes) != 1 {
+		t.Fatalf("lanes = %+v, want the machine's alone", rendering.Lanes)
+	}
+	marks := rendering.Lanes[0].Marks
+	if len(marks) != 1 || !strings.Contains(marks[0].Text, "stalled") {
+		t.Errorf("state lane marks = %+v, want only the note naming no behavior", marks)
+	}
+	if notices := strings.Join(rendering.Notices, "\n"); !strings.Contains(notices, "1->left") {
+		t.Errorf("notices = %q, want the action's guard", notices)
+	}
 }

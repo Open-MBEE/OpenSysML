@@ -98,19 +98,33 @@ func FormatValue(v Value) string {
 	case ValComplex:
 		return FormatComplex(v.Complex())
 	case ValArray:
-		return v.Array().Format(FormatValue)
+		if array := v.Array(); array != nil {
+			return array.Format(FormatValue)
+		}
 	case ValVector:
-		return v.Vector().format(semantics.FormatConst)
+		if vector := v.Vector(); vector != nil {
+			return vector.format(semantics.FormatConst)
+		}
 	case ValVectorQuantity:
-		return v.VectorQuantity().format(semantics.FormatConst)
+		if vector := v.VectorQuantity(); vector != nil {
+			return vector.format(semantics.FormatConst)
+		}
 	case ValMeasurementRef:
-		return v.MeasurementRef().String()
+		if ref := v.MeasurementRef(); ref != nil {
+			return ref.String()
+		}
 	case ValTensorQuantity:
-		return v.TensorQuantity().format(semantics.FormatConst)
+		if tensor := v.TensorQuantity(); tensor != nil {
+			return tensor.format(semantics.FormatConst)
+		}
 	case ValCoordinateFrame:
-		return v.CoordinateFrame().String()
+		if frame := v.CoordinateFrame(); frame != nil {
+			return frame.String()
+		}
 	case ValCoordinateTransformation:
-		return v.CoordinateTransformation().String()
+		if transformation := v.CoordinateTransformation(); transformation != nil {
+			return transformation.String()
+		}
 	case valExpr:
 		return "<expression>"
 	case ValFunction:
@@ -119,9 +133,9 @@ func FormatValue(v Value) string {
 		return v.metaobjectText()
 	case ValUndetermined:
 		return UndeterminedText
-	default:
-		return unknownText
 	}
+	// A kind without a rendering, or one whose payload is absent.
+	return unknownText
 }
 
 // FormatComplex renders a complex number as its parts read, `1.0 + 2.0i`, with

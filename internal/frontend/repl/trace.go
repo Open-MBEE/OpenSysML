@@ -134,6 +134,10 @@ func (s *Session) setTracing(on bool) {
 	s.setTraceMode(traceModeIf(on, traceOn))
 }
 
+// traceHistoryLimit is the most trace records a session keeps for rendering its
+// run, so tracing a long session holds a bounded history rather than every run.
+const traceHistoryLimit = 100000
+
 // setTraceMode moves the session between trace modes. Between on and record the
 // recorder stays, so a run stays renderable; lines recorded before the switch never print.
 func (s *Session) setTraceMode(mode traceMode) {
@@ -145,9 +149,9 @@ func (s *Session) setTraceMode(mode traceMode) {
 		silent := mode == traceRecord
 		switch {
 		case s.trace == nil && silent:
-			s.trace = runtime.NewEventRecorder(0)
+			s.trace = runtime.NewEventRecorder(traceHistoryLimit)
 		case s.trace == nil:
-			s.trace = runtime.NewTraceRecorder()
+			s.trace = runtime.NewBoundedTraceRecorder(traceHistoryLimit)
 		case s.traceSilent != silent:
 			s.trace.Clear()
 			s.trace.SetQueryOnly(silent)
