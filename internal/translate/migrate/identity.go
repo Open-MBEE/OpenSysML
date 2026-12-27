@@ -85,6 +85,10 @@ func (m *migration) identityNotes() {
 	for _, root := range m.model.Roots {
 		visit(root)
 	}
+	m.diagramCount = map[string]int{}
+	for i := range m.model.Diagrams {
+		m.diagramCount[m.model.Diagrams[i].ID]++
+	}
 	for i := range m.model.Diagrams {
 		if v := m.viewOf[&m.model.Diagrams[i]]; v != nil {
 			m.viewIdentity(v, bind)
@@ -108,6 +112,9 @@ func (m *migration) viewIdentity(v *view, bind func(root string)) {
 		lost("the diagram has none")
 	case !elementIDShape.MatchString(id):
 		lost("an element id holds only letters, digits, _ and -")
+	case m.model.Lookup(id) != nil || m.diagramCount[id] > 1:
+		// The documents of an archive may each write the id.
+		lost("another element or diagram of the model writes that xmi:id as well")
 	case held:
 		lost("the xmi:id " + other + " of another element is an id derived of it")
 	default:

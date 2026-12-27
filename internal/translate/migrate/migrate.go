@@ -449,6 +449,8 @@ type migration struct {
 	identifiedBy  map[string]*sysmlv1.Element
 	// identifiedViews is the view each written identity of a diagram is written for.
 	identifiedViews map[string]*view
+	// diagramCount is the number of diagrams of each xmi:id; an archive's documents may share one.
+	diagramCount map[string]int
 	// sourceIDs are the xmi:ids the document writes, and sourceSpaces the id of each that
 	// lands in a derived id space, by that space's owner; both are read once, on first use.
 	sourceIDs    map[string]bool

@@ -1,6 +1,7 @@
 package migrate_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"os"
 	"strings"
@@ -190,6 +191,36 @@ func TestDiagramViewGivesWayToTheIdentitiesOfElements(t *testing.T) {
 	}
 }
 
+// xmiArchive zips the given XMI documents as the .xmi entries of one archive.
+func xmiArchive(t *testing.T, documents ...[]byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for i, data := range documents {
+		w, err := zw.Create(string(rune('a'+i)) + ".xmi")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// secondModel is a document of one model, Second, holding members.
+func secondModel(members string) []byte {
+	return []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
+         xmlns:uml="http://www.omg.org/spec/UML/20161101">
+  <uml:Model xmi:type="uml:Model" xmi:id="_m2" name="Second">` + members + `
+  </uml:Model>
+</xmi:XMI>`)
+}
+
 // A view that alone would bind a root to the project gives way when an id derived in that
 // root is the xmi:id of an element: the element keeps the identity it has without the diagram.
 func TestDiagramViewDoesNotBindARootOverAnElementsIdentity(t *testing.T) {
@@ -219,4 +250,44 @@ func TestDiagramViewDoesNotBindARootOverAnElementsIdentity(t *testing.T) {
 	if entries := diagramEntries(r); len(entries) != 1 || !strings.Contains(entries[0].Note, why) {
 		t.Errorf("diagram entries = %+v", entries)
 	}
+}
+
+// The documents of an archive may each write an xmi:id. A diagram's that an element or
+// another diagram writes too is no identity, and the element keeps what it has without it.
+func TestDiagramViewGivesWayToAnXMIIDAnotherDocumentWrites(t *testing.T) {
+	const why = "its xmi:id is not written as its identity: another element or diagram of the model writes that xmi:id as well"
+	first := document(viewRover+viewDiagram("_d", "Rover BDD", "_b"), viewRoverBlock)
+	migrated := func(t *testing.T, second []byte) *migrate.Result {
+		t.Helper()
+		r, err := migrate.MigrateOptions("views.zip", xmiArchive(t, first, second), migrate.Options{ProjectID: "p"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantClean(t, "views.sysml", r)
+		for _, e := range diagramEntries(r) {
+			if !strings.Contains(e.Note, why) {
+				t.Errorf("diagram entry = %+v", e)
+			}
+		}
+		return r
+	}
+	t.Run("an element's", func(t *testing.T) {
+		r := migrated(t, secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="_d" name="Gamma"/>`))
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, "Second::Gamma", "_d", "p")
+		wantIdentity(t, table, idx, "Model::Rover", "_b", "p")
+		if len(diagramEntries(r)) != 1 || bytes.Contains(r.Notation, []byte("'Rover BDD' { id")) {
+			t.Errorf("the view is identified:\n%s", r.Notation)
+		}
+	})
+	t.Run("a diagram's", func(t *testing.T) {
+		r := migrated(t, secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="_g" name="Gamma"/>`+viewDiagram("_d", "Second BDD", "_g")))
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, "Second::Gamma", "_g", "p")
+		if len(diagramEntries(r)) != 2 || bytes.Contains(r.Notation, []byte(`id = "_d"`)) {
+			t.Errorf("a view is identified:\n%s", r.Notation)
+		}
+	})
 }
