@@ -1,0 +1,1 @@
+- **A Turtle read error names the right line in a file with carriage-return line endings.** The reader counted a line only at a line feed, so every error in a file whose lines end in a bare carriage return was reported on line 1; a carriage return that no line feed follows now ends a line too, and a carriage return and line feed pair still counts once.

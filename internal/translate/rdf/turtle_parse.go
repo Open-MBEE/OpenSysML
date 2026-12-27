@@ -71,7 +71,8 @@ func (p *parser) peek() byte {
 func (p *parser) next() byte {
 	c := p.src[p.pos]
 	p.pos++
-	if c == '\n' {
+	// A line ends at a line feed or at a carriage return no line feed follows.
+	if c == '\n' || c == '\r' && p.peek() != '\n' {
 		p.line++
 	}
 	return c
