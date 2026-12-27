@@ -225,3 +225,27 @@ func TestRescanOfUnchangedFilesDoesNotCloneThem(t *testing.T) {
 		t.Errorf("a rescan after an edit holds %d bytes, want the edited file", len(held))
 	}
 }
+
+// A cell or document the changes cleared or shrank keeps no more than its text
+// needs: the buffer of the longer text is not held until the next change.
+func TestContentChangesReleaseTheBufferOfAShrunkText(t *testing.T) {
+	long := bytes.Repeat([]byte("part p;\n"), 25000)
+	whole := protocol.Range{End: protocol.Position{Line: 25000}}
+	for _, tc := range []struct {
+		name string
+		text string
+	}{{"cleared", ""}, {"shrunk", "part q;\n"}} {
+		got := applyContentChanges(long, []protocol.TextDocumentContentChangeEvent{
+			&protocol.TextDocumentContentChangePartial{Range: whole, Text: tc.text},
+		})
+		if string(got) != tc.text {
+			t.Fatalf("%s: text = %q, want %q", tc.name, got, tc.text)
+		}
+		if got == nil {
+			t.Errorf("%s: a nil text reads as a closed cell", tc.name)
+		}
+		if cap(got) > len(tc.text)+len(tc.text)/2 {
+			t.Errorf("%s: %d bytes of text hold a buffer of %d", tc.name, len(got), cap(got))
+		}
+	}
+}

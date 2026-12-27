@@ -121,6 +121,10 @@ func applyContentChanges(content []byte, changes []protocol.TextDocumentContentC
 	for _, ch := range changes[first:] {
 		batch.apply(ch)
 	}
+	// A text the changes shrank is not left holding the buffer of the longer one.
+	if n := len(batch.content); batch.owned && cap(batch.content)-n > n/2 {
+		return append(make([]byte, 0, n), batch.content...)
+	}
 	return batch.content
 }
 

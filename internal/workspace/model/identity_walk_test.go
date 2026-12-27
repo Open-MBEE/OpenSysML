@@ -11,7 +11,8 @@ import (
 // a parameter of a body expression sits in a scope no declaration owns.
 func TestIdentityOfAnswersOnlyForWalkedDeclarations(t *testing.T) {
 	const name = "m.sysml"
-	text := "package P {\n\tpart def A { attribute xs = (1, 2)->collect { in v; v + 1 }; part inner { attribute w; } }\n\tpart v;\n}\n"
+	text := "package P {\n\tpart def A { attribute xs = (1, 2)->collect { in v; v + 1 }; part inner { attribute w; } }\n\tpart v;\n}\n" +
+		"part s;\nattribute samples : ScalarValues::Real[*];\nattribute fine = samples->forAll { in s : ScalarValues::Real; s > 0 };\n"
 	ws := NewWorkspace()
 	ws.Open(name, []byte(text), 1)
 	root := ws.Document(name).Scope
@@ -40,7 +41,7 @@ func TestIdentityOfAnswersOnlyForWalkedDeclarations(t *testing.T) {
 		}
 	}
 	visit(root)
-	if answered < 4 || refused == 0 {
-		t.Fatalf("answered %d walked declarations and refused %d others: want at least 4 and 1", answered, refused)
+	if answered < 7 || refused < 2 {
+		t.Fatalf("answered %d walked declarations and refused %d others: want at least 7 and 2", answered, refused)
 	}
 }
