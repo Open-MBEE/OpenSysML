@@ -560,6 +560,15 @@ func (ctx *Context) heldIDs(val Value) []int64 {
 		}
 		return nil
 	}
+	if named := namedObjects(val); named != nil {
+		var ids []int64
+		for _, id := range named {
+			if _, made := ctx.instances[id]; made {
+				ids = append(ids, id)
+			}
+		}
+		return ids
+	}
 	elements, err := ctx.valueElements(val)
 	if err != nil {
 		return nil
@@ -569,6 +578,28 @@ func (ctx *Context) heldIDs(val Value) []int64 {
 		ids = append(ids, ctx.heldIDs(elem)...)
 	}
 	return ids
+}
+
+// namedObjects are the objects a function or a frame value names without being
+// one: a function's own, and the object a frame or transformation was read from,
+// whose features hold the rest, or every object within a frame read from none.
+func namedObjects(val Value) []int64 {
+	switch val.Kind {
+	case ValFunction:
+		if self := val.FunctionSelf(); self != nil {
+			return []int64{self.ID}
+		}
+	case ValCoordinateFrame, ValCoordinateTransformation:
+		ids := CoordinateObjects(val)
+		if f := val.CoordinateFrame(); f != nil && f.Object != 0 {
+			return ids[:1]
+		}
+		if t := val.CoordinateTransformation(); t != nil && t.Object != 0 {
+			return ids[:1]
+		}
+		return ids
+	}
+	return nil
 }
 
 // valueElements are the elements of a collection value, a sequence's as held.
@@ -603,6 +634,15 @@ func (ctx *Context) heldObjects(val Value) []*Instance {
 			return []*Instance{inst}
 		}
 		return nil
+	}
+	if named := namedObjects(val); named != nil {
+		var objects []*Instance
+		for _, id := range named {
+			if inst, found := ctx.Instance(id); found {
+				objects = append(objects, inst)
+			}
+		}
+		return objects
 	}
 	elements, err := ctx.valueElements(val)
 	if err != nil {
