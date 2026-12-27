@@ -261,8 +261,13 @@ func introduced(before, after []diag.Diagnostic) []diag.Diagnostic {
 	return out
 }
 
-// respelling is a name a rename operation respells, as a message quotes it.
-type respelling struct{ from, to string }
+// respelling is a name a rename operation respells, as a message quotes it, and the
+// elements it respells the name in, as placed once the first since moves were made.
+type respelling struct {
+	from, to string
+	in       [][]string
+	since    int
+}
 
 // introducedBy is introduced under the renames of the Apply call: an error of the
 // original the edited model words with the new name is that error respelled, not a new one.
@@ -272,7 +277,9 @@ func (m Model) introducedBy(before, after []located) []diag.Diagnostic {
 		var respelled []located
 		for _, l := range introducedAt(after, before) { // the original's errors the edit no longer words so
 			for _, r := range renames {
-				l.Message = respellName(l.Message, r)
+				if m.places.respelledIn(r, l.place) {
+					l.Message = respellName(l.Message, r)
+				}
 			}
 			respelled = append(respelled, l)
 		}
@@ -364,14 +371,32 @@ func relocationsOf(ops []Operation) *relocations {
 	return out
 }
 
-// renamed records that sym, declared and quoted by name, is now named to.
-func (r *relocations) renamed(sym *symbols.Symbol, name, to string) {
+// renamed records that sym, declared and quoted by name, is now named to in the elements in.
+func (r *relocations) renamed(sym *symbols.Symbol, name, to string, in [][]string) {
 	if r == nil {
 		return
 	}
+	to = symbolName(to)
+	r.renames = append(r.renames, respelling{from: name, to: to, in: in, since: len(r.moved)})
 	from := symbols.NameChain(sym)
-	r.moved = append(r.moved, rehomed{from: from, to: append(slices.Clone(from[:len(from)-1]), symbolName(to))})
-	r.renames = append(r.renames, respelling{from: name, to: to})
+	r.moved = append(r.moved, rehomed{from: from, to: append(slices.Clone(from[:len(from)-1]), to)})
+}
+
+// respelledIn reports whether rename wrote its new name in the element at place: an error
+// of another element that quotes the old name names something else.
+func (r *relocations) respelledIn(rename respelling, place string) bool {
+	if !r.placed() {
+		return true
+	}
+	for _, in := range rename.in {
+		for _, mv := range r.moved[rename.since:] {
+			in = mv.after(in)
+		}
+		if strings.Join(in, "\x00") == place {
+			return true
+		}
+	}
+	return false
 }
 
 // rehomedTo records that sym is now declared in scope.
@@ -413,9 +438,15 @@ func (r *relocations) respellings() []respelling {
 // after is the place the operations leave the element at place.
 func (r *relocations) after(place []string) []string {
 	for _, mv := range r.moved {
-		if len(place) >= len(mv.from) && slices.Equal(place[:len(mv.from)], mv.from) {
-			place = append(slices.Clone(mv.to), place[len(mv.from):]...)
-		}
+		place = mv.after(place)
+	}
+	return place
+}
+
+// after is place once the element is rehomed: its own, or one inside it.
+func (mv rehomed) after(place []string) []string {
+	if len(place) >= len(mv.from) && slices.Equal(place[:len(mv.from)], mv.from) {
+		return append(slices.Clone(mv.to), place[len(mv.from):]...)
 	}
 	return place
 }

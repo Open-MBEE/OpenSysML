@@ -63,7 +63,7 @@ func TestRenameRespellsEachOriginalErrorOnce(t *testing.T) {
 	}
 	before := []located{unresolved("A::nope")}
 	after := []located{unresolved("C::nope"), unresolved("C::nope")}
-	m := Model{places: &relocations{renames: []respelling{{from: "A", to: "C"}}}}
+	m := Model{places: &relocations{renames: []respelling{{from: "A", to: "C", in: [][]string{nil}}}}}
 	if got := m.introducedBy(before, after); len(got) != 1 {
 		t.Errorf("introduced = %v, want the second error alone", got)
 	}
@@ -121,6 +121,23 @@ func TestEditDoesNotExchangeAnErrorForTheSameWordsElsewhere(t *testing.T) {
 				t.Errorf("refusal = %v, want the unresolved reference named", err)
 			}
 		})
+	}
+}
+
+// A rename respells an error only in an element it wrote the new name in, and as the
+// message quotes that name: without the quotes of a name the notation quotes.
+func TestRenameRespellsAnErrorOnlyWhereItWroteTheName(t *testing.T) {
+	const src = "package P {\n    enum def A { enum r; }\n    part def Z { part def A; }\n    attribute bad : A = A::nope;\n}\n"
+	m := loadContent(t, "p.sysml", src)
+	res, err := Apply(m, []Operation{Rename("P::Z::A", "C"), SetValue("P::bad", "C::nope")})
+	if err == nil {
+		t.Fatalf("batch accepted, wording a new error as another definition's rename:\n%s", res.Content)
+	}
+	if !strings.Contains(err.Error(), "unresolved reference: C::nope") {
+		t.Errorf("refusal = %v, want the unresolved reference named", err)
+	}
+	if _, err := Apply(m, []Operation{Rename("P::A", "'my name'")}); err != nil {
+		t.Errorf("rename to a quoted name refused: %v", err)
 	}
 }
 
