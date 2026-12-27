@@ -85,6 +85,63 @@ func (m *migration) identityNotes() {
 	for _, root := range m.model.Roots {
 		visit(root)
 	}
+	m.diagramCount = map[string]int{}
+	for i := range m.model.Diagrams {
+		m.diagramCount[m.model.Diagrams[i].ID]++
+	}
+	for i := range m.model.Diagrams {
+		if v := m.viewOf[&m.model.Diagrams[i]]; v != nil {
+			m.viewIdentity(v, bind)
+		}
+	}
+}
+
+// viewIdentity writes a diagram's xmi:id as the identity of the view written for it, binding
+// the view's root; its report entry says why when the id is not written.
+func (m *migration) viewIdentity(v *view, bind func(root string)) {
+	if v.entry == nil || v.entry.Target == "" {
+		return
+	}
+	lost := func(why string) {
+		m.noteView(v, "its xmi:id is not written as its identity: "+why)
+	}
+	id := v.d.ID
+	m.inSource(id)
+	switch other, held := m.sourceSpaces[id]; {
+	case id == "":
+		lost("the diagram has none")
+	case !elementIDShape.MatchString(id):
+		lost("an element id holds only letters, digits, _ and -")
+	case m.model.Lookup(id) != nil || m.diagramCount[id] > 1:
+		// The documents of an archive may each write the id.
+		lost("another element or diagram of the model writes that xmi:id as well")
+	case held:
+		lost("the xmi:id " + other + " of another element is an id derived of it")
+	default:
+		name := writeName(v.name)
+		if v.host != nil {
+			name = m.memberRef(v.host, nil) + "::" + name
+		}
+		if first, taken := m.identities[name]; taken {
+			lost(name + " is identified by " + first.ID)
+			return
+		}
+		bind(rootSegment(name))
+		m.identifiedViews[id] = v
+		m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
+			" { id = " + source.StandardStringText(id) + "; }")
+	}
+}
+
+// noteView adds a note to the report entry of the diagram v is written for.
+func (m *migration) noteView(v *view, note string) {
+	e := &m.report.Entries[v.row]
+	e.Note = joinNotes(e.Note, note)
+}
+
+// wroteIdentity reports whether the migration wrote id as an identity.
+func (m *migration) wroteIdentity(id string) bool {
+	return m.identifiedBy[id] != nil || m.identifiedViews[id] != nil
 }
 
 // hiddenIdentity writes, inside owner's body, the identity of the members written private
@@ -334,10 +391,14 @@ func rootSegment(qualified string) string {
 // conversion derives for the other elements cannot stand beside, noting the element it leaves.
 func (m *migration) distinctIdentities(notation []byte) []byte {
 	// Taking one identity back gives its element a derived id, which may meet another: once more.
-	for len(m.identifiedBy) > 0 {
+	for len(m.identifiedBy)+len(m.identifiedViews) > 0 {
 		clashes, held := m.identityClashes(notation)
 		if len(clashes) == 0 {
 			break
+		}
+		yields := m.viewsGivingWay(clashes, held)
+		if len(yields) > 0 {
+			clashes = yields
 		}
 		// A root none of whose identities stand loses its binding, and its ids leave the project.
 		unbinds := func(root *symbols.Symbol) bool {
@@ -345,7 +406,7 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 		// One that meets only what this pass takes out of its project may stand once that is gone.
 		for id, clash := range clashes {
-			clash.waits = len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
+			clash.waits = len(yields) == 0 && len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
 				return other == id || clashes[other] == nil
 			}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
 				return root == nil || !unbinds(root)
@@ -375,15 +436,47 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 		notation = []byte(strings.Join(kept, ""))
 		for id, clash := range clashes {
-			if e := m.identifiedBy[id]; e.ID == id {
+			if v := m.identifiedViews[id]; v != nil {
+				m.noteView(v, "its xmi:id is not written as its identity: "+clash.why)
+			} else if e := m.identifiedBy[id]; e.ID == id {
 				m.note(e, "its xmi:id is not written as its identity: "+clash.why)
 			} else {
 				m.note(e, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
 			}
 			delete(m.identifiedBy, id)
+			delete(m.identifiedViews, id)
 		}
 	}
 	return notation
+}
+
+// viewsGivingWay names the views whose identities alone take an element's away: an element
+// keeps its xmi:id where it meets only a view's, or an id derived in a root only views bind.
+func (m *migration) viewsGivingWay(clashes map[string]*identityClash, held map[*symbols.Symbol][]string) map[string]*identityClash {
+	isView := func(id string) bool { return m.identifiedViews[id] != nil }
+	yields := map[string]*identityClash{}
+	for id, clash := range clashes {
+		if isView(id) || len(clash.with)+len(clash.roots) == 0 || !sliceAll(clash.with, isView) {
+			continue
+		}
+		views := slices.Clone(clash.with)
+		for _, root := range clash.roots {
+			if root == nil || len(held[root]) == 0 || !sliceAll(held[root], isView) {
+				views = nil
+				break
+			}
+			views = append(views, held[root]...)
+		}
+		for _, view := range views {
+			yields[view] = &identityClash{why: "the xmi:id " + id + " of another element stands only where this one is not written"}
+		}
+	}
+	return yields
+}
+
+// sliceAll reports whether every element of s satisfies ok.
+func sliceAll[T any](s []T, ok func(T) bool) bool {
+	return !slices.ContainsFunc(s, func(v T) bool { return !ok(v) })
 }
 
 // keepAwaited leaves, of clashes that all wait on one another, those another waits on: the
@@ -421,7 +514,7 @@ func (m *migration) identityOf(line string) (string, bool) {
 		return "", false
 	}
 	if i := strings.LastIndex(rest, ` { id = "`); i >= 0 {
-		if id, ok := strings.CutSuffix(rest[i+len(` { id = "`):], `"; }`); ok && m.identifiedBy[id] != nil {
+		if id, ok := strings.CutSuffix(rest[i+len(` { id = "`):], `"; }`); ok && m.wroteIdentity(id) {
 			return id, true
 		}
 	}
@@ -478,8 +571,11 @@ func (m *migration) identityClashes(notation []byte) (map[string]*identityClash,
 		}
 	}
 	clashes := map[string]*identityClash{}
+	// Withdrawn below unless a declaration is found to carry it.
 	for id := range m.identifiedBy {
-		// Withdrawn below unless a declaration is found to carry it.
+		clashes[id] = &identityClash{why: "no name written at its annotation reaches the declaration written for it"}
+	}
+	for id := range m.identifiedViews {
 		clashes[id] = &identityClash{why: "no name written at its annotation reaches the declaration written for it"}
 	}
 	meet := func(info, other *identity.Info, why string) {
@@ -501,7 +597,7 @@ func (m *migration) identityClashes(notation []byte) (map[string]*identityClash,
 	}
 	for _, sym := range table.Symbols() {
 		info, _ := table.Info(sym)
-		if info == nil || !info.Declared || m.identifiedBy[info.DeclaredID] == nil {
+		if info == nil || !info.Declared || !m.wroteIdentity(info.DeclaredID) {
 			continue
 		}
 		delete(clashes, info.DeclaredID)
@@ -524,7 +620,7 @@ func (m *migration) identityClashes(notation []byte) (map[string]*identityClash,
 
 // writtenIdentity is the xmi:id the migration wrote as info's identity, if it wrote one.
 func (m *migration) writtenIdentity(info *identity.Info) []string {
-	if info.Declared && m.identifiedBy[info.DeclaredID] != nil {
+	if info.Declared && m.wroteIdentity(info.DeclaredID) {
 		return []string{info.DeclaredID}
 	}
 	return nil

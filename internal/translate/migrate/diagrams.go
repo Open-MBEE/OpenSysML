@@ -78,8 +78,9 @@ type view struct {
 	name   string
 	// note says what of the view's placement is approximated; "" when nothing.
 	note string
-	// entry is the report row, filled when the view is written.
+	// entry is the report row, filled when the view is written; row is its place in the report.
 	entry *Entry
+	row   int
 	// tables are the table definitions the diagram carries, written beside
 	// the view in definition order; empty for a diagram that defines none.
 	tables []*tableDoc
@@ -1182,9 +1183,6 @@ func (m *migration) diagramEntry(d *sysmlv1.Diagram, v Verdict, target, note str
 	if d.Owner != nil && d.Owner.Parent != nil {
 		name = qualifiedName(d.Owner) + "::" + name
 	}
-	if m.projectID != "" && target != "" {
-		note = joinNotes(note, "its id is not written as an identity: a renamed diagram reads as one removed and one added")
-	}
 	return &Entry{ID: d.ID, Kind: "Diagram", Name: name, Target: target, Verdict: v, Note: note}
 }
 
@@ -1218,6 +1216,7 @@ func (m *migration) diagrams() {
 			}
 			m.w.lines(commentLines("not migrated: " + v.entry.Kind + " " + name + " — " + v.entry.Note))
 		}
+		v.row = len(m.report.Entries)
 		m.report.Entries = append(m.report.Entries, *v.entry)
 		for _, sym := range d.Symbols {
 			if sym.ImageError != nil {
