@@ -2,7 +2,7 @@
 name = "opensysml"
 version = "0.14.1"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.86"
 description = "Blocking Rust client for the OpenSysML sysml-grpc service"
 license = "Apache-2.0"
 repository = "https://github.com/Open-MBEE/OpenSysML"

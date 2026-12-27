@@ -19,7 +19,7 @@ For checkout development, use a path dependency:
 opensysml = { path = "../OpenSysML/client/rust/opensysml" }
 ```
 
-The minimum supported Rust version is 1.85.
+The minimum supported Rust version is 1.86.
 
 ## First model
 
