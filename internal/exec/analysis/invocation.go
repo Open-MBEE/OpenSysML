@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
@@ -364,7 +365,8 @@ func checkInvocation(entry *ToolEntry, dir string) error {
 	default:
 		return fmt.Errorf("stdin %q is not one of json, none, csv and template", inv.Stdin.Format)
 	}
-	for name := range inv.Env {
+	envNames := slices.Sorted(maps.Keys(inv.Env))
+	for _, name := range envNames {
 		switch {
 		case strings.TrimSpace(name) == "":
 			return errors.New("env has an empty variable name")
@@ -396,11 +398,6 @@ func checkInvocation(entry *ToolEntry, dir string) error {
 		}
 		compiled.args = append(compiled.args, t)
 	}
-	envNames := make([]string, 0, len(inv.Env))
-	for name := range inv.Env {
-		envNames = append(envNames, name)
-	}
-	sort.Strings(envNames)
 	for _, name := range envNames {
 		t, err := parse("env."+name, inv.Env[name])
 		if err != nil {
@@ -607,20 +604,15 @@ func (inv *Invocation) previewEnv(sc scope) ([]string, error) {
 
 // composeEnv renders the block's entries over env and spells the pairs in name order.
 func (inv *Invocation) composeEnv(sc scope, env map[string]string) ([]string, error) {
-	for name, t := range inv.compiled.env {
-		value, err := t.render(sc)
+	for _, name := range slices.Sorted(maps.Keys(inv.compiled.env)) {
+		value, err := inv.compiled.env[name].render(sc)
 		if err != nil {
 			return nil, err
 		}
 		env[name] = value
 	}
-	keys := make([]string, 0, len(env))
-	for name := range env {
-		keys = append(keys, name)
-	}
-	sort.Strings(keys)
-	pairs := make([]string, 0, len(keys))
-	for _, name := range keys {
+	pairs := make([]string, 0, len(env))
+	for _, name := range slices.Sorted(maps.Keys(env)) {
 		pairs = append(pairs, name+"="+env[name])
 	}
 	return pairs, nil
