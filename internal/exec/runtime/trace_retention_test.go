@@ -2,12 +2,10 @@ package runtime
 
 import "testing"
 
-// A bounded trace recorder drops printed records past its limit and lets go of
-// what they referred to, but never a line it has not printed yet.
+// A bounded trace recorder drops printed records past its limit, but never a
+// line it has not printed yet.
 func TestBoundedTraceRecorderHoldsABoundedPrintedHistory(t *testing.T) {
 	tr := NewBoundedTraceRecorder(2)
-	// Room for every record, so the dropped ones stay in the array still held.
-	tr.records = make([]TraceRecord, 0, 8)
 	object := &Instance{ID: 1}
 	for i := range 5 {
 		tr.RecordStateEntry(TraceOrigin{At: float64(i), Object: object}, "s", "s", "", false)
@@ -15,7 +13,6 @@ func TestBoundedTraceRecorderHoldsABoundedPrintedHistory(t *testing.T) {
 	if got := len(tr.Entries()); got != 5 {
 		t.Fatalf("unprinted entries = %d, want all 5 kept past the limit of 2", got)
 	}
-	backing := tr.records
 	tr.Clear()
 	tr.RecordStateEntry(TraceOrigin{At: 5, Object: object}, "t", "t", "", false)
 	if got := len(tr.Records()); got != 2 {
@@ -26,11 +23,6 @@ func TestBoundedTraceRecorderHoldsABoundedPrintedHistory(t *testing.T) {
 	}
 	if dropped, upTo := tr.Dropped(); dropped != 4 || upTo != 3 {
 		t.Errorf("dropped = %d up to %v, want 4 up to 3", dropped, upTo)
-	}
-	for i, record := range backing[:4] {
-		if record.Origin.Object != nil {
-			t.Errorf("dropped slot %d still refers to its object", i)
-		}
 	}
 }
 
@@ -45,18 +37,36 @@ func TestTraceRecorderClearKeepsRecordsForQueries(t *testing.T) {
 	}
 }
 
-// An event recorder's dropped slots let go of the objects they referred to.
-func TestEventRecorderDroppedSlotsReleaseTheirObjects(t *testing.T) {
-	tr := NewEventRecorder(1)
-	// Room for both records, so the dropped one stays in the array still held.
-	tr.records = make([]TraceRecord, 0, 4)
-	tr.RecordStateEntry(TraceOrigin{At: 0, Object: &Instance{ID: 1}}, "a", "a", "", false)
-	backing := tr.records
-	tr.RecordStateEntry(TraceOrigin{At: 1, Object: &Instance{ID: 2}}, "b", "b", "", false)
-	if backing[0].Origin.Object != nil {
-		t.Error("the dropped record still refers to its object")
+// A mark of the run taken before records were dropped still reads them when
+// the run returns to it.
+func TestEventRecorderMarkSurvivesLaterDrops(t *testing.T) {
+	tr := NewEventRecorder(2)
+	tr.records = make([]TraceRecord, 0, 8)
+	object := &Instance{ID: 1}
+	tr.RecordStateEntry(TraceOrigin{At: 0, Object: object}, "a", "a", "", false)
+	tr.RecordStateEntry(TraceOrigin{At: 1, Object: object}, "b", "b", "", false)
+	mark := captureTrace(tr)
+	for i := range 3 {
+		tr.RecordStateEntry(TraceOrigin{At: float64(2 + i), Object: object}, "c", "c", "", false)
 	}
-	if records := tr.Records(); len(records) != 1 || records[0].Origin.Object.ID != 2 {
-		t.Errorf("records = %+v, want the latest alone", records)
+	mark.restore(tr)
+	records := tr.Records()
+	if len(records) != 2 || records[0].State != "a" || records[1].State != "b" || records[0].Origin.Object != object {
+		t.Errorf("records after returning to the mark = %+v, want a and b as recorded", records)
+	}
+}
+
+// Dropping a printed line, which carries no instant, after timed records does
+// not move the horizon back: a query since before it still learns of the drop.
+func TestBoundedTraceRecorderHorizonNeverMovesBack(t *testing.T) {
+	tr := NewBoundedTraceRecorder(1)
+	tr.RecordStateEntry(TraceOrigin{At: 5, Object: &Instance{ID: 1}}, "s", "s", "", false)
+	tr.line("a line with no instant")
+	tr.Clear()
+	tr.line("another")
+	tr.Clear()
+	tr.line("a third")
+	if dropped, upTo := tr.Dropped(); dropped < 2 || upTo != 5 {
+		t.Errorf("dropped = %d up to %v, want the timed record and a line dropped, up to 5", dropped, upTo)
 	}
 }

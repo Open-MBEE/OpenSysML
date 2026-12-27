@@ -304,10 +304,12 @@ func (tr *TraceRecorder) trim() {
 		return
 	}
 	tr.dropped += n
-	tr.horizon = tr.records[n-1].Origin.At
+	// A printed line carries no instant, so the horizon is the latest instant dropped so far.
+	for _, record := range tr.records[:n] {
+		tr.horizon = max(tr.horizon, record.Origin.At)
+	}
 	tr.printed = max(tr.printed-n, 0)
-	// The dropped slots stay in the backing array, so they let go of what they refer to.
-	clear(tr.records[:n])
+	// The slots stay as a mark of the run may still read them; the next growth lets go of them.
 	tr.records = tr.records[n:]
 }
 
