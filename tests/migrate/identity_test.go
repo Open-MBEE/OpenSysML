@@ -213,32 +213,6 @@ func TestUnnamedLiteralIsReferredToAsDeclaredWithoutAProject(t *testing.T) {
 	wantLine(t, r.Notation, "attribute mode : Mode default = Mode::unnamed;")
 }
 
-// A view written for a diagram carries no identity, and its report entry says so.
-func TestDiagramViewSaysItCarriesNoIdentity(t *testing.T) {
-	data, err := os.ReadFile("testdata/xmi/adjunct_layout.xmi")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := migrateProject(t, data, "p")
-	wantClean(t, "adjunct_layout.sysml", r)
-	noted := 0
-	for _, e := range r.Report.Entries {
-		if e.Kind != "Diagram" || e.Target == "" {
-			continue
-		}
-		noted++
-		if !strings.Contains(e.Note, "its id is not written as an identity: a renamed diagram reads as one removed and one added") {
-			t.Errorf("diagram %s: note %q", e.Name, e.Note)
-		}
-		if strings.Contains(string(r.Notation), `id = "`+e.ID+`"`) {
-			t.Errorf("diagram %s is identified", e.Name)
-		}
-	}
-	if noted == 0 {
-		t.Fatal("no diagram is written as a view")
-	}
-}
-
 // An xmi:id that is the id derived for another element, or for a membership, is not written.
 func TestIdentityThatMeetsADerivedIDIsTakenBack(t *testing.T) {
 	r := migrateDocumentOptions(t, `
@@ -630,6 +604,8 @@ func TestIdentityMadeOfAnXMIIDGivesWayToEveryIDOfTheDocument(t *testing.T) {
 		name, members, applications string
 		// made is the id that gives way, of is the element it is made of, kept the Other that keeps its own.
 		made, of, note, kept string
+		// view is the view that takes made, a diagram's xmi:id, as its own identity.
+		view string
 	}{
 		{name: "an owning-membership id under a definition's", members: rover("_r", "_r_spec") + other("_r-def_om"), applications: applied,
 			made: "_r-def", of: "_r", note: derived(heavy, "_r-def_om", "_r-def"), kept: "_r-def_om"},
@@ -644,7 +620,7 @@ func TestIdentityMadeOfAnXMIIDGivesWayToEveryIDOfTheDocument(t *testing.T) {
 		{name: "a child's that is not reported", members: rover("_r", "_r-def"), applications: applied,
 			made: "_r-def", of: "_r", note: written(heavy, "_r-def")},
 		{name: "a diagram's", members: rover("_r", "_r_spec") + diagram("_r-def"), applications: applied,
-			made: "_r-def", of: "_r", note: written(heavy, "_r-def")},
+			made: "_r-def", of: "_r", note: written(heavy, "_r-def"), view: "Model::Rover::Rover BDD"},
 		{name: "a stereotype application's", members: rover("_r", "_r_spec"), applications: applied + `
   <sysml:Block xmi:id="_r-context" base_Class="_speed"/>`,
 			made: "_r-context", of: "_r", note: written(heavy+"::context", "_r-context")},
@@ -657,10 +633,14 @@ func TestIdentityMadeOfAnXMIIDGivesWayToEveryIDOfTheDocument(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			r := migrateDocumentOptions(t, c.members, c.applications, migrate.Options{ProjectID: "p"})
 			wantClean(t, "t.sysml", r)
-			if c.made != "" && bytes.Contains(r.Notation, []byte(`id = "`+c.made+`"`)) {
+			if c.made != "" && c.view == "" && bytes.Contains(r.Notation, []byte(`id = "`+c.made+`"`)) {
 				t.Errorf("%s is written as an identity:\n%s", c.made, r.Notation)
 			}
 			table, idx := identityTable(t, r.Notation)
+			if c.view != "" {
+				// The diagram's own xmi:id is the identity of its view alone.
+				wantIdentity(t, table, idx, c.view, c.made, "p")
+			}
 			if c.kept != "" {
 				wantIdentity(t, table, idx, "Model::Other", c.kept, "p")
 			}

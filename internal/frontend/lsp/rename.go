@@ -45,7 +45,7 @@ func (s *Server) Rename(ctx context.Context, params *protocol.RenameParams) (*pr
 		return nil, err
 	}
 	if err := validateNewName(params.NewName); err != nil {
-		return nil, err
+		return nil, invalidParams(err)
 	}
 	return s.renameEdit(target, params.NewName)
 }

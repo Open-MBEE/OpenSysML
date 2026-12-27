@@ -135,8 +135,8 @@ func TestReferenceDerivedNameIsAMemberInsideAndOut(t *testing.T) {
 	}
 }
 
-// A subsetting target resolves from the owning type, where an owned member is found by its
-// name; only a redefinition looks in the general types first (KerML 8.2.3.5.1, 8.2.3.5.2). The pilot agrees.
+// Only a redefinition is resolved again in the general types alone (KerML 1.1 §8.2.3.5.1),
+// so beside an inherited wheel `wheel :> wheel` names the owned one, as the pilot exports it.
 func TestSameNamedSubsettingTargetIsTheOwnedFeature(t *testing.T) {
 	r, _, docRoot := resolvedDoc(t, `package P {
 		part def Vehicle { part wheel; }
@@ -175,6 +175,30 @@ func TestSameNamedSubsettingTargetIsTheOwnedFeature(t *testing.T) {
 	}
 	if conflicts := diagnosticsWithCode(r, resolve.CodeNameConflict); len(conflicts) != 1 {
 		t.Errorf("conflicts = %v, want the one Car::wheel draws by not redefining the inherited wheel", conflicts)
+	}
+}
+
+// So the subsetting feature gains no member of the inherited feature: a name
+// only that one declares is unresolved in its body, as the pilot reports it.
+func TestSameNamedSubsettingDoesNotInheritFromTheShadowedFeature(t *testing.T) {
+	r, _, _ := resolvedDoc(t, `package P {
+		part def Vehicle { part wheel { part hub; } }
+		part def Car :> Vehicle { part wheel :> wheel { part x :> hub; } }
+	}`)
+	unresolved := diagnosticsWithCode(r, resolve.CodeUnresolved)
+	if len(unresolved) != 1 || !strings.Contains(unresolved[0].Message, "unresolved reference: hub") {
+		t.Fatalf("got %v, want hub alone unresolved", r.Diagnostics)
+	}
+}
+
+// A redefinition does look in the general types, so the same body resolves.
+func TestSameNamedRedefinitionInheritsFromTheRedefinedFeature(t *testing.T) {
+	r, _, _ := resolvedDoc(t, `package P {
+		part def Vehicle { part wheel { part hub; } }
+		part def Car :> Vehicle { part wheel :>> wheel { part x :> hub; } }
+	}`)
+	if len(r.Diagnostics) != 0 {
+		t.Fatalf("resolution diagnostics: %v", r.Diagnostics)
 	}
 }
 

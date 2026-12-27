@@ -782,17 +782,28 @@ func usageRoleBaseFQN(d *ast.Usage) (string, bool) {
 	return "", false
 }
 
+// DeclaredInKerML reports whether sym is declared by a KerML document (see isKerMLDoc).
+func (m *Model) DeclaredInKerML(sym *symbols.Symbol) bool {
+	return m != nil && sym != nil && m.isKerMLDoc(sym)
+}
+
 // isKerMLDoc reports whether sym is declared by a KerML document, as recorded
 // by the index rather than inferred from the document name.
 func (m *Model) isKerMLDoc(sym *symbols.Symbol) bool {
+	return m.isKerMLDocName(sym.DocName)
+}
+
+// isKerMLDocName reports whether doc is a KerML document: by its recorded kind,
+// or by what it declares when it has none.
+func (m *Model) isKerMLDocName(doc string) bool {
 	if m.resolver == nil || m.resolver.Index() == nil {
 		return false
 	}
-	switch m.resolver.Index().DocumentKind(sym.DocName) {
+	switch m.resolver.Index().DocumentKind(doc) {
 	case source.KindKerML:
 		return true
 	case source.KindUnknown:
-		return m.declaresKerML(sym.DocName)
+		return m.declaresKerML(doc)
 	}
 	return false
 }

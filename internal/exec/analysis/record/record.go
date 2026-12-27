@@ -421,7 +421,11 @@ func buildFeatures(req *Request) ([]feature, error) {
 	}
 	// The two sides of an inout settle to one shape: a quantity side wins over
 	// a plain number, Integer and Real settle to Real, anything else must match.
-	for companion, owner := range companionOf {
+	for _, companion := range s.names {
+		owner, ok := companionOf[companion]
+		if !ok {
+			continue
+		}
 		o, c := s.shapes[owner], s.shapes[companion]
 		if o.multi == c.multi && settleInout(s.shapes, owner, companion) {
 			continue

@@ -1,0 +1,1 @@
+- **A refused tool manifest or run record names the same fault on every run.** With several faulty `env` entries in an invocation block, or several inouts whose two sides cannot share a recorded type, the one reported followed Go's random map order; it is now the first `env` name in order and the first inout the run lists.

@@ -897,7 +897,7 @@ What these numbers cannot show: the OMG corpora are demonstrations rather than a
 **Row bookkeeping:** the ✅/⚠️/❌/⛔ status of each tracked rule stays in [spec compliance](https://runtime.opensysml.org/project/spec-compliance/) as a census of our own row list, counted when the documentation site is built rather than committed. It moves when rows are rewritten and does not move when an oracle does, so it is not the progress measure.
 <!-- doc-counts:end refereed-figures -->
 
-Calc/constraint/requirement functional and refereed. Action/state executed for the supported subset (fork/join/decision, TimeEvent/ChangeEvent, guards, hierarchy, orthogonal regions all tested); every conformance case passes, with no external behavioral referee. Fork/join, shallow/deep history and deferred events are implemented and reachable from source text — see docs/project/spec-compliance.md and docs/reference/grammar/README.md.
+Calc/constraint/requirement functional and refereed. Action/state executed for the supported subset (fork/join/decision, TimeEvent/ChangeEvent, guards, hierarchy, orthogonal regions all tested); every conformance case passes, with no external behavioral referee. Fork/join, shallow/deep history and deferred events are implemented and reachable from source text — see [spec compliance](https://runtime.opensysml.org/project/spec-compliance/) and the [grammar reference](../reference/grammar/README.md).
 
 ---
 
@@ -926,7 +926,7 @@ When adding execution support for behavioral constructs (actions, states, calc, 
 3. ✅ Add conformance case: `.sysml` + `.expected.json` in `internal/exec/runtime/testdata/conformance/`
 4. ✅ Add golden trace case: `.trace.golden` for ordering-sensitive features (fork/join, transitions)
 5. ✅ Add robustness test for failure modes (deadlock, unbound params, missing refs)
-6. ✅ Update `docs/project/spec-compliance.md` with semantic rule → implementation → test → status
+6. ✅ Update the area's source under [`docs/project/spec-compliance/`](../project/spec-compliance/README.md) with semantic rule → implementation → test → status
 7. ✅ Verify all tests pass: `go test ./internal/syntax/parser/ ./internal/exec/runtime/`
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md) for full contribution guidelines.

@@ -527,7 +527,7 @@ func uncovered(q Question, steps []Step, last *Result) Result {
 func (r *Registry) candidates(kind Kind, selection Selection) ([]Engine, error) {
 	switch selection.Mode {
 	case SelectNamed:
-		e, ok := r.engines[selection.Engine]
+		e, ok := r.engine(selection.Engine)
 		if !ok {
 			return nil, &UnknownEngineError{Name: selection.Engine, Known: r.Names()}
 		}

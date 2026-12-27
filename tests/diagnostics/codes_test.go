@@ -27,6 +27,8 @@ type emission struct {
 	source        string
 	severity      diag.Severity
 	count         int
+	// severities holds the first emission at each severity the code was seen with.
+	severities map[diag.Severity]string
 }
 
 // trackedModels lists the model files the repository tracks, so the downloaded
@@ -48,19 +50,29 @@ func trackedModels(t *testing.T) []string {
 	return files
 }
 
+// swept holds each conformance mode's sweep, which the tests share.
+var swept = map[diag.ConformanceMode]map[string]*emission{}
+
 // sweep opens every tracked model, one workspace per directory as `sysml -validate dir/*`
 // would, parses the embedded standard library as the conformance gate does, and
-// tallies the codes of every diagnostic raised.
-func sweep(t *testing.T) map[string]*emission {
+// tallies the codes of every diagnostic raised under the conformance mode.
+func sweep(t *testing.T, mode diag.ConformanceMode) map[string]*emission {
 	t.Helper()
+	if seen, ok := swept[mode]; ok {
+		return seen
+	}
 	seen := map[string]*emission{}
+	swept[mode] = seen
 	note := func(file string, d diag.Diagnostic) {
 		e, ok := seen[d.Code]
 		if !ok {
-			e = &emission{file: file, message: d.Message, source: d.Source, severity: d.Severity}
+			e = &emission{file: file, message: d.Message, source: d.Source, severity: d.Severity, severities: map[diag.Severity]string{}}
 			seen[d.Code] = e
 		}
 		e.count++
+		if _, ok := e.severities[d.Severity]; !ok {
+			e.severities[d.Severity] = file + ": " + d.Message
+		}
 	}
 
 	byDir := map[string][]string{}
@@ -74,6 +86,7 @@ func sweep(t *testing.T) map[string]*emission {
 	sort.Strings(dirs)
 	for _, dir := range dirs {
 		ws := model.NewWorkspace()
+		ws.SetConformanceMode(mode)
 		var inputs []model.Input
 		for _, f := range byDir[dir] {
 			content, err := os.ReadFile(filepath.Join(repoRoot, f))
@@ -114,7 +127,7 @@ func sweep(t *testing.T) map[string]*emission {
 // registered code is raised by some model or, failing that, named by the
 // production source that emits it.
 func TestEveryEmittedCodeIsRegistered(t *testing.T) {
-	seen := sweep(t)
+	seen := sweep(t, diag.ConformanceDefault)
 	emitted := make([]string, 0, len(seen))
 	for c := range seen {
 		emitted = append(emitted, c)
@@ -150,4 +163,61 @@ func TestEveryEmittedCodeIsRegistered(t *testing.T) {
 		}
 	}
 	t.Logf("%d registered codes are emitted by production sources only: %s", len(unseen), strings.Join(unseen, " "))
+}
+
+// rank orders the registry's severities from least to most severe.
+var rank = map[string]int{"hint": 0, "info": 1, "warning": 2, "error": 3}
+
+// milder names the codes also raised below the severity the registry lists,
+// which is the more severe of the two, with the case that is the milder one.
+var milder = map[string]string{
+	"reserved-keyword-name": "a keyword spelling the parser still reads as the name",
+	"kerml-notation":        "KerML notation the default mode reads, an error under -strict",
+	"invocation-ambiguous":  "a tie the runtime values can settle",
+	"unresolved":            "a member lookup an OpenSysML extension accepts",
+}
+
+// stricter names the codes -strict raises above the severity the registry lists,
+// which is the default mode's; each entry's Meaning says so.
+var stricter = map[string]bool{"name-conflict": true, "nonstandard-notation": true}
+
+// TestEmittedSeverityMatchesTheRegistry sweeps the tree in both conformance modes:
+// a code is raised at the severity the registry lists, or at one adjudicated above.
+func TestEmittedSeverityMatchesTheRegistry(t *testing.T) {
+	seenMilder, seenStricter := map[string]bool{}, map[string]bool{}
+	for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
+		for c, e := range sweep(t, mode) {
+			entry, kind, ok := codes.Lookup(c)
+			if !ok {
+				continue
+			}
+			want := entry.MemberSeverity(kind)
+			for severity, where := range e.severities {
+				got := severity.String()
+				switch {
+				case got == want:
+				case rank[got] < rank[want] && milder[c] != "":
+					seenMilder[c] = true
+				case rank[got] > rank[want] && mode == diag.ConformanceStrict && stricter[c]:
+					seenStricter[c] = true
+				default:
+					t.Errorf("%s mode: %q is raised as %s but registered as %s (%s)", mode, c, got, want, where)
+				}
+			}
+		}
+	}
+	for c := range milder {
+		if !seenMilder[c] {
+			t.Errorf("%q is listed as also raised below its registered severity, but no model raises it so", c)
+		}
+	}
+	for c := range stricter {
+		entry, _, _ := codes.Lookup(c)
+		if !seenStricter[c] {
+			t.Errorf("%q is listed as raised above its registered severity under -strict, but no model raises it so", c)
+		}
+		if !strings.Contains(entry.Meaning, "`-strict`") {
+			t.Errorf("%q is more severe under -strict, which its registered meaning does not say", c)
+		}
+	}
 }

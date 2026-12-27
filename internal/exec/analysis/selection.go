@@ -81,7 +81,7 @@ func Explores(selection Selection, schedule runtime.SchedulePolicy) (runtime.Sch
 func (r *Registry) Select(text string) (Selection, error) {
 	selection := ParseSelection(text)
 	if selection.Mode == SelectNamed {
-		e, ok := r.engines[selection.Engine]
+		e, ok := r.engine(selection.Engine)
 		if !ok {
 			return selection, &UnknownEngineError{Name: selection.Engine, Known: r.Names()}
 		}

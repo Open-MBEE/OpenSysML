@@ -1,0 +1,1 @@
+- **Registering an analysis engine while the registry is being read no longer crashes the process.** `Registry.Register` wrote the engine map without a lock, so a listing, selection or question at the same moment could end in Go's `concurrent map iteration and map write` fatal error.

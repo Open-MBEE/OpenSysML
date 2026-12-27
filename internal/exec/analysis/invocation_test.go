@@ -141,6 +141,20 @@ func TestManifestInvocationRefusedShapes(t *testing.T) {
 	}
 }
 
+// With several env entries offending, the refusal is the first in name order, always.
+func TestInvocationEnvRefusalsAreDeterministic(t *testing.T) {
+	dir := writeManifest(t, map[string]string{"entry.json": entryText(`{"env": {"G=H": "4", "C=D": "2", "A=B": "1", "E=F": "3"}}`)})
+	unsent := checked(t, &Invocation{Env: map[string]string{"D": "{d}", "B": "{b}", "A": "{a}", "C": "{c}"}}, "a", "b", "c", "d")
+	for range 50 {
+		if _, err := LoadManifest(dir); err == nil || !strings.Contains(err.Error(), `env variable "A=B" has = or NUL in its name`) {
+			t.Fatalf("load: %v, want the refusal for A=B, the first name", err)
+		}
+		if _, err := unsent.renderEnv(scope{tool: "Thermal"}); err == nil || !strings.Contains(err.Error(), "no value for a") {
+			t.Fatalf("render: %v, want the refusal for A, the first name", err)
+		}
+	}
+}
+
 // An entry built in code, not read from a manifest, has its block checked by NewTool: a sound
 // one composes the command, a faulty one refuses every question with the manifest fault.
 func TestNewToolChecksAProgrammaticInvocation(t *testing.T) {

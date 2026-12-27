@@ -2,6 +2,8 @@ package sarif_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/report/sarif"
@@ -85,6 +87,35 @@ func TestSortResultsIsDeterministic(t *testing.T) {
 	for i := range want {
 		if order[i] != want[i] {
 			t.Fatalf("order = %v, want %v", order, want)
+		}
+	}
+}
+
+// Results tied on place and rule sort by what else they say, so the same
+// findings are written in one order however they were found.
+func TestSortResultsIgnoresInputOrder(t *testing.T) {
+	at := func(text, level string, fixes ...sarif.Fix) sarif.Result {
+		return sarif.Result{RuleID: "R", Level: level, Message: sarif.Message{Text: text}, Locations: sarif.LocationAt("a.sysml", 1, 1), Fixes: fixes}
+	}
+	fix := sarif.Fix{Description: sarif.Message{Text: "rename it"}}
+	results := []sarif.Result{
+		at("alpha", "error"), at("beta", "error"), at("alpha", "warning"), at("beta", "error", fix), at("alpha", "error"),
+	}
+	sarif.SortResults(results)
+	want, err := json.Marshal(results)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for shift := 1; shift < len(results); shift++ {
+		rotated := append(slices.Clone(results[shift:]), results[:shift]...)
+		slices.Reverse(rotated)
+		sarif.SortResults(rotated)
+		got, err := json.Marshal(rotated)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(want) {
+			t.Errorf("input order changed the log:\n got %s\nwant %s", got, want)
 		}
 	}
 }
