@@ -86,6 +86,9 @@ func initializeFolders(params *protocol.InitializeParams) []string {
 		seen[path] = true
 		out = append(out, path)
 	}
+	if params == nil {
+		return nil
+	}
 	folders, _ := params.WorkspaceFolders.Get()
 	for _, folder := range folders {
 		add(uriToName(folder.URI))
