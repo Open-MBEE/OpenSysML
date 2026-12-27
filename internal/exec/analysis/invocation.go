@@ -33,6 +33,15 @@ var BaseToolEnv = []string{"PATH", "HOME", "TMPDIR", "LANG"}
 // a temporary directory.
 var windowsToolEnv = []string{"SYSTEMROOT", "SYSTEMDRIVE", "USERPROFILE", "TEMP", "TMP", "PATHEXT", "COMSPEC"}
 
+// envKey is a variable name as goos compares it: Windows does not tell case apart, and
+// os/exec folds it there this way.
+func envKey(goos, name string) string {
+	if goos == "windows" {
+		return strings.ToLower(name)
+	}
+	return name
+}
+
 // baseToolEnv is the base environment's names on the platform given.
 func baseToolEnv(goos string) []string {
 	names := append([]string(nil), BaseToolEnv...)
@@ -562,13 +571,22 @@ func (inv *Invocation) renderArgs(sc scope) ([]string, error) {
 // carry: the base ones and each ToolEnvPassthroughEnv lists. An entry holding `=` or a
 // NUL byte is not an environment variable name and is refused.
 func ToolEnvNames() ([]string, error) {
-	names := baseToolEnv(stdruntime.GOOS)
+	return toolEnvNames(stdruntime.GOOS)
+}
+
+// toolEnvNames is ToolEnvNames on the platform given; on Windows a name listed again in
+// another case is the same variable and is not repeated.
+func toolEnvNames(goos string) ([]string, error) {
+	names := baseToolEnv(goos)
 	for _, name := range strings.Split(os.Getenv(ToolEnvPassthroughEnv), ",") {
 		if name = strings.TrimSpace(name); name != "" {
 			if strings.ContainsAny(name, "=\x00") {
 				return nil, fmt.Errorf("%s lists %q, which is not an environment variable name", ToolEnvPassthroughEnv, name)
 			}
-			names = append(names, name)
+			same := func(listed string) bool { return envKey(goos, listed) == envKey(goos, name) }
+			if goos != "windows" || !slices.ContainsFunc(names, same) {
+				names = append(names, name)
+			}
 		}
 	}
 	return names, nil
@@ -616,24 +634,44 @@ func (inv *Invocation) previewEnv(sc scope) ([]string, error) {
 	return inv.composeEnv(sc, env)
 }
 
-// composeEnv renders the block's entries over env and spells the pairs in name order. On
-// Windows, where case does not tell names apart, an entry replaces any spelling of its name.
+// composeEnv renders the block's entries over env and spells the pairs in name order.
 func (inv *Invocation) composeEnv(sc scope, env map[string]string) ([]string, error) {
+	block := make(map[string]string, len(inv.compiled.env))
 	for _, name := range slices.Sorted(maps.Keys(inv.compiled.env)) {
 		value, err := inv.compiled.env[name].render(sc)
 		if err != nil {
 			return nil, err
 		}
-		if stdruntime.GOOS == "windows" {
-			maps.DeleteFunc(env, func(held, _ string) bool { return strings.EqualFold(held, name) })
-		}
-		env[name] = value
+		block[name] = value
 	}
+	env = mergeEnv(stdruntime.GOOS, env, block)
 	pairs := make([]string, 0, len(env))
 	for _, name := range slices.Sorted(maps.Keys(env)) {
 		pairs = append(pairs, name+"="+env[name])
 	}
 	return pairs, nil
+}
+
+// mergeEnv is the inherited variables under the block's. On Windows an entry replaces every
+// spelling of its name, and of the block's own spellings the last in name order stands.
+func mergeEnv(goos string, inherited, block map[string]string) map[string]string {
+	env := make(map[string]string, len(inherited)+len(block))
+	maps.Copy(env, inherited)
+	drop := func(name string) {
+		maps.DeleteFunc(env, func(held, _ string) bool { return envKey(goos, held) == envKey(goos, name) })
+	}
+	for name := range block {
+		// Windows reads TMP before TEMP, so either in the block displaces both inherited ones.
+		if key := envKey(goos, name); goos == "windows" && (key == "temp" || key == "tmp") {
+			drop("TEMP")
+			drop("TMP")
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(block)) {
+		drop(name)
+		env[name] = block[name]
+	}
+	return env
 }
 
 // renderStdin is what the process reads: the request, nothing, the CSV row, or the template.

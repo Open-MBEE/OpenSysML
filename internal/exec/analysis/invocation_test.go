@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	stdruntime "runtime"
@@ -407,32 +408,111 @@ func TestInvocationEnvCarriesTheWindowsBase(t *testing.T) {
 	}
 }
 
-// Windows holds names differing in case equal, so there a block's entry replaces the
-// inherited one, whichever spelling sorts first, in the process and in the preview alike.
-func TestInvocationEnvOverridesInAnyCaseOnWindows(t *testing.T) {
-	for _, c := range []struct{ inherited, block string }{{"SYSTEMDRIVE", "SystemDrive"}, {"opensysml_test_low", "OPENSYSML_TEST_LOW"}} {
-		t.Setenv(c.inherited, "inherited")
-		t.Setenv(ToolEnvPassthroughEnv, c.inherited)
-		inv := checked(t, &Invocation{Env: map[string]string{c.block: "{label}"}}, "label")
-		sc := scope{inputs: map[string]runtime.ToolValue{"label": {Text: "r1"}}}
-		for form, render := range map[string]func(scope) ([]string, error){"render": inv.renderEnv, "preview": inv.previewEnv} {
-			env, err := render(sc)
-			if err != nil {
-				t.Fatal(err)
+// On Windows the environment holds one spelling of each name, the block's where it has one,
+// and the dry run shows the variables the process gets.
+func TestInvocationEnvFoldsCaseOnWindows(t *testing.T) {
+	if stdruntime.GOOS != "windows" {
+		t.Skip("only Windows holds names differing in case equal; TestMergeEnv covers the rule everywhere")
+	}
+	const inherited = "<from this process>"
+	for _, c := range []struct {
+		passthrough string
+		block       []string
+		about       []string
+		want        []string
+	}{
+		{"", []string{"SystemDrive"}, []string{"SYSTEMDRIVE"}, []string{"SystemDrive=block"}},
+		{"", []string{"Path"}, []string{"PATH"}, []string{"Path=block"}},
+		{"", []string{"Temp", "tmp"}, []string{"TEMP", "TMP"}, []string{"Temp=block", "tmp=block"}},
+		{"qa_var", []string{"QA_VAR"}, []string{"QA_VAR"}, []string{"QA_VAR=block"}},
+		{"Qa_Var", []string{"QA_VAR"}, []string{"QA_VAR"}, []string{"QA_VAR=block"}},
+		{"QA_VAR", []string{"qa_var"}, []string{"QA_VAR"}, []string{"qa_var=block"}},
+		{"path", []string{"PATH"}, []string{"PATH"}, []string{"PATH=block"}},
+		{"SystemDrive", []string{"SYSTEMDRIVE"}, []string{"SYSTEMDRIVE"}, []string{"SYSTEMDRIVE=block"}},
+		{"temp", []string{"TEMP"}, []string{"TEMP", "TMP"}, []string{"TEMP=block"}},
+		{"", []string{"TEMP"}, []string{"TEMP", "TMP"}, []string{"TEMP=block"}},
+		{"", []string{"Tmp"}, []string{"TEMP", "TMP"}, []string{"Tmp=block"}},
+		{"TMP", []string{"temp"}, []string{"TEMP", "TMP"}, []string{"temp=block"}},
+		{"", nil, []string{"TEMP", "TMP"}, []string{"TEMP=" + inherited, "TMP=" + inherited}},
+		{"SystemRoot", nil, []string{"SYSTEMROOT"}, []string{"SYSTEMROOT=" + inherited}},
+		{"Path,temp,Tmp", nil, []string{"PATH", "TEMP", "TMP"}, []string{"PATH=" + inherited, "TEMP=" + inherited, "TMP=" + inherited}},
+		{"QA_VAR,qa_var", nil, []string{"QA_VAR"}, []string{"QA_VAR=" + inherited}},
+		{"", []string{"QA_X", "qa_x", "Qa_x"}, []string{"QA_X"}, []string{"qa_x=block"}},
+	} {
+		t.Run(c.passthrough+"/"+strings.Join(c.block, ","), func(t *testing.T) {
+			block := make(map[string]string, len(c.block))
+			for _, name := range c.block {
+				block[name] = "block"
 			}
-			var held []string
-			for _, pair := range env {
-				if name, _, _ := strings.Cut(pair, "="); strings.EqualFold(name, c.block) {
-					held = append(held, pair)
+			inv := checked(t, &Invocation{Env: block}, "label")
+			t.Setenv("QA_VAR", inherited)
+			for _, name := range windowsToolEnv {
+				t.Setenv(name, inherited)
+			}
+			t.Setenv("PATH", inherited)
+			t.Setenv(ToolEnvPassthroughEnv, c.passthrough)
+			for form, render := range map[string]func(scope) ([]string, error){"render": inv.renderEnv, "preview": inv.previewEnv} {
+				env, err := render(scope{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				var held []string
+				for _, pair := range env {
+					name, _, _ := strings.Cut(pair, "=")
+					if slices.Contains(c.about, strings.ToUpper(name)) {
+						held = append(held, pair)
+					}
+				}
+				if !slices.Equal(held, c.want) {
+					t.Errorf("%s holds %v, want %v", form, held, c.want)
+				}
+				if given := (&exec.Cmd{Env: env}).Environ(); !slices.Equal(given, env) {
+					t.Errorf("%s is %v, but the process gets %v", form, env, given)
 				}
 			}
-			want := 2
-			if stdruntime.GOOS == "windows" {
-				want = 1
-			}
-			if len(held) != want || !slices.Contains(held, c.block+"=r1") {
-				t.Errorf("%s holds %v, want %d with the block's on %s", form, held, want, stdruntime.GOOS)
-			}
+		})
+	}
+}
+
+// The block's entries win over the inherited ones; only Windows folds case and pairs
+// TEMP with TMP.
+func TestMergeEnv(t *testing.T) {
+	type vars = map[string]string
+	for _, c := range []struct {
+		goos                   string
+		inherited, block, want vars
+	}{
+		{"windows", vars{"SYSTEMDRIVE": "i", "PATH": "i"}, vars{"SystemDrive": "b"}, vars{"SystemDrive": "b", "PATH": "i"}},
+		{"windows", vars{"qa_var": "i"}, vars{"QA_VAR": "b"}, vars{"QA_VAR": "b"}},
+		{"windows", vars{"TEMP": "i", "TMP": "i"}, vars{"TEMP": "b"}, vars{"TEMP": "b"}},
+		{"windows", vars{"TEMP": "i", "TMP": "i"}, vars{"tmp": "b"}, vars{"tmp": "b"}},
+		{"windows", vars{"TEMP": "i", "TMP": "i"}, vars{"Temp": "b", "tmp": "c"}, vars{"Temp": "b", "tmp": "c"}},
+		{"windows", vars{"TEMP": "i", "TMP": "i"}, vars{"QA": "b"}, vars{"TEMP": "i", "TMP": "i", "QA": "b"}},
+		{"windows", nil, vars{"QA_X": "b", "qa_x": "c"}, vars{"qa_x": "c"}},
+		{"linux", vars{"PATH": "i", "qa": "i"}, vars{"Path": "b", "QA": "b"}, vars{"PATH": "i", "Path": "b", "qa": "i", "QA": "b"}},
+		{"linux", vars{"TEMP": "i", "TMP": "i"}, vars{"TEMP": "b"}, vars{"TEMP": "b", "TMP": "i"}},
+		{"linux", nil, vars{"QA_X": "b", "qa_x": "c"}, vars{"QA_X": "b", "qa_x": "c"}},
+		{"linux", vars{"PATH": "i"}, nil, vars{"PATH": "i"}},
+	} {
+		if got := mergeEnv(c.goos, c.inherited, c.block); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("mergeEnv(%s, %v, %v) = %v, want %v", c.goos, c.inherited, c.block, got, c.want)
+		}
+	}
+}
+
+// A name passed through in another case is one variable on Windows and another elsewhere.
+func TestToolEnvNamesFoldCaseOnWindows(t *testing.T) {
+	t.Setenv(ToolEnvPassthroughEnv, "SystemRoot,Path,QA_VAR,qa_var")
+	for goos, passed := range map[string][]string{
+		"windows": {"QA_VAR"},
+		"linux":   {"SystemRoot", "Path", "QA_VAR", "qa_var"},
+	} {
+		names, err := toolEnvNames(goos)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := append(baseToolEnv(goos), passed...); !slices.Equal(names, want) {
+			t.Errorf("toolEnvNames(%s) = %v, want %v", goos, names, want)
 		}
 	}
 }
