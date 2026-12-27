@@ -28,6 +28,7 @@ type Scope struct {
 	imports          []*ast.Import                       // a recorded scope's import declarations
 	nodeImports      atomic.Pointer[[]*ast.Import]       // lazily collected import declarations of node
 	filters          []ElementFilter                     // a recorded scope's `filter` conditions
+	sequence         *Scope                              // for a `for` loop with a `{ … }` body, the scope holding its variable alone
 }
 
 // scopeIndexes holds the lookup maps a larger scope builds on demand; a nil map is
@@ -119,6 +120,36 @@ func (s *Scope) LoopGuard() *Scope {
 		return s.parent
 	}
 	return s
+}
+
+// LoopSequence returns the scope a `for` loop's sequence resolves in, given the loop's own and its enclosing one:
+// the variable ahead of anything outside the loop (SysML v2 §8.2.2.17.7), and nothing a `{ … }` body declares.
+func (s *Scope) LoopSequence(enclosing *Scope) *Scope {
+	if s == nil || s == enclosing {
+		return enclosing
+	}
+	if guard := s.LoopGuard(); guard == s {
+		return s
+	}
+	if s.sequence != nil {
+		return s.sequence
+	}
+	return enclosing
+}
+
+// mirror returns a copy of s and the scopes under it, declaring the same symbols, under parent.
+func (s *Scope) mirror(parent *Scope) *Scope {
+	m := &Scope{
+		parent: parent, owner: s.owner, node: s.node, names: s.names, syms: s.syms, members: s.members,
+		anonymousMembers: s.anonymousMembers, bodyLocal: s.bodyLocal, annotated: s.annotated, docName: s.docName,
+	}
+	if s.sequence != nil {
+		m.sequence = s.sequence.mirror(parent)
+	}
+	for _, ch := range s.children {
+		m.children = append(m.children, ch.mirror(m))
+	}
+	return m
 }
 
 // BodyLocal reports whether this scope's names exist only inside the body that

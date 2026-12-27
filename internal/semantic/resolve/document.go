@@ -399,7 +399,7 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 			body = child
 		}
 		r.resolveRelationships(scope, d, d.VariableRelationships)
-		r.resolveExpr(scope, d.Collection)
+		r.resolveExpr(body.LoopSequence(scope), d.Collection)
 		r.resolveExpr(body.LoopGuard(), d.Condition)
 		r.resolveExpr(body.LoopGuard(), d.Until)
 		r.walkMembers(body, d.Body)

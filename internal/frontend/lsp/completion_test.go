@@ -235,7 +235,7 @@ func TestCompletionOnDotOutsideABodyKeepsTheOuterName(t *testing.T) {
 		{"parameter value", "\tpart vs : Vehicle[*];\n\tpart v : Engine;\n" +
 			"\tattribute m = vs.{ in v : Vehicle = v.; v.mass };\n", "= v."},
 		{"for collection", "\taction def A {\n\t\tpart x : Engine;\n" +
-			"\t\tfor x : Vehicle in x.p { }\n\t}\n", "in x.p"},
+			"\t\tfor y : Vehicle in x.p { part x : Vehicle; }\n\t}\n", "in x.p"},
 		{"while condition", "\taction def A {\n\t\tpart x : Engine;\n" +
 			"\t\twhile x.p { part x : Vehicle; }\n\t}\n", "while x.p"},
 		{"until condition", "\taction def A {\n\t\tpart x : Engine;\n" +
@@ -248,6 +248,34 @@ func TestCompletionOnDotOutsideABodyKeepsTheOuterName(t *testing.T) {
 		if _, ok := items["mass"]; ok {
 			t.Errorf("%s: completion after %q offers the body's 'mass'", tc.name, tc.marker)
 		}
+	}
+}
+
+// A `for` loop owns its sequence beside its variable (SysML v2 §8.2.2.17.7 ForLoopNode), so the
+// sequence names the variable ahead of an outer feature of that name.
+func TestCompletionOnDotInAForSequenceNamesTheLoopVariable(t *testing.T) {
+	t.Parallel()
+	items := completionAt(t, "package P {\n"+
+		"\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n"+
+		"\tpart def Engine { attribute power : ScalarValues::Real; }\n"+
+		"\taction def A {\n\t\tpart x : Engine;\n\t\tfor x : Vehicle in x.p { }\n\t}\n}\n", "in x.p")
+	if _, ok := items["mass"]; !ok {
+		t.Errorf("completion in the sequence missing the variable's 'mass'; got %v", labelsOf(items))
+	}
+	if _, ok := items["power"]; ok {
+		t.Errorf("completion in the sequence offers the outer 'power'")
+	}
+}
+
+// A body expression written in the sequence declares its own parameters, which completion inside it reads.
+func TestCompletionOnDotInABodyExpressionOfAForSequence(t *testing.T) {
+	t.Parallel()
+	items := completionAt(t, "package P {\n"+
+		"\tprivate import ControlFunctions::*;\n"+
+		"\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n"+
+		"\taction def A {\n\t\tpart vs : Vehicle[*];\n\t\tfor x in vs->select { in y : Vehicle; y.m } { }\n\t}\n}\n", "y.m")
+	if _, ok := items["mass"]; !ok {
+		t.Errorf("completion in a body expression of the sequence missing 'mass'; got %v", labelsOf(items))
 	}
 }
 

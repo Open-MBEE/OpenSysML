@@ -517,8 +517,8 @@ type Loop struct {
 	// body { … }`, `loop action { … }`), nil for a body of statements alone.
 	BodyAction *symbols.Symbol
 	Node       ast.Node // the loop itself, for diagnostics
-	// Scope is the scope the loop was declared in, which its collection resolves
-	// in; its condition resolves in Body.Scope, which the body declares into.
+	// Scope is the scope the loop was declared in, which its collection is evaluated in, before the
+	// variable is bound; its condition resolves in Body.Scope, which the body declares into.
 	Scope *symbols.Scope
 }
 

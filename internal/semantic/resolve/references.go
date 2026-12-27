@@ -513,7 +513,7 @@ func (c *refCollector) behaviorDecl(scope *symbols.Scope, decl ast.Node) bool {
 			body = child
 		}
 		c.relationships(scope, d, d.VariableRelationships)
-		c.expr(scope, d.Collection)
+		c.expr(body.LoopSequence(scope), d.Collection)
 		c.expr(body.LoopGuard(), d.Condition)
 		c.expr(body.LoopGuard(), d.Until)
 		c.walkMembers(body, d.Body)

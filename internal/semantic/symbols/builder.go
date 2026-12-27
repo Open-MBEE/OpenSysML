@@ -389,6 +389,13 @@ func buildLoopNode(scope *Scope, d *ast.WhileLoopActionNode) {
 		sym := newSymbol(d.Variable, SymbolReferenceUsage, d, ast.VisibilityDefault, nil, child, nil)
 		sym.DeclSpan = sym.NameSpan
 		defineIdent(child, d.Variable, sym)
+		if d.BodyParameter() == nil {
+			// The sequence expression sees the variable and nothing the `{ … }` body declares or
+			// imports, so its scope has no node to read them from.
+			child.sequence = NewScope(scope, nil)
+			child.sequence.markBodyLocal()
+			defineIdent(child.sequence, d.Variable, sym)
+		}
 	}
 	buildMembers(child, d.Body)
 }

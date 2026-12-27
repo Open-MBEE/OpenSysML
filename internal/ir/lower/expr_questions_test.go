@@ -214,3 +214,44 @@ func TestExprEntrySpellsTheEmptyName(t *testing.T) {
 		t.Errorf("call: Invoked = %q, %v; want [\"\"], true", got, ok)
 	}
 }
+
+// A body written in a `for` loop's sequence is lowered in its own scope from the scope the loop is
+// declared in, which is where the collection is evaluated.
+func TestLowerExprFindsABodyInAForSequenceFromTheDeclaringScope(t *testing.T) {
+	p := parser.New(source.New("for.sysml", []byte(`package P { action a {
+		attribute xs = (1, 2);
+		for v in xs.{ in y; attribute doubled = y * 2; doubled } { }
+	} }`)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) > 0 {
+		t.Fatalf("parse errors: %v", p.Diagnostics)
+	}
+	idx := symbols.NewIndexFromDoc("for.sysml", root)
+	a := idx.LookupQualified("P::a")
+	if len(a) != 1 || a[0].Scope == nil {
+		t.Fatalf("P::a not indexed: %v", a)
+	}
+	var loop *ast.WhileLoopActionNode
+	for _, member := range a[0].Decl.(*ast.Usage).Members {
+		if membership, ok := member.(*ast.Membership); ok {
+			member = membership.Member
+		}
+		if l, ok := member.(*ast.WhileLoopActionNode); ok {
+			loop = l
+		}
+	}
+	if loop == nil {
+		t.Fatal("no for loop in P::a")
+	}
+	table, id := LowerExpr(loop.Collection, a[0].Scope, resolve.New(idx))
+	body := table.Entry(id).Operands[1]
+	if body.Kind != program.ExprBody || body.Answer == nil {
+		t.Fatalf("body records %+v", body.Expr)
+	}
+	if body.Answer.Scope == a[0].Scope || len(body.Answer.Scope.LookupLocalAll("doubled")) != 1 {
+		t.Errorf("the result was lowered outside the body's scope")
+	}
+	if body.Answer.Scope.Parent() != a[0].Scope {
+		t.Errorf("the body's scope lies under the loop variable's, which is not bound when the collection is read")
+	}
+}
