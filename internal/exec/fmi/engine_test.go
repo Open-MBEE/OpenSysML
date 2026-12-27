@@ -141,7 +141,7 @@ func fileURI(path string) string {
 	if err != nil {
 		return path
 	}
-	return "file://" + filepath.ToSlash(abs)
+	return FileURI(abs)
 }
 
 // TestEngineRunDrivesTheRunner is the whole path end to end: a calc computed by
@@ -431,9 +431,9 @@ func TestFileURIPathReadsDrives(t *testing.T) {
 	}{
 		{"file:///fmus/ball.fmu", "linux", "/fmus/ball.fmu"},
 		{"file:///fmus/gear%232.fmu", "linux", "/fmus/gear#2.fmu"},
-		{"file:///C:/fmus/ball.fmu", "windows", "C:/fmus/ball.fmu"},
-		{"file:///c:/fmus/ball.fmu", "windows", "c:/fmus/ball.fmu"},
-		{"file:///fmus/ball.fmu", "windows", "/fmus/ball.fmu"},
+		{"file:///C:/fmus/ball.fmu", "windows", filepath.FromSlash("C:/fmus/ball.fmu")},
+		{"file:///c:/fmus/ball.fmu", "windows", filepath.FromSlash("c:/fmus/ball.fmu")},
+		{"file:///fmus/ball.fmu", "windows", filepath.FromSlash("/fmus/ball.fmu")},
 	} {
 		u, err := url.Parse(tc.uri)
 		if err != nil {

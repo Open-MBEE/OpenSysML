@@ -113,6 +113,15 @@ func TestScratchBuildsEachCommandOnce(t *testing.T) {
 	}
 }
 
+// TestExecutableName pins that a command is built under a name its platform will run.
+func TestExecutableName(t *testing.T) {
+	for goos, want := range map[string]string{"linux": "hello", "darwin": "hello", "windows": "hello.exe"} {
+		if got := executableName("hello", goos); got != want {
+			t.Errorf("executableName(hello, %s) = %q, want %q", goos, got, want)
+		}
+	}
+}
+
 // TestScratchReportsAFailedBuild pins that a build that fails is an error, not a path.
 func TestScratchReportsAFailedBuild(t *testing.T) {
 	scratch := Scratch{Pattern: "gobuild-test-failed"}
