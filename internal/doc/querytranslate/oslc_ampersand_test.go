@@ -1,6 +1,7 @@
 package querytranslate
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
@@ -51,6 +52,11 @@ func TestParseOSLCStillReadsParametersAfterAnAmpersand(t *testing.T) {
 	for _, text := range []string{
 		`sysml:name="x"&oslc.bogus=1`,
 		`sysml:type=sysml:PartUsage&oslc.select=sysml:name`,
+		`rdf:type=sysml:PartUsage&oslc.select=sysml:name`,
+		`sysml:name=sysml:PartUsage&oslc.select=sysml:name`,
+		`rdf:type=sysml:PartUsage&oslc.bogus=1`,
+		`rdf:type=elmt:foo&oslc.select=sysml:name`,
+		`rdf:type in [sysml:PartUsage&oslc.select=sysml:name]`,
 		`sysx:multiplicityLower=2&oslc.select=sysml:name`,
 		`sysml:name="a&oslc.b" and sysml:type=sysml:PartUsage&oslc.select=sysml:name`,
 	} {
@@ -62,10 +68,14 @@ func TestParseOSLCStillReadsParametersAfterAnAmpersand(t *testing.T) {
 	}
 }
 
-// A <uri> value keeps its '&' like a quoted one.
+// A <uri> value keeps its '&' like a quoted one, alone and in a list.
 func TestParseOSLCKeepsAnAmpersandInsideAURIValue(t *testing.T) {
 	q := mustParse(t, `sysml:type=<urn:a&oslc.b>`)
 	if c, ok := q.Where.(Comparison); !ok || c.Values[0] != "urn:a&oslc.b" {
 		t.Errorf("where = %#v, want the type compared with urn:a&oslc.b", q.Where)
+	}
+	q = mustParse(t, `rdf:type in [<urn:a&oslc.b>,sysml:PartUsage]`)
+	if test, ok := q.Where.(TypeTest); !ok || !slices.Equal(test.Types, []string{"urn:a&oslc.b", "PartUsage"}) {
+		t.Errorf("where = %#v, want the types urn:a&oslc.b and PartUsage", q.Where)
 	}
 }
