@@ -1,0 +1,1 @@
+- **A bare Windows path names an FMU.** A `uri` of `C:/fmus/ball.fmu` was refused as a URL of scheme `c`; Windows now opens it, and another host says it is a Windows drive path it cannot open.
