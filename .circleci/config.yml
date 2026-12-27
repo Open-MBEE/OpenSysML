@@ -32,7 +32,7 @@ executors:
 
   rust-executor:
     docker:
-      - image: cimg/rust:1.85
+      - image: cimg/rust:1.86
     resource_class: medium
 
   # The .NET SDK root global.json pins, by digest: mcr.microsoft.com/dotnet/sdk:10.0.402-noble.
@@ -1756,7 +1756,7 @@ jobs:
       - halt-if-verified
 
       - run:
-          name: Verify Rust 1.85
+          name: Verify Rust 1.86
           command: |
             rustc --version
             cargo --version
