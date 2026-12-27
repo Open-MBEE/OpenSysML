@@ -292,6 +292,21 @@ func TestGenerateErrors(t *testing.T) {
 	}
 }
 
+// With several inouts whose sides disagree, the refusal is the first the run lists, always.
+func TestGenerateInoutRefusalIsDeterministic(t *testing.T) {
+	run := Run{Spell: spell()}
+	for _, name := range []string{"speed", "load", "mode", "area"} {
+		run.Inputs = append(run.Inputs, runtime.InputBinding{Name: name, Value: integer(1)})
+		run.Outputs = append(run.Outputs, runtime.CalcOutputValue{Name: name, Value: boolean(true)})
+	}
+	req := Request{Package: "P", Case: "P::check", CaseName: "check", Provenance: provenance(KindRun), Runs: []Run{run}}
+	for range 50 {
+		if _, err := Generate(req); err == nil || !strings.Contains(err.Error(), `inout "speed"`) {
+			t.Fatalf("Generate: %v, want the refusal for speed, the first inout", err)
+		}
+	}
+}
+
 // A member unset in one run takes the type the settled run gives it, wherever
 // it sits among the members the definition declares.
 func TestGenerateSettlesAnUnsetMember(t *testing.T) {
