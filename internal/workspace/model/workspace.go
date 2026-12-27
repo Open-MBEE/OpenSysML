@@ -543,6 +543,23 @@ func (w *Workspace) OnDisk(name string) ([]byte, bool) {
 	return bytes.Clone(content), ok
 }
 
+// HoldsOnDisk reports whether bytes are recorded as name's file on disk.
+func (w *Workspace) HoldsOnDisk(name string) bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	_, ok := w.onDisk[name]
+	return ok
+}
+
+// OnDiskEquals reports whether content is the bytes recorded as name's file on
+// disk, comparing in place; false when none are recorded.
+func (w *Workspace) OnDiskEquals(name string, content []byte) bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	held, ok := w.onDisk[name]
+	return ok && bytes.Equal(held, content)
+}
+
 // DeleteOnDisk forgets the on-disk bytes recorded for name. An open document
 // keeps its authoritative buffer; a closed one leaves the document set.
 func (w *Workspace) DeleteOnDisk(name string) {

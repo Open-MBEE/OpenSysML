@@ -216,7 +216,7 @@ func TestAmbiguousHoverSurvivesDocumentRemoval(t *testing.T) {
 	doc := ws.Document(name)
 	content := doc.Content
 	off := strings.Index(string(content), "pick(2)")
-	ref := refAtOffset(collectRefs(doc.AST, doc.Scope), off)
+	ref := doc.ReferenceAt(off)
 	if ref == nil {
 		t.Fatal("no reference at pick(2)")
 	}

@@ -67,7 +67,7 @@ func TestDefinitionViaContextRouteSegments(t *testing.T) {
 
 	route := strings.Index(src, "via context.p") + len("via ")
 	doc := ws.Document(name)
-	ref := refAtOffset(collectRefs(doc.AST, doc.Scope), route)
+	ref := doc.ReferenceAt(route)
 	if ref == nil || !ref.Via {
 		t.Fatal("via route was not collected as a routed reference")
 	}
@@ -123,7 +123,7 @@ func TestDefinitionSendWithBodyViaContextRouteSegments(t *testing.T) {
 
 	route := strings.Index(src, "via context.p") + len("via ")
 	doc := ws.Document(name)
-	ref := refAtOffset(collectRefs(doc.AST, doc.Scope), route)
+	ref := doc.ReferenceAt(route)
 	if ref == nil || !ref.Via {
 		t.Fatal("send-with-body via route was not collected as a routed reference")
 	}

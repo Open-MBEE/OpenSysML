@@ -172,7 +172,7 @@ func (d *notebookDocument) changed(version int32, change protocol.NotebookDocume
 		if cell == nil || cell.content == nil {
 			continue
 		}
-		content := applyContentChanges(bytes.Clone(cell.content), text.Changes)
+		content := applyContentChanges(cell.content, text.Changes)
 		cell.content, cell.version = content, text.Document.Version
 	}
 	next.compose()

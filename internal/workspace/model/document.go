@@ -6,8 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"slices"
+	"sort"
 	"strings"
+	"sync"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -37,6 +40,16 @@ type Document struct {
 	// its facts live on the symbols of Scope. Content and sf are the text the
 	// record was written from, so the diagnostics' spans locate in it.
 	recorded *recordedDiagnostics
+	// refs memoizes References: derived from AST and Scope alone, built on first use.
+	refs *documentRefs
+}
+
+// documentRefs is a document's qualified-name references, gathered once.
+type documentRefs struct {
+	once sync.Once
+	list []resolve.Reference
+	// byStart orders list by span start for ReferenceAt; nil when two spans overlap.
+	byStart []int
 }
 
 // recordedDiagnostics are what a recorded document reports: the diagnostics
@@ -102,7 +115,65 @@ func newParsedDocument(name string, content []byte, version int, kind source.Kin
 		kind:             sf.Kind(),
 		sf:               sf,
 		digest:           digestOf(content),
+		refs:             &documentRefs{},
 	}
+}
+
+// References returns the document's qualified-name references, each with its scope
+// (see resolve.References), gathered once: the slice is shared and not to be written.
+func (d *Document) References() []resolve.Reference {
+	if d == nil || d.refs == nil {
+		return nil
+	}
+	d.refs.once.Do(func() { d.refs.build(d.AST, d.Scope) })
+	return d.refs.list
+}
+
+// ReferenceAt returns the first reference, in References order, whose
+// qualified-name span contains offset, or nil when none does.
+func (d *Document) ReferenceAt(offset int) *resolve.Reference {
+	refs := d.References()
+	if len(refs) == 0 {
+		return nil
+	}
+	if d.refs.byStart == nil {
+		for i := range refs {
+			if sp := refs[i].QN.Span(); offset >= sp.Offset && offset < sp.End() {
+				return &refs[i]
+			}
+		}
+		return nil
+	}
+	// The last span starting at or before offset is the only one that can hold it.
+	n := sort.Search(len(d.refs.byStart), func(i int) bool {
+		return refs[d.refs.byStart[i]].QN.Span().Offset > offset
+	})
+	if n == 0 {
+		return nil
+	}
+	ref := &refs[d.refs.byStart[n-1]]
+	if offset >= ref.QN.Span().End() {
+		return nil
+	}
+	return ref
+}
+
+func (r *documentRefs) build(root *ast.RootNamespace, scope *symbols.Scope) {
+	r.list = resolve.References(root, scope)
+	order := make([]int, len(r.list))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		return r.list[order[a]].QN.Span().Offset < r.list[order[b]].QN.Span().Offset
+	})
+	for i := 1; i < len(order); i++ {
+		// Overlapping spans leave the answer to the walk's order: no index.
+		if r.list[order[i]].QN.Span().Offset < r.list[order[i-1]].QN.Span().End() {
+			return
+		}
+	}
+	r.byStart = order
 }
 
 func newDocumentSource(name string, content []byte, kind source.Kind) *source.SourceFile {

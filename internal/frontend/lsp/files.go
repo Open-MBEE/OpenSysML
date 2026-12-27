@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -392,12 +391,11 @@ func (s *Server) Rescan(ctx context.Context) {
 // changedOnDisk reports whether path's bytes differ from those the workspace
 // recorded for it, a file it has not recorded included.
 func (s *Server) changedOnDisk(path string) bool {
-	held, ok := s.ws.OnDisk(path)
-	if !ok {
+	if !s.ws.HoldsOnDisk(path) {
 		return true
 	}
 	_, content, err := project.ReadFile(path)
-	return err != nil || !bytes.Equal(content, held)
+	return err != nil || !s.ws.OnDiskEquals(path, content)
 }
 
 // linksWithin reports whether the symlink at path resolves to a file under
