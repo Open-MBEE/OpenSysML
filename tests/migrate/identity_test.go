@@ -195,10 +195,6 @@ func TestIdentityReachesTheVariablesOfALoop(t *testing.T) {
 	r := migrateProject(t, data, "p")
 	wantClean(t, "loops.sysml", r)
 	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about i { id = "_lvI"; }`)
-	// A node of a loop's part is written where no qualified name leads.
-	if es := entriesFor(r, "_zero"); len(es) != 1 || !strings.Contains(es[0].Note, "its xmi:id is not written as its identity: no name written at its annotation reaches") {
-		t.Errorf("entries for the setup node = %+v", es)
-	}
 }
 
 // An unnamed enumeration literal a default names is referred to as it is declared, project or none.

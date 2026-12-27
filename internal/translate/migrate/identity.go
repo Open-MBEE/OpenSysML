@@ -172,6 +172,13 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 		m.note(e, "its xmi:id is not written as its identity: its declaration is written without a name to refer to it by")
 		return "", false
 	}
+	if m.givesWay[e] {
+		m.inSource(e.ID)
+		if other, held := m.sourceSpaces[e.ID]; held {
+			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
+			return "", false
+		}
+	}
 	name := m.qualifiedRef(e, nil)
 	if first, taken := m.identities[name]; taken && first != e {
 		m.note(e, "its xmi:id is not written as its identity: "+name+" is identified by "+first.ID)
@@ -239,15 +246,15 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 	if d.role != "" {
 		id += "-" + d.role
 	}
-	if d.role != "" {
-		if m.inSource(id) {
-			m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
-			return "", "", false
-		}
-		if other, held := m.sourceSpaces[id]; held {
-			m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
-			return "", "", false
-		}
+	// A made id gives way to the xmi:ids the document writes: one that is the made id,
+	// and one that would be an id derived under it.
+	if m.inSource(id) && d.role != "" {
+		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
+		return "", "", false
+	}
+	if other, held := m.sourceSpaces[id]; held && (d.role != "" || m.givesWay[e]) {
+		m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
+		return "", "", false
 	}
 	if first, taken := m.identities[name]; taken {
 		// Its own declaration, already identified, is the one a companion names again.
