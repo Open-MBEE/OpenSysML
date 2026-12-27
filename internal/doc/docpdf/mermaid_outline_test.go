@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docir"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
 
 // rasterPages rasterizes a PDF's pages with pdftoppm at 72 dpi; an absent
@@ -70,9 +71,8 @@ func horizontalRules(page image.Image, length int, is func(r, g, b uint32) bool)
 	return rules
 }
 
-// outlineDocument holds nothing but three Mermaid figures: an interconnection
-// view of two parts in a third, the tree of the same three parts, and a state
-// machine of two states in a third.
+// outlineDocument holds three Mermaid figures of two elements in a third: an
+// interconnection view, a tree and a state machine.
 func outlineDocument(t *testing.T) *docir.Document {
 	t.Helper()
 	return sourceDocument(t, "outlines.sysml", `package Outlines {
@@ -114,13 +114,8 @@ func outlineDocument(t *testing.T) *docir.Document {
 }`, "Outlines::Figures")
 }
 
-// TestInstalledMermaidDrawsBoxOutlines rasterizes a document of three Mermaid
-// figures and counts the dark horizontal lines on its pages, which nothing but
-// the figures' boxes draw: the top and bottom edges of the interconnection
-// view's three nesting levels, of the tree's three ranks, and of the state
-// machine's frame, its title rule and its two states. A Mermaid whose look
-// strokes outlines with a gradient reaches the PDF with those edges missing or
-// pure blue.
+// TestInstalledMermaidDrawsBoxOutlines counts the dark horizontal lines the
+// figures' boxes draw; a gradient outline reaches the PDF missing or pure blue.
 func TestInstalledMermaidDrawsBoxOutlines(t *testing.T) {
 	if _, err := mermaidTool.locate(""); err != nil {
 		skipWithout(t, "mmdc", err)
@@ -143,5 +138,24 @@ func TestInstalledMermaidDrawsBoxOutlines(t *testing.T) {
 				t.Errorf("%d box edges are drawn pure blue, not in the theme's border colour", tinted)
 			}
 		})
+	}
+}
+
+// TestInstalledMermaidKeepsBoxSizes renders the numbered report, which Mermaid
+// 12's own wrap and least box width push onto a second page.
+func TestInstalledMermaidKeepsBoxSizes(t *testing.T) {
+	if _, err := mermaidTool.locate(""); err != nil {
+		skipWithout(t, "mmdc", err)
+	}
+	base := t.TempDir()
+	writeMark(t, filepath.Join(base, "images", "mark.png"))
+	content, err := os.ReadFile(filepath.Join("..", "docrender", "testdata", "numbered_report.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := sourceDocument(t, filepath.Join(base, "numbered_report.sysml"), string(content), "Numbered::NumberedReport")
+	pdf, _ := renderInstalled(t, document, "", Options{BaseDir: t.TempDir(), DiagramForm: view.FormMermaid})
+	if pages := len(pageBoxes(t, pdf)); pages != 1 {
+		t.Errorf("the numbered report runs to %d pages; with its figure at Mermaid 11's size it fits one", pages)
 	}
 }
