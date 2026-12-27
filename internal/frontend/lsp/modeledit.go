@@ -268,7 +268,7 @@ func (s *Server) ApplyModelEdit(params *ApplyModelEditParams) (*ApplyModelEditRe
 			return &ApplyModelEditResult{Stale: true, Version: doc.Version}, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%s: operation %d: %w", jsonrpc2.ErrInvalidParams, i, err)
+			return nil, invalidParams(fmt.Errorf("operation %d: %w", i, err))
 		}
 		ops = append(ops, converted)
 		if declaring != nil {

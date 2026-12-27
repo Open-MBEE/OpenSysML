@@ -191,20 +191,6 @@ var (
 	ErrDebugTime = errors.New("invalid duration")
 )
 
-// debugInvalid answers a request the client got wrong: the reply carries an
-// InvalidParams code while the error still unwraps to its typed cause.
-func debugInvalid(err error) error {
-	return &debugRequestError{cause: err, wire: jsonrpc2.Errorf(jsonrpc2.InvalidParams, "%s", err)}
-}
-
-type debugRequestError struct {
-	cause error
-	wire  *jsonrpc2.Error
-}
-
-func (e *debugRequestError) Error() string   { return e.cause.Error() }
-func (e *debugRequestError) Unwrap() []error { return []error{e.cause, e.wire} }
-
 // debugSession runs one behavior against the rendering drawing it.
 type debugSession struct {
 	id string
@@ -383,7 +369,7 @@ func (s *Server) debugStart(ctx context.Context, params *debugStartParams) (*deb
 func (s *Server) debugPrepare(params *debugStartParams) (*debugSession, error) {
 	name := uriToName(params.TextDocument.URI)
 	if strings.TrimSpace(params.Target) == "" {
-		return nil, debugInvalid(fmt.Errorf("%w: no target named", ErrDebugTarget))
+		return nil, invalidParams(fmt.Errorf("%w: no target named", ErrDebugTarget))
 	}
 	// The rendering, the runtime and the view's text are read together, so the
 	// IDs answered and the behavior run are of one and the same documents.
@@ -398,7 +384,7 @@ func (s *Server) debugPrepare(params *debugStartParams) (*debugSession, error) {
 			return err
 		}
 		if rendering.Kind != view.KindState && rendering.Kind != view.KindAction {
-			return debugInvalid(fmt.Errorf("%w: %s renders a %s, which no debugger drives", ErrDebugTarget, params.View, rendering.Kind))
+			return invalidParams(fmt.Errorf("%w: %s renders a %s, which no debugger drives", ErrDebugTarget, params.View, rendering.Kind))
 		}
 		if rt, err = modelrt.New(r); err != nil {
 			return err
@@ -410,26 +396,26 @@ func (s *Server) debugPrepare(params *debugStartParams) (*debugSession, error) {
 	}
 	target, err := rt.Named(name, params.Target)
 	if err != nil {
-		return nil, debugInvalid(fmt.Errorf("%w: %w", ErrDebugTarget, err))
+		return nil, invalidParams(fmt.Errorf("%w: %w", ErrDebugTarget, err))
 	}
 	if target == nil {
-		return nil, debugInvalid(fmt.Errorf("%w: no document declares %s", ErrDebugTarget, params.Target))
+		return nil, invalidParams(fmt.Errorf("%w: no document declares %s", ErrDebugTarget, params.Target))
 	}
 	if err := debugTargetKind(rendering.Kind, target); err != nil {
-		return nil, debugInvalid(err)
+		return nil, invalidParams(err)
 	}
 	ctx := runtime.NewContext(rt.Model(), runtime.DefaultBudgets().MaxSteps)
 	var objectSym *symbols.Symbol
 	var performer *runtime.Instance
 	if params.Object != "" {
 		if objectSym, err = rt.Named(name, params.Object); err != nil {
-			return nil, debugInvalid(fmt.Errorf("%w: %w", ErrDebugTarget, err))
+			return nil, invalidParams(fmt.Errorf("%w: %w", ErrDebugTarget, err))
 		}
 		if objectSym == nil {
-			return nil, debugInvalid(fmt.Errorf("%w: no document declares %s to perform %s", ErrDebugTarget, params.Object, params.Target))
+			return nil, invalidParams(fmt.Errorf("%w: no document declares %s to perform %s", ErrDebugTarget, params.Object, params.Target))
 		}
 		if !objectSym.Kind.IsObject() {
-			return nil, debugInvalid(fmt.Errorf("%w: %s is a %s, not an object that could perform %s", ErrDebugTarget, params.Object, objectSym.Notation(), params.Target))
+			return nil, invalidParams(fmt.Errorf("%w: %s is a %s, not an object that could perform %s", ErrDebugTarget, params.Object, objectSym.Notation(), params.Target))
 		}
 		if performer, err = ctx.Instantiate(objectSym); err != nil {
 			return nil, fmt.Errorf("%w: instantiate %s: %w", ErrDebugTarget, params.Object, err)
@@ -472,7 +458,7 @@ func (s *Server) debugRegister(sess *debugSession) (*debugSnapshot, []*debugSnap
 	// to answer, so a move is reported by its first snapshot rather than a notification.
 	if s.ws.Generation() != sess.runtime.Generation() && s.rebindNow(sess) && sess.ended != "" {
 		sess.release()
-		return nil, nil, debugInvalid(fmt.Errorf("%w: %s", ErrDebugTarget, sess.ended))
+		return nil, nil, invalidParams(fmt.Errorf("%w: %s", ErrDebugTarget, sess.ended))
 	}
 	evicted := s.debug.evict(maxDebugSessions - 1)
 	s.debug.next++
@@ -499,7 +485,7 @@ func (sess *debugSession) attach(ctx *runtime.Context, target *symbols.Symbol, p
 		for _, b := range running {
 			usages = append(usages, b.Describe())
 		}
-		return debugInvalid(fmt.Errorf("%w: %s runs %s %d times, so name the usage: %s",
+		return invalidParams(fmt.Errorf("%w: %s runs %s %d times, so name the usage: %s",
 			ErrDebugTarget, sess.object, sess.target, len(running), strings.Join(usages, "; ")))
 	}
 	if len(running) == 1 {
@@ -677,7 +663,7 @@ func (s *Server) session(id string) (*debugSession, error) {
 	sess, ok := s.debug.sessions[id]
 	if !ok {
 		s.debug.mu.Unlock()
-		return nil, debugInvalid(fmt.Errorf("%w: %q", ErrDebugSession, id))
+		return nil, invalidParams(fmt.Errorf("%w: %q", ErrDebugSession, id))
 	}
 	s.debug.touch(sess)
 	return sess, nil
@@ -862,11 +848,11 @@ func (s *Server) DebugSend(params *debugSendParams) (*debugSnapshot, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(params.Signal) == "" {
-		return nil, debugInvalid(fmt.Errorf("%w: no signal named", ErrDebugSignal))
+		return nil, invalidParams(fmt.Errorf("%w: no signal named", ErrDebugSignal))
 	}
 	send, err := sess.parseSend(params.Signal, params.Args)
 	if err != nil {
-		return nil, debugInvalid(fmt.Errorf("%w: %w", ErrDebugSignal, err))
+		return nil, invalidParams(fmt.Errorf("%w: %w", ErrDebugSignal, err))
 	}
 	if change := s.debugReadsToo(sess, send.named(sess)); change != "" {
 		delete(s.debug.sessions, sess.id)
@@ -876,7 +862,7 @@ func (s *Server) DebugSend(params *debugSendParams) (*debugSnapshot, error) {
 	}
 	msg, err := sess.signalMessage(send)
 	if err != nil {
-		return nil, debugInvalid(fmt.Errorf("%w: %w", ErrDebugSignal, err))
+		return nil, invalidParams(fmt.Errorf("%w: %w", ErrDebugSignal, err))
 	}
 	var accepted bool
 	switch sess.kind {
@@ -889,7 +875,7 @@ func (s *Server) DebugSend(params *debugSendParams) (*debugSnapshot, error) {
 		return nil, fmt.Errorf("%w: %w", ErrDebugSignal, err)
 	}
 	if !accepted {
-		return nil, debugInvalid(fmt.Errorf("%w: %s accepts no signal %s now", ErrDebugSignal, sess.target, msg.SignalType))
+		return nil, invalidParams(fmt.Errorf("%w: %s accepts no signal %s now", ErrDebugSignal, sess.target, msg.SignalType))
 	}
 	sess.rt.PostMessage(msg)
 	return sess.snapshot(), nil
@@ -1088,11 +1074,11 @@ func parseDebugExpression(text string) (ast.Node, error) {
 // DebugAdvance answers opensysml/debug/advance.
 func (s *Server) DebugAdvance(params *debugAdvanceParams) (*debugSnapshot, error) {
 	if params.Time == nil {
-		return nil, debugInvalid(fmt.Errorf("%w: no time given", ErrDebugTime))
+		return nil, invalidParams(fmt.Errorf("%w: no time given", ErrDebugTime))
 	}
 	until := *params.Time
 	if until < 0 || math.IsNaN(until) || math.IsInf(until, 0) {
-		return nil, debugInvalid(fmt.Errorf("%w: time must be a finite duration of at least 0, not %v", ErrDebugTime, until))
+		return nil, invalidParams(fmt.Errorf("%w: time must be a finite duration of at least 0, not %v", ErrDebugTime, until))
 	}
 	sess, err := s.session(params.Session)
 	if err != nil {
@@ -1124,7 +1110,7 @@ func (s *Server) DebugBreakpoints(params *debugBreakpointsParams) (*debugSnapsho
 	for _, id := range params.NodeIDs {
 		node, ok := sess.nodes[id]
 		if !ok {
-			return nil, debugInvalid(fmt.Errorf("%w: %q is no node of %s at version %d that runs", ErrDebugNode, id, sess.view, sess.version))
+			return nil, invalidParams(fmt.Errorf("%w: %q is no node of %s at version %d that runs", ErrDebugNode, id, sess.view, sess.version))
 		}
 		set[id] = node
 	}

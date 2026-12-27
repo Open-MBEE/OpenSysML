@@ -100,14 +100,14 @@ func (s *Server) ImportDiagramContext(ctx context.Context, params *ImportDiagram
 	data := []byte(params.Content)
 	switch {
 	case params.Path != "" && params.Content != "":
-		return nil, fmt.Errorf("%s: path and content are alternatives; give one", jsonrpc2.ErrInvalidParams)
+		return nil, invalidParams(errors.New("path and content are alternatives; give one"))
 	case params.Path != "":
 		var err error
 		if data, err = loadDrawio(params.Path); err != nil {
 			return nil, err
 		}
 	case params.Content == "":
-		return nil, fmt.Errorf("%s: the draw.io file is required, by path or content", jsonrpc2.ErrInvalidParams)
+		return nil, invalidParams(errors.New("the draw.io file is required, by path or content"))
 	}
 	readFile := view.ReadDrawio
 	if params.Structure {
@@ -126,7 +126,7 @@ func (s *Server) ImportDiagramContext(ctx context.Context, params *ImportDiagram
 	}
 	held := s.ws.Document(name)
 	if len(bytes.TrimSpace(held.Content)) != 0 {
-		return nil, fmt.Errorf("%s: a seed is what a document holding nothing is imported into, and %s holds text", jsonrpc2.ErrInvalidParams, name)
+		return nil, invalidParams(fmt.Errorf("a seed is what a document holding nothing is imported into, and %s holds text", name))
 	}
 	var out *ImportDiagramResult
 	return out, s.ws.Supposing(held, []byte(params.Seed), func(r *model.Reading) (err error) {
