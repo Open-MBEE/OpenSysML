@@ -29,6 +29,8 @@ func TestTurtleDotAfterALocalNameEndsTheStatement(t *testing.T) {
 		".# a comment\nex:c ex:q ex:d.",
 		".\r\nex:c ex:q ex:d.",
 		".\nex:c ex:q ex:d.",
+		".<urn:n#c> ex:q ex:d .",
+		".@prefix y: <urn:y#> . ex:c ex:q ex:d .",
 	} {
 		got := strings.Join(objectsOf(t, "ex:a ex:p ex:b"+rest), " ")
 		if got != "urn:n#b urn:n#d" {
@@ -47,11 +49,42 @@ func TestTurtleDotInsideALocalNameIsKept(t *testing.T) {
 	}
 }
 
-// A subject or predicate ending where a dot follows is not a statement.
-func TestTurtleDotCannotEndALocalNameMidStatement(t *testing.T) {
-	for _, src := range []string{"ex:a ex:p ex:b.;", "ex:a ex:p ex:b.. ex:c ex:q ex:d ."} {
-		if _, err := ParseTurtle([]byte("@prefix ex: <urn:n#> .\n" + src)); err == nil {
-			t.Errorf("%q was read", src)
+// A dot no more of the name follows ends the statement there, so what stands
+// behind it is no part of the statement: each of these is refused.
+func TestTurtleDotAfterALocalNameIsNotDropped(t *testing.T) {
+	for _, src := range []string{
+		"ex:a ex:p ex:b.; ex:q ex:d .",
+		"ex:a ex:p ex:b., ex:d .",
+		"ex:a ex:p ex:b..",
+		"ex:a. ex:p ex:b .",
+		"ex:a ex:p ex:b.<urn:c> .",
+	} {
+		if g, err := ParseTurtle([]byte("@prefix ex: <urn:n#> .\n" + src)); err == nil {
+			t.Errorf("%q was read as %v", src, g.Triples())
+		}
+	}
+}
+
+// A character PN_LOCAL (168s) does not take unescaped ends the name, also as its
+// first character, and so does a byte that is no UTF-8: none joins the IRI.
+func TestTurtleLocalNameEndsAtACharacterItCannotHold(t *testing.T) {
+	for _, local := range []string{"b<urn:c>", "b/c", "b'c", "b@en", "b=c", "b~c", "b(c)", "-b", ".b", "\u00b7b", "b\xffc"} {
+		src := "ex:a ex:p ex:" + local + " ."
+		if g, err := ParseTurtle([]byte("@prefix ex: <urn:n#> .\n" + src)); err == nil {
+			t.Errorf("%q was read as %v", src, g.Triples())
+		}
+	}
+}
+
+// What PN_LOCAL takes is read as written: a leading digit, ':' and '-' inside and
+// last, letters outside ASCII, a middle dot inside, and the empty name.
+func TestTurtleLocalNameKeepsWhatItMayHold(t *testing.T) {
+	for _, local := range []string{"1b.c:d", "b-", "b:", "_b", "caf\u00e9.\u540d\u524d", "a\u00b7b", ""} {
+		for _, end := range []string{" .", "."} {
+			got := strings.Join(objectsOf(t, "ex:a ex:p ex:"+local+end), " ")
+			if got != "urn:n#"+local {
+				t.Errorf("ex:%s before %q read as %q", local, end, got)
+			}
 		}
 	}
 }

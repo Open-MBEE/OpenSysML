@@ -378,17 +378,36 @@ func (p *parser) readLocalName() (string, error) {
 			p.pos += 3
 			continue
 		}
-		if endsLocalName(c) || c == '.' && !p.dotInLocalName() {
+		size := p.localNameRune(b.Len() == 0)
+		if size == 0 {
 			break
 		}
-		b.WriteByte(p.next())
+		b.WriteString(p.src[p.pos : p.pos+size])
+		p.pos += size
 	}
 	return b.String(), nil
 }
 
-// endsLocalName reports whether c cannot continue a prefixed local name.
-func endsLocalName(c byte) bool {
-	return unicode.IsSpace(rune(c)) || c == ';' || c == ',' || c == '#'
+// localNameRune returns the size of the rune at the cursor when PN_LOCAL (168s) takes it
+// unescaped there, a '.' only with more of the name behind it; 0 ends the name.
+func (p *parser) localNameRune(first bool) int {
+	r, size := utf8.DecodeRuneInString(p.src[p.pos:])
+	if r == '.' && (first || !p.dotInLocalName()) || r != '.' && !localNameChar(r, size, first) {
+		return 0
+	}
+	return size
+}
+
+// localNameChar reports whether PN_LOCAL (168s) takes the decoded rune unescaped,
+// dots apart: its first character is none of what PN_CHARS adds but '_' and a digit.
+func localNameChar(r rune, size int, first bool) bool {
+	if r == utf8.RuneError && size <= 1 {
+		return false
+	}
+	if pnCharsBase(r) || r == ':' || r == '_' || r >= '0' && r <= '9' {
+		return true
+	}
+	return !first && pnCharsRest(r)
 }
 
 // localNameEscapes is the set of characters a PN_LOCAL_ESC (172s) may escape.
@@ -402,11 +421,12 @@ func isHex(c byte) bool {
 // dotInLocalName reports whether the '.' at the cursor is inside a prefixed local name
 // (`elmt:Demo.Vehicle`): PN_LOCAL (168s) never ends on one, so more of the name must follow.
 func (p *parser) dotInLocalName() bool {
-	i := p.pos
-	for i < len(p.src) && p.src[i] == '.' {
-		i++
+	rest := strings.TrimLeft(p.src[p.pos:], ".")
+	if rest == "" {
+		return false
 	}
-	return i < len(p.src) && !endsLocalName(p.src[i])
+	r, size := utf8.DecodeRuneInString(rest)
+	return r == '%' || r == '\\' || localNameChar(r, size, false)
 }
 
 func (p *parser) readLiteral() (Term, error) {
