@@ -1,0 +1,1 @@
+- **Reading a long `api-json` array takes time in proportion to its length.** Each member was compared with every member before it to find a repeat, so an element with tens of thousands of entries in one array took minutes to read; the members already read are now kept in a set.
