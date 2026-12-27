@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // PathStep is one step of a root-relative object path: a feature of the object
@@ -593,10 +594,15 @@ func namedObjects(val Value) []int64 {
 	return nil
 }
 
-// LeadsToObject reports a value type ObjectOf follows to the object its value was
-// read from: a frame or scale, or a transformation.
-func (ctx *Context) LeadsToObject(typ *symbols.Symbol) bool {
-	return ctx.isFrameType(typ) || ctx.isTransformationType(typ)
+// LeadsToObject reports a feature whose value ObjectOf follows to the object it was
+// read from: one typed by a frame, scale or transformation, unless the value bound
+// to it composes a frame (`cf / u`), which is read from no object.
+func (ctx *Context) LeadsToObject(feat *EffectiveFeature) bool {
+	if !ctx.isFrameType(feat.Type) && !ctx.isTransformationType(feat.Type) {
+		return false
+	}
+	composed, ok := feat.DefaultValue.(*ast.OperatorExpr)
+	return !ok || !ctx.valueBinds(feat) || ctx.model.semantics.CoordinateFrameExprType(feat.DefaultScope(), composed) == nil
 }
 
 // ObjectOf is the one object a path through val reaches: the object it is, the

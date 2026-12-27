@@ -30,7 +30,9 @@ const exploreFrameSubjectSource = `package Refs {
 		attribute n : Real = 1.0;
 		part inner : Holder;
 	}
+	attribute perSecond : CoordinateFrame = base / s;
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
+	part indirect : Vehicle { :>> body = perSecond; }
 	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
 	analysis def T { subject t : CoordinateTransformation; return : Real = 1.0; }
 	analysis def K { subject h : Holder; return : Real = h.k; }
@@ -50,7 +52,8 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"T", "Refs::vehicle.tr", "✓ explored Refs::T: 1 outcome"},
 		{"T", "Refs::vehicle.body.transformation", "✓ explored Refs::T: 1 outcome"},
 		{"K", "Refs::vehicle.inner", "✓ explored Refs::K: 1 outcome"},
-		{"F", "Refs::vehicle.comp", "error: comp of Refs::vehicle holds a value (comp [mm/s, mm/s, mm/s]), not an object"},
+		{"F", "Refs::vehicle.comp", "comp of Refs::vehicle holds a value, not an object"},
+		{"F", "Refs::indirect.body", "error: body of Refs::indirect holds a value (perSecond [mm/s, mm/s, mm/s]), not an object"},
 		{"F", "Refs::vehicle.n", "n of Refs::vehicle holds a value, not an object"},
 		{"F", "Refs::vehicle.own.nope", `Refs::vehicle.own has no feature "nope"`},
 		{"F", "Refs::vehicle.own[2]", "own of Refs::vehicle holds one value and takes no index"},
