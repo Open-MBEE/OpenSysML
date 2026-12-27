@@ -916,14 +916,19 @@ func (ctx *Context) takenOperands(inst *Instance, feat *EffectiveFeature) func(s
 		ec.occurrence = inst
 	}
 	ec = ec.reading(ctx.model.exprs)
+	choices := map[*lower.ExprEntry]bool{}
 	return func(at source.Span) (int, bool) {
 		x, ok := choiceAt(root, at)
 		if !ok {
 			return 0, false
 		}
 		defer ec.beginStep()()
-		// An operand taken that reads as nothing gives the value no object to hold.
+		// An operand taken that reads as nothing gives the value no object to hold. One holding
+		// a further choice is left to that choice, so each part of the value is read once.
 		taken := func(operand int) int {
+			if holdsChoice(x.entry.Operands[operand], choices) {
+				return operand
+			}
 			if val, err := ec.evalHeldExpr(x.arg(operand)); err == nil && isEmptyValue(val) {
 				return semantics.TakesNothing
 			}
@@ -955,6 +960,21 @@ func (ctx *Context) takenOperands(inst *Instance, feat *EffectiveFeature) func(s
 		}
 		return 0, true
 	}
+}
+
+// holdsChoice reports whether entry is or holds an `if ? else` or `??`, each entry asked once.
+func holdsChoice(entry *lower.ExprEntry, known map[*lower.ExprEntry]bool) bool {
+	if holds, ok := known[entry]; ok {
+		return holds
+	}
+	known[entry] = false
+	holds := entry.Expr.Kind == program.ExprOp &&
+		(entry.Expr.Op == program.OpConditional || entry.Expr.Op == program.OpNullCoalesce)
+	for _, operand := range entry.Operands {
+		holds = holdsChoice(operand, known) || holds
+	}
+	known[entry] = holds
+	return holds
 }
 
 // choiceAt is the `if ? else` or `??` written at span within x, each operand two records share searched once.

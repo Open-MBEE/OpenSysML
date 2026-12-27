@@ -288,9 +288,11 @@ func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 			case ok && (at == 0 || at == 1):
 				return s.of(scope, n.Operands[at])
 			}
-			// A first operand of a structured type may still be empty and leave the second to be read.
+			// A first operand of a structured type may still be empty and leave the second to be
+			// read, unless it constructs its value.
 			first, second := s.of(scope, n.Operands[0]), s.of(scope, n.Operands[1])
-			if first == StatedAlways && second == StatedAlways {
+			_, constructs := n.Operands[0].(*ast.ConstructorExpr)
+			if first == StatedAlways && (constructs || second == StatedAlways) {
 				return StatedAlways
 			}
 			return min(max(first, second), StatedPossibly)
