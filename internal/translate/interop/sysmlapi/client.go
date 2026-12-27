@@ -591,6 +591,17 @@ type Listing struct {
 	IgnoredPaging bool
 }
 
+// IncompleteListingError is what Elements returns for a listing that stopped
+// before the server's last page; Read is the number of elements read until then.
+type IncompleteListingError struct {
+	Read   int
+	Reason string
+}
+
+func (e *IncompleteListingError) Error() string {
+	return fmt.Sprintf("the element listing is incomplete after %d elements: %s", e.Read, e.Reason)
+}
+
 // Elements reads a commit's elements a page at a time. A page that overruns
 // size or repeats an element is a server ignoring paging; the repeat is
 // dropped rather than counted twice.
@@ -626,7 +637,7 @@ func (c *Client) Elements(ctx context.Context, project, commit string, size int)
 			listing.IgnoredPaging = true
 			return listing, nil
 		}
-		if len(page) == 0 || listing.Responses > maxPages {
+		if len(page) == 0 {
 			return listing, nil
 		}
 		linked, err := c.nextPage(header, target)
@@ -644,9 +655,14 @@ func (c *Client) Elements(ctx context.Context, project, commit string, size int)
 		default:
 			last := page[len(page)-1].ID()
 			if last == "" {
-				return listing, nil
+				return listing, &IncompleteListingError{Read: len(listing.Elements),
+					Reason: "a full page ends on an element without an id and links no next page, so nothing names the page after it"}
 			}
 			target = first + "&pageAfter=" + url.QueryEscape(last) + "&page%5Bafter%5D=" + url.QueryEscape(last)
+		}
+		if listing.Responses >= maxPages {
+			return listing, &IncompleteListingError{Read: len(listing.Elements),
+				Reason: fmt.Sprintf("the server paged on past %d pages", maxPages)}
 		}
 	}
 }
