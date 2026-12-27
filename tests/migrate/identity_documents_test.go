@@ -383,36 +383,73 @@ func TestMadeIdsTakenBackUnbindTheirRootInTheSamePass(t *testing.T) {
 	}
 }
 
-// A made id goes with its element's own even where its own clash would wait for a root that
-// the pass unbinds: here the viewpoint's id is root C's, its usage's that of root C-viewpoint.
+// A made id goes with its element's or its view's own even where its own clash would wait for
+// a root the pass unbinds: here the own id is root C's and the made one is the second root's.
 func TestMadeIdGoesWithItsOwnThoughItsClashWaits(t *testing.T) {
-	data := []byte(`<?xml version="1.0" encoding="UTF-8"?>
+	const head = `<?xml version="1.0" encoding="UTF-8"?>
 <xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
          xmlns:uml="http://www.omg.org/spec/UML/20161101"
-         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">
+         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML"
+         xmlns:MagicDraw_Profile="http://www.omg.org/spec/UML/20131001/MagicDrawProfile"
+         xmlns:Document_Profile_="http://www.magicdraw.com/schemas/manual/Document_Profile.xmi"
+         xmlns:diagram="http://www.example.com/tool/diagram">
   <uml:Model xmi:type="uml:Model" xmi:id="_a" name="A">
-    <packagedElement xmi:type="uml:Class" xmi:id="C" name="Safety Viewpoint"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_anchor" name="Anchor"/>`
+	roots := func(made string) string {
+		return `
   </uml:Model>
   <uml:Model xmi:type="uml:Model" name="C">
     <packagedElement xmi:type="uml:Class" xmi:id="_k" name="Keeper"/>
   </uml:Model>
-  <uml:Model xmi:type="uml:Model" name="C-viewpoint">
+  <uml:Model xmi:type="uml:Model" name="` + made + `">
     <packagedElement xmi:type="uml:Class" name="Ghost"/>
-    <packagedElement xmi:type="uml:Class" xmi:id="C-viewpoint__Ghost" name="Elem"/>
-  </uml:Model>
-  <sysml:Viewpoint xmi:id="_s" base_Class="C"/>
-</xmi:XMI>`)
-	r := migrateProject(t, data, "p")
-	wantClean(t, "roots.sysml", r)
-	wantLine(t, r.Notation, "viewpoint 'safety Viewpoint' {")
-	table, idx := identityTable(t, r.Notation)
-	wantIdentity(t, table, idx, "C::Keeper", "_k", "p")
-	wantNoMadeIdentity(t, r.Notation, "C")
-	wantNoMadeIdentity(t, r.Notation, "C-viewpoint")
-	entries := entriesFor(r, "C")
-	if len(entries) != 1 || !strings.Contains(entries[0].Note, "its xmi:id is not written as its identity: ") ||
-		strings.Contains(entries[0].Note, "made of its xmi:id") {
-		t.Errorf("entries = %+v", entries)
+    <packagedElement xmi:type="uml:Class" xmi:id="` + made + `__Ghost" name="Elem"/>
+  </uml:Model>`
+	}
+	for name, c := range map[string]struct {
+		body, made, line string
+	}{
+		"a viewpoint": {`
+    <packagedElement xmi:type="uml:Class" xmi:id="C" name="Safety Viewpoint"/>` + roots("C-viewpoint") + `
+  <sysml:Viewpoint xmi:id="_s" base_Class="C"/>`, "C-viewpoint", "viewpoint 'safety Viewpoint' {"},
+		"a «Document» class": {`
+    <packagedElement xmi:type="uml:Class" xmi:id="C" name="Handbook"/>` + roots("C-document") + `
+  <Document_Profile_:Document xmi:id="_s" base_Class="C"/>`, "C-document",
+			"part def 'Handbook Document' :> DocumentQueries::Document {"},
+		"a table diagram": {`
+      <xmi:Extension extender="Example UML Tool 1.0">
+        <modelExtension>
+        <ownedDiagram xmi:type="uml:Diagram" xmi:id="C" name="Segments">
+          <xmi:Extension extender="Example UML Tool 1.0">
+            <diagramRepresentation>
+              <diagram:DiagramRepresentationObject type="Generic Table" umlType="Class Diagram">
+                <diagramContents/>
+              </diagram:DiagramRepresentationObject>
+            </diagramRepresentation>
+          </xmi:Extension>
+        </ownedDiagram>
+        </modelExtension>
+      </xmi:Extension>` + roots("C-document") + `
+  <MagicDraw_Profile:DiagramTable xmi:id="_tbl" base_Diagram="C" scope="_anchor">
+    <columnIds>QPROP:Element:name</columnIds>
+  </MagicDraw_Profile:DiagramTable>`, "C-document", "part def 'Segments Document' :> DocumentQueries::Document {"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := migrateProject(t, []byte(head+c.body+"\n</xmi:XMI>"), "p")
+			wantClean(t, "roots.sysml", r)
+			wantLine(t, r.Notation, c.line)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "C::Keeper", "_k", "p")
+			wantIdentity(t, table, idx, "A::Anchor", "_anchor", "p")
+			for _, id := range []string{"C", "C-document", "C-table", "C-query", "C-viewpoint"} {
+				wantNoMadeIdentity(t, r.Notation, id)
+			}
+			entries := entriesFor(r, "C")
+			if len(entries) != 1 || !strings.Contains(entries[0].Note, "its xmi:id is not written as its identity: ") ||
+				strings.Contains(entries[0].Note, "made of its xmi:id") {
+				t.Errorf("entries = %+v", entries)
+			}
+		})
 	}
 }
 
