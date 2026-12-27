@@ -157,13 +157,106 @@ func TestBundleFollowsAnAbsoluteLinkUnderARelativeProjectPath(t *testing.T) {
 	}
 }
 
-// A hidden link is no member, so one whose target cannot be read does not stop the bundle.
-func TestBundleIgnoresAHiddenLinkItCannotFollow(t *testing.T) {
+// The same holds when the relative path is itself a link to the project directory.
+func TestBundleFollowsAnAbsoluteLinkUnderARelativeLinkedProjectPath(t *testing.T) {
 	proj, _ := symlinkProject(t)
-	// A link to itself cannot be resolved, and not for want of a target.
-	symlink(t, ".self", filepath.Join(proj, ".self"))
-	got := bundledNames(t, proj)
-	if want := []string{".meta.json", ".project.json", "Own.sysml"}; !slices.Equal(got, want) {
+	writeTree(t, proj, map[string]string{".store/Shared.sysml": "package Shared { part def S; }\n"})
+	symlink(t, filepath.Join(proj, ".store", "Shared.sysml"), filepath.Join(proj, "Linked.sysml"))
+	symlink(t, "proj", filepath.Join(filepath.Dir(proj), "alias"))
+	t.Chdir(filepath.Dir(proj))
+	got := bundledNames(t, "alias")
+	if want := []string{".meta.json", ".project.json", "Linked.sysml", "Own.sysml"}; !slices.Equal(got, want) {
 		t.Fatalf("archive members are %v, want %v", got, want)
 	}
+}
+
+// unreadableDir returns a directory holding file f that the test cannot enter.
+func unreadableDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "noaccess")
+	writeTree(t, dir, map[string]string{"f": "package F {}\n"})
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) // #nosec G302 -- restored so the directory can be removed.
+	if _, err := os.Stat(filepath.Join(dir, "f")); err == nil {
+		t.Skip("the directory stays readable, as it does for root")
+	}
+	return dir
+}
+
+// A link that names no member is passed over before it is followed, so one
+// that cannot be followed does not stop the bundle.
+func TestBundleIgnoresLinksItNeedNotFollow(t *testing.T) {
+	cases := map[string]func(t *testing.T, proj string){
+		"a hidden link to itself": func(t *testing.T, proj string) {
+			symlink(t, ".selfloop", filepath.Join(proj, ".selfloop"))
+		},
+		"a hidden link into an unreadable directory": func(t *testing.T, proj string) {
+			symlink(t, filepath.Join(unreadableDir(t), "f"), filepath.Join(proj, ".hidden_link"))
+		},
+		"a link to itself that is no model file": func(t *testing.T, proj string) {
+			symlink(t, "readme.txt", filepath.Join(proj, "readme.txt"))
+		},
+		"a link into an unreadable directory that is no model file": func(t *testing.T, proj string) {
+			symlink(t, filepath.Join(unreadableDir(t), "f"), filepath.Join(proj, "notes.txt"))
+		},
+	}
+	for name, plant := range cases {
+		t.Run(name, func(t *testing.T) {
+			proj, _ := symlinkProject(t)
+			plant(t, proj)
+			got := bundledNames(t, proj)
+			if want := []string{".meta.json", ".project.json", "Own.sysml"}; !slices.Equal(got, want) {
+				t.Fatalf("archive members are %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// A link named as a model file that cannot be followed is refused by name: the
+// archive would otherwise silently lack a file the project appears to hold.
+func TestBundleRefusesAModelLinkItCannotFollow(t *testing.T) {
+	cases := map[string]func(t *testing.T, proj string){
+		"to itself": func(t *testing.T, proj string) {
+			symlink(t, "Loop.sysml", filepath.Join(proj, "Loop.sysml"))
+		},
+		"into an unreadable directory": func(t *testing.T, proj string) {
+			symlink(t, filepath.Join(unreadableDir(t), "f"), filepath.Join(proj, "Loop.sysml"))
+		},
+	}
+	for name, plant := range cases {
+		t.Run(name, func(t *testing.T) {
+			proj, _ := symlinkProject(t)
+			plant(t, proj)
+			_, _, err := project.Bundle(proj)
+			if err == nil || !strings.Contains(err.Error(), "Loop.sysml is a link the archive cannot follow") {
+				t.Fatalf("Bundle = %v, want a refusal naming Loop.sysml", err)
+			}
+		})
+	}
+}
+
+// A .meta.json that is a link follows the rule of every other member: read
+// when it stays inside the project, refused by name when it leads outside.
+func TestBundleConfinesALinkedMetaFile(t *testing.T) {
+	const meta = `{"index":{"P":"Own.sysml"},"created":"2026-01-01T00:00:00Z"}`
+	t.Run("inside", func(t *testing.T) {
+		proj, _ := symlinkProject(t)
+		writeTree(t, proj, map[string]string{".store/meta.json": meta})
+		symlink(t, filepath.Join(".store", "meta.json"), filepath.Join(proj, ".meta.json"))
+		got := bundledNames(t, proj)
+		if want := []string{".meta.json", ".project.json", "Own.sysml"}; !slices.Equal(got, want) {
+			t.Fatalf("archive members are %v, want %v", got, want)
+		}
+	})
+	t.Run("outside", func(t *testing.T) {
+		proj, outside := symlinkProject(t)
+		writeTree(t, outside, map[string]string{"meta.json": meta})
+		symlink(t, filepath.Join(outside, "meta.json"), filepath.Join(proj, ".meta.json"))
+		_, _, err := project.Bundle(proj)
+		if err == nil || !strings.Contains(err.Error(), ".meta.json is a link the archive cannot follow") {
+			t.Fatalf("Bundle = %v, want a refusal naming .meta.json", err)
+		}
+	})
 }

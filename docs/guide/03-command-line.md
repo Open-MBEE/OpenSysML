@@ -553,11 +553,14 @@ is verified on the way: a recorded checksum that no longer matches refuses the b
 directory without a `.meta.json` is archived as KerML 10.3 describes a project archive — its
 `.project.json` and its model files (`.sysml`, `.kerml`), outside hidden entries, library
 directories (`lib/`, `.sysand/lib`) and nested projects, a linked file or directory being
-followed while it stays inside the directory and refused by name when it leads outside — and the `.meta.json` is generated
+followed while it stays inside the directory and refused by name when it leads outside or, named as
+a model file, cannot be followed (a hidden link, or one that names no model file, is passed over unread) — and the `.meta.json` is generated
 with the index, a SHA256 checksum per member and a creation time of `SOURCE_DATE_EPOCH` when
 that is set; to carry a license or any other file, record it in a `.meta.json` of your own.
 An archive another tool wrote re-bundles from its unbundled directory to the files its
-`.meta.json` records. `-unbundle` writes into a new or empty directory only, so an archive
+`.meta.json` records; a `.meta.json` that is a link follows the same rule as a model file.
+Every file is read through the directory itself, so nothing put in a path while the archive is
+written leads a read outside it. `-unbundle` writes into a new or empty directory only, so an archive
 never overwrites a file.
 
 ## Running behavior
