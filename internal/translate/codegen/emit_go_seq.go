@@ -218,7 +218,7 @@ func sysmlElemKind[T sysmlElem](v T) string {
 	case float64:
 		return "a Real"
 	case sysmlNum:
-		if v.real {
+		if v.real() {
 			return "a Real"
 		}
 		return "an Integer"
@@ -263,20 +263,20 @@ type sysmlBigKey string
 // sysmlKey is v as a map key: equal elements, and only they, share one.
 func sysmlKey[T sysmlElem](v T) any {
 	if n, ok := any(v).(sysmlNum); ok {
-		if n.source != nil {
-			if n.source.IsInt() {
-				return sysmlKey(sysmlWrap(n.source.Num()))
+		if q := n.bound(); q != nil {
+			if q.IsInt() {
+				return sysmlKey(sysmlWrap(q.Num()))
 			}
-			if f, exact := n.source.Float64(); exact {
+			if f, exact := q.Float64(); exact {
 				return f
 			}
-			return sysmlBigKey(n.source.RatString())
+			return sysmlBigKey(q.RatString())
 		}
 		// A whole Real keys as the Integer it equals.
-		if n.real && (n.r != math.Trunc(n.r) || math.IsInf(n.r, 0)) {
+		if n.real() && (n.r != math.Trunc(n.r) || math.IsInf(n.r, 0)) {
 			return n.r
 		}
-		if n.real {
+		if n.real() {
 			i, _ := new(big.Float).SetFloat64(n.r).Int(nil)
 			return sysmlKey(sysmlWrap(i))
 		}
@@ -594,7 +594,7 @@ func sysmlNums[T sysmlElem](s sysmlSeq[T]) sysmlSeq[sysmlNum] {
 func sysmlNFold(s sysmlSeq[sysmlNum], identity int64, ints func(a, b sysmlInt) sysmlInt, reals func(a, b float64) float64, op string) sysmlNum {
 	acc := sysmlNI(sysmlI(identity))
 	for _, v := range s.data {
-		if !acc.real && !v.real {
+		if !acc.real() && !v.real() {
 			acc = sysmlNI(ints(acc.i, v.i))
 			continue
 		}
