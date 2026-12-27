@@ -108,19 +108,78 @@ func TestLinkChildrenLeavesTheFrozenLayerAlone(t *testing.T) {
 }
 
 // A name holding the separator is filed where link files it, under what precedes
-// its last separator, and an empty short name of a root declaration is a name.
+// its last separator, an empty short name is a name, and removal leaves neither.
 func TestIndexedMembersAreFiledAsLinkFilesThem(t *testing.T) {
-	text := "package P { part 'Q::x'; part a; part b; }\npart def <''> Item;\n"
+	text := `package P {
+	part 'Q::x'; part <'Q::s'> named; part '::lead'; part 'trail::'; part 'a::b::c';
+	part a; part b; part def T;
+	alias 'Q::al' for T; alias <'Q::as'> al2 for T; alias <''> A2 for T;
+	package Q { part y; }
+}
+package '' { part 'E::x'; part e; part f; }
+part 'R::x'; part <'R::s'> rooted; part r1; part r2; part r3;
+part def <''> Item;
+`
 	root := parser.New(source.New("m.sysml", []byte(text))).ParseFile()
 	idx := NewIndex()
 	idx.AddDocumentScope("m.sysml", root, Build(root))
-	if got, want := idx.children.at("P"), []string{"P::a", "P::b"}; !slices.Equal(got, want) {
-		t.Errorf("children of P = %v, want %v", got, want)
+	for _, want := range []struct {
+		parent string
+		names  []string
+	}{
+		{"P", []string{"P::", "P::A2", "P::Q", "P::T", "P::a", "P::al2", "P::b", "P::named"}},
+		{"P::Q", []string{"P::Q::al", "P::Q::as", "P::Q::s", "P::Q::x", "P::Q::y"}},
+		{"P::", []string{"P::::lead"}},
+		{"P::trail", []string{"P::trail::"}},
+		{"P::a::b", []string{"P::a::b::c"}},
+		{"R", []string{"R::s", "R::x"}},
+	} {
+		if got := idx.children.at(want.parent); !slices.Equal(got, want.names) {
+			t.Errorf("children of %q = %q, want %q", want.parent, got, want.names)
+		}
 	}
-	if got, want := idx.children.at("P::Q"), []string{"P::Q::x"}; !slices.Equal(got, want) {
-		t.Errorf("children of P::Q = %v, want %v", got, want)
+	// Every child is a registered name filed under the parent its name splits to.
+	listed := 0
+	for _, parent := range idx.children.keys() {
+		for _, child := range idx.children.at(parent) {
+			listed++
+			if under, _ := splitFQN(child); under != parent {
+				t.Errorf("%q is listed under %q, not %q", child, parent, under)
+			}
+			if len(idx.fqn.at(child)) == 0 {
+				t.Errorf("%q is listed under %q and names nothing", child, parent)
+			}
+		}
 	}
-	if got := idx.fqn.at(""); len(got) != 1 || got[0].Name != "Item" {
-		t.Errorf("the empty short name names %v, want Item", got)
+	registered := 0
+	for _, fqn := range idx.fqn.keys() {
+		if len(idx.fqn.at(fqn)) == 0 {
+			continue
+		}
+		registered++
+		if parent, _ := splitFQN(fqn); !slices.Contains(idx.children.at(parent), fqn) {
+			t.Errorf("%q is registered and not listed under %q", fqn, parent)
+		}
+	}
+	if listed != registered {
+		t.Errorf("%d names are listed as children, %d registered", listed, registered)
+	}
+	if got := idx.LookupQualified(""); !slices.ContainsFunc(got, func(sym *Symbol) bool { return sym.Name == "Item" }) {
+		t.Errorf("the empty short name at the root does not name Item among %d", len(got))
+	}
+	if got := idx.LookupQualified("P::"); len(got) != 1 || got[0].Name != "A2" {
+		t.Errorf("the empty short name of the alias names %v, want A2", got)
+	}
+
+	idx.RemoveDocument("m.sysml")
+	for _, parent := range idx.children.keys() {
+		if left := idx.children.at(parent); len(left) != 0 {
+			t.Errorf("removal leaves %q under %q", left, parent)
+		}
+	}
+	for _, fqn := range idx.fqn.keys() {
+		if left := idx.fqn.at(fqn); len(left) != 0 {
+			t.Errorf("removal leaves %q registered", fqn)
+		}
 	}
 }
