@@ -73,7 +73,6 @@ def project_requirements(directory: str) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--lock", type=pathlib.Path, default=LOCK)
     parser.add_argument("--requirements", action="append", default=[], metavar="FILE")
     parser.add_argument("--project", action="append", default=[], metavar="DIR")
     parser.add_argument("requirement", nargs="*")
@@ -87,7 +86,7 @@ def main() -> None:
     for directory in options.project:
         asked += project_requirements(directory)
 
-    lock = Lock(options.lock)
+    lock = Lock(LOCK)
     extras: dict[str, set[str]] = {}
     for spec in asked:
         requirement = Requirement(spec)
