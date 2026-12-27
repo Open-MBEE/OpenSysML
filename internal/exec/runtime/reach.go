@@ -580,9 +580,8 @@ func (ctx *Context) heldIDs(val Value) []int64 {
 	return ids
 }
 
-// namedObjects are the objects a function or a frame value names without being
-// one: a function's own, and the object a frame or transformation was read from,
-// whose features hold the rest, or every object within a frame read from none.
+// namedObjects are a function's own object and the object a frame or transformation
+// was read from, whose features hold the rest; every object within one read from none.
 func namedObjects(val Value) []int64 {
 	switch val.Kind {
 	case ValFunction:
