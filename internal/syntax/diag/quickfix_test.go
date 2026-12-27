@@ -59,6 +59,10 @@ func TestRenderOwnLineKeepsTheDocumentsLineEnding(t *testing.T) {
 	if _, text := InsertLine(16, "import A::*;").Render(lf); text != "import A::*;\n    " {
 		t.Errorf("LF document: text = %q", text)
 	}
+	cr := []byte("package P {\r    part a;\r}\r")
+	if _, text := InsertLine(16, "import A::*;").Render(cr); text != "import A::*;\r    " {
+		t.Errorf("bare CR document: text = %q", text)
+	}
 	if _, text := InsertLine(0, "import A::*;").Render(nil); text != "import A::*;\n" {
 		t.Errorf("empty document: text = %q", text)
 	}
