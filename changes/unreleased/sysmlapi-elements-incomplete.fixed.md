@@ -1,0 +1,1 @@
+- **A repository listing that cannot be read to its end is an error, not a shorter model.** Reading a commit's elements stopped quietly after 1,000 pages, or at a full page whose last element carries no id on a server that links no next page, and the sync then compared against the part it had read; both now fail with the number of elements read and the reason.
