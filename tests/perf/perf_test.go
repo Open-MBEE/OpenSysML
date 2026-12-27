@@ -295,9 +295,8 @@ func BenchmarkREPLLoadFile(b *testing.B) {
 	}
 }
 
-// replSnippet is the i-th submission of BenchmarkREPLSubmitSnippet: one package
-// under one name and of one length, so each replaces the one before it and the
-// session every iteration submits into is the same size.
+// replSnippet is the i-th submission of BenchmarkREPLSubmitSnippet: one package of
+// one name and length, so each replaces the last and the session keeps its size.
 func replSnippet(i int) string {
 	return fmt.Sprintf("package Snip { private import Perf::*; part p : Comp1 { attribute :>> mass = %d.0; } }", i%9+1)
 }

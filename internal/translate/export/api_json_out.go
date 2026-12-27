@@ -341,9 +341,8 @@ func (w apiJSONWriter) object(o apiJSONObject) error {
 // apiJSONIndent is one level of the written form's indentation.
 const apiJSONIndent = "  "
 
-// indented encodes v as json.Indent would lay its compact form out at depth
-// levels, without that second copy of it: an object or array of the element form
-// is laid out as it is written, and any other value through json.Indent itself.
+// indented encodes v laid out as json.Indent lays its compact form out at depth
+// levels: the element form's objects and arrays as written, the rest through Indent.
 func (w apiJSONWriter) indented(v any, depth int) error {
 	switch v := v.(type) {
 	case apiJSONObject:

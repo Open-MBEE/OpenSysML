@@ -2,9 +2,8 @@ package perf
 
 import "testing"
 
-// The snippets BenchmarkREPLSubmitSnippet submits replace one another, so every
-// iteration measures a submission into the same session: with a package name per
-// iteration the session grew with b.N and the benchmark timed an ever larger model.
+// BenchmarkREPLSubmitSnippet's snippets replace one another, so every iteration
+// submits into the same session: a name per iteration grew the session with b.N.
 func TestREPLSnippetBenchmarkKeepsTheSessionSteady(t *testing.T) {
 	s := loadedSession(t, syntheticPath(t))
 	if res := s.Submit(replSnippet(0)); len(res.Diagnostics) > 0 {
