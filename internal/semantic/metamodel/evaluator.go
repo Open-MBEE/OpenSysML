@@ -10,7 +10,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 type propertyKey struct {
@@ -867,7 +866,7 @@ func (e *Evaluator) completeSupertypes(sym *symbols.Symbol) bool {
 		if e.model.SupertypesProvisional(super) || e.model.HasModelSpecializationCycle(super) {
 			return false
 		}
-		for _, base := range e.model.KindBaseFQNs(super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML) {
+		for _, base := range e.model.KindBaseFQNs(super, e.model.DeclaredInKerML(super)) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
 				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return false

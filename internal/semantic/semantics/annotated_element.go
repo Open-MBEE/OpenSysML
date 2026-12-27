@@ -3,7 +3,6 @@ package semantics
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // AnnotatedElementViolation names the metaclass of annotated when the metadata
@@ -45,7 +44,7 @@ func (m *Model) metadataFeatureMetaclass(scope *symbols.Scope) *symbols.Symbol {
 	if m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	if m.resolver.Index().DocumentKind(scope.DocName()) == source.KindKerML {
+	if m.isKerMLDocName(scope.DocName()) {
 		return m.kermlMetaclass(kermlMetaclassNames["metadata"])
 	}
 	return m.sysmlMetaclass(metaclassName(symbols.SymbolMetadataUsage))

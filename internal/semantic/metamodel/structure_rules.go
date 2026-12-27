@@ -1550,9 +1550,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 				Detail:   "supertype has a specialization cycle",
 			}
 		}
-		for _, base := range e.model.KindBaseFQNs(
-			super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML,
-		) {
+		for _, base := range e.model.KindBaseFQNs(super, e.model.DeclaredInKerML(super)) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
 				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return Reason{
