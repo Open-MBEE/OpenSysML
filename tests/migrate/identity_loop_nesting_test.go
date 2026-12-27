@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
 const loopInteger = `<type href="http://www.omg.org/spec/SysML/20181001/SysML.xmi#SysML_dataType.Integer"/>`
@@ -136,4 +138,64 @@ func TestLoopVariableKeepsANameAnEarlierLoopMakes(t *testing.T) {
 	}
 	// Its own made action takes the number, so the variable is not hidden from its parts.
 	wantLine(t, r.Notation, "then action iterate2 loop action cycle2 {")
+}
+
+// besideALaterLoop is the loops model with a second loop after the loop first of its
+// activity: a copy under other ids, holding the variables named, the first of them read
+// in its body by an action whose result pin is named readPin.
+func besideALaterLoop(t *testing.T, x []byte, first, upTo, body, readPin string, variables ...string) []byte {
+	t.Helper()
+	from, end := bytes.Index(x, []byte(`<node xmi:type="uml:LoopNode" xmi:id="`+first+`"`)), bytes.Index(x, []byte(upTo))
+	if from < 0 || end < from {
+		t.Fatalf("the fixture no longer holds the loop %s before %s", first, upTo)
+	}
+	second := bytes.ReplaceAll(x[from:end], []byte(`"_`), []byte(`"_q`))
+	held := ""
+	for i, name := range variables {
+		held += `<variable xmi:type="uml:Variable" xmi:id="_qv` + string(rune('0'+i)) + `" name="` + name + `"/>`
+	}
+	second = bytes.Replace(second, []byte(`<loopVariable `), []byte(held+`<loopVariable `), 1)
+	second = bytes.Replace(second, []byte(body), []byte(body+`<bodyPart xmi:idref="_qrd"/>`+
+		`<node xmi:type="uml:ReadVariableAction" xmi:id="_qrd" name="reads" variable="_qv0">`+
+		`<result xmi:type="uml:OutputPin" xmi:id="_qrdR" name="`+readPin+`"/></node>`), 1)
+	return append(append(append([]byte{}, x[:end]...), second...), x[end:]...)
+}
+
+// What a loop makes is reserved nowhere outside it: the variables of a later loop keep
+// their names, and a read of one beside a pin under the numbered name is still written.
+func TestLaterLoopKeepsTheNamesAnEarlierLoopMakes(t *testing.T) {
+	const postEnd, postBody = `<node xmi:type="uml:ActivityFinalNode" xmi:id="_pfinal"/>`, `<bodyPart xmi:idref="_qgrow"/>`
+	loops := fixtureXMI(t, "loops")
+	// The earlier loop holds a node named cycle, so it makes cycle2 after trying cycle.
+	const grow = `<bodyPart xmi:idref="_grow"/>`
+	holdsCycle := bytes.Replace(loops, []byte(grow), []byte(grow+`<bodyPart xmi:idref="_pc"/>`+
+		`<node xmi:type="uml:OpaqueAction" xmi:id="_pc" name="cycle"><language>JavaScript</language><body>x = 1;</body></node>`), 1)
+	for _, c := range []struct {
+		name string
+		x    []byte
+		want map[string]string
+	}{
+		{"a loop that tests last", besideALaterLoop(t, loops, "_post", postEnd, postBody, "cycle2", "cycle"),
+			map[string]string{"_qv0": "::cycle", "_qrdR": "::reads::cycle2"}},
+		{"a made name that took a number", besideALaterLoop(t, holdsCycle, "_post", postEnd, postBody, "cycle22", "cycle2", "cycle"),
+			map[string]string{"_qv0": "::cycle2", "_qv1": "::cycle", "_qrdR": "::reads::cycle22"}},
+		{"a loop that tests first", besideALaterLoop(t, loops, "_loop", `<node xmi:type="uml:ActivityParameterNode" xmi:id="_feed"`,
+			`<bodyPart xmi:idref="_qplus"/>`, "closing2", "closing", "again", "cycle"),
+			map[string]string{"_qv0": "::closing", "_qv1": "::again", "_qv2": "::cycle", "_qrdR": "::reads::closing2"}},
+	} {
+		r := migrateProject(t, c.x, "proj-1")
+		if strings.Contains(string(r.Notation), "not migrated: ReadVariableAction") {
+			t.Errorf("%s: the read of the variable is left behind", c.name)
+		}
+		table, _ := identityTable(t, r.Notation)
+		ids := declaredIdentities(t, table)
+		for id, want := range c.want {
+			if !strings.HasSuffix(ids[id], want) {
+				t.Errorf("%s: %s identifies %q, want %s", c.name, id, ids[id], want)
+			}
+		}
+		if es := entriesFor(r, "_qrd"); len(es) != 1 || es[0].Verdict != migrate.Mapped {
+			t.Errorf("%s: entries for the read = %+v", c.name, es)
+		}
+	}
 }
