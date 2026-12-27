@@ -3,26 +3,8 @@ package lsp
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
-
-// collectRefs gathers every qualified-name reference in a document with the
-// scope it resolves in (see resolve.References).
-func collectRefs(root *ast.RootNamespace, rootScope *symbols.Scope) []resolve.Reference {
-	return resolve.References(root, rootScope)
-}
-
-// refAtOffset returns the reference whose qualified-name span contains offset.
-func refAtOffset(refs []resolve.Reference, offset int) *resolve.Reference {
-	for i := range refs {
-		sp := refs[i].QN.Span()
-		if offset >= sp.Offset && offset < sp.End() {
-			return &refs[i]
-		}
-	}
-	return nil
-}
 
 // segmentAt returns the index of the qualified-name segment containing offset,
 // or -1 when the cursor is between segments.

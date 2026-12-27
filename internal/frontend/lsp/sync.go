@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
@@ -44,10 +45,9 @@ func (s *Server) DidChange(ctx context.Context, params *protocol.DidChangeTextDo
 		return s.refuseLibraryChange(ctx, params.TextDocument.URI)
 	}
 	name := uriToName(params.TextDocument.URI)
-	doc := s.ws.Document(name)
 	var content []byte
-	if doc != nil {
-		content = append([]byte(nil), doc.Content...)
+	if doc := s.ws.Document(name); doc != nil {
+		content = doc.Content
 	}
 	content = applyContentChanges(content, params.ContentChanges)
 	s.debugEdit(ctx, "", func() { s.ws.Update(name, content, int(params.TextDocument.Version)) })
@@ -60,6 +60,10 @@ func (s *Server) DidChange(ctx context.Context, params *protocol.DidChangeTextDo
 // text's lines once and bringing the index up to date with each splice.
 type contentChanges struct {
 	content []byte
+	// owned is set once content is a buffer of the batch's own, spliced in place.
+	owned bool
+	// room is the text the batch's partial changes insert: the most it can grow by.
+	room int
 	// lines indexes content; nil until a splice needs it and after a replace.
 	lines *source.LineIndex
 }
@@ -71,7 +75,7 @@ func (c *contentChanges) apply(ch protocol.TextDocumentContentChangeEvent) {
 	var text string
 	switch ch := ch.(type) {
 	case *protocol.TextDocumentContentChangeWholeDocument:
-		c.content, c.lines = []byte(ch.Text), nil
+		c.content, c.lines, c.owned = []byte(ch.Text), nil, true
 		return
 	case *protocol.TextDocumentContentChangePartial:
 		rng, text = ch.Range, ch.Text
@@ -84,18 +88,38 @@ func (c *contentChanges) apply(ch protocol.TextDocumentContentChangeEvent) {
 	sp := positions{content: c.content, lines: c.lines}.spanOf(rng)
 	start := min(sp.Offset, len(c.content))
 	end := min(sp.End(), len(c.content))
-	out := make([]byte, 0, start+len(text)+(len(c.content)-end))
-	out = append(out, c.content[:start]...)
-	out = append(out, text...)
-	out = append(out, c.content[end:]...)
-	c.lines.Splice(out, start, end, len(text))
-	c.content = out
+	if !c.owned {
+		// The one copy of the caller's text, with room for this splice.
+		out := make([]byte, 0, len(c.content)+c.room)
+		out = append(out, c.content[:start]...)
+		out = append(out, text...)
+		c.content, c.owned = append(out, c.content[end:]...), true
+	} else {
+		old := len(c.content)
+		c.content = slices.Grow(c.content, max(0, len(text)-(end-start)))[:old+len(text)-(end-start)]
+		copy(c.content[start+len(text):], c.content[end:old])
+		copy(c.content[start:], text)
+	}
+	c.lines.Splice(c.content, start, end, len(text))
 }
 
-// applyContentChanges applies the changes of one notification to content.
+// applyContentChanges applies the changes of one notification to content, which
+// it leaves as it was: the result is a buffer of its own once a change applies.
+// Changes before the last whole-document replace are not applied: it discards them.
 func applyContentChanges(content []byte, changes []protocol.TextDocumentContentChangeEvent) []byte {
 	batch := contentChanges{content: content}
-	for _, ch := range changes {
+	first := 0
+	for i, ch := range changes {
+		if _, whole := ch.(*protocol.TextDocumentContentChangeWholeDocument); whole {
+			first = i
+		}
+	}
+	for _, ch := range changes[first:] {
+		if partial, ok := ch.(*protocol.TextDocumentContentChangePartial); ok {
+			batch.room += len(partial.Text)
+		}
+	}
+	for _, ch := range changes[first:] {
 		batch.apply(ch)
 	}
 	return batch.content

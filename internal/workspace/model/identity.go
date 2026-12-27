@@ -29,12 +29,19 @@ func (w *Workspace) IdentityOf(name string, sym *symbols.Symbol) (*identity.Info
 			idx, _ = w.libraryAlone()
 		}
 	}
-	var indexed *symbols.Symbol
-	idx.DocumentRoot(name).WalkDeclarations(func(candidate *symbols.Symbol) {
-		if indexed == nil && candidate.Name == sym.Name && same(candidate) {
-			indexed = candidate
-		}
-	})
+	root := idx.DocumentRoot(name)
+	// The declaration at the symbol's span is reached without walking the
+	// document; one it does not settle is looked for among all of them.
+	indexed := root.DeclaredAt(sym.DeclSpan)
+	if indexed == nil || indexed.Kind == symbols.SymbolAlias || indexed.DocName != root.DocName() ||
+		indexed.Name != sym.Name || !same(indexed) {
+		indexed = nil
+		root.WalkDeclarations(func(candidate *symbols.Symbol) {
+			if indexed == nil && candidate.Name == sym.Name && same(candidate) {
+				indexed = candidate
+			}
+		})
+	}
 	if indexed == nil {
 		return nil, false
 	}

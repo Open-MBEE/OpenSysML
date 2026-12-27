@@ -29,7 +29,7 @@ func (s *Server) Hover(ctx context.Context, params *protocol.HoverParams) (*prot
 
 	// A cursor on a reference hovers what it names, not the declaration it sits
 	// in: the type a usage declares, the query a document block invokes.
-	if ref := refAtOffset(collectRefs(doc.AST, doc.Scope), offset); ref != nil {
+	if ref := doc.ReferenceAt(offset); ref != nil {
 		if target, span, ok := s.referencedSegment(name, *ref, offset); ok && target != nil {
 			target, span = s.hydratedTarget(name, *ref, offset, target, span)
 			signature := target.Notation()

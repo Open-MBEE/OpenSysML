@@ -18,8 +18,7 @@ func (s *Server) Definition(ctx context.Context, params *protocol.DefinitionPara
 	}
 	offset := positionsOf(doc).offset(params.Position)
 
-	refs := collectRefs(doc.AST, doc.Scope)
-	ref := refAtOffset(refs, offset)
+	ref := doc.ReferenceAt(offset)
 	if ref == nil {
 		// A metadata body declaration's name is not a reference, but it
 		// implicitly redefines a metadata-definition feature; jump to that.
