@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	stdruntime "runtime"
@@ -387,8 +386,7 @@ func TestInvocationEnvIsMinimal(t *testing.T) {
 	}
 }
 
-// A Windows tool also gets the variables a process there needs, and the block overrides
-// one whatever case either is spelt in.
+// A Windows tool also gets the variables a process there needs.
 func TestInvocationEnvCarriesTheWindowsBase(t *testing.T) {
 	windows := []string{"SYSTEMROOT", "SYSTEMDRIVE", "USERPROFILE", "TEMP", "TMP", "PATHEXT", "COMSPEC"}
 	for _, name := range windows {
@@ -396,8 +394,8 @@ func TestInvocationEnvCarriesTheWindowsBase(t *testing.T) {
 			t.Setenv(name, "set for "+name)
 		}
 	}
-	inv := checked(t, &Invocation{Env: map[string]string{"SystemDrive": "{label}"}}, "label")
-	env, err := inv.renderEnv(scope{inputs: map[string]runtime.ToolValue{"label": {Text: "r1"}}})
+	inv := checked(t, &Invocation{}, "label")
+	env, err := inv.renderEnv(scope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,10 +405,35 @@ func TestInvocationEnvCarriesTheWindowsBase(t *testing.T) {
 			t.Errorf("env %v carries %s: %v, want %v on %s", env, pair, got, want, stdruntime.GOOS)
 		}
 	}
-	// os/exec keeps the last of the names Windows holds equal.
-	cmd := exec.Cmd{Env: env}
-	if drive := lastFold(cmd.Environ(), "SystemDrive"); drive != "r1" {
-		t.Errorf("SystemDrive = %q in %v, want the block's value", drive, env)
+}
+
+// Windows holds names differing in case equal, so there a block's entry replaces the
+// inherited one, whichever spelling sorts first, in the process and in the preview alike.
+func TestInvocationEnvOverridesInAnyCaseOnWindows(t *testing.T) {
+	for _, c := range []struct{ inherited, block string }{{"SYSTEMDRIVE", "SystemDrive"}, {"opensysml_test_low", "OPENSYSML_TEST_LOW"}} {
+		t.Setenv(c.inherited, "inherited")
+		t.Setenv(ToolEnvPassthroughEnv, c.inherited)
+		inv := checked(t, &Invocation{Env: map[string]string{c.block: "{label}"}}, "label")
+		sc := scope{inputs: map[string]runtime.ToolValue{"label": {Text: "r1"}}}
+		for form, render := range map[string]func(scope) ([]string, error){"render": inv.renderEnv, "preview": inv.previewEnv} {
+			env, err := render(sc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var held []string
+			for _, pair := range env {
+				if name, _, _ := strings.Cut(pair, "="); strings.EqualFold(name, c.block) {
+					held = append(held, pair)
+				}
+			}
+			want := 2
+			if stdruntime.GOOS == "windows" {
+				want = 1
+			}
+			if len(held) != want || !slices.Contains(held, c.block+"=r1") {
+				t.Errorf("%s holds %v, want %d with the block's on %s", form, held, want, stdruntime.GOOS)
+			}
+		}
 	}
 }
 
@@ -423,17 +446,6 @@ func TestBaseToolEnvByPlatform(t *testing.T) {
 			t.Errorf("baseToolEnv(%s) = %v, want %v", goos, got, want)
 		}
 	}
-}
-
-// lastFold is the value of the last pair whose name is name in any case.
-func lastFold(env []string, name string) string {
-	value := ""
-	for _, pair := range env {
-		if n, v, _ := strings.Cut(pair, "="); strings.EqualFold(n, name) {
-			value = v
-		}
-	}
-	return value
 }
 
 // A name OPENSYSML_TOOL_ENV_PASSTHROUGH lists that carries `=` or a NUL byte is not an

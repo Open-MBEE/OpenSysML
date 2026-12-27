@@ -30,7 +30,7 @@ const ToolKeepEnv = "OPENSYSML_TOOL_KEEP"
 var BaseToolEnv = []string{"PATH", "HOME", "TMPDIR", "LANG"}
 
 // windowsToolEnv joins BaseToolEnv on Windows, where programs need these to start or to find
-// a temporary directory. Upper case sorts first, so a block's own spelling still overrides.
+// a temporary directory.
 var windowsToolEnv = []string{"SYSTEMROOT", "SYSTEMDRIVE", "USERPROFILE", "TEMP", "TMP", "PATHEXT", "COMSPEC"}
 
 // baseToolEnv is the base environment's names on the platform given.
@@ -616,12 +616,16 @@ func (inv *Invocation) previewEnv(sc scope) ([]string, error) {
 	return inv.composeEnv(sc, env)
 }
 
-// composeEnv renders the block's entries over env and spells the pairs in name order.
+// composeEnv renders the block's entries over env and spells the pairs in name order. On
+// Windows, where case does not tell names apart, an entry replaces any spelling of its name.
 func (inv *Invocation) composeEnv(sc scope, env map[string]string) ([]string, error) {
 	for _, name := range slices.Sorted(maps.Keys(inv.compiled.env)) {
 		value, err := inv.compiled.env[name].render(sc)
 		if err != nil {
 			return nil, err
+		}
+		if stdruntime.GOOS == "windows" {
+			maps.DeleteFunc(env, func(held, _ string) bool { return strings.EqualFold(held, name) })
 		}
 		env[name] = value
 	}
