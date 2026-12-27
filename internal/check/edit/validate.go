@@ -433,15 +433,16 @@ func (r *relocations) since(n int, place []string) []string {
 	return place
 }
 
-// writtenAt is the offset whose element a splice writes in: the first the span replaces
-// past the blank space before a declaration, or the one before an insertion.
+// writtenAt is the offset whose element a splice writes in: the first token the span
+// replaces past the notes and comments before a declaration, or the one before an insertion.
 func writtenAt(text []byte, span source.Span) int {
 	if span.Len == 0 {
 		return max(span.Offset-1, 0)
 	}
-	for at := span.Offset; at < span.End() && at < len(text); at++ {
-		if !unicode.IsSpace(rune(text[at])) {
-			return at
+	lx := lexer.New(source.New("<span>", text[span.Offset:min(span.End(), len(text))]))
+	for tok := lx.Next(); tok.Kind != lexer.EOF; tok = lx.Next() {
+		if !tok.IsTrivia() && tok.Kind != lexer.RegularComment {
+			return span.Offset + tok.Span.Offset
 		}
 	}
 	return span.Offset

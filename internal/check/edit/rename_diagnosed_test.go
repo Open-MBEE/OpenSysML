@@ -192,15 +192,21 @@ func TestRenamesOfOneEditRespellOnlyTheirOwnErrors(t *testing.T) {
 }
 
 // A rename beside an operation that writes next to the erroneous element, not in it, still
-// respells the element's error: a deleted sibling or a doc added to the owner is not its text.
+// respells the element's error: a deleted sibling, with the notes over it, or a doc added to
+// the owner is not its text.
 func TestRenameRespellsAnErrorBesideAnOperationWritingNextToIt(t *testing.T) {
 	const lines = "package P {\n    enum def A { enum r; }\n    part def other;\n    attribute bad : A = A::nope;\n}\n"
 	const inline = "package P { attribute bad : A = A::nope;\n    enum def A { enum r; }\n}\n"
+	noted := func(note string) string {
+		return strings.Replace(lines, "    part def other;", "    "+note+"\n    part def other;", 1)
+	}
 	for label, c := range map[string]struct {
 		src string
 		ops []Operation
 	}{
 		"a sibling on its own line is deleted": {lines, []Operation{Rename("P::A", "C"), Delete("P::other", false)}},
+		"a sibling under a note is deleted":    {noted("// note"), []Operation{Rename("P::A", "C"), Delete("P::other", false)}},
+		"a sibling under a comment is deleted": {noted("/* note */"), []Operation{Rename("P::A", "C"), Delete("P::other", false)}},
 		"a doc is added before it on its line": {inline, []Operation{Rename("P::A", "C"), AddDocumentation("P", "hello")}},
 	} {
 		t.Run(label, func(t *testing.T) {
