@@ -1433,10 +1433,11 @@ func chainingFeatures(turtle []byte) string {
 func TestThenSequencesFromAMessageBefore(t *testing.T) {
 	t.Parallel()
 	for name, body := range map[string]string{
-		"message with events": "    part def A {\n        port p : Plug;\n        port q : Plug;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n    }\n",
-		"message chain":       "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n    }\n",
-		"flow with no ends":   "    occurrence def A {\n        occurrence a;\n        flow f of Signal;\n        then occurrence b;\n    }\n",
-		"flow with ends":      "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal from p to q;\n        then occurrence b;\n    }\n",
+		"message with events":        "    part def A {\n        port p : Plug;\n        port q : Plug;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n    }\n",
+		"message chain":              "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n    }\n",
+		"flow with no ends":          "    occurrence def A {\n        occurrence a;\n        flow f of Signal;\n        then occurrence b;\n    }\n",
+		"flow with ends":             "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal from p to q;\n        then occurrence b;\n    }\n",
+		"flow with ends in its body": "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal {\n            end references p;\n            end references q;\n        }\n        then occurrence b;\n    }\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			src := "package P {\n    port def Plug;\n    item def Signal;\n" + body + "}\n"
@@ -1487,6 +1488,10 @@ func TestThenAfterAMessageThroughTheElementForm(t *testing.T) {
 		"flow with ends is read past": {
 			"        flow f of Signal from p.x to q.x;\n        then occurrence b;\n",
 			"        flow f of Signal from p.x to q.x;\n        then occurrence b;\n",
+		},
+		"flow with ends in its body is read past": {
+			"        flow f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
+			"        flow f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -2210,11 +2210,17 @@ func (d *decoder) isSuccessionSource(el *element) bool {
 }
 
 // isMessage is ast.Usage.IsMessage read off the graph: a flow whose head writes no
-// connector end, its `from` and `to` naming the events it owns when it writes any.
-// A flow whose ends cannot be read is none: its head reports the error.
+// connector end, its `from` and `to` naming the events it owns when it writes any,
+// and whose body declares none. A flow whose ends cannot be read is none: its head
+// reports the error.
 func (d *decoder) isMessage(el *element) bool {
 	if !flowMetaclasses[el.metaclass] {
 		return false
+	}
+	for _, child := range el.children {
+		if d.boolOf(child, rdf.SysML+pIsEnd) {
+			return false
+		}
 	}
 	if events, err := d.messageEnds(el); err != nil || len(events) > 0 {
 		return err == nil

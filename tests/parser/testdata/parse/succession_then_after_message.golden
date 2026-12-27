@@ -98,4 +98,30 @@
               (FlowEnds from="p" to="q" payload="Signal" declared=false)))
           (Membership visibility="default"
             (Usage kind="occurrence" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (SuccessionEdge source="a" target="b")))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="AfterFlowWithEndsInItsBody"
+          (Membership visibility="default"
+            (Usage kind="port" name="p" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="port" name="q" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (Membership visibility="default"
+            (Usage kind="flow" name="f" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)
+              (Membership visibility="default"
+                (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false end=true
+                  (Relationship kind="references" target=p
+                    (*ast.QualifiedName))))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false end=true
+                  (Relationship kind="references" target=q
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
           (SuccessionEdge source="a" target="b"))))))

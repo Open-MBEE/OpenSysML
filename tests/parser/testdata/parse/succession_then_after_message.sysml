@@ -51,4 +51,16 @@ package ThenAfterMessage {
 		flow f of Signal from p to q;
 		then occurrence b;
 	}
+
+	// So is one declaring its ends in its body.
+	part def AfterFlowWithEndsInItsBody {
+		port p : Plug;
+		port q : Plug;
+		occurrence a;
+		flow f of Signal {
+			end ::> p;
+			end ::> q;
+		}
+		then occurrence b;
+	}
 }

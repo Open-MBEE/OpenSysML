@@ -2270,7 +2270,7 @@ pilot on both counts, and §8.3.13.6 `SuccessionAsUsage` states no constraint fo
 the implied source (OMG issue SYSML21-171 records the omission). A flow that
 connects no ends is no connector, and is the source: a `message`, whose `from`
 and `to` name the events of the transfer, which it owns as parameters, rather
-than end features (§7.16.2), and a `flow` stating neither end, so `message m1
+than end features (§7.16.2), and a `flow` stating neither end and declaring no `end` in its body, so `message m1
 of M from p to q; then message m2 of M from q to p;` sequences from `m1`, as
 the pilot's `UsageUtil.isMessage` has it. One part of the pilot's rule is not
 followed: it resolves an `alias` of a feature to that feature, where this

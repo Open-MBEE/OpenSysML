@@ -92,10 +92,19 @@ func ThenBodyAllowedAfter(member Node, allowed bool) bool {
 // `message`, whose `from` and `to` name the events of the transfer rather than the
 // features it runs between, or a `flow` stating neither end. It owns no end feature
 // (SysML v2 7.16.2), so it is an occurrence among the members of its body and not a
-// connector relating them, and a `then` after it sequences from it (7.17.4).
+// connector relating them, and a `then` after it sequences from it (7.17.4). A flow
+// declaring an `end` in its body owns one, however its head is written.
 func (u *Usage) IsMessage() bool {
 	if u.Kind != UsageFlow {
 		return false
+	}
+	for _, member := range u.Members {
+		if m, ok := member.(*Membership); ok {
+			member = m.Member
+		}
+		if end, ok := member.(*Usage); ok && end.IsEnd {
+			return false
+		}
 	}
 	return u.Keyword == "message" || u.FlowEnds == nil || (u.FlowEnds.From == nil && u.FlowEnds.To == nil)
 }

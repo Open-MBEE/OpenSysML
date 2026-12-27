@@ -673,6 +673,8 @@ func TestThenSequencesFromAMessageBefore(t *testing.T) {
 		{"flow with no ends", "occurrence a; flow f; then occurrence b;", "f->b"},
 		{"flow with ends is read past", "occurrence a; flow f of M from p to q; then occurrence b;", "a->b"},
 		{"succession flow with ends is read past", "occurrence a; succession flow f of M from p to q; then occurrence b;", "a->b"},
+		{"flow with ends in its body is read past", "occurrence a; flow f of M { end ::> p; end ::> q; } then occurrence b;", "a->b"},
+		{"message with ends in its body is read past", "occurrence a; message f of M { end ::> p; end ::> q; } then occurrence b;", "a->b"},
 		{"one-name then after a message", "occurrence b; message m1 of M; then b;", "m1->b"},
 	}
 	for _, tt := range tests {
