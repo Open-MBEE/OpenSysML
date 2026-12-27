@@ -278,8 +278,9 @@ func (m Model) introducedBy(before, after []located) []diag.Diagnostic {
 			if m.places.rewritten(l.place) {
 				continue
 			}
-			// The renames that wrote in the element word it; failing that every rename does,
-			// for a message that names what the element reaches without spelling it.
+			// The renames that wrote in the element word it; failing that, in an edit of
+			// renames alone, every rename does, for a message that names what the element
+			// reaches without spelling it.
 			written, named := l, l
 			for _, r := range renames {
 				named.Message = respellName(named.Message, r)
@@ -291,7 +292,9 @@ func (m Model) introducedBy(before, after []located) []diag.Diagnostic {
 				added = rest
 				continue
 			}
-			added = introducedAt([]located{named}, added)
+			if !m.places.mixed {
+				added = introducedAt([]located{named}, added)
+			}
 		}
 	}
 	out := make([]diag.Diagnostic, len(added))

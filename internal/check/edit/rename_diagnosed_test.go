@@ -236,7 +236,31 @@ func TestRenameRespellsAnErrorNamingWhatTheElementDoesNotSpell(t *testing.T) {
 	}
 }
 
-// An error the original already had follows its element through the edit: under a rename or
+// Beside an operation that is no rename, a rename respells no error in an element it wrote
+// nothing in: the operation may have worded that error, as deleting the feature a
+// constructor binds first binds the argument to the next.
+func TestRenameDoesNotRespellAnErrorAnotherOperationRebound(t *testing.T) {
+	const src = "package P {\n    part def Z { part x; }\n    attribute def D { attribute x : ScalarValues::Integer; attribute y : ScalarValues::Integer; }\n    attribute c : D = new D(\"wrong\");\n}\n"
+	for label, ops := range map[string][]Operation{
+		"the feature is deleted":                       {Delete("P::D::x", false)},
+		"the feature is deleted beside another rename": {Rename("P::Z::x", "y"), Delete("P::D::x", false)},
+	} {
+		t.Run(label, func(t *testing.T) {
+			m := loadContent(t, "p.sysml", src)
+			if got := errorsOf(m); len(got) != 1 || !strings.Contains(got[0], "x of D expects Integer") {
+				t.Fatalf("original errors = %q, want the one naming x of D", got)
+			}
+			_, err := Apply(m, ops)
+			if err == nil {
+				t.Fatal("edit accepted, wording the binding it made as a rename's")
+			}
+			if !strings.Contains(err.Error(), "y of D expects Integer") {
+				t.Errorf("refusal = %v, want the new binding named", err)
+			}
+		})
+	}
+}
+
 // a move of the element or of one around it, and beside operations that leave it alone.
 func TestEditKeepsAnErrorOfTheElementItRelocates(t *testing.T) {
 	const src = "package P {\n    enum def A { enum r; }\n    part def Q;\n    part def <hh> H { attribute bad : A = A::nope; }\n}\n"
