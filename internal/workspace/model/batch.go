@@ -147,7 +147,8 @@ func (d batchDoc) name() string {
 func (w *Workspace) cachedRecords(inputs []Input) ([]*libs.InterfaceRecord, []string) {
 	recs := make([]*libs.InterfaceRecord, len(inputs))
 	keys := make([]string, len(inputs))
-	w.mu.RLock()
+	// The write lock: LibraryIdentity memoizes in the index on first use.
+	w.mu.Lock()
 	cache, analysis, workers := w.records, w.analysis, w.workers
 	var identity string
 	var known bool
@@ -155,7 +156,7 @@ func (w *Workspace) cachedRecords(inputs []Input) ([]*libs.InterfaceRecord, []st
 		identity, known = w.index.LibraryIdentity()
 	}
 	judged := w.judgedLints()
-	w.mu.RUnlock()
+	w.mu.Unlock()
 	if !known {
 		return recs, keys
 	}
