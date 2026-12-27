@@ -67,7 +67,7 @@ func (ctx *Context) HeldObjects(inst *Instance) ([]heldObjectEntry, error) {
 		}
 		fv, err := inst.GetFeatureValue(ctx, of.Name)
 		if err != nil {
-			if ctx.mayStatePlainData(of.Feature.Symbol) {
+			if ctx.statesUnreadPlainData(inst, of.Feature) {
 				continue
 			}
 			return nil, &HeldObjectsError{Feature: of.Name, Err: err}

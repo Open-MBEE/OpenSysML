@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // Library types an expression's value is classified against, and the scalar
@@ -198,26 +199,62 @@ const (
 // StatesValueOf says how surely the value sym states holds one whose type `is` accepts,
 // read in the scope that declares it through what chooses or passes a value on.
 func (m *Model) StatesValueOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool) Stated {
-	stated := statedValue{model: m, is: is, reading: map[*symbols.Symbol]bool{}}
+	return m.StatesValueChosenOf(sym, is, nil)
+}
+
+// StatesValueChosenOf is StatesValueOf reading only the operand that `chosen` says an `if ? else`
+// or `??` written at a span of sym's own value takes; one it cannot tell is read as either.
+func (m *Model) StatesValueChosenOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool, chosen func(source.Span) (int, bool)) Stated {
+	stated := statedValue{model: m, is: is, chosen: chosen, own: sym,
+		reading: map[*symbols.Symbol]bool{}, read: map[*symbols.Symbol]Stated{}}
 	return stated.ofFeature(sym)
 }
 
 // statedValue reads how surely an expression results in a value of the kind `is` accepts.
 type statedValue struct {
-	model   *Model
-	is      func(*symbols.Symbol) bool
+	model *Model
+	is    func(*symbols.Symbol) bool
+	// chosen tells the operand a choice in the value of own takes, where a run can tell.
+	chosen func(source.Span) (int, bool)
+	own    *symbols.Symbol
+	// reading are the features being read, read what each read whole states, and
+	// cut counts the reads a feature valued through itself ended.
 	reading map[*symbols.Symbol]bool
+	read    map[*symbols.Symbol]Stated
+	cut     int
 }
 
-// ofFeature reads the value sym states; a feature valued through itself adds nothing.
+// ofFeature reads the value sym states, once; a feature valued through itself adds nothing.
 func (s *statedValue) ofFeature(sym *symbols.Symbol) Stated {
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Value == nil || s.reading[sym] {
+	if !ok || usage.Value == nil {
 		return StatedNever
 	}
+	if s.reading[sym] {
+		s.cut++
+		return StatedNever
+	}
+	if state, ok := s.read[sym]; ok {
+		return state
+	}
 	s.reading[sym] = true
-	defer delete(s.reading, sym)
-	return s.of(sym.OwnerScope, usage.Value)
+	cut := s.cut
+	state := s.of(sym.OwnerScope, usage.Value)
+	delete(s.reading, sym)
+	// What was read short of a feature still being read holds only on this path.
+	if cut == s.cut {
+		s.read[sym] = state
+	}
+	return state
+}
+
+// taken is the operand a choice written at span takes: a run tells it only of the
+// value being read itself, not of one a named feature or a called function states.
+func (s *statedValue) taken(span source.Span) (int, bool) {
+	if s.chosen == nil || len(s.reading) != 1 || !s.reading[s.own] {
+		return 0, false
+	}
+	return s.chosen(span)
 }
 
 // of reads node by its result type and through what passes a value on: a sequence holds each
@@ -234,8 +271,14 @@ func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 	case *ast.OperatorExpr:
 		switch {
 		case n.Operator == ast.OpConditional && len(n.Operands) == 3:
+			if at, ok := s.taken(n.Span()); ok && (at == 1 || at == 2) {
+				return s.of(scope, n.Operands[at])
+			}
 			return oneOf(s.of(scope, n.Operands[1]), s.of(scope, n.Operands[2]))
 		case n.Operator == ast.OpNullCoalesce && len(n.Operands) == 2:
+			if at, ok := s.taken(n.Span()); ok && (at == 0 || at == 1) {
+				return s.of(scope, n.Operands[at])
+			}
 			first := s.of(scope, n.Operands[0])
 			if first == StatedAlways {
 				return first
@@ -310,7 +353,7 @@ func (m *Model) passesParameterOn(called, result *symbols.Symbol) bool {
 		switch node.(type) {
 		case *ast.FeatureReference, *ast.QualifiedName:
 			named, ok := m.resolver.ResolveTarget(result.OwnerScope, node)
-			passes = passes || ok && named != nil && IsParameter(named) && named.Owner() == called
+			passes = passes || ok && named != nil && IsParameter(named) && m.Conforms(called, named.Owner())
 		}
 		return !passes
 	})

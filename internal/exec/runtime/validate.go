@@ -314,7 +314,7 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 		fv, err := inst.GetFeatureValue(w.ctx, of.Name)
 		if err != nil {
 			// Plain data is not read, so neither is a value that may be plain data and cannot be read.
-			if !w.ctx.mayStatePlainData(feat.Symbol) {
+			if !w.ctx.statesUnreadPlainData(inst, feat) {
 				w.unread = append(w.unread, fmt.Errorf("%s: %w", strings.Join(append(obj.path, of.Name), "."), err))
 			}
 			continue

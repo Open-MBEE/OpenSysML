@@ -482,6 +482,48 @@ calc def Points :> Query {
 	}
 }
 
+// The operand a choice in a value takes decides what is held: a structured value a calculation
+// hands on is reached, plain data that cannot be read is passed over, a structured one is reported.
+func TestExecuteReachesTheStructuredValueAChoiceTakes(t *testing.T) {
+	const model = `
+attribute def Centroid { attribute x : Real; attribute y : Real; }
+calc def Hand { in x; return r; }
+calc def Pass :> Hand { return r = x; }
+part def Car {
+	attribute mass : Real = 2.0;
+	attribute unset : Real;
+	attribute handed = Pass(new Centroid(3.0, 4.0));
+	attribute unused = if mass < 0.0 ? new Centroid(unset + 1.0, 1.0) else unset + 1.0;
+	%s
+}
+part car : Car;
+`
+	owned := func(member string) ([]string, error) {
+		fixture := loadExecutionFixture(t, strings.Replace(model, "%s", member, 1)+objectQueries)
+		ctx := runtime.NewContext(runtime.NewModel(fixture.model, fixture.resolver), runtime.DefaultMaxSteps)
+		car, err := ctx.Instantiate(fixture.symbol(t, "car"))
+		if err != nil {
+			t.Fatalf("Instantiate: %v", err)
+		}
+		context := Context{
+			Index: fixture.index, Resolver: fixture.resolver, Model: fixture.model, Runtime: ctx,
+			Roots: []Root{{Label: "car", Object: car}},
+		}
+		direct, err := Execute(fixture.program(t, "Direct"), context, Bindings{"root": {ObjectValue(car, "car")}}, Options{})
+		if err != nil {
+			return nil, err
+		}
+		return cellTexts(t, direct, 0), nil
+	}
+	if got, err := owned(""); err != nil || strings.Join(got, ",") != "handed" {
+		t.Fatalf("owned names = %v, %v, want handed", got, err)
+	}
+	_, err := owned("attribute taken = if mass > 0.0 ? new Centroid(unset + 1.0, 1.0) else 1.0;")
+	if err == nil || !strings.Contains(err.Error(), "no value for feature unset") {
+		t.Fatalf("a taken constructor that cannot be read: %v, want it reported", err)
+	}
+}
+
 // A structured attribute is materialized as an object of its own, so the object
 // it holds is reached, populated and owned like a nested part.
 func TestExecuteReachesStructuredAttributeObjects(t *testing.T) {
