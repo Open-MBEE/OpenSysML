@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,34 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the golden files from the current parse")
 
+// modelFixtures names the model files among entries. A `.kerml` fixture locks KerML notation,
+// whose parse is file-kind sensitive: the name carries the extension into the parser.
+func modelFixtures(entries []os.DirEntry) []string {
+	var names []string
+	for _, entry := range entries {
+		if ext := filepath.Ext(entry.Name()); !entry.IsDir() && (ext == ".sysml" || ext == ".kerml") {
+			names = append(names, entry.Name())
+		}
+	}
+	return names
+}
+
+func TestModelFixturesSkipsGoldens(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.golden", "a.sysml", "b.kerml", "notes.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := modelFixtures(entries), []string{"a.sysml", "b.kerml"}; !slices.Equal(got, want) {
+		t.Errorf("model fixtures = %v, want %v", got, want)
+	}
+}
+
 // TestGolden verifies parser AST output matches golden snapshots.
 func TestGolden(t *testing.T) {
 	fixtures := filepath.Join("testdata", "parse")
@@ -22,15 +51,12 @@ func TestGolden(t *testing.T) {
 		t.Fatalf("Failed to read fixtures dir %s: %v", fixtures, err)
 	}
 
-	for _, entry := range entries {
-		ext := filepath.Ext(entry.Name())
-		// A `.kerml` fixture locks KerML notation, whose parse is file-kind
-		// sensitive: the name carries the extension into the parser.
-		if entry.IsDir() || (ext != ".sysml" && ext != ".kerml") {
-			continue
-		}
-
-		name := entry.Name()
+	names := modelFixtures(entries)
+	if len(names) == 0 {
+		t.Fatalf("%s holds no .sysml or .kerml fixture, so no golden was checked", fixtures)
+	}
+	for _, name := range names {
+		ext := filepath.Ext(name)
 		t.Run(name, func(t *testing.T) {
 			sysmlPath := filepath.Join(fixtures, name)
 			goldenPath := strings.TrimSuffix(sysmlPath, ext) + ".golden"

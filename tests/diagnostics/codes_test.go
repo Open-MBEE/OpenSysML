@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -134,7 +133,7 @@ func TestEveryEmittedCodeIsRegistered(t *testing.T) {
 	}
 	t.Logf("%d distinct codes emitted", len(emitted))
 
-	literals := productionLiterals(t)
+	produced := productionCodes(t)
 	var unseen []string
 	for _, c := range codes.Codes() {
 		if _, ok := seen[c]; ok {
@@ -142,41 +141,13 @@ func TestEveryEmittedCodeIsRegistered(t *testing.T) {
 		}
 		family, kind, _ := codes.Lookup(c)
 		switch {
-		case kind != "" && literals[family.Code] && literals[kind]:
+		case kind != "" && produced[family.Code] && produced[kind]:
 			unseen = append(unseen, c)
-		case kind == "" && literals[c]:
+		case kind == "" && produced[c]:
 			unseen = append(unseen, c)
 		default:
-			t.Errorf("code %q is registered but no model in the tree raises it and no production source names it", c)
+			t.Errorf("code %q is registered but no model in the tree raises it and no production source emits it", c)
 		}
 	}
-	t.Logf("%d registered codes are named by production sources only: %s", len(unseen), strings.Join(unseen, " "))
-}
-
-// productionLiterals collects the string literals of the module's production Go
-// sources (tests, testdata and the registry itself left out), the evidence that a
-// code has an emitter when no model in the tree happens to raise it.
-func productionLiterals(t *testing.T) map[string]bool {
-	t.Helper()
-	cmd := exec.Command("git", "ls-files", "-z", "--", "*.go", ":!:*_test.go", ":!:*/testdata/*", ":!:tools/*", ":!:internal/check/codes/*")
-	cmd.Dir = repoRoot
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("git ls-files: %v", err)
-	}
-	literal := regexp.MustCompile(`"([a-z][a-z0-9]*(?:[.-][a-z0-9]+)*)"`)
-	found := map[string]bool{}
-	for _, f := range strings.Split(string(out), "\x00") {
-		if f == "" {
-			continue
-		}
-		src, err := os.ReadFile(filepath.Join(repoRoot, f))
-		if err != nil {
-			t.Fatalf("read %s: %v", f, err)
-		}
-		for _, m := range literal.FindAllSubmatch(src, -1) {
-			found[string(m[1])] = true
-		}
-	}
-	return found
+	t.Logf("%d registered codes are emitted by production sources only: %s", len(unseen), strings.Join(unseen, " "))
 }

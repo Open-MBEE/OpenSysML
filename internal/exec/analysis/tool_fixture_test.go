@@ -227,10 +227,7 @@ func parsePilot(t *testing.T) *pilot {
 	t.Helper()
 	data, err := os.ReadFile(pilotFixture)
 	if err != nil {
-		if testgate.Required(pilotRequireEnv) {
-			t.Fatalf("%s is set but the pilot corpus is absent: %v", pilotRequireEnv, err)
-		}
-		t.Skip("pilot corpora absent; run ./scripts/download-pilot-corpora.sh")
+		testgate.Missing(t, pilotRequireEnv, "pilot corpora absent; run ./scripts/download-pilot-corpora.sh")
 	}
 	idx := libs.NewModelIndex()
 	for _, doc := range []struct{ path, text string }{{pilotFixture, string(data)}, {"driver.sysml", pilotDriver}} {

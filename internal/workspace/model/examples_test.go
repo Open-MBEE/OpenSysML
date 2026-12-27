@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -58,10 +59,7 @@ func TestExamplesAnalyseCleanly(t *testing.T) {
 			if len(unchecked) > 0 {
 				// The example's prose needs an external converter: the PDF
 				// toolchain job installs it and requires the bodies checked.
-				if required := testgate.Value(toolchainRequiredEnv); required != "" {
-					t.Fatalf("%s=%s but %s", toolchainRequiredEnv, required, strings.Join(unchecked, "; "))
-				}
-				t.Logf("left unchecked: %s", strings.Join(unchecked, "; "))
+				testgate.Partial(t, toolchainRequiredEnv, fmt.Sprintf("left unchecked: %s", strings.Join(unchecked, "; ")))
 			}
 		})
 	}

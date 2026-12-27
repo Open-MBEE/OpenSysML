@@ -12,6 +12,8 @@ which between them exhibit all 814 syntactic features the whole corpus exhibits.
 **Switch:** `OPENSYSML_CORPUS_SUBSET`. Unset, every test that sweeps `examples/` iterates the
 whole corpus, as before; `OPENSYSML_CORPUS_SUBSET=construct-cover` makes each of them iterate the
 listed files only; any other value fails the sweep rather than silently running the whole corpus.
+A sweep under a subset ends with a `CORPUS SUBSET` line, on stderr and in the test log, giving the
+number of files it read and the number it left unchecked (`corpussubset.Must` prints it).
 **Gate:** `TestConstructCover` in `tests/corpus/construct_cover_test.go` re-derives the feature
 set of every file of the corpus on every run (it only parses, so it takes under a second with the
 corpora present), and fails when a listed file is gone or a feature is exhibited only outside the

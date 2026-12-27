@@ -526,7 +526,8 @@ an existing path, fix all sibling paths that share the shape rather than the one
   only uses finite values, clean models, or one protocol version will not catch the panic or leak.
 - **A green suite can be misleading.** Check for "GATE NOT RUN" banners, silent skips, single-iteration
   benchmarks, and benchmarks that skip when optional corpora are absent; treat all of these as missing
-  coverage to be explained, not as passes.
+  coverage to be explained, not as passes. Pass `-v`: `go test ./some/package` discards everything a
+  passing package prints, the banner included. An optional gate skips through `testgate.Missing`.
 
 ### 11.6 Infrastructure and tooling
 

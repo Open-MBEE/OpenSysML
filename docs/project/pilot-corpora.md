@@ -160,8 +160,9 @@ above stands:
 ## Local runs
 
 The corpora are not vendored, so the gate skips while they are absent — and announces the skip on
-stderr with a `GATE NOT RUN` banner, because `go test` hides skip reasons without `-v` and a gate
-that never ran must not look like a gate that passed. Fetch them once:
+stderr with a `GATE NOT RUN` banner, because a gate that never ran must not look like a gate that
+passed. `go test` discards the output of a passing package it is given by path, the banner included,
+so pass `-v` to see it. Fetch them once:
 
 ```bash
 ./scripts/download-pilot-corpora.sh

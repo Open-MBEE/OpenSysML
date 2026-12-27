@@ -239,10 +239,11 @@ func TestSymbolStructureMatchesGraphStructure(t *testing.T) {
 		if totals[root.name] != nil {
 			continue
 		}
-		if testgate.Required(root.requireEnv) && root.requireEnv != "" {
-			t.Fatalf("%s is required by %s but absent; run %s", root.name, root.requireEnv, root.fetch)
+		if root.requireEnv == "" {
+			t.Logf("%s absent; skipping its root", root.name)
+			continue
 		}
-		t.Logf("%s absent; skipping its root", root.name)
+		testgate.Partial(t, root.requireEnv, fmt.Sprintf("%s absent (run %s)", root.name, root.fetch))
 	}
 	if filter != "" || structureDifferentialIncludesImplied {
 		for _, name := range slices.Sorted(maps.Keys(totals)) {

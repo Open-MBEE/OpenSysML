@@ -2,6 +2,7 @@ package transformation
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,10 +42,7 @@ func TestExtractedMappingsMatchBaseline(t *testing.T) {
 	}
 	xmi := modelPath(root, pin.File, "")
 	if _, err := os.Stat(xmi); err != nil {
-		if testgate.Required(RequireEnv) {
-			t.Fatalf("the pinned model is required (%s=1): run ./scripts/download-sysml-v1tov2.sh", RequireEnv)
-		}
-		t.Skipf("pinned model not provisioned at %s (run ./scripts/download-sysml-v1tov2.sh)", xmi)
+		testgate.Missing(t, RequireEnv, fmt.Sprintf("pinned model not provisioned at %s (run ./scripts/download-sysml-v1tov2.sh)", xmi))
 	}
 	if err := verifyPin(pin, xmi); err != nil {
 		t.Fatal(err)

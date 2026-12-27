@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // EnvVar selects the subset of examples/ a sweep iterates.
@@ -26,6 +28,27 @@ const ListPath = "tests/corpus/testdata/construct_cover.txt"
 type Subset struct {
 	name  string
 	files map[string]bool
+	seen  *tally // what a test's sweep asked about, for the scope Must announces
+}
+
+// tally records which examples/ files a sweep kept and which it left out.
+type tally struct {
+	mu            sync.Mutex
+	kept, omitted map[string]bool
+}
+
+func (t *tally) record(rel string, kept bool) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if kept {
+		t.kept[rel] = true
+		delete(t.omitted, rel)
+	} else if !t.kept[rel] {
+		t.omitted[rel] = true
+	}
 }
 
 // Load reads OPENSYSML_CORPUS_SUBSET and, for the construct-cover subset, the
@@ -50,20 +73,41 @@ func Load(repoRoot string) (Subset, error) {
 	}
 }
 
-// Fataler is the part of testing.TB that Must needs.
-type Fataler interface {
+// TB is the part of testing.TB that Must needs.
+type TB interface {
 	Helper()
+	Name() string
+	Cleanup(func())
+	Logf(format string, args ...any)
 	Fatalf(format string, args ...any)
 }
 
-// Must is Load for a test, failing it when the variable is unusable.
-func Must(tb Fataler, repoRoot string) Subset {
+// Must is Load for a test, failing it when the variable is unusable. A test that sweeps
+// a subset announces its scope, on stderr and in its log, when it ends.
+func Must(tb TB, repoRoot string) Subset {
 	tb.Helper()
 	s, err := Load(repoRoot)
 	if err != nil {
 		tb.Fatalf("%v", err)
 	}
+	if !s.Whole() {
+		s.seen = &tally{kept: map[string]bool{}, omitted: map[string]bool{}}
+		tb.Cleanup(func() {
+			scope := s.scope(tb.Name())
+			fmt.Fprintf(os.Stderr, "\n!!! %s\n\n", scope)
+			tb.Logf("%s", scope)
+		})
+	}
 	return s
+}
+
+// scope says how much of examples/ the test read.
+func (s Subset) scope(test string) string {
+	s.seen.mu.Lock()
+	defer s.seen.mu.Unlock()
+	kept, omitted := len(s.seen.kept), len(s.seen.omitted)
+	return fmt.Sprintf("CORPUS SUBSET: %s read %d of the %d examples/ files it sweeps under %s=%s, leaving %d unchecked; "+
+		"unset the variable to check them all", test, kept, kept+omitted, EnvVar, s.name, omitted)
 }
 
 // Whole reports whether every file of the corpus is iterated.
@@ -75,7 +119,12 @@ func (s Subset) Name() string { return s.name }
 // Wants reports whether the examples/-relative, slash-separated path rel is
 // iterated. Under the whole corpus every path is.
 func (s Subset) Wants(rel string) bool {
-	return s.Whole() || s.files[filepath.ToSlash(rel)]
+	if s.Whole() {
+		return true
+	}
+	rel = filepath.ToSlash(rel)
+	s.seen.record(rel, s.files[rel])
+	return s.files[rel]
 }
 
 // WantsPath is Wants for a path under examplesDir, however either is spelt.
@@ -84,22 +133,35 @@ func (s Subset) WantsPath(examplesDir, path string) bool {
 	if s.Whole() {
 		return true
 	}
+	rel, inside := relative(examplesDir, path)
+	return !inside || s.Wants(rel)
+}
+
+// relative is path relative to examplesDir, and whether it lies inside it.
+func relative(examplesDir, path string) (string, bool) {
 	rel, err := filepath.Rel(examplesDir, path)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return true
+		return "", false
 	}
-	return s.files[filepath.ToSlash(rel)]
+	return filepath.ToSlash(rel), true
 }
 
 // WantsAny reports whether any of paths is iterated: a sweep whose unit is a
 // directory of models iterates the whole directory when one of its files is listed.
 func (s Subset) WantsAny(examplesDir string, paths []string) bool {
+	if s.Whole() {
+		return true
+	}
+	wanted := slices.ContainsFunc(paths, func(p string) bool {
+		rel, inside := relative(examplesDir, p)
+		return !inside || s.files[rel]
+	})
 	for _, p := range paths {
-		if s.WantsPath(examplesDir, p) {
-			return true
+		if rel, inside := relative(examplesDir, p); inside {
+			s.seen.record(rel, wanted)
 		}
 	}
-	return s.Whole()
+	return wanted
 }
 
 // Filter keeps the examples/-relative paths of rel this subset iterates, in order.

@@ -38,10 +38,7 @@ const pilotDynamicsCase = `'10d-Dynamics Analysis'::AnalysisModel::DynamicsAnaly
 func runPilotDynamics(t *testing.T, binary string, args ...string) runOutcome {
 	t.Helper()
 	if _, err := os.Stat(pilotDynamicsModel); err != nil {
-		if testgate.Required(pilotRequireEnv) {
-			t.Fatalf("%s is set but the pilot corpus is absent: %v", pilotRequireEnv, err)
-		}
-		t.Skip("pilot corpora absent; run ./scripts/download-pilot-corpora.sh")
+		testgate.Missing(t, pilotRequireEnv, "pilot corpora absent; run ./scripts/download-pilot-corpora.sh")
 	}
 	subject := filepath.Join(t.TempDir(), "subject.sysml")
 	if err := os.WriteFile(subject, []byte(pilotDynamicsSubject), 0o644); err != nil {

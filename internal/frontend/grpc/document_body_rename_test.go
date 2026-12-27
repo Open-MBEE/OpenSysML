@@ -339,10 +339,7 @@ func requireAsciiDocConverter(t *testing.T, srv *Service) {
 	}
 	for _, d := range probe.Diagnostics {
 		if d.Code == "document-plan-markup-tool-missing" {
-			if required := testgate.Value("OPENSYSML_REQUIRE_PDF_TOOLCHAIN"); required != "" {
-				t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN=%s but %s", required, d.Message)
-			}
-			t.Skipf("AsciiDoc converter not installed: %s", d.Message)
+			testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", fmt.Sprintf("AsciiDoc converter not installed: %s", d.Message))
 		}
 	}
 }

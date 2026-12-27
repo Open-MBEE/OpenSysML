@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"testing"
@@ -24,10 +25,7 @@ const (
 func runCorpusFile(t *testing.T, binary, path, requireEnv string, args ...string) runOutcome {
 	t.Helper()
 	if _, err := os.Stat(path); err != nil {
-		if testgate.Required(requireEnv) {
-			t.Fatalf("%s is set but the corpus is absent: %v", requireEnv, err)
-		}
-		t.Skipf("corpus absent (%s); run the download script under scripts/", path)
+		testgate.Missing(t, requireEnv, fmt.Sprintf("corpus absent (%s); run the download script under scripts/", path))
 	}
 	cmd := exec.Command(binary, append(args, path)...)
 	var stdout, stderr bytes.Buffer

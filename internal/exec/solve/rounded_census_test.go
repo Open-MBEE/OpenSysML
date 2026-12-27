@@ -15,6 +15,7 @@ package solve
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -88,8 +89,8 @@ func corpusFiles(t *testing.T, root string, optional bool) []string {
 		return nil
 	})
 	if err != nil || len(files) == 0 {
-		if optional && !testgate.Required(corpusRequiredEnv) {
-			t.Logf("skipping corpus at %s (%v)", root, err)
+		if optional {
+			testgate.Partial(t, corpusRequiredEnv, fmt.Sprintf("no models at %s (%v)", root, err))
 			return nil
 		}
 		t.Fatalf("no models at %s (%v)", root, err)

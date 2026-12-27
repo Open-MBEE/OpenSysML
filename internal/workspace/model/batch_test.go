@@ -40,10 +40,7 @@ func TestParallelBatchValidationMatchesSerial(t *testing.T) {
 	seen := map[string]bool{}
 	for _, root := range batchRoots {
 		if _, err := os.Stat(root.dir); os.IsNotExist(err) {
-			if testgate.Required(root.require) {
-				t.Fatalf("%s is missing and %s is set; fetch it with %s", root.dir, root.require, root.fetch)
-			}
-			t.Logf("%s is absent (fetch it with %s), so this run proves nothing about it", root.dir, root.fetch)
+			testgate.Partial(t, root.require, fmt.Sprintf("%s is absent (fetch it with %s), so this run proves nothing about it", root.dir, root.fetch))
 			continue
 		}
 		for _, files := range modelDirectories(t, root.dir) {

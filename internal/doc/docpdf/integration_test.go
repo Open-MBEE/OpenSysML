@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -33,10 +34,7 @@ const toolchainRequiredEnv = "OPENSYSML_REQUIRE_PDF_TOOLCHAIN"
 // the toolchain is declared mandatory, when it fails.
 func skipWithout(t *testing.T, what string, err error) {
 	t.Helper()
-	if required := testgate.Value(toolchainRequiredEnv); required != "" {
-		t.Fatalf("%s=%s but %s not installed: %v", toolchainRequiredEnv, required, what, err)
-	}
-	t.Skipf("%s not installed: %v", what, err)
+	testgate.Missing(t, toolchainRequiredEnv, fmt.Sprintf("%s not installed: %v", what, err))
 }
 
 // installedConverter returns the named converter, skipping the test when a

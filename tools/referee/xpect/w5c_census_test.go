@@ -1,6 +1,7 @@
 package xpect
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -57,10 +58,7 @@ func TestW5CSuiteCensus(t *testing.T) {
 	for _, s := range defaultSuites {
 		dir := filepath.Join(repo, filepath.FromSlash(s.Dir))
 		if _, err := os.Stat(dir); err != nil {
-			if testgate.Required("OPENSYSML_REQUIRE_PILOT_XPECT") {
-				t.Fatalf("%s is absent; run scripts/download-pilot-xpect.sh", s.Dir)
-			}
-			t.Skipf("%s is absent; run scripts/download-pilot-xpect.sh", s.Dir)
+			testgate.Missing(t, "OPENSYSML_REQUIRE_PILOT_XPECT", fmt.Sprintf("%s is absent; run scripts/download-pilot-xpect.sh", s.Dir))
 		}
 		t.Run(s.Name, func(t *testing.T) { checkCensus(t, dir, s.Name) })
 	}

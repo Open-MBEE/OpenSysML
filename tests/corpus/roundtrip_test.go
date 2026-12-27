@@ -160,12 +160,34 @@ func (r corpusRoundTripRoot) absent(t *testing.T, reason string) {
 	if testgate.Required(r.requireEnv) {
 		t.Fatalf("%s=%s but %s: %s", r.requireEnv, testgate.Value(r.requireEnv), reason, hint)
 	}
-	fmt.Fprintf(os.Stderr, "\n!!! GATE NOT RUN: the round-trip ratchets of %s SKIPPED - %s.\n"+
+	name, _, _ := strings.Cut(t.Name(), "/")
+	fmt.Fprint(os.Stderr, r.absentBanner(name, reason, hint))
+}
+
+func (r corpusRoundTripRoot) absentBanner(gate, reason, hint string) string {
+	return fmt.Sprintf("\n!!! GATE NOT RUN: %s over examples/%s SKIPPED - %s.\n"+
 		"!!! The corpus is absent, so this run proves nothing about it; %s\n"+
 		"!!! Fetch it with %s and re-run\n"+
-		"!!!   go test -count=1 ./tests/corpus -run TestExamplesSweep\n"+
+		"!!!   go test -count=1 ./tests/corpus -run '^%s$'\n"+
 		"!!! CI sets %s=1, where an absent corpus fails instead of skipping.\n\n",
-		t.Name(), reason, hint, r.fetch, r.requireEnv)
+		gate, r.name, reason, hint, r.fetch, gate, r.requireEnv)
+}
+
+// The banner names the gate that is not run and the command that runs it, whichever gate asked.
+func TestAbsentRootBannerNamesTheGate(t *testing.T) {
+	root := corpusRoundTripRoots[0]
+	banner := root.absentBanner("TestConstructCover", "it is missing", "download it")
+	for _, want := range []string{
+		"GATE NOT RUN: TestConstructCover over examples/" + root.name,
+		"-run '^TestConstructCover$'", root.fetch, root.requireEnv + "=1",
+	} {
+		if !strings.Contains(banner, want) {
+			t.Errorf("banner %q lacks %q", banner, want)
+		}
+	}
+	if strings.Contains(banner, "TestExamplesSweep") {
+		t.Errorf("banner %q names another gate", banner)
+	}
 }
 
 // corpusRoundTripRootOf names the root a path relative to examples/ belongs to.

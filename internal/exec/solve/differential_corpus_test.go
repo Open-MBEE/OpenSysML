@@ -6,6 +6,7 @@ package solve
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -424,11 +425,7 @@ func trainingModels(t *testing.T) []string {
 		return nil
 	})
 	if err != nil || len(files) == 0 {
-		if required := testgate.Value(corpusRequiredEnv); required != "" {
-			t.Fatalf("%s=%s but the OMG training corpus is not at %s (%v): "+
-				"run ./scripts/download-training-examples.sh", corpusRequiredEnv, required, trainingDir, err)
-		}
-		t.Skipf("the OMG training corpus is not at %s (run ./scripts/download-training-examples.sh)", trainingDir)
+		testgate.Missing(t, corpusRequiredEnv, fmt.Sprintf("the OMG training corpus is not at %s (run ./scripts/download-training-examples.sh)", trainingDir))
 	}
 	return files
 }

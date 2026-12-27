@@ -135,27 +135,46 @@ func TestReferenceDerivedNameIsAMemberInsideAndOut(t *testing.T) {
 	}
 }
 
-// A same-named subsetting target is the inherited feature: a feature cannot
-// specialize itself. The fix belongs in resolveSpecialization ("Found, not fixed").
-func TestSubsettingTargetIsTheInheritedFeature(t *testing.T) {
-	t.Skip("known bug: a same-named subsetting target binds to the subsetting feature itself")
+// A subsetting target resolves from the owning type, where an owned member is found by its
+// name; only a redefinition looks in the general types first (KerML 8.2.3.5.1, 8.2.3.5.2). The pilot agrees.
+func TestSameNamedSubsettingTargetIsTheOwnedFeature(t *testing.T) {
 	r, _, docRoot := resolvedDoc(t, `package P {
 		part def Vehicle { part wheel; }
 		part def Car :> Vehicle { part wheel :> wheel; }
+		part def Van :> Vehicle { part tyre :> wheel; }
+		part def Bus :> Vehicle { part wheel :>> wheel; }
 	}`)
 	pkg := local(t, docRoot, "P")
-	subsetting := local(t, local(t, pkg.Scope, "Car").Scope, "wheel")
-	inherited := local(t, local(t, pkg.Scope, "Vehicle").Scope, "wheel")
-	target := specializationTarget(t, subsetting)
-	got, ok := r.ResolveQualified(local(t, pkg.Scope, "Car").Scope, target)
-	if !ok {
-		t.Fatal("the subsetting target did not resolve")
+	member := func(owner, name string) *symbols.Symbol {
+		return local(t, local(t, pkg.Scope, owner).Scope, name)
 	}
-	if got == subsetting {
-		t.Error("the subsetting target names the feature declaring it")
+	inherited := member("Vehicle", "wheel")
+	for _, tc := range []struct {
+		owner, name string
+		redefines   bool
+		want        *symbols.Symbol
+	}{
+		{owner: "Car", name: "wheel", want: member("Car", "wheel")},
+		{owner: "Van", name: "tyre", want: inherited},
+		{owner: "Bus", name: "wheel", redefines: true, want: inherited},
+	} {
+		sym := member(tc.owner, tc.name)
+		ref := resolve.Reference{Scope: local(t, pkg.Scope, tc.owner).Scope}
+		if tc.redefines {
+			ref.QN, ref.Referrer, ref.Redefines = redefinitionTarget(t, sym), sym.Decl, true
+		} else {
+			ref.Subsetting = sym.Decl
+			ref = ref.Spelled(specializationTarget(t, sym))
+		}
+		got, ok := r.ResolveReference(ref)
+		if !ok {
+			t.Errorf("%s::%s: the target did not resolve", tc.owner, tc.name)
+		} else if got != tc.want {
+			t.Errorf("%s::%s: the target is the %s at %v, want the one at %v", tc.owner, tc.name, got.Name, got.Decl.Span(), tc.want.Decl.Span())
+		}
 	}
-	if got != inherited {
-		t.Errorf("the subsetting target names %s, want the wheel Vehicle declares", got.Name)
+	if conflicts := diagnosticsWithCode(r, resolve.CodeNameConflict); len(conflicts) != 1 {
+		t.Errorf("conflicts = %v, want the one Car::wheel draws by not redefining the inherited wheel", conflicts)
 	}
 }
 
