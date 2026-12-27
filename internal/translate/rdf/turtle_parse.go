@@ -399,9 +399,8 @@ func isHex(c byte) bool {
 	return ok
 }
 
-// dotInLocalName reports whether the '.' at the cursor is inside a prefixed
-// local name (`elmt:Demo.Vehicle`) rather than after it: PN_LOCAL (168s) never
-// ends on a '.', so the dots count only when the name goes on behind them.
+// dotInLocalName reports whether the '.' at the cursor is inside a prefixed local name
+// (`elmt:Demo.Vehicle`): PN_LOCAL (168s) never ends on one, so more of the name must follow.
 func (p *parser) dotInLocalName() bool {
 	i := p.pos
 	for i < len(p.src) && p.src[i] == '.' {
