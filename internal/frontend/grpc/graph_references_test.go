@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -138,6 +139,38 @@ func TestGraphReferencesResolve(t *testing.T) {
 				t.Errorf("the graph names %d objects and holds %d, want some of each", named, reached)
 			}
 		})
+	}
+}
+
+// The path an instance is reached by fetches that instance, through a frame- or
+// function-valued feature as through any other.
+func TestGraphPathsFetchTheirObjects(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	srv := mustNewService(t, 8)
+	hash := mustParse(t, srv, graphReferencesModel)
+	made, err := srv.Instantiate(ctx, &pb.InstantiateRequest{ModelHash: hash, SymbolId: "Refs::vehicle"})
+	if err != nil || made.GetError() != "" {
+		t.Fatalf("Instantiate = %q, %v", made.GetError(), err)
+	}
+	fetched := 0
+	for _, inst := range made.Instances {
+		if inst.ReachedBy == nil {
+			continue
+		}
+		fetched++
+		path := fmt.Sprintf("#%d.%s", made.Instance.Id, inst.ReachedBy.Path)
+		got, err := srv.GetInstance(ctx, &pb.GetInstanceRequest{ModelHash: hash, Object: &pb.DocumentObject{Path: path}})
+		if err != nil || got.GetError() != "" {
+			t.Errorf("GetInstance(%s) = %q, %v, want instance %d", path, got.GetError(), err, inst.Id)
+			continue
+		}
+		if got.Instance.GetId() != inst.Id {
+			t.Errorf("GetInstance(%s) answered instance %d, want %d", path, got.Instance.GetId(), inst.Id)
+		}
+	}
+	if fetched < 8 {
+		t.Errorf("fetched %d held objects, want the frames, steps, function holder and parts", fetched)
 	}
 }
 

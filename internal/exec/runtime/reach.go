@@ -584,21 +584,36 @@ func (ctx *Context) heldIDs(val Value) []int64 {
 // was read from, whose features hold the rest; every object within one read from none.
 func namedObjects(val Value) []int64 {
 	switch val.Kind {
-	case ValFunction:
-		if self := val.FunctionSelf(); self != nil {
-			return []int64{self.ID}
+	case ValFunction, ValCoordinateFrame, ValCoordinateTransformation:
+		if id, ok := ObjectOf(val); ok {
+			return []int64{id}
 		}
-	case ValCoordinateFrame, ValCoordinateTransformation:
-		ids := CoordinateObjects(val)
-		if f := val.CoordinateFrame(); f != nil && f.Object != 0 {
-			return ids[:1]
-		}
-		if t := val.CoordinateTransformation(); t != nil && t.Object != 0 {
-			return ids[:1]
-		}
-		return ids
+		return CoordinateObjects(val)
 	}
 	return nil
+}
+
+// ObjectOf is the one object a path through val reaches: the object it is, the
+// one a function closes over, or the one a frame or transformation was read from.
+func ObjectOf(val Value) (int64, bool) {
+	if id, ok := val.Object(); ok {
+		return id, true
+	}
+	switch val.Kind {
+	case ValFunction:
+		if self := val.FunctionSelf(); self != nil {
+			return self.ID, true
+		}
+	case ValCoordinateFrame:
+		if f := val.CoordinateFrame(); f != nil && f.Object != 0 {
+			return f.Object, true
+		}
+	case ValCoordinateTransformation:
+		if t := val.CoordinateTransformation(); t != nil && t.Object != 0 {
+			return t.Object, true
+		}
+	}
+	return 0, false
 }
 
 // valueElements are the elements of a collection value, a sequence's as held.
