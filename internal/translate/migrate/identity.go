@@ -458,6 +458,12 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		} else {
 			keepAwaited(clashes, held)
 		}
+		// The ids made of a diagram's xmi:id go with the view's own, whose note says why.
+		for id, v := range m.identifiedViews {
+			if clashes[v.d.ID] != nil && clashes[id] == nil {
+				clashes[id] = &identityClash{}
+			}
+		}
 		unbound := map[string]bool{}
 		for root := range held {
 			if unbinds(root) {
@@ -476,9 +482,12 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 			kept = append(kept, line)
 		}
 		notation = []byte(strings.Join(kept, ""))
-		for id, clash := range clashes {
+		for _, id := range slices.Sorted(maps.Keys(clashes)) {
+			clash := clashes[id]
 			if v := m.identifiedViews[id]; v != nil && v.d.ID != id {
-				m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
+				if clash.why != "" {
+					m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
+				}
 			} else if v != nil {
 				m.noteView(v, "its xmi:id is not written as its identity: "+clash.why)
 			} else if e := m.identifiedBy[id]; e.ID == id {

@@ -229,6 +229,27 @@ func TestDocGenDocumentTakesAnIdMadeOfItsClassXMIID(t *testing.T) {
 		"no identity is written for Model::'Fleet Documents'::'Fleet Handbook Document': _doc_handbook-document is the xmi:id of another element")
 }
 
+// A view whose id is taken back once the notation is whole, here for being the id derived for
+// a declaration, takes the ids made of it back as well.
+func TestTableDocumentIdsGoWithAViewsIdentityTakenBack(t *testing.T) {
+	data := fixtureWith(t, "block_specialization_profile",
+		`<packagedElement xmi:type="uml:Class" xmi:id="_mount_tripod"`,
+		`<packagedElement xmi:type="uml:Class" name="Ghost"/>
+      <packagedElement xmi:type="uml:Class" xmi:id="_mount_tripod"`)
+	data = bytes.ReplaceAll(data, []byte("_diag_segments"), []byte("Model__Bench__Ghost"))
+	r := migrateProject(t, data, "p")
+	wantClean(t, "tables.sysml", r)
+	wantLine(t, r.Notation, "part def 'Segments Document' :> DocumentQueries::Document {")
+	for _, role := range []string{"", "-document", "-table", "-query"} {
+		wantNoMadeIdentity(t, r.Notation, "Model__Bench__Ghost"+role)
+	}
+	const why = "its xmi:id is not written as its identity: it is the id of Model::Bench::Ghost as well"
+	if entries := diagramEntries(r); len(entries) != 1 || !strings.Contains(entries[0].Note, why) ||
+		strings.Contains(entries[0].Note, "made of its xmi:id") {
+		t.Errorf("diagram entries = %+v", entries)
+	}
+}
+
 // A Document written at the top level, which alone would bind a root, takes no made id.
 func TestDocGenDocumentAtTheTopLevelTakesNoMadeId(t *testing.T) {
 	r, err := migrate.MigrateOptions("top.xmi", []byte(`<?xml version="1.0" encoding="UTF-8"?>
