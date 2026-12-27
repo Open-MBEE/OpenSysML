@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // syntheticBlocks sizes the generated model: 1000 blocks is ~1.4 MiB of source.
@@ -130,11 +132,34 @@ func syntheticPath(tb testing.TB) string {
 	return path
 }
 
-// vehicle returns the pilot Vehicle model, skipping when the corpora are absent.
+// hiddenVehicleReferences are the declarations of the vehicle model that name vehicle_b through a
+// recursive import bringing three of them, which KerML 7.2.5.4 hides (docs/project/pilot-corpora.md).
+var hiddenVehicleReferences = []string{
+	"subject = vehicle_b;",
+	"ComputeBSFC(vehicle_b.engine)",
+	"BestFuelConsumptionPerDistance(vehicle_b.mass,",
+	"IdlingFuelConsumptionPerTime(vehicle_b.engine)",
+	"subject vehicleAlternatives[2]:>vehicle_b;",
+	"return part selectedVehicle:>vehicle_b;",
+	"subject vehicle_uut :> vehicle_b;",
+	"part vehicle_UnitUnderTest :> vehicle_b;",
+	"part vehicle_b_1:>vehicle_b =",
+}
+
+// vehicle returns the pilot Vehicle model with its hidden references qualified, so that it
+// validates; it skips when the corpora are absent.
 func vehicle(tb testing.TB) []byte {
 	src, err := os.ReadFile(vehiclePath)
 	if err != nil {
-		tb.Skipf("pilot corpora absent: %v", err)
+		testgate.Missing(tb, "OPENSYSML_REQUIRE_PILOT_CORPORA",
+			fmt.Sprintf("%v (run ./scripts/download-pilot-corpora.sh)", err))
+	}
+	for _, ref := range hiddenVehicleReferences {
+		if n := bytes.Count(src, []byte(ref)); n != 1 {
+			tb.Fatalf("%s holds %q %d times, want once", vehiclePath, ref, n)
+		}
+		i := strings.LastIndex(ref, "vehicle_b")
+		src = bytes.Replace(src, []byte(ref), []byte(ref[:i]+"PartsTree::"+ref[i:]), 1)
 	}
 	return src
 }
@@ -152,17 +177,28 @@ var workloads = []workload{
 
 // TestSyntheticModelValidates keeps the generator in step with the grammar, at the size the benchmarks run.
 func TestSyntheticModelValidates(t *testing.T) {
-	p := parser.New(source.New("perf.sysml", syntheticModel(syntheticBlocks)))
+	assertValidates(t, syntheticModel(syntheticBlocks))
+}
+
+// TestVehicleModelValidates keeps the vehicle workload free of errors: an error stops the
+// later validation tiers, so benchmarks over it would time a partial analysis.
+func TestVehicleModelValidates(t *testing.T) {
+	assertValidates(t, vehicle(t))
+}
+
+func assertValidates(t *testing.T, src []byte) {
+	t.Helper()
+	p := parser.New(source.New("perf.sysml", src))
 	root := p.ParseFile()
 	if len(p.Diagnostics) > 0 {
-		t.Fatalf("synthetic model: %v", p.Diagnostics[0])
+		t.Fatalf("model: %v", p.Diagnostics[0])
 	}
 	idx := libs.NewModelIndex()
 	idx.AddDocument("perf.sysml", root)
 	idx.ExpandWildcardImports()
 	for _, d := range passes.AnalyzeWithOptions("perf.sysml", source.KindSysML, root, nil, idx, passes.Options{}) {
 		if d.Severity == diag.SeverityError {
-			t.Errorf("synthetic model: %s", d.Message)
+			t.Errorf("model: %s", d.Message)
 		}
 	}
 }
