@@ -229,24 +229,87 @@ func TestDocGenDocumentTakesAnIdMadeOfItsClassXMIID(t *testing.T) {
 		"no identity is written for Model::'Fleet Documents'::'Fleet Handbook Document': _doc_handbook-document is the xmi:id of another element")
 }
 
-// A view whose id is taken back once the notation is whole, here for being the id derived for
-// a declaration, takes the ids made of it back as well.
+// A view whose id is taken back once the notation is whole takes the ids made of it back as
+// well, under the view's one note.
 func TestTableDocumentIdsGoWithAViewsIdentityTakenBack(t *testing.T) {
-	data := fixtureWith(t, "block_specialization_profile",
-		`<packagedElement xmi:type="uml:Class" xmi:id="_mount_tripod"`,
-		`<packagedElement xmi:type="uml:Class" name="Ghost"/>
-      <packagedElement xmi:type="uml:Class" xmi:id="_mount_tripod"`)
-	data = bytes.ReplaceAll(data, []byte("_diag_segments"), []byte("Model__Bench__Ghost"))
-	r := migrateProject(t, data, "p")
-	wantClean(t, "tables.sysml", r)
-	wantLine(t, r.Notation, "part def 'Segments Document' :> DocumentQueries::Document {")
-	for _, role := range []string{"", "-document", "-table", "-query"} {
-		wantNoMadeIdentity(t, r.Notation, "Model__Bench__Ghost"+role)
+	const tripod = `<packagedElement xmi:type="uml:Class" xmi:id="_mount_tripod"`
+	for name, c := range map[string]struct {
+		id, beside, why string
+	}{
+		"the id derived for a declaration": {"Model__Bench__Ghost",
+			`<packagedElement xmi:type="uml:Class" name="Ghost"/>`, "it is the id of Model::Bench::Ghost as well"},
+		"an id derived under an element's": {"_mount_tripod_om", "", "it is the owning-membership id of Model::Bench::Tripod"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := fixtureWith(t, "block_specialization_profile", tripod, c.beside+tripod)
+			data = bytes.ReplaceAll(data, []byte("_diag_segments"), []byte(c.id))
+			r := migrateProject(t, data, "p")
+			wantClean(t, "tables.sysml", r)
+			wantLine(t, r.Notation, "part def 'Segments Document' :> DocumentQueries::Document {")
+			for _, role := range []string{"", "-document", "-table", "-query"} {
+				wantNoMadeIdentity(t, r.Notation, c.id+role)
+			}
+			entries := diagramEntries(r)
+			if len(entries) != 1 || !strings.Contains(entries[0].Note, "its xmi:id is not written as its identity: ") ||
+				!strings.Contains(entries[0].Note, c.why) || strings.Contains(entries[0].Note, "made of its xmi:id") {
+				t.Errorf("diagram entries = %+v", entries)
+			}
+		})
 	}
-	const why = "its xmi:id is not written as its identity: it is the id of Model::Bench::Ghost as well"
-	if entries := diagramEntries(r); len(entries) != 1 || !strings.Contains(entries[0].Note, why) ||
-		strings.Contains(entries[0].Note, "made of its xmi:id") {
-		t.Errorf("diagram entries = %+v", entries)
+}
+
+// The made ids one pass takes back are noted in the order of the ids, on every migration.
+func TestTableDocumentIdsTakenBackAreNotedInOrder(t *testing.T) {
+	const tripod = `<packagedElement xmi:type="uml:Class" xmi:id="_mount_tripod"`
+	data := fixtureWith(t, "block_specialization_profile", tripod,
+		`<packagedElement xmi:type="uml:Class" name="Foo-document"/>
+      <packagedElement xmi:type="uml:Class" name="Foo-table"/>
+      <packagedElement xmi:type="uml:Class" name="Foo-query"/>
+      `+tripod)
+	data = bytes.ReplaceAll(data, []byte("_diag_segments"), []byte("Model__Bench__Foo"))
+	var want string
+	for _, role := range []string{"document", "query", "table"} {
+		want += "; the identity Model__Bench__Foo-" + role + " made of its xmi:id is not written: it is the id of Model::Bench::Foo-" + role + " as well"
+	}
+	for range 12 {
+		r := migrateProject(t, data, "p")
+		wantClean(t, "tables.sysml", r)
+		if entries := diagramEntries(r); len(entries) != 1 || !strings.HasSuffix(entries[0].Note, want) {
+			t.Fatalf("diagram entries = %+v", entries)
+		}
+	}
+}
+
+// A «Document» class or a viewpoint whose own xmi:id is taken back, here for being the id
+// derived for a declaration, takes the id made of it back as well.
+func TestMadeIdsGoWithTheirElementsIdentityTakenBack(t *testing.T) {
+	for name, c := range map[string]struct {
+		fixture, id, ghost, class, made string
+	}{
+		"a «Document» class": {"documents", "_doc_handbook", "Model__Fleet_20Documents__Ghost",
+			`<packagedElement xmi:type="uml:Class" xmi:id="_doc_handbook" name="Fleet Handbook">`,
+			"part def 'Fleet Handbook Document' :> DocumentQueries::Document {"},
+		"a viewpoint": {"viewpoint_concerns", "_vp2", "Model__Views__Ghost",
+			`<packagedElement xmi:type="uml:Class" xmi:id="_vp2" name="Safety Viewpoint"/>`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := fixtureWith(t, c.fixture, c.class, `<packagedElement xmi:type="uml:Class" name="Ghost"/>
+      `+c.class)
+			data = bytes.ReplaceAll(data, []byte(`"`+c.id+`"`), []byte(`"`+c.ghost+`"`))
+			r := migrateProject(t, data, "p")
+			wantClean(t, c.fixture+".sysml", r)
+			if c.made != "" {
+				wantLine(t, r.Notation, c.made)
+			}
+			if bytes.Contains(r.Notation, []byte(`id = "`+c.ghost)) {
+				t.Errorf("an id of %s is written:\n%s", c.ghost, r.Notation)
+			}
+			entries := entriesFor(r, c.ghost)
+			if len(entries) != 1 || !strings.Contains(entries[0].Note, "its xmi:id is not written as its identity: ") ||
+				strings.Contains(entries[0].Note, "made of its xmi:id") {
+				t.Errorf("entries = %+v", entries)
+			}
+		})
 	}
 }
 

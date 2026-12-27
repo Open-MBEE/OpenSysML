@@ -68,14 +68,21 @@ func (m *migration) identityNotes() {
 			// No path from the top level reaches it: its owner's body states its identity.
 			return
 		}
-		if name, ok := m.identified(e); ok {
-			bind(rootSegment(name))
-			m.identityLine(e, name)
+		own, standing := m.identified(e)
+		if standing {
+			bind(rootSegment(own))
+			m.identityLine(e, own)
 		}
 		for _, d := range m.alsoDeclared[e] {
+			if d.besideOwn && !standing {
+				continue
+			}
 			if name, id, ok := m.identifiedAlso(e, d); ok {
 				bind(rootSegment(name))
 				m.identityLineOf(e, name, id)
+				if d.besideOwn {
+					m.besideOwn[id] = true
+				}
 			}
 		}
 		for _, c := range e.Children {
@@ -297,6 +304,8 @@ type alsoDeclared struct {
 	name  string
 	// role tells the declaration from the element's others; "" takes the xmi:id itself.
 	role string
+	// besideOwn marks a declaration identified only where the element's own identity stands.
+	besideOwn bool
 }
 
 // declares records that the member name of under's declaration is written for e as well.
@@ -306,11 +315,18 @@ func (m *migration) declares(e, under *sysmlv1.Element, name, role string) {
 	}
 }
 
+// declaresBeside records, as declares does, a member identified only beside e's own identity.
+func (m *migration) declaresBeside(e, under *sysmlv1.Element, name, role string) {
+	if m.projectID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true})
+	}
+}
+
 // documentIdentity records the Document definition named name in host's body as made of its
 // «Document» class; one at the top level, which alone would bind a root, takes none.
 func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) {
 	if host != nil {
-		m.declares(class, host, writeName(name), "document")
+		m.declaresBeside(class, host, writeName(name), "document")
 	}
 }
 
@@ -458,9 +474,14 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		} else {
 			keepAwaited(clashes, held)
 		}
-		// The ids made of a diagram's xmi:id go with the view's own, whose note says why.
+		// The ids made beside a view's or an element's own go with it, and its note says why.
 		for id, v := range m.identifiedViews {
 			if clashes[v.d.ID] != nil && clashes[id] == nil {
+				clashes[id] = &identityClash{}
+			}
+		}
+		for id := range m.besideOwn {
+			if e := m.identifiedBy[id]; e != nil && clashes[e.ID] != nil && clashes[id] == nil {
 				clashes[id] = &identityClash{}
 			}
 		}
@@ -492,7 +513,7 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 				m.noteView(v, "its xmi:id is not written as its identity: "+clash.why)
 			} else if e := m.identifiedBy[id]; e.ID == id {
 				m.note(e, "its xmi:id is not written as its identity: "+clash.why)
-			} else {
+			} else if clash.why != "" {
 				m.note(e, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
 			}
 			delete(m.identifiedBy, id)
