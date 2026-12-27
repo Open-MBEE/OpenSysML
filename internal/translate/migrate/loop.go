@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
 )
@@ -355,9 +356,9 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 		a.m.take(n, madeUp)
 	}
 	// No part refers to these, so a node's own name stands and the made name takes the number.
-	cycle, closing, again := a.besideParts(s, "cycle"), "", ""
+	cycle, closing, again := a.besideParts(n, s, "cycle"), "", ""
 	if s.testedFirst {
-		closing, again = a.besideParts(s, "closing"), a.besideParts(s, "again")
+		closing, again = a.besideParts(n, s, "closing"), a.besideParts(n, s, "again")
 	}
 	partName := [3]string{setup, test, body}
 	// Each part is reached through the named actions it is written within.
@@ -469,16 +470,19 @@ func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, nex
 	decision(false)
 }
 
-// besideParts is base made fresh and unlike the name of any node of a part of the loop.
-func (a *activity) besideParts(s *loopShape, base string) string {
-	for {
-		name := a.fresh(base)
-		if !slices.ContainsFunc(s.parts[:], func(part []*sysmlv1.Element) bool {
+// besideParts is base, numbered until it is neither a name the loop can see nor that of a
+// node of its parts. It is a member of the loop's own action, so it is reserved nowhere else.
+func (a *activity) besideParts(n *sysmlv1.Element, s *loopShape, base string) string {
+	named := func(name string) bool {
+		return slices.ContainsFunc(s.parts[:], func(part []*sysmlv1.Element) bool {
 			return slices.ContainsFunc(part, func(node *sysmlv1.Element) bool { return a.m.nameOf(node) == name })
-		}) {
-			return name
-		}
+		})
 	}
+	name := base
+	for i := 2; a.used[name] || a.m.taken[a.def][name] || a.m.taken[n][name] || named(name); i++ {
+		name = base + strconv.Itoa(i)
+	}
+	return name
 }
 
 // yieldsWithin marks a node of a loop part, the nodes within it and their pins as giving

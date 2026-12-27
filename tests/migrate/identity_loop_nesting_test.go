@@ -110,3 +110,30 @@ func TestLoopPartNodeKeepsANameTheLoopWouldMake(t *testing.T) {
 	wantLine(t, r.Notation, "then action closing2 if not test.le.r {")
 	wantLine(t, r.Notation, "} else action again2 {")
 }
+
+// A variable of a later loop of the same activity keeps a name an earlier loop makes for
+// an action of its own: the made action is reserved in no scope but that of its loop.
+func TestLoopVariableKeepsANameAnEarlierLoopMakes(t *testing.T) {
+	x := fixtureXMI(t, "loops")
+	from := bytes.Index(x, []byte(`<node xmi:type="uml:LoopNode" xmi:id="_post"`))
+	upTo := bytes.Index(x, []byte(`<node xmi:type="uml:ActivityFinalNode" xmi:id="_pfinal"/>`))
+	if from < 0 || upTo < from {
+		t.Fatal("the fixture no longer holds the loop post before its final node")
+	}
+	// The second loop is the first with other ids, holding variables under the made names.
+	second := bytes.ReplaceAll(x[from:upTo], []byte(`"_`), []byte(`"_b`))
+	second = bytes.Replace(second, []byte(`name="post"`), []byte(`name="post2"`), 1)
+	held := `<variable xmi:type="uml:Variable" xmi:id="_bv1" name="cycle"/><variable xmi:type="uml:Variable" xmi:id="_bv2" name="closing"/><variable xmi:type="uml:Variable" xmi:id="_bv3" name="again"/>`
+	second = bytes.Replace(second, []byte(`<loopVariable `), []byte(held+`<loopVariable `), 1)
+	x = append(append(append([]byte{}, x[:upTo]...), second...), x[upTo:]...)
+	r := migrateProject(t, x, "proj-1")
+	table, _ := identityTable(t, r.Notation)
+	ids := declaredIdentities(t, table)
+	for id, want := range map[string]string{"_bv1": "::post2::cycle", "_bv2": "::post2::closing", "_bv3": "::post2::again"} {
+		if !strings.HasSuffix(ids[id], want) {
+			t.Errorf("%s identifies %q, want the variable %s", id, ids[id], want)
+		}
+	}
+	// Its own made action takes the number, so the variable is not hidden from its parts.
+	wantLine(t, r.Notation, "then action iterate2 loop action cycle2 {")
+}
