@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	stdruntime "runtime"
 	"slices"
 	"strings"
 
@@ -17,7 +18,7 @@ import (
 )
 
 // ToolEnvPassthroughEnv lists, comma-separated, the variables of this process a tool with
-// an invocation block is started with besides PATH, HOME, TMPDIR and LANG.
+// an invocation block is started with besides the base ones BaseToolEnv lists.
 const ToolEnvPassthroughEnv = "OPENSYSML_TOOL_ENV_PASSTHROUGH" // #nosec G101 -- a variable name, not a credential
 
 // ToolKeepEnv, set to 1, keeps every invocation's temporary directory instead of removing
@@ -27,6 +28,19 @@ const ToolKeepEnv = "OPENSYSML_TOOL_KEEP"
 // BaseToolEnv are the variables of this process every tool with an invocation block is
 // started with; the rest of the environment is not inherited.
 var BaseToolEnv = []string{"PATH", "HOME", "TMPDIR", "LANG"}
+
+// windowsToolEnv joins BaseToolEnv on Windows, where programs need these to start or to find
+// a temporary directory. Upper case sorts first, so a block's own spelling still overrides.
+var windowsToolEnv = []string{"SYSTEMROOT", "SYSTEMDRIVE", "USERPROFILE", "TEMP", "TMP", "PATHEXT", "COMSPEC"}
+
+// baseToolEnv is the base environment's names on the platform given.
+func baseToolEnv(goos string) []string {
+	names := append([]string(nil), BaseToolEnv...)
+	if goos == "windows" {
+		names = append(names, windowsToolEnv...)
+	}
+	return names
+}
 
 // Invocation is a tool entry's `invocation` block: how the process is composed from one
 // call's values. Absent, the executable starts as before: no arguments, the JSON request.
@@ -548,7 +562,7 @@ func (inv *Invocation) renderArgs(sc scope) ([]string, error) {
 // carry: the base ones and each ToolEnvPassthroughEnv lists. An entry holding `=` or a
 // NUL byte is not an environment variable name and is refused.
 func ToolEnvNames() ([]string, error) {
-	names := append([]string(nil), BaseToolEnv...)
+	names := baseToolEnv(stdruntime.GOOS)
 	for _, name := range strings.Split(os.Getenv(ToolEnvPassthroughEnv), ",") {
 		if name = strings.TrimSpace(name); name != "" {
 			if strings.ContainsAny(name, "=\x00") {

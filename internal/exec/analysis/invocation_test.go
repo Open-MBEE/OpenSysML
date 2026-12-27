@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	stdruntime "runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -382,6 +385,55 @@ func TestInvocationEnvIsMinimal(t *testing.T) {
 	if !sortedPairs(env) {
 		t.Errorf("env %v, want it in name order", env)
 	}
+}
+
+// A Windows tool also gets the variables a process there needs, and the block overrides
+// one whatever case either is spelt in.
+func TestInvocationEnvCarriesTheWindowsBase(t *testing.T) {
+	windows := []string{"SYSTEMROOT", "SYSTEMDRIVE", "USERPROFILE", "TEMP", "TMP", "PATHEXT", "COMSPEC"}
+	for _, name := range windows {
+		if os.Getenv(name) == "" {
+			t.Setenv(name, "set for "+name)
+		}
+	}
+	inv := checked(t, &Invocation{Env: map[string]string{"SystemDrive": "{label}"}}, "label")
+	env, err := inv.renderEnv(scope{inputs: map[string]runtime.ToolValue{"label": {Text: "r1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range windows {
+		pair := name + "=" + os.Getenv(name)
+		if got, want := slices.Contains(env, pair), stdruntime.GOOS == "windows"; got != want {
+			t.Errorf("env %v carries %s: %v, want %v on %s", env, pair, got, want, stdruntime.GOOS)
+		}
+	}
+	// os/exec keeps the last of the names Windows holds equal.
+	cmd := exec.Cmd{Env: env}
+	if drive := lastFold(cmd.Environ(), "SystemDrive"); drive != "r1" {
+		t.Errorf("SystemDrive = %q in %v, want the block's value", drive, env)
+	}
+}
+
+// Only Windows adds to the base names.
+func TestBaseToolEnvByPlatform(t *testing.T) {
+	base := []string{"PATH", "HOME", "TMPDIR", "LANG"}
+	windows := append(slices.Clone(base), "SYSTEMROOT", "SYSTEMDRIVE", "USERPROFILE", "TEMP", "TMP", "PATHEXT", "COMSPEC")
+	for goos, want := range map[string][]string{"linux": base, "darwin": base, "windows": windows} {
+		if got := baseToolEnv(goos); !slices.Equal(got, want) {
+			t.Errorf("baseToolEnv(%s) = %v, want %v", goos, got, want)
+		}
+	}
+}
+
+// lastFold is the value of the last pair whose name is name in any case.
+func lastFold(env []string, name string) string {
+	value := ""
+	for _, pair := range env {
+		if n, v, _ := strings.Cut(pair, "="); strings.EqualFold(n, name) {
+			value = v
+		}
+	}
+	return value
 }
 
 // A name OPENSYSML_TOOL_ENV_PASSTHROUGH lists that carries `=` or a NUL byte is not an

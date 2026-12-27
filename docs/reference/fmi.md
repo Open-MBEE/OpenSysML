@@ -220,7 +220,9 @@ $ OPENSYSML_FMI_RUNNER=/usr/local/bin/fmi-runner sysml -calc 'BouncingBall::Boun
 ```
 
 The runner is a subprocess: one process per evaluation, the minimal tool environment (`PATH`,
-`HOME`, `TMPDIR`, `LANG`, plus the names `OPENSYSML_TOOL_ENV_PASSTHROUGH` lists), bounded by
+`HOME`, `TMPDIR`, `LANG`, on Windows also `TEMP`, `TMP` and the others
+[listed here](environment.md#external-tools), plus the names `OPENSYSML_TOOL_ENV_PASSTHROUGH`
+lists), bounded by
 `OPENSYSML_TOOL_TIMEOUT` and `OPENSYSML_TOOL_MAX_OUTPUT` like any external process.
 
 An FMU is native code, so granting the runner means trusting every model that names an FMU
