@@ -198,9 +198,8 @@ func (w *Workspace) recordAcceptedLocked(rec *libs.InterfaceRecord) error {
 	return recordAccepted(rec, w.analysis)
 }
 
-// recordAccepted reports whether rec answers the question asked: ErrRecordMismatch
-// when it was written under another conformance mode, or judged a lint judged
-// only on request where asked does not, or the reverse.
+// recordAccepted reports whether rec answers what is asked: ErrRecordMismatch when
+// its conformance mode differs or it judged an on-request lint and asked does not, or the reverse.
 func recordAccepted(rec *libs.InterfaceRecord, asked passes.Options) error {
 	if rec.Mode != asked.Conformance {
 		return fmt.Errorf("%w: %s was recorded under conformance mode %s, the workspace asks %s", ErrRecordMismatch, rec.Name, rec.Mode, asked.Conformance)

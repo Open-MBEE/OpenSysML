@@ -85,8 +85,7 @@ package O { part x; }
 }
 
 // linkChildren copies a slice the frozen layer owns rather than writing into it,
-// owns nothing when every name is already there, and leaves a few names over
-// many children to link.
+// and copies nothing for names already there or too few to be worth a merge.
 func TestLinkChildrenLeavesTheFrozenLayerAlone(t *testing.T) {
 	base := NewIndex()
 	base.linkChildren("P", []string{"P::m", "P::c"})

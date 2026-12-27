@@ -13,8 +13,7 @@ import (
 )
 
 // A batch reads the record cache without the workspace's lock: while a read of
-// one record stalls, the workspace still answers a reader and takes an edit. The
-// lock used to be held, exclusively, across every read of the batch.
+// one record stalls, the workspace still answers a reader and takes an edit.
 func TestBatchReadsTheRecordCacheOutsideTheLock(t *testing.T) {
 	base := t.TempDir()
 	cache, err := libs.NewCacheIn(base)

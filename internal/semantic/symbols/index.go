@@ -2770,10 +2770,8 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 	}
 }
 
-// linkChildren names the qualified names, all directly under parent, among its
-// children: what insertSorted would leave after each. Names outnumbering the
-// children there are merged in one pass; fewer are left to link's insertions,
-// which a merge would cost a copy of the children each time.
+// linkChildren merges names, all directly under parent, into its sorted children.
+// Names no more than the children there are left to link: a merge copies them all.
 func (idx *Index) linkChildren(parent string, names []string) {
 	have := idx.children.at(parent)
 	if len(names) <= len(have) {

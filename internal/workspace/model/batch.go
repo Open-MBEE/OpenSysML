@@ -142,10 +142,8 @@ func (d batchDoc) name() string {
 	return d.rec.Name
 }
 
-// cachedRecords is the record cache's record of each input's content and the
-// key it was found under; nil where there is none or the record answers another
-// question. The question is read under the lock and the cache outside it, so a
-// reader of the workspace does not wait on the batch's disk reads.
+// cachedRecords is the cache's record of each input and its key, nil where none
+// answers what is asked: read outside the lock, so no reader waits on the disk.
 func (w *Workspace) cachedRecords(inputs []Input) ([]*libs.InterfaceRecord, []string) {
 	recs := make([]*libs.InterfaceRecord, len(inputs))
 	keys := make([]string, len(inputs))
