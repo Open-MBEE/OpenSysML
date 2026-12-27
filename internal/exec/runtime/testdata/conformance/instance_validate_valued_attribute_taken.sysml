@@ -12,6 +12,9 @@ package test {
     calc def Hand { in x; return r; }
     calc def Pass :> Hand { return r = x; }
 
+    part def Holder { calc again { return : Holder; } }
+    part holder : Holder;
+
     part example {
         attribute scale : Integer = 3;
         attribute unset : Integer;
@@ -22,6 +25,11 @@ package test {
         attribute flag : Boolean = true;
         attribute selected = if flag ? new Sample(-3) else 1;
         attribute made = if flag ? MakeSample(unset + 1) else 1;
+        attribute absent : Sample[0..1];
+        attribute none[*] = (if flag ? absent else 1, unset + 1);
+        attribute nothing[*] = (absent ?? null, unset + 1);
+        attribute searched[*] = (if flag ? 1 else holder.again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again().again(),
+            if flag ? new Sample(unset + 1) else 1);
         attribute shared0 = new Sample(2);
         attribute shared1 = if flag ? shared0 else shared0;
         attribute shared2 = if flag ? shared1 else shared1;

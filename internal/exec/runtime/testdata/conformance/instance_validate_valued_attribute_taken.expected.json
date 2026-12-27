@@ -9,7 +9,8 @@
       {"kind": "constraint", "assertion": "assert constraint positive", "object": "shared0", "status": "holds"}
     ],
     "unread": ["failing: feature value example.failing: eval argument 1 of new Sample: no value for feature unset",
-      "made: feature value example.made: no value for feature unset"],
+      "made: feature value example.made: no value for feature unset",
+      "searched: feature value example.searched: eval argument 1 of new Sample: no value for feature unset"],
     "valid": false
   }
 }
