@@ -8,6 +8,7 @@ package test {
         assert constraint positive { number > 0 }
     }
 
+    calc def MakeSample { in n : Integer; return : Sample = new Sample(n); }
     calc def Hand { in x; return r; }
     calc def Pass :> Hand { return r = x; }
 
@@ -19,6 +20,8 @@ package test {
         attribute lead = (unset + 1) ?? new Sample(1);
         attribute handed = Pass(new Sample(-1));
         attribute flag : Boolean = true;
+        attribute selected = if flag ? new Sample(-3) else 1;
+        attribute made = if flag ? MakeSample(unset + 1) else 1;
         attribute shared0 = new Sample(2);
         attribute shared1 = if flag ? shared0 else shared0;
         attribute shared2 = if flag ? shared1 else shared1;
