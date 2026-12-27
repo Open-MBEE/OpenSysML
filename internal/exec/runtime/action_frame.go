@@ -1693,7 +1693,9 @@ func (f *actionFrame) collect(prefix string, into map[string]Value) error {
 		}
 		into[prefix+name] = value
 	}
-	for name, sub := range f.latestSubactions() {
+	latest := f.latestSubactions()
+	for _, name := range slices.Sorted(maps.Keys(latest)) {
+		sub := latest[name]
 		if sub.repetition > 0 {
 			continue
 		}

@@ -970,6 +970,7 @@ type stateCapture struct {
 	machineExited      bool
 	driven, under      *runState
 	inRun, moved       bool
+	released           bool
 	timerScheduled     mapState[program.TransID, bool]
 	timeTriggerVerdict mapState[program.TransID, error]
 	changeFired        mapState[program.TransID, bool]
@@ -1036,6 +1037,7 @@ func (e *StateExecutor) capture() stateCapture {
 		under:              e.driven.under,
 		inRun:              e.inRun,
 		moved:              e.moved,
+		released:           e.released,
 		timerScheduled:     captureMap(e.timerScheduled),
 		timeTriggerVerdict: captureMap(e.timeTriggerVerdict),
 		changeFired:        captureMap(e.changeFired),
@@ -1112,6 +1114,7 @@ func (c stateCapture) restore() {
 		}
 	}
 	e.machineExited, e.driven.state, e.driven.under, e.inRun, e.moved = c.machineExited, c.driven, c.under, c.inRun, c.moved
+	e.released = c.released
 	e.driven.stir(0)
 	e.timerScheduled = c.timerScheduled.restore()
 	e.timeTriggerVerdict = c.timeTriggerVerdict.restore()

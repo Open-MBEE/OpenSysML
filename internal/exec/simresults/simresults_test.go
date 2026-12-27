@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/exec/sweep"
 )
 
 // mixed stores t run by run in two snapshots and summarised over eight in a
@@ -155,5 +157,49 @@ func TestDisagreeingSummaries(t *testing.T) {
 	}
 	if (Statistics{Runs: 3, Mean: 1}).Disagrees(Statistics{Runs: 3, Mean: 2, Deviation: Real(0)}) {
 		t.Error("a summary recording no deviation disagrees, as if its deviation were zero")
+	}
+}
+
+// A missing configuration reads as one that stores nothing, and an index
+// naming no configuration repeats nothing, instead of panicking.
+func TestExportedReadersTolerateNilAndOutOfRange(t *testing.T) {
+	var cfg *ConfigurationResults
+	if c := Compare(cfg, sweep.SweepTable{}, nil); len(c.Observables) != 0 {
+		t.Errorf("Compare(nil) = %+v, want no observable", c)
+	}
+	if c := Compare(cfg, sweep.SweepTable{}, []ObservablePair{{Stored: "x"}}); len(c.Observables) != 1 || !c.Observables[0].Unstored {
+		t.Errorf("Compare(nil) of x = %+v, want x unstored", c)
+	}
+	if got := ComparedObservables(cfg, sweep.SweepTable{}, nil); len(got) != 0 {
+		t.Errorf("ComparedObservables(nil) = %+v", got)
+	}
+	if d, pooled := StoredDistribution(cfg, "x"); d != nil || pooled {
+		t.Errorf("StoredDistribution(nil) = %+v, %t, want none unpooled", d, pooled)
+	}
+	if _, ok := StoredDeviation(cfg, "x"); ok {
+		t.Error("StoredDeviation(nil) reports a deviation")
+	}
+	if cfg.Values("x") != nil || cfg.Summarised("x") != nil || cfg.Disagreeing("x") != nil || cfg.StoredRuns() != 0 {
+		t.Error("a nil configuration stores something")
+	}
+	if got := cfg.StoredRunsText(); got != "no stored run" {
+		t.Errorf("StoredRunsText of nil = %q", got)
+	}
+
+	results := &Results{Configurations: []ConfigurationResults{{Name: "only"}}}
+	for _, i := range []int{-1, 1, 5} {
+		if notes := results.Repeats(i); notes != nil {
+			t.Errorf("Repeats(%d) = %v, want none", i, notes)
+		}
+	}
+	var none *Results
+	if notes := none.Repeats(0); notes != nil {
+		t.Errorf("nil Results Repeats = %v", notes)
+	}
+	if selected, refused := none.Select(nil); len(selected) != 0 || len(refused) != 0 {
+		t.Errorf("nil Results Select = %v, %v", selected, refused)
+	}
+	if got, want := none.Summary(), (&Results{}).Summary(); got != want {
+		t.Errorf("nil Results Summary = %q, want %q", got, want)
 	}
 }
