@@ -14,7 +14,7 @@ func TestStateDataIsTheSameOnEveryCallForStatesWrittenWithOnePath(t *testing.T) 
 		private import ScalarValues::*;
 		state def M parallel {
 			state r { entry; then s; state s { attribute v : Integer = 1; } }
-			state r { entry; then s; state s { attribute v : Integer = 2; } }
+			state r { entry; then s; state s { attribute v : Integer = 2; attribute w : Integer = 3; } }
 		}
 	}`)
 	for call := range 200 {
@@ -24,6 +24,9 @@ func TestStateDataIsTheSameOnEveryCallForStatesWrittenWithOnePath(t *testing.T) 
 		}
 		if got := FormatValue(data["r.s.v"]); got != "1" {
 			t.Fatalf("call %d: r.s.v = %s, want the first declared state's 1", call, got)
+		}
+		if got := FormatValue(data["r.s.w"]); got != "3" {
+			t.Fatalf("call %d: r.s.w = %s, want the 3 only the second state holds", call, got)
 		}
 	}
 }

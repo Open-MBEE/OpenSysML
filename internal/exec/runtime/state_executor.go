@@ -6425,8 +6425,8 @@ func (e *StateExecutor) StateDataWithError() (map[string]Value, error) {
 		deriveErr = err
 	}
 	data := copyStateValues(e.stateData, e.stateCells, "")
-	// States are read in the order lowering numbered them, so every call reports the
-	// same first error and, of two states written with one path, keeps the first.
+	// States are read in the order lowering numbered them, so every call reports the same
+	// first error and, of two states written with one path, keeps the first's value of a name.
 	claimed := make(map[string]bool, len(e.stateAttrs))
 	for _, state := range slices.Sorted(maps.Keys(e.stateAttrs)) {
 		cells := e.stateAttrCells[state]
@@ -6434,11 +6434,16 @@ func (e *StateExecutor) StateDataWithError() (map[string]Value, error) {
 			deriveErr = err
 		}
 		prefix := e.statePath(state) + "."
-		if claimed[prefix] {
+		if !claimed[prefix] {
+			claimed[prefix] = true
+			data = copyStateValuesInto(data, e.stateAttrs[state], cells, prefix)
 			continue
 		}
-		claimed[prefix] = true
-		data = copyStateValuesInto(data, e.stateAttrs[state], cells, prefix)
+		for key, value := range copyStateValues(e.stateAttrs[state], cells, prefix) {
+			if _, held := data[key]; !held {
+				data[key] = value
+			}
+		}
 	}
 	return data, deriveErr
 }
