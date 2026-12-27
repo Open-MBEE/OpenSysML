@@ -58,12 +58,12 @@ func TestRenameUnderAnErrorNamingTheRenamedElement(t *testing.T) {
 // A rename that leaves a second error naming the element is still refused: one
 // original error accounts for one respelled error only.
 func TestRenameRespellsEachOriginalErrorOnce(t *testing.T) {
-	before := []diag.Diagnostic{{Source: "name-resolution", Code: "unresolved", Message: "unresolved reference: A::nope"}}
-	after := []diag.Diagnostic{
-		{Source: "name-resolution", Code: "unresolved", Message: "unresolved reference: C::nope"},
-		{Source: "name-resolution", Code: "unresolved", Message: "unresolved reference: C::nope"},
+	unresolved := func(name string) located {
+		return located{Diagnostic: diag.Diagnostic{Source: "name-resolution", Code: "unresolved", Message: "unresolved reference: " + name}}
 	}
-	m := Model{renames: renamesOf([]Operation{Rename("P::A", "C")})}
+	before := []located{unresolved("A::nope")}
+	after := []located{unresolved("C::nope"), unresolved("C::nope")}
+	m := Model{places: &relocations{renames: []respelling{{from: "A", to: "C"}}}}
 	if got := m.introducedBy(before, after); len(got) != 1 {
 		t.Errorf("introduced = %v, want the second error alone", got)
 	}
@@ -99,6 +99,51 @@ func TestRenameBatchDoesNotRespellAnErrorAnotherOperationRemoved(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), "unresolved reference: C::nope") {
 				t.Errorf("refusal = %v, want the unresolved reference named", err)
+			}
+		})
+	}
+}
+
+// An error is the original's only in the element the original reported it in: an edit that
+// removes one and writes the same words into another element has introduced that one.
+func TestEditDoesNotExchangeAnErrorForTheSameWordsElsewhere(t *testing.T) {
+	const src = "package P {\n    enum def A { enum r; }\n    attribute bad : A = A::nope;\n    attribute good : A = A::r;\n}\n"
+	for label, ops := range map[string][]Operation{
+		"the value is corrected": {SetValue("P::bad", "A::r"), SetValue("P::good", "A::nope")},
+		"the element is deleted": {Delete("P::bad", false), SetValue("P::good", "A::nope")},
+	} {
+		t.Run(label, func(t *testing.T) {
+			res, err := Apply(loadContent(t, "p.sysml", src), ops)
+			if err == nil {
+				t.Fatalf("edit accepted, leaving P::good unresolved:\n%s", res.Content)
+			}
+			if !strings.Contains(err.Error(), "unresolved reference: A::nope") {
+				t.Errorf("refusal = %v, want the unresolved reference named", err)
+			}
+		})
+	}
+}
+
+// An error the original already had follows its element through the edit: under a rename or
+// a move of the element or of one around it, and beside operations that leave it alone.
+func TestEditKeepsAnErrorOfTheElementItRelocates(t *testing.T) {
+	const src = "package P {\n    enum def A { enum r; }\n    part def Q;\n    part def H { attribute bad : A = A::nope; }\n}\n"
+	for label, ops := range map[string][]Operation{
+		"the element is renamed":           {Rename("P::H::bad", "worse")},
+		"its owner is renamed":             {Rename("P::H", "G"), AddMember("P", "part def", "Extra")},
+		"the name it quotes is renamed":    {Rename("P::A", "C"), AddMember("P", "part def", "Extra")},
+		"its owner is renamed, then it is": {Rename("P::H", "G"), Rename("P::G::bad", "worse")},
+		"the element is moved":             {Move("P::H::bad", "P::Q")},
+		"its owner is moved":               {Move("P::H", "P::Q")},
+		"another element is set":           {AddMember("P::Q", "attribute", "n")},
+	} {
+		t.Run(label, func(t *testing.T) {
+			m := loadContent(t, "p.sysml", src)
+			if got := errorsOf(m); len(got) != 1 {
+				t.Fatalf("original errors = %q, want the one unresolved reference", got)
+			}
+			if _, err := Apply(m, ops); err != nil {
+				t.Errorf("edit refused: %v", err)
 			}
 		})
 	}

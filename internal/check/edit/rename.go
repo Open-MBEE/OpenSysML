@@ -56,6 +56,7 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 		}
 		return nil, e
 	}
+	m.places.renamed(sym, ident.Name, op.NewName)
 	declaration := splice{span: ident.NameSpan, text: op.NewName, opIndex: i, target: op.Target}
 	if sym.DocName != m.Source.Name() {
 		declaration.doc = sym.DocName

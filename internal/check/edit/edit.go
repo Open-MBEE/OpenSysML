@@ -621,8 +621,8 @@ type Model struct {
 	// judged against the model the whole batch leaves, set by Apply.
 	deferred *deferredRefs
 	tokens   *modelTokenCache
-	// renames are the names the Apply call's rename operations respell, in order.
-	renames []respelling
+	// places follows the elements the Apply call's operations rename and move.
+	places *relocations
 }
 
 // Document is the source of another document of a Model's index, as Index was
@@ -782,7 +782,7 @@ func apply(m Model, ops []Operation, sequential bool) (*Result, []int, error) {
 	m.reindex = newReindexer(m)
 	m.deferred = new(deferredRefs)
 	m.tokens = new(modelTokenCache)
-	m.renames = renamesOf(ops)
+	m.places = relocationsOf(ops)
 	ops = append([]Operation(nil), ops...)
 	if err := m.checkCopies(ops); err != nil {
 		return nil, nil, err
@@ -949,8 +949,8 @@ func reparseModel(base Model, edited rewrites) Model {
 		Source: sf, Root: root, Index: idx,
 		ParseDiags: p.Diagnostics,
 		NewIndex:   base.NewIndex, Indexed: base.Indexed, Analysis: base.Analysis, Other: other, Documents: base.Documents, reindex: base.reindex,
-		deferred: base.deferred,
-		tokens:   new(modelTokenCache),
+		deferred: base.deferred, places: base.places,
+		tokens: new(modelTokenCache),
 	}
 }
 

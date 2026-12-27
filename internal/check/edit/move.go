@@ -81,6 +81,7 @@ func (m Model) moveSplices(i int, op Operation) ([]splice, error) {
 	if err := mv.follow(); err != nil {
 		return nil, err
 	}
+	m.places.rehomedTo(sym, ownerScope)
 	return mv.splices(), nil
 }
 
