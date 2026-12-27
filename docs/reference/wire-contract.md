@@ -1445,7 +1445,10 @@ $ … /Instantiate -d '{"modelHash":"5a897a97ae46b32a0ac8c79adaf94d674cdf95d3f75
   below lists every path.
   A frame-valued feature is followed to the object its frame or transformation was read
   from, and a function-valued one to the object the function closes over (`selfId`), so
-  those ids resolve in `instances` as an `instanceId` does.
+  those ids resolve in `instances` as an `instanceId` does. An object path steps through
+  such a feature to that same object (`vehicle.body.transformation`, `vehicle.fn`), so every
+  `reachedBy` and `InstancePaths` path addresses its object; a frame read from no object
+  is still a value a path stops at.
 - `instances` is the whole graph unless `diagnostics` says otherwise. The traversal stops at
   1000 instances, eight steps below the root, and at a part whose type an instance on the path
   to it already has (a `Node` holding a `Node`, which has no last object). What it leaves out
