@@ -3,6 +3,8 @@ package edit
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/document"
@@ -133,7 +135,7 @@ func (m Model) validate(edited rewrites) error {
 		if err := m.Analysis.Cancelled(); err != nil {
 			return err
 		}
-		if introduced := introduced(rr.before, after); len(introduced) > 0 {
+		if introduced := m.introducedBy(rr.before, after); len(introduced) > 0 {
 			return invalidResult(own, rr.sf, introduced, "is not valid")
 		}
 	}
@@ -257,6 +259,74 @@ func introduced(before, after []diag.Diagnostic) []diag.Diagnostic {
 		out = append(out, d)
 	}
 	return out
+}
+
+// respelling is a name a rename operation respells.
+type respelling struct{ from, to string }
+
+// renamesOf lists the names ops rename, each as a message quotes it; none when another kind
+// of operation is among them, which may remove an error rather than respell it.
+func renamesOf(ops []Operation) []respelling {
+	var out []respelling
+	for _, op := range ops {
+		if op.Kind != OpRename {
+			return nil
+		}
+		segments, ok := source.QualifiedNameSegments(op.Target)
+		if !ok || len(segments) == 0 {
+			continue
+		}
+		if from, to := segments[len(segments)-1], symbolName(op.NewName); from != to {
+			out = append(out, respelling{from: from, to: to})
+		}
+	}
+	return out
+}
+
+// introducedBy is introduced under the renames of the Apply call: an error of the
+// original the edited model words with the new name is that error respelled, not a new one.
+func (m Model) introducedBy(before, after []diag.Diagnostic) []diag.Diagnostic {
+	added := introduced(before, after)
+	if len(added) == 0 || len(m.renames) == 0 {
+		return added
+	}
+	var respelled []diag.Diagnostic
+	for _, d := range introduced(after, before) { // the original's errors the edit no longer words so
+		for _, r := range m.renames {
+			d.Message = respellName(d.Message, r)
+		}
+		respelled = append(respelled, d)
+	}
+	return introduced(respelled, added)
+}
+
+// respellName rewrites the whole-name occurrences of r.from in message.
+func respellName(message string, r respelling) string {
+	var b strings.Builder
+	rest := message
+	for {
+		at := strings.Index(rest, r.from)
+		if at < 0 {
+			break
+		}
+		end := at + len(r.from)
+		before, _ := utf8.DecodeLastRuneInString(rest[:at])
+		after, _ := utf8.DecodeRuneInString(rest[end:])
+		b.WriteString(rest[:at])
+		if (at > 0 && nameRune(before)) || (end < len(rest) && nameRune(after)) {
+			b.WriteString(r.from)
+		} else {
+			b.WriteString(r.to)
+		}
+		rest = rest[end:]
+	}
+	b.WriteString(rest)
+	return b.String()
+}
+
+// nameRune reports whether c continues a basic name.
+func nameRune(c rune) bool {
+	return c == '_' || unicode.IsLetter(c) || unicode.IsDigit(c)
 }
 
 func diagKey(d diag.Diagnostic) string {
