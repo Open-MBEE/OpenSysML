@@ -189,3 +189,34 @@ func TestDiagramViewGivesWayToTheIdentitiesOfElements(t *testing.T) {
 		})
 	}
 }
+
+// A view that alone would bind a root to the project gives way when an id derived in that
+// root is the xmi:id of an element: the element keeps the identity it has without the diagram.
+func TestDiagramViewDoesNotBindARootOverAnElementsIdentity(t *testing.T) {
+	data := []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
+         xmlns:uml="http://www.omg.org/spec/UML/20161101"
+         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">
+  <uml:Model xmi:type="uml:Model" xmi:id="_m" name="Model">` + viewRover + `
+    <packagedElement xmi:type="uml:Class" xmi:id="Other__Alpha" name="Beta"/>
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" name="Other">
+    <packagedElement xmi:type="uml:Class" name="Alpha"/>` + viewDiagram("_d", "Other BDD", "") + `
+  </uml:Model>` + viewRoverBlock + `
+</xmi:XMI>`)
+	r := migrateProject(t, data, "p")
+	wantClean(t, "views.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rover", "_b", "p")
+	wantIdentity(t, table, idx, "Model::Beta", "Other__Alpha", "p")
+	if bytes.Contains(r.Notation, []byte(`id = "_d"`)) || bytes.Contains(r.Notation, []byte("about Other ")) {
+		t.Errorf("the view binds its root:\n%s", r.Notation)
+	}
+	if entries := entriesFor(r, "Other__Alpha"); len(entries) != 1 || strings.Contains(entries[0].Note, "identity") {
+		t.Errorf("Beta entries = %+v", entries)
+	}
+	const why = "its xmi:id is not written as its identity: the xmi:id Other__Alpha of another element stands only where this one is not written"
+	if entries := diagramEntries(r); len(entries) != 1 || !strings.Contains(entries[0].Note, why) {
+		t.Errorf("diagram entries = %+v", entries)
+	}
+}

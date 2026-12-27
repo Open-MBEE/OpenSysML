@@ -389,13 +389,17 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		if len(clashes) == 0 {
 			break
 		}
+		yields := m.viewsGivingWay(clashes, held)
+		if len(yields) > 0 {
+			clashes = yields
+		}
 		// A root none of whose identities stand loses its binding, and its ids leave the project.
 		unbinds := func(root *symbols.Symbol) bool {
 			return !slices.ContainsFunc(held[root], func(id string) bool { return clashes[id] == nil })
 		}
 		// One that meets only what this pass takes out of its project may stand once that is gone.
 		for id, clash := range clashes {
-			clash.waits = len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
+			clash.waits = len(yields) == 0 && len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
 				return other == id || clashes[other] == nil
 			}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
 				return root == nil || !unbinds(root)
@@ -437,6 +441,35 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 	}
 	return notation
+}
+
+// viewsGivingWay names the views whose identities alone take an element's away: an element
+// keeps its xmi:id where it meets only a view's, or an id derived in a root only views bind.
+func (m *migration) viewsGivingWay(clashes map[string]*identityClash, held map[*symbols.Symbol][]string) map[string]*identityClash {
+	isView := func(id string) bool { return m.identifiedViews[id] != nil }
+	yields := map[string]*identityClash{}
+	for id, clash := range clashes {
+		if isView(id) || len(clash.with)+len(clash.roots) == 0 || !sliceAll(clash.with, isView) {
+			continue
+		}
+		views := slices.Clone(clash.with)
+		for _, root := range clash.roots {
+			if root == nil || len(held[root]) == 0 || !sliceAll(held[root], isView) {
+				views = nil
+				break
+			}
+			views = append(views, held[root]...)
+		}
+		for _, view := range views {
+			yields[view] = &identityClash{why: "the xmi:id " + id + " of another element stands only where this one is not written"}
+		}
+	}
+	return yields
+}
+
+// sliceAll reports whether every element of s satisfies ok.
+func sliceAll[T any](s []T, ok func(T) bool) bool {
+	return !slices.ContainsFunc(s, func(v T) bool { return !ok(v) })
 }
 
 // keepAwaited leaves, of clashes that all wait on one another, those another waits on: the
