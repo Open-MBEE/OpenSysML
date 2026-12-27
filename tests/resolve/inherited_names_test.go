@@ -135,10 +135,8 @@ func TestReferenceDerivedNameIsAMemberInsideAndOut(t *testing.T) {
 	}
 }
 
-// A subsetting target is resolved by the basic process alone (KerML 1.1
-// §8.2.3.5.1): only a redefinition retries among the general types. In Car the
-// owned wheel shadows the inherited one, so `wheel :> wheel` names the feature
-// declaring it, as the pilot exports it.
+// Only a redefinition is resolved again in the general types alone (KerML 1.1 §8.2.3.5.1),
+// so beside an inherited wheel `wheel :> wheel` names the owned one, as the pilot exports it.
 func TestSameNamedSubsettingTargetIsTheOwnedFeature(t *testing.T) {
 	r, _, docRoot := resolvedDoc(t, `package P {
 		part def Vehicle { part wheel; }

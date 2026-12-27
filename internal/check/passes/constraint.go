@@ -189,9 +189,8 @@ func (cc *constraintChecker) checkSpecializationCycle(sym *symbols.Symbol) {
 	})
 }
 
-// selfSpecialization reports a `part p :> p` edge, which the specialization
-// graph drops. One shadowing an inherited feature of that name stays silent, as
-// the pilot leaves it.
+// selfSpecialization reports a `part p :> p` edge, which the specialization graph
+// drops; one beside an inherited feature of that name stays silent, as in the pilot.
 func (cc *constraintChecker) selfSpecialization(sym *symbols.Symbol) (source.Span, bool) {
 	if sym == nil || sym.OwnerScope == nil {
 		return source.Span{}, false

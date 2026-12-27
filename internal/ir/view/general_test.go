@@ -252,9 +252,8 @@ func TestGeneralViewInheritedObjectiveVerifies(t *testing.T) {
 	}
 }
 
-// A subsetting spelling its own feature's name resolves to that feature, which
-// shadows the inherited one (KerML 1.1 §8.2.3.5.1), so no edge reaches the
-// inherited feature; the redefinition of that name draws one.
+// A subsetting spelling its own feature's name resolves to that feature, so no edge
+// reaches the inherited one of that name; the redefinition of that name draws one.
 func TestGeneralViewSameNamedSubsettingNamesItself(t *testing.T) {
 	text := textWithQualifiers(t, renderSource(t, "Model::definitions", `package Model {
 	private import StandardViewDefinitions::*;
