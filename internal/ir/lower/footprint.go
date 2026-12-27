@@ -607,8 +607,8 @@ type isolatedSemantics struct {
 	sem      *semantics.Model
 }
 
-// querySemantics keeps one isolatedSemantics between a graph's lazy footprint and order
-// queries, so each need not derive the model anew; a query holds it alone until it is done.
+// querySemantics keeps one isolatedSemantics between the lazy footprint and order queries a
+// graph answers once, held by one query at a time; one answered anew each time builds its own.
 type querySemantics struct {
 	idle atomic.Pointer[isolatedSemantics]
 }

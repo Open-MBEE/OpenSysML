@@ -119,9 +119,8 @@ func (g *StateGraph) numberBehaviors() {
 // behaviorFootprint is what running the behavior's statements touches, and the
 // activity of the state it belongs to, which stopping it writes.
 func behaviorFootprint(graph *StateGraph, behavior StateBehavior) Footprint {
-	own, done := graph.isolated.take(graph.resolver)
-	defer done()
-	return behaviorFootprintWith(graph, behavior, own.resolver, own.sem)
+	resolver, sem := freshSemantics(graph.resolver)
+	return behaviorFootprintWith(graph, behavior, resolver, sem)
 }
 
 func behaviorFootprintWith(graph *StateGraph, behavior StateBehavior, resolver *resolve.Resolver, sem *semantics.Model) Footprint {
@@ -276,9 +275,7 @@ func (g *StateGraph) branchFootprintFrom(source *ast.StateNode, seg *Transition,
 func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Transition) []Footprint {
 	g.lowerFootprints()
 	plan := g.joinPlan(join)
-	own, done := g.isolated.take(g.resolver)
-	defer done()
-	resolver, sem := own.resolver, own.sem
+	resolver, sem := freshSemantics(g.resolver)
 	fps := make([]Footprint, len(segs))
 	for i, seg := range segs {
 		b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: resolver, sem: sem}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}

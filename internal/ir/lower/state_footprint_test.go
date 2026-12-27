@@ -914,3 +914,62 @@ func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
 		t.Errorf("a later query built its semantics anew, want the model the last one handed back")
 	}
 }
+
+// A join's segment footprints are worked out each time it fires, reading qualified names
+// through nodes made for the reading: the semantics the machine keeps must not retain them.
+func TestRepeatedJoinFootprintsLeaveKeptSemanticsAlone(t *testing.T) {
+	graph, err := resolvedStateGraph(t, `
+		package M {
+			attribute def Go;
+			part def Flags { attribute armed : ScalarValues::Boolean = false; }
+			part flags : Flags;
+			state m {
+				entry; then Owner;
+				state Owner parallel {
+					state left {
+						entry; then l1;
+						state l1;
+						transition first l1 accept Go if M::flags::armed then sync;
+					}
+					state right {
+						entry; then r1;
+						state r1;
+						transition first r1 accept Go if M::flags::armed then sync;
+					}
+					join sync;
+					transition first sync then done;
+				}
+				state done;
+			}
+		}
+	`)
+	if err != nil {
+		t.Fatalf("resolvedStateGraph: %v", err)
+	}
+	var join *ast.PseudostateNode
+	for _, ps := range graph.pseudoDecls() {
+		if ps.Kind == ast.PseudostateJoin {
+			join = ps
+		}
+	}
+	if join == nil {
+		t.Fatal("no join lowered")
+	}
+	segs := []*Transition{transitionOut(t, graph, "l1", 0), transitionOut(t, graph, "r1", 0)}
+	kept := func() int {
+		own, done := graph.isolated.take(graph.resolver)
+		defer done()
+		return own.resolver.MemoSize()
+	}
+	first := graph.JoinSegmentFootprints(join, segs)
+	before := kept()
+	for range 50 {
+		again := graph.JoinSegmentFootprints(join, segs)
+		if again[0].String() != first[0].String() || again[1].String() != first[1].String() {
+			t.Fatalf("a later firing has the footprints %v, want the first's %v", again, first)
+		}
+	}
+	if after := kept(); after != before {
+		t.Errorf("the kept semantics hold %d entries after 50 more firings, want the %d before them", after, before)
+	}
+}
