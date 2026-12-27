@@ -212,15 +212,27 @@ func TestRenameRespellsAnErrorBesideAnOperationWritingNextToIt(t *testing.T) {
 }
 
 // A rename respells an error that names the renamed element without the erroneous element
-// spelling it: a positional argument binds the feature the message names.
+// spelling it: a positional argument or parameter binds the feature the message names.
 func TestRenameRespellsAnErrorNamingWhatTheElementDoesNotSpell(t *testing.T) {
-	const src = "package P {\n    private import ScalarValues::*;\n    part def A { attribute x : Integer; attribute y : String; }\n    part p = new A(\"s\", 1);\n}\n"
-	m := loadContent(t, "p.sysml", src)
-	if got := errorsOf(m); len(got) != 2 || !strings.Contains(got[0], "x of A expects Integer") {
-		t.Fatalf("original errors = %q, want the two argument mismatches", got)
-	}
-	if _, err := Apply(m, []Operation{Rename("P::A::x", "z")}); err != nil {
-		t.Errorf("rename refused: %v", err)
+	const constructed = "package P {\n    attribute def D { attribute x : ScalarValues::Integer; }\n    attribute c : D = new D(\"wrong\");\n}\n"
+	const redefined = "package P {\n    action def A { in x; }\n    action def B :> A { out y; }\n}\n"
+	for label, c := range map[string]struct {
+		src, names string
+		op         Operation
+	}{
+		"a feature a constructor binds by position":    {constructed, "x of D expects Integer", Rename("P::D::x", "y")},
+		"a parameter redefined by position":            {redefined, "redefines in P::A::x by position", Rename("P::A::x", "z")},
+		"the package qualifying a redefined parameter": {redefined, "redefines in P::A::x by position", Rename("P", "Q")},
+	} {
+		t.Run(label, func(t *testing.T) {
+			m := loadContent(t, "p.sysml", c.src)
+			if got := errorsOf(m); len(got) != 1 || !strings.Contains(got[0], c.names) {
+				t.Fatalf("original errors = %q, want the one naming %q", got, c.names)
+			}
+			if _, err := Apply(m, []Operation{c.op}); err != nil {
+				t.Errorf("rename refused: %v", err)
+			}
+		})
 	}
 }
 
