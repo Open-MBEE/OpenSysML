@@ -1,0 +1,191 @@
+package migrate_test
+
+import (
+	"bytes"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
+)
+
+// viewDiagram is a block definition diagram of the given xmi:id and name, showing _b;
+// owner is its ownerOfDiagram attribute, or "" for none.
+func viewDiagram(id, name, owner string) string {
+	attrs := ` name="` + name + `"`
+	if id != "" {
+		attrs = ` xmi:id="` + id + `"` + attrs
+	}
+	if owner != "" {
+		attrs += ` ownerOfDiagram="` + owner + `"`
+	}
+	return `
+    <xmi:Extension extender="Example UML Tool 1.0">
+      <modelExtension>
+        <ownedDiagram xmi:type="uml:Diagram"` + attrs + `>
+          <xmi:Extension extender="Example UML Tool 1.0">
+            <diagramRepresentation>
+              <diagram:DiagramRepresentationObject xmlns:diagram="http://www.example.com/tool/diagram" type="SysML Block Definition Diagram" umlType="Class Diagram">
+                <diagramContents><usedElements>_b</usedElements></diagramContents>
+              </diagram:DiagramRepresentationObject>
+            </diagramRepresentation>
+          </xmi:Extension>
+        </ownedDiagram>
+      </modelExtension>
+    </xmi:Extension>`
+}
+
+const viewRover = `
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Rover"/>`
+
+const viewRoverBlock = `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>`
+
+// diagramEntries are the report's entries of the diagrams written as views.
+func diagramEntries(r *migrate.Result) []migrate.Entry {
+	var out []migrate.Entry
+	for _, e := range r.Report.Entries {
+		if e.Kind == "Diagram" && e.Target != "" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// Every diagram of a fixture written as a view takes its xmi:id, and none is noted as left.
+func TestEveryDiagramViewOfAFixtureIsIdentified(t *testing.T) {
+	for _, fixture := range []string{"adjunct_layout", "layout", "diagram_edges", "documents"} {
+		t.Run(fixture, func(t *testing.T) {
+			data, err := os.ReadFile("testdata/xmi/" + fixture + ".xmi")
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := migrateProject(t, data, "p")
+			wantClean(t, fixture+".sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			entries := diagramEntries(r)
+			if len(entries) == 0 {
+				t.Fatal("no diagram is written as a view")
+			}
+			for _, e := range entries {
+				if strings.Contains(e.Note, "not written as its identity") {
+					t.Errorf("diagram %s: note %q", e.Name, e.Note)
+				}
+				wantIdentity(t, table, idx, strings.ReplaceAll(e.Target, "'", ""), e.ID, "p")
+			}
+		})
+	}
+}
+
+// A view takes its diagram's xmi:id wherever it is written, keeps it when the diagram is
+// renamed, and two diagrams of one name keep theirs apart.
+func TestDiagramViewTakesItsDiagramsXMIID(t *testing.T) {
+	members := viewRover + viewDiagram("_d1", "Rover BDD", "_b") + viewDiagram("_d2", "Overview", "_m") +
+		viewDiagram("_d3", "Loose", "") + viewDiagram("_d4", "Overview", "_m")
+	r := migrateDocumentOptions(t, members, viewRoverBlock, migrate.Options{ProjectID: "p"})
+	wantClean(t, "views.sysml", r)
+	wantLine(t, r.Notation, `metadata : IdentityMetadata::ElementId about Model::Rover::'Rover BDD' { id = "_d1"; }`)
+	table, idx := identityTable(t, r.Notation)
+	for fqn, id := range map[string]string{
+		"Model::Rover::Rover BDD": "_d1",
+		"Model::Overview":         "_d2",
+		"Model::Loose":            "_d3",
+		"Model::Overview 2":       "_d4",
+	} {
+		wantIdentity(t, table, idx, fqn, id, "p")
+	}
+	for _, e := range diagramEntries(r) {
+		if strings.Contains(e.Note, "identity") {
+			t.Errorf("diagram %s: note %q", e.Name, e.Note)
+		}
+	}
+	again := migrateDocumentOptions(t, members, viewRoverBlock, migrate.Options{ProjectID: "p"})
+	if !bytes.Equal(r.Notation, again.Notation) {
+		t.Error("a second migration writes other bytes")
+	}
+	renamed := migrateDocumentOptions(t, strings.ReplaceAll(members, `name="Rover BDD"`, `name="Rover Blocks"`), viewRoverBlock, migrate.Options{ProjectID: "p"})
+	wantClean(t, "views.sysml", renamed)
+	table, idx = identityTable(t, renamed.Notation)
+	wantIdentity(t, table, idx, "Model::Rover::Rover Blocks", "_d1", "p")
+	wantIdentity(t, table, idx, "Model::Rover", "_b", "p")
+}
+
+// No identity is written for a view without a project id, or under -strict.
+func TestDiagramViewIsNotIdentifiedWithoutAProject(t *testing.T) {
+	members := viewRover + viewDiagram("_d1", "Rover BDD", "_b")
+	for name, opts := range map[string]migrate.Options{"no project": {}, "strict": {ProjectID: "p", Strict: true}} {
+		t.Run(name, func(t *testing.T) {
+			r := migrateDocumentOptions(t, members, viewRoverBlock, opts)
+			if bytes.Contains(r.Notation, []byte("ElementId")) {
+				t.Errorf("an identity is written:\n%s", r.Notation)
+			}
+			for _, e := range diagramEntries(r) {
+				if strings.Contains(e.Note, "identity") {
+					t.Errorf("diagram %s: note %q", e.Name, e.Note)
+				}
+			}
+		})
+	}
+}
+
+// A diagram's xmi:id that cannot stand as an identity is left out, the view's entry says
+// why, and every other element keeps the identity it has without the diagram.
+func TestDiagramViewGivesWayToTheIdentitiesOfElements(t *testing.T) {
+	class := func(id, name string) string {
+		attrs := ` name="` + name + `"`
+		if id != "" {
+			attrs = ` xmi:id="` + id + `"` + attrs
+		}
+		return `
+    <packagedElement xmi:type="uml:Class"` + attrs + `/>`
+	}
+	for name, c := range map[string]struct {
+		diagram, others, why string
+		keeps                map[string]string
+	}{
+		"an xmi:id derived under it": {
+			diagram: "_d", others: class("_d_om", "Other"),
+			why:   "its xmi:id is not written as its identity: the xmi:id _d_om of another element is an id derived of it",
+			keeps: map[string]string{"Model::Other": "_d_om"},
+		},
+		"an expression id derived under it": {
+			diagram: "_d", others: class("_d_p0", "Other"),
+			why:   "its xmi:id is not written as its identity: the xmi:id _d_p0 of another element is an id derived of it",
+			keeps: map[string]string{"Model::Other": "_d_p0"},
+		},
+		"the id derived for an element": {
+			diagram: "Model__Alpha", others: class("", "Alpha"),
+			why: "its xmi:id is not written as its identity: it is the id of Model::Alpha as well",
+		},
+		"the membership id of an element": {
+			diagram: "_c_om", others: class("_c", "Gamma"),
+			why:   "its xmi:id is not written as its identity: it is the owning-membership id of Model::Gamma",
+			keeps: map[string]string{"Model::Gamma": "_c"},
+		},
+		"an id of another shape": {
+			diagram: "bad.id",
+			why:     "its xmi:id is not written as its identity: an element id holds only letters, digits, _ and -",
+		},
+		"no id": {
+			why: "its xmi:id is not written as its identity: the diagram has none",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			members := viewRover + c.others + viewDiagram(c.diagram, "Rover BDD", "_b")
+			r := migrateDocumentOptions(t, members, viewRoverBlock, migrate.Options{ProjectID: "p"})
+			wantClean(t, "views.sysml", r)
+			if c.diagram != "" && bytes.Contains(r.Notation, []byte(`id = "`+c.diagram+`"`)) {
+				t.Errorf("%s is written as an identity:\n%s", c.diagram, r.Notation)
+			}
+			entries := diagramEntries(r)
+			if len(entries) != 1 || !strings.Contains(entries[0].Note, c.why) {
+				t.Errorf("diagram entries = %+v", entries)
+			}
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Model::Rover", "_b", "p")
+			for fqn, id := range c.keeps {
+				wantIdentity(t, table, idx, fqn, id, "p")
+			}
+		})
+	}
+}
