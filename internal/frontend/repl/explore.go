@@ -437,7 +437,7 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 			return freshPathError(label, seg, "%s has no feature %q%s", label, seg.Name, walker.DeclaredFeatureHint(features))
 		}
 		shown := source.NameText(seg.Name)
-		if ctx.Semantics().IsDataType(feat.Type) && !ctx.LeadsToObject(feat) {
+		if ctx.Semantics().IsDataType(feat.Type) && (!ctx.LeadsToObject(feat.Type) || composesFrame(ctx, feat)) {
 			return freshPathError(label, seg, "%s of %s holds a value, not an object", shown, label)
 		}
 		next := label + "." + shown
@@ -461,6 +461,13 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 		label = next
 	}
 	return nil
+}
+
+// composesFrame reports a feature whose bound value composes a frame (`cf / u`),
+// which is read from no object a path could reach.
+func composesFrame(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
+	composed, ok := feat.DefaultValue.(*ast.OperatorExpr)
+	return ok && ctx.CompositeTypeOf(feat) == nil && ctx.Semantics().CoordinateFrameExprType(feat.DefaultScope(), composed) != nil
 }
 
 // fixedCount is a multiplicity's upper bound when finite, and whether the lower
