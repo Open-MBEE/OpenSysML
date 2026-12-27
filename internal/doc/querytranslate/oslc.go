@@ -77,9 +77,18 @@ const SelectAll = "*"
 // also accepts a query-parameter string, allowing callers to pass an HTTP-style
 // OSLC query directly.
 func ParseOSLC(text string, table *Table) (Query, error) {
-	if isParameterText(text) {
+	if strings.HasPrefix(strings.TrimSpace(text), "oslc.") {
 		return ParseParameters(text, table)
 	}
+	q, err := parseWhereText(text, table)
+	if err != nil && namesParameter(text) {
+		return ParseParameters(text, table)
+	}
+	return q, err
+}
+
+// parseWhereText parses text as one where expression.
+func parseWhereText(text string, table *Table) (Query, error) {
 	p := newParser(text, clonePrefixes(DefaultPrefixes), table)
 	where, err := p.parseWhere()
 	if err != nil {
@@ -95,11 +104,12 @@ func ParseOSLC(text string, table *Table) (Query, error) {
 	return q, nil
 }
 
-func isParameterText(text string) bool {
-	if strings.HasPrefix(strings.TrimSpace(text), "oslc.") {
-		return true
-	}
-	for _, part := range strings.Split(text, "&") {
+// namesParameter reports whether an oslc. parameter follows an '&' of text. A
+// where expression holds an '&' only inside a value, so text that parses as
+// one is never asked.
+func namesParameter(text string) bool {
+	parts := strings.Split(text, "&")
+	for _, part := range parts[1:] {
 		if strings.HasPrefix(strings.TrimSpace(part), "oslc.") {
 			return true
 		}

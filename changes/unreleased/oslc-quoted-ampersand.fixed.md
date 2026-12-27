@@ -1,0 +1,1 @@
+- **An OSLC where expression may compare with a value holding `&oslc.`.** `sysml:name="a&oslc.b"` was taken for a query-parameter string because of the `&oslc.` inside the quoted value and refused as an unknown parameter; text that reads as a where expression is now read as one, and only what does not is tried as parameters.
