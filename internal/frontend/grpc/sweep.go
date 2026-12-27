@@ -349,6 +349,9 @@ func (r *rowIDs) row(out *pb.SweepRow, graph []*pb.Instance) {
 	}
 	for _, inst := range graph {
 		r.id(&inst.Id)
+		if inst.ReachedBy != nil {
+			r.id(&inst.ReachedBy.InstanceId)
+		}
 		for _, fv := range inst.FeatureValues {
 			r.value(fv.Value)
 			for _, v := range fv.Values {
