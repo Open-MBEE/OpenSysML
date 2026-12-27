@@ -60,7 +60,8 @@ type Key struct {
 }
 
 // held is one open session and the turn serializing its calls, a one-slot channel so a wait
-// for it can end with the context; closed is set holding the turn and read without it.
+// for it can end with the context; closed is set as the session leaves the list, under the
+// manager's lock, so a call that takes the turn after that is refused.
 type held struct {
 	key      Key
 	turn     chan struct{}
@@ -137,6 +138,7 @@ func (m *Manager) reapIdle() {
 	for key, h := range m.sessions {
 		if h.active.Load() == 0 && h.lastUsed.Load() <= cutoff {
 			delete(m.sessions, key)
+			h.closed.Store(true)
 			if key.Name == DefaultSession {
 				m.recordExpiredDefaultLocked(key.Owner, nowNano)
 			}
@@ -190,13 +192,12 @@ func (m *Manager) checkLimitsLocked(owner string) error {
 	return nil
 }
 
+// close ends a session already off the list and marked closed: it interrupts
+// the command under way, waits for that call, and clears the session.
 func (h *held) close() {
 	h.sess.Interrupt()
 	h.turn <- struct{}{}
 	defer func() { <-h.turn }()
-	if h.closed.Swap(true) {
-		return
-	}
 	h.sess.Clear()
 }
 
@@ -342,7 +343,7 @@ func (m *Manager) Use(ctx context.Context, owner, name string, fn func(*repl.Ses
 }
 
 // Close ends owner's session called name, interrupting its command first; a
-// call still waiting for the session fails rather than running on the cleared one.
+// call still waiting for the session fails rather than running.
 func (m *Manager) Close(owner, name string) error {
 	if name == "" {
 		name = DefaultSession
@@ -352,6 +353,7 @@ func (m *Manager) Close(owner, name string) error {
 	h, ok := m.sessions[key]
 	if ok {
 		delete(m.sessions, key)
+		h.closed.Store(true)
 		if name == DefaultSession {
 			delete(m.expiredDefaults, owner)
 		}
