@@ -400,6 +400,51 @@ part example {
 	}
 }
 
+// TestValidateInstanceReachesValuedStructuredAttributes verifies the asserted constraints of a
+// structured value an attribute is given explicitly are swept, agreeing with a direct verification.
+func TestValidateInstanceReachesValuedStructuredAttributes(t *testing.T) {
+	t.Parallel()
+	const source = `attribute def Sample {
+	attribute number : ScalarValues::Integer;
+	assert constraint positive { number > 0 }
+}
+part example {
+	assert constraint rootRule { true }
+	attribute sample : Sample = new Sample(-1);
+}
+`
+	srv := mustNewService(t, 10)
+	hash := mustVerifyModel(t, srv, source, "validate-valued-attribute-value")
+
+	resp, err := srv.ValidateInstance(context.Background(), &pb.ValidateInstanceRequest{ModelHash: hash, SymbolId: "example"})
+	if err != nil {
+		t.Fatalf("ValidateInstance: %v", err)
+	}
+	if resp.Error != "" {
+		t.Fatalf("ValidateInstance reported %q", resp.Error)
+	}
+	if len(resp.Verdicts) != 2 {
+		t.Fatalf("got %d verdicts, want the root's and the attribute value's: %v", len(resp.Verdicts), resp.Verdicts)
+	}
+	if got := resp.Verdicts[1]; got.ElementId != "Sample::positive" || got.InstancePath != "sample" || got.Holds || got.Error != "" {
+		t.Errorf("verdict 1 = %q at %q holds=%v error=%q, want Sample::positive violated on sample",
+			got.ElementId, got.InstancePath, got.Holds, got.Error)
+	}
+	if resp.Summary == nil || resp.Summary.Holds || resp.Summary.Status != statusViolated {
+		t.Errorf("summary = %v, want the object violated", resp.Summary)
+	}
+
+	direct, err := srv.VerifyConstraint(context.Background(), &pb.VerifyConstraintRequest{
+		ModelHash: hash, SymbolId: "Sample::positive", SubjectSymbolId: "example.sample",
+	})
+	if err != nil {
+		t.Fatalf("VerifyConstraint: %v", err)
+	}
+	if direct.Verdict == nil || direct.Verdict.Holds != resp.Verdicts[1].Holds {
+		t.Errorf("direct verdict = %v, want the sweep's answer", direct.Verdict)
+	}
+}
+
 // TestValidateInstanceReachesReferencedObjects verifies the objects a `ref` is bound to are
 // swept though the root does not hold them, each once, agreeing with a direct verification.
 func TestValidateInstanceReachesReferencedObjects(t *testing.T) {

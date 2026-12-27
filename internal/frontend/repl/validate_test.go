@@ -171,3 +171,33 @@ func TestValidateFindsAHolderMadeDuringValidation(t *testing.T) {
 		"✗ T::engine is not valid: 1 of 2 assertions fails",
 	)
 }
+
+const validateValuedAttributeModel = `
+package T {
+    private import ScalarValues::Integer;
+    attribute def Sample {
+        attribute number : Integer;
+        assert constraint positive { number > 0 }
+    }
+    part example {
+        assert constraint rootRule { true }
+        attribute sample : Sample = new Sample(-1);
+    }
+}
+`
+
+// TestValidateReachesAValuedStructuredAttribute checks that validating an object reports the
+// assertion a structured value given to its attribute fails, as validating the attribute does.
+func TestValidateReachesAValuedStructuredAttribute(t *testing.T) {
+	s := checkSession(t, validateValuedAttributeModel)
+	run(t, s, "%instantiate T::example")
+	wantsInOrder(t, run(t, s, "%validate example"),
+		"✓ assert constraint rootRule holds (on T::example ID: 1)",
+		"✗ assert constraint positive fails (on T::example.sample ID: 2)",
+		"✗ T::example is not valid: 1 of 2 assertions fails",
+	)
+	wantsInOrder(t, run(t, s, "%validate example.sample"),
+		"✗ assert constraint positive fails (on T::example.sample ID: 2)",
+		"✗ T::example.sample is not valid: 1 of 1 assertion fails",
+	)
+}

@@ -8,9 +8,11 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // maxBehaviorBindingDepth bounds the chain of names an `exhibit`/`perform`
@@ -871,15 +873,185 @@ func (ctx *Context) registersOccurrence(sym *symbols.Symbol) bool {
 // typed by a structured value — a non-scalar `attribute def` with features — so
 // it holds those features rather than one scalar value.
 func (ctx *Context) namesStructuredValue(sym *symbols.Symbol) bool {
-	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Value != nil || usage.Kind != ast.UsageAttribute {
+	if !ctx.structuredAttribute(sym, false) {
 		return false
 	}
 	typ := ctx.extractType(sym)
-	if typ == nil || ctx.model.semantics.PrimTypeOf(typ) != semantics.PrimUnknown {
+	return typ != nil && ctx.model.semantics.PrimTypeOf(typ) == semantics.PrimUnknown && ctx.shapeHoldsValue(sym)
+}
+
+// statesStructuredValue reports whether an attribute usage may be given a structured value: its
+// declared type, its value's or a written element's is one. Plain data (`= 1..3`, `= a + 1`) is not read.
+func (ctx *Context) statesStructuredValue(sym *symbols.Symbol) bool {
+	return ctx.statedStructure(sym, nil) != semantics.StatedNever
+}
+
+// statesUnreadPlainData reports whether the value feat states on inst, which could not be read, is
+// plain data as far as a run tells: the operand each `if ? else` or `??` in it takes is not structured.
+func (ctx *Context) statesUnreadPlainData(inst *Instance, feat *EffectiveFeature) bool {
+	if feat.Symbol == nil {
 		return false
 	}
-	return ctx.shapeHoldsValue(sym)
+	state := ctx.statedStructure(feat.Symbol, nil)
+	if state == semantics.StatedNever {
+		return false
+	}
+	_ = ctx.Probe(func() error {
+		state = ctx.statedStructure(feat.Symbol, ctx.takenOperands(inst, feat))
+		return nil
+	})
+	return state != semantics.StatedAlways
+}
+
+// takenOperands tells the operand a choice written at a span of the value feat states takes on
+// inst: the branch its condition selects, the side of `??` its first operand leaves to be read.
+func (ctx *Context) takenOperands(inst *Instance, feat *EffectiveFeature) func(source.Span) (int, bool) {
+	scope := feat.DefaultScope()
+	if scope == nil {
+		scope = inst.Type.OwnerScope
+	}
+	root, err := ctx.tableExpr(ctx.model.exprs, feat.DefaultValueID, scope)
+	if err != nil || root.expr().Origin.Doc != feat.Symbol.DocName {
+		return nil
+	}
+	ec := NewEvalContextIn(ctx, scope, ctx.bindingContext(inst, feat))
+	if inst.Type.Kind.IsBehaviorDef() {
+		ec.occurrence = inst
+	}
+	ec = ec.reading(ctx.model.exprs)
+	choices := map[*lower.ExprEntry]bool{}
+	return func(at source.Span) (int, bool) {
+		x, ok := choiceAt(root, at)
+		if !ok {
+			// Any other expression is asked only whether it reads as nothing.
+			if x, ok = exprAt(root, at, func(*lower.ExprEntry) bool { return true }); !ok {
+				return 0, false
+			}
+			defer ec.beginStep()()
+			if val, err := ec.evalHeldExpr(x); err == nil && isEmptyValue(val) {
+				return semantics.TakesNothing, true
+			}
+			return 0, false
+		}
+		defer ec.beginStep()()
+		// An operand taken that reads as nothing gives the value no object to hold. One holding
+		// a further choice is left to that choice, so each part of the value is read once.
+		taken := func(operand int) int {
+			if holdsChoice(x.entry.Operands[operand], choices) {
+				return operand
+			}
+			if val, err := ec.evalHeldExpr(x.arg(operand)); err == nil && isEmptyValue(val) {
+				return semantics.TakesNothing
+			}
+			return operand
+		}
+		if x.op() == program.OpConditional {
+			cond, err := ec.valueOperandExpr(x.arg(0))
+			if err != nil {
+				return 0, false
+			}
+			held, err := boolOperand("condition of 'if'", cond)
+			switch {
+			case err != nil:
+				return 0, false
+			case held:
+				return taken(1), true
+			}
+			return taken(2), true
+		}
+		// A first operand that cannot be read is the one `??` takes: the second is never reached.
+		first, err := ec.evalHeldExpr(x.arg(0))
+		switch {
+		case err != nil:
+			return 0, true
+		case first.Kind == ValUndetermined:
+			return 0, false
+		case isEmptyValue(first):
+			return taken(1), true
+		}
+		return 0, true
+	}
+}
+
+// holdsChoice reports whether entry is or holds an `if ? else` or `??`, each entry asked once.
+func holdsChoice(entry *lower.ExprEntry, known map[*lower.ExprEntry]bool) bool {
+	if holds, ok := known[entry]; ok {
+		return holds
+	}
+	known[entry] = false
+	holds := entry.Expr.Kind == program.ExprOp &&
+		(entry.Expr.Op == program.OpConditional || entry.Expr.Op == program.OpNullCoalesce)
+	for _, operand := range entry.Operands {
+		holds = holdsChoice(operand, known) || holds
+	}
+	known[entry] = holds
+	return holds
+}
+
+// choiceAt is the `if ? else` or `??` written at span within x.
+func choiceAt(x lowered, at source.Span) (lowered, bool) {
+	return exprAt(x, at, func(entry *lower.ExprEntry) bool {
+		switch expr := &entry.Expr; {
+		case expr.Kind != program.ExprOp:
+			return false
+		case expr.Op == program.OpConditional && len(entry.Operands) == 3,
+			expr.Op == program.OpNullCoalesce && len(entry.Operands) == 2:
+			return true
+		}
+		return false
+	})
+}
+
+// exprAt is the outermost expression of the kind written at span within x, each operand two
+// records share searched once.
+func exprAt(x lowered, at source.Span, is func(*lower.ExprEntry) bool) (lowered, bool) {
+	searched := map[*lower.ExprEntry]bool{}
+	var within func(entry *lower.ExprEntry) *lower.ExprEntry
+	within = func(entry *lower.ExprEntry) *lower.ExprEntry {
+		if searched[entry] {
+			return nil
+		}
+		searched[entry] = true
+		if entry.Expr.Origin.Span == at && is(entry) {
+			return entry
+		}
+		for _, operand := range entry.Operands {
+			if found := within(operand); found != nil {
+				return found
+			}
+		}
+		return nil
+	}
+	found := within(x.entry)
+	return lowered{entry: found}, found != nil
+}
+
+// structuredAttribute reports whether sym is an attribute usage, stating a value or not as
+// valued asks, of a non-scalar type that carries a value of its own.
+func (ctx *Context) structuredAttribute(sym *symbols.Symbol, valued bool) bool {
+	usage, ok := sym.Decl.(*ast.Usage)
+	return ok && usage.Kind == ast.UsageAttribute && (usage.Value != nil) == valued
+}
+
+// statedStructure says how surely an attribute usage stating a value holds a structured one: always under a
+// structured declared type, never under a scalar one, else as its value reads, chosen telling its choices.
+func (ctx *Context) statedStructure(sym *symbols.Symbol, chosen func(source.Span) (int, bool)) semantics.Stated {
+	if !ctx.structuredAttribute(sym, true) {
+		return semantics.StatedNever
+	}
+	sem := ctx.model.semantics
+	structured := func(typ *symbols.Symbol) bool {
+		return sem.PrimTypeOf(typ) == semantics.PrimUnknown && ctx.shapeHoldsValue(typ)
+	}
+	if typ := ctx.extractType(sym); typ != nil {
+		if sem.PrimTypeOf(typ) != semantics.PrimUnknown {
+			return semantics.StatedNever
+		}
+		if structured(typ) {
+			return semantics.StatedAlways
+		}
+	}
+	return sem.StatesValueChosenOf(sym, structured, chosen)
 }
 
 // occursOnce reports whether a usage names at most one occurrence; several occurrences, or

@@ -734,7 +734,7 @@ a violation naming the assumption, since the result it denies is true. A plain c
 
 `%constraint` and `%requirement` answer one named condition. `%validate <object>` answers every
 assertion about an object and the objects it holds in turn, the structured
-values of their attributes included — each `assert
+values of their attributes included, one given explicitly (`attribute limit : Limit = new Limit(5);`) as much as one the attribute holds of itself — each `assert
 constraint` the carrier's type declares or inherits, each requirement usage it carries, and each
 `satisfy` assertion whose subject is in the tree — one verdict per assertion per object, then
 one about the object itself. The object is an [object reference](04-repl.md#addressing-an-object):

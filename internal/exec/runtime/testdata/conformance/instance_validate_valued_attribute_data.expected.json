@@ -1,0 +1,11 @@
+{
+  "type": "instance",
+  "libraries": true,
+  "instantiate": "test::example",
+  "validation": {
+    "verdicts": [
+      {"kind": "constraint", "assertion": "assert constraint rootRule", "status": "holds"}
+    ],
+    "valid": true
+  }
+}

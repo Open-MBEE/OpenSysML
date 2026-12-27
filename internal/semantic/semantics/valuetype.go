@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // Library types an expression's value is classified against, and the scalar
@@ -181,6 +182,211 @@ func (m *Model) exprConformance(scope *symbols.Scope, node ast.Node, want *symbo
 		return m.typeConformance(def, want)
 	}
 	return conformanceUnknown()
+}
+
+// Stated says how surely a usage states a value of some kind.
+type Stated int
+
+const (
+	// StatedNever: no value the usage may state is of the kind.
+	StatedNever Stated = iota
+	// StatedPossibly: a value it may state is, and another it may state instead is not.
+	StatedPossibly
+	// StatedAlways: whatever it states holds a value of the kind.
+	StatedAlways
+)
+
+// StatesValueOf says how surely the value sym states holds one whose type `is` accepts,
+// read in the scope that declares it through what chooses or passes a value on.
+func (m *Model) StatesValueOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool) Stated {
+	return m.StatesValueChosenOf(sym, is, nil)
+}
+
+// TakesNothing is what `chosen` names for a choice whose taken operand reads as nothing, and
+// for any other expression that does.
+const TakesNothing = -1
+
+// StatesValueChosenOf is StatesValueOf reading only the operand that `chosen` says an `if ? else`
+// or `??` written at a span of sym's own value takes; one it cannot tell is read as either.
+func (m *Model) StatesValueChosenOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool, chosen func(source.Span) (int, bool)) Stated {
+	stated := statedValue{model: m, is: is, chosen: chosen, own: sym,
+		reading: map[*symbols.Symbol]bool{}, read: map[*symbols.Symbol]Stated{}}
+	return stated.ofFeature(sym)
+}
+
+// statedValue reads how surely an expression results in a value of the kind `is` accepts.
+type statedValue struct {
+	model *Model
+	is    func(*symbols.Symbol) bool
+	// chosen tells the operand a choice in the value of own takes, where a run can tell.
+	chosen func(source.Span) (int, bool)
+	own    *symbols.Symbol
+	// reading are the features being read, read what each read whole states, and
+	// cut counts the reads a feature valued through itself ended.
+	reading map[*symbols.Symbol]bool
+	read    map[*symbols.Symbol]Stated
+	cut     int
+}
+
+// ofFeature reads the value sym states, once; a feature valued through itself adds nothing.
+func (s *statedValue) ofFeature(sym *symbols.Symbol) Stated {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil {
+		return StatedNever
+	}
+	if s.reading[sym] {
+		s.cut++
+		return StatedNever
+	}
+	if state, ok := s.read[sym]; ok {
+		return state
+	}
+	s.reading[sym] = true
+	cut := s.cut
+	state := s.of(sym.OwnerScope, usage.Value)
+	delete(s.reading, sym)
+	// What was read short of a feature still being read holds only on this path.
+	if cut == s.cut {
+		s.read[sym] = state
+	}
+	return state
+}
+
+// taken is the operand a choice written at span takes: a run tells it only of the
+// value being read itself, not of one a named feature or a called function states.
+func (s *statedValue) taken(span source.Span) (int, bool) {
+	if s.chosen == nil || len(s.reading) != 1 || !s.reading[s.own] {
+		return 0, false
+	}
+	return s.chosen(span)
+}
+
+// of reads node by its result type and through what passes a value on: a sequence holds each
+// element's, `if ? else` and `??` choose one, an index, a named feature and a call hand one over.
+func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
+	m := s.model
+	state := StatedNever
+	switch n := node.(type) {
+	case *ast.SequenceExpr:
+		for _, element := range n.Elements {
+			state = max(state, s.ofElement(scope, element))
+		}
+		return state
+	case *ast.OperatorExpr:
+		switch {
+		case n.Operator == ast.OpConditional && len(n.Operands) == 3:
+			switch at, ok := s.taken(n.Span()); {
+			case ok && at == TakesNothing:
+				return StatedNever
+			case ok && (at == 1 || at == 2):
+				return s.of(scope, n.Operands[at])
+			}
+			return oneOf(s.of(scope, n.Operands[1]), s.of(scope, n.Operands[2]))
+		case n.Operator == ast.OpNullCoalesce && len(n.Operands) == 2:
+			switch at, ok := s.taken(n.Span()); {
+			case ok && at == TakesNothing:
+				return StatedNever
+			case ok && (at == 0 || at == 1):
+				return s.of(scope, n.Operands[at])
+			}
+			// A first operand of a structured type may still be empty and leave the second to be
+			// read, unless it constructs its value.
+			first, second := s.of(scope, n.Operands[0]), s.of(scope, n.Operands[1])
+			_, constructs := n.Operands[0].(*ast.ConstructorExpr)
+			if first == StatedAlways && (constructs || second == StatedAlways) {
+				return StatedAlways
+			}
+			return min(max(first, second), StatedPossibly)
+		}
+	case *ast.IndexExpr:
+		if !n.Bracket {
+			return min(s.of(scope, n.Operand), StatedPossibly)
+		}
+	case *ast.FeatureReference, *ast.QualifiedName, *ast.FeatureChainExpr:
+		if m.resolver != nil {
+			if named, ok := m.resolver.ResolveTarget(scope, n); ok && named != nil {
+				state = s.ofFeature(named)
+			}
+		}
+	case *ast.InvocationExpr:
+		state = s.ofInvocation(scope, n)
+	}
+	if typ := m.ExprResultType(scope, node); typ != nil && s.is(typ) {
+		return StatedAlways
+	}
+	return state
+}
+
+// ofElement reads one element of a sequence: one a run reads as nothing adds no value to it.
+func (s *statedValue) ofElement(scope *symbols.Scope, element ast.Node) Stated {
+	state := s.of(scope, element)
+	switch element.(type) {
+	case *ast.SequenceExpr, *ast.OperatorExpr:
+		return state
+	}
+	if state == StatedNever {
+		return state
+	}
+	if at, ok := s.taken(element.Span()); ok && at == TakesNothing {
+		return StatedNever
+	}
+	return state
+}
+
+// oneOf is how surely a choice between two values is of the kind: always when both are.
+func oneOf(a, b Stated) Stated {
+	if a == b {
+		return a
+	}
+	return StatedPossibly
+}
+
+// ofInvocation reads what a call results in: the value its function's result states, and an
+// argument where that result is declared no type and passes a parameter on (`xs->last()`).
+func (s *statedValue) ofInvocation(scope *symbols.Scope, n *ast.InvocationExpr) Stated {
+	m := s.model
+	called := m.invocationCallee(scope, n)
+	if called == nil {
+		return StatedNever
+	}
+	result := m.typedResultOf(called)
+	state := StatedNever
+	if result != nil {
+		state = s.ofFeature(result)
+		if len(informativeTypes(m.featureResultTypes(result))) != 0 || !m.passesParameterOn(called, result) {
+			return state
+		}
+	}
+	passed := StatedNever
+	if n.Operand != nil {
+		passed = s.of(scope, n.Operand)
+	}
+	for _, arg := range n.Args {
+		passed = max(passed, s.of(scope, arg))
+	}
+	for _, arg := range n.NamedArgs {
+		passed = max(passed, s.of(scope, arg.Value))
+	}
+	return max(state, min(passed, StatedPossibly))
+}
+
+// passesParameterOn reports whether result, the result of called, may hand on what a
+// parameter of called is given: it states no value, or the value it states names one.
+func (m *Model) passesParameterOn(called, result *symbols.Symbol) bool {
+	usage, ok := result.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil || m.resolver == nil {
+		return true
+	}
+	passes := false
+	ast.Inspect(usage.Value, func(node ast.Node) bool {
+		switch node.(type) {
+		case *ast.FeatureReference, *ast.QualifiedName:
+			named, ok := m.resolver.ResolveTarget(result.OwnerScope, node)
+			passes = passes || ok && named != nil && IsParameter(named) && m.Conforms(called, named.Owner())
+		}
+		return !passes
+	})
+	return passes
 }
 
 // ExprResultType is the type of an expression's result: that of the feature it

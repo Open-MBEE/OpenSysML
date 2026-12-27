@@ -1,0 +1,18 @@
+{
+  "type": "instance",
+  "libraries": true,
+  "instantiate": "test::example",
+  "validation": {
+    "verdicts": [
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "handed", "status": "violated"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "selected", "status": "violated"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "shared0", "status": "holds"}
+    ],
+    "unread": ["failing: feature value example.failing: eval argument 1 of new Sample: no value for feature unset",
+      "made: feature value example.made: no value for feature unset",
+      "searched: feature value example.searched: eval argument 1 of new Sample: no value for feature unset",
+      "either: feature value example.either: no value for feature unset",
+      "deep: feature value example.deep: eval argument 1 of new Sample: no value for feature unset"],
+    "valid": false
+  }
+}

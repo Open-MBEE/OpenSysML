@@ -313,7 +313,10 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 		w.budget--
 		fv, err := inst.GetFeatureValue(w.ctx, of.Name)
 		if err != nil {
-			w.unread = append(w.unread, fmt.Errorf("%s: %w", strings.Join(append(obj.path, of.Name), "."), err))
+			// Plain data is not read, so neither is a value that may be plain data and cannot be read.
+			if !w.ctx.statesUnreadPlainData(inst, feat) {
+				w.unread = append(w.unread, fmt.Errorf("%s: %w", strings.Join(append(obj.path, of.Name), "."), err))
+			}
 			continue
 		}
 		for _, child := range w.heldChildren(inst, of.Name, fv) {
@@ -515,7 +518,14 @@ func (w *validationWalk) heldChildren(holder *Instance, feature string, fv *Feat
 	switch fv.Values.Kind {
 	case ValSequence:
 		if fv.Values.Sequence() != nil {
-			held, cut, err := w.ctx.heldUpTo(fv.Values, w.budget+1)
+			// Plain data beside the objects is passed over, so it does not count against the budget.
+			plain := 0
+			for _, val := range listedElements(fv.Values) {
+				if _, ok := val.Object(); !ok {
+					plain++
+				}
+			}
+			held, cut, err := w.ctx.heldUpTo(fv.Values, w.budget+1+plain)
 			if err != nil {
 				w.unread = append(w.unread, fmt.Errorf("%s: %w", segment, err))
 			}

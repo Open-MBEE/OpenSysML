@@ -104,7 +104,8 @@ individual outcomes without changing the requirement engine's own result.
 the objects it holds. It walks the object graph and evaluates applicable
 `assert constraint`, requirement and `satisfy` assertions.
 
-The walk covers the structured values of attributes and the objects a `ref`
+The walk covers the structured values of attributes, whether the attribute
+holds one of itself or is given one explicitly, and the objects a `ref`
 usage is bound to, with what those hold and reference in turn. Each object is
 checked once, under the first path that reaches it, so shared or cyclic
 references add no second verdict. Subjects and parameters are not followed.
