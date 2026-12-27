@@ -660,11 +660,14 @@ func mergeEnv(goos string, inherited, block map[string]string) map[string]string
 	drop := func(name string) {
 		maps.DeleteFunc(env, func(held, _ string) bool { return envKey(goos, held) == envKey(goos, name) })
 	}
-	for name := range block {
-		// Windows reads TMP before TEMP, so either in the block displaces both inherited ones.
-		if key := envKey(goos, name); goos == "windows" && (key == "temp" || key == "tmp") {
-			drop("TEMP")
-			drop("TMP")
+	if goos == "windows" {
+		// Programs read TMP, TEMP or both, so one in the block sets the inherited other too.
+		other := map[string]string{envKey(goos, "TEMP"): "TMP", envKey(goos, "TMP"): "TEMP"}
+		for _, name := range slices.Sorted(maps.Keys(block)) {
+			held := other[envKey(goos, name)]
+			if _, inherits := env[held]; inherits {
+				env[held] = block[name]
+			}
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(block)) {
