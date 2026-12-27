@@ -360,7 +360,6 @@ func (p *parser) readPrefixedName() (Term, error) {
 // PERCENT stands for its own three characters.
 func (p *parser) readLocalName() (string, error) {
 	var b strings.Builder
-	trailingDot := false
 	for !p.eof() {
 		c := p.peek()
 		if c == '\\' {
@@ -369,7 +368,6 @@ func (p *parser) readLocalName() (string, error) {
 				return "", p.errf("unknown escape in a local name")
 			}
 			b.WriteByte(p.next())
-			trailingDot = false
 			continue
 		}
 		if c == '%' {
@@ -378,19 +376,19 @@ func (p *parser) readLocalName() (string, error) {
 			}
 			b.WriteString(p.src[p.pos : p.pos+3])
 			p.pos += 3
-			trailingDot = false
 			continue
 		}
-		if unicode.IsSpace(rune(c)) || c == ';' || c == ',' || c == '#' || c == '.' && p.atStatementEnd() {
+		if endsLocalName(c) || c == '.' && !p.dotInLocalName() {
 			break
 		}
 		b.WriteByte(p.next())
-		trailingDot = c == '.'
-	}
-	if trailingDot {
-		return strings.TrimSuffix(b.String(), "."), nil
 	}
 	return b.String(), nil
+}
+
+// endsLocalName reports whether c cannot continue a prefixed local name.
+func endsLocalName(c byte) bool {
+	return unicode.IsSpace(rune(c)) || c == ';' || c == ',' || c == '#'
 }
 
 // localNameEscapes is the set of characters a PN_LOCAL_ESC (172s) may escape.
@@ -401,20 +399,15 @@ func isHex(c byte) bool {
 	return ok
 }
 
-// atStatementEnd reports whether the '.' at the cursor terminates a statement
-// rather than being part of a prefixed local name (`elmt:Demo.Vehicle`).
-func (p *parser) atStatementEnd() bool {
-	for i := p.pos + 1; i < len(p.src); i++ {
-		switch p.src[i] {
-		case ' ', '\t', '\r':
-			continue
-		case '\n', '#':
-			return true
-		default:
-			return false
-		}
+// dotInLocalName reports whether the '.' at the cursor is inside a prefixed
+// local name (`elmt:Demo.Vehicle`) rather than after it: PN_LOCAL (168s) never
+// ends on a '.', so the dots count only when the name goes on behind them.
+func (p *parser) dotInLocalName() bool {
+	i := p.pos
+	for i < len(p.src) && p.src[i] == '.' {
+		i++
 	}
-	return true
+	return i < len(p.src) && !endsLocalName(p.src[i])
 }
 
 func (p *parser) readLiteral() (Term, error) {
