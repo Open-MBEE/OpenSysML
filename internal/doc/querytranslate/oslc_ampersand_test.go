@@ -47,6 +47,25 @@ func TestParseOSLCStillReadsParametersAfterAnAmpersand(t *testing.T) {
 			t.Errorf("ParseOSLC(%q) read the filter %#v and %d selections, want one comparison and one selection", text, q.Where, len(q.Select))
 		}
 	}
-	_, err := ParseOSLC(`sysml:name="x"&oslc.bogus=1`, nil)
-	kindOf(t, err, ErrMalformed)
+	// An unquoted value does not take a parameter that follows it into itself.
+	for _, text := range []string{
+		`sysml:name="x"&oslc.bogus=1`,
+		`sysml:type=sysml:PartUsage&oslc.select=sysml:name`,
+		`sysx:multiplicityLower=2&oslc.select=sysml:name`,
+		`sysml:name="a&oslc.b" and sysml:type=sysml:PartUsage&oslc.select=sysml:name`,
+	} {
+		if q, err := ParseOSLC(text, nil); err == nil {
+			t.Errorf("ParseOSLC(%q) read the filter %#v, want it refused", text, q.Where)
+		} else {
+			kindOf(t, err, ErrMalformed)
+		}
+	}
+}
+
+// A <uri> value keeps its '&' like a quoted one.
+func TestParseOSLCKeepsAnAmpersandInsideAURIValue(t *testing.T) {
+	q := mustParse(t, `sysml:type=<urn:a&oslc.b>`)
+	if c, ok := q.Where.(Comparison); !ok || c.Values[0] != "urn:a&oslc.b" {
+		t.Errorf("where = %#v, want the type compared with urn:a&oslc.b", q.Where)
+	}
 }
