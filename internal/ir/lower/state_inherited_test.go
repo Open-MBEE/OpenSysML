@@ -2,6 +2,7 @@ package lower
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -531,5 +532,35 @@ func TestToStateGraphTypedParallelStateUsageSkipsInheritedViewsAndMetadata(t *te
 		if stateNamed(graph, name) == nil {
 			t.Fatalf("inherited region substate %s was not collected", name)
 		}
+	}
+}
+
+// A redefinition takes the slot of the attribute it redefines, so the defaults
+// declared after that attribute still read it: declaration order is evaluation order.
+func TestToStateGraph_RedefinedInheritedAttributeKeepsItsSlot(t *testing.T) {
+	graph := stateGraphOf(t, `
+		package test {
+			state def Base {
+				attribute a default = 1;
+				attribute b default = a + 1;
+				attribute c default = b + 1;
+			}
+			state def Machine :> Base {
+				attribute own default = 0;
+				attribute :>> b default = 5;
+				entry; then s;
+				state s;
+			}
+		}
+	`, "Machine")
+	var names []string
+	for _, attr := range graph.Attributes {
+		names = append(names, attr.Name)
+	}
+	if got, want := strings.Join(names, ","), "a,b,c,own"; got != want {
+		t.Fatalf("attributes = %s, want %s", got, want)
+	}
+	if b := graph.Attributes[1]; b.Symbol == nil || b.Shadowed {
+		t.Fatalf("slot of b holds %+v, want the redefining declaration", b)
 	}
 }

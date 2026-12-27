@@ -3,6 +3,7 @@ package lower
 import (
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -35,9 +36,11 @@ type DeferredSubflow struct {
 	node   *ast.Usage
 	scope  *symbols.Scope
 	target ast.Node
-	graph  *ActionGraph
-	err    error
-	done   bool
+	// mu guards the memo below: performances of one shared graph may start at once.
+	mu    sync.Mutex
+	graph *ActionGraph
+	err   error
+	done  bool
 }
 
 // Unfold returns the flow the node's performance runs, lowering a deferred body
@@ -50,11 +53,15 @@ func (s *Subflow) Unfold() (*ActionGraph, error) {
 }
 
 func (d *DeferredSubflow) unfold() (*ActionGraph, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	if d.done {
 		return d.graph, d.err
 	}
 	d.done = true
 	root := d.owner.rootGraph()
+	root.unfoldMu.Lock()
+	defer root.unfoldMu.Unlock()
 	if graph, ok := root.unfolded[d.node]; ok {
 		d.graph = graph
 		return graph, nil

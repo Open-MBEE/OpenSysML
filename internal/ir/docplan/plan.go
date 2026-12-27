@@ -3,6 +3,7 @@
 package docplan
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
@@ -275,13 +276,26 @@ type QueryRef struct {
 }
 
 // Entry returns the fully-qualified name of the referenced query.
-func (q *QueryRef) Entry() string { return q.entry }
+func (q *QueryRef) Entry() string {
+	if q == nil {
+		return ""
+	}
+	return q.entry
+}
 
 // Program returns the compiled program of the referenced query.
-func (q *QueryRef) Program() *queryplan.Program { return q.program }
+func (q *QueryRef) Program() *queryplan.Program {
+	if q == nil {
+		return nil
+	}
+	return q.program
+}
 
 // Bindings returns the planned bindings in declaration order.
 func (q *QueryRef) Bindings() []Binding {
+	if q == nil {
+		return nil
+	}
 	out := make([]Binding, len(q.bindings))
 	for i, binding := range q.bindings {
 		out[i] = Binding{
@@ -294,7 +308,12 @@ func (q *QueryRef) Bindings() []Binding {
 }
 
 // Origin returns the source declaration behind the reference.
-func (q *QueryRef) Origin() symbols.Origin { return q.origin }
+func (q *QueryRef) Origin() symbols.Origin {
+	if q == nil {
+		return symbols.Origin{}
+	}
+	return q.origin
+}
 
 // DiagramRef is a planned reference to what a diagram renders: a declared
 // view usage, or a plain element with the rendering kind the diagram states.
@@ -312,34 +331,84 @@ type DiagramRef struct {
 }
 
 // View returns the declared view usage the diagram renders, when it names one.
-func (d *DiagramRef) View() (*symbols.Symbol, bool) { return d.view, d.view != nil }
+func (d *DiagramRef) View() (*symbols.Symbol, bool) {
+	if d == nil {
+		return nil, false
+	}
+	return d.view, d.view != nil
+}
 
 // Target returns the plain element the diagram renders, when it names one.
-func (d *DiagramRef) Target() (*symbols.Symbol, bool) { return d.target, d.target != nil }
+func (d *DiagramRef) Target() (*symbols.Symbol, bool) {
+	if d == nil {
+		return nil, false
+	}
+	return d.target, d.target != nil
+}
 
 // Kind returns the resolved rendering kind.
-func (d *DiagramRef) Kind() view.Kind { return d.kind }
+func (d *DiagramRef) Kind() view.Kind {
+	if d == nil {
+		return ""
+	}
+	return d.kind
+}
 
 // Stated returns how the kind was decided, the way a rendering reports it.
-func (d *DiagramRef) Stated() string { return d.stated }
+func (d *DiagramRef) Stated() string {
+	if d == nil {
+		return ""
+	}
+	return d.stated
+}
 
 // Direction returns the stated flow direction, empty for the kind's default.
-func (d *DiagramRef) Direction() view.Direction { return d.direction }
+func (d *DiagramRef) Direction() view.Direction {
+	if d == nil {
+		return ""
+	}
+	return d.direction
+}
 
 // Palette returns the stated palette, empty for black and white.
-func (d *DiagramRef) Palette() view.Palette { return d.palette }
+func (d *DiagramRef) Palette() view.Palette {
+	if d == nil {
+		return ""
+	}
+	return d.palette
+}
 
 // Ports returns the stated port display, empty for the default, minimal.
-func (d *DiagramRef) Ports() view.Ports { return d.ports }
+func (d *DiagramRef) Ports() view.Ports {
+	if d == nil {
+		return ""
+	}
+	return d.ports
+}
 
 // Shown is the optional notation elements the diagram states to draw, nil when it states none.
-func (d *DiagramRef) Shown() view.Shown { return d.shown }
+func (d *DiagramRef) Shown() view.Shown {
+	if d == nil {
+		return nil
+	}
+	return maps.Clone(d.shown)
+}
 
 // Overlay returns the stated overlay, empty for a purely structural drawing.
-func (d *DiagramRef) Overlay() view.Overlay { return d.overlay }
+func (d *DiagramRef) Overlay() view.Overlay {
+	if d == nil {
+		return ""
+	}
+	return d.overlay
+}
 
 // Origin returns the source declaration behind the reference.
-func (d *DiagramRef) Origin() symbols.Origin { return d.origin }
+func (d *DiagramRef) Origin() symbols.Origin {
+	if d == nil {
+		return symbols.Origin{}
+	}
+	return d.origin
+}
 
 // Content is one planned content node: a section, paragraph, table, list,
 // definitions, formula, diagram, or image.
@@ -488,16 +557,38 @@ type Plan struct {
 }
 
 // Compiled reports whether the plan was produced by Compile.
-func (p *Plan) Compiled() bool { return p != nil && p.compiled }
+func (p *Plan) Compiled() bool {
+	return p != nil && p.compiled
+}
 
 // Name returns the fully-qualified name of the document definition.
-func (p *Plan) Name() string { return p.name }
+func (p *Plan) Name() string {
+	if p == nil {
+		return ""
+	}
+	return p.name
+}
 
 // Title returns the declared document title.
-func (p *Plan) Title() string { return p.title }
+func (p *Plan) Title() string {
+	if p == nil {
+		return ""
+	}
+	return p.title
+}
 
 // Content returns the planned top-level content in declaration order.
-func (p *Plan) Content() []Content { return slices.Clone(p.content) }
+func (p *Plan) Content() []Content {
+	if p == nil {
+		return nil
+	}
+	return slices.Clone(p.content)
+}
 
 // Origin returns the source declaration behind the document.
-func (p *Plan) Origin() symbols.Origin { return p.origin }
+func (p *Plan) Origin() symbols.Origin {
+	if p == nil {
+		return symbols.Origin{}
+	}
+	return p.origin
+}

@@ -542,3 +542,43 @@ func TestCompileDiagramRejectsAnUnknownNotationElement(t *testing.T) {
 		t.Fatalf("error = %q, want %q", planning.Error(), want)
 	}
 }
+
+// The elements a reference hands out are the caller's: changing them leaves the plan as compiled.
+func TestDiagramRefShownIsACopy(t *testing.T) {
+	fixture := loadPlanningFixture(t, diagramDocument(`
+		part imaging : Diagram {
+			attribute redefines show = "edge-labels, typings";
+			ref redefines source = interconnectView;
+		}
+	`))
+	reference := fixture.mustCompile(t, "Report").Content()[0].Diagram()
+	shown := reference.Shown()
+	shown[view.ElementKeywords] = true
+	delete(shown, view.ElementTypings)
+	if again := reference.Shown(); again.Has(view.ElementKeywords) || !again.Has(view.ElementTypings) {
+		t.Fatalf("shown = %v after the caller changed its copy", again)
+	}
+}
+
+// A nil plan, query or diagram reference answers every accessor with its zero value.
+func TestNilPlanAccessorsAnswerZero(t *testing.T) {
+	var plan *Plan
+	if plan.Compiled() || plan.Name() != "" || plan.Title() != "" || plan.Content() != nil || plan.Origin().Located() {
+		t.Error("nil plan answered a non-zero value")
+	}
+	var query *QueryRef
+	if query.Entry() != "" || query.Program() != nil || query.Bindings() != nil || query.Origin().Located() {
+		t.Error("nil query reference answered a non-zero value")
+	}
+	var diagram *DiagramRef
+	if _, ok := diagram.View(); ok {
+		t.Error("nil diagram reference has a view")
+	}
+	if _, ok := diagram.Target(); ok {
+		t.Error("nil diagram reference has a target")
+	}
+	if diagram.Kind() != "" || diagram.Stated() != "" || diagram.Direction() != "" || diagram.Palette() != "" ||
+		diagram.Ports() != "" || diagram.Shown() != nil || diagram.Overlay() != "" || diagram.Origin().Located() {
+		t.Error("nil diagram reference answered a non-zero value")
+	}
+}

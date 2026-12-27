@@ -124,3 +124,52 @@ func TestRenderingClone(t *testing.T) {
 		t.Error("nil rendering clones to a value")
 	}
 }
+
+// A clone shares no slice or map with its original, whichever field holds it.
+func TestRenderingCloneCopiesEveryMutableField(t *testing.T) {
+	original := &Rendering{
+		Roots: []*Node{{
+			ID:            "n0",
+			Typings:       []string{"T"},
+			InheritedFrom: []Origin{{Doc: "base"}},
+		}},
+		Shown: Shown{ElementTypings: true},
+		Lanes: []Lane{{
+			Name:        "lane",
+			Spans:       []Span{{State: "s", Triggers: []string{"go"}, Through: []string{"j"}}},
+			Transitions: []LaneTransition{{Event: "go"}},
+			Marks:       []Mark{{Text: "mark"}},
+		}},
+		Included:            []Origin{{Doc: "included"}},
+		IncludedPastFilters: []Origin{{Doc: "past"}},
+	}
+	clone := original.Clone()
+	clone.Roots[0].Typings[0] = "mutated"
+	clone.Roots[0].InheritedFrom[0].Doc = "mutated"
+	clone.Shown[ElementEdgeLabels] = true
+	clone.Lanes[0].Name = "mutated"
+	clone.Lanes[0].Spans[0].State = "mutated"
+	clone.Lanes[0].Spans[0].Triggers[0] = "mutated"
+	clone.Lanes[0].Spans[0].Through[0] = "mutated"
+	clone.Lanes[0].Transitions[0].Event = "mutated"
+	clone.Lanes[0].Marks[0].Text = "mutated"
+	clone.Included[0].Doc = "mutated"
+	clone.IncludedPastFilters[0].Doc = "mutated"
+
+	root, lane := original.Roots[0], original.Lanes[0]
+	if root.Typings[0] != "T" || root.InheritedFrom[0].Doc != "base" {
+		t.Errorf("node typings %v or inherited-from %v shared with clone", root.Typings, root.InheritedFrom)
+	}
+	if original.Shown.Has(ElementEdgeLabels) {
+		t.Error("shown elements shared with clone")
+	}
+	if lane.Name != "lane" || lane.Transitions[0].Event != "go" || lane.Marks[0].Text != "mark" {
+		t.Errorf("lane %+v shared with clone", lane)
+	}
+	if span := lane.Spans[0]; span.State != "s" || span.Triggers[0] != "go" || span.Through[0] != "j" {
+		t.Errorf("lane span %+v shared with clone", span)
+	}
+	if original.Included[0].Doc != "included" || original.IncludedPastFilters[0].Doc != "past" {
+		t.Error("included origins shared with clone")
+	}
+}

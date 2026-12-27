@@ -627,10 +627,10 @@ func (g *StateGraph) keptAttributes(inherited, own []Attribute) []Attribute {
 		if i >= 0 {
 			key := ShadowedKey(kept[i].Symbol)
 			if key == "" || g.redefinesAttribute(attr, kept[i]) {
-				kept = slices.Delete(kept, i, i+1)
-			} else {
-				kept[i].Name, kept[i].Shadowed = key, true
+				kept[i] = attr
+				continue
 			}
+			kept[i].Name, kept[i].Shadowed = key, true
 		}
 		kept = append(kept, attr)
 	}

@@ -1,6 +1,8 @@
 package lower
 
 import (
+	"sync"
+
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -11,6 +13,8 @@ import (
 
 // ExprTable is a table of lowered expressions by id, index zero "none".
 type ExprTable struct {
+	// mu guards entries and interned: a graph's table is interned into on demand.
+	mu      sync.RWMutex
 	entries []*ExprEntry
 	// resolver resolves the names of the expressions interned; nil leaves them to the run.
 	resolver *resolve.Resolver
@@ -35,10 +39,12 @@ func (t *ExprTable) Intern(node ast.Node, scope *symbols.Scope) program.ExprID {
 		return 0
 	}
 	key := internedExpr{node: node, scope: scope}
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if id, ok := t.interned[key]; ok {
 		return id
 	}
-	id := t.Lower(node, scope, t.resolver)
+	id := t.lower(node, scope, t.resolver)
 	if t.interned == nil {
 		t.interned = make(map[internedExpr]program.ExprID)
 	}
@@ -61,7 +67,12 @@ type ExprEntry struct {
 
 // Entry is the expression behind an id with its tree and scope, nil for none.
 func (t *ExprTable) Entry(id program.ExprID) *ExprEntry {
-	if t == nil || int(id) >= len(t.entries) {
+	if t == nil {
+		return nil
+	}
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	if int(id) >= len(t.entries) {
 		return nil
 	}
 	return t.entries[id]
@@ -72,7 +83,10 @@ func (t *ExprTable) Each(visit func(*ExprEntry) bool) {
 	if t == nil {
 		return
 	}
-	for _, entry := range t.entries {
+	t.mu.RLock()
+	entries := t.entries
+	t.mu.RUnlock()
+	for _, entry := range entries {
 		if entry != nil && !visit(entry) {
 			return
 		}
@@ -118,6 +132,13 @@ func ExpressionReader(parse func(origin, text string) (ast.Node, bool), resolver
 // Lower adds the expression node, written in scope, to the table and returns its
 // id. It never fails: a name resolving to nothing is for the run reading it to report.
 func (t *ExprTable) Lower(node ast.Node, scope *symbols.Scope, resolver *resolve.Resolver) program.ExprID {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.lower(node, scope, resolver)
+}
+
+// lower is Lower for a caller holding the table's lock.
+func (t *ExprTable) lower(node ast.Node, scope *symbols.Scope, resolver *resolve.Resolver) program.ExprID {
 	l := exprLowering{table: t, scope: scope, resolver: resolver, doc: symbols.DocNameOf(scope)}
 	return l.lower(node)
 }
@@ -241,7 +262,7 @@ func (l *exprLowering) body(entry *ExprEntry, n *ast.BodyExpr) {
 	if inner := symbols.BodyExprScope(scope, n); inner != nil {
 		scope = inner
 	}
-	entry.Result = l.table.Lower(n.Result, scope, l.resolver)
+	entry.Result = l.table.lower(n.Result, scope, l.resolver)
 	entry.Answer = l.table.entries[entry.Result]
 }
 

@@ -133,6 +133,8 @@ type ActionGraph struct {
 	// unfolded memoizes, on the outermost flow, the flow each deferred typed body
 	// lowered to, keyed by its node, so a recursive definition is lowered once.
 	unfolded map[ast.Node]*ActionGraph
+	// unfoldMu guards unfolded.
+	unfoldMu sync.Mutex
 
 	// inherited are the actions the action specializes, nearest general first.
 	inherited []Inherited

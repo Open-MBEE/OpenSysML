@@ -40,6 +40,17 @@ func (g *StateGraph) checkJoin(join *ast.PseudostateNode) error {
 			}
 		}
 	}
+	// A join synchronizes states of orthogonal regions; a pseudostate is in none.
+	for _, source := range g.transitionSources() {
+		if _, isState := source.(*ast.StateNode); isState {
+			continue
+		}
+		for _, trans := range g.transitionsFrom(source) {
+			if trans.target == ast.Node(join) {
+				return fmt.Errorf("join %s: incoming transition leaves %s, which is not a state", join.Name, joinSourceName(source))
+			}
+		}
+	}
 	if len(sources) < 2 {
 		return nil
 	}
@@ -68,4 +79,12 @@ func (g *StateGraph) checkJoin(join *ast.PseudostateNode) error {
 	}
 	g.draft.JoinPlans[join] = plan
 	return nil
+}
+
+// joinSourceName names a transition source that is not a state for a diagnostic.
+func joinSourceName(source ast.Node) string {
+	if ps, ok := source.(*ast.PseudostateNode); ok {
+		return fmt.Sprintf("%s %s", ps.Kind, ps.Name)
+	}
+	return fmt.Sprintf("%T", source)
 }

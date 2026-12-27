@@ -1,5 +1,10 @@
 package view
 
+import (
+	"maps"
+	"slices"
+)
+
 // Clone returns a deep copy of the rendering, so a holder can hand it out
 // without letting its nodes or rows be changed underneath it.
 func (r *Rendering) Clone() *Rendering {
@@ -29,6 +34,10 @@ func (r *Rendering) Clone() *Rendering {
 	out.RowOrigins = append([]Origin(nil), r.RowOrigins...)
 	out.Notices = append([]string(nil), r.Notices...)
 	out.Frame = cloneFrame(r.Frame)
+	out.Lanes = cloneLanes(r.Lanes)
+	out.Shown = maps.Clone(r.Shown)
+	out.Included = slices.Clone(r.Included)
+	out.IncludedPastFilters = slices.Clone(r.IncludedPastFilters)
 	return &out
 }
 
@@ -64,6 +73,8 @@ func cloneNodes(nodes []*Node) []*Node {
 			copied.Geometry = &geometry
 		}
 		copied.Style = cloneStyle(node.Style)
+		copied.Typings = slices.Clone(node.Typings)
+		copied.InheritedFrom = slices.Clone(node.InheritedFrom)
 		out[i] = &copied
 	}
 	return out
@@ -84,6 +95,20 @@ func cloneCompartments(compartments []Compartment) []Compartment {
 	out := make([]Compartment, len(compartments))
 	for i, compartment := range compartments {
 		out[i] = Compartment{Name: compartment.Name, Rows: cloneNodes(compartment.Rows)}
+	}
+	return out
+}
+
+func cloneLanes(lanes []Lane) []Lane {
+	out := slices.Clone(lanes)
+	for i := range out {
+		out[i].Spans = slices.Clone(out[i].Spans)
+		for j := range out[i].Spans {
+			span := &out[i].Spans[j]
+			span.Triggers, span.Through = slices.Clone(span.Triggers), slices.Clone(span.Through)
+		}
+		out[i].Transitions = slices.Clone(out[i].Transitions)
+		out[i].Marks = slices.Clone(out[i].Marks)
 	}
 	return out
 }
