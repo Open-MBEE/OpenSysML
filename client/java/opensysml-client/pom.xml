@@ -48,13 +48,13 @@
     <dependency>
       <groupId>com.dylibso.chicory</groupId>
       <artifactId>wasi</artifactId>
-      <version>1.6.1</version>
+      <version>1.7.5</version>
       <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>com.dylibso.chicory</groupId>
       <artifactId>compiler</artifactId>
-      <version>1.6.1</version>
+      <version>1.7.5</version>
       <optional>true</optional>
     </dependency>
   </dependencies>
