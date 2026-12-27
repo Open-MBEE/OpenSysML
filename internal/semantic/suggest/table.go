@@ -149,26 +149,7 @@ func (t *Table) qualified(name string, admit func(fqn string) bool) []string {
 	if t.idx == nil || name == "" {
 		return nil
 	}
-	cands := append([]string(nil), t.byName[name]...)
-	sort.Slice(cands, func(i, j int) bool {
-		if len(cands[i]) != len(cands[j]) {
-			return len(cands[i]) < len(cands[j])
-		}
-		return cands[i] < cands[j]
-	})
-	var out []qualifiedName
-	for i, fqn := range cands {
-		if i == scanLimit {
-			break
-		}
-		if !admit(fqn) {
-			continue
-		}
-		if decl := t.idx.Declaring(fqn); decl != nil {
-			out = append(out, qualifiedName{fqn: fqn, short: symbols.ShortNamed(decl, fqn)})
-		}
-	}
-	return nearest(out)
+	return declared(t.idx, shortest(t.byName[name], admit))
 }
 
 // Neighbours returns the registered simple names within word's edit-distance

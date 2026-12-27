@@ -4,6 +4,8 @@
 package suggest
 
 import (
+	"math"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -15,8 +17,8 @@ import (
 // Limit bounds how many candidates a "did you mean" offers.
 const Limit = 3
 
-// scanLimit bounds how many same-named registrations are ranked; the library
-// re-exports popular names many times.
+// scanLimit bounds how many same-named registrations are ranked, the shortest
+// of them (see shortest); the library re-exports popular names many times.
 const scanLimit = 200
 
 // NeighbourLimit bounds how many near spellings are considered for one name,
@@ -130,15 +132,41 @@ func Qualified(idx *symbols.Index, name string) []string {
 	if idx == nil || name == "" {
 		return nil
 	}
-	var out []qualifiedName
 	// A top-level name qualifies nothing, so it is not a suffix of itself.
-	if decl := idx.Declaring(name); decl != nil {
-		out = append(out, qualifiedName{fqn: name, short: symbols.ShortNamed(decl, name)})
+	cands := idx.FQNsEndingIn(name, math.MaxInt)
+	if idx.Declaring(name) != nil {
+		cands = append(cands, name)
 	}
-	for _, fqn := range idx.FQNsEndingIn(name, scanLimit) {
-		if !typable(fqn) {
+	return declared(idx, shortest(cands, typable))
+}
+
+// shortest keeps the scanLimit shortest spellings admit accepts, in the order nearest
+// ranks them by, so the bound never drops a candidate for a longer one.
+func shortest(fqns []string, admit func(fqn string) bool) []string {
+	shorter := func(a, b string) int {
+		if len(a) != len(b) {
+			return len(a) - len(b)
+		}
+		return strings.Compare(a, b)
+	}
+	out := make([]string, 0, min(len(fqns), scanLimit+1))
+	for _, fqn := range fqns {
+		if !admit(fqn) || len(out) == scanLimit && shorter(fqn, out[scanLimit-1]) >= 0 {
 			continue
 		}
+		at, _ := slices.BinarySearchFunc(out, fqn, shorter)
+		out = slices.Insert(out, at, fqn)
+		if len(out) > scanLimit {
+			out = out[:scanLimit]
+		}
+	}
+	return out
+}
+
+// declared ranks the spellings of fqns the index declares (see nearest).
+func declared(idx *symbols.Index, fqns []string) []string {
+	out := make([]qualifiedName, 0, len(fqns))
+	for _, fqn := range fqns {
 		if decl := idx.Declaring(fqn); decl != nil {
 			out = append(out, qualifiedName{fqn: fqn, short: symbols.ShortNamed(decl, fqn)})
 		}

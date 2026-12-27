@@ -1,6 +1,8 @@
 package suggest_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/suggest"
@@ -28,6 +30,34 @@ func TestTableAgreesWithScan(t *testing.T) {
 				t.Errorf("Table.Neighbours(%q) = %v, want %v", name, got, want)
 			}
 		})
+	}
+}
+
+// Past the scan bound the scan and the table still rank the same registrations:
+// the shortest, so a long name sorting first does not displace a short one.
+func TestQualifiedRanksBeforeTheScanBound(t *testing.T) {
+	var b strings.Builder
+	for i := range 201 {
+		fmt.Fprintf(&b, "package A_very_long_package_name_%03d { part def Svc; part def <Svc2> Other; }\n", i)
+	}
+	b.WriteString("package Z { part def Svc; part def Svc2; }\npackage Svc;\n")
+	p := parser.New(source.New("d.sysml", []byte(b.String())))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse: %v", p.Diagnostics)
+	}
+	idx := symbols.NewIndexFromDoc("d.sysml", root)
+	table := suggest.NewTable(idx)
+	for name, want := range map[string][]string{
+		"Svc":  {"Svc", "Z::Svc", "A_very_long_package_name_000::Svc"},
+		"Svc2": {"Z::Svc2", "A_very_long_package_name_000::Svc2", "A_very_long_package_name_001::Svc2"},
+	} {
+		if got := suggest.Qualified(idx, name); !equal(got, want) {
+			t.Errorf("suggest.Qualified(%q) = %v, want %v", name, got, want)
+		}
+		if got := table.Qualified(name); !equal(got, want) {
+			t.Errorf("Table.Qualified(%q) = %v, want %v", name, got, want)
+		}
 	}
 }
 
