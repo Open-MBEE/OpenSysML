@@ -363,9 +363,8 @@ func TestPositionToOffsetStopsAtABareCR(t *testing.T) {
 	}
 }
 
-// A selection that starts after a line ending in a bare CR leaves that CR where it
-// is, so a blank line in it is not rewritten to a line feed that would pair with
-// the CR into one CRLF and vanish.
+// A selection after a line ending in a bare CR leaves that CR unpaired: no line feed
+// is written or left behind it, where the two would read as one CRLF and lose a line.
 func TestRangeFormattingKeepsABlankLineAfterAnUnselectedBareCR(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -383,6 +382,14 @@ func TestRangeFormattingKeepsABlankLineAfterAnUnselectedBareCR(t *testing.T) {
 			"package P {\r    part a;\r\r    part b;\n}\n"},
 		{"the first of two blank lines", "package P {\r    part a;\r  \n\n    part b;\n}\n", lines(2, 3),
 			"package P {\r    part a;\r  \n\n    part b;\n}\n"},
+		{"the blank line, indented, CRLF", "package P {\r    part a;\r   \r\n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"a blank line in a note", "package P {\r    doc /* a\r\r     * b\n     */\n}\n", lines(2, 3),
+			"package P {\r    doc /* a\r\r     * b\n     */\n}\n"},
+		{"an indented blank LF line", "package P {\r    part a;\r   \n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"two blank lines", "package P {\r    part a;\r \n\n    part b;\n}\n", lines(2, 4),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
 		{"a range ending on a CR line before an LF line", "package P {\n  part a;\r    part b;\n}\n", lines(1, 2),
 			"package P {\n    part a;\n    part b;\n}\n"},
 		{"the line before as well", "package P {\r    part a;\r\r    part b;\n}\n", lines(1, 3),
