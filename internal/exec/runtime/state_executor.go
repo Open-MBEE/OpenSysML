@@ -6603,7 +6603,7 @@ func (e *StateExecutor) NextWait() (float64, bool) {
 }
 
 // Release withdraws a machine from the clock for good, ending the do behaviors paused on it; safe to
-// call more than once. Released, it refuses a step with ErrExecutorReleased and drops what is sent.
+// call more than once. Released, it refuses a step, event or write with ErrExecutorReleased.
 func (e *StateExecutor) Release() {
 	e.released = true
 	for _, act := range e.doActions {
@@ -6621,7 +6621,7 @@ func (e *StateExecutor) Release() {
 // again. A completed or failed machine is left as it is; one paused on its
 // completion vertex completes as the next step.
 func (e *StateExecutor) Resume() bool {
-	if e.state != StateSuspended {
+	if e.released || e.state != StateSuspended {
 		return false
 	}
 	e.state, e.pausedAt = StateRunning, program.VertexRef{}
@@ -6648,7 +6648,7 @@ func (e *StateExecutor) CompletionDue() bool {
 // Suspend parks a running machine back at quiescence, for a driver that resumed
 // it, found nothing to do and must not report it as running.
 func (e *StateExecutor) Suspend() bool {
-	if e.state != StateRunning {
+	if e.released || e.state != StateRunning {
 		return false
 	}
 	e.state = StateSuspended
@@ -6768,6 +6768,9 @@ func (e *StateExecutor) HasDueEvent() bool {
 // an event is queued, a signal this machine accepts is in flight, or a state's
 // do behavior has actions left to run.
 func (e *StateExecutor) HasPendingWork() bool {
+	if e.released {
+		return false // what was queued before the release is never taken
+	}
 	return e.completionDue || e.heldReady() || e.eventQueue.Len() > 0 || len(e.doActions) > 0 ||
 		e.hasPendingSignal() || e.hasPendingChange()
 }

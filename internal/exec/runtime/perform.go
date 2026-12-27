@@ -25,9 +25,11 @@ type QueuedEvent struct {
 // not exactly one signal or one call.
 var errMalformedEvent = errors.New("malformed queued event")
 
-// Enqueue queues one event on the executor as a case declares it.
+// Enqueue queues one event on the executor as a case declares it; a released one refuses it.
 func (e *StateExecutor) Enqueue(event QueuedEvent) error {
 	switch {
+	case e.released:
+		return e.errReleased()
 	case event.Call != "" && event.Signal != "":
 		return fmt.Errorf("%w: event declares both signal %q and call %q", errMalformedEvent, event.Signal, event.Call)
 	case event.Value != nil && (event.Call != "" || len(event.Args) > 0):
@@ -120,6 +122,9 @@ var errNoSuchAttribute = errors.New("no such attribute")
 // WriteAttribute assigns an attribute the machine declares from outside it,
 // between its steps, with the checks an assignment in its behavior gets.
 func (e *StateExecutor) WriteAttribute(name string, value Value) error {
+	if e.released {
+		return e.errReleased()
+	}
 	if !e.declaresAttribute(name) {
 		return fmt.Errorf("%w: state machine %s declares no attribute %q", errNoSuchAttribute, SymbolText(e.stateMachine), name)
 	}

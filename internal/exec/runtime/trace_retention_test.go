@@ -70,3 +70,26 @@ func TestBoundedTraceRecorderHorizonNeverMovesBack(t *testing.T) {
 		t.Errorf("dropped = %d up to %v, want the timed record and a line dropped, up to 5", dropped, upTo)
 	}
 }
+
+// Clear brings a bounded recorder back to its limit at once: a command that
+// recorded more than the limit does not keep it all until the next record.
+func TestBoundedTraceRecorderClearTrimsToTheLimit(t *testing.T) {
+	tr := NewBoundedTraceRecorder(2)
+	object := &Instance{ID: 1}
+	for i := range 5 {
+		tr.RecordStateEntry(TraceOrigin{At: float64(i), Object: object}, "s", "s", "", false)
+	}
+	if got := len(tr.Records()); got != 5 {
+		t.Fatalf("records before Clear = %d, want all 5 still to print", got)
+	}
+	tr.Clear()
+	if got := len(tr.Records()); got != 2 {
+		t.Errorf("records after Clear = %d, want the limit of 2", got)
+	}
+	if dropped, upTo := tr.Dropped(); dropped != 3 || upTo != 2 {
+		t.Errorf("dropped = %d up to %v, want 3 up to 2", dropped, upTo)
+	}
+	if len(tr.Entries()) != 0 {
+		t.Errorf("entries after Clear = %v, want none", tr.Entries())
+	}
+}

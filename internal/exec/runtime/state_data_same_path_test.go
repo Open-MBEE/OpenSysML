@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"maps"
 	"slices"
 	"testing"
@@ -103,6 +104,31 @@ func TestRuntimeRobustnessReleasedStateExecutor(t *testing.T) {
 		exec.invokeOperation("op", nil)
 		if got := exec.EventQueue().Len(); got != queued {
 			t.Errorf("events queued = %d after sending to a released machine, want the %d from before", got, queued)
+		}
+	})
+	t.Run("nothing reaches it from outside", func(t *testing.T) {
+		exec := stateExecutorForSource(t, "M", `package test {
+			private import ScalarValues::*;
+			state def M { attribute n : Integer = 0; entry; then init; state init; }
+		}`)
+		exec.SendSignal("x", nil)
+		if !exec.HasPendingWork() {
+			t.Fatal("a machine with a signal queued reports no pending work")
+		}
+		state := exec.State()
+		exec.Release()
+		if exec.HasPendingWork() {
+			t.Error("a released machine reports pending work")
+		}
+		value := Value{Kind: ValConst, Const: semantics.IntValue(1)}
+		if err := exec.Enqueue(QueuedEvent{Signal: "x", Value: &value}); !errors.Is(err, ErrExecutorReleased) {
+			t.Errorf("Enqueue after Release = %v, want ErrExecutorReleased", err)
+		}
+		if err := exec.WriteAttribute("n", value); !errors.Is(err, ErrExecutorReleased) {
+			t.Errorf("WriteAttribute after Release = %v, want ErrExecutorReleased", err)
+		}
+		if exec.Suspend() || exec.Resume() || exec.State() != state {
+			t.Errorf("Suspend or Resume moved a released machine from %v to %v", state, exec.State())
 		}
 	})
 	t.Run("a snapshot restores the release", func(t *testing.T) {

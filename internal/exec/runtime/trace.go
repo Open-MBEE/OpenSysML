@@ -719,10 +719,11 @@ func (tr *TraceRecorder) String() string {
 }
 
 // Clear marks every record printed, so Entries starts over, and resets nesting depth. The records
-// stay for the run's queries and renderings; only a recorder made with a limit bounds them.
+// stay for the run's queries and renderings, cut back to the limit of a recorder made with one.
 func (tr *TraceRecorder) Clear() {
 	tr.printed = len(tr.records)
 	tr.depth = 0
+	tr.trim()
 }
 
 // FormatTraceValue renders a runtime value canonically for a trace. Set
