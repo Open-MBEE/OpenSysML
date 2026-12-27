@@ -191,6 +191,39 @@ func TestRenamesOfOneEditRespellOnlyTheirOwnErrors(t *testing.T) {
 	}
 }
 
+// A rename beside an operation that writes next to the erroneous element, not in it, still
+// respells the element's error: a deleted sibling or a doc added to the owner is not its text.
+func TestRenameRespellsAnErrorBesideAnOperationWritingNextToIt(t *testing.T) {
+	const lines = "package P {\n    enum def A { enum r; }\n    part def other;\n    attribute bad : A = A::nope;\n}\n"
+	const inline = "package P { attribute bad : A = A::nope;\n    enum def A { enum r; }\n}\n"
+	for label, c := range map[string]struct {
+		src string
+		ops []Operation
+	}{
+		"a sibling on its own line is deleted": {lines, []Operation{Rename("P::A", "C"), Delete("P::other", false)}},
+		"a doc is added before it on its line": {inline, []Operation{Rename("P::A", "C"), AddDocumentation("P", "hello")}},
+	} {
+		t.Run(label, func(t *testing.T) {
+			if _, err := Apply(loadContent(t, "p.sysml", c.src), c.ops); err != nil {
+				t.Errorf("edit refused: %v", err)
+			}
+		})
+	}
+}
+
+// A rename respells an error that names the renamed element without the erroneous element
+// spelling it: a positional argument binds the feature the message names.
+func TestRenameRespellsAnErrorNamingWhatTheElementDoesNotSpell(t *testing.T) {
+	const src = "package P {\n    private import ScalarValues::*;\n    part def A { attribute x : Integer; attribute y : String; }\n    part p = new A(\"s\", 1);\n}\n"
+	m := loadContent(t, "p.sysml", src)
+	if got := errorsOf(m); len(got) != 2 || !strings.Contains(got[0], "x of A expects Integer") {
+		t.Fatalf("original errors = %q, want the two argument mismatches", got)
+	}
+	if _, err := Apply(m, []Operation{Rename("P::A::x", "z")}); err != nil {
+		t.Errorf("rename refused: %v", err)
+	}
+}
+
 // An error the original already had follows its element through the edit: under a rename or
 // a move of the element or of one around it, and beside operations that leave it alone.
 func TestEditKeepsAnErrorOfTheElementItRelocates(t *testing.T) {

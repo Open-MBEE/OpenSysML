@@ -274,16 +274,25 @@ type respelling struct {
 func (m Model) introducedBy(before, after []located) []diag.Diagnostic {
 	added := introducedAt(before, after)
 	if renames := m.places.respellings(); len(added) > 0 && len(renames) > 0 {
-		var respelled []located
 		for _, l := range introducedAt(after, before) { // the original's errors the edit no longer words so
+			if m.places.rewritten(l.place) {
+				continue
+			}
+			// The renames that wrote in the element word it; failing that every rename does,
+			// for a message that names what the element reaches without spelling it.
+			written, named := l, l
 			for _, r := range renames {
+				named.Message = respellName(named.Message, r)
 				if m.places.respelledIn(r, l.place) {
-					l.Message = respellName(l.Message, r)
+					written.Message = respellName(written.Message, r)
 				}
 			}
-			respelled = append(respelled, l)
+			if rest := introducedAt([]located{written}, added); len(rest) < len(added) {
+				added = rest
+				continue
+			}
+			added = introducedAt([]located{named}, added)
 		}
-		added = introducedAt(respelled, added)
 	}
 	out := make([]diag.Diagnostic, len(added))
 	for i, l := range added {
@@ -402,11 +411,13 @@ func (r *relocations) rewrote(m Model, splices []splice) {
 		if i := sp.opIndex; i < 0 || i >= len(r.kinds) || r.kinds[i] == OpRename || r.kinds[i] == OpMove {
 			continue
 		}
-		at, within := sp.span.Offset, sp.span.Len > 0
-		if within {
-			at = sp.span.End() - 1 // a removed declaration ends in itself, and starts in its owner's trivia
+		doc := sp.document(m.Source.Name())
+		in, ok := m.inDocument(doc)
+		if !ok {
+			continue // rewrite refuses the edit
 		}
-		place := placeOf(m.Index, sp.document(m.Source.Name()), at)
+		place := placeOf(m.Index, doc, writtenAt(in.Source.Bytes(), sp.span))
+		within := sp.span.Len > 0
 		r.written = append(r.written, rewritten{place: place, since: len(r.moved), within: within})
 	}
 }
@@ -419,17 +430,39 @@ func (r *relocations) since(n int, place []string) []string {
 	return place
 }
 
-// respelledIn reports whether rename alone accounts for the wording of an error at place: it
-// wrote its new name in that element, and no other operation rewrote the element.
-func (r *relocations) respelledIn(rename respelling, place string) bool {
+// writtenAt is the offset whose element a splice writes in: the first the span replaces
+// past the blank space before a declaration, or the one before an insertion.
+func writtenAt(text []byte, span source.Span) int {
+	if span.Len == 0 {
+		return max(span.Offset-1, 0)
+	}
+	for at := span.Offset; at < span.End() && at < len(text); at++ {
+		if !unicode.IsSpace(rune(text[at])) {
+			return at
+		}
+	}
+	return span.Offset
+}
+
+// rewritten reports whether an operation that is no rename or move wrote in the element at
+// place: the edit worded an error there itself.
+func (r *relocations) rewritten(place string) bool {
 	if !r.placed() {
-		return true
+		return false
 	}
 	for _, w := range r.written {
 		at := strings.Join(r.since(w.since, w.place), "\x00")
 		if place == at || (w.within && strings.HasPrefix(place, at+"\x00")) {
-			return false
+			return true
 		}
+	}
+	return false
+}
+
+// respelledIn reports whether rename wrote its new name in the element at place.
+func (r *relocations) respelledIn(rename respelling, place string) bool {
+	if !r.placed() {
+		return true
 	}
 	for _, in := range rename.in {
 		if strings.Join(r.since(rename.since, in), "\x00") == place {
