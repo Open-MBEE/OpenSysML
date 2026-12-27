@@ -667,7 +667,11 @@ A double would read that as `9007199254740992`.
 `{"result":{"bigIntValue":"1180591620717411303424"}}`. A value within `int64` is always sent as
 `intValue`, never as `bigIntValue`, so a client that never meets a wide Integer sees no change,
 and the two arms never spell the same number; a decoder rejects a `bigIntValue` that fits
-`int64` or is not canonical. The service accepts `bigIntValue` on input under the same rule.
+`int64` or is not canonical. The service accepts `bigIntValue` on input in canonical digits
+alone: `+7`, `007` and `-0` are refused, as is a `rationalValue` whose
+`numerator` or `denominator` is so written. Releases through 0.14 read those spellings as the
+number they denote; a client that wrote one must now send the canonical digits. One within
+`int64` is still read as the Integer it equals.
 The arm is negotiated by the `big_int_values` capability: a service that does not advertise it
 sends a wide Integer (bare, nested, or as a `bigIntMagnitude`) as an unsupported `null` naming it
 (a vector holding one is withheld whole), refuses a document query bound to one or answering one

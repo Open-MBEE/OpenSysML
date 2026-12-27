@@ -92,12 +92,13 @@ func TestBigIntegerQuantityMagnitudeCrossesAsDecimal(t *testing.T) {
 	}
 }
 
-// big_int_value carries decimal digits with an optional sign and nothing else;
-// a spelling that fits int64 reads as the int64 Integer it equals.
+// big_int_value carries canonical decimal digits and nothing else: an optional
+// `-`, no `+`, no leading zero; a spelling that fits int64 reads as the int64 Integer it equals.
 func TestBigIntegerValueReadsOnlyDecimal(t *testing.T) {
 	t.Parallel()
 	idx := symbols.NewIndex()
-	for _, text := range []string{"", "-", "0x10", "1e30", "12 34", "+-1", "١٢"} {
+	for _, text := range []string{"", "-", "0x10", "1e30", "12 34", "+-1", "١٢",
+		"+7", "+18446744073709551616", "007", "00", "-0", "-018446744073709551616", "018446744073709551616"} {
 		_, err := protoconv.ProtoToValueIn(&pb.Value{Kind: &pb.Value_BigIntValue{BigIntValue: text}}, idx, nil)
 		if !errors.Is(err, protoconv.ErrBigIntegerNotDecimal) {
 			t.Errorf("big_int_value %q: err = %v, want %v", text, err, protoconv.ErrBigIntegerNotDecimal)

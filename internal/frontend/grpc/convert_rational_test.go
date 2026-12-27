@@ -87,12 +87,13 @@ func TestRationalQuantityMagnitudeCrossesExactly(t *testing.T) {
 	}
 }
 
-// An inbound rational_value is in lowest terms over a positive denominator: a
-// fraction that is not is refused.
+// An inbound rational_value is in lowest terms over a positive denominator, each
+// in canonical decimal: a fraction that is not is refused.
 func TestRationalValueReadsOnlyLowestTerms(t *testing.T) {
 	t.Parallel()
 	idx := symbols.NewIndex()
-	for _, terms := range [][2]string{{"2", "6"}, {"1", "-3"}, {"-1", "-3"}, {"1", "0"}, {"0", "2"}, {"4", "2"}, {"1.5", "7"}, {"", "3"}, {"1", ""}} {
+	for _, terms := range [][2]string{{"2", "6"}, {"1", "-3"}, {"-1", "-3"}, {"1", "0"}, {"0", "2"}, {"4", "2"}, {"1.5", "7"}, {"", "3"}, {"1", ""},
+		{"+1", "3"}, {"1", "+3"}, {"1", "03"}, {"01", "3"}, {"-01", "3"}, {"-0", "1"}} {
 		pv := &pb.Value{Kind: &pb.Value_RationalValue{RationalValue: &pb.Rational{Numerator: terms[0], Denominator: terms[1]}}}
 		if _, err := protoconv.ProtoToValueIn(pv, idx, nil); !errors.Is(err, protoconv.ErrRationalNotLowestTerms) {
 			t.Errorf("rational_value %s/%s: err = %v, want %v", terms[0], terms[1], err, protoconv.ErrRationalNotLowestTerms)

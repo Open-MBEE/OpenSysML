@@ -495,11 +495,11 @@ var (
 	ErrVectorComponentNotNumeric = errors.New("vector component is not a number")
 
 	// ErrBigIntegerNotDecimal reports a big_int_value or big_int_magnitude
-	// that is not an optionally signed run of decimal digits.
+	// that is not canonical decimal: an optional `-`, no `+`, no leading zero.
 	ErrBigIntegerNotDecimal = errors.New("big Integer is not decimal")
 
 	// ErrRationalNotLowestTerms reports a rational_value or rational_magnitude
-	// that is not in lowest terms over a positive denominator.
+	// that is not in lowest terms over a positive denominator, each canonical decimal.
 	ErrRationalNotLowestTerms = errors.New("rational is not in lowest terms over a positive denominator")
 
 	// ErrVectorQuantityEmpty reports a vector quantity of no components, whose
@@ -1666,10 +1666,10 @@ func enumLiteralFromProto(rt *runtime.Context, lit *pb.EnumLiteral, idx *symbols
 	return runtime.Value{}, fmt.Errorf("%s is not an enumeration literal of this model", lit.GetLiteralId())
 }
 
-// ProtoToBigInteger reads the decimal a big_int_value or big_int_magnitude
+// ProtoToBigInteger reads the canonical decimal a big_int_value or big_int_magnitude
 // carries; one within int64 reads as the int64 Integer it equals.
 func ProtoToBigInteger(text string) (semantics.Value, error) {
-	num, ok := semantics.ParseInteger(text)
+	num, ok := semantics.ParseCanonicalInteger(text)
 	if !ok {
 		return semantics.Value{}, fmt.Errorf("%w: %q", ErrBigIntegerNotDecimal, text)
 	}
