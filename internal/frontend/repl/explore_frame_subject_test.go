@@ -1,0 +1,63 @@
+package repl
+
+import (
+	"strings"
+	"testing"
+)
+
+// exploreFrameSubjectSource holds frames and a transformation in features of a part:
+// one bound to a frame object, one declared in place, one composed from no object.
+const exploreFrameSubjectSource = `package Refs {
+	private import ScalarValues::*;
+	private import SI::*;
+	private import MeasurementReferences::*;
+	private import SpatialItems::*;
+	attribute base : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
+	attribute posed : CartesianSpatial3dCoordinateFrame {
+		:>> mRefs = (mm, mm, mm);
+		:>> transformation : CoordinateFramePlacement {
+			:>> source = base;
+			:>> origin = (1, 2, 3)[base];
+			:>> basisDirections = ((1, 0, 0)[base], (0, 1, 0)[base], (0, 0, 1)[base]);
+		}
+	}
+	part def Holder { attribute k : Real = 2.0; }
+	part def Vehicle {
+		attribute body : CoordinateFrame;
+		attribute own : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
+		attribute tr : CoordinateTransformation;
+		attribute comp : CoordinateFrame;
+		attribute n : Real = 1.0;
+		part inner : Holder;
+	}
+	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
+	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
+	analysis def T { subject t : CoordinateTransformation; return : Real = 1.0; }
+	analysis def K { subject h : Holder; return : Real = h.k; }
+}`
+
+// An exploration's subject path steps through a frame or transformation feature to
+// the object it is read from, as the walk of a held object does; a scalar is refused.
+func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
+	s := loadSource(t, exploreFrameSubjectSource)
+	if err := s.SetSchedule(mustSchedule(t, "explore")); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ analysis, subject, want string }{
+		{"F", "Refs::vehicle.body", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::vehicle.own", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::vehicle.body.transformation.source", "✓ explored Refs::F: 1 outcome"},
+		{"T", "Refs::vehicle.tr", "✓ explored Refs::T: 1 outcome"},
+		{"T", "Refs::vehicle.body.transformation", "✓ explored Refs::T: 1 outcome"},
+		{"K", "Refs::vehicle.inner", "✓ explored Refs::K: 1 outcome"},
+		{"F", "Refs::vehicle.comp", "error: comp of Refs::vehicle holds a value (comp [mm/s, mm/s, mm/s]), not an object"},
+		{"F", "Refs::vehicle.n", "n of Refs::vehicle holds a value, not an object"},
+		{"F", "Refs::vehicle.own.nope", `Refs::vehicle.own has no feature "nope"`},
+		{"F", "Refs::vehicle.own[2]", "own of Refs::vehicle holds one value and takes no index"},
+	} {
+		out := strings.Join(s.RunAnalysis("Refs::"+c.analysis+" "+c.subject).Lines, "\n")
+		if !strings.Contains(out, c.want) {
+			t.Errorf("%s on %s:\n%s\nwant %q", c.analysis, c.subject, out, c.want)
+		}
+	}
+}

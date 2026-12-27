@@ -593,6 +593,12 @@ func namedObjects(val Value) []int64 {
 	return nil
 }
 
+// LeadsToObject reports a value type ObjectOf follows to the object its value was
+// read from: a frame or scale, or a transformation.
+func (ctx *Context) LeadsToObject(typ *symbols.Symbol) bool {
+	return ctx.isFrameType(typ) || ctx.isTransformationType(typ)
+}
+
 // ObjectOf is the one object a path through val reaches: the object it is, the
 // one a function closes over, or the one a frame or transformation was read from.
 func ObjectOf(val Value) (int64, bool) {
