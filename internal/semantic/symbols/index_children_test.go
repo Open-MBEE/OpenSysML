@@ -106,3 +106,21 @@ func TestLinkChildrenLeavesTheFrozenLayerAlone(t *testing.T) {
 		t.Fatalf("overlay P = %v", got)
 	}
 }
+
+// A name holding the separator is filed where link files it, under what precedes
+// its last separator, and an empty short name of a root declaration is a name.
+func TestIndexedMembersAreFiledAsLinkFilesThem(t *testing.T) {
+	text := "package P { part 'Q::x'; part a; part b; }\npart def <''> Item;\n"
+	root := parser.New(source.New("m.sysml", []byte(text))).ParseFile()
+	idx := NewIndex()
+	idx.AddDocumentScope("m.sysml", root, Build(root))
+	if got, want := idx.children.at("P"), []string{"P::a", "P::b"}; !slices.Equal(got, want) {
+		t.Errorf("children of P = %v, want %v", got, want)
+	}
+	if got, want := idx.children.at("P::Q"), []string{"P::Q::x"}; !slices.Equal(got, want) {
+		t.Errorf("children of P::Q = %v, want %v", got, want)
+	}
+	if got := idx.fqn.at(""); len(got) != 1 || got[0].Name != "Item" {
+		t.Errorf("the empty short name names %v, want Item", got)
+	}
+}

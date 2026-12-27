@@ -2724,6 +2724,7 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 	type member struct {
 		sym        *Symbol
 		fqn, short string
+		hasShort   bool
 	}
 	seen := make(map[*Symbol]bool, len(scope.syms))
 	members := make([]member, 0, len(scope.syms))
@@ -2734,10 +2735,10 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 		}
 		seen[sym] = true
 		m := member{sym: sym, fqn: join(prefix, sym.Name)}
-		names = append(names, m.fqn)
+		names = appendChildOf(names, prefix, m.fqn)
 		if shortName, ok := shortNamed(sym); ok && shortName != sym.Name {
-			m.short = join(prefix, shortName)
-			names = append(names, m.short)
+			m.short, m.hasShort = join(prefix, shortName), true
+			names = appendChildOf(names, prefix, m.short)
 		}
 		members = append(members, m)
 	}
@@ -2751,7 +2752,7 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 		idx.addContribution(doc, fqnEntry{fqn: fqn, sym: sym})
 
 		// Also index under short name FQN if different
-		if m.short != "" {
+		if m.hasShort {
 			idx.register(m.short, sym)
 			idx.addContribution(doc, fqnEntry{fqn: m.short, sym: sym})
 		}
@@ -2768,6 +2769,15 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 			idx.indexMembers(doc, sym.Scope, fqn, true)
 		}
 	}
+}
+
+// appendChildOf appends fqn where link files it under parent: a name holding the
+// separator is filed under what precedes its last one.
+func appendChildOf(names []string, parent, fqn string) []string {
+	if under, _ := splitFQN(fqn); under != parent {
+		return names
+	}
+	return append(names, fqn)
 }
 
 // linkChildren merges names, all directly under parent, into its sorted children.
