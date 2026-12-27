@@ -5,6 +5,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // IdentityOf returns the identity side-table entry of a declaration of the named
@@ -32,9 +33,8 @@ func (w *Workspace) IdentityOf(name string, sym *symbols.Symbol) (*identity.Info
 	root := idx.DocumentRoot(name)
 	// The declaration at the symbol's span is reached without walking the
 	// document; one it does not settle is looked for among all of them.
-	indexed := root.DeclaredAt(sym.DeclSpan)
-	if indexed == nil || indexed.Kind == symbols.SymbolAlias || indexed.DocName != root.DocName() ||
-		indexed.Name != sym.Name || !same(indexed) {
+	indexed := walkedDeclarationAt(root, sym.DeclSpan)
+	if indexed == nil || indexed.Name != sym.Name || !same(indexed) {
 		indexed = nil
 		root.WalkDeclarations(func(candidate *symbols.Symbol) {
 			if indexed == nil && candidate.Name == sym.Name && same(candidate) {
@@ -55,4 +55,22 @@ func (w *Workspace) IdentityOf(name string, sym *symbols.Symbol) (*identity.Info
 		info, ok = identity.Of(sem, resolver, indexed)
 	})
 	return info, ok
+}
+
+// walkedDeclarationAt is the declaration WalkDeclarations visits whose span is
+// span, reached through the declarations that cover it; nil where they miss it.
+func walkedDeclarationAt(scope *symbols.Scope, span source.Span) *symbols.Symbol {
+	var found *symbols.Symbol
+	scope.ForEachMember(func(sym *symbols.Symbol) bool {
+		if sym == nil || sym.Kind == symbols.SymbolAlias || sym.DocName != scope.DocName() {
+			return true
+		}
+		if sym.DeclSpan == span {
+			found = sym
+		} else if sym.Scope != nil && sym.DeclSpan.Offset <= span.Offset && span.End() <= sym.DeclSpan.End() {
+			found = walkedDeclarationAt(sym.Scope, span)
+		}
+		return found == nil
+	})
+	return found
 }
