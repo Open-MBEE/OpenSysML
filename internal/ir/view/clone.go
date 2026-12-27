@@ -67,6 +67,13 @@ func cloneNodes(nodes []*Node) []*Node {
 				geometry := *port.Geometry
 				copied.Ports[j].Geometry = &geometry
 			}
+			copied.Ports[j].Membership = clonePortEdge(port.Membership)
+			if port.Relationships != nil {
+				copied.Ports[j].Relationships = make([]*PortEdge, len(port.Relationships))
+				for k, edge := range port.Relationships {
+					copied.Ports[j].Relationships[k] = clonePortEdge(edge)
+				}
+			}
 		}
 		if node.Geometry != nil {
 			geometry := *node.Geometry
@@ -78,6 +85,24 @@ func cloneNodes(nodes []*Node) []*Node {
 		out[i] = &copied
 	}
 	return out
+}
+
+func clonePortEdge(e *PortEdge) *PortEdge {
+	if e == nil {
+		return nil
+	}
+	copied := PortEdge{Edge: cloneEdgeData(e.Edge)}
+	if e.After != nil {
+		after := cloneEdgeData(*e.After)
+		copied.After = &after
+	}
+	return &copied
+}
+
+func cloneEdgeData(e EdgeData) EdgeData {
+	e.Route = slices.Clone(e.Route)
+	e.Style = cloneStyle(e.Style)
+	return e
 }
 
 func cloneStyle(s *Style) *Style {

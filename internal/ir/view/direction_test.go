@@ -132,6 +132,14 @@ func TestRenderingCloneCopiesEveryMutableField(t *testing.T) {
 			ID:            "n0",
 			Typings:       []string{"T"},
 			InheritedFrom: []Origin{{Doc: "base"}},
+			Ports: []Port{{
+				Name: "p",
+				Membership: &PortEdge{
+					Edge:  EdgeData{Label: "owns", Route: []Point{{X: 1}}, Style: &Style{}},
+					After: &EdgeData{Label: "before", Route: []Point{{X: 2}}, Style: &Style{}},
+				},
+				Relationships: []*PortEdge{{Edge: EdgeData{Label: "typed", Route: []Point{{X: 3}}}}},
+			}},
 		}},
 		Shown: Shown{ElementTypings: true},
 		Lanes: []Lane{{
@@ -146,6 +154,11 @@ func TestRenderingCloneCopiesEveryMutableField(t *testing.T) {
 	clone := original.Clone()
 	clone.Roots[0].Typings[0] = "mutated"
 	clone.Roots[0].InheritedFrom[0].Doc = "mutated"
+	clonedPort := clone.Roots[0].Ports[0]
+	clonedPort.Membership.Edge.Label, clonedPort.Membership.Edge.Route[0].X = "mutated", 9
+	clonedPort.Membership.After.Label, clonedPort.Membership.After.Route[0].X = "mutated", 9
+	clonedPort.Relationships[0].Edge.Label, clonedPort.Relationships[0].Edge.Route[0].X = "mutated", 9
+	clone.Roots[0].Ports[0].Relationships[0] = nil
 	clone.Shown[ElementEdgeLabels] = true
 	clone.Lanes[0].Name = "mutated"
 	clone.Lanes[0].Spans[0].State = "mutated"
@@ -159,6 +172,16 @@ func TestRenderingCloneCopiesEveryMutableField(t *testing.T) {
 	root, lane := original.Roots[0], original.Lanes[0]
 	if root.Typings[0] != "T" || root.InheritedFrom[0].Doc != "base" {
 		t.Errorf("node typings %v or inherited-from %v shared with clone", root.Typings, root.InheritedFrom)
+	}
+	port := root.Ports[0]
+	if edge := port.Membership.Edge; edge.Label != "owns" || edge.Route[0].X != 1 || edge.Style == clonedPort.Membership.Edge.Style {
+		t.Errorf("port membership edge %+v shared with clone", edge)
+	}
+	if after := port.Membership.After; after.Label != "before" || after.Route[0].X != 2 || after.Style == clonedPort.Membership.After.Style {
+		t.Errorf("port membership predecessor %+v shared with clone", after)
+	}
+	if rel := port.Relationships[0]; rel == nil || rel.Edge.Label != "typed" || rel.Edge.Route[0].X != 3 {
+		t.Errorf("port relationship %+v shared with clone", rel)
 	}
 	if original.Shown.Has(ElementEdgeLabels) {
 		t.Error("shown elements shared with clone")

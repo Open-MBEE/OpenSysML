@@ -213,28 +213,38 @@ func TestToStateGraph_JoinOfMachineRegionsShareRegionFail(t *testing.T) {
 	}
 }
 
-// A join's incoming transitions leave states: one routed through a junction or
-// choice is refused when lowered, whether or not a state segment arrives too.
+// A join's incoming transitions leave states: one leaving a junction, a choice or
+// another join is refused when lowered, whether or not a state segment arrives too.
 func TestToStateGraph_JoinSegmentFromPseudostateFail(t *testing.T) {
-	for name, segments := range map[string]string{
-		"junction beside a state segment": `junction j;
+	for name, tc := range map[string]struct{ segments, source string }{
+		"junction beside a state segment": {`junction j;
 			 transition first work.left.a then j;
 			 transition first j then sync;
-			 transition first work.right.b accept Go then sync;`,
-		"junction beside two state segments": `junction j;
+			 transition first work.right.b accept Go then sync;`, "junction j"},
+		"junction beside two state segments": {`junction j;
 			 transition first rest then j;
 			 transition first j then sync;
 			 transition first work.left.a then sync;
-			 transition first work.right.b then sync;`,
-		"junction alone": `junction j;
+			 transition first work.right.b then sync;`, "junction j"},
+		"junction alone": {`junction j;
 			 transition first work.left.a then j;
-			 transition first j then sync;`,
+			 transition first j then sync;`, "junction j"},
+		"choice beside two state segments": {`choice c;
+			 transition first rest then c;
+			 transition first c then sync;
+			 transition first work.left.a then sync;
+			 transition first work.right.b then sync;`, "choice c"},
+		"join into the join": {`join earlier;
+			 transition first earlier then sync;
+			 transition first work.left.a then sync;
+			 transition first work.right.b then sync;`, "join earlier"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := ToStateGraph(stateDefinitionIn(t, joinMachine(
-				`entry; then a; state a;`, `entry; then b; state b;`, segments)), nil)
-			if err == nil || !strings.Contains(err.Error(), "join sync: incoming transition leaves junction j, which is not a state") {
-				t.Fatalf("ToStateGraph error = %v, want the junction source refused", err)
+				`entry; then a; state a;`, `entry; then b; state b;`, tc.segments)), nil)
+			want := "join sync: incoming transition leaves " + tc.source + ", which is not a state"
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("ToStateGraph error = %v, want %q", err, want)
 			}
 		})
 	}
