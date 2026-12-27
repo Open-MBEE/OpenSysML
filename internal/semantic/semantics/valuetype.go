@@ -202,6 +202,9 @@ func (m *Model) StatesValueOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool
 	return m.StatesValueChosenOf(sym, is, nil)
 }
 
+// TakesNothing is the operand `chosen` names for a choice whose taken operand reads as nothing.
+const TakesNothing = -1
+
 // StatesValueChosenOf is StatesValueOf reading only the operand that `chosen` says an `if ? else`
 // or `??` written at a span of sym's own value takes; one it cannot tell is read as either.
 func (m *Model) StatesValueChosenOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool, chosen func(source.Span) (int, bool)) Stated {
@@ -271,19 +274,26 @@ func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 	case *ast.OperatorExpr:
 		switch {
 		case n.Operator == ast.OpConditional && len(n.Operands) == 3:
-			if at, ok := s.taken(n.Span()); ok && (at == 1 || at == 2) {
+			switch at, ok := s.taken(n.Span()); {
+			case ok && at == TakesNothing:
+				return StatedNever
+			case ok && (at == 1 || at == 2):
 				return s.of(scope, n.Operands[at])
 			}
 			return oneOf(s.of(scope, n.Operands[1]), s.of(scope, n.Operands[2]))
 		case n.Operator == ast.OpNullCoalesce && len(n.Operands) == 2:
-			if at, ok := s.taken(n.Span()); ok && (at == 0 || at == 1) {
+			switch at, ok := s.taken(n.Span()); {
+			case ok && at == TakesNothing:
+				return StatedNever
+			case ok && (at == 0 || at == 1):
 				return s.of(scope, n.Operands[at])
 			}
-			first := s.of(scope, n.Operands[0])
-			if first == StatedAlways {
-				return first
+			// A first operand of a structured type may still be empty and leave the second to be read.
+			first, second := s.of(scope, n.Operands[0]), s.of(scope, n.Operands[1])
+			if first == StatedAlways && second == StatedAlways {
+				return StatedAlways
 			}
-			return min(max(first, s.of(scope, n.Operands[1])), StatedPossibly)
+			return min(max(first, second), StatedPossibly)
 		}
 	case *ast.IndexExpr:
 		if !n.Bracket {

@@ -922,6 +922,13 @@ func (ctx *Context) takenOperands(inst *Instance, feat *EffectiveFeature) func(s
 			return 0, false
 		}
 		defer ec.beginStep()()
+		// An operand taken that reads as nothing gives the value no object to hold.
+		taken := func(operand int) int {
+			if val, err := ec.evalHeldExpr(x.arg(operand)); err == nil && isEmptyValue(val) {
+				return semantics.TakesNothing
+			}
+			return operand
+		}
 		if x.op() == program.OpConditional {
 			cond, err := ec.valueOperandExpr(x.arg(0))
 			if err != nil {
@@ -932,9 +939,9 @@ func (ctx *Context) takenOperands(inst *Instance, feat *EffectiveFeature) func(s
 			case err != nil:
 				return 0, false
 			case held:
-				return 1, true
+				return taken(1), true
 			}
-			return 2, true
+			return taken(2), true
 		}
 		// A first operand that cannot be read is the one `??` takes: the second is never reached.
 		first, err := ec.evalHeldExpr(x.arg(0))
@@ -944,29 +951,38 @@ func (ctx *Context) takenOperands(inst *Instance, feat *EffectiveFeature) func(s
 		case first.Kind == ValUndetermined:
 			return 0, false
 		case isEmptyValue(first):
-			return 1, true
+			return taken(1), true
 		}
 		return 0, true
 	}
 }
 
-// choiceAt is the `if ? else` or `??` written at span within x.
+// choiceAt is the `if ? else` or `??` written at span within x, each operand two records share searched once.
 func choiceAt(x lowered, at source.Span) (lowered, bool) {
-	expr := x.expr()
-	if expr.Kind == program.ExprOp && expr.Origin.Span == at {
-		switch {
-		case expr.Op == program.OpConditional && len(x.entry.Operands) == 3,
-			expr.Op == program.OpNullCoalesce && len(x.entry.Operands) == 2:
-			return x, true
+	searched := map[*lower.ExprEntry]bool{}
+	var within func(entry *lower.ExprEntry) *lower.ExprEntry
+	within = func(entry *lower.ExprEntry) *lower.ExprEntry {
+		if searched[entry] {
+			return nil
 		}
-		return lowered{}, false
-	}
-	for i := range x.entry.Operands {
-		if found, ok := choiceAt(x.arg(i), at); ok {
-			return found, true
+		searched[entry] = true
+		if expr := &entry.Expr; expr.Kind == program.ExprOp && expr.Origin.Span == at {
+			switch {
+			case expr.Op == program.OpConditional && len(entry.Operands) == 3,
+				expr.Op == program.OpNullCoalesce && len(entry.Operands) == 2:
+				return entry
+			}
+			return nil
 		}
+		for _, operand := range entry.Operands {
+			if found := within(operand); found != nil {
+				return found
+			}
+		}
+		return nil
 	}
-	return lowered{}, false
+	found := within(x.entry)
+	return lowered{entry: found}, found != nil
 }
 
 // structuredAttribute reports whether sym is an attribute usage, stating a value or not as
