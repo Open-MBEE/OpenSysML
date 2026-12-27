@@ -355,10 +355,16 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 	for _, madeUp := range []string{setup, iterate, test, body, next, results, ended} {
 		a.m.take(n, madeUp)
 	}
-	// No part refers to these, so a node's own name stands and the made name takes the number.
+	// A node of a part keeps its name and the made name takes the number.
 	cycle, closing, again := a.besideParts(n, s, "cycle"), "", ""
 	if s.testedFirst {
 		closing, again = a.besideParts(n, s, "closing"), a.besideParts(n, s, "again")
+	}
+	// Taken in the loop alone, they hide a name outside it from a reference written in a part.
+	for _, madeUp := range []string{cycle, closing, again} {
+		if madeUp != "" {
+			a.m.take(n, madeUp)
+		}
 	}
 	partName := [3]string{setup, test, body}
 	// Each part is reached through the named actions it is written within.
@@ -471,7 +477,7 @@ func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, nex
 }
 
 // besideParts is base, numbered until it is neither a name the loop can see nor that of a
-// node of its parts. It is a member of the loop's own action, so it is reserved nowhere else.
+// node of its parts. It is a member of the loop's own action, so it is reserved nowhere outside the loop.
 func (a *activity) besideParts(n *sysmlv1.Element, s *loopShape, base string) string {
 	named := func(name string) bool {
 		return slices.ContainsFunc(s.parts[:], func(part []*sysmlv1.Element) bool {

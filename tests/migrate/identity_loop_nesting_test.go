@@ -199,3 +199,34 @@ func TestLaterLoopKeepsTheNamesAnEarlierLoopMakes(t *testing.T) {
 		}
 	}
 }
+
+// A part that calls an activity under a name its loop makes reaches the activity, not
+// the made action around it.
+func TestLoopPartCallsAnActivityNamedAsTheLoopMakes(t *testing.T) {
+	x := fixtureXMI(t, "loops")
+	const first = `<packagedElement xmi:type="uml:Activity" xmi:id="_loopAct"`
+	activities, calls := "", ""
+	for _, name := range []string{"cycle", "closing", "again"} {
+		activities += `<packagedElement xmi:type="uml:Activity" xmi:id="_k` + name + `" name="` + name + `"/>`
+		calls += `<bodyPart xmi:idref="_c` + name + `"/>` +
+			`<node xmi:type="uml:CallBehaviorAction" xmi:id="_c` + name + `" name="calls` + name + `" behavior="_k` + name + `"/>`
+	}
+	x = bytes.Replace(x, []byte(first), []byte(activities+first), 1)
+	const testsFirst, testsLast = `<bodyPart xmi:idref="_plus"/>`, `<bodyPart xmi:idref="_grow"/>`
+	for _, body := range []string{testsFirst, testsLast} {
+		if !bytes.Contains(x, []byte(body)) {
+			t.Fatalf("the fixture no longer holds %s", body)
+		}
+	}
+	x = bytes.Replace(x, []byte(testsFirst), []byte(testsFirst+calls), 1)
+	x = bytes.Replace(x, []byte(testsLast), []byte(testsLast+`<bodyPart xmi:idref="_pc"/>`+
+		`<node xmi:type="uml:CallBehaviorAction" xmi:id="_pc" name="callsLast" behavior="_kcycle"/>`), 1)
+	r := migrateProject(t, x, "proj-1")
+	for _, line := range []string{
+		"action callscycle : Loops::cycle;", "action callsclosing : Loops::closing;",
+		"action callsagain : Loops::again;", "action callsLast : Loops::cycle;",
+	} {
+		wantLine(t, r.Notation, line)
+	}
+	wantClean(t, "the loops model", r)
+}
