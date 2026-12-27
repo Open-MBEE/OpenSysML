@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.lsp.dev/protocol"
+	"go.lsp.dev/uri"
 )
 
 // An import whose file is given twice, or not at all, or whose seed meets a
@@ -25,5 +26,26 @@ func TestImportDiagramInvalidParams(t *testing.T) {
 	} {
 		_, err := s.ImportDiagram(params)
 		wantInvalidParams(t, what, err)
+	}
+}
+
+// An edit whose operation the server cannot read, an unknown kind or a
+// declaredIn naming no held document, is the client's mistake.
+func TestApplyModelEditInvalidParams(t *testing.T) {
+	t.Parallel()
+	s, docURI := renderServer(t, "vehicle.sysml", editModel)
+	for what, op := range map[string]ModelEditOperation{
+		"unknown kind":       {Kind: "explode", Target: "Vehicle"},
+		"unheld declaredIn":  {Kind: EditSetLayout, Target: "Vehicle", DeclaredIn: uri.URI(uri.File("elsewhere.sysml")), Digest: "d", Layout: &ModelEditLayout{X: float(1), Y: float(2)}},
+		"misplaced declared": {Kind: EditRename, Target: "Vehicle", DeclaredIn: uri.URI(docURI), Digest: "d", NewName: "Car"},
+	} {
+		t.Run(what, func(t *testing.T) {
+			_, err := s.ApplyModelEdit(&ApplyModelEditParams{
+				TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
+				Version:      1,
+				Operations:   []ModelEditOperation{op},
+			})
+			wantInvalidParams(t, what, err)
+		})
 	}
 }
