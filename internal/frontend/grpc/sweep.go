@@ -368,8 +368,8 @@ func (r *rowIDs) id(id *int64) {
 	r.last = max(r.last, *id)
 }
 
-// value shifts the references a value makes: an object, a function's object, and
-// those of every element it holds.
+// value shifts the references a value makes: an object, a function's object, the
+// objects a frame or transformation was read from, and those of every element it holds.
 func (r *rowIDs) value(v *pb.Value) {
 	switch k := v.GetKind().(type) {
 	case *pb.Value_InstanceId:
@@ -378,6 +378,9 @@ func (r *rowIDs) value(v *pb.Value) {
 		if k.Function != nil {
 			r.id(&k.Function.SelfId)
 		}
+	}
+	for _, id := range protoconv.CoordinateObjectIDs(v) {
+		r.id(id)
 	}
 	for _, nested := range protoconv.NestedValues(v) {
 		r.value(nested)

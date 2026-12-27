@@ -174,15 +174,30 @@ func (e *frameEncoder) quantity(q *runtime.Quantity) *pb.Quantity {
 	return out
 }
 
+// CoordinateObjectIDs lists the instance_id of every frame, transformation and
+// step a frame or transformation value holds at any depth, each to be rewritten in place.
+func CoordinateObjectIDs(pv *pb.Value) []*int64 {
+	_, _, ids := coordinateWalk(pv)
+	return ids
+}
+
 // coordinateParts lists the Values and Quantities a frame or transformation
 // value holds at any depth; both are empty for any other value.
 func coordinateParts(pv *pb.Value) (values []*pb.Value, quantities []*pb.Quantity) {
+	values, quantities, _ = coordinateWalk(pv)
+	return values, quantities
+}
+
+// coordinateWalk is coordinateParts with the instance_id of every frame,
+// transformation and step met on the way.
+func coordinateWalk(pv *pb.Value) (values []*pb.Value, quantities []*pb.Quantity, ids []*int64) {
 	var frame func(*pb.CoordinateFrame)
 	var transformation func(*pb.CoordinateTransformation)
 	frame = func(f *pb.CoordinateFrame) {
 		if f == nil {
 			return
 		}
+		ids = append(ids, &f.InstanceId)
 		if m := f.GetScale().GetMapping(); m != nil {
 			quantities = append(quantities, presentQuantities(m.GetMapped(), m.GetReference())...)
 		}
@@ -192,6 +207,7 @@ func coordinateParts(pv *pb.Value) (values []*pb.Value, quantities []*pb.Quantit
 		if t == nil {
 			return
 		}
+		ids = append(ids, &t.InstanceId)
 		frame(t.GetSource())
 		frame(t.GetTarget())
 		switch shape := t.GetShape().(type) {
@@ -200,6 +216,10 @@ func coordinateParts(pv *pb.Value) (values []*pb.Value, quantities []*pb.Quantit
 			values = append(values, presentValues(shape.Placement.GetBasisDirections()...)...)
 		case *pb.CoordinateTransformation_Sequence:
 			for _, step := range shape.Sequence.GetSteps() {
+				if step == nil {
+					continue
+				}
+				ids = append(ids, &step.InstanceId)
 				switch s := step.GetStep().(type) {
 				case *pb.FrameStep_Translation:
 					values = append(values, presentValues(s.Translation)...)
@@ -216,7 +236,7 @@ func coordinateParts(pv *pb.Value) (values []*pb.Value, quantities []*pb.Quantit
 	case *pb.Value_CoordinateTransformation:
 		transformation(k.CoordinateTransformation)
 	}
-	return values, quantities
+	return values, quantities, ids
 }
 
 func presentValues(values ...*pb.Value) []*pb.Value {

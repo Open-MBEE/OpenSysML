@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -429,4 +430,42 @@ func scaleAnchoredUnit(decl *symbols.Symbol) Unit {
 		Product: semantics.NamedUnitProduct(decl, name, false),
 		Term:    semantics.UnitTerm{Scale: semantics.UnitScale(1), Factors: []semantics.UnitFactor{{Unit: decl, Exponent: 1}}},
 	}
+}
+
+// CoordinateObjects lists, once each, the objects a frame or transformation
+// value and the frames, transformations and steps it holds were read from.
+func CoordinateObjects(val Value) []int64 {
+	var out []int64
+	add := func(id int64) {
+		if id != 0 && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	seenFrames := map[*CoordinateFrame]bool{}
+	seenTransformations := map[*CoordinateTransformation]bool{}
+	var frame func(*CoordinateFrame)
+	var transformation func(*CoordinateTransformation)
+	frame = func(f *CoordinateFrame) {
+		if f == nil || seenFrames[f] {
+			return
+		}
+		seenFrames[f] = true
+		add(f.Object)
+		transformation(f.Transformation)
+	}
+	transformation = func(t *CoordinateTransformation) {
+		if t == nil || seenTransformations[t] {
+			return
+		}
+		seenTransformations[t] = true
+		add(t.Object)
+		frame(t.Source)
+		frame(t.Target)
+		for _, step := range t.Sequence {
+			add(step.Object)
+		}
+	}
+	frame(val.CoordinateFrame())
+	transformation(val.CoordinateTransformation())
+	return out
 }
