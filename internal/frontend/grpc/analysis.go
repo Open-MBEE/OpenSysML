@@ -10,6 +10,7 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
@@ -392,7 +393,34 @@ func (v *verifyContext) instanceGraphs(roots []*runtime.Instance) []*pb.Instance
 			}
 		}
 	}
+	// A traversal does not descend into a frame-valued feature, so the objects
+	// such a feature names are added as roots until none is left unlisted.
+	for i := 0; i < len(all); i++ {
+		for _, fv := range all[i].FeatureValues {
+			for _, val := range append([]*pb.Value{fv.Value}, fv.Values...) {
+				for _, id := range frameObjectIDs(val) {
+					if root, ok := v.runtime.Instance(*id); ok && !seen[root.ID] {
+						for _, inst := range v.instanceGraph(root) {
+							if !seen[inst.Id] {
+								seen[inst.Id] = true
+								all = append(all, inst)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 	return all
+}
+
+// frameObjectIDs are the frame objects v names, itself or within what it holds.
+func frameObjectIDs(v *pb.Value) []*int64 {
+	ids := protoconv.CoordinateObjectIDs(v)
+	for _, nested := range protoconv.NestedValues(v) {
+		ids = append(ids, frameObjectIDs(nested)...)
+	}
+	return ids
 }
 
 // verificationVerdicts spells for the wire what the bodies of verification cases
