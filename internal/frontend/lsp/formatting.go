@@ -325,17 +325,17 @@ func uniform(ids []int, id int) bool {
 	return true
 }
 
-// cutLines splits text after each newline, keeping terminators so the lines
+// cutLines splits text after each `\r\n`, `\r` or `\n`, keeping terminators so the lines
 // concatenate back to text; offsets[i] is where lines[i] starts, offsets[len(lines)] is len(text).
 func cutLines(text []byte) (lines []string, offsets []int) {
 	s := string(text)
 	offsets = append(offsets, 0)
 	for start := 0; start < len(s); {
-		end := strings.IndexByte(s[start:], '\n')
+		end := strings.IndexAny(s[start:], "\r\n")
 		if end < 0 {
 			end = len(s)
-		} else {
-			end += start + 1
+		} else if end += start + 1; s[end-1] == '\r' && end < len(s) && s[end] == '\n' {
+			end++
 		}
 		lines = append(lines, s[start:end])
 		offsets = append(offsets, end)
@@ -422,7 +422,7 @@ type lineTable struct {
 
 func newLineTable(content []byte, offsets []int) lineTable {
 	starts := offsets
-	if n := len(content); n > 0 && content[n-1] != '\n' {
+	if n := len(content); n > 0 && content[n-1] != '\n' && content[n-1] != '\r' {
 		starts = offsets[:len(offsets)-1]
 	}
 	return lineTable{content: content, starts: starts}

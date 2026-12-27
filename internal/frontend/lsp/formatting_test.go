@@ -87,7 +87,7 @@ func lines(from, to int) protocol.Range {
 func clientOffset(t *testing.T, content string, p protocol.Position) int {
 	t.Helper()
 	lines, offsets := cutLines([]byte(content))
-	if int(p.Line) == len(lines) && (len(content) == 0 || strings.HasSuffix(content, "\n")) {
+	if int(p.Line) == len(lines) && (len(content) == 0 || strings.HasSuffix(content, "\n") || strings.HasSuffix(content, "\r")) {
 		if p.Character != 0 {
 			t.Fatalf("position %v: the empty last line has no column %d", p, p.Character)
 		}
@@ -96,7 +96,7 @@ func clientOffset(t *testing.T, content string, p protocol.Position) int {
 	if int(p.Line) >= len(lines) {
 		t.Fatalf("position %v: line beyond the document's %d lines", p, len(lines))
 	}
-	text := strings.TrimSuffix(strings.TrimSuffix(lines[p.Line], "\n"), "\r")
+	text := strings.TrimRight(lines[p.Line], "\r\n")
 	units := 0
 	for i, r := range text {
 		if units == int(p.Character) {
@@ -323,6 +323,22 @@ func TestFormattingKeepsCRLF(t *testing.T) {
 	}
 	if len(edits) != 1 || edits[0].NewText != "    " {
 		t.Fatalf("edits = %+v, want one indentation insert", edits)
+	}
+}
+
+// A document whose lines end in a bare CR is edited line by line, in the positions
+// a client counts, and keeps its line endings.
+func TestFormattingBareCRDocument(t *testing.T) {
+	src := "package P {\rpart def A;\r\r\rpart def B {\rattribute x;\r}\r}\r"
+	edits, got := formatDoc(t, src, spaces4)
+	want := "package P {\r    part def A;\r\r    part def B {\r        attribute x;\r    }\r}\r"
+	if got != want {
+		t.Errorf("formatted = %q, want %q", got, want)
+	}
+	for _, e := range edits {
+		if e.Range.Start.Line == 0 && e.Range.End.Line == 0 {
+			t.Errorf("edit %v is on the first line, which needs none", e.Range)
+		}
 	}
 }
 
