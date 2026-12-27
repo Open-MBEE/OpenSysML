@@ -458,22 +458,24 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 			clashes = yields
 		}
 		// The ids made beside a view's or an element's own go with it, and its note says why.
-		followers := map[string]string{}
+		followers, following := map[string]string{}, map[string]*identityClash{}
 		for id, v := range m.identifiedViews {
-			if v.d.ID != id && clashes[id] == nil {
+			if v.d.ID != id {
 				followers[id] = v.d.ID
 			}
 		}
 		for id := range m.besideOwn {
-			if e := m.identifiedBy[id]; e != nil && clashes[id] == nil {
+			if e := m.identifiedBy[id]; e != nil {
 				followers[id] = e.ID
 			}
 		}
+		// A made id's own clash is looked at again in a pass that leaves its element's identity.
 		follow := func() {
 			for id, own := range followers {
 				if clash := clashes[own]; clash != nil {
-					clashes[id] = &identityClash{waits: clash.waits}
-				} else {
+					following[id] = &identityClash{waits: clash.waits}
+					clashes[id] = following[id]
+				} else if following[id] != nil && clashes[id] == following[id] {
 					delete(clashes, id)
 				}
 			}
@@ -485,7 +487,7 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 		// One that meets only what this pass takes out of its project may stand once that is gone.
 		for id, clash := range clashes {
-			if followers[id] != "" {
+			if following[id] == clash {
 				continue
 			}
 			clash.waits = len(yields) == 0 && len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {

@@ -383,6 +383,39 @@ func TestMadeIdsTakenBackUnbindTheirRootInTheSamePass(t *testing.T) {
 	}
 }
 
+// A made id goes with its element's own even where its own clash would wait for a root that
+// the pass unbinds: here the viewpoint's id is root C's, its usage's that of root C-viewpoint.
+func TestMadeIdGoesWithItsOwnThoughItsClashWaits(t *testing.T) {
+	data := []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
+         xmlns:uml="http://www.omg.org/spec/UML/20161101"
+         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">
+  <uml:Model xmi:type="uml:Model" xmi:id="_a" name="A">
+    <packagedElement xmi:type="uml:Class" xmi:id="C" name="Safety Viewpoint"/>
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" name="C">
+    <packagedElement xmi:type="uml:Class" xmi:id="_k" name="Keeper"/>
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" name="C-viewpoint">
+    <packagedElement xmi:type="uml:Class" name="Ghost"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="C-viewpoint__Ghost" name="Elem"/>
+  </uml:Model>
+  <sysml:Viewpoint xmi:id="_s" base_Class="C"/>
+</xmi:XMI>`)
+	r := migrateProject(t, data, "p")
+	wantClean(t, "roots.sysml", r)
+	wantLine(t, r.Notation, "viewpoint 'safety Viewpoint' {")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "C::Keeper", "_k", "p")
+	wantNoMadeIdentity(t, r.Notation, "C")
+	wantNoMadeIdentity(t, r.Notation, "C-viewpoint")
+	entries := entriesFor(r, "C")
+	if len(entries) != 1 || !strings.Contains(entries[0].Note, "its xmi:id is not written as its identity: ") ||
+		strings.Contains(entries[0].Note, "made of its xmi:id") {
+		t.Errorf("entries = %+v", entries)
+	}
+}
+
 // A Document written at the top level, which alone would bind a root, takes no made id.
 func TestDocGenDocumentAtTheTopLevelTakesNoMadeId(t *testing.T) {
 	r, err := migrate.MigrateOptions("top.xmi", []byte(`<?xml version="1.0" encoding="UTF-8"?>
