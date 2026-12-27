@@ -2741,7 +2741,7 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 		}
 		members = append(members, m)
 	}
-	// One merge names the scope's members under prefix; link then finds each
+	// A merge names the scope's members under prefix; link then finds each
 	// present, where inserting them one at a time shifted the slice per member.
 	idx.linkChildren(prefix, names)
 	for _, m := range members {
@@ -2771,12 +2771,14 @@ func (idx *Index) indexMembers(doc string, scope *Scope, prefix string, nested b
 }
 
 // linkChildren names the qualified names, all directly under parent, among its
-// children: what insertSorted would leave after each, in one pass.
+// children: what insertSorted would leave after each. Names outnumbering the
+// children there are merged in one pass; fewer are left to link's insertions,
+// which a merge would cost a copy of the children each time.
 func (idx *Index) linkChildren(parent string, names []string) {
-	if len(names) == 0 {
+	have := idx.children.at(parent)
+	if len(names) <= len(have) {
 		return
 	}
-	have := idx.children.at(parent)
 	if merged := mergeSorted(have, names); len(merged) != len(have) {
 		idx.children.set(parent, merged)
 	}

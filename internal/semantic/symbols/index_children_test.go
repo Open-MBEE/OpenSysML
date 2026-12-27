@@ -85,14 +85,19 @@ package O { part x; }
 }
 
 // linkChildren copies a slice the frozen layer owns rather than writing into it,
-// and owns nothing when every name is already there.
+// owns nothing when every name is already there, and leaves a few names over
+// many children to link.
 func TestLinkChildrenLeavesTheFrozenLayerAlone(t *testing.T) {
 	base := NewIndex()
 	base.linkChildren("P", []string{"P::m", "P::c"})
 	over := &Index{children: overLayer(base.children, &indexGeneration{})}
-	over.linkChildren("P", []string{"P::c", "P::m"})
+	over.linkChildren("P", []string{"P::c", "P::m", "P::c"})
 	if over.children.owns("P") {
 		t.Fatal("naming present children copied the slice")
+	}
+	over.linkChildren("P", []string{"P::z"})
+	if over.children.owns("P") {
+		t.Fatal("one name over two children was merged rather than left to link")
 	}
 	over.linkChildren("P", []string{"P::z", "P::a", "P::a"})
 	if got := base.children.at("P"); !slices.Equal(got, []string{"P::c", "P::m"}) {
