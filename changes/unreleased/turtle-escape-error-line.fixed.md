@@ -1,0 +1,1 @@
+- **A malformed escape at the end of a line is reported on its own line when reading Turtle.** A backslash, `\u` or `\U` escape cut short by a line ending in a string or an IRI was reported on the line after it, because the reader had already read past the line ending when it raised the error.

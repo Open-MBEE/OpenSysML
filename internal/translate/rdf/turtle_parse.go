@@ -439,7 +439,11 @@ func (p *parser) readLiteral() (Term, error) {
 			if p.eof() {
 				return Term{}, p.errf("unterminated escape")
 			}
-			esc := p.next()
+			esc := p.peek()
+			if !strings.ContainsRune(stringEscapes, rune(esc)) {
+				return Term{}, p.errf("unknown escape \\%c", esc)
+			}
+			p.next()
 			switch esc {
 			case 'n':
 				b.WriteByte('\n')
@@ -459,8 +463,6 @@ func (p *parser) readLiteral() (Term, error) {
 					return Term{}, err
 				}
 				b.WriteRune(value)
-			default:
-				return Term{}, p.errf("unknown escape \\%c", esc)
 			}
 			continue
 		}
@@ -506,6 +508,9 @@ func (p *parser) readLiteral() (Term, error) {
 	return String(b.String()), nil
 }
 
+// stringEscapes are the letters a backslash may precede in a string literal.
+const stringEscapes = `nrtbf\"'uU`
+
 // readUnicodeEscape reads the hex digits of a \u (four) or \U (eight) escape
 // whose letter esc was just consumed.
 func (p *parser) readUnicodeEscape(esc byte) (rune, error) {
@@ -518,10 +523,11 @@ func (p *parser) readUnicodeEscape(esc byte) (rune, error) {
 	}
 	var value rune
 	for i := 0; i < width; i++ {
-		digit, ok := hexDigit(p.next())
+		digit, ok := hexDigit(p.peek())
 		if !ok {
 			return 0, p.errf("invalid unicode escape")
 		}
+		p.next()
 		value = value<<4 | rune(digit)
 	}
 	return value, nil
