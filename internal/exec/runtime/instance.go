@@ -889,10 +889,13 @@ func (ctx *Context) statesStructuredValue(sym *symbols.Symbol) bool {
 // statesUnreadPlainData reports whether the value feat states on inst, which could not be read, is
 // plain data as far as a run tells: the operand each `if ? else` or `??` in it takes is not structured.
 func (ctx *Context) statesUnreadPlainData(inst *Instance, feat *EffectiveFeature) bool {
-	if feat.Symbol == nil || ctx.statedStructure(feat.Symbol, nil) != semantics.StatedPossibly {
+	if feat.Symbol == nil {
 		return false
 	}
-	state := semantics.StatedPossibly
+	state := ctx.statedStructure(feat.Symbol, nil)
+	if state == semantics.StatedNever {
+		return false
+	}
 	_ = ctx.Probe(func() error {
 		state = ctx.statedStructure(feat.Symbol, ctx.takenOperands(inst, feat))
 		return nil
@@ -920,6 +923,14 @@ func (ctx *Context) takenOperands(inst *Instance, feat *EffectiveFeature) func(s
 	return func(at source.Span) (int, bool) {
 		x, ok := choiceAt(root, at)
 		if !ok {
+			// Any other expression is asked only whether it reads as nothing.
+			if x, ok = exprAt(root, at, func(*lower.ExprEntry) bool { return true }); !ok {
+				return 0, false
+			}
+			defer ec.beginStep()()
+			if val, err := ec.evalHeldExpr(x); err == nil && isEmptyValue(val) {
+				return semantics.TakesNothing, true
+			}
 			return 0, false
 		}
 		defer ec.beginStep()()
@@ -977,8 +988,23 @@ func holdsChoice(entry *lower.ExprEntry, known map[*lower.ExprEntry]bool) bool {
 	return holds
 }
 
-// choiceAt is the `if ? else` or `??` written at span within x, each operand two records share searched once.
+// choiceAt is the `if ? else` or `??` written at span within x.
 func choiceAt(x lowered, at source.Span) (lowered, bool) {
+	return exprAt(x, at, func(entry *lower.ExprEntry) bool {
+		switch expr := &entry.Expr; {
+		case expr.Kind != program.ExprOp:
+			return false
+		case expr.Op == program.OpConditional && len(entry.Operands) == 3,
+			expr.Op == program.OpNullCoalesce && len(entry.Operands) == 2:
+			return true
+		}
+		return false
+	})
+}
+
+// exprAt is the outermost expression of the kind written at span within x, each operand two
+// records share searched once.
+func exprAt(x lowered, at source.Span, is func(*lower.ExprEntry) bool) (lowered, bool) {
 	searched := map[*lower.ExprEntry]bool{}
 	var within func(entry *lower.ExprEntry) *lower.ExprEntry
 	within = func(entry *lower.ExprEntry) *lower.ExprEntry {
@@ -986,13 +1012,8 @@ func choiceAt(x lowered, at source.Span) (lowered, bool) {
 			return nil
 		}
 		searched[entry] = true
-		if expr := &entry.Expr; expr.Kind == program.ExprOp && expr.Origin.Span == at {
-			switch {
-			case expr.Op == program.OpConditional && len(entry.Operands) == 3,
-				expr.Op == program.OpNullCoalesce && len(entry.Operands) == 2:
-				return entry
-			}
-			return nil
+		if entry.Expr.Origin.Span == at && is(entry) {
+			return entry
 		}
 		for _, operand := range entry.Operands {
 			if found := within(operand); found != nil {

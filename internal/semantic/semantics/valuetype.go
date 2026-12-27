@@ -202,7 +202,8 @@ func (m *Model) StatesValueOf(sym *symbols.Symbol, is func(*symbols.Symbol) bool
 	return m.StatesValueChosenOf(sym, is, nil)
 }
 
-// TakesNothing is the operand `chosen` names for a choice whose taken operand reads as nothing.
+// TakesNothing is what `chosen` names for a choice whose taken operand reads as nothing, and
+// for any other expression that does.
 const TakesNothing = -1
 
 // StatesValueChosenOf is StatesValueOf reading only the operand that `chosen` says an `if ? else`
@@ -268,7 +269,7 @@ func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 	switch n := node.(type) {
 	case *ast.SequenceExpr:
 		for _, element := range n.Elements {
-			state = max(state, s.of(scope, element))
+			state = max(state, s.ofElement(scope, element))
 		}
 		return state
 	case *ast.OperatorExpr:
@@ -312,6 +313,22 @@ func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 	}
 	if typ := m.ExprResultType(scope, node); typ != nil && s.is(typ) {
 		return StatedAlways
+	}
+	return state
+}
+
+// ofElement reads one element of a sequence: one a run reads as nothing adds no value to it.
+func (s *statedValue) ofElement(scope *symbols.Scope, element ast.Node) Stated {
+	state := s.of(scope, element)
+	switch element.(type) {
+	case *ast.SequenceExpr, *ast.OperatorExpr:
+		return state
+	}
+	if state == StatedNever {
+		return state
+	}
+	if at, ok := s.taken(element.Span()); ok && at == TakesNothing {
+		return StatedNever
 	}
 	return state
 }
