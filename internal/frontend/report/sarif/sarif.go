@@ -4,8 +4,10 @@
 package sarif
 
 import (
+	"bytes"
+	"cmp"
 	"encoding/json"
-	"sort"
+	"slices"
 )
 
 // Version is the SARIF version every log this package writes declares, and
@@ -167,23 +169,36 @@ func LocationAt(uri string, line, column int) []Location {
 	}}}
 }
 
-// SortResults orders results by artifact, line, column and rule, so that a log
-// of the same findings is the same document whatever order they were found in.
+// SortResults orders results by place, rule and then everything else they say,
+// so the same findings make the same document whatever order they were found in.
 func SortResults(results []Result) {
-	sort.SliceStable(results, func(i, j int) bool {
-		a, b := firstLocation(results[i]), firstLocation(results[j])
-		if a.ArtifactLocation.URI != b.ArtifactLocation.URI {
-			return a.ArtifactLocation.URI < b.ArtifactLocation.URI
-		}
+	slices.SortStableFunc(results, func(x, y Result) int {
+		a, b := firstLocation(x), firstLocation(y)
 		al, bl := regionOf(a.Region), regionOf(b.Region)
-		if al.StartLine != bl.StartLine {
-			return al.StartLine < bl.StartLine
+		if c := cmp.Or(
+			cmp.Compare(a.ArtifactLocation.URI, b.ArtifactLocation.URI),
+			cmp.Compare(al.StartLine, bl.StartLine),
+			cmp.Compare(al.StartColumn, bl.StartColumn),
+			cmp.Compare(x.RuleID, y.RuleID),
+			cmp.Compare(al.EndLine, bl.EndLine),
+			cmp.Compare(al.EndColumn, bl.EndColumn),
+			cmp.Compare(x.Level, y.Level),
+			cmp.Compare(x.Message.Text, y.Message.Text),
+		); c != 0 {
+			return c
 		}
-		if al.StartColumn != bl.StartColumn {
-			return al.StartColumn < bl.StartColumn
-		}
-		return results[i].RuleID < results[j].RuleID
+		return bytes.Compare(encoded(x), encoded(y))
 	})
+}
+
+// encoded is a result as the log writes it, which tells apart two results that
+// differ only in a later location or a fix.
+func encoded(r Result) []byte {
+	out, err := json.Marshal(r)
+	if err != nil {
+		return nil
+	}
+	return out
 }
 
 // firstLocation is where a result is placed, an unplaced result sorting first.

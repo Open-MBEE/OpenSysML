@@ -1,0 +1,1 @@
+- **A SARIF log lists the same findings in the same order however they were found.** Results at one place under one rule were left in the order they were discovered, so two runs over the same findings could write different documents; they are now ordered by level, message and the rest of what they say as well.
