@@ -17,8 +17,8 @@ func TestW7GUsageSubsettingItselfIsACycle(t *testing.T) {
 	}
 }
 
-// A same-named subsetting or redefinition of an *inherited* feature targets that
-// feature, not itself, and must stay silent.
+// A same-named redefinition targets the *inherited* feature; a same-named
+// subsetting shadowing one names itself, which the pilot accepts. Both stay silent.
 func TestW7GRedefiningAnInheritedFeatureIsNotACycle(t *testing.T) {
 	for _, src := range []string{
 		"package I { part def A { part x; } part def B :> A { part x :> x; } }",

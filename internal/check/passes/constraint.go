@@ -190,8 +190,8 @@ func (cc *constraintChecker) checkSpecializationCycle(sym *symbols.Symbol) {
 }
 
 // selfSpecialization reports a `part p :> p` edge, which the specialization
-// graph drops: a same-named subsetting or redefinition with no inherited feature
-// to retarget resolves back to sym itself.
+// graph drops. One shadowing an inherited feature of that name stays silent, as
+// the pilot leaves it.
 func (cc *constraintChecker) selfSpecialization(sym *symbols.Symbol) (source.Span, bool) {
 	if sym == nil || sym.OwnerScope == nil {
 		return source.Span{}, false
@@ -210,7 +210,7 @@ func (cc *constraintChecker) selfSpecialization(sym *symbols.Symbol) (source.Spa
 			continue
 		}
 		if cc.inheritsFeatureNamed(sym, qn.Parts[0].Text) {
-			continue // the name denotes the inherited feature, not sym
+			continue
 		}
 		if target, ok := cc.resolver.ResolveQualified(sym.OwnerScope, qn); ok && target == sym {
 			return rel.Target.Span(), true

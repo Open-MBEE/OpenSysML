@@ -135,27 +135,48 @@ func TestReferenceDerivedNameIsAMemberInsideAndOut(t *testing.T) {
 	}
 }
 
-// A same-named subsetting target is the inherited feature: a feature cannot
-// specialize itself. The fix belongs in resolveSpecialization ("Found, not fixed").
-func TestSubsettingTargetIsTheInheritedFeature(t *testing.T) {
-	t.Skip("known bug: a same-named subsetting target binds to the subsetting feature itself")
+// A subsetting target is resolved by the basic process alone (KerML 1.1
+// §8.2.3.5.1): only a redefinition retries among the general types. In Car the
+// owned wheel shadows the inherited one, so `wheel :> wheel` names the feature
+// declaring it, as the pilot exports it.
+func TestSameNamedSubsettingTargetIsTheOwnedFeature(t *testing.T) {
 	r, _, docRoot := resolvedDoc(t, `package P {
 		part def Vehicle { part wheel; }
 		part def Car :> Vehicle { part wheel :> wheel; }
 	}`)
 	pkg := local(t, docRoot, "P")
 	subsetting := local(t, local(t, pkg.Scope, "Car").Scope, "wheel")
-	inherited := local(t, local(t, pkg.Scope, "Vehicle").Scope, "wheel")
 	target := specializationTarget(t, subsetting)
 	got, ok := r.ResolveQualified(local(t, pkg.Scope, "Car").Scope, target)
 	if !ok {
 		t.Fatal("the subsetting target did not resolve")
 	}
-	if got == subsetting {
-		t.Error("the subsetting target names the feature declaring it")
+	if got != subsetting {
+		t.Errorf("the subsetting target names %s, want the wheel Car declares", got.Name)
 	}
-	if got != inherited {
-		t.Errorf("the subsetting target names %s, want the wheel Vehicle declares", got.Name)
+}
+
+// So the subsetting feature gains no member of the inherited feature: a name
+// only that one declares is unresolved in its body, as the pilot reports it.
+func TestSameNamedSubsettingDoesNotInheritFromTheShadowedFeature(t *testing.T) {
+	r, _, _ := resolvedDoc(t, `package P {
+		part def Vehicle { part wheel { part hub; } }
+		part def Car :> Vehicle { part wheel :> wheel { part x :> hub; } }
+	}`)
+	unresolved := diagnosticsWithCode(r, resolve.CodeUnresolved)
+	if len(unresolved) != 1 || !strings.Contains(unresolved[0].Message, "unresolved reference: hub") {
+		t.Fatalf("got %v, want hub alone unresolved", r.Diagnostics)
+	}
+}
+
+// A redefinition does look in the general types, so the same body resolves.
+func TestSameNamedRedefinitionInheritsFromTheRedefinedFeature(t *testing.T) {
+	r, _, _ := resolvedDoc(t, `package P {
+		part def Vehicle { part wheel { part hub; } }
+		part def Car :> Vehicle { part wheel :>> wheel { part x :> hub; } }
+	}`)
+	if len(r.Diagnostics) != 0 {
+		t.Fatalf("resolution diagnostics: %v", r.Diagnostics)
 	}
 }
 

@@ -821,8 +821,8 @@ func (m *Model) SupertypesProvisional(sym *symbols.Symbol) bool {
 }
 
 // GeneralizationTargetOf is the supertype a generalization relationship of sym
-// names, as DirectSupertypes reads it: a same-named subsetting targets the
-// inherited feature; nil when the target does not resolve or is sym itself.
+// names, as DirectSupertypes reads it; nil when the target does not resolve or
+// is sym itself.
 func (m *Model) GeneralizationTargetOf(sym *symbols.Symbol, rel *ast.Relationship) *symbols.Symbol {
 	if sym == nil || rel == nil || rel.Target == nil {
 		return nil
@@ -856,14 +856,15 @@ func (m *Model) GeneralizationTargetOf(sym *symbols.Symbol, rel *ast.Relationshi
 	case ast.RelRedefines:
 		target = m.statedMessageEvent(sym, qn, target)
 	}
-	// A same-named subsetting targets the inherited feature, not the binding
-	// that resolves first in the owner's scope.
+	// A subsetting target is resolved by the basic process alone (KerML 1.1
+	// §8.2.3.5.1): a name sym itself answers stays sym, which is no supertype.
+	// One that resolved outside the owner yields to the feature the owner inherits.
 	if len(qn.Parts) == 1 && rel.Kind == ast.RelSubsets && !subsetsSibling(sym, target) {
-		if redefined := m.inheritedFeature(sym, qn); redefined != nil {
-			return redefined
-		}
 		if target == sym {
 			return nil
+		}
+		if inherited := m.inheritedFeature(sym, qn); inherited != nil {
+			return inherited
 		}
 	}
 	return target
