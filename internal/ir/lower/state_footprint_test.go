@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -915,21 +916,23 @@ func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
 	}
 }
 
-// A join's segment footprints are worked out each time it fires, reading qualified names
-// through nodes made for the reading: the semantics the machine keeps must not retain them.
-func TestRepeatedJoinFootprintsLeaveKeptSemanticsAlone(t *testing.T) {
+// A join's segment footprints, an unnumbered behavior's footprint and a body order asked for
+// directly are worked out on every call, reading qualified names through nodes made for the
+// reading: the semantics the machine keeps must not retain them.
+func TestPerCallQueriesLeaveKeptSemanticsAlone(t *testing.T) {
 	graph, err := resolvedStateGraph(t, `
 		package M {
 			attribute def Go;
-			part def Flags { attribute armed : ScalarValues::Boolean = false; }
+			part def Flags { attribute armed : ScalarValues::Boolean = false; attribute n : ScalarValues::Integer = 0; }
 			part flags : Flags;
 			state m {
+				attribute a : ScalarValues::Integer = 0;
 				entry; then Owner;
 				state Owner parallel {
 					state left {
 						entry; then l1;
 						state l1;
-						transition first l1 accept Go if M::flags::armed then sync;
+						transition first l1 accept Go if M::flags::armed do assign a := M::flags::n then sync;
 					}
 					state right {
 						entry; then r1;
@@ -956,20 +959,37 @@ func TestRepeatedJoinFootprintsLeaveKeptSemanticsAlone(t *testing.T) {
 		t.Fatal("no join lowered")
 	}
 	segs := []*Transition{transitionOut(t, graph, "l1", 0), transitionOut(t, graph, "r1", 0)}
+	if len(segs[0].Effect) != 1 || len(segs[0].Effect[0].Body) == 0 {
+		t.Fatalf("the left segment's effect is %+v, want one behavior with a body", segs[0].Effect)
+	}
+	unnumbered := segs[0].Effect[0]
+	unnumbered.ID = 0
+	flow := &ActionGraph{Scope: unnumbered.Scope, resolver: graph.resolver, isolatedOf: &graph.isolated}
+	queries := map[string]func() string{
+		"join segment footprints": func() string {
+			fps := graph.JoinSegmentFootprints(join, segs)
+			return fps[0].String() + fps[1].String()
+		},
+		"unnumbered behavior footprint": func() string { return graph.BehaviorFootprint(unnumbered).String() },
+		"body order": func() string {
+			return fmt.Sprint(BodyStatementOrder(flow, unnumbered.Node, unnumbered.Body).before)
+		},
+	}
 	kept := func() int {
 		own, done := graph.isolated.take(graph.resolver)
 		defer done()
 		return own.resolver.MemoSize()
 	}
-	first := graph.JoinSegmentFootprints(join, segs)
-	before := kept()
-	for range 50 {
-		again := graph.JoinSegmentFootprints(join, segs)
-		if again[0].String() != first[0].String() || again[1].String() != first[1].String() {
-			t.Fatalf("a later firing has the footprints %v, want the first's %v", again, first)
+	for name, query := range queries {
+		first := query()
+		before := kept()
+		for range 50 {
+			if again := query(); again != first {
+				t.Fatalf("%s: a later call answers %s, want the first's %s", name, again, first)
+			}
 		}
-	}
-	if after := kept(); after != before {
-		t.Errorf("the kept semantics hold %d entries after 50 more firings, want the %d before them", after, before)
+		if after := kept(); after != before {
+			t.Errorf("%s: the kept semantics hold %d entries after 50 more calls, want the %d before them", name, after, before)
+		}
 	}
 }
