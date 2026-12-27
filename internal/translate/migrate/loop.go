@@ -360,7 +360,7 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 	if s.testedFirst {
 		closing, again = a.besideParts(n, s, "closing"), a.besideParts(n, s, "again")
 	}
-	// Taken in the loop alone, they hide a name outside it from a reference written in a part.
+	// Taken in the loop alone, so a reference written in a part knows them without a later loop doing so.
 	for _, madeUp := range []string{cycle, closing, again} {
 		if madeUp != "" {
 			a.m.take(n, madeUp)
@@ -476,16 +476,19 @@ func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, nex
 	decision(false)
 }
 
-// besideParts is base, numbered until it is neither a name the loop can see nor that of a
-// node of its parts. It is a member of the loop's own action, so it is reserved nowhere outside the loop.
+// besideParts is base, numbered until it is neither a name visible where the loop is
+// written (a member of an enclosing package or block, inherited or imported, which a part
+// may refer to bare) nor that of a node of its parts. It is a member of the loop's own
+// action, so it is reserved nowhere outside the loop.
 func (a *activity) besideParts(n *sysmlv1.Element, s *loopShape, base string) string {
 	named := func(name string) bool {
 		return slices.ContainsFunc(s.parts[:], func(part []*sysmlv1.Element) bool {
 			return slices.ContainsFunc(part, func(node *sysmlv1.Element) bool { return a.m.nameOf(node) == name })
 		})
 	}
+	visible, hidden := a.m.visibleFrom(a.act)
 	name := base
-	for i := 2; a.used[name] || a.m.taken[a.def][name] || a.m.taken[n][name] || named(name); i++ {
+	for i := 2; a.used[name] || a.m.taken[a.def][name] || a.m.taken[n][name] || named(name) || visible[name] != nil || hidden[name] != nil; i++ {
 		name = base + strconv.Itoa(i)
 	}
 	return name

@@ -200,33 +200,91 @@ func TestLaterLoopKeepsTheNamesAnEarlierLoopMakes(t *testing.T) {
 	}
 }
 
-// A part that calls an activity under a name its loop makes reaches the activity, not
-// the made action around it.
-func TestLoopPartCallsAnActivityNamedAsTheLoopMakes(t *testing.T) {
-	x := fixtureXMI(t, "loops")
-	const first = `<packagedElement xmi:type="uml:Activity" xmi:id="_loopAct"`
-	activities, calls := "", ""
-	for _, name := range []string{"cycle", "closing", "again"} {
-		activities += `<packagedElement xmi:type="uml:Activity" xmi:id="_k` + name + `" name="` + name + `"/>`
-		calls += `<bodyPart xmi:idref="_c` + name + `"/>` +
-			`<node xmi:type="uml:CallBehaviorAction" xmi:id="_c` + name + `" name="calls` + name + `" behavior="_k` + name + `"/>`
-	}
-	x = bytes.Replace(x, []byte(first), []byte(activities+first), 1)
-	const testsFirst, testsLast = `<bodyPart xmi:idref="_plus"/>`, `<bodyPart xmi:idref="_grow"/>`
-	for _, body := range []string{testsFirst, testsLast} {
-		if !bytes.Contains(x, []byte(body)) {
-			t.Fatalf("the fixture no longer holds %s", body)
+// A part that refers to an element under a name its loop would make reaches the element:
+// the made action takes a number beside every name visible where the loop is written.
+func TestLoopPartRefersToAnElementNamedAsTheLoopMakes(t *testing.T) {
+	const (
+		first      = `<packagedElement xmi:type="uml:Activity" xmi:id="_loopAct" name="Looping">`
+		after      = `<packagedElement xmi:type="uml:Activity" xmi:id="_postAct"`
+		testedBody = `<bodyPart xmi:idref="_plus"/>`
+		testedTest = `<test xmi:idref="_le"/>`
+		lastBody   = `<bodyPart xmi:idref="_grow"/>`
+		call       = `<node xmi:type="uml:CallBehaviorAction" xmi:id="_new" name="uses" behavior="_k"/>`
+		typedPin   = `<node xmi:type="uml:OpaqueAction" xmi:id="_new" name="uses">` +
+			`<inputValue xmi:type="uml:InputPin" xmi:id="_newP" name="p" type="_k"/><language>JavaScript</language><body>p;</body></node>`
+		typedVariable = `<node xmi:type="uml:StructuredActivityNode" xmi:id="_new" name="uses">` +
+			`<variable xmi:type="uml:Variable" xmi:id="_newV" name="v" type="_k"/></node>`
+		accept = `<node xmi:type="uml:AcceptEventAction" xmi:id="_new" name="uses">` +
+			`<trigger xmi:type="uml:Trigger" xmi:id="_newT" event="_kev"/></node>`
+		readsFeature = `<node xmi:type="uml:ReadStructuralFeatureAction" xmi:id="_new" name="uses" structuralFeature="_k">` +
+			`<object xmi:type="uml:InputPin" xmi:id="_newO" name="o" type="_host"/>` +
+			`<result xmi:type="uml:OutputPin" xmi:id="_newR" name="got"/></node>`
+		callsOperation = `<node xmi:type="uml:CallOperationAction" xmi:id="_new" name="uses" operation="_k">` +
+			`<target xmi:type="uml:InputPin" xmi:id="_newO" name="o" type="_host"/></node>`
+		readsVariable = `<node xmi:type="uml:ReadVariableAction" xmi:id="_new" name="uses" variable="_k">` +
+			`<result xmi:type="uml:OutputPin" xmi:id="_newR" name="got"/></node>`
+	)
+	packaged := func(kind string) func(string) string {
+		return func(name string) string {
+			return `<packagedElement xmi:type="uml:` + kind + `" xmi:id="_k" name="` + name + `"/>`
 		}
 	}
-	x = bytes.Replace(x, []byte(testsFirst), []byte(testsFirst+calls), 1)
-	x = bytes.Replace(x, []byte(testsLast), []byte(testsLast+`<bodyPart xmi:idref="_pc"/>`+
-		`<node xmi:type="uml:CallBehaviorAction" xmi:id="_pc" name="callsLast" behavior="_kcycle"/>`), 1)
-	r := migrateProject(t, x, "proj-1")
-	for _, line := range []string{
-		"action callscycle : Loops::cycle;", "action callsclosing : Loops::closing;",
-		"action callsagain : Loops::again;", "action callsLast : Loops::cycle;",
-	} {
-		wantLine(t, r.Notation, line)
+	signal := func(name string) string {
+		return packaged("Signal")(name) + `<packagedElement xmi:type="uml:SignalEvent" xmi:id="_kev" signal="_k"/>`
 	}
-	wantClean(t, "the loops model", r)
+	member := func(tag, kind string) func(string) string {
+		return func(name string) string {
+			return `<` + tag + ` xmi:type="uml:` + kind + `" xmi:id="_k" name="` + name + `"/>`
+		}
+	}
+	made := map[string]string{
+		"cycle": "loop action cycle2 {", "closing": "then action closing2 if not test.le.r {", "again": "} else action again2 {",
+	}
+	for _, c := range []struct {
+		kind string
+		// declared writes the element of the name; inBlock holds it, and the activity beside
+		// it, in a block; inActivity holds it in the activity.
+		declared            func(name string) string
+		inBlock, inActivity bool
+		part, at, node      string
+		names               []string
+	}{
+		{"an activity called from a body", packaged("Activity"), false, false, "bodyPart", testedBody, call, []string{"cycle", "closing", "again"}},
+		{"an activity called from a test", packaged("Activity"), false, false, "test", testedTest, call, []string{"cycle", "closing", "again"}},
+		{"an activity called from a body tested last", packaged("Activity"), false, false, "bodyPart", lastBody, call, []string{"cycle"}},
+		{"an activity of the block", member("ownedBehavior", "Activity"), true, false, "bodyPart", testedBody, call, []string{"cycle", "closing", "again"}},
+		{"the type of a pin", packaged("Class"), false, false, "bodyPart", testedBody, typedPin, []string{"cycle", "closing", "again"}},
+		{"the type of a variable", packaged("Class"), false, false, "bodyPart", testedBody, typedVariable, []string{"cycle", "closing", "again"}},
+		{"a signal accepted", signal, false, false, "bodyPart", testedBody, accept, []string{"cycle", "closing", "again"}},
+		{"a property of the block", member("ownedAttribute", "Property"), true, false, "bodyPart", testedBody, readsFeature, []string{"cycle", "closing", "again"}},
+		{"an operation of the block", member("ownedOperation", "Operation"), true, false, "bodyPart", testedBody, callsOperation, []string{"cycle", "closing", "again"}},
+		{"a variable of the activity", member("variable", "Variable"), false, true, "bodyPart", testedBody, readsVariable, []string{"cycle", "closing", "again"}},
+	} {
+		for _, name := range c.names {
+			t.Run(c.kind+" named "+name, func(t *testing.T) {
+				x := fixtureXMI(t, "loops")
+				for _, held := range []string{first, after, c.at} {
+					if bytes.Count(x, []byte(held)) != 1 {
+						t.Fatalf("the fixture no longer holds %s once", held)
+					}
+				}
+				x = bytes.Replace(x, []byte(c.at), []byte(c.at+`<`+c.part+` xmi:idref="_new"/>`+c.node), 1)
+				switch {
+				case c.inActivity:
+					x = bytes.Replace(x, []byte(first), []byte(first+c.declared(name)), 1)
+				case c.inBlock:
+					const closes = `</packagedElement>`
+					end := bytes.LastIndex(x[:bytes.Index(x, []byte(after))], []byte(closes))
+					x = append(append(append([]byte{}, x[:end]...), `</ownedBehavior></packagedElement>`...), x[end+len(closes):]...)
+					x = bytes.Replace(x, []byte(first), []byte(`<packagedElement xmi:type="uml:Class" xmi:id="_host" name="Host">`+
+						c.declared(name)+strings.Replace(first, "packagedElement", "ownedBehavior", 1)), 1)
+				default:
+					x = bytes.Replace(x, []byte(first), []byte(c.declared(name)+first), 1)
+				}
+				r := migrateProject(t, x, "proj-1")
+				wantLine(t, r.Notation, made[name])
+				wantClean(t, "the loops model", r)
+			})
+		}
+	}
 }
