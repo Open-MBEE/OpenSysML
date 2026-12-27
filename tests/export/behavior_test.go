@@ -1427,3 +1427,90 @@ func chainingFeatures(turtle []byte) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// A message connects no ends, so a `then` after it sequences from it, and comes back
+// from the mapping alone; a flow stating its ends is read past, as the parser reads it.
+func TestThenSequencesFromAMessageBefore(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{
+		"message with events": "    part def A {\n        port p : Plug;\n        port q : Plug;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n    }\n",
+		"message chain":       "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n    }\n",
+		"flow with no ends":   "    occurrence def A {\n        occurrence a;\n        flow f of Signal;\n        then occurrence b;\n    }\n",
+		"flow with ends":      "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal from p to q;\n        then occurrence b;\n    }\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := "package P {\n    port def Plug;\n    item def Signal;\n" + body + "}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation from the mapping alone: %v\n%s", err, turtle)
+			}
+			if string(back) != src {
+				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+			}
+			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle again: %v", err)
+			}
+			if string(again) != string(turtle) {
+				t.Errorf("the second hop changed the graph\n--- first ---\n%s\n--- second ---\n%s", turtle, again)
+			}
+		})
+	}
+}
+
+// The element form states no source for a `then`, so reading it back picks the member
+// before it: the message, not the member a connector would be read past to.
+func TestThenAfterAMessageThroughTheElementForm(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct{ body, want string }{
+		"message with events": {
+			"        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n",
+			"        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n",
+		},
+		// The element form records no keyword, and a flow stating no end is the same element.
+		"message with no events": {
+			"        message m1 of Signal;\n        then message m2 of Signal;\n        then occurrence b;\n",
+			"        flow m1 of Signal;\n        then flow m2 of Signal;\n        then occurrence b;\n",
+		},
+		"unnamed messages": {
+			"        message of Signal from p to q;\n        then message of Signal from q to p;\n",
+			"        message of Signal from p to q;\n        then message of Signal from q to p;\n",
+		},
+		"succession flow with no ends": {
+			"        succession flow s of Signal;\n        then occurrence b;\n",
+			"        succession flow s of Signal;\n        then occurrence b;\n",
+		},
+		"flow with ends is read past": {
+			"        flow f of Signal from p.x to q.x;\n        then occurrence b;\n",
+			"        flow f of Signal from p.x to q.x;\n        then occurrence b;\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			const head = "package P {\n    item def Signal;\n    port def Plug {\n        out item x : Signal;\n    }\n    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n"
+			src := head + tt.body + "    }\n}\n"
+			opts := convert.Options{Interchange: true}
+			document, err := convert.ConvertWith("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, opts)
+			if err != nil {
+				t.Fatalf("to the element form: %v", err)
+			}
+			back, err := convert.Convert("m.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			if want := head + tt.want + "    }\n}\n"; string(back) != want {
+				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", want, back)
+			}
+			again, err := convert.ConvertWith("m.sysml", back, convert.FormatSysML, convert.FormatAPIJSON, opts)
+			if err != nil {
+				t.Fatalf("to the element form again: %v", err)
+			}
+			if string(again) != string(document) {
+				t.Errorf("the second hop changed the elements")
+			}
+		})
+	}
+}

@@ -1,0 +1,101 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="ThenAfterMessage" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="port" abstract=false variation=false name="Plug"))
+      (Membership visibility="default"
+        (Definition kind="item" abstract=false variation=false name="Signal"))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="FirstInBody"
+          (Membership visibility="default"
+            (Usage kind="port" name="p" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="port" name="q" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Definition kind="occurrence" abstract=false variation=false name="Exchange"
+              (Membership visibility="default"
+                (Usage kind="flow" name="m1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+                  (FlowEnds from="p" to="q" payload="Signal" declared=false)))
+              (Membership visibility="default"
+                (Usage kind="flow" name="m2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+                  (FlowEnds from="q" to="p" payload="Signal" declared=false)))
+              (SuccessionEdge source="m1" target="m2")))))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="AfterAnotherMember"
+          (Membership visibility="default"
+            (Usage kind="port" name="p" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="port" name="q" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="m1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="p" to="q" payload="Signal" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="m2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="q" to="p" payload="Signal" declared=false)))
+          (SuccessionEdge source="m1" target="m2")))
+      (Membership visibility="default"
+        (Definition kind="occurrence" abstract=false variation=false name="ThenAnOccurrence"
+          (Membership visibility="default"
+            (Usage kind="flow" name="m1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (SuccessionEdge source="m1" target="b")))
+      (Membership visibility="default"
+        (Definition kind="use case" abstract=false variation=false name="Chain"
+          (Membership visibility="default"
+            (Usage kind="flow" name="m1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="m2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)))
+          (SuccessionEdge source="m1" target="m2")
+          (Membership visibility="default"
+            (Usage kind="flow" name="m3" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)))
+          (SuccessionEdge source="m2" target="m3")))
+      (Membership visibility="default"
+        (Definition kind="occurrence" abstract=false variation=false name="Unnamed"
+          (Membership visibility="default"
+            (Usage kind="flow" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="message"
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)))
+          (SuccessionEdge source="@flow" target="@flow")))
+      (Membership visibility="default"
+        (Definition kind="occurrence" abstract=false variation=false name="AfterFlowWithNoEnds"
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (Membership visibility="default"
+            (Usage kind="flow" name="f" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="nil" to="nil" payload="Signal" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (SuccessionEdge source="f" target="b")))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="AfterFlowWithEnds"
+          (Membership visibility="default"
+            (Usage kind="port" name="p" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="port" name="q" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Plug
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (Membership visibility="default"
+            (Usage kind="flow" name="f" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="p" to="q" payload="Signal" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (SuccessionEdge source="a" target="b"))))))
