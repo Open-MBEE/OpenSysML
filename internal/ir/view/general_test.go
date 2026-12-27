@@ -252,9 +252,9 @@ func TestGeneralViewInheritedObjectiveVerifies(t *testing.T) {
 	}
 }
 
-// A feature subsetting the inherited feature of its own name draws its edge to
-// that feature.
-func TestGeneralViewInheritedSubsetting(t *testing.T) {
+// A subsetting spelling its own feature's name resolves to that feature, so no edge
+// reaches the inherited one of that name; the redefinition of that name draws one.
+func TestGeneralViewSameNamedSubsettingNamesItself(t *testing.T) {
 	text := textWithQualifiers(t, renderSource(t, "Model::definitions", `package Model {
 	private import StandardViewDefinitions::*;
 	part def Base {
@@ -268,8 +268,24 @@ func TestGeneralViewInheritedSubsetting(t *testing.T) {
 		expose Model::**;
 	}
 }`))
-	if want := "Model::Derived::p --|> Model::Base::p\n"; !strings.Contains(text, want) {
-		t.Errorf("rendering lacks %q:\n%s", want, text)
+	if edge := "Model::Derived::p --|> Model::Base::p\n"; strings.Contains(text, edge) {
+		t.Errorf("rendering draws %q:\n%s", edge, text)
+	}
+	redefining := textWithQualifiers(t, renderSource(t, "Model::definitions", `package Model {
+	private import StandardViewDefinitions::*;
+	part def Base {
+		part p;
+	}
+	part def Derived :> Base {
+		part p :>> p;
+	}
+	view definitions : GeneralView {
+		filter @SysML::PartDefinition or @SysML::PartUsage;
+		expose Model::**;
+	}
+}`))
+	if !strings.Contains(redefining, "Model::Derived::p") || !strings.Contains(redefining, "Model::Base::p\n") {
+		t.Errorf("rendering lacks the redefinition edge:\n%s", redefining)
 	}
 }
 

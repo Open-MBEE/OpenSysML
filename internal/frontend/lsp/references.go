@@ -65,7 +65,7 @@ func (s *Server) References(ctx context.Context, params *protocol.ReferenceParam
 // overloads names no one declaration, so it has no references to list.
 func (s *Server) referenceTarget(name string, doc *model.Document, pos protocol.Position) *symbols.Symbol {
 	offset := positionsOf(doc).offset(pos)
-	if ref := refAtOffset(collectRefs(doc.AST, doc.Scope), offset); ref != nil {
+	if ref := doc.ReferenceAt(offset); ref != nil {
 		if sym, _, ok := s.referencedSegment(name, *ref, offset); ok && sym != nil {
 			return sym
 		}

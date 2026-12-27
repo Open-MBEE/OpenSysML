@@ -27,7 +27,7 @@ func (s *Server) SignatureHelp(ctx context.Context, params *protocol.SignatureHe
 	if call == nil {
 		return nil, nil
 	}
-	ref := callReference(collectRefs(doc.AST, doc.Scope), call)
+	ref := callReference(doc.References(), call)
 	if ref == nil {
 		return nil, nil
 	}
