@@ -477,9 +477,11 @@ func carriedContent(rep Carrier, view *subjectView, triple rdf.Triple) (carried 
 }
 
 // settleViews orders each view's property values and derives its name, identity
-// and mintability once every triple is indexed; two classes under a representation is an error.
+// and mintability once every triple is indexed; two classes under a representation is an
+// error, reported for the first such subject in id order.
 func settleViews(g *rdf.Graph, views map[string]*subjectView, rep Carrier) error {
-	for _, view := range views {
+	for _, id := range slices.Sorted(maps.Keys(views)) {
+		view := views[id]
 		for _, values := range view.props {
 			sort.Strings(values)
 		}
