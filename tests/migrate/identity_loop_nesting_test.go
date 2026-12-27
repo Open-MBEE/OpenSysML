@@ -1,0 +1,112 @@
+package migrate_test
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+const loopInteger = `<type href="http://www.omg.org/spec/SysML/20181001/SysML.xmi#SysML_dataType.Integer"/>`
+
+// nestedInALoopBody is held by the body of the post-tested loop: structured nodes three
+// deep, and a loop with a loop variable, its input, a result and a variable.
+const nestedInALoopBody = `<bodyPart xmi:idref="_san"/><bodyPart xmi:idref="_inL"/>
+<node xmi:type="uml:StructuredActivityNode" xmi:id="_san" name="san">
+  <variable xmi:type="uml:Variable" xmi:id="_temp" name="temp"/>
+  <node xmi:type="uml:OpaqueAction" xmi:id="_sanAct" name="sanAct"><result xmi:type="uml:OutputPin" xmi:id="_sanPin" name="r"/><language>JavaScript</language><body>r = 1;</body></node>
+  <node xmi:type="uml:StructuredActivityNode" xmi:id="_san2" name="san2">
+    <node xmi:type="uml:OpaqueAction" xmi:id="_san2Act" name="san2Act"><result xmi:type="uml:OutputPin" xmi:id="_san2Pin" name="r"/><language>JavaScript</language><body>r = 1;</body></node>
+  </node>
+</node>
+<node xmi:type="uml:LoopNode" xmi:id="_inL" name="inner" isTestedFirst="true" decider="_inTR">
+  <loopVariable xmi:type="uml:OutputPin" xmi:id="_inLV" name="lv">` + loopInteger + `</loopVariable>
+  <loopVariableInput xmi:type="uml:InputPin" xmi:id="_inLVi" name="lvIn">` + loopInteger + `</loopVariableInput>
+  <result xmi:type="uml:OutputPin" xmi:id="_inRes" name="lvOut">` + loopInteger + `</result>
+  <bodyOutput xmi:idref="_inBR"/>
+  <variable xmi:type="uml:Variable" xmi:id="_inVar" name="iv"/>
+  <test xmi:idref="_inT"/><bodyPart xmi:idref="_inB"/>
+  <node xmi:type="uml:OpaqueAction" xmi:id="_inT" name="it"><result xmi:type="uml:OutputPin" xmi:id="_inTR" name="r"><type href="http://www.omg.org/spec/SysML/20181001/SysML.xmi#SysML_dataType.Boolean"/></result><language>JavaScript</language><body>r = false;</body></node>
+  <node xmi:type="uml:OpaqueAction" xmi:id="_inB" name="ib"><result xmi:type="uml:OutputPin" xmi:id="_inBR" name="r">` + loopInteger + `</result><language>JavaScript</language><body>r = 1;</body></node>
+</node>`
+
+// besideADerivedID is the loops model holding nestedInALoopBody, with a class whose
+// xmi:id would be the id derived under id.
+func besideADerivedID(t *testing.T, id string) []byte {
+	t.Helper()
+	const at = `<bodyPart xmi:idref="_grow"/>`
+	x := bytes.Replace(fixtureXMI(t, "loops"), []byte(at), []byte(at+nestedInALoopBody), 1)
+	return bytes.Replace(x, []byte(`<packagedElement `),
+		[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="`+id+`_om" name="Other"/><packagedElement `), 1)
+}
+
+// A variable and a loop variable held inside a part of a loop keep the identity develop
+// writes for them beside an id derived under theirs: only nodes and pins give way.
+func TestIdentityOfALoopVariableInsideALoopPartStandsBesideAnIDDerivedUnderIt(t *testing.T) {
+	for id, name := range map[string]string{"_temp": "::san::temp", "_inLV": "::inner::lv", "_inVar": "::inner::iv"} {
+		r := migrateProject(t, besideADerivedID(t, id), "proj-1")
+		table, _ := identityTable(t, r.Notation)
+		if fqn, written := declaredIdentities(t, table)[id]; !written || !strings.HasSuffix(fqn, name) {
+			t.Errorf("%s identifies %q, want the declaration %s", id, fqn, name)
+		}
+		if es := entriesFor(r, id); len(es) != 1 || strings.Contains(es[0].Note, "is not written as its identity") {
+			t.Errorf("entries for %s = %+v", id, es)
+		}
+	}
+}
+
+// A node and a pin give way at any depth inside a part of a loop: within a structured
+// node, within one inside that, and within a loop held by the body.
+func TestIdentityGivesWayAtAnyDepthInsideALoopPart(t *testing.T) {
+	for _, id := range []string{"_sanAct", "_sanPin", "_san2", "_san2Act", "_san2Pin", "_inL", "_inLVi", "_inRes", "_inT", "_inTR", "_inB", "_inBR"} {
+		r := migrateProject(t, besideADerivedID(t, id), "proj-1")
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, "Model::Other", id+"_om", "proj-1")
+		if fqn, written := declaredIdentities(t, table)[id]; written {
+			t.Errorf("%s identifies %s beside %s_om, an id derived under it", id, fqn, id)
+		}
+	}
+	// Without such an id every one of them is identified.
+	const at = `<bodyPart xmi:idref="_grow"/>`
+	r := migrateProject(t, bytes.Replace(fixtureXMI(t, "loops"), []byte(at), []byte(at+nestedInALoopBody), 1), "proj-1")
+	table, _ := identityTable(t, r.Notation)
+	ids := declaredIdentities(t, table)
+	for _, id := range []string{"_san", "_sanAct", "_sanPin", "_san2", "_san2Act", "_san2Pin", "_inL", "_inLV", "_inLVi", "_inRes", "_inVar", "_inT", "_inTR", "_inB", "_inBR", "_temp"} {
+		if _, written := ids[id]; !written {
+			t.Errorf("%s takes no identity", id)
+		}
+	}
+}
+
+// A node the model names as a made action of the loop keeps its name, and so the
+// qualified name develop writes; the made action takes the number.
+func TestLoopPartNodeKeepsANameTheLoopWouldMake(t *testing.T) {
+	node := func(id, name string) string {
+		return `<node xmi:type="uml:OpaqueAction" xmi:id="` + id + `" name="` + name + `"><language>JavaScript</language><body>x = 1;</body></node>`
+	}
+	const setupAt, bodyAt = `<setupPart xmi:idref="_zero"/>`, `<bodyPart xmi:idref="_grow"/>`
+	x := bytes.Replace(fixtureXMI(t, "loops"), []byte(setupAt), []byte(setupAt+
+		`<setupPart xmi:idref="_sc"/><setupPart xmi:idref="_sl"/><setupPart xmi:idref="_sa"/>`+
+		node("_sc", "cycle")+node("_sl", "closing")+node("_sa", "again")), 1)
+	x = bytes.Replace(x, []byte(bodyAt), []byte(bodyAt+
+		`<bodyPart xmi:idref="_pc"/><bodyPart xmi:idref="_pl"/><bodyPart xmi:idref="_pa"/>`+
+		node("_pc", "cycle")+node("_pl", "closing")+node("_pa", "again")), 1)
+	r := migrateProject(t, x, "proj-1")
+	table, _ := identityTable(t, r.Notation)
+	ids := declaredIdentities(t, table)
+	for id, want := range map[string]string{
+		"_sc": "Model::Loops::Looping::loop::setup::cycle",
+		"_sl": "Model::Loops::Looping::loop::setup::closing",
+		"_sa": "Model::Loops::Looping::loop::setup::again",
+		// The loop that tests last writes no closing and no again: only cycle is numbered.
+		"_pc": "Model::Loops::PostLoop::post::iterate::cycle2::body::cycle",
+		"_pl": "Model::Loops::PostLoop::post::iterate::cycle2::body::closing",
+		"_pa": "Model::Loops::PostLoop::post::iterate::cycle2::body::again",
+	} {
+		if ids[id] != want {
+			t.Errorf("%s identifies %q, want %q", id, ids[id], want)
+		}
+	}
+	wantLine(t, r.Notation, "then action iterate loop action cycle2 {")
+	wantLine(t, r.Notation, "then action closing2 if not test.le.r {")
+	wantLine(t, r.Notation, "} else action again2 {")
+}

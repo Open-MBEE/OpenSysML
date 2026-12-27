@@ -351,11 +351,13 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 	next := a.fresh("next")
 	results := a.fresh("results")
 	ended := a.fresh("ended")
-	cycle := a.fresh("cycle")
-	closing := a.fresh("closing")
-	again := a.fresh("again")
-	for _, madeUp := range []string{setup, iterate, test, body, next, results, ended, cycle, closing, again} {
+	for _, madeUp := range []string{setup, iterate, test, body, next, results, ended} {
 		a.m.take(n, madeUp)
+	}
+	// No part refers to these, so a node's own name stands and the made name takes the number.
+	cycle, closing, again := a.besideParts(s, "cycle"), "", ""
+	if s.testedFirst {
+		closing, again = a.besideParts(s, "closing"), a.besideParts(s, "again")
 	}
 	partName := [3]string{setup, test, body}
 	// Each part is reached through the named actions it is written within.
@@ -467,15 +469,29 @@ func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, nex
 	decision(false)
 }
 
+// besideParts is base made fresh and unlike the name of any node of a part of the loop.
+func (a *activity) besideParts(s *loopShape, base string) string {
+	for {
+		name := a.fresh(base)
+		if !slices.ContainsFunc(s.parts[:], func(part []*sysmlv1.Element) bool {
+			return slices.ContainsFunc(part, func(node *sysmlv1.Element) bool { return a.m.nameOf(node) == name })
+		}) {
+			return name
+		}
+	}
+}
+
 // yieldsWithin marks a node of a loop part, the nodes within it and their pins as giving
-// way; what else a node holds keeps the identity it has always taken.
+// way; a variable, a loop variable among them, keeps the identity it has always taken.
 func (a *activity) yieldsWithin(node *sysmlv1.Element) {
 	a.m.givesWay[node] = true
-	for _, pin := range append(inputPins(node), outputPins(node)...) {
-		a.m.givesWay[pin] = true
-	}
-	for _, held := range node.Owned("node") {
-		a.yieldsWithin(held)
+	for _, held := range node.Children {
+		switch {
+		case held.Role == "node":
+			a.yieldsWithin(held)
+		case nodeKind(held) == nodePin && held.Role != "loopVariable":
+			a.m.givesWay[held] = true
+		}
 	}
 }
 
