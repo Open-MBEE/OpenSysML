@@ -70,10 +70,6 @@ func TestSysIDERefusesARefThatMoved(t *testing.T) {
 			t.Skipf("%s is not on PATH", tool)
 		}
 	}
-	script, err := os.ReadFile(sysideScript)
-	if err != nil {
-		t.Fatal(err)
-	}
 	const moved = "0123456789abcdef0123456789abcdef01234567"
 
 	sysideURL, sysideCommit := sysideUpstream(t, "main", map[string]string{
@@ -94,17 +90,7 @@ func TestSysIDERefusesARefThatMoved(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
-			driver := filepath.Join(root, "scripts", "syside-validator", "validate-syside.cjs")
-			if err := os.MkdirAll(filepath.Dir(driver), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(driver, nil, 0o644); err != nil {
-				t.Fatal(err)
-			}
-			copied := filepath.Join(root, "scripts", "download-syside.sh")
-			if err := os.WriteFile(copied, script, 0o755); err != nil {
-				t.Fatal(err)
-			}
+			copied := sysideCheckout(t, root)
 			command := exec.Command("bash", copied, "--force")
 			command.Env = append(os.Environ(), "SYSIDE_REPO="+sysideURL, "SYSIDE_STDLIB_REPO="+stdlibURL)
 			command.Env = append(command.Env, tc.env...)
@@ -117,6 +103,73 @@ func TestSysIDERefusesARefThatMoved(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(root, "build", "syside")); !os.IsNotExist(err) {
 				t.Errorf("build/syside exists after a refused pin (stat: %v)", err)
+			}
+		})
+	}
+}
+
+// sysideCheckout gives root the driver and a copy of the script, and returns the copy's path.
+func sysideCheckout(t *testing.T, root string) string {
+	t.Helper()
+	script, err := os.ReadFile(sysideScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSysideFile(t, filepath.Join(root, "scripts", "syside-validator", "validate-syside.cjs"), "")
+	copied := filepath.Join(root, "scripts", "download-syside.sh")
+	writeSysideFile(t, copied, string(script))
+	return copied
+}
+
+func writeSysideFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An existing build is reused only when its stamp names every requested pin.
+func TestSysIDEReusesOnlyABuildOfTheRequestedPin(t *testing.T) {
+	for _, tool := range []string{"bash", "git", "node", "pnpm"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not on PATH", tool)
+		}
+	}
+	const commit, stdlibCommit = "0123456789abcdef0123456789abcdef01234567", "89abcdef0123456789abcdef0123456789abcdef"
+	stamp := func(version, commit, spec, stdlib string) string {
+		return "SYSIDE_VERSION=" + version + "\nSYSIDE_COMMIT=" + commit + "\nSYSIDE_SPEC=" + spec + "\nSYSIDE_STDLIB_COMMIT=" + stdlib + "\n"
+	}
+	for _, tc := range []struct {
+		name, stamp string
+		reused      bool
+	}{
+		{"the requested pin", stamp("9.9.9", commit, "2099-01", stdlibCommit), true},
+		{"another version", stamp("0.0.0", commit, "2099-01", stdlibCommit), false},
+		{"another commit", stamp("9.9.9", stdlibCommit, "2099-01", stdlibCommit), false},
+		{"another specification", stamp("9.9.9", commit, "1999-01", stdlibCommit), false},
+		{"another library commit", stamp("9.9.9", commit, "2099-01", commit), false},
+		{"an empty stamp", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			script := sysideCheckout(t, root)
+			built := filepath.Join(root, "build", "syside")
+			writeSysideFile(t, filepath.Join(built, "validate-syside"), "")
+			writeSysideFile(t, filepath.Join(built, "sysml.library", "Base.kerml"), "")
+			writeSysideFile(t, filepath.Join(built, "syside-pin.txt"), tc.stamp)
+			command := exec.Command("bash", script)
+			// No repository answers, so a build that is not reused stops at the first clone.
+			command.Env = append(os.Environ(), "SYSIDE_TAG=9.9.9", "SYSIDE_SPEC=2099-01", "SYSIDE_COMMIT="+commit,
+				"SYSIDE_STDLIB_COMMIT="+stdlibCommit, "SYSIDE_REPO=file://"+filepath.Join(root, "absent"))
+			out, err := command.CombinedOutput()
+			if reused := err == nil && strings.Contains(string(out), "already built"); reused != tc.reused {
+				t.Errorf("reused = %t, want %t (exit: %v)\n%s", reused, tc.reused, err, out)
+			}
+			if !tc.reused && !strings.Contains(string(out), "built from another pin") {
+				t.Errorf("the rebuild does not say why:\n%s", out)
 			}
 		})
 	}
