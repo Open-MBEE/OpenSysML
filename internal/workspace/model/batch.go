@@ -177,17 +177,31 @@ func inputKind(in Input) source.Kind {
 	return source.KindOf(in.Name)
 }
 
-// reserveBatch is each input's name's change count as the batch starts, which is
-// what commitBatch installs over: a name opened and removed meanwhile is absent
-// again, but its count has moved.
+// reserveBatch is each input's name's change count as the batch starts, which commitBatch
+// installs over and ends: a name opened and removed meanwhile is absent, but its count has moved.
 func (w *Workspace) reserveBatch(inputs []Input) map[string]uint64 {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.batches++
 	was := make(map[string]uint64, len(inputs))
 	for _, in := range inputs {
 		was[in.Name] = w.changes[in.Name]
 	}
 	return was
+}
+
+// releaseBatchLocked ends a reservation; once none is left, the counts of the
+// names removed under them and still absent are dropped. Caller holds the write lock.
+func (w *Workspace) releaseBatchLocked() {
+	if w.batches--; w.batches > 0 {
+		return
+	}
+	for name := range w.removed {
+		if w.docs[name] == nil {
+			delete(w.changes, name)
+		}
+	}
+	clear(w.removed)
 }
 
 // commitBatch installs the parsed and recorded documents whose name is as the
@@ -196,6 +210,7 @@ func (w *Workspace) reserveBatch(inputs []Input) map[string]uint64 {
 func (w *Workspace) commitBatch(ctx context.Context, was map[string]uint64, docs []batchDoc, open bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	defer w.releaseBatchLocked()
 	var installed, recorded []string
 	for _, d := range docs {
 		if ctx.Err() != nil {

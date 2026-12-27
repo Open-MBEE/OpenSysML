@@ -9,7 +9,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // Detached is the workspace's documents as they stood when it was taken, on an
@@ -84,7 +83,7 @@ func (w *Workspace) heldTextLocked() source.Lookup {
 	for name, d := range w.docs {
 		files[name] = d.sf
 	}
-	return source.TextOf(files, libs.Text(w.libSource))
+	return source.TextOf(files, w.libText)
 }
 
 // privateIndexLocked indexes the workspace's documents on an index the workspace

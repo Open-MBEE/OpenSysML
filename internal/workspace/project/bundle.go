@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -169,41 +171,79 @@ func recordedMembers(dir string, content []byte) (map[string][]byte, error) {
 	return members, nil
 }
 
-// modelMembers reads the project file and model files of a directory without a .meta.json (what §10.3
-// says an archive holds), leaving out hidden entries, library directories and nested projects' trees.
+// modelMembers reads the project file and model files of a directory without a .meta.json (§10.3),
+// less hidden entries, library directories and nested projects; links are followed inside it only.
 func modelMembers(dir string) (map[string][]byte, error) {
-	members := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		hidden := rel != "." && strings.HasPrefix(d.Name(), ".")
-		if d.IsDir() {
-			// A project nested in the directory is a project of its own,
-			// bundled on its own.
-			if hidden || IsLibraryDir(filepath.Dir(path), d.Name()) || (rel != "." && IsProjectDir(path)) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() || (rel != ProjectFile && (hidden || !IsModelFile(rel))) {
-			return nil
-		}
-		content, err := os.ReadFile(path) // #nosec G304 G122 -- a model file under the directory being archived.
-		if err != nil {
-			return err
-		}
-		members[filepath.ToSlash(rel)] = content
-		return nil
-	})
+	root, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return nil, err
 	}
+	members := map[string][]byte{}
+	if err := walkMembers(root, root, "", map[string]bool{}, members); err != nil {
+		return nil, err
+	}
 	return members, nil
+}
+
+// walkMembers adds to members the files modelMembers keeps under dir, whose slash-separated path
+// under root is rel; visited holds the resolved directories dir is under, ending a link cycle.
+func walkMembers(root, dir, rel string, visited map[string]bool, members map[string][]byte) error {
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	if visited[resolved] {
+		return nil
+	}
+	visited[resolved] = true
+	defer delete(visited, resolved)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		member := e.Name()
+		if rel != "" {
+			member = rel + "/" + e.Name()
+		}
+		link := e.Type()&fs.ModeSymlink != 0
+		info, err := os.Stat(path) // resolves a link to what it points at
+		if err != nil {
+			// A dangling link names no file to archive.
+			if link && errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return err
+		}
+		hidden := strings.HasPrefix(e.Name(), ".")
+		switch {
+		case info.IsDir():
+			// A project nested in the directory is a project of its own, bundled on its own.
+			if hidden || IsLibraryDir(dir, e.Name()) || IsProjectDir(path) {
+				continue
+			}
+		case !info.Mode().IsRegular() || (member != ProjectFile && (hidden || !IsModelFile(member))):
+			continue
+		}
+		if link {
+			if err := confinedTo(root, path); err != nil {
+				return fmt.Errorf("%s is a link the archive cannot follow: %w", member, err)
+			}
+		}
+		if info.IsDir() {
+			if err := walkMembers(root, path, member, visited, members); err != nil {
+				return err
+			}
+			continue
+		}
+		content, err := os.ReadFile(path) // #nosec G304 -- a model file under the directory being archived, confined to it.
+		if err != nil {
+			return err
+		}
+		members[member] = content
+	}
+	return nil
 }
 
 // generateMeta writes the .meta.json of a project directory that has none:
@@ -211,7 +251,8 @@ func modelMembers(dir string) (map[string][]byte, error) {
 // checksum of every member, and the metamodel of the files' notation.
 func generateMeta(members map[string][]byte) ([]byte, error) {
 	meta := Meta{Index: map[string]string{}, Checksum: map[string]Checksums{}, Metamodel: MetamodelKerML}
-	for name, content := range members {
+	for _, name := range slices.Sorted(maps.Keys(members)) {
+		content := members[name]
 		if strings.HasSuffix(name, ".sysml") {
 			meta.Metamodel = MetamodelSysML
 		}

@@ -15,7 +15,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // ErrNoView is a document that declares no view, which is rendered through a
@@ -429,7 +428,7 @@ func (w *Workspace) elementIDsLocked() view.ElementIDs {
 // for the labels a rendering takes verbatim across document boundaries. It is
 // read under the lock, so it always sees the document the index was built from.
 func (w *Workspace) sourceText() view.SourceText {
-	lib := libs.Text(w.libSource)
+	lib := w.libText
 	return func(doc string, span source.Span) string {
 		if d := w.docs[doc]; d != nil {
 			return d.sf.Text(span)

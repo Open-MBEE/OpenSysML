@@ -26,15 +26,11 @@ import (
 // its declarations whether or not the cache held anything for it; a record
 // carries only the derived facts whose derivation dominates a cold load.
 type Loader struct {
-	src   Source
-	cache *Cache
-	// RequireResolved makes LoadAll cache no document with an unresolved
-	// specialization target, since a key does not describe the index a record was
-	// built in.
-	RequireResolved bool
-	loaded          []pending // documents loaded this session, awaiting their facts
-	digest          string    // memoized digest of the library set (see setDigest)
-	hits            int       // documents of the last LoadAll whose facts a record supplied
+	src    Source
+	cache  *Cache
+	loaded []pending // documents loaded this session, awaiting their facts
+	digest string    // memoized digest of the library set (see setDigest)
+	hits   int       // documents of the last LoadAll whose facts a record supplied
 }
 
 // pending is a parsed document whose facts are not installed yet, with the cache
@@ -256,17 +252,16 @@ func (l *Loader) installFacts(idx *symbols.Index, store bool) {
 	r := resolve.New(idx)
 	model := semantics.NewModel(r) // shared: its whole-index memoization is per-model
 	type built struct {
-		doc      pending
-		rec      *IndexRecord
-		resolved bool
+		doc pending
+		rec *IndexRecord
 	}
 	records := make([]built, 0, len(missing))
 	for _, doc := range missing {
-		rec, resolved := recordFromIndex(doc.name, idx, model)
+		rec := recordFromIndex(doc.name, idx, model)
 		if rec == nil {
 			continue
 		}
-		records = append(records, built{doc: doc, rec: rec, resolved: resolved})
+		records = append(records, built{doc: doc, rec: rec})
 	}
 
 	// Every record is derived before any is installed, so what one document
@@ -281,9 +276,6 @@ func (l *Loader) installFacts(idx *symbols.Index, store bool) {
 	// Records the library stopped asking for are pruned here, where a write happened.
 	defer l.cache.Prune()
 	for _, b := range records {
-		if l.RequireResolved && !b.resolved {
-			continue
-		}
 		_ = l.cache.Store(b.doc.key, b.rec) // cache write failure is non-fatal
 	}
 }

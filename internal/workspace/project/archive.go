@@ -509,7 +509,7 @@ func (a *Archive) Read(member string) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s: no member %q", a.Path, member)
 	}
-	return content, nil
+	return bytes.Clone(content), nil
 }
 
 // Files lists the model files of the archive as the paths they load under:

@@ -24,8 +24,14 @@ func (w *Workspace) HighlightTokens(name string) ([]byte, []semtok.Token) {
 	if doc == nil {
 		return nil, nil
 	}
+	// Reference tokens are read from the tree, which a record does not carry.
+	if doc.Recorded() {
+		doc = w.hydrateLocked(doc.Name)
+		w.index.ExpandWildcardImports()
+		w.invalidateLocked(doc.Name)
+	}
 	var out []semtok.Token
-	w.queryLocked(name, func(resolver *resolve.Resolver, _ *semantics.Model) {
+	w.queryLocked(doc.Name, func(resolver *resolve.Resolver, _ *semantics.Model) {
 		out = highlight.Tokens(doc.Content, doc.Kind(), doc.AST, doc.Scope, resolution{r: resolver})
 	})
 	return doc.Content, out

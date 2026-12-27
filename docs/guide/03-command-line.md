@@ -552,7 +552,8 @@ naming it (`.meta.json records LICENSE, which is not in the directory`). The kep
 is verified on the way: a recorded checksum that no longer matches refuses the bundle. A
 directory without a `.meta.json` is archived as KerML 10.3 describes a project archive — its
 `.project.json` and its model files (`.sysml`, `.kerml`), outside hidden entries, library
-directories (`lib/`, `.sysand/lib`) and nested projects — and the `.meta.json` is generated
+directories (`lib/`, `.sysand/lib`) and nested projects, a linked file or directory being
+followed while it stays inside the directory and refused by name when it leads outside — and the `.meta.json` is generated
 with the index, a SHA256 checksum per member and a creation time of `SOURCE_DATE_EPOCH` when
 that is set; to carry a license or any other file, record it in a `.meta.json` of your own.
 An archive another tool wrote re-bundles from its unbundled directory to the files its

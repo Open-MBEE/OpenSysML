@@ -1,6 +1,7 @@
 package libs
 
 import (
+	"bytes"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"sync"
@@ -41,7 +42,7 @@ func (s *snapshotSource) Read(name string) ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f := s.fileLocked(name)
-	return f.content, f.err
+	return bytes.Clone(f.content), f.err
 }
 
 // text answers a span of the named file from the bytes the index was built
