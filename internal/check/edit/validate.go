@@ -242,9 +242,8 @@ func errorsOnly(diags []diag.Diagnostic) []diag.Diagnostic {
 	return out
 }
 
-// introduced returns the diagnostics of the edited notation that the original
-// did not already have. Spans move when bytes are spliced, so a diagnostic is
-// identified by what it says and the element it says it in, where that is known.
+// introduced returns the diagnostics of the edited notation that the original did not
+// already have, each identified by what it says: spans move when bytes are spliced.
 func introduced(before, after []diag.Diagnostic) []diag.Diagnostic {
 	counts := map[string]int{}
 	for _, d := range before {
