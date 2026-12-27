@@ -177,7 +177,9 @@ func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node
 		sem      *semantics.Model
 	)
 	if graph != nil {
-		resolver, sem = freshSemantics(graph.resolver)
+		own, done := graph.querySemantics().take(graph.resolver)
+		defer done()
+		resolver, sem = own.resolver, own.sem
 	}
 	for i, stmt := range stmts {
 		o.fixed[i] = chained || keepsPlace(stmt)

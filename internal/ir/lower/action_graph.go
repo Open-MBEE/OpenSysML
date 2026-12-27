@@ -121,6 +121,10 @@ type ActionGraph struct {
 	// it gives a meaning to (Probability) from any other; nil reads none.
 	resolver *resolve.Resolver
 	sem      *semantics.Model
+	// isolated serves the graph's lazy queries; isolatedOf is the state machine's instead,
+	// for a flow standing in for one of its behaviors.
+	isolated   querySemantics
+	isolatedOf *querySemantics
 
 	// Exprs is the table the graph's ExprIDs index, shared with the flows of its blocks.
 	Exprs *ExprTable
@@ -992,6 +996,14 @@ func ToActionGraph(actionDecl ast.Node, scope *symbols.Scope) (*ActionGraph, err
 
 // Resolver is the resolver the graph was lowered with, nil for none.
 func (g *ActionGraph) Resolver() *resolve.Resolver { return g.resolver }
+
+// querySemantics is where the graph's lazy queries keep their isolated semantics.
+func (g *ActionGraph) querySemantics() *querySemantics {
+	if g.isolatedOf != nil {
+		return g.isolatedOf
+	}
+	return &g.isolated
+}
 
 // Semantics is the semantic model over the graph's resolver, built once and
 // shared by every footprint of the graph; nil without a resolver.

@@ -890,3 +890,27 @@ func TestConcurrentBehaviorOrderRaceFree(t *testing.T) {
 		wg.Wait()
 	}
 }
+
+// Queries one after another read one isolated model; a query never reads the model
+// another still holds.
+func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
+	graph, err := resolvedStateGraph(t, `package M { state m { entry; then on; state on; } }`)
+	if err != nil {
+		t.Fatalf("resolvedStateGraph: %v", err)
+	}
+	first, done := graph.isolated.take(graph.resolver)
+	if first.sem == nil || first.resolver == graph.resolver {
+		t.Fatalf("the query's semantics are not isolated from the graph's resolver")
+	}
+	second, doneSecond := graph.isolated.take(graph.resolver)
+	if second == first || second.sem == first.sem {
+		t.Errorf("two queries in flight share one semantic model")
+	}
+	doneSecond()
+	done()
+	next, doneNext := graph.isolated.take(graph.resolver)
+	defer doneNext()
+	if next != first {
+		t.Errorf("a later query built its semantics anew, want the model the last one handed back")
+	}
+}

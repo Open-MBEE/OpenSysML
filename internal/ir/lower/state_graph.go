@@ -37,6 +37,8 @@ type StateGraph struct {
 	// which the Probability metadata of a behavior's body is read.
 	resolver *resolve.Resolver
 	sem      *semantics.Model
+	// isolated serves the machine's lazy footprint and order queries.
+	isolated querySemantics
 
 	// Exprs is the table the graph's ExprIDs index, shared with the flows of its behaviors.
 	Exprs *ExprTable
