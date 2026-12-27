@@ -104,9 +104,8 @@ func parseWhereText(text string, table *Table) (Query, error) {
 	return q, nil
 }
 
-// namesParameter reports whether an oslc. parameter follows an '&' of text. A
-// where expression holds an '&' only inside a value, so text that parses as
-// one is never asked.
+// namesParameter reports whether an oslc. parameter follows an '&' of text;
+// asked only of text that is no where expression, which holds '&' in values alone.
 func namesParameter(text string) bool {
 	parts := strings.Split(text, "&")
 	for _, part := range parts[1:] {
