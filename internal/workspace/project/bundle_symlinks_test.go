@@ -260,3 +260,24 @@ func TestBundleConfinesALinkedMetaFile(t *testing.T) {
 		}
 	})
 }
+
+// A project directory with a .meta.json bundles under a relative path, the working
+// directory included: its recorded files are read under the directory's absolute path.
+func TestBundleReadsRecordedFilesUnderARelativeProjectPath(t *testing.T) {
+	for name, path := range map[string]string{"a relative directory": "proj", "the working directory": "."} {
+		t.Run(name, func(t *testing.T) {
+			proj, _ := symlinkProject(t)
+			writeTree(t, proj, map[string]string{
+				".meta.json": `{"index":{"P":"Own.sysml"},"created":"2026-01-01T00:00:00Z"}`,
+			})
+			t.Chdir(filepath.Dir(proj))
+			if path == "." {
+				t.Chdir(proj)
+			}
+			got := bundledNames(t, path)
+			if want := []string{".meta.json", ".project.json", "Own.sysml"}; !slices.Equal(got, want) {
+				t.Fatalf("archive members are %v, want %v", got, want)
+			}
+		})
+	}
+}

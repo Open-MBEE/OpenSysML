@@ -132,7 +132,7 @@ func bundleMembers(dir string) (map[string][]byte, error) {
 		info, lerr := os.Lstat(path)
 		return nil, unfollowed(MetaFile, lerr == nil && info.Mode()&fs.ModeSymlink != 0, err)
 	}
-	return recordedMembers(tree, dir, meta)
+	return recordedMembers(tree, meta)
 }
 
 // tree is a project directory being archived: its path, absolute with links
@@ -211,7 +211,7 @@ func unfollowed(member string, link bool, err error) error {
 
 // recordedMembers reads the files the directory's .meta.json content records, with the two manifests;
 // a recorded file missing, not regular, or reached through a link leading outside is an error naming it.
-func recordedMembers(t *tree, dir string, content []byte) (map[string][]byte, error) {
+func recordedMembers(t *tree, content []byte) (map[string][]byte, error) {
 	meta, err := ParseMeta(content)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", MetaFile, err)
@@ -229,7 +229,8 @@ func recordedMembers(t *tree, dir string, content []byte) (map[string][]byte, er
 		if _, done := members[member]; done {
 			continue
 		}
-		path := filepath.Join(dir, filepath.FromSlash(member))
+		// Joined to the tree's own path, absolute as its reads compare.
+		path := filepath.Join(t.path, filepath.FromSlash(member))
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("%s records %s, which is not in the directory", MetaFile, member)
@@ -240,7 +241,7 @@ func recordedMembers(t *tree, dir string, content []byte) (map[string][]byte, er
 		if !info.Mode().IsRegular() {
 			return nil, fmt.Errorf("%s records %s, which is not a regular file", MetaFile, member)
 		}
-		if err := confinedTo(dir, filepath.Dir(path)); err != nil {
+		if err := confinedTo(t.path, filepath.Dir(path)); err != nil {
 			return nil, fmt.Errorf("%s records %s, which %w", MetaFile, member, err)
 		}
 		content, err := t.readFile(path)
