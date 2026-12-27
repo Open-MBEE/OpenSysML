@@ -342,6 +342,27 @@ func TestFormattingBareCRDocument(t *testing.T) {
 	}
 }
 
+// A last line that ends in a bare CR is followed by an empty one, where an edit
+// appending to the document starts.
+func TestLineTableCountsTheLineAfterAFinalBareCR(t *testing.T) {
+	content := []byte("package P {\rpart a;\r}\r")
+	_, offsets := cutLines(content)
+	if got, want := newLineTable(content, offsets).position(len(content)), (protocol.Position{Line: 3}); got != want {
+		t.Errorf("end of document = %v, want %v", got, want)
+	}
+}
+
+// A column past the end of a bare CR line clamps to that line's end.
+func TestPositionToOffsetStopsAtABareCR(t *testing.T) {
+	content := []byte("package P {\rpart a;\r}\r")
+	if got := positionToOffset(content, protocol.Position{Line: 0, Character: 99}); got != 11 {
+		t.Errorf("offset = %d, want 11", got)
+	}
+	if got := positionToOffset(content, protocol.Position{Line: 1, Character: 99}); got != 19 {
+		t.Errorf("offset = %d, want 19", got)
+	}
+}
+
 // Mixed line endings are normalised to the dominant one. A protocol position
 // cannot sit between a CR and its LF, so the edit that drops or adds the CR
 // replaces the whole terminator, running to the start of the next line.

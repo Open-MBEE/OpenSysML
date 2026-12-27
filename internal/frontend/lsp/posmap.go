@@ -50,7 +50,7 @@ func (p positions) offset(pos protocol.Position) int {
 		return len(p.content)
 	}
 	units := 0
-	for i < len(p.content) && p.content[i] != '\n' {
+	for i < len(p.content) && p.content[i] != '\n' && p.content[i] != '\r' {
 		if units >= int(pos.Character) {
 			break
 		}
