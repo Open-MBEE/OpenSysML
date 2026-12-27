@@ -313,6 +313,35 @@ func TestMadeIdsGoWithTheirElementsIdentityTakenBack(t *testing.T) {
 	}
 }
 
+// A root whose only identities are a viewpoint's own and the one made of it loses its binding
+// with them, and an xmi:id that is an id derived in that root stands as it does without them.
+func TestMadeIdTakenBackUnbindsItsRootInTheSamePass(t *testing.T) {
+	data := []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.5.1" xmlns:xmi="http://www.omg.org/spec/XMI/20131001"
+         xmlns:uml="http://www.omg.org/spec/UML/20161101"
+         xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">
+  <uml:Model xmi:type="uml:Model" xmi:id="_m" name="Model">
+    <packagedElement xmi:type="uml:Class" xmi:id="Other__Alpha" name="Beta"/>
+  </uml:Model>
+  <uml:Model xmi:type="uml:Model" name="Other">
+    <packagedElement xmi:type="uml:Class" name="Alpha"/>
+    <packagedElement xmi:type="uml:Class" name="Ghost"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="Other__Ghost" name="Safety Viewpoint"/>
+  </uml:Model>
+  <sysml:Viewpoint xmi:id="_s" base_Class="Other__Ghost"/>
+</xmi:XMI>`)
+	r := migrateProject(t, data, "p")
+	wantClean(t, "roots.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Beta", "Other__Alpha", "p")
+	if bytes.Contains(r.Notation, []byte(`id = "Other__Ghost`)) || bytes.Contains(r.Notation, []byte("about Other ")) {
+		t.Errorf("the viewpoint keeps an id or binds its root:\n%s", r.Notation)
+	}
+	if entries := entriesFor(r, "Other__Alpha"); len(entries) != 1 || strings.Contains(entries[0].Note, "identity") {
+		t.Errorf("Beta entries = %+v", entries)
+	}
+}
+
 // A Document written at the top level, which alone would bind a root, takes no made id.
 func TestDocGenDocumentAtTheTopLevelTakesNoMadeId(t *testing.T) {
 	r, err := migrate.MigrateOptions("top.xmi", []byte(`<?xml version="1.0" encoding="UTF-8"?>

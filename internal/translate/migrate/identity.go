@@ -457,34 +457,50 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		if len(yields) > 0 {
 			clashes = yields
 		}
+		// The ids made beside a view's or an element's own go with it, and its note says why.
+		followers := map[string]string{}
+		for id, v := range m.identifiedViews {
+			if v.d.ID != id && clashes[id] == nil {
+				followers[id] = v.d.ID
+			}
+		}
+		for id := range m.besideOwn {
+			if e := m.identifiedBy[id]; e != nil && clashes[id] == nil {
+				followers[id] = e.ID
+			}
+		}
+		follow := func() {
+			for id, own := range followers {
+				if clash := clashes[own]; clash != nil {
+					clashes[id] = &identityClash{waits: clash.waits}
+				} else {
+					delete(clashes, id)
+				}
+			}
+		}
+		follow()
 		// A root none of whose identities stand loses its binding, and its ids leave the project.
 		unbinds := func(root *symbols.Symbol) bool {
 			return !slices.ContainsFunc(held[root], func(id string) bool { return clashes[id] == nil })
 		}
 		// One that meets only what this pass takes out of its project may stand once that is gone.
 		for id, clash := range clashes {
+			if followers[id] != "" {
+				continue
+			}
 			clash.waits = len(yields) == 0 && len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
 				return other == id || clashes[other] == nil
 			}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
 				return root == nil || !unbinds(root)
 			})
 		}
+		follow()
 		if slices.ContainsFunc(slices.Collect(maps.Values(clashes)), func(c *identityClash) bool { return !c.waits }) {
 			maps.DeleteFunc(clashes, func(_ string, c *identityClash) bool { return c.waits })
 		} else {
 			keepAwaited(clashes, held)
 		}
-		// The ids made beside a view's or an element's own go with it, and its note says why.
-		for id, v := range m.identifiedViews {
-			if clashes[v.d.ID] != nil && clashes[id] == nil {
-				clashes[id] = &identityClash{}
-			}
-		}
-		for id := range m.besideOwn {
-			if e := m.identifiedBy[id]; e != nil && clashes[e.ID] != nil && clashes[id] == nil {
-				clashes[id] = &identityClash{}
-			}
-		}
+		follow()
 		unbound := map[string]bool{}
 		for root := range held {
 			if unbinds(root) {
