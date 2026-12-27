@@ -368,6 +368,24 @@ func TestKeepsTheBlankLineAfterALineComment(t *testing.T) {
 	}
 }
 
+// A carriage return written inside a string is content, not a line ending: the
+// document keeps its line feeds on every pass and the string keeps its bytes.
+func TestCarriageReturnsInAStringLeaveLineFeeds(t *testing.T) {
+	const str = `"a` + "\rb\rc\rd\re" + `"`
+	for _, src := range []string{
+		"package P {\n    attribute s = " + str + ";\n}\n",
+		"package P {\n\n\n\n    attribute s = " + str + ";\n\n\n\n}\n",
+	} {
+		got := format(t, src)
+		if strings.Count(got, "\r") != 4 || !strings.Contains(got, str) {
+			t.Errorf("format(%q) = %q, want the string kept and line feeds elsewhere", src, got)
+		}
+		if again := format(t, got); again != got {
+			t.Errorf("formatting twice differs:\n%q\nthen:\n%q", got, again)
+		}
+	}
+}
+
 // A bare `\r` ends a line as `\r\n` and `\n` do (KerML 1.1 §8.2.2.1).
 func TestFormatsBareCarriageReturnLines(t *testing.T) {
 	for _, tc := range []struct{ name, src, want string }{
