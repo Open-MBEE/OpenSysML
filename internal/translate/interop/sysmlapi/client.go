@@ -604,8 +604,9 @@ func (e *IncompleteListingError) Error() string {
 
 // Elements reads a commit's elements a page at a time. A page that overruns
 // size or repeats an element is a server ignoring paging; the repeat is
-// dropped rather than counted twice. A listing that cannot be read to its end
-// is an IncompleteListingError beside the elements read so far.
+// dropped rather than counted twice.
+//
+// A listing that cannot be read to its end is an IncompleteListingError.
 func (c *Client) Elements(ctx context.Context, project, commit string, size int) (Listing, error) {
 	var listing Listing
 	seen := make(map[string]bool)
