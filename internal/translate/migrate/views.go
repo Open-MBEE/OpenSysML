@@ -460,6 +460,7 @@ func (m *migration) viewpointBody(e *sysmlv1.Element) {
 	m.comments(e)
 	name := m.freshName(e, lowerFirst(m.nameFor(e)))
 	m.w.madeUp(writeName(name))
+	m.declares(e, e, writeName(name), "viewpoint")
 	m.w.block("viewpoint "+writeName(name), func() {
 		m.viewpointTags(e)
 	})

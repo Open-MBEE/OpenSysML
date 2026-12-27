@@ -130,6 +130,39 @@ func (m *migration) viewIdentity(v *view, bind func(root string)) {
 		m.identifiedViews[id] = v
 		m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
 			" { id = " + source.StandardStringText(id) + "; }")
+		m.tableIdentity(v)
+	}
+}
+
+// tableIdentity writes, for the one table definition of identified view v, ids made of the
+// diagram's xmi:id as the identities of its Document, the Document's Table and its row query.
+func (m *migration) tableIdentity(v *view) {
+	// A Document at the top level is a root of its own, which the view's id does not bind.
+	if len(v.tables) != 1 || !v.tables[0].written() || v.host == nil {
+		return
+	}
+	td, host := v.tables[0], m.memberRef(v.host, nil)+"::"
+	doc := host + writeName(td.doc)
+	for _, made := range []struct{ name, role string }{
+		{doc, "document"}, {doc + "::rows", "table"}, {host + writeName(td.query), "query"},
+	} {
+		id := v.d.ID + "-" + made.role
+		lost := func(why string) {
+			m.noteView(v, "no identity is written for "+made.name+": "+why)
+		}
+		// A made id gives way to the xmi:ids the document writes, as an element's does.
+		switch other, held := m.sourceSpaces[id]; {
+		case m.inSource(id):
+			lost(id + " is the xmi:id of another element")
+		case held:
+			lost("the xmi:id " + other + " of another element is an id derived of " + id)
+		case m.identities[made.name] != nil:
+			lost("it is identified by " + m.identities[made.name].ID)
+		default:
+			m.identifiedViews[id] = v
+			m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + made.name +
+				" { id = " + source.StandardStringText(id) + "; }")
+		}
 	}
 }
 
@@ -270,6 +303,14 @@ type alsoDeclared struct {
 func (m *migration) declares(e, under *sysmlv1.Element, name, role string) {
 	if m.projectID != "" {
 		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role})
+	}
+}
+
+// documentIdentity records the Document definition named name in host's body as made of its
+// «Document» class; one at the top level, which alone would bind a root, takes none.
+func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) {
+	if host != nil {
+		m.declares(class, host, writeName(name), "document")
 	}
 }
 
@@ -436,7 +477,9 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 		notation = []byte(strings.Join(kept, ""))
 		for id, clash := range clashes {
-			if v := m.identifiedViews[id]; v != nil {
+			if v := m.identifiedViews[id]; v != nil && v.d.ID != id {
+				m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
+			} else if v != nil {
 				m.noteView(v, "its xmi:id is not written as its identity: "+clash.why)
 			} else if e := m.identifiedBy[id]; e.ID == id {
 				m.note(e, "its xmi:id is not written as its identity: "+clash.why)

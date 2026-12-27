@@ -2831,6 +2831,7 @@ func (m *migration) writeDocument(dp *docPlan) {
 	var notes []string
 	target := m.qualified(append(m.segments(dp.host), dp.root.name))
 	dp.target = target
+	m.documentIdentity(dp.d.Class, dp.host, dp.root.name)
 	m.inside(blockNames("Document", dp.root.names), func() {
 		m.w.block("part def "+writeName(dp.root.name)+" :> "+m.queryPrefix(dp.host)+"Document", func() {
 			m.w.line(titleRedefines + source.StandardStringText(dp.root.title) + ";")
