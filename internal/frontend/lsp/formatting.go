@@ -114,12 +114,21 @@ func formatEdits(content, formatted []byte, w lineWindow) []protocol.TextEdit {
 			NewText: text,
 		})
 	}
+	// afterBareCR reports whether offset follows the bare CR of a line before the window,
+	// which stays: a line feed written or left there would pair with it into one CRLF.
+	afterBareCR := func(offset int) bool {
+		return offset > 0 && offset == oldOffsets[w.from] && content[offset-1] == '\r'
+	}
 	// editLine rewrites old line i into new line j where their whitespace differs.
 	editLine := func(i, j int) {
 		if !w.has(i) {
 			return
 		}
-		if start, end, text, changed := trimCommon(oldLines[i], newLines[j]); changed {
+		updated := newLines[j]
+		if afterBareCR(oldOffsets[i]) && strings.HasPrefix(updated, "\n") {
+			updated = "\r" + updated[1:]
+		}
+		if start, end, text, changed := trimCommon(oldLines[i], updated); changed {
 			replace(oldOffsets[i]+start, oldOffsets[i]+end, text)
 		}
 	}
@@ -178,6 +187,9 @@ func formatEdits(content, formatted []byte, w lineWindow) []protocol.TextEdit {
 			}
 			editLine(i, j)
 			j++
+		}
+		if afterBareCR(oldOffsets[dropFrom]) && bytes.HasPrefix(content[oldOffsets[to]:], []byte("\n")) {
+			continue
 		}
 		replace(oldOffsets[dropFrom], oldOffsets[to], "")
 	}

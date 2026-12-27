@@ -363,6 +363,45 @@ func TestPositionToOffsetStopsAtABareCR(t *testing.T) {
 	}
 }
 
+// A selection that starts after a line ending in a bare CR leaves that CR where it
+// is, so a blank line in it is not rewritten to a line feed that would pair with
+// the CR into one CRLF and vanish.
+func TestRangeFormattingKeepsABlankLineAfterAnUnselectedBareCR(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, src string
+		sel       protocol.Range
+		want      string
+	}{
+		{"the blank line", "package P {\r    part a;\r\r    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"the blank line, indented", "package P {\r    part a;\r  \r    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"the blank line and the one after", "package P {\r    part a;\r\r  part b;\n}\n", lines(2, 4),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"a blank CRLF line", "package P {\r    part a;\r\r\n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"the first of two blank lines", "package P {\r    part a;\r  \n\n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r  \n\n    part b;\n}\n"},
+		{"a range ending on a CR line before an LF line", "package P {\n  part a;\r    part b;\n}\n", lines(1, 2),
+			"package P {\n    part a;\n    part b;\n}\n"},
+		{"the line before as well", "package P {\r    part a;\r\r    part b;\n}\n", lines(1, 3),
+			"package P {\r    part a;\n\n    part b;\n}\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := applyOrderedEdits(t, tc.src, rangeEditsFor(t, tc.src, tc.sel))
+			if got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+	// The whole document has no line left out, so every ending becomes a line feed.
+	const src = "package P {\r    part a;\r\r    part b;\n}\n"
+	if _, got := formatDoc(t, src, spaces4); got != "package P {\n    part a;\n\n    part b;\n}\n" {
+		t.Errorf("whole document = %q", got)
+	}
+}
+
 // Mixed line endings are normalised to the dominant one. A protocol position
 // cannot sit between a CR and its LF, so the edit that drops or adds the CR
 // replaces the whole terminator, running to the start of the next line.
