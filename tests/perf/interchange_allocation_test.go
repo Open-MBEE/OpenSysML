@@ -34,7 +34,7 @@ func TestAPIJSONInterchangeBindingAllocationBudget(t *testing.T) {
 	runtime.ReadMemStats(&after)
 	perBinding := (after.TotalAlloc - before.TotalAlloc) / bindings
 	t.Logf("interchange allocated %d bytes per binding", perBinding)
-	if perBinding > 2_700_000 {
-		t.Fatalf("interchange allocated %d bytes per binding; want at most 2700000", perBinding)
+	if perBinding > 2_000_000 {
+		t.Fatalf("interchange allocated %d bytes per binding; want at most 2000000", perBinding)
 	}
 }
