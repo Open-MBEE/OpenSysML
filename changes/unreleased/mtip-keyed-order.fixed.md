@@ -1,0 +1,1 @@
+- **An MTIP export whose keyed list holds a non-numeric key is read in key order.** One entry whose `key` is not a number left the numbered entries on either side of it in file order, so placements, connectors and a route's break points could be read out of sequence; the numbered entries are now ordered among themselves and the other entry keeps its place.
