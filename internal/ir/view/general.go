@@ -456,10 +456,8 @@ func (r *Renderer) resolveEnd(scope *symbols.Scope, target ast.Node) (*symbols.S
 	return sym, true
 }
 
-// generalizationTarget is the element a specialization, subsetting,
-// redefinition or typing relationship of sym names: a redefinition is resolved
-// among the inherited features, a same-named subsetting reaches the inherited
-// feature it subsets. False when the target does not resolve.
+// generalizationTarget is the element a specialization, subsetting, redefinition or
+// typing relationship of sym names, as the model reads it; false when it does not resolve.
 func (r *Renderer) generalizationTarget(sym *symbols.Symbol, rel *ast.Relationship) (*symbols.Symbol, bool) {
 	var target *symbols.Symbol
 	var resolved bool
