@@ -4,5 +4,8 @@
   "description": "The pinned mermaid-cli scripts/download-doc-pdf-toolchain.sh installs.",
   "dependencies": {
     "@mermaid-js/mermaid-cli": "11.17.1"
+  },
+  "overrides": {
+    "katex": "0.19.1"
   }
 }
