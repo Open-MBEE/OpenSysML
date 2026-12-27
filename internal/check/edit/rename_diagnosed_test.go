@@ -82,3 +82,24 @@ func TestRenameRespellsEachOriginalErrorOnce(t *testing.T) {
 		}
 	}
 }
+
+// A batch that renames and also edits is held to the wording of its errors: an original
+// error another operation removed does not account for a new one under the new name.
+func TestRenameBatchDoesNotRespellAnErrorAnotherOperationRemoved(t *testing.T) {
+	const src = "package P {\n    enum def A { enum r; }\n    attribute bad : A = A::nope;\n    attribute good : A = A::r;\n}\n"
+	for label, ops := range map[string][]Operation{
+		"the value is corrected": {Rename("P::A", "C"), SetValue("P::bad", "C::r"), SetValue("P::good", "C::nope")},
+		"the element is deleted": {Rename("P::A", "C"), Delete("P::bad", false), SetValue("P::good", "C::nope")},
+	} {
+		t.Run(label, func(t *testing.T) {
+			m := loadContent(t, "p.sysml", src)
+			res, err := Apply(m, ops)
+			if err == nil {
+				t.Fatalf("batch accepted, leaving P::good unresolved:\n%s", res.Content)
+			}
+			if !strings.Contains(err.Error(), "unresolved reference: C::nope") {
+				t.Errorf("refusal = %v, want the unresolved reference named", err)
+			}
+		})
+	}
+}

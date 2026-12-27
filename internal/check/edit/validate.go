@@ -264,12 +264,13 @@ func introduced(before, after []diag.Diagnostic) []diag.Diagnostic {
 // respelling is a name a rename operation respells.
 type respelling struct{ from, to string }
 
-// renamesOf lists the names ops rename, each as a message quotes it.
+// renamesOf lists the names ops rename, each as a message quotes it; none when another kind
+// of operation is among them, which may remove an error rather than respell it.
 func renamesOf(ops []Operation) []respelling {
 	var out []respelling
 	for _, op := range ops {
 		if op.Kind != OpRename {
-			continue
+			return nil
 		}
 		segments, ok := source.QualifiedNameSegments(op.Target)
 		if !ok || len(segments) == 0 {
