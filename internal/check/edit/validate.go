@@ -349,6 +349,14 @@ func introducedAt(before, after []located) []located {
 	return out
 }
 
+// rewritten is an element another operation than a rename or a move wrote in, as placed
+// once the first since moves were made; within is set where it rewrote the element itself.
+type rewritten struct {
+	place  []string
+	since  int
+	within bool
+}
+
 // rehomed is an element an operation renames or moves, as its names before and after.
 type rehomed struct{ from, to []string }
 
@@ -356,6 +364,8 @@ type rehomed struct{ from, to []string }
 type relocations struct {
 	moved   []rehomed
 	renames []respelling
+	written []rewritten
+	kinds   []OpKind
 	// unplaced is set where an operation relocates an element its names do not follow, and
 	// mixed where one is not a rename: together an error is told by what it says alone.
 	unplaced, mixed bool
@@ -365,6 +375,7 @@ type relocations struct {
 func relocationsOf(ops []Operation) *relocations {
 	out := &relocations{}
 	for _, op := range ops {
+		out.kinds = append(out.kinds, op.Kind)
 		out.mixed = out.mixed || op.Kind != OpRename
 		out.unplaced = out.unplaced || op.Kind == OpExtractDefinition || op.Kind == OpInlineDefinition
 	}
@@ -382,17 +393,46 @@ func (r *relocations) renamed(sym *symbols.Symbol, name, to string, in [][]strin
 	r.moved = append(r.moved, rehomed{from: from, to: append(slices.Clone(from[:len(from)-1]), to)})
 }
 
-// respelledIn reports whether rename wrote its new name in the element at place: an error
-// of another element that quotes the old name names something else.
+// rewrote records the elements the splices of an operation that is no rename or move write in.
+func (r *relocations) rewrote(m Model, splices []splice) {
+	if r == nil || m.Index == nil {
+		return
+	}
+	for _, sp := range splices {
+		if i := sp.opIndex; i < 0 || i >= len(r.kinds) || r.kinds[i] == OpRename || r.kinds[i] == OpMove {
+			continue
+		}
+		at, within := sp.span.Offset, sp.span.Len > 0
+		if within {
+			at = sp.span.End() - 1 // a removed declaration ends in itself, and starts in its owner's trivia
+		}
+		place := placeOf(m.Index, sp.document(m.Source.Name()), at)
+		r.written = append(r.written, rewritten{place: place, since: len(r.moved), within: within})
+	}
+}
+
+// since is place once the moves made after the first n are made.
+func (r *relocations) since(n int, place []string) []string {
+	for _, mv := range r.moved[n:] {
+		place = mv.after(place)
+	}
+	return place
+}
+
+// respelledIn reports whether rename alone accounts for the wording of an error at place: it
+// wrote its new name in that element, and no other operation rewrote the element.
 func (r *relocations) respelledIn(rename respelling, place string) bool {
 	if !r.placed() {
 		return true
 	}
-	for _, in := range rename.in {
-		for _, mv := range r.moved[rename.since:] {
-			in = mv.after(in)
+	for _, w := range r.written {
+		at := strings.Join(r.since(w.since, w.place), "\x00")
+		if place == at || (w.within && strings.HasPrefix(place, at+"\x00")) {
+			return false
 		}
-		if strings.Join(in, "\x00") == place {
+	}
+	for _, in := range rename.in {
+		if strings.Join(r.since(rename.since, in), "\x00") == place {
 			return true
 		}
 	}

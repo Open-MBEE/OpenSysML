@@ -124,35 +124,88 @@ func TestEditDoesNotExchangeAnErrorForTheSameWordsElsewhere(t *testing.T) {
 	}
 }
 
-// A rename respells an error only in an element it wrote the new name in, and as the
-// message quotes that name: without the quotes of a name the notation quotes.
-func TestRenameRespellsAnErrorOnlyWhereItWroteTheName(t *testing.T) {
+// A rename respells an error as the message quotes the new name: without the quotes of a
+// name the notation quotes.
+func TestRenameRespellsAnErrorWithTheNameTheNotationQuotes(t *testing.T) {
+	const plain = "package P {\n    enum def A { enum r; }\n    attribute bad : A = A::nope;\n}\n"
+	const quoted = "package P {\n    enum def 'old name' { enum r; }\n    attribute bad : 'old name' = 'old name'::nope;\n}\n"
+	for label, c := range map[string]struct {
+		src string
+		ops []Operation
+	}{
+		"to a name with a space":        {plain, []Operation{Rename("P::A", "'my name'")}},
+		"to a basic name in quotes":     {plain, []Operation{Rename("P::A", "'C'")}},
+		"to a keyword in quotes":        {plain, []Operation{Rename("P::A", "'part'")}},
+		"from a quoted name to another": {quoted, []Operation{Rename("P::'old name'", "'new name'")}},
+		"beside an added member":        {plain, []Operation{Rename("P::A", "'my name'"), AddMember("P", "part def", "Extra")}},
+	} {
+		t.Run(label, func(t *testing.T) {
+			m := loadContent(t, "p.sysml", c.src)
+			if got := errorsOf(m); len(got) != 1 {
+				t.Fatalf("original errors = %q, want the one unresolved reference", got)
+			}
+			if _, err := Apply(m, c.ops); err != nil {
+				t.Errorf("rename refused: %v", err)
+			}
+		})
+	}
+}
+
+// A rename accounts for the new wording of an error only in an element where it wrote the
+// new name and no other operation of the edit wrote: there the edit worded the error itself.
+func TestRenameRespellsAnErrorOnlyWhereItAloneWroteTheName(t *testing.T) {
 	const src = "package P {\n    enum def A { enum r; }\n    part def Z { part def A; }\n    attribute bad : A = A::nope;\n}\n"
-	m := loadContent(t, "p.sysml", src)
-	res, err := Apply(m, []Operation{Rename("P::Z::A", "C"), SetValue("P::bad", "C::nope")})
-	if err == nil {
-		t.Fatalf("batch accepted, wording a new error as another definition's rename:\n%s", res.Content)
+	again := []Operation{Delete("P::bad", false), AddMember("P", "attribute", "bad"), SetValue("P::bad", "C::nope")}
+	for label, ops := range map[string][]Operation{
+		"the value alone is set":                     {SetValue("P::bad", "C::nope")},
+		"another definition is renamed":              {Rename("P::Z::A", "C"), SetValue("P::bad", "C::nope")},
+		"another is renamed, the element redeclared": append([]Operation{Rename("P::Z::A", "C")}, again...),
+		"the quoted definition is renamed":           {Rename("P::A", "C"), SetValue("P::bad", "C::nope")},
+		"it is renamed, the element redeclared":      append([]Operation{Rename("P::A", "C")}, again...),
+	} {
+		t.Run(label, func(t *testing.T) {
+			res, err := Apply(loadContent(t, "p.sysml", src), ops)
+			if err == nil {
+				t.Fatalf("edit accepted, wording the error it wrote as a rename's:\n%s", res.Content)
+			}
+			if !strings.Contains(err.Error(), "unresolved reference: C::nope") {
+				t.Errorf("refusal = %v, want the unresolved reference named", err)
+			}
+		})
 	}
-	if !strings.Contains(err.Error(), "unresolved reference: C::nope") {
-		t.Errorf("refusal = %v, want the unresolved reference named", err)
-	}
-	if _, err := Apply(m, []Operation{Rename("P::A", "'my name'")}); err != nil {
-		t.Errorf("rename to a quoted name refused: %v", err)
+}
+
+// Each rename respells the errors of the elements it wrote in, not every error that quotes
+// a name some rename of the edit replaced.
+func TestRenamesOfOneEditRespellOnlyTheirOwnErrors(t *testing.T) {
+	const src = "package P {\n    enum def A { enum r; }\n    part def Q { part def B; }\n    part def Z { part def nope; }\n    attribute bad : A = A::nope;\n}\n"
+	for label, ops := range map[string][]Operation{
+		"a later rename replaces the new name elsewhere": {Rename("P::A", "B"), Rename("P::Q::B", "C")},
+		"a later rename replaces another quoted name":    {Rename("P::A", "C"), Rename("P::Z::nope", "other")},
+	} {
+		t.Run(label, func(t *testing.T) {
+			if _, err := Apply(loadContent(t, "p.sysml", src), ops); err != nil {
+				t.Errorf("renames refused: %v", err)
+			}
+		})
 	}
 }
 
 // An error the original already had follows its element through the edit: under a rename or
 // a move of the element or of one around it, and beside operations that leave it alone.
 func TestEditKeepsAnErrorOfTheElementItRelocates(t *testing.T) {
-	const src = "package P {\n    enum def A { enum r; }\n    part def Q;\n    part def H { attribute bad : A = A::nope; }\n}\n"
+	const src = "package P {\n    enum def A { enum r; }\n    part def Q;\n    part def <hh> H { attribute bad : A = A::nope; }\n}\n"
 	for label, ops := range map[string][]Operation{
-		"the element is renamed":           {Rename("P::H::bad", "worse")},
-		"its owner is renamed":             {Rename("P::H", "G"), AddMember("P", "part def", "Extra")},
-		"the name it quotes is renamed":    {Rename("P::A", "C"), AddMember("P", "part def", "Extra")},
-		"its owner is renamed, then it is": {Rename("P::H", "G"), Rename("P::G::bad", "worse")},
-		"the element is moved":             {Move("P::H::bad", "P::Q")},
-		"its owner is moved":               {Move("P::H", "P::Q")},
-		"another element is set":           {AddMember("P::Q", "attribute", "n")},
+		"the element is renamed":                {Rename("P::H::bad", "worse")},
+		"its owner is renamed":                  {Rename("P::H", "G"), AddMember("P", "part def", "Extra")},
+		"the name it quotes is renamed":         {Rename("P::A", "C"), AddMember("P", "part def", "Extra")},
+		"its owner is renamed, then it is":      {Rename("P::H", "G"), Rename("P::G::bad", "worse")},
+		"its owner is renamed by short name":    {Rename("P::hh", "G"), AddMember("P", "part def", "Extra")},
+		"its owner is renamed to a quoted name": {Rename("P::H", "'my owner'"), AddMember("P", "part def", "Extra")},
+		"its owner's quoted name is renamed":    {Rename("P::H", "'my owner'"), Rename("P::'my owner'", "G")},
+		"the element is moved":                  {Move("P::H::bad", "P::Q")},
+		"its owner is moved":                    {Move("P::H", "P::Q")},
+		"another element is set":                {AddMember("P::Q", "attribute", "n")},
 	} {
 		t.Run(label, func(t *testing.T) {
 			m := loadContent(t, "p.sysml", src)

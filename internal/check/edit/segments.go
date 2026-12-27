@@ -420,6 +420,7 @@ func intervalsTouch(a, b source.Span) bool {
 
 func (s *editSegment) add(c segmentCandidate, chain *memberChain) error {
 	sp := c.sp
+	s.model.places.rewrote(s.model, []splice{sp})
 	oldText := s.model.Source.Text(sp.span)
 	if chain != nil {
 		shift := 0

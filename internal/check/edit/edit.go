@@ -865,6 +865,7 @@ func applyBatch(m Model, ops []Operation) (*Result, error) {
 // rewrite applies splices to the documents they address, the edited one and the
 // others, adding each result to out; overlapping splices in one document refuse.
 func (m Model) rewrite(out rewrites, splices []splice) error {
+	m.places.rewrote(m, splices)
 	for _, name := range spliceDocuments(m.Source.Name(), splices) {
 		doc, ok := m.inDocument(name)
 		if !ok {
