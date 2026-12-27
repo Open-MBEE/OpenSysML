@@ -119,9 +119,8 @@ func newParsedDocument(name string, content []byte, version int, kind source.Kin
 	}
 }
 
-// References returns every qualified-name reference of the document with the
-// scope it resolves in (see resolve.References), gathered once. The slice is
-// shared between callers and is not theirs to write.
+// References returns the document's qualified-name references, each with its scope
+// (see resolve.References), gathered once: the slice is shared and not to be written.
 func (d *Document) References() []resolve.Reference {
 	if d == nil || d.refs == nil {
 		return nil

@@ -41,8 +41,7 @@ func insertions(n int) []protocol.TextDocumentContentChangeEvent {
 }
 
 // One didChange notification costs one copy of the document, not one per
-// change it carries: a hundred single-character edits of a 200 kB document
-// used to allocate a hundred copies of it.
+// change it carries, as a hundred edits of a 200 kB document used to.
 func TestContentChangesCopyTheDocumentOnce(t *testing.T) {
 	content := []byte("/*" + strings.Repeat("a", 200_000) + "*/")
 	original := bytes.Clone(content)

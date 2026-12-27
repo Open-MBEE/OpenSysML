@@ -103,9 +103,8 @@ func (c *contentChanges) apply(ch protocol.TextDocumentContentChangeEvent) {
 	c.lines.Splice(c.content, start, end, len(text))
 }
 
-// applyContentChanges applies the changes of one notification to content, which
-// it leaves as it was: the result is a buffer of its own once a change applies.
-// Changes before the last whole-document replace are not applied: it discards them.
+// applyContentChanges applies one notification's changes to content, left as it
+// was, starting at the last whole-document replace: that discards the ones before.
 func applyContentChanges(content []byte, changes []protocol.TextDocumentContentChangeEvent) []byte {
 	batch := contentChanges{content: content}
 	first := 0
