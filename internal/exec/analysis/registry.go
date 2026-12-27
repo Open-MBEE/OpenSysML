@@ -6,9 +6,11 @@ import (
 )
 
 // Registry holds the engines one owner answers with. There is no package-level registry:
-// a binary builds one with Default, a test with NewRegistry, and neither sees the other's.
+// a binary builds one with Default, a test with NewRegistry; it is safe for concurrent use.
 type Registry struct {
-	engines map[string]Engine
+	// enginesMu guards engines alone, so listing never waits on a Describe under mu.
+	enginesMu sync.RWMutex
+	engines   map[string]Engine
 
 	mu sync.Mutex
 	// byKind memoizes the engines declaring each kind (see dispatch.go); Register drops it.
@@ -32,23 +34,43 @@ func NewRegistry() *Registry {
 // Register adds an engine; a second engine with the same name is a typed
 // error, not a silent replacement.
 func (r *Registry) Register(e Engine) error {
-	name := e.Name()
-	if _, dup := r.engines[name]; dup {
-		return &DuplicateEngineError{Name: name}
+	if !r.add(e) {
+		return &DuplicateEngineError{Name: e.Name()}
 	}
-	r.engines[name] = e
 	r.mu.Lock()
 	r.byKind = nil
 	r.mu.Unlock()
 	return nil
 }
 
+// add puts the engine in the map, false when its name is taken.
+func (r *Registry) add(e Engine) bool {
+	name := e.Name()
+	r.enginesMu.Lock()
+	defer r.enginesMu.Unlock()
+	if _, dup := r.engines[name]; dup {
+		return false
+	}
+	r.engines[name] = e
+	return true
+}
+
+// engine is the registered engine of that name.
+func (r *Registry) engine(name string) (Engine, bool) {
+	r.enginesMu.RLock()
+	defer r.enginesMu.RUnlock()
+	e, ok := r.engines[name]
+	return e, ok
+}
+
 // Engines returns every registered engine in name order.
 func (r *Registry) Engines() []Engine {
+	r.enginesMu.RLock()
 	engines := make([]Engine, 0, len(r.engines))
 	for _, e := range r.engines {
 		engines = append(engines, e)
 	}
+	r.enginesMu.RUnlock()
 	sort.Slice(engines, func(i, j int) bool { return engines[i].Name() < engines[j].Name() })
 	return engines
 }

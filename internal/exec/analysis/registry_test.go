@@ -3,7 +3,9 @@ package analysis
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
@@ -206,6 +208,84 @@ func TestEnginesForAKindFollowRegistration(t *testing.T) {
 	declaring := r.declaring(Evaluate)
 	if len(declaring) != 2 || declaring[0].Name() != "run" || declaring[1].Name() != "solve" {
 		t.Fatalf("declaring(Evaluate) = %v, want [run solve]", engineNames(declaring))
+	}
+}
+
+// A registration alongside every reader of the engines is neither a race nor a fatal map
+// fault, and each registered engine is there once Register returns.
+func TestRegisterIsSafeBesideReaders(t *testing.T) {
+	const registrations = 400
+	r := registered(t, fakeEngine{name: "run", kinds: []Kind{Evaluate}, authority: Observed})
+	readers := map[string]func() error{
+		"Names":    func() error { r.Names(); return nil },
+		"Statuses": func() error { r.Statuses(); return nil },
+		"External": func() error { r.External(); return nil },
+		"Select":   func() error { _, err := r.Select("run"); return err },
+		"Serving":  func() error { _, err := r.Serving(nil); return err },
+		"named":    func() error { _, err := r.candidates(Evaluate, Only("run")); return err },
+		"auto":     func() error { _, err := r.candidates(Evaluate, Auto()); return err },
+	}
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	for name, read := range readers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				if err := read(); err != nil {
+					t.Errorf("%s: %v", name, err)
+					return
+				}
+			}
+		}()
+	}
+	for i := range registrations {
+		name := fmt.Sprintf("engine%d", i)
+		if err := r.Register(fakeEngine{name: name, kinds: []Kind{Evaluate}}); err != nil {
+			t.Errorf("register %s: %v", name, err)
+		}
+		if _, err := r.Select(name); err != nil {
+			t.Errorf("select %s once registered: %v", name, err)
+		}
+	}
+	close(done)
+	wg.Wait()
+	if got := len(r.ranked(Evaluate)); got != registrations+1 {
+		t.Errorf("ranked(Evaluate) = %d engines, want %d", got, registrations+1)
+	}
+}
+
+// Of concurrent registrations of one name exactly one is taken.
+func TestConcurrentDuplicateRegistrationIsRefused(t *testing.T) {
+	const rivals = 16
+	r := NewRegistry()
+	errs := make([]error, rivals)
+	var wg sync.WaitGroup
+	for i := range rivals {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs[i] = r.Register(fakeEngine{name: "run"})
+		}()
+	}
+	wg.Wait()
+	taken := 0
+	for _, err := range errs {
+		var dup *DuplicateEngineError
+		switch {
+		case err == nil:
+			taken++
+		case !errors.As(err, &dup):
+			t.Errorf("register: %v, want a DuplicateEngineError", err)
+		}
+	}
+	if taken != 1 {
+		t.Errorf("%d registrations of one name taken, want 1", taken)
 	}
 }
 
