@@ -109,8 +109,9 @@ comment. In the protocol,
 the wrong length is a protocol break.
 
 `uri` is the path the FMU was read from (as a `file:` URL); edit it to where the FMU will sit
-when the calc runs. `fmu` is input-only — it is read and imported, never written — so
-`-convert fmu` names the same refusal every read-only format does.
+when the calc runs. A bare path works too: an absolute one, on Windows with its drive
+(`C:/fmus/ball.fmu`), or one relative to the model file. `fmu` is input-only — it is read and
+imported, never written — so `-convert fmu` names the same refusal every read-only format does.
 
 ## The stable import subset
 

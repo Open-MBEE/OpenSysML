@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	stdruntime "runtime"
 	"strings"
 	"testing"
 
@@ -440,6 +441,43 @@ func TestFileURIPathReadsDrives(t *testing.T) {
 		}
 		if got := fileURIPath(u, tc.goos); got != tc.want {
 			t.Errorf("%s on %s = %q, want %q", tc.uri, tc.goos, got, tc.want)
+		}
+	}
+}
+
+// TestBareDrivePathIsNoScheme: a Windows drive path is a path, not a URL of
+// scheme c, on every host; only Windows can open one.
+func TestBareDrivePathIsNoScheme(t *testing.T) {
+	for _, uri := range []string{"C:/fmus/ball.fmu", `C:\fmus\ball.fmu`, "c:/fmus/gear#2.fmu", `D:\100%\ball.fmu`} {
+		got, err := resolveURI(&runtime.ToolCall{URI: uri})
+		if stdruntime.GOOS == "windows" {
+			if want := filepath.Clean(uri); err != nil || got != want {
+				t.Errorf("resolveURI(%q) = %q, %v; want %q", uri, got, err, want)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "is a Windows drive path, which this host") {
+			t.Errorf("resolveURI(%q) = %q, %v; want the drive path refused as one", uri, got, err)
+		}
+	}
+	for _, uri := range []string{"https://host/ball.fmu", "ftp:ball.fmu"} {
+		if got, err := resolveURI(&runtime.ToolCall{URI: uri}); err == nil || !strings.Contains(err.Error(), "names scheme") {
+			t.Errorf("resolveURI(%q) = %q, %v; want the scheme refused", uri, got, err)
+		}
+	}
+}
+
+// TestCheckDrivePath: a rooted drive path passes on Windows alone.
+func TestCheckDrivePath(t *testing.T) {
+	for _, tc := range []struct{ path, goos, refusal string }{
+		{"C:/fmus/ball.fmu", "windows", ""},
+		{`c:\fmus\ball.fmu`, "windows", ""},
+		{"C:ball.fmu", "windows", "is relative to drive C:"},
+		{"C:", "windows", "is relative to drive C:"},
+		{"C:/fmus/ball.fmu", "linux", "this host (linux) cannot open"},
+		{"C:ball.fmu", "darwin", "this host (darwin) cannot open"},
+	} {
+		err := checkDrivePath(tc.path, tc.goos)
+		if tc.refusal == "" && err != nil || tc.refusal != "" && (err == nil || !strings.Contains(err.Error(), tc.refusal)) {
+			t.Errorf("checkDrivePath(%q, %s) = %v, want %q", tc.path, tc.goos, err, tc.refusal)
 		}
 	}
 }

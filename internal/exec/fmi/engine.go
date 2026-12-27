@@ -211,6 +211,10 @@ func resolveURI(call *runtime.ToolCall) (string, error) {
 		uri = fileURIPath(u, stdruntime.GOOS)
 	} else if rest, ok := strings.CutPrefix(uri, "file:"); ok {
 		uri = rest
+	} else if hasDrive(uri) {
+		if err := checkDrivePath(uri, stdruntime.GOOS); err != nil {
+			return "", err
+		}
 	} else if u != nil && u.Scheme != "" {
 		return "", fmt.Errorf("fmi: the FMU uri %q names scheme %s; a file or a path is needed", call.URI, u.Scheme)
 	}
@@ -242,12 +246,30 @@ func FileURI(path string) string {
 func fileURIPath(u *url.URL, goos string) string {
 	p := u.Path
 	if goos == "windows" {
-		if len(p) > 2 && p[0] == '/' && p[2] == ':' && ((p[1] >= 'A' && p[1] <= 'Z') || (p[1] >= 'a' && p[1] <= 'z')) {
+		if strings.HasPrefix(p, "/") && hasDrive(p[1:]) {
 			p = p[1:]
 		}
 		return filepath.FromSlash(p)
 	}
 	return p
+}
+
+// hasDrive reports whether p starts with a Windows drive, `C:`; url.Parse takes
+// one for a scheme, but no registered scheme is a single letter.
+func hasDrive(p string) bool {
+	return len(p) > 1 && p[1] == ':' && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z'))
+}
+
+// checkDrivePath refuses a drive path the goos host cannot open: any off Windows,
+// and one like `C:ball.fmu`, which depends on the drive's current directory.
+func checkDrivePath(p, goos string) error {
+	if goos != "windows" {
+		return fmt.Errorf("fmi: the FMU uri %q is a Windows drive path, which this host (%s) cannot open", p, goos)
+	}
+	if len(p) < 3 || (p[2] != '/' && p[2] != '\\') {
+		return fmt.Errorf("fmi: the FMU uri %q is relative to drive %s; give the whole path", p, p[:2])
+	}
+	return nil
 }
 
 // describe is the description of the FMU at path, re-read only when the file
