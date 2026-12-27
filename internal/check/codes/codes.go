@@ -55,8 +55,9 @@ type Entry struct {
 	Code string
 	// Tier is the pass family that reports it.
 	Tier Tier
-	// Severity is the severity the diagnostic is reported with: "error", "warning" or
-	// "info". A code reported at both of the first two is listed at the more severe.
+	// Severity is the severity the diagnostic is reported with by default: "error",
+	// "warning" or "info". A code reported at both of the first two is listed at the
+	// more severe; one only `-strict` raises keeps the default, and Meaning says so.
 	Severity string
 	// Summary is the one-line description the listings show.
 	Summary string

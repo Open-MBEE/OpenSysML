@@ -621,6 +621,8 @@ type Model struct {
 	// judged against the model the whole batch leaves, set by Apply.
 	deferred *deferredRefs
 	tokens   *modelTokenCache
+	// renames are the names the Apply call's rename operations respell, in order.
+	renames []respelling
 }
 
 // Document is the source of another document of a Model's index, as Index was
@@ -780,6 +782,7 @@ func apply(m Model, ops []Operation, sequential bool) (*Result, []int, error) {
 	m.reindex = newReindexer(m)
 	m.deferred = new(deferredRefs)
 	m.tokens = new(modelTokenCache)
+	m.renames = renamesOf(ops)
 	ops = append([]Operation(nil), ops...)
 	if err := m.checkCopies(ops); err != nil {
 		return nil, nil, err
