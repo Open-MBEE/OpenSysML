@@ -226,3 +226,35 @@ func TestIdentityOfASetupPinGivesWayToAnIDDerivedUnderIt(t *testing.T) {
 		}
 	}
 }
+
+// A variable of a structured node inside a part of a loop keeps the identity develop
+// writes beside an id derived under its own; a node within that node gives way.
+func TestIdentityOfAVariableInsideALoopPartStandsBesideAnIDDerivedUnderIt(t *testing.T) {
+	const structured = `<node xmi:type="uml:StructuredActivityNode" xmi:id="_sn" name="sn"><variable xmi:type="uml:Variable" xmi:id="_snVar" name="tmp"><type href="http://www.omg.org/spec/SysML/20181001/SysML.xmi#SysML_dataType.Integer"/></variable><node xmi:type="uml:OpaqueAction" xmi:id="_snIn" name="inner"><language>JavaScript</language><body>tmp = 1;</body></node></node>`
+	for _, part := range []struct{ at, ref string }{
+		{`<bodyPart xmi:idref="_grow"/>`, `<bodyPart xmi:idref="_sn"/>`},
+		{`<test xmi:idref="_lt"/>`, `<test xmi:idref="_sn"/>`},
+	} {
+		x := bytes.Replace(fixtureXMI(t, "loops"), []byte(part.at), []byte(part.at+part.ref+structured), 1)
+		x = bytes.Replace(x, []byte(`<packagedElement `),
+			[]byte(`<packagedElement xmi:type="uml:Class" xmi:id="_snVar_om" name="Other"/><packagedElement `), 1)
+		r := migrateProject(t, x, "proj-1")
+		table, _ := identityTable(t, r.Notation)
+		if fqn, written := declaredIdentities(t, table)["_snVar"]; !written || !strings.HasSuffix(fqn, "::sn::tmp") {
+			t.Errorf("%s: _snVar identifies %q, want the variable sn::tmp", part.ref, fqn)
+		}
+		if es := entriesFor(r, "_snVar"); len(es) != 1 || strings.Contains(es[0].Note, "is not written as its identity") {
+			t.Errorf("%s: entries for _snVar = %+v", part.ref, es)
+		}
+		// The node within the structured node is newly identified, so it does give way.
+		x = bytes.Replace(x, []byte(`xmi:id="_snVar_om"`), []byte(`xmi:id="_snIn_om"`), 1)
+		nested, _ := identityTable(t, migrateProject(t, x, "proj-1").Notation)
+		ids := declaredIdentities(t, nested)
+		if _, kept := ids["_snIn_om"]; !kept {
+			t.Errorf("%s: _snIn_om lost its identity to the node within the structured node", part.ref)
+		}
+		if _, written := ids["_snIn"]; written {
+			t.Errorf("%s: _snIn is identified beside _snIn_om", part.ref)
+		}
+	}
+}

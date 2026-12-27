@@ -467,6 +467,18 @@ func (a *activity) loopCycle(writers [3]*activity, s *loopShape, test, body, nex
 	decision(false)
 }
 
+// yieldsWithin marks a node of a loop part, the nodes within it and their pins as giving
+// way; what else a node holds keeps the identity it has always taken.
+func (a *activity) yieldsWithin(node *sysmlv1.Element) {
+	a.m.givesWay[node] = true
+	for _, pin := range append(inputPins(node), outputPins(node)...) {
+		a.m.givesWay[pin] = true
+	}
+	for _, held := range node.Owned("node") {
+		a.yieldsWithin(held)
+	}
+}
+
 // loopParts builds the writer of each part: one graph over the part's nodes
 // and intra-part edges, with the loop's names reserved so nothing in a part
 // shadows them, and the pins an outside value feeds given their defaults once
@@ -478,10 +490,7 @@ func (a *activity) loopParts(n *sysmlv1.Element, s *loopShape, partName [3]strin
 		// Each part is a named action within the loop: its nodes are members of it.
 		for _, node := range inner.nodes {
 			a.m.nestedIn[node] = partPath[part]
-			a.m.givesWay[node] = true
-			for _, pin := range node.Children {
-				a.m.givesWay[pin] = true
-			}
+			a.yieldsWithin(node)
 		}
 		inner.edges = s.edges[part]
 		for v, declared := range a.vars {
