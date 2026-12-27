@@ -6,16 +6,15 @@ import (
 	"sort"
 )
 
-// DominantNewline reports the line ending text written into content should use:
-// CRLF or a bare CR only when content already uses it more than bare LF.
+// DominantNewline reports the line ending text written into content should use: CRLF only
+// when content uses it more than bare LF, a bare CR only when it ends no line otherwise.
 func DominantNewline(content []byte) string {
 	crlf := bytes.Count(content, []byte("\r\n"))
 	lf := bytes.Count(content, []byte("\n")) - crlf
-	cr := bytes.Count(content, []byte("\r")) - crlf
 	switch {
-	case crlf > lf && crlf >= cr:
+	case crlf > lf:
 		return "\r\n"
-	case cr > lf:
+	case lf == 0 && bytes.IndexByte(content, '\r') >= 0:
 		return "\r"
 	}
 	return "\n"

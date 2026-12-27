@@ -114,9 +114,9 @@ func TestDominantNewline(t *testing.T) {
 		"a\r\nb\n":      "\n",
 		"a\rb\r":        "\r",
 		"a\rb\n":        "\n",
-		"a\rb\rc\n":     "\r",
+		"a\rb\rc\n":     "\n",
 		"a\rb\r\nc\r\n": "\r\n",
-		"a\rb\rc\r\n":   "\r",
+		"a\rb\rc\r\n":   "\r\n",
 	} {
 		if got := DominantNewline([]byte(content)); got != want {
 			t.Errorf("DominantNewline(%q) = %q, want %q", content, got, want)

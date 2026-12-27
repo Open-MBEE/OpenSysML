@@ -376,6 +376,8 @@ func TestFormatsBareCarriageReturnLines(t *testing.T) {
 		{"line comment", "package P {\r// c\r\rpart a;\r}\r", "package P {\r    // c\r\r    part a;\r}\r"},
 		{"block comment", "package P {\r/* a\r * b\r */\rpart a;\r}\r", "package P {\r    /* a\r     * b\r     */\r    part a;\r}\r"},
 		{"mostly line feeds", "package P {\rpart def A;\n}\n", "package P {\n    part def A;\n}\n"},
+		{"mostly carriage returns", "package P {\rpart def A;\rpart def B;\r}\n", "package P {\n    part def A;\n    part def B;\n}\n"},
+		{"carriage returns in a note only", "package P {\n\n\n/* a\r\r\r */\npart a;\n}\n", "package P {\n\n    /* a\n\n\n     */\n    part a;\n}\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := format(t, tc.src)
