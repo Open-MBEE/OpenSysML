@@ -137,17 +137,23 @@ func TestDocumentationDescribesServiceRPCsAndCapabilityFallbacks(t *testing.T) {
 	const path = "docs/reference/service-transports.md"
 	doc := readRepoFile(t, path)
 	requireFragments(t, path, doc, "the RPCs defined in", "Without `"+grpc.CapabilitySymbolMemberDirection+"`, `GetSymbol` still answers but ignores `member_of`")
+	var rows []string
 	for _, row := range []struct {
 		label string
 		caps  []string
 	}{
-		{"what the service can be *asked*", []string{grpc.CapabilityInstancePaths, grpc.CapabilityQueryResultView}},
-		{"how a response is *populated*", []string{grpc.CapabilityInstancePaths, grpc.CapabilityQueryResultView, grpc.CapabilitySymbolMemberDirection}},
+		{"what the service can be *asked*", []string{grpc.CapabilityInstanceFetch, grpc.CapabilityUserLibrary, grpc.CapabilityInstancePaths, grpc.CapabilityQueryResultView}},
+		{"how a response is *populated*", []string{grpc.CapabilityInstancePaths, grpc.CapabilityQueryResultView, grpc.CapabilitySymbolMemberDirection, grpc.CapabilitySymbolDerivedReads, grpc.CapabilityElementPropertiesImplied, grpc.CapabilityGraphCutoffWarnings}},
 	} {
 		line := regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(row.label) + `[^\n]*`).FindString(doc)
 		for _, capability := range row.caps {
 			requireFragments(t, path, line, "`"+capability+"`")
 		}
+		rows = append(rows, line)
+	}
+	table := strings.Join(rows, "\n")
+	for _, capability := range grpc.Capabilities() {
+		requireFragments(t, path, table, "`"+capability+"`")
 	}
 
 	const rust = "client/rust/README.md"
