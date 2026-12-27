@@ -174,7 +174,12 @@ func recordedMembers(dir string, content []byte) (map[string][]byte, error) {
 // modelMembers reads the project file and model files of a directory without a .meta.json (§10.3),
 // less hidden entries, library directories and nested projects; links are followed inside it only.
 func modelMembers(dir string) (map[string][]byte, error) {
-	root, err := filepath.EvalSymlinks(dir)
+	// Absolute, as a link's absolute target resolves, so the two compare.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	root, err := filepath.EvalSymlinks(abs)
 	if err != nil {
 		return nil, err
 	}
@@ -207,6 +212,10 @@ func walkMembers(root, dir, rel string, visited map[string]bool, members map[str
 		if rel != "" {
 			member = rel + "/" + e.Name()
 		}
+		// Hidden entries are no members, whatever they are or lead to.
+		if strings.HasPrefix(e.Name(), ".") && member != ProjectFile {
+			continue
+		}
 		link := e.Type()&fs.ModeSymlink != 0
 		info, err := os.Stat(path) // resolves a link to what it points at
 		if err != nil {
@@ -216,14 +225,13 @@ func walkMembers(root, dir, rel string, visited map[string]bool, members map[str
 			}
 			return err
 		}
-		hidden := strings.HasPrefix(e.Name(), ".")
 		switch {
 		case info.IsDir():
 			// A project nested in the directory is a project of its own, bundled on its own.
-			if hidden || IsLibraryDir(dir, e.Name()) || IsProjectDir(path) {
+			if IsLibraryDir(dir, e.Name()) || IsProjectDir(path) {
 				continue
 			}
-		case !info.Mode().IsRegular() || (member != ProjectFile && (hidden || !IsModelFile(member))):
+		case !info.Mode().IsRegular() || (member != ProjectFile && !IsModelFile(member)):
 			continue
 		}
 		if link {

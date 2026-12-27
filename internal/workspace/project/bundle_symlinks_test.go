@@ -143,3 +143,27 @@ func TestBundleReportsADirectoryLinkedTwice(t *testing.T) {
 		t.Fatalf("Bundle = %v, want the two paths reported as declaring Deep twice", err)
 	}
 }
+
+// A project directory named by a relative path bundles a link with an absolute
+// target inside it: both are compared resolved and absolute.
+func TestBundleFollowsAnAbsoluteLinkUnderARelativeProjectPath(t *testing.T) {
+	proj, _ := symlinkProject(t)
+	writeTree(t, proj, map[string]string{".store/Shared.sysml": "package Shared { part def S; }\n"})
+	symlink(t, filepath.Join(proj, ".store", "Shared.sysml"), filepath.Join(proj, "Linked.sysml"))
+	t.Chdir(filepath.Dir(proj))
+	got := bundledNames(t, "proj")
+	if want := []string{".meta.json", ".project.json", "Linked.sysml", "Own.sysml"}; !slices.Equal(got, want) {
+		t.Fatalf("archive members are %v, want %v", got, want)
+	}
+}
+
+// A hidden link is no member, so one whose target cannot be read does not stop the bundle.
+func TestBundleIgnoresAHiddenLinkItCannotFollow(t *testing.T) {
+	proj, _ := symlinkProject(t)
+	// A link to itself cannot be resolved, and not for want of a target.
+	symlink(t, ".self", filepath.Join(proj, ".self"))
+	got := bundledNames(t, proj)
+	if want := []string{".meta.json", ".project.json", "Own.sysml"}; !slices.Equal(got, want) {
+		t.Fatalf("archive members are %v, want %v", got, want)
+	}
+}
