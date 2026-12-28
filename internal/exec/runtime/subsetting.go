@@ -1336,7 +1336,7 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	}
 	witnesses, witnessed := slices.Clone(chosen), maps.Clone(seen)
 	if pooled && want > 0 {
-		chosen, _ = ctx.pickFromPool(chosen, seen, pool, taken, want)
+		chosen, _ = ctx.pickFromPool(chosen, seen, pool, taken, want, nil)
 		// One inheriting the one value of the feature it subsets, whose type admits none of it, holds too few.
 		if inherits != "" && len(chosen) == 0 {
 			return false, inst.lacksFixedValue(name)
@@ -1346,8 +1346,8 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	}
 	if pooled && len(ctx.skippedBy[fv]) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
 		drawing := &standingDraw{inst: inst, ctx: ctx, fv: fv, name: name, composite: composite, slots: drawnFrom(fv, slots), want: want, pool: pool}
-		return drawing.hold(chosen, func(left []Value) []Value {
-			next, _ := ctx.pickFromPool(slices.Clone(witnesses), maps.Clone(witnessed), left, taken, want)
+		return drawing.hold(chosen, func(pool []Value, refused func(Value) bool) []Value {
+			next, _ := ctx.pickFromPool(slices.Clone(witnesses), maps.Clone(witnessed), pool, taken, want, refused)
 			return next
 		})
 	}
@@ -2037,17 +2037,20 @@ func (ctx *Context) drawsFromSubsetted(loc bindingLocation) bool {
 		(len(ctx.declaredSubsettedNamesOf(loc.instance, fv.Feature.Symbol)) != 0 || ctx.subsetsElsewhere(loc.instance, loc.name))
 }
 
-// pickFromPool fills chosen to want values from pool, those no sibling subsetter holds first.
-func (ctx *Context) pickFromPool(chosen []Value, seen map[valueKey]int, pool []Value, taken map[valueKey]bool, want int64) ([]Value, map[valueKey]int) {
+// pickFromPool fills chosen to want values from pool, those no sibling subsetter holds first, leaving out any refused.
+func (ctx *Context) pickFromPool(chosen []Value, seen map[valueKey]int, pool []Value, taken map[valueKey]bool, want int64, refused func(Value) bool) ([]Value, map[valueKey]int) {
 	if seen == nil {
 		seen = make(map[valueKey]int)
 	}
 	for _, fresh := range []bool{true, false} {
 		// A nonunique subsetter may hold each occurrence the pool holds: the nth is free while fewer are chosen.
-		occurrence := make(map[valueKey]int, len(pool))
+		occurrence := make(map[valueKey]int)
 		for _, v := range pool {
 			if int64(len(chosen)) >= want {
 				return chosen, seen
+			}
+			if refused != nil && refused(v) {
+				continue
 			}
 			key := ctx.valueKey(v)
 			occurrence[key]++

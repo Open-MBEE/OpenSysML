@@ -34,9 +34,9 @@ const (
 	drawOwn
 )
 
-// hold tries chosen, then what pick draws of the pool left. Values refused are undone whole, with what was made and
-// classified for them, before the next are tried; held is false where fv is to make its own.
-func (d *standingDraw) hold(chosen []Value, pick func(left []Value) []Value) (held bool, err error) {
+// hold tries chosen, then what pick draws of the pool not refused. Values refused are undone whole, with what was made and
+// classified for them; held is false where fv is to make its own.
+func (d *standingDraw) hold(chosen []Value, pick func(pool []Value, refused func(Value) bool) []Value) (held bool, err error) {
 	d.refused, d.objects = map[valueKey]bool{}, newTriedObjects(d.ctx)
 	d.pooled = make(map[valueKey]bool, len(d.pool))
 	for _, v := range d.pool {
@@ -47,41 +47,73 @@ func (d *standingDraw) hold(chosen []Value, pick func(left []Value) []Value) (he
 		return false, err
 	}
 	d.listed = d.counts(listed)
-	refused := func(v Value) bool { return d.refused[d.ctx.valueKey(v)] }
+	// What values are made again for is kept for those tried next, a population being made once, and only as long.
+	keep, drop := d.beginTry()
+	others := false
+	charge, uncharge := d.ctx.beginDraw()
+	defer uncharge()
 	for {
-		commit, rollback := d.ctx.beginTrial()
-		verdict, err := d.try(chosen)
+		mark := len(d.ctx.created)
+		values, found, err := d.objects.make(chosen)
+		commit, rollback := d.beginTry()
+		verdict := drawRefused
+		if err == nil && found {
+			verdict, err = d.try(values)
+		} else {
+			d.refuse(chosen)
+		}
+		if others && (err == nil && verdict == drawStands || errors.Is(err, ErrInstanceLimitExceeded)) {
+			// Chosen is held, or short of room, with what was made for others: it is tried once more without.
+			rollback()
+			drop()
+			keep, drop = d.beginTry()
+			others = false
+			continue
+		}
 		if err == nil && verdict == drawStands {
 			commit()
+			keep()
 			return true, nil
 		}
 		rollback()
 		if err != nil || verdict == drawOwn {
+			drop()
 			return false, err
 		}
-		chosen = pick(slices.DeleteFunc(slices.Clone(d.pool), refused))
-		if int64(len(chosen)) < d.want || slices.ContainsFunc(chosen, refused) {
+		if err := charge(); err != nil {
+			drop()
+			return false, err
+		}
+		others = others || len(d.ctx.created) > mark
+		for len(d.pool) > 0 && d.isRefused(d.pool[0]) {
+			d.pool = d.pool[1:]
+		}
+		chosen = pick(d.pool, d.isRefused)
+		if int64(len(chosen)) < d.want || slices.ContainsFunc(chosen, d.isRefused) {
+			drop()
 			return false, nil
 		}
 	}
 }
 
-// try has fv hold chosen. The ones the pool then lacks are refused, and what it lists instead joins the pool.
-func (d *standingDraw) try(chosen []Value) (drawVerdict, error) {
-	mark := len(d.ctx.created)
-	values, made, err := d.objects.make(chosen)
-	if err != nil {
-		return drawRefused, err
+// beginTry begins a trial that, undone, no longer counts the elements it made as held.
+func (d *standingDraw) beginTry() (commit, rollback func()) {
+	run, elements := d.ctx.run, d.ctx.run.elements
+	commit, undo := d.ctx.beginTrial()
+	return commit, func() {
+		undo()
+		run.elements = elements
 	}
-	if !made {
-		d.refuse(chosen)
-		return drawRefused, nil
-	}
+}
+
+func (d *standingDraw) isRefused(v Value) bool { return d.refused[d.ctx.valueKey(v)] }
+
+// try has fv hold values. The ones the pool then lacks are refused, and what it lists instead joins the pool.
+func (d *standingDraw) try(values []Value) (drawVerdict, error) {
 	drawn, listed, whole, err := d.draw(values, true)
 	if err != nil {
 		return drawRefused, err
 	}
-	d.objects.meet(mark)
 	drawn = d.objects.name(drawn)
 	named := make([][]Value, len(listed))
 	for i := range listed {
@@ -240,27 +272,24 @@ type triedObjects struct {
 	ctx   *Context
 	homes map[int64]objectHome
 	named map[objectHome]int64
-	// made holds the identities of what the trial under way made.
-	made map[int64]bool
+	// since is the first identity the trials had to give: what has one before it stood already.
+	since int64
 	// again gives the identity one made again was first met with: held by what drew it, its home may be another.
 	again map[int64]int64
+	// now gives the identity an object was last made again with.
+	now map[int64]int64
+	// held is what name finds homes in, for one call of it.
+	held heldObjectIndex
 }
 
 func newTriedObjects(ctx *Context) *triedObjects {
-	return &triedObjects{ctx: ctx, homes: map[int64]objectHome{}, named: map[objectHome]int64{}, again: map[int64]int64{}}
-}
-
-// meet has name know the objects made since mark.
-func (t *triedObjects) meet(mark int) {
-	t.made = make(map[int64]bool, len(t.ctx.created)-mark)
-	for _, id := range t.ctx.created[mark:] {
-		t.made[id] = true
-	}
+	return &triedObjects{ctx: ctx, homes: map[int64]objectHome{}, named: map[objectHome]int64{}, since: ctx.ids.next, again: map[int64]int64{}, now: map[int64]int64{}}
 }
 
 // name gives values with each object the trial made going by the identity it was first met with.
 func (t *triedObjects) name(values []Value) []Value {
 	named := slices.Clone(values)
+	t.held = heldObjectIndex{ctx: t.ctx}
 	for i, v := range named {
 		if id, ok := v.Object(); ok {
 			named[i].Instance = t.nameOf(id)
@@ -273,73 +302,104 @@ func (t *triedObjects) nameOf(id int64) int64 {
 	if first, ok := t.again[id]; ok {
 		return first
 	}
-	obj := t.ctx.instances[id]
-	if obj == nil || !t.made[id] {
+	if _, ok := t.homes[id]; ok {
 		return id
 	}
-	home, ok := t.ctx.homeOf(obj)
+	if id < t.since {
+		return id
+	}
+	home, ok := t.held.homeOf(id)
 	if !ok {
 		return id
 	}
 	home.holder = t.nameOf(home.holder)
 	if first, ok := t.named[home]; ok {
+		t.again[id] = first
 		return first
 	}
 	t.named[home], t.homes[id] = id, home
 	return id
 }
 
-// make gives values with each object that is gone made again where it was held; ok is false where one is not.
+// make gives values with each object that is gone made again where it was held; ok is false where one is not. A member
+// its collection holds before it is made (requiredMembers) is left to what reaches it.
 func (t *triedObjects) make(values []Value) (made []Value, ok bool, err error) {
-	mark := len(t.ctx.created)
 	made = slices.Clone(values)
 	for i, v := range made {
 		id, isObject := v.Object()
 		if !isObject {
 			continue
 		}
-		obj, err := t.object(id, mark)
+		id, err := t.identity(id)
 		if err != nil && endsRun(err) {
 			return nil, false, err
 		}
-		if err != nil || obj == nil {
+		if err != nil || id == 0 {
 			return nil, false, nil
 		}
-		made[i].Instance = obj.ID
+		made[i].Instance = id
 	}
 	return made, true, nil
 }
 
-// object gives the object id identifies, made again since mark where it is gone; nil where its home has another by now.
-func (t *triedObjects) object(id int64, mark int) (*Instance, error) {
-	if obj := t.ctx.instances[id]; obj != nil {
-		return obj, nil
+// identity gives the identity the object first met with id goes by now, its home made again where that is gone; zero
+// where its home has another by now.
+func (t *triedObjects) identity(id int64) (int64, error) {
+	if t.stands(id) {
+		return id, nil
+	}
+	if now := t.now[id]; t.stands(now) {
+		return now, nil
 	}
 	home, ok := t.homes[id]
 	if !ok {
-		return nil, nil
+		return 0, nil
 	}
 	var holder *Instance
 	if home.holder != 0 {
-		var err error
-		if holder, err = t.object(home.holder, mark); err != nil || holder == nil {
-			return nil, err
+		held, err := t.identity(home.holder)
+		if err != nil || held == 0 {
+			return 0, err
+		}
+		if holder, _, err = t.ctx.reachedObject(held); err != nil {
+			return 0, err
 		}
 	}
 	held, err := home.held(t.ctx, holder)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	el, err := t.ctx.ElementAt(held, home.index)
-	if err != nil {
-		return nil, err
+	now, ok := objectIdentityAt(held, home.index)
+	if !ok || now < t.since {
+		return 0, nil
 	}
-	made, _ := el.Object()
-	if !slices.Contains(t.ctx.created[mark:], made) {
-		return nil, nil
+	t.again[now], t.now[id] = id, now
+	return now, nil
+}
+
+// stands reports whether id identifies an object that is made, or will be once reached.
+func (t *triedObjects) stands(id int64) bool {
+	if t.ctx.instances[id] != nil {
+		return true
 	}
-	t.again[made] = id
-	return t.ctx.instances[made], nil
+	_, ok := t.ctx.requiredOf(id)
+	return ok
+}
+
+// objectIdentityAt is the identity of the object held has at index.
+func objectIdentityAt(held Value, index int) (int64, bool) {
+	if seq := requiredTail(held); seq != nil {
+		el, err := seq.At(index)
+		if err != nil {
+			return 0, false
+		}
+		return el.Object()
+	}
+	elements := elementsOf(held)
+	if index >= len(elements) {
+		return 0, false
+	}
+	return elements[index].Object()
 }
 
 // held is what home holds, holder being the object its holder identifies.
@@ -363,18 +423,35 @@ func (home objectHome) held(ctx *Context, holder *Instance) (Value, error) {
 	return ctx.denotedValue(home.usage)
 }
 
-// homeOf gives where obj is held: by the namespace usage denoting it, the first of several by name, or the variant it
+// heldObjectIndex finds where objects are held, looking through each collection once. It stands while none changes.
+type heldObjectIndex struct {
+	ctx         *Context
+	occurrences map[*symbols.Symbol]objectPositions
+	features    map[objectHome]objectPositions
+	bound       map[*symbols.Symbol]objectPositions
+	variants    map[int64]objectHome
+}
+
+// homeOf gives where the object id identifies is held: by the namespace usage denoting it, the first of several by name, or the variant it
 // stands for, though a feature drawing it has it for its own; else in the feature of its owner that made it.
-func (ctx *Context) homeOf(obj *Instance) (home objectHome, ok bool) {
-	if index := slices.Index(ctx.occurrences[obj.Type], obj.ID); index >= 0 {
-		return objectHome{usage: obj.Type, index: index}, true
+func (x *heldObjectIndex) homeOf(id int64) (home objectHome, ok bool) {
+	var typ *symbols.Symbol
+	var owner *Instance
+	var feature string
+	if obj := x.ctx.instances[id]; obj != nil {
+		typ = obj.Type
+		owner, feature = obj.Owner()
+	} else if member, ok := x.ctx.requiredOf(id); ok {
+		typ, owner, feature = member.typ, x.ctx.instances[member.owner], member.feature
+	} else {
+		return home, false
 	}
-	if tail := ctx.occurrenceTail(obj.Type); tail != nil && tail.holds(obj.ID) {
-		return objectHome{usage: obj.Type, index: len(ctx.occurrences[obj.Type]) + int(obj.ID-tail.first)}, true
+	if index := x.occurrencesOf(typ).of(id); index >= 0 {
+		return objectHome{usage: typ, index: index}, true
 	}
-	for usage, val := range ctx.namespaceBindings {
-		index := objectPosition(val, obj.ID)
-		if index < 0 || !namespaceObjectUsage(usage) || ok && ctx.QualifiedName(usage) >= ctx.QualifiedName(home.usage) {
+	for usage, positions := range x.boundUsages() {
+		index := positions.of(id)
+		if index < 0 || ok && x.ctx.QualifiedName(usage) >= x.ctx.QualifiedName(home.usage) {
 			continue
 		}
 		home, ok = objectHome{usage: usage, index: index}, true
@@ -382,26 +459,96 @@ func (ctx *Context) homeOf(obj *Instance) (home objectHome, ok bool) {
 	if ok {
 		return home, true
 	}
-	for key, id := range ctx.variantObjects {
-		if id == obj.ID {
-			return objectHome{holder: key.owner, variant: variantObject{variation: key.variation, variant: key.variant}}, true
-		}
+	if variant, ok := x.variantOf(id); ok {
+		return variant, true
 	}
-	owner, feature := obj.Owner()
 	if owner == nil || owner.FeatureValues[feature] == nil {
 		return home, false
 	}
-	index := objectPosition(owner.FeatureValues[feature].HeldValue(), obj.ID)
-	return objectHome{holder: owner.ID, name: feature, index: index}, index >= 0
+	home = objectHome{holder: owner.ID, name: feature}
+	positions, ok := x.features[home]
+	if !ok {
+		positions = positionsIn(owner.FeatureValues[feature].HeldValue())
+		if x.features == nil {
+			x.features = map[objectHome]objectPositions{}
+		}
+		x.features[home] = positions
+	}
+	home.index = positions.of(id)
+	return home, home.index >= 0
 }
 
-// objectPosition is the index at which held has the object id identifies, negative where it has none.
-func objectPosition(held Value, id int64) int {
-	if seq := requiredTail(held); seq != nil {
-		return memberPosition(seq, id)
+func (x *heldObjectIndex) occurrencesOf(typ *symbols.Symbol) objectPositions {
+	positions, ok := x.occurrences[typ]
+	if ok {
+		return positions
 	}
-	return slices.IndexFunc(elementsOf(held), func(v Value) bool {
-		own, ok := v.Object()
-		return ok && own == id
-	})
+	positions = objectPositions{made: map[int64]int{}, count: len(x.ctx.occurrences[typ]), tail: x.ctx.occurrenceTail(typ)}
+	for i, id := range x.ctx.occurrences[typ] {
+		positions.made[id] = i
+	}
+	if x.occurrences == nil {
+		x.occurrences = map[*symbols.Symbol]objectPositions{}
+	}
+	x.occurrences[typ] = positions
+	return positions
+}
+
+func (x *heldObjectIndex) boundUsages() map[*symbols.Symbol]objectPositions {
+	if x.bound == nil {
+		x.bound = map[*symbols.Symbol]objectPositions{}
+		for usage, val := range x.ctx.namespaceBindings {
+			if namespaceObjectUsage(usage) {
+				x.bound[usage] = positionsIn(val)
+			}
+		}
+	}
+	return x.bound
+}
+
+func (x *heldObjectIndex) variantOf(id int64) (objectHome, bool) {
+	if x.variants == nil {
+		x.variants = make(map[int64]objectHome, len(x.ctx.variantObjects))
+		for key, id := range x.ctx.variantObjects {
+			x.variants[id] = objectHome{holder: key.owner, variant: variantObject{variation: key.variation, variant: key.variant}}
+		}
+	}
+	home, ok := x.variants[id]
+	return home, ok
+}
+
+// objectPositions gives the index at which a collection has each object: those made, then the members of its tail.
+type objectPositions struct {
+	made  map[int64]int
+	count int
+	tail  *requiredMembers
+}
+
+func positionsIn(held Value) objectPositions {
+	var elements []Value
+	positions := objectPositions{made: map[int64]int{}}
+	if seq := requiredTail(held); seq != nil {
+		elements, positions.tail = seq.elements, seq.required
+	} else {
+		elements = elementsOf(held)
+	}
+	positions.count = len(elements)
+	for i, v := range elements {
+		id, ok := v.Object()
+		if _, before := positions.made[id]; ok && !before {
+			positions.made[id] = i
+		}
+	}
+	return positions
+}
+
+// of is the index of the object id identifies, negative where the collection has it not.
+func (p objectPositions) of(id int64) int {
+	if index, ok := p.made[id]; ok {
+		return index
+	}
+	if p.tail != nil && p.tail.holds(id) {
+		return p.count + int(id-p.tail.first)
+	}
+	return -1
 }

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"runtime"
 	"slices"
@@ -108,8 +109,10 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 		// source's own would do.
 		{"part", "[*] = if SequenceFunctions::isEmpty(selected) ? (other, more) else if SequenceFunctions::includes(selected, other) ? null else " +
 			"if SequenceFunctions::includes(selected, more) ? more else selected", "more", "[m]"},
+		{"part", "[*] = if SequenceFunctions::isEmpty(selected) ? (other, more) else if SequenceFunctions::includes(selected, other) ? third else " +
+			"if SequenceFunctions::includes(selected, more) ? more else selected", "more", "[m]"},
 	} {
-		body := "part other : Node; part more : Node; " + tc.kind + " items : Node " + tc.items + "; " + tc.kind + " selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+		body := "part other : Node; part more : Node; part third : Node; " + tc.kind + " items : Node " + tc.items + "; " + tc.kind + " selected [*] :> items default null; part source : Node [1] :> items :> selected;"
 		for _, order := range readOrders([]string{"items", "selected", "source", "other", "more"}) {
 			held := readsOfBox(t, body, order, nil)
 			want := strings.NewReplacer("m", held["more"], "o", held["other"]).Replace(tc.held)
@@ -193,6 +196,8 @@ func TestRuntimeRobustnessDefaultedSubsetKeepsNoObjectOfATry(t *testing.T) {
 		readLast    string
 	}{
 		{"the value listed next", "if SequenceFunctions::isEmpty(selected) ? other else more", []string{"more", "other"}, ""},
+		{"the value left out for a while", "if SequenceFunctions::isEmpty(selected) ? (other, more) else if SequenceFunctions::includes(selected, other) ? null else " +
+			"if SequenceFunctions::includes(selected, more) ? more else selected", []string{"more", "other"}, ""},
 		{"its own object, more refused", own + "if selected.wrong ? null else selected", []string{"other", "source"}, ""},
 		// The last value of items reads more, which is no object left from trying it.
 		{"its own object, more read", own + "if SequenceFunctions::includes(selected, more) ? null else selected", []string{"more", "other", "source"}, "more"},
@@ -331,9 +336,6 @@ func TestRuntimeRobustnessDefaultedSubsetReadAgainWithinTheElementBudget(t *test
 			"part b { part selected : Node " + many + "; } part source : Node [1] :> a.items :> b.selected;", nil},
 		{"the required feature", "part items : Node [*] = source; part selected [*] :> items default null; part source : Node " + many + " :> items :> selected;",
 			ErrElementLimitExceeded},
-		// Going over the pool for each value it gains takes hundreds of megabytes.
-		{"a pool gained once another value is refused", "part other : Node [1]; part pool : Node [2000]; part items : Node [*] = " +
-			"if SequenceFunctions::isEmpty(selected) ? other else pool; part selected [*] :> items default null; part source : Node [1] :> items :> selected;", nil},
 	} {
 		ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+tc.body+" } }", "test::Box")
 		if err != nil {
@@ -348,6 +350,88 @@ func TestRuntimeRobustnessDefaultedSubsetReadAgainWithinTheElementBudget(t *test
 		}
 		if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
 			t.Errorf("%s: reading source allocated %d bytes", tc.name, grown)
+		}
+	}
+}
+
+// A collection reached while one value is tried is there for those tried after it, so a value far along a large one is
+// found within the step limit, and one agreeing with none of its values is a cycle, not a limit met.
+func TestRuntimeRobustnessDefaultedSubsetTriesEachValueOfALargeCollection(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, value, drawn string }{
+		{"a value after it", "if SequenceFunctions::isEmpty(selected) ? (pool, ok) else if SequenceFunctions::includes(selected, ok) ? ok else null", "ok"},
+		{"its last value", "if SequenceFunctions::isEmpty(selected) ? pool else if SequenceFunctions::includes(selected, pool#(N)) ? pool#(N) else null", "pool#(N)"},
+		{"a value after it, reached in a try", "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? (pool, ok) else " +
+			"if SequenceFunctions::includes(selected, ok) ? ok else null", "ok"},
+		{"its last value, reached in a try", "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? pool else " +
+			"if SequenceFunctions::includes(selected, pool#(N)) ? pool#(N) else null", "pool#(N)"},
+		{"none", "if SequenceFunctions::isEmpty(selected) ? pool else null", ""},
+		{"none, reached in a try", "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? pool else null", ""},
+	} {
+		for _, size := range []string{"92", "500", "2000"} {
+			t.Run(tc.name+" of "+size, func(t *testing.T) {
+				t.Parallel()
+				sized := strings.NewReplacer("#(N)", "#("+size+")")
+				body := "part pool : Node [" + size + "]; part other : Node; part ok : Node; part items : Node [*] = " + sized.Replace(tc.value) +
+					"; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+				if tc.drawn != "" {
+					body += " attribute drawn : ScalarValues::Boolean = source == " + sized.Replace(tc.drawn) + ";"
+				}
+				for _, order := range readOrders([]string{"items", "selected", "source"}) {
+					ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
+					if err != nil {
+						t.Fatalf("instantiate: %v", err)
+					}
+					if tc.drawn == "" {
+						for _, name := range order {
+							if fv, err := box.GetFeatureValue(ctx, name); !errors.Is(err, ErrCyclicFeatureValue) {
+								t.Errorf("read order %v: %s = %v, %v, want %v", order, name, fv, err, ErrCyclicFeatureValue)
+							}
+						}
+						continue
+					}
+					held := map[string]string{}
+					for _, name := range append(order, "drawn") {
+						fv, err := box.GetFeatureValue(ctx, name)
+						if err != nil {
+							t.Fatalf("read order %v: read %s: %v", order, name, err)
+						}
+						held[name] = FormatValue(fv.HeldValue())
+					}
+					if want := "[" + held["source"] + "]"; held["drawn"] != "true" || held["items"] != want || held["selected"] != want {
+						t.Errorf("read order %v: %v, want source to be %s and both collections to hold it", order, held, tc.drawn)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Memory allocated for a required feature drawing from a collection grows with the collection, not with its square.
+func TestRuntimeRobustnessDefaultedSubsetCostGrowsWithTheCollection(t *testing.T) {
+	for name, value := range map[string]string{
+		"reached in a try":          "if SequenceFunctions::isEmpty(selected) ? other else pool",
+		"listed from the first":     "if SequenceFunctions::isEmpty(selected) ? (other, pool) else pool",
+		"each value tried and none": "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? pool else null",
+	} {
+		var last uint64
+		for _, size := range []int{1000, 2000, 4000, 8000} {
+			ctx, box, err := instantiateWithLibraries(t, fmt.Sprintf("package test { part def Node; part def Box { part other : Node; part pool : Node [%d]; part items : Node [*] = %s; "+
+				"part selected [*] :> items default null; part source : Node [1] :> items :> selected; } }", size, value), "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			if _, err = box.GetFeatureValue(ctx, "source"); err != nil && !errors.Is(err, ErrCyclicFeatureValue) {
+				t.Errorf("%s: source with %d: %v", name, size, err)
+			}
+			runtime.ReadMemStats(&after)
+			grown := after.TotalAlloc - before.TotalAlloc
+			if last != 0 && grown > 3*last {
+				t.Errorf("%s: reading source allocated %d bytes with %d values, %d with half of them", name, grown, size, last)
+			}
+			last = grown
 		}
 	}
 }

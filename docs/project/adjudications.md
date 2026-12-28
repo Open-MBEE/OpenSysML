@@ -453,7 +453,8 @@ holds it too.
 `items = [other, source]`, in every read order. `source` is not drawn from the values `items` states
 beside `selected`: were it `other`, `items` would list `other` twice. A collection that reads `selected`
 without listing it is different: `source` is the first value it lists that it still lists once `source`
-is held, so `if SequenceFunctions::isEmpty(selected) ? (a, b) else b` gives `b`, and a nonunique
+is held, so `if SequenceFunctions::isEmpty(selected) ? (a, b) else b` gives `b`, also where the collection
+leaves `b` out while `source` is tried as `a`, and a nonunique
 `if SequenceFunctions::isEmpty(selected) ? a else (a, a)`, which no object of `source`'s own satisfies,
 gives `a`. Where neither one of those values nor an object of its own agrees with the collection
 (`if SequenceFunctions::isEmpty(selected) ? other else null`), each of the

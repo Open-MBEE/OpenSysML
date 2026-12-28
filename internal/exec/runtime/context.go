@@ -879,7 +879,9 @@ type runState struct {
 	// fixedLimit marks an evidence probe's fixed caps: its refusals name no
 	// variable that can lift them.
 	fixedLimit bool
-	notes      []RunNote
+	// drawing is set while a value is tried for a feature drawing one (beginDraw).
+	drawing bool
+	notes   []RunNote
 	// marks is what the run's values stand on (order_marks.go).
 	marks orderMarks
 	// performers are the objects the run's executors have performed on, kept
@@ -1182,6 +1184,24 @@ func (ctx *Context) beginProbe() func() {
 			run.steps, run.elements = steps, elements
 		}
 	}
+}
+
+// beginDraw brackets trying values for a feature one after another. charge is called for each given up: it gives back
+// what the try spent, undone with it, but one step, so what bounds the tries is their number. One drawing meanwhile,
+// or an evidence preview, keeps its charges, so that tries within tries stay bounded too.
+func (ctx *Context) beginDraw() (charge func() error, end func()) {
+	run := ctx.run
+	if run.drawing || run.fixedLimit {
+		return func() error { return nil }, func() { /* what brackets this one ends */ }
+	}
+	run.drawing = true
+	steps := run.steps
+	return func() error {
+		run.steps = steps
+		err := ctx.incrementStep()
+		steps = run.steps
+		return err
+	}, func() { run.drawing = false }
 }
 
 // runBoundary is where in objectBehaviors and pendingBehaviors the behaviors
