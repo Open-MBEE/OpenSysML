@@ -407,6 +407,30 @@ func TestRuntimeRobustnessDefaultedSubsetTriesEachValueOfALargeCollection(t *tes
 	}
 }
 
+// Values given up are charged a step each, but what trying them spends together is bounded by the step limit too: going
+// over the whole collection for each of its values finds one among a hundred, and does not go on for thousands.
+func TestRuntimeRobustnessDefaultedSubsetTriesAreBoundedTogether(t *testing.T) {
+	t.Parallel()
+	for size, want := range map[int]error{100: nil, 3000: ErrStepLimitExceeded} {
+		body := fmt.Sprintf("part pool : Node [%d]; part ok : Node; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? (pool, ok) else "+
+			"if pool->ControlFunctions::exists { in x : Node; SequenceFunctions::includes(selected, x) } ? null else selected; "+
+			"part selected [*] :> items default null; part source : Node [1] :> items :> selected; attribute drawn : ScalarValues::Boolean = source == ok;", size)
+		ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		if _, err := box.GetFeatureValue(ctx, "source"); !errors.Is(err, want) {
+			t.Errorf("source drawing from %d values: %v, want %v", size, err, want)
+		}
+		if want != nil {
+			continue
+		}
+		if fv, err := box.GetFeatureValue(ctx, "drawn"); err != nil || FormatValue(fv.HeldValue()) != "true" {
+			t.Errorf("source drawing from %d values: drawn = %v, %v, want source to be the one after them", size, fv, err)
+		}
+	}
+}
+
 // Memory allocated for a required feature drawing from a collection grows with the collection, not with its square.
 func TestRuntimeRobustnessDefaultedSubsetCostGrowsWithTheCollection(t *testing.T) {
 	for name, value := range map[string]string{

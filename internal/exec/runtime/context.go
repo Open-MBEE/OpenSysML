@@ -881,7 +881,9 @@ type runState struct {
 	fixedLimit bool
 	// drawing is set while a value is tried for a feature drawing one (beginDraw).
 	drawing bool
-	notes   []RunNote
+	// givenBack counts the steps spent trying values that were given up, which steps leaves out.
+	givenBack int64
+	notes     []RunNote
 	// marks is what the run's values stand on (order_marks.go).
 	marks orderMarks
 	// performers are the objects the run's executors have performed on, kept
@@ -1186,9 +1188,13 @@ func (ctx *Context) beginProbe() func() {
 	}
 }
 
+// triedPerStep is how many steps the values a run tries and gives up may spend for each step of its limit.
+const triedPerStep = 100
+
 // beginDraw brackets trying values for a feature one after another. charge is called for each given up: it gives back
-// what the try spent, undone with it, but one step, so what bounds the tries is their number. One drawing meanwhile,
-// or an evidence preview, keeps its charges, so that tries within tries stay bounded too.
+// what the try spent, undone with it, but one step, so what bounds the tries is their number, and the step limit
+// triedPerStep times over what they spend together. One drawing meanwhile, or an evidence preview, keeps its charges,
+// so that tries within tries stay bounded too.
 func (ctx *Context) beginDraw() (charge func() error, end func()) {
 	run := ctx.run
 	if run.drawing || run.fixedLimit {
@@ -1197,6 +1203,10 @@ func (ctx *Context) beginDraw() (charge func() error, end func()) {
 	run.drawing = true
 	steps := run.steps
 	return func() error {
+		run.givenBack += run.steps - steps
+		if run.givenBack/triedPerStep >= ctx.stepBudget() {
+			return ctx.stepLimitExceeded()
+		}
 		run.steps = steps
 		err := ctx.incrementStep()
 		steps = run.steps
