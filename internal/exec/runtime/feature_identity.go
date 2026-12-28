@@ -81,6 +81,19 @@ func (ctx *Context) holdResolved(held *map[*symbols.Symbol]string, adopted map[*
 	}
 }
 
+// readFirst reads key as read does, first giving a machine's attribute still pending
+// under key its first value, so the read goes through the attribute's cell as any other.
+func (f *frame) readFirst(ctx *Context, key string) (Value, bool, error) {
+	val, ok, err := f.read(ctx, key)
+	if ok || err != nil || f.machine == nil {
+		return val, ok, err
+	}
+	if initialized, err := f.machine.initializePending(key); err != nil || !initialized {
+		return Value{}, false, err
+	}
+	return f.read(ctx, key)
+}
+
 // lookupHeld reads the name qn spells from the innermost frame holding the feature it
 // resolves to; a frame holding it with no value decides the read too, returning it unset.
 func (ec *EvalContext) lookupHeld(qn *ast.QualifiedName, at *program.Expr) (val Value, ok bool, unset *symbols.Symbol, err error) {
@@ -105,15 +118,7 @@ func (ec *EvalContext) lookupHeld(qn *ast.QualifiedName, at *program.Expr) (val 
 			}
 			continue
 		}
-		val, ok, err := f.read(ec.ctx, bound)
-		if err == nil && !ok && f.machine != nil {
-			// A default read before its attribute's turn gives the attribute its first
-			// value; the read then goes through the attribute's cell as any other.
-			var initialized bool
-			if initialized, err = f.machine.initializePending(bound); err == nil && initialized {
-				val, ok, err = f.read(ec.ctx, bound)
-			}
-		}
+		val, ok, err := f.readFirst(ec.ctx, bound)
 		if err != nil {
 			return Value{}, false, nil, err
 		} else if ok {

@@ -71,6 +71,16 @@ func TestStateAttributeDefaultsAreEvaluatedOnceInReadOrder(t *testing.T) {
 				state def Machine :> Base { attribute v : X default = new X(); entry; then s; state s; }`,
 			objects: map[string]int64{"b": 1, "Base::v": 1, "v": 2},
 		},
+		"default reads by qualified name an attribute declared after it": {
+			model: `state def Machine { attribute b : X default = Machine::v; attribute v : X default = new X();
+				entry; then s; state s; }`,
+			objects: map[string]int64{"b": 1, "v": 1},
+		},
+		"inherited default reads by qualified name the hidden inherited attribute declared after it": {
+			model: `state def Base { attribute b : X default = Base::v; attribute v : X default = new X(); }
+				state def Machine :> Base { attribute v : X default = new X(); entry; then s; state s; }`,
+			objects: map[string]int64{"b": 1, "Base::v": 1, "v": 2},
+		},
 		"binding read by a default follows the attribute it read before its turn": {
 			model: `state def Machine {
 				attribute c default = b; attribute b = a + 1; attribute a default = 3;

@@ -448,9 +448,8 @@ func (e *StateExecutor) initializeAttributes() error {
 	return nil
 }
 
-// attributeInit is one pass over a machine's attributes: those still without their
-// first value, by name, the ones whose defaults are being evaluated, innermost last,
-// and the evaluation the defaults share.
+// attributeInit is one pass over a machine's attributes: those pending their first value, by
+// key, those whose defaults are being evaluated, innermost last, and the evaluation they share.
 type attributeInit struct {
 	eval    func() *EvalContext
 	pending map[string]int
@@ -510,10 +509,8 @@ func (e *StateExecutor) initializeAttribute(init *attributeInit, attr lower.Attr
 	return nil
 }
 
-// initializePending gives the attribute held under key its first value when a default
-// being evaluated reads it, so each default is evaluated once and read as stored. It
-// reports whether it did; a default that reads an attribute whose own default is being
-// evaluated is a cyclic feature value.
+// initializePending gives the attribute pending under key its first value and reports whether
+// it did; a read of an attribute whose own default is being evaluated is a cyclic feature value.
 func (e *StateExecutor) initializePending(key string) (bool, error) {
 	init := e.initializing
 	if init == nil {
