@@ -1737,7 +1737,7 @@ func (inst *Instance) readUngivenDeriving(ctx *Context, fv *FeatureValue, name s
 		return ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}]
 	})
 	// One stating a value of its own holds that value, not the collection's.
-	if !deriving || fv.Feature.DefaultValue != nil || !ctx.populatedBelow(inst, name) {
+	if !deriving || fv.Feature.DefaultValueID != 0 || !ctx.populatedBelow(inst, name) {
 		return nil
 	}
 	given, err := inst.givenBelow(ctx, name)
