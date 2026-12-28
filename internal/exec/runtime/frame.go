@@ -210,8 +210,12 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 		return held, true, nil
 	}
 	if !ok && f.machine != nil {
-		if first, ok, err := f.machine.initializePending(name); ok || err != nil {
-			return first, ok, err
+		// A default read before its attribute's turn gives it its first value, and
+		// the read then goes through the attribute's cell as any other.
+		if initialized, err := f.machine.initializePending(name); err != nil {
+			return Value{}, false, err
+		} else if initialized {
+			return f.read(ctx, name)
 		}
 	}
 	if !ok && f.perf != nil && f.perf.unvalued[name] {

@@ -39,6 +39,17 @@ func TestStateAttributeDefaultsAreEvaluatedOnceInReadOrder(t *testing.T) {
 				attribute b : X default = new X(); attribute a : X default = new X(); entry; then s; state s; }`,
 			objects: map[string]int64{"b": 1, "a": 2},
 		},
+		"inherited default reads the package attribute a derived machine has a namesake of": {
+			model: `attribute x = 1; state def Base { attribute b default = x + 1; }
+				state def Machine :> Base { attribute x default = 9; entry; then s; state s; }`,
+			ints: map[string]int64{"b": 2, "x": 9},
+		},
+		"binding read by a default follows the attribute it read before its turn": {
+			model: `state def Machine {
+				attribute c default = b; attribute b = a + 1; attribute a default = 3;
+				entry; then s; state s { entry action { assign a := 10; } } }`,
+			ints: map[string]int64{"a": 10, "b": 11, "c": 4},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			data := runStateMachine(t, "Machine", "package test { item def X; "+tc.model+" }").StateData()
@@ -56,11 +67,20 @@ func TestStateAttributeDefaultsAreEvaluatedOnceInReadOrder(t *testing.T) {
 	}
 }
 
-// Defaults that read each other are a cyclic feature value, not a recursion.
+// Defaults that read each other are a cyclic feature value, not a recursion, also
+// when a redefinition closes the cycle.
 func TestStateAttributeDefaultCycleIsReported(t *testing.T) {
-	ctx, sym := loadState(t, `package test { state def Machine {
-		attribute a default = b; attribute b default = a; entry; then s; state s; } }`, "Machine")
-	if _, err := newStateExecutor(ctx, sym, nil); !errors.Is(err, ErrCyclicFeatureValue) {
-		t.Fatalf("newStateExecutor error = %v, want ErrCyclicFeatureValue", err)
+	for name, model := range map[string]string{
+		"own defaults": `state def Machine {
+			attribute a default = b; attribute b default = a; entry; then s; state s; }`,
+		"closed by a redefinition": `state def Base { attribute a default = b; attribute b default = 1; }
+			state def Machine :> Base { attribute :>> b default = a; entry; then s; state s; }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, sym := loadState(t, "package test { "+model+" }", "Machine")
+			if _, err := newStateExecutor(ctx, sym, nil); !errors.Is(err, ErrCyclicFeatureValue) {
+				t.Fatalf("newStateExecutor error = %v, want ErrCyclicFeatureValue", err)
+			}
+		})
 	}
 }

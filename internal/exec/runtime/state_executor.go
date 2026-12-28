@@ -449,10 +449,12 @@ func (e *StateExecutor) initializeAttributes() error {
 }
 
 // attributeInit is one pass over a machine's attributes: those still without their
-// first value, by name, and the evaluation their defaults share.
+// first value, by name, the ones whose defaults are being evaluated, innermost last,
+// and the evaluation the defaults share.
 type attributeInit struct {
 	eval    func() *EvalContext
 	pending map[string]int
+	active  []lower.Attribute
 }
 
 // initializeAttribute gives attr its first value unless it holds one or is being given it.
@@ -495,7 +497,9 @@ func (e *StateExecutor) initializeAttribute(init *attributeInit, attr lower.Attr
 	if attr.Binding {
 		return nil
 	}
+	init.active = append(init.active, attr)
 	value, err := init.eval().evalIn(attr.Scope).evalPayload(attr.ValueID)
+	init.active = init.active[:len(init.active)-1]
 	if err != nil {
 		return fmt.Errorf("eval attribute default %s: %w", attr.Name, err)
 	}
@@ -506,22 +510,54 @@ func (e *StateExecutor) initializeAttribute(init *attributeInit, attr lower.Attr
 	return nil
 }
 
-// initializePending gives the attribute name keys its first value when a default
-// evaluated before it reads it, so each default is evaluated once and read as stored.
-func (e *StateExecutor) initializePending(name string) (Value, bool, error) {
+// initializePending gives the attribute a default being evaluated reads as name its
+// first value, so each default is evaluated once and read as stored. It reports whether
+// it did; a default that reads an attribute whose own default is being evaluated is a
+// cyclic feature value.
+func (e *StateExecutor) initializePending(name string) (bool, error) {
 	init := e.initializing
-	if init == nil {
-		return Value{}, false, nil
+	if init == nil || len(init.active) == 0 {
+		return false, nil
 	}
-	i, pending := init.pending[name]
-	if !pending {
-		return Value{}, false, nil
+	reader := init.active[len(init.active)-1]
+	scope := reader.Scope
+	if scope == nil {
+		scope = e.graph.Scope
 	}
-	if err := e.initializeAttribute(init, e.graph.Attributes[i]); err != nil {
-		return Value{}, false, err
+	read, ok := resolve.FeatureSymbolInScope(scope, []string{name})
+	if !ok {
+		return false, nil
 	}
-	value, ok := e.stateData[name]
-	return value, ok, nil
+	if i, pending := init.pending[name]; pending {
+		attr := e.graph.Attributes[i]
+		if !e.declaresFeature(attr, read) {
+			return false, nil
+		}
+		return true, e.initializeAttribute(init, attr)
+	}
+	for _, attr := range init.active {
+		if attr.Name == name && e.declaresFeature(attr, read) {
+			return false, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, name)
+		}
+	}
+	return false, nil
+}
+
+// declaresFeature reports whether attr is the feature read: its own declaration or one
+// it redefines, and not a namesake declared elsewhere.
+func (e *StateExecutor) declaresFeature(attr lower.Attribute, read *symbols.Symbol) bool {
+	if attr.Symbol == nil || attr.Symbol == read {
+		return true
+	}
+	sem := e.ctx.model.semantics
+	if sem == nil {
+		return false
+	}
+	if slices.Contains(sem.AllRedefinedFeatures(attr.Symbol), read) {
+		return true
+	}
+	chain := sem.ParameterRedefinitionChain(attr.Symbol)
+	return len(chain) > 1 && slices.Contains(chain[1:], read)
 }
 
 // bindContextDefault binds an unbound `in ref` parameter of a machine exhibited on an
