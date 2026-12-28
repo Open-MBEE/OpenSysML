@@ -68,14 +68,21 @@ func (m *migration) identityNotes() {
 			// No path from the top level reaches it: its owner's body states its identity.
 			return
 		}
-		if name, ok := m.identified(e); ok {
-			bind(rootSegment(name))
-			m.identityLine(e, name)
+		own, standing := m.identified(e)
+		if standing {
+			bind(rootSegment(own))
+			m.identityLine(e, own)
 		}
 		for _, d := range m.alsoDeclared[e] {
+			if d.besideOwn && !standing {
+				continue
+			}
 			if name, id, ok := m.identifiedAlso(e, d); ok {
 				bind(rootSegment(name))
 				m.identityLineOf(e, name, id)
+				if d.besideOwn {
+					m.besideOwn[id] = true
+				}
 			}
 		}
 		for _, c := range e.Children {
@@ -130,6 +137,39 @@ func (m *migration) viewIdentity(v *view, bind func(root string)) {
 		m.identifiedViews[id] = v
 		m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
 			" { id = " + source.StandardStringText(id) + "; }")
+		m.tableIdentity(v)
+	}
+}
+
+// tableIdentity writes, for the one table definition of identified view v, ids made of the
+// diagram's xmi:id as the identities of its Document, the Document's Table and its row query.
+func (m *migration) tableIdentity(v *view) {
+	// A Document at the top level is a root of its own, which the view's id does not bind.
+	if len(v.tables) != 1 || !v.tables[0].written() || v.host == nil {
+		return
+	}
+	td, host := v.tables[0], m.memberRef(v.host, nil)+"::"
+	doc := host + writeName(td.doc)
+	for _, made := range []struct{ name, role string }{
+		{doc, "document"}, {doc + "::rows", "table"}, {host + writeName(td.query), "query"},
+	} {
+		id := v.d.ID + "-" + made.role
+		lost := func(why string) {
+			m.noteView(v, "no identity is written for "+made.name+": "+why)
+		}
+		// A made id gives way to the xmi:ids the document writes, as an element's does.
+		switch other, held := m.sourceSpaces[id]; {
+		case m.inSource(id):
+			lost(id + " is the xmi:id of another element")
+		case held:
+			lost("the xmi:id " + other + " of another element is an id derived of " + id)
+		case m.identities[made.name] != nil:
+			lost("it is identified by " + m.identities[made.name].ID)
+		default:
+			m.identifiedViews[id] = v
+			m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + made.name +
+				" { id = " + source.StandardStringText(id) + "; }")
+		}
 	}
 }
 
@@ -264,12 +304,29 @@ type alsoDeclared struct {
 	name  string
 	// role tells the declaration from the element's others; "" takes the xmi:id itself.
 	role string
+	// besideOwn marks a declaration identified only where the element's own identity stands.
+	besideOwn bool
 }
 
 // declares records that the member name of under's declaration is written for e as well.
 func (m *migration) declares(e, under *sysmlv1.Element, name, role string) {
 	if m.projectID != "" {
 		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role})
+	}
+}
+
+// declaresBeside records, as declares does, a member identified only beside e's own identity.
+func (m *migration) declaresBeside(e, under *sysmlv1.Element, name, role string) {
+	if m.projectID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true})
+	}
+}
+
+// documentIdentity records the Document definition named name in host's body as made of its
+// «Document» class; one at the top level, which alone would bind a root, takes none.
+func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) {
+	if host != nil {
+		m.declaresBeside(class, host, writeName(name), "document")
 	}
 }
 
@@ -400,23 +457,52 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		if len(yields) > 0 {
 			clashes = yields
 		}
+		// The ids made beside a view's or an element's own go with it, and its note says why.
+		followers, following := map[string]string{}, map[string]*identityClash{}
+		for id, v := range m.identifiedViews {
+			if v.d.ID != id {
+				followers[id] = v.d.ID
+			}
+		}
+		for id := range m.besideOwn {
+			if e := m.identifiedBy[id]; e != nil {
+				followers[id] = e.ID
+			}
+		}
+		// A made id's own clash is looked at again in a pass that leaves its element's identity.
+		follow := func() {
+			for id, own := range followers {
+				if clash := clashes[own]; clash != nil {
+					following[id] = &identityClash{waits: clash.waits}
+					clashes[id] = following[id]
+				} else if following[id] != nil && clashes[id] == following[id] {
+					delete(clashes, id)
+				}
+			}
+		}
+		follow()
 		// A root none of whose identities stand loses its binding, and its ids leave the project.
 		unbinds := func(root *symbols.Symbol) bool {
 			return !slices.ContainsFunc(held[root], func(id string) bool { return clashes[id] == nil })
 		}
 		// One that meets only what this pass takes out of its project may stand once that is gone.
 		for id, clash := range clashes {
+			if following[id] == clash {
+				continue
+			}
 			clash.waits = len(yields) == 0 && len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
 				return other == id || clashes[other] == nil
 			}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
 				return root == nil || !unbinds(root)
 			})
 		}
+		follow()
 		if slices.ContainsFunc(slices.Collect(maps.Values(clashes)), func(c *identityClash) bool { return !c.waits }) {
 			maps.DeleteFunc(clashes, func(_ string, c *identityClash) bool { return c.waits })
 		} else {
 			keepAwaited(clashes, held)
 		}
+		follow()
 		unbound := map[string]bool{}
 		for root := range held {
 			if unbinds(root) {
@@ -435,12 +521,17 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 			kept = append(kept, line)
 		}
 		notation = []byte(strings.Join(kept, ""))
-		for id, clash := range clashes {
-			if v := m.identifiedViews[id]; v != nil {
+		for _, id := range slices.Sorted(maps.Keys(clashes)) {
+			clash := clashes[id]
+			if v := m.identifiedViews[id]; v != nil && v.d.ID != id {
+				if clash.why != "" {
+					m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
+				}
+			} else if v != nil {
 				m.noteView(v, "its xmi:id is not written as its identity: "+clash.why)
 			} else if e := m.identifiedBy[id]; e.ID == id {
 				m.note(e, "its xmi:id is not written as its identity: "+clash.why)
-			} else {
+			} else if clash.why != "" {
 				m.note(e, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
 			}
 			delete(m.identifiedBy, id)

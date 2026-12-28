@@ -288,6 +288,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		privateLocals:     map[*sysmlv1.Element]bool{},
 		identifiedBy:      map[string]*sysmlv1.Element{},
 		identifiedViews:   map[string]*view{},
+		besideOwn:         map[string]bool{},
 		alsoDeclared:      map[*sysmlv1.Element][]alsoDeclared{},
 		givesWay:          map[*sysmlv1.Element]bool{},
 		projectID:         identityProject(opts),
@@ -449,6 +450,8 @@ type migration struct {
 	identifiedBy  map[string]*sysmlv1.Element
 	// identifiedViews is the view each written identity of a diagram is written for.
 	identifiedViews map[string]*view
+	// besideOwn holds the written made ids that stand only beside their element's own identity.
+	besideOwn map[string]bool
 	// diagramCount is the number of diagrams of each xmi:id; an archive's documents may share one.
 	diagramCount map[string]int
 	// sourceIDs are the xmi:ids the document writes, and sourceSpaces the id of each that
