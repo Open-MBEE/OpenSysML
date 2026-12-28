@@ -26,7 +26,7 @@
       (Usage kind="frame" name="concern" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
         (PrefixMetadata type="M"))))
   (Membership visibility="default"
-    (Definition kind="verification case" abstract=false variation=false name="Verification"
+    (Definition kind="verification case" abstract=false variation=false name="Verification" keyword="verification"
       (Membership visibility="default"
         (Usage kind="satisfy" name="requirement" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="verify"
           (PrefixMetadata type="M")))))

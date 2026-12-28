@@ -8,9 +8,9 @@
       (Membership visibility="default"
         (Definition kind="use case" abstract=false variation=false name="U"))
       (Membership visibility="default"
-        (Definition kind="verification case" abstract=false variation=false name="V"))
+        (Definition kind="verification case" abstract=false variation=false name="V" keyword="verification"))
       (Membership visibility="default"
-        (Definition kind="analysis case" abstract=false variation=false name="N"))
+        (Definition kind="analysis case" abstract=false variation=false name="N" keyword="analysis"))
       (Membership visibility="default"
         (Definition kind="case" abstract=false variation=false name="K"))
       (Membership visibility="default"

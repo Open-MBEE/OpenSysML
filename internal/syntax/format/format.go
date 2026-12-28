@@ -132,8 +132,7 @@ func (f *formatter) run(toks []lexer.Token) []byte {
 	}
 	for _, tok := range toks {
 		if tok.Kind == lexer.Whitespace {
-			text := f.text(tok)
-			if n := strings.Count(text, "\n"); n > 0 {
+			if n := strings.Count(source.LineBreaks(f.text(tok)), "\n"); n > 0 {
 				f.pendingNL += n
 			} else {
 				f.pendingWS = true
@@ -162,20 +161,17 @@ func (f *formatter) emit(tok lexer.Token) {
 		}
 	}
 
-	if f.opts.BreakStatements && f.pendingNL == 0 && f.started && f.breakBefore(tok) {
+	if f.opts.BreakStatements && f.pendingNL == 0 && f.started && !f.atLineStart && f.breakBefore(tok) {
 		f.pendingNL = 1
 	}
 
 	switch {
 	case f.pendingNL > 0:
 		if f.started {
-			// At most one blank line between tokens, counting the newline a line
-			// comment token already wrote as part of its own text.
-			want := 1
-			if f.pendingNL > 1 {
-				want = 2
-			}
-			for have := f.trailingNewlines(); have < want; have++ {
+			// At most one blank line between tokens; the newline a line comment
+			// token wrote as part of its own text is a break the white space adds to.
+			have := f.trailingNewlines()
+			for want := min(have+f.pendingNL, 2); have < want; have++ {
 				f.buf.WriteString(f.nl)
 			}
 		}
@@ -216,7 +212,7 @@ func (f *formatter) emit(tok lexer.Token) {
 		f.inClauseLine = false
 	}
 	f.trackAnnotation(tok)
-	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
+	if i := strings.LastIndexAny(text, "\r\n"); i >= 0 {
 		// A multi-line string literal is emitted verbatim, a note or block
 		// comment re-indented; the tokens after it start from wherever it ended.
 		f.atLineStart = strings.TrimSpace(text[i+1:]) == ""
@@ -231,11 +227,11 @@ func (f *formatter) reindentComment(tok lexer.Token, text string) string {
 		return text
 	}
 	before := f.src[:tok.Span.Offset]
-	opener := string(before[bytes.LastIndexByte(before, '\n')+1:])
+	opener := string(before[bytes.LastIndexAny(before, "\r\n")+1:])
 	line := opener
 	if f.opts.KeptLines == nil || f.opts.KeptLines(f.lines.PosAt(tok.Span.Offset).Line-1) {
 		out := f.buf.Bytes()
-		line = string(out[bytes.LastIndexByte(out, '\n')+1:])
+		line = string(out[bytes.LastIndexAny(out, "\r\n")+1:])
 	}
 	shift := f.column(line) - f.column(opener)
 	indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]

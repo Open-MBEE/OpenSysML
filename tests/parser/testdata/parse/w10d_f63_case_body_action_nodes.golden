@@ -4,7 +4,7 @@
       (Membership visibility="default"
         (Definition kind="attribute" abstract=false variation=false name="Power"))
       (Membership visibility="default"
-        (Definition kind="analysis case" abstract=false variation=false name="Dynamics"
+        (Definition kind="analysis case" abstract=false variation=false name="Dynamics" keyword="analysis"
           (Membership visibility="default"
             (Usage kind="attribute" name="powerProfile" ref=false direction="in" composite=false derived=false ordered=false nonunique=false
               (Relationship kind="typing" target=Power

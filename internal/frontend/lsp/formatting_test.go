@@ -87,7 +87,7 @@ func lines(from, to int) protocol.Range {
 func clientOffset(t *testing.T, content string, p protocol.Position) int {
 	t.Helper()
 	lines, offsets := cutLines([]byte(content))
-	if int(p.Line) == len(lines) && (len(content) == 0 || strings.HasSuffix(content, "\n")) {
+	if int(p.Line) == len(lines) && (len(content) == 0 || strings.HasSuffix(content, "\n") || strings.HasSuffix(content, "\r")) {
 		if p.Character != 0 {
 			t.Fatalf("position %v: the empty last line has no column %d", p, p.Character)
 		}
@@ -96,7 +96,7 @@ func clientOffset(t *testing.T, content string, p protocol.Position) int {
 	if int(p.Line) >= len(lines) {
 		t.Fatalf("position %v: line beyond the document's %d lines", p, len(lines))
 	}
-	text := strings.TrimSuffix(strings.TrimSuffix(lines[p.Line], "\n"), "\r")
+	text := strings.TrimRight(lines[p.Line], "\r\n")
 	units := 0
 	for i, r := range text {
 		if units == int(p.Character) {
@@ -323,6 +323,89 @@ func TestFormattingKeepsCRLF(t *testing.T) {
 	}
 	if len(edits) != 1 || edits[0].NewText != "    " {
 		t.Fatalf("edits = %+v, want one indentation insert", edits)
+	}
+}
+
+// A document whose lines end in a bare CR is edited line by line, in the positions
+// a client counts, and keeps its line endings.
+func TestFormattingBareCRDocument(t *testing.T) {
+	src := "package P {\rpart def A;\r\r\rpart def B {\rattribute x;\r}\r}\r"
+	edits, got := formatDoc(t, src, spaces4)
+	want := "package P {\r    part def A;\r\r    part def B {\r        attribute x;\r    }\r}\r"
+	if got != want {
+		t.Errorf("formatted = %q, want %q", got, want)
+	}
+	for _, e := range edits {
+		if e.Range.Start.Line == 0 && e.Range.End.Line == 0 {
+			t.Errorf("edit %v is on the first line, which needs none", e.Range)
+		}
+	}
+}
+
+// A last line that ends in a bare CR is followed by an empty one, where an edit
+// appending to the document starts.
+func TestLineTableCountsTheLineAfterAFinalBareCR(t *testing.T) {
+	content := []byte("package P {\rpart a;\r}\r")
+	_, offsets := cutLines(content)
+	if got, want := newLineTable(content, offsets).position(len(content)), (protocol.Position{Line: 3}); got != want {
+		t.Errorf("end of document = %v, want %v", got, want)
+	}
+}
+
+// A column past the end of a bare CR line clamps to that line's end.
+func TestPositionToOffsetStopsAtABareCR(t *testing.T) {
+	content := []byte("package P {\rpart a;\r}\r")
+	if got := positionToOffset(content, protocol.Position{Line: 0, Character: 99}); got != 11 {
+		t.Errorf("offset = %d, want 11", got)
+	}
+	if got := positionToOffset(content, protocol.Position{Line: 1, Character: 99}); got != 19 {
+		t.Errorf("offset = %d, want 19", got)
+	}
+}
+
+// A selection after a line ending in a bare CR leaves that CR unpaired: no line feed
+// is written or left behind it, where the two would read as one CRLF and lose a line.
+func TestRangeFormattingKeepsABlankLineAfterAnUnselectedBareCR(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, src string
+		sel       protocol.Range
+		want      string
+	}{
+		{"the blank line", "package P {\r    part a;\r\r    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"the blank line, indented", "package P {\r    part a;\r  \r    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"the blank line and the one after", "package P {\r    part a;\r\r  part b;\n}\n", lines(2, 4),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"a blank CRLF line", "package P {\r    part a;\r\r\n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"the first of two blank lines", "package P {\r    part a;\r  \n\n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r  \n\n    part b;\n}\n"},
+		{"the blank line, indented, CRLF", "package P {\r    part a;\r   \r\n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"a blank line in a note", "package P {\r    doc /* a\r\r     * b\n     */\n}\n", lines(2, 3),
+			"package P {\r    doc /* a\r\r     * b\n     */\n}\n"},
+		{"an indented blank LF line", "package P {\r    part a;\r   \n    part b;\n}\n", lines(2, 3),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"two blank lines", "package P {\r    part a;\r \n\n    part b;\n}\n", lines(2, 4),
+			"package P {\r    part a;\r\r    part b;\n}\n"},
+		{"a range ending on a CR line before an LF line", "package P {\n  part a;\r    part b;\n}\n", lines(1, 2),
+			"package P {\n    part a;\n    part b;\n}\n"},
+		{"the line before as well", "package P {\r    part a;\r\r    part b;\n}\n", lines(1, 3),
+			"package P {\r    part a;\n\n    part b;\n}\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := applyOrderedEdits(t, tc.src, rangeEditsFor(t, tc.src, tc.sel))
+			if got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+	// The whole document has no line left out, so every ending becomes a line feed.
+	const src = "package P {\r    part a;\r\r    part b;\n}\n"
+	if _, got := formatDoc(t, src, spaces4); got != "package P {\n    part a;\n\n    part b;\n}\n" {
+		t.Errorf("whole document = %q", got)
 	}
 }
 

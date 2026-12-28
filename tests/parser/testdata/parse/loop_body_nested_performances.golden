@@ -54,7 +54,7 @@
           (FinalNode)
           (SuccessionEdge source="@loop" target="@done")))
       (Membership visibility="default"
-        (Definition kind="analysis case" abstract=false variation=false name="Counted"
+        (Definition kind="analysis case" abstract=false variation=false name="Counted" keyword="analysis"
           (Membership visibility="default"
             (Usage kind="subject" name="s" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
               (Relationship kind="typing" target=Integer

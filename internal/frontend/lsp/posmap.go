@@ -50,7 +50,7 @@ func (p positions) offset(pos protocol.Position) int {
 		return len(p.content)
 	}
 	units := 0
-	for i < len(p.content) && p.content[i] != '\n' {
+	for i < len(p.content) && p.content[i] != '\n' && !p.bareCR(i) {
 		if units >= int(pos.Character) {
 			break
 		}
@@ -59,6 +59,11 @@ func (p positions) offset(pos protocol.Position) int {
 		i += size
 	}
 	return i
+}
+
+// bareCR reports whether the byte at i is a CR that ends its line alone, no LF after it.
+func (p positions) bareCR(i int) bool {
+	return p.content[i] == '\r' && (i+1 == len(p.content) || p.content[i+1] != '\n')
 }
 
 // rangeOf converts a core byte Span to an LSP Range.

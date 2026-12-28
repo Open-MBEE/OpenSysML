@@ -11,7 +11,7 @@
               (Relationship kind="typing" target=MaxFuelMassRequirement
                 (*ast.QualifiedName))))))
       (Membership visibility="default"
-        (Definition kind="analysis case" abstract=false variation=false name="FuelMassAnalysisCase"
+        (Definition kind="analysis case" abstract=false variation=false name="FuelMassAnalysisCase" keyword="analysis"
           (Membership visibility="default"
             (Usage kind="attribute" name="calculatedFuelMass" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
           (Membership visibility="default"

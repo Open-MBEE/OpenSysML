@@ -3,13 +3,13 @@
     (Package name="KerMLDeclarations" library=false standard=false
       (Import visibility="private" all=false kind=namespace recursive=false imported="ScalarValues" filtered=false)
       (Membership visibility="default"
-        (Definition kind="metaclass" abstract=false variation=false name="Classified"))
+        (Definition kind="metaclass" abstract=false variation=false name="Classified" def=false))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="A"
+        (Definition kind="class" abstract=false variation=false name="A" keyword="classifier" def=false
           (Relationship kind="specializes" target=Base::Anything
             (*ast.QualifiedName))))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="B"
+        (Definition kind="class" abstract=false variation=false name="B" keyword="classifier" def=false
           (Relationship kind="specializes" target=Base::Anything
             (*ast.QualifiedName))))
       (Membership visibility="default"
@@ -52,11 +52,11 @@
           (Relationship kind="subsets" target=g
             (*ast.QualifiedName))))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="C"
+        (Definition kind="class" abstract=false variation=false name="C" keyword="classifier" def=false
           (Relationship kind="specializes" target=A conjugated=true
             (*ast.QualifiedName))))
       (Membership visibility="default"
-        (Definition kind="class" abstract=false variation=false name="Tanks"
+        (Definition kind="class" abstract=false variation=false name="Tanks" keyword="classifier" def=false
           (Relationship kind="specializes" target=Base::Anything
             (*ast.QualifiedName))
           (Membership visibility="default"

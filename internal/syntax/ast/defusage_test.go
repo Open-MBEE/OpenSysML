@@ -4,9 +4,11 @@ import "testing"
 
 func TestDumpDefinition(t *testing.T) {
 	def := &Definition{
-		Kind:       DefPart,
-		IsAbstract: true,
-		Ident:      Identification{Name: "Vehicle"},
+		Kind:          DefPart,
+		Keyword:       "part",
+		HasDefKeyword: true,
+		IsAbstract:    true,
+		Ident:         Identification{Name: "Vehicle"},
 		Relationships: []*Relationship{
 			{Kind: RelSpecializes, Target: &QualifiedName{Parts: []NameSegment{{Text: "Base"}}}},
 		},

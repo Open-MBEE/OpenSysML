@@ -362,6 +362,23 @@ func dumpDeclaration(b *strings.Builder, n Node, depth int) bool {
 		if v.IsAll {
 			b.WriteString(` all=true`)
 		}
+		if v.IsConstant {
+			b.WriteString(` constant=true`)
+		}
+		if v.IsEvent {
+			b.WriteString(` event=true`)
+		}
+		if v.Visibility != VisibilityDefault {
+			fmt.Fprintf(b, ` visibility=%q`, visibilityString(v.Visibility))
+		}
+		// The keyword as written, where the kind does not say it: `datatype` and
+		// `attribute def` are one kind, told apart by the keyword and its missing `def`.
+		if kw := v.Keyword; kw != "" && kw != v.Kind.String() {
+			fmt.Fprintf(b, ` keyword=%q`, kw)
+		}
+		if !v.HasDefKeyword {
+			b.WriteString(` def=false`)
+		}
 		writeChildren(b, depth, defusageChildren(v.Prefixes, v.Relationships, v.Multiplicity, nil, v.Members))
 		return true
 	case *Usage:

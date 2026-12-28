@@ -33,6 +33,10 @@ func NewEncoder(w *pack.Writer) *Encoder {
 // Encode writes the table of every node reachable from roots: the count of
 // each type, then a section holding the nodes' fields.
 func (e *Encoder) Encode(roots []ast.Node) error {
+	// Each call writes a table of its own roots: nothing of an earlier one carries over.
+	clear(e.ids)
+	e.byKind = [numKinds][]ast.Node{}
+	e.err = nil
 	body := e.w
 	e.w, e.collecting = pack.NewDiscard(), true
 	for _, root := range roots {

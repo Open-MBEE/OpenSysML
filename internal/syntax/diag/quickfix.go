@@ -75,7 +75,7 @@ func indentAt(content []byte, offset int) string {
 		return ""
 	}
 	start := offset
-	for start > 0 && content[start-1] != '\n' {
+	for start > 0 && content[start-1] != '\n' && content[start-1] != '\r' {
 		start--
 	}
 	end := start

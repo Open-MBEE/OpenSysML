@@ -114,12 +114,21 @@ func formatEdits(content, formatted []byte, w lineWindow) []protocol.TextEdit {
 			NewText: text,
 		})
 	}
+	// afterBareCR reports whether offset follows the bare CR of a line before the window,
+	// which stays: a line feed written or left there would pair with it into one CRLF.
+	afterBareCR := func(offset int) bool {
+		return offset > 0 && offset == oldOffsets[w.from] && content[offset-1] == '\r'
+	}
 	// editLine rewrites old line i into new line j where their whitespace differs.
 	editLine := func(i, j int) {
 		if !w.has(i) {
 			return
 		}
-		if start, end, text, changed := trimCommon(oldLines[i], newLines[j]); changed {
+		updated := newLines[j]
+		if afterBareCR(oldOffsets[i]) && strings.HasPrefix(updated, "\n") {
+			updated = "\r" + updated[1:]
+		}
+		if start, end, text, changed := trimCommon(oldLines[i], updated); changed {
 			replace(oldOffsets[i]+start, oldOffsets[i]+end, text)
 		}
 	}
@@ -178,6 +187,9 @@ func formatEdits(content, formatted []byte, w lineWindow) []protocol.TextEdit {
 			}
 			editLine(i, j)
 			j++
+		}
+		if afterBareCR(oldOffsets[dropFrom]) && bytes.HasPrefix(content[oldOffsets[to]:], []byte("\n")) {
+			continue
 		}
 		replace(oldOffsets[dropFrom], oldOffsets[to], "")
 	}
@@ -325,17 +337,17 @@ func uniform(ids []int, id int) bool {
 	return true
 }
 
-// cutLines splits text after each newline, keeping terminators so the lines
+// cutLines splits text after each `\r\n`, `\r` or `\n`, keeping terminators so the lines
 // concatenate back to text; offsets[i] is where lines[i] starts, offsets[len(lines)] is len(text).
 func cutLines(text []byte) (lines []string, offsets []int) {
 	s := string(text)
 	offsets = append(offsets, 0)
 	for start := 0; start < len(s); {
-		end := strings.IndexByte(s[start:], '\n')
+		end := strings.IndexAny(s[start:], "\r\n")
 		if end < 0 {
 			end = len(s)
-		} else {
-			end += start + 1
+		} else if end += start + 1; s[end-1] == '\r' && end < len(s) && s[end] == '\n' {
+			end++
 		}
 		lines = append(lines, s[start:end])
 		offsets = append(offsets, end)
@@ -422,7 +434,7 @@ type lineTable struct {
 
 func newLineTable(content []byte, offsets []int) lineTable {
 	starts := offsets
-	if n := len(content); n > 0 && content[n-1] != '\n' {
+	if n := len(content); n > 0 && content[n-1] != '\n' && content[n-1] != '\r' {
 		starts = offsets[:len(offsets)-1]
 	}
 	return lineTable{content: content, starts: starts}
