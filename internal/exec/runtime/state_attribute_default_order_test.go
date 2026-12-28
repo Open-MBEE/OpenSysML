@@ -200,3 +200,34 @@ func TestNestedStateBindingsShareHiddenInheritedObject(t *testing.T) {
 		})
 	}
 }
+
+// An inherited default reads the attribute redefining a same-named attribute of several
+// generals also where a namesake of the machine hides that attribute.
+func TestInheritedDefaultReadsHiddenAttributeRedefiningSeveralGenerals(t *testing.T) {
+	const reader = `state def A { attribute a default = 1; attribute b default = a + 1; } `
+	const generals = `state def B { attribute a default = 2; } state def C { attribute a default = 3; }
+		state def AB :> A, B { attribute a :>> A::a, B::a default = 5; } `
+	const body = ` entry; then s; state s; }`
+	for name, model := range map[string]string{
+		"namesake without a default": reader + generals + `state def Machine :> AB { attribute a;` + body,
+		"namesake one level below": reader + generals + `state def Mid :> AB;
+			state def Machine :> Mid { attribute a default = 9;` + body,
+		"namesake two levels below": reader + generals + `state def Mid :> AB; state def Low :> Mid;
+			state def Machine :> Low { attribute a default = 9;` + body,
+		"namesake between": reader + generals + `state def Mid :> AB { attribute a default = 9; }
+			state def Machine :> Mid {` + body,
+		"namesake from a sibling base": reader + generals + `state def S { attribute a default = 9; }
+			state def Machine :> AB, S {` + body,
+		"read by a binding": `state def A { attribute a default = 1; attribute b = a + 1; } ` + generals +
+			`state def Machine :> AB { attribute a default = 9;` + body,
+		"three generals": reader + generals + `state def ABC :> A, B, C { attribute a :>> A::a, B::a, C::a default = 5; }
+			state def Machine :> ABC { attribute a default = 9;` + body,
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := runStateMachine(t, "Machine", "package test { "+model+" }").StateData()
+			if got := intValue(t, data, "b"); got != 6 {
+				t.Errorf("b = %d, want 6", got)
+			}
+		})
+	}
+}
