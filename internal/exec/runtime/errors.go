@@ -627,6 +627,18 @@ func (e *subsetterFirstError) Error() string {
 
 func (e *subsetterFirstError) Unwrap() error { return ErrCyclicFeatureValue }
 
+// derivingCycleError is the cycle of a feature's value reading the feature back while it is derived.
+type derivingCycleError struct {
+	in      *Instance
+	feature string
+}
+
+func (e *derivingCycleError) Error() string {
+	return fmt.Sprintf("%v: %s.%s", ErrCyclicFeatureValue, e.in.Type.Name, e.feature)
+}
+
+func (e *derivingCycleError) Unwrap() error { return ErrCyclicFeatureValue }
+
 // subjectUnboundError reports a check whose subject nothing supplied, naming
 // the subject and how a caller supplies one.
 type subjectUnboundError struct {

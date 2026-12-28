@@ -1701,19 +1701,33 @@ func (inst *Instance) holdMadeBefore(ctx *Context, fv *FeatureValue, name string
 }
 
 // givenBelow reports whether a feature below the named one, stating a value or making an object, holds any.
+// Each is read, so that the failure of one declared after the first to hold a value is still reported.
 func (inst *Instance) givenBelow(ctx *Context, name string) (bool, error) {
+	given := false
 	for _, feat := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
 		val, err := inst.GetFeatureValue(ctx, feat.Name)
 		switch {
-		// One whose value reads the named feature back gives it no value, as where its subsetters are collected.
-		case err != nil && ctx.readsBack(inst, name, err):
+		// One whose value reads a feature still being derived back gives no value; any other cycle is its own.
+		case err != nil && ctx.readsDerivingBack(err):
 		case err != nil:
 			return false, ctx.belowErr(inst, "subsetting", feat.Name, name, err)
 		case !isEmptyValue(val.HeldValue()):
-			return true, nil
+			given = true
 		}
 	}
-	return false, nil
+	return given, nil
+}
+
+// readsDerivingBack reports the failed read of a feature whose value reads back a feature whose value is
+// still being derived: a cycle through the read that asked, not one among the features it read.
+func (ctx *Context) readsDerivingBack(err error) bool {
+	if cycle := (*derivingCycleError)(nil); errors.As(err, &cycle) {
+		return ctx.derivingFeatureValues[featureValueRef{instance: cycle.in.ID, feature: cycle.feature}]
+	}
+	if first := (*subsetterFirstError)(nil); errors.As(err, &first) {
+		return ctx.derivingFeatureValues[featureValueRef{instance: first.subsettedIn.ID, feature: first.subsettedName}]
+	}
+	return false
 }
 
 // readUngivenDeriving reads each collection fv subsets whose value is being derived, where fv was
@@ -1722,7 +1736,8 @@ func (inst *Instance) readUngivenDeriving(ctx *Context, fv *FeatureValue, name s
 	deriving := slices.ContainsFunc(ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), func(sub string) bool {
 		return ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}]
 	})
-	if !deriving || !ctx.populatedBelow(inst, name) {
+	// One stating a value of its own holds that value, not the collection's.
+	if !deriving || fv.Feature.DefaultValue != nil || !ctx.populatedBelow(inst, name) {
 		return nil
 	}
 	given, err := inst.givenBelow(ctx, name)
@@ -3705,7 +3720,7 @@ func restatedFeatureName(usage *ast.Usage) string {
 func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, name string) (Value, error) {
 	key := featureValueRef{instance: inst.ID, feature: name}
 	if ctx.derivingFeatureValues[key] {
-		return Value{}, fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, inst.Type.Name, name)
+		return Value{}, &derivingCycleError{in: inst, feature: name}
 	}
 	ctx.derivingFeatureValues[key] = true
 	defer delete(ctx.derivingFeatureValues, key)

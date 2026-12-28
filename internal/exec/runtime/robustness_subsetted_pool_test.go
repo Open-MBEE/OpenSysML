@@ -30,6 +30,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("an optional or referential subsetter valuing what it subsets is a cycle on every read", testSubsettedValueCycleMakesNoObject)
 	t.Run("an optional subsetter holding an object valuing what it subsets reads in every order", testSubsettedValuedByOptionalHoldingAnObject)
 	t.Run("a lazily held collection populated from below is not listed", testSubsettedLazyPopulatedBelow)
+	t.Run("a subsetter defaulting to no value below an empty feature is empty", testSubsettedDefaultingEmptyBelowEmpty)
 	t.Run("a value no draw of the subsetter it reads agrees with is reported on every read", testSubsettedValueDisagrees)
 }
 
@@ -516,6 +517,10 @@ func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 		{"valued by a part, below a feature valued empty", "part x : Node; part pool : Node [*] = s; part s : Node [*] subsets pool = x; part r : Node [*] :> s = ();", []string{"pool", "s", "x"}, false},
 		{"many below a feature valued by it and a required one", "part pool : Node [*] = s; part s : Node [*] subsets pool; part a : Node [0..1] :> s = pool; part b : Node :> s;", []string{"pool", "s", "a", "b"}, false},
 		{"many below a required feature and one valued by it", "part pool : Node [*] = s; part s : Node [*] subsets pool; part b : Node :> s; part a : Node [0..1] :> s = pool;", []string{"pool", "s", "a", "b"}, false},
+		{"valued by a part beside a feature valued by the collection", "part x : Node; part pool : Node [*] = s; part a : Node [*] :> pool = pool; part s : Node [*] subsets pool = x; part r : Node [*] :> s = ();", []string{"pool", "s", "a", "x"}, false},
+		{"valued by a part before a feature valued by the collection", "part x : Node; part pool : Node [*] = s; part s : Node [*] subsets pool = x; part a : Node [*] :> pool = pool; part r : Node [*] :> s = ();", []string{"pool", "s", "a", "x"}, false},
+		{"abstract below a feature reading another cycle and a required one", "part u : Node [*] = v; part v : Node [*] = u; part pool : Node [*] = s; abstract part s : Node [*] :> pool; part bad : Node [*] :> s = u; part good : Node [1] :> s;", []string{"pool", "s"}, true},
+		{"abstract below a required feature and one reading another cycle", "part u : Node [*] = v; part v : Node [*] = u; part pool : Node [*] = s; abstract part s : Node [*] :> pool; part good : Node [1] :> s; part bad : Node [*] :> s = u;", []string{"pool", "s"}, true},
 		{"many below a feature valued empty", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node [*] :> s = ();", []string{"pool", "s", "r"}, true},
 		{"many below an optional feature", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node [0..1] :> s;", []string{"pool", "s"}, true},
 	} {
@@ -547,6 +552,30 @@ func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// testSubsettedDefaultingEmptyBelowEmpty reads a collection valued by a subsetter that defaults to no value
+// below a feature holding none, in every declaration and read order: each is empty, with no cycle.
+func testSubsettedDefaultingEmptyBelowEmpty(t *testing.T) {
+	for _, value := range []string{"default null", "default ()"} {
+		for _, below := range []string{"part r : Node [*] :> s = ();", "part empty : Node [0..1]; part r : Node [*] :> s = empty;"} {
+			pool, sub := "part pool : Node [*] = s;", "part s : Node [*] subsets pool "+value+";"
+			for _, body := range []string{pool + sub + below, sub + pool + below, below + sub + pool} {
+				src := "package test { part def Node; part def Box { " + body + " } }"
+				for _, order := range readOrders([]string{"pool", "s", "r"}) {
+					ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+					if err != nil {
+						t.Fatalf("%s: instantiate: %v", body, err)
+					}
+					for _, name := range append(order, order...) {
+						if fv, err := inst.GetFeatureValue(ctx, name); err != nil || !isEmptyValue(fv.HeldValue()) {
+							t.Errorf("%s: read order %v: %s: %v, want no value", body, order, name, err)
+						}
+					}
+				}
+			}
+		}
 	}
 }
 
