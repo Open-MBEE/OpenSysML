@@ -295,13 +295,19 @@ func BenchmarkREPLLoadFile(b *testing.B) {
 	}
 }
 
+// replSnippet is the i-th submission of BenchmarkREPLSubmitSnippet: one package of
+// one name and length, so each replaces the last and the session keeps its size.
+func replSnippet(i int) string {
+	return fmt.Sprintf("package Snip { private import Perf::*; part p : Comp1 { attribute :>> mass = %d.0; } }", i%9+1)
+}
+
 // One small snippet submitted into a session holding the big model.
 func BenchmarkREPLSubmitSnippet(b *testing.B) {
 	s := loadedSession(b, syntheticPath(b))
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		res := s.Submit(fmt.Sprintf("package Snip%d { private import Perf::*; part p : Comp1 { attribute :>> mass = %d.0; } }", i, i+1))
+		res := s.Submit(replSnippet(i))
 		if len(res.Diagnostics) > 0 {
 			b.Fatalf("diag: %v", res.Diagnostics[0].Message)
 		}

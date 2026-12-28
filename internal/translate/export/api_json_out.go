@@ -70,23 +70,19 @@ func WriteAPIJSONWithOptions(graph *rdf.Graph, options APIJSONOptions) ([]byte, 
 }
 
 // WriteAPIJSONTo writes API JSON to out one element at a time, so the array is
-// never held whole: each object is encoded compact, indented and written.
+// never held whole: each object is encoded indented into one buffer and written.
 func WriteAPIJSONTo(out io.Writer, graph *rdf.Graph, options APIJSONOptions) error {
-	var compact, indented bytes.Buffer
-	w := apiJSONWriter{buf: &compact, enc: json.NewEncoder(&compact)}
+	var indented bytes.Buffer
+	w := apiJSONWriter{buf: &indented, enc: json.NewEncoder(&indented)}
 	written := 0
 	err := apiJSONEachElement(graph, options, func(element apiJSONObject) error {
-		compact.Reset()
 		indented.Reset()
-		if err := w.object(element); err != nil {
-			return err
-		}
 		indented.WriteString(",\n  ")
 		if written == 0 {
 			indented.Reset()
 			indented.WriteString("[\n  ")
 		}
-		if err := json.Indent(&indented, compact.Bytes(), "  ", "  "); err != nil {
+		if err := w.indented(element, 1); err != nil {
 			return err
 		}
 		written++
@@ -317,7 +313,7 @@ func apiJSONWrittenElement(settled *rdf.Graph, writer *apiJSONElementWriter, opt
 	return element, true, nil
 }
 
-// apiJSONWriter writes element objects compact into one buffer. Strings keep
+// apiJSONWriter writes element objects into one buffer, compact or indented. Strings keep
 // the HTML escaping (`>` as \u003e) the output has always had.
 type apiJSONWriter struct {
 	buf *bytes.Buffer
@@ -342,16 +338,128 @@ func (w apiJSONWriter) object(o apiJSONObject) error {
 	return nil
 }
 
+// apiJSONIndent is one level of the written form's indentation.
+const apiJSONIndent = "  "
+
+// indented encodes v laid out as json.Indent lays its compact form out at depth
+// levels: the element form's objects and arrays as written, the rest through Indent.
+func (w apiJSONWriter) indented(v any, depth int) error {
+	switch v := v.(type) {
+	case apiJSONObject:
+		if len(v) == 0 {
+			w.buf.WriteString("{}")
+			return nil
+		}
+		w.buf.WriteByte('{')
+		for i, member := range v {
+			if i > 0 {
+				w.buf.WriteByte(',')
+			}
+			w.line(depth + 1)
+			if err := w.text(member.key); err != nil {
+				return err
+			}
+			w.buf.WriteString(": ")
+			if err := w.indented(member.value, depth+1); err != nil {
+				return fmt.Errorf("%s: %w", member.key, err)
+			}
+		}
+		w.line(depth)
+		w.buf.WriteByte('}')
+		return nil
+	case APIJSONReference:
+		w.buf.WriteByte('{')
+		w.line(depth + 1)
+		w.buf.WriteString(`"@id": `)
+		if err := w.text(v.ID); err != nil {
+			return err
+		}
+		w.line(depth)
+		w.buf.WriteByte('}')
+		return nil
+	case []any:
+		if v == nil {
+			break
+		}
+		if len(v) == 0 {
+			w.buf.WriteString("[]")
+			return nil
+		}
+		w.buf.WriteByte('[')
+		for i, item := range v {
+			if i > 0 {
+				w.buf.WriteByte(',')
+			}
+			w.line(depth + 1)
+			if err := w.indented(item, depth+1); err != nil {
+				return err
+			}
+		}
+		w.line(depth)
+		w.buf.WriteByte(']')
+		return nil
+	}
+	start := w.buf.Len()
+	if err := w.value(v); err != nil {
+		return err
+	}
+	encoded := w.buf.Bytes()[start:]
+	if len(encoded) == 0 || (encoded[0] != '{' && encoded[0] != '[') {
+		return nil
+	}
+	compact := bytes.Clone(encoded)
+	w.buf.Truncate(start)
+	return json.Indent(w.buf, compact, strings.Repeat(apiJSONIndent, depth), apiJSONIndent)
+}
+
+// line starts a line at depth levels of indentation.
+func (w apiJSONWriter) line(depth int) {
+	w.buf.WriteByte('\n')
+	for range depth {
+		w.buf.WriteString(apiJSONIndent)
+	}
+}
+
 // value encodes v in place, dropping the newline Encode ends each value with.
 func (w apiJSONWriter) value(v any) error {
 	if _, unresolved := v.(apiJSONNameReference); unresolved {
 		return fmt.Errorf("unresolved object-property name reached the JSON encoder")
+	}
+	if text, ok := v.(string); ok {
+		return w.text(text)
 	}
 	if err := w.enc.Encode(v); err != nil {
 		return err
 	}
 	w.buf.Truncate(w.buf.Len() - 1)
 	return nil
+}
+
+// text encodes a string, one the encoder would not rewrite without asking it.
+func (w apiJSONWriter) text(text string) error {
+	if !apiJSONPlainString(text) {
+		if err := w.enc.Encode(text); err != nil {
+			return err
+		}
+		w.buf.Truncate(w.buf.Len() - 1)
+		return nil
+	}
+	w.buf.WriteByte('"')
+	w.buf.WriteString(text)
+	w.buf.WriteByte('"')
+	return nil
+}
+
+// apiJSONPlainString reports whether the encoder would write text between quotes
+// as it stands: printable ASCII with nothing JSON or the HTML escaping rewrites.
+func apiJSONPlainString(text string) bool {
+	for i := 0; i < len(text); i++ {
+		switch c := text[i]; {
+		case c < ' ' || c > '~', c == '"', c == '\\', c == '<', c == '>', c == '&':
+			return false
+		}
+	}
+	return true
 }
 
 // apiJSONMember is one key-value pair of an element object, order preserved.

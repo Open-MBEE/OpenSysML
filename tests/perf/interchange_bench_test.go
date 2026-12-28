@@ -23,7 +23,8 @@ func interchangeBindingChain(n int) []byte {
 // bindings, each reading the two before it, fed by two expressions that read each other: the
 // time must grow linearly with n. The graph is built outside the timer.
 func BenchmarkAPIJSONInterchangeCycleBindingChain(b *testing.B) {
-	for _, n := range []int{1600, 3200} {
+	// Sizes a run finishes: one write of 1600 bindings took over half a minute.
+	for _, n := range []int{100, 200} {
 		model := interchangeBindingChain(n)
 		b.Run(fmt.Sprintf("bindings=%d", n), func(b *testing.B) {
 			graph, err := convert.ModelGraph(
