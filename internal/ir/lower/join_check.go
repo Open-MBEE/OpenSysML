@@ -40,6 +40,14 @@ func (g *StateGraph) checkJoin(join *ast.PseudostateNode) error {
 			}
 		}
 	}
+	// A join synchronizes states of orthogonal regions; a pseudostate is in none.
+	for _, ps := range g.pseudoDecls() {
+		for _, trans := range g.transitionsFrom(ps) {
+			if trans.target == ast.Node(join) {
+				return fmt.Errorf("join %s: incoming transition leaves %s %s, which is not a state", join.Name, ps.Kind, ps.Name)
+			}
+		}
+	}
 	if len(sources) < 2 {
 		return nil
 	}

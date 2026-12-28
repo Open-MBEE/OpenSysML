@@ -111,6 +111,9 @@ func IsPredicateDecl(decl ast.Node) bool {
 
 // PredicateKind names the kind of predicate sym declares, as verdicts name it.
 func PredicateKind(sym *symbols.Symbol) string {
+	if sym == nil {
+		return "requirement"
+	}
 	switch d := sym.Decl.(type) {
 	case *ast.Definition:
 		if d.Kind == ast.DefConstraint {
@@ -146,6 +149,8 @@ func isVerificationCase(sym *symbols.Symbol) bool {
 // case — as diagnostics refer to it.
 func CalcKind(sym *symbols.Symbol) string {
 	switch {
+	case sym == nil:
+		return "calc"
 	case isVerificationCase(sym):
 		return "verification"
 	case PerformsSteps(sym.Decl):

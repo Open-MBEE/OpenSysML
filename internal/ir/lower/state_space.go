@@ -177,6 +177,9 @@ func StateSpaceKindOf(action *symbols.Symbol, model StateSpaceModel) StateSpaceK
 // model leaves abstract, or an integrator the runtime does not provide, is an
 // ErrUnsupportedStateSpace.
 func ToStateSpaceDynamics(action *symbols.Symbol, scope *symbols.Scope, model StateSpaceModel, exprs *ExprTable) (*StateSpaceDynamics, error) {
+	if action == nil {
+		return nil, fmt.Errorf("%w: no action", ErrUnsupportedStateSpace)
+	}
 	kind := StateSpaceKindOf(action, model)
 	if kind == NotStateSpace {
 		return nil, fmt.Errorf("%w: action %s specializes neither %s nor %s",

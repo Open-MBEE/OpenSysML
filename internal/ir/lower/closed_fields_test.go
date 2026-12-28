@@ -61,6 +61,7 @@ var closedFields = map[string]fieldDisposition{
 	"ActionGraph.Ends":                  fieldClosed,
 	"ActionGraph.lowering":              fieldWorking,
 	"ActionGraph.unfolded":              fieldWorking,
+	"ActionGraph.unfoldMu":              fieldWorking,
 	"ActionGraph.inherited":             fieldClosed,
 	"ActionGraph.generals":              fieldClosed,
 	"ActionGraph.declaredIn":            fieldClosed,
@@ -344,6 +345,7 @@ var closedFields = map[string]fieldDisposition{
 	"ExprTable.entries":                 fieldClosed,
 	"ExprTable.resolver":                fieldWorking,
 	"ExprTable.interned":                fieldWorking,
+	"ExprTable.mu":                      fieldWorking,
 	"ExprEntry.Expr":                    fieldClosed,
 	"ExprEntry.Tree":                    fieldTree,
 	"ExprEntry.Scope":                   fieldClosed,
@@ -480,6 +482,7 @@ var closedFields = map[string]fieldDisposition{
 	"DeferredSubflow.graph":             fieldClosed,
 	"DeferredSubflow.err":               fieldClosed,
 	"DeferredSubflow.done":              fieldWorking,
+	"DeferredSubflow.mu":                fieldWorking,
 }
 
 // closedStatements are the statement kinds a body holds, which the form's statement switch covers.
