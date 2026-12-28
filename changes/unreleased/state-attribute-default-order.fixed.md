@@ -11,5 +11,6 @@
   after a namesake `v` of the machine has its value reads the namesake; attributes of a state
   inside the machine keep declaration order; and a default reading `x.n` through an inherited
   `x` with no value of its own does not read the redefining `x` (`4`, not `7`); and two
-  inherited defaults reading an attribute that the machine redefines from a single general without
-  a value (`item :>> a;`) each build their own `new X()`.
+  inherited defaults or bindings reading an attribute that the machine redefines without a value
+  (`item :>> a;`), from a single general or from the last listed of several, each build their
+  own `new X()`.
