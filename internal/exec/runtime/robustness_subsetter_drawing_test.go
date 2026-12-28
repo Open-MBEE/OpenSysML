@@ -331,6 +331,9 @@ func TestRuntimeRobustnessDefaultedSubsetReadAgainWithinTheElementBudget(t *test
 			"part b { part selected : Node " + many + "; } part source : Node [1] :> a.items :> b.selected;", nil},
 		{"the required feature", "part items : Node [*] = source; part selected [*] :> items default null; part source : Node " + many + " :> items :> selected;",
 			ErrElementLimitExceeded},
+		// Going over the pool for each value it gains takes hundreds of megabytes.
+		{"a pool gained once another value is refused", "part other : Node [1]; part pool : Node [2000]; part items : Node [*] = " +
+			"if SequenceFunctions::isEmpty(selected) ? other else pool; part selected [*] :> items default null; part source : Node [1] :> items :> selected;", nil},
 	} {
 		ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+tc.body+" } }", "test::Box")
 		if err != nil {

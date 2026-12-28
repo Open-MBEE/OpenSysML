@@ -18,6 +18,7 @@ type standingDraw struct {
 	slots     []subsetterSlot
 	want      int64
 	pool      []Value
+	pooled    map[valueKey]bool
 	// listed counts, per slot, the most often it listed each value while fv did not hold that one.
 	listed  []map[valueKey]int
 	refused map[valueKey]bool
@@ -37,6 +38,10 @@ const (
 // classified for them, before the next are tried; held is false where fv is to make its own.
 func (d *standingDraw) hold(chosen []Value, pick func(left []Value) []Value) (held bool, err error) {
 	d.refused, d.objects = map[valueKey]bool{}, newTriedObjects(d.ctx)
+	d.pooled = make(map[valueKey]bool, len(d.pool))
+	for _, v := range d.pool {
+		d.pooled[d.ctx.valueKey(v)] = true
+	}
 	listed, err := d.read()
 	if err != nil {
 		return false, err
@@ -199,7 +204,8 @@ func (d *standingDraw) widen(listed [][]Value) error {
 	}
 	named := d.objects.name(all)
 	for i, v := range all {
-		if len(d.ctx.valuesNotIn(named[i:i+1], d.pool)) == 0 {
+		key := d.ctx.valueKey(named[i])
+		if d.pooled[key] {
 			continue
 		}
 		admits, err := d.ctx.poolAdmits(d.inst, d.fv, d.composite, v)
@@ -207,7 +213,7 @@ func (d *standingDraw) widen(listed [][]Value) error {
 			return err
 		}
 		if admits {
-			d.pool = append(d.pool, named[i])
+			d.pool, d.pooled[key] = append(d.pool, named[i]), true
 		}
 	}
 	return nil
