@@ -79,7 +79,7 @@ func (s *Scratch) Build(name, pkgDir string, extra ...string) (string, error) {
 			b.err = err
 			return
 		}
-		b.path = filepath.Join(dir, name)
+		b.path = filepath.Join(dir, executableName(name, runtime.GOOS))
 		cmd := exec.Command("go", Args(b.path, extra...)...) // #nosec G204 -- the toolchain, on a package of this module
 		cmd.Dir = pkgDir
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -87,6 +87,15 @@ func (s *Scratch) Build(name, pkgDir string, extra ...string) (string, error) {
 		}
 	})
 	return b.path, b.err
+}
+
+// executableName is the file name a command is built as: Windows runs only a file whose
+// extension says it is executable.
+func executableName(name, goos string) string {
+	if goos == "windows" {
+		return name + ".exe"
+	}
+	return name
 }
 
 // Remove deletes the directory and what was built into it; a Scratch never used has none.
