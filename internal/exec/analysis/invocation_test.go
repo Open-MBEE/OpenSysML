@@ -433,6 +433,8 @@ func TestInvocationEnvFoldsCaseOnWindows(t *testing.T) {
 		{"", []string{"TEMP"}, []string{"TEMP", "TMP"}, []string{"TEMP=block", "TMP=block"}},
 		{"", []string{"Tmp"}, []string{"TEMP", "TMP"}, []string{"TEMP=block", "Tmp=block"}},
 		{"TMP", []string{"temp"}, []string{"TEMP", "TMP"}, []string{"TMP=block", "temp=block"}},
+		{"TEMP", []string{"TMP"}, []string{"TEMP", "TMP"}, []string{"TEMP=block", "TMP=block"}},
+		{"tmp", []string{"TEMP"}, []string{"TEMP", "TMP"}, []string{"TEMP=block", "TMP=block"}},
 		{"", nil, []string{"TEMP", "TMP"}, []string{"TEMP=" + inherited, "TMP=" + inherited}},
 		{"SystemRoot", nil, []string{"SYSTEMROOT"}, []string{"SYSTEMROOT=" + inherited}},
 		{"Path,temp,Tmp", nil, []string{"PATH", "TEMP", "TMP"}, []string{"PATH=" + inherited, "TEMP=" + inherited, "TMP=" + inherited}},
