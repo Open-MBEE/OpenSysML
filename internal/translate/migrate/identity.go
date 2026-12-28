@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"regexp"
@@ -73,18 +74,10 @@ func (m *migration) identityNotes() {
 			bind(rootSegment(own))
 			m.identityLine(e, own)
 		}
-		for _, d := range m.alsoDeclared[e] {
-			if d.besideOwn && !standing {
-				continue
-			}
-			if name, id, ok := m.identifiedAlso(e, d); ok {
-				bind(rootSegment(name))
-				m.identityLineOf(e, name, id)
-				if d.besideOwn {
-					m.besideOwn[id] = true
-				}
-			}
-		}
+		m.alsoIdentified(e, standing, func(_ alsoDeclared, name, id string) {
+			bind(rootSegment(name))
+			m.identityLineOf(e, name, id)
+		})
 		for _, c := range e.Children {
 			visit(c)
 		}
@@ -194,18 +187,10 @@ func (m *migration) hiddenIdentity(owner *sysmlv1.Element) {
 			m.identityLine(e, m.qualifiedRef(e, owner))
 			m.identityRoot(top)
 		}
-		for _, d := range m.alsoDeclared[e] {
-			if d.besideOwn && !standing {
-				continue
-			}
-			if top, id, ok := m.identifiedAlso(e, d); ok {
-				m.identityLineOf(e, m.qualifiedRef(d.under, owner)+"::"+d.name, id)
-				m.identityRoot(top)
-				if d.besideOwn {
-					m.besideOwn[id] = true
-				}
-			}
-		}
+		m.alsoIdentified(e, standing, func(d alsoDeclared, top, id string) {
+			m.identityLineOf(e, m.qualifiedRef(d.under, owner)+"::"+d.name, id)
+			m.identityRoot(top)
+		})
 		for _, c := range e.Children {
 			visit(c)
 		}
@@ -313,6 +298,31 @@ type alsoDeclared struct {
 	role string
 	// besideOwn marks a declaration identified only where the element's own identity stands.
 	besideOwn bool
+	// within is the role of the element's made declaration whose identity must stand as well.
+	within string
+}
+
+// alsoIdentified calls write for each declaration of e's that takes an identity, in order:
+// one made beside e's own only where standing says that is written.
+func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func(d alsoDeclared, name, id string)) {
+	stood := map[string]bool{}
+	for _, d := range m.alsoDeclared[e] {
+		if (d.besideOwn && !standing) || (d.within != "" && !stood[d.within]) {
+			continue
+		}
+		name, id, ok := m.identifiedAlso(e, d)
+		if !ok {
+			continue
+		}
+		stood[d.role] = true
+		write(d, name, id)
+		switch {
+		case d.within != "":
+			m.besideOwn[id] = e.ID + "-" + d.within
+		case d.besideOwn:
+			m.besideOwn[id] = e.ID
+		}
+	}
 }
 
 // declares records that the member name of under's declaration is written for e as well.
@@ -333,8 +343,83 @@ func (m *migration) declaresBeside(e, under *sysmlv1.Element, name, role string)
 // «Document» class; one at the top level, which alone would bind a root, takes none.
 func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) {
 	if host != nil {
-		m.declaresBeside(class, host, writeName(name), "document")
+		m.declaresBeside(class, host, writeName(name), documentRole)
 	}
+}
+
+// documentRole is the role of the identity made for the Document of a «Document» class.
+const documentRole = "document"
+
+// planBlockIdentities makes the role of the identity of each section and block of dp: the
+// Document's, then the xmi:id of each source element on the way to it and what it is of it.
+func (m *migration) planBlockIdentities(dp *docPlan) {
+	if m.projectID == "" || dp.host == nil {
+		return
+	}
+	var walk func(sec *sectionPlan, within string)
+	walk = func(sec *sectionPlan, within string) {
+		for _, cp := range sec.content {
+			if cp.refused != "" {
+				continue
+			}
+			cp.made = m.madeRole(dp, within, cp.links()...)
+			if cp.section != nil {
+				walk(cp.section, cp.made)
+			}
+		}
+		for _, child := range sec.children {
+			child.made = m.madeRole(dp, within, child.v.Property.ID, "section")
+			walk(child, child.made)
+		}
+	}
+	walk(dp.root, documentRole)
+}
+
+// links are the xmi:ids that tell a block from every other of its section, then its role.
+func (cp *contentPlan) links() []string {
+	if cp.node == nil {
+		return []string{""}
+	}
+	links := append(slices.Clone(cp.via), cp.node.ID)
+	if cp.of != nil {
+		links = append(links, cp.of.ID)
+	}
+	if cp.table != nil && len(cp.table.v.tables) > 1 {
+		// A diagram of several table definitions shows one Table for each.
+		links = append(links, cp.table.t.Application.ID)
+	}
+	role := cp.role
+	if role == "" {
+		role = strings.ToLower(cp.kind)
+	}
+	return append(links, role)
+}
+
+// madeRole extends the role within with links and counts the id it makes of dp's class;
+// "" when within is, or a link is no id an identity may hold.
+func (m *migration) madeRole(dp *docPlan, within string, links ...string) string {
+	if within == "" {
+		return ""
+	}
+	for _, link := range links {
+		if !elementIDShape.MatchString(link) {
+			return ""
+		}
+	}
+	role := within + "-" + strings.Join(links, "-")
+	m.madeBlockIDs[dp.d.Class.ID+"-"+role]++
+	return role
+}
+
+// blockIdentity records the section or block written as target in dp's Document as made of
+// its «Document» class under role; one whose id another section or block makes too takes none.
+func (m *migration) blockIdentity(dp *docPlan, target, role string) {
+	class := dp.d.Class
+	if role == "" || m.madeBlockIDs[class.ID+"-"+role] != 1 {
+		return
+	}
+	name := writeName(dp.root.name) + strings.TrimPrefix(target, dp.target)
+	m.alsoDeclared[class] = append(m.alsoDeclared[class], alsoDeclared{under: dp.host, name: name, role: role, besideOwn: true, within: documentRole})
 }
 
 // contextIdentity records the context parameter written in the definition of behavior b,
@@ -471,15 +556,19 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 				followers[id] = v.d.ID
 			}
 		}
-		for id := range m.besideOwn {
-			if e := m.identifiedBy[id]; e != nil {
-				followers[id] = e.ID
+		for id, own := range m.besideOwn {
+			if m.identifiedBy[id] != nil {
+				followers[id] = own
 			}
 		}
-		// A made id's own clash is looked at again in a pass that leaves its element's identity.
+		// A made id's own clash is looked at again in a pass that leaves its element's identity;
+		// one made beside a made id follows that, so the ids nearest an own id go first.
+		order := slices.SortedFunc(maps.Keys(followers), func(a, b string) int {
+			return cmp.Or(cmp.Compare(followDepth(followers, a), followDepth(followers, b)), cmp.Compare(a, b))
+		})
 		follow := func() {
-			for id, own := range followers {
-				if clash := clashes[own]; clash != nil {
+			for _, id := range order {
+				if clash := clashes[followers[id]]; clash != nil {
 					following[id] = &identityClash{waits: clash.waits}
 					clashes[id] = following[id]
 				} else if following[id] != nil && clashes[id] == following[id] {
@@ -546,6 +635,15 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		}
 	}
 	return notation
+}
+
+// followDepth counts the ids id follows in turn, up to the own id none of them is made of.
+func followDepth(followers map[string]string, id string) int {
+	depth := 0
+	for own, ok := followers[id]; ok && depth <= len(followers); own, ok = followers[own] {
+		depth++
+	}
+	return depth
 }
 
 // viewsGivingWay names the views whose identities alone take an element's away: an element

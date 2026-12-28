@@ -70,6 +70,8 @@ type sectionPlan struct {
 	// figures marks where the section drew, left out or refused the figure of
 	// each diagram, for the paragraphs anchored to them.
 	figures []figureMark
+	// made is the role of the identity made for the section of a child view, "" when none is.
+	made string
 }
 
 // figureMark is the index in a section's content after everything the
@@ -144,6 +146,15 @@ type contentPlan struct {
 	refused string
 	// target is the block's qualified name once written, for its report row.
 	target string
+	// via are the xmi:ids between the section and the node that tell this block from the
+	// node's others: the calls entered and the elements of the loop passes it is written in.
+	via []string
+	// of is the diagram whose figure the block is, or is the caption or note of.
+	of *sysmlv1.Diagram
+	// role tells the block from the others its node writes; its kind when "".
+	role string
+	// made is the role of the identity made for the block, "" when none is.
+	made string
 }
 
 // docSuffix names a document's definition after its class.
@@ -201,6 +212,7 @@ func (m *migration) planDocument(d *sysmlv1.DocGenDocument) {
 	dp.root.name = m.viewName(host, title+docSuffix)
 	m.planSection(dp, dp.root)
 	m.nameAnchors(dp)
+	m.planBlockIdentities(dp)
 	m.extras[host] = append(m.extras[host], func() { m.writeDocument(dp) })
 }
 
@@ -904,10 +916,13 @@ type chain struct {
 	// column's does: the holders are every row's elements together, so a step
 	// that spells its result from them, rather than from ctx, does not apply.
 	perRow bool
+	// via are the xmi:ids a block planned here carries beside its node's: see contentPlan.via.
+	via []string
 }
 
 func (c *chain) sub() *chain {
 	s := *c
+	s.via = slices.Clone(c.via)
 	s.notes = append([]string(nil), c.notes...)
 	s.diagrams = append([]*sysmlv1.Diagram(nil), c.diagrams...)
 	s.holders = append([]*sysmlv1.Element(nil), c.holders...)
@@ -2095,6 +2110,10 @@ func (c *chain) group(s *sysmlv1.DocGenStep, flows bool) {
 	}
 	sub := c.sub()
 	sub.active = append(sub.active, body)
+	if s.Behavior != nil {
+		// The nodes of a called behavior are written once per call.
+		sub.via = append(sub.via, s.Node.ID)
+	}
 	sub.run(steps)
 	if !flows {
 		return
@@ -2123,6 +2142,7 @@ func (c *chain) loop(s *sysmlv1.DocGenStep, body *sysmlv1.Element, steps []*sysm
 		sub := c.sub()
 		sub.active = append(sub.active, body)
 		sub.roots([]sysmlv1.ElementRef{pass.ref}, role)
+		sub.via = append(sub.via, s.Node.ID, pass.ref.ID)
 		if sections {
 			title := ""
 			if i < len(titles) {
@@ -2134,7 +2154,7 @@ func (c *chain) loop(s *sysmlv1.DocGenStep, body *sysmlv1.Element, steps []*sysm
 			if title == "" {
 				title = c.caption(s, "Section")
 			}
-			sub.sec = c.section(s, "«"+c.kind(s)+"» "+s.Node.Type, c.title(s, title)).section
+			sub.sec = sub.passSection(c.section(s, "«"+c.kind(s)+"» "+s.Node.Type, c.title(s, title)), pass)
 		}
 		sub.run(steps)
 	}
@@ -2179,12 +2199,20 @@ func (c *chain) unrolls() bool {
 	return c.vague == "" && c.hazy == "" && c.broken == ""
 }
 
+// passSection enters the Section cp a loop writes for pass: the section carries the
+// pass's element, and what the chain plans inside it starts from the section.
+func (c *chain) passSection(cp *contentPlan, pass loopPass) *sectionPlan {
+	cp.via = append(cp.via, pass.ref.ID)
+	c.via = nil
+	return cp.section
+}
+
 // section plans a Section titled title under the current one and returns
 // its block, for a step labelled label in the ledger.
 func (c *chain) section(s *sysmlv1.DocGenStep, label, title string) *contentPlan {
 	sec := &sectionPlan{title: title, names: columnNames{}}
 	sec.name = c.sec.names.claim(title)
-	cp := &contentPlan{kind: "Section", node: s.Node, label: label, section: sec, name: sec.name}
+	cp := &contentPlan{kind: "Section", node: s.Node, label: label, section: sec, name: sec.name, via: slices.Clone(c.via)}
 	c.sec.content = append(c.sec.content, cp)
 	return cp
 }
@@ -2252,13 +2280,13 @@ func (c *chain) captionText(s *sysmlv1.DocGenStep, i int) string {
 // captionParagraph plans the Paragraph holding a block's caption, which a
 // document prints under the block; note says whose caption it is.
 func (c *chain) captionParagraph(s *sysmlv1.DocGenStep, note, text string) {
-	c.m.captionParagraph(c.sec, figureOf{node: s.Node, app: s.Application, label: "«" + c.kind(s) + "» " + s.Node.Type}, note, text)
+	c.m.captionParagraph(c.sec, figureOf{node: s.Node, app: s.Application, label: "«" + c.kind(s) + "» " + s.Node.Type, via: slices.Clone(c.via)}, "caption", note, text)
 }
 
 // block plans a query-backed block: its query name is reserved in the
 // document's host, its member name in the section.
 func (c *chain) block(s *sysmlv1.DocGenStep, kind, caption string, rows qx) *contentPlan {
-	cp := &contentPlan{kind: kind, node: s.Node, label: "«" + c.kind(s) + "» " + s.Node.Type, caption: caption, rows: rows}
+	cp := &contentPlan{kind: kind, node: s.Node, label: "«" + c.kind(s) + "» " + s.Node.Type, caption: caption, rows: rows, via: slices.Clone(c.via)}
 	cp.name = c.sec.names.claim(strings.ToLower(kind))
 	cp.query = c.m.viewName(c.dp.host, c.dp.root.title+" "+caption+rowsSuffix)
 	cp.notes = append(cp.notes, c.notes...)
@@ -2525,7 +2553,7 @@ func (c *chain) paragraph(s *sysmlv1.DocGenStep) {
 		return
 	}
 	if raw := a.Tag("body"); raw != "" {
-		cp := &contentPlan{kind: "Paragraph", node: s.Node, label: "«Paragraph» " + s.Node.Type}
+		cp := &contentPlan{kind: "Paragraph", node: s.Node, label: "«Paragraph» " + s.Node.Type, via: slices.Clone(c.via)}
 		c.m.paragraphProse(cp, raw, nil)
 		if c.m.imageInBody(c.sec, cp, s.Node, raw) || cp.text != "" {
 			if cp.name == "" {
@@ -2577,7 +2605,7 @@ func (c *chain) image(s *sysmlv1.DocGenStep) {
 		if i < len(titles) && strings.TrimSpace(titles[i]) != "" {
 			title = strings.TrimSpace(titles[i])
 		}
-		f := figureOf{node: s.Node, app: s.Application, label: "«" + c.kind(s) + "» " + s.Node.Type, title: c.title(s, title), text: c.captionText(s, i)}
+		f := figureOf{node: s.Node, app: s.Application, label: "«" + c.kind(s) + "» " + s.Node.Type, title: c.title(s, title), text: c.captionText(s, i), via: slices.Clone(c.via)}
 		c.m.figure(c.dp, c.sec, f, d)
 	}
 }
@@ -2593,6 +2621,10 @@ type figureOf struct {
 	title  string
 	text   string
 	origin string
+	// of is the diagram the figure is drawn for, nil for a step's own caption.
+	of *sysmlv1.Diagram
+	// via are the asking chain's ids: see contentPlan.via.
+	via []string
 }
 
 // figure plans what a section shows for the diagram d: the Table of its
@@ -2603,6 +2635,7 @@ type figureOf struct {
 // anchored to the figure.
 func (m *migration) figure(dp *docPlan, sec *sectionPlan, f figureOf, d *sysmlv1.Diagram) {
 	defer sec.mark(d)
+	f.of = d
 	v := m.viewOf[d]
 	if v == nil || !v.placed {
 		m.refuseFigure(sec, f, d, "the Diagram '"+d.Name+"' is not written as a view")
@@ -2633,7 +2666,7 @@ func (m *migration) figure(dp *docPlan, sec *sectionPlan, f figureOf, d *sysmlv1
 		}
 		if f.text != "" {
 			note += "; its caption stands alone"
-			m.captionParagraph(sec, f, "the paragraph is the caption of the figure left out for the diagram '"+d.Name+"'", f.text)
+			m.captionParagraph(sec, f, "caption", "the paragraph is the caption of the figure left out for the diagram '"+d.Name+"'", f.text)
 		}
 		m.report.Entries = append(m.report.Entries, *m.nodeEntry(f.node, f.app, verdict, joinNotes(f.origin, note)))
 		return
@@ -2651,14 +2684,14 @@ func (m *migration) figure(dp *docPlan, sec *sectionPlan, f figureOf, d *sysmlv1
 	cp.caption = f.title
 	sec.content = append(sec.content, cp)
 	if f.text != "" {
-		m.captionParagraph(sec, f, "the paragraph is the Diagram's caption", f.text)
+		m.captionParagraph(sec, f, "caption", "the paragraph is the Diagram's caption", f.text)
 	}
 }
 
 // figureBlock is a block of the given kind standing for the diagram d, named
 // after its kind in the section.
 func (m *migration) figureBlock(sec *sectionPlan, f figureOf, kind string, d *sysmlv1.Diagram) *contentPlan {
-	cp := &contentPlan{kind: kind, node: f.node, app: f.app, label: f.label, origin: f.origin, diagram: d}
+	cp := &contentPlan{kind: kind, node: f.node, app: f.app, label: f.label, origin: f.origin, diagram: d, of: d, via: f.via}
 	cp.name = sec.names.claim(strings.ToLower(kind))
 	return cp
 }
@@ -2682,7 +2715,7 @@ func (m *migration) tableFigure(sec *sectionPlan, f figureOf, td *tableDoc) {
 	cp.notes = append(cp.notes, td.l.notes...)
 	sec.content = append(sec.content, cp)
 	if f.text != "" {
-		m.captionParagraph(sec, f, "the paragraph is the Table's caption", f.text)
+		m.captionParagraph(sec, f, "caption", "the paragraph is the Table's caption", f.text)
 	}
 }
 
@@ -2697,8 +2730,8 @@ func (m *migration) refuseFigure(sec *sectionPlan, f figureOf, d *sysmlv1.Diagra
 
 // captionParagraph plans the Paragraph holding a figure's caption, which a
 // document prints under the figure; note says whose caption it is.
-func (m *migration) captionParagraph(sec *sectionPlan, f figureOf, note, text string) *contentPlan {
-	cp := &contentPlan{kind: "Paragraph", node: f.node, app: f.app, label: f.label, text: text, origin: joinNotes(f.origin, note)}
+func (m *migration) captionParagraph(sec *sectionPlan, f figureOf, role, note, text string) *contentPlan {
+	cp := &contentPlan{kind: "Paragraph", node: f.node, app: f.app, label: f.label, text: text, origin: joinNotes(f.origin, note), of: f.of, via: f.via, role: role}
 	cp.name = sec.names.claim("paragraph")
 	sec.content = append(sec.content, cp)
 	return cp
@@ -2727,11 +2760,11 @@ func (m *migration) noteImage(sec *sectionPlan, f figureOf, d *sysmlv1.Diagram) 
 	}
 	sec.content = append(sec.content, cp)
 	if text, notes := m.proseNoted(d.Documentation); text != "" && !captionCovers(cp.caption, text) {
-		note := m.captionParagraph(sec, f, "the paragraph is the note the figure's image carries", text)
+		note := m.captionParagraph(sec, f, "note", "the paragraph is the note the figure's image carries", text)
 		note.notes = append(note.notes, notes...)
 	}
 	if f.text != "" {
-		m.captionParagraph(sec, f, "the paragraph is the Diagram's caption", f.text)
+		m.captionParagraph(sec, f, "caption", "the paragraph is the Diagram's caption", f.text)
 	}
 	m.report.Entries = append(m.report.Entries,
 		*m.nodeEntry(f.node, f.app, Approximated, joinNotes(f.origin, "the figure shows the image the diagram's note carries, "+location)))
@@ -2802,7 +2835,7 @@ func (c *chain) dynamicView(s *sysmlv1.DocGenStep) {
 				name = title
 			}
 			sub := c.sub()
-			sub.sec = c.section(s, label, c.title(s, name)).section
+			sub.sec = sub.passSection(c.section(s, label, c.title(s, name)), pass)
 			sub.active = append(sub.active, body)
 			sub.roots([]sysmlv1.ElementRef{pass.ref}, role)
 			sub.run(steps)
@@ -2819,7 +2852,7 @@ func (c *chain) dynamicView(s *sysmlv1.DocGenStep) {
 		cp.notes = append(cp.notes, "it loops over its elements one section each, which are known only once the query runs; one section shows them together")
 	}
 	sub := c.sub()
-	sub.sec = cp.section
+	sub.sec, sub.via = cp.section, nil
 	sub.active = append(sub.active, body)
 	sub.run(steps)
 }
@@ -2942,9 +2975,11 @@ func (m *migration) writeSectionBody(dp *docPlan, sec *sectionPlan, path string)
 		notes = append(notes, m.writeBlock(dp, cp, path)...)
 	}
 	for _, child := range sec.children {
+		target := path + "::" + writeName(child.name)
+		m.blockIdentity(dp, target, child.made)
 		m.blockPart(dp.host, child.name, "Section", child.names, func() {
 			m.w.line(titleRedefines + source.StandardStringText(child.title) + ";")
-			notes = append(notes, m.writeSectionBody(dp, child, path+"::"+writeName(child.name))...)
+			notes = append(notes, m.writeSectionBody(dp, child, target)...)
 		})
 	}
 	return notes
@@ -2957,6 +2992,7 @@ func (m *migration) writeBlock(dp *docPlan, cp *contentPlan, path string) []stri
 		return nil
 	}
 	cp.target = path + "::" + writeName(cp.name)
+	m.blockIdentity(dp, cp.target, cp.made)
 	switch cp.kind {
 	case "Section":
 		var notes []string

@@ -22,6 +22,8 @@ type DocGenDocument struct {
 type DocGenView struct {
 	// Class is the view class.
 	Class *Element
+	// Property is the property of the parent view that places this one; nil at the root.
+	Property *Element
 	// Viewpoint is the viewpoint the view conforms to; nil when none.
 	Viewpoint *Element
 	// ConformMalformed is why the view's Conform names no viewpoint, "" when
@@ -295,7 +297,7 @@ func (m *Model) viewTree(root *Element) map[string]bool {
 // entered twice.
 func (r *docGenReader) view(class, p *Element, path map[*Element]bool, recurse bool) *DocGenView {
 	m := r.m
-	v := &DocGenView{Class: class, Paragraphs: r.paragraphs(class)}
+	v := &DocGenView{Class: class, Property: p, Paragraphs: r.paragraphs(class)}
 	path[class] = true
 	defer delete(path, class)
 	var broken []string
