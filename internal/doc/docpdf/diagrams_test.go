@@ -931,6 +931,18 @@ func TestMermaidConfigFitsTheChart(t *testing.T) {
 		if config.HTMLLabels || config.Flowchart.HTMLLabels || config.Class.HTMLLabels {
 			t.Errorf("%s keeps HTML labels: %s", name, raw)
 		}
+		if config.Look != "classic" || config.Layout != "dagre" {
+			t.Errorf("%s does not ask for the classic look over dagre, whose outlines are plain strokes: %s", name, raw)
+		}
+		for chart, sizing := range map[string]nodeSizing{"flowchart": config.Flowchart.nodeSizing, "state": config.State} {
+			written := `"` + chart + `":{`
+			if chart == "flowchart" {
+				written += `"htmlLabels":false,`
+			}
+			if sizing != mermaid11Sizing || !strings.Contains(string(raw), written+`"wrappingWidth":200,"minNodeWidth":0}`) {
+				t.Errorf("%s does not size %s boxes as Mermaid 11 did, wrapping at 200 with no least width: %s", name, chart, raw)
+			}
+		}
 	}
 	if config := configFor(small.Source); config.MaxEdges > 10 {
 		t.Errorf("a two-line chart is capped at %d edges, not sized to the chart", config.MaxEdges)

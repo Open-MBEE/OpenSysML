@@ -1,0 +1,1 @@
+- The Rust client's minimum supported Rust version is 1.86, up from 1.85. Every wasmi release patched for GHSA-g4v2-cjqp-rfmq on the line the optional `wasm` feature uses needs Rust 1.86, so the crate, its conformance runner and CI now build with it.

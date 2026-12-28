@@ -29,10 +29,13 @@ func (m *mermaidRasterizer) prepare(string) error {
 
 // mermaidConfig is the Mermaid configuration one chart is drawn with.
 type mermaidConfig struct {
+	Look        string     `json:"look"`
+	Layout      string     `json:"layout"`
 	HTMLLabels  bool       `json:"htmlLabels"`
 	MaxTextSize int        `json:"maxTextSize"`
 	MaxEdges    int        `json:"maxEdges"`
-	Flowchart   htmlLabels `json:"flowchart"`
+	Flowchart   flowchart  `json:"flowchart"`
+	State       nodeSizing `json:"state"`
 	Class       htmlLabels `json:"class"`
 }
 
@@ -40,11 +43,30 @@ type htmlLabels struct {
 	HTMLLabels bool `json:"htmlLabels"`
 }
 
+type flowchart struct {
+	htmlLabels
+	nodeSizing
+}
+
+// nodeSizing is how a flowchart or state chart sizes a box to its label: the
+// width its text wraps at and the least width of the label area.
+type nodeSizing struct {
+	WrappingWidth int `json:"wrappingWidth"`
+	MinNodeWidth  int `json:"minNodeWidth"`
+}
+
+// mermaid11Sizing is the box sizing Mermaid 11 drew with, which Mermaid 12's
+// defaults (a wrap at 120 and a least width of 120) depart from.
+var mermaid11Sizing = nodeSizing{WrappingWidth: 200, MinNodeWidth: 0}
+
 // configFor sizes a chart's configuration to its source: plain <text> labels,
 // which PDF-oriented SVG renderers draw where <foreignObject> HTML is lost, and
 // the text and edge limits the whole figure fits under.
 func configFor(source string) mermaidConfig {
-	var config mermaidConfig
+	// Mermaid 12's default look strokes outlines with a gradient the paged-media
+	// engines do not draw; the classic look over dagre strokes them plainly.
+	config := mermaidConfig{Look: "classic", Layout: "dagre", State: mermaid11Sizing}
+	config.Flowchart.nodeSizing = mermaid11Sizing
 	config.MaxTextSize, config.MaxEdges = view.MermaidLimits(source)
 	return config
 }

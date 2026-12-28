@@ -117,8 +117,10 @@ else
 	CHROME="$chrome" python3 - >"$mermaid/puppeteer.json" <<'PY'
 import json, os
 
+# A browser call gets five minutes, not three: a loaded machine starts slowly.
 print(json.dumps({"executablePath": os.environ["CHROME"],
-                  "args": ["--no-sandbox", "--disable-setuid-sandbox"]}))
+                  "args": ["--no-sandbox", "--disable-setuid-sandbox"],
+                  "protocolTimeout": 300000}))
 PY
 fi
 
