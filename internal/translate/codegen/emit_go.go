@@ -385,26 +385,39 @@ func sysmlToReal(a sysmlInt) float64 {
 	return f
 }
 
-// sysmlNum is a value of a Real-typed feature: an Integer unless real is set.
+// sysmlNum is a value of a Real-typed feature: an Integer unless source is set.
+// It stays four words so the compiler keeps it in registers.
 type sysmlNum struct {
+	i      sysmlInt
+	r      float64
 	source *big.Rat
-	i    sysmlInt
-	r    float64
-	real bool
+}
+
+// sysmlBinary64 is the source of a Real whose binary64 is its exact value.
+var sysmlBinary64 = new(big.Rat)
+
+func (n sysmlNum) real() bool { return n.source != nil }
+
+// bound is the exact value a Real compares as where its binary64 is not it.
+func (n sysmlNum) bound() *big.Rat {
+	if n.source == sysmlBinary64 {
+		return nil
+	}
+	return n.source
 }
 
 func sysmlNI(i sysmlInt) sysmlNum { return sysmlNum{i: i} }
-func sysmlNR(r float64) sysmlNum  { return sysmlNum{r: r, real: true} }
+func sysmlNR(r float64) sysmlNum  { return sysmlNum{r: r, source: sysmlBinary64} }
 
 func (n sysmlNum) toReal() float64 {
-	if n.real {
+	if n.real() {
 		return n.r
 	}
 	return sysmlToReal(n.i)
 }
 
 func (n sysmlNum) toRealExact() float64 {
-	if n.real {
+	if n.real() {
 		return n.r
 	}
 	return sysmlToRealExact(n.i)
@@ -419,25 +432,25 @@ func sysmlBound(r float64, s string) sysmlNum {
 }
 
 func sysmlNegNum(n sysmlNum) sysmlNum {
-	if !n.real {
+	if !n.real() {
 		return sysmlNI(sysmlNeg(n.i))
 	}
 	n.r = -n.r
-	if n.source != nil {
-		n.source = new(big.Rat).Neg(n.source)
+	if q := n.bound(); q != nil {
+		n.source = new(big.Rat).Neg(q)
 	}
 	return n
 }
 
 func sysmlBoundQuot(a, b sysmlInt) sysmlNum {
-	return sysmlNum{real: true, r: sysmlQuot(a, b), source: sysmlRatQuot(a, b)}
+	return sysmlNum{r: sysmlQuot(a, b), source: sysmlRatQuot(a, b)}
 }
 
 func (n sysmlNum) ratio() *big.Rat {
-	if n.source != nil {
-		return n.source
+	if q := n.bound(); q != nil {
+		return q
 	}
-	if n.real {
+	if n.real() {
 		return new(big.Rat).SetFloat64(n.r)
 	}
 	return new(big.Rat).SetInt(n.i.toBig())
@@ -445,15 +458,15 @@ func (n sysmlNum) ratio() *big.Rat {
 
 // sysmlNCmp orders two numbers exactly, whatever their kinds.
 func sysmlNCmp(a, b sysmlNum) int {
-	if a.source != nil || b.source != nil {
+	if a.bound() != nil || b.bound() != nil {
 		return a.ratio().Cmp(b.ratio())
 	}
 	switch {
-	case !a.real && !b.real:
+	case !a.real() && !b.real():
 		return sysmlICmp(a.i, b.i)
-	case !a.real:
+	case !a.real():
 		return sysmlCmpIR(a.i, b.r)
-	case !b.real:
+	case !b.real():
 		return -sysmlCmpIR(b.i, a.r)
 	case a.r < b.r:
 		return -1
@@ -464,7 +477,7 @@ func sysmlNCmp(a, b sysmlNum) int {
 }
 
 // sysmlNSame is '===' of two numbers: the same kind and value.
-func sysmlNSame(a, b sysmlNum) bool { return a.real == b.real && sysmlNCmp(a, b) == 0 }
+func sysmlNSame(a, b sysmlNum) bool { return a.real() == b.real() && sysmlNCmp(a, b) == 0 }
 
 // Rational functions can only use the binary64 tier when the argument's exact
 // comparison value survives the projection.
@@ -933,7 +946,7 @@ func sysmlFormat(v any) string {
 		return r.t + " object"
 	}
 	if n, ok := v.(sysmlNum); ok {
-		if n.real {
+		if n.real() {
 			v = n.r
 		} else {
 			v = n.i
@@ -1238,8 +1251,8 @@ func (e *goEmitter) expr(x Expr) string {
 		case TypeInt:
 			return "sysmlNI(" + e.expr(x.X) + ")"
 		case TypeReal:
-			if q, ok := constRat(x.X); ok {
-				return fmt.Sprintf("sysmlBound(%s, %q)", e.expr(x.X), q.RatString())
+			if source, ok := boundSource(x.X); ok {
+				return fmt.Sprintf("sysmlBound(%s, %q)", e.expr(x.X), source)
 			}
 			return "sysmlNR(" + e.expr(x.X) + ")"
 		}
@@ -1249,7 +1262,7 @@ func (e *goEmitter) expr(x Expr) string {
 	case NumSplit:
 		ints := make([]string, len(x.Nums))
 		for i, v := range x.Nums {
-			ints[i] = "!" + goLocal(v.Name) + ".real"
+			ints[i] = "!" + goLocal(v.Name) + ".real()"
 		}
 		return fmt.Sprintf("func() %s { if %s { return %s }; return %s }()", goType(x.T), strings.Join(ints, " && "), e.expr(x.Int), e.expr(x.Real))
 	case Unary:

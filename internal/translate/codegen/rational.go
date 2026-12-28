@@ -235,6 +235,19 @@ func constRat(x Expr) (*big.Rat, bool) {
 	return nil, false
 }
 
+// boundSource is the exact value a constant Real must carry beside its binary64
+// to compare without rounding; none when binary64 already holds that value.
+func boundSource(x Expr) (string, bool) {
+	q, ok := constRat(x)
+	if !ok {
+		return "", false
+	}
+	if _, exact := q.Float64(); exact {
+		return "", false
+	}
+	return q.RatString(), true
+}
+
 // exactLit is the literal of the exact Rational r, if binary64 has a finite
 // nonzero-for-nonzero value for it.
 func exactLit(r *big.Rat) (RealLit, bool) {

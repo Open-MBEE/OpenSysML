@@ -1214,8 +1214,8 @@ func (e *cEmitter) expr(x Expr) string {
 		case TypeInt:
 			return "sysml_ni(" + e.expr(x.X) + ")"
 		case TypeReal:
-			if q, ok := constRat(x.X); ok {
-				return fmt.Sprintf("sysml_bound(%s, %q)", e.expr(x.X), q.RatString())
+			if source, ok := boundSource(x.X); ok {
+				return fmt.Sprintf("sysml_bound(%s, %q)", e.expr(x.X), source)
 			}
 			return "sysml_nr(" + e.expr(x.X) + ")"
 		}
