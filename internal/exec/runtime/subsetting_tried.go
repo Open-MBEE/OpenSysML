@@ -18,7 +18,7 @@ type standingDraw struct {
 	slots     []subsetterSlot
 	want      int64
 	pool      []Value
-	// listed counts what each of slots lists: at first, then as the values last refused left it.
+	// listed counts, per slot, the most often it listed each value while fv did not hold that one.
 	listed  []map[valueKey]int
 	refused map[valueKey]bool
 	objects *triedObjects
@@ -97,7 +97,7 @@ func (d *standingDraw) try(chosen []Value) (drawVerdict, error) {
 		lost = drawn
 	}
 	d.refuse(lost)
-	d.listed = counts
+	d.note(drawn, counts)
 	return drawRefused, d.widen(listed)
 }
 
@@ -162,7 +162,19 @@ func (d *standingDraw) lacking(values []Value, counts []map[valueKey]int) []Valu
 	})
 }
 
-// listsMore reports whether a slot lists one of values more often than before they were tried.
+// note has listed know what the slots counted list while fv holds drawn.
+func (d *standingDraw) note(drawn []Value, counts []map[valueKey]int) {
+	held := d.counts([][]Value{drawn})[0]
+	for i, count := range counts {
+		for key, n := range count {
+			if held[key] == 0 {
+				d.listed[i][key] = max(d.listed[i][key], n)
+			}
+		}
+	}
+}
+
+// listsMore reports whether a slot lists one of values more often than it did while fv did not hold it.
 func (d *standingDraw) listsMore(values []Value, counts []map[valueKey]int) bool {
 	return slices.ContainsFunc(values, func(v Value) bool {
 		key := d.ctx.valueKey(v)

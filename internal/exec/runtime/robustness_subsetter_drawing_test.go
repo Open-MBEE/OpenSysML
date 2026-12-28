@@ -104,6 +104,10 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 		{"part", "[*] nonunique = if SequenceFunctions::isEmpty(selected) ? other else (other, other)", "other", "[o, o]"},
 		{"ref part", "[*] nonunique = if SequenceFunctions::isEmpty(selected) ? other else (other, other)", "other", "[o, o]"},
 		{"part", "[*] nonunique = if SequenceFunctions::isEmpty(selected) ? (other, other) else other", "other", "[o]"},
+		// More is no less a value of the collection for being out of it while the other is tried, though an object of
+		// source's own would do.
+		{"part", "[*] = if SequenceFunctions::isEmpty(selected) ? (other, more) else if SequenceFunctions::includes(selected, other) ? null else " +
+			"if SequenceFunctions::includes(selected, more) ? more else selected", "more", "[m]"},
 	} {
 		body := "part other : Node; part more : Node; " + tc.kind + " items : Node " + tc.items + "; " + tc.kind + " selected [*] :> items default null; part source : Node [1] :> items :> selected;"
 		for _, order := range readOrders([]string{"items", "selected", "source", "other", "more"}) {
@@ -186,11 +190,12 @@ func TestRuntimeRobustnessDefaultedSubsetKeepsNoObjectOfATry(t *testing.T) {
 	for _, tc := range []struct {
 		name, value string
 		live        []string
+		readLast    string
 	}{
-		{"the value listed next", "if SequenceFunctions::isEmpty(selected) ? other else more", []string{"more", "other"}},
-		{"its own object, more refused", own + "if selected.wrong ? null else selected", []string{"other", "source"}},
+		{"the value listed next", "if SequenceFunctions::isEmpty(selected) ? other else more", []string{"more", "other"}, ""},
+		{"its own object, more refused", own + "if selected.wrong ? null else selected", []string{"other", "source"}, ""},
 		// The last value of items reads more, which is no object left from trying it.
-		{"its own object, more read", own + "if SequenceFunctions::includes(selected, more) ? null else selected", []string{"more", "other", "source"}},
+		{"its own object, more read", own + "if SequenceFunctions::includes(selected, more) ? null else selected", []string{"more", "other", "source"}, "more"},
 	} {
 		body := "part other : Node; part more : Node { attribute :>> wrong = true; } part items : Node [*] = " + tc.value +
 			"; part selected : Node [*] :> items default null; part source : Node [1] :> items :> selected;"
@@ -219,6 +224,13 @@ func TestRuntimeRobustnessDefaultedSubsetKeepsNoObjectOfATry(t *testing.T) {
 				}
 				if len(live) != before+len(tc.live) || !maps.Equal(live, liveIDs(ctx)) {
 					t.Errorf("%s: read order %v: live %v, want the box with %v: %v", tc.name, order, liveIDs(ctx), tc.live, live)
+				}
+				// Read by items for source's own object to be in it, more is made after that object, not in a try before it.
+				if tc.readLast != "" {
+					source, last := heldObjects(box.FeatureValues["source"].HeldValue()), heldObjects(box.FeatureValues[tc.readLast].HeldValue())
+					if len(source) != 1 || len(last) != 1 || last[0] <= source[0] {
+						t.Errorf("%s: read order %v: %s is %v, want it made after source, %v", tc.name, order, tc.readLast, last, source)
+					}
 				}
 			}
 		}
