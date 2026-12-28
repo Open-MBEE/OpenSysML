@@ -285,9 +285,8 @@ needs to require.
 | The label `ci:full`, an unclaimed path, the nightly full scan, `workflow_dispatch` | full | every shard but `translate-structure` | whole | on what can move its baseline (everything on an unclaimed path) |
 
 The QVTS gates (`.github/workflows/qvts-gates.yml`, [QVTS gates](docs/project/qvts-gates.md)) are
-outside the three tiers and outside `Build and test`: their light tier runs beside the queue tier
-and the dispatched full tier, their heavy tier each night over `develop`, and neither is a
-required check. A pull-request push never runs them.
+outside the three tiers and outside `Build and test`: they run each night over `develop` and are
+not a required check. A pull request and the merge queue never run them.
 
 The derived-property differential (`Derived-property differential reproduces its baseline`,
 `go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record`: Java and

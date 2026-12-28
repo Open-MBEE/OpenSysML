@@ -1,7 +1,8 @@
 name: QVTS gates
 
-# The gates of Open-MBEE/qvts against the sysml built here, in two tiers, neither a required check:
-# docs/project/qvts-gates.md. Never on a pull-request push; pr.yml calls it for the light tier.
+# The gates of Open-MBEE/qvts against the sysml develop builds, each night: docs/project/qvts-gates.md.
+# QVTS is private, so nothing but develop runs beside its checkout and its token: never a pull
+# request's or the merge queue's commit, and no other workflow calls this one.
 on:
   schedule:
     # 09:41 UTC (01:41 PST): the scheduled workflows are staggered overnight Pacific time, off the PR runs' hours.
@@ -9,20 +10,10 @@ on:
   workflow_dispatch:
     inputs:
       tier:
-        description: The tier to run on the dispatched ref (light is the 17 gates that take seconds, heavy all 23, in 24 runs)
+        description: The tier to run on develop (light is the 17 gates that take seconds, heavy all 23, in 24 runs)
         type: choice
         options: [heavy, light]
         default: heavy
-  workflow_call:
-    inputs:
-      tier:
-        description: light or heavy
-        type: string
-        required: true
-    secrets:
-      QVTS_READ_TOKEN:
-        description: Reads Open-MBEE/qvts (a fine-grained token, Contents read on that repository alone); absent, the job skips
-        required: false
 
 permissions:
   contents: read
@@ -37,13 +28,15 @@ env:
 jobs:
   gates:
     name: QVTS gates (${{ inputs.tier || 'heavy' }})
+    # A dispatch on any other ref is that ref's code beside the private checkout: it does not run.
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-24.04
-    # Heavy: the gates alone took 39 minutes on four cores. Light: about ten minutes with both builds cold.
+    # Heavy: the gates alone took 39 minutes on four cores.
     timeout-minutes: 120
     permissions:
       contents: read
     steps:
-      # A fork's run, and a repository without the secret, has nothing to fetch QVTS with: that is a skip.
+      # A fork's schedule, and a repository without the secret, has nothing to fetch QVTS with: that is a skip.
       - name: Decide whether QVTS can be read
         id: access
         env:
@@ -76,36 +69,15 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # The merge queue's commit is compared with the commit it is queued on. Both are built the same way,
-      # without paths or version stamps, so that a change that cannot move sysml yields the same bytes.
-      - name: Build the candidate sysml and the base's
+      # Built with the Go release go.mod names (setup-go's), and compared with no other build: every night runs.
+      - name: Build sysml
         if: steps.access.outputs.run == 'true'
-        id: build
-        env:
-          BASE_SHA: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || '' }}
         run: |
-          set -euo pipefail
-          out=$PWD/build/qvts
-          mkdir -p "$out"
-          scripts/qvts-build-sysml.sh . "$out/sysml.candidate"
-          if [ -z "$BASE_SHA" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git fetch -q --depth 1 origin "$BASE_SHA"
-          git worktree add -q --detach "$out/base" "$BASE_SHA"
-          scripts/qvts-build-sysml.sh "$out/base" "$out/sysml.base"
-          echo "base=$out/sysml.base" >> "$GITHUB_OUTPUT"
-          if cmp -s "$out/sysml.candidate" "$out/sysml.base"; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::QVTS gates skipped: sysml is byte for byte the base's ($BASE_SHA)"
-            echo "QVTS gates skipped: the candidate \`sysml\` is byte for byte the one \`$BASE_SHA\` builds." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+          mkdir -p build/qvts
+          CGO_ENABLED=0 go build -trimpath -buildvcs=false -o build/qvts/sysml ./cmd/sysml
 
       - name: Check out QVTS at the pinned commit
-        if: steps.build.outputs.run == 'true'
+        if: steps.access.outputs.run == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
@@ -116,7 +88,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify the QVTS checkout
-        if: steps.build.outputs.run == 'true'
+        if: steps.access.outputs.run == 'true'
         run: |
           set -euo pipefail
           [ "$(git -C build/qvts/src rev-parse HEAD)" = "$QVTS_COMMIT" ] || { echo "::error::the QVTS checkout is not at $QVTS_COMMIT"; exit 1; }
@@ -125,16 +97,14 @@ jobs:
 
       # QVTS's own actions, from the verified checkout: each installs a release it holds the digest of.
       - name: Install the Lean toolchain manager
-        if: steps.build.outputs.run == 'true'
+        if: steps.access.outputs.run == 'true'
         uses: ./build/qvts/src/.github/actions/elan
 
       - name: Install uv
-        if: steps.build.outputs.run == 'true' && env.TIER == 'heavy'
+        if: steps.access.outputs.run == 'true' && env.TIER == 'heavy'
         uses: ./build/qvts/src/.github/actions/uv
 
       # Nothing of QVTS is cached or uploaded: a cache of this repository is readable from a fork's run.
       - name: Run the gates
-        if: steps.build.outputs.run == 'true'
-        env:
-          BASE: ${{ steps.build.outputs.base }}
-        run: scripts/qvts-gates.sh "$TIER" build/qvts/src build/qvts/sysml.candidate ${BASE:+"$BASE"}
+        if: steps.access.outputs.run == 'true'
+        run: scripts/qvts-gates.sh "$TIER" build/qvts/src build/qvts/sysml
