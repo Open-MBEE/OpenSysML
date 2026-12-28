@@ -231,3 +231,39 @@ func TestInheritedDefaultReadsHiddenAttributeRedefiningSeveralGenerals(t *testin
 		})
 	}
 }
+
+// Inherited defaults and bindings read one object where the machine's attribute redefining a
+// same-named attribute of several generals has no value of its own: a general's stays held.
+func TestInheritedReadsShareObjectUnderValuelessRedefinitionOfSeveralGenerals(t *testing.T) {
+	const others = `item def X { attribute n default = 1; }
+		state def B { item a : X default = new X(); } state def C { item a : X default = new X(); } `
+	const defaults = `state def A { item a : X default = new X(); item b : X default = a; item c : X default = a; } `
+	const bindings = `state def A { item a : X default = new X(); item b : X = a; item c : X = a; } `
+	const ab = `state def AB :> A, B { item a : X :>> A::a, B::a; } `
+	const abc = `state def ABC :> A, B, C { item a : X :>> A::a, B::a, C::a; } `
+	const body = ` attribute r; entry action { assign b.n := 7; assign r := c.n; } then s; state s; }`
+	const namesake = `state def Machine :> AB { item a : X default = new X();`
+	for name, model := range map[string]string{
+		"defaults":                        defaults + ab + `state def Machine :> AB {` + body,
+		"bindings":                        bindings + ab + `state def Machine :> AB {` + body,
+		"redefined in the machine":        defaults + `state def Machine :> A, B { item a : X :>> A::a, B::a;` + body,
+		"three generals":                  defaults + abc + `state def Machine :> ABC {` + body,
+		"defaults under a namesake":       defaults + ab + namesake + body,
+		"bindings under a namesake":       bindings + ab + namesake + body,
+		"namesake without a default":      defaults + ab + `state def Machine :> AB { item a : X;` + body,
+		"namesake between":                defaults + ab + `state def Mid :> AB { item a : X default = new X(); } state def Machine :> Mid {` + body,
+		"namesake from a sibling base":    defaults + ab + `state def S { item a : X default = new X(); } state def Machine :> AB, S {` + body,
+		"three generals under a namesake": defaults + abc + `state def Machine :> ABC { item a : X default = new X();` + body,
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := runStateMachine(t, "Machine", "package test { "+others+model+" }").StateData()
+			first, ok := data["b"].Object()
+			if second, also := data["c"].Object(); !ok || !also || first != second {
+				t.Errorf("b = %v and c = %v, want one object", data["b"], data["c"])
+			}
+			if got := intValue(t, data, "r"); got != 7 {
+				t.Errorf("c.n = %d after b.n := 7, want 7", got)
+			}
+		})
+	}
+}
