@@ -153,8 +153,9 @@ type contentPlan struct {
 	of *sysmlv1.Diagram
 	// role tells the block from the others its node writes; its kind when "".
 	role string
-	// made is the role of the identity made for the block, "" when none is.
-	made string
+	// made is the role of the identity made for the block, "" when none is, and madeCalc
+	// that of the calculation it holds.
+	made, madeCalc string
 }
 
 // docSuffix names a document's definition after its class.
@@ -2976,7 +2977,7 @@ func (m *migration) writeSectionBody(dp *docPlan, sec *sectionPlan, path string)
 	}
 	for _, child := range sec.children {
 		target := path + "::" + writeName(child.name)
-		m.blockIdentity(dp, target, child.made)
+		m.blockIdentity(dp, target, child.made, documentRole)
 		m.blockPart(dp.host, child.name, "Section", child.names, func() {
 			m.w.line(titleRedefines + source.StandardStringText(child.title) + ";")
 			notes = append(notes, m.writeSectionBody(dp, child, target)...)
@@ -2992,7 +2993,8 @@ func (m *migration) writeBlock(dp *docPlan, cp *contentPlan, path string) []stri
 		return nil
 	}
 	cp.target = path + "::" + writeName(cp.name)
-	m.blockIdentity(dp, cp.target, cp.made)
+	m.blockIdentity(dp, cp.target, cp.made, documentRole)
+	m.blockIdentity(dp, cp.target+"::"+cp.calc(), cp.madeCalc, cp.made)
 	switch cp.kind {
 	case "Section":
 		var notes []string

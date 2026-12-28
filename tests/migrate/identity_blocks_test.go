@@ -69,16 +69,16 @@ func TestEverySectionAndBlockOfADocumentIsIdentified(t *testing.T) {
 			r := migrateProject(t, fixtureWith(t, fixture), "p")
 			wantClean(t, fixture+".sysml", r)
 			ids := blockIDs(t, r.Notation)
-			doc := bytes.Index(r.Notation, []byte(" :> DocumentQueries::Document {"))
-			var parts int
-			for _, at := range part.FindAllIndex(r.Notation, -1) {
-				// The Documents of table diagrams and of Monte Carlo analyses hold parts as well.
-				if at[0] > doc && bytes.Contains(r.Notation[:at[0]], []byte("' :> DocumentQueries::Document {")) {
-					parts++
+			// The Document of a table diagram holds one Table, rows, identified by the diagram.
+			parts := len(part.FindAllIndex(r.Notation, -1)) - bytes.Count(r.Notation, []byte("part rows : DocumentQueries::Table {"))
+			var identified int
+			for id := range ids {
+				if !strings.HasSuffix(id, "-rows") && !strings.HasSuffix(id, "-items") && !strings.HasSuffix(id, "-values") {
+					identified++
 				}
 			}
-			if len(ids) == 0 || parts < len(ids) {
-				t.Fatalf("%d ids for %d parts", len(ids), parts)
+			if identified == 0 || identified != parts {
+				t.Fatalf("%d ids for %d sections and blocks", identified, parts)
 			}
 			again := migrateProject(t, fixtureWith(t, fixture), "p")
 			if !maps.Equal(ids, blockIDs(t, again.Notation)) {
@@ -201,5 +201,113 @@ func TestBlockIdsGoWithTheirDocumentsIdentity(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Two sections whose chains of xmi:ids spell one id take none, under a note each; no id is
+// ever written for two declarations.
+func TestSectionsMakingOneIdTakeNone(t *testing.T) {
+	const placed = `<ownedAttribute xmi:type="uml:Property" xmi:id="_doc_behaviors" name="behaviors" type="_view_behaviors" aggregation="composite"/>`
+	const general = `<generalization xmi:type="uml:Generalization" xmi:id="_gen_behaviors" general="_vp_figures"/>`
+	r := migrateProject(t, fixtureWith(t, "figures", placed, placed+`
+          <ownedAttribute xmi:type="uml:Property" xmi:id="_doc_behaviors-section-_x" name="more" type="_view_pictures" aggregation="composite"/>`,
+		general, general+`
+        <ownedAttribute xmi:type="uml:Property" xmi:id="_x" name="inner" type="_view_shown" aggregation="composite"/>`), "p")
+	wantClean(t, "figures.sysml", r)
+	const id = "_doc_plant-document-_doc_behaviors-section-_x-section"
+	ids := blockIDs(t, r.Notation)
+	if decl, written := ids[id]; written {
+		t.Errorf("%s is written for %s", id, decl)
+	}
+	if ids["_doc_plant-document-_doc_behaviors-section"] == "" {
+		t.Errorf("the section beside them lost its id: %v", ids)
+	}
+	const doc = "Model::'Plant Documents'::'Plant Handbook Document'::"
+	for _, section := range []string{"Behaviors::Shown", "Pictures"} {
+		wantNote(t, r, "_doc_plant", migrate.Mapped,
+			"no identity is written for "+doc+section+": "+id+" is made of another section or block as well")
+	}
+}
+
+// An id taken back once the notation is whole, here for being the id derived for a
+// declaration, goes alone when it is a section's and takes every section and block with it
+// when it is the Document's.
+func TestBlockIdsTakenBackOnceTheNotationIsWhole(t *testing.T) {
+	const class = `<packagedElement xmi:type="uml:Class" xmi:id="_doc_plant" name="Plant Handbook">`
+	const made = "Model__Plant_20Documents__Foo-document"
+	for name, c := range map[string]struct {
+		ghost string
+		kept  bool
+	}{
+		"a section's":    {"Foo-document-beh-section", true},
+		"the Document's": {"Foo-document", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := fixtureWith(t, "figures", class, `<packagedElement xmi:type="uml:Class" name="`+c.ghost+`"/>
+        `+class)
+			data = bytes.ReplaceAll(data, []byte(`"_doc_plant"`), []byte(`"Model__Plant_20Documents__Foo"`))
+			data = bytes.ReplaceAll(data, []byte(`"_doc_behaviors"`), []byte(`"beh"`))
+			r := migrateProject(t, data, "p")
+			wantClean(t, "figures.sysml", r)
+			ids := blockIDs(t, r.Notation)
+			wantNoMadeIdentity(t, r.Notation, "Model__Plant_20Documents__"+c.ghost)
+			if _, kept := ids[made+"-beh-section-_figures_image-_diag_modes-diagram"]; kept != c.kept {
+				t.Errorf("the figure's id is written: %v, want %v", kept, c.kept)
+			}
+			if _, kept := ids[made+"-_doc_pictures-section"]; kept != c.kept {
+				t.Errorf("the other section's id is written: %v, want %v", kept, c.kept)
+			}
+			if c.kept != bytes.Contains(r.Notation, []byte(`id = "`+made+`"`)) {
+				t.Errorf("the Document's id is written: %v, want %v", !c.kept, c.kept)
+			}
+			wantNote(t, r, "Model__Plant_20Documents__Foo", migrate.Mapped,
+				"the identity Model__Plant_20Documents__"+c.ghost+" made of its xmi:id is not written: it is the id of Model::Plant Documents::"+c.ghost+" as well")
+			if n := strings.Count(entriesFor(r, "Model__Plant_20Documents__Foo")[0].Note, "made of its xmi:id is not written"); n != 1 {
+				t.Errorf("%d ids are noted as taken back", n)
+			}
+		})
+	}
+}
+
+// A block's id that the Table of a table diagram makes as well is written for neither.
+func TestBlockIdMadeOfATableDiagramAsWellIsWrittenForNeither(t *testing.T) {
+	const id = "_doc_report-document-_doc_inventory-section-_titled_image-_diag_pumps"
+	data := bytes.ReplaceAll(fixtureWith(t, "table_figures"), []byte("_diag_blocks"), []byte(id))
+	r := migrateProject(t, data, "p")
+	wantClean(t, "table_figures.sysml", r)
+	wantNoMadeIdentity(t, r.Notation, id+"-table")
+	ids := blockIDs(t, r.Notation)
+	if ids[id+"-caption"] == "" || ids[id+"-document"] == "" {
+		t.Errorf("the ids beside it are lost: %v", ids)
+	}
+}
+
+// The calculation a Table, a List or a queried Paragraph holds takes its block's id and its
+// own name, and none where its block's id gives way.
+func TestBlockCalculationTakesItsBlocksId(t *testing.T) {
+	const doc = "Model::Observatory::Documents::'Interface Control Document Document'::"
+	const table, list = "_doc_icd-document-_doc_totals-section-_tot_each-table",
+		"_doc_icd-document-_doc_per-section-_prop_coll-_per_call-section-_one_list-list"
+	r := migrateProject(t, fixtureWith(t, "docgen_columns"), "p")
+	wantClean(t, "docgen_columns.sysml", r)
+	wantBlockIDs(t, r.Notation, map[string]string{
+		table + "-rows": doc + "'Interface Totals'::'table 2'::rows",
+		list + "-items": doc + "'Per Part'::collimator::list::items",
+	})
+	wantBlockIDs(t, migrateProject(t, fixtureWith(t, "documents"), "p").Notation, map[string]string{
+		"_doc_handbook-document-_doc_reqs-section-_reqs_texts-paragraph-values": "Model::'Fleet Documents'::'Fleet Handbook Document'::Requirements::'paragraph 2'::values",
+	})
+
+	const class = `<packagedElement xmi:type="uml:Class" xmi:id="_doc_icd" name="Interface Control Document">`
+	r = migrateProject(t, fixtureWith(t, "docgen_columns", class,
+		`<packagedElement xmi:type="uml:Class" xmi:id="`+table+`" name="Clash"/>
+        `+class), "p")
+	wantClean(t, "docgen_columns.sysml", r)
+	ids := blockIDs(t, r.Notation)
+	if strings.Contains(ids[table], "Document'") || ids[table+"-rows"] != "" {
+		t.Errorf("%s identifies %q and its rows %q", table, ids[table], ids[table+"-rows"])
+	}
+	if ids[list+"-items"] == "" {
+		t.Errorf("the items of another block lost their id")
 	}
 }

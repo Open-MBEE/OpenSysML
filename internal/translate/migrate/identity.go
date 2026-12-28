@@ -363,6 +363,9 @@ func (m *migration) planBlockIdentities(dp *docPlan) {
 				continue
 			}
 			cp.made = m.madeRole(dp, within, cp.links()...)
+			if calc := cp.calc(); calc != "" {
+				cp.madeCalc = m.madeRole(dp, cp.made, calc)
+			}
 			if cp.section != nil {
 				walk(cp.section, cp.made)
 			}
@@ -395,6 +398,19 @@ func (cp *contentPlan) links() []string {
 	return append(links, role)
 }
 
+// calc names the calculation a block holds for the query it shows, "" when it holds none.
+func (cp *contentPlan) calc() string {
+	switch {
+	case cp.kind == "Table":
+		return "rows"
+	case cp.kind == "List":
+		return "items"
+	case cp.kind == "Paragraph" && cp.query != "":
+		return "values"
+	}
+	return ""
+}
+
 // madeRole extends the role within with links and counts the id it makes of dp's class;
 // "" when within is, or a link is no id an identity may hold.
 func (m *migration) madeRole(dp *docPlan, within string, links ...string) string {
@@ -412,14 +428,19 @@ func (m *migration) madeRole(dp *docPlan, within string, links ...string) string
 }
 
 // blockIdentity records the section or block written as target in dp's Document as made of
-// its «Document» class under role; one whose id another section or block makes too takes none.
-func (m *migration) blockIdentity(dp *docPlan, target, role string) {
+// its «Document» class under role, standing only where the one made under within does; one
+// whose id another section or block makes too takes none.
+func (m *migration) blockIdentity(dp *docPlan, target, role, within string) {
 	class := dp.d.Class
-	if role == "" || m.madeBlockIDs[class.ID+"-"+role] != 1 {
+	if role == "" {
+		return
+	}
+	if id := class.ID + "-" + role; m.madeBlockIDs[id] != 1 {
+		m.note(class, "no identity is written for "+target+": "+id+" is made of another section or block as well")
 		return
 	}
 	name := writeName(dp.root.name) + strings.TrimPrefix(target, dp.target)
-	m.alsoDeclared[class] = append(m.alsoDeclared[class], alsoDeclared{under: dp.host, name: name, role: role, besideOwn: true, within: documentRole})
+	m.alsoDeclared[class] = append(m.alsoDeclared[class], alsoDeclared{under: dp.host, name: name, role: role, besideOwn: true, within: within})
 }
 
 // contextIdentity records the context parameter written in the definition of behavior b,
