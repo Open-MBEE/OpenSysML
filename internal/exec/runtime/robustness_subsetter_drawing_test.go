@@ -135,6 +135,19 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 			}
 		}
 	}
+	// One drawn of a population is classified too, whether or not anything had it made before.
+	for _, value := range []string{"other else pool#(1500)", "(other, pool) else pool#(1500)", "pool else pool#(1500)",
+		"other else if SequenceFunctions::includes(selected, other) ? pool else if SequenceFunctions::includes(selected, pool#(1500)) ? pool#(1500) else null"} {
+		body := "part def Special :> Node; part other : Node [1]; part pool : Node [2000]; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? " + value +
+			"; part selected [*] :> items default null; part source : Special [1] :> items :> selected; " +
+			"attribute drawn : ScalarValues::Boolean = source == pool#(1500) and pool#(1500) istype Special; attribute givenUp : ScalarValues::Boolean = other istype Special or pool#(1) istype Special;"
+		for _, order := range readOrders([]string{"items", "selected", "source"}) {
+			held := readsOfBox(t, body, append(order, "drawn", "givenUp"), nil)
+			if held["drawn"] != "true" || held["givenUp"] != "false" {
+				t.Errorf("%s: read order %v: %v, want source to be pool#(1500), the one of the values that is a Special", value, order, held)
+			}
+		}
+	}
 	const apart = "part other : Node [1]; part a { part items : Node [*] = if SequenceFunctions::size(b.selected) >= 0 ? other else other; } " +
 		"part b { part selected : Node [*] default null; } part source : Node [1] :> a.items :> b.selected;"
 	for _, first := range []string{"source", "a.items"} {

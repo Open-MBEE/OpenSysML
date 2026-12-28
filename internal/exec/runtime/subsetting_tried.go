@@ -155,6 +155,14 @@ func (d *standingDraw) ownStands() (bool, error) {
 // draw has fv hold values, or objects of its own where not pooled, and gives those with what each of slots lists once
 // read again; whole is false where one cannot be read.
 func (d *standingDraw) draw(values []Value, pooled bool) (drawn []Value, listed [][]Value, whole bool, err error) {
+	// Holding a value classifies its object, so one its collection has yet to make is made first.
+	for _, v := range values {
+		if id, ok := v.Object(); ok {
+			if _, _, err := d.ctx.reachedObject(id); err != nil {
+				return nil, nil, false, err
+			}
+		}
+	}
 	d.ctx.noteProbeWrite(d.fv)
 	if _, err := d.inst.holdDrawn(d.ctx, d.fv, d.name, d.composite, values, d.want, pooled); err != nil {
 		return nil, nil, false, err
@@ -322,7 +330,7 @@ func (t *triedObjects) nameOf(id int64) int64 {
 }
 
 // make gives values with each object that is gone made again where it was held; ok is false where one is not. A member
-// its collection holds before it is made (requiredMembers) is left to what reaches it.
+// its collection holds before it is made (requiredMembers) is left to the try drawing it.
 func (t *triedObjects) make(values []Value) (made []Value, ok bool, err error) {
 	made = slices.Clone(values)
 	for i, v := range made {
