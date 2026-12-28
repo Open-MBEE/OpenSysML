@@ -40,9 +40,8 @@ const frameSubjectModel = `package Refs {
 	analysis def K { subject h : Holder; return : Real = h.k; }
 }`
 
-// TestExploredFrameSubjectExitStatus checks how an explored analysis answers a subject
-// path through a frame: the object it is read from, or a refusal with no outcome table
-// where the declarations tell the frame is composed from no object.
+// An explored analysis answers a subject path through a frame with the object it is
+// read from, or refuses with no outcome table a frame its declaration composes.
 func TestExploredFrameSubjectExitStatus(t *testing.T) {
 	binary := buildCLI(t)
 	explore := func(subject string) runOutcome {

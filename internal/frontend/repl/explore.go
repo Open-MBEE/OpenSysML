@@ -417,9 +417,7 @@ func (s *Session) freshRef(text string) freshRef {
 }
 
 // checkFreshPath reports what the declarations already tell about a path from an object of
-// root: an unknown feature, an index on one value or off a fixed count, a feature holding data. A frame or
-// transformation is data read from an object, which the walk of the run reaches, unless
-// the declaration composes it from none.
+// root: an unknown feature, an index on one value or off a fixed count, a feature holding data.
 func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []objectSegment) error {
 	if len(path) == 0 {
 		return nil
@@ -437,6 +435,7 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 			return freshPathError(label, seg, "%s has no feature %q%s", label, seg.Name, walker.DeclaredFeatureHint(features))
 		}
 		shown := source.NameText(seg.Name)
+		// A frame or transformation is read from an object the walk of the run reaches.
 		if ctx.Semantics().IsDataType(feat.Type) && (!ctx.LeadsToObject(feat.Type) || composesFrame(ctx, feat)) {
 			return freshPathError(label, seg, "%s of %s holds a value, not an object", shown, label)
 		}
