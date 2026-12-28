@@ -927,7 +927,7 @@ func (d *decoder) precedingSource(el *element) *element {
 	}
 	members := d.bodyChildren(el.owner)
 	for i := slices.Index(members, el) - 1; i >= 0; i-- {
-		if isSuccessionSource(members[i]) {
+		if d.isSuccessionSource(members[i]) {
 			return members[i]
 		}
 	}
@@ -2021,7 +2021,7 @@ func (d *decoder) positionalSuccession(el *element) bool {
 // positionalSuccessions resolves the successions of one body stating no source
 // name: each sequences from the member before it, folded in as `then action b;`.
 func (d *decoder) positionalSuccessions(children []*element) ([]*element, error) {
-	src := &keptSources{kept: make([]*element, 0, len(children))}
+	src := &keptSources{d: d, kept: make([]*element, 0, len(children))}
 	for _, child := range children {
 		keep, err := d.successionChild(src, child)
 		if err != nil {
@@ -2036,6 +2036,7 @@ func (d *decoder) positionalSuccessions(children []*element) ([]*element, error)
 
 // keptSources are the members a body keeps, read by position for `then` forms.
 type keptSources struct {
+	d    *decoder
 	kept []*element
 }
 
@@ -2051,7 +2052,7 @@ func (k *keptSources) last() *element {
 // sequences from: like the parser, it passes over edges and non-features.
 func (k *keptSources) sourceBefore(skip int) *element {
 	for i := len(k.kept) - 1 - skip; i >= 0; i-- {
-		if isSuccessionSource(k.kept[i]) {
+		if k.d.isSuccessionSource(k.kept[i]) {
 			return k.kept[i]
 		}
 	}
@@ -2065,7 +2066,7 @@ func (k *keptSources) sourceBeforeMember(member *element) *element {
 			continue
 		}
 		for i--; i >= 0; i-- {
-			if isSuccessionSource(k.kept[i]) {
+			if k.d.isSuccessionSource(k.kept[i]) {
 				return k.kept[i]
 			}
 		}
@@ -2182,14 +2183,14 @@ func (d *decoder) branchText(branch *element, depth int) (string, error) {
 	return strings.TrimSpace(b.String()), nil
 }
 
-// isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that
-// is not an edge. A subaction membership stands for the action it owns.
-func isSuccessionSource(el *element) bool {
+// isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that is no edge,
+// or a flow owning no end (isMessage). A subaction membership stands for the action it owns.
+func (d *decoder) isSuccessionSource(el *element) bool {
 	if el.membershipKeyword == "first" {
 		return true
 	}
 	if kind, ok := metaclassUsage[el.metaclass]; ok {
-		return !kind.IsEdge()
+		return !kind.IsEdge() || d.isMessage(el)
 	}
 	switch el.metaclass {
 	case mInitialNode, mFinalNode, mActionExecution, mFork, mJoin, mMerge, mDecision,
@@ -2205,6 +2206,24 @@ func isSuccessionSource(el *element) bool {
 		return ontology.IsAncestorOrSelf(el.metaclass, "Feature")
 	}
 	return true
+}
+
+// isMessage is ast.Usage.IsMessage read off the graph: a flow owning no end feature, its `from`
+// and `to` naming events where it writes any. A flow whose ends cannot be read is none.
+func (d *decoder) isMessage(el *element) bool {
+	if !flowMetaclasses[el.metaclass] {
+		return false
+	}
+	for _, child := range el.children {
+		if d.boolOf(child, rdf.SysML+pIsEnd) {
+			return false
+		}
+	}
+	if events, err := d.messageEnds(el); err != nil || len(events) > 0 {
+		return err == nil
+	}
+	ends, _, err := d.relatedEnds(el)
+	return err == nil && len(ends) == 0
 }
 
 // answersTo returns the end a `then` sequencing from member el records: the name

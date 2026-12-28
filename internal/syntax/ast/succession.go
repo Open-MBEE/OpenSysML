@@ -8,7 +8,7 @@ func IsSuccessionSource(member Node) bool {
 		return n.Member != nil && IsSuccessionSource(n.Member)
 	case *Usage:
 		// A directioned usage is a parameter, not a node a flow can leave.
-		return n.Direction == DirNone && !n.Kind.IsEdge()
+		return n.Direction == DirNone && (!n.Kind.IsEdge() || n.IsMessage())
 	case *SuccessionEdge, *ControlFlowEdge, *ObjectFlowEdge, *TransitionEdge, *TransitionMember:
 		return false
 	case *Definition, *Package, *Namespace, *Import, *Alias, *Dependency, *MultiplicityDecl,
@@ -86,4 +86,21 @@ func ThenBodyAllowedAfter(member Node, allowed bool) bool {
 		return allowed
 	}
 	return true
+}
+
+// IsMessage reports whether the flow owns no end feature (SysML v2 7.16.2): a `message`, or a `flow`
+// stating neither end, declaring no `end` in its body. A `then` after it sequences from it (7.17.4).
+func (u *Usage) IsMessage() bool {
+	if u.Kind != UsageFlow {
+		return false
+	}
+	for _, member := range u.Members {
+		if m, ok := member.(*Membership); ok {
+			member = m.Member
+		}
+		if end, ok := member.(*Usage); ok && end.IsEnd {
+			return false
+		}
+	}
+	return u.Keyword == "message" || u.FlowEnds == nil || (u.FlowEnds.From == nil && u.FlowEnds.To == nil)
 }

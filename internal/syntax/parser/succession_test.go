@@ -656,3 +656,38 @@ func TestThenNamedNodeDeclarationIsTheSameBesideADeclaredMember(t *testing.T) {
 		}
 	}
 }
+
+// A message is an occurrence usage, so a `then` after it sequences from it (SysML v2 7.17.4);
+// a flow stating its ends is read past, as a connector is.
+func TestThenSequencesFromAMessageBefore(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"message with events, first in its body", "message m1 of M from p to q; then message m2 of M from q to p;", "m1->m2"},
+		{"message after a port", "port r : P; message m1 of M from p to q; then message m2 of M from q to p;", "m1->m2"},
+		{"message then an occurrence", "message m1 of M from p to q; then occurrence b;", "m1->b"},
+		{"message with no events", "message m1 of M; then message m2 of M;", "m1->m2"},
+		{"message chain", "message m1 of M; then message m2 of M; then message m3 of M;", "m1->m2 m2->m3"},
+		{"flow with no ends", "occurrence a; flow f; then occurrence b;", "f->b"},
+		{"flow with ends is read past", "occurrence a; flow f of M from p to q; then occurrence b;", "a->b"},
+		{"succession flow with ends is read past", "occurrence a; succession flow f of M from p to q; then occurrence b;", "a->b"},
+		{"flow with ends in its body is read past", "occurrence a; flow f of M { end ::> p; end ::> q; } then occurrence b;", "a->b"},
+		{"message with ends in its body is read past", "occurrence a; message f of M { end ::> p; end ::> q; } then occurrence b;", "a->b"},
+		{"one-name then after a message", "occurrence b; message m1 of M; then b;", "m1->b"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			src := "package T { port def P; item def M; part def A { port p : P; port q : P;\n" +
+				"occurrence def S { " + tt.body + " } } }"
+			edges, p := parseSuccessions(t, src)
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("unexpected diagnostics: %v", p.Diagnostics)
+			}
+			if strings.Join(edges, " ") != tt.want {
+				t.Errorf("succession edges %v, want %v", edges, tt.want)
+			}
+		})
+	}
+}

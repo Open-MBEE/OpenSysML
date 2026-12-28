@@ -932,6 +932,9 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		if m == "" && membershipMembers[t.Value] {
 			m = mMembership
 		}
+		if n.isMessage(t, m) {
+			return true
+		}
 		return m != "" && !ontology.IsAncestorOrSelf(m, "Succession") &&
 			(m == mMembership || m == mSubaction || !relationshipLike(m))
 	}
@@ -958,6 +961,20 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		break
 	}
 	return previous, next
+}
+
+// isMessage is ast.Usage.IsMessage read off an element graph: a flow owning no end
+// feature, which a `then` sequences from (SysML v2 7.17.4).
+func (n *normalizer) isMessage(flow rdf.Term, metaclass string) bool {
+	if !flowMetaclasses[metaclass] {
+		return false
+	}
+	for _, member := range n.ownerMembers[flow.Value] {
+		if n.graph.BoolValue(member, rdf.SysML+pIsEnd) {
+			return false
+		}
+	}
+	return true
 }
 
 // stateMemberIndices states every member's place where the positional order —

@@ -325,3 +325,22 @@ func TestEngineSMTDecidesSensitivity(t *testing.T) {
 		t.Errorf("the two witnesses replay to %v, want both values", values)
 	}
 }
+
+// A message or end-less flow a `then` follows, the only unpreceded step, is the one start
+// the smt engine seeds (SysML v2 7.17.4): it proves the action, as it does a plain chain.
+func TestEngineSMTProvesAChainStartingAtAMessage(t *testing.T) {
+	for _, first := range []string{"message m;", "flow f;"} {
+		t.Run(first, func(t *testing.T) {
+			s := symbolicSession(t, `package P {
+	private import ScalarValues::*;
+	action run {
+		attribute x : Integer = 0;
+		`+first+`
+		then action b { assign x := 1; }
+	}
+}`)
+			run(t, s, "%engine smt")
+			wantVerdict(t, s.RunAction("P::run"), VerdictHolds, "✓ Action P::run: no deadlock or failure (no property named)")
+		})
+	}
+}

@@ -1,0 +1,6 @@
+{
+	"type": "action",
+	"outputs": {
+		"log": {"type": "Integer", "value": 1}
+	}
+}

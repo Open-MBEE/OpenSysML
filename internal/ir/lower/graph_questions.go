@@ -110,7 +110,7 @@ func (g *ActionGraph) StepOf(id program.NodeID) NodeStep {
 		if n.Kind.IsAction() || IsCaseNode(n) {
 			return StepNested
 		}
-		if g.StatementRun(id) || n.Kind == ast.UsageConstraint {
+		if g.StatementRun(id) || n.Kind == ast.UsageConstraint || n.IsMessage() {
 			return StepStatement
 		}
 	case *ast.PerformActionNode, *ast.WhileLoopActionNode, *ast.IfActionNode,

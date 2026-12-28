@@ -146,6 +146,9 @@ func collectActionNodesWithAncestors(
 			case asserted[n]:
 				graph.Nodes = append(graph.Nodes, n)
 				graph.Bodies[n] = []Statement{Assert{Node: n, Sym: scope.MemberDeclaring(n), Scope: scope}}
+			case n.IsMessage():
+				// An occurrence a `then` sequences from (SysML v2 7.17.4): a step doing nothing.
+				graph.Nodes = append(graph.Nodes, n)
 			}
 		case *ast.PerformActionNode:
 			graph.Nodes = append(graph.Nodes, n)

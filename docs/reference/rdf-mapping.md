@@ -2161,7 +2161,7 @@ named one writes `from` as its `sysx:endVerb`. The forms and what each writes:
 | `fromTo` | `[of <payload>] from <end0> to <end1>` | `flow of P from a to b` |
 | `flowTo` | `[of <payload>] <end0> to <end1>` | `flow a to b` |
 | `satisfy` | `<requirement>` (the `sysml:references` end, written bare) | `satisfy R by v`, `verify R` |
-| `then` | the source end is the nearest feature written before it that is not a connector or a transition; a member that is not a feature is read past | `then b;`, `then part b;` |
+| `then` | the source end is the nearest feature written before it that is not a connector or a transition (a `message` is none); a member that is not a feature is read past | `then b;`, `then part b;` |
 
 A head whose own keyword is the noun form writes a verb ahead of its ends, and
 that verb is `sysx:endVerb` (`connection c connect a to b`). Where the keyword
@@ -2267,14 +2267,16 @@ all. The connector part of the rule follows the pilot where that text is
 underdetermined: read literally it would sequence from a connection (an
 occurrence usage) and read past an attribute (not one), the opposite of the
 pilot on both counts, and §8.3.13.6 `SuccessionAsUsage` states no constraint for
-the implied source (OMG issue SYSML21-171 records the omission). Two parts of
-the pilot's rule are not followed: the pilot sequences from a `flow` or
-`message` written with no ends (`message m;`), which this implementation reads
-past like any other connector, and it resolves an `alias` of a feature to that
-feature, where this implementation reads past the alias as §7.17.4 does — both
-known gaps. The writer folds a succession back into `then` by the same rule,
+the implied source (OMG issue SYSML21-171 records the omission). A flow that
+connects no ends is no connector, and is the source: a `message`, whose `from`
+and `to` name the events of the transfer, which it owns as parameters, rather
+than end features (§7.16.2), and a `flow` stating neither end and declaring no `end` in its body, so `message m1
+of M from p to q; then message m2 of M from q to p;` sequences from `m1`, as
+the pilot's `UsageUtil.isMessage` has it. One part of the pilot's rule is not
+followed: it resolves an `alias` of a feature to that feature, where this
+implementation reads past the alias as §7.17.4 does. The writer folds a succession back into `then` by the same rule,
 shared with the parser as `ast.IsSuccessionSource` (over `ast.UsageKind.IsEdge`
-for the connector kinds), so `action a; flow from a.x to b.x; then action b;`,
+for the connector kinds and `ast.Usage.IsMessage` for the flows among them), so `action a; flow from a.x to b.x; then action b;`,
 `action a; connect p to q; then action b;` and `action a; doc /* */ then action
 b;` come back as written. The
 source end is compared as the name the member answers to, which is what the
@@ -2287,7 +2289,12 @@ somewhere else (`export_test.go:TestUnnamedSuccessionEndComesBackFromTheGraph`,
 `TestHalfNamedSuccessionInAGraphIsReported`,
 `behavior_test.go:TestThenComesBackPastTheMembersTheParserSkips`,
 `TestThenIsRefusedWhenTheGraphSequencesFromAnotherMember`,
-`TestThenIsRefusedWhenTheGraphSequencesFromANonFeature`).
+`TestThenIsRefusedWhenTheGraphSequencesFromANonFeature`,
+`TestThenSequencesFromAMessageBefore`). Reading the element form, which states
+no source for a `then`, picks the source by the same rule (`normalizer.isMessage`;
+`TestThenAfterAMessageThroughTheElementForm`). Turtle exported before this rule for
+a `then` after a message records the member before the message as the source, a
+position the notation no longer states, so it is refused: export the model again.
 
 Every body that can carry a succession (definition, usage, action, state,
 including a parallel state's regions, calculation and requirement) reads these
