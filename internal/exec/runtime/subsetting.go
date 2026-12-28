@@ -1398,15 +1398,13 @@ func (ctx *Context) readSubsettedToPool(inst *Instance, fv *FeatureValue, slot s
 		return true, nil
 	}
 	if ctx.derivingFeatureValues[subKey] {
-		// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes
-		// an object of its own; a data or referential fv, or an optional one below a collection, is a cycle
-		// where no feature below populates it.
+		// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes an object
+		// of its own; any other fv is a cycle where no feature below populates it.
 		shares := fewestOf(fv.Feature.Multiplicity) > 0 || subFV.Feature.Scalar()
 		if shares && ctx.makesOwnObjects(fv.Feature, composite) {
 			return false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
 		}
-		// One a required feature below populates holds that feature's objects, which the value then reads,
-		// whether or not it would make an object of its own: optional, abstract and referential ones too.
+		// One a required feature below populates holds that feature's objects, which the value then reads.
 		// One whose value reads fv, bound to another feature, awaits that one's value, not one drawn from it.
 		if ctx.populatedBelow(inst, fv.Feature.Name) || len(ctx.boundSiblings(inst, fv.Feature.Name)) > 0 {
 			return true, nil
