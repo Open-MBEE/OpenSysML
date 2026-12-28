@@ -115,14 +115,16 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 		}
 	}
 	// A value given up is classified by neither the required feature nor the `default null` one.
-	for _, value := range []string{"(other, more)", "other"} {
-		body := "part def Special :> Node; part other : Node; part more : Node; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? " + value +
-			" else more; part selected : Special [*] :> items default null; part source : Special [1] :> items :> selected; " +
+	for _, tc := range []struct{ value, selected string }{
+		{"(other, more)", "selected"}, {"(other, more)", "selected : Special"}, {"other", "selected"}, {"other", "selected : Special"},
+	} {
+		body := "part def Special :> Node; part other : Node [1]; part more : Node [1]; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? " + tc.value +
+			" else more; part " + tc.selected + " [*] :> items default null; part source : Special [1] :> items :> selected; " +
 			"attribute drawn : ScalarValues::Boolean = more istype Special; attribute givenUp : ScalarValues::Boolean = other istype Special;"
 		for _, order := range readOrders([]string{"items", "selected", "source", "other", "more"}) {
 			held := readsOfBox(t, body, append(order, "drawn", "givenUp"), nil)
 			if held["source"] != held["more"] || held["drawn"] != "true" || held["givenUp"] != "false" {
-				t.Errorf("%s: read order %v: %v, want source to be more, the one of the two that is a Special", value, order, held)
+				t.Errorf("%s, %s: read order %v: %v, want source to be more, the one of the two that is a Special", tc.value, tc.selected, order, held)
 			}
 		}
 	}
@@ -160,13 +162,40 @@ func TestRuntimeRobustnessDefaultedSubsetWithoutAConsistentValue(t *testing.T) {
 	}
 }
 
+// A known limit, not intended behaviour: source = more agrees with this collection, but it lists more only while
+// `selected` holds that very object, which the search does not try. The features report the cycle, never a wrong value.
+func TestRuntimeRobustnessDefaultedSubsetKnownLimitValueNotFound(t *testing.T) {
+	t.Parallel()
+	const body = "part other : Node [1]; part more : Node [1]; part items : Node [*] = if SequenceFunctions::includes(selected, more) ? more else " +
+		"if SequenceFunctions::isEmpty(selected) ? other else null; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+	for _, order := range readOrders([]string{"items", "selected", "source", "other", "more"}) {
+		ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		for _, name := range slices.Concat(order, order) {
+			var want error
+			if name != "other" && name != "more" {
+				want = ErrCyclicFeatureValue
+			}
+			if fv, err := box.GetFeatureValue(ctx, name); !errors.Is(err, want) {
+				t.Errorf("read order %v: %s = %v, %v, want %v", order, name, fv, err, want)
+			}
+		}
+	}
+}
+
 // A required feature refused the value it draws reports the object limit its own object meets: the value given up
 // is undone once, leaving nothing journaled.
 func TestRuntimeRobustnessDefaultedSubsetGivenUpAtTheObjectLimit(t *testing.T) {
 	t.Parallel()
-	for _, value := range []string{"(other, selected)", "if SequenceFunctions::isEmpty(selected) ? other else null"} {
+	for _, value := range []string{
+		"(other, selected)",
+		"if SequenceFunctions::isEmpty(selected) ? other else null",
+		"if SequenceFunctions::isEmpty(selected) ? other else more",
+	} {
 		for _, first := range []string{"items", "selected", "source"} {
-			body := "part other : Node; part items : Node [*] = " + value + "; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+			body := "part other : Node; part more : Node; part items : Node [*] = " + value + "; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
 			ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
 			if err != nil {
 				t.Fatalf("instantiate: %v", err)

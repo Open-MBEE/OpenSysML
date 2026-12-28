@@ -460,6 +460,15 @@ gives `a`. Where neither one of those values nor an object of its own agrees wit
 three reports `ErrCyclicFeatureValue`. The tests are those of
 `internal/exec/runtime/robustness_subsetter_drawing_test.go`.
 
+**Known limit.** Some models that evaluated before this, with `source` left out of `selected`, now report
+an error although KerML allows a value: 36 of 1,500 generated expressions for `items` did. A value the
+collection lists only while `selected` holds that very value is not found. For
+`if SequenceFunctions::includes(selected, more) ? more else if SequenceFunctions::isEmpty(selected) ? other else null`
+the value `source = more` agrees with the collection, yet `items`, `selected` and `source` each report
+`ErrCyclicFeatureValue`, where the pilot evaluates the model. None of the 1,500 gave a value that is
+inconsistent or depends on the read order. `TestRuntimeRobustnessDefaultedSubsetKnownLimitValueNotFound`
+pins the error as a limit, not as intended behaviour.
+
 ## Metadata and model-level evaluability
 
 Model-level evaluability is a walk over the expression (`semantics/evaluable.go`,
