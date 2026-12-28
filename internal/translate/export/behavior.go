@@ -2183,6 +2183,16 @@ func (d *decoder) branchText(branch *element, depth int) (string, error) {
 	return strings.TrimSpace(b.String()), nil
 }
 
+// writtenDirectioned reports whether el is written with `in`, `out`, `inout` or `return`: a parameter, not a
+// node a flow can leave. A `subject`, `actor` or `stakeholder` states a direction the notation does not write.
+func (d *decoder) writtenDirectioned(el *element) bool {
+	if result, err := d.returnMember(el); err != nil || result {
+		return err == nil
+	}
+	_, directed := d.stringOf(el, rdf.SysML+pDirection)
+	return directed && !d.parameterMember(el)
+}
+
 // isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that is no edge,
 // a one-ended `first`, or a flow owning no end (isMessage). A subaction membership stands for the action it owns.
 func (d *decoder) isSuccessionSource(el *element) bool {
@@ -2192,9 +2202,7 @@ func (d *decoder) isSuccessionSource(el *element) bool {
 		return el.metaclass != mSuccession && !sequences
 	}
 	if kind, ok := metaclassUsage[el.metaclass]; ok {
-		// A directioned usage is a parameter, not a node a flow can leave.
-		_, directed := d.stringOf(el, rdf.SysML+pDirection)
-		return !directed && (!kind.IsEdge() || d.isMessage(el))
+		return !d.writtenDirectioned(el) && (!kind.IsEdge() || d.isMessage(el))
 	}
 	switch el.metaclass {
 	case mFinalNode, mActionExecution, mFork, mJoin, mMerge, mDecision,
