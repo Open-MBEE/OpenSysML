@@ -1,7 +1,9 @@
 package runtime
 
 import (
+	"errors"
 	"maps"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -65,6 +67,36 @@ func TestRuntimeRobustnessDefaultedSubsetHoldsEachRequiredFeature(t *testing.T) 
 		held := readsOfBox(t, body, order, nil)
 		if want := "[" + held["a"] + ", " + held["b"] + "]"; held["a"] == held["b"] || held["selected"] != want || held["items"] != want {
 			t.Errorf("read order %v: items = %s, selected = %s, want both %s", order, held["items"], held["selected"], want)
+		}
+	}
+}
+
+// Reading a collection again for a required feature it lacks lists no population past the element budget, whether
+// the collection or that feature holds it.
+func TestRuntimeRobustnessDefaultedSubsetReadAgainWithinTheElementBudget(t *testing.T) {
+	const many = "[5000000]"
+	for _, tc := range []struct {
+		name, body string
+		want       error
+	}{
+		{"the collection", "part other : Node [1]; part a { part items : Node [*] = if SequenceFunctions::size(b.selected) >= 0 ? other else other; } " +
+			"part b { part selected : Node " + many + "; } part source : Node [1] :> a.items :> b.selected;", nil},
+		{"the required feature", "part items : Node [*] = source; part selected [*] :> items default null; part source : Node " + many + " :> items :> selected;",
+			ErrElementLimitExceeded},
+	} {
+		ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+tc.body+" } }", "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		_, err = box.GetFeatureValue(ctx, "source")
+		runtime.ReadMemStats(&after)
+		if !errors.Is(err, tc.want) {
+			t.Errorf("%s: source: %v, want %v", tc.name, err, tc.want)
+		}
+		if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
+			t.Errorf("%s: reading source allocated %d bytes", tc.name, grown)
 		}
 	}
 }
