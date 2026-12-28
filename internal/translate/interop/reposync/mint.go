@@ -2,6 +2,8 @@ package reposync
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
@@ -49,8 +51,8 @@ func WriteBack(g *rdf.Graph, mints map[string]string) (*rdf.Graph, error) {
 		}
 		out.AddTriple(minted)
 	}
-	for old, minted := range mints {
-		subject := rdf.IRI(rdf.Element + minted)
+	for _, old := range slices.Sorted(maps.Keys(mints)) {
+		subject := rdf.IRI(rdf.Element + mints[old])
 		if _, ok := g.Object(rdf.IRI(rdf.Element+old), rdf.RDFType); ok {
 			out.Add(subject, rdf.IRI(rdf.OpenSysML+"declaredId"), rdf.Bool(true))
 		}

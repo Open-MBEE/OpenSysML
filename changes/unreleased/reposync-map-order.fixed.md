@@ -1,0 +1,1 @@
+- **A repository sync reports the same subject on every run when several state two metaclasses.** The subject named in the refusal followed map iteration, so one model gave a different diagnostic from run to run; it is now the first such subject in id order. Writing minted ids back states their `declaredId` in the order of the ids they replace, for the same reason.
