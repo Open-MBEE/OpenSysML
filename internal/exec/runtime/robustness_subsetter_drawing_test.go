@@ -512,39 +512,44 @@ func TestRuntimeRobustnessDefaultedSubsetTriesEachValueOfALargeCollection(t *tes
 // and what trying those spends together, which an expression going over the collection for each value reaches first.
 func TestRuntimeRobustnessDefaultedSubsetSearchEndsAtTheStepLimit(t *testing.T) {
 	t.Parallel()
-	const found = "if SequenceFunctions::includes(selected, ok) ? ok else null"
+	const (
+		each  = "if SequenceFunctions::isEmpty(selected) ? (pool, ok) else if pool->ControlFunctions::exists { in x : Node; SequenceFunctions::includes(selected, x) } ? null else selected"
+		first = "if SequenceFunctions::isEmpty(selected) ? (pool, ok) else if SequenceFunctions::includes(selected, ok) ? ok else null"
+		tried = "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? (pool, ok) else if SequenceFunctions::includes(selected, ok) ? ok else null"
+	)
 	for _, tc := range []struct {
-		name, value     string
-		found, notFound []int
+		name, value string
+		size        int
+		want        error
 	}{
-		{"goes over the collection for each", "if SequenceFunctions::isEmpty(selected) ? (pool, ok) else " +
-			"if pool->ControlFunctions::exists { in x : Node; SequenceFunctions::includes(selected, x) } ? null else selected", []int{100, 500}, []int{600, 3000}},
-		{"listed at first", "if SequenceFunctions::isEmpty(selected) ? (pool, ok) else " + found, []int{4900}, []int{5100, 9900, 12000}},
-		{"reached in a try", "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? (pool, ok) else " + found, []int{9900}, []int{12000}},
+		{"goes over 100 for each", each, 100, nil},
+		{"goes over 500 for each", each, 500, nil},
+		{"goes over 600 for each", each, 600, ErrStepLimitExceeded},
+		{"goes over 3000 for each", each, 3000, ErrStepLimitExceeded},
+		{"lists 4900 at first", first, 4900, nil},
+		{"lists 5100 at first", first, 5100, ErrStepLimitExceeded},
+		{"lists 9900 at first", first, 9900, ErrStepLimitExceeded},
+		{"lists 12000 at first", first, 12000, ErrStepLimitExceeded},
+		{"lists 9900 in a try", tried, 9900, nil},
+		{"lists 12000 in a try", tried, 12000, ErrStepLimitExceeded},
 	} {
-		for _, size := range slices.Concat(tc.found, tc.notFound) {
-			t.Run(fmt.Sprintf("%s, %d", tc.name, size), func(t *testing.T) {
-				t.Parallel()
-				ctx, box, err := instantiateWithLibraries(t, fmt.Sprintf("package test { part def Node; part def Box { part pool : Node [%d]; part ok : Node; part other : Node; part items : Node [*] = %s; "+
-					"part selected [*] :> items default null; part source : Node [1] :> items :> selected; attribute drawn : ScalarValues::Boolean = source == ok; } }", size, tc.value), "test::Box")
-				if err != nil {
-					t.Fatalf("instantiate: %v", err)
-				}
-				fv, err := box.GetFeatureValue(ctx, "source")
-				if slices.Contains(tc.notFound, size) {
-					if !errors.Is(err, ErrStepLimitExceeded) {
-						t.Errorf("source = %v, %v, want %v", fv, err, ErrStepLimitExceeded)
-					}
-					return
-				}
-				if err != nil {
-					t.Fatalf("read source: %v", err)
-				}
-				if fv, err := box.GetFeatureValue(ctx, "drawn"); err != nil || FormatValue(fv.HeldValue()) != "true" {
-					t.Errorf("drawn = %v, %v, want source to be the value after the collection", fv, err)
-				}
-			})
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx, box, err := instantiateWithLibraries(t, fmt.Sprintf("package test { part def Node; part def Box { part pool : Node [%d]; part ok : Node; part other : Node; part items : Node [*] = %s; "+
+				"part selected [*] :> items default null; part source : Node [1] :> items :> selected; attribute drawn : ScalarValues::Boolean = source == ok; } }", tc.size, tc.value), "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			if fv, err := box.GetFeatureValue(ctx, "source"); !errors.Is(err, tc.want) {
+				t.Fatalf("source = %v, %v, want error %v", fv, err, tc.want)
+			}
+			if tc.want != nil {
+				return
+			}
+			if fv, err := box.GetFeatureValue(ctx, "drawn"); err != nil || FormatValue(fv.HeldValue()) != "true" {
+				t.Errorf("drawn = %v, %v, want source to be the value after the collection", fv, err)
+			}
+		})
 	}
 }
 
