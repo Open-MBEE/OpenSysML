@@ -623,6 +623,10 @@ func (g *StateGraph) keptAttributes(inherited, own []Attribute) []Attribute {
 		if attr.Symbol != nil && slices.ContainsFunc(kept, func(k Attribute) bool { return k.Symbol == attr.Symbol }) {
 			continue
 		}
+		// A declaration redefining several generals takes the place of each, hidden ones too.
+		kept = slices.DeleteFunc(kept, func(k Attribute) bool {
+			return k.Shadowed && k.Symbol != nil && k.Symbol.Name == attr.Name && g.redefinesAttribute(attr, k)
+		})
 		i := slices.IndexFunc(kept, func(k Attribute) bool { return k.Name == attr.Name })
 		if i >= 0 {
 			key := ShadowedKey(kept[i].Symbol)

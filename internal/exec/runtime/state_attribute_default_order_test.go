@@ -71,6 +71,42 @@ func TestStateAttributeDefaultsAreEvaluatedOnceInReadOrder(t *testing.T) {
 				state def Machine :> Base { attribute v : X default = new X(); entry; then s; state s; }`,
 			objects: map[string]int64{"b": 1, "Base::v": 1, "v": 2},
 		},
+		"own default reads by qualified name the inherited attribute it hides": {
+			model: `state def Base { attribute a default = 1; }
+				state def Machine :> Base { attribute a default = Base::a + 1; entry; then s; state s; }`,
+			ints: map[string]int64{"Base::a": 1, "a": 2},
+		},
+		"own default reads the hidden inherited attribute through a default its own reads": {
+			model: `state def Base { attribute a default = 1; }
+				state def Machine :> Base {
+					attribute b default = Base::a; attribute a default = b + 1; entry; then s; state s; }`,
+			ints: map[string]int64{"Base::a": 1, "b": 1, "a": 2},
+		},
+		"own default reads by qualified name the hidden inherited attribute, not the one declared after it": {
+			model: `state def Base { attribute a default = 1; }
+				state def Machine :> Base {
+					attribute b default = Base::a; attribute a default = 5; entry; then s; state s; }`,
+			ints: map[string]int64{"Base::a": 1, "b": 1, "a": 5},
+		},
+		"inherited binding reads the package attribute a pending attribute is a namesake of": {
+			model: `attribute a = 100; state def Base { attribute b = a + 1; }
+				state def Machine :> Base {
+					attribute c default = b; attribute a default = 5; entry; then s; state s; }`,
+			ints: map[string]int64{"b": 101, "c": 101, "a": 5},
+		},
+		"inherited binding reads a feature of the package part a pending attribute is a namesake of": {
+			model: `part def P { attribute n = 4; } part x : P; state def Base { attribute b = x.n; }
+				state def Machine :> Base {
+					attribute c default = b; attribute x default = 9; entry; then s; state s; }`,
+			ints: map[string]int64{"b": 4, "c": 4, "x": 9},
+		},
+		"inherited default reads the attribute redefining two bases": {
+			model: `state def A { attribute a default = 1; attribute b default = a + 1; }
+				state def B { attribute a default = 2; }
+				state def Machine :> A, B {
+					attribute a :>> A::a, B::a default = 5; entry; then s; state s; }`,
+			ints: map[string]int64{"a": 5, "b": 6},
+		},
 		"default reads by qualified name an attribute declared after it": {
 			model: `state def Machine { attribute b : X default = Machine::v; attribute v : X default = new X();
 				entry; then s; state s; }`,
