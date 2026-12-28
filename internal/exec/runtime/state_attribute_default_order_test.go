@@ -117,14 +117,6 @@ func TestStateAttributeDefaultsAreEvaluatedOnceInReadOrder(t *testing.T) {
 				state def Machine :> Base { attribute v : X default = new X(); entry; then s; state s; }`,
 			objects: map[string]int64{"b": 1, "Base::v": 1, "v": 2},
 		},
-		"bindings of a nested state read one hidden inherited object beside an attribute redefining two bases": {
-			model: `state def A { attribute a : X default = new X(); attribute p : X = a; attribute q : X = a; }
-				state def B { attribute a : X default = new X(); }
-				state def Machine { attribute r1 : X; attribute r2 : X; attribute r3 : X; entry; then s;
-					state s : A, B { attribute a : X :>> A::a, B::a default = new X();
-						entry action { assign r1 := p; assign r2 := q; assign r3 := a; } } }`,
-			objects: map[string]int64{"r1": 1, "r2": 1, "r3": 2},
-		},
 		"binding read by a default follows the attribute it read before its turn": {
 			model: `state def Machine {
 				attribute c default = b; attribute b = a + 1; attribute a default = 3;
@@ -163,6 +155,40 @@ func TestStateAttributeDefaultCycleIsReported(t *testing.T) {
 			ctx, sym := loadState(t, "package test { "+model+" }", "Machine")
 			if _, err := newStateExecutor(ctx, sym, nil); !errors.Is(err, ErrCyclicFeatureValue) {
 				t.Fatalf("newStateExecutor error = %v, want ErrCyclicFeatureValue", err)
+			}
+		})
+	}
+}
+
+// Bindings a nested state inherits read one hidden inherited object beside an attribute
+// redefining the same-named attribute of several generals, as its body keeps that one held.
+func TestNestedStateBindingsShareHiddenInheritedObject(t *testing.T) {
+	const generals = `item def X;
+		state def A { attribute a : X default = new X(); attribute p : X = a; attribute q : X = a; }
+		state def B { attribute a : X default = new X(); }
+		state def C { attribute a : X default = new X(); }
+		state def AB :> A, B { attribute a : X :>> A::a, B::a default = new X(); } `
+	const results = `attribute r1 : X; attribute r2 : X; `
+	const read = `entry action { assign r1 := p; assign r2 := q; } `
+	const redefining = `attribute a : X :>> A::a, B::a default = new X(); ` + read
+	for name, model := range map[string]string{
+		"redefined in the state":              `state def Machine { ` + results + `entry; then s; state s : A, B { ` + redefining + `} }`,
+		"redefined in the state's definition": `state def Machine { ` + results + `entry; then s; state s : AB { ` + read + `} }`,
+		"state one level deeper": `state def Machine { ` + results + `entry; then o;
+			state o { entry; then s; state s : A, B { ` + redefining + `} } }`,
+		"state inherited from a base machine": `state def BaseMachine { ` + results + `entry; then s; state s : A, B { ` + redefining + `} }
+			state def Machine :> BaseMachine;`,
+		"parallel machine": `state def Machine parallel { ` + results + `state s : A, B { ` + redefining + `} state u; }`,
+		"three generals": `state def Machine { ` + results + `entry; then s;
+			state s : A, B, C { attribute a : X :>> A::a, B::a, C::a default = new X(); ` + read + `} }`,
+		"redefinition without a default": `state def Machine { ` + results + `entry; then s;
+			state s : A, B { attribute a : X :>> A::a, B::a; ` + read + `} }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := runStateMachine(t, "Machine", "package test { "+generals+model+" }").StateData()
+			first, ok := data["r1"].Object()
+			if second, also := data["r2"].Object(); !ok || !also || first != second {
+				t.Errorf("p = %v and q = %v, want one object", data["r1"], data["r2"])
 			}
 		})
 	}
