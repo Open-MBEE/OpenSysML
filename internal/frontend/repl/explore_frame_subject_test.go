@@ -33,6 +33,8 @@ const exploreFrameSubjectSource = `package Refs {
 	attribute perSecond : CoordinateFrame = base / s;
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
 	part indirect : Vehicle { :>> body = perSecond; }
+	attribute relayed : CoordinateFrame = perSecond;
+	part twice : Vehicle { :>> body = relayed; }
 	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
 	analysis def T { subject t : CoordinateTransformation; return : Real = 1.0; }
 	analysis def K { subject h : Holder; return : Real = h.k; }
@@ -54,13 +56,21 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"K", "Refs::vehicle.inner", "✓ explored Refs::K: 1 outcome"},
 		{"F", "Refs::vehicle.comp", "comp of Refs::vehicle holds a value, not an object"},
 		{"F", "Refs::indirect.body", "error: body of Refs::indirect holds a value (perSecond [mm/s, mm/s, mm/s]), not an object"},
+		{"F", "Refs::twice.body", "error: body of Refs::twice holds a value (perSecond [mm/s, mm/s, mm/s]), not an object"},
 		{"F", "Refs::vehicle.n", "n of Refs::vehicle holds a value, not an object"},
 		{"F", "Refs::vehicle.own.nope", `Refs::vehicle.own has no feature "nope"`},
 		{"F", "Refs::vehicle.own[2]", "own of Refs::vehicle holds one value and takes no index"},
 	} {
-		out := strings.Join(s.RunAnalysis("Refs::"+c.analysis+" "+c.subject).Lines, "\n")
+		verdict := s.RunAnalysis("Refs::" + c.analysis + " " + c.subject)
+		out := strings.Join(verdict.Lines, "\n")
 		if !strings.Contains(out, c.want) {
 			t.Errorf("%s on %s:\n%s\nwant %q", c.analysis, c.subject, out, c.want)
+		}
+		if passes := strings.HasPrefix(c.want, "✓"); passes != (verdict.Status == VerdictHolds) {
+			t.Errorf("%s on %s: status = %v:\n%s", c.analysis, c.subject, verdict.Status, out)
+		}
+		if again := strings.Join(s.RunAnalysis("Refs::"+c.analysis+" "+c.subject).Lines, "\n"); again != out {
+			t.Errorf("%s on %s: a second run answers differently:\n%s\nfirst:\n%s", c.analysis, c.subject, again, out)
 		}
 	}
 }

@@ -33,6 +33,8 @@ const frameSubjectModel = `package Refs {
 	attribute perSecond : CoordinateFrame = base / s;
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
 	part indirect : Vehicle { :>> body = perSecond; }
+	attribute relayed : CoordinateFrame = perSecond;
+	part twice : Vehicle { :>> body = relayed; }
 	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
 	analysis def T { subject t : CoordinateTransformation; return : Real = 1.0; }
 	analysis def K { subject h : Holder; return : Real = h.k; }
@@ -57,6 +59,18 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 			t.Errorf("%s: an exploration was reported:\n%s", subject, got.output())
 		}
 	}
-	wantReport(t, explore("Refs::indirect.body"), 1, "✗ explored Refs::F: 1 outcome (0 values, 1 error)",
-		"error: body of Refs::indirect holds a value (perSecond [mm/s, mm/s, mm/s]), not an object")
+	// A frame composed behind a bound feature, at any depth, is told by the run alone:
+	// a failing outcome, the same on each run and under each budget of the exploration.
+	for _, subject := range []string{"Refs::indirect.body", "Refs::twice.body"} {
+		first := explore(subject)
+		wantReport(t, first, 1, "✗ explored Refs::F: 1 outcome (0 values, 1 error), 1 of 1 linearization failing",
+			"error: body of "+strings.TrimSuffix(subject, ".body")+" holds a value (perSecond [mm/s, mm/s, mm/s]), not an object",
+			"complete (1 runs)")
+		for _, schedule := range []string{"explore", "explore:runs=8", "explore:depth=8"} {
+			got := check(t, binary, frameSubjectModel, "-schedule", schedule, "-analysis", "Refs::F "+subject)
+			if got.status != first.status || got.output() != first.output() {
+				t.Errorf("%s under -schedule %s: exit %d\n%s\nfirst run: exit %d\n%s", subject, schedule, got.status, got.output(), first.status, first.output())
+			}
+		}
+	}
 }
