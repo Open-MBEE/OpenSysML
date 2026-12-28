@@ -296,11 +296,20 @@ func StartFlow(graph *ActionGraph) {
 // cycle; either is reported.
 func CaseFlowStart(graph *ActionGraph) (ast.Node, error) {
 	preceded := precededNodes(graph)
-	var starts []ast.Node
+	var starts, messages []ast.Node
 	for _, node := range graph.decls() {
-		if _, final := node.(*ast.FinalNode); !final && !preceded[node] && performedStep(graph, node) {
-			starts = append(starts, node)
+		if _, final := node.(*ast.FinalNode); final || preceded[node] || !performedStep(graph, node) {
+			continue
 		}
+		if sequencedMessage(graph, node) {
+			messages = append(messages, node)
+			continue
+		}
+		starts = append(starts, node)
+	}
+	if len(starts) == 0 {
+		// A message is performed beside the steps, and starts the flow only where no step does.
+		starts = messages
 	}
 	switch len(starts) {
 	case 0:

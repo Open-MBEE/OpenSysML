@@ -671,3 +671,19 @@ func TestAnalyzeLabelsStayDistinctWhenANameSpellsASuffix(t *testing.T) {
 		seen[label] = true
 	}
 }
+
+// TestAnalyzeStartsAtASequencedMessage: a message a `then` follows, the only unpreceded
+// step, is the flow's one start (SysML v2 7.17.4), not a concurrent one the encoding refuses.
+func TestAnalyzeStartsAtASequencedMessage(t *testing.T) {
+	for _, file := range []string{"action_then_after_message.sysml", "action_then_after_flow_with_no_ends.sysml"} {
+		t.Run(file, func(t *testing.T) {
+			graph := conformanceAction(t, file, "test::run")
+			if _, err := Analyze(graph, nil, 10); err != nil {
+				t.Fatalf("Analyze: %v", err)
+			}
+			if graph.InitialID() == 0 || len(graph.ConcurrentIDs()) != 0 {
+				t.Errorf("initial %d with %d concurrent starts, want the message alone", graph.InitialID(), len(graph.ConcurrentIDs()))
+			}
+		})
+	}
+}

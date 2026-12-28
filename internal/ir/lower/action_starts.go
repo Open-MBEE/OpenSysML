@@ -65,8 +65,7 @@ func performedStep(graph *ActionGraph, node ast.Node) bool {
 	}
 	usage, ok := node.(*ast.Usage)
 	if ok && usage.IsMessage() {
-		// A transfer beside the steps, not the step the flow starts at.
-		return false
+		return sequencedMessage(graph, node)
 	}
 	if !ok || len(graph.edgesAt(node)) > 0 || usage.IsPerformedAction() || usage.IsIncludedUseCase() {
 		return true
@@ -141,7 +140,8 @@ func specializedSiblings(graph *ActionGraph) map[string]bool {
 	targets := make(map[string]bool)
 	for _, node := range graph.decls() {
 		usage, ok := node.(*ast.Usage)
-		if !ok {
+		if !ok || usage.IsMessage() && !sequencedMessage(graph, node) {
+			// A message nothing follows is no step, so it performs no sibling.
 			continue
 		}
 		for _, rel := range usage.Relationships {
