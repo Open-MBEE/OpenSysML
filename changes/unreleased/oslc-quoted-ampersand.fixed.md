@@ -1,0 +1,1 @@
+- **An OSLC where expression may compare with a value holding `&oslc.`.** `sysml:name="a&oslc.b"` was taken for a query-parameter string because of the `&oslc.` inside the quoted value and refused as an unknown parameter; an `&` inside a quoted or `<uri>` value is now part of that value, and text with an `&oslc.` anywhere else is still read as parameters.

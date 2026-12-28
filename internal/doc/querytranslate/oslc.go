@@ -77,11 +77,14 @@ const SelectAll = "*"
 // also accepts a query-parameter string, allowing callers to pass an HTTP-style
 // OSLC query directly.
 func ParseOSLC(text string, table *Table) (Query, error) {
-	if isParameterText(text) {
+	if strings.HasPrefix(strings.TrimSpace(text), "oslc.") {
 		return ParseParameters(text, table)
 	}
 	p := newParser(text, clonePrefixes(DefaultPrefixes), table)
 	where, err := p.parseWhere()
+	if (err != nil || p.bareAmpersand) && namesParameter(text) {
+		return ParseParameters(text, table)
+	}
 	if err != nil {
 		return Query{}, err
 	}
@@ -95,11 +98,11 @@ func ParseOSLC(text string, table *Table) (Query, error) {
 	return q, nil
 }
 
-func isParameterText(text string) bool {
-	if strings.HasPrefix(strings.TrimSpace(text), "oslc.") {
-		return true
-	}
-	for _, part := range strings.Split(text, "&") {
+// namesParameter reports whether an oslc. parameter follows an '&' of text. A where
+// expression holds an '&' only in a quoted or <uri> value, so text read as one is not asked.
+func namesParameter(text string) bool {
+	parts := strings.Split(text, "&")
+	for _, part := range parts[1:] {
 		if strings.HasPrefix(strings.TrimSpace(part), "oslc.") {
 			return true
 		}
@@ -375,6 +378,8 @@ type oslcParser struct {
 	features map[string]bool
 	// builtins collects the evaluator's own properties the text names.
 	builtins map[string]bool
+	// bareAmpersand reports an '&' read inside an unquoted value.
+	bareAmpersand bool
 }
 
 func newParser(text string, prefixes map[string]string, table *Table) oslcParser {
@@ -761,6 +766,7 @@ func (p *oslcParser) value() (text string, wild bool, err error) {
 		p.pos += size
 	}
 	raw := p.s[start:p.pos]
+	p.bareAmpersand = p.bareAmpersand || strings.Contains(raw, "&")
 	if raw == "true" || raw == "false" {
 		return raw, false, nil
 	}
