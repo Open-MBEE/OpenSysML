@@ -184,6 +184,7 @@ type SessionManager struct {
 	look    func() (string, error)
 	timeout func() time.Duration
 	limit   func() int
+	now     func() time.Time
 	config  SessionConfig
 
 	mu       sync.Mutex
@@ -216,19 +217,20 @@ func NewSessionManagerWith(look func() (string, error), config SessionConfig) *S
 		look = lookRunner
 	}
 	m := &SessionManager{look: look, timeout: analysis.ToolTimeoutFromEnv,
-		limit: analysis.OutputLimitFromEnv, config: config.withDefaults(),
+		limit: analysis.OutputLimitFromEnv, now: time.Now, config: config.withDefaults(),
 		sessions: make(map[string]*Session), opening: make(map[string]*sessionOpening),
 		stop: make(chan struct{}), done: make(chan struct{})}
 	go m.janitor()
 	return m
 }
 
-// newSessionManager is the seam tests use to fix the timeout and output bound.
-func newSessionManager(look func() (string, error), timeout func() time.Duration, limit func() int, config SessionConfig) *SessionManager {
+// newSessionManager is the seam tests use to fix the timeout, the output bound
+// and the clock the idle and lifetime bounds read. A nil now is the wall clock.
+func newSessionManager(look func() (string, error), timeout func() time.Duration, limit func() int, now func() time.Time, config SessionConfig) *SessionManager {
 	if look == nil {
 		look = lookRunner
 	}
-	m := &SessionManager{look: look, timeout: timeout, limit: limit, config: config.withDefaults(),
+	m := &SessionManager{look: look, timeout: timeout, limit: limit, now: now, config: config.withDefaults(),
 		sessions: make(map[string]*Session), opening: make(map[string]*sessionOpening),
 		stop: make(chan struct{}), done: make(chan struct{})}
 	go m.janitor()
@@ -253,7 +255,7 @@ func (m *SessionManager) janitor() {
 	for {
 		select {
 		case <-tick.C:
-			m.evict(time.Now())
+			m.evict(m.clock())
 		case <-m.stop:
 			return
 		}
@@ -360,7 +362,7 @@ func (m *SessionManager) Open(ctx context.Context, caller string, call *runtime.
 		m.mu.Unlock()
 		return nil, &SessionError{Caller: caller, FMU: fmu, Detail: "the session manager is closed"}
 	}
-	now := time.Now()
+	now := m.clock()
 	if existing, ok := m.sessions[key]; ok {
 		reason := existing.expired(now)
 		if reason == "" {
@@ -378,7 +380,7 @@ func (m *SessionManager) Open(ctx context.Context, caller string, call *runtime.
 		select {
 		case <-inFlight.done:
 			if inFlight.session != nil {
-				inFlight.session.touch(time.Now())
+				inFlight.session.touch(m.clock())
 			}
 			return inFlight.session, inFlight.err
 		case <-ctx.Done():
@@ -433,6 +435,8 @@ func (m *SessionManager) Open(ctx context.Context, caller string, call *runtime.
 		_ = proc.close()
 		return nil, m.sessionError(caller, fmu, fmt.Sprintf("init answered time %v, want %v", reached, candidate.startTime), nil)
 	}
+	// Idleness counts from the moment the session is usable, not from before its init.
+	candidate.used = m.clock()
 	return candidate, nil
 }
 
@@ -447,6 +451,14 @@ func (m *SessionManager) timeoutOf() time.Duration {
 		return analysis.ToolTimeoutFromEnv()
 	}
 	return m.timeout()
+}
+
+// clock is the time the idle and lifetime bounds are measured against.
+func (m *SessionManager) clock() time.Time {
+	if m == nil || m.now == nil {
+		return time.Now()
+	}
+	return m.now()
 }
 
 func (m *SessionManager) limitOf() int {
@@ -572,7 +584,7 @@ func (s *Session) Step(ctx context.Context, t float64) error {
 			Detail: fmt.Sprintf("step answered time %v, want %v", reached, t)}
 	}
 	s.now, s.steps = reached, s.steps+1
-	s.used = time.Now()
+	s.used = s.manager.clock()
 	return nil
 }
 
@@ -631,7 +643,7 @@ func (s *Session) Read(ctx context.Context, names []string) (map[string]runtime.
 		}
 		values[name] = value
 	}
-	s.used = time.Now()
+	s.used = s.manager.clock()
 	return values, nil
 }
 
@@ -650,7 +662,7 @@ func (s *Session) check(ctx context.Context) error {
 	if s.manager == nil || s.proc == nil {
 		return &SessionError{Caller: s.caller, FMU: s.fmu, Detail: "the session is unconfigured"}
 	}
-	now := time.Now()
+	now := s.manager.clock()
 	if reason := s.timeExpired(now); reason != "" {
 		return s.expireLocked(reason)
 	}
