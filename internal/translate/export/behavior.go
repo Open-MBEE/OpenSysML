@@ -2183,9 +2183,8 @@ func (d *decoder) branchText(branch *element, depth int) (string, error) {
 	return strings.TrimSpace(b.String()), nil
 }
 
-// isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that
-// is not an edge, a flow that connects no ends (ast.Usage.IsMessage) included. A
-// subaction membership stands for the action it owns.
+// isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that is no edge,
+// or a flow owning no end (isMessage). A subaction membership stands for the action it owns.
 func (d *decoder) isSuccessionSource(el *element) bool {
 	if el.membershipKeyword == "first" {
 		return true
@@ -2209,10 +2208,8 @@ func (d *decoder) isSuccessionSource(el *element) bool {
 	return true
 }
 
-// isMessage is ast.Usage.IsMessage read off the graph: a flow whose head writes no
-// connector end, its `from` and `to` naming the events it owns when it writes any,
-// and whose body declares none. A flow whose ends cannot be read is none: its head
-// reports the error.
+// isMessage is ast.Usage.IsMessage read off the graph: a flow owning no end feature, its `from`
+// and `to` naming events where it writes any. A flow whose ends cannot be read is none.
 func (d *decoder) isMessage(el *element) bool {
 	if !flowMetaclasses[el.metaclass] {
 		return false

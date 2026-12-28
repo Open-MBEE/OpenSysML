@@ -2292,7 +2292,9 @@ somewhere else (`export_test.go:TestUnnamedSuccessionEndComesBackFromTheGraph`,
 `TestThenIsRefusedWhenTheGraphSequencesFromANonFeature`,
 `TestThenSequencesFromAMessageBefore`). Reading the element form, which states
 no source for a `then`, picks the source by the same rule (`normalizer.isMessage`;
-`TestThenAfterAMessageThroughTheElementForm`).
+`TestThenAfterAMessageThroughTheElementForm`). Turtle exported before this rule for
+a `then` after a message records the member before the message as the source, a
+position the notation no longer states, so it is refused: export the model again.
 
 Every body that can carry a succession (definition, usage, action, state,
 including a parallel state's regions, calculation and requirement) reads these

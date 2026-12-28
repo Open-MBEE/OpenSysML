@@ -1432,18 +1432,22 @@ func chainingFeatures(turtle []byte) string {
 // from the mapping alone; a flow stating its ends is read past, as the parser reads it.
 func TestThenSequencesFromAMessageBefore(t *testing.T) {
 	t.Parallel()
-	for name, body := range map[string]string{
-		"message with events":        "    part def A {\n        port p : Plug;\n        port q : Plug;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n    }\n",
-		"message chain":              "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n    }\n",
-		"flow with no ends":          "    occurrence def A {\n        occurrence a;\n        flow f of Signal;\n        then occurrence b;\n    }\n",
-		"flow with ends":             "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal from p to q;\n        then occurrence b;\n    }\n",
-		"flow with ends in its body": "    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal {\n            end references p;\n            end references q;\n        }\n        then occurrence b;\n    }\n",
+	for name, tt := range map[string]struct{ body, source string }{
+		"flow first in its body":     {"    occurrence def A {\n        flow f of Signal;\n        then occurrence b;\n    }\n", "f"},
+		"message with events":        {"    part def A {\n        port p : Plug;\n        port q : Plug;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n    }\n", "m1"},
+		"message chain":              {"    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n    }\n", "m1"},
+		"flow with no ends":          {"    occurrence def A {\n        occurrence a;\n        flow f of Signal;\n        then occurrence b;\n    }\n", "f"},
+		"flow with ends":             {"    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal from p to q;\n        then occurrence b;\n    }\n", "a"},
+		"flow with ends in its body": {"    part def A {\n        port p : Plug;\n        port q : Plug;\n        occurrence a;\n        flow f of Signal {\n            end references p;\n            end references q;\n        }\n        then occurrence b;\n    }\n", "a"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			src := "package P {\n    port def Plug;\n    item def Signal;\n" + body + "}\n"
+			src := "package P {\n    port def Plug;\n    item def Signal;\n" + tt.body + "}\n"
 			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 			if err != nil {
 				t.Fatalf("to turtle: %v", err)
+			}
+			if want := "sysml:sourceFeature elmt:P__A__" + tt.source + " ;"; !strings.Contains(string(turtle), want) {
+				t.Fatalf("no succession states %q\n%s", want, turtle)
 			}
 			back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
 			if err != nil {
@@ -1467,31 +1471,42 @@ func TestThenSequencesFromAMessageBefore(t *testing.T) {
 // before it: the message, not the member a connector would be read past to.
 func TestThenAfterAMessageThroughTheElementForm(t *testing.T) {
 	t.Parallel()
-	for name, tt := range map[string]struct{ body, want string }{
+	for name, tt := range map[string]struct{ body, want, source string }{
 		"message with events": {
 			"        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n",
 			"        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n",
+			"m1",
 		},
 		// The element form records no keyword, and a flow stating no end is the same element.
 		"message with no events": {
 			"        message m1 of Signal;\n        then message m2 of Signal;\n        then occurrence b;\n",
 			"        flow m1 of Signal;\n        then flow m2 of Signal;\n        then occurrence b;\n",
+			"m1",
 		},
 		"unnamed messages": {
 			"        message of Signal from p to q;\n        then message of Signal from q to p;\n",
 			"        message of Signal from p to q;\n        then message of Signal from q to p;\n",
+			"",
 		},
 		"succession flow with no ends": {
 			"        succession flow s of Signal;\n        then occurrence b;\n",
 			"        succession flow s of Signal;\n        then occurrence b;\n",
+			"s",
 		},
 		"flow with ends is read past": {
 			"        flow f of Signal from p.x to q.x;\n        then occurrence b;\n",
 			"        flow f of Signal from p.x to q.x;\n        then occurrence b;\n",
+			"a",
+		},
+		"message with ends in its body is read past": {
+			"        message f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
+			"        flow f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
+			"a",
 		},
 		"flow with ends in its body is read past": {
 			"        flow f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
 			"        flow f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
+			"a",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1508,6 +1523,13 @@ func TestThenAfterAMessageThroughTheElementForm(t *testing.T) {
 			}
 			if want := head + tt.want + "    }\n}\n"; string(back) != want {
 				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", want, back)
+			}
+			turtle, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			if want := "sysml:sourceFeature elmt:P__A__" + tt.source + " ;"; tt.source != "" && !strings.Contains(string(turtle), want) {
+				t.Fatalf("no succession read back states %q\n%s", want, turtle)
 			}
 			again, err := convert.ConvertWith("m.sysml", back, convert.FormatSysML, convert.FormatAPIJSON, opts)
 			if err != nil {

@@ -88,12 +88,8 @@ func ThenBodyAllowedAfter(member Node, allowed bool) bool {
 	return true
 }
 
-// IsMessage reports whether the usage is a flow that connects no ends: one declared
-// `message`, whose `from` and `to` name the events of the transfer rather than the
-// features it runs between, or a `flow` stating neither end. It owns no end feature
-// (SysML v2 7.16.2), so it is an occurrence among the members of its body and not a
-// connector relating them, and a `then` after it sequences from it (7.17.4). A flow
-// declaring an `end` in its body owns one, however its head is written.
+// IsMessage reports whether the flow owns no end feature (SysML v2 7.16.2): a `message`, or a `flow`
+// stating neither end, declaring no `end` in its body. A `then` after it sequences from it (7.17.4).
 func (u *Usage) IsMessage() bool {
 	if u.Kind != UsageFlow {
 		return false
