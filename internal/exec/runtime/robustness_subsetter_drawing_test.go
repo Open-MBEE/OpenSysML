@@ -130,6 +130,29 @@ func TestRuntimeRobustnessDefaultedSubsetWithoutAConsistentValue(t *testing.T) {
 	}
 }
 
+// A required feature refused the value it draws reports the object limit its own object meets: the value given up
+// is undone once, leaving nothing journaled.
+func TestRuntimeRobustnessDefaultedSubsetGivenUpAtTheObjectLimit(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{"(other, selected)", "if SequenceFunctions::isEmpty(selected) ? other else null"} {
+		for _, first := range []string{"items", "selected", "source"} {
+			body := "part other : Node; part items : Node [*] = " + value + "; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+			ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			// Room for other alone.
+			ctx.SetMaxInstances(len(ctx.instances) + 1)
+			if fv, err := box.GetFeatureValue(ctx, first); !errors.Is(err, ErrInstanceLimitExceeded) {
+				t.Errorf("%s: %s at the limit = %v, %v, want ErrInstanceLimitExceeded", value, first, fv, err)
+			}
+			if ctx.journals != 0 || len(ctx.journalWrites) != 0 {
+				t.Errorf("%s: %s left %d journals and %d entries open", value, first, ctx.journals, len(ctx.journalWrites))
+			}
+		}
+	}
+}
+
 // Reading a collection again for a required feature it lacks lists no population past the element budget, whether
 // the collection or that feature holds it.
 func TestRuntimeRobustnessDefaultedSubsetReadAgainWithinTheElementBudget(t *testing.T) {

@@ -1375,7 +1375,7 @@ func (inst *Instance) holdStanding(ctx *Context, fv *FeatureValue, name string, 
 	if err != nil {
 		return false, err
 	}
-	commit, rollback := ctx.beginJournal()
+	commit, rollback := ctx.beginTrial()
 	ctx.noteProbeWrite(fv)
 	if held, err = inst.holdDrawn(ctx, fv, name, composite, chosen, want, true); err != nil || !held {
 		rollback()
