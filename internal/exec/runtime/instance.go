@@ -1704,10 +1704,12 @@ func (inst *Instance) holdMadeBefore(ctx *Context, fv *FeatureValue, name string
 func (inst *Instance) givenBelow(ctx *Context, name string) (bool, error) {
 	for _, feat := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
 		val, err := inst.GetFeatureValue(ctx, feat.Name)
-		if err != nil {
+		switch {
+		// One whose value reads the named feature back gives it no value, as where its subsetters are collected.
+		case err != nil && ctx.readsBack(inst, name, err):
+		case err != nil:
 			return false, ctx.belowErr(inst, "subsetting", feat.Name, name, err)
-		}
-		if !isEmptyValue(val.HeldValue()) {
+		case !isEmptyValue(val.HeldValue()):
 			return true, nil
 		}
 	}
