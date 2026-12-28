@@ -1672,6 +1672,7 @@ func (inst *Instance) materializeIntrinsicValue(ctx *Context, name string, open 
 			_, err = inst.materializeIntrinsic(ctx, fv, name, open)
 		}
 		ctx.afterWrite(fv, before)
+		ctx.rereadSkipping(inst, fv, name)
 		return err
 	})
 	if err != nil {

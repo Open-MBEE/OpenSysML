@@ -782,9 +782,15 @@ func (c *subsetContributions) read(holder *Instance, feat *EffectiveFeature) err
 			return nil
 		}
 	}
-	// So does one drawing its values from this feature.
+	// One drawing its values adds none until it holds some: this feature is read again where it lacks those.
 	if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
-		return nil
+		sub, fv := holder.FeatureValues[feat.Name], inst.FeatureValues[name]
+		if sub != nil && fv != nil && !slices.Contains(ctx.skippedBy[sub], fv) {
+			ctx.skippedBy[sub] = append(ctx.skippedBy[sub], fv)
+		}
+		if sub == nil || !sub.Materialized {
+			return nil
+		}
 	}
 	sub, err := c.subsetterValue(holder, feat)
 	if err != nil {
@@ -817,6 +823,25 @@ func (c *subsetContributions) read(holder *Instance, feat *EffectiveFeature) err
 	}
 	c.values, c.seen = appendUniqueInstances(c.values, held, c.seen)
 	return nil
+}
+
+// rereadSkipping has the features read without fv while it drew its values read again where they lack one
+// it now holds: the values of a feature are values of what it subsets (KerML 1.1 §7.3.4.4).
+func (ctx *Context) rereadSkipping(inst *Instance, fv *FeatureValue, name string) {
+	skipping := ctx.skippedBy[fv]
+	if len(skipping) == 0 {
+		return
+	}
+	// A draw still under way may yet replace the object fv made for a value read meanwhile.
+	if !ctx.drawingSubsetters[featureValueRef{instance: inst.ID, feature: name}] {
+		delete(ctx.skippedBy, fv)
+	}
+	drawn := elementsOf(fv.HeldValue())
+	for _, above := range skipping {
+		if above.Materialized && len(ctx.valuesNotIn(drawn, elementsOf(above.HeldValue()))) > 0 {
+			ctx.invalidate([]*FeatureValue{above})
+		}
+	}
 }
 
 // subsetterValue reads the value the subsetter feat of holder holds.
@@ -1239,6 +1264,12 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 		return true, nil
 	}
 	taken := ctx.siblingSubsetterValues(fv, slots)
+	if fv.Materialized && ctx.makesOwnObjects(fv.Feature, composite) {
+		// An object fv made is its own, though a sibling it subsets holds it too.
+		for _, made := range elementsOf(fv.HeldValue()) {
+			delete(taken, ctx.valueKey(made))
+		}
+	}
 	draw, err := ctx.bindingWitnesses(inst, name, composite, pool, pooled, taken)
 	if err != nil {
 		return false, err

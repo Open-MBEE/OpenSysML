@@ -428,6 +428,9 @@ type Context struct {
 	// drawingSubsetters holds the features drawing their values from what they subset
 	// (materializeFromSubsetted), so a read of the subsetted feature meanwhile skips them.
 	drawingSubsetters map[featureValueRef]bool
+	// skippedBy holds, per subsetter skipped while drawing, the feature values read without it, which are
+	// read again where they lack the value it comes to hold (rereadSkipping).
+	skippedBy map[*FeatureValue][]*FeatureValue
 	// readingHoldersOf holds the features whose holders are being read ahead of them
 	// (materializeHolders), so a holder's derivation does not give way to a read of one again.
 	readingHoldersOf map[featureValueRef]bool
@@ -540,6 +543,7 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
+		skippedBy:               make(map[*FeatureValue][]*FeatureValue),
 		readingHoldersOf:        make(map[featureValueRef]bool),
 		successionOrderNotes:    make(map[successionOrderNoteKey]bool),
 
