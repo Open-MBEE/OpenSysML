@@ -103,26 +103,36 @@ func TestConnectionDefEndIdGivesWay(t *testing.T) {
 	})
 }
 
-// A private end no def crosses states its ids in its class's body; the def's end id goes with its own there too.
-func TestConnectionDefEndIdOfAPrivateEndGoesWithItsOwn(t *testing.T) {
-	hidden := []string{
-		`xmi:id="_carWheels" name="wheels"`, `xmi:id="_carWheels" name="wheels" visibility="private"`,
-		`xmi:id="_wheelCar" name="car" type="_car"`, `xmi:id="_wheelCar" name="car" type="_driver"`,
-	}
-	r := migrateProject(t, fixtureWith(t, "anonymous_associations", hidden...), "p")
-	wantClean(t, "ends.sysml", r)
-	wantLine(t, r.Notation, "private ref part wheels : Wheel[4];")
-	if !bytes.Contains(r.Notation, []byte(`id = "_carWheels-end"`)) {
-		t.Errorf("the end of a private property takes no id:\n%s", r.Notation)
-	}
-	data := fixtureWith(t, "anonymous_associations", append(hidden, carWheel, carWheel+`
+// A hidden end no def crosses states its ids in its class's body; the def's end id goes with its own there too.
+func TestConnectionDefEndIdOfAHiddenEndGoesWithItsOwn(t *testing.T) {
+	const wheels = `xmi:type="uml:Property" xmi:id="_carWheels" name="wheels"`
+	for _, tc := range []struct{ name, decl, line string }{
+		{"private property", `xmi:type="uml:Property" xmi:id="_carWheels" name="wheels" visibility="private"`, "private ref part wheels : Wheel[4];"},
+		{"protected property", `xmi:type="uml:Property" xmi:id="_carWheels" name="wheels" visibility="protected"`, "protected ref part wheels : Wheel[4];"},
+		{"private port", `xmi:type="uml:Port" xmi:id="_carWheels" name="wheels" visibility="private"`, "private port wheels[4] {"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hidden := []string{wheels, tc.decl, `xmi:id="_wheelCar" name="car" type="_car"`, `xmi:id="_wheelCar" name="car" type="_driver"`}
+			r := migrateProject(t, fixtureWith(t, "anonymous_associations", hidden...), "p")
+			wantClean(t, "ends.sysml", r)
+			wantLine(t, r.Notation, tc.line)
+			for _, id := range []string{`id = "_carWheels";`, `id = "_carWheels-end";`} {
+				if !bytes.Contains(r.Notation, []byte(id)) {
+					t.Errorf("%s is not written:\n%s", id, r.Notation)
+				}
+			}
+			data := fixtureWith(t, "anonymous_associations", append(hidden, carWheel, carWheel+`
       <packagedElement xmi:type="uml:Class" name="Ghost"/>`)...)
-	data = bytes.ReplaceAll(data, []byte(`_carWheels`), []byte(`Model__Fleet__Ghost`))
-	r = migrateProject(t, data, "p")
-	wantClean(t, "ends.sysml", r)
-	wantLine(t, r.Notation, "private ref part wheels : Wheel[4];")
-	if bytes.Contains(r.Notation, []byte(`id = "Model__Fleet__Ghost`)) {
-		t.Errorf("an id of the property is written:\n%s", r.Notation)
+			data = bytes.ReplaceAll(data, []byte(`_carWheels`), []byte(`Model__Fleet__Ghost`))
+			r = migrateProject(t, data, "p")
+			wantClean(t, "ends.sysml", r)
+			wantLine(t, r.Notation, tc.line)
+			for _, id := range []string{`id = "Model__Fleet__Ghost";`, `id = "Model__Fleet__Ghost-end";`} {
+				if bytes.Contains(r.Notation, []byte(id)) {
+					t.Errorf("%s is written:\n%s", id, r.Notation)
+				}
+			}
+		})
 	}
 }
 
