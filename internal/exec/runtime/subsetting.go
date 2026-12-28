@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -843,29 +844,29 @@ func (ctx *Context) rereadSkipping(inst *Instance, fv *FeatureValue, name string
 	lacking := slices.DeleteFunc(slices.Clone(skipping), func(above *FeatureValue) bool {
 		return !above.Materialized || ctx.holdsEach(above.HeldValue(), drawn)
 	})
-	if len(lacking) == 0 {
-		return nil
-	}
 	slots, err := ctx.subsettedSlots(inst, name, ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol))
 	if err != nil {
 		return err
 	}
 	// What fv drew from is read again under it rather than unmaterializing it.
 	slots = drawnFrom(fv, slots)
-	for _, slot := range slots {
-		ctx.delist(slot.holder.FeatureValues[slot.name], fv)
-		ctx.delistRead(fv, slot.holder.FeatureValues[slot.name])
+	if len(lacking) > 0 {
+		for _, slot := range slots {
+			ctx.delist(slot.holder.FeatureValues[slot.name], fv)
+			ctx.delistRead(fv, slot.holder.FeatureValues[slot.name])
+		}
+		ctx.invalidate(lacking)
 	}
-	ctx.invalidate(lacking)
 	for _, slot := range slots {
-		above, err := slot.holder.GetFeatureValue(ctx, slot.name)
+		above := slot.holder.FeatureValues[slot.name]
+		_, err := slot.holder.GetFeatureValue(ctx, slot.name)
+		ctx.listRead(above, fv)
 		if err != nil {
 			return ctx.belowErr(inst, "subsetted", slot.name, name, err)
 		}
-		if !fv.Materialized || !ctx.holdsEach(above.HeldValue(), drawn) {
+		if !fv.Materialized || !ctx.holdsOnlyOpen(above) && !ctx.holdsEach(above.HeldValue(), drawn) {
 			return fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, inst.Type.Name, name)
 		}
-		ctx.listRead(above, fv)
 	}
 	return nil
 }
@@ -1333,6 +1334,7 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	if mult.Upper.Known && !mult.Upper.Infinite && int64(len(chosen)) > mult.Upper.Value {
 		chosen = chosen[:mult.Upper.Value]
 	}
+	witnesses, witnessed := slices.Clone(chosen), maps.Clone(seen)
 	if pooled && want > 0 {
 		chosen, _ = ctx.pickFromPool(chosen, seen, pool, taken, want)
 		// One inheriting the one value of the feature it subsets, whose type admits none of it, holds too few.
@@ -1343,52 +1345,126 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 		return false, nil
 	}
 	if pooled && len(ctx.skippedBy[fv]) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
-		return inst.holdStanding(ctx, fv, name, composite, slots, chosen, want)
+		return inst.holdStanding(ctx, fv, name, composite, slots, chosen, want, func(refused map[valueKey]bool, listed []Value) ([]Value, error) {
+			// What the pool lists only once read again may be drawn too, after what it listed at first.
+			for _, v := range ctx.valuesNotIn(ctx.poolValues(listed, true), pool) {
+				admits, err := ctx.poolAdmits(inst, fv, composite, v)
+				if err != nil {
+					return nil, err
+				}
+				if admits {
+					pool = append(pool, v)
+				}
+			}
+			left := slices.DeleteFunc(slices.Clone(pool), func(v Value) bool { return refused[ctx.valueKey(v)] })
+			next, _ := ctx.pickFromPool(slices.Clone(witnesses), maps.Clone(witnessed), left, taken, want)
+			return next, nil
+		})
 	}
 	return inst.holdDrawn(ctx, fv, name, composite, chosen, want, pooled)
 }
 
-// holdStanding is holdDrawn for a pool derived while a feature it may read skipped fv: held is false, fv holding
-// what it did, where the pool read again with fv holding chosen has more or fewer of those, so they are none of fv's.
-func (inst *Instance) holdStanding(ctx *Context, fv *FeatureValue, name string, composite *symbols.Symbol, slots []subsetterSlot, chosen []Value, want int64) (held bool, err error) {
-	drawn := make(map[valueKey]bool, len(chosen))
-	for _, v := range chosen {
-		drawn[ctx.valueKey(v)] = true
-	}
+// holdStanding is holdDrawn for a pool derived while a feature it may read skipped fv: fv holds the first values
+// drawn that the pool, read again with fv holding them, still has; held is false where fv is to make its own.
+func (inst *Instance) holdStanding(ctx *Context, fv *FeatureValue, name string, composite *symbols.Symbol, slots []subsetterSlot, chosen []Value, want int64, redraw func(refused map[valueKey]bool, listed []Value) ([]Value, error)) (held bool, err error) {
 	slots = drawnFrom(fv, slots)
-	occurrences := func() ([]int, error) {
-		counts := make([]int, len(slots))
+	commit, rollback := ctx.beginTrial()
+	defer func() {
+		if held {
+			commit()
+		} else {
+			rollback()
+		}
+	}()
+	refused := map[valueKey]bool{}
+	for {
+		lost, added, err := inst.tryDrawn(ctx, fv, name, composite, slots, chosen, want, true)
+		if err != nil || len(lost) == 0 && !added {
+			return err == nil, err
+		}
+		// A pool listing the values once more for fv holding them has them of fv: it makes its own where those stand.
+		if len(lost) == 0 {
+			_, undo := ctx.beginTrial()
+			lost, _, err := inst.tryDrawn(ctx, fv, name, composite, slots, nil, want, false)
+			undo()
+			return err == nil && len(lost) > 0, err
+		}
+		for _, v := range lost {
+			refused[ctx.valueKey(v)] = true
+		}
+		if chosen, err = redraw(refused, ctx.listedByEach(slots)); err != nil {
+			return false, err
+		}
+		if int64(len(chosen)) < want || slices.ContainsFunc(chosen, func(v Value) bool { return refused[ctx.valueKey(v)] }) {
+			return false, nil
+		}
+	}
+}
+
+// listedByEach is what each of the slots holds, in the order of the first; none where one is held past the element budget.
+func (ctx *Context) listedByEach(slots []subsetterSlot) (listed []Value) {
+	for i, slot := range slots {
+		els, err := ctx.HeldElements(slot.holder.FeatureValues[slot.name].HeldValue())
+		switch {
+		case err != nil:
+			return nil
+		case i == 0:
+			listed = els
+		default:
+			listed = ctx.valuesAlsoIn(listed, els)
+		}
+	}
+	return listed
+}
+
+// tryDrawn has fv hold chosen, or objects of its own where not pooled, and what it subsets read again: lost are the
+// values that then lacks, every one where it cannot be read, and added tells that it lists one more often than before.
+func (inst *Instance) tryDrawn(ctx *Context, fv *FeatureValue, name string, composite *symbols.Symbol, slots []subsetterSlot, chosen []Value, want int64, pooled bool) (lost []Value, added bool, err error) {
+	counts := func() ([]map[valueKey]int, error) {
+		listed := make([]map[valueKey]int, len(slots))
 		for i, slot := range slots {
 			els, err := ctx.HeldElements(slot.holder.FeatureValues[slot.name].HeldValue())
 			if err != nil {
 				return nil, err
 			}
+			listed[i] = make(map[valueKey]int, len(els))
 			for _, v := range els {
-				if drawn[ctx.valueKey(v)] {
-					counts[i]++
-				}
+				listed[i][ctx.valueKey(v)]++
 			}
 		}
-		return counts, nil
+		return listed, nil
 	}
-	before, err := occurrences()
+	before, err := counts()
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
-	commit, rollback := ctx.beginTrial()
 	ctx.noteProbeWrite(fv)
-	if held, err = inst.holdDrawn(ctx, fv, name, composite, chosen, want, true); err != nil || !held {
-		rollback()
-		return held, err
+	if _, err := inst.holdDrawn(ctx, fv, name, composite, chosen, want, pooled); err != nil {
+		return nil, false, err
 	}
-	if err := ctx.rereadSkipping(inst, fv, name); err == nil {
-		if after, err := occurrences(); err == nil && slices.Equal(before, after) {
-			commit()
-			return true, nil
+	drawn := elementsOf(fv.HeldValue())
+	reread := ctx.rereadSkipping(inst, fv, name)
+	if reread != nil && (exhaustsBudget(reread) || errors.Is(reread, ErrInterrupted)) {
+		return nil, false, reread
+	}
+	after, err := counts()
+	if err != nil {
+		return nil, false, err
+	}
+	for _, v := range drawn {
+		key := ctx.valueKey(v)
+		for i := range slots {
+			added = added || after[i][key] > before[i][key]
+			if after[i][key] == 0 {
+				lost = append(lost, v)
+				break
+			}
 		}
 	}
-	rollback()
-	return false, nil
+	if reread != nil && len(lost) == 0 {
+		lost = drawn
+	}
+	return lost, added, nil
 }
 
 // subsettedSlots gives the features the named feature of inst subsets: those subsetted

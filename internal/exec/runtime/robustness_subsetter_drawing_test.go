@@ -97,6 +97,23 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 			}
 		}
 	}
+	// The first value drawn is one the collection drops, replaces, or lists more or less often once it is drawn.
+	for _, tc := range []struct{ kind, items, source, held string }{
+		{"part", "[*] = if SequenceFunctions::isEmpty(selected) ? (other, more) else more", "more", "[m]"},
+		{"part", "[*] = if SequenceFunctions::isEmpty(selected) ? other else more", "more", "[m]"},
+		{"part", "[*] nonunique = if SequenceFunctions::isEmpty(selected) ? other else (other, other)", "other", "[o, o]"},
+		{"ref part", "[*] nonunique = if SequenceFunctions::isEmpty(selected) ? other else (other, other)", "other", "[o, o]"},
+		{"part", "[*] nonunique = if SequenceFunctions::isEmpty(selected) ? (other, other) else other", "other", "[o]"},
+	} {
+		body := "part other : Node; part more : Node; " + tc.kind + " items : Node " + tc.items + "; " + tc.kind + " selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+		for _, order := range readOrders([]string{"items", "selected", "source", "other", "more"}) {
+			held := readsOfBox(t, body, order, nil)
+			want := strings.NewReplacer("m", held["more"], "o", held["other"]).Replace(tc.held)
+			if held["source"] != held[tc.source] || held["items"] != want || held["selected"] != "["+held["source"]+"]" {
+				t.Errorf("%s items %s: read order %v: %v, want source to be %s, selected to hold it and items = %s", tc.kind, tc.items, order, held, tc.source, want)
+			}
+		}
+	}
 	const apart = "part other : Node [1]; part a { part items : Node [*] = if SequenceFunctions::size(b.selected) >= 0 ? other else other; } " +
 		"part b { part selected : Node [*] default null; } part source : Node [1] :> a.items :> b.selected;"
 	for _, first := range []string{"source", "a.items"} {
@@ -112,7 +129,8 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 func TestRuntimeRobustnessDefaultedSubsetWithoutAConsistentValue(t *testing.T) {
 	t.Parallel()
 	for value, want := range map[string]error{
-		"if SequenceFunctions::isEmpty(selected) ? other else null": ErrCyclicFeatureValue,
+		"if SequenceFunctions::isEmpty(selected) ? other else null":                                                               ErrCyclicFeatureValue,
+		"if SequenceFunctions::includes(selected, other) ? null else if SequenceFunctions::isEmpty(selected) ? source else other": ErrCyclicFeatureValue,
 		"(source, selected)": ErrUniquenessViolation,
 	} {
 		body := "part other : Node; part items : Node [*] = " + value + "; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"

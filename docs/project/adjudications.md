@@ -451,9 +451,12 @@ holds it too.
 
 **Adjudicated divergence, kept.** We answer `source` an object of its own, `selected = [source]` and
 `items = [other, source]`, in every read order. `source` is not drawn from the values `items` states
-beside `selected`: were it `other`, `items` would list `other` twice. Where the collection holds the
-same values whatever `selected` holds, `source` is one of those, and where no value of `source` agrees
-with the collection (`items = if SequenceFunctions::isEmpty(selected) ? other else null`) each of the
+beside `selected`: were it `other`, `items` would list `other` twice. A collection that reads `selected`
+without listing it is different: `source` is the first value it lists that it still lists once `source`
+is held, so `if SequenceFunctions::isEmpty(selected) ? (a, b) else b` gives `b`, and a nonunique
+`if SequenceFunctions::isEmpty(selected) ? a else (a, a)`, which no object of `source`'s own satisfies,
+gives `a`. Where neither one of those values nor an object of its own agrees with the collection
+(`if SequenceFunctions::isEmpty(selected) ? other else null`), each of the
 three reports `ErrCyclicFeatureValue`. The tests are those of
 `internal/exec/runtime/robustness_subsetter_drawing_test.go`.
 
