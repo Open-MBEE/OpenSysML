@@ -15,7 +15,7 @@ import (
 func (w *Workspace) WorkspaceFindings() []checkws.Finding {
 	findings, dependencies := w.workspaceFindings()
 	if dependencies == nil {
-		return findings
+		return slices.Clone(findings)
 	}
 	// A project the loaded ones use is the copy its usage asks for: not reported as a replacement.
 	installed := dependencies()

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -225,34 +226,45 @@ func TestLibraryBehaviorParametersRedefinedByPosition(t *testing.T) {
 	})
 }
 
-// A record whose supertypes are not all reachable yet must not be cached when
-// the loader requires resolution: its key does not describe the index it was
-// built in, so it would be restored — minus that edge — where the target exists.
-func TestLoaderRequireResolvedSkipsUnresolvedRecord(t *testing.T) {
+// A cache key covers the library's files and not the index they are loaded into,
+// so a record restored where a specialization target exists must not hide it.
+func TestLoaderRestoresASupertypeUnresolvedWhenRecorded(t *testing.T) {
 	dir := t.TempDir()
-	// Specializes ScalarValues::Real, which this directory does not declare.
-	src := filepath.Join(dir, "lib.sysml")
-	if err := os.WriteFile(src, []byte("package Lib { attribute def Mass :> ScalarValues::Real; }"), 0o600); err != nil {
+	const lib = "package Open { part def Base; part def Mid :> Base; part def Mass :> Outside::Real, Base; }"
+	if err := os.WriteFile(filepath.Join(dir, "open.sysml"), []byte(lib), 0o600); err != nil {
 		t.Fatalf("write source: %v", err)
 	}
-	cacheDir := t.TempDir()
-	ld := NewLoader(NewDirSource(dir), &Cache{dir: cacheDir})
-	ld.RequireResolved = true
+	cache := &Cache{dir: t.TempDir()}
+	if err := NewLoader(NewDirSource(dir), cache).LoadAll(symbols.NewIndex()); err != nil {
+		t.Fatalf("cold LoadAll: %v", err)
+	}
 
 	idx := symbols.NewIndex()
-	if err := ld.load("lib.sysml", idx); err != nil {
-		t.Fatalf("Load: %v", err)
+	const outside = "package Outside { part def Real; }"
+	idx.AddDocument("outside.sysml", parser.New(source.New("outside.sysml", []byte(outside))).ParseFile())
+	warm := NewLoader(NewDirSource(dir), cache)
+	if err := warm.LoadAll(idx); err != nil {
+		t.Fatalf("warm LoadAll: %v", err)
 	}
-	ld.installFacts(idx, true)
-
-	entries, err := os.ReadDir(cacheDir)
-	if err != nil {
-		t.Fatalf("read cache dir: %v", err)
+	if warm.Hits() != 1 {
+		t.Fatalf("warm load restored %d records, want open.sysml's", warm.Hits())
 	}
-	for _, e := range entries {
-		if filepath.Ext(e.Name()) == ".idx" {
-			t.Fatalf("cached %s despite the unresolved supertype ScalarValues::Real", e.Name())
+	model := semantics.NewModel(resolve.New(idx))
+	for fqn, want := range map[string][]string{
+		"Open::Mid":  {"Open::Base"},
+		"Open::Mass": {"Open::Base", "Outside::Real"},
+	} {
+		var got []string
+		for _, super := range model.DirectSupertypes(idx.LookupQualified(fqn)[0]) {
+			got = append(got, idx.GetFQN(super))
 		}
+		sort.Strings(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s restored with supertypes %v, want %v", fqn, got, want)
+		}
+	}
+	if facts := idx.LookupQualified("Open::Mid")[0].Facts; facts == nil || facts.Supers == nil {
+		t.Errorf("Open::Mid, whose targets all resolved, was restored without its recorded supertypes")
 	}
 }
 
@@ -437,7 +449,7 @@ func snapshotIndex(idx *symbols.Index) indexView {
 // describeSymbol renders the state a symbol contributes to name resolution,
 // which its declaration states on every load path.
 func describeSymbol(sym *symbols.Symbol, idx *symbols.Index, model *semantics.Model) string {
-	refs, _ := supersOf(sym, idx, model)
+	refs := supersOf(sym, idx, model)
 	var supers []string
 	for _, ref := range refs {
 		supers = append(supers, refString(ref))

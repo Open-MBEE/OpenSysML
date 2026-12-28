@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -116,19 +118,100 @@ func Bundle(dir string) ([]byte, *Interchange, error) {
 // their slash-separated path under dir: the files its .meta.json records, or
 // its model files when it has none.
 func bundleMembers(dir string) (map[string][]byte, error) {
-	meta, err := os.ReadFile(filepath.Join(dir, MetaFile)) // #nosec G304 -- the manifest of the directory being archived.
-	if errors.Is(err, fs.ErrNotExist) {
-		return modelMembers(dir)
-	}
+	tree, err := openTree(dir)
 	if err != nil {
 		return nil, err
 	}
-	return recordedMembers(dir, meta)
+	defer func() { _ = tree.root.Close() }()
+	path := filepath.Join(tree.path, MetaFile)
+	meta, err := tree.readFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return modelMembers(tree)
+	}
+	if err != nil {
+		info, lerr := os.Lstat(path)
+		return nil, unfollowed(MetaFile, lerr == nil && info.Mode()&fs.ModeSymlink != 0, err)
+	}
+	return recordedMembers(tree, meta)
+}
+
+// tree is a project directory being archived: its path, absolute with links
+// resolved, and a handle on it that no read leaves.
+type tree struct {
+	path string
+	root *os.Root
+}
+
+func openTree(dir string) (*tree, error) {
+	// Absolute, as a link's absolute target resolves, so the two compare.
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	path, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return nil, err
+	}
+	return &tree{path: path, root: root}, nil
+}
+
+// errOutside reports a path whose links lead out of the directory being archived.
+var errOutside = errors.New("resolves outside the project directory")
+
+// within resolves the links of path and returns it relative to the tree.
+func (t *tree) within(path string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(t.path, resolved)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%s %w", path, errOutside)
+	}
+	return rel, nil
+}
+
+// readFile reads path through the handle, so a link put in its way after
+// within resolved it still cannot lead the read outside.
+func (t *tree) readFile(path string) ([]byte, error) {
+	rel, err := t.within(path)
+	if err != nil {
+		return nil, err
+	}
+	return t.root.ReadFile(rel)
+}
+
+// readDir lists path as readFile reads one.
+func (t *tree) readDir(path string) ([]fs.DirEntry, error) {
+	rel, err := t.within(path)
+	if err != nil {
+		return nil, err
+	}
+	d, err := t.root.Open(rel)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = d.Close() }()
+	entries, err := d.ReadDir(-1)
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	return entries, err
+}
+
+// unfollowed names the member a read failed on when a link, or one on the way to it, is why.
+func unfollowed(member string, link bool, err error) error {
+	if link || errors.Is(err, errOutside) {
+		return fmt.Errorf("%s is a link the archive cannot follow: %w", member, err)
+	}
+	return err
 }
 
 // recordedMembers reads the files the directory's .meta.json content records, with the two manifests;
 // a recorded file missing, not regular, or reached through a link leading outside is an error naming it.
-func recordedMembers(dir string, content []byte) (map[string][]byte, error) {
+func recordedMembers(t *tree, content []byte) (map[string][]byte, error) {
 	meta, err := ParseMeta(content)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", MetaFile, err)
@@ -146,7 +229,8 @@ func recordedMembers(dir string, content []byte) (map[string][]byte, error) {
 		if _, done := members[member]; done {
 			continue
 		}
-		path := filepath.Join(dir, filepath.FromSlash(member))
+		// Joined to the tree's own path, absolute as its reads compare.
+		path := filepath.Join(t.path, filepath.FromSlash(member))
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("%s records %s, which is not in the directory", MetaFile, member)
@@ -157,10 +241,13 @@ func recordedMembers(dir string, content []byte) (map[string][]byte, error) {
 		if !info.Mode().IsRegular() {
 			return nil, fmt.Errorf("%s records %s, which is not a regular file", MetaFile, member)
 		}
-		if err := confinedTo(dir, filepath.Dir(path)); err != nil {
+		if err := confinedTo(t.path, filepath.Dir(path)); err != nil {
 			return nil, fmt.Errorf("%s records %s, which %w", MetaFile, member, err)
 		}
-		content, err := os.ReadFile(path) // #nosec G304 -- a file the manifest of the directory being archived records, confined to it.
+		content, err := t.readFile(path)
+		if errors.Is(err, errOutside) {
+			return nil, fmt.Errorf("%s records %s, which %w", MetaFile, member, err)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -169,41 +256,73 @@ func recordedMembers(dir string, content []byte) (map[string][]byte, error) {
 	return members, nil
 }
 
-// modelMembers reads the project file and model files of a directory without a .meta.json (what §10.3
-// says an archive holds), leaving out hidden entries, library directories and nested projects' trees.
-func modelMembers(dir string) (map[string][]byte, error) {
+// modelMembers reads the project file and model files of a directory without a .meta.json (§10.3),
+// less hidden entries, library directories and nested projects; links are followed inside it only.
+func modelMembers(t *tree) (map[string][]byte, error) {
 	members := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		hidden := rel != "." && strings.HasPrefix(d.Name(), ".")
-		if d.IsDir() {
-			// A project nested in the directory is a project of its own,
-			// bundled on its own.
-			if hidden || IsLibraryDir(filepath.Dir(path), d.Name()) || (rel != "." && IsProjectDir(path)) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() || (rel != ProjectFile && (hidden || !IsModelFile(rel))) {
-			return nil
-		}
-		content, err := os.ReadFile(path) // #nosec G304 G122 -- a model file under the directory being archived.
-		if err != nil {
-			return err
-		}
-		members[filepath.ToSlash(rel)] = content
-		return nil
-	})
-	if err != nil {
+	if err := t.walk(t.path, "", map[string]bool{}, members); err != nil {
 		return nil, err
 	}
 	return members, nil
+}
+
+// walk adds to members the files modelMembers keeps under dir, whose slash-separated path
+// under the tree is rel; visited holds the resolved directories dir is under, ending a link cycle.
+func (t *tree) walk(dir, rel string, visited map[string]bool, members map[string][]byte) error {
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	if visited[resolved] {
+		return nil
+	}
+	visited[resolved] = true
+	defer delete(visited, resolved)
+	entries, err := t.readDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		member := e.Name()
+		if rel != "" {
+			member = rel + "/" + e.Name()
+		}
+		// Hidden entries are no members, whatever they are or lead to.
+		if strings.HasPrefix(e.Name(), ".") && member != ProjectFile {
+			continue
+		}
+		named := member == ProjectFile || IsModelFile(member)
+		link := e.Type()&fs.ModeSymlink != 0
+		info, err := os.Stat(path) // resolves a link to what it points at
+		if err != nil {
+			// A link that names no member is passed over; so is a dangling one, with no file to archive.
+			if link && (!named || errors.Is(err, fs.ErrNotExist)) {
+				continue
+			}
+			return unfollowed(member, link, err)
+		}
+		switch {
+		case info.IsDir():
+			// A project nested in the directory is a project of its own, bundled on its own.
+			if IsLibraryDir(dir, e.Name()) || IsProjectDir(path) {
+				continue
+			}
+			if _, err := t.within(path); err != nil {
+				return unfollowed(member, link, err)
+			}
+			if err := t.walk(path, member, visited, members); err != nil {
+				return err
+			}
+		case info.Mode().IsRegular() && named:
+			content, err := t.readFile(path)
+			if err != nil {
+				return unfollowed(member, link, err)
+			}
+			members[member] = content
+		}
+	}
+	return nil
 }
 
 // generateMeta writes the .meta.json of a project directory that has none:
@@ -211,7 +330,8 @@ func modelMembers(dir string) (map[string][]byte, error) {
 // checksum of every member, and the metamodel of the files' notation.
 func generateMeta(members map[string][]byte) ([]byte, error) {
 	meta := Meta{Index: map[string]string{}, Checksum: map[string]Checksums{}, Metamodel: MetamodelKerML}
-	for name, content := range members {
+	for _, name := range slices.Sorted(maps.Keys(members)) {
+		content := members[name]
 		if strings.HasSuffix(name, ".sysml") {
 			meta.Metamodel = MetamodelSysML
 		}

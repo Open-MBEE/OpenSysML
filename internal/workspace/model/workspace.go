@@ -31,6 +31,10 @@ type Workspace struct {
 	// changes counts the times each name's document was installed or removed,
 	// so a batch can tell a name changed under it even when it is absent again.
 	changes map[string]uint64
+	// batches counts the batches reserved and not yet committed; removed holds the
+	// names removed meanwhile, whose counts are kept until the last one commits.
+	batches int
+	removed map[string]struct{}
 	onDisk  map[string][]byte // last-known on-disk bytes, used when a doc is not open
 	open    map[string]bool   // names with an authoritative open buffer
 	// kinds is the language of each open buffer whose name does not tell it,
@@ -88,7 +92,9 @@ type Workspace struct {
 	// libSource yields the text of the library files the index was built from,
 	// nil when the index came without one; libDocs caches them parsed.
 	libSource libs.Source
-	libDocs   map[string]*Document
+	// libText answers spans of libSource's files, each file read once for the workspace.
+	libText source.Lookup
+	libDocs map[string]*Document
 	// standIns maps a workspace document that is a version of a bundled library
 	// file to that file, which it displaces from the index (see standInLocked);
 	// displaced keeps the mark of each bundled file a workspace document
@@ -191,6 +197,7 @@ func NewWorkspaceWithIndex(idx *symbols.Index, opts ...Option) *Workspace {
 	w := &Workspace{
 		docs:         map[string]*Document{},
 		changes:      map[string]uint64{},
+		removed:      map[string]struct{}{},
 		onDisk:       map[string][]byte{},
 		open:         map[string]bool{},
 		kinds:        map[string]source.Kind{},
@@ -229,6 +236,7 @@ func NewWorkspaceWithIndex(idx *symbols.Index, opts ...Option) *Workspace {
 	for _, opt := range opts {
 		opt(w)
 	}
+	w.libText = libs.Text(w.libSource)
 	w.setJudgedLints(w.selectedJudgedLints())
 	return w
 }
@@ -586,6 +594,7 @@ func (w *Workspace) OpenNames() []string {
 	for name := range w.open {
 		names = append(names, name)
 	}
+	slices.Sort(names)
 	return names
 }
 
@@ -646,7 +655,13 @@ func (w *Workspace) installLocked(doc *Document) {
 // removeLocked drops name from the document set and index. Caller holds the lock.
 func (w *Workspace) removeLocked(name string) {
 	delete(w.docs, name)
-	w.changes[name]++
+	delete(w.stamps, name)
+	if w.batches > 0 {
+		w.changes[name]++
+		w.removed[name] = struct{}{}
+	} else {
+		delete(w.changes, name)
+	}
 	w.index.RemoveDocument(name)
 	w.releaseStandInLocked(name)
 	w.restoreLocked(name)
@@ -1347,7 +1362,7 @@ func (w *Workspace) Document(name string) *Document {
 	return w.docs[name]
 }
 
-// DocumentNames returns a snapshot of the names of all known documents.
+// DocumentNames returns a snapshot of the names of all known documents, sorted.
 func (w *Workspace) DocumentNames() []string {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -1355,6 +1370,7 @@ func (w *Workspace) DocumentNames() []string {
 	for name := range w.docs {
 		names = append(names, name)
 	}
+	slices.Sort(names)
 	return names
 }
 

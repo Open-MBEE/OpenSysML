@@ -58,40 +58,32 @@ type IndexRecord struct {
 	Facts []factRecord
 }
 
-// recordFromIndex derives the facts worth persisting for every symbol the named
-// document contributed to idx, and reports whether every specialization target it
-// declares resolved. Returns nil if the document is unknown.
-// Targets are resolved through r, so a record holds the fully-qualified name of
-// each supertype rather than text that only means something in its own file.
-// The model is shared across the records of one library, so the whole-index work
-// it memoizes is done once rather than once per file.
-func recordFromIndex(name string, idx *symbols.Index, model *semantics.Model) (*IndexRecord, bool) {
+// recordFromIndex derives the facts worth persisting for every symbol the named document gave
+// idx, nil if it is unknown. One model serves a library's records, memoizing whole-index work once.
+func recordFromIndex(name string, idx *symbols.Index, model *semantics.Model) *IndexRecord {
 	root := idx.DocumentRoot(name)
 	if root == nil {
-		return nil, false
+		return nil
 	}
 	rec := &IndexRecord{Name: name}
-	complete := collectScope(root, "", rec, model, idx)
-	return rec, complete
+	collectScope(root, "", rec, model, idx)
+	return rec
 }
 
 // collectScope walks scope's members (and child scopes) appending the facts of
 // each. prefix is the fully-qualified name of scope's owner ("" at root).
-// Reports whether every specialization target it met resolved.
-func collectScope(scope *symbols.Scope, prefix string, rec *IndexRecord, model *semantics.Model, idx *symbols.Index) bool {
-	complete := true
+func collectScope(scope *symbols.Scope, prefix string, rec *IndexRecord, model *semantics.Model, idx *symbols.Index) {
 	for _, sym := range scope.Members() {
 		fqn := sym.Name
 		if prefix != "" {
 			fqn = prefix + "::" + sym.Name
 		}
-		supers, resolved := supersOf(sym, idx, model)
+		supers := supersOf(sym, idx, model)
 		implied, ok := impliedOf(sym, idx, model)
 		if !ok {
 			// Implied generals no reference reaches leave the edges to be derived on load.
-			supers, resolved = nil, false
+			supers = nil
 		}
-		complete = complete && resolved
 		facts := factRecord{
 			FQN:       fqn,
 			Supers:    supers,
@@ -107,10 +99,9 @@ func collectScope(scope *symbols.Scope, prefix string, rec *IndexRecord, model *
 			rec.Facts = append(rec.Facts, facts)
 		}
 		if sym.Scope != nil {
-			complete = collectScope(sym.Scope, fqn, rec, model, idx) && complete
+			collectScope(sym.Scope, fqn, rec, model, idx)
 		}
 	}
-	return complete
 }
 
 // isEmpty reports whether a record memoizes nothing, in which case persisting it
@@ -159,11 +150,9 @@ func dimensionFactsOf(sym *symbols.Symbol, model *semantics.Model, idx *symbols.
 	return out
 }
 
-// supersOf records the semantic direct-supertype edges of a Definition or Usage,
-// while checking that every declared generalization target resolves. Nothing is
-// recorded for a symbol with an edge that has no qualified name to restore it by,
-// or whose edges are still provisional: those are derived on every load instead.
-func supersOf(sym *symbols.Symbol, idx *symbols.Index, model *semantics.Model) ([]symbols.ElementRef, bool) {
+// supersOf records the direct-supertype edges of a Definition or Usage as references, nil when
+// they must be derived on every load: a target unresolved, unnamed, or still provisional.
+func supersOf(sym *symbols.Symbol, idx *symbols.Index, model *semantics.Model) []symbols.ElementRef {
 	var rels []*ast.Relationship
 	switch d := sym.Decl.(type) {
 	case *ast.Definition:
@@ -171,41 +160,33 @@ func supersOf(sym *symbols.Symbol, idx *symbols.Index, model *semantics.Model) (
 	case *ast.Usage:
 		rels = d.Relationships
 	default:
-		return nil, true
+		return nil
 	}
-	complete := true
 	for _, rel := range rels {
 		if !semantics.Generalizes(sym, rel.Kind) {
 			continue
 		}
 		if ast.AsQualifiedName(rel.Target) == nil {
-			complete = false
-			continue
+			return nil
 		}
+		// A key does not describe the index a record is built in: the target may exist on restore.
 		super := model.RelationshipTarget(sym, rel)
-		if super == nil {
-			complete = false
-			continue
-		}
-		if super == sym {
-			continue
-		}
-		if idx.GetFQN(super) == "" {
-			complete = false
+		if super == nil || (super != sym && idx.GetFQN(super) == "") {
+			return nil
 		}
 	}
 	var out []symbols.ElementRef
 	seen := map[*symbols.Symbol]bool{}
 	derived := model.DirectSupertypes(sym)
 	if model.SupertypesProvisional(sym) {
-		return nil, false
+		return nil
 	}
 	for _, super := range derived {
 		ref, ok := idx.RefTo(super)
 		if !ok {
 			// A target no reference reaches leaves the whole edge set to be
 			// derived on load.
-			return nil, complete
+			return nil
 		}
 		if seen[super] {
 			continue
@@ -213,7 +194,7 @@ func supersOf(sym *symbols.Symbol, idx *symbols.Index, model *semantics.Model) (
 		seen[super] = true
 		out = append(out, ref)
 	}
-	return out, complete
+	return out
 }
 
 // impliedOf returns references to the generals sym has by its kind rather than
