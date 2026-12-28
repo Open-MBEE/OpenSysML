@@ -138,6 +138,101 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 	}
 }
 
+// A value the collection lists only once another is given up is drawn whatever holds its object: that was made while the
+// other was tried, so is made again.
+func TestRuntimeRobustnessDefaultedSubsetDrawsWhatATryMade(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, far, owned, first, then string }{
+		{"a member past those made of a required population", "", "part pool : Node [2000];", "pool#(1)", "pool#(1500)"},
+		{"a part of a part", "part def Hub { part in : Node; }", "part hub : Hub;", "other", "hub.in"},
+		{"a part of the package", "part far : Node;", "", "other", "far"},
+		{"a part of a part of the package", "part far { part in : Node; }", "", "other", "far.in"},
+		{"a member of a population of the package", "part far : Node [2000];", "", "far#(1)", "far#(1500)"},
+		{"a variant", "variation part def Kit :> Node { variant part big : Node; }", "part kit : Kit = Kit::big;", "other", "kit"},
+		{"a part of a variant", "variation part def Kit { variant part big { part in : Node; } }", "part kit : Kit = Kit::big;", "other", "kit.in"},
+		{"a constructed part of the package", "part far : Node = new Node();", "", "other", "far"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			model := "package test { part def Node; " + tc.far + " part def Box { " + tc.owned + " part other : Node; " +
+				"part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? " + tc.first + " else " + tc.then +
+				"; part selected [*] :> items default null; part source : Node [1] :> items :> selected; attribute drawn : ScalarValues::Boolean = source == " + tc.then + "; } }"
+			for _, order := range readOrders([]string{"items", "selected", "source"}) {
+				ctx, box, err := instantiateWithLibraries(t, model, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				held := map[string]string{}
+				for _, name := range append(order, "drawn") {
+					fv, err := box.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("read order %v: read %s: %v", order, name, err)
+					}
+					held[name] = FormatValue(fv.HeldValue())
+				}
+				if want := "[" + held["source"] + "]"; held["drawn"] != "true" || held["items"] != want || held["selected"] != want {
+					t.Errorf("read order %v: %v, want source to be %s and both collections to hold it", order, held, tc.then)
+				}
+			}
+		})
+	}
+}
+
+// No object made while a value is tried outlives its refusal: the objects made are those the values read in the end
+// have or read, and a limit admitting them is not met.
+func TestRuntimeRobustnessDefaultedSubsetKeepsNoObjectOfATry(t *testing.T) {
+	t.Parallel()
+	const own = "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? more else "
+	for _, tc := range []struct {
+		name, value string
+		live        []string
+	}{
+		{"the value listed next", "if SequenceFunctions::isEmpty(selected) ? other else more", []string{"more", "other"}},
+		{"its own object, more refused", own + "if selected.wrong ? null else selected", []string{"other", "source"}},
+		// The last value of items reads more, which is no object left from trying it.
+		{"its own object, more read", own + "if SequenceFunctions::includes(selected, more) ? null else selected", []string{"more", "other", "source"}},
+	} {
+		body := "part other : Node; part more : Node { attribute :>> wrong = true; } part items : Node [*] = " + tc.value +
+			"; part selected : Node [*] :> items default null; part source : Node [1] :> items :> selected;"
+		for _, order := range readOrders([]string{"items", "selected", "source"}) {
+			for _, short := range []int{0, 1} {
+				ctx, box, err := instantiateWithLibraries(t, "package test { part def Node { attribute wrong : ScalarValues::Boolean default false; } part def Box { "+body+" } }", "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				before := len(ctx.instances)
+				ctx.SetMaxInstances(before + len(tc.live) - short)
+				for _, name := range order {
+					fv, err := box.GetFeatureValue(ctx, name)
+					if short > 0 && !errors.Is(err, ErrInstanceLimitExceeded) || short == 0 && err != nil {
+						t.Errorf("%s: read order %v, room for %d: %s = %v, %v", tc.name, order, len(tc.live)-short, name, fv, err)
+					}
+				}
+				if short > 0 {
+					continue
+				}
+				live := map[int64]bool{box.ID: true}
+				for _, name := range tc.live {
+					for _, id := range heldObjects(box.FeatureValues[name].HeldValue()) {
+						live[id] = true
+					}
+				}
+				if len(live) != before+len(tc.live) || !maps.Equal(live, liveIDs(ctx)) {
+					t.Errorf("%s: read order %v: live %v, want the box with %v: %v", tc.name, order, liveIDs(ctx), tc.live, live)
+				}
+			}
+		}
+	}
+}
+
+func liveIDs(ctx *Context) map[int64]bool {
+	live := make(map[int64]bool, len(ctx.instances))
+	for id := range ctx.instances {
+		live[id] = true
+	}
+	return live
+}
+
 // Where no value of the required feature agrees with the collection above reading the `default null` one, each
 // feature reports it on every read.
 func TestRuntimeRobustnessDefaultedSubsetWithoutAConsistentValue(t *testing.T) {
