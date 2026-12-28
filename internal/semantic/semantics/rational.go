@@ -667,11 +667,11 @@ func (v Value) BinaryExact() (float64, bool) {
 	return f, exact && !math.IsInf(f, 0)
 }
 
-// LowestTermsRational reads the Rational two decimals spell: a numerator over a
-// positive denominator sharing no factor with it, which every Rational has once.
+// LowestTermsRational reads the Rational two canonical decimals spell: a numerator
+// over a positive denominator sharing no factor with it, which every Rational has once.
 func LowestTermsRational(numerator, denominator string) (Value, bool) {
-	num, okNum := ParseInteger(numerator)
-	den, okDen := ParseInteger(denominator)
+	num, okNum := ParseCanonicalInteger(numerator)
+	den, okDen := ParseCanonicalInteger(denominator)
 	if !okNum || !okDen || CompareInt(den, IntValue(1)) < 0 {
 		return Value{}, false
 	}

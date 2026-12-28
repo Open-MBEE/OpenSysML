@@ -71,6 +71,16 @@ func TestIntegerFormatAndParse(t *testing.T) {
 			t.Errorf("ParseInteger(%q) = %+v, want rejected", text, v)
 		}
 	}
+	for _, text := range []string{"0", "7", "-7", "10", "-9223372036854775808", "123456789012345678901234567890"} {
+		if v, ok := ParseCanonicalInteger(text); !ok || v.FormatInt() != text {
+			t.Errorf("ParseCanonicalInteger(%q) = %+v, %v", text, v, ok)
+		}
+	}
+	for _, text := range []string{"", "-", "+7", "007", "00", "-0", "-07", "--7", "-+7", "+123456789012345678901234567890", "0123456789012345678901234567890"} {
+		if v, ok := ParseCanonicalInteger(text); ok {
+			t.Errorf("ParseCanonicalInteger(%q) = %+v, want rejected", text, v)
+		}
+	}
 	v, ok := evalExpr(t, "123456789012345678901234567890")
 	if !ok || v.FormatInt() != "123456789012345678901234567890" {
 		t.Errorf("big literal folds to %+v ok=%v", v, ok)

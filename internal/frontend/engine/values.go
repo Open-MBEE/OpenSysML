@@ -571,10 +571,10 @@ func protoToRational(pr *JRational) (semantics.Value, error) {
 	return v, nil
 }
 
-// protoToBigInteger reads the decimal a bigIntValue or bigIntMagnitude
+// protoToBigInteger reads the canonical decimal a bigIntValue or bigIntMagnitude
 // carries; one within int64 reads as the int64 Integer it equals.
 func protoToBigInteger(digits string) (semantics.Value, error) {
-	num, ok := semantics.ParseInteger(digits)
+	num, ok := semantics.ParseCanonicalInteger(digits)
 	if !ok {
 		return semantics.Value{}, fmt.Errorf("%w: %q", errBigIntegerNotDecimal, digits)
 	}

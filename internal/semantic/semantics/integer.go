@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/big"
 	"strconv"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -54,6 +55,16 @@ func ParseInteger(text string) (Value, bool) {
 		return Value{}, false
 	}
 	return BigIntValue(b), true
+}
+
+// ParseCanonicalInteger is ParseInteger for the one spelling an Integer has on
+// the wire: an optional `-`, then digits with no leading zero; `0` is unsigned.
+func ParseCanonicalInteger(text string) (Value, bool) {
+	digits := strings.TrimPrefix(text, "-")
+	if digits == "" || digits[0] == '+' || digits[0] == '-' || digits[0] == '0' && text != "0" {
+		return Value{}, false
+	}
+	return ParseInteger(text)
 }
 
 // isIntegerNotation reports whether text is an optionally signed run of decimal
