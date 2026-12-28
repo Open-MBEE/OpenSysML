@@ -2192,7 +2192,9 @@ func (d *decoder) isSuccessionSource(el *element) bool {
 		return el.metaclass != mSuccession && !sequences
 	}
 	if kind, ok := metaclassUsage[el.metaclass]; ok {
-		return !kind.IsEdge() || d.isMessage(el)
+		// A directioned usage is a parameter, not a node a flow can leave.
+		_, directed := d.stringOf(el, rdf.SysML+pDirection)
+		return !directed && (!kind.IsEdge() || d.isMessage(el))
 	}
 	switch el.metaclass {
 	case mFinalNode, mActionExecution, mFork, mJoin, mMerge, mDecision,

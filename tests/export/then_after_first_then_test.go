@@ -42,3 +42,27 @@ func TestThenAfterFirstThenSequencesFromTheNearestOccurrence(t *testing.T) {
 		})
 	}
 }
+
+// A directioned usage is a parameter, no node a `then` sequences from, so the graph's reader looks past it
+// as the parser does: after a succession, and with no succession between.
+func TestThenIsReadPastAParameterInTheGraph(t *testing.T) {
+	t.Parallel()
+	for name, between := range map[string]string{
+		"first":            "in p;\n        first c then j;",
+		"succession first": "in p;\n        succession first c then j;",
+		"parameter alone":  "out p;",
+		"parameter last":   "first c then j;\n        inout p;",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := "package P {\n    action def A {\n        action c;\n        action j;\n        " + between + "\n        then action d;\n    }\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			if back := structuralRoundTrip(t, "m", turtle); string(back) != src {
+				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+			}
+		})
+	}
+}
