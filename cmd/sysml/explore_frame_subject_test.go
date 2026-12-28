@@ -73,4 +73,18 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 			}
 		}
 	}
+	// Beside other explorations in one command, the failing one changes none of
+	// their reports: each reads as it does in the command without it.
+	others := []string{"-analysis", "Refs::F Refs::vehicle.body", "-analysis", "Refs::K Refs::vehicle.inner"}
+	without := check(t, binary, frameSubjectModel, append([]string{"-schedule", "explore"}, others...)...)
+	wantReport(t, without, 0, "✓ explored Refs::F: 1 outcome", "✓ explored Refs::K: 1 outcome")
+	with := check(t, binary, frameSubjectModel, "-schedule", "explore", others[0], others[1],
+		"-analysis", "Refs::F Refs::indirect.body", others[2], others[3])
+	wantReport(t, with, 1, "✗ explored Refs::F: 1 outcome (0 values, 1 error)")
+	failing := explore("Refs::indirect.body").output()
+	if at := strings.Index(failing, "✗ explored"); at < 0 {
+		t.Fatalf("the failing exploration reports no verdict:\n%s", failing)
+	} else if rest := strings.Replace(with.output(), failing[at:], "", 1); rest != without.output() {
+		t.Errorf("the other explorations report differently beside the failing one:\n%s\nwithout it:\n%s", rest, without.output())
+	}
 }
