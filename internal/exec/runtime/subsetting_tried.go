@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // standingDraw has fv draw values from a pool derived while a feature it may read skipped fv: the first ones the pool,
@@ -341,7 +340,7 @@ func (home objectHome) held(ctx *Context, holder *Instance) (Value, error) {
 		}
 		return fv.HeldValue(), nil
 	case namespaceObjectUsage(home.usage):
-		return newEvalContext(ctx, home.usage.OwnerScope).declaredValue(home.usage, home.usage.Decl.(*ast.Usage).Value)
+		return ctx.namespaceObjectValue(home.usage)
 	}
 	return ctx.denotedValue(home.usage)
 }
