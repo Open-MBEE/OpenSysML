@@ -111,15 +111,26 @@ func (n *node) textOf(tag string) string {
 	return ""
 }
 
-// keyed returns the children in document order, stable-sorted by numeric key.
-// A non-numeric key leaves the document order as the file wrote it.
+// keyed returns the children with the numerically keyed ones in ascending key order,
+// equal keys in document order. A child with a non-numeric key stays where the file wrote it.
 func keyed(children []*node) []*node {
+	type numbered struct {
+		key  int
+		node *node
+	}
+	var numeric []numbered
+	var slots []int
+	for i, c := range children {
+		if key, err := strconv.Atoi(c.key); err == nil {
+			numeric = append(numeric, numbered{key, c})
+			slots = append(slots, i)
+		}
+	}
+	sort.SliceStable(numeric, func(i, j int) bool { return numeric[i].key < numeric[j].key })
 	ordered := append([]*node(nil), children...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		a, errA := strconv.Atoi(ordered[i].key)
-		b, errB := strconv.Atoi(ordered[j].key)
-		return errA == nil && errB == nil && a < b
-	})
+	for i, slot := range slots {
+		ordered[slot] = numeric[i].node
+	}
 	return ordered
 }
 

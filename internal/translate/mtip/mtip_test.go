@@ -1,6 +1,8 @@
 package mtip
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -134,6 +136,69 @@ func TestKeyOrderAndEmptyDiagram(t *testing.T) {
 	}
 	if ex.Diagrams[1].Placements[0].ID != "_e0" || ex.Diagrams[1].Placements[1].ID != "_e1" {
 		t.Errorf("placements not in key order: %+v", ex.Diagrams[1].Placements)
+	}
+}
+
+// The numerically keyed children are read in key order whatever lies between
+// them, and a child with a non-numeric key keeps its place in the file.
+func TestKeyOrderAroundNonNumericKey(t *testing.T) {
+	for _, tc := range []struct {
+		keys, want []string
+	}{
+		{[]string{"10", "x", "2"}, []string{"2", "x", "10"}},
+		{[]string{"3", "x", "1", "y", "2"}, []string{"1", "x", "2", "y", "3"}},
+		{[]string{"x", "2", "1"}, []string{"x", "1", "2"}},
+		{[]string{"2", "1", "x"}, []string{"1", "2", "x"}},
+		{[]string{"b", "a"}, []string{"b", "a"}},
+	} {
+		var items, connectors []string
+		breaks := `<breakPoint _dtype="list">`
+		for i, key := range tc.keys {
+			items = append(items, placement(key, "_e"+key, "sysml.Class", bounds("-1", "-9", "0", "10")))
+			connectors = append(connectors, connector(key, "_c"+key, "sysml.Dependency",
+				`<supplierPoint _dtype="dict">`+pt("1", "1")+`</supplierPoint><clientPoint _dtype="dict">`+pt("2", "2")+`</clientPoint>`))
+			breaks += `<breakPoint key="` + key + `">` + pt(strconv.Itoa(100+i), "0") + `</breakPoint>`
+		}
+		routed := connector("0", "_r", "sysml.Dependency",
+			`<supplierPoint _dtype="dict">`+pt("1", "1")+`</supplierPoint><clientPoint _dtype="dict">`+pt("2", "2")+`</clientPoint>`+breaks+`</breakPoint>`)
+		ex := parse(t, huds(
+			named("D", dataRecord("_d", "sysml.BlockDefinitionDiagram", elementList(items...)+connectorList(connectors...))),
+			named("R", dataRecord("_r", "sysml.BlockDefinitionDiagram", connectorList(routed))),
+		))
+		var placed, connected, bent []string
+		for _, p := range ex.Diagrams[0].Placements {
+			placed = append(placed, strings.TrimPrefix(p.ID, "_e"))
+		}
+		for _, c := range ex.Diagrams[0].Connectors {
+			connected = append(connected, strings.TrimPrefix(c.ID, "_c"))
+		}
+		// The route runs client to supplier, so its break points are read last to first.
+		points := ex.Diagrams[1].Connectors[0].Points
+		for i := len(points) - 4; i >= 2; i -= 2 {
+			bent = append(bent, tc.keys[int(points[i])-100])
+		}
+		for surface, got := range map[string][]string{"placements": placed, "connectors": connected, "break points": bent} {
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("keys %v: %s in order %v, want %v", tc.keys, surface, got, tc.want)
+			}
+		}
+	}
+}
+
+// Children that share a numeric key keep the order the file wrote them in.
+func TestKeyOrderKeepsEqualKeysInDocumentOrder(t *testing.T) {
+	ex := parse(t, huds(named("D", dataRecord("_d", "sysml.BlockDefinitionDiagram", elementList(
+		placement("1", "_first", "sysml.Class", bounds("-1", "-9", "0", "10")),
+		placement("x", "_x", "sysml.Class", bounds("-1", "-9", "0", "10")),
+		placement("1", "_second", "sysml.Class", bounds("-1", "-9", "0", "10")),
+		placement("0", "_zero", "sysml.Class", bounds("-1", "-9", "0", "10")),
+	)))))
+	var got []string
+	for _, p := range ex.Diagrams[0].Placements {
+		got = append(got, p.ID)
+	}
+	if want := []string{"_zero", "_x", "_first", "_second"}; !slices.Equal(got, want) {
+		t.Errorf("placements in order %v, want %v", got, want)
 	}
 }
 
