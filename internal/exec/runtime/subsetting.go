@@ -1032,10 +1032,11 @@ func (ctx *Context) materializeSubsettedCollections(inst *Instance, fv *FeatureV
 	defer delete(ctx.readingSubsetted, key)
 	for _, name := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
 		sub, ok := inst.FeatureValues[name]
-		// A collection whose value is being derived reads fv: one holding objects without it is not sent back to it.
+		// A collection whose value is being derived reads fv: one holding objects without it, its own
+		// or those of a feature below it, is not sent back to it.
 		subKey := featureValueRef{instance: inst.ID, feature: name}
 		holds := fewestOf(fv.Feature.Multiplicity) > 0 && ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature))
-		if !ok || sub.Materialized || sub.Feature.Scalar() || ctx.derivingFeatureValues[subKey] && holds ||
+		if !ok || sub.Materialized || sub.Feature.Scalar() || ctx.derivingFeatureValues[subKey] && (holds || ctx.populatedBelow(inst, fv.Feature.Name)) ||
 			ctx.collectingSubsets[subKey] ||
 			ctx.readingSubsetted[featureValueRef{instance: inst.ID, feature: name}] ||
 			ctx.hasImpliedSubsetter(inst, name) {
@@ -1398,14 +1399,16 @@ func (ctx *Context) readSubsettedToPool(inst *Instance, fv *FeatureValue, slot s
 	}
 	if ctx.derivingFeatureValues[subKey] {
 		// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes
-		// an object of its own; a data or referential fv, or an optional one below a collection, is a cycle.
+		// an object of its own; a data or referential fv, or an optional one below a collection, is a cycle
+		// where no feature below populates it.
 		shares := fewestOf(fv.Feature.Multiplicity) > 0 || subFV.Feature.Scalar()
 		if shares && ctx.makesOwnObjects(fv.Feature, composite) {
 			return false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
 		}
-		// One a required feature below populates holds that feature's objects, which the value then reads.
+		// One a required feature below populates holds that feature's objects, which the value then reads,
+		// whether or not it would make an object of its own: optional, abstract and referential ones too.
 		// One whose value reads fv, bound to another feature, awaits that one's value, not one drawn from it.
-		if shares && ctx.populatedBelow(inst, fv.Feature.Name) || len(ctx.boundSiblings(inst, fv.Feature.Name)) > 0 {
+		if ctx.populatedBelow(inst, fv.Feature.Name) || len(ctx.boundSiblings(inst, fv.Feature.Name)) > 0 {
 			return true, nil
 		}
 	}

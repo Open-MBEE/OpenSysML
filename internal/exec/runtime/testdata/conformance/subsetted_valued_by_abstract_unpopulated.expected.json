@@ -1,0 +1,18 @@
+{
+  "type": "instance",
+  "libraries": true,
+  "instantiate": "test::Example",
+  "validation": {
+    "verdicts": [
+      {"kind": "constraint", "assertion": "assert constraint check", "status": "undecided",
+       "error": "cyclic feature value dependency: Example.combined"}
+    ],
+    "unread": [
+      "combined: feature value Example.combined: subsetted feature combined of selected: cyclic feature value dependency: Example.combined",
+      "selected: subsetted feature combined of selected: cyclic feature value dependency: Example.combined",
+      "subitems: subsetting feature subparts of subitems",
+      "subparts: subsetting feature combined of subparts"
+    ],
+    "valid": false
+  }
+}

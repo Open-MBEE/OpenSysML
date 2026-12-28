@@ -491,8 +491,9 @@ func testSubsettedValueCycleMakesNoObject(t *testing.T) {
 	}
 }
 
-// testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter that makes an
-// object: one object where the feature holds one value, the cycle where it holds many, in every order.
+// testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter that holds an
+// object, its own where the feature holds one value or that of a required feature below it, in every order:
+// one object in each, and the cycle where the feature holds many and nothing populates the subsetter.
 func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string
@@ -501,8 +502,15 @@ func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 	}{
 		{"body binding a feature, single-valued", "part pool : Node = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}, false},
 		{"body binding a feature, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}, true},
-		{"populated from below, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool; part r : Node :> s;", []string{"pool", "s"}, true},
-		{"many populated from below", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s"}, true},
+		{"populated from below, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"many populated from below", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"abstract populated from below", "derived abstract part pool : Node [*] = s; abstract part s :> pool; part r [1] :> s;", []string{"pool", "s", "r"}, false},
+		{"referential populated from below", "part pool : Node [*] = s; ref part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"many that nothing populates", "part pool : Node [*] = s; part s : Node [*] subsets pool;", []string{"pool", "s"}, true},
+		{"abstract that nothing populates", "derived abstract part pool : Node [*] = s; abstract part s :> pool;", []string{"pool", "s"}, true},
+		{"many below a feature valued by it", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s = pool;", []string{"pool", "s", "r"}, true},
+		{"many below a feature valued by a part", "part x : Node; part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s = x;", []string{"pool", "s", "r", "x"}, false},
+		{"many below an optional feature", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node [0..1] :> s;", []string{"pool", "s"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "package test { part def Node { attribute n : ScalarValues::Integer; } part def Box { " + tc.body + " } }"

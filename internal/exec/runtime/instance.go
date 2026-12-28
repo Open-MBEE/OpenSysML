@@ -1851,6 +1851,23 @@ func (ctx *Context) holdsOnlyContributions(feat *EffectiveFeature) bool {
 // materializeUnvalued is materializeIntrinsic for a feature no value of its own populates: it holds
 // what the model contributes to it, else the objects or values its declaration gives it.
 func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name string, open *openPopulation) (*FeatureValue, error) {
+	held, err := inst.holdUnvalued(ctx, fv, name, open)
+	if err != nil || held == nil || !held.Materialized || !ctx.populatedBelow(inst, name) {
+		return held, err
+	}
+	// One whose features below gave it nothing holds what the collection it subsets does, whose value is reading it.
+	if values, err := ctx.HeldElements(held.HeldValue()); err != nil || len(values) > 0 {
+		return held, err
+	}
+	if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
+		fv.Value, fv.Values, fv.Materialized, fv.intrinsic = Value{}, Value{}, false, false
+		return nil, err
+	}
+	return held, nil
+}
+
+// holdUnvalued makes fv hold what the model contributes to it, else what its declaration gives it.
+func (inst *Instance) holdUnvalued(ctx *Context, fv *FeatureValue, name string, open *openPopulation) (*FeatureValue, error) {
 	// A collection an optional feature subsets fills its objects: it is read first.
 	if err := ctx.materializeSubsettedCollections(inst, fv); err != nil {
 		return nil, err
@@ -1906,8 +1923,11 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 // materializeContributed materializes a feature holding only contributions: what
 // subsets it, a link stated of it or its namespace class gives it its values.
 func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, name string) (*FeatureValue, error) {
-	if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
-		return nil, err
+	// One a feature below populates holds that feature's values, which the collection's value then reads.
+	if !ctx.populatedBelow(inst, name) {
+		if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
+			return nil, err
+		}
 	}
 	if held, err := inst.holdSubsetterObjects(ctx, fv, name); err != nil || held {
 		return fv, err
@@ -1928,7 +1948,7 @@ func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, nam
 }
 
 // readDerivingSubsetted reads each collection fv subsets whose value is being derived:
-// one whose value is reading fv is a cycle, whatever a feature below gives it.
+// one whose value is reading fv is a cycle.
 func (inst *Instance) readDerivingSubsetted(ctx *Context, fv *FeatureValue, name string) error {
 	for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
 		above := inst.FeatureValues[sub]
