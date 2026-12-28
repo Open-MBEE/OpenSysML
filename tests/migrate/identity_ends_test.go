@@ -103,6 +103,29 @@ func TestConnectionDefEndIdGivesWay(t *testing.T) {
 	})
 }
 
+// A private end no def crosses states its ids in its class's body; the def's end id goes with its own there too.
+func TestConnectionDefEndIdOfAPrivateEndGoesWithItsOwn(t *testing.T) {
+	hidden := []string{
+		`xmi:id="_carWheels" name="wheels"`, `xmi:id="_carWheels" name="wheels" visibility="private"`,
+		`xmi:id="_wheelCar" name="car" type="_car"`, `xmi:id="_wheelCar" name="car" type="_driver"`,
+	}
+	r := migrateProject(t, fixtureWith(t, "anonymous_associations", hidden...), "p")
+	wantClean(t, "ends.sysml", r)
+	wantLine(t, r.Notation, "private ref part wheels : Wheel[4];")
+	if !bytes.Contains(r.Notation, []byte(`id = "_carWheels-end"`)) {
+		t.Errorf("the end of a private property takes no id:\n%s", r.Notation)
+	}
+	data := fixtureWith(t, "anonymous_associations", append(hidden, carWheel, carWheel+`
+      <packagedElement xmi:type="uml:Class" name="Ghost"/>`)...)
+	data = bytes.ReplaceAll(data, []byte(`_carWheels`), []byte(`Model__Fleet__Ghost`))
+	r = migrateProject(t, data, "p")
+	wantClean(t, "ends.sysml", r)
+	wantLine(t, r.Notation, "private ref part wheels : Wheel[4];")
+	if bytes.Contains(r.Notation, []byte(`id = "Model__Fleet__Ghost`)) {
+		t.Errorf("an id of the property is written:\n%s", r.Notation)
+	}
+}
+
 // The two ends of a derivation's connection def take ids made of the derivation's xmi:id,
 // under a made name and under its own; one written once for each pair of its ends takes none.
 func TestDerivationEndsTakeIdsMadeOfTheDerivationsXMIID(t *testing.T) {
