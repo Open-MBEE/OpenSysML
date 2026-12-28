@@ -637,6 +637,18 @@ func (g *StateGraph) keptAttributes(inherited, own []Attribute) []Attribute {
 	return kept
 }
 
+// machineAttributes are the attributes the machine's own body holds: keptAttributes, less a
+// hidden one that an attribute redefining several generals takes the place of as well. One
+// without a value takes no place: the hidden one stays held, for the value reads of it share.
+func (g *StateGraph) machineAttributes(inherited, own []Attribute) []Attribute {
+	all := g.keptAttributes(inherited, own)
+	return slices.DeleteFunc(slices.Clone(all), func(k Attribute) bool {
+		return k.Shadowed && k.Symbol != nil && slices.ContainsFunc(all, func(attr Attribute) bool {
+			return attr.value != nil && attr.Symbol != nil && attr.Symbol != k.Symbol && attr.Symbol.Name == k.Symbol.Name && g.redefinesAttribute(attr, k)
+		})
+	})
+}
+
 // redefinesAttribute reports whether nearer redefines farther: by clause, or as a
 // parameter by position (KerML 1.1 §8.4.4.7.2, checkFeatureParameterRedefinition).
 func (g *StateGraph) redefinesAttribute(nearer, farther Attribute) bool {
