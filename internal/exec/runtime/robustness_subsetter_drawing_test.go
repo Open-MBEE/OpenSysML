@@ -135,25 +135,113 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 			}
 		}
 	}
-	// One drawn of a population is classified too, whether or not anything had it made before.
-	for _, value := range []string{"other else pool#(1500)", "(other, pool) else pool#(1500)", "pool else pool#(1500)",
-		"other else if SequenceFunctions::includes(selected, other) ? pool else if SequenceFunctions::includes(selected, pool#(1500)) ? pool#(1500) else null"} {
-		body := "part def Special :> Node; part other : Node [1]; part pool : Node [2000]; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? " + value +
-			"; part selected [*] :> items default null; part source : Special [1] :> items :> selected; " +
-			"attribute drawn : ScalarValues::Boolean = source == pool#(1500) and pool#(1500) istype Special; attribute givenUp : ScalarValues::Boolean = other istype Special or pool#(1) istype Special;"
-		for _, order := range readOrders([]string{"items", "selected", "source"}) {
-			held := readsOfBox(t, body, append(order, "drawn", "givenUp"), nil)
-			if held["drawn"] != "true" || held["givenUp"] != "false" {
-				t.Errorf("%s: read order %v: %v, want source to be pool#(1500), the one of the values that is a Special", value, order, held)
-			}
-		}
-	}
 	const apart = "part other : Node [1]; part a { part items : Node [*] = if SequenceFunctions::size(b.selected) >= 0 ? other else other; } " +
 		"part b { part selected : Node [*] default null; } part source : Node [1] :> a.items :> b.selected;"
 	for _, first := range []string{"source", "a.items"} {
 		held := readsOfBox(t, apart, []string{first, "source", "a.items", "b.selected", "other"}, nil)
 		if want := "[" + held["other"] + "]"; held["source"] != held["other"] || held["a.items"] != want || held["b.selected"] != want {
 			t.Errorf("%s read first: %v, want source to be other and both collections to hold it", first, held)
+		}
+	}
+}
+
+// A member of a population answers to the part that draws it, though nothing had it made before it was tried: to the
+// part's type, what that adds, redefines and asserts, and what the part's own body redefines.
+func TestRuntimeRobustnessDefaultedSubsetClassifiesTheMemberDrawn(t *testing.T) {
+	t.Parallel()
+	const special = "part source : Special [1] :> items :> selected;"
+	for _, tc := range []struct {
+		name, value, source string
+		want                map[string]string
+	}{
+		{"its type", "other else pool#(1500)", special, map[string]string{"special": "true", "tag": "2", "fallback": "20", "extra": "77"}},
+		{"its body", "other else pool#(1500)", "part source : Node [1] :> items :> selected { attribute :>> tag = 3; }", map[string]string{"special": "false", "tag": "3", "fallback": "10"}},
+		{"listed at first", "(other, pool) else pool#(1500)", special, map[string]string{"special": "true", "tag": "2", "fallback": "20", "extra": "77"}},
+		{"after the population", "other else if SequenceFunctions::includes(selected, other) ? pool else if SequenceFunctions::includes(selected, pool#(1500)) ? pool#(1500) else null", special,
+			map[string]string{"special": "true", "tag": "2", "fallback": "20", "extra": "77"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			model := "package test { part def Node { attribute tag : ScalarValues::Integer default 1; attribute fallback : ScalarValues::Integer default 10; } " +
+				"part def Special :> Node { attribute :>> tag = 2; attribute :>> fallback default 20; attribute added : ScalarValues::Integer = 77; assert constraint tagged { tag == 2 } } " +
+				"part def Box { part other : Node [1]; part pool : Node [2000]; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? " + tc.value +
+				"; part selected [*] :> items default null; " + tc.source + " attribute drawn : ScalarValues::Boolean = source == pool#(1500); " +
+				"attribute special : ScalarValues::Boolean = pool#(1500) istype Special; attribute tag : ScalarValues::Integer = pool#(1500).tag; " +
+				"attribute fallback : ScalarValues::Integer = pool#(1500).fallback; attribute extra : ScalarValues::Integer = source.added; } }"
+			for _, order := range readOrders([]string{"items", "selected", "source"}) {
+				ctx, box, err := instantiateWithLibraries(t, model, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				for _, name := range order {
+					if _, err := box.GetFeatureValue(ctx, name); err != nil {
+						t.Fatalf("read order %v: read %s: %v", order, name, err)
+					}
+				}
+				for name, want := range tc.want {
+					if fv, err := box.GetFeatureValue(ctx, name); err != nil || FormatValue(fv.HeldValue()) != want {
+						t.Errorf("read order %v: %s = %v, %v, want %s", order, name, fv, err, want)
+					}
+				}
+				if fv, err := box.GetFeatureValue(ctx, "drawn"); err != nil || FormatValue(fv.HeldValue()) != "true" {
+					t.Errorf("read order %v: drawn = %v, %v, want source to be pool#(1500)", order, fv, err)
+				}
+				source, _ := ctx.Instance(heldObjects(box.FeatureValues["source"].HeldValue())[0])
+				report, err := ctx.ValidateObject(source, nil)
+				if err != nil || report.Status() != ValidationHolds || (len(report.Verdicts) == 1) != (tc.want["special"] == "true") {
+					t.Errorf("read order %v: validating source = %+v, %v, want the constraint a Special asserts, if it is one, to hold", order, report.Verdicts, err)
+				}
+			}
+		})
+	}
+}
+
+// A member of a population given up is undone with its type. One made only to be tried is gone, and what reading the
+// collection made before anything was tried stays: the members it named of a population, whose first is made with it.
+func TestRuntimeRobustnessDefaultedSubsetUndoesTheMemberGivenUp(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, value string
+		live        []string
+		members     []int
+	}{
+		{"listed at first", "if SequenceFunctions::isEmpty(selected) ? (pool#(1500), ok) else if SequenceFunctions::includes(selected, ok) ? ok else null", []string{"ok"}, []int{1, 1500}},
+		{"reached in a try", "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? (pool#(1500), ok) else " +
+			"if SequenceFunctions::includes(selected, ok) ? ok else null", []string{"other", "ok"}, nil},
+		{"reached in a try with its population", "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? (pool, ok) else " +
+			"if SequenceFunctions::includes(selected, ok) ? ok else null", []string{"other", "ok"}, nil},
+	} {
+		body := "part def Special :> Node; part other : Node [1]; part ok : Node [1]; part pool : Node [2000]; part items : Node [*] = " + tc.value +
+			"; part selected [*] :> items default null; part source : Special [1] :> items :> selected; attribute drawn : ScalarValues::Boolean = source == ok and ok istype Special; " +
+			"attribute givenUp : ScalarValues::Boolean = pool#(1500) istype Special or pool#(1) istype Special or other istype Special;"
+		for _, order := range readOrders([]string{"items", "selected", "source"}) {
+			ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			for _, name := range order {
+				if _, err := box.GetFeatureValue(ctx, name); err != nil {
+					t.Fatalf("%s: read order %v: read %s: %v", tc.name, order, name, err)
+				}
+			}
+			live := map[int64]bool{box.ID: true}
+			for _, name := range tc.live {
+				for _, id := range heldObjects(box.FeatureValues[name].HeldValue()) {
+					live[id] = true
+				}
+			}
+			for _, member := range tc.members {
+				id, _ := elementsOf(box.FeatureValues["pool"].HeldValue())[member-1].Object()
+				live[id] = true
+			}
+			if !maps.Equal(live, liveIDs(ctx)) {
+				t.Errorf("%s: read order %v: live %v, want the box with %v and members %v: %v", tc.name, order, liveIDs(ctx), tc.live, tc.members, live)
+			}
+			for name, want := range map[string]string{"drawn": "true", "givenUp": "false"} {
+				if fv, err := box.GetFeatureValue(ctx, name); err != nil || FormatValue(fv.HeldValue()) != want {
+					t.Errorf("%s: read order %v: %s = %v, %v, want %s", tc.name, order, name, fv, err, want)
+				}
+			}
 		}
 	}
 }
@@ -420,26 +508,42 @@ func TestRuntimeRobustnessDefaultedSubsetTriesEachValueOfALargeCollection(t *tes
 	}
 }
 
-// Values given up are charged a step each, but what trying them spends together is bounded by the step limit too: going
-// over the whole collection for each of its values finds one among a hundred, and does not go on for thousands.
-func TestRuntimeRobustnessDefaultedSubsetTriesAreBoundedTogether(t *testing.T) {
+// The step limit bounds the search for a value in three ways: listing the collection, a step for each value given up,
+// and what trying those spends together, which an expression going over the collection for each value reaches first.
+func TestRuntimeRobustnessDefaultedSubsetSearchEndsAtTheStepLimit(t *testing.T) {
 	t.Parallel()
-	for size, want := range map[int]error{100: nil, 3000: ErrStepLimitExceeded} {
-		body := fmt.Sprintf("part pool : Node [%d]; part ok : Node; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? (pool, ok) else "+
-			"if pool->ControlFunctions::exists { in x : Node; SequenceFunctions::includes(selected, x) } ? null else selected; "+
-			"part selected [*] :> items default null; part source : Node [1] :> items :> selected; attribute drawn : ScalarValues::Boolean = source == ok;", size)
-		ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
-		if err != nil {
-			t.Fatalf("instantiate: %v", err)
-		}
-		if _, err := box.GetFeatureValue(ctx, "source"); !errors.Is(err, want) {
-			t.Errorf("source drawing from %d values: %v, want %v", size, err, want)
-		}
-		if want != nil {
-			continue
-		}
-		if fv, err := box.GetFeatureValue(ctx, "drawn"); err != nil || FormatValue(fv.HeldValue()) != "true" {
-			t.Errorf("source drawing from %d values: drawn = %v, %v, want source to be the one after them", size, fv, err)
+	const found = "if SequenceFunctions::includes(selected, ok) ? ok else null"
+	for _, tc := range []struct {
+		name, value     string
+		found, notFound []int
+	}{
+		{"goes over the collection for each", "if SequenceFunctions::isEmpty(selected) ? (pool, ok) else " +
+			"if pool->ControlFunctions::exists { in x : Node; SequenceFunctions::includes(selected, x) } ? null else selected", []int{100, 500}, []int{600, 3000}},
+		{"listed at first", "if SequenceFunctions::isEmpty(selected) ? (pool, ok) else " + found, []int{4900}, []int{5100, 9900, 12000}},
+		{"reached in a try", "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? (pool, ok) else " + found, []int{9900}, []int{12000}},
+	} {
+		for _, size := range slices.Concat(tc.found, tc.notFound) {
+			t.Run(fmt.Sprintf("%s, %d", tc.name, size), func(t *testing.T) {
+				t.Parallel()
+				ctx, box, err := instantiateWithLibraries(t, fmt.Sprintf("package test { part def Node; part def Box { part pool : Node [%d]; part ok : Node; part other : Node; part items : Node [*] = %s; "+
+					"part selected [*] :> items default null; part source : Node [1] :> items :> selected; attribute drawn : ScalarValues::Boolean = source == ok; } }", size, tc.value), "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				fv, err := box.GetFeatureValue(ctx, "source")
+				if slices.Contains(tc.notFound, size) {
+					if !errors.Is(err, ErrStepLimitExceeded) {
+						t.Errorf("source = %v, %v, want %v", fv, err, ErrStepLimitExceeded)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("read source: %v", err)
+				}
+				if fv, err := box.GetFeatureValue(ctx, "drawn"); err != nil || FormatValue(fv.HeldValue()) != "true" {
+					t.Errorf("drawn = %v, %v, want source to be the value after the collection", fv, err)
+				}
+			})
 		}
 	}
 }
