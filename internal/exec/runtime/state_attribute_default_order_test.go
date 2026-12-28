@@ -44,6 +44,23 @@ func TestStateAttributeDefaultsAreEvaluatedOnceInReadOrder(t *testing.T) {
 				state def Machine :> Base { attribute x default = 9; entry; then s; state s; }`,
 			ints: map[string]int64{"b": 2, "x": 9},
 		},
+		"inherited default reads the attribute it names by qualified name, not the one hiding it": {
+			model: `state def Base { attribute v default = 1; attribute b default = Base::v; }
+				state def Machine :> Base { attribute v default = 5; entry; then s; state s; }`,
+			ints: map[string]int64{"b": 1, "v": 5},
+		},
+		"inherited default reads a feature of the package part a derived machine has a namesake of": {
+			model: `part def P { attribute n = 4; } part x : P; state def Base { attribute b default = x.n; }
+				state def Machine :> Base { attribute x default = 9; entry; then s; state s; }`,
+			ints: map[string]int64{"b": 4, "x": 9},
+		},
+		"binding read by a redefinition follows the attribute it read before its turn": {
+			model: `state def Base { attribute a default = 1; attribute b default = a; }
+				state def Machine :> Base {
+					attribute live = input + 1; attribute input default = 3; attribute :>> a default = live;
+					entry; then s; state s { entry action { assign input := 7; } } }`,
+			ints: map[string]int64{"live": 8, "input": 7, "a": 4, "b": 4},
+		},
 		"binding read by a default follows the attribute it read before its turn": {
 			model: `state def Machine {
 				attribute c default = b; attribute b = a + 1; attribute a default = 3;
@@ -75,6 +92,8 @@ func TestStateAttributeDefaultCycleIsReported(t *testing.T) {
 			attribute a default = b; attribute b default = a; entry; then s; state s; }`,
 		"closed by a redefinition": `state def Base { attribute a default = b; attribute b default = 1; }
 			state def Machine :> Base { attribute :>> b default = a; entry; then s; state s; }`,
+		"closed by a redefinition an inherited default reads": `state def Base { attribute a default = 1; attribute b default = a + 1; }
+			state def Machine :> Base { attribute :>> a default = b; entry; then s; state s; }`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx, sym := loadState(t, "package test { "+model+" }", "Machine")
