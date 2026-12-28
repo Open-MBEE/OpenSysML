@@ -213,6 +213,7 @@ func (m *migration) classifierBehavior(c *sysmlv1.Element) {
 	default:
 		return
 	}
+	m.declaresBeside(b, c, writeName(name), "usage")
 	m.downgrade(b, "the classifier behavior is run by every object of "+qualifiedName(c)+" as its usage "+name)
 }
 

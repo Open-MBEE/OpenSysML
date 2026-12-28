@@ -189,14 +189,21 @@ func (m *migration) wroteIdentity(id string) bool {
 func (m *migration) hiddenIdentity(owner *sysmlv1.Element) {
 	var visit func(e *sysmlv1.Element)
 	visit = func(e *sysmlv1.Element) {
-		if top, ok := m.identified(e); ok {
+		top, standing := m.identified(e)
+		if standing {
 			m.identityLine(e, m.qualifiedRef(e, owner))
 			m.identityRoot(top)
 		}
 		for _, d := range m.alsoDeclared[e] {
+			if d.besideOwn && !standing {
+				continue
+			}
 			if top, id, ok := m.identifiedAlso(e, d); ok {
 				m.identityLineOf(e, m.qualifiedRef(d.under, owner)+"::"+d.name, id)
 				m.identityRoot(top)
+				if d.besideOwn {
+					m.besideOwn[id] = true
+				}
 			}
 		}
 		for _, c := range e.Children {
