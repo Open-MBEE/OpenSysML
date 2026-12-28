@@ -432,6 +432,31 @@ from the importing namespace, so the namespace keeps no indistinguishable member
 well-formed. The tests are `TestIndistinguishableMembershipsAreErrorsUnderStrictConformance`
 and `TestImportedNameCollisionIsNoConflictUnderStrictConformance` in `internal/check/passes`.
 
+### A required part is held by the `default null` collection it subsets, whatever reads that collection
+
+```sysml
+part def Box {
+    part other : Node [1];
+    part items : Node [*] = (other, selected);
+    part selected [*] :> items default null;
+    part source : Node [1] :> items :> selected;
+}
+```
+
+The pilot evaluator (0.64.0) answers `items` with `other` alone and `selected` with nothing, while
+`source` is itself: it folds `selected` to its default. The values of a subsetting feature are values
+of the feature it subsets (KerML 1.1 §7.3.4.4), and a `default` is what a feature holds where nothing
+else gives it values (§7.4.11), so `selected` holds `source`, and `items`, which lists `selected`,
+holds it too.
+
+**Adjudicated divergence, kept.** We answer `source` an object of its own, `selected = [source]` and
+`items = [other, source]`, in every read order. `source` is not drawn from the values `items` states
+beside `selected`: were it `other`, `items` would list `other` twice. Where the collection holds the
+same values whatever `selected` holds, `source` is one of those, and where no value of `source` agrees
+with the collection (`items = if SequenceFunctions::isEmpty(selected) ? other else null`) each of the
+three reports `ErrCyclicFeatureValue`. The tests are those of
+`internal/exec/runtime/robustness_subsetter_drawing_test.go`.
+
 ## Metadata and model-level evaluability
 
 Model-level evaluability is a walk over the expression (`semantics/evaluable.go`,

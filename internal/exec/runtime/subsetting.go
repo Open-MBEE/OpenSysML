@@ -825,11 +825,11 @@ func (c *subsetContributions) read(holder *Instance, feat *EffectiveFeature) err
 	return nil
 }
 
-// rereadSkipping has the features read without fv while it drew its values read again where they lack one
-// it now holds: the values of a feature are values of what it subsets (KerML 1.1 §7.3.4.4).
+// rereadSkipping has the features read without fv while it drew its values read again where they lack one it
+// now holds (KerML 1.1 §7.3.4.4), then what fv drew from: a cycle where that no longer holds fv's values.
 func (ctx *Context) rereadSkipping(inst *Instance, fv *FeatureValue, name string) error {
 	skipping := ctx.skippedBy[fv]
-	if len(skipping) == 0 {
+	if len(skipping) == 0 || !fv.Materialized {
 		return nil
 	}
 	// A draw still under way may yet replace the object fv made for a value read meanwhile.
@@ -840,12 +840,42 @@ func (ctx *Context) rereadSkipping(inst *Instance, fv *FeatureValue, name string
 	if err != nil {
 		return err
 	}
-	for _, above := range skipping {
-		if above.Materialized && !ctx.holdsEach(above.HeldValue(), drawn) {
-			ctx.invalidate([]*FeatureValue{above})
+	lacking := slices.DeleteFunc(slices.Clone(skipping), func(above *FeatureValue) bool {
+		return !above.Materialized || ctx.holdsEach(above.HeldValue(), drawn)
+	})
+	if len(lacking) == 0 {
+		return nil
+	}
+	slots, err := ctx.subsettedSlots(inst, name, ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol))
+	if err != nil {
+		return err
+	}
+	// What fv drew from is read again under it rather than unmaterializing it.
+	slots = drawnFrom(fv, slots)
+	for _, slot := range slots {
+		ctx.delist(slot.holder.FeatureValues[slot.name], fv)
+		ctx.delistRead(fv, slot.holder.FeatureValues[slot.name])
+	}
+	ctx.invalidate(lacking)
+	for _, slot := range slots {
+		above, err := slot.holder.GetFeatureValue(ctx, slot.name)
+		if err != nil {
+			return ctx.belowErr(inst, "subsetted", slot.name, name, err)
 		}
+		if !fv.Materialized || !ctx.holdsEach(above.HeldValue(), drawn) {
+			return fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, inst.Type.Name, name)
+		}
+		ctx.listRead(above, fv)
 	}
 	return nil
+}
+
+// drawnFrom keeps the slots of the features a write to which has fv draw again.
+func drawnFrom(fv *FeatureValue, slots []subsetterSlot) []subsetterSlot {
+	return slices.DeleteFunc(slices.Clone(slots), func(slot subsetterSlot) bool {
+		above := slot.holder.FeatureValues[slot.name]
+		return above == nil || !slices.Contains(above.dependents, fv)
+	})
 }
 
 // holdsEach reports whether held holds each of values, listing no population it ends in.
@@ -1312,7 +1342,53 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	} else if len(chosen) == 0 || composite == nil && int64(len(chosen)) < want {
 		return false, nil
 	}
+	if pooled && len(ctx.skippedBy[fv]) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
+		return inst.holdStanding(ctx, fv, name, composite, slots, chosen, want)
+	}
 	return inst.holdDrawn(ctx, fv, name, composite, chosen, want, pooled)
+}
+
+// holdStanding is holdDrawn for a pool derived while a feature it may read skipped fv: held is false, fv holding
+// what it did, where the pool read again with fv holding chosen has more or fewer of those, so they are none of fv's.
+func (inst *Instance) holdStanding(ctx *Context, fv *FeatureValue, name string, composite *symbols.Symbol, slots []subsetterSlot, chosen []Value, want int64) (held bool, err error) {
+	drawn := make(map[valueKey]bool, len(chosen))
+	for _, v := range chosen {
+		drawn[ctx.valueKey(v)] = true
+	}
+	slots = drawnFrom(fv, slots)
+	occurrences := func() ([]int, error) {
+		counts := make([]int, len(slots))
+		for i, slot := range slots {
+			els, err := ctx.HeldElements(slot.holder.FeatureValues[slot.name].HeldValue())
+			if err != nil {
+				return nil, err
+			}
+			for _, v := range els {
+				if drawn[ctx.valueKey(v)] {
+					counts[i]++
+				}
+			}
+		}
+		return counts, nil
+	}
+	before, err := occurrences()
+	if err != nil {
+		return false, err
+	}
+	commit, rollback := ctx.beginJournal()
+	ctx.noteProbeWrite(fv)
+	if held, err = inst.holdDrawn(ctx, fv, name, composite, chosen, want, true); err != nil || !held {
+		rollback()
+		return held, err
+	}
+	if err := ctx.rereadSkipping(inst, fv, name); err == nil {
+		if after, err := occurrences(); err == nil && slices.Equal(before, after) {
+			commit()
+			return true, nil
+		}
+	}
+	rollback()
+	return false, nil
 }
 
 // subsettedSlots gives the features the named feature of inst subsets: those subsetted

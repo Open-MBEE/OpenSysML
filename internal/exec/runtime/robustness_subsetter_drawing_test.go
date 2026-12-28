@@ -37,6 +37,15 @@ func TestRuntimeRobustnessDefaultedSubsetOfBoundCollection(t *testing.T) {
 			map[string]string{"items": "[s, o]", "selected": "[s]", "other": "o"}},
 		{"read by a derived value", "part items : Node [*] = source; part selected [*] :> items default null; attribute n = SequenceFunctions::size(selected);" + source,
 			map[string]string{"items": "[s]", "selected": "[s]", "n": "1"}},
+		// A collection listing the `default null` one gives the required feature none of its values: it makes its own.
+		{"listed by the collection above", "part other : Node; part items : Node [*] = (other, selected); part selected [*] :> items default null;" + source,
+			map[string]string{"items": "[o, s]", "selected": "[s]", "other": "o"}},
+		{"listed first by the collection above", "part other : Node; part items : Node [*] = (selected, other); part selected [*] :> items default null;" + source,
+			map[string]string{"items": "[s, o]", "selected": "[s]", "other": "o"}},
+		{"listed by a nonunique collection above", "part other : Node; part items : Node [*] nonunique = (other, selected); part selected [*] :> items default null;" + source,
+			map[string]string{"items": "[o, s]", "selected": "[s]", "other": "o"}},
+		{"listed through a chain", "part other : Node; part items : Node [*] = (other, mid); part mid [*] :> items default null; part selected [*] :> mid default null;" + source,
+			map[string]string{"items": "[o, s]", "mid": "[s]", "selected": "[s]", "other": "o"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -71,6 +80,56 @@ func TestRuntimeRobustnessDefaultedSubsetHoldsEachRequiredFeature(t *testing.T) 
 	}
 }
 
+// A value the collection above holds whatever the `default null` feature holds is one the required feature draws,
+// and the `default null` feature then holds it: neither is unset by reading the other again.
+func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{
+		"if SequenceFunctions::size(selected) >= 0 ? other else other",
+		"if SequenceFunctions::isEmpty(selected) ? other else selected",
+		"if SequenceFunctions::isEmpty(selected) ? source else other",
+	} {
+		body := "part other : Node; part items : Node [*] = " + value + "; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+		for _, order := range readOrders([]string{"items", "selected", "source", "other"}) {
+			held := readsOfBox(t, body, order, nil)
+			if want := "[" + held["other"] + "]"; held["source"] != held["other"] || held["items"] != want || held["selected"] != want {
+				t.Errorf("%s: read order %v: %v, want source to be other and both collections to hold it", value, order, held)
+			}
+		}
+	}
+	const apart = "part other : Node [1]; part a { part items : Node [*] = if SequenceFunctions::size(b.selected) >= 0 ? other else other; } " +
+		"part b { part selected : Node [*] default null; } part source : Node [1] :> a.items :> b.selected;"
+	for _, first := range []string{"source", "a.items"} {
+		held := readsOfBox(t, apart, []string{first, "source", "a.items", "b.selected", "other"}, nil)
+		if want := "[" + held["other"] + "]"; held["source"] != held["other"] || held["a.items"] != want || held["b.selected"] != want {
+			t.Errorf("%s read first: %v, want source to be other and both collections to hold it", first, held)
+		}
+	}
+}
+
+// Where no value of the required feature agrees with the collection above reading the `default null` one, each
+// feature reports it on every read.
+func TestRuntimeRobustnessDefaultedSubsetWithoutAConsistentValue(t *testing.T) {
+	t.Parallel()
+	for value, want := range map[string]error{
+		"if SequenceFunctions::isEmpty(selected) ? other else null": ErrCyclicFeatureValue,
+		"(source, selected)": ErrUniquenessViolation,
+	} {
+		body := "part other : Node; part items : Node [*] = " + value + "; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+		for _, order := range readOrders([]string{"items", "selected", "source"}) {
+			ctx, box, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { "+body+" } }", "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			for _, name := range slices.Concat(order, order) {
+				if fv, err := box.GetFeatureValue(ctx, name); !errors.Is(err, want) {
+					t.Errorf("%s: read order %v: %s = %v, %v, want %v", value, order, name, fv, err, want)
+				}
+			}
+		}
+	}
+}
+
 // Reading a collection again for a required feature it lacks lists no population past the element budget, whether
 // the collection or that feature holds it.
 func TestRuntimeRobustnessDefaultedSubsetReadAgainWithinTheElementBudget(t *testing.T) {
@@ -101,22 +160,38 @@ func TestRuntimeRobustnessDefaultedSubsetReadAgainWithinTheElementBudget(t *test
 	}
 }
 
-// A write to the required feature is one the `default null` feature above it holds as well, whichever was read first.
+// A write to the required feature, or to one beside it, is one the `default null` feature above it holds the
+// result of, as it held the required feature before, whichever was read first.
 func TestRuntimeRobustnessDefaultedSubsetOfBoundCollectionRewritten(t *testing.T) {
 	t.Parallel()
-	const body = "part y : Node; part items : Node [*] = source; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
-	for _, order := range readOrders([]string{"items", "selected", "source", "y"}) {
-		held := readsOfBox(t, body, order, func(ctx *Context, box *Instance) {
-			y, err := box.GetFeatureValue(ctx, "y")
-			if err != nil {
-				t.Fatalf("read y: %v", err)
+	for _, tc := range []struct{ name, value, write, items string }{
+		{"the required feature", "source", "source", "[s]"},
+		{"the required feature beside another", "(other, selected)", "source", "[o, s]"},
+		{"another", "(other, selected)", "other", "[o, s]"},
+		{"another beside the required feature", "(source, other)", "other", "[s, o]"},
+	} {
+		body := "part y : Node; part other : Node; part items : Node [*] = " + tc.value + "; part selected [*] :> items default null; part source : Node [1] :> items :> selected;"
+		for _, order := range readOrders([]string{"items", "selected", "source", "other"}) {
+			check := func(when string, held map[string]string) {
+				items := strings.NewReplacer("s", held["source"], "o", held["other"]).Replace(tc.items)
+				if held["items"] != items || held["selected"] != "["+held["source"]+"]" || held["source"] == held["other"] {
+					t.Errorf("%s: read order %v, %s the write: %v, want items = %s and selected holding source", tc.name, order, when, held, items)
+				}
 			}
-			if err := box.SetFeatureValue(ctx, "source", y.HeldValue()); err != nil {
-				t.Fatalf("write source: %v", err)
+			check("before", readsOfBox(t, body, order, nil))
+			held := readsOfBox(t, body, append(slices.Clone(order), "y"), func(ctx *Context, box *Instance) {
+				y, err := box.GetFeatureValue(ctx, "y")
+				if err != nil {
+					t.Fatalf("read y: %v", err)
+				}
+				if err := box.SetFeatureValue(ctx, tc.write, y.HeldValue()); err != nil {
+					t.Fatalf("write %s: %v", tc.write, err)
+				}
+			})
+			if held[tc.write] != held["y"] {
+				t.Errorf("%s: read order %v: %s = %s after the write, want %s", tc.name, order, tc.write, held[tc.write], held["y"])
 			}
-		})
-		if want := "[" + held["y"] + "]"; held["source"] != held["y"] || held["selected"] != want || held["items"] != want {
-			t.Errorf("read order %v: source = %s, selected = %s, items = %s, want %s", order, held["source"], held["selected"], held["items"], want)
+			check("after", held)
 		}
 	}
 }
