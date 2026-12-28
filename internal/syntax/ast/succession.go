@@ -9,6 +9,9 @@ func IsSuccessionSource(member Node) bool {
 	case *Usage:
 		// A directioned usage is a parameter, not a node a flow can leave.
 		return n.Direction == DirNone && (!n.Kind.IsEdge() || n.IsMessage())
+	case *InitialNode:
+		// `first a then b;` is a SuccessionAsUsage, no occurrence (§7.13.5); `first a;` marks one.
+		return n.Successor == nil
 	case *SuccessionEdge, *ControlFlowEdge, *ObjectFlowEdge, *TransitionEdge, *TransitionMember:
 		return false
 	case *Definition, *Package, *Namespace, *Import, *Alias, *Dependency, *MultiplicityDecl,

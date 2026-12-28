@@ -321,12 +321,12 @@ func TestTwoEndedFirstThenBodyMetadataAnnotatesTheSuccession(t *testing.T) {
 	}
 }
 
-// A `then c;` written after a two-ended `first a then b;` (an extension with no SysML v2 production) keeps the
-// source the parser binds, the action `a`: the SuccessionAsUsage before it is no occurrence a `then` sequences from.
+// A `then c;` written after a two-ended `first a then b;` keeps the source the parser binds, the action `b`
+// before it: the SuccessionAsUsage is no occurrence a `then` sequences from (SysML v2 §7.17.4, §7.13.5).
 func TestThenAfterTwoEndedFirstThenIsNotSourcedFromTheSuccession(t *testing.T) {
 	const src = `package P {
 		action def A {
-			action a; action b; action c;
+			action a; action c; action b;
 			first a then b;
 			then c;
 		}
@@ -337,7 +337,7 @@ func TestThenAfterTwoEndedFirstThenIsNotSourcedFromTheSuccession(t *testing.T) {
 		if len(successions) != 2 {
 			t.Fatalf("fixture %d: %d successions, want 2", f, len(successions))
 		}
-		for property, want := range map[string]string{"sourceFeature": "a", "targetFeature": "c", "relatedFeature": "a c"} {
+		for property, want := range map[string]string{"sourceFeature": "b", "targetFeature": "c", "relatedFeature": "b c"} {
 			if got := reflectedFeatures(model, successions[1], property); got != want {
 				t.Errorf("fixture %d `then c;` %s = %q, want %q", f, property, got, want)
 			}

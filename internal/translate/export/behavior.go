@@ -2184,16 +2184,18 @@ func (d *decoder) branchText(branch *element, depth int) (string, error) {
 }
 
 // isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that is no edge,
-// or a flow owning no end (isMessage). A subaction membership stands for the action it owns.
+// a one-ended `first`, or a flow owning no end (isMessage). A subaction membership stands for the action it owns.
 func (d *decoder) isSuccessionSource(el *element) bool {
-	if el.membershipKeyword == "first" {
-		return true
+	if d.initialNode(el) {
+		// `first a then b;` is a succession, no node; an older graph's sysx:InitialNode may state one too.
+		_, sequences := d.successionEnd(el, 1)
+		return el.metaclass != mSuccession && !sequences
 	}
 	if kind, ok := metaclassUsage[el.metaclass]; ok {
 		return !kind.IsEdge() || d.isMessage(el)
 	}
 	switch el.metaclass {
-	case mInitialNode, mFinalNode, mActionExecution, mFork, mJoin, mMerge, mDecision,
+	case mFinalNode, mActionExecution, mFork, mJoin, mMerge, mDecision,
 		mPerform, mAssignment, mSend, mTerminate, mWhileLoop, mForLoop, mIfAction,
 		mSubaction, mStateUsage:
 		return true

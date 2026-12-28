@@ -6,12 +6,12 @@
           (Relationship kind="typing" target=Integer
             (*ast.QualifiedName))
           (LiteralInteger value="0")))
-      (InitialNode name="start" successor="")
-      (Usage kind="action" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
-      (SuccessionEdge source="start" target="a")
       (Usage kind="action" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
       (Usage kind="action" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
       (Usage kind="action" name="d" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
+      (InitialNode name="start" successor="")
+      (Usage kind="action" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
+      (SuccessionEdge source="start" target="a")
       (Membership visibility="default"
         (Usage kind="succession" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
           (ConnectorEnd target="a"

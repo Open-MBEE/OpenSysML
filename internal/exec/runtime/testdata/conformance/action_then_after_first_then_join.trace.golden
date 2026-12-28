@@ -1,0 +1,16 @@
+step 1: token 1@f
+step 2: token 2@b, token 3@c
+stmt assign y
+  eval literal 2 -> 2
+stmt assign x
+  eval literal 1 -> 1
+choice step 3: tokens 2@b, 3@c (unordered; took 3@c first; independent)
+step 3: token 2@j, token 3@j
+step 4: token 4@d
+stmt assign log
+      eval feature x -> 1
+      eval literal 10 -> 10
+    eval operator * -> 10
+    eval feature y -> 2
+  eval operator + -> 12
+step 5: no active tokens

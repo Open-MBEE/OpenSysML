@@ -66,7 +66,9 @@ func TestLoopNodePostTestedFixture(t *testing.T) {
 	wantNote(t, r, "_post", migrate.Mapped, "")
 	wantLine(t, r.Notation, "in xIn[0..*] nonunique;")
 	wantLine(t, r.Notation, "private ref x[0..*] nonunique := xIn;")
-	wantLine(t, r.Notation, "first start then iterate;")
+	// `first start then iterate;` sequences the loop; a `then` before it would run from the member
+	// written before that succession, the `ended` attribute (SysML v2 §7.17.4).
+	wantLine(t, r.Notation, "first start then iterate;\naction iterate loop action cycle {")
 	wantLine(t, r.Notation, "in v[0..*] nonunique = x;")
 	wantLine(t, r.Notation, "assign x := body.grow.r;")
 	wantLine(t, r.Notation, "then action test {")
