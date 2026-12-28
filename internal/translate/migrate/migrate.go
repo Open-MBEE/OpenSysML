@@ -2604,6 +2604,10 @@ func (m *migration) associationEnd(e, end *sysmlv1.Element) {
 		})
 	}
 	m.madeUp(end, writeName(endName))
+	if end.Parent != e && endName != "" {
+		// The classifier's property takes the xmi:id; the def's end for it is made of it.
+		m.declaresBeside(end, e, writeName(endName), "end")
+	}
 	if end.Parent == e {
 		m.add(end, verdictFor(tnote), m.v2Name(e)+"::"+writeName(endName), tnote)
 	}
@@ -4754,6 +4758,8 @@ func (m *migration) derive(d *sysmlv1.Element, name string, derived, original *s
 		m.stereotypeAnnotations(d)
 	})
 	m.wroteEdgeAlso(d, m.scope, "derivation", nil, name)
+	m.declaresBeside(d, d, "originalRequirement", "original")
+	m.declaresBeside(d, d, "derivedRequirement", "derived")
 	segs := append(m.segments(m.scope), name)
 	if m.scope == nil {
 		segs = []string{name}
