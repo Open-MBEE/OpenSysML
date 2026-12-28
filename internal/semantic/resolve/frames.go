@@ -520,7 +520,11 @@ func (r *Resolver) dropFrame(doc string) {
 	}
 	f.drop()
 	for dep := range f.deps {
-		delete(r.dependents[dep], doc)
+		back := r.dependents[dep]
+		delete(back, doc)
+		if len(back) == 0 {
+			delete(r.dependents, dep)
+		}
 	}
 	delete(r.owners, doc)
 }

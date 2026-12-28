@@ -19,10 +19,11 @@ const LibraryScheme = "sysml-stdlib"
 // uriToName converts an LSP document URI to the workspace document name: an OS
 // path for a file URI, the library-relative path for a sysml-stdlib URI.
 func uriToName(u uri.URI) string {
+	// A copy: a decoded URI aliases its message, which a kept name would hold.
 	if name, ok := libraryURIName(u); ok {
-		return name
+		return strings.Clone(name)
 	}
-	return u.FsPath()
+	return strings.Clone(u.FsPath())
 }
 
 // nameToURI converts a workspace document name (an OS path) to an LSP URI.
