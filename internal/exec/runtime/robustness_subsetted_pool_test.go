@@ -31,6 +31,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("an optional subsetter holding an object valuing what it subsets reads in every order", testSubsettedValuedByOptionalHoldingAnObject)
 	t.Run("a lazily held collection populated from below is not listed", testSubsettedLazyPopulatedBelow)
 	t.Run("a subsetter defaulting to no value below an empty feature is empty", testSubsettedDefaultingEmptyBelowEmpty)
+	t.Run("a subsetter whose body supersedes its inherited value below an empty feature is a cycle", testSubsettedRedefinedBodyBelowEmpty)
 	t.Run("a value no draw of the subsetter it reads agrees with is reported on every read", testSubsettedValueDisagrees)
 }
 
@@ -572,6 +573,31 @@ func testSubsettedDefaultingEmptyBelowEmpty(t *testing.T) {
 						if fv, err := inst.GetFeatureValue(ctx, name); err != nil || !isEmptyValue(fv.HeldValue()) {
 							t.Errorf("%s: read order %v: %s: %v, want no value", body, order, name, err)
 						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// testSubsettedRedefinedBodyBelowEmpty reads a collection valued by a subsetter whose body supersedes the
+// value it inherits, below a feature holding none: nothing gives it a value, so each read is the cycle.
+func testSubsettedRedefinedBodyBelowEmpty(t *testing.T) {
+	const body = "{ attribute :>> n = 1; } part r : Node [0..1] :> s = (); }"
+	for _, value := range []string{"= x", "default x", "default null", "default ()"} {
+		for _, box := range []string{
+			"part def Base { part x : Node; part pool : Node [*] = s; part s : Node [0..1] subsets pool " + value + "; } part def Box :> Base { part :>> s " + body,
+			"part def Base { part x : Node; part s : Node [0..1] " + value + "; } part def Box :> Base { part pool : Node [*] = s; part :>> s subsets pool " + body,
+		} {
+			src := "package test { part def Node { attribute n : ScalarValues::Integer; } " + box + " }"
+			for _, order := range readOrders([]string{"pool", "s"}) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("%s: instantiate: %v", box, err)
+				}
+				for _, name := range append(order, order...) {
+					if _, err := inst.GetFeatureValue(ctx, name); !errors.Is(err, ErrCyclicFeatureValue) {
+						t.Errorf("%s: read order %v: %s: %v, want %v", box, order, name, err, ErrCyclicFeatureValue)
 					}
 				}
 			}

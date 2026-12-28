@@ -1736,8 +1736,8 @@ func (inst *Instance) readUngivenDeriving(ctx *Context, fv *FeatureValue, name s
 	deriving := slices.ContainsFunc(ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), func(sub string) bool {
 		return ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}]
 	})
-	// One stating a value of its own holds that value, not the collection's.
-	if !deriving || fv.Feature.DefaultValueID != 0 || !ctx.populatedBelow(inst, name) {
+	// One whose value governs it holds that value, not the collection's.
+	if !deriving || ctx.valueBinds(fv.Feature) || !ctx.populatedBelow(inst, name) {
 		return nil
 	}
 	given, err := inst.givenBelow(ctx, name)
