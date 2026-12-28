@@ -1710,18 +1710,20 @@ func apiJSONCollection(graph *rdf.GraphBuilder, p apiJSONProperty, values []any,
 	if name == "" {
 		name = rdf.LocalName(predicate.Value)
 	}
-	for i, member := range members {
-		for _, earlier := range members[:i] {
-			if !member.Equal(earlier) {
-				continue
+	seen := make(map[rdf.Term]struct{}, len(members))
+	repeatable, asked := false, false
+	for _, member := range members {
+		if _, repeated := seen[member]; repeated {
+			if !asked {
+				property, known := ontology.PropertyOf(p.metaclass, name)
+				repeatable, asked = known && property.Nonunique, true
 			}
-			property, known := ontology.PropertyOf(p.metaclass, name)
-			if known && property.Nonunique {
-				// A derived {nonunique} list repeats a member the triples hold once.
-				break
+			// A derived {nonunique} list repeats a member the triples hold once.
+			if !repeatable {
+				return fmt.Errorf("the array on %s of <%s> repeats the member %s", name, subject.Value, member)
 			}
-			return fmt.Errorf("the array on %s of <%s> repeats the member %s", name, subject.Value, member)
 		}
+		seen[member] = struct{}{}
 		graph.Add(subject, predicate, member)
 	}
 	// Like AnnotateCollections, only a collection of two or more is annotated.
