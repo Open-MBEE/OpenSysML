@@ -1,8 +1,7 @@
 name: QVTS gates
 
 # The gates of Open-MBEE/qvts against the sysml develop builds, each night: docs/project/qvts-gates.md.
-# QVTS is private, so nothing but develop runs beside its checkout and its token: never a pull
-# request's or the merge queue's commit, and no other workflow calls this one.
+# QVTS is private: only develop runs beside its checkout and token, never a pull request or the merge queue.
 on:
   schedule:
     # 09:41 UTC (01:41 PST): the scheduled workflows are staggered overnight Pacific time, off the PR runs' hours.
