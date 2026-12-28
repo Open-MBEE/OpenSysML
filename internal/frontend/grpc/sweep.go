@@ -349,6 +349,9 @@ func (r *rowIDs) row(out *pb.SweepRow, graph []*pb.Instance) {
 	}
 	for _, inst := range graph {
 		r.id(&inst.Id)
+		if inst.ReachedBy != nil {
+			r.id(&inst.ReachedBy.InstanceId)
+		}
 		for _, fv := range inst.FeatureValues {
 			r.value(fv.Value)
 			for _, v := range fv.Values {
@@ -368,8 +371,8 @@ func (r *rowIDs) id(id *int64) {
 	r.last = max(r.last, *id)
 }
 
-// value shifts the references a value makes: an object, a function's object, and
-// those of every element it holds.
+// value shifts the references a value makes: an object, a function's object, the
+// objects a frame or transformation was read from, and those of every element it holds.
 func (r *rowIDs) value(v *pb.Value) {
 	switch k := v.GetKind().(type) {
 	case *pb.Value_InstanceId:
@@ -378,6 +381,9 @@ func (r *rowIDs) value(v *pb.Value) {
 		if k.Function != nil {
 			r.id(&k.Function.SelfId)
 		}
+	}
+	for _, id := range protoconv.CoordinateObjectIDs(v) {
+		r.id(id)
 	}
 	for _, nested := range protoconv.NestedValues(v) {
 		r.value(nested)

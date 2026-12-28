@@ -33,7 +33,9 @@ import (
 
 const connectTestModel = "package T { part def P { attribute a = 7; } }"
 
-func TestRenderViewEndedContextStatus(t *testing.T) {
+// Every call below answers an ended context by its own code on both transports:
+// the Service returns the bare context error and each transport names it.
+func TestEndedContextStatus(t *testing.T) {
 	svc, err := sysmlgrpc.NewService(4, "test")
 	if err != nil {
 		t.Fatal(err)
@@ -81,11 +83,29 @@ func TestRenderViewEndedContextStatus(t *testing.T) {
 					server.StartTLS()
 					t.Cleanup(server.Close)
 					client := protoconnect.NewSysMLServiceClient(server.Client(), server.URL, options...)
-					_, err := client.RenderView(t.Context(), connect.NewRequest(&pb.RenderViewRequest{
-						ModelHash: parsed.ModelHash, View: "#tree", Form: "dot",
-					}))
-					if got := connect.CodeOf(err); got != code {
-						t.Fatalf("RenderView = %v (code %s), want %s", err, got, code)
+					calls := map[string]func() error{
+						"RenderView": func() error {
+							_, err := client.RenderView(t.Context(), connect.NewRequest(&pb.RenderViewRequest{
+								ModelHash: parsed.ModelHash, View: "#tree", Form: "dot",
+							}))
+							return err
+						},
+						"ImportData": func() error {
+							_, err := client.ImportData(t.Context(), connect.NewRequest(&pb.ImportDataRequest{
+								ModelHash: parsed.ModelHash,
+								Imports:   []*pb.DataImport{{Name: "data.csv", Content: "element,feature,value\nT::P,a,2\n"}},
+							}))
+							return err
+						},
+						"SelfCheck": func() error {
+							_, err := client.SelfCheck(t.Context(), connect.NewRequest(&pb.SelfCheckRequest{ModelHash: parsed.ModelHash}))
+							return err
+						},
+					}
+					for name, call := range calls {
+						if err := call(); connect.CodeOf(err) != code {
+							t.Errorf("%s = %v (code %s), want %s", name, err, connect.CodeOf(err), code)
+						}
 					}
 				})
 			}

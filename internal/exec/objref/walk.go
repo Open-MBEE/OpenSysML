@@ -89,7 +89,7 @@ func (w Walker) Walk(inst *runtime.Instance, label string, segments []Segment) (
 			}
 			val = fv.Value
 		}
-		id, isObject := val.Object()
+		id, isObject := runtime.ObjectOf(val)
 		switch {
 		case val.Kind == runtime.ValInvalid:
 			return nil, "", pathError(label, seg, "%s of %s holds no object", source.NameText(seg.Name), label)
