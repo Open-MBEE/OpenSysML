@@ -510,6 +510,9 @@ func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 		{"abstract that nothing populates", "derived abstract part pool : Node [*] = s; abstract part s :> pool;", []string{"pool", "s"}, true},
 		{"many below a feature valued by it", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s = pool;", []string{"pool", "s", "r"}, true},
 		{"many below a feature valued by a part", "part x : Node; part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s = x;", []string{"pool", "s", "r", "x"}, false},
+		{"body binding a feature, populated from below", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; } part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"body binding a feature, below a feature valued empty", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; } part r : Node [*] :> s = ();", []string{"pool", "s", "r"}, true},
+		{"many below a feature valued empty", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node [*] :> s = ();", []string{"pool", "s", "r"}, true},
 		{"many below an optional feature", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node [0..1] :> s;", []string{"pool", "s"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

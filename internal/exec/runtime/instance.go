@@ -1671,6 +1671,9 @@ func (inst *Instance) materializeIntrinsicValue(ctx *Context, name string, open 
 		if err == nil && !fv.Materialized {
 			_, err = inst.materializeIntrinsic(ctx, fv, name, open)
 		}
+		if err == nil && fv.Materialized && fv.Feature.Symbol != nil {
+			err = inst.readUngivenDeriving(ctx, fv, name)
+		}
 		ctx.afterWrite(fv, before)
 		return err
 	})
@@ -1695,6 +1698,39 @@ func (inst *Instance) holdMadeBefore(ctx *Context, fv *FeatureValue, name string
 		return err
 	}
 	return ctx.assignBindingValue(inst, fv, name, made.HeldValue())
+}
+
+// givenBelow reports whether a feature below the named one, stating a value or making an object, holds any.
+func (inst *Instance) givenBelow(ctx *Context, name string) (bool, error) {
+	for _, feat := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
+		val, err := inst.GetFeatureValue(ctx, feat.Name)
+		if err != nil {
+			return false, ctx.belowErr(inst, "subsetting", feat.Name, name, err)
+		}
+		if !isEmptyValue(val.HeldValue()) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// readUngivenDeriving reads each collection fv subsets whose value is being derived, where fv was
+// held without a feature below it giving it a value: what it holds is then that collection's, a cycle.
+func (inst *Instance) readUngivenDeriving(ctx *Context, fv *FeatureValue, name string) error {
+	deriving := slices.ContainsFunc(ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), func(sub string) bool {
+		return ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}]
+	})
+	if !deriving || !ctx.populatedBelow(inst, name) {
+		return nil
+	}
+	given, err := inst.givenBelow(ctx, name)
+	if err == nil && !given {
+		err = inst.readDerivingSubsetted(ctx, fv, name)
+	}
+	if err != nil {
+		fv.Value, fv.Values, fv.Materialized, fv.intrinsic = Value{}, Value{}, false, false
+	}
+	return err
 }
 
 // materializeIntrinsic evaluates fv from what the model states of its feature: a
@@ -1851,23 +1887,6 @@ func (ctx *Context) holdsOnlyContributions(feat *EffectiveFeature) bool {
 // materializeUnvalued is materializeIntrinsic for a feature no value of its own populates: it holds
 // what the model contributes to it, else the objects or values its declaration gives it.
 func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name string, open *openPopulation) (*FeatureValue, error) {
-	held, err := inst.holdUnvalued(ctx, fv, name, open)
-	if err != nil || held == nil || !held.Materialized || !ctx.populatedBelow(inst, name) {
-		return held, err
-	}
-	// One whose features below gave it nothing holds what the collection it subsets does, whose value is reading it.
-	if values, err := ctx.HeldElements(held.HeldValue()); err != nil || len(values) > 0 {
-		return held, err
-	}
-	if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
-		fv.Value, fv.Values, fv.Materialized, fv.intrinsic = Value{}, Value{}, false, false
-		return nil, err
-	}
-	return held, nil
-}
-
-// holdUnvalued makes fv hold what the model contributes to it, else what its declaration gives it.
-func (inst *Instance) holdUnvalued(ctx *Context, fv *FeatureValue, name string, open *openPopulation) (*FeatureValue, error) {
 	// A collection an optional feature subsets fills its objects: it is read first.
 	if err := ctx.materializeSubsettedCollections(inst, fv); err != nil {
 		return nil, err
