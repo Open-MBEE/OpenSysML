@@ -427,9 +427,8 @@ func (m *migration) madeRole(dp *docPlan, within string, links ...string) string
 	return role
 }
 
-// blockIdentity records the section or block written as target in dp's Document as made of
-// its «Document» class under role, standing only where the one made under within does; one
-// whose id another section or block makes too takes none.
+// blockIdentity records target in dp's Document as made of its «Document» class under role,
+// standing only where the one under within does; an id made twice is written for neither.
 func (m *migration) blockIdentity(dp *docPlan, target, role, within string) {
 	class := dp.d.Class
 	if role == "" {

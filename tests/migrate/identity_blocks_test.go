@@ -229,9 +229,8 @@ func TestSectionsMakingOneIdTakeNone(t *testing.T) {
 	}
 }
 
-// An id taken back once the notation is whole, here for being the id derived for a
-// declaration, goes alone when it is a section's and takes every section and block with it
-// when it is the Document's.
+// An id taken back for being the id derived for a declaration goes alone when it is a
+// section's and takes every section and block with it when it is the Document's.
 func TestBlockIdsTakenBackOnceTheNotationIsWhole(t *testing.T) {
 	const class = `<packagedElement xmi:type="uml:Class" xmi:id="_doc_plant" name="Plant Handbook">`
 	const made = "Model__Plant_20Documents__Foo-document"
