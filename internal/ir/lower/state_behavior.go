@@ -129,9 +129,10 @@ func (b StateBehavior) bodyOrder(g *StateGraph, stmts []Statement) *StatementOrd
 		flow = &ActionGraph{Scope: b.Scope}
 		if g != nil {
 			flow.resolver = g.resolver
+			flow.isolatedOf = &g.isolated
 		}
 	}
-	return BodyStatementOrder(flow, b.Node, stmts)
+	return keptBodyStatementOrder(flow, b.Node, stmts)
 }
 
 // lowerStateBehavior lowers one behavior into the statements it states: the

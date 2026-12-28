@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -888,5 +889,106 @@ func TestConcurrentBehaviorOrderRaceFree(t *testing.T) {
 		}()
 		close(start)
 		wg.Wait()
+	}
+}
+
+// Queries one after another read one isolated model; a query never reads the model
+// another still holds.
+func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
+	graph, err := resolvedStateGraph(t, `package M { state m { entry; then on; state on; } }`)
+	if err != nil {
+		t.Fatalf("resolvedStateGraph: %v", err)
+	}
+	first, done := graph.isolated.take(graph.resolver)
+	if first.sem == nil || first.resolver == graph.resolver {
+		t.Fatalf("the query's semantics are not isolated from the graph's resolver")
+	}
+	second, doneSecond := graph.isolated.take(graph.resolver)
+	if second == first || second.sem == first.sem {
+		t.Errorf("two queries in flight share one semantic model")
+	}
+	doneSecond()
+	done()
+	next, doneNext := graph.isolated.take(graph.resolver)
+	defer doneNext()
+	if next != first {
+		t.Errorf("a later query built its semantics anew, want the model the last one handed back")
+	}
+}
+
+// A join's segment footprints, an unnumbered behavior's footprint and a body order asked for
+// directly read names through nodes made per call: the kept semantics must not retain them.
+func TestPerCallQueriesLeaveKeptSemanticsAlone(t *testing.T) {
+	graph, err := resolvedStateGraph(t, `
+		package M {
+			attribute def Go;
+			part def Flags { attribute armed : ScalarValues::Boolean = false; attribute n : ScalarValues::Integer = 0; }
+			part flags : Flags;
+			state m {
+				attribute a : ScalarValues::Integer = 0;
+				entry; then Owner;
+				state Owner parallel {
+					state left {
+						entry; then l1;
+						state l1;
+						transition first l1 accept Go if M::flags::armed do assign a := M::flags::n then sync;
+					}
+					state right {
+						entry; then r1;
+						state r1;
+						transition first r1 accept Go if M::flags::armed then sync;
+					}
+					join sync;
+					transition first sync then done;
+				}
+				state done;
+			}
+		}
+	`)
+	if err != nil {
+		t.Fatalf("resolvedStateGraph: %v", err)
+	}
+	var join *ast.PseudostateNode
+	for _, ps := range graph.pseudoDecls() {
+		if ps.Kind == ast.PseudostateJoin {
+			join = ps
+		}
+	}
+	if join == nil {
+		t.Fatal("no join lowered")
+	}
+	segs := []*Transition{transitionOut(t, graph, "l1", 0), transitionOut(t, graph, "r1", 0)}
+	if len(segs[0].Effect) != 1 || len(segs[0].Effect[0].Body) == 0 {
+		t.Fatalf("the left segment's effect is %+v, want one behavior with a body", segs[0].Effect)
+	}
+	unnumbered := segs[0].Effect[0]
+	unnumbered.ID = 0
+	flow := &ActionGraph{Scope: unnumbered.Scope, resolver: graph.resolver, isolatedOf: &graph.isolated}
+	queries := map[string]func() string{
+		"join segment footprints": func() string {
+			fps := graph.JoinSegmentFootprints(join, segs)
+			return fps[0].String() + fps[1].String()
+		},
+		"unnumbered behavior footprint": func() string { return graph.BehaviorFootprint(unnumbered).String() },
+		"body order": func() string {
+			return fmt.Sprint(BodyStatementOrder(flow, unnumbered.Node, unnumbered.Body).before)
+		},
+	}
+	kept := func() int {
+		own, done := graph.isolated.take(graph.resolver)
+		defer done()
+		return own.resolver.MemoSize()
+	}
+	for name, query := range queries {
+		first := query()
+		before := kept()
+		for range 50 {
+			if again := query(); again != first {
+				t.Fatalf("%s: a later call answers %s, want the first's %s", name, again, first)
+			}
+		}
+		if after := kept(); after != before {
+			t.Errorf("%s: the kept semantics hold %d entries after 50 more calls, want the %d before them", name, after, before)
+		}
 	}
 }

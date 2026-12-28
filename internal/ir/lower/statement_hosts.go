@@ -17,7 +17,7 @@ func (g *ActionGraph) HostedOrder(id program.NodeID, stmts []Statement) *Stateme
 	}
 	order := g.StatementOrderOf(id)
 	if order == nil {
-		order = g.BodyOrderOf(id, stmts)
+		order = keptBodyStatementOrder(g, g.Provenance.Node(id), stmts)
 	}
 	held, _ := g.hosts.LoadOrStore(key, order)
 	return held.(*StatementOrder)

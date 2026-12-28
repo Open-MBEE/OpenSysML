@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -600,6 +601,27 @@ func freshSemantics(r *resolve.Resolver) (*resolve.Resolver, *semantics.Model) {
 	return fresh, semantics.NewModel(fresh)
 }
 
+// isolatedSemantics is a resolver and semantic model one query at a time reads.
+type isolatedSemantics struct {
+	resolver *resolve.Resolver
+	sem      *semantics.Model
+}
+
+// querySemantics keeps one isolatedSemantics between the lazy footprint and order queries a
+// graph answers once, held by one query at a time; one answered anew each time builds its own.
+type querySemantics struct {
+	idle atomic.Pointer[isolatedSemantics]
+}
+
+// take is the idle semantics over r's index, else a fresh one; done hands it back.
+func (q *querySemantics) take(r *resolve.Resolver) (s *isolatedSemantics, done func()) {
+	if s = q.idle.Swap(nil); s == nil {
+		s = &isolatedSemantics{}
+		s.resolver, s.sem = freshSemantics(r)
+	}
+	return s, func() { q.idle.Store(s) }
+}
+
 // Footprints is node → what advancing a token through the node may read, write,
 // send, accept and converge on, for the model checker's independence relation.
 // It is computed from the lowered graph on first use and shared by every caller.
@@ -607,10 +629,11 @@ func (g *ActionGraph) footprintList() []Footprint {
 	g.footprintsOnce.Do(func() {
 		g.footprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
-		resolver, sem := freshSemantics(g.resolver)
+		own, done := g.querySemantics().take(g.resolver)
+		defer done()
 		for id, node := range g.Provenance.nodes {
 			if id != 0 {
-				g.footprints[id] = footprintOf(g, node, declared, resolver, sem)
+				g.footprints[id] = footprintOf(g, node, declared, own.resolver, own.sem)
 			}
 		}
 	})
@@ -656,12 +679,13 @@ func (g *ActionGraph) bindingFootprintList() []Footprint {
 	g.bindingFootprintsOnce.Do(func() {
 		g.bindingFootprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
-		resolver, sem := freshSemantics(g.resolver)
+		own, done := g.querySemantics().take(g.resolver)
+		defer done()
 		for id, node := range g.Provenance.nodes {
 			if id == 0 {
 				continue
 			}
-			b := &footprintBuilder{resolver: resolver, sem: sem, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
+			b := &footprintBuilder{resolver: own.resolver, sem: own.sem, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
 			b.features()
 			b.bindings()
 			b.flows()
@@ -2626,6 +2650,9 @@ func pinName(aliases map[string]string, pin string) string {
 // streams adds the writes the node's own writes stream on to: a write to a pin
 // of an enclosing node is carried at once along the streaming flows out of it.
 func (b *footprintBuilder) streams() {
+	if b.graph == nil || b.graph.Enclosing == nil {
+		return
+	}
 	seen := make(map[pinKey]bool)
 	for _, place := range slices.Clone(b.footprint.Writes) {
 		if place.Sym == nil {

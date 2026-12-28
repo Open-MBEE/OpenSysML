@@ -46,7 +46,9 @@ func (g *StateGraph) BehaviorFootprint(behavior StateBehavior) Footprint {
 // since a transition's footprint folds in the behaviors of the states it crosses.
 func (g *StateGraph) lowerFootprints() {
 	g.footprintsOnce.Do(func() {
-		resolver, sem := freshSemantics(g.resolver)
+		own, done := g.isolated.take(g.resolver)
+		defer done()
+		resolver, sem := own.resolver, own.sem
 		g.behaviorFootprints = make([]Footprint, int(g.behaviorCount)+1)
 		g.eachBehavior(func(behavior *StateBehavior) {
 			if id := int(behavior.ID); id < len(g.behaviorFootprints) {
@@ -245,7 +247,9 @@ func (g *StateGraph) branchFootprintFrom(source *ast.StateNode, seg *Transition,
 	if fp, ok := g.branchFrom[key]; ok {
 		return fp
 	}
-	resolver, sem := freshSemantics(g.resolver)
+	own, done := g.isolated.take(g.resolver)
+	defer done()
+	resolver, sem := own.resolver, own.sem
 	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: resolver, sem: sem}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
 	if shared {
 		b.exitedBefore = make(map[*ast.StateNode]bool)
@@ -318,7 +322,9 @@ type TransitionStep struct {
 func (g *StateGraph) TransitionSteps() map[*Transition]TransitionStep {
 	g.lowerFootprints()
 	g.stepsOnce.Do(func() {
-		resolver, sem := freshSemantics(g.resolver)
+		own, done := g.isolated.take(g.resolver)
+		defer done()
+		resolver, sem := own.resolver, own.sem
 		g.transitionSteps = make(map[*Transition]TransitionStep)
 		for trans := range g.transitionFootprints {
 			b := transitionBuilder(g, trans, true, resolver, sem)
