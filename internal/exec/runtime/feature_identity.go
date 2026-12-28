@@ -105,7 +105,16 @@ func (ec *EvalContext) lookupHeld(qn *ast.QualifiedName, at *program.Expr) (val 
 			}
 			continue
 		}
-		if val, ok, err := f.read(ec.ctx, bound); err != nil {
+		val, ok, err := f.read(ec.ctx, bound)
+		if err == nil && !ok && f.machine != nil {
+			// A default read before its attribute's turn gives the attribute its first
+			// value; the read then goes through the attribute's cell as any other.
+			var initialized bool
+			if initialized, err = f.machine.initializePending(bound); err == nil && initialized {
+				val, ok, err = f.read(ec.ctx, bound)
+			}
+		}
+		if err != nil {
 			return Value{}, false, nil, err
 		} else if ok {
 			return val, true, nil, nil

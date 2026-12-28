@@ -209,15 +209,6 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 		f.set(name, held) // the run's data mirrors what its occurrence holds
 		return held, true, nil
 	}
-	if !ok && f.machine != nil {
-		// A default read before its attribute's turn gives it its first value, and
-		// the read then goes through the attribute's cell as any other.
-		if initialized, err := f.machine.initializePending(name); err != nil {
-			return Value{}, false, err
-		} else if initialized {
-			return f.read(ctx, name)
-		}
-	}
 	if !ok && f.perf != nil && f.perf.unvalued[name] {
 		// The performance's own attribute, unvalued: that is the answer, not
 		// a same-named value some enclosing frame holds.

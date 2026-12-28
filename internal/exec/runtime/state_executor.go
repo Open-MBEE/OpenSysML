@@ -510,54 +510,22 @@ func (e *StateExecutor) initializeAttribute(init *attributeInit, attr lower.Attr
 	return nil
 }
 
-// initializePending gives the attribute a default being evaluated reads as name its
-// first value, so each default is evaluated once and read as stored. It reports whether
-// it did; a default that reads an attribute whose own default is being evaluated is a
-// cyclic feature value.
-func (e *StateExecutor) initializePending(name string) (bool, error) {
+// initializePending gives the attribute held under key its first value when a default
+// being evaluated reads it, so each default is evaluated once and read as stored. It
+// reports whether it did; a default that reads an attribute whose own default is being
+// evaluated is a cyclic feature value.
+func (e *StateExecutor) initializePending(key string) (bool, error) {
 	init := e.initializing
-	if init == nil || len(init.active) == 0 {
+	if init == nil {
 		return false, nil
 	}
-	reader := init.active[len(init.active)-1]
-	scope := reader.Scope
-	if scope == nil {
-		scope = e.graph.Scope
+	if i, pending := init.pending[key]; pending {
+		return true, e.initializeAttribute(init, e.graph.Attributes[i])
 	}
-	read, ok := resolve.FeatureSymbolInScope(scope, []string{name})
-	if !ok {
-		return false, nil
-	}
-	if i, pending := init.pending[name]; pending {
-		attr := e.graph.Attributes[i]
-		if !e.declaresFeature(attr, read) {
-			return false, nil
-		}
-		return true, e.initializeAttribute(init, attr)
-	}
-	for _, attr := range init.active {
-		if attr.Name == name && e.declaresFeature(attr, read) {
-			return false, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, name)
-		}
+	if slices.ContainsFunc(init.active, func(attr lower.Attribute) bool { return attr.Name == key }) {
+		return false, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, key)
 	}
 	return false, nil
-}
-
-// declaresFeature reports whether attr is the feature read: its own declaration or one
-// it redefines, and not a namesake declared elsewhere.
-func (e *StateExecutor) declaresFeature(attr lower.Attribute, read *symbols.Symbol) bool {
-	if attr.Symbol == nil || attr.Symbol == read {
-		return true
-	}
-	sem := e.ctx.model.semantics
-	if sem == nil {
-		return false
-	}
-	if slices.Contains(sem.AllRedefinedFeatures(attr.Symbol), read) {
-		return true
-	}
-	chain := sem.ParameterRedefinitionChain(attr.Symbol)
-	return len(chain) > 1 && slices.Contains(chain[1:], read)
 }
 
 // bindContextDefault binds an unbound `in ref` parameter of a machine exhibited on an
