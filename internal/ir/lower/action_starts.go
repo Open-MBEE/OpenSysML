@@ -64,6 +64,10 @@ func performedStep(graph *ActionGraph, node ast.Node) bool {
 		return true
 	}
 	usage, ok := node.(*ast.Usage)
+	if ok && usage.IsMessage() {
+		// A transfer beside the steps, not the step the flow starts at.
+		return false
+	}
 	if !ok || len(graph.edgesAt(node)) > 0 || usage.IsPerformedAction() || usage.IsIncludedUseCase() {
 		return true
 	}
@@ -77,7 +81,7 @@ func unorderedSubactions(graph *ActionGraph) []ast.Node {
 	targets := specializedSiblings(graph)
 	var starts []ast.Node
 	for _, node := range graph.decls() {
-		if graph.ids[node] == graph.initial || preceded[node] || !graph.statementRunAt(node) && !startsConcurrently(node) {
+		if graph.ids[node] == graph.initial || preceded[node] || !graph.statementRunAt(node) && !startsConcurrently(node) && !sequencedMessage(graph, node) {
 			continue
 		}
 		// A sibling subsetting or redefining the node performs it: its performance
@@ -88,6 +92,13 @@ func unorderedSubactions(graph *ActionGraph) []ast.Node {
 		starts = append(starts, node)
 	}
 	return starts
+}
+
+// sequencedMessage reports a message a succession leaves: an occurrence the owner's
+// performance encloses, so what follows it is performed. One nothing follows is no step.
+func sequencedMessage(graph *ActionGraph, node ast.Node) bool {
+	usage, ok := node.(*ast.Usage)
+	return ok && usage.IsMessage() && len(graph.edgesAt(node)) > 0
 }
 
 // startsConcurrently reports whether node is a composite subaction its owner
