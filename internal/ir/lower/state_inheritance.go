@@ -623,10 +623,6 @@ func (g *StateGraph) keptAttributes(inherited, own []Attribute) []Attribute {
 		if attr.Symbol != nil && slices.ContainsFunc(kept, func(k Attribute) bool { return k.Symbol == attr.Symbol }) {
 			continue
 		}
-		// A declaration redefining several generals takes the place of each, hidden ones too.
-		kept = slices.DeleteFunc(kept, func(k Attribute) bool {
-			return k.Shadowed && k.Symbol != nil && k.Symbol.Name == attr.Name && g.redefinesAttribute(attr, k)
-		})
 		i := slices.IndexFunc(kept, func(k Attribute) bool { return k.Name == attr.Name })
 		if i >= 0 {
 			key := ShadowedKey(kept[i].Symbol)
@@ -639,6 +635,17 @@ func (g *StateGraph) keptAttributes(inherited, own []Attribute) []Attribute {
 		kept = append(kept, attr)
 	}
 	return kept
+}
+
+// machineAttributes are the attributes the machine's own body holds: keptAttributes, less a
+// hidden one that an attribute redefining several generals takes the place of as well.
+func (g *StateGraph) machineAttributes(inherited, own []Attribute) []Attribute {
+	kept := g.keptAttributes(inherited, own)
+	return slices.DeleteFunc(kept, func(k Attribute) bool {
+		return k.Shadowed && k.Symbol != nil && slices.ContainsFunc(kept, func(attr Attribute) bool {
+			return !attr.Shadowed && attr.Name == k.Symbol.Name && g.redefinesAttribute(attr, k)
+		})
+	})
 }
 
 // redefinesAttribute reports whether nearer redefines farther: by clause, or as a
