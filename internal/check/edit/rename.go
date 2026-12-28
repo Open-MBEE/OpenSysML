@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -56,6 +57,11 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 		}
 		return nil, e
 	}
+	in := [][]string{placeOf(m.Index, sym.DocName, ident.NameSpan.Offset)}
+	for _, occ := range occurrences {
+		in = append(in, placeOf(m.Index, cmp.Or(occ.doc, m.Source.Name()), occ.Span().Offset))
+	}
+	m.places.renamed(sym, ident.Name, op.NewName, in)
 	declaration := splice{span: ident.NameSpan, text: op.NewName, opIndex: i, target: op.Target}
 	if sym.DocName != m.Source.Name() {
 		declaration.doc = sym.DocName

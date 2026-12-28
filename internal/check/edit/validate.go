@@ -2,6 +2,7 @@ package edit
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -87,7 +88,7 @@ func (m Model) validate(edited rewrites) error {
 		sf          *source.SourceFile
 		root        *ast.RootNamespace
 		editedParse []diag.Diagnostic
-		before      []diag.Diagnostic
+		before      []located
 	}
 	rereads := make([]*reread, 0, len(edited))
 	for _, name := range edited.names(own) {
@@ -99,7 +100,7 @@ func (m Model) validate(edited rewrites) error {
 		if introduced := introduced(originalParse, errorsOnly(rr.editedParse)); len(introduced) > 0 {
 			return invalidResult(own, sf, introduced, "does not parse")
 		}
-		rr.before = errorsOnly(originalParse)
+		rr.before = m.placedBefore(doc, errorsOnly(originalParse))
 		rereads = append(rereads, rr)
 	}
 	if m.deferred != nil && len(m.deferred.pending)+len(m.deferred.anchored) > 0 {
@@ -120,7 +121,7 @@ func (m Model) validate(edited rewrites) error {
 	// share one index, in which each is in turn the document under its name.
 	for _, rr := range rereads {
 		rr.reindex = m.reindex
-		rr.before = append(errorsOnly(rr.baseline(rr.editedParse)), rr.before...)
+		rr.before = append(m.placedBefore(rr.Model, errorsOnly(rr.baseline(rr.editedParse))), rr.before...)
 	}
 	var idx *symbols.Index
 	rewritten := make(map[string]*source.SourceFile, len(rereads))
@@ -135,7 +136,7 @@ func (m Model) validate(edited rewrites) error {
 		if err := m.Analysis.Cancelled(); err != nil {
 			return err
 		}
-		if introduced := m.introducedBy(rr.before, after); len(introduced) > 0 {
+		if introduced := m.introducedBy(rr.before, m.placedAfter(idx, rr.sf.Name(), after)); len(introduced) > 0 {
 			return invalidResult(own, rr.sf, introduced, "is not valid")
 		}
 	}
@@ -241,9 +242,8 @@ func errorsOnly(diags []diag.Diagnostic) []diag.Diagnostic {
 	return out
 }
 
-// introduced returns the diagnostics of the edited notation that the original
-// did not already have. Spans move when bytes are spliced, so a diagnostic is
-// identified by what it says rather than by where it says it.
+// introduced returns the diagnostics of the edited notation that the original did not
+// already have, each identified by what it says: spans move when bytes are spliced.
 func introduced(before, after []diag.Diagnostic) []diag.Diagnostic {
 	counts := map[string]int{}
 	for _, d := range before {
@@ -261,43 +261,47 @@ func introduced(before, after []diag.Diagnostic) []diag.Diagnostic {
 	return out
 }
 
-// respelling is a name a rename operation respells.
-type respelling struct{ from, to string }
-
-// renamesOf lists the names ops rename, each as a message quotes it; none when another kind
-// of operation is among them, which may remove an error rather than respell it.
-func renamesOf(ops []Operation) []respelling {
-	var out []respelling
-	for _, op := range ops {
-		if op.Kind != OpRename {
-			return nil
-		}
-		segments, ok := source.QualifiedNameSegments(op.Target)
-		if !ok || len(segments) == 0 {
-			continue
-		}
-		if from, to := segments[len(segments)-1], symbolName(op.NewName); from != to {
-			out = append(out, respelling{from: from, to: to})
-		}
-	}
-	return out
+// respelling is a name a rename operation respells, as a message quotes it, and the
+// elements it respells the name in, as placed once the first since moves were made.
+type respelling struct {
+	from, to string
+	in       [][]string
+	since    int
 }
 
 // introducedBy is introduced under the renames of the Apply call: an error of the
 // original the edited model words with the new name is that error respelled, not a new one.
-func (m Model) introducedBy(before, after []diag.Diagnostic) []diag.Diagnostic {
-	added := introduced(before, after)
-	if len(added) == 0 || len(m.renames) == 0 {
-		return added
-	}
-	var respelled []diag.Diagnostic
-	for _, d := range introduced(after, before) { // the original's errors the edit no longer words so
-		for _, r := range m.renames {
-			d.Message = respellName(d.Message, r)
+func (m Model) introducedBy(before, after []located) []diag.Diagnostic {
+	added := introducedAt(before, after)
+	if renames := m.places.respellings(); len(added) > 0 && len(renames) > 0 {
+		for _, l := range introducedAt(after, before) { // the original's errors the edit no longer words so
+			if m.places.rewritten(l.place) {
+				continue
+			}
+			// The renames that wrote in the element word it; failing that, in an edit of
+			// renames alone, every rename does, for a message that names what the element
+			// reaches without spelling it.
+			written, named := l, l
+			for _, r := range renames {
+				named.Message = respellName(named.Message, r)
+				if m.places.respelledIn(r, l.place) {
+					written.Message = respellName(written.Message, r)
+				}
+			}
+			if rest := introducedAt([]located{written}, added); len(rest) < len(added) {
+				added = rest
+				continue
+			}
+			if !m.places.mixed {
+				added = introducedAt([]located{named}, added)
+			}
 		}
-		respelled = append(respelled, d)
 	}
-	return introduced(respelled, added)
+	out := make([]diag.Diagnostic, len(added))
+	for i, l := range added {
+		out[i] = l.Diagnostic
+	}
+	return out
 }
 
 // respellName rewrites the whole-name occurrences of r.from in message.
@@ -331,4 +335,232 @@ func nameRune(c rune) bool {
 
 func diagKey(d diag.Diagnostic) string {
 	return d.Source + "\x00" + d.Code + "\x00" + d.Message
+}
+
+// located is a diagnostic and the element it is reported in, outermost name first.
+type located struct {
+	diag.Diagnostic
+	place string
+}
+
+// introducedAt is introduced over located diagnostics: one is the original's only in the same element.
+func introducedAt(before, after []located) []located {
+	key := func(l located) string { return diagKey(l.Diagnostic) + "\x00" + l.place }
+	counts := map[string]int{}
+	for _, l := range before {
+		counts[key(l)]++
+	}
+	var out []located
+	for _, l := range after {
+		if k := key(l); counts[k] > 0 {
+			counts[k]--
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// rewritten is an element another operation than a rename or a move wrote in, as placed
+// once the first since moves were made; within is set where it rewrote the element itself.
+type rewritten struct {
+	place  []string
+	since  int
+	within bool
+}
+
+// rehomed is an element an operation renames or moves, as its names before and after.
+type rehomed struct{ from, to []string }
+
+// relocations are the elements the operations of an Apply call rename or move, in order.
+type relocations struct {
+	moved   []rehomed
+	renames []respelling
+	written []rewritten
+	kinds   []OpKind
+	// unplaced is set where an operation relocates an element its names do not follow, and
+	// mixed where one is not a rename: together an error is told by what it says alone.
+	unplaced, mixed bool
+}
+
+// relocationsOf prepares to follow the elements ops rename or move.
+func relocationsOf(ops []Operation) *relocations {
+	out := &relocations{}
+	for _, op := range ops {
+		out.kinds = append(out.kinds, op.Kind)
+		out.mixed = out.mixed || op.Kind != OpRename
+		out.unplaced = out.unplaced || op.Kind == OpExtractDefinition || op.Kind == OpInlineDefinition
+	}
+	return out
+}
+
+// renamed records that sym, declared and quoted by name, is now named to in the elements in.
+func (r *relocations) renamed(sym *symbols.Symbol, name, to string, in [][]string) {
+	if r == nil {
+		return
+	}
+	to = symbolName(to)
+	r.renames = append(r.renames, respelling{from: name, to: to, in: in, since: len(r.moved)})
+	from := symbols.NameChain(sym)
+	r.moved = append(r.moved, rehomed{from: from, to: append(slices.Clone(from[:len(from)-1]), to)})
+}
+
+// rewrote records the elements the splices of an operation that is no rename or move write in.
+func (r *relocations) rewrote(m Model, splices []splice) {
+	if r == nil || m.Index == nil {
+		return
+	}
+	for _, sp := range splices {
+		if i := sp.opIndex; i < 0 || i >= len(r.kinds) || r.kinds[i] == OpRename || r.kinds[i] == OpMove {
+			continue
+		}
+		doc := sp.document(m.Source.Name())
+		in, ok := m.inDocument(doc)
+		if !ok {
+			continue // rewrite refuses the edit
+		}
+		place := placeOf(m.Index, doc, writtenAt(in.Source.Bytes(), sp.span))
+		within := sp.span.Len > 0
+		r.written = append(r.written, rewritten{place: place, since: len(r.moved), within: within})
+	}
+}
+
+// since is place once the moves made after the first n are made.
+func (r *relocations) since(n int, place []string) []string {
+	for _, mv := range r.moved[n:] {
+		place = mv.after(place)
+	}
+	return place
+}
+
+// writtenAt is the offset whose element a splice writes in: the first token the span
+// replaces past the notes and comments before a declaration, or the one before an insertion.
+func writtenAt(text []byte, span source.Span) int {
+	if span.Len == 0 {
+		return max(span.Offset-1, 0)
+	}
+	lx := lexer.New(source.New("<span>", text[span.Offset:min(span.End(), len(text))]))
+	for tok := lx.Next(); tok.Kind != lexer.EOF; tok = lx.Next() {
+		if !tok.IsTrivia() && tok.Kind != lexer.RegularComment {
+			return span.Offset + tok.Span.Offset
+		}
+	}
+	return span.Offset
+}
+
+// rewritten reports whether an operation that is no rename or move wrote in the element at
+// place: the edit worded an error there itself.
+func (r *relocations) rewritten(place string) bool {
+	if !r.placed() {
+		return false
+	}
+	for _, w := range r.written {
+		at := strings.Join(r.since(w.since, w.place), "\x00")
+		if place == at || (w.within && strings.HasPrefix(place, at+"\x00")) {
+			return true
+		}
+	}
+	return false
+}
+
+// respelledIn reports whether rename wrote its new name in the element at place.
+func (r *relocations) respelledIn(rename respelling, place string) bool {
+	if !r.placed() {
+		return true
+	}
+	for _, in := range rename.in {
+		if strings.Join(r.since(rename.since, in), "\x00") == place {
+			return true
+		}
+	}
+	return false
+}
+
+// rehomedTo records that sym is now declared in scope.
+func (r *relocations) rehomedTo(sym *symbols.Symbol, scope *symbols.Scope) {
+	if r == nil {
+		return
+	}
+	if !sym.Named() || scope == nil {
+		r.unplaced = true // its errors are placed in its owner, as its siblings' are
+		return
+	}
+	r.moved = append(r.moved, rehomed{from: symbols.NameChain(sym), to: append(scopeNames(scope), sym.Name)})
+}
+
+// scopeNames names the declaration opening scope, outermost first.
+func scopeNames(scope *symbols.Scope) []string {
+	var names []string
+	for ; scope != nil && scope.Owner() != nil; scope = scope.Owner().OwnerScope {
+		if owner := scope.Owner(); owner.Named() {
+			names = append(names, owner.Name)
+		}
+	}
+	slices.Reverse(names)
+	return names
+}
+
+// placed reports whether an error is identified by the element it is reported in.
+func (r *relocations) placed() bool { return r != nil && !r.unplaced }
+
+// respellings are the renames an original error may be reworded by: none where another
+// operation may have removed it and the errors are not placed to tell.
+func (r *relocations) respellings() []respelling {
+	if r == nil || (r.mixed && r.unplaced) {
+		return nil
+	}
+	return r.renames
+}
+
+// after is the place the operations leave the element at place.
+func (r *relocations) after(place []string) []string {
+	for _, mv := range r.moved {
+		place = mv.after(place)
+	}
+	return place
+}
+
+// after is place once the element is rehomed: its own, or one inside it.
+func (mv rehomed) after(place []string) []string {
+	if len(place) >= len(mv.from) && slices.Equal(place[:len(mv.from)], mv.from) {
+		return append(slices.Clone(mv.to), place[len(mv.from):]...)
+	}
+	return place
+}
+
+// placeOf names the innermost declaration of the document covering offset, outermost first.
+func placeOf(idx *symbols.Index, document string, offset int) []string {
+	scope := idx.DocumentRoot(document)
+	if scope == nil {
+		return nil
+	}
+	for next := childCovering(scope, offset); next != nil; next = childCovering(scope, offset) {
+		scope = next
+	}
+	return scopeNames(scope)
+}
+
+// placedBefore locates the original's errors where the operations leave their elements.
+func (m Model) placedBefore(doc Model, diags []diag.Diagnostic) []located {
+	out := make([]located, len(diags))
+	for i, d := range diags {
+		out[i].Diagnostic = d
+		if m.places.placed() && doc.Index != nil {
+			place := m.places.after(placeOf(doc.Index, doc.Source.Name(), d.Span.Offset))
+			out[i].place = strings.Join(place, "\x00")
+		}
+	}
+	return out
+}
+
+// placedAfter locates the edited document's errors in the elements they are reported in.
+func (m Model) placedAfter(idx *symbols.Index, document string, diags []diag.Diagnostic) []located {
+	out := make([]located, len(diags))
+	for i, d := range diags {
+		out[i].Diagnostic = d
+		if m.places.placed() {
+			out[i].place = strings.Join(placeOf(idx, document, d.Span.Offset), "\x00")
+		}
+	}
+	return out
 }
