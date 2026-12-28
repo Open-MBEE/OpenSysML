@@ -77,7 +77,7 @@ func performedStep(graph *ActionGraph, node ast.Node) bool {
 // leads to, Initial aside, in declaration order.
 func unorderedSubactions(graph *ActionGraph) []ast.Node {
 	preceded := precededNodes(graph)
-	targets := specializedSiblings(graph)
+	targets := specializedSiblings(graph, preceded)
 	var starts []ast.Node
 	for _, node := range graph.decls() {
 		if graph.ids[node] == graph.initial || preceded[node] || !graph.statementRunAt(node) && !startsConcurrently(node) && !sequencedMessage(graph, node) {
@@ -136,12 +136,12 @@ func precededNodes(graph *ActionGraph) map[ast.Node]bool {
 
 // specializedSiblings names the nodes of graph another node of it subsets,
 // redefines or is typed by.
-func specializedSiblings(graph *ActionGraph) map[string]bool {
+func specializedSiblings(graph *ActionGraph, preceded map[ast.Node]bool) map[string]bool {
 	targets := make(map[string]bool)
 	for _, node := range graph.decls() {
 		usage, ok := node.(*ast.Usage)
-		if !ok || usage.IsMessage() && !sequencedMessage(graph, node) {
-			// A message nothing follows is no step, so it performs no sibling.
+		if !ok || usage.IsMessage() && !sequencedMessage(graph, node) && !preceded[node] {
+			// A message no succession touches is no step, so it performs no sibling.
 			continue
 		}
 		for _, rel := range usage.Relationships {
