@@ -60,10 +60,7 @@ func TestPortabilityBackendIsAVerifiedVersion(t *testing.T) {
 	solver := requireSolver(t)
 	want := verifiedVersions(solver.Name, runtime.GOOS)
 	if len(want) == 0 {
-		if testgate.Required(solverRequiredEnv) {
-			t.Fatalf("%s is not a verified backend: a run that requires a solver must use z3 or cvc5", solver.Name)
-		}
-		t.Skipf("%s is not a verified backend, so no version of it is promised", solver.Name)
+		testgate.Missing(t, solverRequiredEnv, fmt.Sprintf("%s is not a verified backend, so no version of it is promised", solver.Name))
 	}
 	got := backendVersion(t, solver.Path)
 	if slices.Contains(want, got) {

@@ -150,9 +150,9 @@ var workloads = []workload{
 	{"vehicle", vehicle},
 }
 
-// TestSyntheticModelValidates keeps the generator in step with the grammar.
+// TestSyntheticModelValidates keeps the generator in step with the grammar, at the size the benchmarks run.
 func TestSyntheticModelValidates(t *testing.T) {
-	p := parser.New(source.New("perf.sysml", syntheticModel(3)))
+	p := parser.New(source.New("perf.sysml", syntheticModel(syntheticBlocks)))
 	root := p.ParseFile()
 	if len(p.Diagnostics) > 0 {
 		t.Fatalf("synthetic model: %v", p.Diagnostics[0])

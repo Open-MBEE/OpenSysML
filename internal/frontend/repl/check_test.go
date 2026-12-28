@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -18,10 +19,7 @@ const solverRequiredEnv = "OPENSYSML_REQUIRE_SMT"
 func requireSolver(t *testing.T) {
 	t.Helper()
 	if _, err := solve.Discover(); err != nil {
-		if testgate.Required(solverRequiredEnv) {
-			t.Fatalf("%s is set but no solver was found: %v", solverRequiredEnv, err)
-		}
-		t.Skipf("no SMT solver installed: %v", err)
+		testgate.Missing(t, solverRequiredEnv, fmt.Sprintf("no SMT solver installed: %v", err))
 	}
 }
 

@@ -3,6 +3,7 @@ package view
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"html"
 	"os"
 	"os/exec"
@@ -581,23 +582,16 @@ func TestDOTOrthoHorizontalPortLabelsClearNodes(t *testing.T) {
 // one the test skips, unless the toolchain is required, when it fails.
 func installedDot(t *testing.T) string {
 	t.Helper()
-	required := testgate.Required("OPENSYSML_REQUIRE_PDF_TOOLCHAIN")
 	path, err := locateHostDot(t)
 	if err != nil {
-		if required {
-			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN is set but %v", err)
-		}
-		t.Skipf("%v; the layered goldens are unchecked", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", fmt.Sprintf("%v; the layered goldens are unchecked", err))
 	}
 	version, err := layout.Version(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if version != pinnedGraphviz {
-		if required {
-			t.Fatalf("%s is Graphviz %s; the goldens are recorded with %s, which scripts/download-doc-pdf-toolchain.sh provisions", path, version, pinnedGraphviz)
-		}
-		t.Skipf("%s is Graphviz %s, not the pinned %s; the layered goldens are unchecked", path, version, pinnedGraphviz)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", fmt.Sprintf("%s is Graphviz %s, not the pinned %s the goldens are recorded with, which scripts/download-doc-pdf-toolchain.sh provisions", path, version, pinnedGraphviz))
 	}
 	return path
 }

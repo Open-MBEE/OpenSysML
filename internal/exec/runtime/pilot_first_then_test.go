@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,10 +20,7 @@ func TestPilotProvidePowerRunsUntilItsAccept(t *testing.T) {
 		"03-Function-based Behavior", "3a-Function-based Behavior-2.sysml")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if testgate.Required("OPENSYSML_REQUIRE_PILOT_CORPORA") {
-			t.Fatalf("pilot corpora required but absent: %v", err)
-		}
-		t.Skipf("pilot corpora absent; run ./scripts/download-pilot-corpora.sh: %v", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PILOT_CORPORA", fmt.Sprintf("pilot corpora absent; run ./scripts/download-pilot-corpora.sh: %v", err))
 	}
 	file := parser.New(source.New(path, data)).ParseFile()
 	idx, _, ctx := buildRuntimeWithLibraries(t, path, file)

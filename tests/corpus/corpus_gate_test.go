@@ -4,13 +4,14 @@ package corpus
 
 import (
 	"fmt"
-	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -89,7 +90,7 @@ var specExamplesGate = corpusGate{
 }
 
 // skip skips locally but fails when the require-env is set, so the gate cannot
-// pass by skipping. Announced on stderr because -v-less runs hide skip reasons.
+// pass by skipping. The banner names what did not run and how to run it.
 func (g corpusGate) skip(t *testing.T, reason string) {
 	t.Helper()
 	if testgate.Required(g.requireEnv) {
@@ -326,22 +327,32 @@ func (g corpusGate) readExpected(t *testing.T) (map[string]int, map[string]int) 
 	if err != nil {
 		t.Fatalf("read %s: %v", g.expected, err)
 	}
+	totals, want, err := g.parseExpected(string(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return totals, want
+}
 
-	totals := make(map[string]int, len(g.roots))
-	want := make(map[string]int)
-	for i, line := range strings.Split(string(content), "\n") {
+func (g corpusGate) parseExpected(content string) (totals, want map[string]int, err error) {
+	totals = make(map[string]int, len(g.roots))
+	want = make(map[string]int)
+	for i, line := range strings.Split(content, "\n") {
 		line = strings.TrimRight(line, "\r")
 		if rest, ok := strings.CutPrefix(line, "# files: "); ok {
 			root, count, found := strings.Cut(rest, " ")
 			if !found {
 				if len(g.roots) > 1 {
-					t.Fatalf("%s:%d: want \"# files: <root> <n>\", got %q", g.expected, i+1, line)
+					return nil, nil, fmt.Errorf("%s:%d: want \"# files: <root> <n>\", got %q", g.expected, i+1, line)
 				}
 				root, count = g.roots[0].name, rest
 			}
+			if _, dup := totals[root]; dup {
+				return nil, nil, fmt.Errorf("%s:%d: the size of %s is recorded twice", g.expected, i+1, root)
+			}
 			totals[root], err = strconv.Atoi(count)
 			if err != nil {
-				t.Fatalf("%s:%d: bad file count: %v", g.expected, i+1, err)
+				return nil, nil, fmt.Errorf("%s:%d: bad file count: %v", g.expected, i+1, err)
 			}
 			continue
 		}
@@ -350,15 +361,34 @@ func (g corpusGate) readExpected(t *testing.T) (map[string]int, map[string]int) 
 		}
 		count, path, found := strings.Cut(line, "\t")
 		if !found {
-			t.Fatalf("%s:%d: want \"<count>\\t<path>\", got %q", g.expected, i+1, line)
+			return nil, nil, fmt.Errorf("%s:%d: want \"<count>\\t<path>\", got %q", g.expected, i+1, line)
 		}
 		n, err := strconv.Atoi(count)
 		if err != nil {
-			t.Fatalf("%s:%d: bad count: %v", g.expected, i+1, err)
+			return nil, nil, fmt.Errorf("%s:%d: bad count: %v", g.expected, i+1, err)
+		}
+		if _, dup := want[path]; dup {
+			return nil, nil, fmt.Errorf("%s:%d: %s is recorded twice", g.expected, i+1, path)
 		}
 		want[path] = n
 	}
-	return totals, want
+	return totals, want, nil
+}
+
+func TestExpectationsRejectDuplicates(t *testing.T) {
+	gate := corpusGate{expected: "expected.txt", roots: []corpusRoot{{name: "one"}, {name: "two"}}}
+	for name, tc := range map[string]struct{ content, wantErr string }{
+		"distinct":       {"# files: one 1\n# files: two 1\n1\tone/a.sysml\n2\ttwo/a.sysml\n", ""},
+		"repeated path":  {"1\tone/a.sysml\n2\tone/a.sysml\n", "expected.txt:2: one/a.sysml is recorded twice"},
+		"repeated total": {"# files: one 1\n# files: one 2\n", "expected.txt:2: the size of one is recorded twice"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, _, err := gate.parseExpected(tc.content)
+			if got := fmt.Sprint(err); (tc.wantErr == "" && err != nil) || (tc.wantErr != "" && got != tc.wantErr) {
+				t.Errorf("error = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
 }
 
 // checkRootSizes fails when a root holds a different number of files than the

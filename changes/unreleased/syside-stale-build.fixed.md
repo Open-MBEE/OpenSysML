@@ -1,0 +1,1 @@
+- `scripts/download-syside.sh` reuses an existing `build/syside` only when its `syside-pin.txt` names the requested SysIDE release, commit, specification and standard library commit; a build from another pin is rebuilt instead of being reported as already built.

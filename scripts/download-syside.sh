@@ -47,10 +47,19 @@ case "${1:-}" in
 		;;
 esac
 
+# What a finished build is stamped with, and what an existing one must carry to be reused.
+stamp="SYSIDE_VERSION=$SYSIDE_TAG
+SYSIDE_COMMIT=$SYSIDE_COMMIT
+SYSIDE_SPEC=$SYSIDE_SPEC
+SYSIDE_STDLIB_COMMIT=$SYSIDE_STDLIB_COMMIT"
+
 if [[ "$force" -eq 0 ]] && [[ -x "$launcher" ]] && [[ -f "$pin" ]] && [[ -d "$library" ]]; then
-	echo "SysIDE already built at $target"
-	echo "Remove that directory, or pass --force, to re-provision."
-	exit 0
+	if [[ "$(cat "$pin")" == "$stamp" ]]; then
+		echo "SysIDE already built at $target"
+		echo "Remove that directory, or pass --force, to re-provision."
+		exit 0
+	fi
+	echo "SysIDE at $target was built from another pin; rebuilding it"
 fi
 
 if [[ ! -f "$source" ]]; then
@@ -202,12 +211,7 @@ exec node --no-warnings "\$SCRIPT_DIR/validate-syside.cjs" "\$@"
 EOF
 chmod +x "$launcher"
 
-cat >"$pin" <<EOF
-SYSIDE_VERSION=$SYSIDE_TAG
-SYSIDE_COMMIT=$SYSIDE_COMMIT
-SYSIDE_SPEC=$SYSIDE_SPEC
-SYSIDE_STDLIB_COMMIT=$SYSIDE_STDLIB_COMMIT
-EOF
+printf '%s\n' "$stamp" >"$pin"
 
 echo "Built $launcher (SysIDE $SYSIDE_TAG, $SYSIDE_SPEC standard library)"
 echo "The differential harness picks it up automatically:"

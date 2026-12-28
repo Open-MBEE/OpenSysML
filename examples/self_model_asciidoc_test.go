@@ -3,6 +3,7 @@ package examples
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -41,11 +42,8 @@ func requireAsciiDocConverter(t *testing.T) {
 	_, err := markup.AsciiDoc{}.Parse(context.Background(), "A probe.\n")
 	var tool *markup.ToolError
 	if errors.As(err, &tool) && tool.Missing {
-		if required := testgate.Value(pdfToolchainRequired); required != "" {
-			t.Fatalf("%s=%s but %v", pdfToolchainRequired, required, err)
-		}
-		t.Skipf("%s is unset and %s is not on PATH: run ./scripts/download-doc-pdf-toolchain.sh and point %s at build/doc-pdf/asciidoctor/asciidoctor-json.js",
-			markup.AsciiDocEnv, tool.Tool, markup.AsciiDocEnv)
+		testgate.Missing(t, pdfToolchainRequired, fmt.Sprintf("%s is unset and %s is not on PATH: run ./scripts/download-doc-pdf-toolchain.sh and point %s at build/doc-pdf/asciidoctor/asciidoctor-json.js",
+			markup.AsciiDocEnv, tool.Tool, markup.AsciiDocEnv))
 	}
 	if err != nil {
 		t.Fatalf("the AsciiDoc converter does not parse a one-line body: %v", err)

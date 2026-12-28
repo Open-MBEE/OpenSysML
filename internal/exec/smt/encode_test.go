@@ -33,10 +33,7 @@ func requireSolver(t *testing.T) *solve.Solver {
 	if !errors.Is(err, solve.ErrNoSolver) {
 		t.Fatalf("discover a solver: %v", err)
 	}
-	if testgate.Required(solverRequiredEnv) {
-		t.Fatalf("%s=%s but %v", solverRequiredEnv, testgate.Value(solverRequiredEnv), err)
-	}
-	t.Skipf("no SMT solver installed: %v", err)
+	testgate.Missing(t, solverRequiredEnv, fmt.Sprintf("no SMT solver installed: %v", err))
 	return nil
 }
 

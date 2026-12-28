@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -17,10 +18,7 @@ import (
 func requireSolver(t *testing.T) {
 	t.Helper()
 	if _, err := solve.Discover(); err != nil {
-		if testgate.Required("OPENSYSML_REQUIRE_SMT") {
-			t.Fatalf("no SMT solver found, but OPENSYSML_REQUIRE_SMT is set: %v", err)
-		}
-		t.Skipf("no SMT solver installed: %v", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_SMT", fmt.Sprintf("no SMT solver installed: %v", err))
 	}
 }
 

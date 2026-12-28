@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,10 +44,7 @@ func needsSolver(t *testing.T) {
 		if !errors.Is(err, solve.ErrNoSolver) {
 			t.Fatalf("discover a solver: %v", err)
 		}
-		if testgate.Required("OPENSYSML_REQUIRE_SMT") {
-			t.Fatalf("OPENSYSML_REQUIRE_SMT is set but %v", err)
-		}
-		t.Skipf("no SMT solver installed: %v", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_SMT", fmt.Sprintf("no SMT solver installed: %v", err))
 	}
 }
 

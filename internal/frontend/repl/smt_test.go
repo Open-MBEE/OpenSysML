@@ -2,6 +2,7 @@ package repl
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,10 +42,7 @@ func symbolicSession(t *testing.T, source string) *Session {
 		if !errors.Is(err, solve.ErrNoSolver) {
 			t.Fatalf("discover a solver: %v", err)
 		}
-		if testgate.Required("OPENSYSML_REQUIRE_SMT") {
-			t.Fatalf("OPENSYSML_REQUIRE_SMT is set but %v", err)
-		}
-		t.Skipf("no SMT solver installed: %v", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_SMT", fmt.Sprintf("no SMT solver installed: %v", err))
 	}
 	return loadSource(t, source)
 }

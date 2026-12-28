@@ -1,6 +1,7 @@
 package corpussubset
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,5 +94,46 @@ func TestFilterPathsAndWantsAnyFollowTheList(t *testing.T) {
 	whole := Must(t, root)
 	if !whole.WantsAny("../../examples", nil) || len(whole.FilterPaths("../../examples", paths)) != 3 {
 		t.Errorf("the whole corpus wants every directory and every path")
+	}
+}
+
+// recorder is a TB that keeps its log and runs its cleanups when told to.
+type recorder struct {
+	testing.TB
+	log      []string
+	cleanups []func()
+}
+
+func (r *recorder) Name() string { return "TestSweep" }
+
+func (r *recorder) Cleanup(f func()) { r.cleanups = append(r.cleanups, f) }
+
+func (r *recorder) Logf(format string, args ...any) {
+	r.log = append(r.log, fmt.Sprintf(format, args...))
+}
+
+func TestMustAnnouncesTheScopeOfASubset(t *testing.T) {
+	root := writeList(t, "a.sysml", "demo/one.sysml")
+	sweep := func() []string {
+		tb := &recorder{TB: t}
+		s := Must(tb, root)
+		s.FilterPaths("examples", []string{"examples/a.sysml", "examples/b.sysml", "elsewhere/c.sysml"})
+		s.WantsAny("examples", []string{"examples/demo/one.sysml", "examples/demo/two.sysml"})
+		s.WantsAny("examples", []string{"examples/other/one.sysml", "examples/other/two.sysml"})
+		for _, f := range tb.cleanups {
+			f()
+		}
+		return tb.log
+	}
+
+	t.Setenv(EnvVar, "")
+	if log := sweep(); len(log) != 0 {
+		t.Errorf("a whole-corpus sweep announced %q", log)
+	}
+	t.Setenv(EnvVar, ConstructCover)
+	log := sweep()
+	want := "CORPUS SUBSET: TestSweep read 3 of the 6 examples/ files it sweeps under " + EnvVar + "=" + ConstructCover + ", leaving 3 unchecked"
+	if len(log) != 1 || !strings.HasPrefix(log[0], want) {
+		t.Errorf("announced %q, want %q", log, want)
 	}
 }

@@ -116,17 +116,17 @@ func BenchmarkIndexAddOnly(b *testing.B) {
 	}
 }
 
-// Full analysis (all passes) over an indexed model.
+// Full analysis (all passes) over a freshly indexed model; building the index is not timed.
 func BenchmarkAnalyze(b *testing.B) {
 	for _, w := range workloads {
 		b.Run(w.name, func(b *testing.B) {
 			root := parseRoot(b, "m.sysml", w.src(b))
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
+				b.StopTimer()
 				idx := libs.NewModelIndex()
 				idx.AddDocument("m.sysml", root)
 				idx.ExpandWildcardImports()
-				b.StopTimer()
 				b.StartTimer()
 				diags := passes.AnalyzeWithOptions("m.sysml", source.KindSysML, root, nil, idx, passes.Options{})
 				for _, d := range diags {

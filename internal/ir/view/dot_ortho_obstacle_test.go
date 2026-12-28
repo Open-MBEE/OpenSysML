@@ -113,23 +113,16 @@ func orthoObstacleCrossings(dot string) []string {
 func requireObstacleDot(t *testing.T) {
 	t.Helper()
 	t.Setenv(layout.EnvVar, obstacleDot)
-	required := testgate.Required("OPENSYSML_REQUIRE_PDF_TOOLCHAIN")
 	path, err := layout.Locate()
 	if err != nil {
-		if required {
-			t.Fatal(err)
-		}
-		t.Skip(err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", err.Error())
 	}
 	version, err := layout.Version(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if version != "16.1.0" {
-		if required {
-			t.Fatalf("Graphviz %s, want 16.1.0", version)
-		}
-		t.Skipf("Graphviz %s, want 16.1.0", version)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", fmt.Sprintf("Graphviz is %s, want 16.1.0", version))
 	}
 }
 

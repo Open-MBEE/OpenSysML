@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,10 +75,7 @@ func TestValidateWithoutMarkupConverterWarns(t *testing.T) {
 func TestValidateWithMarkupConverterChecksBodies(t *testing.T) {
 	converter := os.Getenv(markup.AsciiDocEnv)
 	if converter == "" {
-		if required := testgate.Value("OPENSYSML_REQUIRE_PDF_TOOLCHAIN"); required != "" {
-			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN=%s but %s is unset", required, markup.AsciiDocEnv)
-		}
-		t.Skipf("%s is unset", markup.AsciiDocEnv)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", fmt.Sprintf("%s is unset", markup.AsciiDocEnv))
 	}
 	binary := buildCLI(t)
 	result := runSysml(t, binary, hostEnv(t, converter), "-validate", "-warnings-as-errors", selfModelDir)

@@ -3,6 +3,7 @@ package view
 import (
 	"bytes"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -247,10 +248,7 @@ func anyDot(t *testing.T) string {
 	t.Helper()
 	path, err := locateHostDot(t)
 	if err != nil {
-		if testgate.Required("OPENSYSML_REQUIRE_PDF_TOOLCHAIN") {
-			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN is set but %v", err)
-		}
-		t.Skipf("%v; the drawn glyphs are unchecked", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_PDF_TOOLCHAIN", fmt.Sprintf("%v; the drawn glyphs are unchecked", err))
 	}
 	return path
 }

@@ -432,10 +432,7 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 		output, err := runAsciiDoc(context.Background(), readFixture(t, name))
 		var tool *ToolError
 		if errors.As(err, &tool) && tool.Missing {
-			if required := testgate.Value(toolchainRequiredEnv); required != "" {
-				t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
-			}
-			t.Skipf("AsciiDoc converter not installed: %v", err)
+			testgate.Missing(t, toolchainRequiredEnv, fmt.Sprintf("AsciiDoc converter not installed: %v", err))
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -582,10 +579,7 @@ func TestAsciiDocTargetIsFoundAtItsLinkAfterSubstitutedText(t *testing.T) {
 // converter substitutes in or that spells the target: the link is placed at its own target.
 func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
-		if required := testgate.Value(toolchainRequiredEnv); required != "" {
-			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
-		}
-		t.Skipf("AsciiDoc converter not installed: %v", err)
+		testgate.Missing(t, toolchainRequiredEnv, fmt.Sprintf("AsciiDoc converter not installed: %v", err))
 	}
 	forms := []string{"sysml:ref[%s]", "sysml:ref[%s,the mount]", `sysml:ref["%s"]`, "sysml:ref[ %s]", "sysml:value[%s]", "<<%s>>", "<<%s,the mount>>", "xref:%s[the mount]",
 		"sysml:ref[target=%s]", `sysml:ref[target="%s"]`, "sysml:ref[label=x,target=%s]", "sysml:ref[ target = %s ]", "sysml:ref[\t%s\t]",
@@ -665,10 +659,7 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 // the bracket closing a web link, one spelled with a character reference: each is placed where it is written.
 func TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink(t *testing.T) {
 	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
-		if required := testgate.Value(toolchainRequiredEnv); required != "" {
-			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
-		}
-		t.Skipf("AsciiDoc converter not installed: %v", err)
+		testgate.Missing(t, toolchainRequiredEnv, fmt.Sprintf("AsciiDoc converter not installed: %v", err))
 	}
 	for body, targets := range map[string][]string{
 		"See https://x.org/a[it]<<pkg::'a&gt;b'>> and <<pkg::'a>b'>> now.\n":                      {"pkg::'a&gt;b'", "pkg::'a>b'"},
@@ -698,10 +689,7 @@ func TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink(t *testing.T) {
 // link's target cuts short: the converter answers that it reads no such body, at once.
 func TestAsciiDocInstalledConverterRefusesAMacroInsideATarget(t *testing.T) {
 	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
-		if required := testgate.Value(toolchainRequiredEnv); required != "" {
-			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
-		}
-		t.Skipf("AsciiDoc converter not installed: %v", err)
+		testgate.Missing(t, toolchainRequiredEnv, fmt.Sprintf("AsciiDoc converter not installed: %v", err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

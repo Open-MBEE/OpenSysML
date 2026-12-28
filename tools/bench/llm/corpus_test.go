@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,10 +57,7 @@ func testToolchain(t *testing.T) Toolchain {
 	}
 	tc := Toolchain{Sysml: filepath.Join(root, "bin", "sysml")}
 	if _, err := os.Stat(tc.Sysml); err != nil {
-		if testgate.Required("OPENSYSML_REQUIRE_LLM_BENCH_TOOLCHAIN") {
-			t.Fatalf("bin/sysml is required: %v", err)
-		}
-		t.Skipf("bin/sysml not built: %v (run make build)", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_LLM_BENCH_TOOLCHAIN", fmt.Sprintf("bin/sysml not built: %v (run make build)", err))
 	}
 	pilot := filepath.Join(root, "build", "pilot-sysml-validator", "validate-sysml-batch")
 	if _, err := os.Stat(pilot); err == nil {
@@ -67,8 +65,8 @@ func testToolchain(t *testing.T) Toolchain {
 		if tc.PilotLibrary, err = diff.BundledLibraries(root); err != nil {
 			t.Fatal(err)
 		}
-	} else if testgate.Required("OPENSYSML_REQUIRE_PILOT_VALIDATOR") {
-		t.Fatalf("the pilot validator is required: %v", err)
+	} else {
+		testgate.Partial(t, "OPENSYSML_REQUIRE_PILOT_VALIDATOR", fmt.Sprintf("the pilot validator is absent: %v", err))
 	}
 	return tc
 }

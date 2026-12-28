@@ -129,8 +129,8 @@ func TestDeclaredExhibitStateNamePrecedesReferenceNaming(t *testing.T) {
 func TestUnresolvedRequirementConstraintReferenceHasTypedReason(t *testing.T) {
 	path := "../../../examples/sysml-v2-training/32. Requirements/Requirement Groups.sysml"
 	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) && !testgate.Required("OPENSYSML_REQUIRE_TRAINING_CORPUS") {
-		t.Skip("training corpus absent; fetch it with ./scripts/download-training-examples.sh")
+	if errors.Is(err, fs.ErrNotExist) {
+		testgate.Missing(t, "OPENSYSML_REQUIRE_TRAINING_CORPUS", "training corpus absent; fetch it with ./scripts/download-training-examples.sh")
 	}
 	if err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -56,10 +57,7 @@ func TestAsPublishedMatchesTheCorpus(t *testing.T) {
 	if len(missing) == 0 {
 		return
 	}
-	if testgate.Required(requireEnv) {
-		t.Fatalf("%s is set and these entries' files are absent: %s", requireEnv, strings.Join(missing, ", "))
-	}
-	t.Skipf("pilot corpora not downloaded (run ./scripts/download-pilot-corpora.sh); unchecked: %s", strings.Join(missing, ", "))
+	testgate.Missing(t, requireEnv, fmt.Sprintf("pilot corpora not downloaded (run ./scripts/download-pilot-corpora.sh); unchecked: %s", strings.Join(missing, ", ")))
 }
 
 // TestEveryEntryIsDocumented ties each entry to its omg-issues.md row, quoting
@@ -106,10 +104,7 @@ func TestMaterializeLeavesThePublishedCorpusByteIdentical(t *testing.T) {
 	const dir = "examples/pilot-corpora/sysml-examples"
 	root := filepath.Join(repoRoot, filepath.FromSlash(dir))
 	if _, err := os.Stat(root); err != nil {
-		if testgate.Required(requireEnv) {
-			t.Fatalf("%s is set and %s is absent", requireEnv, dir)
-		}
-		t.Skip("pilot corpora not downloaded (run ./scripts/download-pilot-corpora.sh)")
+		testgate.Missing(t, requireEnv, "pilot corpora not downloaded (run ./scripts/download-pilot-corpora.sh)")
 	}
 	overlay, err := Load()
 	if err != nil {
