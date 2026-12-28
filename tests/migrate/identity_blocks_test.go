@@ -311,3 +311,26 @@ func TestBlockCalculationTakesItsBlocksId(t *testing.T) {
 		t.Errorf("the items of another block lost their id")
 	}
 }
+
+// A captioned figure of a diagram with two table definitions writes a Table and a caption
+// for each, and each of the four takes the id of its definition.
+func TestCaptionsOfADiagramsTablesTakeTheirDefinitionsId(t *testing.T) {
+	const pumps = `  <MagicDraw_Profile:InstanceTable xmi:id="_tbl_pumps"`
+	r := migrateProject(t, fixtureWith(t, "table_figures", pumps,
+		`  <MagicDraw_Profile:DiagramTable xmi:id="_tbl_pumps_too" base_Diagram="_diag_pumps" scope="_pkg_inventory" includeSubtypesOfRowTypes="true">
+    <rowElementType href="http://www.omg.org/spec/SysML/20181001/SysML.xmi#SysML.Block"/>
+    <columnIds>QPROP:Element:name</columnIds>
+  </MagicDraw_Profile:DiagramTable>
+`+pumps), "p")
+	wantClean(t, "table_figures.sysml", r)
+	const figure = "_doc_report-document-_doc_inventory-section-_titled_image-_diag_pumps-"
+	ids := blockIDs(t, r.Notation)
+	for _, id := range []string{"_tbl_pumps-table", "_tbl_pumps-caption", "_tbl_pumps_too-table", "_tbl_pumps_too-caption"} {
+		if !strings.Contains(ids[figure+id], "'Plant Report Document'::Inventory::") {
+			t.Errorf("%s identifies %q", figure+id, ids[figure+id])
+		}
+	}
+	if es := entriesFor(r, "_doc_report"); len(es) != 1 || strings.Contains(es[0].Note, "no identity is written") {
+		t.Errorf("entries = %+v", es)
+	}
+}

@@ -151,6 +151,8 @@ type contentPlan struct {
 	via []string
 	// of is the diagram whose figure the block is, or is the caption or note of.
 	of *sysmlv1.Diagram
+	// definition is the table definition whose Table the block is, or is the caption of.
+	definition *tableDoc
 	// role tells the block from the others its node writes; its kind when "".
 	role string
 	// made is the role of the identity made for the block, "" when none is, and madeCalc
@@ -2713,10 +2715,11 @@ func (m *migration) tableFigure(sec *sectionPlan, f figureOf, td *tableDoc) {
 	cp := m.figureBlock(sec, f, "Table", d)
 	cp.caption = f.title
 	cp.table, cp.query, cp.rows, cp.widths, cp.labels = td, td.query, td.l.rows, td.l.widths, td.l.labels
+	cp.definition = td
 	cp.notes = append(cp.notes, td.l.notes...)
 	sec.content = append(sec.content, cp)
 	if f.text != "" {
-		m.captionParagraph(sec, f, "caption", "the paragraph is the Table's caption", f.text)
+		m.captionParagraph(sec, f, "caption", "the paragraph is the Table's caption", f.text).definition = td
 	}
 }
 

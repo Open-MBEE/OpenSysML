@@ -387,9 +387,9 @@ func (cp *contentPlan) links() []string {
 	if cp.of != nil {
 		links = append(links, cp.of.ID)
 	}
-	if cp.table != nil && len(cp.table.v.tables) > 1 {
-		// A diagram of several table definitions shows one Table for each.
-		links = append(links, cp.table.t.Application.ID)
+	if td := cp.definition; td != nil && len(td.v.tables) > 1 {
+		// A diagram of several table definitions shows one Table, and its caption, for each.
+		links = append(links, td.t.Application.ID)
 	}
 	role := cp.role
 	if role == "" {
