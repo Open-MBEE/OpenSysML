@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -158,5 +159,24 @@ func TestToStateGraphUsageRedefinesConnectionWithoutEnds(t *testing.T) {
 	}
 	if got := graph.Connections[0].Ends; len(got) != 2 || got[0].Path != "a" || got[1].Path != "b" {
 		t.Fatalf("ends = %v, want [a b]", got)
+	}
+}
+
+// One attribute redefining a same-named attribute of each of two generals takes
+// the place of both: neither stays held under its hidden key.
+func TestToStateGraphAttributeRedefiningTwoGeneralsReplacesBoth(t *testing.T) {
+	graph := usageStateGraph(t, `package M {
+	state def A { attribute a default = 1; attribute b default = a + 1; }
+	state def B { attribute a default = 2; }
+	state def Both :> A, B { attribute a :>> A::a, B::a default = 5; entry; then s; state s; }
+	state machine : Both;
+}
+`, "machine")
+	var names []string
+	for _, attr := range graph.Attributes {
+		names = append(names, attr.Name)
+	}
+	if !slices.Equal(names, []string{"b", "a"}) {
+		t.Fatalf("attributes = %v, want b and the one a redefining both", names)
 	}
 }

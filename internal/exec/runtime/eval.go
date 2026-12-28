@@ -614,6 +614,12 @@ func (ec *EvalContext) frameFeatureValue(qualifier, sym *symbols.Symbol) (Value,
 		} else if ok {
 			return val, true, nil
 		}
+		// A machine's attribute named before its turn is read by the key it is held under.
+		if bound, holds := f.heldName(sym); holds && f.machine != nil {
+			if val, ok, err := f.readFirst(ec.ctx, bound); ok || err != nil {
+				return val, ok, err
+			}
+		}
 	}
 	return Value{}, false, nil
 }
