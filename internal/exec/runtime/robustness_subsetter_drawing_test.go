@@ -114,6 +114,18 @@ func TestRuntimeRobustnessDefaultedSubsetReadByTheCollectionDrawnFrom(t *testing
 			}
 		}
 	}
+	// A value given up is classified by neither the required feature nor the `default null` one.
+	for _, value := range []string{"(other, more)", "other"} {
+		body := "part def Special :> Node; part other : Node; part more : Node; part items : Node [*] = if SequenceFunctions::isEmpty(selected) ? " + value +
+			" else more; part selected : Special [*] :> items default null; part source : Special [1] :> items :> selected; " +
+			"attribute drawn : ScalarValues::Boolean = more istype Special; attribute givenUp : ScalarValues::Boolean = other istype Special;"
+		for _, order := range readOrders([]string{"items", "selected", "source", "other", "more"}) {
+			held := readsOfBox(t, body, append(order, "drawn", "givenUp"), nil)
+			if held["source"] != held["more"] || held["drawn"] != "true" || held["givenUp"] != "false" {
+				t.Errorf("%s: read order %v: %v, want source to be more, the one of the two that is a Special", value, order, held)
+			}
+		}
+	}
 	const apart = "part other : Node [1]; part a { part items : Node [*] = if SequenceFunctions::size(b.selected) >= 0 ? other else other; } " +
 		"part b { part selected : Node [*] default null; } part source : Node [1] :> a.items :> b.selected;"
 	for _, first := range []string{"source", "a.items"} {

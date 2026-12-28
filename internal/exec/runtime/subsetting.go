@@ -1368,37 +1368,87 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 // drawn that the pool, read again with fv holding them, still has; held is false where fv is to make its own.
 func (inst *Instance) holdStanding(ctx *Context, fv *FeatureValue, name string, composite *symbols.Symbol, slots []subsetterSlot, chosen []Value, want int64, redraw func(refused map[valueKey]bool, listed []Value) ([]Value, error)) (held bool, err error) {
 	slots = drawnFrom(fv, slots)
-	commit, rollback := ctx.beginTrial()
-	defer func() {
-		if held {
-			commit()
-		} else {
-			rollback()
-		}
-	}()
 	refused := map[valueKey]bool{}
 	for {
+		commit, rollback := ctx.beginTrial()
 		lost, added, err := inst.tryDrawn(ctx, fv, name, composite, slots, chosen, want, true)
-		if err != nil || len(lost) == 0 && !added {
-			return err == nil, err
-		}
 		// A pool listing the values once more for fv holding them has them of fv: it makes its own where those stand.
-		if len(lost) == 0 {
+		if err == nil && len(lost) == 0 && added {
 			_, undo := ctx.beginTrial()
-			lost, _, err := inst.tryDrawn(ctx, fv, name, composite, slots, nil, want, false)
+			lost, _, err = inst.tryDrawn(ctx, fv, name, composite, slots, nil, want, false)
 			undo()
-			return err == nil && len(lost) > 0, err
+			if err != nil || len(lost) == 0 {
+				rollback()
+				return false, err
+			}
+			lost = nil
+		}
+		if err == nil && len(lost) == 0 {
+			commit()
+			return true, nil
+		}
+		if err != nil {
+			rollback()
+			return false, err
+		}
+		listed := ctx.listedByEach(slots)
+		homes := ctx.homesOf(listed)
+		rollback()
+		listed = slices.DeleteFunc(listed, func(v Value) bool {
+			id, isObject := v.Object()
+			return isObject && ctx.instances[id] == nil
+		})
+		// An object the pool made on being read again is made first, to be there to draw once the value is given up.
+		if made, err := ctx.makeAtHome(homes); err != nil {
+			return false, err
+		} else if made {
+			continue
 		}
 		for _, v := range lost {
 			refused[ctx.valueKey(v)] = true
 		}
-		if chosen, err = redraw(refused, ctx.listedByEach(slots)); err != nil {
+		if chosen, err = redraw(refused, listed); err != nil {
 			return false, err
 		}
 		if int64(len(chosen)) < want || slices.ContainsFunc(chosen, func(v Value) bool { return refused[ctx.valueKey(v)] }) {
 			return false, nil
 		}
 	}
+}
+
+// homesOf gives the features that made the objects of values, and those that made the objects holding them.
+func (ctx *Context) homesOf(values []Value) []subsetterSlot {
+	var homes []subsetterSlot
+	seen := map[*Instance]bool{}
+	for _, v := range values {
+		id, _ := v.Object()
+		for obj := ctx.instances[id]; obj != nil && !seen[obj]; {
+			seen[obj] = true
+			owner, feature := obj.Owner()
+			if owner != nil && feature != "" {
+				homes = append(homes, subsetterSlot{holder: owner, name: feature})
+			}
+			obj = owner
+		}
+	}
+	return homes
+}
+
+// makeAtHome reads the features of homes not read yet whose holder is there, and reports whether one now holds a value.
+// One that cannot be read is left out, but for a read the budget or an interrupt ended.
+func (ctx *Context) makeAtHome(homes []subsetterSlot) (made bool, err error) {
+	for _, home := range homes {
+		fv := home.holder.FeatureValues[home.name]
+		if fv == nil || fv.Materialized || ctx.instances[home.holder.ID] != home.holder {
+			continue
+		}
+		_, err := home.holder.GetFeatureValue(ctx, home.name)
+		if err != nil && (exhaustsBudget(err) || errors.Is(err, ErrInterrupted)) {
+			return made, err
+		}
+		made = made || err == nil && fv.Materialized
+	}
+	return made, nil
 }
 
 // listedByEach is what each of the slots holds, in the order of the first; none where one is held past the element budget.
