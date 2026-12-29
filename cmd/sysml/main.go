@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -364,6 +365,28 @@ func modelRunRequested() bool {
 		flagGiven("list") || flagGiven("list-kind") || flagGiven("list-form")
 }
 
+// operationFlags are the flags outside modelRunRequested that each ask for work of
+// their own; a new one belongs here, so a mode that is the whole run refuses it.
+var operationFlags = []string{
+	"html-default-css", "metaclass-graph", "metamodel-table", "bundle", "unbundle",
+	"compile", "import-diagram", "import",
+	"fix", "rename", "extract-definition", "inline-definition",
+}
+
+// anotherOperation reports whether the run asked for work beyond the flags named,
+// which a mode that is the whole run would otherwise leave undone without a word.
+func anotherOperation(own ...string) bool {
+	if modelRunRequested() {
+		return true
+	}
+	for _, name := range operationFlags {
+		if !slices.Contains(own, name) && flagGiven(name) {
+			return true
+		}
+	}
+	return false
+}
+
 // flagGiven reports whether the run named this flag, which an empty value
 // cannot be told apart from otherwise.
 func flagGiven(name string) bool {
@@ -649,7 +672,7 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || metaclassGraph || metamodelTable:
+		case anotherOperation("html-default-css"):
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven():
@@ -673,7 +696,7 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy of the pinned metamodel, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || htmlShowCSS || metamodelTable:
+		case anotherOperation("metaclass-graph"):
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
@@ -695,7 +718,7 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the pinned metamodel's table, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || htmlShowCSS:
+		case anotherOperation("metamodel-table"):
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the metamodel table and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
@@ -722,7 +745,7 @@ func runCLI() int {
 			fmt.Fprintln(os.Stderr, "sysml: -bundle writes an archive and -unbundle a directory; ask for one per run")
 		case bundleDir == "" && unbundleFile == "":
 			fmt.Fprintln(os.Stderr, "sysml: -bundle names the project directory to archive and -unbundle the archive to write out; neither may be empty")
-		case len(args) > 0 || modelChecks.requested() || convertFormat != "" || migrateFormat != "" || renderView != "" || renderDoc != "" || len(evalExprs) > 0:
+		case len(args) > 0 || anotherOperation("bundle", "unbundle"):
 			fmt.Fprintln(os.Stderr, "sysml: -bundle and -unbundle copy a project and load no model; run them on their own")
 		default:
 			if bundleDir != "" {
