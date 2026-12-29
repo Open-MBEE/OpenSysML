@@ -306,3 +306,40 @@ func TestSequenceRenderingKeepsAMessageOnTheLifelineItNames(t *testing.T) {
 		t.Errorf("messages = %q, want %q (notices %q)", got, want, rendering.Notices)
 	}
 }
+
+// An event names the message of the part its chain leads to, whether or not that part is shown.
+func TestInterconnectionRenderingReadsMessageEndsThroughTheChain(t *testing.T) {
+	const noEdge = "message P::Sub::ping joins fewer than two features; no edge is drawn"
+	tests := []struct {
+		name, body, exposed string
+		edges               int
+		notices             []string
+	}{
+		{"chain through a part not shown", `
+			part def Mid { part s1 : Sub; }
+			part def Sys { part m1 : Mid; part m2 : Mid; part server { event m2.s1.ping.targetEvent; } }`,
+			`expose Sys::m1::s1; expose Sys::server;`, 0, []string{noEdge}},
+		{"chain through the owner of the part shown", `
+			part def Sys {
+				part a { part sub { event occurrence sent references ping.sourceEvent; message ping of Ping; } }
+				part server { event a.sub.ping.targetEvent; }
+			}`, `expose Sys::a::sub; expose Sys::server;`, 1, nil},
+		{"part holding another of its own supertype", `
+			part def Mid { part s1 : Sub; part server { event s1.ping.targetEvent; } }
+			part def Sys :> Mid { part m : Mid; }`, `expose Sys;`, 2, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				part def Sub { event occurrence sent references ping.sourceEvent; message ping of Ping; }
+				`+tt.body+`
+				view v : InterconnectionView { `+tt.exposed+` }
+			}`)
+			if len(rendering.Edges) != tt.edges || !slices.Equal(rendering.Notices, tt.notices) {
+				t.Errorf("edges = %v, want %d; notices = %q, want %q", rendering.Edges, tt.edges, rendering.Notices, tt.notices)
+			}
+		})
+	}
+}

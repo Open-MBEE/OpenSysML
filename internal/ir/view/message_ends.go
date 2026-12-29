@@ -232,24 +232,55 @@ func (w *featureWalk) givenEnd(message *symbols.Symbol, end int, within *Node) [
 	return nil
 }
 
-// referencesInto reports whether the chain event names a message by leads from around event to within, the
-// node holding the message: `s1.ping.sourceEvent` names the one in s1, not the one in s2 of the same type.
+// referencesInto reports whether the chain event names a message by leads from the node event is stated in to
+// within, the node holding the message: `s1.ping.sourceEvent` names the one in s1, not the one in s2 of the same
+// type. A feature of the chain that is not drawn has to declare the outermost one that is.
 func (w *featureWalk) referencesInto(event drawnSite, within *Node) bool {
 	path, _ := w.r.model.ReferencedFeatureChain(event.sym)
-	around := within
-	for i := len(path) - 3; i >= 0 && around != nil; i-- {
-		if !w.drawnAs(around, path[i]) {
+	around, inner := within, path[len(path)-2]
+	for i := len(path) - 3; i >= 0; i-- {
+		if around == nil {
+			if inner = inner.Owner(); !w.standsFor(inner, path[i]) {
+				return false
+			}
+			continue
+		}
+		drawn := w.drawnAs(around, path[i])
+		if drawn == nil {
 			return false
 		}
-		around = w.parent[around]
+		around, inner = w.parent[around], drawn
 	}
-	return around == nil || w.under(event.at.node, around)
+	return w.holderOf(path[0], event) == around
 }
 
-// drawnAs reports whether node draws feature or one redefining it.
-func (w *featureWalk) drawnAs(node *Node, feature *symbols.Symbol) bool {
-	return slices.ContainsFunc(w.sites, func(site drawnSite) bool {
-		return site.at.node == node && site.at.port == "" &&
-			(site.sym == feature || slices.Contains(w.r.model.AllRedefinedFeatures(site.sym), feature))
-	})
+// holderOf is the innermost node around event drawing an element that has feature as a member; nil without one.
+func (w *featureWalk) holderOf(feature *symbols.Symbol, event drawnSite) *Node {
+	node := event.at.node
+	if event.at.port == "" {
+		node = w.parent[node]
+	}
+	for ; node != nil; node = w.parent[node] {
+		if slices.ContainsFunc(w.sites, func(site drawnSite) bool {
+			return site.at.node == node && site.at.port == "" && w.r.memberFor(site.sym, feature) != nil
+		}) {
+			return node
+		}
+	}
+	return nil
+}
+
+// drawnAs is the symbol node draws that is feature or redefines it; nil without one.
+func (w *featureWalk) drawnAs(node *Node, feature *symbols.Symbol) *symbols.Symbol {
+	for _, site := range w.sites {
+		if site.at.node == node && site.at.port == "" && w.standsFor(site.sym, feature) {
+			return site.sym
+		}
+	}
+	return nil
+}
+
+// standsFor reports whether sym is feature or redefines it.
+func (w *featureWalk) standsFor(sym, feature *symbols.Symbol) bool {
+	return sym != nil && (sym == feature || slices.Contains(w.r.model.AllRedefinedFeatures(sym), feature))
 }
