@@ -314,10 +314,10 @@ var closedFields = map[string]fieldDisposition{
 	"PinBinding.OtherFeatureSym":        fieldClosed,
 	"PinBinding.OtherParameter":         fieldClosed,
 	"PinBinding.Scope":                  fieldClosed,
-	"PinBinding.decl":                   fieldTree,
 	"PinBinding.Origin":                 fieldOrigin,
 	"PinBinding.Sym":                    fieldDerived, // PinSym for a value, the Sym of the binding it was read from otherwise
 	"PinBinding.Name":                   fieldDerived, // the form's name of a `bind`
+	"PinBinding.DeclaredName":           fieldClosed,
 	"PinBinding.PinSym":                 fieldClosed,
 	"PinBinding.FromValue":              fieldClosed,
 	"PinBinding.InitializerOnly":        fieldDerived, // false for every binding the form carries

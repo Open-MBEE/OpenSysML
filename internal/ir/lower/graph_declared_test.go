@@ -79,11 +79,11 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 		t.Fatal("the flow has no bindings")
 	}
 	for _, b := range graph.Bindings {
-		if b.Origin.Span != b.decl.Span() || b.Origin.Kind != "binding" || !b.AtNode() || !b.OtherAtNode() || b.NodeID == 0 || b.OtherNodeID == 0 {
-			t.Errorf("binding: origin %+v of the declaration at %v, AtNode %v, OtherAtNode %v, ids %d, %d",
-				b.Origin, b.decl.Span(), b.AtNode(), b.OtherAtNode(), b.NodeID, b.OtherNodeID)
+		if b.Origin.Kind != "binding" || !b.AtNode() || !b.OtherAtNode() || b.NodeID == 0 || b.OtherNodeID == 0 {
+			t.Errorf("binding: origin %+v, AtNode %v, OtherAtNode %v, ids %d, %d",
+				b.Origin, b.AtNode(), b.OtherAtNode(), b.NodeID, b.OtherNodeID)
 		}
-		if b.Sym == nil || b.Sym.Decl != ast.Node(b.decl) {
+		if written, ok := usageDeclaredBy(b.Sym); !ok || written.Kind != ast.UsageBinding || written.Span() != b.Origin.Span {
 			t.Errorf("binding at %v names the element %v, want the one its declaration declares", b.Origin.Span, b.Sym)
 		}
 		if b.PinSym != nil {

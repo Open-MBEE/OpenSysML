@@ -931,7 +931,6 @@ type PinBinding struct {
 	// an end naming none; the action's own frame holds that pin.
 	OtherParameter string
 	Scope          *symbols.Scope // the scope the binding was written in
-	decl           *ast.Usage
 	// Origin is where the binding was written, Kind "binding".
 	Origin program.Origin
 	// Sym is the element the binding's declaration declares, the connector of a `bind` and the
@@ -939,6 +938,9 @@ type PinBinding struct {
 	Sym *symbols.Symbol
 	// Name is the name a `bind` was written with, "" for one without and for a pin's value.
 	Name string
+	// DeclaredName is the name the binding's declaration goes by, a pin's value included: the one
+	// written, else the name of the feature it redefines; "" for neither.
+	DeclaredName string
 	// PinSym is the pin a binding from its own value is at, as the node's body declares it; nil for
 	// another binding and where no body declares the pin.
 	PinSym *symbols.Symbol
@@ -1902,18 +1904,18 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			return nil, err
 		}
 		binding := PinBinding{
-			node:      node,
-			path:      path,
-			Pin:       pin,
-			other:     other,
-			otherNode: otherNode,
-			otherPath: otherPath,
-			OtherPin:  otherPin,
-			Scope:     scope,
-			decl:      u,
-			Origin:    binding.Origin,
-			Sym:       binding.Sym,
-			Name:      binding.Name,
+			node:         node,
+			path:         path,
+			Pin:          pin,
+			other:        other,
+			otherNode:    otherNode,
+			otherPath:    otherPath,
+			OtherPin:     otherPin,
+			Scope:        scope,
+			Origin:       binding.Origin,
+			Sym:          binding.Sym,
+			Name:         binding.Name,
+			DeclaredName: declaredName(u),
 		}
 		if otherNode == nil {
 			if chain, feature, ok := assignTarget(other); ok {
@@ -2444,7 +2446,7 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, decl: pin, Origin: bindingOrigin(pin, scope), FromValue: true,
+	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, Origin: bindingOrigin(pin, scope), DeclaredName: declaredName(pin), FromValue: true,
 		PinSym: valuedPin(node, pin, scope), Sym: valuedPin(node, pin, scope), InitializerOnly: pin.ValueIsInitial || pin.ValueIsDefault}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature

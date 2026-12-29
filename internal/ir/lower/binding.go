@@ -192,6 +192,13 @@ func (b Binding) LinksNothing() bool {
 	return none(b.Links) || none(b.Ends[0].Links) || none(b.Ends[1].Links)
 }
 
+// declaredName is the name a binding's declaration goes by: the one written, else the name of
+// the feature it redefines; "" for neither and for no declaration.
+func declaredName(u *ast.Usage) string {
+	name, _ := ast.EffectiveName(u)
+	return name
+}
+
 // bindName is the name a `bind` was written with, "" for another connector.
 func bindName(u *ast.Usage) string {
 	if u.Kind != ast.UsageBinding {

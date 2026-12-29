@@ -127,8 +127,8 @@ func TestActionBindingAtANodePin(t *testing.T) {
 				i, getNodeName(got.node), got.Pin, FeaturePath(got.other), got.otherNode, got.OtherPin,
 				w.pin, w.other, w.otherNode, w.otherPin)
 		}
-		if got.decl == nil {
-			t.Errorf("binding %d carries no declaration", i)
+		if got.Origin.Kind != "binding" || got.Origin.Span.Len == 0 {
+			t.Errorf("binding %d carries the origin %+v, want where it was written", i, got.Origin)
 		}
 		// An end at a node's pin is kept apart from the expressions the flow evaluates.
 		table, id, none := graph.Exprs, got.OtherID, got.OtherEndID
