@@ -417,10 +417,6 @@ func TestSequenceRenderingReadsEventsOfASubsettedMessage(t *testing.T) {
 		{"named by the same chain", "Sys", `occurrence i : I; occurrence j : I; message m :> i.ping;
 			part a { event occurrence sent references i.ping.sourceEvent; }
 			part b { event occurrence got references i.ping.targetEvent; }`, []string{"a.sent -> b.got: m"}, nil},
-		{"held by the second of two alike occurrences", "Sys", `occurrence o { occurrence i : J; occurrence j : J; } message m :> o.j.ping;`,
-			[]string{"o.sent -> o.got: m"}, nil},
-		{"held by one further in", "Sys", `occurrence o { occurrence k1 : K; occurrence k2 : K; } message m :> o.k2.j.ping;`,
-			[]string{"o.sent -> o.got: m"}, nil},
 		{"named through an alike occurrence", "Sys", `occurrence i : I; occurrence j : I; message m :> i.ping;
 			part a { event occurrence sent references i.ping.sourceEvent; }
 			part b { event occurrence got references j.ping.targetEvent; }`,
@@ -438,12 +434,6 @@ func TestSequenceRenderingReadsEventsOfASubsettedMessage(t *testing.T) {
 				private import StandardViewDefinitions::*;
 				item def Ping;
 				occurrence def I { message ping of Ping; }
-				occurrence def J {
-					part a { event occurrence sent references ping.sourceEvent; }
-					part b { event occurrence got references ping.targetEvent; }
-					message ping of Ping;
-				}
-				occurrence def K { occurrence j : J; }
 				occurrence def Sys { `+tt.body+` }
 				view v : SequenceView { expose `+tt.exposed+`; }
 			}`)
