@@ -284,6 +284,10 @@ needs to require.
 | The merge queue's commit (`merge_group`) | queue | every shard but the sweeps and `translate-structure` | the committed construct-cover subset for the sweeps | no |
 | The label `ci:full`, an unclaimed path, the nightly full scan, `workflow_dispatch` | full | every shard but `translate-structure` | whole | on what can move its baseline (everything on an unclaimed path) |
 
+The QVTS gates (`.github/workflows/qvts-gates.yml`, [QVTS gates](docs/project/qvts-gates.md)) are
+outside the three tiers and outside `Build and test`: they run each night over `develop` and are
+not a required check. A pull request and the merge queue never run them.
+
 The derived-property differential (`Derived-property differential reproduces its baseline`,
 `go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record`: Java and
 the pinned pilot jar for any root whose pilot export the nightly has not recorded for the current

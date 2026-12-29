@@ -1,0 +1,109 @@
+name: QVTS gates
+
+# The gates of Open-MBEE/qvts against the sysml develop builds, each night: docs/project/qvts-gates.md.
+# QVTS is private: only develop runs beside its checkout and token, never a pull request or the merge queue.
+on:
+  schedule:
+    # 09:41 UTC (01:41 PST): the scheduled workflows are staggered overnight Pacific time, off the PR runs' hours.
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: The tier to run on develop (light is the 17 gates that take seconds, heavy all 23, in 24 runs)
+        type: choice
+        options: [heavy, light]
+        default: heavy
+
+permissions:
+  contents: read
+
+env:
+  # The pin: a QVTS commit and the sha256 of `git archive --format=tar` of it, moved together.
+  QVTS_REPOSITORY: Open-MBEE/qvts
+  QVTS_COMMIT: 5c5b679e81ed045296a1d079b5254f05185f8050
+  QVTS_SHA256: 8bbda162b2714fb0b8e270ebb97b843621d5945518dd84e3db75d90a85537e6b
+  TIER: ${{ inputs.tier || 'heavy' }}
+
+jobs:
+  gates:
+    name: QVTS gates (${{ inputs.tier || 'heavy' }})
+    # A dispatch on any other ref is that ref's code beside the private checkout: it does not run.
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    # Heavy: the gates alone took 39 minutes on four cores.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      # A fork's schedule, and a repository without the secret, has nothing to fetch QVTS with: that is a skip.
+      - name: Decide whether QVTS can be read
+        id: access
+        env:
+          QVTS_READ_TOKEN: ${{ secrets.QVTS_READ_TOKEN }}
+        run: |
+          if [ -n "$QVTS_READ_TOKEN" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::QVTS gates skipped: the secret QVTS_READ_TOKEN is not available to this run"
+            echo "QVTS gates skipped: the secret \`QVTS_READ_TOKEN\` is not available to this run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check out repository
+        if: steps.access.outputs.run == 'true'
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        continue-on-error: true
+
+      # A stalled fetch hangs rather than fails, so the action's own retries never see it.
+      - name: Check out repository again
+        if: steps.access.outputs.run == 'true' && steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        if: steps.access.outputs.run == 'true'
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Built with the Go release go.mod names (setup-go's), and compared with no other build: every night runs.
+      - name: Build sysml
+        if: steps.access.outputs.run == 'true'
+        run: |
+          mkdir -p build/qvts
+          CGO_ENABLED=0 go build -trimpath -buildvcs=false -o build/qvts/sysml ./cmd/sysml
+
+      - name: Check out QVTS at the pinned commit
+        if: steps.access.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          repository: ${{ env.QVTS_REPOSITORY }}
+          ref: ${{ env.QVTS_COMMIT }}
+          token: ${{ secrets.QVTS_READ_TOKEN }}
+          path: build/qvts/src
+          persist-credentials: false
+
+      - name: Verify the QVTS checkout
+        if: steps.access.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          [ "$(git -C build/qvts/src rev-parse HEAD)" = "$QVTS_COMMIT" ] || { echo "::error::the QVTS checkout is not at $QVTS_COMMIT"; exit 1; }
+          got=$(git -C build/qvts/src archive --format=tar HEAD | sha256sum | cut -d' ' -f1)
+          [ "$got" = "$QVTS_SHA256" ] || { echo "::error::QVTS $QVTS_COMMIT has sha256 $got, not the recorded $QVTS_SHA256"; exit 1; }
+
+      # QVTS's own actions, from the verified checkout: each installs a release it holds the digest of.
+      - name: Install the Lean toolchain manager
+        if: steps.access.outputs.run == 'true'
+        uses: ./build/qvts/src/.github/actions/elan
+
+      - name: Install uv
+        if: steps.access.outputs.run == 'true' && env.TIER == 'heavy'
+        uses: ./build/qvts/src/.github/actions/uv
+
+      # Nothing of QVTS is cached or uploaded: a cache of this repository is readable from a fork's run.
+      - name: Run the gates
+        if: steps.access.outputs.run == 'true'
+        run: scripts/qvts-gates.sh "$TIER" build/qvts/src build/qvts/sysml
