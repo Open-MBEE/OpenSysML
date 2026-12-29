@@ -140,6 +140,38 @@ func TestSequenceRenderingReadsRedefinedMessageEnds(t *testing.T) {
 	}
 }
 
+// An end named through a nested feature is on the lifeline redefining the outermost one, which holds the
+// event itself or the one redefining it.
+func TestSequenceRenderingReadsRedefinedMessageEndsOfNestedFeatures(t *testing.T) {
+	tests := []struct{ name, client, row string }{
+		{"inherited event", `part :>> client;`, "client.sent -> server.got: pinged"},
+		{"redefined event", `part :>> client { part :>> inner { event occurrence dispatched :>> sent; } }`,
+			"client.dispatched -> server.got: pinged"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				occurrence def Base {
+					part client { part inner { event occurrence sent; } }
+					part server { event occurrence got; }
+					message ping of Ping from client.inner.sent to server.got;
+				}
+				occurrence def Derived :> Base {
+					`+tt.client+`
+					part :>> server;
+					message pinged :>> ping;
+				}
+				view v : SequenceView { expose Derived; }
+			}`)
+			if got, want := drawnMessages(rendering), []string{tt.row}; !slices.Equal(got, want) {
+				t.Errorf("messages = %q, want %q (notices %q)", got, want, rendering.Notices)
+			}
+		})
+	}
+}
+
 // An interconnection draws the same messages between the events the parts hold (§8.2.3.16 message).
 func TestInterconnectionRenderingReadsMessageEndsGivenByEvents(t *testing.T) {
 	const events = `

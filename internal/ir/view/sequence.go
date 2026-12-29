@@ -565,7 +565,7 @@ func (r *Renderer) messageEnd(scope *symbols.Scope, end ast.Node, ends *lifeline
 			return named, lifeline
 		}
 		if ends.lifelineOf(named) == nil {
-			if held, lifeline := ends.redefinedOn(named, through); lifeline != nil {
+			if held, lifeline := ends.redefinedOn(r.chainFeatures(scope, end)); lifeline != nil {
 				return held, lifeline
 			}
 		}

@@ -144,27 +144,43 @@ func (r *Renderer) messageEnds(flow *symbols.Symbol, ends *lifelineEnds) (at [2]
 	return at, "", true
 }
 
-// redefinedOn is the lifeline standing for an occurrence, or for the feature it is named through, by redefining
-// it (`part :>> client`), and the occurrence as that lifeline holds it.
-func (e *lifelineEnds) redefinedOn(occurrence, through *symbols.Symbol) (*symbols.Symbol, *Node) {
-	var held *symbols.Symbol
-	var on *Node
-	for sym, lifeline := range e.lifelines {
-		redefined := e.r.model.AllRedefinedFeatures(sym)
-		member := sym
-		if !slices.Contains(redefined, occurrence) {
-			if through == nil || !slices.Contains(redefined, through) {
+// chainFeatures are the features a message end names, innermost first: `client.inner.sent` names sent, inner
+// and client.
+func (r *Renderer) chainFeatures(scope *symbols.Scope, end ast.Node) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for attachment := end; attachment != nil; attachment = chainOperand(attachment) {
+		feature, ok := r.resolver.ResolveTarget(scope, attachment)
+		if !ok {
+			break
+		}
+		out = append(out, feature)
+	}
+	return out
+}
+
+// redefinedOn is the lifeline standing for the innermost feature of chain that one redefines (`part :>> client`),
+// and the occurrence the chain names as that lifeline holds it.
+func (e *lifelineEnds) redefinedOn(chain []*symbols.Symbol) (*symbols.Symbol, *Node) {
+	for i, feature := range chain {
+		var held *symbols.Symbol
+		var on *Node
+		for sym, lifeline := range e.lifelines {
+			if !slices.Contains(e.r.model.AllRedefinedFeatures(sym), feature) {
 				continue
 			}
-			if member = e.r.memberFor(sym, occurrence); member == nil {
-				continue
+			member := sym
+			for j := i - 1; j >= 0 && member != nil; j-- {
+				member = e.r.memberFor(member, chain[j])
+			}
+			if member != nil && (on == nil || slices.Index(e.out.Roots, lifeline) < slices.Index(e.out.Roots, on)) {
+				held, on = member, lifeline
 			}
 		}
-		if on == nil || slices.Index(e.out.Roots, lifeline) < slices.Index(e.out.Roots, on) {
-			held, on = member, lifeline
+		if on != nil {
+			return held, on
 		}
 	}
-	return held, on
+	return nil, nil
 }
 
 // messageEnds are where a message without both ends in its own `from` and `to` attaches: what it or a message
