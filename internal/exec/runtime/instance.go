@@ -1675,6 +1675,12 @@ func (inst *Instance) materializeIntrinsicValue(ctx *Context, name string, open 
 			err = inst.readUngivenDeriving(ctx, fv, name)
 		}
 		ctx.afterWrite(fv, before)
+		if err != nil {
+			return err
+		}
+		if err = ctx.rereadSkipping(inst, fv, name); err != nil {
+			ctx.invalidate([]*FeatureValue{fv})
+		}
 		return err
 	})
 	if err != nil {
@@ -2526,12 +2532,15 @@ func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key feature
 			return nil
 		}
 		stated, held := elementsOf(again), elementsOf(fv.HeldValue())
-		if len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
-			return !slices.ContainsFunc(held, func(in Value) bool {
+		differs := len(stated) != len(held)
+		for i := 0; i < len(stated) && !differs; i++ {
+			same := func(in Value) bool {
 				// Two values the model leaves undetermined are no two values to disagree.
-				return ctx.equalValues(value, in) || value.Kind == ValUndetermined && in.Kind == ValUndetermined
-			})
-		}) {
+				return ctx.equalValues(stated[i], in) || stated[i].Kind == ValUndetermined && in.Kind == ValUndetermined
+			}
+			differs = !same(held[i]) && !slices.ContainsFunc(held, same)
+		}
+		if differs {
 			return fmt.Errorf("%w: %s.%s: the value of %s reads %s, and no value %s draws from it agrees with it",
 				ErrCyclicFeatureValue, inst.Type.Name, key.feature, key.feature, below.Name, below.Name)
 		}

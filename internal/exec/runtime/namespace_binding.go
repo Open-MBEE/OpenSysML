@@ -1108,12 +1108,16 @@ func (ctx *Context) openDenotedValue(sym *symbols.Symbol, mult semantics.Range) 
 // contributes: what it denotes, or what its declared value binds it to.
 func (ctx *Context) denotedSubsetObjects(sym *symbols.Symbol) ([]*Instance, error) {
 	if namespaceObjectUsage(sym) {
-		ec := newEvalContext(ctx, sym.OwnerScope)
-		val, err := ec.declaredValue(sym, sym.Decl.(*ast.Usage).Value)
+		val, err := ctx.namespaceObjectValue(sym)
 		if err != nil {
 			return nil, err
 		}
 		return ctx.liveInstances(heldObjects(val)), nil
 	}
 	return ctx.denotedObjects(sym)
+}
+
+// namespaceObjectValue is what the declared value of sym, a namespace usage of objects stating one, binds it to.
+func (ctx *Context) namespaceObjectValue(sym *symbols.Symbol) (Value, error) {
+	return newEvalContext(ctx, sym.OwnerScope).declaredValue(sym, sym.Decl.(*ast.Usage).Value)
 }

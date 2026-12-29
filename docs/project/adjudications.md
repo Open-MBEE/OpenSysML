@@ -432,6 +432,44 @@ from the importing namespace, so the namespace keeps no indistinguishable member
 well-formed. The tests are `TestIndistinguishableMembershipsAreErrorsUnderStrictConformance`
 and `TestImportedNameCollisionIsNoConflictUnderStrictConformance` in `internal/check/passes`.
 
+### A required part is held by the `default null` collection it subsets, whatever reads that collection
+
+```sysml
+part def Box {
+    part other : Node [1];
+    part items : Node [*] = (other, selected);
+    part selected [*] :> items default null;
+    part source : Node [1] :> items :> selected;
+}
+```
+
+The pilot evaluator (0.64.0) answers `items` with `other` alone and `selected` with nothing, while
+`source` is itself: it folds `selected` to its default. The values of a subsetting feature are values
+of the feature it subsets (KerML 1.1 §7.3.4.4), and a `default` is what a feature holds where nothing
+else gives it values (§7.4.11), so `selected` holds `source`, and `items`, which lists `selected`,
+holds it too.
+
+**Adjudicated divergence, kept.** We answer `source` an object of its own, `selected = [source]` and
+`items = [other, source]`, in every read order. `source` is not drawn from the values `items` states
+beside `selected`: were it `other`, `items` would list `other` twice. A collection that reads `selected`
+without listing it is different: `source` is the first value it lists that it still lists once `source`
+is held, so `if SequenceFunctions::isEmpty(selected) ? (a, b) else b` gives `b`, also where the collection
+leaves `b` out while `source` is tried as `a`, and a nonunique
+`if SequenceFunctions::isEmpty(selected) ? a else (a, a)`, which no object of `source`'s own satisfies,
+gives `a`. Where neither one of those values nor an object of its own agrees with the collection
+(`if SequenceFunctions::isEmpty(selected) ? other else null`), each of the
+three reports `ErrCyclicFeatureValue`. The tests are those of
+`internal/exec/runtime/robustness_subsetter_drawing_test.go`.
+
+**Known limit.** Some models that evaluated before this, with `source` left out of `selected`, now report
+an error although KerML allows a value: 36 of 1,500 generated expressions for `items` did. A value the
+collection lists only while `selected` holds that very value is not found. For
+`if SequenceFunctions::includes(selected, more) ? more else if SequenceFunctions::isEmpty(selected) ? other else null`
+the value `source = more` agrees with the collection, yet `items`, `selected` and `source` each report
+`ErrCyclicFeatureValue`, where the pilot evaluates the model. None of the 1,500 gave a value that is
+inconsistent or depends on the read order. `TestRuntimeRobustnessDefaultedSubsetKnownLimitValueNotFound`
+pins the error as a limit, not as intended behaviour.
+
 ## Metadata and model-level evaluability
 
 Model-level evaluability is a walk over the expression (`semantics/evaluable.go`,
