@@ -90,6 +90,10 @@ func TestViewRenderingCountsInheritedOnes(t *testing.T) {
 		view def Before :> N, B, Afresh;
 		view def Hides :> Replaced { private rendering z :>> x; }
 		view def Indirect :> Hides, N, B { rendering y :>> Replaced::x; }
+		view def Renders :> N { render rendering m; }
+		view def Overriding :> Renders { rendering x :>> m; }
+		view def Again :> Overriding, B { rendering y :>> N::n; }
+		view def Passed :> Renders, Again;
 	}`
 	w8dWantLines(t, src, "only-one-view-rendering", 6, 8, 21, 22, 25)
 }

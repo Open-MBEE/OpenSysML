@@ -7,7 +7,8 @@ import (
 )
 
 // featureInheritance derives the features of one kind that types own or inherit, by the
-// inheritedMemberships and removeRedefinedFeatures of KerML 1.1 §8.3.3.1.10.
+// inheritedMemberships and removeRedefinedFeatures of KerML 1.1 §8.3.3.1.10. What a stated redefinition
+// removes is name lookup's answer (redefinitionMask), so none is counted that lookup does not find.
 type featureInheritance struct {
 	m *Model
 	// ofKind reports whether a feature is of the kind.
@@ -72,10 +73,6 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 			held.implied = append(held.implied, w.overridden(from.members)...)
 		}
 	}
-	var stated []*symbols.Symbol
-	for _, member := range redefining {
-		stated = append(stated, w.m.DirectRedefinedFeatures(member)...)
-	}
 	redefined := map[*symbols.Symbol]bool{}
 	if len(inheritable) > 1 {
 		for _, feature := range inheritable {
@@ -85,10 +82,12 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 		}
 	}
 
+	masked := w.m.redefinitionMask(sym, true)
 	held.members = slices.Clone(owned)
 	for _, feature := range inheritable {
-		lost := redefined[feature] || w.overrides(redefining, stated, feature) ||
-			w.ofKind(feature) && w.overrides(owned, held.implied, feature)
+		lost := redefined[feature] || w.m.maskedBy(masked, feature) ||
+			w.ofKind(feature) && w.overrides(owned, held.implied, feature) ||
+			slices.ContainsFunc(redefining, func(own *symbols.Symbol) bool { return w.redefinedBy(own)[feature] })
 		if !lost {
 			held.passed = append(held.passed, feature)
 		}
@@ -113,8 +112,8 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	return held
 }
 
-// overrides reports whether the features own, redefining targets directly, keep their owner from inheriting
-// feature. One they redefine indirectly is lost too, as name lookup has it (ownRedefinitions.masks).
+// overrides reports whether the features own, redefining targets unstated, keep their owner from inheriting
+// feature: one of the targets, or one redefined by own or redefining a target, directly or indirectly.
 func (w *featureInheritance) overrides(own, targets []*symbols.Symbol, feature *symbols.Symbol) bool {
 	if len(targets) == 0 {
 		return false
