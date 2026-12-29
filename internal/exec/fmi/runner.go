@@ -429,12 +429,14 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 		if err := json.Unmarshal(raw, &elems); err != nil || text == "null" {
 			return runtime.ToolValue{}, fmt.Errorf("output %q is %s, not an array", v.Name, text)
 		}
-		count, whole := elementCount(v.Dimensions)
+		count, whole, ok := elementCount(v.Dimensions)
 		answered := uint64(len(elems))
-		if whole && answered != count {
+		switch {
+		case !ok && (whole || answered != 0):
+			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimensions hold more than a reply can", v.Name, answered)
+		case ok && (whole || count == 0) && answered != count:
 			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimensions hold %d", v.Name, answered, count)
-		}
-		if !whole && (count == 0 && answered != 0 || count != 0 && answered%count != 0) {
+		case ok && !whole && count != 0 && answered%count != 0:
 			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, not a multiple of the %d its fixed dimensions hold", v.Name, answered, count)
 		}
 		items := make([]runtime.ToolValue, 0, len(elems))
@@ -460,23 +462,26 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 	return value, nil
 }
 
-// elementCount is the product of the fixed dimensions, which an array serializes to
-// (FMI 3.0 §2.2.7.1) when whole: none structural. Otherwise its count is a multiple.
-func elementCount(dims []Dimension) (count uint64, whole bool) {
-	count, whole = 1, true
+// elementCount is the product of the fixed dimensions (FMI 3.0 §2.2.7.1), the array's
+// length when whole (none structural), else its divisor; not ok past uint64, 0 with any 0.
+func elementCount(dims []Dimension) (count uint64, whole, ok bool) {
+	count, whole, ok = 1, true, true
+	zero := false
 	for _, dim := range dims {
-		if !dim.HasStart {
+		switch {
+		case !dim.HasStart:
 			whole = false
-			continue
+		case dim.Start == 0:
+			zero = true
+		case ok:
+			hi, lo := bits.Mul64(count, dim.Start)
+			count, ok = lo, hi == 0
 		}
-		hi, lo := bits.Mul64(count, dim.Start)
-		if hi != 0 {
-			count = math.MaxUint64
-			continue
-		}
-		count = lo
 	}
-	return count, whole
+	if zero {
+		return 0, whole, true
+	}
+	return count, whole, ok
 }
 
 // scalarOutput is the JSON of one scalar as a ToolValue, typed by the variable's
