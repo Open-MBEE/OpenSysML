@@ -38,6 +38,7 @@ func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
 		{"explicit redefinition", "m.sysml", "calc def A { return r; } calc c : A { return :>> r; } calc d :> c;", 0},
 		{"requirement defs share the library result", "m.sysml", "requirement def A; requirement def B; requirement def C :> A, B;", 0},
 		{"override of a result no general passes on", "m.kerml", "function X :> F { private return x; } function V :> X { out y redefines F::r; } function G :> V, F, H;", 0},
+		{"override of a hidden override", "m.kerml", "function X { return x; } function Y :> X { out y redefines x; } function Z :> Y { private out z redefines y; } function G :> Z, X, F { out w redefines Y::y; }", 1},
 		{"no function", "m.kerml", "behavior A { out r; } behavior B { out s; } behavior C :> A, B;", 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -52,14 +52,14 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 			if w.ofKind(member) {
 				owned = append(owned, member)
 			}
-			if DeclaresRedefinition(member) {
+			if len(w.m.AllRedefinedFeatures(member)) > 0 {
 				redefining = append(redefining, member)
 			}
 		}
 	}
 
 	var inheritable []*symbols.Symbol
-	listed, direct := map[*symbols.Symbol]bool{}, map[*symbols.Symbol]bool{}
+	listed := map[*symbols.Symbol]bool{}
 	for _, general := range w.m.DirectMemberSources(sym) {
 		from := w.of(general)
 		for _, feature := range from.passed {
@@ -72,13 +72,9 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 			held.implied = append(held.implied, w.overridden(from.members)...)
 		}
 	}
-	for _, target := range held.implied {
-		direct[target] = true
-	}
+	var stated []*symbols.Symbol
 	for _, member := range redefining {
-		for _, target := range w.m.DirectRedefinedFeatures(member) {
-			direct[target] = true
-		}
+		stated = append(stated, w.m.DirectRedefinedFeatures(member)...)
 	}
 	redefined := map[*symbols.Symbol]bool{}
 	if len(inheritable) > 1 {
@@ -91,8 +87,8 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 
 	held.members = slices.Clone(owned)
 	for _, feature := range inheritable {
-		lost := redefined[feature] || direct[feature] ||
-			len(direct) > 0 && w.reaches(feature, func(target *symbols.Symbol) bool { return direct[target] })
+		lost := redefined[feature] || w.overrides(redefining, stated, feature) ||
+			w.ofKind(feature) && w.overrides(owned, held.implied, feature)
 		if !lost {
 			held.passed = append(held.passed, feature)
 		}
@@ -115,6 +111,17 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 		}
 	}
 	return held
+}
+
+// overrides reports whether the features own, redefining targets directly, keep their owner from inheriting
+// feature. One they redefine indirectly is lost too, as name lookup has it (ownRedefinitions.masks).
+func (w *featureInheritance) overrides(own, targets []*symbols.Symbol, feature *symbols.Symbol) bool {
+	if len(targets) == 0 {
+		return false
+	}
+	isTarget := func(target *symbols.Symbol) bool { return slices.Contains(targets, target) }
+	return isTarget(feature) || w.reaches(feature, isTarget) ||
+		slices.ContainsFunc(own, func(redefining *symbols.Symbol) bool { return w.redefinedBy(redefining)[feature] })
 }
 
 // redefinedBy returns the features feature redefines, directly or indirectly, stated or implied.
