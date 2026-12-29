@@ -106,7 +106,7 @@ package OpenSysMLIdentity {
         attribute mintsOnlyOnRequest : Boolean = true;
         attribute diffsByEffectiveId : Boolean = true;
         attribute changeKinds : String = "create, update, delete, conflict";
-        attribute conflictKinds : String = "missing-id, repository-changed";
+        attribute conflictKinds : String = "missing-id, repository-changed, derived-id, variant-selection, view-exit";
         attribute deletesNeedConfirmation : Boolean = true;
         attribute stateFileSuffix : String = ".sync.json";
         in item graph : RdfGraph;
