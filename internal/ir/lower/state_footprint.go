@@ -126,8 +126,8 @@ func behaviorFootprint(graph *StateGraph, behavior StateBehavior) Footprint {
 func behaviorFootprintWith(graph *StateGraph, behavior StateBehavior, resolver *resolve.Resolver, sem *semantics.Model) Footprint {
 	b := &footprintBuilder{resolver: resolver, sem: sem}
 	b.statements(behavior.Body)
-	if behavior.Owner != nil {
-		b.read(graph.activity(behavior.Owner))
+	if behavior.owner != nil {
+		b.read(graph.activity(behavior.owner))
 	}
 	return b.footprint
 }
@@ -143,7 +143,12 @@ func (g *StateGraph) Semantics() *semantics.Model {
 
 // activity is the place standing for whether the state is active.
 func (g *StateGraph) activity(state *ast.StateNode) Place {
-	return Place{Name: state.Name, State: state}
+	return Place{Name: state.Name, State: MachineState{Graph: g, ID: g.StateIDOf(state)}}
+}
+
+// Activity is the place standing for whether the state under id is active.
+func (g *StateGraph) Activity(id program.StateID) Place {
+	return Place{Name: g.StateName(id), State: MachineState{Graph: g, ID: id}}
 }
 
 // BranchFootprints is segment out of a pseudostate → what taking that branch of

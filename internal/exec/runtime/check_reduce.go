@@ -123,7 +123,7 @@ func doStepFootprint(e *StateExecutor, state program.StateID) lower.Footprint {
 		}
 		if run := act.run; run != nil {
 			if flow := runningFlow(run); flow != nil {
-				fp := lower.Footprint{Reads: []lower.Place{{Name: run.host.behavior.Owner.Name, State: run.host.behavior.Owner}}}
+				fp := lower.Footprint{Reads: []lower.Place{run.host.exec.graph.Activity(run.host.behavior.OwnerID)}}
 				for _, t := range flow.tokens {
 					fp = unionFootprints(fp, standing(flow, t))
 				}
@@ -186,7 +186,7 @@ func sumFootprints(parts []lower.Footprint) lower.Footprint {
 	n.Writes = sized[lower.Place](writes)
 	n.Sends = sized[lower.Channel](sends)
 	n.Accepts = sized[lower.Channel](accepts)
-	n.Control = sized[ast.Node](control)
+	n.Control = sized[lower.FlowNode](control)
 	n.Flows = sized[lower.Flow](flows)
 	for i := range parts {
 		addFootprint(&n, parts[i])
@@ -361,7 +361,7 @@ func (c *checker) childSleep(f *checkFrame, m searchMove) []searchMove {
 func runningFlow(run *doRun) *ActionExecutor {
 	behavior := run.host.behavior
 	graph, flow := statedFlow(behavior), run.host.flow
-	if graph == nil || flow == nil || flow.graph != graph || run.body.paused.wait.held != nil || len(flow.tokens) == 0 || behavior.Owner == nil {
+	if graph == nil || flow == nil || flow.graph != graph || run.body.paused.wait.held != nil || len(flow.tokens) == 0 || behavior.OwnerID == 0 {
 		return nil
 	}
 	return flow

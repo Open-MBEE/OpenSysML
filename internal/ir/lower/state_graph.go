@@ -382,7 +382,7 @@ func (g *StateGraph) ownTransitionEffects() {
 		}
 		for _, entry := range entries {
 			for i := range entry.Effect {
-				entry.Effect[i].Owner = state
+				entry.Effect[i].owner = state
 			}
 		}
 	}
@@ -399,7 +399,7 @@ func (g *StateGraph) ownTransitionEffects() {
 		}
 		for _, trans := range transitions {
 			for i := range trans.Effect {
-				trans.Effect[i].Owner = state
+				trans.Effect[i].owner = state
 			}
 		}
 	}
@@ -537,7 +537,7 @@ func (g *StateGraph) lowerBehaviorsFor(state *ast.StateNode, actions []ast.Node,
 			declared = inherited
 		}
 		behavior := lowerStateBehavior(actual, nil, declared, g.resolver, g.Exprs)
-		behavior.Owner = state
+		behavior.owner = state
 		behaviors = append(behaviors, behavior)
 		g.lowerBehaviorFeatures(actual, declared)
 	}

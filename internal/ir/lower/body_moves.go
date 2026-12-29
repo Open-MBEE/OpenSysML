@@ -180,7 +180,7 @@ func bodyMoves(graph *ActionGraph, node ast.Node) []bodyMove {
 		for _, f := range graph.featuresAt(node) {
 			b.reads(f.Scope, f.value)
 			if f.Direction == ast.DirOut || f.Direction == ast.DirInOut || f.IsResult {
-				b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: node})
+				b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: graph.flowNode(node)})
 			}
 		}
 		moves = append(moves, bodyMove{footprint: b.footprint, times: 1})

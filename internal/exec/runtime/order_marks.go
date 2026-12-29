@@ -243,7 +243,7 @@ func (m *orderMarks) rewriteWithActive(p lower.Place, by []int64, now float64, a
 // enclosing feature of the name stands on, which an unperformed node's pin reads.
 func (m *orderMarks) performed(node string) bool {
 	for _, e := range m.entries {
-		if e.place.Node != nil && ActionNodeName(e.place.Node) == node {
+		if e.place.Node.Named() && e.place.Node.Graph.NodeName(e.place.Node.ID) == node {
 			return true
 		}
 	}
@@ -254,10 +254,10 @@ func (m *orderMarks) performed(node string) bool {
 // declaration, or the same name where neither is resolved to one. A place that may
 // merely conflict (Place.Conflicts) is read conservatively, never rewritten.
 func samePlace(p, q lower.Place) bool {
-	if p.Node != nil && q.Node != nil && p.Node != q.Node {
+	if p.Node.Named() && q.Node.Named() && p.Node != q.Node {
 		return false
 	}
-	if p.State != nil || q.State != nil {
+	if p.State.Named() || q.State.Named() {
 		return p.State == q.State
 	}
 	if p.Sym != nil || q.Sym != nil {
@@ -275,7 +275,7 @@ func (m *orderMarks) standingOn(live map[int64]bool, named func(lower.Place) boo
 func (m *orderMarks) standingOnFor(live map[int64]bool, match func(lower.Place, int64, *Instance) bool) int {
 	var found []int64
 	for _, e := range m.entries {
-		if e.place.State != nil {
+		if e.place.State.Named() {
 			continue
 		}
 		for _, s := range e.by {
@@ -462,7 +462,7 @@ func (ctx *Context) standingOfFor(self *Instance, fp lower.Footprint, dynamicAll
 }
 
 func (ctx *Context) readPlace(r lower.Place, via *symbols.Symbol) lower.Place {
-	if via != nil && r.Via == nil && r.Node == nil && !r.Local {
+	if via != nil && r.Via == nil && !r.Node.Named() && !r.Local {
 		r.Via = via
 	}
 	return ctx.placeOf(r)
@@ -612,16 +612,16 @@ func (ctx *Context) deriveMarks(inst *Instance, fv *FeatureValue, place lower.Pl
 // placeOf is the place as the run holds it: a parameter of the action performed,
 // which its footprint leaves to whichever node performs the action, is that node's pin.
 func (ctx *Context) placeOf(p lower.Place) lower.Place {
-	if p.Node == nil && ctx.performing != nil && ctx.performingParams[p.Sym] {
+	if !p.Node.Named() && ctx.performing.Named() && ctx.performingParams[p.Sym] {
 		p.Node, p.Local = ctx.performing, true
 	}
 	return p
 }
 
-// performingNode runs what follows as the performance of node, nil for a run of
+// performingNode runs what follows as the performance of node, none for a run of
 // its own, until the function returned is called; params are the performed
 // action's own parameters, the node's pins.
-func (ctx *Context) performingNode(node ast.Node, params map[*symbols.Symbol]bool) func() {
+func (ctx *Context) performingNode(node lower.FlowNode, params map[*symbols.Symbol]bool) func() {
 	savedNode, savedParams := ctx.performing, ctx.performingParams
 	ctx.performing, ctx.performingParams = node, params
 	return func() { ctx.performing, ctx.performingParams = savedNode, savedParams }
