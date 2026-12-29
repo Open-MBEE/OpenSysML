@@ -140,28 +140,61 @@ func TestSequenceRenderingReadsRedefinedMessageEnds(t *testing.T) {
 	}
 }
 
-// An interconnection draws the same message between the events the parts hold (§8.2.3.16 message).
+// An interconnection draws the same messages between the events the parts hold (§8.2.3.16 message).
 func TestInterconnectionRenderingReadsMessageEndsGivenByEvents(t *testing.T) {
-	const model = `package P {
-		private import StandardViewDefinitions::*;
-		item def Ping;
+	const events = `
 		part def Sys {
 			part client { event occurrence sent references ping.sourceEvent; }
 			part server { event occurrence got references ping.targetEvent; }
 			message ping of Ping;
+		}`
+	tests := []struct {
+		name, body, label string
+		notices           int
+	}{
+		{name: "events", body: events, label: "of Ping"},
+		{name: "one end in the message's body", label: "of Ping", body: `
+		part def Sys {
+			part client { event occurrence sent; }
+			part server { event occurrence got references ping.targetEvent; }
+			message ping of Ping { in :>> sourceEvent = client.sent; }
+		}`},
+		{name: "redefined message", label: "pinged", body: strings.Replace(events, "Sys", "Base", 1) + `
+		part def Sys :> Base { part :>> client; part :>> server; message pinged :>> ping; }`},
+		{name: "ends of the redefined message", label: "pinged", body: `
+		part def Base {
+			part client { event occurrence sent; }
+			part server { event occurrence got; }
+			message ping of Ping from client.sent to server.got;
 		}
-		view v : InterconnectionView { expose Sys; }
-	}`
-	rendering := renderSource(t, "P::v", model)
-	if len(rendering.Edges) != 1 || len(rendering.Notices) != 0 {
-		t.Fatalf("edges = %+v, notices = %q, want the one message", rendering.Edges, rendering.Notices)
+		part def Sys :> Base { part :>> client; part :>> server; message pinged :>> ping; }`},
+		{name: "one end only", body: strings.Replace(events, " references ping.targetEvent", "", 1), notices: 1},
+		{name: "no end and no payload", body: `
+		part def Sys { part client; part server; message ping; }`, notices: 1},
 	}
-	parts := rendering.Roots[0].Children
-	if edge := rendering.Edges[0]; edge.From != parts[0].Children[0].ID || edge.To != parts[1].Children[0].ID {
-		t.Errorf("message runs %s -> %s, want sent -> got", edge.From, edge.To)
-	}
-	rendering = renderSource(t, "P::v", strings.Replace(model, " references ping.targetEvent", "", 1))
-	if len(rendering.Edges) != 0 || len(rendering.Notices) != 1 {
-		t.Errorf("edges = %+v, notices = %q, want the message with one end reported", rendering.Edges, rendering.Notices)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;`+tt.body+`
+				view v : InterconnectionView { expose Sys; }
+			}`)
+			if len(rendering.Notices) != tt.notices {
+				t.Errorf("notices = %q, want %d", rendering.Notices, tt.notices)
+			}
+			if tt.label == "" {
+				if len(rendering.Edges) != 0 {
+					t.Errorf("edges = %+v, want none", rendering.Edges)
+				}
+				return
+			}
+			if len(rendering.Edges) != 1 {
+				t.Fatalf("edges = %+v, want the one message (notices %q)", rendering.Edges, rendering.Notices)
+			}
+			parts, edge := rendering.Roots[0].Children, rendering.Edges[0]
+			if edge.From != parts[0].Children[0].ID || edge.To != parts[1].Children[0].ID || edge.Label != tt.label {
+				t.Errorf("message %q runs %s -> %s, want %q from sent to got", edge.Label, edge.From, edge.To, tt.label)
+			}
+		})
 	}
 }

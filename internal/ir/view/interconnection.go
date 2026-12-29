@@ -670,7 +670,10 @@ func (w *featureWalk) connectionEdges(connector *symbols.Symbol, within *Node) {
 	if kind == EdgeSuccessionFlow {
 		label = successionFlowLabel(label)
 	}
-	given := w.givenEnds(connector, within)
+	var given []edgeEnd
+	if len(ends) < 2 {
+		given = w.messageEnds(connector, within)
+	}
 	if len(ends) < 2 && given == nil {
 		out.Notices = append(out.Notices, fmt.Sprintf("%s %s joins fewer than two features; no edge is drawn",
 			declKind(connector), r.notationName(connector)))
@@ -1028,6 +1031,9 @@ func flowPayload(sym *symbols.Symbol) string {
 		return ""
 	}
 	usage, _ := sym.Decl.(*ast.Usage)
+	if usage.FlowEnds == nil {
+		return ""
+	}
 	return payloadName(usage.FlowEnds)
 }
 

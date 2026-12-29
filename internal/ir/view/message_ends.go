@@ -167,31 +167,23 @@ func (e *lifelineEnds) redefinedOn(occurrence, through *symbols.Symbol) (*symbol
 	return held, on
 }
 
-// givenEnds are the drawn events giving the two ends of a message that states neither (`event
-// ping.sourceEvent`), looked for within the node the message was found in; nil where an end has none or several.
-func (w *featureWalk) givenEnds(message *symbols.Symbol, within *Node) []edgeEnd {
+// messageEnds are where a message without both ends in its own `from` and `to` attaches: what it or a message
+// it redefines or subsets states, else the drawn event giving that end; nil where an end has none or several.
+func (w *featureWalk) messageEnds(message *symbols.Symbol, within *Node) []edgeEnd {
 	if !isFlowUsage(message) {
 		return nil
-	}
-	for i := range messageEndNames {
-		if stated, _ := w.r.model.StatedMessageEnd(message, i); stated != nil {
-			return nil
-		}
 	}
 	var out []edgeEnd
 	for i := range messageEndNames {
 		var found []edgeEnd
-		for _, participant := range []bool{false, true} {
-			want := semantics.MessageEvent{Flow: message, End: i, Participant: participant}
-			for _, site := range w.sites {
-				if within != nil && !w.under(site.at.node, within) {
-					continue
+		for _, stating := range w.r.endStatings(message) {
+			if stated, _ := w.r.model.StatedMessageEnd(stating, i); stated != nil {
+				if at := w.endNode(message, within, ast.EndTarget(stated)); at.node != nil {
+					found = append(found, at)
 				}
-				if event, ok := w.r.model.MessageEventOf(site.sym); ok && event == want {
-					found = append(found, site.at)
-				}
+				break
 			}
-			if len(found) > 0 {
+			if found = w.givenEnd(stating, i, within); len(found) > 0 {
 				break
 			}
 		}
@@ -201,4 +193,25 @@ func (w *featureWalk) givenEnds(message *symbols.Symbol, within *Node) []edgeEnd
 		out = append(out, found[0])
 	}
 	return out
+}
+
+// givenEnd are the events drawn in within that reference the event at an end of message, else the
+// participant there.
+func (w *featureWalk) givenEnd(message *symbols.Symbol, end int, within *Node) []edgeEnd {
+	for _, participant := range []bool{false, true} {
+		var found []edgeEnd
+		want := semantics.MessageEvent{Flow: message, End: end, Participant: participant}
+		for _, site := range w.sites {
+			if within != nil && !w.under(site.at.node, within) {
+				continue
+			}
+			if event, ok := w.r.model.MessageEventOf(site.sym); ok && event == want {
+				found = append(found, site.at)
+			}
+		}
+		if len(found) > 0 {
+			return found
+		}
+	}
+	return nil
 }
