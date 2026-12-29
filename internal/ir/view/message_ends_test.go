@@ -564,6 +564,10 @@ func TestSequenceRenderingPlacesStatedEndsOfASubsettedMessage(t *testing.T) {
 		{"external", external, `expose Sys; expose x; expose y;`, []string{"sent -> got: m"}, nil},
 		{"external and not shown", external, `expose Sys;`, nil, []string{
 			"message m attaches to x.sent, which is on no lifeline the rendering shows; no message is drawn"}},
+		{"one external", `part x { event occurrence sent; }
+			occurrence def I { part b { event occurrence got; } message ping of Ping from x.sent to b.got; }
+			occurrence def Sys { occurrence i : I; message m :> i.ping; }`,
+			`expose Sys; expose x;`, []string{"sent -> i: m"}, nil},
 		{"held further out than the message", `occurrence def K {
 				part x { event occurrence sent; }
 				part y { event occurrence got; }
@@ -607,6 +611,11 @@ func TestInterconnectionRenderingKeepsStatedEndsInTheirOccurrence(t *testing.T) 
 			}
 			part def Sys { part k1 : K; part k2 : K; message m :> k2.i.ping; }
 			view v : InterconnectionView { expose Sys; }`, "k2.x.sent", "k2.y.got"},
+		{"external", `
+			part def I { message ping of Ping from o.x.sent to o.y.got; }
+			part o { part x { event occurrence sent; } part y { event occurrence got; } }
+			part def Sys { part i : I; message m :> i.ping; }
+			view v : InterconnectionView { expose o; expose Sys; }`, "x.sent", "y.got"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -631,6 +640,55 @@ func TestInterconnectionRenderingKeepsStatedEndsInTheirOccurrence(t *testing.T) 
 			}
 			if want := []string{tt.from + " " + tt.to}; !slices.Equal(got, want) {
 				t.Errorf("edges of m = %q, want %q (notices %q)", got, want, rendering.Notices)
+			}
+		})
+	}
+}
+
+// The parameter a clause of a message's body names is that event, whatever its position.
+func TestRenderingReadsTheMessageEventAClauseNames(t *testing.T) {
+	tests := []struct{ name, body, row string }{
+		{"target alone", `in :>> targetEvent = c.got2;`, "a.sent -> c.got2: pinged"},
+		{"target alone by reference", `in :>> targetEvent references c.got2;`, "a.sent -> c.got2: pinged"},
+		{"source alone", `in :>> sourceEvent = c.sent2;`, "c.sent2 -> b.got: pinged"},
+		{"target first", `in :>> targetEvent = c.got2; in :>> sourceEvent = c.sent2;`, "c.sent2 -> c.got2: pinged"},
+		{"position alone", `in other = c.sent2;`, "c.sent2 -> b.got: pinged"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			model := `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				occurrence def Base {
+					part a { event occurrence sent; }
+					part b { event occurrence got; }
+					message ping of Ping from a.sent to b.got;
+				}
+				occurrence def Derived :> Base {
+					part :>> a;
+					part :>> b;
+					part c { event occurrence sent2; event occurrence got2; }
+					message pinged :>> ping { ` + tt.body + ` }
+				}
+				view v : SequenceView { expose Derived; }
+				view w : InterconnectionView { expose Derived; }
+			}`
+			if got := drawnMessages(renderSource(t, "P::v", model)); !slices.Equal(got, []string{tt.row}) {
+				t.Errorf("messages = %q, want %q", got, tt.row)
+			}
+			rendering := renderSource(t, "P::w", model)
+			names := map[string]string{}
+			for _, part := range rendering.Roots[0].Children {
+				for _, event := range part.Children {
+					names[event.ID] = part.Name + "." + event.Name
+				}
+			}
+			var got []string
+			for _, edge := range rendering.Edges {
+				got = append(got, names[edge.From]+" -> "+names[edge.To]+": pinged")
+			}
+			if !slices.Equal(got, []string{tt.row}) {
+				t.Errorf("edges = %q, want %q", got, tt.row)
 			}
 		})
 	}

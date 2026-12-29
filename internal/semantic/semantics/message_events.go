@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -32,16 +34,15 @@ func (m *Model) MessageEventOf(sym *symbols.Symbol) (event MessageEvent, ok bool
 }
 
 // messageRole is the end of the library message that feature, a feature of flow, is or redefines the event or
-// the participant of.
+// the participant of: the one a clause names before the one at its position, which it redefines too.
 func (m *Model) messageRole(flow, feature *symbols.Symbol) (end int, participant, ok bool) {
-	redefined := append([]*symbols.Symbol{feature}, m.AllRedefinedFeatures(feature)...)
-	for _, base := range m.MessageKindBases(flow) {
-		events, participants := m.messageParameters(base), m.endsOf(base)
-		for i := range 2 {
-			if i < len(events) && containsElement(redefined, events[i]) {
+	bases := m.MessageKindBases(flow)
+	for _, redefined := range append([]*symbols.Symbol{feature}, m.AllRedefinedFeatures(feature)...) {
+		for _, base := range bases {
+			if i := slices.Index(m.messageParameters(base), redefined); i == 0 || i == 1 {
 				return i, false, true
 			}
-			if i < len(participants) && containsElement(redefined, participants[i]) {
+			if i := slices.Index(m.endsOf(base), redefined); i == 0 || i == 1 {
 				return i, true, true
 			}
 		}
