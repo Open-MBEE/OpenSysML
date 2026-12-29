@@ -13,23 +13,53 @@ import (
 // messageEndNames name the ends of a message in a notice, by their index.
 var messageEndNames = [2]string{"source", "target"}
 
+// statedMessage is a message flow's ends are read from, and the features it is named through from where flow
+// is, outermost first: `i` for the ping of `message flow :> i.ping`.
+type statedMessage struct {
+	flow    *symbols.Symbol
+	through []*symbols.Symbol
+}
+
+// path is the features the message is named by, itself last.
+func (s statedMessage) path() []*symbols.Symbol {
+	return append(slices.Clone(s.through), s.flow)
+}
+
 // endStatings are the flows whose stated ends and events flow's ends are read from, nearest first: itself,
 // then the flow usages it redefines or subsets, whose events it inherits.
-func (r *Renderer) endStatings(flow *symbols.Symbol) []*symbols.Symbol {
-	out := []*symbols.Symbol{flow}
-	for _, general := range r.model.AllSupertypes(flow) {
-		if usage, ok := general.Decl.(*ast.Usage); ok && usage.Kind == ast.UsageFlow && !r.libraryDeclared(general) {
-			out = append(out, general)
+func (r *Renderer) endStatings(flow *symbols.Symbol) []statedMessage {
+	out := []statedMessage{{flow: flow}}
+	seen := map[*symbols.Symbol]bool{flow: true}
+	for i := 0; i < len(out); i++ {
+		for _, general := range r.model.DirectSupertypes(out[i].flow) {
+			if usage, ok := general.Decl.(*ast.Usage); seen[general] || !ok || usage.Kind != ast.UsageFlow || r.libraryDeclared(general) {
+				continue
+			}
+			seen[general] = true
+			out = append(out, statedMessage{general, append(slices.Clone(out[i].through), r.namedThrough(out[i].flow, general)...)})
 		}
 	}
 	return out
 }
 
-// givingEvent is an event on a lifeline that references an end of a message, and the features its chain names
-// the message through, outermost first: `i` for `event i.ping.sourceEvent`.
+// namedThrough are the features the chain by which feature redefines or subsets general names it through.
+func (r *Renderer) namedThrough(feature, general *symbols.Symbol) []*symbols.Symbol {
+	for _, rel := range semantics.RelationshipsOf(feature) {
+		if rel == nil || rel.Kind != ast.RelSubsets && rel.Kind != ast.RelRedefines {
+			continue
+		}
+		if path := r.model.ChainTargetPath(feature, rel.Kind, rel.Target); len(path) > 0 && path[len(path)-1] == general {
+			return path[:len(path)-1]
+		}
+	}
+	return nil
+}
+
+// givingEvent is an event on a lifeline that references an end of a message, and the features it names the
+// message by, outermost first: `i.ping` for `event i.ping.sourceEvent`, led by the lifeline where that holds them.
 type givingEvent struct {
 	lifelineEnd
-	through []*symbols.Symbol
+	message []*symbols.Symbol
 }
 
 // declaredThrough reports whether inner is declared in the last feature of path, that one in the feature before
@@ -48,6 +78,11 @@ func (r *Renderer) standsFor(sym, feature *symbols.Symbol) bool {
 	return sym != nil && (sym == feature || slices.Contains(r.model.AllRedefinedFeatures(sym), feature))
 }
 
+// sameFeatures reports whether two paths name the same features, each itself or by one redefining it.
+func (r *Renderer) sameFeatures(path, other []*symbols.Symbol) bool {
+	return slices.EqualFunc(path, other, func(a, b *symbols.Symbol) bool { return r.standsFor(a, b) || r.standsFor(b, a) })
+}
+
 // eventsOn are the events on the lifelines that give the messages of the rendering their ends.
 func (e *lifelineEnds) eventsOn(event semantics.MessageEvent) []givingEvent {
 	if e.events == nil {
@@ -58,19 +93,20 @@ func (e *lifelineEnds) eventsOn(event semantics.MessageEvent) []givingEvent {
 		}
 		for _, lifeline := range e.out.Roots {
 			if sym := shown[lifeline]; sym != nil {
-				e.collectEvents(lifeline, sym, map[*symbols.Symbol]bool{}, 0)
+				e.collectEvents(lifeline, []*symbols.Symbol{sym}, map[*symbols.Symbol]bool{})
 			}
 		}
 	}
 	return e.events[event]
 }
 
-// collectEvents records the message events sym holds on lifeline, declared or inherited, and those of the
-// features nested in it that are on no lifeline of their own.
-func (e *lifelineEnds) collectEvents(lifeline *Node, sym *symbols.Symbol, visited map[*symbols.Symbol]bool, depth int) {
-	if depth >= maxTreeDepth {
+// collectEvents records the message events the last of within, features nested from the lifeline's own on, holds,
+// declared or inherited, and those of the features nested in it that are on no lifeline of their own.
+func (e *lifelineEnds) collectEvents(lifeline *Node, within []*symbols.Symbol, visited map[*symbols.Symbol]bool) {
+	if len(within) > maxTreeDepth {
 		return
 	}
+	sym := within[len(within)-1]
 	for _, source := range append([]*symbols.Symbol{sym}, e.r.model.AllSupertypes(sym)...) {
 		if visited[source] || e.r.libraryDeclared(source) {
 			continue
@@ -82,12 +118,19 @@ func (e *lifelineEnds) collectEvents(lifeline *Node, sym *symbols.Symbol, visite
 			}
 			event, ok := e.r.model.MessageEventOf(member)
 			if !ok {
-				e.collectEvents(lifeline, member, visited, depth+1)
+				e.collectEvents(lifeline, append(slices.Clone(within), member), visited)
 				continue
 			}
 			if held := e.r.memberFor(sym, member); held != nil {
 				path, _ := e.r.model.ReferencedFeatureChain(member)
-				e.events[event] = append(e.events[event], givingEvent{lifelineEnd{lifeline, held}, path[:len(path)-2]})
+				message := path[:len(path)-1]
+				for i := len(within) - 1; i >= 0; i-- {
+					if e.r.holds(within[i], message[0]) {
+						message = append(slices.Clone(within[:i+1]), message...)
+						break
+					}
+				}
+				e.events[event] = append(e.events[event], givingEvent{lifelineEnd{lifeline, held}, message})
 			}
 		}
 	}
@@ -95,11 +138,11 @@ func (e *lifelineEnds) collectEvents(lifeline *Node, sym *symbols.Symbol, visite
 
 // givenEnd is the end of flow that an event on a lifeline gives by naming it (`event ping.sourceEvent`) in flow or
 // in stating, which flow redefines or subsets; events on several lifelines leave it undetermined, as rivals.
-func (e *lifelineEnds) givenEnd(flow, stating *symbols.Symbol, end int) (given lifelineEnd, rivals []*Node) {
+func (e *lifelineEnds) givenEnd(flow *symbols.Symbol, stating statedMessage, end int) (given lifelineEnd, rivals []*Node) {
 	for _, participant := range []bool{false, true} {
 		var found []lifelineEnd
-		for _, event := range e.eventsOn(semantics.MessageEvent{Flow: stating, End: end, Participant: participant}) {
-			if e.r.declaredThrough(flow, event.through) {
+		for _, event := range e.eventsOn(semantics.MessageEvent{Flow: stating.flow, End: end, Participant: participant}) {
+			if e.r.names(event.message, flow, stating) {
 				found = append(found, event.lifelineEnd)
 			}
 		}
@@ -118,6 +161,13 @@ func (e *lifelineEnds) givenEnd(flow, stating *symbols.Symbol, end int) (given l
 		return found[0], nil
 	}
 	return lifelineEnd{}, nil
+}
+
+// names reports whether message, the features an event names a message by, leads to stating from where flow is.
+func (r *Renderer) names(message []*symbols.Symbol, flow *symbols.Symbol, stating statedMessage) bool {
+	path := stating.path()
+	outer := len(message) - len(path)
+	return outer >= 0 && r.sameFeatures(message[outer:], path) && r.declaredThrough(flow, message[:outer])
 }
 
 // withoutGenerals leaves out the events on the lifeline of a definition where a lifeline
@@ -141,8 +191,8 @@ func (r *Renderer) messageEnds(flow *symbols.Symbol, ends *lifelineEnds) (at [2]
 	var missing []string
 	for i := range at {
 		for _, stating := range r.endStatings(flow) {
-			if end, scope := r.model.StatedMessageEnd(stating, i); end != nil {
-				occurrence, lifeline := r.messageEnd(scope, ast.EndTarget(end), ends)
+			if end, scope := r.model.StatedMessageEnd(stating.flow, i); end != nil {
+				occurrence, lifeline := r.statedEnd(stating, scope, ast.EndTarget(end), ends)
 				if lifeline == nil {
 					return at, fmt.Sprintf("%s attaches to %s, which is on no lifeline the rendering shows; no message is drawn",
 						subject, endText(end)), false
@@ -172,6 +222,20 @@ func (r *Renderer) messageEnds(flow *symbols.Symbol, ends *lifelineEnds) (at [2]
 		return at, fmt.Sprintf("%s states no %s; no message is drawn", subject, strings.Join(missing, " and ")), false
 	}
 	return at, "", true
+}
+
+// statedEnd is messageEnd for an end that stating states: one of another occurrence's message (`:> i.ping`) is on
+// the lifeline of that occurrence, as `from i.sent` would be.
+func (r *Renderer) statedEnd(stating statedMessage, scope *symbols.Scope, end ast.Node, ends *lifelineEnds) (*symbols.Symbol, *Node) {
+	if len(stating.through) == 0 {
+		return r.messageEnd(scope, end, ends)
+	}
+	for _, feature := range slices.Backward(stating.through) {
+		if lifeline := ends.lifelineOf(feature); lifeline != nil {
+			return feature, lifeline
+		}
+	}
+	return nil, nil
 }
 
 // chainFeatures are the features a message end names, innermost first: `client.inner.sent` names sent, inner
@@ -226,8 +290,12 @@ func (w *featureWalk) messageEnds(message *symbols.Symbol, within *Node) []edgeE
 	for i := range messageEndNames {
 		var found []edgeEnd
 		for _, stating := range w.r.endStatings(message) {
-			if stated, scope := w.r.model.StatedMessageEnd(stating, i); stated != nil {
-				if at := w.endNode(message, scope, within, ast.EndTarget(stated)); at.node != nil {
+			if stated, scope := w.r.model.StatedMessageEnd(stating.flow, i); stated != nil {
+				around, rest := w.locate(stating.path(), within)
+				if around == nil {
+					around = within
+				}
+				if at := w.endNode(message, scope, around, ast.EndTarget(stated)); at.node != nil && len(rest) == 1 {
 					found = append(found, at)
 				}
 				break
@@ -246,12 +314,21 @@ func (w *featureWalk) messageEnds(message *symbols.Symbol, within *Node) []edgeE
 
 // givenEnd are the events drawn that reference the event at an end of the message found in within, else the
 // participant there.
-func (w *featureWalk) givenEnd(message *symbols.Symbol, end int, within *Node) []edgeEnd {
+func (w *featureWalk) givenEnd(message statedMessage, end int, within *Node) []edgeEnd {
+	at, path := w.locate(message.path(), within)
 	for _, participant := range []bool{false, true} {
 		var found []edgeEnd
-		want := semantics.MessageEvent{Flow: message, End: end, Participant: participant}
+		want := semantics.MessageEvent{Flow: message.flow, End: end, Participant: participant}
 		for _, site := range w.sites {
-			if event, ok := w.r.model.MessageEventOf(site.sym); ok && event == want && w.referencesInto(site, within) {
+			if event, ok := w.r.model.MessageEventOf(site.sym); !ok || event != want {
+				continue
+			}
+			named, _ := w.r.model.ReferencedFeatureChain(site.sym)
+			around := site.at.node
+			if site.at.port == "" {
+				around = w.parent[around]
+			}
+			if node, rest := w.locate(named[:len(named)-1], around); node == at && w.r.sameFeatures(rest, path) {
 				found = append(found, site.at)
 			}
 		}
@@ -262,43 +339,42 @@ func (w *featureWalk) givenEnd(message *symbols.Symbol, end int, within *Node) [
 	return nil
 }
 
-// referencesInto reports whether the chain event names a message by leads to the one within holds: `s1.ping.sourceEvent`
-// names that of s1, not of an s2 typed alike. A feature not drawn has to declare the outermost one drawn.
-func (w *featureWalk) referencesInto(event drawnSite, within *Node) bool {
-	path, _ := w.r.model.ReferencedFeatureChain(event.sym)
-	around, inner := within, path[len(path)-2]
-	i := len(path) - 3
-	for ; i >= 0 && around != nil; i-- {
-		drawn := w.drawnAs(around, path[i])
-		if drawn == nil {
-			return false
-		}
-		around, inner = w.parent[around], drawn
+// locate follows path, features named from within the node around, to the innermost node drawing one of them, and
+// returns the rest of path, which is not drawn: `s1.ping` leads to the node of s1 and leaves ping.
+func (w *featureWalk) locate(path []*symbols.Symbol, around *Node) (*Node, []*symbols.Symbol) {
+	node := around
+	holding := func(site drawnSite) bool {
+		return site.at.node == node && site.at.port == "" && w.r.holds(site.sym, path[0])
 	}
-	return w.r.declaredThrough(inner, path[:i+1]) && w.holderOf(path[0], event) == around
-}
-
-// holderOf is the innermost node around event drawing an element that declares or inherits feature; nil without one.
-func (w *featureWalk) holderOf(feature *symbols.Symbol, event drawnSite) *Node {
-	node := event.at.node
-	if event.at.port == "" {
+	for node != nil && !slices.ContainsFunc(w.sites, holding) {
 		node = w.parent[node]
 	}
-	for ; node != nil; node = w.parent[node] {
-		if slices.ContainsFunc(w.sites, func(site drawnSite) bool {
-			return site.at.node == node && site.at.port == "" && w.r.holds(site.sym, feature)
-		}) {
-			return node
+	if node == nil {
+		// A feature shown without its owner is a root: `a.sub.ping` leads to it where a declares it.
+		for i := range path[:len(path)-1] {
+			if root := w.childDrawing(nil, func(sym *symbols.Symbol) bool {
+				return w.r.standsFor(sym, path[i]) && w.r.declaredThrough(sym, path[:i])
+			}); root != nil {
+				node, path = root, path[i+1:]
+				break
+			}
 		}
 	}
-	return nil
+	for len(path) > 1 {
+		child := w.childDrawing(node, func(sym *symbols.Symbol) bool { return w.r.standsFor(sym, path[0]) })
+		if child == nil {
+			break
+		}
+		node, path = child, path[1:]
+	}
+	return node, path
 }
 
-// drawnAs is the symbol node draws that is feature or redefines it; nil without one.
-func (w *featureWalk) drawnAs(node *Node, feature *symbols.Symbol) *symbols.Symbol {
+// childDrawing is the first node in parent, or root for a nil one, that draws an element meeting is.
+func (w *featureWalk) childDrawing(parent *Node, is func(*symbols.Symbol) bool) *Node {
 	for _, site := range w.sites {
-		if site.at.node == node && site.at.port == "" && w.r.standsFor(site.sym, feature) {
-			return site.sym
+		if site.at.port == "" && w.parent[site.at.node] == parent && is(site.sym) {
+			return site.at.node
 		}
 	}
 	return nil

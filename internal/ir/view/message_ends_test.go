@@ -1,6 +1,7 @@
 package view
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -333,6 +334,23 @@ func TestInterconnectionRenderingReadsMessageEndsThroughTheChain(t *testing.T) {
 		{"private part", `
 			part def Mid { private part s1 : Sub; part server { event s1.ping.targetEvent; } }
 			part def Sys { part m : Mid; }`, `expose Sys;`, 1, nil},
+		{"message subsetting one declared outside", `
+			message ping of Ping;
+			part def Sys { part a { event ping.sourceEvent; } part b { event ping.targetEvent; } message m2 :> ping; }`,
+			`expose Sys;`, 1, nil},
+		{"message subsetting another part's", `
+			part def Sys { part s1 : Sub; part server { event s1.ping.targetEvent; } message m2 :> s1.ping; }`,
+			`expose Sys;`, 2, nil},
+		{"message subsetting another part's beside its own", `
+			part def Sys :> Sub { part a { event ping.targetEvent; } part s1 : Sub; message m2 :> s1.ping; }`,
+			`expose Sys;`, 1, []string{noEdge, "message P::Sys::m2 joins fewer than two features; no edge is drawn"}},
+		{"message subsetting that of an alike part", `
+			part def Sys {
+				part s1 : Sub;
+				part s2 : Sub;
+				part server { event s2.ping.targetEvent; }
+				message m2 :> s1.ping;
+			}`, `expose Sys;`, 1, []string{noEdge, "message P::Sys::m2 joins fewer than two features; no edge is drawn"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -385,5 +403,141 @@ func TestSequenceRenderingReadsOnlyEventsOfItsOwnMessage(t *testing.T) {
 				t.Errorf("messages = %q, want %q; notices = %q, want %q", got, tt.rows, rendering.Notices, tt.notices)
 			}
 		})
+	}
+}
+
+// A message subsetting another occurrence's (`:> i.ping`) takes its ends from the events naming that one.
+func TestSequenceRenderingReadsEventsOfASubsettedMessage(t *testing.T) {
+	tests := []struct {
+		name, exposed, body string
+		rows, notices       []string
+	}{
+		{"named by the same chain", "Sys", `occurrence i : I; occurrence j : I; message m :> i.ping;
+			part a { event occurrence sent references i.ping.sourceEvent; }
+			part b { event occurrence got references i.ping.targetEvent; }`, []string{"a.sent -> b.got: m"}, nil},
+		{"named through an alike occurrence", "Sys", `occurrence i : I; occurrence j : I; message m :> i.ping;
+			part a { event occurrence sent references i.ping.sourceEvent; }
+			part b { event occurrence got references j.ping.targetEvent; }`,
+			nil, []string{"message m states no target; no message is drawn"}},
+		{"beside its own", "Sys::own", `occurrence own :> I {
+				part a { event occurrence sent references ping.sourceEvent; }
+				part b { event occurrence got references ping.targetEvent; }
+				occurrence i : I;
+				message m :> i.ping;
+			}`, nil, []string{"message m states no source and target; no message is drawn"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				occurrence def I { message ping of Ping; }
+				occurrence def Sys { `+tt.body+` }
+				view v : SequenceView { expose `+tt.exposed+`; }
+			}`)
+			if got := drawnMessages(rendering); !slices.Equal(got, tt.rows) || !slices.Equal(rendering.Notices, tt.notices) {
+				t.Errorf("messages = %q, want %q; notices = %q, want %q", got, tt.rows, rendering.Notices, tt.notices)
+			}
+		})
+	}
+}
+
+// The events a lifeline holds by its own type name that lifeline's message, not the one drawn.
+func TestSequenceRenderingLeavesOutEventsOfALifelinesOwnMessage(t *testing.T) {
+	const target = `part b { event occurrence got references ping.targetEvent; }`
+	tests := []struct {
+		name, base, derived string
+		rows, notices       []string
+	}{
+		{"beside the message's own", `part a { event occurrence sent references ping.sourceEvent; } ` + target,
+			`part :>> a; part :>> b;`, []string{"a.sent -> b.got: pinged"}, nil},
+		{"alone", target, `part a { event occurrence sent references pinged.sourceEvent; }`,
+			nil, []string{"message pinged states no target; no message is drawn"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				occurrence def Base { `+tt.base+` message ping of Ping; }
+				occurrence def Derived :> Base { `+tt.derived+` message pinged :>> ping; ref occurrence other : Base; }
+				view v : SequenceView { expose Derived; }
+			}`)
+			if got := drawnMessages(rendering); !slices.Equal(got, tt.rows) || !slices.Equal(rendering.Notices, tt.notices) {
+				t.Errorf("messages = %q, want %q; notices = %q, want %q", got, tt.rows, rendering.Notices, tt.notices)
+			}
+		})
+	}
+}
+
+// A message subsetting another occurrence's takes the ends that one states there, not on the alike occurrences.
+func TestRenderingReadsStatedEndsOfASubsettedMessageInItsOccurrence(t *testing.T) {
+	const model = `package P {
+		private import StandardViewDefinitions::*;
+		item def Ping;
+		occurrence def I {
+			part a { event occurrence sent; }
+			part b { event occurrence got; }
+			message ping of Ping from a.sent to b.got;
+		}
+		occurrence def Sys :> I { part :>> a; part :>> b; occurrence i : I; occurrence j : I; message m :> j.ping; }
+		view sequence : SequenceView { expose Sys; }
+		view interconnection : InterconnectionView { expose Sys::m; expose Sys::i; }
+		view both : InterconnectionView { expose Sys::m; expose Sys::i; expose Sys::j; }
+	}`
+	if got, want := drawnMessages(renderSource(t, "P::sequence", model)), []string{"j -> j: m"}; !slices.Equal(got, want) {
+		t.Errorf("sequence messages = %q, want %q", got, want)
+	}
+	for view, roots := range map[string][]int{"P::interconnection": {0}, "P::both": {0, 1, 1}} {
+		rendering := renderSource(t, view, model)
+		var got, want []string
+		for _, edge := range rendering.Edges {
+			got = append(got, edge.From+" "+edge.To)
+		}
+		for _, i := range roots {
+			parts := rendering.Roots[i].Children
+			want = append(want, parts[0].Children[0].ID+" "+parts[1].Children[0].ID)
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s edges = %q, want %q (notices %q)", view, got, want, rendering.Notices)
+		}
+	}
+}
+
+// A message subsetting another part's is drawn on that part's events, also where its own part holds alike ones.
+func TestInterconnectionRenderingDrawsASubsettedMessageOnThePartItNames(t *testing.T) {
+	rendering := renderSource(t, "P::v", `package P {
+		private import StandardViewDefinitions::*;
+		item def Ping;
+		part def I {
+			part a { event occurrence sent references ping.sourceEvent; }
+			part b { event occurrence got references ping.targetEvent; }
+			message ping of Ping;
+		}
+		part def Sys :> I { part :>> a; part :>> b; part j : I; message m :> j.ping; }
+		view v : InterconnectionView { expose Sys; }
+	}`)
+	at := func(name string) *Node {
+		for _, node := range rendering.Roots[0].Children {
+			if node.Name == name {
+				return node
+			}
+		}
+		t.Fatalf("no node %s", name)
+		return nil
+	}
+	j := at("j").Children
+	want := map[[2]string]int{
+		{at("a").Children[0].ID, at("b").Children[0].ID}: 1,
+		{j[0].Children[0].ID, j[1].Children[0].ID}:       2,
+	}
+	got := map[[2]string]int{}
+	for _, edge := range rendering.Edges {
+		got[[2]string{edge.From, edge.To}]++
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("edges = %v, want %v (notices %q)", got, want, rendering.Notices)
 	}
 }
