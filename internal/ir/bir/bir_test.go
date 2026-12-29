@@ -3,6 +3,7 @@ package bir
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -97,10 +98,15 @@ func TestDecodeRefusesAnUnknownVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	newer := bytes.Replace(form, []byte(`"version": 1`), []byte(`"version": 2`), 1)
+	written := fmt.Appendf(nil, `"version": %d`, Version)
+	newer := bytes.Replace(form, written, fmt.Appendf(nil, `"version": %d`, Version+1), 1)
 	var refused *VersionError
-	if _, err := Decode(newer); !errors.As(err, &refused) || refused.Got != 2 {
-		t.Errorf("decode of version 2: %v", err)
+	if _, err := Decode(newer); !errors.As(err, &refused) || refused.Got != Version+1 {
+		t.Errorf("decode of version %d: %v", Version+1, err)
+	}
+	older := bytes.Replace(form, written, fmt.Appendf(nil, `"version": %d`, Version-1), 1)
+	if _, err := Decode(older); !errors.As(err, &refused) || refused.Got != Version-1 {
+		t.Errorf("decode of version %d: %v", Version-1, err)
 	}
 	art.Version = 0
 	if _, err := Encode(art); !errors.As(err, &refused) {
@@ -199,6 +205,34 @@ func TestZeroValuesAreRefusedNotDereferenced(t *testing.T) {
 
 // A binding's element and a pin binding's pin element are optional: a form writing
 // neither still reads, and one writing both reads back as written and is admitted by the schema.
+// A reader of the version before a binding carried its element refuses a document
+// that may carry one by its version, not as a member it does not know.
+func TestAReaderBeforeBindingElementsRefusesByVersion(t *testing.T) {
+	t.Parallel()
+	const before = 1
+	with := sampleAction()
+	with.Flows[0].ValueBindings = []PinBinding{{Node: 1, Pin: "x", FromValue: true, PinElement: 1}}
+	with.Flows[0].OwnBindings = []OwnBinding{{Ends: [2]string{"x", "x"}, Binding: Binding{Element: 1}}}
+	form, err := Encode(with)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refused *VersionError
+	if err := decode(form, new(Artifact), before); !errors.As(err, &refused) || refused.Got != Version || refused.Want != before {
+		t.Errorf("a version %d reader of the artifact: %v", before, err)
+	}
+	const modelBefore = 2
+	model := sampleModel()
+	model.Flows[0].OwnBindings = []OwnBinding{{Ends: [2]string{"x", "x"}, Binding: Binding{Element: 1}}}
+	modelForm, err := EncodeModel(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := decode(modelForm, new(Model), modelBefore); !errors.As(err, &refused) || refused.Got != ModelVersion || refused.Want != modelBefore {
+		t.Errorf("a version %d reader of the model: %v", modelBefore, err)
+	}
+}
+
 func TestBindingElementsAreOptional(t *testing.T) {
 	t.Parallel()
 	without := sampleAction()

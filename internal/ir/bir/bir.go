@@ -3,10 +3,10 @@
 package bir
 
 // Version is the version of the canonical per-behavior form.
-const Version = 1
+const Version = 2
 
 // ModelVersion is the version of the canonical whole-model form.
-const ModelVersion = 2
+const ModelVersion = 3
 
 // The kinds of artifact.
 const (

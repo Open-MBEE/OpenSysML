@@ -2951,7 +2951,7 @@ Go — the Lean decoder of M1L is the first such consumer — so byte-stability 
 criterion: every fixture's IR and trace validate against the schema. This item gates everything
 else in the track.
 
-**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 1 with its
+**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 2 with its
 encoder, decoder and digest, the lowering of an action or state machine graph to it,
 byte-stable over the execution conformance corpus, the form's machine-readable schema, which
 every form of that corpus validates against, and the per-model document, which holds a model's
