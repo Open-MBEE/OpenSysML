@@ -1,0 +1,1 @@
+- A state machine attribute that redefines an inherited one now stands where the inherited attribute stood, instead of moving after the attributes that followed it (KerML 1.1 §7.3.4.5 Redefinition).
