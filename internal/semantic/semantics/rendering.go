@@ -60,7 +60,10 @@ func (m *Model) ViewRenderingMembers(view *symbols.Symbol) []*symbols.Symbol {
 	if m == nil || view == nil {
 		return nil
 	}
-	renders := func(sym *symbols.Symbol) []*symbols.Symbol { return usageMembersOfKind(sym, ast.UsageViewRendering) }
+	renders := func(sym *symbols.Symbol) bool {
+		usage, ok := sym.Decl.(*ast.Usage)
+		return ok && usage.Kind == ast.UsageViewRendering
+	}
 	every := func(general []*symbols.Symbol) []*symbols.Symbol { return general }
 	return m.featuresHeldBy(view, renders, every).members
 }

@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -35,6 +37,7 @@ func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
 		{"one result redefines the other", "m.kerml", "function L :> F { return l; } function G :> L, F;", 0},
 		{"explicit redefinition", "m.sysml", "calc def A { return r; } calc c : A { return :>> r; } calc d :> c;", 0},
 		{"requirement defs share the library result", "m.sysml", "requirement def A; requirement def B; requirement def C :> A, B;", 0},
+		{"override of a result no general passes on", "m.kerml", "function X :> F { private return x; } function V :> X { out y redefines F::r; } function G :> V, F, H;", 0},
 		{"no function", "m.kerml", "behavior A { out r; } behavior B { out s; } behavior C :> A, B;", 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -47,6 +50,20 @@ func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
 				t.Errorf("%s: %d %s diagnostics, want %d", src, got, inherited, tt.want)
 			}
 		})
+	}
+}
+
+// Each function of a chain redefines the results of all above it, by its clause and unstated alike.
+func TestReturnParameterCountOfALongChain(t *testing.T) {
+	src := strings.Builder{}
+	src.WriteString("package T { function H { return s; } function F0 { return r0; }")
+	const length = 64
+	for i := 1; i <= length; i++ {
+		fmt.Fprintf(&src, " function F%d :> F%d { return r%d redefines r%d; }", i, i-1, i, i-1)
+	}
+	fmt.Fprintf(&src, " function G :> F0, F%d; function K :> G, H; }", length)
+	if got := countReturnCode(t, "m.kerml", src.String(), "inherited-return-parameter"); got != 1 {
+		t.Errorf("%d inherited-return-parameter diagnostics, want 1", got)
 	}
 }
 
