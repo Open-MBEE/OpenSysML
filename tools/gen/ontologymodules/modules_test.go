@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -740,10 +741,7 @@ var stagedSources = filepath.Join("..", "..", "..", "build", "ontology-sources")
 // metamodel table: each triple and term in one module, both roots' imports resolving.
 func TestStagedOntologyModules(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(stagedSources, ".pin")); err != nil {
-		if testgate.Required("OPENSYSML_REQUIRE_ONTOLOGY_SOURCES") {
-			t.Fatalf("the ontology sources are required and absent: %v (run scripts/download-ontology-sources.sh)", err)
-		}
-		t.Skip("the ontology sources are not staged; run scripts/download-ontology-sources.sh")
+		testgate.Missing(t, "OPENSYSML_REQUIRE_ONTOLOGY_SOURCES", fmt.Sprintf("the ontology sources are not staged: %v (run scripts/download-ontology-sources.sh)", err))
 	}
 	outputs, partition, err := generateFrom(stagedSources)
 	if err != nil {
