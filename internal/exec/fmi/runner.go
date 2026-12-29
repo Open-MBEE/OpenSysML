@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/bits"
 	"strconv"
 	"strings"
 
@@ -416,7 +417,7 @@ func seriesOutput(d *Description, name string, samples int, raws []json.RawMessa
 // outputValue is the JSON the runner answered for one variable as a ToolValue,
 // typed by the variable's kind and measured in its coherent unit when it
 // resolves one; a sequence for a scalar or a scalar for an array, a wrongly
-// typed value, or an array of the wrong length is a protocol break.
+// typed value, or an array of the wrong element count is a protocol break.
 func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolValue, error) {
 	text := strings.TrimSpace(string(raw))
 	unit := ""
@@ -428,8 +429,8 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 		if err := json.Unmarshal(raw, &elems); err != nil {
 			return runtime.ToolValue{}, fmt.Errorf("output %q is %s, not an array", v.Name, text)
 		}
-		if dim := v.Dimensions[0]; dim.HasStart && uint64(len(elems)) != dim.Start {
-			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimension holds %d", v.Name, len(elems), dim.Start)
+		if count, fixed := elementCount(v.Dimensions); fixed && uint64(len(elems)) != count {
+			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimensions hold %d", v.Name, len(elems), count)
 		}
 		items := make([]runtime.ToolValue, 0, len(elems))
 		for _, elem := range elems {
@@ -452,6 +453,23 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 	}
 	value.Unit = unit
 	return value, nil
+}
+
+// elementCount is the number of elements an array of the dimensions serializes
+// to, their product (FMI 3.0 §2.2.7.1); not fixed when one is structural.
+func elementCount(dims []Dimension) (count uint64, fixed bool) {
+	count = 1
+	for _, dim := range dims {
+		if !dim.HasStart {
+			return 0, false
+		}
+		hi, lo := bits.Mul64(count, dim.Start)
+		if hi != 0 {
+			return math.MaxUint64, true
+		}
+		count = lo
+	}
+	return count, true
 }
 
 // scalarOutput is the JSON of one scalar as a ToolValue, typed by the variable's

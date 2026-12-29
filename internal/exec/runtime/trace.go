@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -243,6 +244,8 @@ type TraceRecorder struct {
 	limit   int
 	dropped int
 	horizon float64
+	// slack counts the dropped records the array under records still holds.
+	slack int
 }
 
 // NewTraceRecorder creates a new trace recorder.
@@ -287,8 +290,17 @@ func (tr *TraceRecorder) add(r TraceRecord) {
 	if !tr.enabled || (tr.queryOnly && r.Kind == TraceLine) {
 		return
 	}
-	tr.records = append(tr.records, r)
+	tr.grow(r)
 	tr.trim()
+}
+
+// grow appends one record; an append that moved to a new array left the dropped ones behind.
+func (tr *TraceRecorder) grow(r TraceRecord) {
+	held := cap(tr.records)
+	tr.records = append(tr.records, r)
+	if cap(tr.records) != held {
+		tr.slack = 0
+	}
 }
 
 // trim drops the oldest records past the limit, remembering how many and up to when.
@@ -309,8 +321,13 @@ func (tr *TraceRecorder) trim() {
 		tr.horizon = max(tr.horizon, record.Origin.At)
 	}
 	tr.printed = max(tr.printed-n, 0)
-	// The slots stay as a mark of the run may still read them; the next growth lets go of them.
+	// A mark of the run may still read the dropped slots, so they are left as they are; the
+	// records move to an array of their own once it holds as many dropped as kept.
 	tr.records = tr.records[n:]
+	if tr.slack += n; tr.slack >= len(tr.records) {
+		tr.records = slices.Clone(tr.records)
+		tr.slack = 0
+	}
 }
 
 // Dropped reports how many records the limit discarded and the instant of the last of them.
@@ -375,7 +392,7 @@ func (tr *TraceRecorder) recordAcceptAt(mark int, origin TraceOrigin, serial uin
 	}
 	record := TraceRecord{Kind: TraceAccept, Origin: origin, Event: event, Message: serial, Payload: payload}
 	mark = min(max(mark-tr.dropped, 0), len(tr.records))
-	tr.records = append(tr.records, TraceRecord{})
+	tr.grow(TraceRecord{})
 	copy(tr.records[mark+1:], tr.records[mark:])
 	tr.records[mark] = record
 	if mark < tr.printed {
