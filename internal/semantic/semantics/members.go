@@ -406,7 +406,15 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 	if target, ok := m.resolver.ResolveAliasTarget(sym); ok {
 		sym = target
 	}
+	// The `{ … }` a feature is valued with is no source of its own: the feature inherits the body's
+	// public members through its value's result (KerML 8.3.3.3.4, 8.3.4.8.5).
+	if s, ok := m.resolver.ValueBodyMember(sym, name); ok && !yield(s) {
+		return
+	}
 	for _, sup := range m.lookupSources(sym) {
+		if s, ok := m.resolver.ValueBodyMember(sup, name); ok && m.passedOnTo(sym, s) && !yield(s) {
+			return
+		}
 		if sup.Scope != nil {
 			if !m.eachScopedContribution(sym, sup, name, yield) {
 				return

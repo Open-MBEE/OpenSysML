@@ -993,7 +993,7 @@ func chainReadMembers(resolver *resolve.Resolver, sem *semantics.Model, sym *sym
 	var out []*symbols.Symbol
 	judged := map[string]bool{}
 	for _, general := range resolver.GeneralsClosure(sym) {
-		for _, candidate := range sem.MembersOf(general) {
+		for _, candidate := range slices.Concat(sem.MembersOf(general), resolver.ValueBodyMembers(general)) {
 			if !candidate.IsFeature() {
 				continue
 			}
