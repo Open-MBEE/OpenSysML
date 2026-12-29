@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -114,10 +115,37 @@ func decayCall(t *testing.T, p *probe, uri string, stop float64) *runtime.ToolCa
 // testManager is the session seam with a fixed short timeout and output bound.
 func testManager(t *testing.T, config SessionConfig) *SessionManager {
 	t.Helper()
+	return testManagerAt(t, nil, config)
+}
+
+// testManagerAt is testManager reading its idle and lifetime bounds from now.
+func testManagerAt(t *testing.T, now func() time.Time, config SessionConfig) *SessionManager {
+	t.Helper()
 	m := newSessionManager(func() (string, error) { return runner(t), nil },
-		func() time.Duration { return 20 * time.Second }, func() int { return 1 << 20 }, config)
+		func() time.Duration { return 20 * time.Second }, func() int { return 1 << 20 }, now, config)
 	t.Cleanup(func() { _ = m.Close() })
 	return m
+}
+
+// fakeClock is a clock a test moves by hand, so a bound is crossed by the
+// test's own advance and never by how long the machine took.
+type fakeClock struct {
+	mu sync.Mutex
+	at time.Time
+}
+
+func newFakeClock() *fakeClock { return &fakeClock{at: time.Unix(1_700_000_000, 0)} }
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.at
+}
+
+func (c *fakeClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	c.at = c.at.Add(d)
+	c.mu.Unlock()
 }
 
 // The session tests give their runner a private scratch directory so parallel
@@ -347,14 +375,51 @@ func TestSessionBounds(t *testing.T) {
 	}
 
 	resetModes(t, "session")
-	idle := testManager(t, SessionConfig{Idle: 60 * time.Millisecond})
+	clock := newFakeClock()
+	idle := testManagerAt(t, clock.Now, SessionConfig{Idle: time.Minute})
 	short, err := idle.Open(ctx, "alice", call)
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond)
-	if err := short.Step(ctx, 0.5); !errors.Is(err, ErrSessionExpired) {
+	clock.Advance(time.Minute - time.Nanosecond)
+	if err := short.Step(ctx, 0.5); err != nil {
+		t.Fatalf("a step just inside the idle bound: %v", err)
+	}
+	clock.Advance(time.Minute)
+	if err := short.Step(ctx, 1); !errors.Is(err, ErrSessionExpired) {
 		t.Fatalf("a step on an idle session: %v, want a session expiry error", err)
+	}
+}
+
+// TestSessionIdleCountsFromInit pins that a session is not idle while it is
+// being opened: an init slower than the idle bound still answers a usable session.
+func TestSessionIdleCountsFromInit(t *testing.T) {
+	fmu := decayFMU(t)
+	uri := fileURI(fmu)
+	p := parseProbe(t, fmt.Sprintf(decayDriver, uri))
+	resetModes(t, "session")
+	clock := newFakeClock()
+	// The manager reads its timeout as it starts the runner and before each
+	// command, so advancing here is time passing while the session opens.
+	slowStart := func() time.Duration { clock.Advance(2 * time.Minute); return 20 * time.Second }
+	m := newSessionManager(func() (string, error) { return runner(t), nil },
+		slowStart, func() int { return 1 << 20 }, clock.Now, SessionConfig{Idle: time.Minute, Lifetime: time.Hour})
+	t.Cleanup(func() { _ = m.Close() })
+	ctx := context.Background()
+	opened := clock.Now()
+	s, err := m.Open(ctx, "alice", decayCall(t, p, uri, 3))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if spent := clock.Now().Sub(opened); spent <= time.Minute {
+		t.Fatalf("the open took %s on the clock, want more than the idle bound", spent)
+	}
+	if reason := s.expired(clock.Now()); reason != "" {
+		t.Fatalf("a session just opened is expired: %s", reason)
+	}
+	m.evict(clock.Now())
+	if err := s.Step(ctx, 0.2); err != nil {
+		t.Fatalf("the first step after a slow open: %v", err)
 	}
 }
 
@@ -490,7 +555,7 @@ func TestInitDeadlineWithBlockedWrite(t *testing.T) {
 	uri := fileURI(fmu)
 	resetModes(t, "session-deaf")
 	m := newSessionManager(func() (string, error) { return runner(t), nil },
-		func() time.Duration { return 250 * time.Millisecond }, func() int { return 1 << 20 }, SessionConfig{})
+		func() time.Duration { return 250 * time.Millisecond }, func() int { return 1 << 20 }, nil, SessionConfig{})
 	t.Cleanup(func() { _ = m.Close() })
 	call := &runtime.ToolCall{ToolName: "fmi", URI: uri, Inputs: []runtime.ToolInput{
 		{Variable: "payload", Parameter: "payload", Value: runtime.ToolValue{Text: strings.Repeat("x", 2<<20)}},
@@ -734,7 +799,8 @@ func TestSessionJanitorReclaimWhileStepping(t *testing.T) {
 	uri := fileURI(fmu)
 	p := parseProbe(t, fmt.Sprintf(decayDriver, uri))
 	resetModes(t, "session")
-	m := testManager(t, SessionConfig{Idle: 40 * time.Millisecond})
+	clock := newFakeClock()
+	m := testManagerAt(t, clock.Now, SessionConfig{Idle: time.Minute})
 	ctx := context.Background()
 	s, err := m.Open(ctx, "alice", decayCall(t, p, uri, 3))
 	if err != nil {
@@ -743,28 +809,30 @@ func TestSessionJanitorReclaimWhileStepping(t *testing.T) {
 	if err := s.Step(ctx, 0.2); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(45 * time.Millisecond)
+	clock.Advance(2 * time.Minute)
+	start := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		<-start
 		for i := 0; i < 25; i++ {
-			m.evict(time.Now())
-			time.Sleep(time.Millisecond)
+			m.evict(clock.Now())
 		}
 	}()
+	close(start)
+	expired := false
 	at := 0.2
-	for i := 0; i < 25; i++ {
+	for i := 0; i < 25 && !expired; i++ {
 		at += 0.01
 		err := s.Step(ctx, at)
-		if errors.Is(err, ErrSessionExpired) {
-			break
-		}
-		if err != nil {
+		if expired = errors.Is(err, ErrSessionExpired); !expired && err != nil {
 			t.Fatalf("Step while the janitor reclaimed: %v", err)
 		}
-		time.Sleep(time.Millisecond)
 	}
 	<-done
+	if !expired {
+		t.Fatal("no step saw the idle session reclaimed")
+	}
 }
 
 // With init outstanding, the janitor and a second caller both proceed: the
@@ -775,7 +843,7 @@ func TestHungInitDoesNotBlockManager(t *testing.T) {
 	p := parseProbe(t, fmt.Sprintf(decayDriver, uri))
 	resetModes(t, "session-hang")
 	m := newSessionManager(func() (string, error) { return runner(t), nil },
-		func() time.Duration { return 300 * time.Millisecond }, func() int { return 1 << 20 }, SessionConfig{})
+		func() time.Duration { return 300 * time.Millisecond }, func() int { return 1 << 20 }, nil, SessionConfig{})
 	t.Cleanup(func() { _ = m.Close() })
 	ctx := context.Background()
 	call := decayCall(t, p, uri, 3)
@@ -830,7 +898,7 @@ func TestSameKeyJoinsInFlightAtCapacity(t *testing.T) {
 	p := parseProbe(t, fmt.Sprintf(decayDriver, uri))
 	resetModes(t, "session-hang")
 	m := newSessionManager(func() (string, error) { return runner(t), nil },
-		func() time.Duration { return 300 * time.Millisecond }, func() int { return 1 << 20 },
+		func() time.Duration { return 300 * time.Millisecond }, func() int { return 1 << 20 }, nil,
 		SessionConfig{MaxSessions: 1})
 	t.Cleanup(func() { _ = m.Close() })
 	ctx := context.Background()

@@ -1,0 +1,1 @@
+- **An `fmi` evaluation session is not idle while it is being opened.** The idle bound was counted from before the runner started, so an init that took longer than the bound answered a session that its first step or the manager's reclaim closed as idle; it now counts from the moment the session is usable.
