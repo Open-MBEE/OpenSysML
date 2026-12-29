@@ -162,10 +162,8 @@ type Regatherer interface {
 	Regather(docs map[string]bool) (changed []string)
 }
 
-// InDocument runs f, the analysis of doc: what it memoizes about doc's own
-// nodes is owned by doc, and the documents it reads are doc's dependencies.
-// Failures resolved here are reported to f and memoized as reported, so the
-// analysis starts from none of doc's answers: one kept would report nothing.
+// InDocument runs f, the analysis of doc, which owns what f memoizes of doc's nodes and depends on what
+// f reads. A failure is memoized as reported, so f starts from none of doc's answers and reports each.
 func (r *Resolver) InDocument(doc string, f func()) {
 	if !r.Tracking() {
 		f()

@@ -304,15 +304,13 @@ func (w *Workspace) rebuildForBatchLocked(names []string) {
 	}
 }
 
-// DiagnosticsAll returns the named documents' diagnostics in the order named (nil
-// for an unknown name), analyzing the uncached ones on the workers, then caching.
-// A document an edit to another took a batch's diagnostics from is analyzed
-// alone instead, as is a lone one once any has been.
-// The workers share one gather of the workspace-wide audits, made on first use.
-// Pending regathers settle first, so no cached entry they would drop is served.
+// DiagnosticsAll returns the named documents' diagnostics in the order named (nil for an unknown name),
+// analyzing the uncached ones on the workers, or alone those an edit to another took a batch's from.
 func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	// The workers share one gather of the workspace-wide audits, made on first use.
+	// Pending regathers settle first, so no cached entry they would drop is served.
 	var out [][]diag.Diagnostic
 	var pending []string
 	var batch *passes.Batch

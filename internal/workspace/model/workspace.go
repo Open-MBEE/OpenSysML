@@ -753,9 +753,8 @@ func (w *Workspace) settleGathersLocked() {
 	}
 }
 
-// dropBatchedLocked forgets the diagnostics batches computed; all of them but
-// changed are analyzed alone from here on, and changed by a batch again.
-// Caller holds the write lock.
+// dropBatchedLocked forgets the diagnostics batches computed: all but changed are analyzed alone
+// from here on, changed by a batch again. Caller holds the write lock.
 func (w *Workspace) dropBatchedLocked(changed []string) {
 	for _, name := range changed {
 		delete(w.alone, name)
