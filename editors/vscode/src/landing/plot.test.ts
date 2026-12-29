@@ -63,6 +63,9 @@ test("verdictOf reads a run as violated at the first sample over the bound, held
   // Without a bound the page cannot say which sample broke the assertion, so the error stands.
   assert.deepEqual(verdictOf({ ...overflowing, bound: undefined }), { kind: "failed", error: overflowing.error });
   assert.deepEqual(verdictOf({ samples: [], unit: "", timeUnit: "" }), { kind: "empty" });
+  const allowed: DynamicsRun = { ...overflowing, error: undefined };
+  assert.deepEqual(verdictOf(allowed), { kind: "held", last: overflowing.samples.at(-1), steps: overflowing.samples.length });
+  assert.match(verdictText(verdictOf(allowed), allowed, program), /^✓ .*which the model's assertion allows over /u);
 });
 
 test("verdictText states the verdict in the model's own names and the engine's units", () => {

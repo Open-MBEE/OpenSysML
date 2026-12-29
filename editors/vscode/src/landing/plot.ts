@@ -64,16 +64,13 @@ export type Verdict =
   | { kind: "empty" };
 
 /**
- * verdictOf reads a run: the assertion is violated at the first sample over the bound, held when the
- * run completed with every sample within it, and otherwise the run failed for the reason it gives.
+ * verdictOf reads a run: one the engine stopped is violated at its first sample over the bound, or
+ * failed for the reason it gives when none is; one it completed held, whatever the model asserts.
  */
 export function verdictOf(run: DynamicsRun): Verdict {
-  const over = run.bound === undefined ? undefined : run.samples.find((sample) => sample.value > run.bound!);
-  if (over !== undefined) {
-    return { kind: "violated", at: over };
-  }
   if (run.error !== undefined) {
-    return { kind: "failed", error: run.error };
+    const over = run.bound === undefined ? undefined : run.samples.find((sample) => sample.value > run.bound!);
+    return over === undefined ? { kind: "failed", error: run.error } : { kind: "violated", at: over };
   }
   const last = run.samples.at(-1);
   return last === undefined ? { kind: "empty" } : { kind: "held", last, steps: run.samples.length };
@@ -97,11 +94,13 @@ export function verdictText(verdict: Verdict, run: DynamicsRun, program: SceneDy
         `✗ ${program.constraint} is false at t = ${withUnit(verdict.at.time, run.timeUnit)}: ` +
         `${program.quantity} = ${withUnit(verdict.at.value, run.unit)}, over ${bound}. The engine stopped the run there.`
       );
-    case "held":
+    case "held": {
+      const within = run.bound === undefined || verdict.last.value <= run.bound;
       return (
         `✓ ${program.constraint} held at all ${verdict.steps} steps to t = ${withUnit(verdict.last.time, run.timeUnit)}: ` +
-        `${program.quantity} ends at ${withUnit(verdict.last.value, run.unit)}, within ${bound}.`
+        `${program.quantity} ends at ${withUnit(verdict.last.value, run.unit)}, ${within ? "within" : "which the model's assertion allows over"} ${bound}.`
       );
+    }
     case "failed":
       return `The run failed: ${verdict.error}`;
     case "empty":
