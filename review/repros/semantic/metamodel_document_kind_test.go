@@ -1,3 +1,5 @@
+//go:build review_repro
+
 package semanticrepro_test
 
 import (

@@ -1,6 +1,9 @@
+//go:build review_repro
+
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -23,7 +26,7 @@ func main() {
 	if err := os.WriteFile(big, []byte(script), 0o700); err != nil {
 		panic(err)
 	}
-	_, err = layout.Place(big, layout.Graph{})
+	_, err = layout.Place(context.Background(), big, layout.Graph{})
 	var perr *layout.Error
 	if !errors.As(err, &perr) {
 		fmt.Fprintf(os.Stderr, "expected *layout.Error, got %v\n", err)
@@ -40,7 +43,7 @@ func main() {
 	start := time.Now()
 	done := make(chan struct{})
 	go func() {
-		_, _ = layout.Place(slow, layout.Graph{})
+		_, _ = layout.Place(context.Background(), slow, layout.Graph{})
 		close(done)
 	}()
 	select {

@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Demonstrates that two states with the same written path in parallel regions
 // share one StateData key, whose value is then whichever stateAttr map entry
 // the map iteration visits last (non-deterministic across calls).

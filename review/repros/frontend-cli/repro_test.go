@@ -1,3 +1,5 @@
+//go:build review_repro
+
 package frontendcli_test
 
 import (
@@ -18,9 +20,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/jsonrpc"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/sessiontools"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
+	_ "github.com/Open-MBEE/OpenSysML/internal/frontend/repl/replext/notation"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/report/sarif"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/stdiorpc"
-	_ "github.com/Open-MBEE/OpenSysML/internal/frontend/repl/replext/notation"
 )
 
 func newManager(t *testing.T, root string) *sessiontools.Manager {

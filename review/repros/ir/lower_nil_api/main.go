@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Reproducer: exported lowering entry points panic on nil inputs instead of
 // returning an error (ToStateSpaceDynamics, ToCalc's helpers CalcKind/PredicateKind).
 package main

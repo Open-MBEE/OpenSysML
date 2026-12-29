@@ -4,7 +4,7 @@
 affected link `docs/reference/cli.md:2399-2400`.
 
 **What/why:** `on_page_markdown` processes `markdown.splitlines(keepends=True)` and applies the
-single-line `LINK` regex to each line. A link whose label wraps (`[SMT model\nchecking](../internals/design/smt-model-checking.md)`)
+single-line `LINK` regex to each line. A link whose label wraps (`[SMT model\nchecking]` targeting `../internals/design/smt-model-checking.md`)
 is not matched, so the link to a page excluded by `mkdocs.yml` (`internals/design/**`) is not
 rewritten to GitHub. The built site emits `href="../../internals/design/smt-model-checking/"`,
 which does not exist in `site/` (404). `mkdocs build --strict` exits 0 because MkDocs only logs

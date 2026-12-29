@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Demonstrates that TraceRecorder.Clear only marks records printed and keeps
 // every record (and the instances/values it references) in memory for the life
 // of the recorder, which the REPL keeps for the whole session while tracing.

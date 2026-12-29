@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Reproducer: ExprTable.Intern mutates entries/interned without synchronization.
 // Two goroutines interning the same expression concurrently on one table race on
 // the entries slice and panic deterministically in this environment (observed

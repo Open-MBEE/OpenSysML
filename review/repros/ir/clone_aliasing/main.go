@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Reproducer: view.Rendering.Clone is documented as a deep copy but leaves
 // several exported slices and maps shared with the original.
 package main
@@ -38,7 +40,7 @@ func main() {
 	}
 	report("Node.Typings", orig.Roots[0].Typings[0] == "Mutated")
 	report("Node.InheritedFrom", orig.Roots[0].InheritedFrom[0].Doc == "mutated.sysml")
-	report("Rendering.Shown", orig.Shown[view.ElementKeywords] == false)
+	report("Rendering.Shown", !orig.Shown[view.ElementKeywords])
 	report("Rendering.Lanes", orig.Lanes[0].Spans[0].State == "busy")
 	report("Rendering.Included", orig.Included[0].Doc == "mutated.sysml")
 	if failed {

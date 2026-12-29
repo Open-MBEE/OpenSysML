@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Demonstrates that a choice/guard mark from an action behavior performed by an
 // object is attached to the object's state-machine timeline lane: the mark's
 // TraceOrigin.Behavior is the action symbol (with no lane of its own), so

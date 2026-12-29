@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Reproducer: checkJoins only scans transitions leaving states, so a join whose
 // incoming transition leaves a choice/junction pseudostate is not validated when
 // the graph is built and gets no JoinPlan; the runtime rejects it only later.
@@ -78,8 +80,16 @@ func main() {
 	scope := find(idx.DocumentRoot("test.sysml"))
 	g, err := lower.ToStateGraph(decl, scope)
 	fmt.Printf("ToStateGraph error: %v\n", err)
-	fmt.Printf("JoinPlans entries: %d\n", len(g.JoinPlans))
-	if err == nil && len(g.JoinPlans) == 0 {
+	joinPlans := 0
+	if g != nil {
+		for _, id := range g.PseudoIDs() {
+			if g.JoinPlanOf(id) != nil {
+				joinPlans++
+			}
+		}
+	}
+	fmt.Printf("JoinPlans entries: %d\n", joinPlans)
+	if err == nil && joinPlans == 0 {
 		fmt.Println("FAIL: invalid join was accepted at lowering and has no JoinPlan")
 		os.Exit(1)
 	}

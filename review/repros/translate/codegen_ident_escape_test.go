@@ -1,3 +1,5 @@
+//go:build review_repro
+
 package translate_repro_test
 
 import (
@@ -17,7 +19,7 @@ func compileRepro(t *testing.T, src, name string, target codegen.Target) ([]byte
 	t.Helper()
 	s := repl.NewSession()
 	s.Submit(src)
-	program, err := repl.CompileCalc(s, name, func(model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*codegen.Program, error) {
+	program, err := repl.CompileCalc(s, name, func(model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, _ repl.ReadSteps) (*codegen.Program, error) {
 		return codegen.New(model, resolver).Compile(entry, target)
 	})
 	if err != nil {

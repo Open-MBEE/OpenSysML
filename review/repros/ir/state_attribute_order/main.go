@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Reproducer: keptAttributes deletes a redefined inherited attribute from the
 // middle of the list and appends its replacement at the end, changing declaration
 // order (and the order defaults are evaluated in).

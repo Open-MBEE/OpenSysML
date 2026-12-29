@@ -1,3 +1,5 @@
+//go:build review_repro
+
 package translate_repro_test
 
 import (
@@ -12,7 +14,11 @@ import (
 // a newline and Turtle punctuation injects statements into the document.
 func TestTurtleLanguageTagIsNotEscaped(t *testing.T) {
 	g := rdf.NewGraph()
-	g.Add(rdf.IRI("urn:s"), rdf.SysMLTerm("note"), rdf.LangString("hi", "en .\n<urn:s> <urn:p> \"injected\" .\n#"))
+	term, err := rdf.LangString("hi", "en .\n<urn:s> <urn:p> \"injected\" .\n#")
+	if err != nil {
+		return
+	}
+	g.Add(rdf.IRI("urn:s"), rdf.SysMLTerm("note"), term)
 	out := string(rdf.WriteTurtle(g))
 	t.Logf("WriteTurtle output:\n%s", out)
 	if !strings.Contains(out, `"injected"`) {

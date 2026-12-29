@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Demonstrates that StateExecutor.Release does not mark the executor released,
 // so later RunToCompletion/ProcessNextEvent/SendSignal calls are accepted
 // instead of returning ErrExecutorReleased as ActionExecutor does.

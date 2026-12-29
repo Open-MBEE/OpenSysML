@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Package repro holds minimal reproducers for confirmed execution-support defects.
 package repro
 

@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Command docrepro reproduces confirmed documentation-subsystem defects.
 // Run from the repository root:
 //
@@ -213,7 +215,7 @@ func main() {
 	}
 	prev, had := os.LookupEnv("OPENSYSML_WEASYPRINT")
 	os.Setenv("OPENSYSML_WEASYPRINT", fakeTool)
-	_, renderErr := docpdf.Render(plain.document("Plain::Report"), "weasyprint", docpdf.Options{})
+	_, renderErr := docpdf.Render(context.Background(), plain.document("Plain::Report"), "weasyprint", docpdf.Options{})
 	if had {
 		os.Setenv("OPENSYSML_WEASYPRINT", prev)
 	} else {

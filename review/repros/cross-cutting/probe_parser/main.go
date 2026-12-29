@@ -1,3 +1,5 @@
+//go:build review_repro
+
 package main
 
 import (
@@ -13,8 +15,12 @@ import (
 func main() {
 	depth := 1000
 	mode := "paren"
-	if len(os.Args) > 1 { depth, _ = strconv.Atoi(os.Args[1]) }
-	if len(os.Args) > 2 { mode = os.Args[2] }
+	if len(os.Args) > 1 {
+		depth, _ = strconv.Atoi(os.Args[1])
+	}
+	if len(os.Args) > 2 {
+		mode = os.Args[2]
+	}
 	var text string
 	switch mode {
 	case "paren":

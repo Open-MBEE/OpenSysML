@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Demonstrates that FormatValue panics on a Value whose Kind has no payload,
 // e.g. the zero-payload Value{Kind: ValArray}; several kind arms dereference a
 // nil getter result without a guard.

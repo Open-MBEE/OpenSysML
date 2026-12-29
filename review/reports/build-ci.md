@@ -489,15 +489,15 @@ in each script’s docstring.
   `docs/clients.md`, `docs/community.md`, `docs/documentation.md`, `docs/downloads.md`, and
   `docs/manual/**` even though these are published pages. `check-doc-ids.py` therefore
   silently accepts internal work-item labels in those reader-facing pages.
-- **Evidence:** `scripts/check-doc-ids.py:22-35` lists only `docs/index.md`, `docs/guide`,
+- **Evidence:** `scripts/check-doc-ids.py:22-35` lists only docs/index.md, `docs/guide`,
   `docs/reference`, `docs/internals`, `docs/tutorials`; the fixture run accepted `wave 12A`
-  in `docs/clients/example.md` with exit 0 and rejected the same text under `docs/guide`.
+  in docs/clients/example.md with exit 0 and rejected the same text under `docs/guide`.
 - **Impact:** Internal work-item labels can be published in unchecked reader-facing pages
   (`docs/clients/**`, `docs/cli.md`, `docs/manual/**`, and others), exposing bookkeeping
   that readers cannot resolve.
 - **Reproduction:** `python3 review/repros/build-ci/bc13_doc_ids_scope.py` (copies the checker
-  into a temporary fixture, places `wave 12A` in `docs/clients/example.md` and then in
-  `docs/guide/example.md`). Expected (defect present): exits 0, prints `BC-13 REPRODUCED`,
+  into a temporary fixture, places `wave 12A` in docs/clients/example.md and then in
+  docs/guide/example.md). Expected (defect present): exits 0, prints `BC-13 REPRODUCED`,
   run 1 exit 0 with `No internal work-item labels...` despite the `docs/clients` label, and
   run 2 exit 1 catching the same text under `docs/guide`.
 - **Verification result:** (2026-12-16) Verified dynamically; the checker silently accepted

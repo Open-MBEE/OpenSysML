@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Reproducer: docplan exposes mutable internals through DiagramRef.Shown(), and
 // pointer-receiver Plan accessors panic on a nil *Plan while Compiled() guards nil.
 package main
@@ -74,7 +76,7 @@ package Observatory {
 		os.Exit(2)
 	}
 	shown[view.ElementKeywords] = false
-	shared := ref.Shown()[view.ElementKeywords] == false
+	shared := !ref.Shown()[view.ElementKeywords]
 	fmt.Printf("DiagramRef.Shown() aliases the plan's map: %v\n", shared)
 
 	nilPanics := false

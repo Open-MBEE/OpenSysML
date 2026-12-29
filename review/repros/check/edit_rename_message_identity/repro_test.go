@@ -1,3 +1,5 @@
+//go:build review_repro
+
 package repro_test
 
 import (

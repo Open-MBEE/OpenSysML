@@ -1,3 +1,5 @@
+//go:build review_repro
+
 // Demonstrates that exported simresults helpers panic on nil receivers or an
 // out-of-range index rather than returning an error or empty result.
 package main

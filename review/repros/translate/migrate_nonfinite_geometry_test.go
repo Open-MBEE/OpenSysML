@@ -1,3 +1,5 @@
+//go:build review_repro
+
 package translate_repro_test
 
 import (
