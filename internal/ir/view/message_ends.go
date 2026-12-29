@@ -278,7 +278,7 @@ func (w *featureWalk) referencesInto(event drawnSite, within *Node) bool {
 	return w.r.declaredThrough(inner, path[:i+1]) && w.holderOf(path[0], event) == around
 }
 
-// holderOf is the innermost node around event drawing an element that has feature as a member; nil without one.
+// holderOf is the innermost node around event drawing an element that declares or inherits feature; nil without one.
 func (w *featureWalk) holderOf(feature *symbols.Symbol, event drawnSite) *Node {
 	node := event.at.node
 	if event.at.port == "" {
@@ -286,7 +286,7 @@ func (w *featureWalk) holderOf(feature *symbols.Symbol, event drawnSite) *Node {
 	}
 	for ; node != nil; node = w.parent[node] {
 		if slices.ContainsFunc(w.sites, func(site drawnSite) bool {
-			return site.at.node == node && site.at.port == "" && w.r.memberFor(site.sym, feature) != nil
+			return site.at.node == node && site.at.port == "" && w.r.holds(site.sym, feature)
 		}) {
 			return node
 		}

@@ -327,6 +327,12 @@ func TestInterconnectionRenderingReadsMessageEndsThroughTheChain(t *testing.T) {
 		{"part holding another of its own supertype", `
 			part def Mid { part s1 : Sub; part server { event s1.ping.targetEvent; } }
 			part def Sys :> Mid { part m : Mid; }`, `expose Sys;`, 2, nil},
+		{"part referencing the one holding the message", `
+			part base { part a { event ping.sourceEvent; } part b { event ping.targetEvent; } message ping of Ping; }
+			part def Sys { part s references base; }`, `expose Sys;`, 1, nil},
+		{"private part", `
+			part def Mid { private part s1 : Sub; part server { event s1.ping.targetEvent; } }
+			part def Sys { part m : Mid; }`, `expose Sys;`, 1, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
