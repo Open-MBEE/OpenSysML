@@ -118,6 +118,8 @@ type StateExecutor struct {
 	released bool
 	// initializing is the pass giving the machine's attributes their first values, nil outside it.
 	initializing *attributeInit
+	// initializingState is the pass giving a nested state's attributes their first values, nil outside it.
+	initializingState *stateAttributeInit
 	// attrIndex indexes the machine's attributes by feature, stateAttrIndex each state's.
 	attrIndex      map[*symbols.Symbol]string
 	stateAttrIndex map[program.StateID]map[*symbols.Symbol]string
@@ -689,32 +691,78 @@ func (e *StateExecutor) initializeStateAttributes() error {
 				cell.binding.place = bindingPlace(attr.Symbol, attr.Name)
 			}
 		}
+		init := &stateAttributeInit{state: state, pending: make(map[string]lower.Attribute, len(attrs))}
 		for _, attr := range attrs {
-			if !attr.Valued() {
-				continue
-			}
-			scope := attr.Scope
-			if scope == nil {
-				scope = e.graph.Scope
-			}
-			var value Value
-			var err error
-			if attr.Binding {
-				value, err = e.ctx.deriveBodyCell(cells, attr.Name, cells.existingCell(attr.Name))
-			} else {
-				ec := e.newEvalContext(scope)
-				ec.pushFrame(e.dataFrame())
-				end := ec.beginStep()
-				value, err = ec.evalPayload(attr.ValueID)
-				end()
-			}
-			if err != nil {
-				return fmt.Errorf("eval attribute default %s of state %s: %w", attr.Name, e.nameOfState(state), err)
-			}
-			if !attr.Binding {
-				e.ctx.writeBodyValue(cells, data, attr.Name, value)
+			init.pending[attr.Name] = attr
+		}
+		init.give = func(attr lower.Attribute) error {
+			return e.initializeStateAttribute(init, cells, data, attr)
+		}
+		e.initializingState = init
+		for _, attr := range attrs {
+			if err := init.give(attr); err != nil {
+				e.initializingState = nil
+				return err
 			}
 		}
+		e.initializingState = nil
+	}
+	return nil
+}
+
+// stateAttributeInit is the pass giving one nested state's attributes their first values:
+// those pending one, by name, and those whose defaults are being evaluated, innermost last.
+type stateAttributeInit struct {
+	state   program.StateID
+	pending map[string]lower.Attribute
+	active  []string
+	give    func(lower.Attribute) error
+}
+
+// first gives the attribute pending under key its first value and reports whether it did,
+// so an attribute is read as its feature value whatever order the body declares the two in
+// (KerML 1.1 §7.4.11 Feature Values); a default read while it is evaluated is a cycle.
+func (init *stateAttributeInit) first(key string) (bool, error) {
+	if attr, pending := init.pending[key]; pending {
+		return true, init.give(attr)
+	}
+	if slices.Contains(init.active, key) {
+		return false, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, key)
+	}
+	return false, nil
+}
+
+// initializeStateAttribute gives attr of the state init is the pass of its first value,
+// unless it has been given it or declares none.
+func (e *StateExecutor) initializeStateAttribute(init *stateAttributeInit, cells *bodyCells, data map[string]Value, attr lower.Attribute) error {
+	if _, pending := init.pending[attr.Name]; !pending {
+		return nil
+	}
+	delete(init.pending, attr.Name)
+	if !attr.Valued() {
+		return nil
+	}
+	var err error
+	if attr.Binding {
+		_, err = e.ctx.deriveBodyCell(cells, attr.Name, cells.existingCell(attr.Name))
+	} else {
+		scope := attr.Scope
+		if scope == nil {
+			scope = e.graph.Scope
+		}
+		var value Value
+		init.active = append(init.active, attr.Name)
+		ec := e.stateAttributeContext(init.state, scope)
+		end := ec.beginStep()
+		value, err = ec.evalPayload(attr.ValueID)
+		end()
+		init.active = init.active[:len(init.active)-1]
+		if err == nil {
+			e.ctx.writeBodyValue(cells, data, attr.Name, value)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("eval attribute default %s of state %s: %w", attr.Name, e.nameOfState(init.state), err)
 	}
 	return nil
 }
@@ -725,7 +773,11 @@ func (e *StateExecutor) attrFrame(state program.StateID) (frame, bool) {
 	if data == nil {
 		return frame{}, false
 	}
-	return frame{vars: data, cells: e.stateAttrCells[state], held: e.stateAttrIndex[state]}, true
+	fr := frame{vars: data, cells: e.stateAttrCells[state], held: e.stateAttrIndex[state]}
+	if init := e.initializingState; init != nil && init.state == state {
+		fr.first = init.first
+	}
+	return fr, true
 }
 
 // attrFramesFor are the attribute values a behavior of state reads, outermost

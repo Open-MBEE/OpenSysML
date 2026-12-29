@@ -81,14 +81,21 @@ func (ctx *Context) holdResolved(held *map[*symbols.Symbol]string, adopted map[*
 	}
 }
 
-// readFirst reads key as read does, first giving a machine's attribute still pending
+// readFirst reads key as read does, first giving a machine's or a state's attribute still pending
 // under key its first value, so the read goes through the attribute's cell as any other.
 func (f *frame) readFirst(ctx *Context, key string) (Value, bool, error) {
 	val, ok, err := f.read(ctx, key)
-	if ok || err != nil || f.machine == nil {
+	if ok || err != nil {
 		return val, ok, err
 	}
-	if initialized, err := f.machine.initializePending(key); err != nil || !initialized {
+	first := f.first
+	if first == nil && f.machine != nil {
+		first = f.machine.initializePending
+	}
+	if first == nil {
+		return val, ok, err
+	}
+	if initialized, err := first(key); err != nil || !initialized {
 		return Value{}, false, err
 	}
 	return f.read(ctx, key)

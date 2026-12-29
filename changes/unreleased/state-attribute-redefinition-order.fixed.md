@@ -1,1 +1,2 @@
-- A state machine attribute that redefines an inherited one now stands where the inherited attribute stood, instead of moving after the attributes that followed it (KerML 1.1 §7.3.4.5 Redefinition).
+- **A state machine attribute that redefines an inherited one stands where the inherited attribute stood**, instead of moving after the attributes that followed it (KerML 1.1 §7.3.4.5 Redefinition).
+- **A nested state's attributes read each other whatever order they are declared in.** A binding or default that read an attribute declared after it, or a default that read any other attribute of its state, built a second object instead of reading that attribute's value; each attribute is now given its value when it is first read (KerML 1.1 §7.4.11 Feature Values).

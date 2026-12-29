@@ -29,6 +29,9 @@ type frame struct {
 	// it under, so a read resolved to a feature finds its cell whatever else
 	// shares the name (feature_identity.go).
 	held map[*symbols.Symbol]string
+	// first gives a nested state's attribute still pending under a name its first value,
+	// set while that state's attributes are initialized (initializeStateAttributes).
+	first func(key string) (bool, error)
 	// perf is the action performance vars belongs to, if any, whose flow's nodes
 	// the frame also answers for (action_frame.go).
 	perf *actionFrame
