@@ -350,24 +350,60 @@ func (w *featureWalk) statedEnd(message *symbols.Symbol, stating statedMessage, 
 	return at
 }
 
+// drawnPlaces index what a walk drew, read once the walk is over: the feature each node draws, the nodes in each, the
+// roots under nil, and by the node each names its message in, the events that reference an end of a message.
+type drawnPlaces struct {
+	shown  map[*Node]*symbols.Symbol
+	inside map[*Node][]*Node
+	events map[semantics.MessageEvent]map[*Node][]placedEvent
+}
+
+// placedEvent is an event drawn and the features it names its message by from the node that is in.
+type placedEvent struct {
+	at      edgeEnd
+	message []*symbols.Symbol
+}
+
+// drawn is the index of what the walk drew.
+func (w *featureWalk) drawn() *drawnPlaces {
+	if w.places != nil {
+		return w.places
+	}
+	w.places = &drawnPlaces{map[*Node]*symbols.Symbol{}, map[*Node][]*Node{}, map[semantics.MessageEvent]map[*Node][]placedEvent{}}
+	for _, site := range w.sites {
+		if node := site.at.node; site.at.port == "" {
+			w.places.shown[node] = site.sym
+			w.places.inside[w.parent[node]] = append(w.places.inside[w.parent[node]], node)
+		}
+	}
+	for _, site := range w.sites {
+		event, ok := w.r.model.MessageEventOf(site.sym)
+		if !ok {
+			continue
+		}
+		around := site.at.node
+		if site.at.port == "" {
+			around = w.parent[around]
+		}
+		named, _ := w.r.model.ReferencedFeatureChain(site.sym)
+		node, message := w.locate(named[:len(named)-1], around)
+		if w.places.events[event] == nil {
+			w.places.events[event] = map[*Node][]placedEvent{}
+		}
+		w.places.events[event][node] = append(w.places.events[event][node], placedEvent{site.at, message})
+	}
+	return w.places
+}
+
 // givenEnd are the events drawn that reference the event at an end of the message found in within, else the
 // participant there.
 func (w *featureWalk) givenEnd(message statedMessage, end int, within *Node) []edgeEnd {
-	at, path := w.locate(message.path(), within)
+	node, path := w.locate(message.path(), within)
 	for _, participant := range []bool{false, true} {
 		var found []edgeEnd
-		want := semantics.MessageEvent{Flow: message.flow, End: end, Participant: participant}
-		for _, site := range w.sites {
-			if event, ok := w.r.model.MessageEventOf(site.sym); !ok || event != want {
-				continue
-			}
-			named, _ := w.r.model.ReferencedFeatureChain(site.sym)
-			around := site.at.node
-			if site.at.port == "" {
-				around = w.parent[around]
-			}
-			if node, rest := w.locate(named[:len(named)-1], around); node == at && w.r.sameFeatures(rest, path) {
-				found = append(found, site.at)
+		for _, event := range w.drawn().events[semantics.MessageEvent{Flow: message.flow, End: end, Participant: participant}][node] {
+			if w.r.sameFeatures(event.message, path) {
+				found = append(found, event.at)
 			}
 		}
 		if len(found) > 0 {
@@ -380,40 +416,28 @@ func (w *featureWalk) givenEnd(message statedMessage, end int, within *Node) []e
 // locate follows path, features named from within the node around, to the innermost node drawing one of them, and
 // returns the rest of path, which is not drawn: `s1.ping` leads to the node of s1 and leaves ping.
 func (w *featureWalk) locate(path []*symbols.Symbol, around *Node) (*Node, []*symbols.Symbol) {
-	node := around
-	holding := func(site drawnSite) bool {
-		return site.at.node == node && site.at.port == "" && w.r.holds(site.sym, path[0])
-	}
-	for node != nil && !slices.ContainsFunc(w.sites, holding) {
+	places, node := w.drawn(), around
+	for node != nil && !w.r.holds(places.shown[node], path[0]) {
 		node = w.parent[node]
 	}
 	if node == nil {
 		// A feature shown without its owner is a root: `a.sub.ping` leads to it where a declares it.
 		for i := range path[:len(path)-1] {
-			if root := w.childDrawing(nil, func(sym *symbols.Symbol) bool {
-				return w.r.standsFor(sym, path[i]) && w.r.declaredThrough(sym, path[:i])
-			}); root != nil {
-				node, path = root, path[i+1:]
+			root := slices.IndexFunc(places.inside[nil], func(root *Node) bool {
+				return w.r.standsFor(places.shown[root], path[i]) && w.r.declaredThrough(places.shown[root], path[:i])
+			})
+			if root >= 0 {
+				node, path = places.inside[nil][root], path[i+1:]
 				break
 			}
 		}
 	}
 	for len(path) > 1 {
-		child := w.childDrawing(node, func(sym *symbols.Symbol) bool { return w.r.standsFor(sym, path[0]) })
-		if child == nil {
+		inner := slices.IndexFunc(places.inside[node], func(inner *Node) bool { return w.r.standsFor(places.shown[inner], path[0]) })
+		if inner < 0 {
 			break
 		}
-		node, path = child, path[1:]
+		node, path = places.inside[node][inner], path[1:]
 	}
 	return node, path
-}
-
-// childDrawing is the first node in parent, or root for a nil one, that draws an element meeting is.
-func (w *featureWalk) childDrawing(parent *Node, is func(*symbols.Symbol) bool) *Node {
-	for _, site := range w.sites {
-		if site.at.port == "" && w.parent[site.at.node] == parent && is(site.sym) {
-			return site.at.node
-		}
-	}
-	return nil
 }

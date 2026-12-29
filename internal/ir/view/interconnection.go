@@ -192,6 +192,8 @@ type featureWalk struct {
 	insideFold bool
 	// context is what a view stating ConnectionContext draws besides what it exposes, else nil.
 	context *connectionContext
+	// places index the features drawn for the ends of messages, nil until one is asked for.
+	places *drawnPlaces
 }
 
 // drawnSite is one drawing of a feature: as a node, or as a pin of one.
