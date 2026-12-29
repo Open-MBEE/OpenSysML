@@ -59,7 +59,13 @@ func WriteTurtle(triples []Triple) ([]byte, error) {
 			if n.Kind == LiteralNode {
 				iri = n.Datatype
 			}
-			if n.Kind != BlankNode && strings.ContainsFunc(iri, notInIRIRef) {
+			if n.Kind == BlankNode {
+				if !isLocalName(n.Value) {
+					return nil, fmt.Errorf("turtle: blank node label %q holds a character Turtle does not allow in one", n.Value)
+				}
+				continue
+			}
+			if strings.ContainsFunc(iri, notInIRIRef) {
 				return nil, fmt.Errorf("turtle: IRI %q holds a character Turtle does not allow in one", iri)
 			}
 		}

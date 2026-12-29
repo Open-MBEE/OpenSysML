@@ -468,6 +468,12 @@ func TestConvertRDFProfileForABranch(t *testing.T) {
 	if code == 0 || !strings.Contains(out, "-rdf-profile applies to -convert ttl") {
 		t.Fatalf("read a branch as api-json with -rdf-profile flexo: exit %d:\n%s", code, out)
 	}
+	unauthorized := exec.Command(binary, model, "-convert", "api-json", "-rdf-profile", "flexo", "-o", "flexo://proj-1/main")
+	unauthorized.Env = append(os.Environ(), flexo.EnvToken+"=", flexo.EnvLayer1URL+"=")
+	out, code = exitCode(t, unauthorized)
+	if code == 0 || !strings.Contains(out, "-rdf-profile applies to -convert ttl") {
+		t.Fatalf("the api-json refusal waits on a token or the service: exit %d:\n%s", code, out)
+	}
 	offline := exec.Command(binary, "-stdlib", "-convert", "ttl", "-rdf-profile", "ontology", "-o", "flexo://proj-1/main")
 	offline.Env = append(os.Environ(), flexo.EnvToken+"=", flexo.EnvLayer1URL+"=")
 	out, code = exitCode(t, offline)

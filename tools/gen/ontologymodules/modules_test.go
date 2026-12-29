@@ -298,6 +298,12 @@ func TestWriteTurtleRejectsIRIOutsideIRIRef(t *testing.T) {
 			t.Errorf("WriteTurtle with datatype IRI %q = %v, want refusal", iri, err)
 		}
 	}
+	for _, label := range []string{"b1 . <https://example.org/x> <https://example.org/y> <https://example.org/z>", "b 1", ""} {
+		_, err := WriteTurtle([]Triple{{IRI("https://example.org/s"), IRI(RDFSNS + "seeAlso"), Blank(label)}})
+		if err == nil || !strings.Contains(err.Error(), "does not allow") {
+			t.Errorf("WriteTurtle with blank node label %q = %v, want refusal", label, err)
+		}
+	}
 }
 
 // TestWriteOutputsKeepsATreeItDidNotWrite pins that Turtle files in a directory
