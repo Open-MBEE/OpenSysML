@@ -471,8 +471,8 @@ func sortedTransitionKeys(e *StateExecutor, m map[program.TransID]bool) []*lower
 // transitionKey identifies a transition by its source, target and where it was written.
 func (e *StateExecutor) transitionKey(trans *lower.Transition) string {
 	key := nodeKey(e.vertexDecl(trans.SourceRef)) + "->" + nodeKey(e.vertexDecl(trans.TargetRef))
-	if trans.Decl != nil {
-		key += "@" + nodeKey(trans.Decl)
+	if trans.Written() {
+		key += fmt.Sprintf("@%s@%d-%d", trans.Origin.Doc, trans.Origin.Span.Offset, trans.Origin.Span.End())
 	}
 	return key
 }

@@ -765,7 +765,7 @@ func (Assert) statement() { /* marker: closed Statement set */ }
 // accept named none. A port-routed message is only offered to an accept on the
 // port it arrived at, so the two forms do not consume each other's messages.
 //
-// Trigger is the time or change event of `accept at t` / `accept after d` /
+// The trigger is the time or change event of `accept at t` / `accept after d` /
 // `accept when c`, nil when the accept waits for a message instead.
 type Accept struct {
 	ParamName  string
@@ -776,10 +776,10 @@ type Accept struct {
 	// SubsetsID is the event feature the payload subsets (`accept :> shutDown`), as written,
 	// in the table of the flow; 0 for none. The accept waits for that one event.
 	SubsetsID program.ExprID
-	Trigger   ast.Node
-	// Awaits is the kind of event Trigger is and how it is named.
+	trigger   ast.Node
+	// Awaits is the kind of event the trigger is and how it is named.
 	Awaits Awaited
-	// TriggerExprID is the condition of a change Trigger or the time of a timed one in
+	// TriggerExprID is the condition of a change trigger or the time of a timed one in
 	// the table of the flow, lowered in the flow's scope; 0 for a trigger stating none.
 	TriggerExprID program.ExprID
 	// Scope is the scope the accept was declared in, in which SignalType resolves.

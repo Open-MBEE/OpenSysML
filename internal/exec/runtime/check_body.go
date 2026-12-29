@@ -83,7 +83,8 @@ func (w *executionWork) spell(s *stateSpeller) string {
 }
 
 func (h *stateStmtHost) spell(s *stateSpeller) string {
-	return "behavior " + nodeKey(h.behavior.Node) + " " + s.nested(h.flow)
+	at := h.behavior.At().Span
+	return fmt.Sprintf("behavior %s@%d-%d %s", h.behavior.Name, at.Offset, at.End(), s.nested(h.flow))
 }
 
 // spell of an engine is the frames its statements read past its data — the

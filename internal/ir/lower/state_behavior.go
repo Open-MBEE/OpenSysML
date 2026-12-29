@@ -14,9 +14,9 @@ import (
 type StateBehavior struct {
 	// ID names the behavior among those of the machine it was lowered for, 0 outside one.
 	ID program.BehaviorID
-	// Node is the behavior's declaration, unwrapped of the membership the parser
+	// node is the behavior's declaration, unwrapped of the membership the parser
 	// puts it in, and is what a diagnostic about it names.
-	Node ast.Node
+	node ast.Node
 	// Name is the name the behavior was declared with, "" for an anonymous one.
 	Name string
 	// Written names a usage as a diagnostic does: its name, else the whole path it
@@ -101,7 +101,7 @@ func writtenName(u *ast.Usage) string {
 // Step is a flow of the behavior as one step and the step's id in it, for asking the
 // step questions (DeclaredStep); no flow for a behavior that is no usage.
 func (b StateBehavior) Step() (*ActionGraph, program.NodeID) {
-	usage, _ := b.Node.(*ast.Usage)
+	usage, _ := b.node.(*ast.Usage)
 	return DeclaredStep(usage, b.Scope)
 }
 
@@ -121,7 +121,7 @@ func (b StateBehavior) ownFlow() *ActionGraph {
 func (b StateBehavior) bodyOrder(g *StateGraph, stmts []Statement) *StatementOrder {
 	flow := b.ownFlow()
 	if flow != nil {
-		id, _ := flow.NodeIDOf(b.Node)
+		id, _ := flow.NodeIDOf(b.node)
 		if order := flow.StatementOrderOf(id); order != nil {
 			return order
 		}
@@ -132,13 +132,13 @@ func (b StateBehavior) bodyOrder(g *StateGraph, stmts []Statement) *StatementOrd
 			flow.isolatedOf = &g.isolated
 		}
 	}
-	return keptBodyStatementOrder(flow, b.Node, stmts)
+	return keptBodyStatementOrder(flow, b.node, stmts)
 }
 
 // lowerStateBehavior lowers one behavior into the statements it states: the
 // statements of an inline action body, or the one statement every other form is.
 func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable) StateBehavior {
-	behavior := StateBehavior{Node: action, Scope: scope, block: block}
+	behavior := StateBehavior{node: action, Scope: scope, block: block}
 	switch node := action.(type) {
 	case *ast.Usage:
 		behavior.Name, _ = ast.EffectiveName(node)
@@ -290,7 +290,7 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 		body = append(body, lowerBehaviorBody(usage, childScope(scope, usage), resolver, exprs))
 	}
 	behavior := StateBehavior{
-		Node:           usage,
+		node:           usage,
 		Name:           name,
 		Body:           append(body, withExprs(terminateUsageEffect(usage, scope), exprs)),
 		multiplicities: make(map[ast.Node]*ast.Multiplicity),

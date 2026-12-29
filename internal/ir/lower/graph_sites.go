@@ -171,16 +171,16 @@ func (a Attribute) At() Extent { return extentOf(a.Node) }
 func (f Feature) At() Extent { return extentOf(f.Node) }
 
 // At is where the behavior was declared.
-func (b StateBehavior) At() Extent { return extentOf(b.Node) }
+func (b StateBehavior) At() Extent { return extentOf(b.node) }
 
 // NodeNames are the names of the action nodes the behavior's blocks declare.
 func (b StateBehavior) NodeNames() []string { return siteNames(b.nodes) }
 
 // At is where the transition was declared.
-func (t *Transition) At() Extent { return extentOf(t.Decl) }
+func (t *Transition) At() Extent { return extentOf(t.decl) }
 
 // At is where the entry transition was declared.
-func (t *EntryTransition) At() Extent { return extentOf(t.Decl) }
+func (t *EntryTransition) At() Extent { return extentOf(t.decl) }
 
 // SubsetsAt is where the event the accept's payload subsets was written.
 func (a Accept) SubsetsAt() Extent { return extentOf(a.subsets) }
@@ -300,7 +300,7 @@ func triggerOf(node ast.Node) (Trigger, bool) {
 }
 
 // TriggerWritten describes the accept's trigger, false for an accept stating none.
-func (a Accept) TriggerWritten() (Trigger, bool) { return triggerOf(a.Trigger) }
+func (a Accept) TriggerWritten() (Trigger, bool) { return triggerOf(a.trigger) }
 
 // TriggerWritten describes the transition's trigger, false for a completion transition.
 func (t *Transition) TriggerWritten() (Trigger, bool) { return triggerOf(t.trigger) }

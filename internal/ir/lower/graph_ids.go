@@ -536,7 +536,7 @@ func (g *StateGraph) AttributesOf(id program.StateID) []Attribute {
 
 // BehaviorFeatures are the directed parameters an entry, do or exit action usage declares.
 func (g *StateGraph) BehaviorFeatures(behavior StateBehavior) []Feature {
-	return g.featuresOf(behavior.Node)
+	return g.featuresOf(behavior.node)
 }
 
 // TransitionsOf are the transitions leaving the vertex, in declaration order.
