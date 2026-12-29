@@ -24,7 +24,7 @@ type featureInheritance struct {
 type featuresHeld struct {
 	// members are those it owns, then those it inherits.
 	members []*symbols.Symbol
-	// redefined are those its generals pass on that it does not inherit.
+	// redefined are those its generals pass on that §8.3.3.1.10 removes, not one only name lookup loses.
 	redefined []*symbols.Symbol
 	// implied are those of its generals that one it owns redefines unstated.
 	implied []*symbols.Symbol
@@ -89,7 +89,9 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	masked := w.m.redefinitionMask(sym, true)
 	held.members = slices.Clone(owned)
 	for _, feature := range inheritable {
-		lost := redefined[feature] || w.m.maskedBy(masked, feature) ||
+		removed := redefined[feature] || slices.Contains(stated, feature) ||
+			w.reaches(feature, func(target *symbols.Symbol) bool { return slices.Contains(stated, target) })
+		lost := removed || w.m.maskedBy(masked, feature) ||
 			w.overrides(redefining, stated, feature) ||
 			w.ofKind(feature) && w.overrides(owned, held.implied, feature)
 		if !lost {
@@ -97,10 +99,10 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 		}
 		switch {
 		case !w.ofKind(feature):
-		case lost:
-			held.redefined = append(held.redefined, feature)
-		default:
+		case !lost:
 			held.members = append(held.members, feature)
+		case removed:
+			held.redefined = append(held.redefined, feature)
 		}
 	}
 	for _, feature := range owned {

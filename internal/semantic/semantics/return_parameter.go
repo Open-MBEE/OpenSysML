@@ -47,7 +47,8 @@ func ResultParameterOwnerValid(sym *symbols.Symbol) bool {
 type ReturnParameters struct {
 	// Members are those it owns or inherits, its own first.
 	Members []*symbols.Symbol
-	// Redefined are those its generals pass on that a feature of its own keeps it from inheriting.
+	// Redefined are those its generals pass on that KerML 1.1 §8.3.3.1.10 keeps it from inheriting. One that
+	// only name lookup does not find in it is in neither list.
 	Redefined []*symbols.Symbol
 }
 
