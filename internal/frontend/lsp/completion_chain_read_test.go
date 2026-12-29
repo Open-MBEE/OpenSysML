@@ -63,3 +63,20 @@ func TestCompletionAfterADotInASubsettingTargetOffersAChainOnlyMember(t *testing
 		t.Error("y is not offered after `ref r :> a.x.`")
 	}
 }
+
+// After a chain through a feature valued by a body expression, the body's public members are
+// offered, as the chain reads them, directly and through another feature valued by that one.
+func TestCompletionAfterABodyValuedFeatureOffersTheBodysMembers(t *testing.T) {
+	t.Parallel()
+	const model = "package P {\n\tpart def V { part mount; }\n\tpart v : V {\n\t\tmount = { part pin; private part hidden; };\n\t\tviaOther = mount;\n\t}\n\tpart user {\n\t\t"
+	for _, chain := range []string{"ref r :> v.mount.", "ref s :> v.viaOther."} {
+		before := model + chain
+		items := completionAt(t, before+";\n\t}\n}\n", before)
+		if _, offered := items["pin"]; !offered {
+			t.Errorf("pin is not offered after `%s`", chain)
+		}
+		if _, offered := items["hidden"]; offered {
+			t.Errorf("the private hidden is offered after `%s`", chain)
+		}
+	}
+}
