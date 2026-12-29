@@ -521,6 +521,36 @@ func TestSyncApplyMintsAParentOfDeclaredIDs(t *testing.T) {
 	}
 }
 
+// The same over an empty branch, where the model is a single project.
+func TestSyncApplyMintsAParentOfDeclaredIDsOnAnEmptyBranch(t *testing.T) {
+	needs(t, syncFeature)
+	t.Parallel()
+	binary := buildCLI(t)
+	for name, members := range map[string]string{
+		"child":      `part a : A { part own : A { @IdentityMetadata::ElementId { id = "P__a_own"; } } }`,
+		"grandchild": `part a : A { part b : A { @IdentityMetadata::ElementId { id = "P__a_b"; } part c [2] : A { @IdentityMetadata::ElementId { id = "P__a_b_c"; } } part d [3] : A; } }`,
+		"multiplicity and value": `part a : A { part p [2] : A { @IdentityMetadata::ElementId { id = "P__a_part"; }
+			attribute v : ScalarValues::Integer = 3 { @IdentityMetadata::ElementId { id = "P__a_val"; } } } }`,
+		"sibling": `part a : A; part ab [2] : A { @IdentityMetadata::ElementId { id = "P__ab"; } }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			stack := newFakeStack(t, rdf.NewGraph())
+			stacks := &projectStacks{server: stack.server}
+			dir := t.TempDir()
+			model := writeModel(t, dir, "model.sysml", `package P { @IdentityMetadata::ProjectRef { projectId = "p"; branch = "main"; } part def A; `+members+" }\n")
+			annotated := filepath.Join(dir, "annotated.sysml")
+			out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stack.server.URL, "-sync-mint-ids", "-sync-annotate", annotated))
+			if code != 0 || !strings.Contains(out, "P::a (minted id ") {
+				t.Fatalf("exit %d:\n%s", code, out)
+			}
+			if out, code = exitCode(t, stacks.command(binary, annotated, "-sync-diff", stack.server.URL)); code != 0 || !strings.Contains(out, "nothing to change") {
+				t.Errorf("annotated model: exit %d:\n%s", code, out)
+			}
+		})
+	}
+}
+
 func TestSyncDiffOfSeveralProjectsReadsAGraphFile(t *testing.T) {
 	needs(t, syncFeature)
 	t.Parallel()
