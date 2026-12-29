@@ -347,9 +347,8 @@ func (a *activity) edgeFresh(e *sysmlv1.Element, base string) string {
 	return ""
 }
 
-// made records the control node name, written in the body for the behavior or node e, as
-// identified by e's xmi:id and role where e's own identity stands. In a part of a loop the
-// name is the part's member, and a node made for the loop itself takes the part's role too.
+// made records the control node name, written for the behavior or node e, as identified by
+// e's xmi:id and role where e's own stands; in a loop's part, as that part's member and role.
 func (a *activity) made(e *sysmlv1.Element, name, role string) {
 	for _, within := range slices.Backward(a.part) {
 		name = writeName(within) + "::" + name

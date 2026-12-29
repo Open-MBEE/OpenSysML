@@ -162,20 +162,25 @@ var (
 	madeControlID = regexp.MustCompile(`-(start|fork|join|merge|terminate|spread)$`)
 )
 
-// A control node made up in a part of a loop is a member of that part: it takes its id
-// there, and the fork off a part's start takes the loop's id with the part's role, so the
-// forks of two parts of one loop do not share one.
-func TestMadeControlNodeOfALoopPartIsIdentifiedInThePart(t *testing.T) {
+// The fixture's loop with two nodes starting its body, with a fork and a join in it, and with
+// a loop variable named as the fork would be: each made node takes its id in the body.
+func TestMadeControlNodeOfTheFixtureLoopsBodyIsIdentified(t *testing.T) {
 	const body = "Model::Loops::Looping::loop::iterate::cycle::closing::again::body::"
-	r := migrateProject(t, fixtureWith(t, "loops",
-		`<edge xmi:type="uml:ControlFlow" xmi:id="_bc1" source="_plus" target="_inc"/>`, ``), "p")
+	const flow = `<edge xmi:type="uml:ControlFlow" xmi:id="_bc1" source="_plus" target="_inc"/>`
+	r := migrateProject(t, fixtureWith(t, "loops", flow, ``), "p")
 	table, idx := identityTable(t, r.Notation)
 	wantIdentity(t, table, idx, body+"fork", "_loop-body-start", "p")
+	wantEveryMadeIdentityWritten(t, r)
 	r = migrateProject(t, fixtureWith(t, "loops",
-		`<edge xmi:type="uml:ControlFlow" xmi:id="_bc1" source="_plus" target="_inc"/>`,
-		`<edge xmi:type="uml:ControlFlow" xmi:id="_bc1" source="_plus" target="_inc"/>`+
-			`<edge xmi:type="uml:ControlFlow" xmi:id="_bc9" source="_plus" target="_last"/>`), "p")
+		flow, flow+`<edge xmi:type="uml:ControlFlow" xmi:id="_bc9" source="_plus" target="_last"/>`), "p")
 	table, idx = identityTable(t, r.Notation)
 	wantIdentity(t, table, idx, body+"fork", "_plus-fork", "p")
 	wantIdentity(t, table, idx, body+"join", "_last-join", "p")
+	wantEveryMadeIdentityWritten(t, r)
+	r = migrateProject(t, fixtureWith(t, "loops", flow, ``,
+		`xmi:id="_lvI" name="i"`, `xmi:id="_lvI" name="fork"`), "p")
+	table, idx = identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, body+"fork2", "_loop-body-start", "p")
+	wantIdentity(t, table, idx, "Model::Loops::Looping::loop::fork", "_lvI", "p")
+	wantEveryMadeIdentityWritten(t, r)
 }
