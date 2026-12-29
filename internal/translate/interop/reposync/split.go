@@ -19,6 +19,16 @@ type Part struct {
 	// Subjects maps each of the project's elements, as Graph spells it, to its
 	// IRI in the graph that was split.
 	Subjects map[rdf.Term]rdf.Term
+	// References are the elements of other projects the part names, by the bare
+	// IRI it names each under.
+	References map[rdf.Term]Reference
+}
+
+// Reference is an element of another project: its project and its IRI in the
+// model's graph.
+type Reference struct {
+	Scope   Scope
+	Subject rdf.Term
 }
 
 // UnscopedElementError refuses a split: a graph of several projects holds an
@@ -41,6 +51,19 @@ type CapturedReferenceError struct {
 
 func (e *CapturedReferenceError) Error() string {
 	return fmt.Sprintf("%s in %s references another project's element %q, an id %s also uses itself: a branch holds references by id alone, so this one would name the wrong element",
+		e.Referrer, e.Scope, e.ID, e.Scope)
+}
+
+// AmbiguousReferenceError reports a project whose references name two elements
+// of other projects by one id.
+type AmbiguousReferenceError struct {
+	Scope    Scope  // the referencing project
+	Referrer string // the element holding the later reference
+	ID       string
+}
+
+func (e *AmbiguousReferenceError) Error() string {
+	return fmt.Sprintf("%s in %s references %q, an id two other projects %s references both use: a branch holds references by id alone, so the two could not be told apart",
 		e.Referrer, e.Scope, e.ID, e.Scope)
 }
 
@@ -127,7 +150,8 @@ func Split(g *rdf.Graph) ([]Part, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &splitter{graph: g, owners: NewOwners(g), roots: roots, dropped: map[rdf.Term]bool{}, homes: map[rdf.Term]home{}, bare: map[rdf.Term]rdf.Term{}}
+	s := &splitter{graph: g, owners: NewOwners(g), roots: roots, dropped: map[rdf.Term]rdf.Term{}, homes: map[rdf.Term]home{}, bare: map[rdf.Term]rdf.Term{},
+		references: map[Scope]map[rdf.Term]Reference{}}
 	return s.parts()
 }
 
@@ -149,12 +173,14 @@ type splitter struct {
 	graph  *rdf.Graph
 	owners *Owners
 	roots  map[rdf.Term]Scope
-	// dropped are the memberships tying a nested project's root to another
-	// project's namespace: neither branch holds them.
-	dropped map[rdf.Term]bool
+	// dropped are the memberships tying a project's root to another project's
+	// namespace, each to that root: neither branch holds them.
+	dropped map[rdf.Term]rdf.Term
 	homes   map[rdf.Term]home
 	bare    map[rdf.Term]rdf.Term
 	held    map[Scope]map[rdf.Term]bool // each project's elements by bare IRI, filled on first use
+	// references are the elements of other projects each project names, by bare IRI.
+	references map[Scope]map[rdf.Term]Reference
 }
 
 // enclosed lists the roots standing in their own project already: a package
@@ -183,14 +209,14 @@ func (s *splitter) parts() ([]Part, error) {
 	for root := range s.roots {
 		for _, predicate := range []string{"owningMembership", "owningRelationship"} {
 			if membership, ok := s.graph.Object(root, rdf.SysML+predicate); ok {
-				s.dropped[membership] = true
+				s.dropped[membership] = root
 			}
 		}
 	}
 	library := map[rdf.Term]bool{}
 	for _, subject := range s.graph.Subjects() {
 		switch {
-		case !subject.IsIRI() || s.dropped[subject]:
+		case !subject.IsIRI() || s.dropped[subject].Value != "":
 		case export.LibraryReference(s.graph, subject):
 			library[subject] = true
 		default:
@@ -241,7 +267,7 @@ func (s *splitter) parts() ([]Part, error) {
 		if err := rdf.AnnotateCollections(graph); err != nil {
 			return nil, err
 		}
-		parts = append(parts, Part{Scope: scope, Graph: graph, Subjects: subjects[scope]})
+		parts = append(parts, Part{Scope: scope, Graph: graph, Subjects: subjects[scope], References: s.references[scope]})
 	}
 	slices.SortFunc(parts, func(a, b Part) int { return a.Scope.compare(b.Scope) })
 	return parts, nil
@@ -294,17 +320,20 @@ func (s *splitter) nameOf(subject rdf.Term) string {
 // severed reports a triple neither branch holds: a scope root's tie to its owner, a namespace's to
 // a project nested in it, and collection annotations, restated once the collections are cut.
 func (s *splitter) severed(triple rdf.Triple, at home) bool {
-	if rdf.IsAnnotationJSON(triple.Predicate.Value) || s.dropped[triple.Object] {
+	if rdf.IsAnnotationJSON(triple.Predicate.Value) {
 		return true
 	}
 	if _, isRoot := s.roots[triple.Subject]; isRoot && (IsOwnerPredicate(triple.Predicate.Value) || triple.Predicate.Value == rdf.SysML+"owningType") {
 		return true
 	}
-	if _, isRoot := s.roots[triple.Object]; !isRoot {
+	root := triple.Object
+	if of, ok := s.dropped[root]; ok {
+		root = of
+	}
+	if _, isRoot := s.roots[root]; !isRoot {
 		return false
 	}
-	owner := OwnerOf(s.graph, triple.Object)
-	return owner == triple.Subject && containment(triple.Predicate.Value)
+	return OwnerOf(s.graph, root) == triple.Subject && containment(triple.Predicate.Value)
 }
 
 // containment reports a property through which a namespace lists its members,
@@ -325,19 +354,51 @@ func containment(iri string) bool {
 	return false
 }
 
-// checkReference refuses a reference out of a project whose bare id names an
-// element the project itself holds.
+// rootOf is the project root a term is the owning membership of: one dropped,
+// or for a root owned by nothing one an import names though no subject states it.
+func (s *splitter) rootOf(term rdf.Term) (rdf.Term, bool) {
+	if root, ok := s.dropped[term]; ok {
+		return root, true
+	}
+	id, ok := strings.CutSuffix(term.Value, rdf.OwningMembershipSuffix)
+	if !ok || s.graph.Type(term) != "" {
+		return rdf.Term{}, false
+	}
+	_, ok = s.roots[rdf.IRI(id)]
+	return rdf.IRI(id), ok
+}
+
+// homeFor is a term's home, a root's membership having the root's.
+func (s *splitter) homeFor(term rdf.Term) (home, bool) {
+	if root, ok := s.rootOf(term); ok {
+		term = root
+	}
+	at, ok := s.homes[term]
+	return at, ok
+}
+
+// checkReference records a reference out of a project, refusing one whose bare id also names an
+// element the project itself holds, or another it references.
 func (s *splitter) checkReference(triple rdf.Triple, at home) error {
-	target, ok := s.homes[triple.Object]
+	target, ok := s.homeFor(triple.Object)
 	if !ok || target.scope == at.scope {
 		return nil
 	}
-	id := rdf.LocalName(s.bareTerm(triple.Object).Value)
+	bare := s.bareTerm(triple.Object)
+	id := rdf.LocalName(bare.Value)
 	for _, namespace := range []string{rdf.Element, rdf.Expression} {
-		if s.holds(at.scope, rdf.IRI(namespace+id)) {
+		spelled := rdf.IRI(namespace + id)
+		if s.holds(at.scope, spelled) {
 			return &CapturedReferenceError{Scope: at.scope, Referrer: s.nameOf(triple.Subject), ID: id}
 		}
+		if other, seen := s.references[at.scope][spelled]; seen && other.Subject != triple.Object {
+			return &AmbiguousReferenceError{Scope: at.scope, Referrer: s.nameOf(triple.Subject), ID: id}
+		}
 	}
+	if s.references[at.scope] == nil {
+		s.references[at.scope] = map[rdf.Term]Reference{}
+	}
+	s.references[at.scope][bare] = Reference{Scope: target.scope, Subject: triple.Object}
 	return nil
 }
 
@@ -378,7 +439,7 @@ func (s *splitter) bareTerm(term rdf.Term) rdf.Term {
 	if bare, ok := s.bare[term]; ok {
 		return bare
 	}
-	at, held := s.homes[term]
+	at, held := s.homeFor(term)
 	if !held {
 		return term
 	}
@@ -408,6 +469,9 @@ func (s *splitter) outerName(root rdf.Term) string {
 // declaredPrefix reports whether an id is, or derives from, one an ElementId
 // annotation declares on the subject or an owner of it up to its scope root.
 func (s *splitter) declaredPrefix(subject rdf.Term, id string, root rdf.Term) bool {
+	if of, ok := s.rootOf(subject); ok {
+		subject = of
+	}
 	seen := map[rdf.Term]bool{}
 	for current := subject; current.Value != "" && !seen[current]; current = s.owners.Of(current) {
 		seen[current] = true

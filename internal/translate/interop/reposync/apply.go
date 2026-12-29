@@ -148,7 +148,7 @@ func elementChanges(set *ChangeSet) ([]ElementChange, error) {
 			if len(change.Content) == 0 {
 				return nil, &UnwritableChangeError{Kind: change.Kind, ID: change.ID}
 			}
-			element.ID = rdf.LocalName(mintedTerm(rdf.IRI(change.Subject), mints).Value)
+			element.ID = rdf.LocalName(MintedTerm(rdf.IRI(change.Subject), mints).Value)
 			element.Content = make([]rdf.Triple, 0, len(change.Content))
 			for _, triple := range change.Content {
 				element.Content = append(element.Content, mintTriple(triple, mints))

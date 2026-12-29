@@ -273,8 +273,8 @@ func (r *reverter) keepViews() {
 		pending = append(pending, owned[subject]...)
 		for _, predicate := range r.model.Predicates(subject) {
 			for _, object := range r.model.Objects(subject, predicate) {
-				if r.model.Type(object) == "" {
-					// A root's membership is named by an import but not itself written.
+				if !r.created[object] {
+					// A project root's membership is named by an import, but no branch holds it.
 					object = rdf.IRI(strings.TrimSuffix(object.Value, rdf.OwningMembershipSuffix))
 				}
 				if r.created[object] {
@@ -369,6 +369,9 @@ func (r *reverter) resolve(project int, object rdf.Term) rdf.Term {
 	bare := bareTerm(object)
 	if subject, ok := r.whole[project][bare]; ok {
 		return subject
+	}
+	if reference, ok := r.projects[project].References[bare]; ok {
+		return reference.Subject
 	}
 	for _, whole := range r.whole {
 		if subject, ok := whole[bare]; ok {

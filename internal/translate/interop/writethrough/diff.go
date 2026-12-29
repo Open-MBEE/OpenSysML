@@ -3,6 +3,7 @@ package writethrough
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/interop/reposync"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
@@ -44,17 +45,10 @@ func Diff(model *rdf.Graph, parts []reposync.Part, branches []Branch, opts Optio
 	if len(parts) < 2 {
 		return projects, nil
 	}
-	mints := map[rdf.Term]string{}
-	for _, p := range projects {
-		for id, uuid := range p.Set.Mints() {
-			mints[p.Subjects[rdf.IRI(rdf.Element+id)]] = uuid
-		}
-	}
-	if len(mints) > 0 {
-		for i := range projects {
-			if err := respell(model, projects, i, branches[i], mints, minted[i], opts.Diff); err != nil {
-				return nil, scoped(parts[i].Scope, len(parts), err)
-			}
+	drafts := slices.Clone(projects)
+	for i := range projects {
+		if err := respell(drafts, &projects[i], branches[i], minted[i], opts.Diff); err != nil {
+			return nil, scoped(parts[i].Scope, len(parts), err)
 		}
 	}
 	if err := reviewAll(model, projects, opts); err != nil {
@@ -72,19 +66,16 @@ func scoped(scope reposync.Scope, projects int, err error) error {
 
 // respell diffs a project again with its references to elements other projects
 // mint ids for naming the minted ones, its own mints as they were.
-func respell(model *rdf.Graph, projects []Project, at int, branch Branch, mints map[rdf.Term]string, own []string, diff reposync.Options) error {
-	p := &projects[at]
+func respell(projects []Project, p *Project, branch Branch, own []string, diff reposync.Options) error {
 	foreign := map[rdf.Term]rdf.Term{}
-	for i, other := range projects {
-		if i == at {
+	for _, other := range projects {
+		mints := other.Set.Mints()
+		if len(mints) == 0 {
 			continue
 		}
-		for bare, subject := range other.Subjects {
-			if uuid, ok := mints[subject]; ok && references(model, p, subject) {
-				if _, taken := foreign[bare]; taken {
-					return fmt.Errorf("the reference to %q could name either of two elements to be minted an id: declare their ids", rdf.LocalName(bare.Value))
-				}
-				foreign[bare] = rdf.IRI(rdf.Element + uuid)
+		for bare, reference := range p.References {
+			if minted := reposync.MintedTerm(bare, mints); reference.Scope == other.Scope && minted != bare {
+				foreign[bare] = minted
 			}
 		}
 	}
@@ -118,18 +109,4 @@ func respell(model *rdf.Graph, projects []Project, at int, branch Branch, mints 
 	}
 	p.Set = set
 	return nil
-}
-
-// references reports whether a project's element names target in the model.
-func references(model *rdf.Graph, p *Project, target rdf.Term) bool {
-	for _, subject := range p.Subjects {
-		for _, predicate := range model.Predicates(subject) {
-			for _, object := range model.Objects(subject, predicate) {
-				if object == target {
-					return true
-				}
-			}
-		}
-	}
-	return false
 }

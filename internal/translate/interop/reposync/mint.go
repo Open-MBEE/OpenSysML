@@ -63,18 +63,18 @@ func WriteBack(g *rdf.Graph, mints map[string]string) (*rdf.Graph, error) {
 // mintTriple moves one triple onto minted spellings, its subject and object
 // alike, keeping a moved subject's elementId literal in step with its IRI.
 func mintTriple(triple rdf.Triple, mints map[string]string) rdf.Triple {
-	subject := mintedTerm(triple.Subject, mints)
-	object := mintedTerm(triple.Object, mints)
+	subject := MintedTerm(triple.Subject, mints)
+	object := MintedTerm(triple.Object, mints)
 	if triple.Predicate.Value == rdf.SysML+"elementId" && subject != triple.Subject {
 		object = rdf.String(rdf.LocalName(subject.Value))
 	}
 	return rdf.Triple{Subject: subject, Predicate: triple.Predicate, Object: object}
 }
 
-// mintedTerm maps an IRI onto its minted spelling: the element itself exactly,
+// MintedTerm maps an IRI onto its minted spelling: the element itself exactly,
 // its owning membership by its exact suffix, and its expression nodes by the
 // longest minted owner — never another element whose id merely shares a prefix.
-func mintedTerm(term rdf.Term, mints map[string]string) rdf.Term {
+func MintedTerm(term rdf.Term, mints map[string]string) rdf.Term {
 	if !term.IsIRI() {
 		return term
 	}

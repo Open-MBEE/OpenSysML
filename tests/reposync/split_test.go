@@ -220,6 +220,17 @@ package B { @IdentityMetadata::ProjectRef { projectId = "b"; branch = "main"; }
 	}
 }
 
+// Two projects may use one id, but a third naming both would write one bare id for two elements.
+func TestSplitRefusesOneIDForTwoForeignTargets(t *testing.T) {
+	second := strings.NewReplacer("Powertrain", "Drivetrain", `"p1"`, `"p3"`, `"powertrain"`, `"drivetrain"`).Replace(ownerOne)
+	both := strings.Replace(ownerTwo, "part engine :", "part other : Drivetrain::Engine { @ElementId { id = \"car-other\"; } }\n\t\tpart engine :", 1)
+	_, err := reposync.Split(graphOf(t, ownerOne+second+both))
+	var ambiguous *reposync.AmbiguousReferenceError
+	if !errors.As(err, &ambiguous) || ambiguous.ID != "engine" {
+		t.Fatalf("err = %v, want an AmbiguousReferenceError naming engine", err)
+	}
+}
+
 const nestedInOverview = `package Overview {
 	private import IdentityMetadata::*;
 	@ProjectRef { projectId = "overview"; branch = "main"; }
@@ -230,6 +241,40 @@ const nestedInOverview = `package Overview {
 	view shown { expose Vehicles; }
 }
 `
+
+// An expose of a nested project names its root's membership, as one of a project at the top does.
+func TestSplitKeepsAnExposeOfANestedProject(t *testing.T) {
+	parts := splitOf(t, graphOf(t, strings.Replace(nestedInOverview, "PROJECT", "vehicles", 1)))
+	var exposes []rdf.Term
+	for _, subject := range parts["overview"].Subjects() {
+		if parts["overview"].Type(subject) == rdf.SysML+"MembershipExpose" {
+			exposes = append(exposes, subject)
+		}
+	}
+	if len(exposes) != 1 {
+		t.Fatalf("%d exposes, want 1", len(exposes))
+	}
+	target, ok := parts["overview"].Object(exposes[0], rdf.SysML+"importedMembership")
+	if want := rdf.IRI(rdf.Element + "Vehicles_om"); !ok || target != want {
+		t.Errorf("exposes %q, want %q", target.Value, want.Value)
+	}
+}
+
+// So does an expose of a whole project at the top, whose membership no subject of the graph states.
+func TestSplitNamesATopProjectByItsBareID(t *testing.T) {
+	views := strings.Replace(viewProject, "expose Powertrain::**;", "expose Powertrain;", 1)
+	graph := splitOf(t, graphOf(t, ownerOne+ownerTwo+views))["views"]
+	for _, triple := range graph.Triples() {
+		if triple.Predicate.Value != rdf.SysML+"importedMembership" {
+			continue
+		}
+		if want := rdf.IRI(rdf.Element + "powertrain_om"); triple.Object != want {
+			t.Errorf("exposes %q, want %q", triple.Object.Value, want.Value)
+		}
+		return
+	}
+	t.Error("the view exposes no membership")
+}
 
 // A package repeating the ProjectRef of the project enclosing it is no root of its own.
 func TestSplitKeepsAPackageRepeatingItsProject(t *testing.T) {

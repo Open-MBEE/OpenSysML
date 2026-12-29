@@ -239,6 +239,57 @@ func TestDiffSharesMintedIDs(t *testing.T) {
 	}
 }
 
+// An import names its target's owning membership, whose id derives from the minted one.
+func TestDiffNamesTheMembershipOfAMintedElement(t *testing.T) {
+	t.Parallel()
+	local := edit(t, "requirement def Unnamed;", "requirement def Unnamed; part def Added;")
+	local = strings.Replace(local, "\tenum def Color", "\tprivate import Lib::Added;\n\tenum def Color", 1)
+	sets := review(t, local, model, reposync.Options{MintIDs: true, NewID: func() (string, error) { return "minted", nil }}, false)
+	named := false
+	for _, change := range sets["car"].Changes {
+		for _, triple := range change.Content {
+			named = named || triple.Object == rdf.IRI(rdf.Element+"minted_om")
+			if triple.Object == rdf.IRI(rdf.Element+"Lib__Added_om") {
+				t.Errorf("%s still names the derived membership by %s", change.ID, triple.Predicate.Value)
+			}
+		}
+	}
+	if !named {
+		t.Errorf("no change of the importing project names minted_om:\n%s", sets["car"].Text())
+	}
+}
+
+// An id two projects use names, in a branch, the one the model's project references.
+func TestReviewTellsAnIDTwoProjectsUseApart(t *testing.T) {
+	t.Parallel()
+	declared := edit(t, "variant part gas : Engine;", `variant part gas : Engine { @ElementId { id = "lgas"; } }`)
+	twin := strings.NewReplacer("package Lib {", "package Aux {", `projectId = "lib"`, `projectId = "aux"`).Replace(declared[strings.Index(declared, "package Lib"):strings.Index(declared, "package Car")])
+	repository := declared + twin
+	local := strings.Replace(repository, "part v2 :", "part w2 :", 1)
+	set := review(t, local, repository, reposync.Options{}, false)["car"]
+	if set.Conflicts() != 0 || len(set.Changes) == 0 {
+		t.Errorf("a rename is refused:\n%s", set.Text())
+	}
+}
+
+// A view may expose a nested project created with it, or one the branch has.
+func TestReviewOfAnExposedNestedProject(t *testing.T) {
+	t.Parallel()
+	repository := edit(t, "view cars {", `package Inner { @ProjectRef { projectId = "inner"; branch = "main"; } @ElementId { id = "inner"; } part def P { @ElementId { id = "p"; } } }
+	view inner { @ElementId { id = "vinner"; } expose Inner; expose Lib; }
+	view cars {`)
+	for id, set := range review(t, repository, repository, reposync.Options{}, false) {
+		if len(set.Changes) != 0 {
+			t.Errorf("%s is not as its branch holds it:\n%s", id, set.Text())
+		}
+	}
+	for id, set := range review(t, strings.Replace(repository, "part def P {", "part def Q {", 1), repository, reposync.Options{}, false) {
+		if set.Conflicts() != 0 || (len(set.Changes) != 0) != (id == "inner") {
+			t.Errorf("%s:\n%s", id, set.Text())
+		}
+	}
+}
+
 // The filter a view inherits from its definition decides what it shows, and an
 // element another view still shows has not left the views.
 func TestReviewReadmitsAgainstEveryView(t *testing.T) {
