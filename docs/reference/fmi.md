@@ -108,7 +108,9 @@ comment. In the protocol,
 `start` sends the array as a JSON list and `outputs` answers one the same way; a reply of
 the wrong length is a protocol break. An output bound by hand to a multi-dimensional variable
 answers every element in one flat list in row-major order, as FMI 3.0 serializes an array
-(§2.2.7.1, Serialization of Array Variables), so its length is the product of the dimensions.
+(§2.2.7.1, Serialization of Array Variables), so its length is the product of the dimensions,
+or a multiple of the product of the fixed ones when a dimension is structural. A `null` reply
+is no array and is a protocol break too.
 
 `uri` is the path the FMU was read from (as a `file:` URL); edit it to where the FMU will sit
 when the calc runs. A bare path works too: an absolute one, on Windows with its drive

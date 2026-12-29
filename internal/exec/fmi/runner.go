@@ -417,7 +417,7 @@ func seriesOutput(d *Description, name string, samples int, raws []json.RawMessa
 // outputValue is the JSON the runner answered for one variable as a ToolValue,
 // typed by the variable's kind and measured in its coherent unit when it
 // resolves one; a sequence for a scalar or a scalar for an array, a wrongly
-// typed value, or an array of the wrong element count is a protocol break.
+// typed value, a null array or one of the wrong element count is a protocol break.
 func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolValue, error) {
 	text := strings.TrimSpace(string(raw))
 	unit := ""
@@ -426,11 +426,16 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 	}
 	if len(v.Dimensions) != 0 {
 		var elems []json.RawMessage
-		if err := json.Unmarshal(raw, &elems); err != nil {
+		if err := json.Unmarshal(raw, &elems); err != nil || text == "null" {
 			return runtime.ToolValue{}, fmt.Errorf("output %q is %s, not an array", v.Name, text)
 		}
-		if count, fixed := elementCount(v.Dimensions); fixed && uint64(len(elems)) != count {
-			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimensions hold %d", v.Name, len(elems), count)
+		count, whole := elementCount(v.Dimensions)
+		answered := uint64(len(elems))
+		if whole && answered != count {
+			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimensions hold %d", v.Name, answered, count)
+		}
+		if !whole && (count == 0 && answered != 0 || count != 0 && answered%count != 0) {
+			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, not a multiple of the %d its fixed dimensions hold", v.Name, answered, count)
 		}
 		items := make([]runtime.ToolValue, 0, len(elems))
 		for _, elem := range elems {
@@ -455,21 +460,23 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 	return value, nil
 }
 
-// elementCount is the number of elements an array of the dimensions serializes
-// to, their product (FMI 3.0 §2.2.7.1); not fixed when one is structural.
-func elementCount(dims []Dimension) (count uint64, fixed bool) {
-	count = 1
+// elementCount is the product of the fixed dimensions, which an array serializes to
+// (FMI 3.0 §2.2.7.1) when whole: none structural. Otherwise its count is a multiple.
+func elementCount(dims []Dimension) (count uint64, whole bool) {
+	count, whole = 1, true
 	for _, dim := range dims {
 		if !dim.HasStart {
-			return 0, false
+			whole = false
+			continue
 		}
 		hi, lo := bits.Mul64(count, dim.Start)
 		if hi != 0 {
-			return math.MaxUint64, true
+			count = math.MaxUint64
+			continue
 		}
 		count = lo
 	}
-	return count, true
+	return count, whole
 }
 
 // scalarOutput is the JSON of one scalar as a ToolValue, typed by the variable's
