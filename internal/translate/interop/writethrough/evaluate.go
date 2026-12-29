@@ -48,6 +48,15 @@ func analyze(graph *rdf.Graph) (*analysis, error) {
 	return &analysis{resolver: resolver, model: model, ids: ids}, nil
 }
 
+// library reports whether an id is a library element's.
+func (a *analysis) library() func(id string) bool {
+	catalog := identity.SharedLibraryCatalog(a.resolver.Index())
+	return func(id string) bool {
+		_, ok := catalog().Element(id)
+		return ok
+	}
+}
+
 // structureOf is a graph without its source text, which restates the document as it was before the
 // graph was edited, and its line comments.
 func structureOf(graph *rdf.Graph) *rdf.Graph {

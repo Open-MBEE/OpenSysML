@@ -51,7 +51,8 @@ func newProjectStacks(t *testing.T, model string) *projectStacks {
 		t.Fatal(err)
 	}
 	for _, part := range parts {
-		stacks.of[part.Scope.ProjectID] = &fakeStack{graph: part.Graph, head: "commit-0", versions: map[string]*rdf.Graph{"commit-0": part.Graph}}
+		graph := carriedGraph(t, part.Graph)
+		stacks.of[part.Scope.ProjectID] = &fakeStack{graph: graph, head: "commit-0", versions: map[string]*rdf.Graph{"commit-0": graph}}
 	}
 	stacks.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		at := projectPath.FindStringSubmatch(r.URL.Path)
@@ -63,6 +64,22 @@ func newProjectStacks(t *testing.T, model string) *projectStacks {
 	}))
 	t.Cleanup(stacks.server.Close)
 	return stacks
+}
+
+// carriedGraph is a graph less the properties a repository has no place for.
+func carriedGraph(t *testing.T, graph *rdf.Graph) *rdf.Graph {
+	t.Helper()
+	out := rdf.NewGraphWithCapacity(graph.Len())
+	for _, triple := range graph.Triples() {
+		_, carried, err := flexo.Representation{}.Carry(triple)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if carried || triple.Predicate.Value == rdf.RDFType || rdf.IsAnnotationJSON(triple.Predicate.Value) {
+			out.AddTriple(triple)
+		}
+	}
+	return out
 }
 
 func (s *projectStacks) command(binary string, args ...string) *exec.Cmd {
@@ -220,7 +237,6 @@ func TestSyncApplyKeepsABaselinePerProject(t *testing.T) {
 	stacks.wantPosted(t, 0, 0, 0, out)
 }
 
-// A commit refused once another project's landed keeps that one's record.
 // A base file of one project leaves the others the commit the state saw them at.
 func TestSyncApplyKeepsTheBaselineABaseFileLeavesOut(t *testing.T) {
 	needs(t, syncFeature)
@@ -253,6 +269,7 @@ func TestSyncApplyKeepsTheBaselineABaseFileLeavesOut(t *testing.T) {
 	stacks.wantPosted(t, 0, 0, 0, out)
 }
 
+// A commit refused once another project's landed keeps that one's record.
 func TestSyncApplyRecordsTheProjectsWrittenBeforeAFailure(t *testing.T) {
 	needs(t, syncFeature)
 	t.Parallel()
@@ -310,6 +327,70 @@ func TestSyncApplyListsTheMintedIDsThatLanded(t *testing.T) {
 		t.Errorf("rerun with the listed ids declared: exit %d:\n%s", code, out)
 	}
 	stacks.wantPosted(t, 1, 1, 0, out)
+}
+
+// A commit naming an element whose own project then refused it leaves an id no
+// branch holds; the next sync still goes through.
+func TestSyncApplyRetriesAReferenceThatLandedFirst(t *testing.T) {
+	needs(t, syncFeature)
+	t.Parallel()
+	binary := buildCLI(t)
+	edited := editedModel(t,
+		"metadata def systemRequirement", "part def Added; metadata def systemRequirement",
+		"part v1 : Vehicle {", "part v1 : Vehicle, Lib::Added {")
+	minted := regexp.MustCompile(`Lib::Added \(minted id ([0-9a-f-]+)\)`)
+	for _, tc := range []struct {
+		name     string
+		retry    func(id string) string
+		mints    bool
+		lib, car int
+	}{
+		{"minted again", func(string) string { return edited }, true, 1, 2},
+		{"declared", func(id string) string {
+			return edited + "metadata : IdentityMetadata::ElementId about Lib::Added { id = \"" + id + "\"; }\n"
+		}, false, 1, 1},
+		{"undone", func(string) string { return viewedModel }, false, 0, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			stacks := newProjectStacks(t, viewedModel)
+			dir := t.TempDir()
+			model := writeModel(t, dir, "model.sysml", viewedModel)
+			sync := func(flags ...string) (string, int) {
+				return exitCode(t, stacks.command(binary, append([]string{model, "-sync-apply", stacks.server.URL, "-sync-confirm-deletes"}, flags...)...))
+			}
+			mint := []string{"-sync-mint-ids", "-sync-annotate", filepath.Join(dir, "annotated.sysml")}
+			if out, code := sync(); code != 0 {
+				t.Fatalf("first sync: exit %d:\n%s", code, out)
+			}
+			writeModel(t, dir, "model.sysml", edited)
+			stacks.of["lib"].set(func(s *fakeStack) { s.refuse = true })
+			out, code := sync(mint...)
+			id := minted.FindStringSubmatch(out)
+			if code != 1 || id == nil {
+				t.Fatalf("partial apply: exit %d:\n%s", code, out)
+			}
+			stacks.wantPosted(t, 0, 1, 0, out)
+
+			stacks.of["lib"].set(func(s *fakeStack) { s.refuse = false })
+			writeModel(t, dir, "model.sysml", tc.retry(id[1]))
+			if !tc.mints {
+				mint = nil
+			}
+			writeModel(t, dir, "exit.sysml", strings.Replace(tc.retry(id[1]), "#systemRequirement requirement", "requirement", 1))
+			out, code = exitCode(t, stacks.command(binary, filepath.Join(dir, "exit.sysml"), "-sync-diff", stacks.server.URL, "-sync-state", model+".sync.json", "-sync-mint-ids"))
+			if code != 1 || !strings.Contains(out, "-sync-confirm-view-exits") {
+				t.Errorf("view exit: exit %d:\n%s", code, out)
+			}
+			if out, code = sync(mint...); code != 0 {
+				t.Errorf("retry: exit %d:\n%s", code, out)
+			}
+			stacks.wantPosted(t, tc.lib, tc.car, 0, out)
+			if out, code = exitCode(t, stacks.command(binary, model, "-sync-diff", stacks.server.URL)); !tc.mints && (code != 0 || strings.Count(out, "nothing to change") != 3) {
+				t.Errorf("after the retry: exit %d:\n%s", code, out)
+			}
+		})
+	}
 }
 
 // An id minted in one project is the one the others reference, and the

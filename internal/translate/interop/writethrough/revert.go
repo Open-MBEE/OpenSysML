@@ -47,12 +47,14 @@ type reverter struct {
 	// changed maps an element of the model to its repository spelling and project.
 	changed map[rdf.Term]origin
 	// deleted lists the elements only a branch holds, in change-set order.
-	deleted []origin
+	deleted    []origin
+	branchOnly map[rdf.Term]bool // the deleted, by their IRIs in the whole model
 	// keptNames are the names each project's kept new elements carry.
 	keptNames []map[string]bool
-	dropped   map[rdf.Term]bool       // deleted elements that stay out
+	dropped   map[rdf.Term]bool       // elements that stay out
 	whole     []map[rdf.Term]rdf.Term // each project's own IRIs to the model's
 	owners    []*reposync.Owners      // ownership in each repository
+	library   func(id string) bool
 }
 
 type origin struct {
@@ -60,7 +62,7 @@ type origin struct {
 	bare    rdf.Term
 }
 
-func reverted(model *rdf.Graph, projects []Project, carrier reposync.Carrier) (*rdf.Graph, error) {
+func reverted(model *rdf.Graph, projects []Project, carrier reposync.Carrier, library func(id string) bool) (*rdf.Graph, error) {
 	model, err := rdf.ReconcileCollections(model)
 	if err != nil {
 		return nil, err
@@ -74,8 +76,8 @@ func reverted(model *rdf.Graph, projects []Project, carrier reposync.Carrier) (*
 	for i := range projects {
 		projects[i].Repository = spelledAsParts(projects, i)
 	}
-	r := &reverter{model: model, projects: projects, carrier: carrier,
-		kept: map[rdf.Term]bool{}, created: map[rdf.Term]bool{}, changed: map[rdf.Term]origin{}, dropped: map[rdf.Term]bool{}}
+	r := &reverter{model: model, projects: projects, carrier: carrier, library: library,
+		kept: map[rdf.Term]bool{}, created: map[rdf.Term]bool{}, changed: map[rdf.Term]origin{}, dropped: map[rdf.Term]bool{}, branchOnly: map[rdf.Term]bool{}}
 	r.classify()
 	r.keepViews()
 	for _, p := range projects {
@@ -92,10 +94,12 @@ func reverted(model *rdf.Graph, projects []Project, carrier reposync.Carrier) (*
 			r.dropped[r.whole[at.project][at.bare]] = true
 		}
 	}
+	r.dropUnheldTargets()
 	out := rdf.NewGraphWithCapacity(model.Len())
 	for _, subject := range model.Subjects() {
 		at, changed := r.changed[subject]
 		switch {
+		case r.dropped[subject]:
 		case r.kept[subject] || !changed && !r.created[subject]:
 			r.copyLocal(out, subject)
 		case changed:
@@ -112,6 +116,40 @@ func reverted(model *rdf.Graph, projects []Project, carrier reposync.Carrier) (*
 		return nil, err
 	}
 	return out, nil
+}
+
+// dropUnheldTargets keeps out each relationship to an element no branch holds: a commit of the
+// project that names it landed, and one of its own project did not.
+func (r *reverter) dropUnheldTargets() {
+	for i, p := range r.projects {
+		for _, subject := range p.Repository.Subjects() {
+			whole, ok := r.whole[i][bareTerm(subject)]
+			if target, relates := p.Repository.Object(subject, rdf.SysML+"target"); ok && relates && !r.kept[whole] && r.unheld(r.resolve(i, target)) {
+				r.dropped[whole] = true
+			}
+		}
+	}
+}
+
+// unheld reports an element of the whole model, or an id nothing in it has, that no branch holds.
+func (r *reverter) unheld(object rdf.Term) bool {
+	if !object.IsIRI() || r.kept[object] || !strings.HasPrefix(object.Value, rdf.Element) && !strings.HasPrefix(object.Value, rdf.Expression) {
+		return false
+	}
+	// A project root's membership is named by an import, but no branch holds it.
+	member := rdf.IRI(strings.TrimSuffix(object.Value, rdf.OwningMembershipSuffix))
+	if r.created[object] || r.created[member] && !r.kept[member] {
+		return true
+	}
+	for _, term := range []rdf.Term{object, member} {
+		if r.model.Type(term) != "" || r.library(rdf.LocalName(term.Value)) {
+			return false
+		}
+		if r.branchOnly[term] {
+			return false
+		}
+	}
+	return true
 }
 
 // spelledAsParts is a project's branch with each node under the IRI the parts give its id: a
@@ -188,6 +226,7 @@ func (r *reverter) classify() {
 				}
 				whole[bare] = scopedTerm(id, p.Scope)
 				r.deleted = append(r.deleted, origin{project: i, bare: bare})
+				r.branchOnly[whole[bare]] = true
 			}
 		}
 		for bare, subject := range p.Subjects {
@@ -299,6 +338,9 @@ func (r *reverter) copyLocal(out *rdf.Graph, subject rdf.Term) {
 					continue
 				}
 			}
+			if !r.kept[subject] && (r.dropped[object] || r.unheld(object)) {
+				continue
+			}
 			out.Add(subject, rdf.IRI(predicate), object)
 		}
 	}
@@ -344,7 +386,7 @@ func (r *reverter) copyRepository(out *rdf.Graph, subject rdf.Term, at origin) {
 			if outer != "" && predicate == rdf.SysML+"qualifiedName" {
 				object = rdf.String(naming.Escaped(outer) + "::" + object.Value)
 			}
-			if target := r.resolve(at.project, object); !r.dropped[target] {
+			if target := r.resolve(at.project, object); !r.dropped[target] && !r.unheld(target) {
 				out.Add(subject, rdf.IRI(predicate), target)
 			}
 		}

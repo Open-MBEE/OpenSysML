@@ -42,7 +42,7 @@ func reviewAll(model *rdf.Graph, projects []Project, opts Options) error {
 	if err != nil {
 		return err
 	}
-	was, err := reverted(model, projects, opts.Diff.Representation)
+	was, err := reverted(model, projects, opts.Diff.Representation, after.library())
 	if err != nil {
 		return err
 	}
