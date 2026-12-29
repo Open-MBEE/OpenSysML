@@ -541,3 +541,87 @@ func TestInterconnectionRenderingDrawsASubsettedMessageOnThePartItNames(t *testi
 		t.Errorf("edges = %v, want %v (notices %q)", got, want, rendering.Notices)
 	}
 }
+
+// The ends a subsetted message states are read where its occurrence holds them, outside it where they are external.
+func TestSequenceRenderingPlacesStatedEndsOfASubsettedMessage(t *testing.T) {
+	const external = `part x { event occurrence sent; } part y { event occurrence got; }
+		occurrence def I { message ping of Ping from x.sent to y.got; }
+		occurrence def Sys { occurrence i : I; message m :> i.ping; }`
+	tests := []struct {
+		name, body, exposed string
+		rows, notices       []string
+	}{
+		{"external", external, `expose Sys; expose x; expose y;`, []string{"sent -> got: m"}, nil},
+		{"external and not shown", external, `expose Sys;`, nil, []string{
+			"message m attaches to x.sent, which is on no lifeline the rendering shows; no message is drawn"}},
+		{"held further out than the message", `occurrence def K {
+				part x { event occurrence sent; }
+				part y { event occurrence got; }
+				occurrence i { message ping of Ping { in :>> sourceEvent = x.sent; in :>> targetEvent = y.got; } }
+			}
+			occurrence def Sys :> K { part :>> x; part :>> y; occurrence k : K; message m :> k.i.ping; }`,
+			`expose Sys;`, []string{"k -> k: m"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				`+tt.body+`
+				view v : SequenceView { `+tt.exposed+` }
+			}`)
+			if got := drawnMessages(rendering); !slices.Equal(got, tt.rows) || !slices.Equal(rendering.Notices, tt.notices) {
+				t.Errorf("messages = %q, want %q; notices = %q, want %q", got, tt.rows, rendering.Notices, tt.notices)
+			}
+		})
+	}
+}
+
+// An end a message states stays with the occurrence holding it, also where that one's parts are not drawn.
+func TestInterconnectionRenderingKeepsStatedEndsInTheirOccurrence(t *testing.T) {
+	tests := []struct{ name, model, from, to string }{
+		{"below the depth bound", `
+			part def I {
+				part a { event occurrence sent; }
+				part b { event occurrence got; }
+				message ping of Ping from a.sent to b.got;
+			}
+			part def K { part i : I; }
+			part def Sys { part k : K; part j : I; message m :> k.i.ping; }
+			view v : InterconnectionView { attribute depth = 2; expose Sys; }`, "k.i", "k.i"},
+		{"held further out than the message", `
+			part def K {
+				part x { event occurrence sent; }
+				part y { event occurrence got; }
+				part i { message ping of Ping { in :>> sourceEvent = x.sent; in :>> targetEvent = y.got; } }
+			}
+			part def Sys { part k1 : K; part k2 : K; message m :> k2.i.ping; }
+			view v : InterconnectionView { expose Sys; }`, "k2.x.sent", "k2.y.got"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;`+tt.model+`
+			}`)
+			names := map[string]string{}
+			var walk func(prefix string, nodes []*Node)
+			walk = func(prefix string, nodes []*Node) {
+				for _, node := range nodes {
+					names[node.ID] = prefix + node.Name
+					walk(prefix+node.Name+".", node.Children)
+				}
+			}
+			walk("", rendering.Roots[0].Children)
+			var got []string
+			for _, edge := range rendering.Edges {
+				if edge.Label == "m" {
+					got = append(got, names[edge.From]+" "+names[edge.To])
+				}
+			}
+			if want := []string{tt.from + " " + tt.to}; !slices.Equal(got, want) {
+				t.Errorf("edges of m = %q, want %q (notices %q)", got, want, rendering.Notices)
+			}
+		})
+	}
+}

@@ -224,18 +224,34 @@ func (r *Renderer) messageEnds(flow *symbols.Symbol, ends *lifelineEnds) (at [2]
 	return at, "", true
 }
 
-// statedEnd is messageEnd for an end that stating states: one of another occurrence's message (`:> i.ping`) is on
-// the lifeline of that occurrence, as `from i.sent` would be.
+// statedEnd is messageEnd for an end that stating states: one within an occurrence stating is named through
+// (`:> i.ping`) is on the lifeline of that occurrence, as `from i.sent` would be.
 func (r *Renderer) statedEnd(stating statedMessage, scope *symbols.Scope, end ast.Node, ends *lifelineEnds) (*symbols.Symbol, *Node) {
-	if len(stating.through) == 0 {
+	through, _ := r.endPath(stating, scope, end)
+	if len(through) == 0 {
 		return r.messageEnd(scope, end, ends)
 	}
-	for _, feature := range slices.Backward(stating.through) {
+	for _, feature := range slices.Backward(through) {
 		if lifeline := ends.lifelineOf(feature); lifeline != nil {
 			return feature, lifeline
 		}
 	}
 	return nil, nil
+}
+
+// endPath are the features naming an end that stating states, outermost first, and those stating is named through
+// that lead to the innermost one holding them: none for an end outside every one.
+func (r *Renderer) endPath(stating statedMessage, scope *symbols.Scope, end ast.Node) (through, path []*symbols.Symbol) {
+	path = r.chainFeatures(scope, end)
+	slices.Reverse(path)
+	if len(path) > 0 {
+		for i, feature := range slices.Backward(stating.through) {
+			if r.holds(feature, path[0]) {
+				return stating.through[:i+1], path
+			}
+		}
+	}
+	return nil, path
 }
 
 // chainFeatures are the features a message end names, innermost first: `client.inner.sent` names sent, inner
@@ -291,11 +307,7 @@ func (w *featureWalk) messageEnds(message *symbols.Symbol, within *Node) []edgeE
 		var found []edgeEnd
 		for _, stating := range w.r.endStatings(message) {
 			if stated, scope := w.r.model.StatedMessageEnd(stating.flow, i); stated != nil {
-				around, rest := w.locate(stating.path(), within)
-				if around == nil {
-					around = within
-				}
-				if at := w.endNode(message, scope, around, ast.EndTarget(stated)); at.node != nil && len(rest) == 1 {
+				if at := w.statedEnd(message, stating, scope, within, ast.EndTarget(stated)); at.node != nil {
 					found = append(found, at)
 				}
 				break
@@ -310,6 +322,32 @@ func (w *featureWalk) messageEnds(message *symbols.Symbol, within *Node) []edgeE
 		out = append(out, found[0])
 	}
 	return out
+}
+
+// statedEnd is where an end that stating states attaches: the innermost node drawn on the way its path leads from
+// within, none where that does not reach the occurrence holding the end; one held by no node is found as endNode does.
+func (w *featureWalk) statedEnd(message *symbols.Symbol, stating statedMessage, scope *symbols.Scope, within *Node, end ast.Node) edgeEnd {
+	through, path := w.r.endPath(stating, scope, end)
+	if len(path) == 0 || w.mixed && path[len(path)-1].Owner() != nil && !mixedStructural(path[len(path)-1].Owner()) {
+		return w.endNode(message, scope, within, end)
+	}
+	node, rest := w.locate(append(slices.Clone(through), path...), within)
+	switch {
+	case len(rest) > len(path):
+		return edgeEnd{}
+	case node == nil:
+		return w.endNode(message, scope, within, end)
+	}
+	at := edgeEnd{node: node}
+	for _, feature := range rest {
+		if w.excluded(feature) {
+			return edgeEnd{}
+		}
+		if inner := w.memberEnd(at.node, feature); inner.node != nil {
+			at = inner
+		}
+	}
+	return at
 }
 
 // givenEnd are the events drawn that reference the event at an end of the message found in within, else the
