@@ -33,6 +33,9 @@ func convertLibrary(to convert.Format) (int, error) {
 		}
 		toBranch = isURL
 	}
+	if toBranch && opts.Profile != convert.ProfileFlexo {
+		return 0, errOntologyProfileBranch
+	}
 	if !toBranch && syncState != "" {
 		return 0, fmt.Errorf("-sync-state records a repository branch's head; -o names no branch")
 	}
