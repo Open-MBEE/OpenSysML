@@ -193,8 +193,8 @@ func (w *featureWalk) messageEnds(message *symbols.Symbol, within *Node) []edgeE
 	for i := range messageEndNames {
 		var found []edgeEnd
 		for _, stating := range w.r.endStatings(message) {
-			if stated, _ := w.r.model.StatedMessageEnd(stating, i); stated != nil {
-				if at := w.endNode(message, within, ast.EndTarget(stated)); at.node != nil {
+			if stated, scope := w.r.model.StatedMessageEnd(stating, i); stated != nil {
+				if at := w.endNode(message, scope, within, ast.EndTarget(stated)); at.node != nil {
 					found = append(found, at)
 				}
 				break
