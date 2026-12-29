@@ -41,11 +41,13 @@ func (r *Resolver) AliasNamesNothing(sym *symbols.Symbol) bool {
 // document's alias is read here quietly, so the answer does not wait on that document's analysis.
 func (r *Resolver) aliasTargetRead(sym *symbols.Symbol, al *ast.Alias) (failed, read bool) {
 	if r.foreignAlias(sym) {
-		if r.resolving[al.For] != 0 {
+		if r.resolving[al.For] != 0 || r.resolvingAlias[sym] {
 			return false, false
 		}
 		named := false
+		r.resolvingAlias[sym] = true
 		r.aside(func() { _, named = r.AliasTarget(sym) })
+		delete(r.resolvingAlias, sym)
 		return !named, true
 	}
 	res, done := r.memo[al.For]

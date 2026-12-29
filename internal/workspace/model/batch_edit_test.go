@@ -26,6 +26,10 @@ func TestDiagnosticsAllAfterEditsMatchesAFreshWorkspace(t *testing.T) {
 	lib2 := editInput("/lib2.sysml", "package Lib2 { part def X; }")
 	aliasB := editInput("/b.sysml", "package B { alias E for A::Motor; part def Engine; }")
 	aliasC := editInput("/c.sysml", "package C { private import B::*; part c : Engine; part d : E; }")
+	cycleA := editInput("/a.sysml", "package A { alias X for B::Y; }")
+	cycleB := editInput("/b.sysml", "package B { alias Y for A::X; }")
+	cycleC := editInput("/c.sysml", "package C { part c : A::X; part d : B::Y; }")
+	cycleD := editInput("/d.sysml", "package D { private import A::*; private import B::*; part c : X; part d : Y; }")
 	cases := []editSteps{
 		// A record written for the document resolved its failure before its analysis did.
 		{"unresolved kept when another is reopened", [][]Input{
@@ -46,6 +50,10 @@ func TestDiagnosticsAllAfterEditsMatchesAFreshWorkspace(t *testing.T) {
 		// A name bound by an alias naming nothing is unresolved, whichever document is analyzed first.
 		{"dangling alias, alias first", [][]Input{{aliasB}, {aliasC}}},
 		{"dangling alias, alias last", [][]Input{{aliasC}, {aliasB}}},
+		// Aliases of different documents naming each other end the read instead of repeating it.
+		{"alias cycle across documents, aliases first", [][]Input{{cycleA}, {cycleB}, {cycleC}}},
+		{"alias cycle across documents, aliases last", [][]Input{{cycleC}, {cycleB}, {cycleA}}},
+		{"alias cycle across documents, imported", [][]Input{{cycleA, cycleB}, {cycleD}}},
 	}
 	for _, tc := range cases {
 		for _, cached := range []bool{false, true} {
