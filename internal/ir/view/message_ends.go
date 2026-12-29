@@ -211,17 +211,14 @@ func (w *featureWalk) messageEnds(message *symbols.Symbol, within *Node) []edgeE
 	return out
 }
 
-// givenEnd are the events drawn in within that reference the event at an end of message, else the
+// givenEnd are the events drawn that reference the event at an end of the message found in within, else the
 // participant there.
 func (w *featureWalk) givenEnd(message *symbols.Symbol, end int, within *Node) []edgeEnd {
 	for _, participant := range []bool{false, true} {
 		var found []edgeEnd
 		want := semantics.MessageEvent{Flow: message, End: end, Participant: participant}
 		for _, site := range w.sites {
-			if within != nil && !w.under(site.at.node, within) {
-				continue
-			}
-			if event, ok := w.r.model.MessageEventOf(site.sym); ok && event == want {
+			if event, ok := w.r.model.MessageEventOf(site.sym); ok && event == want && w.referencesInto(site, within) {
 				found = append(found, site.at)
 			}
 		}
@@ -230,4 +227,26 @@ func (w *featureWalk) givenEnd(message *symbols.Symbol, end int, within *Node) [
 		}
 	}
 	return nil
+}
+
+// referencesInto reports whether the chain event names a message by leads from around event to within, the
+// node holding the message: `s1.ping.sourceEvent` names the one in s1, not the one in s2 of the same type.
+func (w *featureWalk) referencesInto(event drawnSite, within *Node) bool {
+	path, _ := w.r.model.ReferencedFeatureChain(event.sym)
+	around := within
+	for i := len(path) - 3; i >= 0 && around != nil; i-- {
+		if !w.drawnAs(around, path[i]) {
+			return false
+		}
+		around = w.parent[around]
+	}
+	return around == nil || w.under(event.at.node, around)
+}
+
+// drawnAs reports whether node draws feature or one redefining it.
+func (w *featureWalk) drawnAs(node *Node, feature *symbols.Symbol) bool {
+	return slices.ContainsFunc(w.sites, func(site drawnSite) bool {
+		return site.at.node == node && site.at.port == "" &&
+			(site.sym == feature || slices.Contains(w.r.model.AllRedefinedFeatures(site.sym), feature))
+	})
 }

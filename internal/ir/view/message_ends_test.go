@@ -200,6 +200,28 @@ func TestInterconnectionRenderingReadsMessageEndsGivenByEvents(t *testing.T) {
 			message ping of Ping from client.sent to server.got;
 		}
 		part def Sys :> Base { part :>> client; part :>> server; message pinged :>> ping; }`},
+		{name: "message nested beside the parts holding its events", label: "of Ping", body: `
+		part def Sys {
+			part client { event inner.ping.sourceEvent; }
+			part server { event inner.ping.targetEvent; }
+			part inner { message ping of Ping; }
+		}`},
+		{name: "message nested with one of its events", label: "of Ping", body: `
+		part def Sys {
+			part sub { event occurrence sent references ping.sourceEvent; message ping of Ping; }
+			part server { event occurrence got references sub.ping.targetEvent; }
+		}`},
+		{name: "end named by an alias of the message's body", label: "of Ping", body: `
+		part def Sys {
+			part client { event occurrence sent; }
+			part server { event occurrence got; }
+			part d { event occurrence got; }
+			message ping of Ping {
+				alias d for server;
+				in event occurrence :>> sourceEvent = client.sent;
+				in event occurrence :>> targetEvent = d.got;
+			}
+		}`},
 		{name: "one end only", body: strings.Replace(events, " references ping.targetEvent", "", 1), notices: 1},
 		{name: "no end and no payload", body: `
 		part def Sys { part client; part server; message ping; }`, notices: 1},
@@ -226,6 +248,40 @@ func TestInterconnectionRenderingReadsMessageEndsGivenByEvents(t *testing.T) {
 			parts, edge := rendering.Roots[0].Children, rendering.Edges[0]
 			if edge.From != parts[0].Children[0].ID || edge.To != parts[1].Children[0].ID || edge.Label != tt.label {
 				t.Errorf("message %q runs %s -> %s, want %q from sent to got", edge.Label, edge.From, edge.To, tt.label)
+			}
+		})
+	}
+}
+
+// An event names the message of one part (`s1.ping.targetEvent`), not that of another part of the same type.
+func TestInterconnectionRenderingReadsMessageEndsPerPart(t *testing.T) {
+	tests := []struct {
+		name, events string
+		ends         []int
+		notices      int
+	}{
+		{"an event for each", `event s1.ping.targetEvent; event s2.ping.targetEvent;`, []int{0, 1}, 0},
+		{"an event for one", `event s1.ping.targetEvent;`, []int{0}, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				part def Sub { event occurrence sent references ping.sourceEvent; message ping of Ping; }
+				part def Sys { part s1 : Sub; part s2 : Sub; part server { `+tt.events+` } }
+				view v : InterconnectionView { expose Sys; }
+			}`)
+			parts := rendering.Roots[0].Children
+			var want, got [][2]string
+			for _, i := range tt.ends {
+				want = append(want, [2]string{parts[i].Children[0].ID, parts[2].Children[i].ID})
+			}
+			for _, edge := range rendering.Edges {
+				got = append(got, [2]string{edge.From, edge.To})
+			}
+			if !slices.Equal(got, want) || len(rendering.Notices) != tt.notices {
+				t.Errorf("edges = %v, want %v; notices = %q, want %d", got, want, rendering.Notices, tt.notices)
 			}
 		})
 	}
