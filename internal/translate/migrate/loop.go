@@ -397,14 +397,18 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 			a.m.localIdentity(v, vname)
 		}
 		a.m.w.line("private attribute " + writeName(ended) + " : ScalarValues::Boolean := false;")
+		// The loop follows the setup; with none, `first start then iterate;` already sequences it, and a
+		// `then` there would look past that succession to the member before it (SysML v2 §7.17.4).
+		afterSetup := ""
 		if len(s.parts[loopSetup]) > 0 {
 			a.m.w.line(firstKw + "start" + thenKw + writeName(setup) + ";")
 			a.m.w.block(actionKw+writeName(setup), func() { writers[loopSetup].write() })
+			afterSetup = "then "
 		} else {
 			a.m.w.line(firstKw + "start" + thenKw + writeName(iterate) + ";")
 		}
 		// The loop and its body are both named, so a qualified name reaches the parts.
-		a.m.w.line("then " + actionKw + writeName(iterate) + " loop " + actionKw + writeName(cycle) + " {")
+		a.m.w.line(afterSetup + actionKw + writeName(iterate) + " loop " + actionKw + writeName(cycle) + " {")
 		a.m.w.indented(func() { a.loopCycle(writers, s, test, body, next, ended, closing, again) })
 		a.m.w.line("} until " + writeName(ended) + ";")
 		a.m.w.block("then "+actionKw+writeName(results), func() {

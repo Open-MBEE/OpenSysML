@@ -224,6 +224,13 @@ func TestThenSequencesFromTheNearestFeatureBefore(t *testing.T) {
 		{"attribute stays a source", "attribute k;", "k->b"},
 		{"part stays a source", "part p;", "p->b"},
 		{"action stays a source", "action c : Step;", "c->b"},
+		// A succession is no occurrence, with `succession` written or not (SysML v2 §7.13.5, §7.17.4).
+		{"first then", "action c : Step; first a then c;", "c->b"},
+		{"succession first then", "action c : Step; succession first a then c;", "a->c c->b"},
+		{"named succession first then", "action c : Step; succession s first a then c;", "a->c c->b"},
+		{"first then with a body", "action c : Step; first a then c { doc /* a then c */ }", "c->b"},
+		{"several first then", "action c : Step; first a then c; first c then a;", "c->b"},
+		{"one-ended first stays a source", "action c : Step; first a;", "a->b"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

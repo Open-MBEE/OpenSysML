@@ -111,6 +111,7 @@ func TestUnresolvedSuccessionEndStatesItsResolvedEndByPosition(t *testing.T) {
 		first b then c;
 		first c then gone;
 		succession s first absent then c;
+		decide d;
 		if true then gone2;
 	}
 	state def S {

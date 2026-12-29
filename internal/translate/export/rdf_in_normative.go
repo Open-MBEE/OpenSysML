@@ -559,9 +559,13 @@ func (d *decoder) coverTargets(child *element, stated map[ast.RelationshipKind]m
 // spelled out; a bare ParameterMembership or an ObjectiveMembership (a FeatureMembership) states a direction explicitly.
 func (d *decoder) parameterMember(el *element) bool {
 	if m, owned := d.owningMembership[el.iri]; owned && (el.metaclass == usageMetaclass[ast.UsageAction] || el.metaclass == mIfAction) &&
-		d.metaclass(rdf.IRI(m.iri)) == mParameterMembership {
-		// A loop's written body (`loop action a { … }`) is its parameter, as is the `if` after `else`.
-		return true
+		d.metaclass(rdf.IRI(m.iri)) == mParameterMembership && el.owner != nil {
+		// A loop's written body (`loop action a { … }`) is its parameter, as is the `if` after `else`;
+		// an action parameter of any other owner is written with its direction.
+		switch el.owner.metaclass {
+		case mWhileLoop, mForLoop, mIfAction:
+			return true
+		}
 	}
 	kind, ok := d.parameterMembershipKind(el)
 	return ok && kind != ast.UsageObjective

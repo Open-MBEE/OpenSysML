@@ -20,7 +20,7 @@ func TestRuntimeRobustnessMigratedLoop(t *testing.T) {
 					private attribute i : Integer := 0;
 					private attribute ended : Boolean := false;
 					first start then iterate;
-					then action iterate loop action cycle {
+					action iterate loop action cycle {
 						action test {
 							first start then le;
 							action le {
@@ -66,7 +66,7 @@ func TestRuntimeRobustnessMigratedLoop(t *testing.T) {
 					private attribute i : Integer := iIn;
 					private attribute ended : Boolean := false;
 					first start then iterate;
-					then action iterate loop action cycle {
+					action iterate loop action cycle {
 						action test {
 							first start then le;
 							action le {

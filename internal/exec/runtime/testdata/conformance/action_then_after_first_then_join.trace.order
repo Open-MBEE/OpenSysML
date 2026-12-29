@@ -1,0 +1,6 @@
+# The join waits for both branches; d leaves the join, not a branch.
+f < b
+f < c
+b < j
+c < j
+j < d

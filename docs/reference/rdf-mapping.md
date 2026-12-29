@@ -2256,7 +2256,9 @@ definition or `package`, a `multiplicity` declaration — declares
 nothing a succession can run from, so a `then` written after one is read past it. A connector of any kind, named or not
 (`connect p to q;`, `interface i connect …`, `allocate`, `bind`, `flow`,
 `succession`), and a transition relate other members rather than declaring one,
-so those are read past too, while an `attribute`, a `part`, an `action`, a
+so those are read past too, an action body's `first a then b;` among them: it is
+`succession first a then b;` with its optional keyword left out (§7.13.5), where the one-ended
+`first a;` marks an occurrence and is the source. An `attribute`, a `part`, an `action`, a
 metadata usage or any other feature is the source. This is the pilot
 implementation's rule (`UsageUtil.getPreviousFeature`, which walks back over
 every owned member that is not a Feature). Skipping the non-feature members is

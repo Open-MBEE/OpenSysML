@@ -82,7 +82,7 @@ package Loops {
             private ref x[0..*] nonunique := xIn;
             private attribute ended : ScalarValues::Boolean := false;
             first start then iterate;
-            then action iterate {
+            action iterate {
                 loop {
                     action body {
                         first start then grow;

@@ -137,7 +137,7 @@ func TestLoopVariableKeepsANameAnEarlierLoopMakes(t *testing.T) {
 		}
 	}
 	// Its own made action takes the number, so the variable is not hidden from its parts.
-	wantLine(t, r.Notation, "then action iterate2 loop action cycle2 {")
+	wantLine(t, r.Notation, "first start then iterate2;\naction iterate2 loop action cycle2 {")
 }
 
 // besideALaterLoop is the loops model with a second loop after the loop first of its
