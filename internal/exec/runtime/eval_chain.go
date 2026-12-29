@@ -20,7 +20,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	// their spelling, which the helpers shared with the other chain forms take as written.
 	n, _ := x.tree().(*ast.FeatureChainExpr)
 	base, parts := ast.FeatureChainBase(n)
-	defer ec.restoreChain(ec.noteChainMembers(n, base, parts))
+	defer ec.restoreChain(ec.noteChainMembers(x, n, base, parts))
 
 	// A chain's members resolve in the namespace of the feature before them, where
 	// a redefined feature is not inherited under its name (KerML §7.3.4.5).
@@ -147,15 +147,12 @@ func (ec *EvalContext) occurrenceChainValue(sym *symbols.Symbol, parts []ast.Nam
 		}
 		return ec.chainMemberValue(val, parts, sym.Name)
 	}
-	// A part a `{ … }` body declares is read on the object the body is evaluated on.
-	if val, ok, err := ec.bodyPartValue(sym); ok {
-		if err != nil {
-			return Value{}, err
-		}
-		return ec.chainMemberValue(val, parts, sym.Name)
+	// A part a `{ … }` body declares is read on the object the body is evaluated on. The
+	// other objects read as their values, whose own members they answer before the objects'.
+	val, ok, err := ec.bodyPartValue(sym)
+	if !ok {
+		val, err = ec.ctx.denotedValue(sym)
 	}
-	// The objects read as their values, whose own members they answer before the objects'.
-	val, err := ec.ctx.denotedValue(sym)
 	if err != nil {
 		return Value{}, err
 	}
@@ -272,9 +269,8 @@ func (ec *EvalContext) chainMembersDeclared(base ast.Node, parts []ast.NameSegme
 // chainBaseSymbol is the feature a chain's base names, when it names one, or
 // the type a cast base (`x as T`) classifies its values by.
 func (ec *EvalContext) chainBaseSymbol(base ast.Node) (*symbols.Symbol, bool) {
-	at := ec.lowered(base)
 	if cast, ok := base.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs && cast.TypeRef != nil {
-		return ec.resolveClassificationType(cast.TypeRef, at.expr())
+		return ec.resolveClassificationType(cast.TypeRef, ec.lowered(base).expr())
 	}
 	ref, ok := base.(*ast.FeatureReference)
 	if !ok || ref.Name == nil || ec.ctx.model.resolver == nil {
@@ -282,16 +278,6 @@ func (ec *EvalContext) chainBaseSymbol(base ast.Node) (*symbols.Symbol, bool) {
 	}
 	sym, ok := ec.ctx.resolveQualified(ec.scope, ref.Name)
 	return sym, ok && sym != nil
-}
-
-// chainMembersBase is the feature whose members a chain's segments are declared in: the
-// one its base names, or the one its base selects a value of or reaches by a chain.
-func (ec *EvalContext) chainMembersBase(base ast.Node) (*symbols.Symbol, bool) {
-	at := ec.lowered(base)
-	if kind := at.expr().Kind; kind == program.ExprIndex || kind == program.ExprChain {
-		return ec.ctx.selectedFeature(at.entry)
-	}
-	return ec.chainBaseSymbol(base)
 }
 
 // maskedChainMember is the static read's error for a segment naming a feature a redefinition
@@ -389,15 +375,6 @@ func (ec *EvalContext) bodyMemberValue(value Value, member *symbols.Symbol) (Val
 	scope := ec.ctx.model.loweredExpr(env.scope, value.expr()).entry.Within
 	if scope == nil || scope == env.scope || member.OwnerScope != scope {
 		return Value{}, false, nil
-	}
-	// Only a member with a value has one being evaluated: a part's object is made once
-	// and read again by its own behaviors as they start.
-	if ec.ctx.extractDefaultValue(member) != nil {
-		done, err := ec.ctx.readingBodyMember(member)
-		if err != nil {
-			return Value{}, true, err
-		}
-		defer done()
 	}
 	// The member's value is written in the body, whose names are not the ones being
 	// resolved where the body is read from.
@@ -629,9 +606,8 @@ func (ec *EvalContext) chainOverElements(value Value, parts []ast.NameSegment, f
 	return sequenceOf(collected), nil
 }
 
-// selectedFeature is the feature whose values an expression reads without computing with
-// them: the feature a name denotes, the last member a chain names from it, and the feature
-// one value is selected from by `#`, which is a value of that feature (KerML 7.3.4.6).
+// selectedFeature is the feature whose values an expression reads without computing with them: the
+// one a name denotes, a chain's last member names, or `#` selects one value of (KerML 7.3.4.6).
 func (ctx *Context) selectedFeature(at *lower.ExprEntry) (*symbols.Symbol, bool) {
 	if at == nil {
 		return nil, false

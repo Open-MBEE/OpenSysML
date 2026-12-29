@@ -828,9 +828,8 @@ func (ec *EvalContext) bodyPartValue(sym *symbols.Symbol) (Value, bool, error) {
 	return val, true, err
 }
 
-// bodyHolder is the object a `{ … }` body declaring sym is evaluated on: the bound object,
-// or the nearest one enclosing it that the body itself does not declare. Nil when sym is no
-// body's member or the body is read on no object.
+// bodyHolder is the object a `{ … }` body declaring sym is evaluated on: the bound object, or
+// the nearest one enclosing it that the body does not declare. Nil when there is no such object.
 func (ec *EvalContext) bodyHolder(sym *symbols.Symbol) *Instance {
 	if sym.OwnerScope == nil || !sym.OwnerScope.BodyLocal() {
 		return nil

@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -31,9 +32,9 @@ type chainDecls struct {
 
 // noteChainMembers records the declarations a chain's segments name for the
 // reads of its parts, and returns what was recorded before for restoreChain.
-func (ec *EvalContext) noteChainMembers(chain *ast.FeatureChainExpr, base ast.Node, parts []ast.NameSegment) chainStatic {
+func (ec *EvalContext) noteChainMembers(x lowered, chain *ast.FeatureChainExpr, base ast.Node, parts []ast.NameSegment) chainStatic {
 	previous := ec.chain
-	ec.chain = chainStatic{n: len(parts), decls: ec.chainDeclarations(chain, base, parts)}
+	ec.chain = chainStatic{n: len(parts), decls: ec.chainDeclarations(x, chain, base, parts)}
 	if len(parts) > 0 {
 		ec.chain.last = &parts[len(parts)-1]
 	}
@@ -55,8 +56,14 @@ type chainDeclarationsKey struct {
 // chainDeclarations resolves each segment in the namespace of the one before
 // it, from the feature or cast type the base names; nil when the base names none.
 // The resolution is memoized per model, so a chain a loop re-evaluates reads it.
-func (ec *EvalContext) chainDeclarations(chain *ast.FeatureChainExpr, base ast.Node, parts []ast.NameSegment) *chainDecls {
-	cur, ok := ec.chainMembersBase(base)
+func (ec *EvalContext) chainDeclarations(x lowered, chain *ast.FeatureChainExpr, base ast.Node, parts []ast.NameSegment) *chainDecls {
+	cur, ok := ec.chainBaseSymbol(base)
+	// A value `#` selects from a feature's, or a chain reaches, has that feature's members.
+	if !ok && len(x.entry.Operands) > 0 {
+		if at := x.entry.Operands[0]; at.Kind == program.ExprIndex || at.Kind == program.ExprChain {
+			cur, ok = ec.ctx.selectedFeature(at)
+		}
+	}
 	if !ok || len(parts) == 0 {
 		return nil
 	}

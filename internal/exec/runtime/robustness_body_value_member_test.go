@@ -11,6 +11,7 @@ func TestRuntimeRobustnessBodyValueMember(t *testing.T) {
 	t.Run("body_member_reading_itself", testBodyMemberReadingItself)
 	t.Run("member_of_a_body_members_scalar_value", testMemberOfABodyMembersScalarValue)
 	t.Run("call_on_a_selection_out_of_range", testCallOnASelectionOutOfRange)
+	t.Run("variant_of_a_selection", testVariantOfASelection)
 }
 
 // testCallOnASelectionOutOfRange: a member called on a value `#` selects past the last one
@@ -27,6 +28,26 @@ func testCallOnASelectionOutOfRange(t *testing.T) {
 	err := bodyMemberReadError(t, src, "called")
 	if err == nil || !strings.Contains(err.Error(), "sequence index 2 is outside 1..1") {
 		t.Errorf("expected an index out of range error, got: %v", err)
+	}
+}
+
+// testVariantOfASelection: a variant is named through its variation usage, not through a
+// value `#` selects from it, which is a member of what the usage selects.
+func testVariantOfASelection(t *testing.T) {
+	src := `
+		package test {
+			private import ScalarValues::*;
+			part def Engine { attribute power : Integer; }
+			variation part engine : Engine {
+				variant part electric { attribute :>> power = 120; }
+				variant part gas { attribute :>> power = 90; }
+			}
+			part def Rig { attribute selected = engine#(2).electric.power; }
+		}
+	`
+	err := bodyMemberReadError(t, src, "selected")
+	if err == nil || !strings.Contains(err.Error(), "variation has no variant selected: engine") {
+		t.Errorf("expected a no-variant-selected error naming the variation, got: %v", err)
 	}
 }
 

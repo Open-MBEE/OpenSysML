@@ -512,9 +512,8 @@ func (ctx *Context) occurrenceOf(sym *symbols.Symbol) (*Instance, error) {
 	})
 }
 
-// bodyOccurrence is the object a part declared in a `{ … }` body denotes where holder is the
-// object the body's value is read on: one per holder, enclosed by it, so the part's values read
-// the features of that object as its own redefinitions state them (KerML 8.4.4.9.3).
+// bodyOccurrence is the object a part declared in a `{ … }` body denotes on holder, the object the
+// body is read on: one per holder, enclosed by it, so it reads holder's values (KerML 8.4.4.9.3).
 func (ctx *Context) bodyOccurrence(sym *symbols.Symbol, holder *Instance) (*Instance, error) {
 	key := bodyOccurrenceKey{holder: holder.ID, part: sym}
 	if inst, live := ctx.instances[ctx.bodyOccurrences[key]]; live && inst.Type == sym && inst.owner == holder {
