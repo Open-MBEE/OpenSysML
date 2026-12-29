@@ -744,12 +744,12 @@ func TestInterconnectionRenderingKeepsAMessageOnThePartItNames(t *testing.T) {
 			occurrence def Derived :> Base { part backup :>> client; message pinged :>> ping; }
 			view v : InterconnectionView {
 				expose Derived::backup; expose Base::client; expose Base::server; expose Derived::pinged;
-			}`, "client"},
+			}`, "P::Base::client"},
 		{"event", `
 			part def Sub { event occurrence sent references ping.sourceEvent; message ping of Ping; }
 			part def Base { part s1 : Sub; part server { event occurrence got references s1.ping.targetEvent; } }
 			part def Derived :> Base { part s2 :>> s1; }
-			view v : InterconnectionView { expose Derived::s2; expose Base::s1; expose Base::server; }`, "s1"},
+			view v : InterconnectionView { expose Derived::s2; expose Base::s1; expose Base::server; }`, "P::Base::s1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -763,7 +763,7 @@ func TestInterconnectionRenderingKeepsAMessageOnThePartItNames(t *testing.T) {
 					in[event.ID] = part.Name
 				}
 			}
-			if len(rendering.Edges) != 1 || in[rendering.Edges[0].From] != tt.from || in[rendering.Edges[0].To] != "server" {
+			if len(rendering.Edges) != 1 || in[rendering.Edges[0].From] != tt.from || in[rendering.Edges[0].To] != "P::Base::server" {
 				t.Errorf("edges = %+v on %v, want one from %s to server", rendering.Edges, in, tt.from)
 			}
 		})
