@@ -107,3 +107,31 @@ func TestReceptionRouteViaAPortOfNoWrittenIdTakesNoId(t *testing.T) {
 	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive", "_rcvSet-receive", "p")
 	wantIdentity(t, table, idx, "Model::Heater::setLevel::run", "_rcvSet-run", "p")
 }
+
+// Two receptions accepting via one port, and one reception accepting via two ports, take ids
+// that all differ: each is made of its reception's xmi:id and its port's.
+func TestReceptionRouteMemberIdsOfTwoReceptionsAndTwoPortsDiffer(t *testing.T) {
+	const link = `<ownedConnector xmi:type="uml:Connector" xmi:id="_roomLink">`
+	aux := `<ownedConnector xmi:type="uml:Connector" xmi:id="_auxLink">
+        <end xmi:type="uml:ConnectorEnd" xmi:id="_auxLink1" role="_tx" partWithPort="_roomT"/>
+        <end xmi:type="uml:ConnectorEnd" xmi:id="_auxLink2" role="_aux" partWithPort="_roomH"/>
+      </ownedConnector>
+      `
+	r := migrateProject(t, fixtureWith(t, "heater_receptions", link, aux+link), "p")
+	table, idx := identityTable(t, r.Notation)
+	for fqn, id := range map[string]string{
+		"Model::Heater::setLevel::receive":         "_rcvSet-receive",
+		"Model::Heater::setLevel::receive via rx":  "_rcvSet-receive-via-_rx",
+		"Model::Heater::setLevel::receive via aux": "_rcvSet-receive-via-_aux",
+		"Model::Heater::setLevel::run via rx":      "_rcvSet-run-via-_rx",
+		"Model::Heater::setLevel::run via aux":     "_rcvSet-run-via-_aux",
+		"Model::Heater::stop::receive via rx":      "_rcvStop-receive-via-_rx",
+		"Model::Heater::stop::receive via aux":     "_rcvStop-receive-via-_aux",
+	} {
+		wantIdentity(t, table, idx, fqn, id, "p")
+		if n := bytes.Count(r.Notation, []byte(`id = "`+id+`"`)); n != 1 {
+			t.Errorf("%s is written %d times", id, n)
+		}
+	}
+	wantEveryMadeIdentityWritten(t, r)
+}
