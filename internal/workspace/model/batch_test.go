@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -674,5 +675,36 @@ func TestDiagnosticsAllKeepsAnAnalysisAnEditDidNotMove(t *testing.T) {
 		if (len(diags) == 0) != (names[i] == "/lib.sysml") {
 			t.Fatalf("after Engine was renamed, %s: %v", names[i], diags)
 		}
+	}
+}
+
+// Documents replaced together are analyzed by a batch again, on the workers,
+// though an earlier edit had moved them to the resolver.
+func TestDiagnosticsAllBatchesDocumentsReplacedTogether(t *testing.T) {
+	doc := func(i, version int) Input {
+		return Input{Name: fmt.Sprintf("/v%d.sysml", i), Content: fmt.Appendf(nil, "part def V%d_%d;", i, version), Version: version}
+	}
+	names := []string{"/v1.sysml", "/v2.sysml", "/v3.sysml"}
+	batched := func(ws *Workspace) []string {
+		var held []string
+		for _, name := range names {
+			if _, ok := ws.batched[name]; ok {
+				held = append(held, name)
+			}
+		}
+		return held
+	}
+	ws := NewWorkspace()
+	ws.OpenAll([]Input{doc(1, 1), doc(2, 1)})
+	ws.DiagnosticsAll(names[:2])
+	ws.OpenAll([]Input{doc(3, 1)})
+	ws.DiagnosticsAll(names)
+	if held := batched(ws); len(held) != 0 {
+		t.Fatalf("after an edit to another, a batch still holds %v", held)
+	}
+	ws.OpenAll([]Input{doc(1, 2), doc(2, 2)})
+	ws.DiagnosticsAll(names)
+	if held := batched(ws); !slices.Equal(held, names[:2]) {
+		t.Fatalf("the two replaced together are batched as %v, want %v", held, names[:2])
 	}
 }
