@@ -245,6 +245,7 @@ elmt:Synonyms__note
     sysml:owningMembership elmt:Synonyms__note_om ;
     sysml:isComposite "false"^^xsd:boolean ;
     sysml:declaredName "note" ;
+    sysml:isAbstract "true"^^xsd:boolean ;
     sysx:hasBody "false"^^xsd:boolean ;
     sysx:sourceText "    message note;\n" .
 

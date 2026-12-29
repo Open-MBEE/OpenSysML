@@ -1831,7 +1831,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			portion = portionKeyword(n.Portion)
 		}
 		e.flags(subject, []boolProperty{
-			{"isAbstract", n.IsAbstract || n.IsVariation},
+			{"isAbstract", n.IsAbstract || n.IsVariation || n.DeclaredMessage()},
 			{"isVariation", n.IsVariation},
 			{"isVariant", e.variantMember(n, ownerTerm)},
 			{"isNegated", n.IsNegated},
@@ -2682,7 +2682,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 	// A `message` is a FlowUsage whose ends are the events it relates
 	// (SysML.xtext MessageDeclaration): an EventOccurrenceUsage held through a
 	// ParameterMembership, not the connector-end features a `flow` owns.
-	message := n.Kind == ast.UsageFlow && n.Keyword == "message"
+	message := n.DeclaredMessage()
 	for i, target := range []ast.Node{n.FlowEnds.From, n.FlowEnds.To} {
 		if target == nil {
 			continue
