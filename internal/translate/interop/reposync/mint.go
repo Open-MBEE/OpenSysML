@@ -67,17 +67,18 @@ type minter struct {
 	satellites map[rdf.Term]rdf.Term // see satellitesOf
 }
 
-// satellitesOf maps each unnamed node onto what its id derives from: a membership's member, else the
-// nearest owner the id extends by a suffix. A declared id is nobody's, whatever it begins with.
+// satellitesOf maps each implied node onto what its id derives from: a membership's member, else the
+// nearest owner the id extends by a suffix, a member's own following "__". A declared id is nobody's.
 func satellitesOf(g *rdf.Graph) map[rdf.Term]rdf.Term {
 	satellites := map[rdf.Term]rdf.Term{}
 	owners := NewOwners(g)
 	for _, subject := range g.Subjects() {
 		if !subject.IsIRI() || !strings.HasPrefix(subject.Value, rdf.Element) && !strings.HasPrefix(subject.Value, rdf.Expression) ||
-			g.HasProperty(subject, rdf.SysML+"qualifiedName") || g.BoolValue(subject, rdf.OpenSysML+"declaredId") {
+			g.BoolValue(subject, rdf.OpenSysML+"declaredId") {
 			continue
 		}
-		if member := rdf.IRI(strings.TrimSuffix(subject.Value, membershipSuffix)); member != subject && g.HasProperty(member, rdf.RDFType) {
+		member := rdf.IRI(strings.TrimSuffix(subject.Value, membershipSuffix))
+		if member != subject && !g.HasProperty(subject, rdf.SysML+"qualifiedName") && g.HasProperty(member, rdf.RDFType) {
 			satellites[subject] = member
 			continue
 		}

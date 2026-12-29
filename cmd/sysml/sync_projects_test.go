@@ -521,8 +521,8 @@ func TestSyncApplyMintsAParentOfDeclaredIDs(t *testing.T) {
 	}
 }
 
-// The same over an empty branch, where the model is a single project.
-func TestSyncApplyMintsAParentOfDeclaredIDsOnAnEmptyBranch(t *testing.T) {
+// Over an empty branch, where the model is a single project, implied nodes follow the minted ids too.
+func TestSyncAfterMintingOnAnEmptyBranchChangesNothing(t *testing.T) {
 	needs(t, syncFeature)
 	t.Parallel()
 	binary := buildCLI(t)
@@ -531,7 +531,9 @@ func TestSyncApplyMintsAParentOfDeclaredIDsOnAnEmptyBranch(t *testing.T) {
 		"grandchild": `part a : A { part b : A { @IdentityMetadata::ElementId { id = "P__a_b"; } part c [2] : A { @IdentityMetadata::ElementId { id = "P__a_b_c"; } } part d [3] : A; } }`,
 		"multiplicity and value": `part a : A { part p [2] : A { @IdentityMetadata::ElementId { id = "P__a_part"; }
 			attribute v : ScalarValues::Integer = 3 { @IdentityMetadata::ElementId { id = "P__a_val"; } } } }`,
-		"sibling": `part a : A; part ab [2] : A { @IdentityMetadata::ElementId { id = "P__ab"; } }`,
+		"port":        `port def PowerPort { attribute voltage : ScalarValues::Real; }`,
+		"nested port": `part def B { port def Outer { port def Inner; port inner : ~Inner; } port outer : ~Outer; }`,
+		"sibling":     `part a : A; part ab [2] : A { @IdentityMetadata::ElementId { id = "P__ab"; } }`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -541,7 +543,7 @@ func TestSyncApplyMintsAParentOfDeclaredIDsOnAnEmptyBranch(t *testing.T) {
 			model := writeModel(t, dir, "model.sysml", `package P { @IdentityMetadata::ProjectRef { projectId = "p"; branch = "main"; } part def A; `+members+" }\n")
 			annotated := filepath.Join(dir, "annotated.sysml")
 			out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stack.server.URL, "-sync-mint-ids", "-sync-annotate", annotated))
-			if code != 0 || !strings.Contains(out, "P::a (minted id ") {
+			if code != 0 || !strings.Contains(out, " (minted id ") {
 				t.Fatalf("exit %d:\n%s", code, out)
 			}
 			if out, code = exitCode(t, stacks.command(binary, annotated, "-sync-diff", stack.server.URL)); code != 0 || !strings.Contains(out, "nothing to change") {

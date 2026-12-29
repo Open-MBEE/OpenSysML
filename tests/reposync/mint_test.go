@@ -27,6 +27,9 @@ func TestMintedNodesMatchTheAnnotatedModel(t *testing.T) {
 	part a2 : A :> a { part :>> b; }
 	part a_two : A { @IdentityMetadata::ElementId { id = "P__A_v2"; } part typed : B; }
 	requirement def R { subject v : A; }
+	satisfy requirement met : R by a;
+	port def Plug { attribute volts : ScalarValues::Real; port def Pin; }
+	part socket { port plug : ~Plug; }
 	state def St { state on; state off; transition t first on accept s : A then off; }
 	comment c about a /* note */
 }
