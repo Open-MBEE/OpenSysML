@@ -1,0 +1,109 @@
+package migrate_test
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+// receptionRouteMembers are members of the accept loops written for a reception of the
+// heater fixture, each with the id made of the reception's xmi:id.
+var receptionRouteMembers = []struct{ fqn, id string }{
+	{"Model::Heater::setLevel::receive", "_rcvSet-receive"},
+	{"Model::Heater::setLevel::receive::setLevel", "_rcvSet-payload"},
+	{"Model::Heater::setLevel::run", "_rcvSet-run"},
+	{"Model::Heater::setLevel::receive via rx", "_rcvSet-receive-via-_rx"},
+	{"Model::Heater::setLevel::receive via rx::setLevel via rx", "_rcvSet-payload-via-_rx"},
+	{"Model::Heater::setLevel::run via rx", "_rcvSet-run-via-_rx"},
+	{"Model::Heater::Reset::receive", "_rcvReset-receive"},
+	{"Model::Heater::Reset::receive::reset", "_rcvReset-payload"},
+	{"Model::Heater::onNudge::receive", "_rcvNudge-receive"},
+	{"Model::Heater::onNudge::receive::nudge2", "_rcvNudge-payload"},
+	{"Model::Heater::onNudge::run", "_rcvNudge-run"},
+}
+
+// The accept, its payload and the performed method of each accept loop of a reception take
+// ids made of the reception's xmi:id, and of the port's for a loop via a port.
+func TestReceptionRouteMemberTakesAnIdMadeOfTheReceptionsXMIID(t *testing.T) {
+	r := migrateProject(t, fixtureWith(t, "heater_receptions"), "p")
+	if again := migrateProject(t, fixtureWith(t, "heater_receptions"), "p"); !bytes.Equal(r.Notation, again.Notation) {
+		t.Error("a second migration writes another notation")
+	}
+	table, idx := identityTable(t, r.Notation)
+	for _, c := range receptionRouteMembers {
+		wantIdentity(t, table, idx, c.fqn, c.id, "p")
+		if n := bytes.Count(r.Notation, []byte(`id = "`+c.id+`"`)); n != 1 {
+			t.Errorf("%s is written %d times", c.id, n)
+		}
+	}
+	wantNoMadeIdentity(t, r.Notation, "_rcvReset-run")
+	wantEveryMadeIdentityWritten(t, r)
+}
+
+// The ids follow a rename of the reception and of the port a loop accepts via.
+func TestReceptionRouteMemberIdFollowsARename(t *testing.T) {
+	r := migrateProject(t, fixtureWith(t, "heater_receptions",
+		`xmi:id="_rcvSet" name="SetLevel"`, `xmi:id="_rcvSet" name="Level"`,
+		`xmi:id="_rx" name="rx"`, `xmi:id="_rx" name="inbox"`), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::level 2::receive", "_rcvSet-receive", "p")
+	wantIdentity(t, table, idx, "Model::Heater::level 2::run via inbox", "_rcvSet-run-via-_rx", "p")
+	wantIdentity(t, table, idx, "Model::Heater::level 2::receive via inbox::setLevel via inbox", "_rcvSet-payload-via-_rx", "p")
+}
+
+// A made id gives way, with a note, to an xmi:id the document writes; the others stand.
+func TestReceptionRouteMemberIdGivesWay(t *testing.T) {
+	const at = `<packagedElement xmi:type="uml:Class" xmi:id="_heater"`
+	for _, taker := range []string{"_rcvSet-receive", "_rcvSet-run-via-_rx", "_rcvNudge-payload"} {
+		t.Run(taker, func(t *testing.T) {
+			class := `<packagedElement xmi:type="uml:Class" xmi:id="` + taker + `" name="Taker"/>
+    `
+			r := migrateProject(t, fixtureWith(t, "heater_receptions", at, class+at), "p")
+			if n := bytes.Count(r.Notation, []byte(`id = "`+taker+`"`)); n != 1 {
+				t.Errorf("%s is written %d times", taker, n)
+			}
+			of := taker[:strings.Index(taker, "-")]
+			var noted bool
+			for _, e := range entriesFor(r, of) {
+				noted = noted || strings.Contains(e.Note, taker+" is the xmi:id of another element")
+			}
+			if !noted {
+				t.Errorf("entries = %+v", entriesFor(r, of))
+			}
+			if !bytes.Contains(r.Notation, []byte(`id = "_rcvSet-payload"`)) {
+				t.Error("_rcvSet-payload is not written")
+			}
+		})
+	}
+}
+
+// The members take no id where the reception's own xmi:id is not written, and none is
+// written without a project id.
+func TestReceptionRouteMemberIdGoesWithTheReceptions(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureWith(t, "heater_receptions"), []byte(`"_rcvSet"`), []byte(`"_rcvSet:x"`))
+	r := migrateProject(t, data, "p")
+	bare := migrateProject(t, fixtureWith(t, "heater_receptions"), "")
+	for _, c := range receptionRouteMembers {
+		if strings.HasPrefix(c.id, "_rcvSet-") {
+			wantNoMadeIdentity(t, r.Notation, c.id)
+			wantNoMadeIdentity(t, r.Notation, strings.Replace(c.id, "_rcvSet", "_rcvSet:x", 1))
+		}
+		wantNoMadeIdentity(t, bare.Notation, c.id)
+	}
+	if !bytes.Contains(r.Notation, []byte(`id = "_rcvNudge-run"`)) {
+		t.Error("_rcvNudge-run is not written beside a reception whose id is not")
+	}
+}
+
+// A loop via a port whose xmi:id is not one an identity may be takes no ids; the loop from
+// the object keeps its own.
+func TestReceptionRouteViaAPortOfNoWrittenIdTakesNoId(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureWith(t, "heater_receptions"), []byte(`"_rx"`), []byte(`"_rx:x"`))
+	r := migrateProject(t, data, "p")
+	if bytes.Contains(r.Notation, []byte(`-via-`)) {
+		t.Errorf("an id via the port is written:\n%s", r.Notation)
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive", "_rcvSet-receive", "p")
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::run", "_rcvSet-run", "p")
+}
