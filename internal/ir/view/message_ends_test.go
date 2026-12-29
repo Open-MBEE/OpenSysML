@@ -286,3 +286,23 @@ func TestInterconnectionRenderingReadsMessageEndsPerPart(t *testing.T) {
 		})
 	}
 }
+
+// A message names the lifeline it is on (`client.inner.sent`): another one redefining it does not take the message.
+func TestSequenceRenderingKeepsAMessageOnTheLifelineItNames(t *testing.T) {
+	rendering := renderSource(t, "P::v", `package P {
+		private import StandardViewDefinitions::*;
+		item def Ping;
+		part def Inner { event occurrence sent; }
+		part def Client { part inner : Inner; }
+		occurrence def Base {
+			part client : Client;
+			part server { event occurrence got; }
+			message ping of Ping from client.inner.sent to server.got;
+		}
+		occurrence def Derived :> Base { part backup :>> client; }
+		view v : SequenceView { expose Base::*; expose Derived::backup; }
+	}`)
+	if got, want := drawnMessages(rendering), []string{"P::Base::client -> got: ping of Ping"}; !slices.Equal(got, want) {
+		t.Errorf("messages = %q, want %q (notices %q)", got, want, rendering.Notices)
+	}
+}

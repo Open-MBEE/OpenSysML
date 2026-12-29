@@ -159,8 +159,11 @@ func (r *Renderer) chainFeatures(scope *symbols.Scope, end ast.Node) []*symbols.
 }
 
 // redefinedOn is the lifeline standing for the innermost feature of chain that one redefines (`part :>> client`),
-// and the occurrence the chain names as that lifeline holds it.
+// and the occurrence the chain names as that lifeline holds it. A lifeline the chain names itself comes first.
 func (e *lifelineEnds) redefinedOn(chain []*symbols.Symbol) (*symbols.Symbol, *Node) {
+	if slices.ContainsFunc(chain, func(feature *symbols.Symbol) bool { return e.lifelines[feature] != nil }) {
+		return nil, nil
+	}
 	for i, feature := range chain {
 		var held *symbols.Symbol
 		var on *Node
