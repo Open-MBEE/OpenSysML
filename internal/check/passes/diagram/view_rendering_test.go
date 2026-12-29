@@ -72,6 +72,12 @@ func TestViewRenderingCountsInheritedOnes(t *testing.T) {
 		view def Beside :> N, Replaced, B;
 		view def Other :> N, B { rendering x; }
 		view def OneOfThree :> N, A, B { rendering x :>> n; }
+		view def Private :> N { private rendering x :>> n; }
+		view def Lost :> Private, B;
+		view def Kept :> Private, N, B;
+		view def Hidden :> N { private render r1; }
+		view def Beyond :> Hidden, B;
+		view def Unnamed :> N, B { rendering :>> n; }
 	}`
-	w8dWantLines(t, src, "only-one-view-rendering", 6, 8, 21, 22)
+	w8dWantLines(t, src, "only-one-view-rendering", 6, 8, 21, 22, 25)
 }

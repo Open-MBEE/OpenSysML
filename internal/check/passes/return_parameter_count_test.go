@@ -21,7 +21,10 @@ func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
 		{"redefined by a plain output", "m.kerml", "function G :> F { out x redefines r; }", 1},
 		{"calc def", "m.sysml", "calc def A { return r; } calc def B { return s; } calc def C :> A, B;", 1},
 		{"redefined usage of an unrelated type", "m.sysml", "calc def A { return r; } calc def B { return s; } part def P { calc c : A; } part def Q :> P { calc :>> c : B; }", 1},
+		{"private override of another general", "m.kerml", "function X :> F { private return x; } function G :> X, F, H;", 1},
+		{"private plain override of another general", "m.kerml", "function X :> F { private out x redefines r; } function G :> X, F, H;", 2},
 
+		{"private override leaves one", "m.kerml", "function X :> F { private return x; } function G :> X, F;", 0},
 		{"own return redefines both", "m.kerml", "function G :> F, H { return q; }", 0},
 		{"one general", "m.kerml", "function G :> F; function K :> G;", 0},
 		{"library result redefined by the declared one", "m.kerml", "function N; function G :> F, N; bool b { return t; } bool c :> b;", 0},

@@ -1,9 +1,6 @@
 package semantics
 
 import (
-	"maps"
-	"slices"
-
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -60,67 +57,16 @@ func (m *Model) ReturnParametersOf(sym *symbols.Symbol) ReturnParameters {
 	if m == nil || sym == nil {
 		return ReturnParameters{}
 	}
-	w := returnParameterWalk{m: m, seen: map[*symbols.Symbol]*inheritableReturns{}}
-	return w.visit(sym).ReturnParameters
+	// A result parameter redefines the result of each general (KerML 1.1 §8.3.3.3.4 checkFeatureResultRedefinition).
+	held := m.featuresHeldBy(sym, ownedResults, false)
+	return ReturnParameters{Members: held.members, Redefined: held.redefined}
 }
 
-// inheritableReturns are a type's return parameters and the features its members redefine.
-type inheritableReturns struct {
-	ReturnParameters
-	redefined map[*symbols.Symbol]bool
-}
-
-type returnParameterWalk struct {
-	m    *Model
-	seen map[*symbols.Symbol]*inheritableReturns
-}
-
-func (w *returnParameterWalk) visit(sym *symbols.Symbol) *inheritableReturns {
-	if done, ok := w.seen[sym]; ok {
-		return done
-	}
-	out := &inheritableReturns{redefined: map[*symbols.Symbol]bool{}}
-	w.seen[sym] = out // a specialization cycle adds nothing
-	owned := slices.DeleteFunc(ownedParameters(sym), func(p parameter) bool { return !p.isResult })
-	var inherited, directly []*symbols.Symbol
-	for _, general := range w.m.DirectMemberSources(sym) {
-		from := w.visit(general)
-		for _, r := range from.Members {
-			if !slices.Contains(inherited, r) {
-				inherited = append(inherited, r)
-			}
-		}
-		maps.Copy(out.redefined, from.redefined)
-		// A result parameter redefines the result, the first one, of each general that is a
-		// function or expression (KerML 1.1 §8.3.3.3.4 checkFeatureResultRedefinition).
-		if len(owned) > 0 && len(from.Members) > 0 {
-			directly = append(directly, from.Members[0])
-			out.redefined[from.Members[0]] = true
-		}
-	}
-	if len(inherited) > 0 && sym.Scope != nil {
-		sym.Scope.ForEachMember(func(member *symbols.Symbol) bool {
-			if DeclaresRedefinition(member) {
-				directly = append(directly, w.m.DirectRedefinedFeatures(member)...)
-				for _, target := range w.m.AllRedefinedFeatures(member) {
-					out.redefined[target] = true
-				}
-			}
-			return true
-		})
-	}
-	for _, p := range owned {
-		out.Members = append(out.Members, p.sym)
-	}
-	for _, r := range inherited {
-		// One is not inherited where a feature redefines it, or where a feature of sym
-		// redefines one it redefines too.
-		if out.redefined[r] || slices.ContainsFunc(w.m.AllRedefinedFeatures(r), func(target *symbols.Symbol) bool {
-			return slices.Contains(directly, target)
-		}) {
-			out.Redefined = append(out.Redefined, r)
-		} else {
-			out.Members = append(out.Members, r)
+func ownedResults(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, p := range ownedParameters(sym) {
+		if p.isResult {
+			out = append(out, p.sym)
 		}
 	}
 	return out
