@@ -152,9 +152,11 @@ func (d *flowDraft) record(node ast.Node) flowNode {
 		rec.accept = &accept
 	}
 	if performs, ok := d.Performs[node]; ok {
+		performs.close(d.resolver, d.Exprs)
 		rec.performs = &performs
 	}
 	if merged, ok := d.MergedTypedSubflows[node]; ok {
+		merged.close(d.resolver, d.Exprs)
 		rec.mergedType = &merged
 	}
 	return rec

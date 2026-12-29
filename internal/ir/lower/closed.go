@@ -699,9 +699,9 @@ func (c *closer) performed(p *PerformedType) *bir.PerformedType {
 	if p == nil {
 		return nil
 	}
-	rec := &bir.PerformedType{Target: ast.QualifiedNameText(p.Target), Scope: c.scope(p.Scope)}
-	if p.Referrer != nil {
-		rec.Referrer, _ = ast.EffectiveName(p.Referrer)
+	rec := &bir.PerformedType{Target: ast.QualifiedNameText(p.target), Scope: c.scope(p.Scope)}
+	if p.referrer != nil {
+		rec.Referrer, _ = ast.EffectiveName(p.referrer)
 	}
 	return rec
 }

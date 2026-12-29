@@ -191,11 +191,82 @@ type flowNode struct {
 // PerformedType is an action invocation inherited through action-node
 // redefinition, resolved where the redefined node was declared.
 type PerformedType struct {
-	Target *ast.QualifiedName
-	// Referrer is the redefined node when it performs by reference subsetting
-	// (`perform v.close;`) rather than by typing; Target is then nil.
-	Referrer *ast.Usage
-	Scope    *symbols.Scope
+	target *ast.QualifiedName
+	// referrer is the redefined node when it performs by reference subsetting
+	// (`perform v.close;`) rather than by typing; target is then nil.
+	referrer *ast.Usage
+	// Name is the action named, the last member of a `part.callee`; empty when the
+	// redefined node names none.
+	Name string
+	// Path is the whole of a `part.callee` as written, empty for any other name.
+	Path string
+	// Segments spell a name written by typing, as a lookup of it is recorded; Global
+	// is its leading `::`.
+	Segments []NameSegment
+	Global   bool
+	// Callee is the action Name denotes where the node was declared, nil when it
+	// denotes none or the graph was lowered without a resolver.
+	Callee *symbols.Symbol
+	// Referenced is set for an action named by reference subsetting, Chained for a
+	// `part.callee` among those, and Self when the reference names the node itself.
+	Referenced, Chained, Self bool
+	// Performer is the operand of a `part.callee`, which denotes the object performing.
+	Performer program.ExprID
+	Scope     *symbols.Scope
+}
+
+// NameSegment is one segment of a qualified name as written; Chained marks one
+// reached through a feature chain.
+type NameSegment struct {
+	Text    string
+	Chained bool
+}
+
+// close reads what the record's syntax names into the fields the interpreter
+// performs it by, resolving in the scope the redefined node was declared in.
+func (p *PerformedType) close(resolver *resolve.Resolver, exprs *ExprTable) {
+	switch {
+	case p.target != nil:
+		p.Name = p.target.Text()
+		p.Global = p.target.Global
+		for _, seg := range p.target.Parts {
+			p.Segments = append(p.Segments, NameSegment{Text: seg.Text, Chained: seg.Chained})
+		}
+		if resolver != nil && p.Scope != nil {
+			if callee, ok := resolver.ResolveQualified(p.Scope, p.target); ok {
+				p.Callee = callee
+			}
+		}
+	case p.referrer != nil:
+		call, ok := ReferencedCall(p.referrer)
+		if !ok {
+			return
+		}
+		p.Referenced = true
+		p.Name = call.Target.Text()
+		scope := p.Scope
+		var target ast.Node = call.Target
+		if call.Chain != nil {
+			p.Chained = true
+			p.Path = FeaturePath(call.Chain)
+			p.Performer = exprs.Intern(call.Chain.Operand, p.Scope)
+			// A `::>` target is written in the usage's head, so it resolves in the
+			// scope enclosing the usage, not the usage's own scope where a parameter
+			// the typed def declares would shadow the enclosing def's.
+			if scope != nil {
+				if owner := scope.Owner(); owner != nil && owner.Decl == ast.Node(p.referrer) && scope.Parent() != nil {
+					scope = scope.Parent()
+				}
+			}
+			target = call.Chain
+		}
+		if resolver != nil && scope != nil {
+			if callee, ok := resolver.ResolveReferenceTarget(scope, p.referrer, target); ok {
+				p.Callee = callee
+			}
+		}
+		p.Self = p.Callee != nil && p.Callee.Decl == ast.Node(p.referrer)
+	}
 }
 
 // Incoming returns the successions into node, in the declaration order of the

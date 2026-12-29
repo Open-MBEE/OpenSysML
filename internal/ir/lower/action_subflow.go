@@ -100,7 +100,7 @@ func recordDeferredSubflow(graph *flowDraft, node *ast.Usage, scope *symbols.Sco
 	graph.Subflows[node] = &Subflow{Deferred: &DeferredSubflow{
 		owner: graph.ActionGraph, node: node, scope: scope, target: target,
 	}}
-	if typed.Target != nil {
+	if typed.target != nil {
 		if graph.MergedTypedSubflows == nil {
 			graph.MergedTypedSubflows = make(map[ast.Node]PerformedType)
 		}
@@ -212,7 +212,7 @@ func lowerActionNode(graph *flowDraft, node *ast.Usage, scope *symbols.Scope) {
 		StartFlow(sub)
 	}
 	graph.Subflows[node] = &Subflow{Graph: sub, Err: err}
-	if typedBody && typedAction.Target != nil {
+	if typedBody && typedAction.target != nil {
 		if graph.MergedTypedSubflows == nil {
 			graph.MergedTypedSubflows = make(map[ast.Node]PerformedType)
 		}
@@ -221,15 +221,15 @@ func lowerActionNode(graph *flowDraft, node *ast.Usage, scope *symbols.Scope) {
 }
 
 func resolveTypedActionTarget(resolver *resolve.Resolver, typed PerformedType) ast.Node {
-	if typed.Target == nil || typed.Scope == nil {
+	if typed.target == nil || typed.Scope == nil {
 		return nil
 	}
 	if resolver != nil {
-		if decl, _, ok := resolver.TypeDecl(typed.Scope, typed.Target); ok {
+		if decl, _, ok := resolver.TypeDecl(typed.Scope, typed.target); ok {
 			return decl
 		}
 	}
-	decl, _, _ := resolve.TypeDeclInScope(typed.Scope, typed.Target)
+	decl, _, _ := resolve.TypeDeclInScope(typed.Scope, typed.target)
 	return decl
 }
 
@@ -303,7 +303,7 @@ func mergedTypedActionBody(node *ast.Usage, scope *symbols.Scope) (bool, Perform
 		if declaringScope != nil && declaringScope.Parent() != nil {
 			declaringScope = declaringScope.Parent()
 		}
-		return true, PerformedType{Target: target, Scope: declaringScope}
+		return true, PerformedType{target: target, Scope: declaringScope}
 	}
 	return false, PerformedType{}
 }

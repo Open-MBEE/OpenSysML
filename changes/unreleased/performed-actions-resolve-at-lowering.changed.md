@@ -1,0 +1,1 @@
+- The interpreter performs an action a step inherits by redefinition from what lowering resolved where the redefined step was declared: the action's name, the action it denotes, and for a `part.callee` the expression of the part performing, instead of holding the redefined step's syntax-tree name and declaration. Model behavior and traces are unchanged.
