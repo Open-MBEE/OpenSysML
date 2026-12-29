@@ -194,16 +194,23 @@ func subclassOf(class, ancestor string) bool {
 }
 
 // subjectType returns the class subject is read as: its most specific stated
-// rdf:type, or the first one when the stated types are unrelated.
+// rdf:type, else the most specific of its stated metaclasses (a type outside the
+// metamodel, such as owl:NamedIndividual, is related to none), else the first.
 func subjectType(g *rdf.Graph, subject rdf.Term) string {
-	var stated []string
+	var stated, metaclasses []string
 	for _, object := range g.Objects(subject, rdf.RDFType) {
 		stated = append(stated, object.Value)
+		if _, declared := LookupClass(classNameOf(object.Value)); declared {
+			metaclasses = append(metaclasses, object.Value)
+		}
 	}
 	if len(stated) == 0 {
 		return ""
 	}
 	if class, ok := MostSpecific(stated); ok {
+		return class
+	}
+	if class, ok := MostSpecific(metaclasses); ok {
 		return class
 	}
 	return stated[0]

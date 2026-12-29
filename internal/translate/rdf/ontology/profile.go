@@ -55,11 +55,12 @@ func Profile(g *rdf.Graph) (*rdf.Graph, []Unmapped) {
 }
 
 // IsProfiled reports whether g states a property under its metaclass-qualified
-// IRI, which only a graph in the ontology profile does.
+// IRI or under UnmappedPrefix, which only a graph in the ontology profile does.
 func IsProfiled(g *rdf.Graph) bool {
 	index()
+	moved := rdf.OpenSysML + UnmappedPrefix
 	for _, triple := range g.Triples() {
-		if _, qualified := propertiesByIRI[triple.Predicate.Value]; qualified {
+		if _, qualified := propertiesByIRI[triple.Predicate.Value]; qualified || strings.HasPrefix(triple.Predicate.Value, moved) {
 			return true
 		}
 	}

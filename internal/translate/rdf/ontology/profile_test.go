@@ -73,3 +73,40 @@ func TestProfileQualifiesPropertiesByDefiningMetaclass(t *testing.T) {
 		t.Errorf("moved = %v, want the four statements with no ontology term", moved)
 	}
 }
+
+// TestProfileOfAGraphWithNoOntologyTerm pins that a profile graph whose every
+// SysML statement moved to the extension namespace is still told from a
+// default-profile graph.
+func TestProfileOfAGraphWithNoOntologyTerm(t *testing.T) {
+	t.Parallel()
+	g := rdf.NewGraph()
+	part := rdf.ElementIRIForID("P-a")
+	g.Add(part, rdf.IRI(rdf.RDFType), rdf.SysMLTerm("PartUsage"))
+	g.Add(part, rdf.SysMLTerm("specializes"), rdf.ElementIRIForID("P-b"))
+	profiled, moved := Profile(g)
+	if len(moved) != 1 || !profiled.HasProperty(part, rdf.OpenSysML+"flexo_specializes") {
+		t.Fatalf("moved = %v, want the one statement under sysx:flexo_specializes", moved)
+	}
+	if IsProfiled(g) || !IsProfiled(profiled) {
+		t.Errorf("IsProfiled = %v for the graph and %v for its profile, want false and true", IsProfiled(g), IsProfiled(profiled))
+	}
+}
+
+// TestProfileReadsTheMetaclassAmongUnrelatedTypes pins that a type outside the
+// metamodel stated first does not hide the subject's metaclass.
+func TestProfileReadsTheMetaclassAmongUnrelatedTypes(t *testing.T) {
+	t.Parallel()
+	g := rdf.NewGraph()
+	part := rdf.ElementIRIForID("P-a")
+	g.Add(part, rdf.IRI(rdf.RDFType), rdf.IRI("http://www.w3.org/2002/07/owl#NamedIndividual"))
+	g.Add(part, rdf.IRI(rdf.RDFType), rdf.SysMLTerm("Feature"))
+	g.Add(part, rdf.IRI(rdf.RDFType), rdf.SysMLTerm("PartUsage"))
+	g.Add(part, rdf.SysMLTerm("declaredName"), rdf.String("a"))
+	profiled, moved := Profile(g)
+	if len(moved) != 0 || !profiled.HasProperty(part, rdf.SysML+"Element_declaredName") {
+		t.Errorf("moved = %v, want the name under sysml:Element_declaredName", moved)
+	}
+	if violations := Check(g); len(violations) != 0 {
+		t.Errorf("Check = %v, want none", violations)
+	}
+}
