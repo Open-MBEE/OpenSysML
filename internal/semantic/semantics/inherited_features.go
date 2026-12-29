@@ -7,8 +7,7 @@ import (
 )
 
 // featureInheritance derives the features of one kind that types own or inherit, by the
-// inheritedMemberships and removeRedefinedFeatures of KerML 1.1 §8.3.3.1.10. One that name lookup
-// does not find (redefinitionMask) is not inherited either, whatever the text leaves the type.
+// inheritedMemberships and removeRedefinedFeatures of KerML 1.1 §8.3.3.1.10.
 type featureInheritance struct {
 	m *Model
 	// ofKind reports whether a feature is of the kind.
@@ -24,7 +23,7 @@ type featureInheritance struct {
 type featuresHeld struct {
 	// members are those it owns, then those it inherits.
 	members []*symbols.Symbol
-	// redefined are those its generals pass on that §8.3.3.1.10 removes, not one only name lookup loses.
+	// redefined are those its generals pass on that it does not inherit.
 	redefined []*symbols.Symbol
 	// implied are those of its generals that one it owns redefines unstated.
 	implied []*symbols.Symbol
@@ -39,6 +38,13 @@ func (m *Model) featuresHeldBy(sym *symbols.Symbol, ofKind func(*symbols.Symbol)
 		reached: map[*symbols.Symbol]map[*symbols.Symbol]bool{},
 	}
 	return w.of(sym)
+}
+
+// foundIn returns those of features that name lookup finds in sym. Lookup also loses one that a
+// feature hidden on the way redefines, which KerML 1.1 §8.3.3.1.10 can leave sym through another general.
+func (m *Model) foundIn(sym *symbols.Symbol, features []*symbols.Symbol) []*symbols.Symbol {
+	masked := m.redefinitionMask(sym, true)
+	return slices.DeleteFunc(slices.Clone(features), func(feature *symbols.Symbol) bool { return m.maskedBy(masked, feature) })
 }
 
 func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
@@ -73,9 +79,12 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 			held.implied = append(held.implied, w.overridden(from.members)...)
 		}
 	}
-	var stated []*symbols.Symbol
-	for _, member := range redefining {
-		stated = append(stated, w.m.DirectRedefinedFeatures(member)...)
+	// targets are the features those sym owns redefine directly.
+	targets := map[*symbols.Symbol]bool{}
+	for _, feature := range slices.Concat(owned, redefining) {
+		for _, target := range w.directlyRedefinedBy(feature) {
+			targets[target] = true
+		}
 	}
 	redefined := map[*symbols.Symbol]bool{}
 	if len(inheritable) > 1 {
@@ -86,23 +95,19 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 		}
 	}
 
-	masked := w.m.redefinitionMask(sym, true)
 	held.members = slices.Clone(owned)
 	for _, feature := range inheritable {
-		removed := redefined[feature] || slices.Contains(stated, feature) ||
-			w.reaches(feature, func(target *symbols.Symbol) bool { return slices.Contains(stated, target) })
-		lost := removed || w.m.maskedBy(masked, feature) ||
-			w.overrides(redefining, stated, feature) ||
-			w.ofKind(feature) && w.overrides(owned, held.implied, feature)
-		if !lost {
+		removed := redefined[feature] || targets[feature] ||
+			w.reaches(feature, func(target *symbols.Symbol) bool { return targets[target] })
+		if !removed {
 			held.passed = append(held.passed, feature)
 		}
 		switch {
 		case !w.ofKind(feature):
-		case !lost:
-			held.members = append(held.members, feature)
 		case removed:
 			held.redefined = append(held.redefined, feature)
+		default:
+			held.members = append(held.members, feature)
 		}
 	}
 	for _, feature := range owned {
@@ -118,15 +123,14 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	return held
 }
 
-// overrides reports whether the features own, redefining targets directly, keep their owner from inheriting
-// feature: one of the targets, or one redefined by own or redefining a target, directly or indirectly.
-func (w *featureInheritance) overrides(own, targets []*symbols.Symbol, feature *symbols.Symbol) bool {
-	if len(targets) == 0 {
-		return false
+// directlyRedefinedBy returns the features feature redefines: for one of the kind, those its
+// clauses name and those its owner's generals have that it redefines unstated.
+func (w *featureInheritance) directlyRedefinedBy(feature *symbols.Symbol) []*symbols.Symbol {
+	owner := w.m.ownerOf(feature)
+	if !w.ofKind(feature) || owner == nil {
+		return w.m.DirectRedefinedFeatures(feature)
 	}
-	isTarget := func(target *symbols.Symbol) bool { return slices.Contains(targets, target) }
-	return isTarget(feature) || w.reaches(feature, isTarget) ||
-		slices.ContainsFunc(own, func(redefining *symbols.Symbol) bool { return w.redefinedBy(redefining)[feature] })
+	return slices.Concat(w.m.writtenRedefinedFeatures(feature), w.of(owner).implied)
 }
 
 // redefinedBy returns the features feature redefines, directly or indirectly, stated or implied.
@@ -137,13 +141,7 @@ func (w *featureInheritance) redefinedBy(feature *symbols.Symbol) map[*symbols.S
 	reached := map[*symbols.Symbol]bool{}
 	pending := []*symbols.Symbol{feature}
 	for i := 0; i < len(pending); i++ {
-		targets := w.m.DirectRedefinedFeatures(pending[i])
-		if w.ofKind(pending[i]) {
-			if owner := w.m.ownerOf(pending[i]); owner != nil {
-				targets = slices.Concat(targets, w.of(owner).implied)
-			}
-		}
-		for _, target := range targets {
+		for _, target := range w.directlyRedefinedBy(pending[i]) {
 			if target != nil && target != feature && !reached[target] {
 				reached[target] = true
 				pending = append(pending, target)

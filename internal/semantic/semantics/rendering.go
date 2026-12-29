@@ -65,7 +65,7 @@ func (m *Model) ViewRenderingMembers(view *symbols.Symbol) []*symbols.Symbol {
 		return ok && usage.Kind == ast.UsageViewRendering
 	}
 	every := func(general []*symbols.Symbol) []*symbols.Symbol { return general }
-	return m.featuresHeldBy(view, renders, every).members
+	return m.foundIn(view, m.featuresHeldBy(view, renders, every).members)
 }
 
 // RenderingTarget returns the rendering a `render`/`rendering` member names and
