@@ -368,4 +368,15 @@ func (g *ActionGraph) FootprintOf(id program.NodeID) (Footprint, bool) {
 }
 
 // ControlIDs are the nodes the footprint converges on, 0 for one the graph does not index.
-func (g *ActionGraph) ControlIDs(fp Footprint) []program.NodeID { return g.nodeIDs(fp.Control) }
+func (g *ActionGraph) ControlIDs(fp Footprint) []program.NodeID {
+	if len(fp.Control) == 0 {
+		return nil
+	}
+	ids := make([]program.NodeID, len(fp.Control))
+	for i, node := range fp.Control {
+		if node.Graph == g {
+			ids[i] = node.ID
+		}
+	}
+	return ids
+}

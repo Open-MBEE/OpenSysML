@@ -240,7 +240,7 @@ func (c *graphIDCheck) vertex(g *lower.StateGraph, what string, node ast.Node, r
 func (c *graphIDCheck) behaviors(g *lower.StateGraph, what string, list []lower.StateBehavior) {
 	c.t.Helper()
 	for _, behavior := range list {
-		c.stateID(g, what+" behavior owner", behavior.Owner, behavior.OwnerID)
+		c.stateID(g, what+" behavior owner", g.StateOf(behavior.OwnerID), behavior.OwnerID)
 		c.statements(behavior.Body)
 	}
 }
