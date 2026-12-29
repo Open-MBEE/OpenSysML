@@ -423,21 +423,38 @@ func (w *featureWalk) locate(path []*symbols.Symbol, around *Node) (*Node, []*sy
 	if node == nil {
 		// A feature shown without its owner is a root: `a.sub.ping` leads to it where a declares it.
 		for i := range path[:len(path)-1] {
-			root := slices.IndexFunc(places.inside[nil], func(root *Node) bool {
-				return w.r.standsFor(places.shown[root], path[i]) && w.r.declaredThrough(places.shown[root], path[:i])
-			})
-			if root >= 0 {
-				node, path = places.inside[nil][root], path[i+1:]
+			if root := w.standing(nil, path[i], path[:i]); root != nil {
+				node, path = root, path[i+1:]
 				break
 			}
 		}
 	}
 	for len(path) > 1 {
-		inner := slices.IndexFunc(places.inside[node], func(inner *Node) bool { return w.r.standsFor(places.shown[inner], path[0]) })
-		if inner < 0 {
+		inner := w.standing(node, path[0], nil)
+		if inner == nil {
 			break
 		}
-		node, path = places.inside[node][inner], path[1:]
+		node, path = inner, path[1:]
 	}
 	return node, path
+}
+
+// standing is the node in the node in that draws feature, else the first there standing for it (`part :>> client`),
+// that is declared through the features before it.
+func (w *featureWalk) standing(in *Node, feature *symbols.Symbol, through []*symbols.Symbol) *Node {
+	places := w.drawn()
+	var standing *Node
+	for _, node := range places.inside[in] {
+		shown := places.shown[node]
+		if !w.r.standsFor(shown, feature) || len(through) > 0 && !w.r.declaredThrough(shown, through) {
+			continue
+		}
+		if shown == feature {
+			return node
+		}
+		if standing == nil {
+			standing = node
+		}
+	}
+	return standing
 }

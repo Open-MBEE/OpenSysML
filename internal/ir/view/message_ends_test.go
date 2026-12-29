@@ -731,3 +731,41 @@ func alikeParts(def string) string {
 	}
 	return out.String()
 }
+
+// A part an end names itself comes before one that redefines it, whichever the view exposes first.
+func TestInterconnectionRenderingKeepsAMessageOnThePartItNames(t *testing.T) {
+	tests := []struct{ name, model, from string }{
+		{"stated end", `
+			occurrence def Base {
+				part client { event occurrence sent; }
+				part server { event occurrence got; }
+				message ping of Ping from client.sent to server.got;
+			}
+			occurrence def Derived :> Base { part backup :>> client; message pinged :>> ping; }
+			view v : InterconnectionView {
+				expose Derived::backup; expose Base::client; expose Base::server; expose Derived::pinged;
+			}`, "client"},
+		{"event", `
+			part def Sub { event occurrence sent references ping.sourceEvent; message ping of Ping; }
+			part def Base { part s1 : Sub; part server { event occurrence got references s1.ping.targetEvent; } }
+			part def Derived :> Base { part s2 :>> s1; }
+			view v : InterconnectionView { expose Derived::s2; expose Base::s1; expose Base::server; }`, "s1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;`+tt.model+`
+			}`)
+			in := map[string]string{}
+			for _, part := range rendering.Roots {
+				for _, event := range part.Children {
+					in[event.ID] = part.Name
+				}
+			}
+			if len(rendering.Edges) != 1 || in[rendering.Edges[0].From] != tt.from || in[rendering.Edges[0].To] != "server" {
+				t.Errorf("edges = %+v on %v, want one from %s to server", rendering.Edges, in, tt.from)
+			}
+		})
+	}
+}
