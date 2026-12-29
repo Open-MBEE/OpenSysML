@@ -13,6 +13,9 @@ import (
 
 var madeIdentity = regexp.MustCompile(`ElementId about (.*) \{\s*id = "([^"]*-document-[^"]*)";`)
 
+// heldByBlock matches the id of a block's calculation, of its row query or of the query's parameter.
+var heldByBlock = regexp.MustCompile(`-(rows|items|values|query|query-candidates)$`)
+
 // blockIDs lists the ids the notation writes for the sections and blocks of its Documents,
 // each with the name of its declaration; an id written twice fails the test.
 func blockIDs(t *testing.T, notation []byte) map[string]string {
@@ -73,7 +76,7 @@ func TestEverySectionAndBlockOfADocumentIsIdentified(t *testing.T) {
 			parts := len(part.FindAllIndex(r.Notation, -1)) - bytes.Count(r.Notation, []byte("part rows : DocumentQueries::Table {"))
 			var identified int
 			for id := range ids {
-				if !strings.HasSuffix(id, "-rows") && !strings.HasSuffix(id, "-items") && !strings.HasSuffix(id, "-values") {
+				if !heldByBlock.MatchString(id) {
 					identified++
 				}
 			}
