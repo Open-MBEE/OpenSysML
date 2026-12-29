@@ -43,6 +43,22 @@ func TestWholeRunModesRefuseAnotherOperation(t *testing.T) {
 		cmd.Dir = dir
 		wantReport(t, runCommand(t, cmd), 2, tc.want)
 	}
+	// A boolean mode switched off asks for nothing, so it is no second operation.
+	for _, args := range [][]string{
+		{"-metamodel-table", "-html-default-css=false"},
+		{"-metamodel-table", "-metaclass-graph=false", "-fix=false"},
+		{"-html-default-css", "-metamodel-table=false"},
+		{"-metaclass-graph", "-html-default-css=false"},
+	} {
+		if leftOut(args...) {
+			continue
+		}
+		cmd := exec.Command(binary, args...)
+		cmd.Dir = dir
+		if run := runCommand(t, cmd); run.status != 0 || run.stdout == "" {
+			t.Errorf("sysml %v = status %d, %d bytes: %s", args, run.status, len(run.stdout), run.stderr)
+		}
+	}
 	if left, err := os.ReadDir(dir); err != nil || len(left) != 0 {
 		t.Errorf("a refused run wrote %v into %s (%v)", left, filepath.Base(dir), err)
 	}

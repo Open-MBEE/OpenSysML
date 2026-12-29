@@ -380,11 +380,25 @@ func anotherOperation(own ...string) bool {
 		return true
 	}
 	for _, name := range operationFlags {
-		if !slices.Contains(own, name) && flagGiven(name) {
+		if !slices.Contains(own, name) && flagAsked(name) {
 			return true
 		}
 	}
 	return false
+}
+
+// flagAsked reports whether the run named this flag to ask for its work: a
+// boolean flag written as -name=false is given, and asks for nothing.
+func flagAsked(name string) bool {
+	asked := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name != name {
+			return
+		}
+		boolean, ok := f.Value.(interface{ IsBoolFlag() bool })
+		asked = !ok || !boolean.IsBoolFlag() || f.Value.String() == "true"
+	})
+	return asked
 }
 
 // flagGiven reports whether the run named this flag, which an empty value
