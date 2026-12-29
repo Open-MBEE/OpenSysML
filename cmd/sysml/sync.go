@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
@@ -328,9 +329,13 @@ func (r *syncRun) apply(ctx context.Context, annotated *annotation) int {
 	}
 	status := exitHolds
 	written := ""
+	held := map[string]bool{}
 	for i, result := range results {
 		if result == nil {
 			continue
+		}
+		for _, change := range result.Applied {
+			held[change.MintedID] = true
 		}
 		if !result.Complete() {
 			reportFates(os.Stderr, r.of(i), result)
@@ -347,15 +352,15 @@ func (r *syncRun) apply(ctx context.Context, annotated *annotation) int {
 		}
 	}
 	if applyErr != nil {
-		if annotated != nil && written != "" {
-			annotated.byHand()
+		if annotated != nil {
+			annotated.byHand(held)
 		}
 		return exitFailed
 	}
 	if annotated != nil && written != "" {
 		if err := annotated.write(); err != nil {
 			fmt.Fprintf(os.Stderr, "%scommit %s holds the minted ids, but the annotated model could not be written: %v\n", commandPrefix, written, err)
-			annotated.byHand()
+			annotated.byHand(held)
 			return exitFailed
 		}
 	}
@@ -522,9 +527,12 @@ func loadSyncGraph(path string) (*rdf.Graph, error) {
 type annotation struct {
 	path     string
 	notation []byte
-	clauses  []string
+	clauses  []mintedClause
 	unnamed  []reposync.Change
 }
+
+// mintedClause is the annotation declaring one minted id.
+type mintedClause struct{ id, text string }
 
 // prepareAnnotation builds the annotated notation and checks that it analyzes,
 // so the write-back is known good before anything reaches a repository.
@@ -553,7 +561,7 @@ func prepareAnnotation(local *rdf.Graph, model string, minted []reposync.Change,
 		}
 		clause := identity.ElementIdAbout(target, change.MintedID)
 		out.WriteString(clause + "\n")
-		a.clauses = append(a.clauses, clause)
+		a.clauses = append(a.clauses, mintedClause{id: change.MintedID, text: clause})
 	}
 	a.notation = []byte(out.String())
 	if _, err := convert.SysMLToRDF(name, a.notation); err != nil {
@@ -576,11 +584,16 @@ func (a *annotation) write() error {
 	return nil
 }
 
-// byHand lists the annotations of a model that could not be written.
-func (a *annotation) byHand() {
+// byHand lists the annotations of a model that could not be written, for the
+// ids a repository holds.
+func (a *annotation) byHand(held map[string]bool) {
+	landed := slices.DeleteFunc(slices.Clone(a.clauses), func(clause mintedClause) bool { return !held[clause.id] })
+	if len(landed) == 0 {
+		return
+	}
 	fmt.Fprintln(os.Stderr, "declare the ids the repository now holds by hand so the next sync finds these elements again:")
-	for _, clause := range a.clauses {
-		fmt.Fprintf(os.Stderr, "  %s\n", clause)
+	for _, clause := range landed {
+		fmt.Fprintf(os.Stderr, "  %s\n", clause.text)
 	}
 }
 

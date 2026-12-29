@@ -279,6 +279,39 @@ func TestSyncApplyRecordsTheProjectsWrittenBeforeAFailure(t *testing.T) {
 	stacks.wantPosted(t, 1, 1, 0, out)
 }
 
+// Only the ids of a project whose commit landed are the repository's to declare.
+func TestSyncApplyListsTheMintedIDsThatLanded(t *testing.T) {
+	needs(t, syncFeature)
+	t.Parallel()
+	binary := buildCLI(t)
+	stacks := newProjectStacks(t, viewedModel)
+	dir := t.TempDir()
+	model := writeModel(t, dir, "model.sysml", editedModel(t,
+		"metadata def systemRequirement", "part def InLib; metadata def systemRequirement",
+		"part def Vehicle {", "part def InCar; part def Vehicle {"))
+	stacks.of["lib"].set(func(s *fakeStack) { s.refuse = true })
+	annotated := filepath.Join(dir, "annotated.sysml")
+	out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL, "-sync-mint-ids", "-sync-annotate", annotated))
+	_, byHand, listed := strings.Cut(out, "declare the ids the repository now holds by hand")
+	if code != 1 || !listed || !strings.Contains(byHand, "Car::InCar") || strings.Contains(byHand, "Lib::InLib") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+	stacks.wantPosted(t, 0, 1, 0, out)
+
+	stacks.of["lib"].set(func(s *fakeStack) { s.refuse = false })
+	declared := editedModel(t,
+		"metadata def systemRequirement", "part def InLib; metadata def systemRequirement",
+		"part def Vehicle {", "part def InCar; part def Vehicle {")
+	_, clauses, _ := strings.Cut(byHand, "\n")
+	if err := os.WriteFile(model, []byte(declared+clauses), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, code = exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL, "-sync-mint-ids", "-sync-annotate", annotated)); code != 0 {
+		t.Errorf("rerun with the listed ids declared: exit %d:\n%s", code, out)
+	}
+	stacks.wantPosted(t, 1, 1, 0, out)
+}
+
 // An id minted in one project is the one the others reference, and the
 // annotated model that declares it has nothing left to sync.
 func TestSyncApplyMintsAcrossProjects(t *testing.T) {
