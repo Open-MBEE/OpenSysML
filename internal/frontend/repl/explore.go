@@ -478,27 +478,24 @@ func composesFrame(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.Effe
 }
 
 // frameCompositions are the library calculations a product or quotient of a frame calls.
-var frameCompositions = [][]string{
-	{"MeasurementRefCalculations", "CoordinateFrame*"},
-	{"MeasurementRefCalculations", "CoordinateFrame/"},
+var frameCompositions = []string{
+	"MeasurementRefCalculations::CoordinateFrame*",
+	"MeasurementRefCalculations::CoordinateFrame/",
 }
 
-// composition reports a bound value that is a product or quotient, written with
-// its operator or as a call of the library calculation the operator stands for.
+// composition reports a governing bound value that is a product or quotient, written
+// with its operator or as a call of the library calculation the operator stands for.
 func composition(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
+	if !ctx.ValueBinds(feat) {
+		return false
+	}
 	switch e := feat.DefaultValue.(type) {
 	case *ast.OperatorExpr:
 		return e.Operator == ast.OpMul || e.Operator == ast.OpDiv
 	case *ast.InvocationExpr:
 		called, ok := ctx.Resolver().ResolveQualified(feat.DefaultScope(), e.Type)
-		if !ok || called == nil {
-			return false
-		}
-		for _, name := range frameCompositions {
-			if slices.Contains(ctx.Resolver().ResolveGlobal(name), called) {
-				return true
-			}
-		}
+		return ok && called != nil && ctx.Resolver().Index().Library(called) &&
+			slices.Contains(frameCompositions, ctx.QualifiedName(called))
 	}
 	return false
 }

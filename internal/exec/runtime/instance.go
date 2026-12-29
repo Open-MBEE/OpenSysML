@@ -3505,6 +3505,9 @@ func (ctx *Context) valueBinds(feat *EffectiveFeature) bool {
 	return !ctx.bodyGovernsInheritedValue(feat)
 }
 
+// ValueBinds reports whether the value bound to feat governs it, as valueBinds does.
+func (ctx *Context) ValueBinds(feat *EffectiveFeature) bool { return ctx.valueBinds(feat) }
+
 // bodyGovernsInheritedValue reports whether a feature's own body values what the value
 // it inherits from the declaration it redefines would supply, superseding that value.
 func (ctx *Context) bodyGovernsInheritedValue(feat *EffectiveFeature) bool {

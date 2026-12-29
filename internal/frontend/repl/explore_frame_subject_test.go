@@ -41,6 +41,11 @@ const exploreFrameSubjectSource = `package Refs {
 		part inner : Holder;
 	}
 	attribute perSecond : CoordinateFrame = base / s;
+	part def Composed { attribute fr : CoordinateFrame = base / s; attribute fd : CoordinateFrame default = base / s; }
+	part restated : Composed {
+		attribute :>> fr : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
+		attribute :>> fd : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
+	}
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; :>> tensor = posed; }
 	part def Clock { attribute unit : DurationUnit = s; }
 	part clock : Clock;
@@ -101,6 +106,8 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"D", "Refs::general.arr", "✓ explored Refs::D: 1 outcome"},
 		{"D", "Refs::general.dv", "✓ explored Refs::D: 1 outcome"},
 		{"D", "Refs::structured.dv", "✓ explored Refs::D: 1 outcome"},
+		{"F", "Refs::restated.fr", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::restated.fd", "✓ explored Refs::F: 1 outcome"},
 		{"D", "Refs::scalar.dv", "error: dv of Refs::scalar holds a value (1.0), not an object"},
 		{"D", "Refs::vehicle.dv", "error: dv of Refs::vehicle holds a value (<unset>), not an object"},
 		{"F", "Refs::scalar.vec", "error: vec of Refs::scalar holds a value (mm), not an object"},
@@ -133,5 +140,40 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		if again := strings.Join(s.RunAnalysis("Refs::"+c.analysis+" "+c.subject).Lines, "\n"); again != out {
 			t.Errorf("%s on %s: a second run answers differently:\n%s\nfirst:\n%s", c.analysis, c.subject, again, out)
 		}
+	}
+}
+
+// exploreFrameWorkspaceCalcSource replaces the library's MeasurementRefCalculations
+// with a package whose 'CoordinateFrame/' answers the frame it is given.
+const exploreFrameWorkspaceCalcSource = `package MeasurementRefCalculations {
+	private import MeasurementReferences::*;
+	calc def 'CoordinateFrame/' { in f : CoordinateFrame; in k : ScalarValues::Real; return : CoordinateFrame = f; }
+}
+package Refs {
+	private import ScalarValues::*;
+	private import SI::*;
+	private import MeasurementReferences::*;
+	private import SpatialItems::*;
+	attribute base : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
+	part def Vehicle { attribute body : CoordinateFrame; }
+	part vehicle : Vehicle { :>> body = MeasurementRefCalculations::'CoordinateFrame/'(base, 2.0); }
+	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
+}`
+
+// Only the library's own frame calculations are compositions: a calculation the
+// model declares under the same qualified name is a call like any other.
+func TestExploredSubjectPathFollowsWorkspaceFrameCalculation(t *testing.T) {
+	s := NewSession()
+	for _, d := range s.Submit(exploreFrameWorkspaceCalcSource).Diagnostics {
+		if d.Code != "library-root-name" {
+			t.Fatalf("fixture has a diagnostic: %v", d)
+		}
+	}
+	if err := s.SetSchedule(mustSchedule(t, "explore")); err != nil {
+		t.Fatal(err)
+	}
+	verdict := s.RunAnalysis("Refs::F Refs::vehicle.body")
+	if out := strings.Join(verdict.Lines, "\n"); verdict.Status != VerdictHolds || !strings.Contains(out, "✓ explored Refs::F: 1 outcome") {
+		t.Errorf("status = %v:\n%s", verdict.Status, out)
 	}
 }
