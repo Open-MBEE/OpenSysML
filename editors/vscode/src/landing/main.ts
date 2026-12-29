@@ -1,65 +1,25 @@
-// The landing page's hero diagram: a scene's model as the engine renders it, laid out
-// by ELK, its wires rerouted by libavoid around the boxes a visitor moves, drawn by
-// the same canvas code as the VS Code diagram panel. A visit opens on one of the scenes
-// at random; the tabs switch between them over one connection to the module.
-import type { LayoutGeometry, RenderPoint, RenderResult } from "../protocol";
-import { autoLayout, type AutoLayout } from "../webview/autolayout";
-import { CLEARANCE, loadAvoid, portExitReach } from "../webview/avoid";
-import { cssEscape, drawCanvas } from "../webview/canvas";
-import {
-  alignedPlacement,
-  clampNodeToBounds,
-  freePlacement,
-  keepOrthogonalRoutes,
-  layoutCanvas,
-  type Box,
-  type CanvasLayout,
-  type Overrides,
-  type PlacedNode,
-  type PlacedPort,
-} from "../webview/layout";
+// The landing page's hero: a scene's model as OpenSysML shows it. A diagram scene is the engine's
+// DOT form of the view, drawn by Graphviz in the page and animated by the trace of the run.
+import type { RenderPoint } from "../protocol";
+import type { Box } from "../webview/layout";
 import type { Connection } from "@openmbee/opensysml/browser";
 import { connectModule, moduleUrls } from "./connect";
-import {
-  debugSteps,
-  journey,
-  runAction,
-  runClock,
-  runJourney,
-  stateIdOf,
-  type Assignment,
-  type DebugStep,
-  type JourneyRun,
-  type LandingModel,
-  type LandingPart,
-} from "./model";
-import { carried, obstacles, resettle } from "./carry";
+import { debugSteps, runAction, runClock, stateIdOf, type Assignment, type BehaviorRun, type DebugStep, type LandingModel } from "./model";
 import { download, exportFrame, exportSvg, rasterSize, rasterize } from "./export";
+import { emptyDrawing, graphDrawing, layoutDot, type GraphDrawing } from "./graphviz";
+import { mountPlot } from "./plot";
 import { quantityText } from "./present";
-import { SCENES, STACK_SCENE, chooseScene, type Scene, type SceneAction, type SceneBox, type SceneClock, type SceneDiagram, type SceneProgram } from "./scene";
+import { SCENES, chooseScene, type Scene, type SceneAction, type SceneClock, type SceneDiagram } from "./scene";
 import { message, mountShell, shortName, type Mounted, type MountOptions } from "./shell";
 import { mountTable } from "./table";
 import { wireTabs } from "./tabs";
 import { ZOOM_STEP, pannedView, pinchedView, refittedView, zoomOf, zoomedView, type View } from "./zoom";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-/** How far a box stays inside the hero's edges. */
-const HERO_PAD = 8;
-/** How far a pointer travels before a press becomes a drag. */
+/** How far a pointer travels before a press on the zoomed stage becomes a pan. */
 const DRAG_SLOP = 4;
-const KEY_STEP = 10;
-const LONG_PRESS = 550;
 const MAX_SCALE = 1.6;
 const HOP = 1000;
-
-function insetBox(box: Box, distance: number): Box {
-  return {
-    x: box.x + distance,
-    y: box.y + distance,
-    width: Math.max(0, box.width - 2 * distance),
-    height: Math.max(0, box.height - 2 * distance),
-  };
-}
 
 declare global {
   interface Window {
@@ -70,55 +30,10 @@ declare global {
   }
 }
 
-interface Gesture {
-  id: string;
-  pointer: number;
-  start: RenderPoint;
-  from: RenderPoint;
-  at: RenderPoint;
-  moved: boolean;
-  longPressed: boolean;
-  /** The innermost part under the press, whose card a long press opens. */
-  card: string;
-  frame?: number;
-  timer?: ReturnType<typeof setTimeout>;
-}
-
-// The order Array.prototype.sort gives strings: by code unit, in every locale.
-function byCodeUnit(a: string, b: string): number {
-  if (a < b) {
-    return -1;
-  }
-  return a > b ? 1 : 0;
-}
-
-function webHref(value: string | undefined): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function overlap(a: DOMRect | Box, b: DOMRect | Box): number {
-  const ax = "left" in a ? a.left : a.x;
-  const ay = "top" in a ? a.top : a.y;
-  const bx = "left" in b ? b.left : b.x;
-  const by = "top" in b ? b.top : b.y;
-  const w = Math.min(ax + a.width, bx + b.width) - Math.max(ax, bx);
-  const h = Math.min(ay + a.height, by + b.height) - Math.max(ay, by);
-  return w > 0 && h > 0 ? w * h : 0;
-}
-
-// mount draws a scene as a diagram: the view's boxes and wires, laid out and movable.
+// mount draws a scene as a diagram: the engine's DOT form of the view, drawn by Graphviz.
 function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: MountOptions): Mounted {
   const hero = root.closest<HTMLElement>(".osml-hero") ?? root;
   const stage = root.querySelector<HTMLElement>("[data-osml-stage]")!;
-  const card = hero.querySelector<HTMLElement>("[data-osml-card]")!;
   const runBtn = root.querySelector<HTMLButtonElement>("[data-osml-run]")!;
   const debugBtn = root.querySelector<HTMLButtonElement>("[data-osml-debug]")!;
   const downloadBtn = root.querySelector<HTMLButtonElement>("[data-osml-download]")!;
@@ -127,22 +42,12 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   const zoomOutBtn = zoomBar.querySelector<HTMLButtonElement>("[data-osml-zoom-out]")!;
   const zoomFitBtn = zoomBar.querySelector<HTMLButtonElement>("[data-osml-zoom-fit]")!;
   const debugPanel = root.querySelector<HTMLElement>("[data-osml-debugger]")!;
-  const sendBtns = [...debugPanel.querySelectorAll<HTMLButtonElement>("[data-osml-send]")];
-  const debugResetBtn = debugPanel.querySelector<HTMLButtonElement>("[data-osml-debug-reset]")!;
   const backBtn = debugPanel.querySelector<HTMLButtonElement>("[data-osml-step-back]")!;
   const playBtn = debugPanel.querySelector<HTMLButtonElement>("[data-osml-play]")!;
   const stepBtn = debugPanel.querySelector<HTMLButtonElement>("[data-osml-step]")!;
   const speedSel = debugPanel.querySelector<HTMLSelectElement>("[data-osml-speed]")!;
-  const seedEl = debugPanel.querySelector<HTMLInputElement>("[data-osml-seed]")!;
-  const reseedBtn = debugPanel.querySelector<HTMLButtonElement>("[data-osml-reseed]")!;
   const nowEl = debugPanel.querySelector<HTMLElement>("[data-osml-debug-now]")!;
-  const queueEl = debugPanel.querySelector<HTMLElement>("[data-osml-debug-queue]")!;
   const traceEl = debugPanel.querySelector<HTMLOListElement>("[data-osml-debug-trace]")!;
-  const journeyProgram = scene.program.kind === "journey" ? scene.program : undefined;
-  // A clocked run takes no events and makes no free choices: the controls for those are hidden.
-  for (const control of debugPanel.querySelectorAll<HTMLElement>("[data-osml-debug-events]")) {
-    control.hidden = journeyProgram === undefined;
-  }
   debugBtn.setAttribute("aria-expanded", "false");
   debugBtn.textContent = "Debug the run";
   debugPanel.hidden = true;
@@ -176,58 +81,32 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   const shell = mountShell(root, scene, options, {
     adopt,
     busy: () => rerunning !== undefined,
-    reset() {
-      placed.clear();
-      settle();
-    },
+    reset: () => undefined,
     reprogram: () => forgetRun(),
     syncControls: () => syncDebugControls(),
   });
   const { status, engine, runnable } = shell;
   let model = shell.model;
-  const present = (): RenderResult => form.present(model, scene);
-  let result = present();
-  let auto: AutoLayout | undefined;
+  let drawing: GraphDrawing = emptyDrawing();
   let view: View = { x: 0, y: 0, scale: 1 };
   // The view that shows the whole diagram, and the stage it fills, in hero pixels; `view` zooms from it.
   let fitView: View = view;
   let stageBox: Box = { x: 0, y: 0, width: 0, height: 0 };
-  let layout = layoutCanvas(result, { bounds: bounds() });
   let generation = 0;
   let laidOut = false;
-  // Where the visitor has put a box, by part name, so a placement survives an edit.
-  const placed = new Map<string, RenderPoint>();
-  let gesture: Gesture | undefined;
-  let cardFor: string | undefined;
-  let hot: string | undefined;
   let liveNode: string | undefined;
   let liveEdge: number | undefined;
   let token: SVGCircleElement | undefined;
 
-  const partOf = (id: string): LandingPart | undefined => [...model.parts.values()].find((part) => part.id === id);
   const idOf = (state: string): string | undefined => stateIdOf(model, state);
-  // projects is the parts drawn at the top level, which are the ones a visitor can move.
-  const projects = (): LandingPart[] => [...model.parts.values()].filter((part) => part.owner === undefined);
 
-  function overrides(): Overrides {
-    const nodes = new Map<string, LayoutGeometry>();
-    for (const [feature, at] of placed) {
-      const id = idOf(feature);
-      if (id) {
-        nodes.set(id, { x: at.x, y: at.y });
-      }
-    }
-    return { nodes: carried(result.nodes, auto, nodes), bounds: bounds() };
-  }
-
-  // fit centres the unmoved diagram in the stage, scaled to the stage's width up to MAX_SCALE,
+  // fit centres the diagram in the stage, scaled to the stage's width up to MAX_SCALE,
   // and keeps the visitor's zoom relative to that.
   function fit(): void {
-    const home = layoutCanvas(result, { bounds: bounds() }, auto);
     const heroRect = hero.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
-    const scale = Math.min(MAX_SCALE, stageRect.width / home.width);
-    const height = Math.ceil(home.height * scale);
+    const scale = Math.min(MAX_SCALE, stageRect.width / drawing.width);
+    const height = Math.ceil(drawing.height * scale);
     if (stage.style.height !== `${height}px`) {
       stage.style.height = `${height}px`;
     }
@@ -235,24 +114,12 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     const nextStage = { x: sized.left - heroRect.left, y: sized.top - heroRect.top, width: sized.width, height: sized.height };
     const nextFit = {
       scale,
-      x: nextStage.x + (nextStage.width - home.width * scale) / 2 - home.origin.x * scale,
-      y: nextStage.y - home.origin.y * scale,
+      x: nextStage.x + (nextStage.width - drawing.width * scale) / 2,
+      y: nextStage.y,
     };
     view = stageBox.width > 0 ? refittedView(view, fitView, stageBox, nextFit, nextStage) : nextFit;
     fitView = nextFit;
     stageBox = nextStage;
-  }
-
-  // bounds is the hero in layout coordinates at the fitted view, inset by HERO_PAD: zooming in
-  // narrows what is shown, not where a box may go.
-  function bounds(): Box {
-    const pad = HERO_PAD / fitView.scale;
-    return {
-      x: -fitView.x / fitView.scale + pad,
-      y: -fitView.y / fitView.scale + pad,
-      width: hero.clientWidth / fitView.scale - 2 * pad,
-      height: hero.clientHeight / fitView.scale - 2 * pad,
-    };
   }
 
   function zoom(): number {
@@ -289,9 +156,6 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     }
     view = next;
     applyView();
-    if (cardFor) {
-      placeCard();
-    }
   }
 
   // heroPoint is a pointer's position in hero pixels, the space `view` is in.
@@ -306,80 +170,16 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     );
   }
 
-  function placementBounds(): Box {
-    return insetBox(bounds(), CLEARANCE);
-  }
-
-  function clamped(node: PlacedNode, at: RenderPoint): RenderPoint {
-    return clampNodeToBounds(node, at, placementBounds(), (port) => exitReach(node, port));
-  }
-
-  function exitReach(node: PlacedNode, port: PlacedPort): number {
-    const sharing = layout.edges.filter(
-      ({ edge }) =>
-        (edge.from === node.node.id && edge.fromPort === port.port.id) ||
-        (edge.to === node.node.id && edge.toPort === port.port.id),
-    ).length;
-    return portExitReach(sharing);
-  }
-
-
-  // keepInHero keeps moved boxes clear while re-clamping in model order.
-  function keepInHero(): void {
-    let changed = false;
-    const settled = new Map<string, PlacedNode>();
-    for (const entry of layout.nodes.values()) {
-      settled.set(entry.node.id, entry);
-    }
-    for (const part of projects()) {
-      const entry = layout.nodes.get(part.id);
-      if (!entry) {
-        continue;
-      }
-      const moved = placed.has(part.feature);
-      const bounded = clamped(entry, placed.get(part.feature) ?? entry.box);
-      const at =
-        (moved &&
-          freePlacement(
-            entry,
-            bounded,
-            obstacles(settled.values(), entry.node.id),
-            placementBounds(),
-            exitReach,
-          )) ||
-        bounded;
-      if (at.x !== entry.box.x || at.y !== entry.box.y) {
-        placed.set(part.feature, at);
-        changed = true;
-      }
-      resettle(settled, result.nodes, auto, entry.node.id, at);
-    }
-    if (changed) {
-      layout = layoutCanvas(result, overrides(), auto);
-    }
-  }
-
   function groupOf(id: string): SVGGElement | null {
-    return content.querySelector<SVGGElement>(`g.opensysml-node[data-opensysml-id="${cssEscape(id)}"]`);
-  }
-
-  function edgesAt(id: string): number[] {
-    return result.edges.flatMap((edge, index) => (edge.from === id || edge.to === id ? [index] : []));
+    return content.querySelector<SVGGElement>(`g.opensysml-node[data-opensysml-id="${CSS.escape(id)}"]`);
   }
 
   function syncClasses(): void {
-    const lit = cardFor ?? hot;
-    const litEdges = new Set(lit ? edgesAt(lit) : []);
-    hero.classList.toggle("osml-hero--focus", lit !== undefined);
     for (const group of content.querySelectorAll<SVGGElement>("g.opensysml-node")) {
-      const id = group.dataset.opensysmlId;
-      group.classList.toggle("is-hot", id === lit);
-      group.classList.toggle("is-live", id === liveNode);
+      group.classList.toggle("is-live", group.dataset.opensysmlId === liveNode);
     }
     for (const group of content.querySelectorAll<SVGGElement>("g.opensysml-edge")) {
-      const index = Number(group.dataset.edge);
-      group.classList.toggle("is-hot", litEdges.has(index));
-      group.classList.toggle("is-live", index === liveEdge);
+      group.classList.toggle("is-live", liveEdge !== undefined && Number(group.dataset.edge) === liveEdge);
     }
   }
 
@@ -412,67 +212,15 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     syncValues();
   }
 
-  function tint(group: SVGGElement, box: SceneBox): void {
-    const tone = form.tone(box, scene);
-    if (tone !== undefined) {
-      group.dataset.osmlTone = tone;
-    }
-  }
-
-  function decorate(): void {
-    const states = new Map([...(model.machine?.states.values() ?? [])].map((state) => [state.id, state]));
-    const steps = new Map([...(model.action?.nodes.values() ?? [])].map((node) => [node.id, node]));
-    for (const group of content.querySelectorAll<SVGGElement>("g.opensysml-node")) {
-      const id = group.dataset.opensysmlId ?? "";
-      const state = states.get(id);
-      if (state) {
-        group.classList.add("osml-state");
-        tint(group, { kind: "state", state });
-        continue;
-      }
-      const step = steps.get(id);
-      if (step) {
-        group.classList.add("osml-step");
-        tint(group, { kind: "step", step });
-        continue;
-      }
-      const part = partOf(id);
-      if (!part) {
-        continue;
-      }
-      tint(group, { kind: "part", part });
-      // A nested part is drawn beside its project's group, not inside it, so it takes the pointer itself.
-      if (part.owner !== undefined) {
-        group.classList.add("osml-nested");
-        continue;
-      }
-      group.classList.add("osml-part");
-      group.setAttribute("tabindex", "0");
-      group.setAttribute("role", "button");
-      group.setAttribute(
-        "aria-label",
-        `${part.attrs.label}, ${part.attrs.kind ?? "part"}. Enter opens the project; ` +
-          "Shift+F10 shows its model; arrow keys move it.",
-      );
-    }
-  }
-
-  function draw(shown: CanvasLayout): void {
-    const focused = (document.activeElement as Element | null)?.closest?.("g.opensysml-node");
-    const focusedId = focused && content.contains(focused) ? (focused as SVGGElement).dataset.opensysmlId : undefined;
-    const drawn = drawCanvas(shown);
-    content.replaceChildren(...Array.from(drawn.childNodes));
-    applyView();
-    decorate();
+  // draw shows the drawing at the fitted view, with whatever the run has lit and written on it.
+  function draw(): void {
+    content.replaceChildren(drawing.group);
     if (token) {
-      content.append(token);
+      drawing.group.append(token);
     }
+    applyView();
     syncClasses();
     syncValues();
-    if (focusedId) {
-      groupOf(focusedId)?.focus({ preventScroll: true });
-    }
-    placeCard();
   }
 
   function settle(): void {
@@ -480,49 +228,39 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
       return;
     }
     fit();
-    layout = layoutCanvas(result, overrides(), auto);
-    keepInHero();
-    draw(layout);
+    applyView();
   }
 
+  // relayOut has Graphviz lay out the model's DOT form and draws it; a newer model's layout supersedes an older one's.
   function relayOut(): void {
     const mine = ++generation;
-    const shown = result;
-    void autoLayout(shown)
-      .catch((error: unknown) => {
-        console.warn("ELK could not lay out the landing diagram", error);
-        return undefined;
-      })
-      .then((laid) => {
+    const shown = model;
+    void layoutDot(shown.dot).then(
+      (svgText) => {
         if (mine !== generation || signal.aborted) {
           return;
         }
-        auto = laid;
+        drawing = graphDrawing(svgText, shown.render.edges);
         laidOut = true;
         root.classList.add("osml-schematic--drawn");
-        settle();
-      });
+        fit();
+        draw();
+      },
+      (error: unknown) => {
+        if (mine === generation) {
+          status(`Graphviz could not draw the diagram (${message(error)}).`, true);
+        }
+      },
+    );
   }
 
   // ---- the model ----
 
-  // adopt redraws a model the shell read; a moved box stays put while its part remains.
+  // adopt redraws a model the shell read.
   function adopt(next: LandingModel): void {
     model = next;
     shownValues = [];
-    for (const feature of placed.keys()) {
-      if (!model.parts.has(feature)) {
-        placed.delete(feature);
-      }
-    }
-    result = present();
-    if (cardFor && !partOf(cardFor)) {
-      closeCard();
-    }
     relayOut();
-    if (cardFor) {
-      fillCard(cardFor);
-    }
     forgetRun();
   }
 
@@ -537,397 +275,6 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
       rerunStale = true;
     }
   }
-
-  // ---- the card ----
-
-  function row(into: HTMLElement, key: string, value: string): void {
-    const k = document.createElement("div");
-    k.className = "osml-nodecard__k";
-    k.textContent = key;
-    const v = document.createElement("div");
-    v.className = "osml-nodecard__v";
-    v.textContent = value;
-    into.append(k, v);
-  }
-
-  function fillCard(id: string): void {
-    const part = partOf(id);
-    if (!part) {
-      closeCard();
-      return;
-    }
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "osml-nodecard__close";
-    close.setAttribute("aria-label", "Close");
-    close.textContent = "×";
-    close.addEventListener("click", () => closeCard(true));
-    const stereo = document.createElement("div");
-    stereo.className = "osml-nodecard__stereo";
-    stereo.textContent = `«${part.attrs.kind ?? "part"}»`;
-    const name = document.createElement("div");
-    name.className = "osml-nodecard__name";
-    name.id = "osml-nodecard-name";
-    name.textContent = part.attrs.label;
-    const sub = document.createElement("div");
-    sub.className = "osml-nodecard__sub";
-    sub.textContent = `part ${part.feature} : ${part.symbol.slice(part.symbol.lastIndexOf("::") + 2)}`;
-    const attrs = document.createElement("div");
-    attrs.className = "osml-nodecard__attrs";
-    for (const key of Object.keys(part.attrs).sort(byCodeUnit)) {
-      row(attrs, key, part.attrs[key]);
-    }
-    for (const key of Object.keys(part.quantities).sort(byCodeUnit)) {
-      row(attrs, key, quantityText(part.quantities[key]));
-    }
-    for (const key of Object.keys(part.unvalued).sort(byCodeUnit)) {
-      row(attrs, key, `undetermined: ${part.unvalued[key]}`);
-    }
-    const node = model.render.nodes.find((candidate) => candidate.id === id);
-    for (const port of node?.ports ?? []) {
-      row(attrs, `port ${port.name}`, port.type ?? "");
-    }
-    const wires = document.createElement("div");
-    wires.className = "osml-nodecard__attrs";
-    for (const edge of model.render.edges) {
-      if (edge.from !== id && edge.to !== id) {
-        continue;
-      }
-      const peer = partOf(edge.from === id ? edge.to : edge.from);
-      row(wires, edge.from === id ? "→" : "←", `${peer?.attrs.label ?? "?"} (${edge.label || "interface"})`);
-    }
-    const note = document.createElement("div");
-    note.className = "osml-nodecard__note";
-    note.textContent = shell.live
-      ? `Read by the engine from model ${model.hash.slice(0, 12)}`
-      : "The engine's saved reading of the published model. Run or edit it to read it live.";
-    card.replaceChildren(close, stereo, name, sub, attrs, wires, note);
-    const repo = webHref(part.attrs.repo);
-    if (repo) {
-      const link = document.createElement("a");
-      link.className = "osml-nodecard__link";
-      link.href = repo;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = "Open the project ↗";
-      card.append(link);
-    }
-    card.setAttribute("aria-labelledby", name.id);
-  }
-
-  function openCard(id: string, focus: boolean): void {
-    cardFor = id;
-    fillCard(id);
-    card.hidden = false;
-    syncClasses();
-    placeCard();
-    if (focus) {
-      card.querySelector<HTMLButtonElement>(".osml-nodecard__close")?.focus();
-    }
-  }
-
-  function closeCard(refocus = false): void {
-    const was = cardFor;
-    cardFor = undefined;
-    card.hidden = true;
-    card.replaceChildren();
-    syncClasses();
-    if (refocus && was) {
-      groupOf(was)?.focus({ preventScroll: true });
-    }
-  }
-
-  // placeCard keeps the card visible while preferring a spot beside its box.
-  function placeCard(): void {
-    if (!cardFor || card.hidden) {
-      return;
-    }
-    const shape = groupOf(cardFor)?.querySelector(".shape");
-    if (!shape) {
-      return;
-    }
-    const heroRect = hero.getBoundingClientRect();
-    const headerBottom = document.querySelector<HTMLElement>(".md-header")?.getBoundingClientRect().bottom ?? 0;
-    const visibleLeft = Math.max(heroRect.left, 0);
-    const visibleTop = Math.max(heroRect.top, 0, headerBottom);
-    const visibleRight = Math.min(heroRect.right, window.innerWidth);
-    const visibleBottom = Math.min(heroRect.bottom, window.innerHeight);
-    const pad = 12;
-    const visibleWidth = visibleRight - visibleLeft;
-    const visibleHeight = visibleBottom - visibleTop;
-    const area =
-      visibleWidth > 2 * pad && visibleHeight > 2 * pad
-        ? {
-            x: visibleLeft - heroRect.left + pad,
-            y: visibleTop - heroRect.top + pad,
-            width: visibleWidth - 2 * pad,
-            height: visibleHeight - 2 * pad,
-          }
-        : {
-            x: pad,
-            y: pad,
-            width: Math.max(0, heroRect.width - 2 * pad),
-            height: Math.max(0, heroRect.height - 2 * pad),
-          };
-    const at = shape.getBoundingClientRect();
-    const box = new DOMRect(at.left - heroRect.left, at.top - heroRect.top, at.width, at.height);
-    const gap = 14;
-    const style = getComputedStyle(card);
-    const horizontalInsets =
-      style.boxSizing === "border-box"
-        ? 0
-        : Number.parseFloat(style.paddingLeft) +
-          Number.parseFloat(style.paddingRight) +
-          Number.parseFloat(style.borderLeftWidth) +
-          Number.parseFloat(style.borderRightWidth);
-    const verticalInsets =
-      style.boxSizing === "border-box"
-        ? 0
-        : Number.parseFloat(style.paddingTop) +
-          Number.parseFloat(style.paddingBottom) +
-          Number.parseFloat(style.borderTopWidth) +
-          Number.parseFloat(style.borderBottomWidth);
-    card.style.maxWidth = `${Math.max(0, area.width - horizontalInsets)}px`;
-    card.style.maxHeight = `${Math.max(0, area.height - verticalInsets)}px`;
-    const width = card.offsetWidth;
-    const height = card.offsetHeight;
-    const others = [...content.querySelectorAll<SVGGElement>("g.opensysml-node")]
-      .filter((group) => group.dataset.opensysmlId !== cardFor)
-      .map((group) => {
-        const r = (group.querySelector(".shape") ?? group).getBoundingClientRect();
-        return new DOMRect(r.left - heroRect.left, r.top - heroRect.top, r.width, r.height);
-      });
-    const middleY = box.y + box.height / 2 - height / 2;
-    const middleX = box.x + box.width / 2 - width / 2;
-    const candidates = [
-      { side: "right", x: box.right + gap, y: middleY },
-      { side: "left", x: box.left - gap - width, y: middleY },
-      { side: "below", x: middleX, y: box.bottom + gap },
-      { side: "above", x: middleX, y: box.top - gap - height },
-    ];
-    const placements = candidates.map((candidate) => {
-      const x = Math.min(Math.max(candidate.x, area.x), Math.max(area.x, area.x + area.width - width));
-      const y = Math.min(Math.max(candidate.y, area.y), Math.max(area.y, area.y + area.height - height));
-      const shift = Math.abs(x - candidate.x) + Math.abs(y - candidate.y);
-      return { ...candidate, x, y, shift, rect: new DOMRect(x, y, width, height) };
-    });
-    const uncovered = placements.filter((placement) => overlap(placement.rect, box) === 0);
-    const choices = uncovered.length > 0 ? uncovered : placements;
-    let best: { x: number; y: number; cost: number } | undefined;
-    for (const candidate of choices) {
-      // Keep clear candidates when available; otherwise the selected box weighs four times as much.
-      const cost =
-        overlap(candidate.rect, box) * 4 +
-        others.reduce((sum, other) => sum + overlap(candidate.rect, other), 0) +
-        candidate.shift;
-      if (!best || cost < best.cost) {
-        best = { x: candidate.x, y: candidate.y, cost };
-      }
-    }
-    card.style.left = `${best!.x}px`;
-    card.style.top = `${best!.y}px`;
-  }
-
-  // ---- moving boxes ----
-
-  function point(event: PointerEvent): RenderPoint {
-    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(content.getScreenCTM()!.inverse());
-    return { x: p.x, y: p.y };
-  }
-
-  function moveTo(id: string, at: RenderPoint): void {
-    const part = partOf(id);
-    const entry = layout.nodes.get(id);
-    if (!part || !entry) {
-      return;
-    }
-    placed.set(part.feature, clamped(entry, at));
-    const previous = layout;
-    layout = keepOrthogonalRoutes(layoutCanvas(result, overrides(), auto), previous);
-    draw(layout);
-  }
-
-  function openProject(id: string): void {
-    const repo = webHref(partOf(id)?.attrs.repo);
-    if (repo) {
-      window.open(repo, "_blank", "noopener");
-    }
-  }
-
-  // partGroup is the project at target: the part there, or the one a nested part there is drawn in.
-  function partGroup(target: EventTarget | null): SVGGElement | undefined {
-    const group = (target as Element | null)?.closest?.<SVGGElement>("g.opensysml-node");
-    if (!group || !content.contains(group)) {
-      return undefined;
-    }
-    let id = group.dataset.opensysmlId ?? "";
-    for (let node = result.nodes.find((n) => n.id === id); node?.parent !== undefined; ) {
-      id = node.parent;
-      node = result.nodes.find((n) => n.id === id);
-    }
-    const project = groupOf(id);
-    return project?.classList.contains("osml-part") ? project : undefined;
-  }
-
-  // cardGroup is the innermost part at target, nested or not: a card shows any part's model.
-  function cardGroup(target: EventTarget | null): SVGGElement | undefined {
-    const group = (target as Element | null)?.closest?.<SVGGElement>("g.opensysml-node");
-    return group && content.contains(group) && partOf(group.dataset.opensysmlId ?? "") ? group : undefined;
-  }
-
-  function endGesture(cancelled: boolean): void {
-    const ended = gesture;
-    if (!ended) {
-      return;
-    }
-    clearTimeout(ended.timer);
-    if (ended.frame !== undefined) {
-      cancelAnimationFrame(ended.frame);
-      ended.frame = undefined;
-    }
-    gesture = undefined;
-    hero.classList.remove("osml-hero--dragging");
-    if (ended.moved) {
-      const entry = layout.nodes.get(ended.id);
-      const clear = obstacles(layout.nodes.values(), ended.id);
-      const at = entry && freePlacement(entry, ended.at, clear, placementBounds(), exitReach);
-      if (entry && at) {
-        moveTo(ended.id, alignedPlacement(entry, at, layout, placementBounds(), exitReach, clear));
-      }
-    } else if (!cancelled && !ended.longPressed) {
-      openProject(ended.id);
-    }
-  }
-
-  on(svg, "pointerdown", (event) => {
-    const group = partGroup(event.target);
-    if (!group || event.button !== 0 || !laidOut) {
-      return;
-    }
-    const id = group.dataset.opensysmlId!;
-    const entry = layout.nodes.get(id)!;
-    const started: Gesture = {
-      id,
-      pointer: event.pointerId,
-      start: point(event),
-      from: { x: entry.box.x, y: entry.box.y },
-      at: { x: entry.box.x, y: entry.box.y },
-      moved: false,
-      longPressed: false,
-      card: cardGroup(event.target)?.dataset.opensysmlId ?? id,
-    };
-    // Touch has no right button: a held, unmoved press opens the same card.
-    if (event.pointerType !== "mouse") {
-      started.timer = setTimeout(() => {
-        if (gesture === started && !started.moved) {
-          started.longPressed = true;
-          openCard(started.card, false);
-        }
-      }, LONG_PRESS);
-    }
-    gesture = started;
-    event.preventDefault();
-  });
-  on(window, "pointermove", (event) => {
-    const active = gesture;
-    if (event.pointerId !== active?.pointer) {
-      return;
-    }
-    const p = point(event);
-    const dx = p.x - active.start.x;
-    const dy = p.y - active.start.y;
-    if (!active.moved && Math.hypot(dx, dy) * view.scale < DRAG_SLOP) {
-      return;
-    }
-    if (!active.moved) {
-      active.moved = true;
-      clearTimeout(active.timer);
-      hero.classList.add("osml-hero--dragging");
-    }
-    active.at = { x: active.from.x + dx, y: active.from.y + dy };
-    active.frame ??= requestAnimationFrame(() => {
-      active.frame = undefined;
-      if (!signal.aborted && gesture === active) {
-        moveTo(active.id, active.at);
-      }
-    });
-  });
-  on(window, "pointerup", (event) => {
-    if (event.pointerId === gesture?.pointer) {
-      endGesture(false);
-    }
-  });
-  on(window, "pointercancel", (event) => {
-    if (event.pointerId === gesture?.pointer) {
-      endGesture(true);
-    }
-  });
-  on(svg, "contextmenu", (event) => {
-    const group = cardGroup(event.target);
-    if (!group) {
-      return;
-    }
-    event.preventDefault();
-    openCard(group.dataset.opensysmlId!, false);
-  });
-  on(svg, "keydown", (event) => {
-    const group = partGroup(event.target);
-    if (!group) {
-      return;
-    }
-    const id = group.dataset.opensysmlId!;
-    const steps: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openProject(id);
-    } else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-      event.preventDefault();
-      openCard(id, true);
-    } else if (steps[event.key] && laidOut) {
-      event.preventDefault();
-      const entry = layout.nodes.get(id)!;
-      const box = entry.box;
-      const step = (event.shiftKey ? 4 : 1) * KEY_STEP;
-      const direction = steps[event.key];
-      const at = freePlacement(
-        entry,
-        { x: box.x + direction[0] * step, y: box.y + direction[1] * step },
-        obstacles(layout.nodes.values(), id),
-        placementBounds(),
-        exitReach,
-        { x: direction[0], y: direction[1] },
-      );
-      if (at) {
-        moveTo(id, at);
-      }
-    }
-  });
-  const light = (id: string | undefined): void => {
-    hot = id;
-    syncClasses();
-  };
-  on(svg, "pointerover", (event) => {
-    if (!gesture) {
-      light(partGroup(event.target)?.dataset.opensysmlId);
-    }
-  });
-  on(svg, "pointerout", (event) => {
-    if (!gesture && !partGroup(event.relatedTarget)) {
-      light(undefined);
-    }
-  });
-  on(svg, "focusin", (event) => light(partGroup(event.target)?.dataset.opensysmlId));
-  on(svg, "focusout", () => light(undefined));
-  on(document, "pointerdown", (event) => {
-    if (!card.hidden && !card.contains(event.target as Node) && !partGroup(event.target)) {
-      closeCard();
-    }
-  });
-  on(document, "keydown", (event) => {
-    if (event.key === "Escape" && !card.hidden) {
-      closeCard(true);
-    }
-  });
 
   // ---- zooming and panning ----
 
@@ -948,8 +295,7 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   on(zoomOutBtn, "click", () => setView(zoomedView(view, fitView, stageBox, view.scale / ZOOM_STEP, stageCentre())));
   on(zoomFitBtn, "click", () => setView(fitView));
 
-  // A press on the stage's background pans the zoomed view; two fingers pinch it. The boxes
-  // themselves take the pointer, so a press on one is a drag of the box, never a pan.
+  // A press on the stage pans the zoomed view; two fingers pinch it.
   const fingers = new Map<number, RenderPoint>();
   let pan: { view: View; fingers: Map<number, RenderPoint>; moved: boolean } | undefined;
   const restartPan = (): void => {
@@ -1012,8 +358,8 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
         from: heroStyle.getPropertyValue("--osml-hero-from").trim() || "#1a237e",
         to: heroStyle.getPropertyValue("--osml-hero-to").trim() || "#303f9f",
       };
-      const drawing = exportSvg(content, frame, size, backdrop, (element) => element === token);
-      download(await rasterize(drawing), form.pngName);
+      const exported = exportSvg(content, frame, size, backdrop, (element) => element === token);
+      download(await rasterize(exported), form.pngName);
     } catch (error: unknown) {
       status(`Could not save the diagram: ${message(error)}.`, true);
     } finally {
@@ -1061,7 +407,7 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
       token = document.createElementNS(SVG_NS, "circle");
       token.setAttribute("class", "osml-token");
       token.setAttribute("r", "7");
-      content.append(token);
+      drawing.group.append(token);
     }
     token.style.display = "";
     return token;
@@ -1074,49 +420,10 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   }
 
   function edgeBetween(from: string | undefined, to: string | undefined): number {
-    return result.edges.findIndex(
+    return model.render.edges.findIndex(
       (edge) => (edge.from === from && edge.to === to) || (edge.from === to && edge.to === from),
     );
   }
-
-  async function animate(visited: string[]): Promise<void> {
-    try {
-      for (let i = 0; i < visited.length && !signal.aborted; i++) {
-        liveNode = visited[i];
-        liveEdge = undefined;
-        syncClasses();
-        const next = visited[i + 1];
-        if (next === undefined) {
-          await delay(1200);
-          break;
-        }
-        const index = edgeBetween(liveNode, next);
-        if (index < 0 || reduceMotion.matches) {
-          await delay(800);
-          continue;
-        }
-        liveEdge = index;
-        syncClasses();
-        showToken();
-        await travel(index, result.edges[index].from === liveNode);
-        if (token) {
-          token.style.display = "none";
-        }
-      }
-    } finally {
-      dropToken();
-      liveNode = undefined;
-      liveEdge = undefined;
-      syncClasses();
-    }
-  }
-
-  let seed: number | undefined;
-  let seedPicked = false;
-  let runSeed: number | undefined;
-  const randomSeed = (): number => 1 + Math.floor(Math.random() * 9999);
-  const sameEvents = (a: readonly string[], b: readonly string[]): boolean =>
-    a.length === b.length && a.every((event, index) => event === b[index]);
 
   on(runBtn, "click", () => {
     if (shell.running) {
@@ -1126,58 +433,18 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     shell.setRunning(true);
     status("Loading the engine and reading the model…");
     void (async () => {
-      let ran = false;
       try {
         const current = await runnable();
         if (!current) {
           return;
         }
-        const program = shell.program;
-        if (program.kind === "clock") {
-          await runClocked(program, current);
-          ran = true;
-          return;
-        }
-        if (program.kind === "action") {
-          await runActed(program, current);
-          ran = true;
-          return;
-        }
-        const picked = seed === undefined || seedPicked;
-        if (picked) {
-          seed = randomSeed();
-          seedPicked = true;
-          seedEl.value = String(seed);
-        }
-        const used = seed;
-        const started = performance.now();
-        const visited = await journey(await engine(), scene, current, used);
-        ran = true;
-        const ms = Math.max(1, Math.round(performance.now() - started));
-        if (visited.length === 0) {
-          throw new Error("ExecuteState visited none of the diagram's parts");
-        }
-        const names = visited.map((id) => partOf(id)?.attrs.label ?? id);
-        status(
-          `ExecuteState ran ModelJourney on ${journeyEvents.join(", ")} under ${picked ? "random seed" : "seed"} ${used} in ${ms} ms: ${names.join(" → ")}`,
-        );
-        runBtn.textContent = "▶ Run it again";
-        await animate(visited);
+        const program = behaviorOf();
+        await (program.kind === "clock" ? runClocked(program, current) : runActed(program, current));
       } catch (error) {
         status(`The engine could not run the model (${message(error)}). The diagram still works.`, true);
       } finally {
         shell.setRunning(false);
-        const eventsStale = ran && !sameEvents(sent, journeyEvents);
-        if (run !== undefined && (runSeed !== seed || eventsStale)) {
-          if (eventsStale) {
-            sent = [...journeyEvents];
-          }
-          if (debugPanel.hidden) {
-            run = undefined;
-          } else {
-            void rerun(-1);
-          }
-        } else if (!debugPanel.hidden) {
+        if (!debugPanel.hidden) {
           void showStep(cursor, false);
         }
       }
@@ -1186,35 +453,25 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
 
   const secondsText = (seconds: number): string => `${seconds.toLocaleString("en-US")} s`;
 
-  async function runProgram(
-    client: Connection,
-    program: SceneProgram,
-    current: LandingModel,
-    seed: number | undefined,
-  ): Promise<JourneyRun> {
-    switch (program.kind) {
-      case "clock":
-        return runClock(client, program, current);
-      case "action":
-        return runAction(client, program, current);
-      case "journey":
-      case "rollup":
-        return runJourney(client, scene, current, sent, seed);
+  // behaviorOf is the behavior Run performs: a diagram draws a state machine or an action.
+  function behaviorOf(): SceneClock | SceneAction {
+    const program = shell.program;
+    if (program.kind !== "clock" && program.kind !== "action") {
+      throw new Error(`scene ${scene.id} is a diagram but has no behavior to run`);
     }
+    return program;
   }
 
-  function runSubject(program: SceneProgram, schedule: string): string {
-    switch (program.kind) {
-      case "clock":
-        return `on ${shortName(program.performer)} for ${secondsText(program.advance)}`;
-      case "action": {
-        const events = program.events.length === 0 ? "" : ` with ${program.events.join(", ")}`;
-        return `on ${shortName(program.performer)}${events}`;
-      }
-      case "journey":
-      case "rollup":
-        return `on ${sent.length} events under ${schedule}`;
+  function runProgram(client: Connection, program: SceneClock | SceneAction, current: LandingModel): Promise<BehaviorRun> {
+    return program.kind === "clock" ? runClock(client, program, current) : runAction(client, program, current);
+  }
+
+  function runSubject(program: SceneClock | SceneAction): string {
+    if (program.kind === "clock") {
+      return `on ${shortName(program.performer)} for ${secondsText(program.advance)}`;
     }
+    const events = program.events.length === 0 ? "" : ` with ${program.events.join(", ")}`;
+    return `on ${shortName(program.performer)}${events}`;
   }
 
   // runClocked performs the machine on the clock and replays the trace the engine recorded:
@@ -1225,7 +482,6 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     const result = await runClock(await engine(), program, current);
     const ms = Math.max(1, Math.round(performance.now() - started));
     run = result;
-    runSeed = seed;
     steps = debugSteps(result.trace);
     fillTrace();
     if (result.error !== undefined) {
@@ -1268,7 +524,6 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     const result = await runAction(await engine(), program, current);
     const ms = Math.max(1, Math.round(performance.now() - started));
     run = result;
-    runSeed = seed;
     steps = debugSteps(result.trace);
     fillTrace();
     const posted = program.events.length === 0 ? "" : ` with ${program.events.join(", ")}`;
@@ -1305,12 +560,9 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   }
 
   // ---- debugging the model ----
-  // Every change re-runs the program from the start on the engine, a journey with all the
-  // events sent so far; the panel then steps through that run's trace record by record.
+  // The panel steps through the trace of the program's run record by record.
 
-  const journeyEvents: readonly string[] = journeyProgram?.events ?? [];
-  let sent: string[] = [...journeyEvents];
-  let run: JourneyRun | undefined;
+  let run: BehaviorRun | undefined;
   let steps: DebugStep[] = [];
   // The last trace record shown; -1 is before the first.
   let cursor = -1;
@@ -1319,8 +571,7 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   let rerunning: Promise<void> | undefined;
   let rerunStale = false;
 
-  const stateLabel = (state: string | undefined): string =>
-    state === undefined ? "nowhere yet" : model.parts.get(state)?.attrs.label ?? state;
+  const stateLabel = (state: string | undefined): string => state ?? "nowhere yet";
 
   function speed(): number {
     const value = Number(speedSel.value);
@@ -1356,15 +607,9 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
 
   function syncDebugControls(): void {
     const idle = !shell.running && rerunning === undefined;
-    for (const button of sendBtns) {
-      button.disabled = !idle;
-    }
-    debugResetBtn.disabled = !idle;
     playBtn.disabled = !idle || (!playing && cursor >= steps.length - 1);
     backBtn.disabled = !idle || playing || cursor < 0;
     stepBtn.disabled = !idle || playing || cursor >= steps.length - 1;
-    seedEl.disabled = !idle;
-    reseedBtn.disabled = !idle;
     playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play";
     playBtn.setAttribute("aria-pressed", String(playing));
   }
@@ -1389,22 +634,18 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
         item.removeAttribute("aria-current");
       }
     }
-    const accepted = step?.accepted ?? 0;
-    const queue = sent.slice(accepted);
-    queueEl.textContent = queue.length === 0 ? "empty" : queue.join(", ");
     const position = steps.length === 0 ? "no records" : `record ${cursor + 1} of ${steps.length}`;
     const where = step === undefined ? "Not started" : `In ${stateLabel(step.state)}`;
     const choice = step?.record.kind === "choice" || step?.record.kind === "decide" ? `, chose ${step.record.taken ?? "?"}` : "";
     const clock = step?.record.time === undefined ? "" : ` · t = ${quantityText(step.record.time)}`;
-    const taken = journeyProgram === undefined ? "" : ` · ${accepted} of ${sent.length} events taken`;
-    nowEl.textContent = `${where}${choice}${clock} · ${position}${taken}`;
+    nowEl.textContent = `${where}${choice}${clock} · ${position}`;
     syncDebugControls();
     if (!animated || liveEdge === undefined || reduceMotion.matches || !step?.edge) {
       dropToken();
       return Promise.resolve();
     }
     showToken();
-    const forward = result.edges[liveEdge].from === idOf(step.edge.from);
+    const forward = model.render.edges[liveEdge].from === idOf(step.edge.from);
     return travel(liveEdge, forward, HOP / speed()).then(() => {
       if (cursor === index) {
         dropToken();
@@ -1412,7 +653,7 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     });
   }
 
-  // rerun runs the sent events afresh and shows the run from record `from`.
+  // rerun performs the program afresh and shows the run from record `from`.
   function rerun(from: number): Promise<void> {
     pause();
     const pending = (async () => {
@@ -1428,15 +669,13 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
       // This run uses the latest model, including one its own read adopted.
       rerunStale = false;
       const started = performance.now();
-      const program = shell.program;
-      const machine = shortName(program.kind === "rollup" ? scene.rootSymbol : program.symbol);
-      run = await runProgram(client, program, current, seed);
-      runSeed = seed;
+      const program = behaviorOf();
+      const machine = shortName(program.symbol);
+      run = await runProgram(client, program, current);
       steps = debugSteps(run.trace);
       const ms = Math.max(1, Math.round(performance.now() - started));
-      const schedule = seed === undefined ? "the default schedule" : `seed ${seed}`;
       const rpc = program.kind === "action" ? "ExecuteAction" : "ExecuteState";
-      const over = runSubject(program, schedule);
+      const over = runSubject(program);
       status(
         run.error
           ? `${rpc} failed after ${steps.length} trace records: ${run.error}`
@@ -1488,13 +727,6 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
     }
   }
 
-  function setSeed(next: number | undefined): void {
-    seed = next;
-    seedPicked = false;
-    seedEl.value = next === undefined ? "" : String(next);
-    void rerun(-1);
-  }
-
   on(debugBtn, "click", () => {
     const open = debugPanel.hidden;
     debugPanel.hidden = !open;
@@ -1515,21 +747,6 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
       void showStep(cursor, false);
     }
   });
-  for (const button of sendBtns) {
-    on(button, "click", () => {
-      const event = button.dataset.osmlSend;
-      if (!event) {
-        return;
-      }
-      const end = steps.length - 1;
-      sent = [...sent, event];
-      void rerun(end).then(() => play());
-    });
-  }
-  on(debugResetBtn, "click", () => {
-    sent = [];
-    void rerun(-1).then(() => play());
-  });
   on(playBtn, "click", () => {
     if (playing) {
       pause();
@@ -1539,14 +756,8 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   });
   on(stepBtn, "click", () => void showStep(cursor + 1, true));
   on(backBtn, "click", () => void showStep(cursor - 1, false));
-  on(seedEl, "change", () => {
-    const value = seedEl.value.trim();
-    const parsed = Number(value);
-    setSeed(value === "" || !Number.isSafeInteger(parsed) || parsed < 0 ? undefined : parsed);
-  });
-  on(reseedBtn, "click", () => setSeed(randomSeed()));
 
-  // ---- size, routing, and leaving the page ----
+  // ---- size and leaving the page ----
 
   const resize = new ResizeObserver(() => {
     if (!root.isConnected) {
@@ -1558,25 +769,6 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   });
   resize.observe(hero);
   resize.observe(stage);
-  window.addEventListener("resize", () => {
-    if (cardFor) {
-      placeCard();
-    }
-  }, { signal });
-  window.addEventListener("scroll", () => {
-    if (cardFor) {
-      placeCard();
-    }
-  }, { signal });
-
-  void loadAvoid(root.dataset.osmlLibavoid ?? "").then(
-    () => {
-      if (!signal.aborted && placed.size > 0) {
-        settle();
-      }
-    },
-    (error: unknown) => console.warn("libavoid did not load; moved boxes keep straight wires", error),
-  );
 
   // Instant navigation swaps the page out without unloading it; Material's document$ marks each swap.
   const navigation = window.document$?.subscribe(() => {
@@ -1591,21 +783,11 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
       return;
     }
     pause();
-    const active = gesture;
-    gesture = undefined;
-    if (active) {
-      clearTimeout(active.timer);
-      if (active.frame !== undefined) {
-        cancelAnimationFrame(active.frame);
-        active.frame = undefined;
-      }
-    }
     ac.abort();
     shell.dispose();
     resize.disconnect();
     navigation?.unsubscribe();
     svg.remove();
-    hero.classList.remove("osml-hero--focus", "osml-hero--dragging");
     stage.classList.remove("osml-schematic__stage--zoomed", "osml-schematic__stage--panning");
     // fit sized the stage to the drawing; the next scene sizes it its own way.
     stage.style.removeProperty("height");
@@ -1617,9 +799,8 @@ function mount(root: HTMLElement, scene: Scene, form: SceneDiagram, options: Mou
   return mounted;
 }
 
-// mountHero opens the hero on one scene and keeps one connection to the module across the
-// tabs: the scenes offered are the tabs on the page, each naming its model's URL; a visit
-// opens on the one the URL forces, else on one at random.
+// mountHero opens the hero on the scene the URL forces, else the first, and keeps one connection
+// to the module across the tabs, each of which names its model's URL.
 function mountHero(root: HTMLElement, forced?: Scene): Mounted {
   window.__osmlDiagram?.dispose();
   const tablist = root.querySelector<HTMLElement>("[data-osml-tabs]");
@@ -1628,7 +809,7 @@ function mountHero(root: HTMLElement, forced?: Scene): Mounted {
     const scene = SCENES.find((candidate) => candidate.id === tab.dataset.osmlScene);
     return scene === undefined ? [] : [scene];
   });
-  const scenes = offered.length > 0 ? offered : [STACK_SCENE];
+  const scenes = offered.length > 0 ? offered : SCENES;
   let scene = forced ?? chooseScene(scenes, new URL(window.location.href));
   const ac = new AbortController();
   let enginePromise: Promise<Connection> | undefined;
@@ -1663,9 +844,14 @@ function mountHero(root: HTMLElement, forced?: Scene): Mounted {
   };
   const open = (chosen: Scene): Mounted => {
     const mountOptions: MountOptions = { engine, modelUrl: modelUrlOf(chosen), onLeave: dispose };
-    return chosen.form.kind === "table"
-      ? mountTable(root, chosen, chosen.form, mountOptions)
-      : mount(root, chosen, chosen.form, mountOptions);
+    switch (chosen.form.kind) {
+      case "table":
+        return mountTable(root, chosen, chosen.form, mountOptions);
+      case "plot":
+        return mountPlot(root, chosen, chosen.form, mountOptions);
+      case "diagram":
+        return mount(root, chosen, chosen.form, mountOptions);
+    }
   };
   show(scene);
   let mounted = open(scene);
@@ -1713,3 +899,4 @@ function mountHero(root: HTMLElement, forced?: Scene): Mounted {
 window.osmlMountDiagram = (root: HTMLElement, scene?: Scene): void => {
   window.__osmlDiagram = mountHero(root, scene);
 };
+
