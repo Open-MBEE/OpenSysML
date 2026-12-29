@@ -491,7 +491,9 @@ func (m *migration) monteCarloAnalysis(block *sysmlv1.Element) {
 				binding = " = " + member.member
 			}
 			m.w.line(kw + writeName(r.stat) + typing(r.typed) + multiplicity + binding + ";")
-			made(writeName(r.stat), r.stat)
+			if !m.monteCarloNamedBinding(cs, r.stat) {
+				made(writeName(r.stat), r.stat)
+			}
 		}
 	})
 }
@@ -519,6 +521,17 @@ func (m *migration) monteCarloRun(block *sysmlv1.Element) (usage, note string) {
 		return "", "one run performs no behavior: the classifier behavior of " + qualifiedName(behavior) + " is written as a " + cat.keyword() + ", not an action def"
 	}
 	return usage, ""
+}
+
+// monteCarloNamedBinding reports whether a named connector of cs.block is written as the
+// return of stat, which then carries that connector's xmi:id and takes no id made of the block's.
+func (m *migration) monteCarloNamedBinding(cs *monteCarloCase, stat string) bool {
+	for c, b := range cs.bindings {
+		if b.stat == stat && b.member != "" && c.Name != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // monteCarloConnector writes a connector with an end on the tool's MonteCarloAnalysis

@@ -209,3 +209,21 @@ func TestEveryMonteCarloDeclarationIsIdentified(t *testing.T) {
 		})
 	}
 }
+
+// A return a named connector is written as keeps that connector's xmi:id, as before; the
+// returns beside it take their made ids.
+func TestReturnOfANamedConnectorKeepsTheConnectorsId(t *testing.T) {
+	r := migrateProject(t, fixtureWith(t, "montecarlo_case",
+		`xmi:id="_bindDeviation">`, `xmi:id="_bindDeviation" name="spread">`), "p")
+	table, idx := identityTable(t, r.Notation)
+	for fqn, id := range map[string]string{
+		"Settling Analysis Monte Carlo":            "_analysis-analysis",
+		"Settling Analysis Monte Carlo::Deviation": "_bindDeviation",
+		"Settling Analysis Monte Carlo::OutOfSpec": "_analysis-analysis-OutOfSpec",
+	} {
+		wantIdentity(t, table, idx, "Model::"+fqn, id, "p")
+	}
+	if strings.Contains(string(r.Notation), `"_analysis-analysis-Deviation"`) {
+		t.Error("the return of a named connector takes a made id as well")
+	}
+}
