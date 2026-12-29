@@ -47,6 +47,10 @@
       padding: 2rem 0 4rem;
       position: relative;
     }
+    /* The hero shares the header's colour, so the header keeps an edge for the page to scroll under. */
+    .md-header:has(~ .md-container > .osml-hero) {
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .16), 0 .2rem .5rem rgba(0, 0, 0, .45);
+    }
     .osml-hero__inner {
       width: 100%;
       max-width: 96rem;
