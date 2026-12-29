@@ -34,6 +34,8 @@ func convertBranch(input string, to convert.Format) (status int, handled bool, e
 	switch {
 	case includeImplied && (inputIsURL || outputIsURL):
 		return 0, true, errors.New("-include-implied does not apply to a repository branch: it writes ttl or api-json from a model in the textual notation")
+	case flagGiven("rdf-profile") && to != convert.FormatTurtle && (inputIsURL || outputIsURL):
+		return 0, true, errRDFProfileTarget
 	case rdfProfile.profile != convert.ProfileFlexo && outputIsURL:
 		return 0, true, errOntologyProfileBranch
 	case refuseUnverifiedImplied && inputIsURL:
