@@ -45,10 +45,8 @@ var predicateOrder = []string{
 	RDFSNS + "seeAlso",
 }
 
-// WriteTurtle serializes triples as a Turtle document: the prefixes the
-// document uses, then one block per named subject in IRI order, with the
-// ontology declaration first. Blank nodes are written inline where they are
-// referred to, bare rdf:List chains as collections.
+// WriteTurtle serializes triples as prefixes, then one block per named subject in IRI order,
+// ontology first; blank nodes are written inline and bare rdf:List chains as collections.
 func WriteTurtle(triples []Triple) ([]byte, error) {
 	w := &turtleWriter{
 		bySubject: make(map[Node][]Triple),
@@ -189,9 +187,8 @@ func (w *turtleWriter) object(b *strings.Builder, o Node, depth int) error {
 	return nil
 }
 
-// list returns the items of the rdf:List starting at head when every cell
-// states exactly rdf:first and rdf:rest, ending at rdf:nil. Cells that also
-// state rdf:type rdf:List are written as blank nodes so no triple is lost.
+// list returns the items of the rdf:List at head when every cell states exactly rdf:first
+// and rdf:rest; a cell also typed rdf:List stays a blank node so no triple is lost.
 func (w *turtleWriter) list(head Node) ([]Node, bool) {
 	var items []Node
 	var cells []Node

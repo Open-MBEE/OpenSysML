@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 const testOWL = `<?xml version="1.0"?>
@@ -252,9 +253,8 @@ func TestReadXMI(t *testing.T) {
 	}
 }
 
-// TestSourcesAreBounded pins the limits on what the generator reads: a package
-// name that is no path segment, node elements nested without end, and a source
-// longer than the byte budget are each refused.
+// TestSourcesAreBounded pins that an unsafe package name, node elements nested without
+// end, and a source over the byte budget are each refused.
 func TestSourcesAreBounded(t *testing.T) {
 	for _, name := range []string{"..", "a/b", `a\b`, ""} {
 		doc := strings.Replace(testXMI, `name="Root"`, `name="`+name+`"`, 1)
@@ -649,9 +649,8 @@ func TestGenerateAndCheck(t *testing.T) {
 		t.Errorf("staging directory left behind: %v", siblings)
 	}
 
-	// A swap that fails after the old files have started moving is undone:
-	// Blocked.ttl is a non-generated directory, so the staged file cannot
-	// take its place.
+	// A swap that fails after the old files started moving is undone: Blocked.ttl is a
+	// non-generated directory, so the staged file cannot take its place.
 	if err := os.MkdirAll(filepath.Join(dir, "Blocked.ttl"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -669,9 +668,8 @@ func TestGenerateAndCheck(t *testing.T) {
 		t.Errorf("staging directory left behind: %v, %v", siblings, err)
 	}
 
-	// When the undo itself fails, the staging directory survives with the
-	// stranded prior files. Here KerML.ttl/nested.ttl leaves a directory where
-	// the old KerML.ttl must return, so that one rename back cannot succeed.
+	// A failed undo keeps the staging directory: KerML.ttl/nested.ttl leaves a directory
+	// where the old KerML.ttl must return, so that rename back cannot succeed.
 	var stranded []Output
 	for _, o := range outputs {
 		if o.Path != "KerML.ttl" {
@@ -738,13 +736,11 @@ func TestGenerateAndCheck(t *testing.T) {
 // stagedSources is where scripts/download-ontology-sources.sh stages the pinned ontology and XMI.
 var stagedSources = filepath.Join("..", "..", "..", "build", "ontology-sources")
 
-// TestStagedOntologyModules generates the modules from the pinned sources and
-// holds them to the source ontology and to this tree's metamodel table: every
-// source triple in exactly one module, every term of the table declared by
-// one, and both roots' imports resolving through the catalog to every document.
+// TestStagedOntologyModules holds the modules of the pinned sources to the ontology and the
+// metamodel table: each triple and term in one module, both roots' imports resolving.
 func TestStagedOntologyModules(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(stagedSources, ".pin")); err != nil {
-		if os.Getenv("OPENSYSML_REQUIRE_ONTOLOGY_SOURCES") != "" {
+		if testgate.Required("OPENSYSML_REQUIRE_ONTOLOGY_SOURCES") {
 			t.Fatalf("the ontology sources are required and absent: %v (run scripts/download-ontology-sources.sh)", err)
 		}
 		t.Skip("the ontology sources are not staged; run scripts/download-ontology-sources.sh")
@@ -815,9 +811,8 @@ func TestStagedOntologyModules(t *testing.T) {
 	}
 }
 
-// loadClosure resolves start's transitive owl:imports through the XML
-// catalog in dir and returns every document reached, failing on an IRI the
-// catalog cannot map (Ecore is external and excluded).
+// loadClosure returns every document start's transitive owl:imports reach through the XML
+// catalog in dir, failing on an IRI it cannot map (Ecore is external and excluded).
 func loadClosure(t *testing.T, dir, start string) []string {
 	t.Helper()
 	catData, err := os.ReadFile(filepath.Join(dir, CatalogFile))

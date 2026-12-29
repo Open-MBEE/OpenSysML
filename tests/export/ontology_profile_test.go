@@ -9,11 +9,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
-// TestGoldenGraphsInOntologyProfile writes every golden graph in the ontology
-// profile: the profile states nothing the ontology disagrees with, keeps every
-// statement, and moves to the extension namespace exactly the statements the
-// default profile's gate inventories as outside the metamodel, with those of
-// an element whose class is an extension.
+// TestGoldenGraphsInOntologyProfile pins that each golden graph, profiled, agrees with the
+// ontology, keeps every statement, and moves only what the default gate inventories.
 func TestGoldenGraphsInOntologyProfile(t *testing.T) {
 	t.Parallel()
 	qualified, moved := 0, 0

@@ -1100,9 +1100,8 @@ jobs:
           name: Check the metamodel table matches the pinned SysML.ecore
           command: make ontology-table-check
 
-      # The ontology modules are generated on demand and never committed, so what is
-      # checked is that the pinned ontology and XMI still partition: every source
-      # triple in one module, every term of the metamodel table declared by one.
+      # The modules are never committed, so the check is that the pinned sources still partition:
+      # every source triple in one module, every metamodel term declared by one.
       - restore_cache:
           keys:
             - ontology-sources-v1-{{ checksum "scripts/download-ontology-sources.sh" }}

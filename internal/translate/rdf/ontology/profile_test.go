@@ -74,9 +74,8 @@ func TestProfileQualifiesPropertiesByDefiningMetaclass(t *testing.T) {
 	}
 }
 
-// TestProfileOfAGraphWithNoOntologyTerm pins that a profile graph whose every
-// SysML statement moved to the extension namespace is still told from a
-// default-profile graph.
+// TestProfileOfAGraphWithNoOntologyTerm pins that a profile graph whose every SysML
+// statement moved to the extension namespace is still told from a default-profile graph.
 func TestProfileOfAGraphWithNoOntologyTerm(t *testing.T) {
 	t.Parallel()
 	g := rdf.NewGraph()

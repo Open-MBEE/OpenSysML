@@ -30,11 +30,8 @@ type Output struct {
 // read from an ontology's directory to resolve owl:imports to local files.
 const CatalogFile = "catalog-v001.xml"
 
-// Generate turns a partition into the module documents, the layer documents
-// that import them, a catalog mapping every term to its module, an XML
-// catalog mapping every ontology IRI to its file, and a VERSION file
-// recording the sources. Each ontology's owl:versionInfo is
-// "<ontology commit>+xmi<release>".
+// Generate turns a partition into the module and layer documents, the term and XML
+// catalogs, and a VERSION file; owl:versionInfo is "<ontology commit>+xmi<release>".
 func Generate(p *Partition, baseIRI string, src Sources) ([]Output, error) {
 	if !strings.HasSuffix(baseIRI, "/") {
 		return nil, fmt.Errorf("base IRI %q must end in /", baseIRI)
@@ -152,9 +149,8 @@ func xmlCatalog(p *Partition, baseIRI string) ([]byte, error) {
 	return append(append([]byte(xml.Header), body...), '\n'), nil
 }
 
-// WriteOutputs replaces the generated files under dir with outputs. They are
-// staged in a sibling directory first, and the swap is undone if it fails;
-// should that undo fail too, staging is kept (and named in the error) for recovery.
+// WriteOutputs replaces the generated files under dir with outputs, staged in a sibling
+// directory; a failed swap is undone, and staging is kept if the undo fails too.
 func WriteOutputs(dir string, outputs []Output) (err error) {
 	existing, err := listOutputs(dir)
 	if err != nil {

@@ -1,10 +1,5 @@
-// Command ontologymodules writes the Open-MBEE SysML v2 OWL ontology as one
-// Turtle module per package of the normative KerML and SysML metamodel, from
-// the sources scripts/download-ontology-sources.sh stages. The modules are a
-// rendering of another repository's ontology, so they are written on demand
-// and never committed.
-//
-// See node.go for how a term is placed.
+// Command ontologymodules writes the SysML v2 OWL ontology as one Turtle module per metamodel
+// package, on demand from the staged sources and never committed; node.go places a term.
 package main
 
 import (
@@ -18,10 +13,8 @@ import (
 
 const (
 	ontologyRepo = "https://github.com/Open-MBEE/sysmlv2-rdf-ontology"
-	// ModuleBase is the IRI every module and layer ontology is named under: the
-	// one place it is stated. It is on Open-MBEE's own domain, because the
-	// modules are Open-MBEE's cut of the ontology and not OMG's, and it is
-	// permanent once a module is published: importers name modules by it.
+	// ModuleBase names every module and layer ontology, stated here alone: Open-MBEE's own
+	// domain, since the cut is Open-MBEE's and not OMG's, and permanent once published.
 	ModuleBase = "https://www.openmbee.org/sysmlv2-rdf-ontology/modules/"
 )
 

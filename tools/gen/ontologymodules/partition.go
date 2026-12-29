@@ -17,9 +17,8 @@ type Module struct {
 	Triples []Triple
 	// Terms are the SysML-namespace IRIs this module declares, sorted.
 	Terms []string
-	// Imports are the paths of the modules declaring the terms this module
-	// refers to but does not declare, sorted; and Ecore when it uses that
-	// vocabulary.
+	// Imports are the sorted paths of the modules declaring the terms this module refers to
+	// but does not declare.
 	Imports []string
 	// ImportsEcore reports whether the module uses the Ecore vocabulary.
 	ImportsEcore bool
@@ -43,9 +42,8 @@ type Partition struct {
 	Header []Triple
 }
 
-// Partition splits the triples of the source ontology by the packages of the
-// metamodel. Every triple lands in exactly one module or in the header, and
-// an error names any term the metamodel does not place.
+// Partition splits the source triples by metamodel package, each into exactly one module
+// or the header; an error names any term the metamodel does not place.
 func (m *Metamodel) Partition(source []Triple) (*Partition, error) {
 	// A blank node belongs to the subject whose property introduced it, and
 	// so on transitively (a list cell to the list head to the datatype).

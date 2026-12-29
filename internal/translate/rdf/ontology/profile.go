@@ -16,15 +16,12 @@ type Unmapped struct {
 	Subject  string
 }
 
-// UnmappedPrefix opens the extension-namespace name of a statement the ontology has no
-// property for: sysml:target becomes sysx:flexo_target. No other extension term holds
-// an underscore, so a moved statement never takes a name that already means something else.
+// UnmappedPrefix opens the extension name of a statement the ontology has no property for
+// (sysml:target becomes sysx:flexo_target); no other extension term holds an underscore.
 const UnmappedPrefix = "flexo_"
 
-// Profile returns g in the OWL ontology's convention: each SysML-namespace
-// property under the IRI of the metaclass declaring it (sysml:Element_declaredName).
-// A statement the ontology has no term for moves to the extension namespace under
-// UnmappedPrefix and is reported.
+// Profile returns g with each SysML property under its declaring metaclass's IRI
+// (sysml:Element_declaredName); a statement with no such term moves under UnmappedPrefix.
 func Profile(g *rdf.Graph) (*rdf.Graph, []Unmapped) {
 	triples := g.Triples()
 	builder := rdf.NewGraphBuilder(len(triples))
@@ -84,9 +81,8 @@ func profileProperty(class, name string, object rdf.Term) (Property, bool) {
 	return Property{}, false
 }
 
-// CheckProfile reports every way a graph in the ontology profile disagrees
-// with the ontology: a SysML-namespace predicate that is no property IRI of it,
-// one whose domain the subject's metaclass is outside, or an object of the other kind.
+// CheckProfile reports where a profiled graph disagrees with the ontology: a predicate that
+// is no property IRI of it, a subject outside its domain, or an object of the other kind.
 func CheckProfile(g *rdf.Graph) []Violation {
 	index()
 	var out []Violation

@@ -193,9 +193,8 @@ func subclassOf(class, ancestor string) bool {
 		IsAncestorOrSelf(rdf.LocalName(class), rdf.LocalName(ancestor))
 }
 
-// subjectType returns the class subject is read as: its most specific stated
-// rdf:type, else the most specific of its stated metaclasses (a type outside the
-// metamodel, such as owl:NamedIndividual, is related to none), else the first.
+// subjectType returns the class subject is read as: its most specific stated rdf:type, else
+// the most specific stated metaclass (owl:NamedIndividual is related to none), else the first.
 func subjectType(g *rdf.Graph, subject rdf.Term) string {
 	var stated, metaclasses []string
 	for _, object := range g.Objects(subject, rdf.RDFType) {

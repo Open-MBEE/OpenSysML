@@ -9,13 +9,8 @@ import (
 	"strings"
 )
 
-// ReadRDFXML reads an RDF/XML document into triples, in document order. It
-// covers the striped syntax an OWL tool writes — typed node elements with
-// rdf:about, property elements carrying rdf:resource, a literal (optionally
-// with rdf:datatype) or one nested node element, and rdf:Description — and
-// refuses what it does not cover (rdf:parseType, rdf:ID, property attributes)
-// rather than reading it partially. Blank nodes are labelled b1, b2, ... in
-// order of appearance.
+// ReadRDFXML reads the striped RDF/XML an OWL tool writes into triples in document order,
+// refusing rdf:parseType, rdf:ID and property attributes; blank nodes are b1, b2, ...
 func ReadRDFXML(r io.Reader) ([]Triple, error) {
 	p := &rdfxmlReader{decoder: xml.NewDecoder(r)}
 	for {

@@ -1,13 +1,5 @@
-// The ontology (sysml2/owl/www.omg.org/spec/SysML.owl) is one file in one
-// namespace. Its terms are the metaclasses of the OMG XMI, which groups them
-// into layers (KerML Root, Core, Kernel; SysML Systems) and packages (Elements,
-// Namespaces, Types, Features, Actions, States, Requirements, ...). A term goes
-// to the package the XMI declares it in: a class or enumeration directly, a
-// property with the class that is its rdfs:domain, and an anonymous axiom (a
-// cardinality restriction, an enumeration's value list) with the subject it
-// hangs off. Every triple of the source lands in exactly one module, and each
-// module imports the modules declaring the terms it refers to, so any module's
-// import closure is a self-contained ontology.
+// A term goes to the module of the XMI package declaring it: a property with its
+// rdfs:domain class, an anonymous axiom with its subject; modules import what they refer to.
 
 package main
 

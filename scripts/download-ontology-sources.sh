@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
-# Download the two inputs tools/gen/ontologymodules partitions the SysML v2 OWL
-# ontology from, into build/ontology-sources/:
-#
-#   sysmlv2-rdf-ontology/   the Open-MBEE OWL rendering of the metamodel
-#                           (sysml2/owl/www.omg.org/spec/SysML.owl)
-#   omg-xmi/KerML.xmi       the normative OMG XMI of KerML and SysML, whose
-#   omg-xmi/SysML.xmi       package structure decides which module a term goes in
-#
-# Neither is vendored, and neither are the modules cut from them: the OWL is
-# Open-MBEE's and the XMI is OMG's. Both are pinned — the ontology by commit,
-# the XMI by SHA-256 — so a generation is reproducible, and the generated
-# modules record the pins in their headers.
+# Stage the pinned SysML.owl and OMG XMI the ontology modules are cut from; nothing is vendored.
 set -euo pipefail
 
 ONTOLOGY_REPO="${ONTOLOGY_REPO:-https://github.com/Open-MBEE/sysmlv2-rdf-ontology.git}"
 ONTOLOGY_COMMIT="${ONTOLOGY_COMMIT:-9a7a7d93c3e26226ea40f49ce3f58026e33c8c99}"
 
-# The XMI release of the ontology's metamodel version: SysML.owl is rendered
-# from the 20250201 metamodel, the one internal/translate/rdf/ontology/table.go
-# is generated from, and the generator refuses a term the XMI does not place.
+# The XMI release SysML.owl and internal/translate/rdf/ontology/table.go are rendered from;
+# the generator refuses a term the XMI does not place.
 XMI_RELEASE="${XMI_RELEASE:-20250201}"
 KERML_XMI_SHA256="45b18775afe2b2fcdc70e24f37c6d2f344defcc3f38a02075a193354e2d7b466"
 SYSML_XMI_SHA256="caa65d54f56798bf7582d173f7567e1eea37a49c45984f8bd7df145011cf8c6f"
