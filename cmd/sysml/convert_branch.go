@@ -35,7 +35,7 @@ func convertBranch(input string, to convert.Format) (status int, handled bool, e
 	case includeImplied && (inputIsURL || outputIsURL):
 		return 0, true, errors.New("-include-implied does not apply to a repository branch: it writes ttl or api-json from a model in the textual notation")
 	case rdfProfile.profile != convert.ProfileFlexo && outputIsURL:
-		return 0, true, errors.New("-rdf-profile ontology does not apply to a repository branch: a branch holds the graph in the profile it is read back in")
+		return 0, true, errOntologyProfileBranch
 	case refuseUnverifiedImplied && inputIsURL:
 		return 0, true, errors.New("-refuse-unverified-implied does not apply to a repository branch: the record it reads is the file beside a ttl or api-json input")
 	case inputIsURL && outputIsURL:
@@ -111,6 +111,9 @@ func openBranch(ref flexo.BranchRef) (*flexo.Repository, flexo.Config, error) {
 	}
 	return flexo.New(cfg).Repository(ref.Project, ref.Branch), cfg, nil
 }
+
+// errOntologyProfileBranch refuses the ontology profile as what a repository branch holds.
+var errOntologyProfileBranch = errors.New("-rdf-profile ontology does not apply to a repository branch: a branch holds the graph in the profile it is read back in")
 
 // readBranch converts a repository branch to -convert's format: the branch is
 // read as its head commit's RDF graph.
