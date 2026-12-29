@@ -932,6 +932,8 @@ type PinBinding struct {
 	OtherParameter string
 	Scope          *symbols.Scope // the scope the binding was written in
 	decl           *ast.Usage
+	// Origin is where the binding was written, Kind "binding".
+	Origin program.Origin
 	// PinSym is the pin a binding from its own value is at, as the node's body declares it; nil for
 	// another binding and where no body declares the pin.
 	PinSym *symbols.Symbol
@@ -1904,6 +1906,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			OtherPin:  otherPin,
 			Scope:     scope,
 			decl:      u,
+			Origin:    binding.Origin,
 		}
 		if otherNode == nil {
 			if chain, feature, ok := assignTarget(other); ok {
@@ -2434,7 +2437,7 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, decl: pin, FromValue: true,
+	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, decl: pin, Origin: bindingOrigin(pin, scope), FromValue: true,
 		PinSym: valuedPin(node, pin, scope), InitializerOnly: pin.ValueIsInitial || pin.ValueIsDefault}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
