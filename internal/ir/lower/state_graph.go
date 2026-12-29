@@ -1782,7 +1782,7 @@ func successionEnd(ref *ast.QualifiedName, member ast.Node) ast.Node {
 // no edge, where every run satisfies it: out of the body's entry action or start, or into its `done`.
 func (g *StateGraph) regionsUnordered(body transitionBody, source, target ast.Node) (holds bool, err error) {
 	region := g.regionNamed(body.scope, source)
-	if region != nil && isDoneEndpoint(target) {
+	if region != nil && isDoneEndpoint(target) && g.regionNamed(body.scope, target) == nil {
 		return true, nil
 	}
 	if region == nil {

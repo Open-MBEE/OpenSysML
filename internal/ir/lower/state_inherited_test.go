@@ -242,6 +242,8 @@ func TestToStateGraphSuccessionOrderingRegions(t *testing.T) {
 		{"state; then state b;", true},
 		{"state inner parallel { state a; state b; first a then b; }", true},
 		{"state b { state p parallel { state x; state y; succession first x then y; } }", true},
+		{"state a; state done; first a then done;", true},
+		{"state a; state done; succession s first a then done;", true},
 		{"entry; then a; state a; state b;", false},
 		{"entry action init; succession first init then a; state a; state b;", false},
 		{"state a; state b; succession first a then done;", false},
