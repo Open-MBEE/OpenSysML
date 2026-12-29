@@ -477,11 +477,19 @@ func replaced(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.Effective
 	}
 	seen[feat.Name] = true
 	for _, sub := range ctx.ReplacingSubsetters(typ, feat) {
-		if sub.DefaultValue != nil && !composition(ctx, &sub) || replaced(ctx, typ, &sub, seen) {
+		if supplies(ctx, &sub) || replaced(ctx, typ, &sub, seen) {
 			return true
 		}
 	}
 	return false
+}
+
+// supplies reports a feature bound to a value of its own: not unset, `null` or a composition.
+func supplies(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
+	if _, null := feat.DefaultValue.(*ast.NullExpr); null || feat.DefaultValue == nil {
+		return false
+	}
+	return !composition(ctx, feat)
 }
 
 // frameCompositions are the library calculations a product or quotient of a frame calls.

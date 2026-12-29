@@ -38,6 +38,7 @@ const frameSubjectModel = `package Refs {
 	part restated : Composed { attribute :>> fr : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); } }
 	part bare : Composed { attribute :>> fr; }
 	part subsetChain : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 = posed; }
+	part subsetNull : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 default null; }
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
 	part def Clock { attribute unit : DurationUnit = s; }
 	part clock : Clock;
@@ -66,11 +67,12 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 		wantReport(t, explore(subject), 0, "✓ explored Refs::F: 1 outcome", "complete (1 runs)")
 	}
 	for subject, want := range map[string]string{
-		"Refs::vehicle.comp": "sysml: comp of Refs::vehicle holds a value, not an object",
-		"Refs::chained.comp": "sysml: comp of Refs::chained holds a value, not an object",
-		"Refs::product.comp": "sysml: comp of Refs::product holds a value, not an object",
-		"Refs::bare.fr":      "sysml: fr of Refs::bare holds a value, not an object",
-		"Refs::vehicle.n":    "sysml: n of Refs::vehicle holds a value, not an object",
+		"Refs::vehicle.comp":    "sysml: comp of Refs::vehicle holds a value, not an object",
+		"Refs::chained.comp":    "sysml: comp of Refs::chained holds a value, not an object",
+		"Refs::product.comp":    "sysml: comp of Refs::product holds a value, not an object",
+		"Refs::bare.fr":         "sysml: fr of Refs::bare holds a value, not an object",
+		"Refs::subsetNull.dflt": "sysml: dflt of Refs::subsetNull holds a value, not an object",
+		"Refs::vehicle.n":       "sysml: n of Refs::vehicle holds a value, not an object",
 	} {
 		got := explore(subject)
 		wantReport(t, got, 2, want)
