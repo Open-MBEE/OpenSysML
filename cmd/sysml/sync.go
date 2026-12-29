@@ -260,9 +260,8 @@ func (r *syncRun) fromFile(path string) ([]*rdf.Graph, error) {
 	return graphs, nil
 }
 
-// read reads each branch, and what it held when last seen: the base file's graph of the project, or
-// for one the file does not hold the recorded commit. With an
-// error it reports whether a live repository failed, or a file did.
+// read reads each branch and its last-seen graph: the base file's, else the recorded commit's. With
+// an error it reports whether a live repository failed, or a file did.
 func (r *syncRun) read(ctx context.Context) (live bool, err error) {
 	r.branches = make([]writethrough.Branch, len(r.parts))
 	bases := make([]*rdf.Graph, len(r.parts))

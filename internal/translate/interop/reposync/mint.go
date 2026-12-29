@@ -71,9 +71,8 @@ func mintTriple(triple rdf.Triple, mints map[string]string) rdf.Triple {
 	return rdf.Triple{Subject: subject, Predicate: triple.Predicate, Object: object}
 }
 
-// MintedTerm maps an IRI onto its minted spelling: the element itself exactly,
-// its owning membership by its exact suffix, and its expression nodes by the
-// longest minted owner — never another element whose id merely shares a prefix.
+// MintedTerm maps an IRI onto its minted spelling: the element's, its owning membership's by exact
+// suffix, or an expression node's by its longest minted owner, never by a merely shared prefix.
 func MintedTerm(term rdf.Term, mints map[string]string) rdf.Term {
 	if !term.IsIRI() {
 		return term
