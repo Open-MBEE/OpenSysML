@@ -368,7 +368,7 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 		if structural(t) && !graph.Has(t) && !derivedNameOmitted(graph, t) && !derivedVariabilityOmitted(graph, check, t) &&
 			!derivedMembershipOmitted(graph, check, t) && !derivedMultiplicityOmitted(graph, check, t) &&
 			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) &&
-			!laterFlagOmitted(graph, t) {
+			!laterFlagOmitted(graph, t) && !messageAbstractOmitted(graph, check, t) {
 			out = append(out, t)
 		}
 	}
@@ -383,6 +383,26 @@ func laterFlagOmitted(graph *rdf.Graph, t rdf.Triple) bool {
 	}
 	_, stated := graph.Object(t.Subject, t.Predicate.Value)
 	return !stated
+}
+
+// messageAbstractOmitted reports the isAbstract a `message` keyword alone states where the graph read
+// states none, as one written before a message stated it does: its source text still stands.
+func messageAbstractOmitted(graph, check *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.SysML+"isAbstract" || rdf.LocalName(check.Type(t.Subject)) != "FlowUsage" ||
+		graph.HasProperty(t.Subject, t.Predicate.Value) {
+		return false
+	}
+	text, _ := check.Lexical(t.Subject, rdf.OpenSysML+xSourceText)
+	// Tokens, so a quoted name is one word and `message` ends at its punctuation.
+	for _, word := range words(text) {
+		switch word {
+		case "abstract", "variation":
+			return false
+		case "message":
+			return true
+		}
+	}
+	return false
 }
 
 // disagreeingAddresses lists, for each subject the two graphs address by

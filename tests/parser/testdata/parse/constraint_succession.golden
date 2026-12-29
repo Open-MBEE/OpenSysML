@@ -85,7 +85,7 @@
       (InitialNode name="a" successor="b")
       (Membership visibility="default"
         (Usage kind="action" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
-      (SuccessionEdge source="a" target="c")
+      (SuccessionEdge source="b" target="c")
       (ConstraintMember assert=true negated=false
         (FeatureReference name="x"))))
   (Membership visibility="default"
@@ -97,6 +97,6 @@
       (InitialNode name="a" successor="b")
       (Membership visibility="default"
         (Usage kind="action" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
-      (SuccessionEdge source="a" target="c")
+      (SuccessionEdge source="b" target="c")
       (ControlFlowEdge source="c" target="b" else=true)
       (LiteralInteger value="1"))))

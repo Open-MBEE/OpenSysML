@@ -36,7 +36,7 @@ export const MIGRATED_NOT_CONVERTED =
 export const EXPERIMENTAL_NOTICE =
   "RDF conversion — Turtle and the API's JSON element form alike — is experimental: the " +
   "mapping covers model structure and the behavior its bodies state, refuses what it " +
-  "cannot write back, and its vocabulary may change without a compatibility path; see " +
+  "cannot write back, and does not yet read every graph another tool writes; see " +
   "docs/reference/rdf-mapping.md § Status";
 
 /** The fallback wording for a migration, for a service too old to send its own notice. */

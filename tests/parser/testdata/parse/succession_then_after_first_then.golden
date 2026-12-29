@@ -1,0 +1,77 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="ThenAfterFirstThen" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Step"))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Bare"
+          (Membership visibility="default"
+            (Usage kind="action" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="j" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (InitialNode name="c" successor="j")
+          (Membership visibility="default"
+            (Usage kind="action" name="d" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (SuccessionEdge source="j" target="d")))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Keyword"
+          (Membership visibility="default"
+            (Usage kind="action" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="j" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="succession" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (ConnectorEnd target="c"
+                (*ast.QualifiedName))
+              (ConnectorEnd target="j"
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="d" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (SuccessionEdge source="j" target="d")))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="IntoAJoin"
+          (InitialNode name="start" successor="")
+          (ForkNode name="f")
+          (SuccessionEdge source="start" target="f")
+          (SuccessionEdge source="f" target="b")
+          (SuccessionEdge source="f" target="c")
+          (Membership visibility="default"
+            (Usage kind="action" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (JoinNode name="j")
+          (InitialNode name="b" successor="j")
+          (InitialNode name="c" successor="j")
+          (Membership visibility="default"
+            (Usage kind="action" name="d" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (SuccessionEdge source="j" target="d")))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Marker"
+          (Membership visibility="default"
+            (Usage kind="action" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="j" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Step
+                (*ast.QualifiedName))))
+          (InitialNode name="c" successor="")
+          (SuccessionEdge source="c" target="j"))))))

@@ -378,8 +378,8 @@ func (f *futureFootprints) behaviorFuture(e *StateExecutor, behavior lower.State
 		return e.graph.BehaviorFootprint(behavior)
 	}
 	var future lower.Footprint
-	if behavior.Owner != nil {
-		future.Reads = []lower.Place{{Name: behavior.Owner.Name, State: behavior.Owner}}
+	if behavior.OwnerID != 0 {
+		future.Reads = []lower.Place{e.graph.Activity(behavior.OwnerID)}
 	}
 	for _, start := range graph.StartIDs() {
 		addFootprint(&future, f.reach(graph, start))

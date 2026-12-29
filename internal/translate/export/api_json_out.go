@@ -34,6 +34,9 @@ type APIJSONOptions struct {
 	// Interchange writes each element as the normative SysML.json requires (KerML 10.4.1, 10.4.5):
 	// see apiJSONElementWriter.interchangeElement. It implies InheritedMembers.
 	Interchange bool
+	// skipsCompleted reports the completed derived properties of a metaclass the caller drops,
+	// which are then never evaluated. Nil evaluates them all.
+	skipsCompleted func(metaclass, property string) bool
 }
 
 const (
@@ -1692,7 +1695,7 @@ func apiJSONRealLexical(lexical string) string {
 // apiJSONOwnedStubIDs are the library stubs the owned structure reaches: the ones the model's
 // own elements reference, and what those stubs state in turn.
 func apiJSONOwnedStubIDs(graph *rdf.Graph, subjects []rdf.Term, writer apiJSONElementWriter) (map[string]bool, error) {
-	writer.options.Omitted, writer.options.Diagnostic = nil, nil
+	writer.options.Omitted, writer.options.Diagnostic, writer.options.skipsCompleted = nil, nil, nil
 	reached := map[string]bool{}
 	for _, subject := range subjects {
 		if LibraryReference(graph, subject) {

@@ -38,6 +38,11 @@ func (r NodeRef) Origin() program.Origin {
 //go:noinline
 func (r NodeRef) describe() string { return r.Origin().String() }
 
+// flowNode is the reference as lowering names a node of a flow.
+func (r NodeRef) flowNode() lower.FlowNode {
+	return lower.FlowNode{Graph: r.Graph, ID: r.ID}
+}
+
 // Node is the declaration the reference names, nil for none.
 func (r NodeRef) Node() ast.Node {
 	if r.Graph == nil {

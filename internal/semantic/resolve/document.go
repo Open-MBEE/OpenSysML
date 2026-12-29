@@ -1942,6 +1942,56 @@ func (r *Resolver) chainMemberOf(sym *symbols.Symbol, name string, chain ast.Nod
 	return nil, false
 }
 
+// ValueBodyMembers are the public members of the `{ … }` sym is valued with, where its declaration
+// has it specialize its value's result, which specializes that body (KerML 8.3.3.3.4, 8.3.4.8.5).
+func (r *Resolver) ValueBodyMembers(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	if scope := valueBodyScopeOf(sym); scope != nil {
+		for _, member := range scope.Members() {
+			if visibleAsInheritedMember(sym, member) {
+				out = append(out, member)
+			}
+		}
+	}
+	return out
+}
+
+// ValueBodyMember is the one of ValueBodyMembers(sym) that name binds.
+func (r *Resolver) ValueBodyMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	found, ok := r.LocalBinding(valueBodyScopeOf(sym), name)
+	return found, ok && visibleAsInheritedMember(sym, found)
+}
+
+func valueBodyScopeOf(sym *symbols.Symbol) *symbols.Scope {
+	if sym == nil {
+		return nil
+	}
+	usage, _ := sym.Decl.(*ast.Usage)
+	return valueBodyScope(sym, usage)
+}
+
+// valueBodyScope returns the scope of the `{ … }` usage is valued with, when usage specializes its
+// value's result and the body declares anything; nil otherwise.
+func valueBodyScope(sym *symbols.Symbol, usage *ast.Usage) *symbols.Scope {
+	if !ValuationSpecializes(usage) {
+		return nil
+	}
+	body, ok := usage.Value.(*ast.BodyExpr)
+	if !ok {
+		return nil
+	}
+	// The value is read in the usage's own body when it has one, else beside the usage.
+	for _, parent := range []*symbols.Scope{sym.Scope, sym.OwnerScope} {
+		if parent == nil {
+			continue
+		}
+		if scope := symbols.BodyExprScope(parent, body); scope != parent {
+			return scope
+		}
+	}
+	return nil
+}
+
 // namedByChain reports whether sym borrowed its name from chain, the feature
 // chain now being resolved: `assert h.q;` inside h names H's q, not itself.
 func namedByChain(sym *symbols.Symbol, chain ast.Node) bool {

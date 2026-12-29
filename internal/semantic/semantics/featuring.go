@@ -454,6 +454,9 @@ func (m *Model) specializesByReference(t, f *symbols.Symbol, seen map[*symbols.S
 		if referenced := m.ReferencedFeature(general); referenced != nil && m.specializesByReference(referenced, f, seen) {
 			return true
 		}
+		if m.specializesValueBody(general, f) {
+			return true
+		}
 	}
 	return false
 }

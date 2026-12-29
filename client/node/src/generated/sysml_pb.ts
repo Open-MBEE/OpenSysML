@@ -4333,8 +4333,8 @@ export type ConvertResponse = Message<"sysml.ConvertResponse"> & {
   /**
    * Set when either format is RDF or the API's JSON element form, whose
    * mapping is experimental: it covers model structure and the behavior its
-   * bodies state, refuses what it cannot write back, and its vocabulary may
-   * change without a compatibility path. Notation to notation is stable and
+   * bodies state, refuses what it cannot write back, and does not yet read
+   * every graph another tool writes. Notation to notation is stable and
    * leaves this unset.
    *
    * @generated from field: bool experimental = 6;

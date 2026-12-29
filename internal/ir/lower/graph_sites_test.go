@@ -173,6 +173,18 @@ func TestTriggerWrittenDescribesATimer(t *testing.T) {
 	if !ok || !reflect.DeepEqual(graph.ControlIDs(fp), []program.NodeID{named["j"]}) {
 		t.Errorf("the fork converges on %v, %v; want the join %d", graph.ControlIDs(fp), ok, named["j"])
 	}
+	if join := (FlowNode{Graph: graph, ID: named["j"]}); !reflect.DeepEqual(fp.Control, []FlowNode{join}) || !join.Named() || (FlowNode{}).Named() {
+		t.Errorf("the fork converges on %v, want the join by its id in the flow", fp.Control)
+	}
+	// The same join lowered into another flow is another flow's: neither names the other's.
+	again := identityActionGraph(t, sitesSource)
+	other, _ := again.FootprintOf(named["f"])
+	if fp.Dependent(other) || !fp.Dependent(fp) {
+		t.Error("arrivals at the joins of two flows converge, or two at one join do not")
+	}
+	if ids := again.ControlIDs(fp); !reflect.DeepEqual(ids, []program.NodeID{0}) {
+		t.Errorf("another flow names the join %v, want no node of its own", ids)
+	}
 	if _, ok := graph.FootprintOf(0); ok {
 		t.Error("no node has a footprint")
 	}
@@ -279,7 +291,7 @@ func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
 			if accept.Awaits != (Awaited{TriggerAfter, "time", "accept after n"}) {
 				t.Errorf("the timed accept awaits %+v", accept.Awaits)
 			}
-			if stated := triggerExpr(accept.Trigger); stated == nil || flow.Exprs.Entry(accept.TriggerExprID).Tree != stated {
+			if stated := triggerExpr(accept.trigger); stated == nil || flow.Exprs.Entry(accept.TriggerExprID).Tree != stated {
 				t.Errorf("the timed accept's expression %d is not its delay in the flow's table", accept.TriggerExprID)
 			}
 			return

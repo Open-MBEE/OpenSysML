@@ -124,7 +124,7 @@ func (c *ChoicePoint) meet(rel lower.Relation, p, q lower.Place) bool {
 // shared reports whether a place is one slot every move names, which a choice
 // point records: not a performance's pin or a node's own feature, nor a state.
 func shared(p lower.Place) bool {
-	return !(p.Local && p.Node != nil || p.State != nil)
+	return !(p.Local && p.Node.Named() || p.State.Named())
 }
 
 // classifyExclusive marks a choice among alternatives of which one runs and the
@@ -187,11 +187,11 @@ func (ctx *Context) placeNamed(p lower.Place, name string, selves []*Instance) b
 	if p.Name != name && lastSegment(p.Name) != leaf {
 		return false
 	}
-	if p.Local && p.Node != nil && qualifier == "" {
+	if p.Local && p.Node.Named() && qualifier == "" {
 		return false // a pin or a node's own feature is not the bare name's
 	}
-	if p.Node != nil {
-		if node := ActionNodeName(p.Node); node != "" {
+	if p.Node.Named() {
+		if node := p.Node.Graph.NodeName(p.Node.ID); node != "" {
 			return node == lastSegment(qualifier)
 		}
 	}

@@ -949,7 +949,7 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 
 // acceptTrigger is an accept's trigger with the type and the event feature the record keeps beside it.
 func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
-	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.subsets, a.Scope)
+	t := c.trigger(in, a.trigger, a.TriggerExprID, a.SignalType, a.subsets, a.Scope)
 	if t == nil || t.Kind != bir.TriggerAccept {
 		return t
 	}
@@ -973,8 +973,8 @@ func (c *closer) machine(g *StateGraph) *bir.Machine {
 	}
 	m := &machineCloser{closer: c, g: g, in: in, entryIDs: entryIDs, declared: make(map[ast.Node]bir.TransitionID)}
 	for id, t := range g.TransitionList() {
-		if _, taken := m.declared[t.Decl]; t.Decl != nil && !taken {
-			m.declared[t.Decl] = bir.TransitionID(tableIndex(id + 1))
+		if _, taken := m.declared[t.decl]; t.decl != nil && !taken {
+			m.declared[t.decl] = bir.TransitionID(tableIndex(id + 1))
 		}
 	}
 	rec := &bir.Machine{

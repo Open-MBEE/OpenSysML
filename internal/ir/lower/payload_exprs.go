@@ -16,7 +16,7 @@ func (d *flowDraft) internExprs() {
 	for _, node := range d.Nodes {
 		d.internFeatures(d.Features[node])
 		if accept, ok := d.Accepts[node]; ok {
-			accept.TriggerExprID = d.Exprs.Intern(triggerExpr(accept.Trigger), d.Scope)
+			accept.TriggerExprID = d.Exprs.Intern(triggerExpr(accept.trigger), d.Scope)
 			accept.SubsetsID = d.Exprs.Intern(accept.subsets, scopeOr(accept.Scope, d.Scope))
 			d.Accepts[node] = accept
 		}

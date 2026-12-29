@@ -23,10 +23,11 @@ report:
   per-file ratchet in `tests/corpus/roundtrip_test.go`, described
   in [rdf-corpus-roundtrip.md](../project/rdf-corpus-roundtrip.md). See
   [Behavior](#behavior) and [Limitations](#limitations).
-- **The vocabulary may change without a compatibility path.** A graph written by
-  one release may not read back into the next, and no migration is provided.
-  Treat a `.ttl` as an interchange artifact you can regenerate, not as the copy
-  of record.
+- **The vocabulary is frozen, and a graph written by release 0.11.0 or a later
+  one still reads.** A term is added and never renamed, removed or given another
+  meaning, so a stored `.ttl` or `.json` needs no migration and carries no version
+  mark. A graph an older release wrote is refused by the term it states.
+  [Vocabulary versions](#vocabulary-versions) states the rule and what holds it.
 - **Interoperability is not yet demonstrated**, and the gap is measured rather
   than argued. The `sysml:` vocabulary and the `elmt:` element base match Flexo
   MMS's `Namespaces.kt`. OpenSysML's ids (the part of an IRI after the final
@@ -77,9 +78,9 @@ each stands rather than what is intended.
 | Commitment a stable mapping makes | Where it stands |
 |---|---|
 | The service states the status and every client believes it | Done: `ConvertResponse.stability`, read by all eight maintained clients, with the fallback against an older service tested in each. |
-| A graph an earlier release wrote still reads | Gated for one structural model written by 0.11.0, 0.12.1, 0.13.0 and 0.14.1, and for a requirements model and a behavior model written by 0.11.0 and 0.12.1 (`TestPriorReleaseGraphsStillRead`, as written and with the kept source removed). Measured over the 77 committed examples, the reader reads every graph 0.14.1, 0.12.1 and 0.11.0 wrote, and 76 of 0.13.0's. The one refusal is a graph whose reference spelling predates the current one; it is not yet read. |
+| A graph an earlier release wrote still reads | Gated for one structural model written by 0.11.0, 0.12.1, 0.13.0 and 0.14.1, and for a requirements model and a behavior model written by 0.11.0 and 0.12.1 (`TestPriorReleaseGraphsStillRead`, as written and with the kept source removed). A redefinition 0.13.0 wrote by a short name is gated beside them (`TestPriorReleaseShortNameRedefinitionStillReads`). Measured over the 77 committed examples, the reader reads every graph 0.14.1, 0.13.0, 0.12.1 and 0.11.0 wrote, as Turtle and as API JSON. |
 | A graph that carries no `sysx:` property reads back, which is what another tool sends | Not met. Of the 909 corpus files of the interchange read-back gate, 207 read back to the same graph and 120 to a different one; 544 cannot be written without `sysx:`, 37 are refused for their syntax and 1 does not parse ([rdf-corpus-roundtrip.md](../project/rdf-corpus-roundtrip.md)). |
-| The vocabulary is versioned, and a change to it comes with a reader for the old form | Not met. The readers kept for earlier shapes are listed under [Limitations](#limitations); nothing yet obliges a change to add one. |
+| A stored graph survives a change to the vocabulary | Done, as a rule and a gate: the vocabulary is frozen and read forever from release 0.11.0 on ([Vocabulary versions](#vocabulary-versions)). `TestVocabularyTermsAreFrozen` fails on a term the committed release graphs state that is not on the frozen list, and on a listed term no committed graph states any more; `TestPriorReleaseGraphsStillRead` fails when a covered release's graph stops reading. |
 | Another implementation exchanges models through it | Partly measured. A Flexo MMS stack returns every element and standard property of the reference fixture and drops the `sysx:` ones (above); no other reader or writer has been measured. |
 
 What a consumer can rely on today, label notwithstanding: the `sysml:` properties are the
@@ -119,7 +120,44 @@ OpenSysML's own additions live in a separate `sysx:` namespace so a consumer can
 tell them apart from the standard vocabulary and ignore them if it wants only
 standard SysML.
 
-A graph an earlier release wrote with terms this one no longer reads is refused
+### Vocabulary versions
+
+The vocabulary is frozen and read forever. It has no version number, and a graph
+carries no version mark, because no later release may make an earlier graph mean
+something else:
+
+- **A term is never renamed, removed or given another meaning** once a release has
+  written it. That holds for a metaclass, a property, a datatype and a namespace, in
+  `sysml:`, `sysx:` and `json:` alike, and for the
+  [API element form](#the-api-element-form), which is the same graph written as JSON
+  under the same names.
+- **A term may be added.** The reader that learns it keeps reading a graph that
+  does not state it.
+- **The writer may stop stating a term, or state a construct another way.** The
+  reader keeps the earlier form: a change to what is written comes with a graph, as
+  the earlier release wrote it, committed under `tests/export/testdata/releases/`
+  and read by `TestPriorReleaseGraphsStillRead`.
+- **A graph written by release 0.11.0 or a later one reads in every later
+  release**, to the model it stated when it was written. Where the bundled library has
+  grown since, a name the graph resolved then is written so that it still reaches the
+  element the graph states, not the one the name would reach today.
+- **What is refused stays refused by name.** The freeze does not widen the mapping:
+  a construct it does not represent is still refused rather than converted in part
+  ([Limitations](#limitations)).
+
+The freeze starts at 0.11.0 because that is the earliest release whose graphs are
+measured: its own binary wrote the committed fixtures and the 77 examples the
+[status table](#what-stands-between-this-mapping-and-a-stable-one) counts. Two gates
+hold the rule. `tests/export/testdata/releases/frozen-terms.txt` lists every term the
+committed release graphs state and every term today's writer states for the same
+models; `TestVocabularyTermsAreFrozen` fails when a graph states a term the list
+lacks, so a rename shows up as a new term, and when a listed term is stated by no
+committed graph any more, so a term the writer drops keeps a graph that gates its
+reader. The list covers the terms those models reach, not the whole vocabulary; a
+change that writes a term for the first time adds it.
+
+A graph a release before 0.11.0 wrote with terms this one no longer reads is outside
+the freeze. It is refused
 rather than read without what those terms said: the pre-rename namespace
 `urn:systemica:sysml:`, and the metadata properties `sysx:prefixMetadata` and
 `sysml:annotates` that release 0.4.3 wrote for a `#` prefix and an `about`
@@ -2256,7 +2294,9 @@ definition or `package`, a `multiplicity` declaration — declares
 nothing a succession can run from, so a `then` written after one is read past it. A connector of any kind, named or not
 (`connect p to q;`, `interface i connect …`, `allocate`, `bind`, `flow`,
 `succession`), and a transition relate other members rather than declaring one,
-so those are read past too, while an `attribute`, a `part`, an `action`, a
+so those are read past too, an action body's `first a then b;` among them: it is
+`succession first a then b;` with its optional keyword left out (§7.13.5), where the one-ended
+`first a;` marks an occurrence and is the source. An `attribute`, a `part`, an `action`, a
 metadata usage or any other feature is the source. This is the pilot
 implementation's rule (`UsageUtil.getPreviousFeature`, which walks back over
 every owned member that is not a Feature). Skipping the non-feature members is

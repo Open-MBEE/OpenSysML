@@ -202,7 +202,9 @@ func TestReflectiveKerMLSuccessionRelatedFeatures(t *testing.T) {
 	}
 }
 
-func TestReflectiveMessageFlowAbstractWhenRelatedFeaturesAreMissing(t *testing.T) {
+// A message is abstract with or without its events, a flow only when it says so
+// (SysML v2 7.16.2; 8.2.2.16 Message, `{ isAbstract = true }`).
+func TestReflectiveMessageIsAbstract(t *testing.T) {
 	const src = `package P {
 		private import ScalarValues::*;
 		private import Flows::Message;
@@ -215,12 +217,18 @@ func TestReflectiveMessageFlowAbstractWhenRelatedFeaturesAreMissing(t *testing.T
 			part b : A;
 			message incoming : Message[*];
 			message connected of Integer from a.x to b.y;
+			abstract message stated of Integer;
+			flow carried of Integer from a.x to b.y;
+			abstract flow open of Integer;
 		}
 	}`
 	for _, fixture := range reflectiveFixtures(t, "message-abstract.sysml", source.KindSysML, src) {
 		for path, want := range map[string]bool{
 			"P::Host::incoming":  true,
-			"P::Host::connected": false,
+			"P::Host::connected": true,
+			"P::Host::stated":    true,
+			"P::Host::carried":   false,
+			"P::Host::open":      true,
 		} {
 			got, ok := fixture.model.ReflectiveFeatureValue(nestedSym(t, fixture.root, path), "isAbstract")
 			if !ok || got.Kind != symbols.FilterValueBool || got.Bool != want {

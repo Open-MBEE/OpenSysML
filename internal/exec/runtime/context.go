@@ -222,7 +222,7 @@ type Context struct {
 	activeTransitionChoices []int64
 	// performing is the node whose performance the executor running is, nil for a
 	// run of its own: a body's own place is stamped as that performance's.
-	performing ast.Node
+	performing lower.FlowNode
 	// performingParams are the parameters of the action performing runs, which
 	// are that performance's own as its pins are.
 	performingParams map[*symbols.Symbol]bool

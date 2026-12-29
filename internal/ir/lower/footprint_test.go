@@ -434,13 +434,15 @@ func TestFootprintBlocksAndChains(t *testing.T) {
 // Dependent joins two footprints only by the clauses of the note; String renders
 // each clause once, sorted.
 func TestFootprintStringAndClauses(t *testing.T) {
-	join := &ast.JoinNode{Name: "sync"}
+	flow := &ActionGraph{}
+	flow.Provenance.nodes = []ast.Node{nil, &ast.JoinNode{Name: "sync"}, &ast.JoinNode{Name: "sync"}}
+	join, other := FlowNode{Graph: flow, ID: 1}, FlowNode{Graph: flow, ID: 2}
 	fp := Footprint{
 		Reads:   []Place{{Name: "b"}, {Name: "a"}},
 		Writes:  []Place{{Name: "x"}},
 		Sends:   []Channel{{Signal: "Go", Port: "p"}},
 		Accepts: []Channel{{}},
-		Control: []ast.Node{join},
+		Control: []FlowNode{join},
 		Dynamic: true,
 	}
 	want := "reads: a, b\nwrites: x\nsends: Go via p\naccepts: *\ncontrol: sync\ndynamic\n"
@@ -458,10 +460,10 @@ func TestFootprintStringAndClauses(t *testing.T) {
 	if !bus.Dependent(Footprint{Accepts: []Channel{{}}}) || !bus.Dependent(Footprint{Sends: []Channel{{Signal: "Stop"}}}) {
 		t.Error("two moves on the bus are independent")
 	}
-	if !(Footprint{Control: []ast.Node{join}}).Dependent(Footprint{Control: []ast.Node{join}}) {
+	if !(Footprint{Control: []FlowNode{join}}).Dependent(Footprint{Control: []FlowNode{join}}) {
 		t.Error("two arrivals at one join are independent")
 	}
-	if (Footprint{Control: []ast.Node{join}}).Dependent(Footprint{Control: []ast.Node{&ast.JoinNode{Name: "sync"}}}) {
+	if (Footprint{Control: []FlowNode{join}}).Dependent(Footprint{Control: []FlowNode{other}}) {
 		t.Error("arrivals at different joins are dependent")
 	}
 }

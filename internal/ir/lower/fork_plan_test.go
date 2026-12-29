@@ -86,7 +86,7 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 	if len(plan.branches[graph.regionOf(a)].Effect) != 1 {
 		t.Errorf("branch into a lost its effect")
 	}
-	if got := plan.branches[graph.regionOf(a)].Effect[0].Owner; got != nil {
+	if got := plan.branches[graph.regionOf(a)].Effect[0].owner; got != nil {
 		t.Errorf("machine-level fork's branch effect owned by %v, want nil", got)
 	}
 }
@@ -119,8 +119,11 @@ func TestToStateGraph_ForkBranchEffectsOwnedByDeclaringState(t *testing.T) {
 	}
 	outer := stateNamed(graph, "outer")
 	for _, branch := range graph.forkPlan(forkNamed(graph, "split")).branches {
-		if got := branch.Effect[0].Owner; got != outer {
+		if got := branch.Effect[0].owner; got != outer {
 			t.Errorf("branch into %s: effect owned by %v, want outer", getNodeName(branch.target), got)
+		}
+		if got, want := branch.Effect[0].OwnerID, graph.StateIDOf(outer); got != want || want == 0 {
+			t.Errorf("branch into %s: effect owned by state %d, want outer's id %d", getNodeName(branch.target), got, want)
 		}
 	}
 }

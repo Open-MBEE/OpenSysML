@@ -947,7 +947,7 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 			continue
 		}
 		for j := i - 1; j >= 0; j-- {
-			if sequenced(members[j]) {
+			if sequenced(members[j]) && !n.writtenDirectioned(members[j]) {
 				previous = members[j]
 				break
 			}
@@ -961,6 +961,17 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		break
 	}
 	return previous, next
+}
+
+// writtenDirectioned is decoder.writtenDirectioned read off an element graph: a parameter,
+// which no `then` sequences from.
+func (n *normalizer) writtenDirectioned(member rdf.Term) bool {
+	membership := n.meta(n.memberMembership[member.Value])
+	if result, _ := n.graph.Lexical(member, rdf.SysML+"isResult"); membership == mReturnParameterMembership || result == "true" {
+		return true
+	}
+	_, directed := n.graph.Lexical(member, rdf.SysML+pDirection)
+	return directed && membership != mSubjectMembership && membership != mActorMembership && membership != mStakeholderMembership
 }
 
 // isMessage is ast.Usage.IsMessage read off an element graph: a flow owning no end

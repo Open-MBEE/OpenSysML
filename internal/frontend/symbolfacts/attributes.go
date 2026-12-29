@@ -20,6 +20,9 @@ func (sc *Context) attributesOf(sym *symbols.Symbol) ([]*Attribute, int32) {
 		if !isAttributeSymbol(member) || !member.Named() || seen[member.Name] {
 			continue
 		}
+		if member.OwnerScope != sym.Scope && !sc.identified(member) {
+			continue
+		}
 		seen[member.Name] = true
 		if sc.libraryDeclared(member) && member.OwnerScope != sym.Scope {
 			withheld++

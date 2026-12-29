@@ -1,0 +1,9 @@
+{
+	"type": "action",
+	"trace": true,
+	"outputs": {
+		"log": {"type": "Integer", "value": 12},
+		"x": {"type": "Integer", "value": 1},
+		"y": {"type": "Integer", "value": 2}
+	}
+}

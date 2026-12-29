@@ -1224,10 +1224,12 @@ func (m *migration) reception(r *sysmlv1.Element) {
 	if performed != nil && m.asUsage[performed] {
 		route.used[m.nameFor(performed)] = true
 	}
+	spread := ""
 	body := func() {
 		from := "start"
 		if len(ports) > 0 {
 			from = freshIn(route.used, "spread")
+			spread = from
 			m.w.line("first start then " + from + ";")
 			m.w.line("fork " + from + ";")
 		}
@@ -1242,6 +1244,9 @@ func (m *migration) reception(r *sysmlv1.Element) {
 		m.names[r], m.asUsage[r] = usage, true
 		m.w.block(performActionKeyword+writeName(usage), body)
 		m.declares(r, owner, writeName(usage), "")
+		if spread != "" {
+			m.declares(r, owner, writeName(usage)+"::"+spread, "spread")
+		}
 		desc = "written as an action usage accepting " + m.nameFor(sig)
 	} else {
 		parameter := ""
@@ -1250,6 +1255,9 @@ func (m *migration) reception(r *sysmlv1.Element) {
 		m.declares(r, owner, writeName(name), "def")
 		if parameter != "" {
 			m.declares(r, owner, writeName(name)+"::"+writeName(parameter), "context")
+		}
+		if spread != "" {
+			m.declares(r, owner, writeName(name)+"::"+spread, "spread")
 		}
 		ins, _ := m.contextIns(m.contextOf(r), owner)
 		if ins == "" {

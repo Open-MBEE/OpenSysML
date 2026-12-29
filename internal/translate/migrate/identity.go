@@ -134,24 +134,30 @@ func (m *migration) viewIdentity(v *view, bind func(root string)) {
 	}
 }
 
-// tableIdentity writes, for the one table definition of identified view v, ids made of the
-// diagram's xmi:id as the identities of its Document, the Document's Table and its row query.
+// tableIdentity identifies, by ids made of identified view v's xmi:id, the Document, Table and
+// row query of its one table definition, then the Table's calculation and the query's parameter.
 func (m *migration) tableIdentity(v *view) {
 	// A Document at the top level is a root of its own, which the view's id does not bind.
 	if len(v.tables) != 1 || !v.tables[0].written() || v.host == nil {
 		return
 	}
 	td, host := v.tables[0], m.memberRef(v.host, nil)+"::"
-	doc := host + writeName(td.doc)
-	for _, made := range []struct{ name, role string }{
-		{doc, "document"}, {doc + "::rows", "table"}, {host + writeName(td.query), "query"},
-	} {
+	doc, query := host+writeName(td.doc), host+writeName(td.query)
+	mades := []madeOfView{
+		{doc, "document", ""}, {doc + "::rows", "table", ""}, {query, queryRole, ""},
+		{doc + "::rows::rows", "table-rows", "table"},
+	}
+	if parameter := soleParameter(td.l.rows, m.queryPrefix(v.host)); parameter != "" {
+		mades = append(mades, madeOfView{query + "::" + parameter, queryRole + "-" + parameter, queryRole})
+	}
+	for _, made := range mades {
 		id := v.d.ID + "-" + made.role
 		lost := func(why string) {
 			m.noteView(v, "no identity is written for "+made.name+": "+why)
 		}
 		// A made id gives way to the xmi:ids the document writes, as an element's does.
 		switch other, held := m.sourceSpaces[id]; {
+		case made.within != "" && m.identifiedViews[v.d.ID+"-"+made.within] != v:
 		case m.inSource(id):
 			lost(id + " is the xmi:id of another element")
 		case held:
@@ -160,10 +166,29 @@ func (m *migration) tableIdentity(v *view) {
 			lost("it is identified by " + m.identities[made.name].ID)
 		default:
 			m.identifiedViews[id] = v
+			if made.within != "" {
+				m.besideOwn[id] = v.d.ID + "-" + made.within
+			}
 			m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + made.name +
 				" { id = " + source.StandardStringText(id) + "; }")
 		}
 	}
+}
+
+// madeOfView is a declaration written for a view's diagram, the role of its identity, and
+// the role of the one made for that diagram that must stand as well, "" when none need.
+type madeOfView struct{ name, role, within string }
+
+// queryRole is the role of the identity made for a row query.
+const queryRole = "query"
+
+// soleParameter names the one parameter the query of body is written with; "" when it has
+// none or several, which are numbered in the order the expression meets them.
+func soleParameter(body qx, prefix string) string {
+	if _, parameters := hoistShared(body, prefix); len(parameters) == 1 {
+		return parameters[0].name
+	}
+	return ""
 }
 
 // noteView adds a note to the report entry of the diagram v is written for.
@@ -339,6 +364,14 @@ func (m *migration) declaresBeside(e, under *sysmlv1.Element, name, role string)
 	}
 }
 
+// declaresWithin records, as declaresBeside does, a member identified only where the
+// declaration of e under role within is.
+func (m *migration) declaresWithin(e, under *sysmlv1.Element, name, role, within string) {
+	if m.projectID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true, within: within})
+	}
+}
+
 // documentIdentity records the Document definition named name in host's body as made of its
 // «Document» class; one at the top level, which alone would bind a root, takes none.
 func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) {
@@ -365,6 +398,12 @@ func (m *migration) planBlockIdentities(dp *docPlan) {
 			cp.made = m.madeRole(dp, within, cp.links()...)
 			if calc := cp.calc(); calc != "" {
 				cp.madeCalc = m.madeRole(dp, cp.made, calc)
+			}
+			if cp.query != "" && cp.table == nil {
+				cp.madeQuery = m.madeRole(dp, cp.made, queryRole)
+				if parameter := soleParameter(cp.rows, m.queryPrefix(dp.host)); parameter != "" {
+					cp.madeParameter = m.madeRole(dp, cp.madeQuery, parameter)
+				}
 			}
 			if cp.section != nil {
 				walk(cp.section, cp.made)
@@ -430,15 +469,30 @@ func (m *migration) madeRole(dp *docPlan, within string, links ...string) string
 // blockIdentity records target in dp's Document as made of its «Document» class under role,
 // standing only where the one under within does; an id made twice is written for neither.
 func (m *migration) blockIdentity(dp *docPlan, target, role, within string) {
+	m.madeIdentity(dp, writeName(dp.root.name)+strings.TrimPrefix(target, dp.target), target, role, within)
+}
+
+// queryIdentity records the row query written beside dp's Document for block cp, and the
+// query's one parameter, as made of the «Document» class under the block's role.
+func (m *migration) queryIdentity(dp *docPlan, cp *contentPlan) {
+	name := writeName(cp.query)
+	shown := m.qualified(append(m.segments(dp.host), cp.query))
+	m.madeIdentity(dp, name, shown, cp.madeQuery, cp.made)
+	parameter := "::" + strings.TrimPrefix(cp.madeParameter, cp.madeQuery+"-")
+	m.madeIdentity(dp, name+parameter, shown+parameter, cp.madeParameter, cp.madeQuery)
+}
+
+// madeIdentity records the member name of dp's host, noted as shown, as made of its
+// «Document» class under role, standing only where the one under within does.
+func (m *migration) madeIdentity(dp *docPlan, name, shown, role, within string) {
 	class := dp.d.Class
 	if role == "" {
 		return
 	}
 	if id := class.ID + "-" + role; m.madeBlockIDs[id] != 1 {
-		m.note(class, "no identity is written for "+target+": "+id+" is made of another section or block as well")
+		m.note(class, "no identity is written for "+shown+": "+id+" is made of another section or block as well")
 		return
 	}
-	name := writeName(dp.root.name) + strings.TrimPrefix(target, dp.target)
 	m.alsoDeclared[class] = append(m.alsoDeclared[class], alsoDeclared{under: dp.host, name: name, role: role, besideOwn: true, within: within})
 }
 
@@ -577,7 +631,7 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 			}
 		}
 		for id, own := range m.besideOwn {
-			if m.identifiedBy[id] != nil {
+			if m.identifiedBy[id] != nil || m.identifiedViews[id] != nil {
 				followers[id] = own
 			}
 		}
