@@ -98,3 +98,18 @@ func TestViewRenderingCountsInheritedOnes(t *testing.T) {
 	}`
 	w8dWantLines(t, src, "only-one-view-rendering", 6, 8, 21, 22, 25)
 }
+
+// A known limit: name lookup takes ra from Y, as rx redefines it, though H hides rx and KerML 1.1
+// §8.3.3.1.10 leaves Y both ra and rb. The count follows lookup, so Y is accepted.
+func TestViewRenderingCountFollowsLookupPastAHiddenOverride(t *testing.T) {
+	const src = `package P {
+		rendering def RD;
+		view def A { render rendering ra : RD; }
+		view def B { render rendering rb : RD; }
+		view def X :> A { render rendering rx :>> ra; }
+		view def H :> X { private render rendering rh : RD; }
+		view def Y :> H, A, B;
+		view def Two :> A, B;
+	}`
+	w8dWantLines(t, src, "only-one-view-rendering", 8)
+}
