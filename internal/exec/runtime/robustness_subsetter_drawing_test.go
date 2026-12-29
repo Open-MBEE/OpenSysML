@@ -286,8 +286,8 @@ func TestRuntimeRobustnessDefaultedSubsetDrawsWhatATryMade(t *testing.T) {
 	}
 }
 
-// No object made while a value is tried outlives its refusal: the objects made are those the values read in the end
-// have or read, and a limit admitting them is not met.
+// No object made while a value is tried outlives its refusal: in these models the objects made are those the values
+// read in the end have or read, and a limit admitting just those is not met.
 func TestRuntimeRobustnessDefaultedSubsetKeepsNoObjectOfATry(t *testing.T) {
 	t.Parallel()
 	const own = "if SequenceFunctions::isEmpty(selected) ? other else if SequenceFunctions::includes(selected, other) ? more else "

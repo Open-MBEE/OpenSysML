@@ -1191,10 +1191,8 @@ func (ctx *Context) beginProbe() func() {
 // triedPerStep is how many steps the values a run tries and gives up may spend for each step of its limit.
 const triedPerStep = 100
 
-// beginDraw brackets trying values for a feature one after another. charge is called for each given up: it gives back
-// what the try spent, undone with it, but one step, so what bounds the tries is their number, and the step limit
-// triedPerStep times over what they spend together. One drawing meanwhile, or an evidence preview, keeps its charges,
-// so that tries within tries stay bounded too.
+// beginDraw brackets trying a feature's values in turn. charge gives back what one given up spent but a step, and fails
+// once they spend triedPerStep times the step limit. Within another drawing or an evidence preview it gives none back.
 func (ctx *Context) beginDraw() (charge func() error, end func()) {
 	run := ctx.run
 	if run.drawing || run.fixedLimit {
