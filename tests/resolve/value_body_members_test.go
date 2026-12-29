@@ -3,6 +3,12 @@ package resolve_test
 import (
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // A feature valued by a body expression, with no specialization or direction of its own,
@@ -52,5 +58,78 @@ func TestBodyValuedFeatureWithoutValuationSpecializationReadsNoBodyMembers(t *te
 	want := []string{"unresolved member: a", "unresolved member: b", "unresolved member: c", "unresolved member: d"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("diagnostics = %q, want %q", got, want)
+	}
+}
+
+// A member the feature declares itself hides the one of that name its value's body holds, for the
+// feature and for whatever inherits from it; the body's other members are still inherited.
+func TestDeclaredMemberHidesTheValueBodysMemberOfItsName(t *testing.T) {
+	got := resolvedWithModel(t, `package N {
+	part base = { part pin { part inBody; } part extra; } { part pin { part declared; } }
+	part sub :> base;
+	part own { ref r :> base.pin.declared; }
+	part inherited { ref r :> sub.pin.declared; }
+	part other { ref r :> sub.extra; }
+	part hiddenOwn { ref r :> base.pin.inBody; }
+	part hiddenInherited { ref r :> sub.pin.inBody; }
+}`)
+	want := []string{"unresolved member: inBody", "unresolved member: inBody"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("diagnostics = %q, want %q", got, want)
+	}
+}
+
+// The members enumerated for a feature are the ones a lookup by name answers: the public members of
+// the body it is valued with are among them, for the feature and for one that inherits from it.
+func TestMembersOfABodyValuedFeatureListTheBodysMembers(t *testing.T) {
+	p := parser.New(source.New("app.sysml", []byte(`package N {
+	part mount = { part pin; private part hidden; attribute d = 3; } { part own; }
+	part sub :> mount;
+	part typed : N::T = { part unread; };
+	part def T;
+}`)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+	}
+	idx := libs.NewModelIndex()
+	idx.AddDocument("app.sysml", root)
+	idx.ExpandWildcardImports()
+	r := resolve.New(idx)
+	model := semantics.NewModel(r)
+	r.SetModel(model)
+	r.ResolveDocument("app.sysml", root)
+
+	for _, tc := range []struct {
+		owner string
+		want  []string
+		lacks []string
+	}{
+		{"N::mount", []string{"own", "pin", "d"}, []string{"hidden"}},
+		{"N::sub", []string{"own", "pin", "d"}, []string{"hidden"}},
+		{"N::typed", nil, []string{"unread"}},
+	} {
+		syms := idx.LookupQualified(tc.owner)
+		if len(syms) != 1 {
+			t.Fatalf("%s: %d symbols", tc.owner, len(syms))
+		}
+		listed := map[string]bool{}
+		for _, member := range model.MembersOf(syms[0]) {
+			listed[model.EffectiveNameOf(member)] = true
+		}
+		names := map[string]bool{}
+		for _, name := range model.MemberNames(syms[0]) {
+			names[name] = true
+		}
+		for _, name := range tc.want {
+			if _, ok := model.LookupMember(syms[0], name); !ok || !listed[name] || !names[name] {
+				t.Errorf("%s: member %s: looked up %v, listed %v, named %v", tc.owner, name, ok, listed[name], names[name])
+			}
+		}
+		for _, name := range tc.lacks {
+			if _, ok := model.LookupMember(syms[0], name); ok || listed[name] {
+				t.Errorf("%s: %s is a member: looked up %v, listed %v", tc.owner, name, ok, listed[name])
+			}
+		}
 	}
 }
