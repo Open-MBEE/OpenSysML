@@ -17,9 +17,8 @@ const selectionModel = `package test {
     }
 }`
 
-// TestEvalChainFromASelectionKeepsTheSelection checks that a chain from a value `#` selects
-// reads that value: one past the last is out of range whatever is called or read on it, and
-// a variant is not named through one value of its variation.
+// TestEvalChainFromASelectionKeepsTheSelection checks that a chain from a value `#` selects reads
+// that value: past the last it is out of range, and no variant is named through it.
 func TestEvalChainFromASelectionKeepsTheSelection(t *testing.T) {
 	binary := buildCLI(t)
 
