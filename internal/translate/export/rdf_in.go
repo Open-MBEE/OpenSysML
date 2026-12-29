@@ -3384,6 +3384,10 @@ func (h *usageHeadWriter) kindKeyword() error {
 			h.keyword = "message"
 		}
 	}
+	if kind == ast.UsageFlow && h.keyword == "message" {
+		// `message` states the abstractness itself (SysML v2 8.2.2.16).
+		h.words = slices.DeleteFunc(h.words, func(word string) bool { return word == "abstract" })
+	}
 	// The RequirementUsage a RequirementVerificationMembership owns is spelled
 	// `verify`, whether or not the graph recorded the keyword.
 	if h.keyword == usageKeyword(ast.UsageSatisfy) && d.verifiedRequirement(el) {

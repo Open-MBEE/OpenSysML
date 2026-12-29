@@ -107,3 +107,9 @@ func (u *Usage) IsMessage() bool {
 	}
 	return u.Keyword == "message" || u.FlowEnds == nil || (u.FlowEnds.From == nil && u.FlowEnds.To == nil)
 }
+
+// DeclaredMessage reports whether the usage is written with `message`, which
+// makes it abstract with or without the word (SysML v2 8.2.2.16).
+func (u *Usage) DeclaredMessage() bool {
+	return u.Kind == UsageFlow && u.Keyword == "message"
+}
