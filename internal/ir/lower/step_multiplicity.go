@@ -633,7 +633,7 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 			}
 			if !g.supportedRepeatedBinding(node, binding) {
 				return g.stepError(node, model, StepMultiplicityUnsupportedCode,
-					"bindings at pins of a repeated action step are unsupported", binding.Decl)
+					"bindings at pins of a repeated action step are unsupported", binding.decl)
 			}
 			if err := g.checkRepeatedBindingEnd(node, binding, model); err != nil {
 				return err
@@ -711,7 +711,7 @@ func (g *ActionGraph) checkRepeatedBindingEnd(node ast.Node, binding PinBinding,
 		return nil
 	}
 	return g.stepError(node, model, StepMultiplicityUnsupportedCode,
-		"a binding distributes a multi-valued end over the performances in an assignment the model leaves open", binding.Decl)
+		"a binding distributes a multi-valued end over the performances in an assignment the model leaves open", binding.decl)
 }
 
 func connectionEndStartsAt(end string, path []string) bool {
@@ -799,6 +799,11 @@ func (g *ActionGraph) stepError(node ast.Node, model *semantics.Model, code, rea
 // repeated step for a reason outside the built-in succession checks.
 func (g *ActionGraph) StepError(node ast.Node, model *semantics.Model, code, reason string, declaration ast.Node) *StepMultiplicityError {
 	return g.stepError(node, model, code, reason, declaration)
+}
+
+// BindingStepError is StepError reported at the declaration of binding.
+func (g *ActionGraph) BindingStepError(node ast.Node, model *semantics.Model, code, reason string, binding PinBinding) *StepMultiplicityError {
+	return g.stepError(node, model, code, reason, binding.decl)
 }
 
 // StepErrorSite is the declaration a step error is reported at: the one it names, else

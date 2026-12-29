@@ -931,7 +931,10 @@ type PinBinding struct {
 	// an end naming none; the action's own frame holds that pin.
 	OtherParameter string
 	Scope          *symbols.Scope // the scope the binding was written in
-	Decl           *ast.Usage
+	decl           *ast.Usage
+	// PinSym is the pin a binding from its own value is at, as the node's body declares it; nil for
+	// another binding and where no body declares the pin.
+	PinSym *symbols.Symbol
 	// FromValue marks the binding a pin's own value states (`inout n = ticks;`): the
 	// value is the pin's initial value alone when no feature around the node holds it.
 	FromValue bool
@@ -1730,7 +1733,7 @@ type nodeLookup func(name string) ast.Node
 // bindsReplacedNode reports whether an end of a general body's binding names a
 // node of that body the graph has no node for, so the binding holds at no end.
 func bindsReplacedNode(nodes nodeLookup, body *symbols.Scope, u *ast.Usage) bool {
-	binding, ok := lowerBinding(u, body)
+	binding, ok := writtenBinding(u, body)
 	if !ok {
 		return false
 	}
@@ -1870,7 +1873,7 @@ func flowSourceNamed(graph *flowDraft, name string) ast.Node {
 // lowerPinBindings lowers a binding to one PinBinding per end that addresses a
 // pin of a node nodes resolves; a binding addressing no node lowers to nothing.
 func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) ([]PinBinding, error) {
-	binding, ok := lowerBinding(u, scope)
+	binding, ok := writtenBinding(u, scope)
 	if !ok {
 		return nil, nil
 	}
@@ -1900,7 +1903,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			otherPath: otherPath,
 			OtherPin:  otherPin,
 			Scope:     scope,
-			Decl:      u,
+			decl:      u,
 		}
 		if otherNode == nil {
 			if chain, feature, ok := assignTarget(other); ok {
@@ -1923,9 +1926,12 @@ type OwnBinding struct {
 
 // ownBindings lowers a binding whose ends each name one feature and no node.
 func ownBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) []OwnBinding {
-	binding, ok := lowerBinding(u, scope)
+	binding, ok := writtenBinding(u, scope)
 	if !ok {
 		return nil
+	}
+	if binding.multiplicity != nil || binding.Ends[0].multiplicity != nil || binding.Ends[1].multiplicity != nil {
+		binding.measure(graph.Semantics())
 	}
 	own := OwnBinding{Binding: binding}
 	for i, end := range binding.Ends {
@@ -2428,12 +2434,27 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true,
-		InitializerOnly: pin.ValueIsInitial || pin.ValueIsDefault}
+	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, decl: pin, FromValue: true,
+		PinSym: valuedPin(node, pin, scope), InitializerOnly: pin.ValueIsInitial || pin.ValueIsDefault}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
 	}
 	return binding, true
+}
+
+// valuedPin is the symbol of a pin valued by its own value: the member of scope declaring
+// it, else the member of the node's body, which scope holds as a child.
+func valuedPin(node, pin *ast.Usage, scope *symbols.Scope) *symbols.Symbol {
+	if scope == nil {
+		return nil
+	}
+	if sym := scope.MemberDeclaring(pin); sym != nil {
+		return sym
+	}
+	if scope.Node() != ast.Node(node) {
+		scope = scope.ChildFor(node)
+	}
+	return scope.MemberDeclaring(pin)
 }
 
 // qualifiedEndFeature names the feature a qualified path ends in (`Bench::level`

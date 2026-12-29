@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/birschema"
 )
 
 // sampleAction is a two-node flow whose second node is reached by a guarded succession.
@@ -192,5 +194,40 @@ func TestZeroValuesAreRefusedNotDereferenced(t *testing.T) {
 	vertex := &Artifact{Version: Version, Kind: KindAction, Root: 1, Flows: []Flow{{}}, Elements: []Element{}}
 	if err := Validate(vertex); err != nil {
 		t.Errorf("an empty flow: %v", err)
+	}
+}
+
+// A binding's element and a pin binding's pin element are optional: a form writing
+// neither still reads, and one writing both reads back as written and is admitted by the schema.
+func TestBindingElementsAreOptional(t *testing.T) {
+	t.Parallel()
+	without := sampleAction()
+	without.Flows[0].ValueBindings = []PinBinding{{Node: 1, Pin: "x", FromValue: true}}
+	without.Flows[0].OwnBindings = []OwnBinding{{Ends: [2]string{"x", "x"}}}
+	with := sampleAction()
+	with.Flows[0].ValueBindings = []PinBinding{{Node: 1, Pin: "x", FromValue: true, PinElement: 1}}
+	with.Flows[0].OwnBindings = []OwnBinding{{Ends: [2]string{"x", "x"}, Binding: Binding{Element: 1}}}
+	for name, art := range map[string]*Artifact{"without": without, "with": with} {
+		form, err := Encode(art)
+		if err != nil {
+			t.Fatalf("%s: encode: %v", name, err)
+		}
+		if wrote := strings.Contains(string(form), `"pinElement"`) && strings.Contains(string(form), `"element": 1`); wrote != (name == "with") {
+			t.Errorf("%s: the form writes the elements: %v\n%s", name, wrote, form)
+		}
+		decoded, err := Decode(form)
+		if err != nil {
+			t.Fatalf("%s: decode: %v", name, err)
+		}
+		flow := decoded.Flows[0]
+		if got, want := flow.ValueBindings[0].PinElement, art.Flows[0].ValueBindings[0].PinElement; got != want {
+			t.Errorf("%s: the pin element reads back %d, want %d", name, got, want)
+		}
+		if got, want := flow.OwnBindings[0].Binding.Element, art.Flows[0].OwnBindings[0].Binding.Element; got != want {
+			t.Errorf("%s: the binding's element reads back %d, want %d", name, got, want)
+		}
+		if err := birschema.Validate(form); err != nil {
+			t.Errorf("%s: the schema refuses the form: %v", name, err)
+		}
 	}
 }

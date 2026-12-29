@@ -312,7 +312,7 @@ func ToCalc(sym *symbols.Symbol, env CalcEnv) (*program.Calc, *CalcTrees) {
 	calc.ParamNames = paramNames(calc.Params)
 	calc.DefaultOrder = defaultOrder(calc.Params, calc.Aliases, trees)
 	calc.BodyOutputs = assignedOutputs(trees.Steps, calc.Outputs, calc.Aliases)
-	trees.Bindings = calcBindings(chain)
+	trees.Bindings = calcBindings(chain, env)
 	for i := range trees.Bindings {
 		trees.Bindings[i].Intern(&trees.BindingExprs)
 	}
@@ -1213,11 +1213,11 @@ func redefinedDeclarations(stmts []Statement, specific []*symbols.Symbol, env Ca
 	return stmts
 }
 
-func calcBindings(chain []*symbols.Symbol) []Binding {
+func calcBindings(chain []*symbols.Symbol, env CalcEnv) []Binding {
 	var out []Binding
 	for _, link := range chain {
 		if link != nil {
-			out = append(out, ToBindings(link.Decl, declScope(link))...)
+			out = append(out, ToBindings(link.Decl, declScope(link), env.Semantics)...)
 		}
 	}
 	return out
@@ -1244,7 +1244,7 @@ func resultBindingExpr(bindings []Binding) ast.Node {
 // that returns or assigns an output, or a binding of the result.
 func CalcStatesComputation(chain []*symbols.Symbol, env CalcEnv) bool {
 	body, _, _ := calcBodyWithOrder(chain, env, nil)
-	if Returns(body) || resultBindingExpr(calcBindings(chain)) != nil {
+	if Returns(body) || resultBindingExpr(calcBindings(chain, env)) != nil {
 		return true
 	}
 	var aliases map[string]string

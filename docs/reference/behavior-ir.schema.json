@@ -251,6 +251,10 @@
       "additionalProperties": false,
       "description": "A binding connector between two feature paths.",
       "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The connector's own element, absent where its scope declares none."
+        },
         "ends": {
           "description": "The two ends.",
           "items": {
@@ -1804,6 +1808,10 @@
         "pin": {
           "description": "The pin.",
           "type": "string"
+        },
+        "pinElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The pin a binding from its own value is at, absent for another binding."
         },
         "scope": {
           "$ref": "#/$defs/scopeRef",

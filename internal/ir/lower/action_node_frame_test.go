@@ -127,7 +127,7 @@ func TestActionBindingAtANodePin(t *testing.T) {
 				i, getNodeName(got.node), got.Pin, FeaturePath(got.other), got.otherNode, got.OtherPin,
 				w.pin, w.other, w.otherNode, w.otherPin)
 		}
-		if got.Decl == nil {
+		if got.decl == nil {
 			t.Errorf("binding %d carries no declaration", i)
 		}
 		// An end at a node's pin is kept apart from the expressions the flow evaluates.

@@ -73,6 +73,9 @@ func TestActionGraphValueBindings(t *testing.T) {
 		if got.node != w.node || got.Pin != w.pin || got.otherNode != w.otherNode || got.OtherPin != w.otherPin || got.OtherParameter != w.parameter || !got.FromValue {
 			t.Errorf("value binding %d = node %s pin %s other %v.%s parameter %q, want %+v", i, getNodeName(got.node), got.Pin, got.otherNode, got.OtherPin, got.OtherParameter, w)
 		}
+		if got.PinSym == nil || got.PinSym.Decl != ast.Node(got.decl) {
+			t.Errorf("value binding %d names the pin %v, want the symbol of the pin its value is written at", i, got.PinSym)
+		}
 	}
 	if len(graph.Bindings) != 1 || graph.Bindings[0].node != pack || graph.Bindings[0].Pin != "boxed" || graph.Bindings[0].OtherParameter != "toast" {
 		t.Errorf("bindings = %+v, want pack.boxed to the parameter toast", graph.Bindings)

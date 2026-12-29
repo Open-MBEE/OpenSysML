@@ -133,7 +133,7 @@ func (e ActionEdge) Declared() ast.Node {
 func (f ObjectFlow) Declared() ast.Node { return f.decl }
 
 // Declared is the usage the binding was lowered from.
-func (b PinBinding) Declared() *ast.Usage { return b.Decl }
+func (b PinBinding) Declared() *ast.Usage { return b.decl }
 
 // PathDecls are the declarations Path steps through into nested flows, which
 // this graph does not number.
@@ -406,4 +406,7 @@ func (e ActionEdge) GuardedFalse() bool {
 }
 
 // Declared is the connector the binding was lowered from.
-func (b Binding) Declared() ast.Node { return b.Decl }
+func (b Binding) Declared() ast.Node { return b.decl }
+
+// Written reports whether the binding was lowered from a connector, which gives it its Origin.
+func (b Binding) Written() bool { return b.Origin.Kind != "" }

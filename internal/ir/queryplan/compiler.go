@@ -552,7 +552,7 @@ func (c *compiler) declaredResult(sym *symbols.Symbol) (effectiveResult, bool, e
 	}
 
 	var expression ast.Node
-	for _, binding := range lower.ToBindings(sym.Decl, sym.Scope) {
+	for _, binding := range lower.ToBindings(sym.Decl, sym.Scope, c.model) {
 		for i := range binding.Ends {
 			if binding.Ends[i].Path != "result" {
 				continue
