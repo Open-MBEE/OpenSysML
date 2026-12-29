@@ -172,6 +172,11 @@ func (r *Resolver) InDocument(doc string, f func()) {
 	r.Diagnostics = nil
 	if len(r.stack) == 0 {
 		r.emptyFrame(doc)
+		r.passing = true
+		defer func() {
+			r.passing = false
+			clear(r.missedAside)
+		}()
 	}
 	r.EnterDoc(doc)
 	defer r.LeaveDoc()

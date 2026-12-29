@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -26,6 +27,9 @@ func TestDiagnosticsAllAfterEditsMatchesAFreshWorkspace(t *testing.T) {
 	lib2 := editInput("/lib2.sysml", "package Lib2 { part def X; }")
 	aliasB := editInput("/b.sysml", "package B { alias E for A::Motor; part def Engine; }")
 	aliasC := editInput("/c.sysml", "package C { private import B::*; part c : Engine; part d : E; }")
+	tangleC := editInput("/c.sysml", "package C { alias X for D::X; alias T for B::X; part v : X; }")
+	tangleD := editInput("/d.sysml", "package D { alias X for C::T; }")
+	chainA := editInput("/a.sysml", "package A { alias T for C::T; alias X for C::Nope; part v : X; part w : C::T; }")
 	cycleA := editInput("/a.sysml", "package A { alias X for B::Y; }")
 	cycleB := editInput("/b.sysml", "package B { alias Y for A::X; }")
 	cycleC := editInput("/c.sysml", "package C { part c : A::X; part d : B::Y; }")
@@ -47,9 +51,32 @@ func TestDiagnosticsAllAfterEditsMatchesAFreshWorkspace(t *testing.T) {
 			{editInput("/d.sysml", "package D { part def Root { attribute mass : ScalarValues::Integer; } part def Engine :> Root; }")},
 			{editInput("/d.sysml", "package D { part def Root :> A::Engine; }")},
 		}},
-		// A name bound by an alias naming nothing is unresolved, whichever document is analyzed first.
+		// Another document's alias naming nothing is its own document's error alone, whichever is analyzed first.
 		{"dangling alias, alias first", [][]Input{{aliasB}, {aliasC}}},
 		{"dangling alias, alias last", [][]Input{{aliasC}, {aliasB}}},
+		{"dangling alias behind another document's, read first", [][]Input{{tangleC}, {tangleD}}},
+		{"dangling alias behind another document's, read last", [][]Input{{tangleD}, {tangleC}}},
+		{"dangling alias behind another document's, reader reopened", [][]Input{{tangleC, tangleD}, {tangleC}}},
+		{"dangling alias behind another document's, alias reopened", [][]Input{{tangleC, tangleD}, {tangleD}}},
+		{"dangling alias behind another document's, declared first", [][]Input{
+			{editInput("/c.sysml", "package C { alias T for B::X; alias X for D::X; part v : X; }"), tangleD},
+			{tangleD},
+		}},
+		// A recorded alias for an alias naming nothing is read as the same alias read from source is.
+		{"recorded alias for another document's dangling alias", [][]Input{
+			{
+				chainA,
+				editInput("/b.sysml", "package B { part def Def; alias T for Gone::X; part w : B::T; }"),
+				editInput("/c.sysml", "package C { public import A::*; alias X for A::X; part w : A::T; }"),
+			},
+			{
+				chainA,
+				editInput("/b.sysml", "package B { alias T for A::X; part w : A::T; }"),
+				editInput("/c.sysml", "package C { alias X for D::X; alias T for X; part w : A::T; }"),
+				editInput("/d.sysml", "package D { part def Def; }"),
+			},
+			{chainA},
+		}},
 		// Aliases of different documents naming each other end the read instead of repeating it.
 		{"alias cycle across documents, aliases first", [][]Input{{cycleA}, {cycleB}, {cycleC}}},
 		{"alias cycle across documents, aliases last", [][]Input{{cycleC}, {cycleB}, {cycleA}}},
@@ -106,8 +133,66 @@ func TestDiagnosticsAllAfterEditsMatchesAFreshWorkspace(t *testing.T) {
 				if total == 0 {
 					t.Fatal("the fresh workspace reports nothing, so the case pins nothing")
 				}
+				if strings.HasPrefix(tc.name, "dangling alias") && total != 1 {
+					t.Errorf("%d diagnostics, want the alias's own alone: %v", total, want)
+				}
+				if !cached {
+					return
+				}
+				// A workspace opened over the records the first one wrote answers the same.
+				again := NewWorkspace(opts...)
+				again.OpenAll(all)
+				for i, d := range again.DiagnosticsAll(names) {
+					if !sameDiagnostics(d, want[i]) {
+						t.Errorf("%s over the records: %v\nopened fresh: %v", names[i], d, want[i])
+					}
+				}
 			})
 		}
+	}
+}
+
+// A ring of aliases, one a document, is read once a document: 64 would not end were each alias read anew
+// from every other.
+func TestDiagnosticsAllReadsAnAliasRingAcrossDocumentsOnce(t *testing.T) {
+	const ring = 64
+	var all []Input
+	var names []string
+	for i := range ring {
+		in := editInput(fmt.Sprintf("/p%d.sysml", i), fmt.Sprintf("package P%d { alias N for P%d::N; }", i, (i+1)%ring))
+		all, names = append(all, in), append(names, in.Name)
+	}
+	q := editInput("/q.sysml", "package Q { public import P0::N::*; part p : EX; }")
+	all, names = append(all, q), append(names, q.Name)
+	for _, cached := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cache=%v", cached), func(t *testing.T) {
+			var opts []Option
+			if cached {
+				cache, err := libs.NewCacheIn(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				opts = append(opts, WithRecordCache(cache))
+			}
+			ws := NewWorkspace(opts...)
+			ws.OpenAll(all)
+			ws.DiagnosticsAll(names)
+			// Each edit sends the documents that read the edited one to the analysis kept across edits.
+			ws.OpenAll([]Input{all[0]})
+			ws.DiagnosticsAll(names)
+			ws.OpenAll([]Input{q})
+			fresh := NewWorkspace()
+			fresh.OpenAll(all)
+			got, want := ws.DiagnosticsAll(names), fresh.DiagnosticsAll(names)
+			for i, name := range names {
+				if !sameDiagnostics(got[i], want[i]) {
+					t.Errorf("%s after the edits: %v\nopened fresh: %v", name, got[i], want[i])
+				}
+			}
+			if len(want[ring]) == 0 {
+				t.Fatal("expected EX to be reported: the ring names no namespace")
+			}
+		})
 	}
 }
 

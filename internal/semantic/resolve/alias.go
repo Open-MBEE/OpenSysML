@@ -27,7 +27,11 @@ func (r *Resolver) AliasNamesNothing(sym *symbols.Symbol) bool {
 		return false
 	}
 	if sym.Recorded() {
-		return sym.Facts.Alias.IsZero()
+		if r.foreignAlias(sym) {
+			return false
+		}
+		end, named := r.recordedAliasEnd(sym)
+		return !named || end != nil && r.AliasNamesNothing(end)
 	}
 	al, ok := sym.Decl.(*ast.Alias)
 	if !ok || al.For == nil {
@@ -37,27 +41,40 @@ func (r *Resolver) AliasNamesNothing(sym *symbols.Symbol) bool {
 	return read && failed
 }
 
-// aliasTargetRead answers whether the alias sym's target reference failed, once it is read. Another
-// document's alias is read here quietly, so the answer does not wait on that document's analysis.
-func (r *Resolver) aliasTargetRead(sym *symbols.Symbol, al *ast.Alias) (failed, read bool) {
-	if r.foreignAlias(sym) {
-		if r.resolving[al.For] != 0 || r.resolvingAlias[sym] {
-			return false, false
+// recordedAliasEnd follows the recorded alias sym through the recorded aliases it names to the alias
+// read from source they end in, nil where they end in none; named is false where one names nothing.
+func (r *Resolver) recordedAliasEnd(sym *symbols.Symbol) (end *symbols.Symbol, named bool) {
+	seen := map[*symbols.Symbol]bool{}
+	for cur := sym; ; {
+		if cur.Kind != symbols.SymbolAlias || seen[cur] {
+			return nil, true
 		}
-		named := false
-		r.resolvingAlias[sym] = true
-		r.aside(func() { _, named = r.AliasTarget(sym) })
-		delete(r.resolvingAlias, sym)
-		return !named, true
+		if !cur.Recorded() {
+			return cur, true
+		}
+		seen[cur] = true
+		if cur = r.idx.Element(cur.Facts.Alias); cur == nil {
+			return nil, false
+		}
 	}
+}
+
+// aliasTargetRead answers whether the alias sym's target reference failed, once it is read. Another
+// document's alias never reads as failed: that failure is its own document's to report.
+func (r *Resolver) aliasTargetRead(sym *symbols.Symbol, al *ast.Alias) (failed, read bool) {
 	res, done := r.memo[al.For]
+	if r.foreignAlias(sym) {
+		return false, done && res.ok
+	}
+	if !done && r.missedAside[al.For] {
+		return true, true
+	}
 	return done && !res.ok, done
 }
 
-// foreignAlias reports whether sym is declared outside the document under analysis.
+// foreignAlias reports whether sym is declared outside the document whose names are being resolved.
 func (r *Resolver) foreignAlias(sym *symbols.Symbol) bool {
-	analyzing := r.analyzing()
-	return analyzing != "" && sym.DocName != "" && sym.DocName != analyzing
+	return r.document != "" && sym.DocName != "" && sym.DocName != r.document
 }
 
 // ResolveAliasTarget follows an alias symbol to its ultimate non-alias target.

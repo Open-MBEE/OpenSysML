@@ -325,6 +325,13 @@ type Resolver struct {
 	aliasLed       bool
 	aliasTargets   map[*symbols.Symbol]resolution
 	resolvingAlias map[*symbols.Symbol]bool
+	// passing is set while InDocument runs a document's analysis; redirected counts the quiet
+	// lookups under way that read another document's reference for it.
+	passing    bool
+	redirected int
+	// missedAside are those lookups that failed once the document's own names are resolved, kept
+	// until its analysis ends so its later passes read an alias of theirs as naming nothing.
+	missedAside map[*ast.QualifiedName]bool
 	// aliasMisses are the aliases that missed for now, cutMisses those waiting
 	// on a lookup, by its depth: see suspend, resume and leave.
 	aliasMisses map[*symbols.Symbol]aliasMiss
@@ -373,7 +380,7 @@ type Resolver struct {
 var memoSizeExempt = map[string]bool{
 	"resolving": true, "featuring": true, "redefining": true, "importStack": true,
 	"resolvingImports": true, "importVisits": true, "viewFiltersInProgress": true,
-	"colliding": true, "naming": true, "resolvingAlias": true, "aliasMisses": true, "cutMisses": true, "suggesting": true,
+	"colliding": true, "naming": true, "resolvingAlias": true, "missedAside": true, "aliasMisses": true, "cutMisses": true, "suggesting": true,
 	"probing": true, "valuesInProgress": true, "owners": true, "dependents": true,
 }
 
@@ -440,6 +447,7 @@ func New(idx *symbols.Index) *Resolver {
 		inheritedImports:  map[*symbols.Symbol]bool{},
 		aliasTargets:      map[*symbols.Symbol]resolution{},
 		resolvingAlias:    map[*symbols.Symbol]bool{},
+		missedAside:       map[*ast.QualifiedName]bool{},
 		aliasMisses:       map[*symbols.Symbol]aliasMiss{},
 		cutMisses:         map[int][]*symbols.Symbol{},
 		reportedQualified: map[*ast.QualifiedName]bool{},
@@ -821,7 +829,9 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	if r.foreignScope(scope) {
 		var sym *symbols.Symbol
 		var ok bool
+		r.redirected++
 		r.aside(func() { sym, ok = r.resolveQualified(scope, qn, hide) })
+		r.redirected--
 		return sym, ok
 	}
 	// A filter that skips the naming target or the borrowed name is the one qn's own
@@ -852,8 +862,16 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	}
 	if (res.ok || r.quiet == 0) && r.allVisible == 0 {
 		r.memoizeQualified(qn, hide, cacheMain, res)
+	} else if !res.ok && cacheMain && hide == nil && r.allVisible == 0 && r.pastOwnNames() {
+		r.missedAside[qn] = true
 	}
 	return r.found(res)
+}
+
+// pastOwnNames reports that the lookup under way is another document's reference, read for the
+// analysis of one whose own names are resolved already.
+func (r *Resolver) pastOwnNames() bool {
+	return r.passing && r.document == "" && r.redirected > 0 && r.quiet == r.redirected
 }
 
 // filteredKey keys the memo of a qualified name read under a filter the main memo does not serve.
@@ -865,6 +883,9 @@ func filteredKey(qn *ast.QualifiedName, hide *refFilter) filteredMemoKey {
 func (r *Resolver) memoizedQualified(qn *ast.QualifiedName, hide *refFilter, cacheMain bool) (resolution, bool) {
 	if cacheMain {
 		res, done := r.memo[qn]
+		if !done && hide == nil && r.missedAside[qn] {
+			return resolution{}, true
+		}
 		return res, done && (hide == nil || !res.unfiltered)
 	}
 	res, done := r.filtered[filteredKey(qn, hide)]
@@ -907,7 +928,11 @@ func (r *Resolver) readQualifiedPastAlias(scope *symbols.Scope, qn *ast.Qualifie
 		settled = false
 	case !r.resolvingAlias[alias]:
 		r.resolvingAlias[alias] = true
-		r.AliasTarget(alias)
+		if end, _ := r.recordedAliasEnd(alias); end != nil && alias.Recorded() {
+			r.AliasTarget(end)
+		} else {
+			r.AliasTarget(alias)
+		}
 		delete(r.resolvingAlias, alias)
 		res, settled = read()
 		settled = settled && !r.aliasUnread(res.sym)
