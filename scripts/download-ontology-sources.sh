@@ -24,6 +24,8 @@ KERML_XMI_SHA256="45b18775afe2b2fcdc70e24f37c6d2f344defcc3f38a02075a193354e2d7b4
 SYSML_XMI_SHA256="caa65d54f56798bf7582d173f7567e1eea37a49c45984f8bd7df145011cf8c6f"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/omg-mirror.sh
+source "$repo_root/scripts/omg-mirror.sh"
 target="$repo_root/build/ontology-sources"
 stamp="$target/.pin"
 pin="$ONTOLOGY_COMMIT $XMI_RELEASE $KERML_XMI_SHA256 $SYSML_XMI_SHA256"
@@ -56,7 +58,7 @@ fi
 fetch_xmi() {
 	local name="$1" sha="$2" url="https://www.omg.org/spec/$1/$XMI_RELEASE/$1.xmi" out="$staged/omg-xmi/$1.xmi" got
 	echo "Fetching $url ..."
-	curl --fail --silent --show-error --location --output "$out" "$url"
+	"$repo_root/scripts/fetch-https.sh" "$url" "$out" "$OMG_PINNED_FILE_MAX_BYTES"
 	got="$(sha256sum "$out" | cut -d' ' -f1)"
 	if [[ "$got" != "$sha" ]]; then
 		echo "error: $url has SHA-256 $got, this script pins $sha" >&2
