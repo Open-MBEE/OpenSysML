@@ -430,6 +430,7 @@
     "package": "npm run typecheck && npm test && npm run build -- --production && vsce package --no-dependencies --baseContentUrl https://github.com/Open-MBEE/OpenSysML/blob/HEAD/editors/vscode --baseImagesUrl https://github.com/Open-MBEE/OpenSysML/raw/HEAD/editors/vscode --out opensysml.vsix"
   },
   "dependencies": {
+    "@hpcc-js/wasm-graphviz": "1.30.0",
     "elkjs": "0.13.0",
     "libavoid-js": "0.4.5",
     "vscode-languageclient": "9.0.1"

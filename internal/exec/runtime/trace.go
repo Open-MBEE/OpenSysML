@@ -47,8 +47,8 @@ const (
 	// TraceWait is an action token parking at an accept node until the message or
 	// trigger it awaits arrives. The trace prints no line for it.
 	TraceWait
-	// TraceAssign is a value a body statement assigned to a feature; the statement's
-	// own lines show the evaluation, so the trace prints no line for it.
+	// TraceAssign is a value written to a feature: a body statement's assignment, or the state a
+	// dynamics holds at a sample, named by its action. The trace prints no line for it.
 	TraceAssign
 	// TraceDecide is a decision node resolved: its branches and the one taken.
 	// The trace prints no line for it.

@@ -47,6 +47,10 @@
       padding: 2rem 0 4rem;
       position: relative;
     }
+    /* The hero shares the header's colour, so the header keeps an edge for the page to scroll under. */
+    .md-header:has(~ .md-container > .osml-hero) {
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .16), 0 .2rem .5rem rgba(0, 0, 0, .45);
+    }
     .osml-hero__inner {
       width: 100%;
       max-width: 96rem;
@@ -128,15 +132,15 @@
       text-decoration: underline;
     }
 
-    /* The schematic: the stack drawn the way the site's Graphviz DOT renderings look —
-       a white figure, «kind» stereotype over a bold name, hairline edges with arrowheads. */
+    /* The schematic: a scene's model on the stage, as a plot, a table or the engine's own
+       Graphviz DOT rendering of one of its views. */
     .osml-schematic {
       position: relative;
       margin: 0 auto;
       padding: 1rem 0 .6rem;
     }
-    /* The stage reserves the diagram's room in the hero; the drawing itself covers the
-       whole hero, so a box can be dragged anywhere on the blue. */
+    /* The stage reserves the diagram's room in the hero; the drawing's SVG covers the whole
+       hero and is clipped to the stage once zoomed in. */
     .osml-schematic__stage {
       position: relative;
       min-height: 14rem;
@@ -212,11 +216,12 @@
       background: #fff8e1;
       box-shadow: inset 0 -2px 0 #ffd54f, inset 0 2px 0 #ffd54f;
     }
-    /* The zoom buttons sit over the diagram's corner, above the drawing. */
+    /* The zoom buttons take a row of their own above the drawing, never over it. */
+    .osml-schematic__stage:has(> .osml-schematic__zoom:not([hidden])) { margin-top: 2.3rem; }
     .osml-schematic__zoom {
       position: absolute;
-      top: .4rem;
-      right: .4rem;
+      top: -2.1rem;
+      right: 0;
       z-index: 2;
       display: flex;
       gap: .25rem;
@@ -254,162 +259,109 @@
       z-index: 1;
       font-family: Helvetica, Arial, sans-serif;
     }
-    .osml-diagram .shape,
-    .osml-diagram .port-shape {
-      fill: #fff;
-      stroke: #181818;
-      stroke-width: 1;
-    }
-    /* A scene tones its boxes: the stack by kind, a behavior by what each node is. */
-    .osml-diagram g[data-osml-tone="primary"] > .shape,
-    .osml-diagram g[data-osml-tone="primary"] .port-shape { fill: #e3f2fd; stroke: #1565c0; }
-    .osml-diagram g[data-osml-tone="primary"] .keyword { fill: #1565c0; }
-    .osml-diagram g[data-osml-tone="secondary"] > .shape,
-    .osml-diagram g[data-osml-tone="secondary"] .port-shape { fill: #f3e5f5; stroke: #6a1b9a; }
-    .osml-diagram g[data-osml-tone="secondary"] .keyword { fill: #6a1b9a; }
-    .osml-diagram g[data-osml-tone="accent"] > .shape,
-    .osml-diagram g[data-osml-tone="accent"] .port-shape { fill: #fff3e0; stroke: var(--md-accent-fg-color); stroke-width: 2; }
-    .osml-diagram g[data-osml-tone="accent"] .keyword { fill: var(--md-accent-fg-color); }
-    .osml-diagram .label { fill: #181818; }
-    .osml-diagram .label .head { font-weight: 700; }
-    .osml-diagram .label .keyword { font-style: italic; font-size: .8em; }
-    .osml-diagram .label .detail { font-size: .8em; }
-    .osml-diagram .port-label {
-      fill: rgba(255, 255, 255, .85);
-      font-size: 11px;
-    }
-    .osml-diagram .edge-label { fill: rgba(255, 255, 255, .85); }
-    .osml-diagram .line {
-      fill: none;
-      stroke: rgba(255, 255, 255, .6);
-      stroke-width: 1.25;
-      stroke-linejoin: round;
-    }
+    /* The DOT form names the face the CLI measures with; the page falls back to its metric twins. */
+    .osml-diagram text { font-family: "Liberation Sans", Arimo, Helvetica, Arial, sans-serif; }
     .osml-schematic__caption {
       text-align: center;
       font-size: .68rem;
       opacity: .75;
       margin: .4rem 0 0;
     }
-    .osml-diagram g.osml-part {
-      pointer-events: auto;
-      cursor: grab;
-      touch-action: none;
-      outline: none;
-    }
-    .osml-diagram g.osml-nested {
-      pointer-events: auto;
-      cursor: grab;
-      touch-action: none;
-    }
-    .osml-diagram g.osml-part text {
-      user-select: none;
-    }
-    .osml-hero--dragging,
-    .osml-hero--dragging .osml-diagram g.osml-part {
-      cursor: grabbing;
-    }
-    .osml-diagram g.osml-part,
-    .osml-diagram g.opensysml-edge {
-      transition: opacity .25s;
-    }
-    /* The hot box and its wires stay lit while the rest of the figure dims back. */
-    .osml-hero--focus .osml-diagram g.osml-part:not(.is-hot),
-    .osml-hero--focus .osml-diagram g.opensysml-edge:not(.is-hot) {
-      opacity: .28;
-    }
-    .osml-diagram g.osml-part.is-hot > .shape,
-    .osml-diagram g.osml-part:focus-visible > .shape {
-      stroke: #fff;
-      stroke-width: 3;
-    }
-    .osml-diagram g.osml-part.is-hot {
-      filter: drop-shadow(0 0 .3rem #fff) drop-shadow(0 0 .9rem rgba(255, 255, 255, .55));
-    }
-    .osml-diagram g.opensysml-edge.is-hot .line {
-      stroke: #fff;
-      stroke-width: 2;
-    }
-    .osml-nodecard {
-      /* The node card sits on the page's own background; the figure and its table are always white. */
-      --md-accent-fg-color: var(--osml-accent);
-      position: absolute;
-      z-index: 2;
-      width: 19rem;
-      max-width: calc(100% - .5rem);
-      padding: .5rem .7rem .65rem;
-      border: 1px solid var(--md-accent-fg-color);
-      border-radius: .35rem;
-      background: var(--md-default-bg-color);
-      box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .45);
-      color: var(--md-default-fg-color);
-      font-size: .62rem;
-      line-height: 1.45;
-      text-align: left;
-      overflow: auto;
-    }
-    .osml-nodecard[hidden] { display: none; }
-    .osml-nodecard__stereo {
-      color: var(--osml-link);
-      font-weight: 700;
-      font-style: italic;
-      padding-right: 1rem;
-    }
-    .osml-nodecard__name { font-size: .8rem; font-weight: 700; }
-    .osml-nodecard__sub { opacity: .75; }
-    .osml-nodecard__attrs {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: .12rem .55rem;
-      margin-top: .45rem;
-    }
-    .osml-nodecard__k { opacity: .55; }
-    .osml-nodecard__v { font-family: monospace; word-break: break-all; }
-    .osml-nodecard__close {
-      position: absolute;
-      top: .25rem;
-      right: .45rem;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font-size: .85rem;
-      cursor: pointer;
-      opacity: .6;
-    }
-    .osml-nodecard__close:hover { opacity: 1; }
     /* A run of the model: the token travels the wires the execution crossed. */
-    .osml-diagram g.osml-part.is-live > .shape,
-    .osml-diagram g.osml-state.is-live > .shape,
-    .osml-diagram g.osml-step.is-live > .shape {
-      stroke: #ffd54f;
+    .osml-diagram g.opensysml-node.is-live > .shape {
+      stroke: #e65100;
       stroke-width: 3;
     }
-    .osml-diagram g.osml-part.is-live,
-    .osml-diagram g.osml-state.is-live,
-    .osml-diagram g.osml-step.is-live {
-      filter: drop-shadow(0 0 .5rem #ffd54f);
+    .osml-diagram g.opensysml-node.is-live {
+      filter: drop-shadow(0 0 .4rem #ff9800);
     }
     /* A value an action run assigned, written under the step that assigned it as the trace reports it. */
     .osml-diagram text.osml-value {
-      font-size: 11px;
-      font-weight: 600;
-      fill: #ffd54f;
+      font-size: 10px;
+      font-weight: 700;
+      fill: #bf360c;
       paint-order: stroke;
-      stroke: rgba(13, 27, 62, .85);
+      stroke: #f5f8fc;
       stroke-width: 3px;
       pointer-events: none;
     }
     .osml-diagram g.opensysml-edge.is-live .line {
-      stroke: #ffd54f;
-      stroke-width: 2;
+      stroke: #e65100;
+      stroke-width: 2.5;
     }
     .osml-token {
-      fill: #ffd54f;
+      fill: #ff9800;
       stroke: #fff;
       stroke-width: 1.5;
-      filter: drop-shadow(0 0 .35rem #ffd54f);
+      filter: drop-shadow(0 0 .3rem #ff9800);
       pointer-events: none;
+    }
+    /* The plot form: what reading the model finds beside what running it finds. */
+    .osml-plot {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: .8rem;
+      max-width: 60rem;
+      margin: 0 auto;
+      text-align: left;
+    }
+    .osml-plot__panel {
+      display: flex;
+      flex-direction: column;
+      padding: .8rem 1rem;
+      border-radius: .35rem;
+      background: #fff;
+      color: #142740;
+      font-size: .7rem;
+      line-height: 1.5;
+    }
+    .osml-plot__title {
+      margin: 0;
+      font-size: .95rem;
+      font-weight: 700;
+      color: inherit;
+    }
+    .osml-plot__sub { margin: 0 0 .5rem; opacity: .7; }
+    .osml-plot__checks {
+      list-style: none;
+      margin: 0 0 .6rem;
+      padding: 0;
+    }
+    .osml-plot__checks li { margin: 0 0 .25rem; padding-left: 1.3rem; position: relative; }
+    .osml-plot__checks li::before {
+      content: "\2713";
+      position: absolute;
+      left: 0;
+      color: #2e7d32;
+      font-weight: 700;
+    }
+    .osml-plot__verdict {
+      margin: auto 0 0;
+      padding: .45rem .6rem;
+      border-left: 3px solid #5b789d;
+      background: #f5f8fc;
+      font-weight: 600;
+    }
+    .osml-plot__verdict.is-violated { border-color: #c62828; background: #ffebee; color: #b71c1c; }
+    .osml-plot__verdict.is-held { border-color: #2e7d32; background: #e8f5e9; color: #1b5e20; }
+    .osml-plot__chart { display: block; width: 100%; height: auto; margin: 0 0 .5rem; }
+    .osml-plot__axis { stroke: #5b789d; stroke-width: 1; }
+    .osml-plot__tick,
+    .osml-plot__label,
+    .osml-plot__empty,
+    .osml-plot__bound-label { font-size: 11px; fill: #45556b; }
+    .osml-plot__label { font-weight: 700; }
+    .osml-plot__empty { font-size: 13px; font-style: italic; }
+    .osml-plot__bound { stroke: #5b789d; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .osml-plot__bound.is-crossed { stroke: #c62828; }
+    .osml-plot__bound-label.is-crossed { fill: #c62828; font-weight: 700; }
+    .osml-plot__curve { fill: none; stroke: #0072b2; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+    .osml-plot__head { fill: #0072b2; stroke: #fff; stroke-width: 1.5; }
+    .osml-plot__head.is-crossed { fill: #c62828; }
+    @media (max-width: 44rem) {
+      .osml-plot { grid-template-columns: minmax(0, 1fr); }
     }
     .osml-schematic__run {
       display: flex;
@@ -507,7 +459,7 @@
       border: 0;
       min-width: 0;
     }
-    .osml-debug__label { font-weight: 700; margin-right: .2rem; }
+
     .osml-debug button,
     .osml-debug select,
     .osml-debug input {
@@ -532,7 +484,7 @@
     .osml-debug label { display: inline-flex; gap: .3rem; align-items: center; }
     .osml-debug__hint { margin: 0 0 .45rem; opacity: .8; }
     .osml-debug__now { margin: 0; font-weight: 700; }
-    .osml-debug__queue { margin: .2rem 0 .45rem; opacity: .9; }
+
     .osml-debug__trace {
       max-height: 11rem;
       overflow-y: auto;
@@ -617,18 +569,6 @@
       background-color: var(--md-accent-fg-color);
       color: var(--osml-hero-bg);
     }
-    .osml-nodecard__note {
-      margin-top: .45rem;
-      font-size: .56rem;
-      opacity: .6;
-    }
-    .osml-nodecard__link {
-      display: inline-block;
-      margin-top: .5rem;
-      color: var(--osml-link);
-      font-weight: 700;
-    }
-
 
     .osml-grid {
       display: grid;
@@ -977,13 +917,13 @@
       </p>
     </div>
     <div class="osml-schematic" data-osml-schematic
-         data-osml-model="{{ 'assets/opensysml-stack.sysml' | url }}"
+         data-osml-model="{{ base_url }}/assets/repl-examples/bucket.sysml"
          data-osml-wasm="{{ base_url }}/assets/sysml-wasm.wasm.gz"
          data-osml-wasm-exec="{{ base_url }}/assets/wasm_exec.js"
-         data-osml-libavoid="{{ base_url }}/assets/landing/libavoid.wasm"
          data-osml-script="{{ base_url }}/assets/landing/diagram.js">
       <div class="osml-schematic__tabs" role="tablist" aria-label="The model in the diagram" data-osml-tabs>
-        <button type="button" role="tab" id="osml-tab-stack" data-osml-scene="stack" data-osml-model="{{ 'assets/opensysml-stack.sysml' | url }}" aria-selected="false" aria-controls="osml-schematic-stage" tabindex="-1">OpenSysML stack</button>
+        <button type="button" role="tab" id="osml-tab-bucket" data-osml-scene="bucket" data-osml-model="{{ base_url }}/assets/repl-examples/bucket.sysml" aria-selected="false" aria-controls="osml-schematic-stage" tabindex="-1">Why run the model</button>
+        <button type="button" role="tab" id="osml-tab-flexo" data-osml-scene="flexo" data-osml-model="{{ 'assets/opensysml-flexo.sysml' | url }}" aria-selected="false" aria-controls="osml-schematic-stage" tabindex="-1">OpenSysML with Flexo MMS</button>
         <button type="button" role="tab" id="osml-tab-mass" data-osml-scene="mass" data-osml-model="{{ base_url }}/assets/repl-examples/mass-rollup.sysml" aria-selected="false" aria-controls="osml-schematic-stage" tabindex="-1">Saturn V mass roll-up</button>
         <button type="button" role="tab" id="osml-tab-phases" data-osml-scene="phases" data-osml-model="{{ base_url }}/assets/repl-examples/mission-sequence.sysml" aria-selected="false" aria-controls="osml-schematic-stage" tabindex="-1">Mission phases on the clock</button>
         <button type="button" role="tab" id="osml-tab-apollo" data-osml-scene="apollo" data-osml-model="{{ base_url }}/assets/repl-examples/mission-sequence.sysml" aria-selected="false" aria-controls="osml-schematic-stage" tabindex="-1">Apollo 11 mission</button>
@@ -994,9 +934,10 @@
           <button type="button" data-osml-zoom-out aria-label="Zoom out" title="Zoom out">&minus;</button>
           <button type="button" data-osml-zoom-fit aria-label="Fit the whole diagram" title="Fit the whole diagram">Fit</button>
         </div>
-        <noscript><p class="osml-schematic__status">The diagram is drawn in your browser from <a href="{{ 'assets/opensysml-stack.sysml' | url }}">the stack's SysML model</a> or <a href="{{ base_url }}/assets/repl-examples/mass-rollup.sysml">the Saturn V's</a>; it needs JavaScript.</p></noscript>
+        <noscript><p class="osml-schematic__status">The stage is drawn in your browser from SysML models: <a href="{{ base_url }}/assets/repl-examples/bucket.sysml">a leaking bucket</a>, <a href="{{ 'assets/opensysml-flexo.sysml' | url }}">OpenSysML with Flexo MMS</a> and <a href="{{ base_url }}/assets/repl-examples/mass-rollup.sysml">the Saturn V</a>; it needs JavaScript.</p></noscript>
       </div>
-      <p class="osml-schematic__caption" data-osml-for="stack">One open interchange, two implementations, a version-controlled store. Drag the boxes around — click opens the project, right-click shows its attributes. Zoom with the buttons, <kbd>Ctrl</kbd>+scroll or a pinch, and drag the background to pan. Edit the model and the engine redraws the diagram as you type.</p>
+      <p class="osml-schematic__caption" data-osml-for="bucket">A bucket under a tap, with a leak: <code>dV/dt = inflow &minus; leak &middot; V</code>, and an assertion that the volume never passes the capacity. A parser and a validator read this model and find nothing wrong with it, because nothing is wrong with the text. Run performs <code>fill</code> on the engine, which integrates the volume step by step and checks the assertion at each one. Turn the tap down, or edit <code>inflow</code>, <code>leak</code> or <code>capacity</code>, and run it again.</p>
+      <p class="osml-schematic__caption" data-osml-for="flexo" hidden>How OpenSysML is designed to work with Flexo MMS, as a SysML model of the two. OpenSysML reads, runs and checks the notation; <code>sysml -convert</code> turns it into the RDF graph a Flexo branch stores as a commit, and back. The drawing is the model's interconnection view in the engine's Graphviz DOT form, what <code>sysml -render -render-form dot</code> writes, laid out in your browser. Edit the model and the engine redraws it as you type.</p>
       <p class="osml-schematic__caption" data-osml-for="mass" hidden>A launch vehicle whose total mass is a recursive roll-up over its parts, listed one part per row. The masses are the model's; <code>totalMass</code> is the engine's: Run instantiates the stages and engines and fills the column from the engines up. Edit a mass and run again; add the instrument unit, whose mass the model leaves out on purpose, and the roll-up comes back undetermined, naming the missing value; give it its mass and it completes.</p>
       <p class="osml-schematic__caption" data-osml-for="phases" hidden>A lunar mission's phases as a state machine whose transitions fire on the clock: <code>after 9000 [s]</code> out of <code>prelaunch</code>, 270,000 s of translunar coast, and so on to recovery. Run performs the machine on the mission and advances the engine's simulated clock by 400,000 s; the trace the engine records lights each phase at the instant it was entered and walks the token along each transition as it fires, and the run stops on the surface with the machine still waiting there. Advance to 800,000 s instead and the last timed transition fires at t = 702,000 s, reaching <code>done</code>. Debug the run steps through the records one by one, clock instant included.</p>
       <p class="osml-schematic__caption" data-osml-for="apollo" hidden>A lunar mission as an action: each burn is a step that assigns the velocity budget it leaves, <code>remaining</code>, and a <code>decide</code> lets the landing go only while enough is left. Run performs the action on Apollo 11 and replays the trace the engine records: the token moves step to step, each assigned <code>remaining</code> appears under the burn that wrote it, and the run stops at <code>awaitGo</code>, whose <code>accept</code> waits for a <code>GoForDescent</code> nothing has sent. Send GoForDescent and the run posts it to the waiting accept and goes on to splashdown; fly Apollo 8 and its smaller budget sends the decide the other way; remove the start and see what the engine makes of an action with no first step.</p>
@@ -1009,14 +950,6 @@
         <p class="osml-schematic__status" data-osml-status aria-live="polite">This is a SysML model. Run it or edit it in your browser on the OpenSysML engine (about 9 MB, downloaded once).</p>
       </div>
       <div class="osml-debug" id="osml-schematic-debug" data-osml-debugger hidden>
-        <fieldset class="osml-debug__bar" aria-label="Send an event to the state machine" data-osml-debug-events>
-          <span class="osml-debug__label">Send</span>
-          <button type="button" data-osml-send="Commit">Commit</button>
-          <button type="button" data-osml-send="Pull">Pull</button>
-          <button type="button" data-osml-send="Check">Check</button>
-          <button type="button" data-osml-send="Push">Push</button>
-          <button type="button" data-osml-debug-reset title="Start again with no events">Reset</button>
-        </fieldset>
         <fieldset class="osml-debug__bar" aria-label="Step through the run">
           <button type="button" data-osml-step-back aria-label="Step back">&#9664; Back</button>
           <button type="button" data-osml-play aria-pressed="false">&#9654; Play</button>
@@ -1029,21 +962,15 @@
               <option value="4">4&times;</option>
             </select>
           </label>
-          <label data-osml-debug-events>Seed
-            <input type="number" min="0" step="1" inputmode="numeric" placeholder="none" data-osml-seed aria-describedby="osml-debug-seed-hint">
-          </label>
-          <button type="button" data-osml-reseed data-osml-debug-events>New seed</button>
         </fieldset>
-        <p class="osml-debug__hint" id="osml-debug-seed-hint" data-osml-for="stack">The start and each <code>Pull</code> out of Flexo are free choices; a seed picks each branch at random, the same way every time. Run picks a new random seed unless you set one, and shows it here so the debugger can replay that path. With no seed the debugger takes the engine's default branch.</p>
         <p class="osml-debug__hint" data-osml-for="phases" hidden>Each record carries the simulated instant the engine wrote it at; the machine makes no free choices, so the run is the same every time. Step through the records or play them to watch the clock advance.</p>
         <p class="osml-debug__hint" data-osml-for="apollo" hidden>Each record names the token and the executor step it was written at; the events the run posts are the toggles under the stage. Step through the records to watch the token advance and each assignment land.</p>
         <p class="osml-debug__now" data-osml-debug-now aria-live="polite"></p>
-        <p class="osml-debug__queue" data-osml-debug-events>Waiting events: <span data-osml-debug-queue>empty</span></p>
         <ol class="osml-debug__trace" data-osml-debug-trace aria-label="The run's trace"></ol>
       </div>
       <div class="osml-schematic__edit" id="osml-schematic-edit" data-osml-editor hidden>
         <textarea class="osml-schematic__src" data-osml-src spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The diagram's SysML model" aria-describedby="osml-schematic-hint"></textarea>
-        <p class="osml-schematic__hint" id="osml-schematic-hint">The engine re-reads the model as you type. <span data-osml-for="stack">Try changing a <code>label</code> or <code>lang</code>, adding a <code>part</code> of type <code>Project</code>, connecting it with another <code>interface</code>, or deleting a <code>;</code> to see a diagnostic.</span><span data-osml-for="mass" hidden>Try changing an engine's <code>mass</code> or a stage's <code>propellantMass</code> and run the model again to see every total follow, giving the <code>InstrumentUnit</code> a <code>mass</code> of its own to settle the undetermined roll-up without the usage's, or deleting a <code>;</code> to see a diagnostic.</span><span data-osml-for="phases" hidden>Try changing a transition's <code>after</code> wait so a phase ends sooner or later, adding a <code>state</code> with a transition into it, or deleting a <code>;</code> to see a diagnostic.</span><span data-osml-for="apollo" hidden>Try changing a burn's <code>assign remaining := remaining - …</code> or Apollo 11's <code>budget</code> so the decide at <code>landingGo</code> goes the other way, adding a step with a <code>then</code> into it, or deleting a <code>;</code> to see a diagnostic.</span> <button type="button" data-osml-reset>Reset</button></p>
+        <p class="osml-schematic__hint" id="osml-schematic-hint">The engine re-reads the model as you type. <span data-osml-for="bucket">Try <code>inflow : Real default = 2.4</code>, a larger <code>capacity</code>, or deleting a <code>;</code> to see a diagnostic.</span><span data-osml-for="flexo" hidden>Try adding a <code>part</code> to <code>flexoMMS</code> and a <code>connection</code> to it, or renaming one.</span><span data-osml-for="mass" hidden>Try changing an engine's <code>mass</code> or a stage's <code>propellantMass</code> and run the model again to see every total follow, giving the <code>InstrumentUnit</code> a <code>mass</code> of its own to settle the undetermined roll-up without the usage's, or deleting a <code>;</code> to see a diagnostic.</span><span data-osml-for="phases" hidden>Try changing a transition's <code>after</code> wait so a phase ends sooner or later, adding a <code>state</code> with a transition into it, or deleting a <code>;</code> to see a diagnostic.</span><span data-osml-for="apollo" hidden>Try changing a burn's <code>assign remaining := remaining - …</code> or Apollo 11's <code>budget</code> so the decide at <code>landingGo</code> goes the other way, adding a step with a <code>then</code> into it, or deleting a <code>;</code> to see a diagnostic.</span> <button type="button" data-osml-reset>Reset</button></p>
       </div>
     </div>
 <script>
@@ -1051,7 +978,7 @@
   // The diagram is drawn by assets/landing/diagram.js, built from editors/vscode/src/landing.
   var root = document.querySelector("[data-osml-schematic]");
   if (!root) return;
-  // The hero's node card follows this script, so the diagram mounts once the document is parsed.
+  // The stage mounts once the document is parsed.
   function mount() {
     if (!root.isConnected) return;
     if (document.readyState === "loading") {
@@ -1074,7 +1001,6 @@
 </script>
 
   </div>
-  <div class="osml-nodecard" data-osml-card role="dialog" hidden></div>
 </section>
 
 <section class="osml-referee" id="refereed">

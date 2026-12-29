@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  BUCKET_SCENE,
+  FLEXO_SCENE,
   MASS_ROLLUP_SCENE,
   LUNAR_MISSION_SCENE,
   MISSION_PHASES_SCENE,
   SCENES,
-  STACK_SCENE,
   chooseScene,
   forcedSceneId,
   programOf,
@@ -15,12 +16,15 @@ import {
 } from "./scene";
 
 test("the scenes declare distinct ids, controls, programs and snapshots", () => {
-  assert.deepEqual(SCENES.map(({ id }) => id), ["stack", "mass", "phases", "apollo"]);
-  assert.equal(STACK_SCENE.program.kind, "journey");
-  assert.deepEqual(STACK_SCENE.controls, ["run", "edit", "debug", "download"]);
+  assert.deepEqual(SCENES.map(({ id }) => id), ["bucket", "flexo", "mass", "phases", "apollo"]);
+  assert.equal(BUCKET_SCENE.program.kind, "dynamics");
+  assert.equal(BUCKET_SCENE.form.kind, "plot");
+  assert.deepEqual(BUCKET_SCENE.controls, ["run", "edit"]);
+  assert.equal(FLEXO_SCENE.program.kind, "static");
+  assert.deepEqual(FLEXO_SCENE.controls, ["edit", "download"], "a scene with nothing to run offers no Run");
+  assert.equal(FLEXO_SCENE.view, "#interconnection:FlexoIntegration::system");
   assert.equal(MASS_ROLLUP_SCENE.program.kind, "rollup");
   assert.deepEqual(MASS_ROLLUP_SCENE.controls, ["run", "edit"]);
-  assert.equal(STACK_SCENE.form.kind, "diagram");
   assert.equal(MASS_ROLLUP_SCENE.form.kind, "table", "the roll-up is listed, not drawn as nested boxes");
   assert.equal(MASS_ROLLUP_SCENE.variants[0]?.rootSymbol, "MassRollup::saturnVWithIU");
   assert.equal(MISSION_PHASES_SCENE.program.kind, "clock");
@@ -34,6 +38,8 @@ test("the scenes declare distinct ids, controls, programs and snapshots", () => 
     assert.ok(Array.isArray(scene.snapshot.instances) && scene.snapshot.instances.length > 0, `${scene.id} has instances`);
     if (scene.form.kind === "diagram") {
       assert.ok(scene.form.pngName.endsWith(".png"));
+      const render = scene.snapshot.render as { text?: string };
+      assert.match(render.text ?? "", /^\/\/ kind: /u, `${scene.id}'s snapshot carries the DOT form the first paint draws`);
     }
   }
 });
@@ -93,33 +99,27 @@ test("the mission scene's toggles post the event, change the performer, or perfo
 test("forcedSceneId reads the scene from the query or the fragment", () => {
   assert.equal(forcedSceneId(new URL("https://example.test/")), undefined);
   assert.equal(forcedSceneId(new URL("https://example.test/?scene=mass")), "mass");
-  assert.equal(forcedSceneId(new URL("https://example.test/#scene=stack")), "stack");
-  assert.equal(forcedSceneId(new URL("https://example.test/?scene=mass#scene=stack")), "mass");
+  assert.equal(forcedSceneId(new URL("https://example.test/#scene=bucket")), "bucket");
+  assert.equal(forcedSceneId(new URL("https://example.test/?scene=mass#scene=bucket")), "mass");
   assert.equal(forcedSceneId(new URL("https://example.test/#refereed")), undefined);
   assert.equal(forcedSceneId(new URL("https://example.test/?scene=")), undefined);
 });
 
-test("chooseScene honours a forced scene and falls back to the random draw", () => {
-  const never = (): number => {
-    throw new Error("the draw is not consulted when the URL forces a scene");
-  };
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/?scene=mass"), never), MASS_ROLLUP_SCENE);
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/#scene=stack"), never), STACK_SCENE);
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/?scene=nonesuch"), () => 0), STACK_SCENE);
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/"), () => 0), STACK_SCENE);
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/"), () => 0.25), MASS_ROLLUP_SCENE);
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/"), () => 0.5), MISSION_PHASES_SCENE);
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/"), () => 0.999999), LUNAR_MISSION_SCENE);
-  assert.equal(chooseScene(SCENES, new URL("https://example.test/"), () => 1), LUNAR_MISSION_SCENE);
-  assert.throws(() => chooseScene([], new URL("https://example.test/")), /no scene/u);
+test("the bucket's variant performs the same dynamics on the bucket with the gentler tap", () => {
+  const [gentle] = BUCKET_SCENE.variants;
+  assert.equal(gentle.rootSymbol, "BucketDemo::gentleBucket");
+  const base = programOf(BUCKET_SCENE, undefined);
+  const turnedDown = programOf(BUCKET_SCENE, gentle);
+  assert.ok(base.kind === "dynamics" && turnedDown.kind === "dynamics");
+  assert.equal(base.performer, "BucketDemo::bucket");
+  assert.deepEqual(turnedDown, { ...base, performer: "BucketDemo::gentleBucket" });
 });
 
-test("chooseScene draws each scene in proportion to the draw", () => {
-  const counts = new Map<string, number>();
-  const draws = 1000;
-  for (let i = 0; i < draws; i++) {
-    const scene = chooseScene(SCENES, new URL("https://example.test/"), () => i / draws);
-    counts.set(scene.id, (counts.get(scene.id) ?? 0) + 1);
-  }
-  assert.deepEqual([...counts.entries()], [["stack", draws / 4], ["mass", draws / 4], ["phases", draws / 4], ["apollo", draws / 4]]);
+test("chooseScene honours a forced scene and otherwise opens on the first", () => {
+  assert.equal(chooseScene(SCENES, new URL("https://example.test/?scene=mass")), MASS_ROLLUP_SCENE);
+  assert.equal(chooseScene(SCENES, new URL("https://example.test/#scene=apollo")), LUNAR_MISSION_SCENE);
+  assert.equal(chooseScene(SCENES, new URL("https://example.test/?scene=nonesuch")), BUCKET_SCENE);
+  assert.equal(chooseScene(SCENES, new URL("https://example.test/")), BUCKET_SCENE);
+  assert.equal(chooseScene([MISSION_PHASES_SCENE, BUCKET_SCENE], new URL("https://example.test/")), MISSION_PHASES_SCENE);
+  assert.throws(() => chooseScene([], new URL("https://example.test/")), /no scene/u);
 });
