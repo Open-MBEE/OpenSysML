@@ -117,11 +117,15 @@ func (m *migration) defUsageOf(host, def *sysmlv1.Element, keyword string) *defU
 	}
 	u := &defUsage{def: def, host: host, keyword: keyword, name: m.freshName(host, base)}
 	m.defUsages[host][def] = u
+	m.declaresBeside(def, host, writeName(u.name), joinedRole)
 	m.extras[host] = append(m.extras[host], func() {
 		m.w.line(keyword + " " + writeName(u.name) + " : " + m.ref(def, host) + ";")
 	})
 	return u
 }
+
+// joinedRole is the role of the identity made for the usage of a definition a connection joins.
+const joinedRole = "joined"
 
 // selfUsage says whether def is written as a usage a connection joins directly.
 func (m *migration) selfUsage(def *sysmlv1.Element) bool {

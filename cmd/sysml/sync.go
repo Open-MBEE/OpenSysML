@@ -316,7 +316,7 @@ func loadSyncGraph(path string) (*rdf.Graph, error) {
 	}
 	switch format {
 	case convert.FormatTurtle:
-		return rdf.ParseTurtle(data)
+		return convert.ReadTurtle(name, data)
 	case convert.FormatAPIJSON:
 		return export.ReadAPIJSON(data)
 	case convert.FormatXMI:

@@ -93,3 +93,16 @@ The ecore names a class or enumeration without a package. `CurrentTable`, the re
 the bundled library (`libs.ReflectiveDeclarations`: the types the packages nested in `KerML` and
 `SysML` declare, imports and aliases left out). A name declared never or more than once is an error
 and no table is written. The bare name stays the key every reference in the table uses.
+
+## The ontology profile
+
+`Profile` (`profile.go`) rewrites a model graph into the OWL ontology's convention: each
+SysML-namespace property under the IRI of the metaclass declaring it, picked by the subject's
+metaclass where several declare one name, and a statement the ontology has no property for under
+`sysx:flexo_<name>`. `CheckProfile` is the check of such a graph and `IsProfiled` tells one from a
+graph in the default convention, which is how a profiled input is refused. `sysml -convert ttl
+-rdf-profile ontology` writes it; see `docs/reference/rdf-mapping.md` § The ontology profile.
+
+The ontology itself is not in this tree. `make ontology-modules` (`tools/gen/ontologymodules`)
+writes it as one Turtle module per metamodel package into `build/ontology-modules/` from the
+pinned `Open-MBEE/sysmlv2-rdf-ontology`.

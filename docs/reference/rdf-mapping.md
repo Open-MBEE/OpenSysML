@@ -3113,6 +3113,90 @@ are meant to agree in full, and that agreement is measured
 but not yet gated: differences remain. The option applies to a model in the
 notation; the service and the client libraries do not take it yet.
 
+## The ontology profile
+
+`sysml -convert ttl -rdf-profile ontology` writes the same graph in the convention of the
+SysML v2 OWL ontology ([Open-MBEE/sysmlv2-rdf-ontology](https://github.com/Open-MBEE/sysmlv2-rdf-ontology)).
+The ontology uses the namespace this mapping does and names each metaclass as this mapping does;
+it differs in the properties, each of which it qualifies by the metaclass that declares it. One
+graph cannot hold both conventions, so the profile is a second output selected by the flag, and
+the default, `-rdf-profile flexo`, is the mapping the rest of this page describes.
+
+| Default profile | Ontology profile | When |
+|---|---|---|
+| `sysml:declaredName` | `sysml:Element_declaredName` | The metamodel declares the property on the subject's metaclass or an ancestor of it, and the object is of the property's kind (an element for an object property, a literal for a datatype property). |
+| `sysml:type` on a `Feature` | `sysml:Feature_type` | One of the 58 names more than one metaclass declares: the subject's metaclass picks the declaration, the most specific one that applies. |
+| `sysml:type` on a `FeatureTyping` | `sysml:FeatureTyping_type` | The same name on another metaclass. |
+| `sysml:specializes` | `sysx:flexo_specializes` | The ontology has no property for the statement: no metaclass declares the name, the subject's metaclass is outside the property's domain, the object is a name written as a literal where the property ranges over elements, or the subject's class is one of this mapping's own (`sysx:Note`). |
+
+Every statement of the default graph is in the profile once; only predicates change. `rdf:type`
+and the statements already in the `sysx:` namespace are written as they are. A moved statement
+keeps its unqualified name behind the `flexo_` prefix, which no other `sysx:` term carries, so it
+never takes the name of an existing term (`sysx:target` already means an assignment's target). The
+prefix and the terms under it are additions to the vocabulary and, like the rest of it, are never
+renamed or removed.
+
+The profile states nothing the ontology disagrees with: every `sysml:` predicate in it is a
+property IRI of the ontology, on a subject within its domain, with an object of its kind
+(`TestGoldenGraphsInOntologyProfile`). It is not a complete instance graph of the ontology. The
+statements under `sysx:` are outside it, and they are the places this mapping collapses a
+relationship or membership element into the element it concerns or writes a name where the
+metamodel has an element, the same inventory `tests/export/testdata/ontology-known-violations.txt`
+keeps for the default profile.
+
+The profile is written and not read. A Turtle input in it is refused, as is `-rdf-profile ontology`
+with `-include-implied` (the record of included relationships is checked against the output as it
+reads back) and with `-o` naming a repository branch (a branch holds the graph in the profile it
+is read back in). A Turtle file or a branch in the default profile converts to the ontology
+profile as a model does. The flag names a Turtle output's properties, so it is refused on any
+other target, `-rdf-profile flexo` included.
+
+One limit comes from the ontology: it declares the `value` of a `LiteralInteger` with the range
+`xsd:int`, and an integer above 2147483647 is written as `xsd:integer` in either profile. No gate
+checks a literal's datatype against a declared range, so such a graph is outside that range
+unreported.
+
+### Ontology modules
+
+`make ontology-modules` writes the ontology itself as one Turtle module per package of the
+normative KerML and SysML metamodel (`KerML/Root/Elements.ttl`, `SysML/Systems/Requirements.ttl`,
+…) into `build/ontology-modules/`, with a layer ontology per containing package that imports its
+children, `owl:imports` computed from the terms each module uses, a `catalog.tsv` from term to
+declaring module and a `catalog-v001.xml` that resolves every import to its file. Every triple of
+the source ontology is in exactly one module. The modules are generated from
+`Open-MBEE/sysmlv2-rdf-ontology` at the commit `scripts/download-ontology-sources.sh` pins and from
+the OMG XMI of the same metamodel version; they are a rendering of that repository's ontology, so
+they are written on demand and not committed here.
+
+Each module is an ontology named under `https://www.openmbee.org/sysmlv2-rdf-ontology/modules/`
+by its path: `KerML/Root/Elements.ttl` is
+`https://www.openmbee.org/sysmlv2-rdf-ontology/modules/KerML/Root/Elements`, and that IRI is what
+another module's `owl:imports` and an importing ontology name. The base is on Open-MBEE's domain
+because the cut into modules is Open-MBEE's, not OMG's; the terms inside keep their
+`https://www.omg.org/spec/SysML#` IRIs. The base is permanent once a module is published, since a
+changed base breaks every import of one.
+
+The modules have three sources, staged by `scripts/download-ontology-sources.sh`, which holds the
+pins; none is committed here.
+
+| Source | From | Pin | Terms |
+|---|---|---|---|
+| `SysML.owl` | `Open-MBEE/sysmlv2-rdf-ontology`, `sysml2/owl/www.omg.org/spec/SysML.owl` | commit `9a7a7d93c3e26226ea40f49ce3f58026e33c8c99` | Apache-2.0, that repository's `LICENSE` |
+| `KerML.xmi` | `https://www.omg.org/spec/KerML/20250201/KerML.xmi` | SHA-256 `45b18775afe2b2fcdc70e24f37c6d2f344defcc3f38a02075a193354e2d7b466` | OMG specification licence |
+| `SysML.xmi` | `https://www.omg.org/spec/SysML/20250201/SysML.xmi` | SHA-256 `caa65d54f56798bf7582d173f7567e1eea37a49c45984f8bd7df145011cf8c6f` | OMG specification licence |
+
+The XMI files state no terms of their own. The KerML and SysML specifications they are the
+machine-readable part of license their use "to create and distribute software and special purpose
+specifications that are based upon this specification", and do not license modified copies of the
+specification. So the generator takes only the package names from the XMI, which decide the
+module a term is in and that module's path; it copies no text from them, the package comments
+included. Every class, property, axiom and comment in a module is a triple of `SysML.owl`.
+
+The modules repeat the source ontology's `owl:imports` of `http://www.eclipse.org/emf/2002/Ecore`,
+which `SysML.owl` itself states. That address serves an HTML page and not an ontology, so the
+import does not resolve; the generated XML catalog leaves it out, and a tool that follows every
+import has to be told to skip it.
+
 ## Metaclass hierarchy graph
 
 A converted model states one `rdf:type` per element, its concrete metaclass

@@ -436,3 +436,48 @@ func TestConvertRefusesIncludeImpliedForABranch(t *testing.T) {
 		t.Fatalf("push a branch with -include-implied: exit %d:\n%s", code, out)
 	}
 }
+
+// A branch is read into the ontology profile as a file is, and never holds it.
+func TestConvertRDFProfileForABranch(t *testing.T) {
+	needs(t, syncFeature)
+	binary := buildCLI(t)
+	stack := newFakeStack(t, liveGraph(t, syncedModel))
+
+	out, code := exitCode(t, branchCommand(stack, binary, "flexo://proj-1/main", "-convert", "ttl", "-rdf-profile", "ontology"))
+	if code != 0 || !strings.Contains(out, "sysml:Element_declaredName") || strings.Contains(out, "sysml:declaredName") {
+		t.Fatalf("read a branch with -rdf-profile ontology: exit %d:\n%s", code, out)
+	}
+	out, code = exitCode(t, branchCommand(stack, binary, "flexo://proj-1/main", "-convert", "sysml", "-rdf-profile", "ontology"))
+	if code == 0 || !strings.Contains(out, "-rdf-profile applies to -convert ttl") {
+		t.Fatalf("read a branch to the notation with -rdf-profile ontology: exit %d:\n%s", code, out)
+	}
+	model := writeModel(t, t.TempDir(), "model.sysml", renamedModel)
+	out, code = exitCode(t, syncCommand(stack, binary, model, "-convert", "ttl", "-rdf-profile", "ontology", "-o", "flexo://proj-1/main"))
+	if code == 0 || !strings.Contains(out, "-rdf-profile ontology does not apply to a repository branch") {
+		t.Fatalf("push a branch with -rdf-profile ontology: exit %d:\n%s", code, out)
+	}
+	out, code = exitCode(t, syncCommand(stack, binary, "-stdlib", "-convert", "ttl", "-rdf-profile", "ontology", "-o", "flexo://proj-1/main"))
+	if code == 0 || !strings.Contains(out, "-rdf-profile ontology does not apply to a repository branch") {
+		t.Fatalf("publish the library to a branch with -rdf-profile ontology: exit %d:\n%s", code, out)
+	}
+	out, code = exitCode(t, syncCommand(stack, binary, model, "-convert", "api-json", "-rdf-profile", "flexo", "-o", "flexo://proj-1/main"))
+	if code == 0 || !strings.Contains(out, "-rdf-profile applies to -convert ttl") || len(stack.puts) != 0 {
+		t.Fatalf("push a branch as api-json with -rdf-profile flexo: exit %d, %d write(s):\n%s", code, len(stack.puts), out)
+	}
+	out, code = exitCode(t, branchCommand(stack, binary, "flexo://proj-1/main", "-convert", "api-json", "-rdf-profile", "flexo"))
+	if code == 0 || !strings.Contains(out, "-rdf-profile applies to -convert ttl") {
+		t.Fatalf("read a branch as api-json with -rdf-profile flexo: exit %d:\n%s", code, out)
+	}
+	unauthorized := exec.Command(binary, model, "-convert", "api-json", "-rdf-profile", "flexo", "-o", "flexo://proj-1/main")
+	unauthorized.Env = append(os.Environ(), flexo.EnvToken+"=", flexo.EnvLayer1URL+"=")
+	out, code = exitCode(t, unauthorized)
+	if code == 0 || !strings.Contains(out, "-rdf-profile applies to -convert ttl") {
+		t.Fatalf("the api-json refusal waits on a token or the service: exit %d:\n%s", code, out)
+	}
+	offline := exec.Command(binary, "-stdlib", "-convert", "ttl", "-rdf-profile", "ontology", "-o", "flexo://proj-1/main")
+	offline.Env = append(os.Environ(), flexo.EnvToken+"=", flexo.EnvLayer1URL+"=")
+	out, code = exitCode(t, offline)
+	if code == 0 || !strings.Contains(out, "-rdf-profile ontology does not apply to a repository branch") {
+		t.Fatalf("the refusal waits on a token or the service: exit %d:\n%s", code, out)
+	}
+}

@@ -277,6 +277,7 @@ var Unserved = map[string]string{
 	"keep-line-breaks":          "ConvertRequest has no keep-line-breaks field",
 	"interchange":               "ConvertRequest has no interchange field",
 	"include-implied":           "ConvertRequest has no include-implied field",
+	"rdf-profile":               "ConvertRequest has no RDF profile field: the service writes the default profile",
 	"refuse-unverified-implied": "ConvertRequest carries no inclusion record: the service reads no file beside an input",
 	"render-all":                "no RPC renders every declared view",
 	"eval-all":                  "no RPC evaluates every attribute value the model states",
