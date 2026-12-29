@@ -2048,8 +2048,12 @@ the exception: `message m from a to b;` owns each end through a
 `sysml:ParameterMembership` owning a `sysml:EventOccurrenceUsage`
 (SysML.xtext `MessageEventMember`, `MessageEvent`), the same
 `ReferenceSubsetting` naming the linked feature and the same chain feature for
-a qualified target; the metaclass of the ends is what reads the head back as
-`message` rather than `flow` when no `sysx:declaredKeyword` is written. The
+a qualified target. A message states `sysx:declaredKeyword "message"`: `message m of M;`
+and `abstract flow m of M;` are one abstract `sysml:FlowUsage` (SysML v2 § 8.2.2.16 `Message`,
+`{ isAbstract = true }`), so where the head relates no events the keyword alone reads it back as
+`message`, and a graph recording none reads back as `abstract flow`, the same element; the
+metaclass of the ends is what reads the head back as `message` rather than `flow` when no
+`sysx:declaredKeyword` is written, and the keyword on a flow owning a `sysml:FlowEnd` is refused. The
 ends may be linked from the flow's own `sysml:ownedMembership`, or named only
 by the memberships' side (`sysml:membershipOwningNamespace`); when both shapes
 appear for one message, `sysx:memberIndex` on the memberships orders the ends,

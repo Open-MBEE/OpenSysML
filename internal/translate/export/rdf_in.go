@@ -3385,6 +3385,14 @@ func (h *usageHeadWriter) kindKeyword() error {
 		}
 	}
 	if kind == ast.UsageFlow && h.keyword == "message" {
+		for _, feature := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pOwnedFeature) {
+			if d.metaclass(feature) == mFlowEnd {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the `message` declaration <%s>", el.iri),
+					Note: fmt.Sprintf("its sysx:%s is \"message\" and it owns the sysml:FlowEnd <%s>, which only a `flow` states: a message relates events (SysML v2 8.2.2.16 MessageEventMember), so neither keyword writes the graph back", xDeclaredKeyword, feature.Value),
+				}
+			}
+		}
 		// `message` states the abstractness itself (SysML v2 8.2.2.16).
 		h.words = slices.DeleteFunc(h.words, func(word string) bool { return word == "abstract" })
 	}

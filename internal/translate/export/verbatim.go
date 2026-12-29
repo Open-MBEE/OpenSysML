@@ -368,7 +368,7 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 		if structural(t) && !graph.Has(t) && !derivedNameOmitted(graph, t) && !derivedVariabilityOmitted(graph, check, t) &&
 			!derivedMembershipOmitted(graph, check, t) && !derivedMultiplicityOmitted(graph, check, t) &&
 			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) &&
-			!laterFlagOmitted(graph, t) && !messageAbstractOmitted(graph, check, t) {
+			!laterFlagOmitted(graph, t) && !messageAbstractOmitted(graph, check, t) && !messageKeywordOmitted(graph, check, t) {
 			out = append(out, t)
 		}
 	}
@@ -403,6 +403,13 @@ func messageAbstractOmitted(graph, check *rdf.Graph, t rdf.Triple) bool {
 		}
 	}
 	return false
+}
+
+// messageKeywordOmitted reports the `message` keyword of a flow usage where the graph read records no
+// keyword for it, as one written before a message recorded its keyword does: its source text still stands.
+func messageKeywordOmitted(graph, check *rdf.Graph, t rdf.Triple) bool {
+	return t.Predicate.Value == rdf.OpenSysML+xDeclaredKeyword && t.Object.Value == "message" &&
+		rdf.LocalName(check.Type(t.Subject)) == "FlowUsage" && !graph.HasProperty(t.Subject, t.Predicate.Value)
 }
 
 // disagreeingAddresses lists, for each subject the two graphs address by
