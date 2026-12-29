@@ -46,6 +46,9 @@ const exploreFrameSubjectSource = `package Refs {
 		attribute :>> fr : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 		attribute :>> fd : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 	}
+	part bare : Composed { attribute :>> fr; }
+	part extra : Composed { attribute :>> fr { attribute k : Real = 1.0; } }
+	part subsetChain : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 = posed; }
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; :>> tensor = posed; }
 	part def Clock { attribute unit : DurationUnit = s; }
 	part clock : Clock;
@@ -108,6 +111,9 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"D", "Refs::structured.dv", "✓ explored Refs::D: 1 outcome"},
 		{"F", "Refs::restated.fr", "✓ explored Refs::F: 1 outcome"},
 		{"F", "Refs::restated.fd", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::subsetChain.dflt", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::bare.fr", "fr of Refs::bare holds a value, not an object"},
+		{"F", "Refs::extra.fr", "fr of Refs::extra holds a value, not an object"},
 		{"D", "Refs::scalar.dv", "error: dv of Refs::scalar holds a value (1.0), not an object"},
 		{"D", "Refs::vehicle.dv", "error: dv of Refs::vehicle holds a value (<unset>), not an object"},
 		{"F", "Refs::scalar.vec", "error: vec of Refs::scalar holds a value (mm), not an object"},
@@ -143,11 +149,12 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 	}
 }
 
-// exploreFrameWorkspaceCalcSource replaces the library's MeasurementRefCalculations
-// with a package whose 'CoordinateFrame/' answers the frame it is given.
+// exploreFrameWorkspaceCalcSource replaces the library's MeasurementRefCalculations with
+// a package whose quotient answers the frame it is given and whose product a composed one.
 const exploreFrameWorkspaceCalcSource = `package MeasurementRefCalculations {
 	private import MeasurementReferences::*;
 	calc def 'CoordinateFrame/' { in f : CoordinateFrame; in k : ScalarValues::Real; return : CoordinateFrame = f; }
+	calc def 'CoordinateFrame*' { in f : CoordinateFrame; in u : MeasurementUnit; return : CoordinateFrame = Refs::perSecond; }
 }
 package Refs {
 	private import ScalarValues::*;
@@ -155,13 +162,18 @@ package Refs {
 	private import MeasurementReferences::*;
 	private import SpatialItems::*;
 	attribute base : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
-	part def Vehicle { attribute body : CoordinateFrame; }
+	attribute perSecond : CoordinateFrame = base / s;
+	part def Vehicle {
+		attribute body : CoordinateFrame;
+		attribute dflt : CoordinateFrame default = MeasurementRefCalculations::'CoordinateFrame/'(base, 2.0);
+	}
 	part vehicle : Vehicle { :>> body = MeasurementRefCalculations::'CoordinateFrame/'(base, 2.0); }
+	part composed : Vehicle { :>> body = MeasurementRefCalculations::'CoordinateFrame*'(base, s); }
 	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
 }`
 
-// Only the library's own frame calculations are compositions: a calculation the
-// model declares under the same qualified name is a call like any other.
+// Only the library's own frame calculations are compositions: a calculation the model
+// declares under the same qualified name is a call like any other, its result the run's.
 func TestExploredSubjectPathFollowsWorkspaceFrameCalculation(t *testing.T) {
 	s := NewSession()
 	for _, d := range s.Submit(exploreFrameWorkspaceCalcSource).Diagnostics {
@@ -172,8 +184,15 @@ func TestExploredSubjectPathFollowsWorkspaceFrameCalculation(t *testing.T) {
 	if err := s.SetSchedule(mustSchedule(t, "explore")); err != nil {
 		t.Fatal(err)
 	}
-	verdict := s.RunAnalysis("Refs::F Refs::vehicle.body")
-	if out := strings.Join(verdict.Lines, "\n"); verdict.Status != VerdictHolds || !strings.Contains(out, "✓ explored Refs::F: 1 outcome") {
-		t.Errorf("status = %v:\n%s", verdict.Status, out)
+	for subject, want := range map[string]string{
+		"Refs::vehicle.body":  "✓ explored Refs::F: 1 outcome",
+		"Refs::vehicle.dflt":  "✓ explored Refs::F: 1 outcome",
+		"Refs::composed.body": "error: body of Refs::composed holds a value (perSecond [mm/s, mm/s, mm/s]), not an object",
+	} {
+		verdict := s.RunAnalysis("Refs::F " + subject)
+		out := strings.Join(verdict.Lines, "\n")
+		if passes := strings.HasPrefix(want, "✓"); !strings.Contains(out, want) || passes != (verdict.Status == VerdictHolds) {
+			t.Errorf("%s: status = %v:\n%s\nwant %q", subject, verdict.Status, out, want)
+		}
 	}
 }

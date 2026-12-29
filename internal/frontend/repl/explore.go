@@ -466,15 +466,22 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 // composesFrame reports a feature of typ bound to a composition, a frame or scale read from
 // no object a path could reach, which no feature subsetting it replaces with another value.
 func composesFrame(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.EffectiveFeature) bool {
-	if !composition(ctx, feat) {
+	return composition(ctx, feat) && !replaced(ctx, typ, feat, map[string]bool{})
+}
+
+// replaced reports a feature of typ whose value, no composition, stands in place of feat's,
+// subsetting feat or a subsetter that is itself replaced; seen ends a cycle of subsetters.
+func replaced(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.EffectiveFeature, seen map[string]bool) bool {
+	if seen[feat.Name] {
 		return false
 	}
+	seen[feat.Name] = true
 	for _, sub := range ctx.ReplacingSubsetters(typ, feat) {
-		if sub.DefaultValue != nil && !composition(ctx, &sub) {
-			return false
+		if sub.DefaultValue != nil && !composition(ctx, &sub) || replaced(ctx, typ, &sub, seen) {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // frameCompositions are the library calculations a product or quotient of a frame calls.

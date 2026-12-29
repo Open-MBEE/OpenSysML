@@ -28,11 +28,16 @@ const frameSubjectModel = `package Refs {
 		attribute own : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 		attribute tr : CoordinateTransformation;
 		attribute comp : CoordinateFrame;
+		attribute dflt : CoordinateFrame default = base / s;
 		attribute dv : Base::DataValue;
 		attribute n : Real = 1.0;
 		part inner : Holder;
 	}
 	attribute perSecond : CoordinateFrame = base / s;
+	part def Composed { attribute fr : CoordinateFrame = base / s; }
+	part restated : Composed { attribute :>> fr : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); } }
+	part bare : Composed { attribute :>> fr; }
+	part subsetChain : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 = posed; }
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
 	part def Clock { attribute unit : DurationUnit = s; }
 	part clock : Clock;
@@ -55,11 +60,16 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 	explore := func(subject string) runOutcome {
 		return check(t, binary, frameSubjectModel, "-schedule", "explore", "-analysis", "Refs::F "+subject)
 	}
-	wantReport(t, explore("Refs::vehicle.body"), 0, "✓ explored Refs::F: 1 outcome", "complete (1 runs)")
+	// A frame the feature's own body restates, or a subsetter of a subsetter supplies, stands
+	// in place of the composition the declaration inherits, and is the object the path follows.
+	for _, subject := range []string{"Refs::vehicle.body", "Refs::restated.fr", "Refs::subsetChain.dflt"} {
+		wantReport(t, explore(subject), 0, "✓ explored Refs::F: 1 outcome", "complete (1 runs)")
+	}
 	for subject, want := range map[string]string{
 		"Refs::vehicle.comp": "sysml: comp of Refs::vehicle holds a value, not an object",
 		"Refs::chained.comp": "sysml: comp of Refs::chained holds a value, not an object",
 		"Refs::product.comp": "sysml: comp of Refs::product holds a value, not an object",
+		"Refs::bare.fr":      "sysml: fr of Refs::bare holds a value, not an object",
 		"Refs::vehicle.n":    "sysml: n of Refs::vehicle holds a value, not an object",
 	} {
 		got := explore(subject)
@@ -105,6 +115,38 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 	} else if rest := strings.Replace(with.output(), failing[at:], "", 1); rest != without.output() {
 		t.Errorf("the other explorations report differently beside the failing one:\n%s\nwithout it:\n%s", rest, without.output())
 	}
+}
+
+// frameWorkspaceCalcModel replaces the library's MeasurementRefCalculations with a
+// package whose quotient answers the frame it is given and whose product a composed one.
+const frameWorkspaceCalcModel = `package MeasurementRefCalculations {
+	private import MeasurementReferences::*;
+	calc def 'CoordinateFrame/' { in f : CoordinateFrame; in k : ScalarValues::Real; return : CoordinateFrame = f; }
+	calc def 'CoordinateFrame*' { in f : CoordinateFrame; in u : MeasurementUnit; return : CoordinateFrame = Refs::perSecond; }
+}
+package Refs {
+	private import ScalarValues::*;
+	private import SI::*;
+	private import MeasurementReferences::*;
+	private import SpatialItems::*;
+	attribute base : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
+	attribute perSecond : CoordinateFrame = base / s;
+	part def Vehicle { attribute body : CoordinateFrame; }
+	part vehicle : Vehicle { :>> body = MeasurementRefCalculations::'CoordinateFrame/'(base, 2.0); }
+	part composed : Vehicle { :>> body = MeasurementRefCalculations::'CoordinateFrame*'(base, s); }
+	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
+}`
+
+// A calculation the model declares under the name of a library frame calculation is a call
+// like any other: the frame it returns is followed, a composed one is the run's failure.
+func TestExploredFrameSubjectWorkspaceCalculation(t *testing.T) {
+	binary := buildCLI(t)
+	explore := func(subject string) runOutcome {
+		return check(t, binary, frameWorkspaceCalcModel, "-schedule", "explore", "-analysis", "Refs::F "+subject)
+	}
+	wantReport(t, explore("Refs::vehicle.body"), 0, "✓ explored Refs::F: 1 outcome", "complete (1 runs)")
+	wantReport(t, explore("Refs::composed.body"), 1, "✗ explored Refs::F: 1 outcome (0 values, 1 error)",
+		"error: body of Refs::composed holds a value (perSecond [mm/s, mm/s, mm/s]), not an object")
 }
 
 // A performer path through a frame runs the behavior on the frame under each engine;
