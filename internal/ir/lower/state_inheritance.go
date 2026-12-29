@@ -611,12 +611,8 @@ func vertexName(node ast.Node) string {
 	return ""
 }
 
-// keptAttributes are the attributes a body holds, inherited ones first: a nearer
-// declaration of a name — a body's own or a nearer general's — takes the place of
-// a farther one it redefines, where that one stood (KerML 1.1 §7.3.4.5 Redefinition),
-// and hides one it does not redefine, which stays
-// held under its ShadowedKey (KerML 1.0 §8.2.3.5.3: a name resolves in the
-// namespace it is written in).
+// keptAttributes are the attributes a body holds, inherited first: a nearer declaration stands where the farther one
+// it redefines stood (KerML 1.1 §7.3.4.5), and hides one it does not, held under its ShadowedKey (KerML 1.0 §8.2.3.5.3).
 func (g *StateGraph) keptAttributes(inherited, own []Attribute) []Attribute {
 	kept := make([]Attribute, 0, len(inherited)+len(own))
 	for _, attr := range slices.Concat(inherited, own) {

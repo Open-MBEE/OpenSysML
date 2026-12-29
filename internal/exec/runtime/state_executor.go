@@ -719,9 +719,8 @@ type stateAttributeInit struct {
 	give    func(lower.Attribute) error
 }
 
-// first gives the attribute pending under key its first value and reports whether it did,
-// so an attribute is read as its feature value whatever order the body declares the two in
-// (KerML 1.1 §7.4.11 Feature Values); a default read while it is evaluated is a cycle.
+// first gives the attribute pending under key its first value (KerML 1.1 §7.4.11 Feature Values)
+// and reports whether it did; a default read while it is being evaluated is a cyclic feature value.
 func (init *stateAttributeInit) first(key string) (bool, error) {
 	if attr, pending := init.pending[key]; pending {
 		return true, init.give(attr)
