@@ -99,3 +99,28 @@ func TestJoinedUsageIdGoesWithItsDefinitions(t *testing.T) {
 		wantNoMadeIdentity(t, migrateProject(t, fixtureWith(t, c.fixture), "").Notation, c.id)
 	}
 }
+
+// An activity that is its class's classifier behavior and that a connection joins has two
+// usages, each with its own id: the class's takes `-usage`, the package's `-joined`.
+func TestJoinedUsageOfAClassifierBehaviorKeepsBothIds(t *testing.T) {
+	const at = `<packagedElement xmi:type="uml:Activity" xmi:id="_fill" name="Fill"/>`
+	rig := `<packagedElement xmi:type="uml:Class" xmi:id="_rig" name="Rig" classifierBehavior="_spin">
+      <ownedBehavior xmi:type="uml:Activity" xmi:id="_spin" name="Spin"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Association" xmi:id="_spinTank" name="Drains" memberEnd="_stA _stB">
+      <ownedEnd xmi:type="uml:Property" xmi:id="_stA" name="spin" type="_spin" association="_spinTank"/>
+      <ownedEnd xmi:type="uml:Property" xmi:id="_stB" name="tank" type="_tank" association="_spinTank"/>
+    </packagedElement>
+    `
+	r := migrateProject(t, fixtureWith(t, "adjunct_properties", at, rig+at), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rig::Spin", "_spin", "p")
+	wantIdentity(t, table, idx, "Model::Rig::spin", "_spin-usage", "p")
+	wantIdentity(t, table, idx, "Model::spin", "_spin-joined", "p")
+	wantIdentity(t, table, idx, "Model::drains", "_spinTank-usage", "p")
+	for _, e := range r.Report.Entries {
+		if strings.Contains(e.Note, "no identity is written") || strings.Contains(e.Note, "made of its xmi:id is not written") {
+			t.Errorf("%s notes %q", e.ID, e.Note)
+		}
+	}
+}
