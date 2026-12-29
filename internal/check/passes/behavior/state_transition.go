@@ -163,11 +163,8 @@ func (c *transitionChecker) checkMachine(decl ast.Node, scope *symbols.Scope) {
 	}
 }
 
-// checkParallelStates reports the transitions to or from the direct substates of a
-// parallel state, each of which is one of its concurrent regions (SysML v2 §8.3.18.5
-// validateStateDefinitionParallelSubactions, §8.3.18.6 validateStateUsageParallelSubactions).
-// Those name transitions only, so a succession between the substates is accepted. A parallel
-// state may also own the pseudostates its regions branch through and the edges between them.
+// checkParallelStates reports transitions to or from a parallel state's direct substates, its
+// regions (SysML v2 §8.3.18.5, §8.3.18.6); a succession, or an edge between pseudostates, is allowed.
 func (c *transitionChecker) checkParallelStates(owner ast.Node, members []ast.Node, parallel bool, scope *symbols.Scope) {
 	var regions map[string]bool
 	if parallel {

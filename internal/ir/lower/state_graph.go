@@ -1778,9 +1778,8 @@ func successionEnd(ref *ast.QualifiedName, member ast.Node) ast.Node {
 	return unwrapMembership(member)
 }
 
-// regionsUnordered refuses a succession that would order a region of a parallel state, whose regions
-// start together, and reports whether one naming a region holds of every run, needing no edge: out of
-// the body's entry action or its start, or into its `done`.
+// regionsUnordered refuses a succession that would order a region of a parallel state. It holds, needing
+// no edge, where every run satisfies it: out of the body's entry action or start, or into its `done`.
 func (g *StateGraph) regionsUnordered(body transitionBody, source, target ast.Node) (holds bool, err error) {
 	region := g.regionNamed(body.scope, source)
 	if region != nil && isDoneEndpoint(target) {

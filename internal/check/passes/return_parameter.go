@@ -30,8 +30,7 @@ func (cc *constraintChecker) checkReturnParameterOwner(sym *symbols.Symbol) {
 }
 
 // checkReturnParameterDirection reports a result parameter written with a direction other than
-// `out`, the one its membership requires (KerML 1.1 §8.3.4.7.8 parameterDirection, §8.3.4.6.4
-// validateParameterMembershipParameterDirection).
+// `out` (KerML 1.1 §8.3.4.6.4 validateParameterMembershipParameterDirection, §8.3.4.7.8).
 func (cc *constraintChecker) checkReturnParameterDirection(sym *symbols.Symbol) {
 	usage, ok := sym.Decl.(*ast.Usage)
 	if !ok || !usage.IsResult || usage.ReturnDirection == ast.DirNone || usage.ReturnDirection == ast.DirOut {
@@ -47,9 +46,8 @@ func (cc *constraintChecker) checkReturnParameterDirection(sym *symbols.Symbol) 
 	})
 }
 
-// inheritedReturnConflict reports a function or expression whose return parameters, inherited ones
-// included, are not exactly one (KerML 1.1 §8.3.4.7.3 validateExpressionResultParameterMembership,
-// §8.3.4.7.4 validateFunctionResultParameterMembership). Several owned ones are W10BStructuralPass's.
+// inheritedReturnConflict reports a function or expression that does not have exactly one return
+// parameter, owned or inherited (KerML 1.1 §8.3.4.7.3, §8.3.4.7.4); W10BStructuralPass counts owned ones.
 func inheritedReturnConflict(model *semantics.Model, sym *symbols.Symbol) (diag.Diagnostic, bool) {
 	if !semantics.DeclaresFunction(sym.Decl) || ownedReturns(sym.Decl) > 1 {
 		return diag.Diagnostic{}, false
