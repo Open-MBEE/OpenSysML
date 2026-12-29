@@ -1,0 +1,1349 @@
+[
+  {
+    "@type": "Namespace",
+    "@id": "Reviews_ns",
+    "elementId": "Reviews_ns",
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "owningRelationship": null,
+    "ownedRelationship": [
+      {
+        "@id": "Reviews_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Reviews_om"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "isLibraryElement": false,
+    "ownedElement": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "ownedElement"
+    ],
+    "sysx:statedDefaults": true
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Reviews_om",
+    "elementId": "Reviews_om",
+    "owner": {
+      "@id": "Reviews_ns"
+    },
+    "memberElement": {
+      "@id": "Reviews"
+    },
+    "ownedMemberElement": {
+      "@id": "Reviews"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews_ns"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Reviews_ns"
+    },
+    "source": [
+      {
+        "@id": "Reviews_ns"
+      }
+    ],
+    "target": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "Reviews_ns"
+      },
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "memberName": "Reviews",
+    "isLibraryElement": false,
+    "memberElementId": "Reviews",
+    "ownedMemberElementId": "Reviews",
+    "ownedMemberName": "Reviews",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "Package",
+    "@id": "Reviews",
+    "owner": {
+      "@id": "Reviews_ns"
+    },
+    "owningNamespace": {
+      "@id": "Reviews_ns"
+    },
+    "owningRelationship": {
+      "@id": "Reviews_om"
+    },
+    "owningMembership": {
+      "@id": "Reviews_om"
+    },
+    "qualifiedName": "Reviews",
+    "sysx:sourceLine": 1,
+    "sysx:sourceColumn": 1,
+    "sysx:sourceEndLine": 8,
+    "sysx:sourceEndColumn": 2,
+    "elementId": "Reviews",
+    "sysx:memberIndex": 0,
+    "sysx:sourceLanguage": "sysml",
+    "declaredName": "Reviews",
+    "sysx:hasBody": true,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Reviews___400"
+      },
+      {
+        "@id": "Reviews___401"
+      },
+      {
+        "@id": "Reviews__kdpA_om"
+      },
+      {
+        "@id": "Reviews__mcr_om"
+      }
+    ],
+    "ownedImport": [
+      {
+        "@id": "Reviews___400"
+      },
+      {
+        "@id": "Reviews___401"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Reviews__kdpA"
+      },
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Reviews__kdpA_om"
+      },
+      {
+        "@id": "Reviews__mcr_om"
+      }
+    ],
+    "sysx:sourceText": "package Reviews {\n",
+    "sysx:sourceTail": "}\n",
+    "isLibraryElement": false,
+    "name": "Reviews",
+    "ownedElement": [
+      {
+        "@id": "Reviews__kdpA"
+      },
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement"
+    ]
+  },
+  {
+    "@type": "NamespaceImport",
+    "@id": "Reviews___400",
+    "isImportAll": false,
+    "isRecursive": false,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "sysx:positionalName": "Reviews::@0",
+    "sysx:sourceLine": 2,
+    "sysx:sourceColumn": 2,
+    "sysx:sourceEndLine": 2,
+    "sysx:sourceEndColumn": 28,
+    "elementId": "Reviews___400",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Reviews"
+    },
+    "owner": {
+      "@id": "Reviews"
+    },
+    "owningRelatedElement": {
+      "@id": "Reviews"
+    },
+    "importOwningNamespace": {
+      "@id": "Reviews"
+    },
+    "visibility": "private",
+    "importedNamespace": {
+      "@id": "95788642-0ee1-5143-850d-7d8cbaaf83d4"
+    },
+    "target": [
+      {
+        "@id": "95788642-0ee1-5143-850d-7d8cbaaf83d4"
+      }
+    ],
+    "sysx:hasBody": false,
+    "sysx:sourceText": "\tprivate import NPR7123::*;\n",
+    "isLibraryElement": false,
+    "sysx:completedProperties": [
+      "isLibraryElement"
+    ]
+  },
+  {
+    "@type": "NamespaceImport",
+    "@id": "Reviews___401",
+    "isImportAll": false,
+    "isRecursive": false,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "target": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "sysx:positionalName": "Reviews::@1",
+    "sysx:sourceLine": 3,
+    "sysx:sourceColumn": 2,
+    "sysx:sourceEndLine": 3,
+    "sysx:sourceEndColumn": 78,
+    "elementId": "Reviews___401",
+    "sysx:memberIndex": 1,
+    "owningNamespace": {
+      "@id": "Reviews"
+    },
+    "owner": {
+      "@id": "Reviews"
+    },
+    "owningRelatedElement": {
+      "@id": "Reviews"
+    },
+    "importOwningNamespace": {
+      "@id": "Reviews"
+    },
+    "visibility": "private",
+    "sysx:mappingValues": {
+      "importedNamespace": [
+        "NPR7120::LifeCycleReviews::ProjectAndSingleProjectProgram"
+      ]
+    },
+    "sysx:hasBody": false,
+    "sysx:sourceText": "\tprivate import NPR7120::LifeCycleReviews::ProjectAndSingleProjectProgram::*;\n",
+    "isLibraryElement": false,
+    "sysx:completedProperties": [
+      "isLibraryElement"
+    ]
+  },
+  {
+    "@type": "OccurrenceUsage",
+    "@id": "Reviews__kdpA",
+    "qualifiedName": "Reviews::kdpA",
+    "sysx:sourceLine": 4,
+    "sysx:sourceColumn": 2,
+    "sysx:sourceEndLine": 4,
+    "sysx:sourceEndColumn": 18,
+    "elementId": "Reviews__kdpA",
+    "sysx:memberIndex": 2,
+    "owningNamespace": {
+      "@id": "Reviews"
+    },
+    "owner": {
+      "@id": "Reviews"
+    },
+    "owningRelationship": {
+      "@id": "Reviews__kdpA_om"
+    },
+    "owningMembership": {
+      "@id": "Reviews__kdpA_om"
+    },
+    "isComposite": false,
+    "declaredName": "kdpA",
+    "sysx:hasBody": false,
+    "sysx:sourceText": "\toccurrence kdpA;\n",
+    "isLibraryElement": false,
+    "name": "kdpA",
+    "isConjugated": false,
+    "isReference": true,
+    "featureTarget": {
+      "@id": "Reviews__kdpA"
+    },
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "mayTimeVary": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "isConjugated",
+      "isReference",
+      "featureTarget"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Reviews__kdpA_om",
+    "elementId": "Reviews__kdpA_om",
+    "owner": {
+      "@id": "Reviews"
+    },
+    "memberElement": {
+      "@id": "Reviews__kdpA"
+    },
+    "ownedMemberElement": {
+      "@id": "Reviews__kdpA"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Reviews__kdpA"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Reviews"
+    },
+    "source": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "target": [
+      {
+        "@id": "Reviews__kdpA"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "Reviews"
+      },
+      {
+        "@id": "Reviews__kdpA"
+      }
+    ],
+    "memberName": "kdpA",
+    "isLibraryElement": false,
+    "memberElementId": "Reviews__kdpA",
+    "ownedMemberElementId": "Reviews__kdpA",
+    "ownedMemberName": "kdpA",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "ActionUsage",
+    "@id": "Reviews__mcr",
+    "qualifiedName": "Reviews::mcr",
+    "sysx:sourceLine": 5,
+    "sysx:sourceColumn": 2,
+    "sysx:sourceEndLine": 7,
+    "sysx:sourceEndColumn": 3,
+    "elementId": "Reviews__mcr",
+    "sysx:memberIndex": 3,
+    "owningNamespace": {
+      "@id": "Reviews"
+    },
+    "owner": {
+      "@id": "Reviews"
+    },
+    "owningRelationship": {
+      "@id": "Reviews__mcr_om"
+    },
+    "owningMembership": {
+      "@id": "Reviews__mcr_om"
+    },
+    "isComposite": false,
+    "declaredName": "mcr",
+    "sysx:mappingValues": {
+      "type": [
+        "ProjectMCR"
+      ]
+    },
+    "sysx:hasBody": true,
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "mayTimeVary": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedMember": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_om"
+      }
+    ],
+    "ownedRelationship": [
+      {
+        "@id": "Reviews__mcr_ft0"
+      },
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "ownedFeatureMembership": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_om"
+      }
+    ],
+    "ownedTyping": [
+      {
+        "@id": "Reviews__mcr_ft0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Reviews__mcr_ft0"
+      }
+    ],
+    "sysx:sourceText": "\taction mcr : ProjectMCR {\n",
+    "sysx:sourceTail": "\t}\n",
+    "isLibraryElement": false,
+    "name": "mcr",
+    "ownedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "isConjugated": false,
+    "isReference": true,
+    "featureTarget": {
+      "@id": "Reviews__mcr"
+    },
+    "nestedUsage": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "nestedOccurrence": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "name",
+      "ownedElement",
+      "isConjugated",
+      "isReference",
+      "featureTarget",
+      "nestedUsage",
+      "nestedOccurrence"
+    ]
+  },
+  {
+    "@type": "OwningMembership",
+    "@id": "Reviews__mcr_om",
+    "elementId": "Reviews__mcr_om",
+    "owner": {
+      "@id": "Reviews"
+    },
+    "memberElement": {
+      "@id": "Reviews__mcr"
+    },
+    "ownedMemberElement": {
+      "@id": "Reviews__mcr"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Reviews"
+    },
+    "source": [
+      {
+        "@id": "Reviews"
+      }
+    ],
+    "target": [
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "Reviews"
+      },
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "memberName": "mcr",
+    "isLibraryElement": false,
+    "memberElementId": "Reviews__mcr",
+    "ownedMemberElementId": "Reviews__mcr",
+    "ownedMemberName": "mcr",
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "OccurrenceUsage",
+    "@id": "Reviews__mcr__keyDecisionPoint",
+    "name": "keyDecisionPoint",
+    "qualifiedName": "Reviews::mcr::keyDecisionPoint",
+    "sysx:sourceLine": 6,
+    "sysx:sourceColumn": 3,
+    "sysx:sourceEndLine": 6,
+    "sysx:sourceEndColumn": 46,
+    "elementId": "Reviews__mcr__keyDecisionPoint",
+    "sysx:memberIndex": 0,
+    "owningNamespace": {
+      "@id": "Reviews__mcr"
+    },
+    "owner": {
+      "@id": "Reviews__mcr"
+    },
+    "owningRelationship": {
+      "@id": "Reviews__mcr__keyDecisionPoint_om"
+    },
+    "owningMembership": {
+      "@id": "Reviews__mcr__keyDecisionPoint_om"
+    },
+    "isComposite": false,
+    "isReference": true,
+    "isVariable": true,
+    "mayTimeVary": true,
+    "redefines": {
+      "@id": "05a92cd8-69d8-53f8-9d67-dd4504fce435"
+    },
+    "value": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "isIndividual": false,
+    "portionKind": null,
+    "isVariation": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_rd0"
+      },
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_om"
+      }
+    ],
+    "sysx:hasBody": false,
+    "ownedRedefinition": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_rd0"
+      }
+    ],
+    "ownedSubsetting": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_rd0"
+      }
+    ],
+    "ownedSpecialization": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_rd0"
+      }
+    ],
+    "sysx:sourceText": "\t\tref occurrence :\u003e\u003e keyDecisionPoint = kdpA;\n",
+    "isLibraryElement": false,
+    "ownedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "isConjugated": false,
+    "usage": [
+      {
+        "@id": "7dbf5e15-2a6c-5fc5-9456-dea5fc823f38"
+      },
+      {
+        "@id": "6b916c9c-92be-5a0b-b222-5566ee94a777"
+      },
+      {
+        "@id": "cbaf678f-7520-5c8c-ad88-5d3f206d01db"
+      },
+      {
+        "@id": "86a8855c-2565-5ec1-ac5a-2f4c8d5420fe"
+      },
+      {
+        "@id": "e6f154ee-5b28-5e45-93be-649e39e7c684"
+      },
+      {
+        "@id": "32bcda27-a6a9-5c17-8df9-2e781bc7473b"
+      },
+      {
+        "@id": "f22b1a27-60ea-5c53-9741-b40f5e5b2798"
+      },
+      {
+        "@id": "4c5ab59a-f19f-561e-b7be-b5c43c8f8e48"
+      },
+      {
+        "@id": "1857138d-05fc-5cd2-bcb1-10546541a5ae"
+      },
+      {
+        "@id": "cc4c79d3-fa74-57bd-af0c-bb7db1a78f06"
+      },
+      {
+        "@id": "115ed418-9939-5597-8350-60412dc2b5cc"
+      },
+      {
+        "@id": "f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85"
+      },
+      {
+        "@id": "a44baa93-a4d0-535d-b879-44a30575f348"
+      },
+      {
+        "@id": "e9ae3b91-2c54-544b-bbd3-8b7512a92238"
+      }
+    ],
+    "owningType": {
+      "@id": "Reviews__mcr"
+    },
+    "owningFeatureMembership": {
+      "@id": "Reviews__mcr__keyDecisionPoint_om"
+    },
+    "featureTarget": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "featuringType": [
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "owningUsage": {
+      "@id": "Reviews__mcr"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "ownedElement",
+      "ownedMember",
+      "isConjugated",
+      "usage",
+      "owningType",
+      "owningFeatureMembership",
+      "featureTarget",
+      "featuringType",
+      "owningUsage"
+    ]
+  },
+  {
+    "@type": "FeatureMembership",
+    "@id": "Reviews__mcr__keyDecisionPoint_om",
+    "elementId": "Reviews__mcr__keyDecisionPoint_om",
+    "owner": {
+      "@id": "Reviews__mcr"
+    },
+    "memberElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "ownedMemberElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews__mcr"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Reviews__mcr"
+    },
+    "source": [
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "target": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "Reviews__mcr"
+      },
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "memberName": "keyDecisionPoint",
+    "memberShortName": "keyDecisionPoint",
+    "ownedMemberFeature": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "owningType": {
+      "@id": "Reviews__mcr"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "Reviews__mcr__keyDecisionPoint",
+    "ownedMemberElementId": "Reviews__mcr__keyDecisionPoint",
+    "ownedMemberName": "keyDecisionPoint",
+    "ownedMemberShortName": "keyDecisionPoint",
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "ownedMemberName",
+      "ownedMemberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "FeatureReferenceExpression",
+    "@id": "Reviews__mcr__keyDecisionPoint_pvalue",
+    "sysx:sourceText": "kdpA",
+    "elementId": "Reviews__mcr__keyDecisionPoint_pvalue",
+    "isComposite": false,
+    "direction": null,
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_preferent"
+      },
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om"
+      }
+    ],
+    "ownedMembership": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_preferent"
+      },
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om"
+      }
+    ],
+    "referent": {
+      "@id": "Reviews__kdpA"
+    },
+    "ownedFeatureMembership": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om"
+      }
+    ],
+    "ownedFeature": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "parameter": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "result": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+    },
+    "owner": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "owningRelationship": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_om"
+    },
+    "owningMembership": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_om"
+    },
+    "isLibraryElement": false,
+    "owningNamespace": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "ownedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "ownedMember": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "isConjugated": false,
+    "directedFeature": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "output": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "featureTarget": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "type": [
+      {
+        "@id": "65787029-c7c2-5cb6-9baa-d428f18e225f"
+      }
+    ],
+    "behavior": [
+      {
+        "@id": "65787029-c7c2-5cb6-9baa-d428f18e225f"
+      }
+    ],
+    "function": {
+      "@id": "65787029-c7c2-5cb6-9baa-d428f18e225f"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningNamespace",
+      "ownedElement",
+      "ownedMember",
+      "isConjugated",
+      "directedFeature",
+      "output",
+      "featureTarget",
+      "type",
+      "behavior",
+      "function"
+    ]
+  },
+  {
+    "@type": "Membership",
+    "@id": "Reviews__mcr__keyDecisionPoint_pvalue_preferent",
+    "elementId": "Reviews__mcr__keyDecisionPoint_pvalue_preferent",
+    "memberElement": {
+      "@id": "Reviews__kdpA"
+    },
+    "owner": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "owningRelatedElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "memberName": null,
+    "memberShortName": null,
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "target": [
+      {
+        "@id": "Reviews__kdpA"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      },
+      {
+        "@id": "Reviews__kdpA"
+      }
+    ],
+    "isLibraryElement": false,
+    "memberElementId": "Reviews__kdpA",
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "Feature",
+    "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout",
+    "isComposite": false,
+    "elementId": "Reviews__mcr__keyDecisionPoint_pvalue_pout",
+    "direction": "out",
+    "owner": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "owningRelationship": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om"
+    },
+    "owningMembership": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om"
+    },
+    "isLibraryElement": false,
+    "owningNamespace": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "isConjugated": false,
+    "owningType": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "owningFeatureMembership": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om"
+    },
+    "featureTarget": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+    },
+    "isConstant": false,
+    "isDerived": false,
+    "isEnd": false,
+    "isOrdered": false,
+    "isPortion": false,
+    "isUnique": true,
+    "isVariable": false,
+    "isAbstract": false,
+    "isSufficient": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "featuringType": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningNamespace",
+      "isConjugated",
+      "owningType",
+      "owningFeatureMembership",
+      "featureTarget",
+      "featuringType"
+    ]
+  },
+  {
+    "@type": "ReturnParameterMembership",
+    "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om",
+    "elementId": "Reviews__mcr__keyDecisionPoint_pvalue_pout_om",
+    "owner": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "memberElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+    },
+    "ownedMemberElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+    },
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "source": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "target": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      },
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+      }
+    ],
+    "ownedMemberFeature": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+    },
+    "ownedMemberParameter": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue_pout"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "Reviews__mcr__keyDecisionPoint_pvalue_pout",
+    "ownedMemberElementId": "Reviews__mcr__keyDecisionPoint_pvalue_pout",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "owningType": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility",
+      "owningType"
+    ]
+  },
+  {
+    "@type": "FeatureValue",
+    "@id": "Reviews__mcr__keyDecisionPoint_pvalue_om",
+    "elementId": "Reviews__mcr__keyDecisionPoint_pvalue_om",
+    "owner": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "memberElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "ownedMemberElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "isDefault": false,
+    "isInitial": false,
+    "isImplied": false,
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "ownedRelatedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "membershipOwningNamespace": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "source": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "target": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "relatedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      },
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+      }
+    ],
+    "featureWithValue": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "value": {
+      "@id": "Reviews__mcr__keyDecisionPoint_pvalue"
+    },
+    "isLibraryElement": false,
+    "memberElementId": "Reviews__mcr__keyDecisionPoint_pvalue",
+    "ownedMemberElementId": "Reviews__mcr__keyDecisionPoint_pvalue",
+    "memberName": null,
+    "memberShortName": null,
+    "visibility": "public",
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "memberElementId",
+      "ownedMemberElementId",
+      "memberName",
+      "memberShortName",
+      "visibility"
+    ]
+  },
+  {
+    "@type": "FeatureTyping",
+    "@id": "Reviews__mcr_ft0",
+    "elementId": "Reviews__mcr_ft0",
+    "typedFeature": {
+      "@id": "Reviews__mcr"
+    },
+    "owningFeature": {
+      "@id": "Reviews__mcr"
+    },
+    "specific": {
+      "@id": "Reviews__mcr"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Reviews__mcr"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews__mcr"
+    },
+    "sysx:mappingValues": {
+      "type": [
+        "ProjectMCR"
+      ],
+      "general": [
+        "ProjectMCR"
+      ],
+      "target": [
+        "ProjectMCR"
+      ],
+      "relatedElement": [
+        {
+          "@id": "Reviews__mcr"
+        },
+        "ProjectMCR"
+      ]
+    },
+    "owner": {
+      "@id": "Reviews__mcr"
+    },
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "Reviews__mcr"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ],
+    "sysx:mappingPropertyOrder": [
+      "elementId",
+      "typedFeature",
+      "owningFeature",
+      "specific",
+      "source",
+      "owningRelatedElement",
+      "type",
+      "general",
+      "target",
+      "owner",
+      "relatedElement"
+    ]
+  },
+  {
+    "@type": "Redefinition",
+    "@id": "Reviews__mcr__keyDecisionPoint_rd0",
+    "elementId": "Reviews__mcr__keyDecisionPoint_rd0",
+    "redefiningFeature": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "subsettingFeature": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "owningFeature": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "specific": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "isImplied": false,
+    "ownedRelatedElement": [],
+    "aliasIds": [],
+    "declaredName": null,
+    "declaredShortName": null,
+    "isImpliedIncluded": false,
+    "ownedRelationship": [],
+    "owningRelationship": null,
+    "source": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      }
+    ],
+    "owningRelatedElement": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "redefinedFeature": {
+      "@id": "05a92cd8-69d8-53f8-9d67-dd4504fce435"
+    },
+    "subsettedFeature": {
+      "@id": "05a92cd8-69d8-53f8-9d67-dd4504fce435"
+    },
+    "general": {
+      "@id": "05a92cd8-69d8-53f8-9d67-dd4504fce435"
+    },
+    "target": [
+      {
+        "@id": "05a92cd8-69d8-53f8-9d67-dd4504fce435"
+      }
+    ],
+    "owner": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "relatedElement": [
+      {
+        "@id": "Reviews__mcr__keyDecisionPoint"
+      },
+      {
+        "@id": "05a92cd8-69d8-53f8-9d67-dd4504fce435"
+      }
+    ],
+    "isLibraryElement": false,
+    "owningType": {
+      "@id": "Reviews__mcr__keyDecisionPoint"
+    },
+    "sysx:completedProperties": [
+      "isLibraryElement",
+      "owningType"
+    ]
+  }
+]

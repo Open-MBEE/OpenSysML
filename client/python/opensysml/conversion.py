@@ -70,8 +70,8 @@ def path_is_v1(path):
 EXPERIMENTAL_NOTICE = (
     "RDF conversion \u2014 Turtle and the API's JSON element form alike \u2014 is "
     "experimental: the mapping covers model structure and the behavior its "
-    "bodies state, refuses what it cannot write back, and its vocabulary may "
-    "change without a compatibility path; see "
+    "bodies state, refuses what it cannot write back, and does not yet read "
+    "every graph another tool writes; see "
     "docs/reference/rdf-mapping.md \u00a7 Status"
 )
 

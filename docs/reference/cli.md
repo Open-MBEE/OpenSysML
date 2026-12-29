@@ -2323,15 +2323,19 @@ names is not one the session holds but a *recipe* each run follows. Three spelli
 
 The path is planned once, under the session's lock, before any run starts: an unknown usage
 (`Comms::pair.tower`), an index on a usage of one value (`Comms::pair.ground[2]`) or a step through
-a value that is no object are refused by name with nothing run. What only a run can know — a part
-its recipe left unbuilt, an index past what the run created — is that run's error, an outcome of its
-own in the table. The id the report prints (`#2`) and a path rooted at it (`#2.ground`) name an
-object of *this* session, which no run sees, and are refused saying so: name the declaration
-instead. The prompt's `%instantiate` likewise creates the session's object alone, which no run
-sees; only the CLI's `-instantiate` is given to the runs. The same spellings name the performer and
-subject of a service request ([wire contract](wire-contract.md)), and `-engine check`, `smt` and
-`all` plan their runs' objects by the same rules, so a witness the checker writes for a machine on
-`Comms::pair.ground` replays on it.
+a usage that holds a value for certain — a scalar, or a product or quotient where it is bound
+(`:>> comp = base / s`) — are refused by name with nothing run. A usage typed by a coordinate frame,
+a scale or a transformation, or by a type those specialize (`DataValue`), may hold an object the
+path follows, as it does on a held object. What only a run can know — a part its recipe left
+unbuilt, an index past what the run created, a value where such a usage could have held an object, a
+member the object bound there lacks — is that run's error, an outcome of its own in the table. The
+id the report prints (`#2`) and a path rooted at it (`#2.ground`) name an object of *this* session,
+which no run sees, and are refused saying so: name the declaration instead. The prompt's
+`%instantiate` likewise creates the session's object alone, which no run sees; only the CLI's
+`-instantiate` is given to the runs. The same spellings name the performer and subject of a service
+request ([wire contract](wire-contract.md)), and `-engine check`, `smt` and `all` plan their runs'
+objects by the same rules, so a witness the checker writes for a machine on `Comms::pair.ground`
+replays on it.
 
 ### Running in parallel
 
@@ -3101,7 +3105,7 @@ sysml: legacy.xmi is a SysML v1 model, which is migrated, not converted: every e
 2
 
 $ sysml examples/state-machine-demo.sysml -convert ttl -o /tmp/state-machine.ttl; echo $?
-note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and its vocabulary may change without a compatibility path; see docs/reference/rdf-mapping.md § Status
+note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and does not yet read every graph another tool writes; see docs/reference/rdf-mapping.md § Status
 wrote /tmp/state-machine.ttl (ttl, 10216 bytes)
 0
 ```

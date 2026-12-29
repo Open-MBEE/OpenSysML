@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // writesReadingByScan is WritesReading by a scan of the flows, the definition the
@@ -169,12 +168,13 @@ func TestFootprintPlacesEqual(t *testing.T) {
 // The scan of a few places and the maps of many visit the same candidates.
 func TestPlaceIndexScanAgreesWithTheMaps(t *testing.T) {
 	sym, other := &symbols.Symbol{}, &symbols.Symbol{}
-	state, elsewhere := &ast.StateNode{}, &ast.StateNode{}
+	machine := &StateGraph{}
+	state, elsewhere := MachineState{Graph: machine, ID: 1}, MachineState{Graph: machine, ID: 2}
 	places := []Place{
 		{Name: "a", Sym: sym}, {Name: "a"}, {Name: "b", Sym: sym}, {Name: "a", Sym: other},
 		{Name: "s", State: state}, {Name: "a", State: elsewhere}, {Name: "", Sym: other}, {Name: "c"},
 	}
-	probes := append(slices.Clone(places), Place{Name: "z", Sym: &symbols.Symbol{}}, Place{Name: "c", Sym: sym}, Place{State: &ast.StateNode{}})
+	probes := append(slices.Clone(places), Place{Name: "z", Sym: &symbols.Symbol{}}, Place{Name: "c", Sym: sym}, Place{State: MachineState{Graph: machine, ID: 3}})
 	if scanned := indexPlaces(places); scanned.indexed {
 		t.Fatalf("%d places are indexed, over placeScanLimit %d", len(places), placeScanLimit)
 	}

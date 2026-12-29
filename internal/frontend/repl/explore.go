@@ -3,6 +3,7 @@ package repl
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -435,7 +436,8 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 			return freshPathError(label, seg, "%s has no feature %q%s", label, seg.Name, walker.DeclaredFeatureHint(features))
 		}
 		shown := source.NameText(seg.Name)
-		if ctx.Semantics().IsDataType(feat.Type) {
+		// A frame or transformation is read from an object the walk of the run reaches.
+		if ctx.Semantics().IsDataType(feat.Type) && (!ctx.LeadsToObject(feat.Type) || composesFrame(ctx, typ, feat)) {
 			return freshPathError(label, seg, "%s of %s holds a value, not an object", shown, label)
 		}
 		next := label + "." + shown
@@ -459,6 +461,60 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 		label = next
 	}
 	return nil
+}
+
+// composesFrame reports a feature of typ bound to a composition, a frame or scale read from
+// no object a path could reach, which no feature subsetting it replaces with another value.
+func composesFrame(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.EffectiveFeature) bool {
+	return composition(ctx, feat) && !replaced(ctx, typ, feat, map[string]bool{})
+}
+
+// replaced reports a feature of typ whose value, no composition, stands in place of feat's,
+// subsetting feat or a subsetter that is itself replaced; seen ends a cycle of subsetters.
+func replaced(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.EffectiveFeature, seen map[string]bool) bool {
+	if seen[feat.Name] {
+		return false
+	}
+	seen[feat.Name] = true
+	for _, sub := range ctx.ReplacingSubsetters(typ, feat) {
+		if supplies(ctx, &sub) || replaced(ctx, typ, &sub, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// supplies reports a feature with a value of its own, as its body restating it gives or one
+// bound to it: not unset, `null` or a composition.
+func supplies(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
+	if feat.DefaultValue == nil {
+		return false
+	}
+	_, null := feat.DefaultValue.(*ast.NullExpr)
+	return !ctx.ValueBinds(feat) || !null && !composition(ctx, feat)
+}
+
+// frameCompositions are the library calculations a product or quotient of a frame calls.
+var frameCompositions = []string{
+	"MeasurementRefCalculations::CoordinateFrame*",
+	"MeasurementRefCalculations::CoordinateFrame/",
+}
+
+// composition reports a governing bound value that is a product or quotient, written
+// with its operator or as a call of the library calculation the operator stands for.
+func composition(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
+	if !ctx.ValueBinds(feat) {
+		return false
+	}
+	switch e := feat.DefaultValue.(type) {
+	case *ast.OperatorExpr:
+		return e.Operator == ast.OpMul || e.Operator == ast.OpDiv
+	case *ast.InvocationExpr:
+		called, ok := ctx.Resolver().ResolveQualified(feat.DefaultScope(), e.Type)
+		return ok && called != nil && ctx.Resolver().Index().Library(called) &&
+			slices.Contains(frameCompositions, ctx.QualifiedName(called))
+	}
+	return false
 }
 
 // fixedCount is a multiplicity's upper bound when finite, and whether the lower

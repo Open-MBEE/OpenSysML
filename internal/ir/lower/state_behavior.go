@@ -36,10 +36,10 @@ type StateBehavior struct {
 	// Scope is the scope the behavior was declared in, which its own statements
 	// and the action name it performs resolve in.
 	Scope *symbols.Scope
-	// Owner is the state whose attributes the behavior reads and writes: the
+	// owner is the state whose attributes the behavior reads and writes: the
 	// state it belongs to, or the source of the transition it is an effect of.
-	Owner *ast.StateNode
-	// OwnerID is Owner by id in the machine the behavior was lowered for.
+	owner *ast.StateNode
+	// OwnerID is owner by id in the machine the behavior was lowered for, 0 for none.
 	OwnerID program.StateID
 	// block is the transition whose body the behavior is one step of, nil for a performance
 	// of its own. The steps of that body share it: a `terminate` in one ends them all.
@@ -296,7 +296,7 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 		multiplicities: make(map[ast.Node]*ast.Multiplicity),
 		multiplicity:   usage.Multiplicity,
 		Scope:          scope,
-		Owner:          owner,
+		owner:          owner,
 		Ordered:        true,
 	}
 	behavior.nodes = blockNodesOf(behavior.Body, nil)

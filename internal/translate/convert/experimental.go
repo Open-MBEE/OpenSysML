@@ -11,7 +11,7 @@ import (
 // status in, so the CLI, the REPL, the service and the docs agree.
 const ExperimentalNotice = "RDF conversion — Turtle and the API's JSON element form alike — is " +
 	"experimental: the mapping covers model structure and the behavior its bodies state, refuses " +
-	"what it cannot write back, and its vocabulary may change without a compatibility path; see " +
+	"what it cannot write back, and does not yet read every graph another tool writes; see " +
 	"docs/reference/rdf-mapping.md § Status"
 
 // MigrationNotice is the wording every surface reports the SysML v1 migration's

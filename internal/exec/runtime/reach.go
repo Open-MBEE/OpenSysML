@@ -593,6 +593,29 @@ func namedObjects(val Value) []int64 {
 	return nil
 }
 
+// LeadsToObject reports a value type that ObjectOf may follow to the object its value was
+// read from: a frame, scale or transformation type, or a type one of them specializes.
+func (ctx *Context) LeadsToObject(typ *symbols.Symbol) bool {
+	if typ == nil {
+		return false
+	}
+	for _, fqn := range []string{vectorMRefTypeFQN, transformationTypeFQN} {
+		if led := ctx.librarySymbol(fqn); led != nil && ctx.modelConforms(led, typ) {
+			return true
+		}
+	}
+	return ctx.isFrameType(typ) || ctx.isTransformationType(typ)
+}
+
+// ReplacingSubsetters are the features of typ whose values stand in place of feat's
+// bound value: those subsetting it when that value is a `default`, else none.
+func (ctx *Context) ReplacingSubsetters(typ *symbols.Symbol, feat *EffectiveFeature) []EffectiveFeature {
+	if !feat.defaultIsFallback() {
+		return nil
+	}
+	return ctx.SubsettingFeatures(nil, typ, feat.Name)
+}
+
 // ObjectOf is the one object a path through val reaches: the object it is, the
 // one a function closes over, or the one a frame or transformation was read from.
 func ObjectOf(val Value) (int64, bool) {

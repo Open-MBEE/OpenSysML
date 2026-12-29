@@ -29,23 +29,32 @@ type Place struct {
 	Sym    *symbols.Symbol
 	Name   string
 	Local  bool
-	State  *ast.StateNode
+	State  MachineState
 	Direct bool
 	Via    *symbols.Symbol
 	// Node is the node whose pin the place is, each performance of a node holding
-	// its own; nil for a feature or a declaration's own value.
-	Node ast.Node
+	// its own; none for a feature or a declaration's own value.
+	Node FlowNode
 }
+
+// MachineState names a state of a machine by its id there; the zero MachineState names none.
+type MachineState struct {
+	Graph *StateGraph
+	ID    program.StateID
+}
+
+// Named reports whether the name is of a state.
+func (s MachineState) Named() bool { return s.Graph != nil }
 
 // Conflicts reports whether the two places may name one value: places resolving
 // to one declaration do under any of its names (a short name, a redefined name),
 // as do same-named places, except two distinct pins, which each performance
 // holds its own of; the activity of a state meets only itself.
 func (p Place) Conflicts(q Place) bool {
-	if p.State != nil || q.State != nil {
+	if p.State.Named() || q.State.Named() {
 		return p.State == q.State
 	}
-	if p.Node != nil && q.Node != nil && p.Node != q.Node {
+	if p.Node.Named() && q.Node.Named() && p.Node != q.Node {
 		return false
 	}
 	if p.Sym != nil && q.Sym != nil {
@@ -61,7 +70,7 @@ func (p Place) Conflicts(q Place) bool {
 
 // String renders the place as the name it was written under.
 func (p Place) String() string {
-	if p.State != nil {
+	if p.State.Named() {
 		return "active " + p.Name
 	}
 	if p.Local {
@@ -107,7 +116,7 @@ type Footprint struct {
 	Writes     []Place
 	Sends      []Channel
 	Accepts    []Channel
-	Control    []ast.Node
+	Control    []FlowNode
 	Completion bool
 	Dynamic    bool
 	Creates    bool
@@ -157,7 +166,7 @@ type placeIndex struct {
 	indexed bool
 	bySym   map[*symbols.Symbol][]int
 	byName  map[string][]int
-	byState map[*ast.StateNode][]int
+	byState map[MachineState][]int
 }
 
 // placeScanLimit is the most places scanned rather than indexed: a move of a
@@ -188,9 +197,9 @@ func (x *placeIndex) add(places []Place, i int) {
 }
 
 func (x *placeIndex) insert(p Place, i int) {
-	if p.State != nil {
+	if p.State.Named() {
 		if x.byState == nil {
-			x.byState = make(map[*ast.StateNode][]int)
+			x.byState = make(map[MachineState][]int)
 		}
 		x.byState[p.State] = append(x.byState[p.State], i)
 		return
@@ -206,7 +215,7 @@ func (x *placeIndex) insert(p Place, i int) {
 func (x *placeIndex) candidates(places []Place, p Place, visit func(int) bool) bool {
 	if !x.indexed {
 		for i, q := range places {
-			if q.State != p.State || p.State == nil && q.Name != p.Name && (p.Sym == nil || q.Sym != p.Sym) {
+			if q.State != p.State || !p.State.Named() && q.Name != p.Name && (p.Sym == nil || q.Sym != p.Sym) {
 				continue
 			}
 			if !visit(i) {
@@ -215,7 +224,7 @@ func (x *placeIndex) candidates(places []Place, p Place, visit func(int) bool) b
 		}
 		return true
 	}
-	if p.State != nil {
+	if p.State.Named() {
 		for _, i := range x.byState[p.State] {
 			if !visit(i) {
 				return false
@@ -465,7 +474,7 @@ func (rel Relation) held(p, q Place) bool {
 	if !rel.Objects {
 		return false
 	}
-	if p.Local || q.Local || p.State != nil || q.State != nil {
+	if p.Local || q.Local || p.State.Named() || q.State.Named() {
 		return true
 	}
 	return p.Direct && q.Direct && rel.Held != nil && rel.Held(p, q)
@@ -475,7 +484,7 @@ func (rel Relation) held(p, q Place) bool {
 // but a state's activity, a pin or a declared feature.
 func readsExtent(reads []Place) bool {
 	for _, p := range reads {
-		if p.State == nil && !p.Local && (p.Sym == nil || !isFeatureSymbol(p.Sym)) {
+		if !p.State.Named() && !p.Local && (p.Sym == nil || !isFeatureSymbol(p.Sym)) {
 			return true
 		}
 	}
@@ -486,7 +495,7 @@ func readsExtent(reads []Place) bool {
 // any but of an attribute or a state's activity, or of another executor's pin.
 func (rel Relation) writesStructure(writes []Place) bool {
 	for _, p := range writes {
-		if p.State != nil || p.Local && rel.Objects {
+		if p.State.Named() || p.Local && rel.Objects {
 			continue
 		}
 		if p.Sym == nil || p.Sym.Kind != symbols.SymbolAttributeUsage {
@@ -564,7 +573,7 @@ func (f Footprint) String() string {
 	if len(f.Control) > 0 {
 		names := make([]string, 0, len(f.Control))
 		for _, node := range f.Control {
-			names = append(names, controlNodeName(node))
+			names = append(names, controlNodeName(node.Graph.Provenance.Node(node.ID)))
 		}
 		sort.Strings(names)
 		fmt.Fprintf(&b, "control: %s\n", strings.Join(names, ", "))
@@ -2181,7 +2190,7 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		if b.graph != nil {
 			for _, f := range b.graph.featuresAt(b.node) {
 				if f.IsResult || f.Direction == ast.DirOut {
-					b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.node})
+					b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.graph.flowNode(b.node)})
 					wrote = true
 				}
 			}
@@ -2338,7 +2347,7 @@ func (b *footprintBuilder) features() {
 	for _, f := range b.graph.featuresAt(b.node) {
 		own[f.Name] = true
 		b.reads(f.Scope, f.value)
-		b.pin(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.node}, f, performs, arguments[f.Name])
+		b.pin(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.graph.flowNode(b.node)}, f, performs, arguments[f.Name])
 	}
 	// The parameters of the action a node performs are pins of the node as well,
 	// bound from the arguments the node writes, else by name where the node
@@ -2346,7 +2355,7 @@ func (b *footprintBuilder) features() {
 	for _, f := range params {
 		if !own[f.Name] {
 			b.reads(f.Scope, f.value)
-			b.pin(Place{Sym: featureSymbol(body, f), Name: f.Name, Local: true, Node: b.node}, f, true, arguments[f.Name])
+			b.pin(Place{Sym: featureSymbol(body, f), Name: f.Name, Local: true, Node: b.graph.flowNode(b.node)}, f, true, arguments[f.Name])
 		}
 	}
 }
@@ -2375,7 +2384,7 @@ func (b *footprintBuilder) outputs(node ast.Node) []Place {
 	var out []Place
 	each := func(f Feature, scope *symbols.Scope) {
 		if f.Direction == ast.DirOut || f.Direction == ast.DirInOut || f.IsResult {
-			out = append(out, Place{Sym: featureSymbol(scope, f), Name: f.Name, Local: true, Node: node})
+			out = append(out, Place{Sym: featureSymbol(scope, f), Name: f.Name, Local: true, Node: b.graph.flowNode(node)})
 		}
 	}
 	for _, f := range b.graph.featuresAt(node) {
@@ -2539,7 +2548,7 @@ func (b *footprintBuilder) bindingEnd(binding PinBinding, node ast.Node, path []
 			b.footprint.Dynamic = true
 			return
 		}
-		place := Place{Name: pin, Local: true, Node: node}
+		place := Place{Name: pin, Local: true, Node: b.graph.flowNode(node)}
 		if scope := b.graph.scopeAt(node); scope != nil {
 			if sym, ok := scope.LookupLocal(pin); ok {
 				place.Sym = sym
@@ -2588,7 +2597,7 @@ type pinKey struct {
 // flowTarget adds the write to the flow's target pin and, when the flow
 // streams, the writes a value reaching that pin streams on to.
 func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen map[pinKey]bool) {
-	place := Place{Name: flow.TargetPin, Local: true, Node: flow.target}
+	place := Place{Name: flow.TargetPin, Local: true, Node: graph.flowNode(flow.target)}
 	if scope := graph.scopeAt(flow.target); scope != nil {
 		if sym, ok := scope.LookupLocal(flow.TargetPin); ok {
 			place.Sym = sym
@@ -2682,7 +2691,7 @@ func (b *footprintBuilder) accept() {
 		channel.Signal = accept.SignalType.Text()
 	}
 	if accept.ParamName != "" {
-		b.write(Place{Sym: acceptParamSymbol(b.scope, accept.ParamName), Name: accept.ParamName, Local: true, Node: b.node})
+		b.write(Place{Sym: acceptParamSymbol(b.scope, accept.ParamName), Name: accept.ParamName, Local: true, Node: b.graph.flowNode(b.node)})
 	}
 	switch t := accept.Trigger.(type) {
 	case nil:
@@ -2719,11 +2728,11 @@ func (b *footprintBuilder) successions() {
 // is one, and every one its successions arrive at.
 func (b *footprintBuilder) control() {
 	if isConvergence(b.node) {
-		b.footprint.Control = append(b.footprint.Control, b.node)
+		b.footprint.Control = append(b.footprint.Control, b.graph.flowNode(b.node))
 	}
 	for _, edge := range b.graph.edgesAt(b.node) {
 		if isConvergence(edge.target) {
-			b.footprint.Control = append(b.footprint.Control, edge.target)
+			b.footprint.Control = append(b.footprint.Control, b.graph.flowNode(edge.target))
 		}
 	}
 }

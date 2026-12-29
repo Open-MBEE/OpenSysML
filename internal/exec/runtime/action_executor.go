@@ -531,7 +531,7 @@ func (e *ActionExecutor) Failure() error { return e.failure }
 // step is Step less the constraints the action asserts, which a check judges as properties.
 func (e *ActionExecutor) step() error {
 	defer e.ctx.beginExecutorRun(&e.driven)()
-	defer e.ctx.performingNode(e.performedAt.Node(), e.performedParams())()
+	defer e.ctx.performingNode(e.performedAt.flowNode(), e.performedParams())()
 
 	if e.released {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
@@ -888,7 +888,7 @@ func (e *ActionExecutor) run(atCurrentTime bool) error {
 // runSteps is run, stopping after one step where single is set.
 func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 	defer e.ctx.beginExecutorRun(&e.driven)()
-	defer e.ctx.performingNode(e.performedAt.Node(), e.performedParams())()
+	defer e.ctx.performingNode(e.performedAt.flowNode(), e.performedParams())()
 
 	if e.released {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
@@ -2080,7 +2080,7 @@ func (e *ActionExecutor) checkInputNames() error {
 // initialize spawns initial token at InitialNode.
 func (e *ActionExecutor) initialize() error {
 	defer e.ctx.beginExecutorRun(&e.driven)()
-	defer e.ctx.performingNode(e.performedAt.Node(), e.performedParams())()
+	defer e.ctx.performingNode(e.performedAt.flowNode(), e.performedParams())()
 
 	if e.dynamicsKind != lower.NotStateSpace {
 		return e.initializeDynamics()

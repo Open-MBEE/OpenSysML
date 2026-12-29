@@ -67,6 +67,17 @@ func TestTransitionFootprintsProjectGuardEffectAndActivity(t *testing.T) {
 	if !strings.Contains(goT.String(), "active idle") {
 		t.Fatalf("footprint renders as %q, want the activity spelt `active idle`", goT.String())
 	}
+	// The activity is named by the state's id in the machine, with no declaration behind it.
+	idle := graph.Activity(graph.StateIDOf(stateNamed(graph, "idle")))
+	if want := (MachineState{Graph: graph, ID: graph.StateIDOf(stateNamed(graph, "idle"))}); idle.State != want || idle.Name != "idle" || !idle.State.Named() {
+		t.Fatalf("Activity = %+v, want idle by id", idle)
+	}
+	if !slices.ContainsFunc(goT.Reads, idle.Conflicts) || slices.ContainsFunc(goT.Reads, graph.Activity(graph.StateIDOf(stateNamed(graph, "quiet"))).Conflicts) {
+		t.Fatalf("Go reads %v, want idle's activity by id and not quiet's", placeNames(goT.Reads))
+	}
+	if (MachineState{}).Named() {
+		t.Fatal("the zero MachineState names a state")
+	}
 	// Both leave idle: dependent through its activity, as two reactions of one leaf are.
 	if !goT.Dependent(stop) {
 		t.Fatal("two transitions out of one state must be dependent")
