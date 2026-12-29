@@ -1387,6 +1387,9 @@ func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string,
 			parts = resultSegments
 		}
 		if len(parts) == 0 {
+			if run.shape.Uncomputed != nil {
+				return Value{}, run.shape.Uncomputed
+			}
 			return Value{}, fmt.Errorf(
 				"%w: %s computes output features (%s); read one of them",
 				ErrNoValue, run.shape.Label, run.shape.OutputNames(),
@@ -1564,7 +1567,7 @@ func (ctx *Context) unboundSubjectRead(sym *symbols.Symbol, name string, err err
 	if !errors.As(err, &unbound) || unbound.Subject != name {
 		return Value{}, false
 	}
-	shape, shapeErr := ctx.calcShapeOf(sym)
+	shape, shapeErr := ctx.calcInterfaceOf(sym)
 	if shapeErr != nil || unbound.Element != shape.Name {
 		return Value{}, false
 	}

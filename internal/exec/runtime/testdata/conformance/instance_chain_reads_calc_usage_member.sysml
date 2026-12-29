@@ -47,11 +47,29 @@ package test {
 	calc def Defaulting {
 		inout x : Integer = 7;
 	}
-	// A part named `result` is no result parameter.
+	// A part named `result` is no result parameter, also beside one named otherwise.
 	calc def Housing {
 		part result {
 			attribute z : Integer = 5;
 		}
+	}
+	calc def Answering {
+		return ans : Integer;
+		part result {
+			attribute z : Integer = 5;
+		}
+	}
+	calc def Enclosing {
+		calc inner : Constant;
+		calc unbound : Unbound;
+		return : Integer = 1;
+	}
+	part def Vehicle {
+		attribute mass : Integer = 10;
+	}
+	analysis def Surveying {
+		subject v : Vehicle;
+		attribute t : Integer = 2;
 	}
 
 	calc shared : Constant;
@@ -77,6 +95,9 @@ package test {
 		calc exchanging : Exchanging { inout x = 7; }
 		calc defaulting : Defaulting;
 		calc housing : Housing;
+		calc answering : Answering;
+		calc enclosing : Enclosing;
+		analysis surveying : Surveying;
 		part host : Host;
 
 		attribute compared : Boolean = c.t == 2;
@@ -99,10 +120,17 @@ package test {
 		attribute viaInout : Integer = exchanging.x;
 		attribute viaInoutDefault : Integer = defaulting.x;
 		attribute viaPartNamedResult : Integer = housing.result.z;
+		attribute besideNamedResult : Integer = answering.result.z;
+		// The subject a case binds nothing to holds no value, with or without a result.
+		attribute unboundSubject : Integer = surveying.v.mass;
 
 		attribute noResult : Integer = c.result;
 		attribute noOutput : Integer = unbound.o;
 		attribute noInheritedResult : Integer = unlabelled.result;
 		attribute noNestedResult : Integer = nesting.inner.result;
+		attribute noNamedResult : Integer = answering.ans;
+		// A nested usage read for itself is read for its result.
+		ref noNestedUsageResult = enclosing.inner;
+		ref noNestedUsageOutput = enclosing.unbound;
 	}
 }
