@@ -107,3 +107,35 @@ func TestMadeLoopActionIdGoesWithTheLoops(t *testing.T) {
 		t.Error("_post-next is not written beside a loop whose id is not")
 	}
 }
+
+// A part of a loop and the fork made off the part's start each take an id of the loop's:
+// `-setup` beside `-setup-start`, and so for the test and the body, each written once.
+func TestMadeLoopActionIdStandsBesideItsPartsStartFork(t *testing.T) {
+	roles := [3]string{"setup", "test", "body"}
+	for _, testedFirst := range []bool{true, false} {
+		name := "tested last"
+		if testedFirst {
+			name = "tested first"
+		}
+		t.Run(name, func(t *testing.T) {
+			r := migrateProject(t, loopActivityXMI(loopNodeXMI("_l", testedFirst, "starts", "starts", "starts", "")), "p")
+			table, idx := identityTable(t, r.Notation)
+			paths, numbers := loopPartPaths(testedFirst)
+			for part, role := range roles {
+				wantIdentity(t, table, idx, "Model::Act::l::"+strings.TrimSuffix(paths[part], "::"), "_l-"+role, "p")
+				wantIdentity(t, table, idx, "Model::Act::l::"+paths[part]+"fork"+numbers[part], "_l-"+role+"-start", "p")
+				for _, id := range []string{"_l-" + role, "_l-" + role + "-start"} {
+					if n := bytes.Count(r.Notation, []byte(`id = "`+id+`"`)); n != 1 {
+						t.Errorf("%s is written %d times", id, n)
+					}
+				}
+			}
+			wantEveryMadeIdentityWritten(t, r)
+			for _, e := range r.Report.Entries {
+				if strings.Contains(e.Note, "no identity is written") {
+					t.Errorf("%s notes %q", e.ID, e.Note)
+				}
+			}
+		})
+	}
+}
