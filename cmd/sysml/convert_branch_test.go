@@ -436,3 +436,24 @@ func TestConvertRefusesIncludeImpliedForABranch(t *testing.T) {
 		t.Fatalf("push a branch with -include-implied: exit %d:\n%s", code, out)
 	}
 }
+
+// A branch is read into the ontology profile as a file is, and never holds it.
+func TestConvertRDFProfileForABranch(t *testing.T) {
+	needs(t, syncFeature)
+	binary := buildCLI(t)
+	stack := newFakeStack(t, liveGraph(t, syncedModel))
+
+	out, code := exitCode(t, branchCommand(stack, binary, "flexo://proj-1/main", "-convert", "ttl", "-rdf-profile", "ontology"))
+	if code != 0 || !strings.Contains(out, "sysml:Element_declaredName") || strings.Contains(out, "sysml:declaredName") {
+		t.Fatalf("read a branch with -rdf-profile ontology: exit %d:\n%s", code, out)
+	}
+	out, code = exitCode(t, branchCommand(stack, binary, "flexo://proj-1/main", "-convert", "sysml", "-rdf-profile", "ontology"))
+	if code == 0 || !strings.Contains(out, "-rdf-profile applies to -convert ttl") {
+		t.Fatalf("read a branch to the notation with -rdf-profile ontology: exit %d:\n%s", code, out)
+	}
+	model := writeModel(t, t.TempDir(), "model.sysml", renamedModel)
+	out, code = exitCode(t, syncCommand(stack, binary, model, "-convert", "ttl", "-rdf-profile", "ontology", "-o", "flexo://proj-1/main"))
+	if code == 0 || !strings.Contains(out, "-rdf-profile ontology does not apply to a repository branch") {
+		t.Fatalf("push a branch with -rdf-profile ontology: exit %d:\n%s", code, out)
+	}
+}

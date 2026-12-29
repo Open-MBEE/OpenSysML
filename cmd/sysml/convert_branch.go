@@ -34,6 +34,8 @@ func convertBranch(input string, to convert.Format) (status int, handled bool, e
 	switch {
 	case includeImplied && (inputIsURL || outputIsURL):
 		return 0, true, errors.New("-include-implied does not apply to a repository branch: it writes ttl or api-json from a model in the textual notation")
+	case rdfProfile.profile != convert.ProfileFlexo && outputIsURL:
+		return 0, true, errors.New("-rdf-profile ontology does not apply to a repository branch: a branch holds the graph in the profile it is read back in")
 	case refuseUnverifiedImplied && inputIsURL:
 		return 0, true, errors.New("-refuse-unverified-implied does not apply to a repository branch: the record it reads is the file beside a ttl or api-json input")
 	case inputIsURL && outputIsURL:
@@ -123,6 +125,9 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 	if interchangeForm && to != convert.FormatAPIJSON {
 		return 0, errors.New("-interchange requires -convert api-json")
 	}
+	if rdfProfile.profile != convert.ProfileFlexo && to != convert.FormatTurtle {
+		return 0, errors.New("-rdf-profile applies to -convert ttl: it is the Turtle output whose properties it names")
+	}
 	for _, notice := range convert.Notices(convert.FormatTurtle, to) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)
 	}
@@ -156,7 +161,7 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 		return failRepository(fmt.Errorf("read the repository: %w", err)), nil
 	}
 	err = writeProduced(to, func(out io.Writer) error {
-		return convert.FromGraphTo(out, graph, to, convert.Options{Interchange: interchangeForm})
+		return convert.FromGraphTo(out, graph, to, convert.Options{Interchange: interchangeForm, Profile: rdfProfile.profile})
 	})
 	if err != nil {
 		return 0, err

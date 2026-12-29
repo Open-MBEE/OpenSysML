@@ -126,6 +126,7 @@ var (
 	inheritedMembers            bool
 	interchangeForm             bool
 	includeImplied              bool
+	rdfProfile                  rdfProfileSelection
 	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
@@ -292,6 +293,22 @@ func (u *unitSystemSelection) Set(value string) error {
 		return fmt.Errorf("name a unit system: %s or %s", semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
 	}
 	u.system = system
+	return nil
+}
+
+// rdfProfileSelection is -rdf-profile as written: the convention Turtle output states properties in.
+type rdfProfileSelection struct {
+	profile convert.RDFProfile
+}
+
+func (r *rdfProfileSelection) String() string { return r.profile.String() }
+
+func (r *rdfProfileSelection) Set(value string) error {
+	profile, err := convert.ParseRDFProfile(value)
+	if err != nil {
+		return err
+	}
+	r.profile = profile
 	return nil
 }
 
@@ -771,6 +788,10 @@ func runCLI() int {
 	}
 	if includeImplied && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -include-implied requires -convert")
+		return 2
+	}
+	if flagGiven("rdf-profile") && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -rdf-profile requires -convert ttl")
 		return 2
 	}
 	if refuseUnverifiedImplied && convertFormat == "" {

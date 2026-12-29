@@ -3069,6 +3069,63 @@ are meant to agree in full, and that agreement is measured
 but not yet gated: differences remain. The option applies to a model in the
 notation; the service and the client libraries do not take it yet.
 
+## The ontology profile
+
+`sysml -convert ttl -rdf-profile ontology` writes the same graph in the convention of the
+SysML v2 OWL ontology ([Open-MBEE/sysmlv2-rdf-ontology](https://github.com/Open-MBEE/sysmlv2-rdf-ontology)).
+The ontology uses the namespace this mapping does and names each metaclass as this mapping does;
+it differs in the properties, each of which it qualifies by the metaclass that declares it. One
+graph cannot hold both conventions, so the profile is a second output selected by the flag, and
+the default, `-rdf-profile flexo`, is the mapping the rest of this page describes.
+
+| Default profile | Ontology profile | When |
+|---|---|---|
+| `sysml:declaredName` | `sysml:Element_declaredName` | The metamodel declares the property on the subject's metaclass or an ancestor of it, and the object is of the property's kind (an element for an object property, a literal for a datatype property). |
+| `sysml:type` on a `Feature` | `sysml:Feature_type` | One of the 58 names more than one metaclass declares: the subject's metaclass picks the declaration, the most specific one that applies. |
+| `sysml:type` on a `FeatureTyping` | `sysml:FeatureTyping_type` | The same name on another metaclass. |
+| `sysml:specializes` | `sysx:flexo_specializes` | The ontology has no property for the statement: no metaclass declares the name, the subject's metaclass is outside the property's domain, the object is a name written as a literal where the property ranges over elements, or the subject's class is one of this mapping's own (`sysx:Note`). |
+
+Every statement of the default graph is in the profile once; only predicates change. `rdf:type`
+and the statements already in the `sysx:` namespace are written as they are. A moved statement
+keeps its unqualified name behind the `flexo_` prefix, which no other `sysx:` term carries, so it
+never takes the name of an existing term (`sysx:target` already means an assignment's target). The
+prefix and the terms under it are additions to the vocabulary and, like the rest of it, are never
+renamed or removed.
+
+The profile states nothing the ontology disagrees with: every `sysml:` predicate in it is a
+property IRI of the ontology, on a subject within its domain, with an object of its kind
+(`TestGoldenGraphsInOntologyProfile`). It is not a complete instance graph of the ontology. The
+statements under `sysx:` are outside it, and they are the places this mapping collapses a
+relationship or membership element into the element it concerns or writes a name where the
+metamodel has an element, the same inventory `tests/export/testdata/ontology-known-violations.txt`
+keeps for the default profile.
+
+The profile is written and not read. A Turtle input in it is refused, as is `-rdf-profile ontology`
+with `-include-implied` (the record of included relationships is checked against the output as it
+reads back) and with `-o` naming a repository branch (a branch holds the graph in the profile it
+is read back in). A Turtle file or a branch in the default profile converts to the ontology
+profile as a model does.
+
+### Ontology modules
+
+`make ontology-modules` writes the ontology itself as one Turtle module per package of the
+normative KerML and SysML metamodel (`KerML/Root/Elements.ttl`, `SysML/Systems/Requirements.ttl`,
+…) into `build/ontology-modules/`, with a layer ontology per containing package that imports its
+children, `owl:imports` computed from the terms each module uses, a `catalog.tsv` from term to
+declaring module and a `catalog-v001.xml` that resolves every import to its file. Every triple of
+the source ontology is in exactly one module. The modules are generated from
+`Open-MBEE/sysmlv2-rdf-ontology` at the commit `scripts/download-ontology-sources.sh` pins and from
+the OMG XMI of the same metamodel version; they are a rendering of that repository's ontology, so
+they are written on demand and not committed here.
+
+Each module is an ontology named under `https://www.openmbee.org/sysmlv2-rdf-ontology/modules/`
+by its path: `KerML/Root/Elements.ttl` is
+`https://www.openmbee.org/sysmlv2-rdf-ontology/modules/KerML/Root/Elements`, and that IRI is what
+another module's `owl:imports` and an importing ontology name. The base is on Open-MBEE's domain
+because the cut into modules is Open-MBEE's, not OMG's; the terms inside keep their
+`https://www.omg.org/spec/SysML#` IRIs. The base is permanent once a module is published, since a
+changed base breaks every import of one.
+
 ## Metaclass hierarchy graph
 
 A converted model states one `rdf:type` per element, its concrete metaclass
