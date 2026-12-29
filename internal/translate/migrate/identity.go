@@ -339,6 +339,14 @@ func (m *migration) declaresBeside(e, under *sysmlv1.Element, name, role string)
 	}
 }
 
+// declaresWithin records, as declaresBeside does, a member identified only where the
+// declaration of e under role within is.
+func (m *migration) declaresWithin(e, under *sysmlv1.Element, name, role, within string) {
+	if m.projectID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true, within: within})
+	}
+}
+
 // documentIdentity records the Document definition named name in host's body as made of its
 // «Document» class; one at the top level, which alone would bind a root, takes none.
 func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) {

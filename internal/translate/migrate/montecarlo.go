@@ -21,7 +21,10 @@ const (
 	monteCarloRun         = "run"
 	monteCarloObserved    = "observed"
 	monteCarloRecorded    = "Monte Carlo"
-	connectorSubject      = "the connector binds the simulation tool's "
+	// monteCarloRole is what the id of a block's analysis def, and of an instance's
+	// recorded analysis, is made of beside the xmi:id of the block or the instance.
+	monteCarloRole   = "analysis"
+	connectorSubject = "the connector binds the simulation tool's "
 )
 
 // monteCarloStatistic maps a MonteCarloAnalysis statistic to the Simulation::MonteCarlo
@@ -447,10 +450,21 @@ func (m *migration) monteCarloAnalysis(block *sysmlv1.Element) {
 		return
 	}
 	scope := m.scope
+	// A def at the top level is a root of its own, which the block's id does not bind.
+	made := func(member, role string) {
+		if block.Parent != nil {
+			m.declaresWithin(block, block.Parent, writeName(cs.name)+"::"+member, monteCarloRole+"-"+role, monteCarloRole)
+		}
+	}
+	if block.Parent != nil {
+		m.declaresBeside(block, block.Parent, writeName(cs.name), monteCarloRole)
+	}
 	m.w.block("analysis def "+writeName(cs.name)+" :> "+monteCarloLibraryCase, func() {
 		m.w.line("subject " + monteCarloSubject + " : " + m.ref(block, scope) + ";")
+		made(monteCarloSubject, monteCarloSubject)
 		if usage, note := m.monteCarloRun(block); usage != "" {
 			m.w.line("perform action " + monteCarloRun + " ::> " + monteCarloSubject + "." + writeName(usage) + ";")
+			made(monteCarloRun, monteCarloRun)
 		} else {
 			m.w.lines(commentLines(note))
 		}
@@ -477,6 +491,7 @@ func (m *migration) monteCarloAnalysis(block *sysmlv1.Element) {
 				binding = " = " + member.member
 			}
 			m.w.line(kw + writeName(r.stat) + typing(r.typed) + multiplicity + binding + ";")
+			made(writeName(r.stat), r.stat)
 		}
 	})
 }
@@ -608,6 +623,7 @@ func (m *migration) monteCarloSlots(e *sysmlv1.Element, slots []*sysmlv1.Element
 		}
 	}
 	return others, func() {
+		m.declaresBeside(e, e, writeName(monteCarloRecorded), monteCarloRole)
 		m.w.block("analysis "+writeName(monteCarloRecorded)+" : "+m.refMember(cs.block.Parent, cs.name, namespaces(cs.segments), e, true), func() {
 			m.w.line("subject :>> " + monteCarloSubject + " = " + m.ref(e, e) + ";")
 			m.w.lines(lines)
