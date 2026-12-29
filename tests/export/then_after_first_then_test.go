@@ -201,11 +201,14 @@ func TestThenTargetIsInferredAsADirectedMember(t *testing.T) {
 			if !strings.Contains(string(back), c.want) {
 				t.Fatalf("want %q in the notation read back:\n%s", c.want, back)
 			}
+			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
 			if c.metaclass != "ActionUsage" {
-				// The parser sequences no reference usage, so `then in p;` is as far as this graph reads.
+				// Known limit, as before this pin: the parser sequences no reference usage and refuses `then in p;`.
+				if err == nil || !strings.Contains(err.Error(), "cannot sequence a reference usage") {
+					t.Fatalf("re-parsing %q should be refused as sequencing a reference usage, got: %v", c.want, err)
+				}
 				return
 			}
-			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
 			if err != nil {
 				t.Fatalf("to turtle again: %v", err)
 			}
