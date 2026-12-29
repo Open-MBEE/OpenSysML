@@ -484,12 +484,14 @@ func replaced(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.Effective
 	return false
 }
 
-// supplies reports a feature bound to a value of its own: not unset, `null` or a composition.
+// supplies reports a feature with a value of its own, as its body restating it gives or one
+// bound to it: not unset, `null` or a composition.
 func supplies(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
-	if _, null := feat.DefaultValue.(*ast.NullExpr); null || feat.DefaultValue == nil {
+	if feat.DefaultValue == nil {
 		return false
 	}
-	return !composition(ctx, feat)
+	_, null := feat.DefaultValue.(*ast.NullExpr)
+	return !ctx.ValueBinds(feat) || !null && !composition(ctx, feat)
 }
 
 // frameCompositions are the library calculations a product or quotient of a frame calls.
