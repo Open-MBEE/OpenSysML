@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -61,7 +62,13 @@ func TestLandingMissionPhasesModel(t *testing.T) {
 		"view":      "#state:MissionSequence::MissionPhases",
 		"ports":     "minimal",
 		"show":      []string{"edge-labels"},
+		"form":      "dot",
+		"direction": "LR",
 	}, &diagram)
+	// The page draws the DOT form itself, the text `sysml -render -render-form dot` prints.
+	if !strings.Contains(diagram.Text, "digraph {") || !strings.Contains(diagram.Text, "rankdir=LR") {
+		t.Fatalf("phases diagram carries no left-to-right DOT form:\n%s", diagram.Text)
+	}
 	if diagram.Kind != "state" {
 		t.Fatalf("phases diagram kind = %q, want state", diagram.Kind)
 	}

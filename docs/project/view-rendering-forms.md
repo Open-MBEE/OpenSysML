@@ -551,7 +551,11 @@ table-only forms and return `WrongFormError` for both new kinds.
 
 A `SequenceView` draws the occurrences an interaction declares in its body as lifelines and
 each `message` or `flow` whose ends are events on them as a directed message, a message whose
-ends are on one lifeline as a self-message. A message is one row, so its send and receive events
+ends are on one lifeline as a self-message. An end the message does not name in its `from` and `to`
+is read from the `sourceEvent` or `targetEvent` its body redefines, from an event on a lifeline
+referencing it (`event ping.sourceEvent`, `event ping.source`), or from a message it redefines or
+subsets; a message with an end missing, or on more than one lifeline, is reported and not drawn. A
+message is one row, so its send and receive events
 share the row's time, and the rows are ordered by the successions the model states between the
 events on them (`sequence.go`, `orderMessages`): a member-attached `then` and a
 `succession first a then b` between two events each order the two messages those events are on,

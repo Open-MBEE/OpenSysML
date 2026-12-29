@@ -1,0 +1,2404 @@
+{
+  "hash": "920180f00188300370f69706175d23421d6826e49f293ac0936d2e018edf83d9",
+  "render": {
+    "kind": "interconnection",
+    "stated": "no view declared; rendering FlexoIntegration::system directly",
+    "nodes": [
+      {
+        "id": "n0",
+        "kind": "part",
+        "name": "FlexoIntegration::system",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 18,
+          "startCol": 5,
+          "endLine": 69,
+          "endCol": 6
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n1",
+        "kind": "part",
+        "name": "opensysml",
+        "parent": "n0",
+        "ports": [
+          {
+            "id": "n1.0",
+            "name": "files",
+            "type": "NotationPort"
+          },
+          {
+            "id": "n1.1",
+            "name": "branch",
+            "type": "BranchPort"
+          }
+        ],
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 19,
+          "startCol": 9,
+          "endLine": 43,
+          "endCol": 10
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n2",
+        "kind": "part",
+        "name": "frontend",
+        "parent": "n1",
+        "ports": [
+          {
+            "id": "n2.0",
+            "name": "source",
+            "type": "NotationPort"
+          }
+        ],
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 23,
+          "startCol": 13,
+          "endLine": 26,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n3",
+        "kind": "part",
+        "name": "engine",
+        "parent": "n1",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 27,
+          "startCol": 13,
+          "endLine": 29,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n4",
+        "kind": "part",
+        "name": "converter",
+        "parent": "n1",
+        "ports": [
+          {
+            "id": "n4.0",
+            "name": "graph",
+            "type": "GraphPort"
+          }
+        ],
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 30,
+          "startCol": 13,
+          "endLine": 33,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n5",
+        "kind": "part",
+        "name": "syncState",
+        "parent": "n1",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 34,
+          "startCol": 13,
+          "endLine": 36,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n6",
+        "kind": "part",
+        "name": "flexoMMS",
+        "parent": "n0",
+        "ports": [
+          {
+            "id": "n6.0",
+            "name": "branches",
+            "type": "~BranchPort"
+          }
+        ],
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 45,
+          "startCol": 9,
+          "endLine": 65,
+          "endCol": 10
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n7",
+        "kind": "part",
+        "name": "sysmlv2Api",
+        "parent": "n6",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 48,
+          "startCol": 13,
+          "endLine": 50,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n8",
+        "kind": "part",
+        "name": "auth",
+        "parent": "n6",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 51,
+          "startCol": 13,
+          "endLine": 53,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n9",
+        "kind": "part",
+        "name": "layer1",
+        "parent": "n6",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 54,
+          "startCol": 13,
+          "endLine": 56,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n10",
+        "kind": "part",
+        "name": "quadstore",
+        "parent": "n6",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 57,
+          "startCol": 13,
+          "endLine": 59,
+          "endCol": 14
+        },
+        "shape": "rounded"
+      }
+    ],
+    "edges": [
+      {
+        "from": "n1",
+        "to": "n2",
+        "fromPort": "n1.0",
+        "toPort": "n2.0",
+        "label": "read",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 38,
+          "startCol": 13,
+          "endLine": 38,
+          "endCol": 62
+        }
+      },
+      {
+        "from": "n2",
+        "to": "n3",
+        "label": "run",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 39,
+          "startCol": 13,
+          "endLine": 39,
+          "endCol": 55
+        }
+      },
+      {
+        "from": "n2",
+        "to": "n4",
+        "label": "convert",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 40,
+          "startCol": 13,
+          "endLine": 40,
+          "endCol": 62
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n1",
+        "fromPort": "n4.0",
+        "toPort": "n1.1",
+        "label": "pushOrPull",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 41,
+          "startCol": 13,
+          "endLine": 41,
+          "endCol": 69
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n5",
+        "label": "remember",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 42,
+          "startCol": 13,
+          "endLine": 42,
+          "endCol": 64
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n7",
+        "fromPort": "n6.0",
+        "label": "serve",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 61,
+          "startCol": 13,
+          "endLine": 61,
+          "endCol": 61
+        }
+      },
+      {
+        "from": "n7",
+        "to": "n8",
+        "label": "authorize",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 62,
+          "startCol": 13,
+          "endLine": 62,
+          "endCol": 61
+        }
+      },
+      {
+        "from": "n7",
+        "to": "n9",
+        "label": "commit",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 63,
+          "startCol": 13,
+          "endLine": 63,
+          "endCol": 60
+        }
+      },
+      {
+        "from": "n9",
+        "to": "n10",
+        "label": "store",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 64,
+          "startCol": 13,
+          "endLine": 64,
+          "endCol": 58
+        }
+      },
+      {
+        "from": "n1",
+        "to": "n6",
+        "fromPort": "n1.1",
+        "toPort": "n6.0",
+        "label": "sync",
+        "kind": "connection",
+        "origin": {
+          "file": "opensysml-flexo.sysml",
+          "startLine": 67,
+          "startCol": 9,
+          "endLine": 68,
+          "endCol": 73
+        }
+      }
+    ],
+    "shown": [
+      "port-symbols",
+      "compartments",
+      "edge-labels",
+      "keywords",
+      "typings",
+      "annotations"
+    ],
+    "text": "// kind: interconnection\n// stated: no view declared; rendering FlexoIntegration::system directly\n// layout: dot\ndigraph {\n  graph [fontname=\"Liberation Sans\", fontcolor=\"#142740\", rankdir=LR, bgcolor=\"#F5F8FC\", compound=true];\n  node [shape=box, style=filled, fillcolor=white, color=\"#5B789D\", fontname=\"Liberation Sans\", fontsize=12, fontcolor=\"#142740\", penwidth=1];\n  edge [color=\"#5B789D\", fontname=\"Liberation Sans\", fontsize=10, fontcolor=\"#142740\", penwidth=1];\n  subgraph \"cluster_n0\" {\n    label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003esystem\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e;\n    labeljust=c;\n    labelloc=t;\n    color=\"#5B789D\";\n    penwidth=1;\n    style=filled;\n    fillcolor=white;\n    \"n0\" [shape=point, style=invis, width=0, height=0, label=\"\"];\n    subgraph \"cluster_n1\" {\n      label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003eopensysml\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e;\n      labeljust=c;\n      labelloc=t;\n      color=\"#5B789D\";\n      penwidth=1;\n      style=filled;\n      fillcolor=white;\n      \"n1\" [shape=point, style=invis, width=0, height=0, label=\"\"];\n      \"n1.0\" [shape=box, label=\"\", xlabel=\"files : NotationPort\", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor=\"#D1EEE6\", color=\"#0C5855\"];\n      \"n1.1\" [shape=box, label=\"\", xlabel=\"branch : BranchPort\", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor=\"#D1EEE6\", color=\"#0C5855\"];\n      \"n2\" [shape=plain, style=solid, label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"0\"\u003e\u003ctr\u003e\u003ctd\u003e\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"0\"\u003e\u003ctr\u003e\u003ctd port=\"n2.0\" border=\"1\" fixedsize=\"true\" width=\"10\" height=\"10\" bgcolor=\"#D1EEE6\"\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003c/td\u003e\u003ctd align=\"left\"\u003e\u003cfont point-size=\"8\"\u003esource : NotationPort\u003c/font\u003e\u003c/td\u003e\u003ctd rowspan=\"1\"\u003e\u003ctable border=\"1\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"6\" bgcolor=\"white\"\u003e\u003ctr\u003e\u003ctd\u003e\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003efrontend\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003c/td\u003e\u003ctd\u003e\u003c/td\u003e\u003ctd\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n      \"n3\" [label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003eengine\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n      \"n4\" [shape=plain, style=solid, label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"0\"\u003e\u003ctr\u003e\u003ctd\u003e\u003c/td\u003e\u003ctd\u003e\u003c/td\u003e\u003ctd rowspan=\"1\"\u003e\u003ctable border=\"1\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"6\" bgcolor=\"white\"\u003e\u003ctr\u003e\u003ctd\u003e\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003econverter\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003c/td\u003e\u003ctd align=\"left\"\u003e\u003cfont point-size=\"8\"\u003egraph : GraphPort\u003c/font\u003e\u003c/td\u003e\u003ctd\u003e\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"0\"\u003e\u003ctr\u003e\u003ctd port=\"n4.0\" border=\"1\" fixedsize=\"true\" width=\"10\" height=\"10\" bgcolor=\"#D1EEE6\"\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n      \"n5\" [label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003esyncState\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n    }\n    subgraph \"cluster_n6\" {\n      label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003eflexoMMS\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e;\n      labeljust=c;\n      labelloc=t;\n      color=\"#5B789D\";\n      penwidth=1;\n      style=filled;\n      fillcolor=white;\n      \"n6\" [shape=point, style=invis, width=0, height=0, label=\"\"];\n      \"n6.0\" [shape=box, label=\"\", xlabel=\"branches : ~BranchPort\", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, fillcolor=\"#D1EEE6\", color=\"#0C5855\"];\n      \"n7\" [label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003esysmlv2Api\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n      \"n8\" [label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003eauth\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n      \"n9\" [label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003elayer1\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n      \"n10\" [label=\u003c\u003ctable border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"2\"\u003e\u003ctr\u003e\u003ctd align=\"center\" border=\"2\" sides=\"L\" color=\"#0072B2\" bgcolor=\"#D1E6F1\"\u003e\u003cfont point-size=\"10\"\u003e\u003ci\u003e«part»\u003c/i\u003e\u003c/font\u003e\u003cbr/\u003e\u003cb\u003equadstore\u003c/b\u003e\u003c/td\u003e\u003c/tr\u003e\u003c/table\u003e\u003e];\n    }\n  }\n  \"n1.0\" -\u003e \"n2\":\"n2.0\" [label=\"read\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n2\" -\u003e \"n3\" [label=\"run\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n2\" -\u003e \"n4\" [label=\"convert\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n4\":\"n4.0\" -\u003e \"n1.1\" [label=\"pushOrPull\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n4\" -\u003e \"n5\" [label=\"remember\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n6.0\" -\u003e \"n7\" [label=\"serve\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n7\" -\u003e \"n8\" [label=\"authorize\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n7\" -\u003e \"n9\" [label=\"commit\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n9\" -\u003e \"n10\" [label=\"store\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n  \"n1.1\" -\u003e \"n6.0\" [label=\"sync\", arrowhead=none, penwidth=3, color=\"#0C5855\"];\n}\n"
+  },
+  "instances": [
+    {
+      "id": "1",
+      "typeSymbolId": "FlexoIntegration::system",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "flexoMMS": {
+          "featureName": "flexoMMS",
+          "value": {
+            "instanceId": "2"
+          },
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "opensysml": {
+          "featureName": "opensysml",
+          "value": {
+            "instanceId": "3"
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "values": [
+            {
+              "instanceId": "3"
+            },
+            {
+              "instanceId": "2"
+            },
+            {
+              "instanceId": "4"
+            }
+          ],
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "values": [
+            {
+              "instanceId": "3"
+            },
+            {
+              "instanceId": "2"
+            },
+            {
+              "instanceId": "4"
+            }
+          ],
+          "materialized": true
+        },
+        "sync": {
+          "featureName": "sync",
+          "value": {
+            "instanceId": "4"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      }
+    },
+    {
+      "id": "2",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS",
+      "featureValues": {
+        "auth": {
+          "featureName": "auth",
+          "value": {
+            "instanceId": "7"
+          },
+          "materialized": true
+        },
+        "authorize": {
+          "featureName": "authorize",
+          "value": {
+            "instanceId": "8"
+          },
+          "materialized": true
+        },
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "branches": {
+          "featureName": "branches",
+          "value": {
+            "instanceId": "6"
+          },
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "commit": {
+          "featureName": "commit",
+          "value": {
+            "instanceId": "10"
+          },
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "layer1": {
+          "featureName": "layer1",
+          "value": {
+            "instanceId": "11"
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "values": [
+            {
+              "instanceId": "6"
+            }
+          ],
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "quadstore": {
+          "featureName": "quadstore",
+          "value": {
+            "instanceId": "12"
+          },
+          "materialized": true
+        },
+        "serve": {
+          "featureName": "serve",
+          "value": {
+            "instanceId": "13"
+          },
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "store": {
+          "featureName": "store",
+          "value": {
+            "instanceId": "14"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "values": [
+            {
+              "instanceId": "9"
+            },
+            {
+              "instanceId": "7"
+            },
+            {
+              "instanceId": "11"
+            },
+            {
+              "instanceId": "12"
+            },
+            {
+              "instanceId": "13"
+            },
+            {
+              "instanceId": "8"
+            },
+            {
+              "instanceId": "10"
+            },
+            {
+              "instanceId": "14"
+            }
+          ],
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "values": [
+            {
+              "instanceId": "9"
+            },
+            {
+              "instanceId": "7"
+            },
+            {
+              "instanceId": "11"
+            },
+            {
+              "instanceId": "12"
+            },
+            {
+              "instanceId": "13"
+            },
+            {
+              "instanceId": "8"
+            },
+            {
+              "instanceId": "10"
+            },
+            {
+              "instanceId": "14"
+            }
+          ],
+          "materialized": true
+        },
+        "sysmlv2Api": {
+          "featureName": "sysmlv2Api",
+          "value": {
+            "instanceId": "9"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "1",
+        "featureName": "flexoMMS",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS",
+        "path": "flexoMMS"
+      }
+    },
+    {
+      "id": "7",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::auth",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "2",
+        "featureName": "auth",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS::auth",
+        "path": "flexoMMS.auth"
+      }
+    },
+    {
+      "id": "8",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::authorize",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "9"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "7"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "2",
+        "featureName": "authorize",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS::authorize",
+        "path": "flexoMMS.authorize"
+      }
+    },
+    {
+      "id": "9",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::sysmlv2Api",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "8",
+        "featureName": "source",
+        "featureSymbolId": "Links::BinaryLink::source",
+        "path": "flexoMMS.authorize.source"
+      }
+    },
+    {
+      "id": "6",
+      "typeSymbolId": "FlexoIntegration::BranchPort",
+      "featureValues": {
+        "interfacingPorts": {
+          "featureName": "interfacingPorts",
+          "materialized": true
+        },
+        "subports": {
+          "featureName": "subports",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "2",
+        "featureName": "branches",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS::branches",
+        "path": "flexoMMS.branches"
+      }
+    },
+    {
+      "id": "10",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::commit",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "9"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "11"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "2",
+        "featureName": "commit",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS::commit",
+        "path": "flexoMMS.commit"
+      }
+    },
+    {
+      "id": "11",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::layer1",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "10",
+        "featureName": "target",
+        "featureSymbolId": "Links::BinaryLink::target",
+        "path": "flexoMMS.commit.target"
+      }
+    },
+    {
+      "id": "12",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::quadstore",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "2",
+        "featureName": "quadstore",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS::quadstore",
+        "path": "flexoMMS.quadstore"
+      }
+    },
+    {
+      "id": "13",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::serve",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "6"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "9"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "2",
+        "featureName": "serve",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS::serve",
+        "path": "flexoMMS.serve"
+      }
+    },
+    {
+      "id": "14",
+      "typeSymbolId": "FlexoIntegration::system::flexoMMS::store",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "11"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "12"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "2",
+        "featureName": "store",
+        "featureSymbolId": "FlexoIntegration::system::flexoMMS::store",
+        "path": "flexoMMS.store"
+      }
+    },
+    {
+      "id": "3",
+      "typeSymbolId": "FlexoIntegration::system::opensysml",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "branch": {
+          "featureName": "branch",
+          "value": {
+            "instanceId": "5"
+          },
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "convert": {
+          "featureName": "convert",
+          "value": {
+            "instanceId": "15"
+          },
+          "materialized": true
+        },
+        "converter": {
+          "featureName": "converter",
+          "value": {
+            "instanceId": "17"
+          },
+          "materialized": true
+        },
+        "engine": {
+          "featureName": "engine",
+          "value": {
+            "instanceId": "18"
+          },
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "files": {
+          "featureName": "files",
+          "value": {
+            "instanceId": "19"
+          },
+          "materialized": true
+        },
+        "frontend": {
+          "featureName": "frontend",
+          "value": {
+            "instanceId": "16"
+          },
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "values": [
+            {
+              "instanceId": "19"
+            },
+            {
+              "instanceId": "5"
+            }
+          ],
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "pushOrPull": {
+          "featureName": "pushOrPull",
+          "value": {
+            "instanceId": "20"
+          },
+          "materialized": true
+        },
+        "read": {
+          "featureName": "read",
+          "value": {
+            "instanceId": "22"
+          },
+          "materialized": true
+        },
+        "remember": {
+          "featureName": "remember",
+          "value": {
+            "instanceId": "24"
+          },
+          "materialized": true
+        },
+        "run": {
+          "featureName": "run",
+          "value": {
+            "instanceId": "26"
+          },
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "values": [
+            {
+              "instanceId": "16"
+            },
+            {
+              "instanceId": "18"
+            },
+            {
+              "instanceId": "17"
+            },
+            {
+              "instanceId": "25"
+            },
+            {
+              "instanceId": "22"
+            },
+            {
+              "instanceId": "26"
+            },
+            {
+              "instanceId": "15"
+            },
+            {
+              "instanceId": "20"
+            },
+            {
+              "instanceId": "24"
+            }
+          ],
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "values": [
+            {
+              "instanceId": "16"
+            },
+            {
+              "instanceId": "18"
+            },
+            {
+              "instanceId": "17"
+            },
+            {
+              "instanceId": "25"
+            },
+            {
+              "instanceId": "22"
+            },
+            {
+              "instanceId": "26"
+            },
+            {
+              "instanceId": "15"
+            },
+            {
+              "instanceId": "20"
+            },
+            {
+              "instanceId": "24"
+            }
+          ],
+          "materialized": true
+        },
+        "syncState": {
+          "featureName": "syncState",
+          "value": {
+            "instanceId": "25"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "1",
+        "featureName": "opensysml",
+        "featureSymbolId": "FlexoIntegration::system::opensysml",
+        "path": "opensysml"
+      }
+    },
+    {
+      "id": "5",
+      "typeSymbolId": "FlexoIntegration::BranchPort",
+      "featureValues": {
+        "interfacingPorts": {
+          "featureName": "interfacingPorts",
+          "materialized": true
+        },
+        "subports": {
+          "featureName": "subports",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "branch",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::branch",
+        "path": "opensysml.branch"
+      }
+    },
+    {
+      "id": "15",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::convert",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "16"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "17"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "convert",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::convert",
+        "path": "opensysml.convert"
+      }
+    },
+    {
+      "id": "16",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::frontend",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "values": [
+            {
+              "instanceId": "23"
+            }
+          ],
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "23"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "15",
+        "featureName": "source",
+        "featureSymbolId": "Links::BinaryLink::source",
+        "path": "opensysml.convert.source"
+      }
+    },
+    {
+      "id": "23",
+      "typeSymbolId": "FlexoIntegration::NotationPort",
+      "featureValues": {
+        "interfacingPorts": {
+          "featureName": "interfacingPorts",
+          "materialized": true
+        },
+        "subports": {
+          "featureName": "subports",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "16",
+        "featureName": "source",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::frontend::source",
+        "path": "opensysml.convert.source.source"
+      }
+    },
+    {
+      "id": "17",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::converter",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "graph": {
+          "featureName": "graph",
+          "value": {
+            "instanceId": "21"
+          },
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "values": [
+            {
+              "instanceId": "21"
+            }
+          ],
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "15",
+        "featureName": "target",
+        "featureSymbolId": "Links::BinaryLink::target",
+        "path": "opensysml.convert.target"
+      }
+    },
+    {
+      "id": "21",
+      "typeSymbolId": "FlexoIntegration::GraphPort",
+      "featureValues": {
+        "interfacingPorts": {
+          "featureName": "interfacingPorts",
+          "materialized": true
+        },
+        "subports": {
+          "featureName": "subports",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "17",
+        "featureName": "graph",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::converter::graph",
+        "path": "opensysml.convert.target.graph"
+      }
+    },
+    {
+      "id": "18",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::engine",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "engine",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::engine",
+        "path": "opensysml.engine"
+      }
+    },
+    {
+      "id": "19",
+      "typeSymbolId": "FlexoIntegration::NotationPort",
+      "featureValues": {
+        "interfacingPorts": {
+          "featureName": "interfacingPorts",
+          "materialized": true
+        },
+        "subports": {
+          "featureName": "subports",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "files",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::files",
+        "path": "opensysml.files"
+      }
+    },
+    {
+      "id": "20",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::pushOrPull",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "21"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "5"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "pushOrPull",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::pushOrPull",
+        "path": "opensysml.pushOrPull"
+      }
+    },
+    {
+      "id": "22",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::read",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "19"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "23"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "read",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::read",
+        "path": "opensysml.read"
+      }
+    },
+    {
+      "id": "24",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::remember",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "17"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "25"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "remember",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::remember",
+        "path": "opensysml.remember"
+      }
+    },
+    {
+      "id": "25",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::syncState",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "24",
+        "featureName": "target",
+        "featureSymbolId": "Links::BinaryLink::target",
+        "path": "opensysml.remember.target"
+      }
+    },
+    {
+      "id": "26",
+      "typeSymbolId": "FlexoIntegration::system::opensysml::run",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "16"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "18"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "run",
+        "featureSymbolId": "FlexoIntegration::system::opensysml::run",
+        "path": "opensysml.run"
+      }
+    },
+    {
+      "id": "4",
+      "typeSymbolId": "FlexoIntegration::BranchSync",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "branch": {
+          "featureName": "branch",
+          "value": {
+            "instanceId": "6"
+          },
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "client": {
+          "featureName": "client",
+          "value": {
+            "instanceId": "5"
+          },
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "values": [
+            {
+              "instanceId": "5"
+            },
+            {
+              "instanceId": "6"
+            }
+          ],
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "participant": {
+          "featureName": "participant"
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "source": {
+          "featureName": "source",
+          "value": {
+            "instanceId": "5"
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "target": {
+          "featureName": "target",
+          "value": {
+            "instanceId": "6"
+          },
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "1",
+        "featureName": "sync",
+        "featureSymbolId": "FlexoIntegration::system::sync",
+        "path": "sync"
+      }
+    }
+  ]
+}
