@@ -343,6 +343,12 @@ func (a *activity) edgeFresh(e *sysmlv1.Element, base string) string {
 	return ""
 }
 
+// made records the control node name, written in the body for the behavior or node e, as
+// identified by e's xmi:id and role where e's own identity stands.
+func (a *activity) made(e *sysmlv1.Element, name, role string) {
+	a.m.declaresBeside(e, a.def, name, role)
+}
+
 // madeUp records a made-up member name, written, for the body's SynthesizedName
 // and StandIn markers; the member stands in for no v1 node.
 func (a *activity) madeUp(written string) {
@@ -781,6 +787,7 @@ func (a *activity) startSuccessions() {
 		a.m.w.line(firstKw + from + thenKw + writeName(f) + ";")
 		a.m.w.line("fork " + writeName(f) + ";")
 		a.madeUp(writeName(f))
+		a.made(a.def, writeName(f), "start")
 		from = writeName(f)
 	}
 	for _, t := range targets {
@@ -1096,6 +1103,7 @@ func (a *activity) successions(n *sysmlv1.Element) {
 		a.m.w.line(firstKw + from + thenKw + writeName(f) + ";")
 		a.m.w.line("fork " + writeName(f) + ";")
 		a.madeUp(writeName(f))
+		a.made(n, writeName(f), "fork")
 		from = writeName(f)
 		a.m.downgrade(n, "several edges leave the node, which a fork "+f+" carries")
 	}
@@ -1631,12 +1639,14 @@ func (a *activity) leadIn(n *sysmlv1.Element, into string) {
 		a.m.w.line("join " + j + ";")
 		a.m.w.line(firstKw + j + thenKw + into + ";")
 		a.madeUp(j)
+		a.made(n, j, "join")
 		a.m.add(n, Approximated, "", "several edges lead to the node, which waits for all of them through the join "+j)
 	}
 	if m, ok := a.merges[n]; ok {
 		a.m.w.line("merge " + m + ";")
 		a.m.w.line(firstKw + m + thenKw + into + ";")
 		a.madeUp(m)
+		a.made(n, m, "merge")
 	}
 }
 
@@ -3559,6 +3569,7 @@ func (a *activity) raiseException(n *sysmlv1.Element, name string) {
 	end := writeName(a.fresh("terminate"))
 	a.m.w.line(actionKw + end + " terminate;")
 	a.madeUp(end)
+	a.made(n, end, "terminate")
 	a.raised[n] = end
 	note := "v2 has no exceptions: raising one ends the enclosing activity, as an activity final does; the exception value is not passed to a caller"
 	if isStructured(a.act) {
