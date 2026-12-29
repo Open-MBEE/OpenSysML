@@ -1656,8 +1656,7 @@ as its source`. Three placements were refereed by probe rather than by corpus, w
 verdict on both sides: a `doc` between the state and the shorthand makes the documentation the
 member before it (rejected), a guarded shorthand directly after `entry;` is the guarded entry
 transition (accepted by both and lowered, see `spec-compliance.md`), and a shorthand directly
-inside a `parallel` state is `A parallel state cannot have successions or transitions` on both
-sides. The entry transition's own shapes were refereed the same way, all agreeing: `entry; if c
+inside a `parallel` state is a transition between its substates, which both sides reject. The entry transition's own shapes were refereed the same way, all agreeing: `entry; if c
 then s;`, several guarded alternatives, an unguarded `then s;` among them, `entry assign x :=
 …; if c then s;`, `entry action boot { } if c then s;` and `transition boot if c then s;` after
 a named entry action, nested in a composite state, in an orthogonal region and in an exhibited
@@ -3705,7 +3704,7 @@ disagreements.
   **pilot limitation**. See [adjudications.md](adjudications.md).
 * **Parallel state syntax:** `TransitionUsage_invalid.sysml:45, 54, 68` closed in
   the parser, which reads `state … parallel { … }` and retains it in the AST so
-  “A parallel state cannot have successions or transitions” and the
+  the parallel-state transition rule and the
   accepter-source rule can be evaluated. Line 60 now reports
   `transition guard must be Boolean, found String` on the declared model line;
   its expression-only span keeps the Xpect row in `same-line`. See

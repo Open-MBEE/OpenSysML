@@ -428,6 +428,21 @@ var constraintCodes = []Entry{
 		Spec: "KerML 1.0 validateReturnParameterMembershipOwningType",
 	},
 	{
+		Code: "return-parameter-direction", Tier: TierConstraint, Severity: "error",
+		Summary: "`return in` or `return inout`",
+		Meaning: "A result parameter has direction `out`. Write `return` alone or `return out`, " +
+			"or declare an input without `return`.",
+		Spec: "KerML 1.1 validateParameterMembershipParameterDirection (ReturnParameterMembership::parameterDirection)",
+	},
+	{
+		Code: "inherited-return-parameter", Tier: TierConstraint, Severity: "error",
+		Summary: "a function that inherits several return parameters, or none",
+		Meaning: "A function, expression or calculation has exactly one return parameter, inherited ones included. " +
+			"One specializing two functions with unrelated results declares a `return` of its own, which redefines both; " +
+			"a feature redefining an inherited result is written with `return`.",
+		Spec: "KerML 1.1 validateFunctionResultParameterMembership and validateExpressionResultParameterMembership",
+	},
+	{
 		Code: "import-top-level-visibility", Tier: TierConstraint, Severity: "error",
 		Summary: "a top-level import that is not private",
 		Meaning: "An import owned by the root namespace of a file is private: there is no namespace for it to re-export into. " +
@@ -563,8 +578,8 @@ var constraintCodes = []Entry{
 	{
 		Code: "only-one-view-rendering", Tier: TierConstraint, Severity: "error",
 		Summary: "a view with more than one rendering",
-		Meaning: "A view definition or usage has at most one view rendering. " +
-			"Keep one `render`.",
+		Meaning: "A view definition or usage has at most one view rendering, inherited ones included. " +
+			"Keep one `render`; one the view states itself takes the place of those it would inherit.",
 		Spec: "SysML v2 validateViewDefinitionOnlyOneViewRendering and validateViewUsageOnlyOneRendering",
 	},
 	{
@@ -752,8 +767,9 @@ var constraintCodes = []Entry{
 	},
 	{
 		Code: "parallel-state-transition", Tier: TierConstraint, Severity: "error",
-		Summary: "a transition or succession between the direct substates of a parallel state",
-		Meaning: "The direct substates of a `parallel` state run concurrently, so no transition or succession orders them. " +
+		Summary: "a transition to or from a direct substate of a parallel state",
+		Meaning: "The direct substates of a `parallel` state run concurrently, so none has an incoming or outgoing transition. " +
+			"A `then x;` after a state is a transition; `first a then b;` is a succession, which is allowed. " +
 			"Drop the transition, or nest the ordered states in one region (a non-parallel substate).",
 		Spec: "SysML v2 validateStateDefinitionParallelSubactions and validateStateUsageParallelSubactions",
 	},

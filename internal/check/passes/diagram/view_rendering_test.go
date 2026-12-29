@@ -46,3 +46,25 @@ func TestW8DSingleViewRenderingStaysSilent(t *testing.T) {
 		t.Fatalf("single renderings reported: %v", diags)
 	}
 }
+
+// The count takes in the renderings a view inherits (SysML v2 §8.3.26.7, §8.3.26.11): one it owns
+// takes the place of those, and one inherited along two paths is one.
+func TestViewRenderingCountsInheritedOnes(t *testing.T) {
+	const src = `package P {
+		rendering r1;
+		rendering r2;
+		view def A { render r1; }
+		view def B { render r2; }
+		view def Two :> A, B;
+		view base : B;
+		view two : A :> base;
+		view def Own :> A, B { render r1; }
+		view own : A { render r2; }
+		view def Left :> A;
+		view def Right :> A;
+		view def Diamond :> Left, Right;
+		view def Redefining :> A { render rendering q :>> r1; }
+		view def Redefined :> A, Redefining;
+	}`
+	w8dWantLines(t, src, "only-one-view-rendering", 6, 8)
+}

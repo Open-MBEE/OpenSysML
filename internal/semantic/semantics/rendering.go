@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -52,6 +54,39 @@ func (m *Model) ViewRenderings(view *symbols.Symbol) ([]ViewRendering, error) {
 		}
 	}
 	return out, nil
+}
+
+// ViewRenderingMembers returns the `render` members of view's ViewRenderingMemberships, owned or
+// inherited (SysML v2 8.3.26.7). One it owns redefines Views::View::viewRendering
+// (checkRenderingUsageRedefinition), as each it would inherit does, so it inherits none beside it.
+func (m *Model) ViewRenderingMembers(view *symbols.Symbol) []*symbols.Symbol {
+	return m.viewRenderingMembers(view, map[*symbols.Symbol]bool{})
+}
+
+func (m *Model) viewRenderingMembers(view *symbols.Symbol, visited map[*symbols.Symbol]bool) []*symbols.Symbol {
+	if visited[view] {
+		return nil
+	}
+	visited[view] = true
+	if own := usageMembersOfKind(view, ast.UsageViewRendering); len(own) > 0 {
+		return own
+	}
+	var inherited []*symbols.Symbol
+	for _, general := range m.DirectMemberSources(view) {
+		inherited = append(inherited, m.viewRenderingMembers(general, visited)...)
+	}
+	redefined := func(member *symbols.Symbol) bool {
+		return slices.ContainsFunc(inherited, func(other *symbols.Symbol) bool {
+			return slices.Contains(m.AllRedefinedFeatures(other), member)
+		})
+	}
+	var out []*symbols.Symbol
+	for _, member := range inherited {
+		if !redefined(member) {
+			out = append(out, member)
+		}
+	}
+	return out
 }
 
 // RenderingTarget returns the rendering a `render`/`rendering` member names and

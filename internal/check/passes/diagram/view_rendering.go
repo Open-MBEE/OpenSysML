@@ -15,8 +15,8 @@ const (
 	msgOnlyOneViewRendering           = "A view may have at most one view rendering."
 )
 
-// ViewRenderingPass checks that a view owns at most one view rendering (SysML
-// v2 §8.3.26); a plain `rendering` member is no view rendering and does not count.
+// ViewRenderingPass checks that a view owns or inherits at most one view rendering
+// (SysML v2 §8.3.26.7, §8.3.26.11); a plain `rendering` member is no view rendering and does not count.
 type ViewRenderingPass struct{}
 
 func (ViewRenderingPass) Level() kit.PassLevel { return kit.LevelConstraint }
@@ -30,6 +30,7 @@ func (ViewRenderingPass) Run(ctx *kit.Context, name string, root *ast.RootNamesp
 		return nil
 	}
 	var diags []diag.Diagnostic
+	model := ctx.Model()
 	kit.WalkSymbols(ctx, rootScope, func(sym *symbols.Symbol) {
 		msg, ok := viewRenderingMessage(sym.Decl)
 		if !ok {
@@ -44,6 +45,16 @@ func (ViewRenderingPass) Run(ctx *kit.Context, name string, root *ast.RootNamesp
 			if u, isUsage := owned.(*ast.Usage); isUsage && u.Kind == ast.UsageViewRendering {
 				renderings = append(renderings, member)
 			}
+		}
+		if len(renderings) == 0 && len(model.ViewRenderingMembers(sym)) > 1 {
+			diags = append(diags, diag.Diagnostic{
+				Severity: diag.SeverityError,
+				Span:     sym.Decl.Span(),
+				Message:  msg,
+				Code:     "only-one-view-rendering",
+				Source:   "constraint",
+			})
+			return
 		}
 		if len(renderings) < 2 {
 			return

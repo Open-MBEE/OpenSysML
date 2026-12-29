@@ -17,7 +17,8 @@ const msgResultExpressionAtMostOne = "Only one (owned or inherited) result expre
 // 8.3.4.8 Function::result). A calculation body states at most one; a type
 // that inherits a result expression cannot state its own — a specialization or
 // redefinition keeps the inherited body or adds constraints beside it — and one
-// that inherits two along different specializations is invalid on its own.
+// that inherits two along different specializations is invalid on its own. It
+// checks the return parameter of the same types over the same generals.
 type ResultExpressionPass struct{}
 
 func (ResultExpressionPass) Level() PassLevel { return LevelConstraint }
@@ -42,6 +43,9 @@ func (ResultExpressionPass) Run(ctx *Context, name string, root *ast.RootNamespa
 		}
 		if head, typed := w8cOwnerHead(sym.Decl); typed && ctx.DownstreamSpan(head) {
 			return
+		}
+		if d, ok := inheritedReturnConflict(model, sym); ok {
+			diags = append(diags, d)
 		}
 		conflict := model.ResultExpressionConflict(sym)
 		if conflict == nil {

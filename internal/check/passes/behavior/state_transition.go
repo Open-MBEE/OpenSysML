@@ -21,12 +21,12 @@ const CodeEndpointNotOfMachine = "endpoint-not-of-machine"
 // which a transition reaching it terminates nowhere at (UML 2.5.1 §15.7.18).
 const CodeNoOutgoingTransition = "no-outgoing-transition"
 
-// CodeParallelStateTransition marks a succession or transition ordering the
-// direct substates of a parallel state, which are concurrent (SysML v2 §7.16).
+// CodeParallelStateTransition marks a transition to or from a direct substate of
+// a parallel state, which are concurrent (SysML v2 §8.3.18.5, §8.3.18.6).
 const CodeParallelStateTransition = "parallel-state-transition"
 
-// MsgParallelStateTransition is the pilot's wording of the same rule.
-const MsgParallelStateTransition = "A parallel state cannot have successions or transitions."
+// MsgParallelStateTransition reports CodeParallelStateTransition.
+const MsgParallelStateTransition = "A parallel state cannot have transitions to or from its substates."
 
 // CodeAccepterSourceNotState marks a transition with an accepter whose source is an
 // action usage but no state usage (SysML v2.1 §8.3.18.9 validateTransitionUsageTriggerActions).
@@ -83,8 +83,8 @@ type transitionChecker struct {
 	// judged are the transitions whose source checkAccepterSources reported.
 	judged map[*ast.TransitionMember]bool
 	diags  []diag.Diagnostic
-	// ordered are the members already reported for ordering the regions of a
-	// parallel state, whose endpoints name regions rather than vertices.
+	// ordered are the members between the regions of a parallel state, whose
+	// endpoints name regions rather than vertices.
 	ordered map[ast.Node]bool
 }
 
@@ -120,14 +120,14 @@ func (c *transitionChecker) findMachines(scope *symbols.Scope, members []ast.Nod
 			c.findMachines(child, n.Members)
 		case *ast.Definition:
 			if n.Kind == ast.DefState {
-				c.checkParallelStates(n.Members, n.IsParallel, child)
+				c.checkParallelStates(n, n.Members, n.IsParallel, child)
 				c.checkMachine(n, child)
 				continue
 			}
 			c.findMachines(child, n.Members)
 		case *ast.Usage:
 			if n.Kind == ast.UsageState {
-				c.checkParallelStates(n.Members, n.IsParallel, child)
+				c.checkParallelStates(n, n.Members, n.IsParallel, child)
 				c.checkMachine(n, child)
 				continue
 			}
@@ -163,19 +163,22 @@ func (c *transitionChecker) checkMachine(decl ast.Node, scope *symbols.Scope) {
 	}
 }
 
-// checkParallelStates reports the successions and transitions that order the
-// direct substates of a parallel state, each of which is one of its concurrent
-// regions (SysML v2 §7.16, isParallel). A parallel state may still own the
-// pseudostates its regions branch through and the edges between them.
-func (c *transitionChecker) checkParallelStates(members []ast.Node, parallel bool, scope *symbols.Scope) {
+// checkParallelStates reports the transitions to or from the direct substates of a
+// parallel state, each of which is one of its concurrent regions (SysML v2 §8.3.18.5
+// validateStateDefinitionParallelSubactions, §8.3.18.6 validateStateUsageParallelSubactions).
+// Those name transitions only, so a succession between the substates is accepted. A parallel
+// state may also own the pseudostates its regions branch through and the edges between them.
+func (c *transitionChecker) checkParallelStates(owner ast.Node, members []ast.Node, parallel bool, scope *symbols.Scope) {
 	var regions map[string]bool
 	if parallel {
 		regions = c.directSubstateNames(members, scope)
 	}
 	for _, member := range members {
 		decl := kit.UnwrapMembership(member)
-		if parallel && parallelStateOrdering(decl) && ordersRegion(decl, regions) {
-			c.report(decl.Span(), CodeParallelStateTransition, MsgParallelStateTransition)
+		if parallel && namesRegion(decl, regions) {
+			if isTransitionUsage(owner, decl) {
+				c.report(decl.Span(), CodeParallelStateTransition, MsgParallelStateTransition)
+			}
 			if c.ordered == nil {
 				c.ordered = map[ast.Node]bool{}
 			}
@@ -184,14 +187,14 @@ func (c *transitionChecker) checkParallelStates(members []ast.Node, parallel boo
 		switch n := decl.(type) {
 		case *ast.Definition:
 			if n.Kind == ast.DefState {
-				c.checkParallelStates(n.Members, n.IsParallel, kit.BodyScope(scope, n))
+				c.checkParallelStates(n, n.Members, n.IsParallel, kit.BodyScope(scope, n))
 			}
 		case *ast.Usage:
 			if n.Kind == ast.UsageState {
-				c.checkParallelStates(n.Members, n.IsParallel, kit.BodyScope(scope, n))
+				c.checkParallelStates(n, n.Members, n.IsParallel, kit.BodyScope(scope, n))
 			}
 		case *ast.StateNode:
-			c.checkParallelStates(n.Substates, false, kit.BodyScope(scope, n))
+			c.checkParallelStates(n, n.Substates, false, kit.BodyScope(scope, n))
 		}
 	}
 }
@@ -220,9 +223,9 @@ func (c *transitionChecker) directSubstateNames(members []ast.Node, scope *symbo
 	return names
 }
 
-// ordersRegion reports whether an ordering member names one of the regions
+// namesRegion reports whether a succession or transition names one of the regions
 // itself, rather than a pseudostate or a state inside one of them.
-func ordersRegion(decl ast.Node, regions map[string]bool) bool {
+func namesRegion(decl ast.Node, regions map[string]bool) bool {
 	for _, qn := range orderingEndpoints(decl) {
 		if qn == nil || len(qn.Parts) != 1 {
 			continue
@@ -245,6 +248,9 @@ func orderingEndpoints(decl ast.Node) []*ast.QualifiedName {
 	case *ast.TransitionEdge:
 		return []*ast.QualifiedName{n.Source, n.Target}
 	case *ast.Usage:
+		if n.Kind != ast.UsageSuccession && n.Kind != ast.UsageTransition {
+			return nil
+		}
 		ends := make([]*ast.QualifiedName, 0, 2)
 		for _, end := range n.ConnectorEnds {
 			ends = append(ends, connectorEndName(end))
@@ -299,14 +305,16 @@ func accepterSourceDiagnostic(n *ast.TransitionMember) diag.Diagnostic {
 	}
 }
 
-// parallelStateOrdering reports whether a state body member orders the states
-// around it, in any of the notations a succession or transition is written in.
-func parallelStateOrdering(decl ast.Node) bool {
+// isTransitionUsage reports whether a member of owner's state body is a TransitionUsage in
+// any of its notations, a `then x;` after a state included, and not a SuccessionAsUsage.
+func isTransitionUsage(owner, decl ast.Node) bool {
 	switch n := decl.(type) {
-	case *ast.SuccessionEdge, *ast.TransitionMember, *ast.TransitionEdge:
+	case *ast.TransitionMember, *ast.TransitionEdge:
 		return true
+	case *ast.SuccessionEdge:
+		return ast.IsStateTargetTransition(owner, n)
 	case *ast.Usage:
-		return n.Kind == ast.UsageSuccession || n.Kind == ast.UsageTransition
+		return n.Kind == ast.UsageTransition
 	}
 	return false
 }

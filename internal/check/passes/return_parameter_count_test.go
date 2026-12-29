@@ -1,0 +1,78 @@
+package passes
+
+import (
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+)
+
+func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
+	const inherited = "inherited-return-parameter"
+	for _, tt := range []struct {
+		name, file, body string
+		want             int
+	}{
+		{"function", "m.kerml", "function G :> F, H;", 1},
+		{"specialization of one inheriting two", "m.kerml", "function G :> F, H; function K :> G;", 2},
+		{"expression", "m.kerml", "expr e : F, H;", 1},
+		{"predicate", "m.kerml", "predicate A { return r; } predicate B { return s; } predicate C :> A, B;", 1},
+		{"unnamed", "m.kerml", "function A { return : ScalarValues::Integer; } function B { return : ScalarValues::Real; } function C :> A, B;", 1},
+		{"redefined by a plain output", "m.kerml", "function G :> F { out x redefines r; }", 1},
+		{"calc def", "m.sysml", "calc def A { return r; } calc def B { return s; } calc def C :> A, B;", 1},
+		{"redefined usage of an unrelated type", "m.sysml", "calc def A { return r; } calc def B { return s; } part def P { calc c : A; } part def Q :> P { calc :>> c : B; }", 1},
+
+		{"own return redefines both", "m.kerml", "function G :> F, H { return q; }", 0},
+		{"one general", "m.kerml", "function G :> F; function K :> G;", 0},
+		{"library result redefined by the declared one", "m.kerml", "function N; function G :> F, N; bool b { return t; } bool c :> b;", 0},
+		{"diamond", "m.kerml", "function L :> F; function R :> F; function G :> L, R;", 0},
+		{"one result redefines the other", "m.kerml", "function L :> F { return l; } function G :> L, F;", 0},
+		{"explicit redefinition", "m.sysml", "calc def A { return r; } calc c : A { return :>> r; } calc d :> c;", 0},
+		{"requirement defs share the library result", "m.sysml", "requirement def A; requirement def B; requirement def C :> A, B;", 0},
+		{"no function", "m.kerml", "behavior A { out r; } behavior B { out s; } behavior C :> A, B;", 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			prefix := ""
+			if tt.file == "m.kerml" {
+				prefix = "function F { return r; } function H { return s; } "
+			}
+			src := "package T { " + prefix + tt.body + " }"
+			if got := countReturnCode(t, tt.file, src, inherited); got != tt.want {
+				t.Errorf("%s: %d %s diagnostics, want %d", src, got, inherited, tt.want)
+			}
+		})
+	}
+}
+
+func TestReturnParameterDirectionIsOut(t *testing.T) {
+	const code = "return-parameter-direction"
+	for _, tt := range []struct {
+		file, member string
+		want         int
+	}{
+		{"m.kerml", "function F { return in s; }", 1},
+		{"m.kerml", "function F { return inout s; }", 1},
+		{"m.kerml", "function F { return in s = 1; }", 1},
+		{"m.kerml", "expr e { return in : ScalarValues::Integer; }", 1},
+		{"m.sysml", "calc def C { return in s; }", 1},
+		{"m.sysml", "constraint def C { return inout s; }", 1},
+		{"m.sysml", "calc c { private return in s; }", 1},
+		{"m.kerml", "function F { return out s; }", 0},
+		{"m.kerml", "function F { in a; return s; }", 0},
+		{"m.sysml", "calc def C { return out s; }", 0},
+		{"m.sysml", "calc def C { in a; inout b; return s; }", 0},
+	} {
+		if got := countReturnCode(t, tt.file, "package T { "+tt.member+" }", code); got != tt.want {
+			t.Errorf("%s: %d %s diagnostics, want %d", tt.member, got, code, tt.want)
+		}
+	}
+}
+
+func countReturnCode(t *testing.T, file, src, code string) int {
+	t.Helper()
+	idx := newTestIndex()
+	root := parser.New(source.New(file, []byte(src))).ParseFile()
+	idx.AddDocument(file, root)
+	idx.ExpandWildcardImports()
+	return len(only(Analyze(file, root, nil, idx), code))
+}
