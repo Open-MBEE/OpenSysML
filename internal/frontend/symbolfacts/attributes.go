@@ -11,13 +11,17 @@ import (
 // closer declaration masking an inherited one of the same name, each with its
 // resolved type, constant default value and unit. An attribute declared in
 // standard-library content is withheld and counted: a client asks about its
-// model, not about the metamodel frame every element sits in.
+// model, not about the metamodel frame every element sits in. An inherited
+// attribute no id reaches is left out, as membersOf leaves it out.
 func (sc *Context) attributesOf(sym *symbols.Symbol) ([]*Attribute, int32) {
 	out := []*Attribute{}
 	var withheld int32
 	seen := make(map[string]bool)
 	for _, member := range sc.Semantics.MembersOf(sym) {
 		if !isAttributeSymbol(member) || !member.Named() || seen[member.Name] {
+			continue
+		}
+		if member.OwnerScope != sym.Scope && !sc.identified(member) {
 			continue
 		}
 		seen[member.Name] = true
