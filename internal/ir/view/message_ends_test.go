@@ -769,3 +769,100 @@ func TestInterconnectionRenderingKeepsAMessageOnThePartItNames(t *testing.T) {
 		})
 	}
 }
+
+// An event stays on the part that owns it where that is shown, not on one that has it by redefining or subsetting
+// the part, whichever the view exposes first.
+func TestSequenceRenderingKeepsAnEventOnThePartOwningIt(t *testing.T) {
+	const from = "event occurrence sent references ping.sourceEvent;"
+	base := func(client string) string {
+		return `
+			occurrence def Base {
+				` + client + `
+				part server { event occurrence got references ping.targetEvent; }
+				message ping of Ping;
+			}
+			occurrence def Derived :> Base { part backup :>> client; part standby :>> server; }
+			occurrence def Further :> Derived { part spare :>> backup; }
+			occurrence def Sub :> Base { part sub :> client; }`
+	}
+	owned := base("part client { " + from + " }")
+	typed := base("part def Client { " + from + " } part client : Client;")
+	const drawn, inherited = "client.sent -> server.got: ping of Ping", "P::Derived::backup.sent -> P::Derived::standby.got: ping of Ping"
+	tests := []struct{ name, model, expose, want string }{
+		{"redefined, exposed last", owned, "expose Derived::backup; expose Base;", drawn},
+		{"redefined, exposed first", owned, "expose Base; expose Derived::backup;", drawn},
+		{"subsetted, exposed last", owned, "expose Sub::sub; expose Base;", drawn},
+		{"subsetted, exposed first", owned, "expose Base; expose Sub::sub;", drawn},
+		{"redefined twice", owned, "expose Further::spare; expose Derived::backup; expose Base;", drawn},
+		{"redefined and subsetted", owned, "expose Derived::backup; expose Sub::sub; expose Base;", drawn},
+		{"typed by the definition owning it", typed, "expose Base;", drawn},
+		{"typed and redefined", typed, "expose Derived::backup; expose Base;", drawn},
+		{"owner not shown", owned, "expose Derived::backup; expose Derived::standby; expose Base::ping;", inherited},
+		{"a second event of the subsetting part", base("part client { " + from + " } part other :> client { event occurrence again references ping.sourceEvent; }"),
+			"expose Base;", "message ping has its source event on more than one lifeline (client, other); no message is drawn"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;`+tt.model+`
+				view v : SequenceView { `+tt.expose+` }
+			}`)
+			got := drawnMessages(rendering)
+			if len(got) == 0 {
+				got = rendering.Notices
+			}
+			if want := []string{tt.want}; !slices.Equal(got, want) {
+				t.Errorf("messages or notices = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// A message redefining another is on the parts the other one names where a sequence shows them, its ends stated or
+// given by events alike; an interconnection draws it between the parts of the occurrence holding it.
+func TestRenderingPlacesARedefiningMessage(t *testing.T) {
+	for name, base := range map[string]string{
+		"events": `
+			part client { event occurrence sent references ping.sourceEvent; }
+			part server { event occurrence got references ping.targetEvent; }
+			message ping of Ping;`,
+		"stated ends": `
+			part client { event occurrence sent; }
+			part server { event occurrence got; }
+			message ping of Ping from client.sent to server.got;`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				occurrence def Base {` + base + `
+				}
+				occurrence def Derived :> Base { part backup :>> client; message p2 :>> ping; }
+				view b : SequenceView { expose Derived; expose Base; }
+				view c : InterconnectionView { expose Derived; expose Base; }
+			}`
+			sequence := renderSource(t, "P::b", src)
+			want := []string{"client.sent -> server.got: ping of Ping", "client.sent -> server.got: p2"}
+			if got := drawnMessages(sequence); !slices.Equal(got, want) {
+				t.Errorf("messages = %q, want %q (notices %q)", got, want, sequence.Notices)
+			}
+			rendering, in := renderSource(t, "P::c", src), map[string]string{}
+			for _, root := range rendering.Roots {
+				for _, part := range root.Children {
+					for _, event := range part.Children {
+						in[event.ID] = root.Name + " " + part.Name
+					}
+				}
+			}
+			var got []string
+			for _, edge := range rendering.Edges {
+				got = append(got, in[edge.From]+" -> "+in[edge.To]+": "+edge.Label)
+			}
+			want = []string{"P::Derived backup -> P::Derived server: p2", "P::Base client -> P::Base server: of Ping"}
+			if !slices.Equal(got, want) {
+				t.Errorf("edges = %q, want %q", got, want)
+			}
+		})
+	}
+}

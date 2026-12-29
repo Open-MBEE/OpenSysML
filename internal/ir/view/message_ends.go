@@ -146,7 +146,7 @@ func (e *lifelineEnds) givenEnd(flow *symbols.Symbol, stating statedMessage, end
 				found = append(found, event.lifelineEnd)
 			}
 		}
-		found = e.withoutGenerals(found)
+		found = e.withoutInherited(found)
 		if len(found) == 0 {
 			continue
 		}
@@ -170,16 +170,28 @@ func (r *Renderer) names(message []*symbols.Symbol, flow *symbols.Symbol, statin
 	return outer >= 0 && r.sameFeatures(message[outer:], path) && r.declaredThrough(flow, message[:outer])
 }
 
-// withoutGenerals leaves out the events on the lifeline of a definition where a lifeline
-// specializing it holds them too: `part client : Client` stands for Client's events.
-func (e *lifelineEnds) withoutGenerals(found []lifelineEnd) []lifelineEnd {
+// withoutInherited leaves out the events on a definition where a usage of it is shown (`part client : Client`), and
+// those a lifeline has only from another one shown, as `part backup :>> client` has client's.
+func (e *lifelineEnds) withoutInherited(found []lifelineEnd) []lifelineEnd {
 	shown := map[*Node]*symbols.Symbol{}
 	for sym, lifeline := range e.lifelines {
 		shown[lifeline] = sym
 	}
+	isUsage := func(sym *symbols.Symbol) bool {
+		_, ok := sym.Decl.(*ast.Usage)
+		return ok
+	}
 	return slices.DeleteFunc(slices.Clone(found), func(end lifelineEnd) bool {
+		sym := shown[end.lifeline]
 		return slices.ContainsFunc(found, func(other lifelineEnd) bool {
-			return other.lifeline != end.lifeline && e.r.specializes(shown[other.lifeline], shown[end.lifeline])
+			rival := shown[other.lifeline]
+			if other.lifeline == end.lifeline {
+				return false
+			}
+			if isUsage(sym) != isUsage(rival) {
+				return isUsage(rival) && e.r.specializes(rival, sym)
+			}
+			return e.r.specializes(sym, rival) && e.r.standsFor(end.occurrence, other.occurrence)
 		})
 	})
 }
