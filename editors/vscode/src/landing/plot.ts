@@ -63,10 +63,7 @@ export type Verdict =
   | { kind: "failed"; error: string }
   | { kind: "empty" };
 
-/**
- * verdictOf reads a run: one the engine stopped is violated at its first sample over the bound, or
- * failed for the reason it gives when none is; one it completed held, whatever the model asserts.
- */
+/** verdictOf reads a run: violated or failed only when the engine stopped it, held when it completed. */
 export function verdictOf(run: DynamicsRun): Verdict {
   if (run.error !== undefined) {
     const over = run.bound === undefined ? undefined : run.samples.find((sample) => sample.value > run.bound!);

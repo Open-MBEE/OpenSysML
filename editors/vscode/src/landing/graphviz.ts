@@ -49,11 +49,7 @@ export function edgeEnds(title: string): GraphEdge | undefined {
   return { from: endpoint(title.slice(0, arrow)), to: endpoint(title.slice(arrow + 2)) };
 }
 
-/**
- * edgeIndices matches the edges Graphviz drew, by their titles in drawing order, to RenderView's:
- * each drawn edge takes the first not yet taken with its ends, so parallel edges keep their
- * order; -1 for one the rendering does not list.
- */
+/** edgeIndices is each drawn edge's index in RenderView's list, parallel edges in order; -1 when unlisted. */
 export function edgeIndices(titles: readonly string[], edges: readonly GraphEdge[]): number[] {
   const taken = new Set<number>();
   return titles.map((title) => {
@@ -74,11 +70,7 @@ function titleOf(group: Element): string {
   return text;
 }
 
-/**
- * graphDrawing marks Graphviz's SVG of a DOT rendering the way the page animates it: each node's
- * group carries the rendering's node id and its outline the class `shape`, each edge's group the
- * index RenderView lists it at and its path the class `line`.
- */
+/** graphDrawing marks Graphviz's SVG for animation: node groups by id, edge groups by RenderView index. */
 export function graphDrawing(svgText: string, edges: readonly GraphEdge[], doc: Document = document): GraphDrawing {
   const parsed = new DOMParser().parseFromString(svgText, "image/svg+xml");
   const source = parsed.documentElement;

@@ -1,6 +1,5 @@
-// How OpenSysML is designed to work with Flexo MMS: the model is text that OpenSysML
-// reads, runs and checks; its RDF graph is what a Flexo branch stores and versions.
-// The landing page draws this model with `sysml -render #interconnection:FlexoIntegration::system`.
+// How OpenSysML is designed to work with Flexo MMS: OpenSysML reads, runs and checks the text;
+// a Flexo branch stores and versions its RDF graph. The landing page draws `system`.
 package FlexoIntegration {
     // A Flexo project branch, flexo://{project}/{branch}: where a model's whole RDF graph is read from or written to.
     port def BranchPort;

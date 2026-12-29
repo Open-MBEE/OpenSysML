@@ -212,21 +212,17 @@
       background: #fff8e1;
       box-shadow: inset 0 -2px 0 #ffd54f, inset 0 2px 0 #ffd54f;
     }
-    /* The zoom buttons sit over the diagram's corner, above the drawing. */
+    /* The zoom buttons take a row of their own above the drawing, never over it. */
+    .osml-schematic__stage:has(> .osml-schematic__zoom:not([hidden])) { margin-top: 2.3rem; }
     .osml-schematic__zoom {
       position: absolute;
-      top: .4rem;
-      right: .4rem;
+      top: -2.1rem;
+      right: 0;
       z-index: 2;
       display: flex;
       gap: .25rem;
     }
     .osml-schematic__zoom[hidden] { display: none; }
-    /* A narrow stage has no corner to spare: the buttons take a row of their own above the drawing. */
-    @media (max-width: 44rem) {
-      .osml-schematic__stage:has(> .osml-schematic__zoom:not([hidden])) { margin-top: 2.3rem; }
-      .osml-schematic__zoom { top: -2.1rem; right: 0; }
-    }
     .osml-schematic__zoom button {
       min-width: 1.7rem;
       height: 1.7rem;
