@@ -192,6 +192,8 @@ type featureWalk struct {
 	insideFold bool
 	// context is what a view stating ConnectionContext draws besides what it exposes, else nil.
 	context *connectionContext
+	// places index the features drawn for the ends of messages, nil until one is asked for.
+	places *drawnPlaces
 }
 
 // drawnSite is one drawing of a feature: as a node, or as a pin of one.
@@ -670,14 +672,21 @@ func (w *featureWalk) connectionEdges(connector *symbols.Symbol, within *Node) {
 	if kind == EdgeSuccessionFlow {
 		label = successionFlowLabel(label)
 	}
+	var given []edgeEnd
 	if len(ends) < 2 {
+		given = w.messageEnds(connector, within)
+	}
+	if len(ends) < 2 && given == nil {
 		out.Notices = append(out.Notices, fmt.Sprintf("%s %s joins fewer than two features; no edge is drawn",
 			declKind(connector), r.notationName(connector)))
 		return
 	}
-	resolved := make([]edgeEnd, 0, len(ends))
+	resolved := make([]edgeEnd, 0, 2)
+	if given != nil {
+		resolved, ends = given, nil
+	}
 	for _, end := range ends {
-		at := w.endNode(connector, within, end.attachment)
+		at := w.endNode(connector, connector.OwnerScope, within, end.attachment)
 		if at.node == nil {
 			why := "which the view does not expose"
 			if target, ok := r.resolver.ResolveTarget(connector.OwnerScope, end.attachment); ok && w.excluded(target) {
@@ -759,7 +768,7 @@ func (w *featureWalk) valueBindingEdges() {
 		if from.port == "" {
 			within = w.parent[from.node]
 		}
-		at := w.endNode(sym, within, value)
+		at := w.endNode(sym, sym.OwnerScope, within, value)
 		if at.node == nil || at.node == from.node {
 			at = w.siteOf(target)
 		}
@@ -875,13 +884,13 @@ type edgeEnd struct {
 // and otherwise what the rendering draws for it anywhere. within is the node
 // the connector was found in — the usage whose type declares it, when it is
 // inherited — and what it draws for a name comes before what its owner draws.
-func (w *featureWalk) endNode(connector *symbols.Symbol, within *Node, attachment ast.Node) edgeEnd {
+func (w *featureWalk) endNode(connector *symbols.Symbol, scope *symbols.Scope, within *Node, attachment ast.Node) edgeEnd {
 	if attachment == nil {
 		return edgeEnd{}
 	}
-	target, resolved := w.r.resolver.ResolveTarget(connector.OwnerScope, attachment)
+	target, resolved := w.r.resolver.ResolveTarget(scope, attachment)
 	if operand := chainOperand(attachment); operand != nil {
-		if at, ok := w.chainEnd(connector, within, operand, target, resolved); ok {
+		if at, ok := w.chainEnd(connector, scope, within, operand, target, resolved); ok {
 			return at
 		}
 	}
@@ -912,13 +921,13 @@ func (w *featureWalk) endNode(connector *symbols.Symbol, within *Node, attachmen
 // chainEnd is where a feature chain's target attaches under what its operand
 // draws; ok is false when the operand draws nothing, leaving the end to the
 // rendering at large.
-func (w *featureWalk) chainEnd(connector *symbols.Symbol, within *Node, operand ast.Node, target *symbols.Symbol, resolved bool) (at edgeEnd, ok bool) {
+func (w *featureWalk) chainEnd(connector *symbols.Symbol, scope *symbols.Scope, within *Node, operand ast.Node, target *symbols.Symbol, resolved bool) (at edgeEnd, ok bool) {
 	if resolved && w.mixed && target.Owner() != nil && !mixedStructural(target.Owner()) {
 		if node := w.node(target); node != nil {
 			return edgeEnd{node: node}, true
 		}
 	}
-	base := w.endNode(connector, within, operand)
+	base := w.endNode(connector, scope, within, operand)
 	if base.node == nil {
 		return edgeEnd{}, false
 	}
@@ -1024,6 +1033,9 @@ func flowPayload(sym *symbols.Symbol) string {
 		return ""
 	}
 	usage, _ := sym.Decl.(*ast.Usage)
+	if usage.FlowEnds == nil {
+		return ""
+	}
 	return payloadName(usage.FlowEnds)
 }
 
@@ -1037,14 +1049,14 @@ func isBindingUsage(sym *symbols.Symbol) bool {
 	return ok && usage.Kind == ast.UsageBinding && len(usage.ConnectorEnds) == 2
 }
 
-// isFlowUsage reports whether a symbol is a flow usage stating the features it
-// flows between, which is an edge of an interconnection rendering.
+// isFlowUsage reports whether a symbol is a message, whose ends an event may give, or a flow
+// usage stating the features it flows between: an edge of an interconnection rendering.
 func isFlowUsage(sym *symbols.Symbol) bool {
 	if sym == nil {
 		return false
 	}
 	usage, ok := sym.Decl.(*ast.Usage)
-	return ok && usage.Kind == ast.UsageFlow && usage.FlowEnds != nil
+	return ok && usage.Kind == ast.UsageFlow && (usage.FlowEnds != nil || usage.Keyword == "message")
 }
 
 // featureLike reports whether an interconnection rendering shows sym as a node: structures and the
