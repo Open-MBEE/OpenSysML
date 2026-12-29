@@ -192,18 +192,23 @@ func (w *Workspace) OpenRecorded(rec *libs.InterfaceRecord, content []byte) erro
 	return fmt.Errorf("%w: %s", ErrRecordStale, rec.Name)
 }
 
-// recordAcceptedLocked reports whether rec answers this workspace's question:
-// ErrRecordMismatch when it was written under another conformance mode, or
-// judged a lint judged only on request where the workspace does not, or the reverse.
+// recordAcceptedLocked reports whether rec answers this workspace's question
+// (see recordAccepted).
 func (w *Workspace) recordAcceptedLocked(rec *libs.InterfaceRecord) error {
-	if rec.Mode != w.analysis.Conformance {
-		return fmt.Errorf("%w: %s was recorded under conformance mode %s, the workspace asks %s", ErrRecordMismatch, rec.Name, rec.Mode, w.analysis.Conformance)
+	return recordAccepted(rec, w.analysis)
+}
+
+// recordAccepted reports whether rec answers what is asked: ErrRecordMismatch when
+// its conformance mode differs or it judged an on-request lint and asked does not, or the reverse.
+func recordAccepted(rec *libs.InterfaceRecord, asked passes.Options) error {
+	if rec.Mode != asked.Conformance {
+		return fmt.Errorf("%w: %s was recorded under conformance mode %s, the workspace asks %s", ErrRecordMismatch, rec.Name, rec.Mode, asked.Conformance)
 	}
-	if rec.UnusedDefinitions != w.analysis.UnusedDefinitions {
-		return fmt.Errorf("%w: %s was recorded with unused-definition judged=%t, the workspace asks %t", ErrRecordMismatch, rec.Name, rec.UnusedDefinitions, w.analysis.UnusedDefinitions)
+	if rec.UnusedDefinitions != asked.UnusedDefinitions {
+		return fmt.Errorf("%w: %s was recorded with unused-definition judged=%t, the workspace asks %t", ErrRecordMismatch, rec.Name, rec.UnusedDefinitions, asked.UnusedDefinitions)
 	}
-	if rec.RedefinitionsOutsideInheritance != w.analysis.RedefinitionsOutsideInheritance {
-		return fmt.Errorf("%w: %s was recorded with redefinition-outside-inheritance judged=%t, the workspace asks %t", ErrRecordMismatch, rec.Name, rec.RedefinitionsOutsideInheritance, w.analysis.RedefinitionsOutsideInheritance)
+	if rec.RedefinitionsOutsideInheritance != asked.RedefinitionsOutsideInheritance {
+		return fmt.Errorf("%w: %s was recorded with redefinition-outside-inheritance judged=%t, the workspace asks %t", ErrRecordMismatch, rec.Name, rec.RedefinitionsOutsideInheritance, asked.RedefinitionsOutsideInheritance)
 	}
 	return nil
 }
