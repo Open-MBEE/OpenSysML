@@ -13,9 +13,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
-// -rdf-profile ontology writes the model's Turtle with every metamodel property under its
-// metaclass-qualified IRI, leaves the default output as it was, and is refused where the
-// profile cannot be read back.
+// -rdf-profile ontology writes metaclass-qualified property IRIs, leaves the default output
+// as it was, and is refused where the profile cannot be read back.
 func TestConvertRDFProfile(t *testing.T) {
 	binary := buildCLI(t)
 	dir := t.TempDir()
@@ -84,6 +83,8 @@ func TestConvertRDFProfile(t *testing.T) {
 	}{
 		{"without -convert", []string{model, "-rdf-profile", "ontology"}, "-rdf-profile requires -convert ttl"},
 		{"to api-json", []string{model, "-convert", "api-json", "-rdf-profile", "ontology"}, "-rdf-profile applies to -convert ttl"},
+		{"the default named, to json", []string{model, "-convert", "json", "-rdf-profile", "flexo"}, "-rdf-profile applies to -convert ttl"},
+		{"the default named, without -convert", []string{model, "-rdf-profile", "flexo"}, "-rdf-profile requires -convert ttl"},
 		{"to the notation", []string{saved, "-convert", "sysml", "-rdf-profile", "ontology"}, "-rdf-profile applies to -convert ttl"},
 		{"with implied relationships", []string{model, "-convert", "ttl", "-rdf-profile", "ontology", "-include-implied"}, "does not combine with included implied relationships"},
 		{"an unknown profile", []string{model, "-convert", "ttl", "-rdf-profile", "owl"}, `unknown RDF profile "owl": expected flexo or ontology`},

@@ -380,8 +380,9 @@ as the SysML v2 OWL ontology names it, and moves a statement the ontology has
 no property for to this tool's extension namespace under the name prefixed
 flexo_ (sysx:flexo_target). An ontology\-profile graph is for OWL tooling: it
 is written and not read back, so it is refused as input, with
-\-include\-implied and as output to a repository branch (default flexo). The
-default is flexo.
+\-include\-implied and as output to a repository branch; the flag, either
+profile named, is refused on any other target (default flexo). The default is
+flexo.
 .TP
 .B \-refuse\-unverified\-implied
 With \-convert of a ttl or api\-json input that includes implied

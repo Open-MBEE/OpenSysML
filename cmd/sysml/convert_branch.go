@@ -112,6 +112,9 @@ func openBranch(ref flexo.BranchRef) (*flexo.Repository, flexo.Config, error) {
 	return flexo.New(cfg).Repository(ref.Project, ref.Branch), cfg, nil
 }
 
+// errRDFProfileTarget refuses -rdf-profile, the default named included, on a target that is not Turtle.
+var errRDFProfileTarget = errors.New("-rdf-profile applies to -convert ttl: it is the Turtle output whose properties it names")
+
 // errOntologyProfileBranch refuses the ontology profile as what a repository branch holds.
 var errOntologyProfileBranch = errors.New("-rdf-profile ontology does not apply to a repository branch: a branch holds the graph in the profile it is read back in")
 
@@ -128,8 +131,8 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 	if interchangeForm && to != convert.FormatAPIJSON {
 		return 0, errors.New("-interchange requires -convert api-json")
 	}
-	if rdfProfile.profile != convert.ProfileFlexo && to != convert.FormatTurtle {
-		return 0, errors.New("-rdf-profile applies to -convert ttl: it is the Turtle output whose properties it names")
+	if flagGiven("rdf-profile") && to != convert.FormatTurtle {
+		return 0, errRDFProfileTarget
 	}
 	for _, notice := range convert.Notices(convert.FormatTurtle, to) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)

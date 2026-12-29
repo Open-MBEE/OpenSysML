@@ -3104,7 +3104,8 @@ The profile is written and not read. A Turtle input in it is refused, as is `-rd
 with `-include-implied` (the record of included relationships is checked against the output as it
 reads back) and with `-o` naming a repository branch (a branch holds the graph in the profile it
 is read back in). A Turtle file or a branch in the default profile converts to the ontology
-profile as a model does.
+profile as a model does. The flag names a Turtle output's properties, so it is refused on any
+other target, `-rdf-profile flexo` included.
 
 ### Ontology modules
 

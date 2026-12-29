@@ -421,13 +421,11 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 		return opts, convert.ErrInterchangeIncludesImplied
 	}
 	opts.IncludeImplied = includeImplied
-	if rdfProfile.profile != convert.ProfileFlexo {
-		if to != convert.FormatTurtle {
-			return opts, errors.New("-rdf-profile applies to -convert ttl: it is the Turtle output whose properties it names")
-		}
-		if includeImplied {
-			return opts, convert.ErrOntologyProfileIncludesImplied
-		}
+	if flagGiven("rdf-profile") && to != convert.FormatTurtle {
+		return opts, errRDFProfileTarget
+	}
+	if rdfProfile.profile != convert.ProfileFlexo && includeImplied {
+		return opts, convert.ErrOntologyProfileIncludesImplied
 	}
 	opts.Profile = rdfProfile.profile
 	conversionInclusionRecord = nil
