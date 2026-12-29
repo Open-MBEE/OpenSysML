@@ -152,6 +152,9 @@ func (r *reverter) unheld(object rdf.Term) bool {
 	return true
 }
 
+// expressionSeparator leads from an element's id to those of its expression nodes.
+const expressionSeparator = "_p"
+
 // spelledAsParts is a project's branch with each node under the IRI the parts give its id: a
 // repository keeps the id alone, so an expression node comes back as an element.
 func spelledAsParts(projects []Project, at int) *rdf.Graph {
@@ -166,6 +169,17 @@ func spelledAsParts(projects []Project, at int) *rdf.Graph {
 			}
 		}
 	}
+	repository := projects[at].Repository
+	ids := map[string]bool{}
+	for _, subject := range repository.Subjects() {
+		ids[rdf.LocalName(subject.Value)] = true
+	}
+	for _, subject := range repository.Subjects() {
+		id := rdf.LocalName(subject.Value)
+		if _, ok := spelling[id]; !ok && strings.HasPrefix(subject.Value, rdf.Element) && expressionNode(repository, subject, ids) {
+			spelling[id] = rdf.IRI(rdf.Expression + id)
+		}
+	}
 	respell := func(term rdf.Term) rdf.Term {
 		if term.IsIRI() && (strings.HasPrefix(term.Value, rdf.Element) || strings.HasPrefix(term.Value, rdf.Expression)) {
 			if bare, ok := spelling[rdf.LocalName(term.Value)]; ok {
@@ -174,12 +188,30 @@ func spelledAsParts(projects []Project, at int) *rdf.Graph {
 		}
 		return term
 	}
-	repository := projects[at].Repository
 	out := rdf.NewGraphWithCapacity(repository.Len())
 	for _, triple := range repository.Triples() {
 		out.Add(respell(triple.Subject), triple.Predicate, respell(triple.Object))
 	}
 	return out
+}
+
+// expressionNode reports whether an element of a branch is one the mapping writes as an expression
+// node: unnamed, its id extending another's by the separator only such nodes and a port's conjugation use.
+func expressionNode(graph *rdf.Graph, subject rdf.Term, ids map[string]bool) bool {
+	if graph.HasProperty(subject, rdf.SysML+"qualifiedName") || graph.Type(subject) == rdf.SysML+"PortConjugation" {
+		return false
+	}
+	id := rdf.LocalName(subject.Value)
+	for from := 0; ; {
+		next := strings.Index(id[from:], expressionSeparator)
+		if next < 0 {
+			return false
+		}
+		if ids[id[:from+next]] {
+			return true
+		}
+		from += next + 1
+	}
 }
 
 // gone reports a deleted element, or one inside it, that the model before the edit is compared

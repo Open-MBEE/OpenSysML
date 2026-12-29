@@ -202,6 +202,38 @@ func TestReview(t *testing.T) {
 	}
 }
 
+// A deleted element comes back from its branch whole, its multiplicity and value with it.
+func TestReviewOfADeletedNestedElement(t *testing.T) {
+	t.Parallel()
+	const last = `part redefines engine = engine::electric { @ElementId { id = "v1e"; } }`
+	for name, declaration := range map[string]string{
+		"typed part":       `part sensor : Lib::Engine { @ElementId { id = "sensor"; } }`,
+		"untyped part":     `part sensor { @ElementId { id = "sensor"; } }`,
+		"attribute":        `attribute sensor { @ElementId { id = "sensor"; } }`,
+		"multiplicity":     `part sensor [4] { @ElementId { id = "sensor"; } }`,
+		"value":            `attribute sensor = 3 + 4 { @ElementId { id = "sensor"; } }`,
+		"no declared id":   `part sensor;`,
+		"nested further":   `part sensor { @ElementId { id = "sensor"; } attribute limit = 3 { @ElementId { id = "limit"; } } }`,
+		"id like a suffix": `part sensor { @ElementId { id = "v1_part"; } }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sets := review(t, model, edit(t, last, last+" "+declaration), reposync.Options{ConfirmDeletes: true}, false)
+			// A view edit of an element that declares no id is refused as any other.
+			want, conflict := reposync.KindDelete, reposync.ConflictKind("")
+			if name == "no declared id" {
+				want, conflict = reposync.KindConflict, reposync.ConflictDerivedID
+			}
+			found := slices.ContainsFunc(sets["car"].Changes, func(change reposync.Change) bool {
+				return change.QualifiedName == "Car::v1::sensor" && change.Kind == want && change.Conflict == conflict
+			})
+			if !found || (sets["car"].Appliable() == nil) != (want == reposync.KindDelete) {
+				t.Errorf("want a %s of the sensor:\n%s", want, sets["car"].Text())
+			}
+		})
+	}
+}
+
 func TestReviewOfAnUnchangedModel(t *testing.T) {
 	t.Parallel()
 	for project, set := range review(t, model, model, reposync.Options{}, false) {

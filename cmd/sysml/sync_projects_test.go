@@ -329,66 +329,136 @@ func TestSyncApplyListsTheMintedIDsThatLanded(t *testing.T) {
 	stacks.wantPosted(t, 1, 1, 0, out)
 }
 
+// partialApply syncs a model adding an element to the library and a part of the car typed by it,
+// the library refusing its commit; it returns the edited model, what the run lists and the two ids.
+func partialApply(t *testing.T, stacks *projectStacks, binary, model string) (edited, listed, landed, refused string) {
+	t.Helper()
+	edited = editedModel(t,
+		"doc /* first */ }", "doc /* first */ }\n\tpart def NewSensor;",
+		`electric { @ElementId { id = "v1e"; } }`, `electric { @ElementId { id = "v1e"; } } part sensor : Lib::NewSensor;`)
+	writeModel(t, filepath.Dir(model), filepath.Base(model), edited)
+	stacks.of["lib"].set(func(s *fakeStack) { s.refuse = true })
+	out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL,
+		"-sync-mint-ids", "-sync-annotate", filepath.Join(filepath.Dir(model), "annotated.sysml")))
+	stacks.of["lib"].set(func(s *fakeStack) { s.refuse = false })
+	_, byHand, _ := strings.Cut(out, "declare the ids the repository now holds by hand")
+	_, listed, _ = strings.Cut(byHand, "\n")
+	minted := map[string]string{}
+	for _, m := range regexp.MustCompile(`(\S+) \(minted id ([0-9a-f-]+)\)`).FindAllStringSubmatch(out, -1) {
+		minted[m[1]] = m[2]
+	}
+	landed, refused = minted["Car::v1::sensor"], minted["Lib::NewSensor"]
+	if code != 1 || landed == "" || refused == "" || !strings.Contains(listed, landed) || strings.Contains(listed, refused) {
+		t.Fatalf("partial apply: exit %d:\n%s", code, out)
+	}
+	stacks.wantPosted(t, 0, 1, 0, out)
+	return edited, listed, landed, refused
+}
+
 // A commit naming an element whose own project then refused it leaves an id no
 // branch holds; the next sync still goes through.
 func TestSyncApplyRetriesAReferenceThatLandedFirst(t *testing.T) {
 	needs(t, syncFeature)
 	t.Parallel()
 	binary := buildCLI(t)
-	edited := editedModel(t,
-		"metadata def systemRequirement", "part def Added; metadata def systemRequirement",
-		"part v1 : Vehicle {", "part v1 : Vehicle, Lib::Added {")
-	minted := regexp.MustCompile(`Lib::Added \(minted id ([0-9a-f-]+)\)`)
-	for _, tc := range []struct {
-		name     string
-		retry    func(id string) string
-		mints    bool
-		lib, car int
-	}{
-		{"minted again", func(string) string { return edited }, true, 1, 2},
-		{"declared", func(id string) string {
-			return edited + "metadata : IdentityMetadata::ElementId about Lib::Added { id = \"" + id + "\"; }\n"
-		}, false, 1, 1},
-		{"undone", func(string) string { return viewedModel }, false, 0, 2},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			stacks := newProjectStacks(t, viewedModel)
-			dir := t.TempDir()
-			model := writeModel(t, dir, "model.sysml", viewedModel)
-			sync := func(flags ...string) (string, int) {
-				return exitCode(t, stacks.command(binary, append([]string{model, "-sync-apply", stacks.server.URL, "-sync-confirm-deletes"}, flags...)...))
-			}
-			mint := []string{"-sync-mint-ids", "-sync-annotate", filepath.Join(dir, "annotated.sysml")}
+	start := func(t *testing.T, seen bool) (*projectStacks, string, func(flags ...string) (string, int)) {
+		stacks := newProjectStacks(t, viewedModel)
+		model := writeModel(t, t.TempDir(), "model.sysml", viewedModel)
+		sync := func(flags ...string) (string, int) {
+			return exitCode(t, stacks.command(binary, append([]string{model, "-sync-apply", stacks.server.URL}, flags...)...))
+		}
+		if seen {
 			if out, code := sync(); code != 0 {
 				t.Fatalf("first sync: exit %d:\n%s", code, out)
 			}
-			writeModel(t, dir, "model.sysml", edited)
-			stacks.of["lib"].set(func(s *fakeStack) { s.refuse = true })
-			out, code := sync(mint...)
-			id := minted.FindStringSubmatch(out)
-			if code != 1 || id == nil {
-				t.Fatalf("partial apply: exit %d:\n%s", code, out)
+		}
+		return stacks, model, sync
+	}
+	noop := func(t *testing.T, stacks *projectStacks, lib, car int, sync func(...string) (string, int)) {
+		t.Helper()
+		if out, code := sync(); code != 0 || strings.Count(out, "nothing to change") != 3 {
+			t.Errorf("run after the retry: exit %d:\n%s", code, out)
+		}
+		stacks.wantPosted(t, lib, car, 0, "")
+	}
+	for _, seen := range []bool{false, true} {
+		name := map[bool]string{false: "first sync", true: "synced before"}[seen]
+		t.Run("landed id declared/"+name, func(t *testing.T) {
+			t.Parallel()
+			stacks, model, sync := start(t, seen)
+			edited, listed, landed, refused := partialApply(t, stacks, binary, model)
+			writeModel(t, filepath.Dir(model), "model.sysml", edited+listed)
+			annotated := filepath.Join(filepath.Dir(model), "annotated.sysml")
+			out, code := sync("-sync-mint-ids", "-sync-annotate", annotated)
+			again := regexp.MustCompile(`Lib::NewSensor \(minted id ([0-9a-f-]+)\)`).FindStringSubmatch(out)
+			if code != 0 || again == nil {
+				t.Fatalf("retry: exit %d:\n%s", code, out)
+			}
+			stacks.wantPosted(t, 1, 2, 0, out)
+			lib, car := stacks.of["lib"].graph, stacks.of["car"].graph
+			created, sensor := rdf.IRI(rdf.Element+again[1]), rdf.IRI(rdf.Element+landed)
+			if name, _ := lib.Lexical(created, rdf.SysML+"declaredName"); name != "NewSensor" {
+				t.Errorf("the library holds %q under the new id", name)
+			}
+			if types := car.Objects(sensor, rdf.SysML+"type"); len(types) != 1 || types[0] != created {
+				t.Errorf("the sensor is typed by %v, want %v", types, created)
+			}
+			if strings.Contains(string(rdf.WriteTurtle(car)), refused) {
+				t.Error("the car still names the id that never landed")
+			}
+			if err := os.Rename(annotated, model); err != nil {
+				t.Fatal(err)
+			}
+			noop(t, stacks, 1, 2, sync)
+		})
+		t.Run("both ids declared/"+name, func(t *testing.T) {
+			t.Parallel()
+			stacks, model, sync := start(t, seen)
+			edited, listed, _, refused := partialApply(t, stacks, binary, model)
+			writeModel(t, filepath.Dir(model), "model.sysml", edited+listed+
+				"metadata : IdentityMetadata::ElementId about Lib::NewSensor { id = \""+refused+"\"; }\n")
+			out, code := sync()
+			if !seen {
+				// With no last-seen commit, a new id and one the branch dropped look the same.
+				if code != 1 || !strings.Contains(out, "conflict "+refused) || !strings.Contains(out, "the annotation names an id the repository branch no longer has") {
+					t.Errorf("exit %d:\n%s", code, out)
+				}
+				stacks.wantPosted(t, 0, 1, 0, out)
+				return
+			}
+			if code != 0 {
+				t.Errorf("exit %d:\n%s", code, out)
+			}
+			noop(t, stacks, 1, 1, sync)
+		})
+		t.Run("undone/"+name, func(t *testing.T) {
+			t.Parallel()
+			stacks, model, sync := start(t, seen)
+			_, _, landed, _ := partialApply(t, stacks, binary, model)
+			writeModel(t, filepath.Dir(model), "model.sysml", viewedModel)
+			if out, code := sync("-sync-confirm-deletes"); code != 0 {
+				t.Errorf("exit %d:\n%s", code, out)
+			}
+			if strings.Contains(string(rdf.WriteTurtle(stacks.of["car"].graph)), landed) {
+				t.Error("the car still holds the sensor")
+			}
+			noop(t, stacks, 0, 2, sync)
+		})
+		t.Run("view exit/"+name, func(t *testing.T) {
+			t.Parallel()
+			stacks, model, sync := start(t, seen)
+			edited, listed, _, _ := partialApply(t, stacks, binary, model)
+			writeModel(t, filepath.Dir(model), "model.sysml", strings.Replace(edited+listed, "#systemRequirement requirement", "requirement", 1))
+			flags := []string{"-sync-mint-ids", "-sync-annotate", filepath.Join(filepath.Dir(model), "annotated.sysml"), "-sync-confirm-deletes"}
+			out, code := sync(flags...)
+			if code != 1 || !strings.Contains(out, "conflict r1") || !strings.Contains(out, "-sync-confirm-view-exits") {
+				t.Errorf("exit %d:\n%s", code, out)
 			}
 			stacks.wantPosted(t, 0, 1, 0, out)
-
-			stacks.of["lib"].set(func(s *fakeStack) { s.refuse = false })
-			writeModel(t, dir, "model.sysml", tc.retry(id[1]))
-			if !tc.mints {
-				mint = nil
+			if out, code = sync(append(flags, "-sync-confirm-view-exits")...); code != 0 {
+				t.Errorf("confirmed: exit %d:\n%s", code, out)
 			}
-			writeModel(t, dir, "exit.sysml", strings.Replace(tc.retry(id[1]), "#systemRequirement requirement", "requirement", 1))
-			out, code = exitCode(t, stacks.command(binary, filepath.Join(dir, "exit.sysml"), "-sync-diff", stacks.server.URL, "-sync-state", model+".sync.json", "-sync-mint-ids"))
-			if code != 1 || !strings.Contains(out, "-sync-confirm-view-exits") {
-				t.Errorf("view exit: exit %d:\n%s", code, out)
-			}
-			if out, code = sync(mint...); code != 0 {
-				t.Errorf("retry: exit %d:\n%s", code, out)
-			}
-			stacks.wantPosted(t, tc.lib, tc.car, 0, out)
-			if out, code = exitCode(t, stacks.command(binary, model, "-sync-diff", stacks.server.URL)); !tc.mints && (code != 0 || strings.Count(out, "nothing to change") != 3) {
-				t.Errorf("after the retry: exit %d:\n%s", code, out)
-			}
+			stacks.wantPosted(t, 1, 2, 0, out)
 		})
 	}
 }
