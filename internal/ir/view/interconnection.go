@@ -670,12 +670,16 @@ func (w *featureWalk) connectionEdges(connector *symbols.Symbol, within *Node) {
 	if kind == EdgeSuccessionFlow {
 		label = successionFlowLabel(label)
 	}
-	if len(ends) < 2 {
+	given := w.givenEnds(connector, within)
+	if len(ends) < 2 && given == nil {
 		out.Notices = append(out.Notices, fmt.Sprintf("%s %s joins fewer than two features; no edge is drawn",
 			declKind(connector), r.notationName(connector)))
 		return
 	}
-	resolved := make([]edgeEnd, 0, len(ends))
+	resolved := make([]edgeEnd, 0, 2)
+	if given != nil {
+		resolved, ends = given, nil
+	}
 	for _, end := range ends {
 		at := w.endNode(connector, within, end.attachment)
 		if at.node == nil {
@@ -1037,14 +1041,14 @@ func isBindingUsage(sym *symbols.Symbol) bool {
 	return ok && usage.Kind == ast.UsageBinding && len(usage.ConnectorEnds) == 2
 }
 
-// isFlowUsage reports whether a symbol is a flow usage stating the features it
-// flows between, which is an edge of an interconnection rendering.
+// isFlowUsage reports whether a symbol is a message, whose ends an event may give, or a flow
+// usage stating the features it flows between: an edge of an interconnection rendering.
 func isFlowUsage(sym *symbols.Symbol) bool {
 	if sym == nil {
 		return false
 	}
 	usage, ok := sym.Decl.(*ast.Usage)
-	return ok && usage.Kind == ast.UsageFlow && usage.FlowEnds != nil
+	return ok && usage.Kind == ast.UsageFlow && (usage.FlowEnds != nil || usage.Keyword == "message")
 }
 
 // featureLike reports whether an interconnection rendering shows sym as a node: structures and the
