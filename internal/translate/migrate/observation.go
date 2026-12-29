@@ -39,6 +39,8 @@ func (a *activity) timings() {
 		t.name = a.fresh(a.m.nameFor(o))
 		t.start = a.fresh(t.name + " start")
 		a.timed = append(a.timed, t)
+		a.m.declares(o, a.def, writeName(t.name), "")
+		a.m.declares(o, a.def, writeName(t.start), "started")
 		a.stampAt(t.from, t.fromEnd, "assign "+writeName(t.start)+" := "+clockRead+";")
 		a.stampAt(t.to, t.toEnd,
 			"if "+writeName(t.start)+"->SequenceFunctions::notEmpty() {",
@@ -114,6 +116,7 @@ func (a *activity) stampAt(n *sysmlv1.Element, end bool, lines ...string) {
 	if s == nil {
 		s = &stamp{name: writeName(a.fresh("stamp"))}
 		stamps[n] = s
+		a.made(n, s.name, endName(end)+"-stamp")
 	}
 	s.lines = append(s.lines, lines...)
 }
