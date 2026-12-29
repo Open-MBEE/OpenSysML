@@ -1,0 +1,1 @@
+- `sysml -sync-apply -sync-mint-ids` writes the typings, specializations and transition links of an element it mints an id for under that id too, so the next sync of the annotated model has nothing left to change; they kept their old ids, and that sync asked to delete and recreate them.

@@ -86,6 +86,8 @@ type ChangeSet struct {
 	Scope     Scope
 	Changes   []Change
 	Uncarried []UncarriedProperty
+
+	satellites map[rdf.Term]rdf.Term // of the local graph, when it mints
 }
 
 // Carrier is what a repository can hold of a graph; both sides compare
@@ -264,6 +266,9 @@ func Diff(local, repository *rdf.Graph, opts Options) (*ChangeSet, error) {
 			set.add(change, was)
 		}
 	}
+	if opts.MintIDs {
+		set.satellites = satellitesOf(local)
+	}
 	return set, nil
 }
 
@@ -373,6 +378,14 @@ func (cs *ChangeSet) Mints() map[string]string {
 		}
 	}
 	return mints
+}
+
+// Minted is an IRI of the local graph as the set writes it, on the id it mints
+// for the element or for the one the node's id derives from.
+func (cs *ChangeSet) Minted(term rdf.Term) rdf.Term { return cs.minter().term(term) }
+
+func (cs *ChangeSet) minter() minter {
+	return minter{mints: cs.Mints(), satellites: cs.satellites}
 }
 
 // subjectView is one subject reduced to what the comparison needs: its

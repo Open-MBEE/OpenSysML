@@ -138,7 +138,7 @@ func Apply(ctx context.Context, repo Committer, set *ChangeSet, opts ApplyOption
 // elementChanges turns an appliable set into what the repository is asked to
 // hold, minted ids applied to subjects and references alike.
 func elementChanges(set *ChangeSet) ([]ElementChange, error) {
-	mints := set.Mints()
+	m := set.minter()
 	changes := make([]ElementChange, 0, len(set.Changes))
 	for _, change := range set.Changes {
 		element := ElementChange{Kind: change.Kind, ID: change.ID}
@@ -148,10 +148,10 @@ func elementChanges(set *ChangeSet) ([]ElementChange, error) {
 			if len(change.Content) == 0 {
 				return nil, &UnwritableChangeError{Kind: change.Kind, ID: change.ID}
 			}
-			element.ID = rdf.LocalName(MintedTerm(rdf.IRI(change.Subject), mints).Value)
+			element.ID = rdf.LocalName(m.term(rdf.IRI(change.Subject)).Value)
 			element.Content = make([]rdf.Triple, 0, len(change.Content))
 			for _, triple := range change.Content {
-				element.Content = append(element.Content, mintTriple(triple, mints))
+				element.Content = append(element.Content, m.triple(triple))
 			}
 		default:
 			return nil, &UnsupportedKindError{Kind: change.Kind, ID: change.ID}

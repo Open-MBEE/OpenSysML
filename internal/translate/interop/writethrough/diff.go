@@ -69,12 +69,11 @@ func scoped(scope reposync.Scope, projects int, err error) error {
 func respell(projects []Project, p *Project, branch Branch, own []string, diff reposync.Options) error {
 	foreign := map[rdf.Term]rdf.Term{}
 	for _, other := range projects {
-		mints := other.Set.Mints()
-		if len(mints) == 0 {
+		if len(other.Set.Mints()) == 0 {
 			continue
 		}
 		for bare, reference := range p.References {
-			if minted := reposync.MintedTerm(bare, mints); reference.Scope == other.Scope && minted != bare {
+			if minted := other.Set.Minted(bare); reference.Scope == other.Scope && minted != bare {
 				foreign[bare] = minted
 			}
 		}
