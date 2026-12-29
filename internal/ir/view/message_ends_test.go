@@ -1,10 +1,12 @@
 package view
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // drawnMessages are the messages of a rendering as `lifeline.event -> lifeline.event: label`.
@@ -575,6 +577,13 @@ func TestSequenceRenderingPlacesStatedEndsOfASubsettedMessage(t *testing.T) {
 			}
 			occurrence def Sys :> K { part :>> x; part :>> y; occurrence k : K; message m :> k.i.ping; }`,
 			`expose Sys;`, []string{"k -> k: m"}, nil},
+		{"held by one of two alike occurrences", `occurrence def K {
+				part x { event occurrence sent; }
+				part y { event occurrence got; }
+				occurrence i { message ping of Ping { in :>> sourceEvent = x.sent; in :>> targetEvent = y.got; } }
+			}
+			occurrence def Sys { occurrence k1 : K; occurrence k2 : K; message m :> k2.i.ping; message n from k2.x.sent to k2.y.got; }`,
+			`expose Sys;`, []string{"k2 -> k2: m", "k2 -> k2: n"}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -692,4 +701,43 @@ func TestRenderingReadsTheMessageEventAClauseNames(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Placing the ends of many messages costs an interconnection little next to drawing its parts.
+func TestInterconnectionRenderingPlacesManyMessageEndsOnce(t *testing.T) {
+	render := func(message string) (time.Duration, int) {
+		model := `package P {
+			private import StandardViewDefinitions::*;
+			item def Ping;
+			part def Leaf {
+				part a { event occurrence sent references ping.sourceEvent; }
+				part b { event occurrence got references ping.targetEvent; }
+				message ping of Ping ` + message + `;
+			}
+			part def Mid { ` + alikeParts("Leaf") + ` }
+			part def Top { ` + alikeParts("Mid") + ` }
+			part def Sys { ` + alikeParts("Top") + ` }
+			view v : InterconnectionView { expose Sys; }
+		}`
+		start := time.Now()
+		rendering := renderSource(t, "P::v", model)
+		return time.Since(start), len(rendering.Edges)
+	}
+	stated, want := render("from a.sent to b.got")
+	given, edges := render("")
+	if edges != want || edges != 729 {
+		t.Fatalf("edges = %d given by events, %d stated, want 729 of each", edges, want)
+	}
+	if limit := 5*stated + time.Second; given > limit {
+		t.Errorf("messages with ends given by events took %v, over %v; with stated ends %v", given, limit, stated)
+	}
+}
+
+// alikeParts declares nine parts of def.
+func alikeParts(def string) string {
+	var out strings.Builder
+	for i := range 9 {
+		fmt.Fprintf(&out, "part p%d : %s; ", i, def)
+	}
+	return out.String()
 }
