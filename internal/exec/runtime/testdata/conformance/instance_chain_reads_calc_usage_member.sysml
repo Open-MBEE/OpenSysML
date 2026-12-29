@@ -40,6 +40,19 @@ package test {
 	calc def Unlabelled :> Label {
 		attribute t : Integer = 2;
 	}
+	// An `inout` holds what the usage is given, or its default.
+	calc def Exchanging {
+		inout x : Integer;
+	}
+	calc def Defaulting {
+		inout x : Integer = 7;
+	}
+	// A part named `result` is no result parameter.
+	calc def Housing {
+		part result {
+			attribute z : Integer = 5;
+		}
+	}
 
 	calc shared : Constant;
 	attribute viaPackage : Integer = shared.t;
@@ -61,6 +74,9 @@ package test {
 		calc nesting : Nesting;
 		calc returning : Returning;
 		calc unlabelled : Unlabelled;
+		calc exchanging : Exchanging { inout x = 7; }
+		calc defaulting : Defaulting;
+		calc housing : Housing;
 		part host : Host;
 
 		attribute compared : Boolean = c.t == 2;
@@ -80,6 +96,9 @@ package test {
 		attribute hostTotal : Integer = host.h;
 		attribute besideResult : Integer = unlabelled.t;
 		attribute shared : Integer = viaPackage;
+		attribute viaInout : Integer = exchanging.x;
+		attribute viaInoutDefault : Integer = defaulting.x;
+		attribute viaPartNamedResult : Integer = housing.result.z;
 
 		attribute noResult : Integer = c.result;
 		attribute noOutput : Integer = unbound.o;

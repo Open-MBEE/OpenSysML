@@ -1416,13 +1416,17 @@ func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string,
 }
 
 // readsOutput reports whether name reads an output of the usage, its result
-// parameter included: what a usage computing nothing holds no value for.
+// parameter included: what a usage computing nothing holds no value for. An
+// `inout` holds what the usage is given, and a member that happens to be named
+// `result` is read as the member it is.
 func (run *calcRun) readsOutput(ctx *Context, name string) bool {
-	if _, declared := run.shape.output(name); declared || name == program.ResultOutputName {
-		return true
+	if out, declared := run.shape.output(name); declared {
+		return !out.IsInOut
 	}
-	sym, found := ctx.model.semantics.LookupMember(run.shape.Sym, name)
-	return found && resultParameter(sym)
+	if sym, found := ctx.model.semantics.LookupMember(run.shape.Sym, name); found {
+		return resultParameter(sym)
+	}
+	return name == program.ResultOutputName
 }
 
 // memberValue reads a member of the usage that is no output — a parameter (subject,
