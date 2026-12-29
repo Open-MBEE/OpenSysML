@@ -36,7 +36,7 @@ type interpreterTreeReads struct {
 
 // pinnedInterpreterTreeReads is the measure at this commit; it may only fall, and the
 // document below states it.
-var pinnedInterpreterTreeReads = interpreterTreeReads{References: 1409, Files: 120, Lookups: 143, Held: 3669}
+var pinnedInterpreterTreeReads = interpreterTreeReads{References: 1406, Files: 119, Lookups: 128, Held: 3643}
 
 const interpreterTreeReadsDocument = "docs/internals/execution-ir-design.md"
 

@@ -791,6 +791,7 @@ elmt:Payloads__Ctx__m
     sysml:owningMembership elmt:Payloads__Ctx__m_om ;
     sysml:isComposite "true"^^xsd:boolean ;
     sysml:declaredName "m" ;
+    sysml:isAbstract "true"^^xsd:boolean ;
     sysml:ownedFeature elmt:Payloads__Ctx__m__cmd, expr:Payloads__Ctx__m_pend0, expr:Payloads__Ctx__m_pend1 ;
     sysml:ownedFeatureMembership elmt:Payloads__Ctx__m__cmd_om, expr:Payloads__Ctx__m_pend0_om, expr:Payloads__Ctx__m_pend1_om ;
     sysml:ownedMember elmt:Payloads__Ctx__m__cmd ;
@@ -1043,6 +1044,7 @@ elmt:Payloads__Ctx___404
     sysml:owningRelationship elmt:Payloads__Ctx___404_om ;
     sysml:owningMembership elmt:Payloads__Ctx___404_om ;
     sysml:isComposite "true"^^xsd:boolean ;
+    sysml:isAbstract "true"^^xsd:boolean ;
     sysml:ownedFeature elmt:Payloads__Ctx___404__cmd, expr:Payloads__Ctx___404_pend0, expr:Payloads__Ctx___404_pend1, elmt:Payloads__Ctx___404__w ;
     sysml:ownedFeatureMembership elmt:Payloads__Ctx___404__cmd_om, expr:Payloads__Ctx___404_pend0_om, expr:Payloads__Ctx___404_pend1_om, elmt:Payloads__Ctx___404__w_om ;
     sysml:ownedMember elmt:Payloads__Ctx___404__cmd, elmt:Payloads__Ctx___404__w ;

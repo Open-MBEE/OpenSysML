@@ -211,8 +211,8 @@ func (g *StateGraph) assignIDs() {
 func (g *StateGraph) assignEntryOrigins() {
 	for _, transitions := range g.draft.EntryTransitions {
 		for _, entry := range transitions {
-			entry.Origin = program.Origin{Doc: g.DocOf(entry.Decl), Span: entry.Decl.Span(), Kind: "entry transition"}
-			if member, ok := entry.Decl.(*ast.TransitionMember); ok && member.Source != nil {
+			entry.Origin = program.Origin{Doc: g.DocOf(entry.decl), Span: entry.decl.Span(), Kind: "entry transition"}
+			if member, ok := entry.decl.(*ast.TransitionMember); ok && member.Source != nil {
 				entry.SourceText = EndpointText(member.Source)
 			}
 		}
@@ -370,20 +370,21 @@ func (g *StateGraph) assignTransIDs(paths originPaths) {
 		g.Provenance.trans = append(g.Provenance.trans, t)
 		var span source.Span
 		var sym *symbols.Symbol
-		if t.Decl != nil {
-			span = t.Decl.Span()
+		if t.decl != nil {
+			span = t.decl.Span()
 			if t.Scope != nil {
-				sym = t.Scope.MemberDeclaring(t.Decl)
+				sym = t.Scope.MemberDeclaring(t.decl)
 			}
 		} else if t.source != nil {
 			span = t.source.Span()
 		}
-		g.TransOrigins = append(g.TransOrigins, program.Origin{
-			Doc:  g.DocOf(t.Decl),
+		t.Origin = program.Origin{
+			Doc:  g.DocOf(t.decl),
 			Span: span,
 			Path: paths.unique(originPath(t.Scope, sym, t.Name, "transition")),
 			Kind: "transition",
 			Name: t.Name,
-		})
+		}
+		g.TransOrigins = append(g.TransOrigins, t.Origin)
 	}
 }

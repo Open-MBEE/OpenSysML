@@ -97,7 +97,7 @@ func TestTerminatePerformsByRef(t *testing.T) {
 	halt := terminateNamed(t, graph, "halt")
 	stop := graph.terminateDecls()[slices.IndexFunc(graph.terminateDecls(), func(u *ast.Usage) bool { return u != halt })]
 	behavior, completion, named := graph.TerminatePerforms(graph.VertexOf(halt))
-	if !named || behavior.Node != graph.terminate(halt).behavior.Node || behavior.Node == nil ||
+	if !named || behavior.node != graph.terminate(halt).behavior.node || behavior.node == nil ||
 		completion == 0 || completion != graph.StateIDOf(graph.terminateCompletion(halt)) {
 		t.Errorf("halt: performs = %v, completion %d", named, completion)
 	}

@@ -819,7 +819,7 @@ A field that holds a node of the tree where the closed form writes what the node
 succession's declaration beside its ids, a statement's expression beside its `ExprID`) is a
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
-(`lower/closed_fields_test.go`), which only shrinks: 20 of the 90 handles are listed. A record
+(`lower/closed_fields_test.go`), which only shrinks: 16 of the 90 handles are listed. A record
 whose handles are all unexported holds closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
 in the flow's expression table.
@@ -830,8 +830,8 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,409 references to the tree in 120
-production files, 143 reads of a tree node from lowering and 3,669 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,406 references to the tree in 119
+production files, 128 reads of a tree node from lowering and 3,643 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
 

@@ -8,7 +8,6 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -78,7 +77,10 @@ type coverageKey struct {
 	object    int64
 	behavior  *symbols.Symbol
 	state, to string
-	decl      ast.Node
+	// doc and at are where a transition taken was written, empty for a state entered
+	// and for a transition lowering supplied.
+	doc string
+	at  source.Span
 }
 
 // noteStateEntered records that the object's machine entered the state at the path,
@@ -130,8 +132,8 @@ func (ctx *Context) noteCoverage(object *Instance, machine *symbols.Symbol, stat
 	if object != nil {
 		key.object = object.ID
 	}
-	if trans != nil {
-		key.decl = trans.Decl
+	if trans != nil && trans.Written() {
+		key.doc, key.at = trans.Origin.Doc, trans.Origin.Span
 	}
 	if _, noted := ctx.coverage[key]; noted {
 		return

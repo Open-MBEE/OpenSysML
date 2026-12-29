@@ -1,0 +1,1 @@
+- The interpreter identifies a state machine's transitions, entry transitions and state behaviors by where they were written, and reads an accept's time or change trigger from the flow's expression table, instead of holding their syntax-tree declarations. Model behavior and traces are unchanged.

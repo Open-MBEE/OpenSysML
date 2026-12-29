@@ -23,7 +23,7 @@ func (ec *EvalContext) transitionPayload(base ast.Node, parts []ast.NameSegment)
 	if !ok {
 		return Value{}, false, nil
 	}
-	if f.taken == nil || f.taken.Decl != ast.Node(trans) {
+	if f.taken == nil || !f.taken.Written() || f.taken.Origin.Span != trans.Span() || f.taken.Origin.Doc != sym.DocName {
 		return nullValue(), true, nil
 	}
 	name := parts[0].Text

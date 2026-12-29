@@ -264,7 +264,7 @@ func TestStateGraphAnswersForItsDeclarationsByID(t *testing.T) {
 	if ref != program.StateVertex(named["idle"]) || name != "idle" {
 		t.Errorf("TargetVertex = %+v, %q; want idle", ref, name)
 	}
-	if start[0].Declared() != start[0].Decl || start[0].GuardAt() != (Extent{}) || graph.EntryDoc(start[0]) != graph.DocOf(start[0].Decl) {
+	if start[0].Declared() != start[0].decl || start[0].GuardAt() != (Extent{}) || graph.EntryDoc(start[0]) != graph.DocOf(start[0].decl) {
 		t.Error("the machine's entry transition does not answer for its declaration")
 	}
 
@@ -276,8 +276,15 @@ func TestStateGraphAnswersForItsDeclarationsByID(t *testing.T) {
 	if source, target := tr.EndNames(); source != "idle" || target != "split" {
 		t.Errorf("EndNames = %q, %q; want idle, split", source, target)
 	}
-	if tr.Declared() != tr.Decl || tr.GuardAt() != (Extent{}) || graph.TransitionDoc(tr) != graph.DocOf(tr.Decl) {
+	if tr.Declared() != tr.decl || tr.GuardAt() != (Extent{}) || graph.TransitionDoc(tr) != graph.DocOf(tr.decl) {
 		t.Error("the transition does not answer for its declaration")
+	}
+	id := graph.TransID[tr]
+	if !tr.Written() || tr.Origin != graph.TransOrigins[id] || tr.Origin.Span != tr.decl.Span() || tr.Origin.Doc != graph.DocOf(tr.decl) {
+		t.Errorf("the transition's origin %+v is not where it was written", tr.Origin)
+	}
+	if (&Transition{}).Written() {
+		t.Error("a transition no graph lowered reports it was written")
 	}
 	if signal, ok := (Accept{}).Signal(); ok || signal != "" {
 		t.Errorf("an accept naming no signal names %q", signal)

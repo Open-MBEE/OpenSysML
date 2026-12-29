@@ -495,7 +495,7 @@ func lowerEffectiveAccept(graph *flowDraft, node *ast.Usage, members []effective
 			ViaPort:    port,
 			ViaSelf:    viaSelf,
 			subsets:    subsettingTarget(m),
-			Trigger:    trigger,
+			trigger:    trigger,
 			Awaits:     awaitedOf(trigger),
 			Scope:      scope,
 			Keeper:     IsDeferredKeeper(graph.resolver, scope, node),

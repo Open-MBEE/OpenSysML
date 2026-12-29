@@ -1477,10 +1477,10 @@ func TestThenAfterAMessageThroughTheElementForm(t *testing.T) {
 			"        message m1 of Signal from p to q;\n        then message m2 of Signal from q to p;\n        then occurrence b;\n",
 			"m1",
 		},
-		// The element form records no keyword, and a flow stating no end is the same element.
+		// The element form records no keyword, and an abstract flow stating no end is the same element.
 		"message with no events": {
 			"        message m1 of Signal;\n        then message m2 of Signal;\n        then occurrence b;\n",
-			"        flow m1 of Signal;\n        then flow m2 of Signal;\n        then occurrence b;\n",
+			"        abstract flow m1 of Signal;\n        then abstract flow m2 of Signal;\n        then occurrence b;\n",
 			"m1",
 		},
 		"unnamed messages": {
@@ -1500,7 +1500,7 @@ func TestThenAfterAMessageThroughTheElementForm(t *testing.T) {
 		},
 		"message with ends in its body is read past": {
 			"        message f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
-			"        flow f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
+			"        abstract flow f of Signal {\n            end references p.x;\n            end references q.x;\n        }\n        then occurrence b;\n",
 			"a",
 		},
 		"flow with ends in its body is read past": {

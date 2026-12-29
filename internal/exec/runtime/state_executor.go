@@ -1391,7 +1391,7 @@ func (e *StateExecutor) releaseFired(n int) {
 // noteFired records transitions taken, skipping any without a declaration.
 func (e *StateExecutor) noteFired(transitions ...*lower.Transition) {
 	for _, trans := range transitions {
-		if trans != nil && trans.Decl != nil {
+		if trans != nil && trans.Written() {
 			e.fired = append(e.fired, e.firedTransition(trans))
 		}
 	}
@@ -1420,29 +1420,6 @@ func (e *StateExecutor) firedEntry(owner bodyRef, index int, entry *lower.EntryT
 		Entry:  ref,
 		Origin: entry.Origin,
 	}
-}
-
-// FiredNodes resolves a fired transition to the declarations the graph keeps for it:
-// its own, the vertices it left and reached, and an entry transition's body (nil for the machine's).
-func (e *StateExecutor) FiredNodes(f FiredTransition) (decl, source, target, owner ast.Node) {
-	if f.Entry.IsZero() {
-		if trans := e.transDecl(f.Transition); trans != nil {
-			decl = trans.Decl
-		}
-		return decl, e.vertexDecl(f.Source), e.vertexDecl(f.Target), nil
-	}
-	entries := e.graph.EntryTransitionsOf(f.Entry.Owner)
-	switch {
-	case f.Entry.Region != 0:
-		owner = e.graph.RegionDecl(f.Entry.Region)
-		entries = e.graph.RegionEntryTransitions(f.Entry.Region)
-	case f.Entry.Owner != 0:
-		owner = e.graph.StateOf(f.Entry.Owner)
-	}
-	if i := f.Entry.Index - 1; i >= 0 && i < len(entries) {
-		decl = entries[i].Decl
-	}
-	return decl, nil, e.vertexDecl(f.Target), owner
 }
 
 // unfireOnError drops the transitions logged since mark when *err is set: a
@@ -2497,8 +2474,8 @@ func (e *StateExecutor) transitionLocation(vertex program.VertexRef, trans *lowe
 	if trans.Scope != nil && trans.Scope.DocName() != "" {
 		file = trans.Scope.DocName()
 	}
-	if trans.Decl != nil {
-		return file, trans.Decl.Span()
+	if trans.Written() {
+		return file, trans.Origin.Span
 	}
 	site, _ := e.graph.VertexSite(vertex)
 	return file, site.Span
@@ -5801,9 +5778,7 @@ func (e *StateExecutor) startIn(owner bodyRef) (program.StateID, error) {
 			if e.state == StateTerminated {
 				return 0, nil
 			}
-			if entry.Decl != nil {
-				e.fired = append(e.fired, e.firedEntry(owner, i+1, entry))
-			}
+			e.fired = append(e.fired, e.firedEntry(owner, i+1, entry))
 			return target, nil
 		}
 	}

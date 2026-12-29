@@ -3302,7 +3302,7 @@ func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, 
 		}
 		return false, nil
 	default:
-		return false, fmt.Errorf("accept trigger of kind %T is not executed", accept.Trigger)
+		return false, fmt.Errorf("%s is not executed", accept.Awaits.Text)
 	}
 }
 
