@@ -55,8 +55,12 @@ func WriteTurtle(triples []Triple) ([]byte, error) {
 	var subjects []Node
 	for _, t := range triples {
 		for _, n := range []Node{t.Subject, t.Predicate, t.Object} {
-			if n.Kind == IRINode && strings.ContainsFunc(n.Value, notInIRIRef) {
-				return nil, fmt.Errorf("turtle: IRI %q holds a character Turtle does not allow in one", n.Value)
+			iri := n.Value
+			if n.Kind == LiteralNode {
+				iri = n.Datatype
+			}
+			if n.Kind != BlankNode && strings.ContainsFunc(iri, notInIRIRef) {
+				return nil, fmt.Errorf("turtle: IRI %q holds a character Turtle does not allow in one", iri)
 			}
 		}
 		if _, seen := w.bySubject[t.Subject]; !seen && t.Subject.Kind == IRINode {

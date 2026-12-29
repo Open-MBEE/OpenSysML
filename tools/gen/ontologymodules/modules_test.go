@@ -293,6 +293,10 @@ func TestWriteTurtleRejectsIRIOutsideIRIRef(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "does not allow") {
 			t.Errorf("WriteTurtle with IRI %q = %v, want refusal", iri, err)
 		}
+		_, err = WriteTurtle([]Triple{{IRI("https://example.org/s"), IRI(RDFSNS + "label"), Literal("x", iri)}})
+		if err == nil || !strings.Contains(err.Error(), "does not allow") {
+			t.Errorf("WriteTurtle with datatype IRI %q = %v, want refusal", iri, err)
+		}
 	}
 }
 
