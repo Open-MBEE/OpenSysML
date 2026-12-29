@@ -1671,6 +1671,9 @@ func (inst *Instance) materializeIntrinsicValue(ctx *Context, name string, open 
 		if err == nil && !fv.Materialized {
 			_, err = inst.materializeIntrinsic(ctx, fv, name, open)
 		}
+		if err == nil && fv.Materialized && fv.Feature.Symbol != nil {
+			err = inst.readUngivenDeriving(ctx, fv, name)
+		}
 		ctx.afterWrite(fv, before)
 		return err
 	})
@@ -1695,6 +1698,56 @@ func (inst *Instance) holdMadeBefore(ctx *Context, fv *FeatureValue, name string
 		return err
 	}
 	return ctx.assignBindingValue(inst, fv, name, made.HeldValue())
+}
+
+// givenBelow reports whether a feature below the named one, stating a value or making an object, holds any.
+// Each is read, so that the failure of one declared after the first to hold a value is still reported.
+func (inst *Instance) givenBelow(ctx *Context, name string) (bool, error) {
+	given := false
+	for _, feat := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
+		val, err := inst.GetFeatureValue(ctx, feat.Name)
+		switch {
+		// One whose value reads a feature still being derived back gives no value; any other cycle is its own.
+		case err != nil && ctx.readsDerivingBack(err):
+		case err != nil:
+			return false, ctx.belowErr(inst, "subsetting", feat.Name, name, err)
+		case !isEmptyValue(val.HeldValue()):
+			given = true
+		}
+	}
+	return given, nil
+}
+
+// readsDerivingBack reports the failed read of a feature whose value reads back a feature whose value is
+// still being derived: a cycle through the read that asked, not one among the features it read.
+func (ctx *Context) readsDerivingBack(err error) bool {
+	if cycle := (*derivingCycleError)(nil); errors.As(err, &cycle) {
+		return ctx.derivingFeatureValues[featureValueRef{instance: cycle.in.ID, feature: cycle.feature}]
+	}
+	if first := (*subsetterFirstError)(nil); errors.As(err, &first) {
+		return ctx.derivingFeatureValues[featureValueRef{instance: first.subsettedIn.ID, feature: first.subsettedName}]
+	}
+	return false
+}
+
+// readUngivenDeriving reads each collection fv subsets whose value is being derived, where fv was
+// held without a feature below it giving it a value: what it holds is then that collection's, a cycle.
+func (inst *Instance) readUngivenDeriving(ctx *Context, fv *FeatureValue, name string) error {
+	deriving := slices.ContainsFunc(ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), func(sub string) bool {
+		return ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}]
+	})
+	// One whose value governs it holds that value, not the collection's.
+	if !deriving || ctx.valueBinds(fv.Feature) || !ctx.populatedBelow(inst, name) {
+		return nil
+	}
+	given, err := inst.givenBelow(ctx, name)
+	if err == nil && !given {
+		err = inst.readDerivingSubsetted(ctx, fv, name)
+	}
+	if err != nil {
+		fv.Value, fv.Values, fv.Materialized, fv.intrinsic = Value{}, Value{}, false, false
+	}
+	return err
 }
 
 // materializeIntrinsic evaluates fv from what the model states of its feature: a
@@ -1906,8 +1959,11 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 // materializeContributed materializes a feature holding only contributions: what
 // subsets it, a link stated of it or its namespace class gives it its values.
 func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, name string) (*FeatureValue, error) {
-	if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
-		return nil, err
+	// One a feature below populates holds that feature's values, which the collection's value then reads.
+	if !ctx.populatedBelow(inst, name) {
+		if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
+			return nil, err
+		}
 	}
 	if held, err := inst.holdSubsetterObjects(ctx, fv, name); err != nil || held {
 		return fv, err
@@ -1928,7 +1984,7 @@ func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, nam
 }
 
 // readDerivingSubsetted reads each collection fv subsets whose value is being derived:
-// one whose value is reading fv is a cycle, whatever a feature below gives it.
+// one whose value is reading fv is a cycle.
 func (inst *Instance) readDerivingSubsetted(ctx *Context, fv *FeatureValue, name string) error {
 	for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
 		above := inst.FeatureValues[sub]
@@ -3664,7 +3720,7 @@ func restatedFeatureName(usage *ast.Usage) string {
 func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, name string) (Value, error) {
 	key := featureValueRef{instance: inst.ID, feature: name}
 	if ctx.derivingFeatureValues[key] {
-		return Value{}, fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, inst.Type.Name, name)
+		return Value{}, &derivingCycleError{in: inst, feature: name}
 	}
 	ctx.derivingFeatureValues[key] = true
 	defer delete(ctx.derivingFeatureValues, key)

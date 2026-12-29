@@ -29,6 +29,9 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a subsetter of the value naming it and of another feature is a multiplicity violation in either order", testSubsettedValuedBySubsetterAndAnother)
 	t.Run("an optional or referential subsetter valuing what it subsets is a cycle on every read", testSubsettedValueCycleMakesNoObject)
 	t.Run("an optional subsetter holding an object valuing what it subsets reads in every order", testSubsettedValuedByOptionalHoldingAnObject)
+	t.Run("a lazily held collection populated from below is not listed", testSubsettedLazyPopulatedBelow)
+	t.Run("a subsetter defaulting to no value below an empty feature is empty", testSubsettedDefaultingEmptyBelowEmpty)
+	t.Run("a subsetter whose body supersedes its inherited value below an empty feature is a cycle", testSubsettedRedefinedBodyBelowEmpty)
 	t.Run("a value no draw of the subsetter it reads agrees with is reported on every read", testSubsettedValueDisagrees)
 }
 
@@ -491,8 +494,8 @@ func testSubsettedValueCycleMakesNoObject(t *testing.T) {
 	}
 }
 
-// testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter that makes an
-// object: one object where the feature holds one value, the cycle where it holds many, in every order.
+// testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter in every order:
+// one object in each where it holds one, its own or a required feature's below it, and the cycle otherwise.
 func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string
@@ -501,8 +504,26 @@ func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 	}{
 		{"body binding a feature, single-valued", "part pool : Node = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}, false},
 		{"body binding a feature, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}, true},
-		{"populated from below, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool; part r : Node :> s;", []string{"pool", "s"}, true},
-		{"many populated from below", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s"}, true},
+		{"populated from below, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"many populated from below", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"abstract populated from below", "derived abstract part pool : Node [*] = s; abstract part s :> pool; part r [1] :> s;", []string{"pool", "s", "r"}, false},
+		{"referential populated from below", "part pool : Node [*] = s; ref part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"many that nothing populates", "part pool : Node [*] = s; part s : Node [*] subsets pool;", []string{"pool", "s"}, true},
+		{"abstract that nothing populates", "derived abstract part pool : Node [*] = s; abstract part s :> pool;", []string{"pool", "s"}, true},
+		{"many below a feature valued by it", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s = pool;", []string{"pool", "s", "r"}, true},
+		{"many below a feature valued by a part", "part x : Node; part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s = x;", []string{"pool", "s", "r", "x"}, false},
+		{"body binding a feature, populated from below", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; } part r : Node :> s;", []string{"pool", "s", "r"}, false},
+		{"body binding a feature, below a feature valued empty", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; } part r : Node [*] :> s = ();", []string{"pool", "s", "r"}, true},
+		{"body binding a feature, below a feature valued by an empty one", "part empty : Node [0..1]; part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; } part r : Node [0..1] :> s = empty;", []string{"pool", "s", "r"}, true},
+		{"valued by a part, below a feature valued empty", "part x : Node; part pool : Node [*] = s; part s : Node [*] subsets pool = x; part r : Node [*] :> s = ();", []string{"pool", "s", "x"}, false},
+		{"many below a feature valued by it and a required one", "part pool : Node [*] = s; part s : Node [*] subsets pool; part a : Node [0..1] :> s = pool; part b : Node :> s;", []string{"pool", "s", "a", "b"}, false},
+		{"many below a required feature and one valued by it", "part pool : Node [*] = s; part s : Node [*] subsets pool; part b : Node :> s; part a : Node [0..1] :> s = pool;", []string{"pool", "s", "a", "b"}, false},
+		{"valued by a part beside a feature valued by the collection", "part x : Node; part pool : Node [*] = s; part a : Node [*] :> pool = pool; part s : Node [*] subsets pool = x; part r : Node [*] :> s = ();", []string{"pool", "s", "a", "x"}, false},
+		{"valued by a part before a feature valued by the collection", "part x : Node; part pool : Node [*] = s; part s : Node [*] subsets pool = x; part a : Node [*] :> pool = pool; part r : Node [*] :> s = ();", []string{"pool", "s", "a", "x"}, false},
+		{"abstract below a feature reading another cycle and a required one", "part u : Node [*] = v; part v : Node [*] = u; part pool : Node [*] = s; abstract part s : Node [*] :> pool; part bad : Node [*] :> s = u; part good : Node [1] :> s;", []string{"pool", "s"}, true},
+		{"abstract below a required feature and one reading another cycle", "part u : Node [*] = v; part v : Node [*] = u; part pool : Node [*] = s; abstract part s : Node [*] :> pool; part good : Node [1] :> s; part bad : Node [*] :> s = u;", []string{"pool", "s"}, true},
+		{"many below a feature valued empty", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node [*] :> s = ();", []string{"pool", "s", "r"}, true},
+		{"many below an optional feature", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node [0..1] :> s;", []string{"pool", "s"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "package test { part def Node { attribute n : ScalarValues::Integer; } part def Box { " + tc.body + " } }"
@@ -532,6 +553,78 @@ func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// testSubsettedDefaultingEmptyBelowEmpty reads a collection valued by a subsetter that defaults to no value
+// below a feature holding none, in every declaration and read order: each is empty, with no cycle.
+func testSubsettedDefaultingEmptyBelowEmpty(t *testing.T) {
+	for _, value := range []string{"default null", "default ()"} {
+		for _, below := range []string{"part r : Node [*] :> s = ();", "part empty : Node [0..1]; part r : Node [*] :> s = empty;"} {
+			pool, sub := "part pool : Node [*] = s;", "part s : Node [*] subsets pool "+value+";"
+			for _, body := range []string{pool + sub + below, sub + pool + below, below + sub + pool} {
+				src := "package test { part def Node; part def Box { " + body + " } }"
+				for _, order := range readOrders([]string{"pool", "s", "r"}) {
+					ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+					if err != nil {
+						t.Fatalf("%s: instantiate: %v", body, err)
+					}
+					for _, name := range append(order, order...) {
+						if fv, err := inst.GetFeatureValue(ctx, name); err != nil || !isEmptyValue(fv.HeldValue()) {
+							t.Errorf("%s: read order %v: %s: %v, want no value", body, order, name, err)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// testSubsettedRedefinedBodyBelowEmpty reads a collection valued by a subsetter whose body supersedes the
+// value it inherits, below a feature holding none: nothing gives it a value, so each read is the cycle.
+func testSubsettedRedefinedBodyBelowEmpty(t *testing.T) {
+	const body = "{ attribute :>> n = 1; } part r : Node [0..1] :> s = (); }"
+	for _, value := range []string{"= x", "default x", "default null", "default ()"} {
+		for _, box := range []string{
+			"part def Base { part x : Node; part pool : Node [*] = s; part s : Node [0..1] subsets pool " + value + "; } part def Box :> Base { part :>> s " + body,
+			"part def Base { part x : Node; part s : Node [0..1] " + value + "; } part def Box :> Base { part pool : Node [*] = s; part :>> s subsets pool " + body,
+		} {
+			src := "package test { part def Node { attribute n : ScalarValues::Integer; } " + box + " }"
+			for _, order := range readOrders([]string{"pool", "s"}) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("%s: instantiate: %v", box, err)
+				}
+				for _, name := range append(order, order...) {
+					if _, err := inst.GetFeatureValue(ctx, name); !errors.Is(err, ErrCyclicFeatureValue) {
+						t.Errorf("%s: read order %v: %s: %v, want %v", box, order, name, err, ErrCyclicFeatureValue)
+					}
+				}
+			}
+		}
+	}
+}
+
+// testSubsettedLazyPopulatedBelow reads a collection past the element budget that a required feature below
+// populates, by size and by index: neither lists its members.
+func testSubsettedLazyPopulatedBelow(t *testing.T) {
+	for _, read := range []struct{ expr, want string }{
+		{"size(box.items)", "1000001"},
+		{"box.items#(1).n", "7"},
+	} {
+		model, resolver, root := parseAndBuildLibraryModel(t, `package test {
+			private import SequenceFunctions::*;
+			part def Node { attribute n : ScalarValues::Integer = 7; }
+			part def Box { part items : Node [1000001]; part lead : Node [1] :> items; }
+			part box : Box;
+		}`)
+		ctx := NewContext(typedModel(model, resolver), DefaultMaxSteps)
+		for range 2 {
+			got, err := evalIn(t, ctx, resolveSymbol(t, root, "test").Scope, read.expr)
+			if err != nil || FormatValue(got) != read.want {
+				t.Errorf("%s = %s, %v; want %s", read.expr, FormatValue(got), err, read.want)
+			}
+		}
 	}
 }
 
