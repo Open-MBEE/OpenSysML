@@ -4,15 +4,6 @@
 #
 # Usage: scripts/wait-for-release-gate.sh <tag> <commit-sha>
 # Needs `gh` authenticated (GH_TOKEN) and GH_REPO set to owner/name.
-#
-# CircleCI publishes SHA256SUMS.txt.bundle only after the test suite and
-# build-release passed on the tag, so its presence is the release gate:
-# nothing is signed or added to a release CircleCI rejected. A nightly's release
-# is created with it. Its assets upload in no fixed order, so the gate also holds until the release is no longer a
-# draft, every file SHA256SUMS.txt lists is uploaded, and the signature is over
-# the SHA256SUMS.txt the release holds now: a rebuilt tag replaces its assets one
-# by one, so the new manifest can stand beside the previous build's signature.
-# The tag must also still resolve to the commit this workflow built.
 set -euo pipefail
 
 TAG="${1:?usage: $0 <tag> <commit-sha>}"
@@ -32,7 +23,8 @@ signed_digest() {
     base64 -d 2>/dev/null | od -An -v -tx1 | tr -d ' \n'
 }
 
-# Prints why the release is not complete yet, or nothing when it is.
+# Prints why the release is not complete yet, or nothing when it is: published, every file
+# SHA256SUMS.txt lists uploaded, and SHA256SUMS.txt.bundle signing the SHA256SUMS.txt beside it.
 pending() {
   local view uploaded manifest missing signed actual
   if ! view=$(gh release view "$TAG" --json assets,isDraft \

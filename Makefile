@@ -16,7 +16,6 @@ LDFLAGS := -s -w \
            -X main.GoVersion=$(GO_VERSION)
 # Static binaries: a host-linked libc would pin a build to the builder's glibc.
 # Only Go's net resolver used cgo, so the pure-Go one serves instead.
-# -trimpath keeps the builder's checkout path out of every binary.
 GO_BUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 GO_INSTALL := CGO_ENABLED=0 go install -trimpath -ldflags "$(LDFLAGS)"
 

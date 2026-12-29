@@ -1067,8 +1067,10 @@ exercise the SignPath round trip, which creates a real signing request an
 Approver has to approve or deny.
 
 **Every release needs an approval.** On a `v*` tag the workflow first waits
-(up to three hours, `RELEASE_GATE_TIMEOUT`) for `publish-github-release` to put
-`SHA256SUMS.txt.bundle` on the release and checks that the tag still resolves to
+(up to three hours, `RELEASE_GATE_TIMEOUT`) for `publish-github-release` to
+complete the release, under the conditions `scripts/wait-for-release-gate.sh`
+checks ([Releasing opensysml to PyPI](#releasing-opensysml-to-pypi), step 1), and
+checks that the tag still resolves to
 the commit it built — CircleCI publishes only after the suite and `build-release`
 passed on the tag, so a tag CircleCI rejected is never signed. It then submits
 the artifact and waits (up to about four hours) for the request to complete; the
@@ -1622,10 +1624,16 @@ in three jobs:
    packages, routing a pre-release to TestPyPI, for a `v*` tag; from the wheel the
    night's release carries for a night's (the version its build derived, where a
    re-derivation would move once a release tag lands). It
-   then waits, with `scripts/wait-for-release-gate.sh`, until the release is published
+   then waits, with `scripts/wait-for-release-gate.sh`, until the release is complete
    — CircleCI uploads `SHA256SUMS.txt.bundle` only after the Go suite, every client's
    tests and `build-release` passed on the tag; a night's release is created with it —
-   and checks the tag still names the commit it checked out. It downloads the wheel, the
+   and checks the tag still names the commit it checked out. The release is complete when
+   it carries `SHA256SUMS.txt.bundle`, is not a draft, has every file `SHA256SUMS.txt` lists
+   uploaded, and the digest the bundle records is the SHA-256 of that `SHA256SUMS.txt`. The
+   files of a release go up one by one, and a rebuilt tag replaces them one by one, so
+   without the last three the gate could pass a release still missing a wheel or showing
+   the new manifest beside the previous build's signature. The digest comparison shows that
+   the signature matches the checksums, not who signed them: cosign checks that below. It downloads the wheel, the
    sdist, the kernel's sdist and five wheels, the manifest and its signature from the
    release; verifies the signature under the identity that built it (CircleCI's, the
    issuer and project the Python client pins, for a release; the nightly workflow's own

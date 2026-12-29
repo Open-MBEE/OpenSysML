@@ -456,9 +456,8 @@ jobs:
       - name: Check grpc-go stays out of production code
         run: ./scripts/check-grpc-imports.sh
 
-      # The metamodel table is generated from the pilot's SysML.ecore at the pin, and the Python and .NET
-      # metamodel types from the table: a pin bump, a table edit or a generator change that leaves a
-      # committed output stale fails here, before the merge rather than after it.
+      # The metamodel table comes from the pilot's SysML.ecore at the pin, the Python and .NET types
+      # from the table: a pin bump, table edit or generator change that leaves one stale fails here.
       - name: Cache the pilot metamodel
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

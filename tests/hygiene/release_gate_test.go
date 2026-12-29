@@ -18,9 +18,8 @@ func bundleSigning(signed string) string {
 		`"messageSignature": {"messageDigest": {"algorithm": "SHA2_256", "digest": "` + base64.StdEncoding.EncodeToString(digest[:]) + `"}, "signature": "MEUC"}}` + "\n"
 }
 
-// runReleaseGate runs the gate against a stand-in gh answering `release view` with the given
-// lines (the draft flag, then one uploaded asset each) and `release download` with the manifest
-// and a signature over it.
+// runReleaseGate runs the gate against a stand-in gh answering `release view` with the given lines (the
+// draft flag, then one uploaded asset each) and `release download` with the manifest and its signature.
 func runReleaseGate(t *testing.T, view, manifest string) (string, error) {
 	t.Helper()
 	return runReleaseGateWithBundle(t, view, manifest, bundleSigning(manifest))
@@ -90,8 +89,7 @@ func TestReleaseGateWaitsForEveryListedAsset(t *testing.T) {
 }
 
 // TestReleaseGateWaitsForTheSignatureOverItsManifest fails when the gate passes a release whose
-// signature is not over the SHA256SUMS.txt it holds: a rebuilt tag replaces its assets one by one,
-// and the publishing workflows verify that signature next.
+// signature is over another SHA256SUMS.txt than the one it holds, as a rebuilt tag can show for a moment.
 func TestReleaseGateWaitsForTheSignatureOverItsManifest(t *testing.T) {
 	const manifest = "aa11  opensysml-1.2.3-py3-none-any.whl\n"
 	const view = "draft=false\nSHA256SUMS.txt\nSHA256SUMS.txt.bundle\nopensysml-1.2.3-py3-none-any.whl\n"
@@ -121,9 +119,8 @@ func TestReleaseGateWaitsForTheSignatureOverItsManifest(t *testing.T) {
 	}
 }
 
-// TestCircleCIUploadsTheSignatureWithItsManifest fails when the tag pipeline uploads the release
-// in more than one ghr call or leaves the signature out of it: ghr publishes a new release when a
-// call ends, so a second call would leave the release public without its signature in between.
+// TestCircleCIUploadsTheSignatureWithItsManifest fails when the tag pipeline uploads the release in more
+// than one ghr call, or leaves the manifest or its signature out: a release ghr creates is public between calls.
 func TestCircleCIUploadsTheSignatureWithItsManifest(t *testing.T) {
 	raw, err := os.ReadFile("../../.circleci/config.yml")
 	if err != nil {
