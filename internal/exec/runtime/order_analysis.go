@@ -214,7 +214,7 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 	}
 	for _, id := range ids {
 		if accept, accepts := graph.AcceptOf(id); accepts {
-			ctx.analyzeOrderExpression(accept.Trigger, accept.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(graph.Exprs, accept.TriggerExprID), accept.Scope, analysis)
 		}
 	}
 	for _, id := range ids {

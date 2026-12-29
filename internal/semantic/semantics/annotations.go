@@ -3519,8 +3519,9 @@ func (m *Model) reflectiveFeatureFlags(sym *symbols.Symbol) (reflectiveFeatureFl
 		}
 	}
 
-	if isUsage && reflectiveMessageFlowUsage(sym) &&
-		len(m.connectorRelatedFeatures(sym, "relatedFeature")) < 2 {
+	// A message is abstract whether or not it says so or names its events
+	// (SysML v2 7.16.2; 8.2.2.16 Message, `{ isAbstract = true }`).
+	if isUsage && reflectiveMessageFlowUsage(sym) {
 		flags.isAbstract = true
 	}
 

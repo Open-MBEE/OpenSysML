@@ -616,7 +616,7 @@ func TestBehaviorFootprintsCoverEveryBehavior(t *testing.T) {
 	}
 	for _, behavior := range append(behaviors.Entry, behaviors.Exit...) {
 		if id := int(behavior.ID); id == 0 || id >= len(graph.BehaviorFootprints()) {
-			t.Fatalf("behavior %v has no footprint", behavior.Node)
+			t.Fatalf("behavior %v has no footprint", behavior.node)
 		}
 	}
 }
@@ -982,7 +982,7 @@ func TestPerCallQueriesLeaveKeptSemanticsAlone(t *testing.T) {
 		},
 		"unnumbered behavior footprint": func() string { return graph.BehaviorFootprint(unnumbered).String() },
 		"body order": func() string {
-			return fmt.Sprint(BodyStatementOrder(flow, unnumbered.Node, unnumbered.Body).before)
+			return fmt.Sprint(BodyStatementOrder(flow, unnumbered.node, unnumbered.Body).before)
 		},
 	}
 	kept := func() int {

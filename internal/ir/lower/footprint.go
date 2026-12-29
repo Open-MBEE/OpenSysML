@@ -2693,7 +2693,7 @@ func (b *footprintBuilder) accept() {
 	if accept.ParamName != "" {
 		b.write(Place{Sym: acceptParamSymbol(b.scope, accept.ParamName), Name: accept.ParamName, Local: true, Node: b.graph.flowNode(b.node)})
 	}
-	switch t := accept.Trigger.(type) {
+	switch t := accept.trigger.(type) {
 	case nil:
 		b.footprint.Accepts = append(b.footprint.Accepts, channel)
 		b.reads(accept.Scope, accept.subsets)

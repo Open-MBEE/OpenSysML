@@ -243,7 +243,7 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 		}
 		found++
 		var change *ast.ChangeEvent
-		for node := range astcodec.Reachable(trans.Decl) {
+		for node := range astcodec.Reachable(trans.Declared()) {
 			if event, ok := node.(*ast.ChangeEvent); ok {
 				change = event
 			}
@@ -280,7 +280,11 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 			continue
 		}
 		accepts++
-		stated(t, "accept condition", flow.Exprs, accept.TriggerExprID, accept.Trigger.(*ast.ChangeEvent).Condition)
+		written, _ := accept.TriggerWritten()
+		entry := flow.Exprs.Entry(accept.TriggerExprID)
+		if accept.TriggerExprID == 0 || entry == nil || entry.Tree == nil || entry.Tree.Span() != written.Expr.Span {
+			t.Fatalf("accept condition: id %d is not its expression in the table", accept.TriggerExprID)
+		}
 	}
 	if accepts != 1 {
 		t.Fatalf("found %d accepts, want 1", accepts)
