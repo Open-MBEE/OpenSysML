@@ -85,3 +85,14 @@ func TestParallelStateIdGoesWithItsOwners(t *testing.T) {
 		wantNoMadeIdentity(t, migrateProject(t, fixtureWith(t, c.fixture), "").Notation, c.id)
 	}
 }
+
+// Where the owning state already has a member named regions, the parallel state takes the
+// numbered name and keeps the id made of its owner's xmi:id.
+func TestParallelStateIdStandsUnderANumberedName(t *testing.T) {
+	const at = `<region xmi:type="uml:Region" xmi:id="_da" name="da">`
+	point := `<connectionPoint xmi:type="uml:Pseudostate" xmi:id="_cp" name="regions" kind="entryPoint"/>
+            `
+	r := migrateProject(t, fixtureWith(t, "orthogonal_initials", at, point+at), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Plant::Life::Donate::regions2", "_donate-regions", "p")
+}
