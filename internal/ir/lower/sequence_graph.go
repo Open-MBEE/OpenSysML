@@ -3,6 +3,7 @@ package lower
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -79,6 +80,8 @@ var (
 	ErrNoSequence = errors.New("no lifeline of the occurrence holds an event occurrence")
 	// ErrMessageEndUnowned is a message end naming no event occurrence of a lifeline.
 	ErrMessageEndUnowned = errors.New("message end names no event occurrence of a lifeline")
+	// ErrMessageEndAmbiguous is a message end that events of more than one lifeline give.
+	ErrMessageEndAmbiguous = errors.New("message end is given by events of more than one lifeline")
 	// ErrSequenceCycle is a set of orders no realization order satisfies.
 	ErrSequenceCycle = errors.New("the orders between the events form a cycle")
 )
@@ -88,7 +91,7 @@ var (
 // all simple names of the occurrence's own members and reads no inherited body.
 func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*SequenceGraph, error) {
 	g := &SequenceGraph{Decl: sym.Decl, Scope: sym.Scope}
-	l := &sequenceLowerer{graph: g, resolver: resolver, events: map[*symbols.Symbol]*SequenceEvent{}, byName: map[string]*SequenceEvent{}}
+	l := &sequenceLowerer{graph: g, resolver: resolver, model: semantics.NewModel(resolver), events: map[*symbols.Symbol]*SequenceEvent{}, byName: map[string]*SequenceEvent{}}
 	g.Bodies = l.bodies(sym)
 	if len(g.Bodies) == 0 {
 		return nil, fmt.Errorf("%w: %s declares no body", ErrNoSequence, occurrenceText(sym.Decl))
@@ -124,11 +127,18 @@ func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*Sequence
 	for _, line := range g.Lifelines {
 		l.successionEdges(line)
 	}
+	// A message one of a nearer body redefines is that one in this occurrence (KerML 7.3.4.5), not a second.
+	redefined := map[*symbols.Symbol]bool{}
 	for _, body := range g.Bodies {
 		for _, member := range body.AllMembers() {
 			usage, ok := member.Decl.(*ast.Usage)
-			if !ok || usage.Kind != ast.UsageFlow || usage.FlowEnds == nil {
+			if !ok || usage.Kind != ast.UsageFlow || redefined[member] {
 				continue
+			}
+			if resolver != nil {
+				for _, general := range l.model.AllRedefinedFeatures(member) {
+					redefined[general] = true
+				}
 			}
 			if err := l.message(member, usage); err != nil {
 				return nil, err
@@ -144,6 +154,7 @@ func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*Sequence
 type sequenceLowerer struct {
 	graph    *SequenceGraph
 	resolver *resolve.Resolver
+	model    *semantics.Model
 	events   map[*symbols.Symbol]*SequenceEvent
 	// byName finds an event by `lifeline.event` where an inherited end resolves to
 	// the general's member and a member of the specialization's own body hides it.
@@ -224,7 +235,8 @@ func sequenceLifeline(sym *symbols.Symbol) bool {
 // events, and reports whether it held any.
 func (l *sequenceLowerer) lifeline(line *symbols.Symbol) bool {
 	var events []*SequenceEvent
-	for _, member := range line.Scope.Members() {
+	// An event referencing a message's (`event ping.sourceEvent;`) is anonymous, which Members leaves out.
+	for _, member := range line.Scope.AllMembers() {
 		usage, ok := member.Decl.(*ast.Usage)
 		if !ok || !usage.IsEvent {
 			continue
@@ -249,7 +261,9 @@ func (l *sequenceLowerer) lifeline(line *symbols.Symbol) bool {
 	l.graph.Lifelines = append(l.graph.Lifelines, line)
 	for _, ev := range events {
 		l.events[ev.Symbol] = ev
-		l.byName[line.Name+"."+ev.Symbol.Name] = ev
+		if ev.Symbol.Name != "" {
+			l.byName[line.Name+"."+ev.Symbol.Name] = ev
+		}
 		l.graph.Events = append(l.graph.Events, ev)
 	}
 	return true
@@ -386,25 +400,73 @@ func (l *sequenceLowerer) event(scope *symbols.Scope, end ast.Node) *SequenceEve
 }
 
 // message records a flow usage of the occurrence as a transfer between the events
-// its ends name; an end naming no event of a lifeline is a typed error.
+// its ends are; an end that is no event of a lifeline is a typed error.
 func (l *sequenceLowerer) message(sym *symbols.Symbol, usage *ast.Usage) error {
 	name, _ := ast.EffectiveName(usage)
-	from := l.event(sym.OwnerScope, ast.EndTarget(usage.FlowEnds.From))
-	to := l.event(sym.OwnerScope, ast.EndTarget(usage.FlowEnds.To))
-	for i, end := range []*SequenceEvent{from, to} {
-		if end == nil || end.Use {
-			which, text := "source", usage.FlowEnds.From
-			if i == 1 {
-				which, text = "target", usage.FlowEnds.To
-			}
-			return fmt.Errorf("%w: the %s %s of message %s", ErrMessageEndUnowned, which, flowEndText(text), orAnonymous(name))
+	var ends [2]*SequenceEvent
+	for i, which := range []string{"source", "target"} {
+		stated, scope := l.messageEnd(sym, usage, i)
+		if stated != nil {
+			ends[i] = l.event(scope, stated)
+		} else if given, err := l.givenEnd(sym, i); err != nil {
+			return fmt.Errorf("%w: the %s of message %s", err, which, orAnonymous(name))
+		} else {
+			ends[i] = given
+		}
+		if ends[i] == nil || ends[i].Use {
+			return fmt.Errorf("%w: the %s %s of message %s", ErrMessageEndUnowned, which, flowEndText(stated), orAnonymous(name))
 		}
 	}
-	t := &Transfer{Message: sym, Name: orAnonymous(name), From: from, To: to, Payload: usage.FlowEnds, position: len(l.graph.Transfers)}
+	t := &Transfer{Message: sym, Name: orAnonymous(name), From: ends[0], To: ends[1], Payload: usage.FlowEnds, position: len(l.graph.Transfers)}
 	l.graph.Transfers = append(l.graph.Transfers, t)
-	from.Sends = append(from.Sends, t)
-	to.Receives = append(to.Receives, t)
+	ends[0].Sends = append(ends[0].Sends, t)
+	ends[1].Receives = append(ends[1].Receives, t)
 	return nil
+}
+
+// messageEnd is the node a message states its source (end 0) or target (end 1) with and the scope it resolves
+// in: its `from` or `to`, or the parameter of its body redefining that event (SysML 8.4.12.2); nil for neither.
+func (l *sequenceLowerer) messageEnd(sym *symbols.Symbol, usage *ast.Usage, end int) (ast.Node, *symbols.Scope) {
+	if l.resolver == nil {
+		if usage.FlowEnds == nil {
+			return nil, nil
+		}
+		return ast.EndTarget([]ast.Node{usage.FlowEnds.From, usage.FlowEnds.To}[end]), sym.OwnerScope
+	}
+	stated, scope := l.model.StatedMessageEnd(sym, end)
+	if stated == nil {
+		return nil, nil
+	}
+	return ast.EndTarget(stated), scope
+}
+
+// givenEnd is the event of a lifeline that gives a message stating no such end its source (end 0) or target
+// (end 1) by referencing it (`event ping.sourceEvent`, SysML 7.9.5), before one referencing the occurrence at
+// that end (`event ping.source`). Events of two lifelines giving one end leave it undetermined, a typed error.
+func (l *sequenceLowerer) givenEnd(sym *symbols.Symbol, end int) (*SequenceEvent, error) {
+	if l.resolver == nil {
+		return nil, nil
+	}
+	messages := append([]*symbols.Symbol{sym}, l.model.AllRedefinedFeatures(sym)...)
+	for _, participant := range []bool{false, true} {
+		var given *SequenceEvent
+		for _, ev := range l.graph.Events {
+			event, ok := l.model.MessageEventOf(ev.Symbol)
+			if !ok || event.End != end || event.Participant != participant || !slices.Contains(messages, event.Flow) {
+				continue
+			}
+			if given != nil && given.Lifeline != ev.Lifeline {
+				return nil, fmt.Errorf("%w: %s and %s", ErrMessageEndAmbiguous, given.Text(), ev.Text())
+			}
+			if given == nil {
+				given = ev
+			}
+		}
+		if given != nil {
+			return given, nil
+		}
+	}
+	return nil, nil
 }
 
 // order places the nodes in a stable topological order over the stated orders
@@ -473,7 +535,14 @@ func (ev *SequenceEvent) Text() string {
 	if ev.Lifeline == nil {
 		return ev.Symbol.Name
 	}
-	return ev.Lifeline.Name + "." + ev.Symbol.Name
+	name := ev.Symbol.Name
+	if usage, ok := ev.Symbol.Decl.(*ast.Usage); ok && name == "" {
+		// An event with no name of its own is named by what it references: `client.(ping.sourceEvent)`.
+		if rel := usage.ReferenceSubsetting(); rel != nil {
+			name = "(" + strings.Join(endSegments(rel.Target), ".") + ")"
+		}
+	}
+	return ev.Lifeline.Name + "." + orAnonymous(name)
 }
 
 // bodyMembers are the members a declaration's body writes, edges included, each

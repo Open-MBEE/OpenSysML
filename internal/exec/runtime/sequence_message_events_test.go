@@ -1,0 +1,74 @@
+package runtime
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+)
+
+// A message stating no `from` and `to` runs between the events of the lifelines that reference its source and
+// target events (SysML 7.9.5), or between those its body binds (SysML 8.4.12.2).
+func TestOccurrenceRunsAMessageBetweenTheEventsGivingItsEnds(t *testing.T) {
+	tests := []struct{ name, occurrence, body, from, to string }{
+		{"unnamed events", "Seq", `part client { event ping.sourceEvent; }
+			part server { event ping.targetEvent; }
+			message ping of Ping;`, "client.(ping.sourceEvent)", "server.(ping.targetEvent)"},
+		{"named events", "Seq", `part client { event occurrence sent references ping.sourceEvent; }
+			part server { event occurrence got references ping.targetEvent; }
+			message ping of Ping;`, "client.sent", "server.got"},
+		{"events of the occurrences at its ends", "Seq", `part client { event occurrence sent references ping.source; }
+			part server { event occurrence got references ping.target; }
+			message ping of Ping;`, "client.sent", "server.got"},
+		{"its own event before the occurrence at that end", "Seq", `part other { event occurrence during references ping.source; }
+			part client { event occurrence sent references ping.sourceEvent; }
+			part server { event occurrence got references ping.targetEvent; }
+			message ping of Ping;`, "client.sent", "server.got"},
+		{"parameters of its body", "Seq", `part client { event occurrence sent; }
+			part server { event occurrence got; }
+			message ping of Ping { in :>> sourceEvent = client.sent; in :>> targetEvent = server.got; }`, "client.sent", "server.got"},
+		{"inherited", "Der", `part client { event ping.sourceEvent; }
+			part server { event ping.targetEvent; }
+			message ping of Ping;`, "client.(ping.sourceEvent)", "server.(ping.targetEvent)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+				item def Ping;
+				occurrence def Seq { `+tt.body+` }
+				occurrence def Der :> Seq;
+			}`))
+			run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), tt.occurrence, ast.DefOccurrence))
+			if err != nil {
+				t.Fatalf("ExecuteOccurrence: %v", err)
+			}
+			if len(run.Transfers) != 1 {
+				t.Fatalf("transfers = %v, want the one message", transferNames(run))
+			}
+			if tr := run.Transfers[0]; tr.Name != "ping" || tr.FromEvent != tt.from || tr.ToEvent != tt.to {
+				t.Errorf("%s runs %s -> %s, want ping from %s to %s", tr.Name, tr.FromEvent, tr.ToEvent, tt.from, tt.to)
+			}
+		})
+	}
+}
+
+// A message redefining an inherited one is that message in the specialization (KerML 7.3.4.5): it runs once,
+// between the events referencing the one it redefines.
+func TestOccurrenceRunsARedefinedMessageOnce(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+		item def Ping;
+		occurrence def Base {
+			part client { event ping.sourceEvent; }
+			part server { event ping.targetEvent; }
+			message ping of Ping;
+		}
+		occurrence def Der :> Base { message pinged :>> ping; }
+	}`))
+	run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), "Der", ast.DefOccurrence))
+	if err != nil {
+		t.Fatalf("ExecuteOccurrence: %v", err)
+	}
+	if got := transferNames(run); !slices.Equal(got, []string{"pinged"}) {
+		t.Errorf("transfers = %v, want [pinged]", got)
+	}
+}
