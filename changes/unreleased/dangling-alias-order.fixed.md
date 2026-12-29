@@ -1,1 +1,1 @@
-- An alias whose target names nothing is reported once, in its own document, whichever document is analyzed first. With the record cache on, a document that used the alias gained an `unresolved reference` or a typing error of its own, depending on the order.
+- A reference through an alias whose target names nothing is reported as unresolved whichever document is analyzed first. When the alias was declared in another file, the reference was accepted, reported as unresolved or given a typing error, depending on the order the files were analyzed in.

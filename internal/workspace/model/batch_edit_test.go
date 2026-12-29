@@ -43,7 +43,7 @@ func TestDiagnosticsAllAfterEditsMatchesAFreshWorkspace(t *testing.T) {
 			{editInput("/d.sysml", "package D { part def Root { attribute mass : ScalarValues::Integer; } part def Engine :> Root; }")},
 			{editInput("/d.sysml", "package D { part def Root :> A::Engine; }")},
 		}},
-		// An alias naming nothing is its own document's to report, whichever is analyzed first.
+		// A name bound by an alias naming nothing is unresolved, whichever document is analyzed first.
 		{"dangling alias, alias first", [][]Input{{aliasB}, {aliasC}}},
 		{"dangling alias, alias last", [][]Input{{aliasC}, {aliasB}}},
 	}
