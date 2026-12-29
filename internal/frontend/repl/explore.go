@@ -436,7 +436,7 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 		}
 		shown := source.NameText(seg.Name)
 		// A frame or transformation is read from an object the walk of the run reaches.
-		if ctx.Semantics().IsDataType(feat.Type) && (!ctx.LeadsToObject(feat.Type) || composesFrame(ctx, feat)) {
+		if ctx.Semantics().IsDataType(feat.Type) && (!ctx.LeadsToObject(feat.Type) || composesFrame(ctx, typ, feat)) {
 			return freshPathError(label, seg, "%s of %s holds a value, not an object", shown, label)
 		}
 		next := label + "." + shown
@@ -462,11 +462,11 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 	return nil
 }
 
-// composesFrame reports a feature whose bound value composes a frame (`cf / u`),
-// which is read from no object a path could reach.
-func composesFrame(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
+// composesFrame reports a feature of typ fixed to a product or quotient (`cf / u`),
+// a frame or scale read from no object a path could reach.
+func composesFrame(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.EffectiveFeature) bool {
 	composed, ok := feat.DefaultValue.(*ast.OperatorExpr)
-	return ok && ctx.CompositeTypeOf(feat) == nil && ctx.Semantics().CoordinateFrameExprType(feat.DefaultScope(), composed) != nil
+	return ok && (composed.Operator == ast.OpMul || composed.Operator == ast.OpDiv) && ctx.ValueIsFixed(typ, feat)
 }
 
 // fixedCount is a multiplicity's upper bound when finite, and whether the lower

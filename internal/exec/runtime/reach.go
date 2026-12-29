@@ -593,10 +593,24 @@ func namedObjects(val Value) []int64 {
 	return nil
 }
 
-// LeadsToObject reports a value type ObjectOf follows to the object its value was
-// read from: a frame or scale, or a transformation.
+// LeadsToObject reports a value type that ObjectOf may follow to the object its value was
+// read from: a frame, scale or transformation type, or a type one of them specializes.
 func (ctx *Context) LeadsToObject(typ *symbols.Symbol) bool {
+	if typ == nil {
+		return false
+	}
+	for _, fqn := range []string{vectorMRefTypeFQN, transformationTypeFQN} {
+		if led := ctx.librarySymbol(fqn); led != nil && ctx.modelConforms(led, typ) {
+			return true
+		}
+	}
 	return ctx.isFrameType(typ) || ctx.isTransformationType(typ)
+}
+
+// ValueIsFixed reports a feature of typ whose bound value no feature subsetting it
+// replaces: one bound with `=`, or a `default` that nothing of typ subsets.
+func (ctx *Context) ValueIsFixed(typ *symbols.Symbol, feat *EffectiveFeature) bool {
+	return ctx.valueBinds(feat) && (!feat.defaultIsFallback() || len(ctx.SubsettingFeatures(nil, typ, feat.Name)) == 0)
 }
 
 // ObjectOf is the one object a path through val reaches: the object it is, the

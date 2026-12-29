@@ -27,15 +27,23 @@ const exploreFrameSubjectSource = `package Refs {
 		attribute own : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 		attribute tr : CoordinateTransformation;
 		attribute comp : CoordinateFrame;
+		attribute dflt : CoordinateFrame default = base / s;
+		attribute tensor : TensorMeasurementReference;
 		attribute n : Real = 1.0;
 		part inner : Holder;
 	}
 	attribute perSecond : CoordinateFrame = base / s;
-	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
+	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; :>> tensor = posed; }
+	part def Clock { attribute unit : DurationUnit = s; }
+	part clock : Clock;
+	part chained : Vehicle { :>> comp = base / clock.unit; }
+	part subset : Vehicle { attribute mine :> dflt = posed; }
+	part made : Vehicle { :>> comp = new CartesianSpatial3dCoordinateFrame(mRefs = (mm, mm, mm)); }
 	part indirect : Vehicle { :>> body = perSecond; }
 	attribute relayed : CoordinateFrame = perSecond;
 	part twice : Vehicle { :>> body = relayed; }
 	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
+	analysis def M { subject m : TensorMeasurementReference; return : Real = 1.0; }
 	analysis def T { subject t : CoordinateTransformation; return : Real = 1.0; }
 	analysis def K { subject h : Holder; return : Real = h.k; }
 }`
@@ -54,7 +62,12 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"T", "Refs::vehicle.tr", "✓ explored Refs::T: 1 outcome"},
 		{"T", "Refs::vehicle.body.transformation", "✓ explored Refs::T: 1 outcome"},
 		{"K", "Refs::vehicle.inner", "✓ explored Refs::K: 1 outcome"},
+		{"M", "Refs::vehicle.tensor", "✓ explored Refs::M: 1 outcome"},
+		{"F", "Refs::subset.dflt", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::made.comp", "✓ explored Refs::F: 1 outcome"},
 		{"F", "Refs::vehicle.comp", "comp of Refs::vehicle holds a value, not an object"},
+		{"F", "Refs::chained.comp", "comp of Refs::chained holds a value, not an object"},
+		{"F", "Refs::vehicle.dflt", "dflt of Refs::vehicle holds a value, not an object"},
 		{"F", "Refs::indirect.body", "error: body of Refs::indirect holds a value (perSecond [mm/s, mm/s, mm/s]), not an object"},
 		{"F", "Refs::twice.body", "error: body of Refs::twice holds a value (perSecond [mm/s, mm/s, mm/s]), not an object"},
 		{"F", "Refs::vehicle.n", "n of Refs::vehicle holds a value, not an object"},

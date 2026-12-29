@@ -32,6 +32,9 @@ const frameSubjectModel = `package Refs {
 	}
 	attribute perSecond : CoordinateFrame = base / s;
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
+	part def Clock { attribute unit : DurationUnit = s; }
+	part clock : Clock;
+	part chained : Vehicle { :>> comp = base / clock.unit; }
 	part indirect : Vehicle { :>> body = perSecond; }
 	attribute relayed : CoordinateFrame = perSecond;
 	part twice : Vehicle { :>> body = relayed; }
@@ -50,6 +53,7 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 	wantReport(t, explore("Refs::vehicle.body"), 0, "✓ explored Refs::F: 1 outcome", "complete (1 runs)")
 	for subject, want := range map[string]string{
 		"Refs::vehicle.comp": "sysml: comp of Refs::vehicle holds a value, not an object",
+		"Refs::chained.comp": "sysml: comp of Refs::chained holds a value, not an object",
 		"Refs::vehicle.n":    "sysml: n of Refs::vehicle holds a value, not an object",
 	} {
 		got := explore(subject)
