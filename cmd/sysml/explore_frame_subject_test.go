@@ -41,6 +41,10 @@ const frameSubjectModel = `package Refs {
 	part subsetNull : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 default null; }
 	part subsetNullOver : Vehicle { attribute m1 :> dflt default null; attribute m2 :> m1 = posed; }
 	part def NullSubsetter :> Vehicle { attribute m1 : CoordinateFrame :> dflt default null; }
+	part subsetNullUnrelated : NullSubsetter { attribute :>> m1 { attribute k : Real = 1.0; } }
+	part subsetNullAgain : NullSubsetter {
+		attribute :>> m1 : CartesianSpatial3dCoordinateFrame = null { :>> mRefs = (mm, mm, mm); }
+	}
 	part subsetNullRestated : NullSubsetter {
 		attribute :>> m1 : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 	}
@@ -74,12 +78,14 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 		wantReport(t, explore(subject), 0, "✓ explored Refs::F: 1 outcome", "complete (1 runs)")
 	}
 	for subject, want := range map[string]string{
-		"Refs::vehicle.comp":    "sysml: comp of Refs::vehicle holds a value, not an object",
-		"Refs::chained.comp":    "sysml: comp of Refs::chained holds a value, not an object",
-		"Refs::product.comp":    "sysml: comp of Refs::product holds a value, not an object",
-		"Refs::bare.fr":         "sysml: fr of Refs::bare holds a value, not an object",
-		"Refs::subsetNull.dflt": "sysml: dflt of Refs::subsetNull holds a value, not an object",
-		"Refs::vehicle.n":       "sysml: n of Refs::vehicle holds a value, not an object",
+		"Refs::vehicle.comp":             "sysml: comp of Refs::vehicle holds a value, not an object",
+		"Refs::chained.comp":             "sysml: comp of Refs::chained holds a value, not an object",
+		"Refs::product.comp":             "sysml: comp of Refs::product holds a value, not an object",
+		"Refs::bare.fr":                  "sysml: fr of Refs::bare holds a value, not an object",
+		"Refs::subsetNull.dflt":          "sysml: dflt of Refs::subsetNull holds a value, not an object",
+		"Refs::subsetNullUnrelated.dflt": "sysml: dflt of Refs::subsetNullUnrelated holds a value, not an object",
+		"Refs::subsetNullAgain.dflt":     "sysml: dflt of Refs::subsetNullAgain holds a value, not an object",
+		"Refs::vehicle.n":                "sysml: n of Refs::vehicle holds a value, not an object",
 	} {
 		got := explore(subject)
 		wantReport(t, got, 2, want)

@@ -57,6 +57,10 @@ const exploreFrameSubjectSource = `package Refs {
 		attribute :>> m1 : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 	}
 	part subsetNullBare : NullSubsetter { attribute :>> m1; }
+	part subsetNullUnrelated : NullSubsetter { attribute :>> m1 { attribute k : Real = 1.0; } }
+	part subsetNullAgain : NullSubsetter {
+		attribute :>> m1 : CartesianSpatial3dCoordinateFrame = null { :>> mRefs = (mm, mm, mm); }
+	}
 	part subsetNullOver : Vehicle { attribute m1 :> dflt default null; attribute m2 :> m1 = posed; }
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; :>> tensor = posed; }
 	part def Clock { attribute unit : DurationUnit = s; }
@@ -127,6 +131,8 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"F", "Refs::subsetNullOver.dflt", "✓ explored Refs::F: 1 outcome"},
 		{"F", "Refs::subsetNullRestated.dflt", "✓ explored Refs::F: 1 outcome"},
 		{"F", "Refs::subsetNullBare.dflt", "dflt of Refs::subsetNullBare holds a value, not an object"},
+		{"F", "Refs::subsetNullUnrelated.dflt", "dflt of Refs::subsetNullUnrelated holds a value, not an object"},
+		{"F", "Refs::subsetNullAgain.dflt", "dflt of Refs::subsetNullAgain holds a value, not an object"},
 		{"F", "Refs::bare.fr", "fr of Refs::bare holds a value, not an object"},
 		{"F", "Refs::extra.fr", "fr of Refs::extra holds a value, not an object"},
 		{"D", "Refs::scalar.dv", "error: dv of Refs::scalar holds a value (1.0), not an object"},
