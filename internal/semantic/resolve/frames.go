@@ -171,7 +171,7 @@ func (r *Resolver) InDocument(doc string, f func()) {
 	}
 	r.Diagnostics = nil
 	if len(r.stack) == 0 {
-		r.dropFrame(doc)
+		r.emptyFrame(doc)
 	}
 	r.EnterDoc(doc)
 	defer r.LeaveDoc()
@@ -515,6 +515,13 @@ func (r *Resolver) InvalidateAll() {
 }
 
 func (r *Resolver) dropFrame(doc string) {
+	r.emptyFrame(doc)
+	delete(r.owners, doc)
+}
+
+// emptyFrame drops what doc's frame owns and read, keeping the frame itself: the frames that
+// entered it still hold it (see frame.recent), and what they write of doc's next has to join it.
+func (r *Resolver) emptyFrame(doc string) {
 	f := r.owners[doc]
 	if f == nil {
 		return
@@ -527,7 +534,7 @@ func (r *Resolver) dropFrame(doc string) {
 			delete(r.dependents, dep)
 		}
 	}
-	delete(r.owners, doc)
+	*f = frame{doc: doc, all: doc == ""}
 }
 
 // Dependents reports the documents whose state was computed from doc's,

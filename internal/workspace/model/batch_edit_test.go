@@ -54,6 +54,16 @@ func TestDiagnosticsAllAfterEditsMatchesAFreshWorkspace(t *testing.T) {
 		{"alias cycle across documents, aliases first", [][]Input{{cycleA}, {cycleB}, {cycleC}}},
 		{"alias cycle across documents, aliases last", [][]Input{{cycleC}, {cycleB}, {cycleA}}},
 		{"alias cycle across documents, imported", [][]Input{{cycleA, cycleB}, {cycleD}}},
+		{"alias naming itself, read from another document", [][]Input{
+			{editInput("/a.sysml", "package A { alias X for A::X; }")},
+			{editInput("/c.sysml", "package C { part c : A::X; }")},
+		}},
+		// The analysis of the alias's document restarted its frame, which the readers of the alias still hold.
+		{"alias target replaced after its document was analyzed again", [][]Input{
+			{editInput("/a.sysml", "package A { part def Engine; }"), editInput("/b.sysml", "package B { public import A::Engine; alias E for A::Engine; }")},
+			{editInput("/e.sysml", "private import A::*; part top : Engine;"), aliasC},
+			{editInput("/a.sysml", "package A { attribute def Engine; }")},
+		}},
 	}
 	for _, tc := range cases {
 		for _, cached := range []bool{false, true} {
