@@ -460,4 +460,10 @@ func TestConvertRDFProfileForABranch(t *testing.T) {
 	if code == 0 || !strings.Contains(out, "-rdf-profile ontology does not apply to a repository branch") {
 		t.Fatalf("publish the library to a branch with -rdf-profile ontology: exit %d:\n%s", code, out)
 	}
+	offline := exec.Command(binary, "-stdlib", "-convert", "ttl", "-rdf-profile", "ontology", "-o", "flexo://proj-1/main")
+	offline.Env = append(os.Environ(), flexo.EnvToken+"=", flexo.EnvLayer1URL+"=")
+	out, code = exitCode(t, offline)
+	if code == 0 || !strings.Contains(out, "-rdf-profile ontology does not apply to a repository branch") {
+		t.Fatalf("the refusal waits on a token or the service: exit %d:\n%s", code, out)
+	}
 }
