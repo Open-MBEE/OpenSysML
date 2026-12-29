@@ -63,18 +63,6 @@ type CompactAPIJSONOptions struct {
 // another, "elementId" is left out and "elementIdsAreIds" says so: a reader
 // restores it from the table.
 func WriteAPIJSONCompact(graph *rdf.Graph, opts CompactAPIJSONOptions) ([]byte, error) {
-	var libraryReferences []APIJSONLibraryReference
-	elements, err := apiJSONElementsWithOptions(graph, APIJSONOptions{
-		Library: opts.Library,
-		Omitted: opts.Omitted, Diagnostic: opts.Diagnostic,
-		IncludeLibraryStubs: opts.IncludeLibraryStubs, InheritedMembers: opts.InheritedMembers,
-		Projection:        opts.Projection,
-		ProjectionGraph:   opts.ProjectionGraph,
-		LibraryReferences: func(refs []APIJSONLibraryReference) { libraryReferences = refs },
-	})
-	if err != nil {
-		return nil, err
-	}
 	keepSize := len(opts.KeepDerived)
 	if opts.OmitDerived {
 		keepSize += len(compactOwnershipSurvivors)
@@ -89,6 +77,19 @@ func WriteAPIJSONCompact(graph *rdf.Graph, opts CompactAPIJSONOptions) ([]byte, 
 		keep[name] = true
 	}
 
+	var libraryReferences []APIJSONLibraryReference
+	elements, err := apiJSONElementsWithOptions(graph, APIJSONOptions{
+		Library: opts.Library,
+		Omitted: opts.Omitted, Diagnostic: opts.Diagnostic,
+		IncludeLibraryStubs: opts.IncludeLibraryStubs, InheritedMembers: opts.InheritedMembers,
+		Projection:        opts.Projection,
+		ProjectionGraph:   opts.ProjectionGraph,
+		LibraryReferences: func(refs []APIJSONLibraryReference) { libraryReferences = refs },
+		skipsCompleted:    compactSkipsCompleted(opts, keep),
+	})
+	if err != nil {
+		return nil, err
+	}
 	ids := make([]string, 0, len(elements))
 	handles := make(map[string]int, len(elements))
 	for _, element := range elements {
@@ -366,6 +367,33 @@ func writeCompactValue(w apiJSONWriter, value any, bare bool, handles map[string
 		return nil
 	}
 	return w.value(value)
+}
+
+// compactSkipsCompleted is the completed properties OmitDerived would drop, so the writer need not
+// evaluate them: nil when every one is written, or when Omitted is to hear of each.
+func compactSkipsCompleted(opts CompactAPIJSONOptions, keep map[string]bool) func(metaclass, property string) bool {
+	if !opts.OmitDerived || opts.Omitted != nil {
+		return nil
+	}
+	skipped := map[string]map[string]bool{}
+	return func(metaclass, property string) bool {
+		names, known := skipped[metaclass]
+		if !known {
+			names = map[string]bool{}
+			completions := apiJSONCompletedPropertiesOf(metaclass)
+			for _, completed := range completions {
+				names[completed.name] = compactOmitsDerived(metaclass, completed.name, keep)
+			}
+			// A written property takes its value from the one that redefines it.
+			for _, completed := range completions {
+				if completed.redefinedBy != "" && !names[completed.name] {
+					names[completed.redefinedBy] = false
+				}
+			}
+			skipped[metaclass] = names
+		}
+		return names[property]
+	}
 }
 
 // compactOmitsDerived reports whether OmitDerived drops name on metaclass: an unkept derived
