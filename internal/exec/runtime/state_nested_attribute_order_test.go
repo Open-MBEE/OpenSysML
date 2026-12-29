@@ -139,30 +139,87 @@ func TestNestedStateAttributeCycleIsReported(t *testing.T) {
 	}
 }
 
-// An enclosing body's default has no value for an attribute of a state nested in it, so a nested
-// default reading back closes no cycle: both stay undetermined, and no default is evaluated twice.
-func TestNestedStateAttributeReadFromTheEnclosingBodyIsUndetermined(t *testing.T) {
-	for name, tc := range map[string]struct{ model, outer, inner string }{
-		"the machine": {
-			model: `state def Machine { attribute m default = s.a; entry; then s; state s { attribute a default = m; } }`,
-			outer: "m", inner: "s.a",
+// Known limit, pinned and not the specified result: an enclosing body's default reads an attribute of
+// a state nested in it as undetermined, so the two close no cycle and each default is evaluated once.
+func TestNestedStateAttributeReadFromTheEnclosingBodyIsAKnownLimit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		model        string
+		undetermined []string
+		objects      map[string]int64
+	}{
+		"machine default reads nested": {
+			model: `state def Machine { attribute m : X default = s.a; entry; then s;
+				state s { attribute a : X default = new X(); attribute z : X default = new X(); } }`,
+			undetermined: []string{"m"},
+			objects:      map[string]int64{"s.a": 1, "s.z": 2},
 		},
-		"the enclosing state": {
+		"machine default and nested default read each other": {
+			model: `state def Machine { attribute m default = s.a; entry; then s;
+				state s { attribute a default = m; attribute z : X default = new X(); } }`,
+			undetermined: []string{"m", "s.a"},
+			objects:      map[string]int64{"s.z": 1},
+		},
+		"enclosing state default reads nested": {
+			model: `state def Machine { entry; then o; state o { attribute p : X default = s.a; entry; then s;
+				state s { attribute a : X default = new X(); attribute z : X default = new X(); } } }`,
+			undetermined: []string{"o.p"},
+			objects:      map[string]int64{"o.s.a": 1, "o.s.z": 2},
+		},
+		"enclosing state default and nested default read each other": {
 			model: `state def Machine { entry; then o; state o { attribute p default = s.a; entry; then s;
-				state s { attribute a default = p; } } }`,
-			outer: "o.p", inner: "o.s.a",
+				state s { attribute a default = p; attribute z : X default = new X(); } } }`,
+			undetermined: []string{"o.p", "o.s.a"},
+			objects:      map[string]int64{"o.s.z": 1},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			ctx, sym := loadState(t, "package test { "+tc.model+" }", "Machine")
+			ctx, sym := loadState(t, "package test { item def X; "+tc.model+" }", "Machine")
 			exec, err := newStateExecutor(ctx, sym, nil)
 			if err != nil {
 				t.Fatalf("newStateExecutor: %v", err)
 			}
 			data := exec.StateData()
-			if data[tc.outer].Kind != ValUndetermined || data[tc.inner].Kind != ValUndetermined {
-				t.Errorf("%s = %v and %s = %v, want both undetermined", tc.outer, data[tc.outer], tc.inner, data[tc.inner])
+			for _, key := range tc.undetermined {
+				if data[key].Kind != ValUndetermined {
+					t.Errorf("%s = %v, want undetermined", key, data[key])
+				}
+			}
+			if got := objectIDs(data); !maps.Equal(got, tc.objects) {
+				t.Errorf("objects = %v, want %v", got, tc.objects)
 			}
 		})
+	}
+}
+
+// A snapshot taken once the machine has started carries every nested-state attribute's value,
+// none being left pending, so restoring it brings back the objects the attributes held.
+func TestNestedStateAttributesSurviveSnapshotRestore(t *testing.T) {
+	ctx, sym := loadState(t, `package test { item def X; state def Machine { entry; then s;
+		state s { attribute x : X = y; attribute w : X default = x; attribute y : X default = new X();
+			do action { assign y := new X(); assign w := new X(); } } } }`, "Machine")
+	exec, err := newStateExecutor(ctx, sym, nil)
+	if err != nil {
+		t.Fatalf("newStateExecutor: %v", err)
+	}
+	if err := exec.initialize(); err != nil {
+		t.Fatalf("initialize: %v", err)
+	}
+	want := map[string]int64{"s.x": 1, "s.w": 1, "s.y": 1}
+	if got := objectIDs(exec.StateData()); !maps.Equal(got, want) {
+		t.Fatalf("objects at start = %v, want %v", got, want)
+	}
+	snapshot, err := exec.snapshot()
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	if err := exec.RunToCompletion(); err != nil {
+		t.Fatalf("run to completion: %v", err)
+	}
+	if got := objectIDs(exec.StateData()); maps.Equal(got, want) {
+		t.Fatalf("objects after the run = %v, want them reassigned", got)
+	}
+	snapshot.Restore()
+	if got := objectIDs(exec.StateData()); !maps.Equal(got, want) {
+		t.Errorf("objects after restore = %v, want %v", got, want)
 	}
 }
