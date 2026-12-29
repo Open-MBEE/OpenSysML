@@ -93,32 +93,32 @@ func (e *lifelineEnds) eventsOn(event semantics.MessageEvent) []givingEvent {
 		}
 		for _, lifeline := range e.out.Roots {
 			if sym := shown[lifeline]; sym != nil {
-				e.collectEvents(lifeline, []*symbols.Symbol{sym}, map[*symbols.Symbol]bool{})
+				e.collectEvents(lifeline, []*symbols.Symbol{sym}, nil)
 			}
 		}
 	}
 	return e.events[event]
 }
 
-// collectEvents records the message events the last of within, features nested from the lifeline's own on, holds,
-// declared or inherited, and those of the features nested in it that are on no lifeline of their own.
-func (e *lifelineEnds) collectEvents(lifeline *Node, within []*symbols.Symbol, visited map[*symbols.Symbol]bool) {
+// collectEvents records the message events held, by itself or nested, by the last of within, features nested from the
+// lifeline's own on; around are the sources of those before it, whose members a recursive one does not repeat.
+func (e *lifelineEnds) collectEvents(lifeline *Node, within, around []*symbols.Symbol) {
 	if len(within) > maxTreeDepth {
 		return
 	}
 	sym := within[len(within)-1]
-	for _, source := range append([]*symbols.Symbol{sym}, e.r.model.AllSupertypes(sym)...) {
-		if visited[source] || e.r.libraryDeclared(source) {
+	sources := append([]*symbols.Symbol{sym}, e.r.model.AllSupertypes(sym)...)
+	for _, source := range sources {
+		if slices.Contains(around, source) || e.r.libraryDeclared(source) {
 			continue
 		}
-		visited[source] = true
 		for _, member := range e.r.containedMembers(source) {
 			if e.lifelines[member] != nil || isFlowUsage(member) {
 				continue
 			}
 			event, ok := e.r.model.MessageEventOf(member)
 			if !ok {
-				e.collectEvents(lifeline, append(slices.Clone(within), member), visited)
+				e.collectEvents(lifeline, append(slices.Clone(within), member), append(slices.Clone(around), sources...))
 				continue
 			}
 			if held := e.r.memberFor(sym, member); held != nil {
