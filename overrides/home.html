@@ -222,6 +222,11 @@
       gap: .25rem;
     }
     .osml-schematic__zoom[hidden] { display: none; }
+    /* A narrow stage has no corner to spare: the buttons take a row of their own above the drawing. */
+    @media (max-width: 44rem) {
+      .osml-schematic__stage:has(> .osml-schematic__zoom:not([hidden])) { margin-top: 2.3rem; }
+      .osml-schematic__zoom { top: -2.1rem; right: 0; }
+    }
     .osml-schematic__zoom button {
       min-width: 1.7rem;
       height: 1.7rem;

@@ -870,7 +870,7 @@ function mountHero(root: HTMLElement, forced?: Scene): Mounted {
         mounted = open(scene);
         const status = root.querySelector<HTMLElement>("[data-osml-status]");
         if (status) {
-          status.textContent = `${scene.title}: run it or edit it in your browser on the OpenSysML engine.`;
+          status.textContent = `${scene.title}: ${scene.controls.includes("run") ? "run it or edit it" : "edit it"} in your browser on the OpenSysML engine.`;
           status.classList.remove("osml-schematic__status--err");
         }
       },
