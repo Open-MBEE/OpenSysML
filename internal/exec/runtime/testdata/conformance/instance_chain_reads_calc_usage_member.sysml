@@ -112,7 +112,7 @@ package test {
 		attribute viaPart : Integer = derived.q.z;
 		attribute viaNested : Integer = nesting.inner.t;
 		attribute fromNested : Integer = nesting.u;
-		attribute nestedResult : Integer = returning;
+		attribute nestedResult : Integer = returning.result;
 		attribute viaHost : Integer = host.c.t;
 		attribute hostTotal : Integer = host.h;
 		attribute besideResult : Integer = unlabelled.t;
