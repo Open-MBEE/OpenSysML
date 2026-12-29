@@ -134,9 +134,8 @@ func (m *migration) viewIdentity(v *view, bind func(root string)) {
 	}
 }
 
-// tableIdentity writes, for the one table definition of identified view v, ids made of the
-// diagram's xmi:id as the identities of its Document, the Document's Table and its row query,
-// then of the Table's calculation and the query's one parameter where theirs stands.
+// tableIdentity identifies, by ids made of identified view v's xmi:id, the Document, Table and
+// row query of its one table definition, then the Table's calculation and the query's parameter.
 func (m *migration) tableIdentity(v *view) {
 	// A Document at the top level is a root of its own, which the view's id does not bind.
 	if len(v.tables) != 1 || !v.tables[0].written() || v.host == nil {
