@@ -3107,6 +3107,11 @@ is read back in). A Turtle file or a branch in the default profile converts to t
 profile as a model does. The flag names a Turtle output's properties, so it is refused on any
 other target, `-rdf-profile flexo` included.
 
+One limit comes from the ontology: it declares the `value` of a `LiteralInteger` with the range
+`xsd:int`, and an integer above 2147483647 is written as `xsd:integer` in either profile. No gate
+checks a literal's datatype against a declared range, so such a graph is outside that range
+unreported.
+
 ### Ontology modules
 
 `make ontology-modules` writes the ontology itself as one Turtle module per package of the
@@ -3126,6 +3131,11 @@ another module's `owl:imports` and an importing ontology name. The base is on Op
 because the cut into modules is Open-MBEE's, not OMG's; the terms inside keep their
 `https://www.omg.org/spec/SysML#` IRIs. The base is permanent once a module is published, since a
 changed base breaks every import of one.
+
+The modules repeat the source ontology's `owl:imports` of `http://www.eclipse.org/emf/2002/Ecore`,
+which `SysML.owl` itself states. That address serves an HTML page and not an ontology, so the
+import does not resolve; the generated XML catalog leaves it out, and a tool that follows every
+import has to be told to skip it.
 
 ## Metaclass hierarchy graph
 
