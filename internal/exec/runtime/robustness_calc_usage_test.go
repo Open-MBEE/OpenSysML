@@ -32,6 +32,7 @@ func TestRuntimeRobustnessCalcUsage(t *testing.T) {
 	t.Run("nested_calc_usage_step_budget", testNestedCalcUsageStepBudget)
 	t.Run("multiple_outputs_invoked_as_an_expression", testMultipleOutputsInvokedAsAnExpression)
 	t.Run("inherited_binding_reads_redefining_usage_without_a_result", testInheritedBindingReadsRedefiningUsageWithoutAResult)
+	t.Run("calc_usage_without_a_result_read_for_its_result", testCalcUsageWithoutAResultReadForItsResult)
 	t.Run("calc_usage_unnamed_input_override_without_a_value", testCalcUsageUnnamedInputOverrideWithoutAValue)
 	t.Run("calc_usage_unnamed_input_beyond_inherited_without_a_value", testCalcUsageUnnamedInputBeyondInheritedWithoutAValue)
 	t.Run("calc_arguments_out_of_signature_order", testCalcArgumentsOutOfSignatureOrder)
@@ -513,6 +514,45 @@ func testInheritedBindingReadsRedefiningUsageWithoutAResult(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "test::Derived::computation") {
 		t.Errorf("expected the redefining usage to be named, got: %v", err)
+	}
+}
+
+// testCalcUsageWithoutAResultReadForItsResult: a usage computing no result answers a
+// chain to its attribute, and still has no value for its result or an unbound output.
+func testCalcUsageWithoutAResultReadForItsResult(t *testing.T) {
+	src := `
+		package test {
+			calc def Label { return result : ScalarValues::Integer; }
+			calc def Unlabelled :> Label { attribute t : ScalarValues::Integer = 2; }
+			calc def Unbound {
+				out o : ScalarValues::Integer;
+				attribute t : ScalarValues::Integer = 2;
+			}
+			part def Rig {
+				calc c : Unlabelled;
+				calc u : Unbound;
+				attribute member : ScalarValues::Integer = c.t + u.t;
+				attribute result : ScalarValues::Integer = c.result;
+				attribute output : ScalarValues::Integer = u.o;
+			}
+		}
+	`
+	ctx, inst, err := instantiateWithLibraries(t, src, "test::Rig")
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	member, err := inst.GetFeatureValue(ctx, "member")
+	if err != nil {
+		t.Fatalf("member: %v", err)
+	}
+	if got := FormatTraceValue(member.Value); got != "4" {
+		t.Errorf("member = %s, want 4", got)
+	}
+	for name, usage := range map[string]string{"result": "test::Rig::c", "output": "test::Rig::u"} {
+		_, err := inst.GetFeatureValue(ctx, name)
+		if !errors.Is(err, ErrNoValue) || !strings.Contains(err.Error(), usage) {
+			t.Errorf("%s = %v, want %v naming %s", name, err, ErrNoValue, usage)
+		}
 	}
 }
 
