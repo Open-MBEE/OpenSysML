@@ -24,7 +24,6 @@ var predicateOrder = []string{
 	OWLNS + "imports",
 	OWLNS + "versionInfo",
 	DCNS + "title",
-	DCNS + "description",
 	DCNS + "source",
 	RDFSNS + "subClassOf",
 	RDFSNS + "subPropertyOf",

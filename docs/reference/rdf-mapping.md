@@ -3132,6 +3132,22 @@ because the cut into modules is Open-MBEE's, not OMG's; the terms inside keep th
 `https://www.omg.org/spec/SysML#` IRIs. The base is permanent once a module is published, since a
 changed base breaks every import of one.
 
+The modules have three sources, staged by `scripts/download-ontology-sources.sh`, which holds the
+pins; none is committed here.
+
+| Source | From | Pin | Terms |
+|---|---|---|---|
+| `SysML.owl` | `Open-MBEE/sysmlv2-rdf-ontology`, `sysml2/owl/www.omg.org/spec/SysML.owl` | commit `9a7a7d93c3e26226ea40f49ce3f58026e33c8c99` | Apache-2.0, that repository's `LICENSE` |
+| `KerML.xmi` | `https://www.omg.org/spec/KerML/20250201/KerML.xmi` | SHA-256 `45b18775afe2b2fcdc70e24f37c6d2f344defcc3f38a02075a193354e2d7b466` | OMG specification licence |
+| `SysML.xmi` | `https://www.omg.org/spec/SysML/20250201/SysML.xmi` | SHA-256 `caa65d54f56798bf7582d173f7567e1eea37a49c45984f8bd7df145011cf8c6f` | OMG specification licence |
+
+The XMI files state no terms of their own. The KerML and SysML specifications they are the
+machine-readable part of license their use "to create and distribute software and special purpose
+specifications that are based upon this specification", and do not license modified copies of the
+specification. So the generator takes only the package names from the XMI, which decide the
+module a term is in and that module's path; it copies no text from them, the package comments
+included. Every class, property, axiom and comment in a module is a triple of `SysML.owl`.
+
 The modules repeat the source ontology's `owl:imports` of `http://www.eclipse.org/emf/2002/Ecore`,
 which `SysML.owl` itself states. That address serves an HTML page and not an ontology, so the
 import does not resolve; the generated XML catalog leaves it out, and a tool that follows every

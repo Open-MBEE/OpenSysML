@@ -18,8 +18,6 @@ const (
 type Package struct {
 	// Path is the slash-joined package names from the root package down.
 	Path string
-	// Comment is the package's ownedComment body, empty when it has none.
-	Comment string
 	// URI is the package's declared URI; only the root package has one.
 	URI string
 }
@@ -56,9 +54,6 @@ func (m *Metamodel) ReadXMI(r io.Reader) error {
 			}
 		case xml.StartElement:
 			if !isPackageElement(t.Name) {
-				if t.Name.Local == "ownedComment" && len(path) > 0 && attr(t, xmiNS, "type") == "uml:Comment" {
-					m.setComment(strings.Join(path, "/"), attr(t, "", "body"))
-				}
 				continue
 			}
 			name := attr(t, "", "name")
@@ -101,12 +96,4 @@ func (m *Metamodel) ReadXMI(r io.Reader) error {
 // enumeration: the root uml:Package or a packagedElement.
 func isPackageElement(name xml.Name) bool {
 	return (name.Space == umlNS && name.Local == "Package") || name.Local == "packagedElement"
-}
-
-func (m *Metamodel) setComment(path, body string) {
-	for i := range m.Packages {
-		if m.Packages[i].Path == path && m.Packages[i].Comment == "" {
-			m.Packages[i].Comment = strings.TrimSpace(body)
-		}
-	}
 }

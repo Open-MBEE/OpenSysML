@@ -54,9 +54,6 @@ func Generate(p *Partition, baseIRI string, src Sources) ([]Output, error) {
 		ont := IRI(baseIRI + mod.Path)
 		triples := provenance(mod.Path)
 		triples = append(triples, Triple{ont, IRI(DCNS + "title"), Literal(mod.Path, "")})
-		if mod.Comment != "" {
-			triples = append(triples, Triple{ont, IRI(DCNS + "description"), Literal(mod.Comment, "")})
-		}
 		for _, imp := range mod.Imports {
 			triples = append(triples, Triple{ont, IRI(OWLNS + "imports"), IRI(baseIRI + imp)})
 		}
@@ -74,9 +71,6 @@ func Generate(p *Partition, baseIRI string, src Sources) ([]Output, error) {
 		ont := IRI(baseIRI + layer.Path)
 		triples := provenance(layer.Path)
 		triples = append(triples, Triple{ont, IRI(DCNS + "title"), Literal(layer.Path, "")})
-		if layer.Comment != "" {
-			triples = append(triples, Triple{ont, IRI(DCNS + "description"), Literal(layer.Comment, "")})
-		}
 		for _, child := range layer.Children {
 			triples = append(triples, Triple{ont, IRI(OWLNS + "imports"), IRI(baseIRI + child)})
 		}

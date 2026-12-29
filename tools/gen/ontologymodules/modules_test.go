@@ -242,7 +242,7 @@ func TestReadXMI(t *testing.T) {
 	if got := strings.Join(paths, " "); got != "KerML KerML/Root KerML/Root/Elements KerML/Root/Namespaces" {
 		t.Errorf("Packages = %q", got)
 	}
-	if m.Packages[1].Comment != "The Root layer." || m.Packages[0].URI != "https://www.omg.org/spec/KerML/20240201" {
+	if m.Packages[0].URI != "https://www.omg.org/spec/KerML/20240201" {
 		t.Errorf("package metadata = %+v", m.Packages[:2])
 	}
 	dup := &Metamodel{}
@@ -356,9 +356,6 @@ func TestPartition(t *testing.T) {
 	}
 	if got := strings.Join(layers, " "); got != "KerML[KerML/Root] KerML/Root[KerML/Root/Elements,KerML/Root/Namespaces]" {
 		t.Errorf("layers = %q", got)
-	}
-	if p.Layers[0].Comment != "The kernel modeling language." {
-		t.Errorf("KerML comment = %q", p.Layers[0].Comment)
 	}
 }
 
@@ -581,9 +578,15 @@ func TestGenerateAndCheck(t *testing.T) {
 	if el := byPath["KerML/Root/Elements.ttl"]; !strings.Contains(el, "owl:imports <http://www.eclipse.org/emf/2002/Ecore> ;") {
 		t.Errorf("Elements.ttl does not import Ecore:\n%s", el)
 	}
-	if root := byPath["KerML/Root.ttl"]; !strings.Contains(root, "owl:imports <https://example.org/modules/KerML/Root/Elements>, <https://example.org/modules/KerML/Root/Namespaces> ;") ||
-		!strings.Contains(root, `dc:description "The Root layer."`) {
+	if root := byPath["KerML/Root.ttl"]; !strings.Contains(root, "owl:imports <https://example.org/modules/KerML/Root/Elements>, <https://example.org/modules/KerML/Root/Namespaces> ;") {
 		t.Errorf("Root.ttl:\n%s", root)
+	}
+	for path, doc := range byPath {
+		for _, text := range []string{"The kernel modeling language.", "The Root layer.", "Class comments are not package comments."} {
+			if strings.Contains(doc, text) {
+				t.Errorf("%s carries the XMI's comment text %q: only package names are taken from the XMI", path, text)
+			}
+		}
 	}
 	if got := byPath["catalog.tsv"]; got != "term\tmodule\nElement\tKerML/Root/Elements\nElement_owner\tKerML/Root/Elements\nMembership\tKerML/Root/Namespaces\nMembership_visibility\tKerML/Root/Namespaces\nVisibilityKind\tKerML/Root/Namespaces\n" {
 		t.Errorf("catalog.tsv:\n%s", got)

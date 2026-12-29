@@ -11,8 +11,6 @@ type Module struct {
 	// Path is the package path ("KerML/Core/Features"); the module's file is
 	// Path + ".ttl" and its IRI is the base IRI + Path.
 	Path string
-	// Comment is the OMG package comment, when the XMI states one.
-	Comment string
 	// Triples are the source triples assigned to this module, in source order.
 	Triples []Triple
 	// Terms are the SysML-namespace IRIs this module declares, sorted.
@@ -27,8 +25,7 @@ type Module struct {
 // Layer is a package that holds packages rather than terms: the KerML layers
 // Root, Core and Kernel, SysML's Systems, and the two specification roots.
 type Layer struct {
-	Path    string
-	Comment string
+	Path string
 	// Children are the paths of the packages and layers directly inside.
 	Children []string
 }
@@ -142,7 +139,6 @@ func (m *Metamodel) Partition(source []Triple) (*Partition, error) {
 	p := &Partition{Header: header}
 	for _, path := range sortedKeys(byPath) {
 		mod := byPath[path]
-		mod.Comment = m.comment(path)
 		mod.Terms = sortedKeys(terms[path])
 		imports := make(map[string]bool)
 		for _, t := range mod.Triples {
@@ -198,18 +194,9 @@ func (m *Metamodel) layers(modules map[string]*Module) []Layer {
 		if len(children[path]) == 0 {
 			continue
 		}
-		layers = append(layers, Layer{Path: path, Comment: m.comment(path), Children: sortedKeys(children[path])})
+		layers = append(layers, Layer{Path: path, Children: sortedKeys(children[path])})
 	}
 	return layers
-}
-
-func (m *Metamodel) comment(path string) string {
-	for _, pkg := range m.Packages {
-		if pkg.Path == path {
-			return pkg.Comment
-		}
-	}
-	return ""
 }
 
 func cutLast(path string) (parent, name string, ok bool) {
