@@ -42,6 +42,13 @@
         "digest": "sha256:de7a64927d3b221dd7c4c246770338192b10f8876c5905569927ef534a196977"
       },
       {
+        "name": "spec-examples",
+        "dir": "examples/spec-examples",
+        "origin": "pinned",
+        "files": 511,
+        "digest": "sha256:02fedaf692960f7215d96cab04b740a2f5863eeec696043edc61de5567a3b721"
+      },
+      {
         "name": "testdata",
         "dir": "tests/testdata",
         "origin": "ours",
