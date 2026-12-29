@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -264,8 +265,12 @@ func (ec *EvalContext) chainMembersDeclared(base ast.Node, parts []ast.NameSegme
 // chainBaseSymbol is the feature a chain's base names, when it names one, or
 // the type a cast base (`x as T`) classifies its values by.
 func (ec *EvalContext) chainBaseSymbol(base ast.Node) (*symbols.Symbol, bool) {
+	at := ec.lowered(base)
 	if cast, ok := base.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs && cast.TypeRef != nil {
-		return ec.resolveClassificationType(cast.TypeRef, ec.lowered(base).expr())
+		return ec.resolveClassificationType(cast.TypeRef, at.expr())
+	}
+	if kind := at.expr().Kind; kind == program.ExprIndex || kind == program.ExprChain {
+		return ec.ctx.selectedFeature(at.entry)
 	}
 	ref, ok := base.(*ast.FeatureReference)
 	if !ok || ref.Name == nil || ec.ctx.model.resolver == nil {
@@ -371,8 +376,16 @@ func (ec *EvalContext) bodyMemberValue(value Value, member *symbols.Symbol) (Val
 	if scope == nil || scope == env.scope || member.OwnerScope != scope {
 		return Value{}, false, nil
 	}
+	done, err := ec.ctx.readingBodyMember(member)
+	if err != nil {
+		return Value{}, true, err
+	}
+	defer done()
+	// The member's value is written in the body, whose names are not the ones being
+	// resolved where the body is read from.
 	within := *env
 	within.scope = scope
+	within.resolving = nil
 	val, ok, err := within.referencedValue(member, member.Name, member.Name)
 	// A member the body states no value for holds none, as an object's unvalued feature does.
 	if _, unvalued := errors.AsType[*NoValueError](err); unvalued {
@@ -596,4 +609,35 @@ func (ec *EvalContext) chainOverElements(value Value, parts []ast.NameSegment, f
 		}
 	}
 	return sequenceOf(collected), nil
+}
+
+// selectedFeature is the feature whose values an expression reads without computing with
+// them: the feature a name denotes, the last member a chain names from it, and the feature
+// one value is selected from by `#`, which is a value of that feature (KerML 7.3.4.6).
+func (ctx *Context) selectedFeature(at *lower.ExprEntry) (*symbols.Symbol, bool) {
+	if at == nil {
+		return nil, false
+	}
+	switch at.Kind {
+	case program.ExprRef:
+		return at.Ref.Sym, at.Ref.Sym != nil
+	case program.ExprIndex:
+		if at.Bracket || len(at.Operands) == 0 {
+			return nil, false
+		}
+		return ctx.selectedFeature(at.Operands[0])
+	case program.ExprChain:
+		if len(at.Operands) == 0 {
+			return nil, false
+		}
+		cur, ok := ctx.selectedFeature(at.Operands[0])
+		for _, member := range at.Chain {
+			if !ok || cur == nil {
+				return nil, false
+			}
+			cur, ok = ctx.declaredMember(cur, member.Name)
+		}
+		return cur, ok && cur != nil
+	}
+	return nil, false
 }

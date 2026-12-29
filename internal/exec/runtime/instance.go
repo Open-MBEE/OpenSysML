@@ -504,20 +504,45 @@ func (ctx *Context) occurrenceOf(sym *symbols.Symbol) (*Instance, error) {
 	} else if subsetted {
 		return nil, fmt.Errorf("usage %s: %w: denotes %d occurrences, not one", SymbolText(sym), ErrMultiplicityViolation, len(objs))
 	}
+	return ctx.makeOccurrence(sym, nil, func(inst *Instance) {
+		ctx.occurrences[sym] = []int64{inst.ID}
+		if owner := sym.Owner(); owner == nil || owner.Kind == symbols.SymbolPackage {
+			ctx.beganWithRun(inst)
+		}
+	})
+}
+
+// bodyOccurrence is the object a part declared in a `{ … }` body denotes where holder is the
+// object the body's value is read on: one per holder, enclosed by it, so the part's values read
+// the features of that object as its own redefinitions state them (KerML 8.4.4.9.3).
+func (ctx *Context) bodyOccurrence(sym *symbols.Symbol, holder *Instance) (*Instance, error) {
+	key := bodyOccurrenceKey{holder: holder.ID, part: sym}
+	if inst, live := ctx.instances[ctx.bodyOccurrences[key]]; live && inst.Type == sym && inst.owner == holder {
+		return inst, nil
+	}
+	return ctx.makeOccurrence(sym, holder, func(inst *Instance) { ctx.bodyOccurrences[key] = inst.ID })
+}
+
+// bodyOccurrenceKey identifies the object a body's part denotes on one holder of the body's value.
+type bodyOccurrenceKey struct {
+	holder int64
+	part   *symbols.Symbol
+}
+
+// makeOccurrence makes the one object sym denotes, enclosed by owner when it has one, and
+// starts its behaviors; record notes it as made before they start.
+func (ctx *Context) makeOccurrence(sym *symbols.Symbol, owner *Instance, record func(*Instance)) (*Instance, error) {
 	// The occurrence is recorded before its behaviors start, so a behavior that
 	// reaches the usage it belongs to reads this object rather than a second one.
 	mark := len(ctx.created)
 	commit, rollback, drain := ctx.connectorJournal(sym)
-	inst, err := ctx.materializeMember(sym, 0, nil, "")
+	inst, err := ctx.materializeMember(sym, 0, owner, "")
 	if err != nil {
 		rollback()
 		ctx.abandonInstancesSince(mark)
 		return nil, err
 	}
-	ctx.occurrences[sym] = []int64{inst.ID}
-	if owner := sym.Owner(); owner == nil || owner.Kind == symbols.SymbolPackage {
-		ctx.beganWithRun(inst)
-	}
+	record(inst)
 	if err := ctx.startClassifierBehaviors(inst, mark); err != nil {
 		rollback()
 		return nil, err

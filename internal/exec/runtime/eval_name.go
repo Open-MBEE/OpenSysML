@@ -146,19 +146,26 @@ func (ec *EvalContext) bodyLocalValue(name string) (val Value, ok bool, err erro
 	if !bodyMember || param {
 		return Value{}, false, nil
 	}
-	if ec.resolving[name] {
-		return Value{}, true, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, name)
-	}
 	if value := ec.ctx.extractDefaultValue(sym); value != nil {
-		if ec.resolving == nil {
-			ec.resolving = map[string]bool{}
+		done, err := ec.ctx.readingBodyMember(sym)
+		if err != nil {
+			return Value{}, true, err
 		}
-		ec.resolving[name] = true
+		defer done()
 		val, err := ec.declaredValue(sym, value)
-		delete(ec.resolving, name)
 		return val, true, err
 	}
 	return Value{}, true, &NoValueError{Feature: name}
+}
+
+// readingBodyMember marks the body member sym as being evaluated until done is called;
+// a read of it while its own value is being evaluated is a cyclic feature value.
+func (ctx *Context) readingBodyMember(sym *symbols.Symbol) (done func(), err error) {
+	if ctx.bodyMemberReading[sym] {
+		return nil, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, sym.Name)
+	}
+	ctx.bodyMemberReading[sym] = true
+	return func() { delete(ctx.bodyMemberReading, sym) }, nil
 }
 
 // boundInstanceName reads name from the bound instance: a feature value it carries, `that`, `self`,

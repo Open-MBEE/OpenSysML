@@ -806,8 +806,44 @@ func (ec *EvalContext) occurrenceReference(sym *symbols.Symbol) (Value, bool, er
 		return ec.ctx.emptyOptionalDeclaration(sym)
 	}
 	ec.ctx.noteDeclarationRead(sym)
+	if holder := ec.bodyHolder(sym); holder != nil && ec.ctx.namesOneObject(sym) {
+		inst, err := ec.ctx.bodyOccurrence(sym, holder)
+		if err != nil {
+			return Value{}, true, fmt.Errorf("usage %s: %w", SymbolText(sym), err)
+		}
+		val, err := ec.ctx.objectValue(inst)
+		return val, true, err
+	}
 	val, err := ec.ctx.denotedValue(sym)
 	return val, true, err
+}
+
+// bodyHolder is the object a `{ … }` body declaring sym is evaluated on: the bound object,
+// or the nearest one enclosing it that the body itself does not declare. Nil when sym is no
+// body's member or the body is read on no object.
+func (ec *EvalContext) bodyHolder(sym *symbols.Symbol) *Instance {
+	if sym.OwnerScope == nil || !sym.OwnerScope.BodyLocal() {
+		return nil
+	}
+	for inst := ec.self; inst != nil; inst, _ = inst.Owner() {
+		if !declaredInScope(inst.Type, sym.OwnerScope) {
+			return inst
+		}
+	}
+	return nil
+}
+
+// declaredInScope reports whether sym is declared in scope or a scope nested in it.
+func declaredInScope(sym *symbols.Symbol, scope *symbols.Scope) bool {
+	if sym == nil {
+		return false
+	}
+	for current := sym.OwnerScope; current != nil; current = current.Parent() {
+		if current == scope {
+			return true
+		}
+	}
+	return false
 }
 
 // emptyDeclaredFeature reads a valueless feature of lower bound 0 on an object as the
