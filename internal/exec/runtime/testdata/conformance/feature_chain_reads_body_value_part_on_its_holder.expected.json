@@ -6,6 +6,7 @@
     "onDefault": {"type": "Integer", "value": 5},
     "onRedefined": {"type": "Integer", "value": 21},
     "memberOnRedefined": {"type": "Integer", "value": 21},
+    "siblingOnRedefined": {"type": "Integer", "value": 21},
     "outsideBody": {"type": "Integer", "value": 21}
   }
 }

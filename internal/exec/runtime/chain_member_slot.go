@@ -56,7 +56,7 @@ type chainDeclarationsKey struct {
 // it, from the feature or cast type the base names; nil when the base names none.
 // The resolution is memoized per model, so a chain a loop re-evaluates reads it.
 func (ec *EvalContext) chainDeclarations(chain *ast.FeatureChainExpr, base ast.Node, parts []ast.NameSegment) *chainDecls {
-	cur, ok := ec.chainBaseSymbol(base)
+	cur, ok := ec.chainMembersBase(base)
 	if !ok || len(parts) == 0 {
 		return nil
 	}

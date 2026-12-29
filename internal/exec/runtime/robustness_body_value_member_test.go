@@ -10,6 +10,24 @@ import (
 func TestRuntimeRobustnessBodyValueMember(t *testing.T) {
 	t.Run("body_member_reading_itself", testBodyMemberReadingItself)
 	t.Run("member_of_a_body_members_scalar_value", testMemberOfABodyMembersScalarValue)
+	t.Run("call_on_a_selection_out_of_range", testCallOnASelectionOutOfRange)
+}
+
+// testCallOnASelectionOutOfRange: a member called on a value `#` selects past the last one
+// reports the selection, rather than calling the member on the feature selected from.
+func testCallOnASelectionOutOfRange(t *testing.T) {
+	src := `
+		package test {
+			private import ScalarValues::*;
+			calc def Seven { return : Integer = 7; }
+			part holder { calc seven : Seven; }
+			part def Rig { attribute called = holder#(2).seven(); }
+		}
+	`
+	err := bodyMemberReadError(t, src, "called")
+	if err == nil || !strings.Contains(err.Error(), "sequence index 2 is outside 1..1") {
+		t.Errorf("expected an index out of range error, got: %v", err)
+	}
 }
 
 // testBodyMemberReadingItself: a body member valued by a chain back to itself is a

@@ -9,6 +9,7 @@ package test {
 		mount = {
 			part pin { attribute d : Integer = offset + 1; }
 			attribute reach : Integer = offset + 1;
+			attribute besidePin : Integer = pin.d;
 		};
 		part plain { attribute d : Integer = offset + 1; }
 	}
@@ -19,6 +20,7 @@ package test {
 		attribute onDefault : Integer = vehicleB.mount.pin.d;
 		attribute onRedefined : Integer = vehicleC.mount.pin.d;
 		attribute memberOnRedefined : Integer = vehicleC.mount.reach;
+		attribute siblingOnRedefined : Integer = vehicleC.mount.besidePin;
 		attribute outsideBody : Integer = vehicleC.plain.d;
 	}
 }

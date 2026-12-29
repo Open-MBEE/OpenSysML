@@ -806,15 +806,25 @@ func (ec *EvalContext) occurrenceReference(sym *symbols.Symbol) (Value, bool, er
 		return ec.ctx.emptyOptionalDeclaration(sym)
 	}
 	ec.ctx.noteDeclarationRead(sym)
-	if holder := ec.bodyHolder(sym); holder != nil && ec.ctx.namesOneObject(sym) {
-		inst, err := ec.ctx.bodyOccurrence(sym, holder)
-		if err != nil {
-			return Value{}, true, fmt.Errorf("usage %s: %w", SymbolText(sym), err)
-		}
-		val, err := ec.ctx.objectValue(inst)
+	if val, ok, err := ec.bodyPartValue(sym); ok {
 		return val, true, err
 	}
 	val, err := ec.ctx.denotedValue(sym)
+	return val, true, err
+}
+
+// bodyPartValue is the object a part declared in a `{ … }` body denotes on the object the
+// body is evaluated on. ok is false when sym is no such part.
+func (ec *EvalContext) bodyPartValue(sym *symbols.Symbol) (Value, bool, error) {
+	holder := ec.bodyHolder(sym)
+	if holder == nil || !ec.ctx.namesOneObject(sym) {
+		return Value{}, false, nil
+	}
+	inst, err := ec.ctx.bodyOccurrence(sym, holder)
+	if err != nil {
+		return Value{}, true, fmt.Errorf("usage %s: %w", SymbolText(sym), err)
+	}
+	val, err := ec.ctx.objectValue(inst)
 	return val, true, err
 }
 
