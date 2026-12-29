@@ -122,6 +122,7 @@ func Enumerations() []Enumeration {
 var (
 	indexOnce          sync.Once
 	propertiesByName   map[string][]Property
+	propertiesByIRI    map[string]Property
 	classesByName      map[string]Class
 	enumerationsByName map[string]Enumeration
 )
@@ -129,8 +130,10 @@ var (
 func index() {
 	indexOnce.Do(func() {
 		propertiesByName = make(map[string][]Property, len(properties))
+		propertiesByIRI = make(map[string]Property, len(properties))
 		for _, p := range properties {
 			propertiesByName[p.Name] = append(propertiesByName[p.Name], p)
+			propertiesByIRI[p.IRI] = p
 		}
 		classesByName = make(map[string]Class, len(classes))
 		for _, c := range classes {

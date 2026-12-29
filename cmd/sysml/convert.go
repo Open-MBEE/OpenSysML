@@ -402,6 +402,12 @@ func convertRecorded(input string, to convert.Format) (int, error) {
 	return exitHolds, nil
 }
 
+// errRDFProfileTarget refuses -rdf-profile, the default named included, on a target that is not Turtle.
+var errRDFProfileTarget = errors.New("-rdf-profile applies to -convert ttl: it is the Turtle output whose properties it names")
+
+// errOntologyProfileBranch refuses the ontology profile as what a repository branch holds.
+var errOntologyProfileBranch = errors.New("-rdf-profile ontology does not apply to a repository branch: a branch holds the graph in the profile it is read back in")
+
 // convertOptions are the conversion settings -id asks for, refusing it for a
 // direction it does not apply to.
 func convertOptions(from, to convert.Format) (convert.Options, error) {
@@ -421,6 +427,13 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 		return opts, convert.ErrInterchangeIncludesImplied
 	}
 	opts.IncludeImplied = includeImplied
+	if flagGiven("rdf-profile") && to != convert.FormatTurtle {
+		return opts, errRDFProfileTarget
+	}
+	if rdfProfile.profile != convert.ProfileFlexo && includeImplied {
+		return opts, convert.ErrOntologyProfileIncludesImplied
+	}
+	opts.Profile = rdfProfile.profile
 	conversionInclusionRecord = nil
 	opts.Tool, opts.ToolVersion = "sysml", build().Version
 	if from == convert.FormatTurtle || from == convert.FormatAPIJSON {

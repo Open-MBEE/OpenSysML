@@ -1100,6 +1100,25 @@ jobs:
           name: Check the metamodel table matches the pinned SysML.ecore
           command: make ontology-table-check
 
+      # The modules are never committed, so the check is that the pinned sources still partition:
+      # every source triple in one module, every metamodel term declared by one.
+      - restore_cache:
+          keys:
+            - ontology-sources-v1-{{ checksum "scripts/download-ontology-sources.sh" }}
+
+      - run:
+          name: Download the ontology sources
+          command: ./scripts/download-ontology-sources.sh
+
+      - save_cache:
+          key: ontology-sources-v1-{{ checksum "scripts/download-ontology-sources.sh" }}
+          paths:
+            - build/ontology-sources
+
+      - run:
+          name: Check the ontology modules generate from the pinned sources
+          command: make ontology-modules-check
+
       # The index of the library's element ids is committed: a change to the library
       # files or to how the conversion mints ids without regenerating it fails here.
       - run:
