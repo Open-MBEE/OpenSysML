@@ -5,10 +5,10 @@
 # Usage: scripts/wait-for-release-gate.sh <tag> <commit-sha>
 # Needs `gh` authenticated (GH_TOKEN) and GH_REPO set to owner/name.
 #
-# CircleCI publishes SHA256SUMS.txt.bundle last, and only after the test suite
-# and build-release passed on the tag, so its presence is the release gate:
+# CircleCI publishes SHA256SUMS.txt.bundle only after the test suite and
+# build-release passed on the tag, so its presence is the release gate:
 # nothing is signed or added to a release CircleCI rejected. A nightly's release
-# is created with it. The gate also holds until the release is no longer a
+# is created with it. Its assets upload in no fixed order, so the gate also holds until the release is no longer a
 # draft, every file SHA256SUMS.txt lists is uploaded, and the signature is over
 # the SHA256SUMS.txt the release holds now: a rebuilt tag replaces its assets one
 # by one, so the new manifest can stand beside the previous build's signature.

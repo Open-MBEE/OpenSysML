@@ -121,9 +121,10 @@ func TestReleaseGateWaitsForTheSignatureOverItsManifest(t *testing.T) {
 	}
 }
 
-// TestCircleCIUploadsTheManifestSignatureLast fails when the tag pipeline uploads the
-// signature, which the gate reads as "published", with the other assets rather than after them.
-func TestCircleCIUploadsTheManifestSignatureLast(t *testing.T) {
+// TestCircleCIUploadsTheSignatureWithItsManifest fails when the tag pipeline uploads the release
+// in more than one ghr call or leaves the signature out of it: ghr publishes a new release when a
+// call ends, so a second call would leave the release public without its signature in between.
+func TestCircleCIUploadsTheSignatureWithItsManifest(t *testing.T) {
 	raw, err := os.ReadFile("../../.circleci/config.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -133,10 +134,12 @@ func TestCircleCIUploadsTheManifestSignatureLast(t *testing.T) {
 		t.Fatal("the publish-github-release job no longer has its Publish Release on GitHub step")
 	}
 	uploads := regexp.MustCompile(`(?s)\n\s+ghr -t .*?\n\s+(dist/\S+)\n`).FindAllStringSubmatch(step, -1)
-	if len(uploads) != 2 || uploads[0][1] != "dist/release/" || uploads[1][1] != "dist/SHA256SUMS.txt.bundle" {
-		t.Fatalf("the step uploads %v, want dist/release/ and then dist/SHA256SUMS.txt.bundle alone", uploads)
+	if len(uploads) != 1 || uploads[0][1] != "dist/release/" {
+		t.Fatalf("the step uploads %v, want dist/release/ in one call", uploads)
 	}
-	if regexp.MustCompile(`(?m)^\s*mv [^#\n]*SHA256SUMS\.txt\.bundle[^\n]* dist/release/`).MatchString(step) {
-		t.Error("the step moves SHA256SUMS.txt.bundle into dist/release/, so it is uploaded with the other assets")
+	for _, name := range []string{"SHA256SUMS.txt", "SHA256SUMS.txt.bundle"} {
+		if !regexp.MustCompile(`(?m)^\s*mv [^#\n]*dist/` + regexp.QuoteMeta(name) + `( [^\n]*)? dist/release/$`).MatchString(step) {
+			t.Errorf("the step does not move %s into dist/release/, so the release is published without it", name)
+		}
 	}
 }
