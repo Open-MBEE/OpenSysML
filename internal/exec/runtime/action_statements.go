@@ -202,9 +202,12 @@ func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement
 	for _, f := range h.at.Graph.FeaturesOf(nodeID(h.at.Graph, h.perf.decl())) {
 		own[f.Node] = true
 	}
-	var node lower.FlowNode
-	if h.perf.block == nil {
-		node = h.perf.at.flowNode()
+	node := h.perf.at.flowNode()
+	if h.perf.block != nil {
+		node = lower.FlowNode{}
+		if id := nodeID(h.at.Graph, h.perf.block); id != 0 {
+			node = lower.FlowNode{Graph: h.at.Graph, ID: id}
+		}
 	}
 	fp.Reads, fp.Writes = placesOf(fp.Reads, node, own), placesOf(fp.Writes, node, own)
 	if model.stamped == nil {
