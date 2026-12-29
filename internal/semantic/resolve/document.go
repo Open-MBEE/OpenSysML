@@ -1942,10 +1942,8 @@ func (r *Resolver) chainMemberOf(sym *symbols.Symbol, name string, chain ast.Nod
 	return nil, false
 }
 
-// ValueBodyMembers are the features sym inherits from the `{ … }` it is valued with: its public
-// members, sym specializing the result of its value, which specializes the body the value refers to
-// (KerML 8.3.3.3.4 checkFeatureValuationSpecialization, 8.3.4.8.5
-// checkFeatureReferenceExpressionResultSpecialization, 8.4.4.9.3).
+// ValueBodyMembers are the public members of the `{ … }` sym is valued with, where its declaration
+// has it specialize its value's result, which specializes that body (KerML 8.3.3.3.4, 8.3.4.8.5).
 func (r *Resolver) ValueBodyMembers(sym *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
 	if scope := valueBodyScopeOf(sym); scope != nil {

@@ -268,7 +268,7 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 			return
 		}
 		var names []string
-		for _, s := range m.resolver.ValueBodyMembers(owner) {
+		for _, s := range m.valueBodyMembers(owner) {
 			name := m.EffectiveNameOf(s)
 			if seenName[name] || seenSym[s] || m.maskedBy(mask, s) {
 				continue
@@ -382,7 +382,7 @@ func (m *Model) MemberNames(sym *symbols.Symbol) []string {
 		for _, member := range m.impliedNamedMembers(owner) {
 			add(m.EffectiveNameOf(member))
 		}
-		for _, member := range m.resolver.ValueBodyMembers(owner) {
+		for _, member := range m.valueBodyMembers(owner) {
 			add(m.EffectiveNameOf(member))
 		}
 	}
@@ -437,7 +437,7 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 	}
 	// The `{ … }` a feature is valued with is no source of its own: the feature inherits the body's
 	// public members through its value's result (KerML 8.3.3.3.4, 8.3.4.8.5), after what it declares.
-	if s, ok := m.resolver.ValueBodyMember(sym, name); ok && !yield(s) {
+	if s, ok := m.valueBodyMember(sym, name); ok && !yield(s) {
 		return
 	}
 	for _, sup := range m.lookupSources(sym) {
@@ -445,7 +445,7 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 			if !m.eachScopedContribution(sym, sup, name, yield) {
 				return
 			}
-			if s, ok := m.resolver.ValueBodyMember(sup, name); ok && m.passedOnTo(sym, s) && !yield(s) {
+			if s, ok := m.valueBodyMember(sup, name); ok && m.passedOnTo(sym, s) && !yield(s) {
 				return
 			}
 			continue

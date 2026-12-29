@@ -11,11 +11,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
-// A feature valued by a body expression, with no specialization or direction of its own,
-// specializes the value's result, which specializes the body (KerML 8.3.3.3.4
-// checkFeatureValuationSpecialization, 8.3.4.8.5
-// checkFeatureReferenceExpressionResultSpecialization, 8.4.4.9.3), so a chain through the
-// feature reads the body's public members at any depth and through another valued feature.
+// A feature valued by a body specializes the value's result, which specializes the body (KerML
+// 8.3.3.3.4, 8.3.4.8.5), so a chain through it reads the body's public members at any depth.
 func TestChainThroughBodyValuedFeatureReadsTheBodysMembers(t *testing.T) {
 	got := resolvedWithModel(t, `package N {
 	part def Vehicle { part mount; }
@@ -75,6 +72,49 @@ func TestDeclaredMemberHidesTheValueBodysMemberOfItsName(t *testing.T) {
 }`)
 	want := []string{"unresolved member: inBody", "unresolved member: inBody"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("diagnostics = %q, want %q", got, want)
+	}
+}
+
+// The declared member is closer than the body's for what inherits from the feature, attributes too.
+func TestInheritedChainReadsTheDeclaredMemberBeforeTheValueBodys(t *testing.T) {
+	got := resolvedWithModel(t, `package P {
+	part base = { part pin { attribute fromBody = 1; } part extra; } { part pin { attribute declared = 2; } }
+	part sub :> base;
+	part checkBaseDeclared { ref r :> base.pin.declared; }
+	part checkSubDeclared { ref r :> sub.pin.declared; }
+	part checkSubExtra { ref r :> sub.extra; }
+}`)
+	if len(got) != 0 {
+		t.Fatalf("diagnostics = %q, want none", got)
+	}
+}
+
+// A subject, actor or stakeholder is directed without writing so, so none specializes its value's
+// result (KerML 8.3.3.3.4) and none reads the members of the body it is valued with.
+func TestReflectivelyDirectedBodyValuedFeatureReadsNoBodyMembers(t *testing.T) {
+	got := resolvedWithModel(t, `package P {
+	requirement def R { subject s = { part pin; }; stakeholder st = { part pin; }; }
+	use case def U { actor a = { part pin; }; }
+	part viaSubject { ref r :> R::s.pin; }
+	part viaStakeholder { ref r :> R::st.pin; }
+	part viaActor { ref r :> U::a.pin; }
+}`)
+	want := []string{"unresolved member: pin", "unresolved member: pin", "unresolved member: pin"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("diagnostics = %q, want %q", got, want)
+	}
+}
+
+// A metadata body's `tag = …` redefines the feature it names, so it does not specialize its value's
+// result (KerML 8.3.3.3.4) and does not read the members of the body it is valued with.
+func TestMetadataBodyFeatureValuedByABodyReadsNoBodyMembers(t *testing.T) {
+	got := resolvedWithModel(t, `package P {
+	metadata def M { attribute tag; }
+	part host { metadata m : M { tag = { part pin; }; } }
+	part viaMeta { ref r :> host.m.tag.pin; }
+}`)
+	if want := []string{"unresolved member: pin"}; strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("diagnostics = %q, want %q", got, want)
 	}
 }
