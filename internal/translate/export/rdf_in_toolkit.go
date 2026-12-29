@@ -935,9 +935,6 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		if n.isMessage(t, m) {
 			return true
 		}
-		if n.writtenDirectioned(t) {
-			return false
-		}
 		return m != "" && !ontology.IsAncestorOrSelf(m, "Succession") &&
 			(m == mMembership || m == mSubaction || !relationshipLike(m))
 	}
@@ -950,7 +947,7 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 			continue
 		}
 		for j := i - 1; j >= 0; j-- {
-			if sequenced(members[j]) {
+			if sequenced(members[j]) && !n.writtenDirectioned(members[j]) {
 				previous = members[j]
 				break
 			}
