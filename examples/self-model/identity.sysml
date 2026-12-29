@@ -117,7 +117,7 @@ package OpenSysMLIdentity {
     // file or a live endpoint); only -sync-apply writes, the rest is a dry run.
     #Identity part def SyncCommand :> CodeUnit {
         attribute :>> goPackage = "cmd/sysml";
-        attribute flags : String = "-sync-diff, -sync-apply, -sync-base, -sync-state, -sync-confirm-deletes, -sync-mint-ids, -sync-annotate";
+        attribute flags : String = "-sync-diff, -sync-apply, -sync-base, -sync-state, -sync-confirm-deletes, -sync-confirm-view-exits, -sync-mint-ids, -sync-annotate";
         attribute conflictsFailExit : Boolean = true;
     }
 
