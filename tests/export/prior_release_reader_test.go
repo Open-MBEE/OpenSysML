@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,6 +35,57 @@ func TestPriorReleaseGraphsStillRead(t *testing.T) {
 		readsPriorRelease(t, "unresolved.sysml", "unresolved."+release, release, false)
 		readsPriorRelease(t, "subsettings.sysml", "subsettings."+release, release, false)
 		readsPriorRelease(t, "inherited.sysml", "inherited."+release, release, false)
+	}
+}
+
+// TestPriorReleaseShortNameRedefinitionStillReads reads a graph 0.13.0 wrote, where `:>> keyDecisionPoint`
+// is the element NPR7123 gives that short name: it is written back by that short name, not today's reading.
+func TestPriorReleaseShortNameRedefinitionStillReads(t *testing.T) {
+	t.Parallel()
+	const release = "v0.13.0"
+	const redefinition = "sysml:redefines <urn:sysmlv2:element:05a92cd8-69d8-53f8-9d67-dd4504fce435>"
+	dir := filepath.Join("testdata", "releases")
+	model, err := os.ReadFile(filepath.Join(dir, "short-name.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if today := structureOf(t, "short-name.sysml", model, convert.FormatSysML); strings.Contains(today, redefinition) {
+		t.Fatal("today's writer reads the redefinition as 0.13.0 did, so the graph no longer tells the two apart")
+	}
+	turtle, err := os.ReadFile(filepath.Join(dir, "short-name."+release+".ttl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(turtle), redefinition) {
+		t.Fatalf("the graph %s wrote does not state %s", release, redefinition)
+	}
+	document, err := os.ReadFile(filepath.Join(dir, "short-name."+release+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []struct {
+		name   string
+		graph  []byte
+		format convert.Format
+	}{
+		{"turtle", turtle, convert.FormatTurtle},
+		{"turtle without source", withoutSourceText(t, turtle), convert.FormatTurtle},
+		{"api-json", document, convert.FormatAPIJSON},
+	} {
+		t.Run(g.name, func(t *testing.T) {
+			t.Parallel()
+			back, err := convert.Convert(release, g.graph, g.format, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("the graph %s wrote is refused: %v", release, err)
+			}
+			if !strings.Contains(string(back), "redefines NPR7123::keyDecisionPoint = kdpA;") {
+				t.Errorf("the redefinition is not written by the short name the graph names the member from:\n%s", back)
+			}
+			got := structureOf(t, release+".sysml", back, convert.FormatSysML)
+			if !strings.Contains(got, redefinition) || !strings.Contains(got, `sysml:name "keyDecisionPoint"`) {
+				t.Errorf("the graph %s wrote reads back redefining another element, or under another name:\n%s", release, back)
+			}
+		})
 	}
 }
 
@@ -204,4 +256,82 @@ func firstDifference(want, got string) string {
 		}
 	}
 	return fmt.Sprintf("%d lines, want %d", len(gotLines), len(wantLines))
+}
+
+// vocabularyTerm is a term of the vocabulary as Turtle writes it; a literal is cut out before it is looked for.
+var (
+	turtleLiteral  = regexp.MustCompile(`"""(?s:.*?)"""|"(?:\\.|[^"\\])*"`)
+	vocabularyTerm = regexp.MustCompile(`\b(?:sysml|sysx|json):[A-Za-z][A-Za-z0-9]*`)
+)
+
+// termsOf are the vocabulary terms a Turtle graph states.
+func termsOf(turtle []byte) []string {
+	return vocabularyTerm.FindAllString(string(turtleLiteral.ReplaceAll(turtle, nil)), -1)
+}
+
+// TestVocabularyTermsAreFrozen holds the terms the release graphs and today's writer state to
+// testdata/releases/frozen-terms.txt, which only grows (docs/reference/rdf-mapping.md, Vocabulary versions).
+func TestVocabularyTermsAreFrozen(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join("testdata", "releases")
+	list, err := os.ReadFile(filepath.Join(dir, "frozen-terms.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	frozen := map[string]bool{}
+	var listed []string
+	for _, line := range strings.Split(string(list), "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if frozen[line] {
+			t.Errorf("frozen-terms.txt lists %s twice", line)
+		}
+		frozen[line] = true
+		listed = append(listed, line)
+	}
+	if !slices.IsSorted(listed) {
+		t.Error("frozen-terms.txt is not sorted, so two changes adding terms cannot be merged line by line")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stated := map[string]string{}
+	for _, entry := range entries {
+		name := entry.Name()
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch filepath.Ext(name) {
+		case ".ttl":
+			for _, term := range termsOf(content) {
+				stated[term] = name
+			}
+		case ".sysml":
+			turtle, err := convert.Convert(name, content, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("%s to turtle: %v", name, err)
+			}
+			for _, term := range termsOf(turtle) {
+				if _, ok := stated[term]; !ok {
+					stated[term] = "today's graph of " + name
+				}
+			}
+		}
+	}
+	if len(stated) == 0 {
+		t.Fatal("no graph under testdata/releases states a term")
+	}
+	for _, term := range slices.Sorted(maps.Keys(stated)) {
+		if !frozen[term] {
+			t.Errorf("%s states %s, which frozen-terms.txt does not list: a new term is added there, and a renamed one keeps a reader for the name it had", stated[term], term)
+		}
+	}
+	for _, term := range listed {
+		if _, ok := stated[term]; !ok {
+			t.Errorf("no graph under testdata/releases states the frozen term %s any more: commit a graph that states it, as a release wrote it, so that reading it stays gated", term)
+		}
+	}
 }

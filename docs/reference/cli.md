@@ -3101,7 +3101,7 @@ sysml: legacy.xmi is a SysML v1 model, which is migrated, not converted: every e
 2
 
 $ sysml examples/state-machine-demo.sysml -convert ttl -o /tmp/state-machine.ttl; echo $?
-note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and its vocabulary may change without a compatibility path; see docs/reference/rdf-mapping.md § Status
+note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and does not yet read every graph another tool writes; see docs/reference/rdf-mapping.md § Status
 wrote /tmp/state-machine.ttl (ttl, 10216 bytes)
 0
 ```

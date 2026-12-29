@@ -179,8 +179,8 @@ type Conversion struct {
 	// inferred learns what it was inferred as.
 	From Format
 	To   Format
-	// Experimental is the service's own word that the conversion may change without a
-	// compatibility path, as RDF and API JSON do; an older service's mark is read instead.
+	// Experimental is the service's own word that the conversion is not yet stable, as RDF
+	// and API JSON are not; an older service's mark is read instead.
 	Experimental bool
 	// ExperimentalNotice says what is experimental about the conversion, empty
 	// when it is not.

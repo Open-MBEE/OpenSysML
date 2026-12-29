@@ -593,8 +593,8 @@ compatible:
   the error model (`Code`, `StatusError`, `FailureError`, `VerifyError`,
   `EditError`, `ErrFailure`), and the data types they exchange. Changes will be
   additive.
-- **Experimental**: RDF conversion, whose vocabulary may change without a
-  compatibility path — a `Conversion` says so in `Experimental` and
+- **Experimental**: RDF conversion, which does not yet read back every graph another tool writes
+  (its vocabulary is frozen) — a `Conversion` says so in `Experimental` and
   `ExperimentalNotice`.
 
 The `Client` interface is sealed, so adding a method is not a breaking change.

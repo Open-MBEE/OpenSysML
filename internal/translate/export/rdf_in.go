@@ -6059,6 +6059,11 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		return "", err
 	}
 	spelled := d.spelledName(target)
+	if short, ok := d.redefinedByShortName(el, term, target); ok {
+		segments := naming.Segments(spelled)
+		segments[len(segments)-1] = naming.Segment(short)
+		spelled = strings.Join(segments, "::")
+	}
 	key := nameKey{member: d.writtenQName(el), target: target.qname}
 	scope := referenceScope(spelled, target.qname, el.qname, el.scope)
 	written := spelled
@@ -6081,6 +6086,35 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		}
 	}
 	return qualifiedNameText(written), nil
+}
+
+// redefinedByShortName is target's short name where el, declaring no name, redefines target and is
+// named by that short name: written by target's own name, the redefinition would name el otherwise.
+func (d *decoder) redefinedByShortName(el *element, term rdf.Term, target *element) (string, bool) {
+	subject := rdf.IRI(el.iri)
+	if !slices.Contains(d.graph.Objects(subject, rdf.SysML+"redefines"), term) {
+		return "", false
+	}
+	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+		if _, declared := d.nameOf(el, rdf.SysML+property); declared {
+			return "", false
+		}
+	}
+	stated, ok := d.nameOf(el, rdf.SysML+pName)
+	if !ok {
+		return "", false
+	}
+	if name, ok := d.effectiveName(target); !ok || name == stated {
+		return "", false
+	}
+	short, ok := d.nameOf(target, rdf.SysML+pDeclaredShortName)
+	if target.library {
+		short, ok = "", false
+		if lib, found := d.libraryCatalog.ElementNamed(target.qname); found && lib.Symbol != nil && lib.Symbol.HasShortName() {
+			short, ok = lib.Symbol.ShortName, true
+		}
+	}
+	return short, ok && short == stated
 }
 
 // unshadowedName is the shortest spelling of qname relative to scope whose first segment no namespace
