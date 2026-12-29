@@ -58,7 +58,8 @@ func (m *Model) ReturnParametersOf(sym *symbols.Symbol) ReturnParameters {
 		return ReturnParameters{}
 	}
 	// A result parameter redefines the result of each general (KerML 1.1 §8.3.3.3.4 checkFeatureResultRedefinition).
-	held := m.featuresHeldBy(sym, ownedResults, false)
+	result := func(general []*symbols.Symbol) []*symbols.Symbol { return general[:min(len(general), 1)] }
+	held := m.featuresHeldBy(sym, ownedResults, result)
 	return ReturnParameters{Members: held.members, Redefined: held.redefined}
 }
 

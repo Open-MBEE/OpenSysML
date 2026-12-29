@@ -54,14 +54,15 @@ func (m *Model) ViewRenderings(view *symbols.Symbol) ([]ViewRendering, error) {
 	return out, nil
 }
 
-// ViewRenderingMembers returns view's `render` members, owned or inherited (SysML v2 §8.3.26.7). One it
-// owns redefines Views::View::viewRendering, as each inheritable one does, so it inherits none beside it.
+// ViewRenderingMembers returns view's `render` members, owned or inherited (SysML v2 §8.3.26.7). One a
+// view owns redefines the view rendering of each view it specializes (§8.4.22.6 checkRenderingUsageRedefinition).
 func (m *Model) ViewRenderingMembers(view *symbols.Symbol) []*symbols.Symbol {
 	if m == nil || view == nil {
 		return nil
 	}
 	renders := func(sym *symbols.Symbol) []*symbols.Symbol { return usageMembersOfKind(sym, ast.UsageViewRendering) }
-	return m.featuresHeldBy(view, renders, true).members
+	every := func(general []*symbols.Symbol) []*symbols.Symbol { return general }
+	return m.featuresHeldBy(view, renders, every).members
 }
 
 // RenderingTarget returns the rendering a `render`/`rendering` member names and

@@ -12,9 +12,8 @@ type featureInheritance struct {
 	m *Model
 	// owned answers the features of the kind a type declares.
 	owned func(*symbols.Symbol) []*symbols.Symbol
-	// commonBase states that all of the kind redefine one library feature. An owned one then keeps the
-	// type from inheriting any; it otherwise redefines, unstated, the first one of each general.
-	commonBase bool
+	// overridden answers, of the features a general has, those one a type owns redefines unstated.
+	overridden func([]*symbols.Symbol) []*symbols.Symbol
 
 	held    map[*symbols.Symbol]*featuresHeld
 	ofKind  map[*symbols.Symbol]bool
@@ -32,9 +31,9 @@ type featuresHeld struct {
 	passed []*symbols.Symbol
 }
 
-func (m *Model) featuresHeldBy(sym *symbols.Symbol, owned func(*symbols.Symbol) []*symbols.Symbol, commonBase bool) *featuresHeld {
+func (m *Model) featuresHeldBy(sym *symbols.Symbol, owned func(*symbols.Symbol) []*symbols.Symbol, overridden func([]*symbols.Symbol) []*symbols.Symbol) *featuresHeld {
 	w := &featureInheritance{
-		m: m, owned: owned, commonBase: commonBase,
+		m: m, owned: owned, overridden: overridden,
 		held:    map[*symbols.Symbol]*featuresHeld{},
 		ofKind:  map[*symbols.Symbol]bool{},
 		implied: map[*symbols.Symbol][]*symbols.Symbol{},
@@ -64,18 +63,15 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 				inheritable = append(inheritable, feature)
 			}
 		}
-		if len(owned) == 0 || len(from.members) == 0 {
+		if len(owned) == 0 {
 			continue
 		}
-		targets := from.members
-		if !w.commonBase {
-			targets = targets[:1]
-			for _, feature := range owned {
-				w.implied[feature] = append(w.implied[feature], targets...)
-			}
-		}
+		targets := w.overridden(from.members)
 		for _, target := range targets {
 			direct[target] = true
+		}
+		for _, feature := range owned {
+			w.implied[feature] = append(w.implied[feature], targets...)
 		}
 	}
 

@@ -78,6 +78,13 @@ func TestViewRenderingCountsInheritedOnes(t *testing.T) {
 		view def Hidden :> N { private render r1; }
 		view def Beyond :> Hidden, B;
 		view def Unnamed :> N, B { rendering :>> n; }
+		view def Under :> A { render r2; }
+		view def Implied :> A, Under;
+		view implied : Implied;
+		view def Twice :> Under { render r1; }
+		view def ThroughTwo :> A, Under, Twice;
+		view def Secret { private render r1; }
+		view def Open :> Secret, B;
 	}`
 	w8dWantLines(t, src, "only-one-view-rendering", 6, 8, 21, 22, 25)
 }
