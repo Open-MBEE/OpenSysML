@@ -24,6 +24,9 @@ func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
 		{"private override of another general", "m.kerml", "function X :> F { private return x; } function G :> X, F, H;", 1},
 		{"private plain override of another general", "m.kerml", "function X :> F { private out x redefines r; } function G :> X, F, H;", 2},
 
+		{"private return is not inherited", "m.kerml", "function X :> F { private return x; } function G :> X, H;", 0},
+		{"private return of a direct general", "m.sysml", "calc def A { private return r; } calc def B { return s; } calc def C :> A, B;", 0},
+		{"protected return is inherited", "m.kerml", "function X { protected return x; } function G :> X, H;", 1},
 		{"private override leaves one", "m.kerml", "function X :> F { private return x; } function G :> X, F;", 0},
 		{"own return redefines both", "m.kerml", "function G :> F, H { return q; }", 0},
 		{"one general", "m.kerml", "function G :> F; function K :> G;", 0},
