@@ -1567,9 +1567,8 @@ func (run *calcRun) lookupBody(ctx *Context, name string) (Value, bool) {
 	return Value{}, false
 }
 
-// unvaluedLocal is the feature name denotes in the usage when its body declares it and
-// the run left it with no value: one stated without a value that no step wrote, which is
-// bound to nothing (KerML 8.4.4.11) though the body reads it as null.
+// unvaluedLocal is the feature name denotes when the body states it without a value and no
+// step wrote it: bound to nothing (KerML 8.4.4.11), though the body reads it as null.
 func (run *calcRun) unvaluedLocal(ctx *Context, name string) (*symbols.Symbol, bool) {
 	feature, resolved := ctx.model.semantics.LookupMember(run.shape.Sym, name)
 	if !resolved || !run.shape.declaresLocal(name) {
