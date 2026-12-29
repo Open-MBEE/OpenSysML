@@ -502,6 +502,20 @@ type calcUsageStart struct {
 // run is answered instead, with no start, where this activation evaluated the
 // usage already.
 func (ctx *Context) beginCalcUsage(reader *EvalContext, sym *symbols.Symbol) (*calcUsageStart, *calcRun, error) {
+	return ctx.beginCalcUsageWith(reader, sym, ctx.calcShapeOf)
+}
+
+// calcUsageMembersRun is calcUsageRun for a read of the usage's members: a usage
+// computing no result still performs, and its other features hold values.
+func (ctx *Context) calcUsageMembersRun(reader *EvalContext, sym *symbols.Symbol) (*calcRun, error) {
+	start, run, err := ctx.beginCalcUsageWith(reader, sym, ctx.calcInterfaceOf)
+	if err != nil || run != nil {
+		return run, err
+	}
+	return ctx.finishCalcUsageRun(start)
+}
+
+func (ctx *Context) beginCalcUsageWith(reader *EvalContext, sym *symbols.Symbol, shapeOf func(*symbols.Symbol) (*loadedCalc, error)) (*calcUsageStart, *calcRun, error) {
 	if !lower.IsCalcUsageSymbol(sym) {
 		return nil, nil, fmt.Errorf(
 			"%w: %s does not evaluate output features", errNotACalcUsage, ctx.QualifiedName(sym),
@@ -510,7 +524,7 @@ func (ctx *Context) beginCalcUsage(reader *EvalContext, sym *symbols.Symbol) (*c
 	if err := ctx.checkCalcTyping(sym); err != nil {
 		return nil, nil, err
 	}
-	shape, err := ctx.calcShapeOf(sym)
+	shape, err := shapeOf(sym)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1352,10 +1366,7 @@ func (ec *EvalContext) evalCalcUsageMembers(sym *symbols.Symbol, parts []ast.Nam
 // evalCalcUsageMembersAs is evalCalcUsageMembers reading the first of parts under the
 // name first, which the usage gives the member an inherited path wrote under another.
 func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string, parts []ast.NameSegment) (Value, error) {
-	start, run, err := ec.ctx.beginCalcUsage(ec, sym)
-	if err == nil && run == nil {
-		run, err = ec.ctx.finishCalcUsageRun(start)
-	}
+	run, err := ec.ctx.calcUsageMembersRun(ec, sym)
 	if err != nil {
 		if value, ok := ec.ctx.unboundSubjectRead(sym, first, err); ok {
 			return ec.chainMemberValue(value, parts[1:], first)
@@ -1389,6 +1400,9 @@ func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string,
 		}
 		return ec.chainMemberValue(value, parts[1:], name)
 	}
+	if run.shape.Uncomputed != nil && run.readsOutput(ec.ctx, name) {
+		return Value{}, run.shape.Uncomputed
+	}
 	value, err := run.output(ec.ctx, name)
 	if errors.Is(err, errUnknownOutput) {
 		if value, ok, readErr := ec.occurrenceMember(run, name, parts[1:]); ok {
@@ -1399,6 +1413,16 @@ func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string,
 		return Value{}, err
 	}
 	return ec.chainMemberValue(value, parts[1:], name)
+}
+
+// readsOutput reports whether name reads an output of the usage, its result
+// parameter included: what a usage computing nothing holds no value for.
+func (run *calcRun) readsOutput(ctx *Context, name string) bool {
+	if _, declared := run.shape.output(name); declared || name == program.ResultOutputName {
+		return true
+	}
+	sym, found := ctx.model.semantics.LookupMember(run.shape.Sym, name)
+	return found && resultParameter(sym)
 }
 
 // memberValue reads a member of the usage that is no output — a parameter (subject,
@@ -1603,7 +1627,7 @@ func (run *calcRun) nestedUsage(ctx *Context, name string) (*calcRun, bool, erro
 	if !ok || !lower.IsCalcUsageSymbol(sym) {
 		return nil, false, nil
 	}
-	nested, err := ctx.calcUsageRun(run.bindingEnv(ctx, run.shape.BodyOwner), sym)
+	nested, err := ctx.calcUsageMembersRun(run.bindingEnv(ctx, run.shape.BodyOwner), sym)
 	if err != nil {
 		return nil, true, err
 	}

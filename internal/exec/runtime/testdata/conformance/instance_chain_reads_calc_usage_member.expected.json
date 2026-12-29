@@ -1,0 +1,28 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "compared": {"type": "Boolean", "value": true},
+    "constant": {"type": "Integer", "value": 2},
+    "twice": {"type": "Integer", "value": 4},
+    "viaInput": {"type": "Integer", "value": 8},
+    "besideOutput": {"type": "Integer", "value": 2},
+    "viaLocalBody": {"type": "Integer", "value": 7},
+    "viaAbstract": {"type": "Integer", "value": 2},
+    "viaRedefinition": {"type": "Integer", "value": 9},
+    "viaAttribute": {"type": "Integer", "value": 6},
+    "viaPart": {"type": "Integer", "value": 5},
+    "viaNested": {"type": "Integer", "value": 2},
+    "fromNested": {"type": "Integer", "value": 3},
+    "nestedResult": {"type": "Integer", "value": 3},
+    "viaHost": {"type": "Integer", "value": 2},
+    "hostTotal": {"type": "Integer", "value": 8},
+    "besideResult": {"type": "Integer", "value": 2},
+    "shared": {"type": "Integer", "value": 2},
+    "noResult": {"error": "calc test::rig::c has no return expression"},
+    "noOutput": {"error": "calc test::rig::unbound binds none of its outputs (o)"},
+    "noInheritedResult": {"error": "calc test::rig::unlabelled has no return expression"},
+    "noNestedResult": {"error": "calc test::Nesting::inner has no return expression"}
+  }
+}
