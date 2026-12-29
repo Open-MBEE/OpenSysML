@@ -83,6 +83,10 @@ type activity struct {
 	m   *migration
 	act *sysmlv1.Element // the owner of the nodes and edges
 	def *sysmlv1.Element // the element whose v2 body is written; names are distinct in it
+	// part names the generated actions of def this body is written within, outermost
+	// first, when it is a part of a loop; partRole is the part's role in a made id.
+	part     []string
+	partRole string
 	// ctx is the parameter the actions act on in place of this, when they take one.
 	ctx   *behaviorContext
 	names map[*sysmlv1.Element]string
@@ -344,8 +348,15 @@ func (a *activity) edgeFresh(e *sysmlv1.Element, base string) string {
 }
 
 // made records the control node name, written in the body for the behavior or node e, as
-// identified by e's xmi:id and role where e's own identity stands.
+// identified by e's xmi:id and role where e's own identity stands. In a part of a loop the
+// name is the part's member, and a node made for the loop itself takes the part's role too.
 func (a *activity) made(e *sysmlv1.Element, name, role string) {
+	for _, within := range slices.Backward(a.part) {
+		name = writeName(within) + "::" + name
+	}
+	if e == a.def && a.partRole != "" {
+		role = a.partRole + "-" + role
+	}
 	a.m.declaresBeside(e, a.def, name, role)
 }
 

@@ -161,3 +161,21 @@ var (
 	standIns      = regexp.MustCompile(`(?m)MigrationMetadata::StandIn about (.*);$`)
 	madeControlID = regexp.MustCompile(`-(start|fork|join|merge|terminate|spread)$`)
 )
+
+// A control node made up in a part of a loop is a member of that part: it takes its id
+// there, and the fork off a part's start takes the loop's id with the part's role, so the
+// forks of two parts of one loop do not share one.
+func TestMadeControlNodeOfALoopPartIsIdentifiedInThePart(t *testing.T) {
+	const body = "Model::Loops::Looping::loop::iterate::cycle::closing::again::body::"
+	r := migrateProject(t, fixtureWith(t, "loops",
+		`<edge xmi:type="uml:ControlFlow" xmi:id="_bc1" source="_plus" target="_inc"/>`, ``), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, body+"fork", "_loop-body-start", "p")
+	r = migrateProject(t, fixtureWith(t, "loops",
+		`<edge xmi:type="uml:ControlFlow" xmi:id="_bc1" source="_plus" target="_inc"/>`,
+		`<edge xmi:type="uml:ControlFlow" xmi:id="_bc1" source="_plus" target="_inc"/>`+
+			`<edge xmi:type="uml:ControlFlow" xmi:id="_bc9" source="_plus" target="_last"/>`), "p")
+	table, idx = identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, body+"fork", "_plus-fork", "p")
+	wantIdentity(t, table, idx, body+"join", "_last-join", "p")
+}
