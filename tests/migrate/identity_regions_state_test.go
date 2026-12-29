@@ -96,3 +96,30 @@ func TestParallelStateIdStandsUnderANumberedName(t *testing.T) {
 	table, idx := identityTable(t, r.Notation)
 	wantIdentity(t, table, idx, "Model::Plant::Life::Donate::regions2", "_donate-regions", "p")
 }
+
+// The payload id made of a port whose xmi:id would be an id derived under the parallel state's
+// made id is not written, and the port's entry says so; the port and the state keep theirs.
+func TestParallelStateIdTakesBackAPayloadIdDerivedUnderIt(t *testing.T) {
+	const at, end = `<packagedElement xmi:type="uml:Class" xmi:id="_plant"`, `</xmi:XMI>`
+	block := `<packagedElement xmi:type="uml:Class" xmi:id="_b" name="Blk">
+      <ownedAttribute xmi:type="uml:Port" xmi:id="_donate-regions_p" name="feed" type="_speed" aggregation="composite"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_speed" name="Speed"/>
+    `
+	applied := `<sysml:Block xmi:id="_sb" base_Class="_b"/>
+  <sysml:FlowPort xmi:id="_fp" base_Port="_donate-regions_p" direction="out"/>
+`
+	r := migrateProject(t, fixtureWith(t, "orthogonal_initials", at, block+at, end, applied+end), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Plant::Life::Donate::regions", "_donate-regions", "p")
+	wantIdentity(t, table, idx, "Model::Blk::feed", "_donate-regions_p", "p")
+	wantNoMadeIdentity(t, r.Notation, "_donate-regions_p-payload")
+	notes := ""
+	for _, e := range entriesFor(r, "_donate-regions_p") {
+		notes += e.Note
+	}
+	const want = "the identity _donate-regions_p-payload made of its xmi:id is not written: it is an expression-node id of Model::Plant::Life::Donate::regions"
+	if !strings.Contains(notes, want) {
+		t.Errorf("_donate-regions_p notes = %q, want %q", notes, want)
+	}
+}
