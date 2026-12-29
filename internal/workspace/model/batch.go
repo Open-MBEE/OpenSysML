@@ -281,6 +281,29 @@ func (w *Workspace) commitBatch(ctx context.Context, was map[string]uint64, docs
 	w.invalidateLocked(stale...)
 }
 
+// rebuildForBatchLocked drops what the resolver keeps when a batch will analyze more of names than it
+// keeps, as on a reload, so one batch takes them all. Records are read over the resolver, which stays.
+func (w *Workspace) rebuildForBatchLocked(names []string) {
+	if w.resolver == nil || w.records != nil || len(w.regatherPending) == 0 {
+		return
+	}
+	batch, kept := 0, len(w.diagCache)
+	for _, name := range names {
+		if _, cached := w.diagCache[name]; w.docs[name] == nil || cached {
+			continue
+		}
+		if w.alone[name] {
+			kept++
+		} else {
+			batch++
+		}
+	}
+	if batch > 1 && batch > kept {
+		w.invalidateAllLocked()
+		clear(w.alone)
+	}
+}
+
 // DiagnosticsAll returns the named documents' diagnostics in the order named (nil
 // for an unknown name), analyzing the uncached ones on the workers, then caching.
 // A document an edit to another took a batch's diagnostics from is analyzed
@@ -294,6 +317,7 @@ func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 	var pending []string
 	var batch *passes.Batch
 	var alone []string
+	w.rebuildForBatchLocked(names)
 	for _, name := range names {
 		doc := w.docs[name]
 		if doc == nil || doc.Recorded() || !w.alone[name] {

@@ -165,13 +165,16 @@ type Regatherer interface {
 // InDocument runs f, the analysis of doc: what it memoizes about doc's own
 // nodes is owned by doc, and the documents it reads are doc's dependencies.
 // Failures resolved here are reported to f and memoized as reported, so the
-// analysis must be the first to resolve doc's references (see Query).
+// analysis starts from none of doc's answers: one kept would report nothing.
 func (r *Resolver) InDocument(doc string, f func()) {
 	if !r.Tracking() {
 		f()
 		return
 	}
 	r.Diagnostics = nil
+	if len(r.stack) == 0 {
+		r.dropFrame(doc)
+	}
 	r.EnterDoc(doc)
 	defer r.LeaveDoc()
 	f()

@@ -679,12 +679,12 @@ func TestDiagnosticsAllKeepsAnAnalysisAnEditDidNotMove(t *testing.T) {
 }
 
 // Documents replaced together are analyzed by a batch again, on the workers,
-// though an earlier edit had moved them to the resolver.
+// though an earlier edit had moved them to the resolver; the others stay there.
 func TestDiagnosticsAllBatchesDocumentsReplacedTogether(t *testing.T) {
 	doc := func(i, version int) Input {
 		return Input{Name: fmt.Sprintf("/v%d.sysml", i), Content: fmt.Appendf(nil, "part def V%d_%d;", i, version), Version: version}
 	}
-	names := []string{"/v1.sysml", "/v2.sysml", "/v3.sysml"}
+	names := []string{"/v1.sysml", "/v2.sysml", "/v3.sysml", "/v4.sysml", "/v5.sysml"}
 	batched := func(ws *Workspace) []string {
 		var held []string
 		for _, name := range names {
@@ -695,9 +695,9 @@ func TestDiagnosticsAllBatchesDocumentsReplacedTogether(t *testing.T) {
 		return held
 	}
 	ws := NewWorkspace()
-	ws.OpenAll([]Input{doc(1, 1), doc(2, 1)})
-	ws.DiagnosticsAll(names[:2])
-	ws.OpenAll([]Input{doc(3, 1)})
+	ws.OpenAll([]Input{doc(1, 1), doc(2, 1), doc(3, 1), doc(4, 1)})
+	ws.DiagnosticsAll(names[:4])
+	ws.OpenAll([]Input{doc(5, 1)})
 	ws.DiagnosticsAll(names)
 	if held := batched(ws); len(held) != 0 {
 		t.Fatalf("after an edit to another, a batch still holds %v", held)

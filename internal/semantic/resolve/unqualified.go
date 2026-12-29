@@ -1182,8 +1182,8 @@ func (r *Resolver) aliasUnread(sym *symbols.Symbol) bool {
 	if !ok || al.For == nil {
 		return false
 	}
-	_, done := r.memo[al.For]
-	return !done
+	_, read := r.aliasTargetRead(sym, al)
+	return !read
 }
 
 // aliasMissed reports whether sym is an alias standing for itself that named

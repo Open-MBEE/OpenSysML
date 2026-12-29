@@ -33,8 +33,29 @@ func (r *Resolver) AliasNamesNothing(sym *symbols.Symbol) bool {
 	if !ok || al.For == nil {
 		return false
 	}
+	failed, read := r.aliasTargetRead(sym, al)
+	return read && failed
+}
+
+// aliasTargetRead answers whether the alias sym's target reference failed, once it is read. Another
+// document's alias is that document's to report: unread while references are walked, read quietly after.
+func (r *Resolver) aliasTargetRead(sym *symbols.Symbol, al *ast.Alias) (failed, read bool) {
+	if r.Tracking() && r.foreignAlias(sym) {
+		if r.document != "" || r.resolving[al.For] != 0 {
+			return false, false
+		}
+		named := false
+		r.aside(func() { _, named = r.AliasTarget(sym) })
+		return !named, true
+	}
 	res, done := r.memo[al.For]
-	return done && !res.ok
+	return done && !res.ok, done
+}
+
+// foreignAlias reports whether sym is declared outside the document under analysis.
+func (r *Resolver) foreignAlias(sym *symbols.Symbol) bool {
+	analyzing := r.analyzing()
+	return analyzing != "" && sym.DocName != "" && sym.DocName != analyzing
 }
 
 // ResolveAliasTarget follows an alias symbol to its ultimate non-alias target.
