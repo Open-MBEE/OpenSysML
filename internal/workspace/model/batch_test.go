@@ -630,3 +630,49 @@ func TestBatchRecordsReadsOnlyForARecordCache(t *testing.T) {
 		t.Fatalf("recorded user.sysml reports %v, loaded %v", got, want)
 	}
 }
+
+// An edit takes every batch-computed diagnostic; analyzed over the resolver
+// after it, a document keeps its analysis until an edit moves what it read.
+func TestDiagnosticsAllKeepsAnAnalysisAnEditDidNotMove(t *testing.T) {
+	doc := func(i int) Input {
+		return Input{Name: fmt.Sprintf("/v%d.sysml", i), Content: fmt.Appendf(nil, "part def V%d { part e : Lib::Engine; }", i)}
+	}
+	ws := NewWorkspace()
+	ws.OpenAll([]Input{{Name: "/lib.sysml", Content: []byte("package Lib { part def Engine; }")}, doc(1), doc(2)})
+	names := []string{"/lib.sysml", "/v1.sysml", "/v2.sysml"}
+	clean := func(when string) {
+		t.Helper()
+		for i, diags := range ws.DiagnosticsAll(names) {
+			if len(diags) != 0 {
+				t.Fatalf("%s, %s: %v", when, names[i], diags)
+			}
+		}
+	}
+	clean("opened together")
+	for i := 3; i <= 6; i++ {
+		before := map[string]uint64{}
+		for _, name := range names {
+			before[name] = ws.AnalysisStamp(name)
+		}
+		ws.OpenAll([]Input{doc(i)})
+		names = append(names, fmt.Sprintf("/v%d.sysml", i))
+		clean(fmt.Sprintf("with /v%d.sysml", i))
+		again := 0
+		for name, stamp := range before {
+			if ws.AnalysisStamp(name) != stamp {
+				again++
+			}
+		}
+		// The first edit moves the three the batch analyzed to the resolver.
+		if want := map[bool]int{true: 3, false: 0}[i == 3]; again != want {
+			t.Fatalf("opening /v%d.sysml analyzed %d earlier documents again, want %d", i, again, want)
+		}
+	}
+	// An edit that moves what the others read is still seen by them.
+	ws.OpenAll([]Input{{Name: "/lib.sysml", Content: []byte("package Lib { part def Motor; }"), Version: 2}})
+	for i, diags := range ws.DiagnosticsAll(names) {
+		if (len(diags) == 0) != (names[i] == "/lib.sysml") {
+			t.Fatalf("after Engine was renamed, %s: %v", names[i], diags)
+		}
+	}
+}
