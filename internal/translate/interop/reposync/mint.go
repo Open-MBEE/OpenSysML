@@ -67,14 +67,18 @@ type minter struct {
 	satellites map[rdf.Term]rdf.Term // see satellitesOf
 }
 
-// satellitesOf maps each unnamed node onto the nearest owner its id extends by a suffix: the one it
-// derives from. A declared id is nobody's satellite, whatever it begins with.
+// satellitesOf maps each unnamed node onto what its id derives from: a membership's member, else the
+// nearest owner the id extends by a suffix. A declared id is nobody's, whatever it begins with.
 func satellitesOf(g *rdf.Graph) map[rdf.Term]rdf.Term {
 	satellites := map[rdf.Term]rdf.Term{}
 	owners := NewOwners(g)
 	for _, subject := range g.Subjects() {
 		if !subject.IsIRI() || !strings.HasPrefix(subject.Value, rdf.Element) && !strings.HasPrefix(subject.Value, rdf.Expression) ||
 			g.HasProperty(subject, rdf.SysML+"qualifiedName") || g.BoolValue(subject, rdf.OpenSysML+"declaredId") {
+			continue
+		}
+		if member := rdf.IRI(strings.TrimSuffix(subject.Value, membershipSuffix)); member != subject && g.HasProperty(member, rdf.RDFType) {
+			satellites[subject] = member
 			continue
 		}
 		seen := map[rdf.Term]bool{subject: true}
@@ -107,13 +111,14 @@ func (m minter) term(term rdf.Term) rdf.Term {
 		return term
 	}
 	mints := m.mints
-	if _, own := mints[rdf.LocalName(term.Value)]; !own {
+	if _, own := mints[rdf.LocalName(term.Value)]; !own && m.satellites[term].Value != "" {
 		for owner, ok := m.satellites[term]; ok; owner, ok = m.satellites[owner] {
 			if minted, exists := mints[rdf.LocalName(owner.Value)]; exists {
 				id := rdf.LocalName(term.Value)
 				return rdf.IRI(strings.TrimSuffix(term.Value, id) + minted + strings.TrimPrefix(id, rdf.LocalName(owner.Value)))
 			}
 		}
+		return term
 	}
 	switch {
 	case strings.HasPrefix(term.Value, rdf.Element):

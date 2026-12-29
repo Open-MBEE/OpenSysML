@@ -18,7 +18,9 @@ func TestMintedNodesMatchTheAnnotatedModel(t *testing.T) {
 	const notation = `package P {
 	part def A;
 	part def B :> A;
-	part a : A { attribute m : ScalarValues::Real = 3; part b [2] : B; }
+	part a : A { attribute m : ScalarValues::Real = 3; part b [2] : B;
+		part own : B { @IdentityMetadata::ElementId { id = "P__a_own"; } }
+		attribute limit = 3 { @IdentityMetadata::ElementId { id = "P__a_part"; } } }
 	part a2 : A :> a { part :>> b; }
 	part a_two : A { @IdentityMetadata::ElementId { id = "P__A_v2"; } part typed : B; }
 	requirement def R { subject v : A; }
@@ -57,7 +59,9 @@ func TestMintedNodesMatchTheAnnotatedModel(t *testing.T) {
 			t.Errorf("minting writes %s, which the annotated model does not hold", node)
 		}
 	}
-	if !slices.Contains(got, rdf.Element+"P__A_v2_ft0 FeatureTyping") {
-		t.Error("the typing of the element declaring P__A_v2 moved with P__A")
+	for _, node := range []string{"P__A_v2_ft0 FeatureTyping", "P__a_own_ft0 FeatureTyping", "P__a_own_om FeatureMembership", "P__a_part_om FeatureMembership"} {
+		if !slices.Contains(got, rdf.Element+node) {
+			t.Errorf("minting moves %s, whose element declares its id", node)
+		}
 	}
 }
