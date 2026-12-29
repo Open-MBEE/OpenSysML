@@ -158,6 +158,10 @@ type contentPlan struct {
 	// made is the role of the identity made for the block, "" when none is, and madeCalc
 	// that of the calculation it holds.
 	made, madeCalc string
+
+	// madeQuery is the role of the identity made for the block's row query, "" when none
+	// is, and madeParameter that of the query's one parameter.
+	madeQuery, madeParameter string
 }
 
 // docSuffix names a document's definition after its class.
@@ -2998,6 +3002,7 @@ func (m *migration) writeBlock(dp *docPlan, cp *contentPlan, path string) []stri
 	cp.target = path + "::" + writeName(cp.name)
 	m.blockIdentity(dp, cp.target, cp.made, documentRole)
 	m.blockIdentity(dp, cp.target+"::"+cp.calc(), cp.madeCalc, cp.made)
+	m.queryIdentity(dp, cp)
 	switch cp.kind {
 	case "Section":
 		var notes []string
