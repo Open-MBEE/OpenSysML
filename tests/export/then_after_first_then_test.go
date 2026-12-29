@@ -9,10 +9,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
-// `first c then j;` is a SuccessionAsUsage whether or not `succession` is written (SysML v2 §7.13.5), and a
-// succession is no occurrence, so the `then` after either spelling sequences from `j` (§7.17.4). The graph
-// states that source, gives the notation back without the source text, and a graph that sequences the
-// `then` from `c`, as one exported before the two spellings agreed does, is refused, not re-sequenced.
+// `first c then j;` is a succession with or without the keyword (§7.13.5), so the `then` after it sequences
+// from `j` (§7.17.4); a graph sequencing it from `c`, as an older export does, is refused, not re-sequenced.
 func TestThenAfterFirstThenSequencesFromTheNearestOccurrence(t *testing.T) {
 	t.Parallel()
 	for name, head := range map[string]string{
@@ -43,9 +41,8 @@ func TestThenAfterFirstThenSequencesFromTheNearestOccurrence(t *testing.T) {
 	}
 }
 
-// A usage written with a direction is a parameter, no node a `then` sequences from, so the graph's reader
-// looks past it as the parser does; a `subject`, `actor` or `stakeholder` is written with none and stays the
-// source, though the graph states it `in`.
+// The graph's reader looks past a usage written with a direction, as the parser does; a `subject`, `actor`
+// or `stakeholder` is written with none and stays the source, though the graph states it `in`.
 func TestThenIsReadPastAParameterInTheGraph(t *testing.T) {
 	t.Parallel()
 	const def, body = "action def Step;\n    part def Vehicle;\n    ", "action c;\n        action j;\n        "
@@ -82,5 +79,48 @@ func TestThenIsReadPastAParameterInTheGraph(t *testing.T) {
 				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
 			}
 		})
+	}
+}
+
+// A graph that records no spelling states no source for the `then`, so the reader infers it past the parameter.
+func TestThenSourceIsInferredPastAParameter(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ owner, member string }{
+		"in":      {"action def A", "in p;"},
+		"out":     {"action def A", "out p;"},
+		"inout":   {"action def A", "inout p;"},
+		"return":  {"action def A", "return p;"},
+		"subject": {"use case def A", "subject v;"},
+		"actor":   {"use case def A", "actor r;"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := "package P {\n    " + c.owner + " {\n        action j;\n        " + c.member + "\n        then action d;\n    }\n}\n"
+			if back := interchangeRoundTrip(t, src); back != src {
+				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+			}
+		})
+	}
+}
+
+// A normative graph owns `in action p` through a ParameterMembership, which makes it no source either.
+func TestThenIsReadPastAnActionParameterOfANormativeGraph(t *testing.T) {
+	t.Parallel()
+	const src = "package P {\n    action def Step;\n    action def A {\n        action c;\n        action j;\n        in action p : Step;\n        first c then j;\n        then action d;\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	const owned, normative = "elmt:P__A__p_om\n    a sysml:FeatureMembership", "elmt:P__A__p_om\n    a sysml:ParameterMembership"
+	if strings.Count(string(turtle), owned) != 1 {
+		t.Fatalf("the graph should own p through one FeatureMembership:\n%s", turtle)
+	}
+	graph := withoutTriples(t, []byte(strings.Replace(string(turtle), owned, normative, 1)), "sysx:sourceText")
+	back, err := convert.Convert("m.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	if !strings.Contains(string(back), "first c then j;\n        then action d;") {
+		t.Fatalf("the `then` should still follow the succession:\n%s", back)
 	}
 }

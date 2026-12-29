@@ -2190,7 +2190,8 @@ func (d *decoder) writtenDirectioned(el *element) bool {
 		return err == nil
 	}
 	_, directed := d.stringOf(el, rdf.SysML+pDirection)
-	return directed && !d.parameterMember(el)
+	kind, keyword := d.parameterMembershipKind(el)
+	return directed && (!keyword || kind == ast.UsageObjective)
 }
 
 // isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that is no edge,
