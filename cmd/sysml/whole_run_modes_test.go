@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,8 +44,14 @@ func TestWholeRunModesRefuseAnotherOperation(t *testing.T) {
 		cmd.Dir = dir
 		wantReport(t, runCommand(t, cmd), 2, tc.want)
 	}
-	// A boolean mode switched off asks for nothing, so it is no second operation.
+	// An operation switched off or given empty asks for nothing, so it is no second one.
 	for _, args := range [][]string{
+		{"-metamodel-table", "-bundle="},
+		{"-metamodel-table", "-unbundle=", "-compile=", "-import="},
+		{"-metaclass-graph", "-list=", "-list-kind=", "-list-form="},
+		{"-html-default-css", "-sync-diff=", "-sync-apply="},
+		{"-html-default-css", "-convert=", "-migrate=", "-render=", "-render-all="},
+		{"-metamodel-table", "-render-document=", "-render-documents=", "-compare-results="},
 		{"-metamodel-table", "-html-default-css=false"},
 		{"-metamodel-table", "-metaclass-graph=false", "-fix=false"},
 		{"-html-default-css", "-metamodel-table=false"},
@@ -57,6 +64,32 @@ func TestWholeRunModesRefuseAnotherOperation(t *testing.T) {
 		cmd.Dir = dir
 		if run := runCommand(t, cmd); run.status != 0 || run.stdout == "" {
 			t.Errorf("sysml %v = status %d, %d bytes: %s", args, run.status, len(run.stdout), run.stderr)
+		}
+	}
+	project := filepath.Join(t.TempDir(), "project")
+	if err := os.Mkdir(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		".project.json": `{"name": "p", "version": "1.0.0", "usage": []}`,
+		".meta.json":    `{"index": {}, "created": "2026-01-01T00:00:00Z"}`,
+	} {
+		if err := os.WriteFile(filepath.Join(project, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, args := range [][]string{
+		{"-fix=false", "-html-default-css=false", "-metaclass-graph=false", "-metamodel-table=false"},
+		{"-list=", "-list-kind=", "-list-form=", "-sync-diff=", "-sync-apply="},
+		{"-compile=", "-import=", "-unbundle="},
+		{"-convert=", "-migrate=", "-render=", "-render-all=", "-render-document=", "-render-documents="},
+	} {
+		archive := filepath.Join(t.TempDir(), fmt.Sprintf("p%d.kpar", i))
+		cmd := exec.Command(binary, append([]string{"-bundle", project, "-o", archive}, args...)...)
+		cmd.Dir = dir
+		run := runCommand(t, cmd)
+		if _, err := os.Stat(archive); run.status != 0 || err != nil {
+			t.Errorf("sysml -bundle %v = status %d, archive %v: %s", args, run.status, err, run.stderr)
 		}
 	}
 	if left, err := os.ReadDir(dir); err != nil || len(left) != 0 {

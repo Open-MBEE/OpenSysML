@@ -360,17 +360,27 @@ func resolveJobs() (int, error) {
 // conversion, migration, sync, query, graph, evaluation, check or listing).
 func modelRunRequested() bool {
 	return renderDoc != "" || renderDocsDir != "" || renderView != "" || renderAllDir != "" ||
-		convertFormat != "" || migrateFormat != "" || flagGiven("sync-diff") || flagGiven("sync-apply") ||
+		convertFormat != "" || migrateFormat != "" || syncDiffWith != "" || syncApplyTo != "" ||
 		queryText != "" || graphsSubject != "" || len(evalExprs) > 0 || modelChecks.requested() ||
-		flagGiven("list") || flagGiven("list-kind") || flagGiven("list-form")
+		listWhat != "" || listKinds != "" || listForm != ""
 }
 
-// operationFlags are the flags outside modelRunRequested that each ask for work of
-// their own; a new one belongs here, so a mode that is the whole run refuses it.
-var operationFlags = []string{
-	"html-default-css", "metaclass-graph", "metamodel-table", "bundle", "unbundle",
-	"compile", "import-diagram", "import",
-	"fix", "rename", "extract-definition", "inline-definition",
+// operations are the flags outside modelRunRequested that each ask for work of their
+// own, read by value: one switched off or given empty asks for none. A new one
+// belongs here, so a mode that is the whole run refuses it.
+var operations = map[string]func() bool{
+	"html-default-css":   func() bool { return htmlShowCSS },
+	"metaclass-graph":    func() bool { return metaclassGraph },
+	"metamodel-table":    func() bool { return metamodelTable },
+	"bundle":             func() bool { return bundleDir != "" },
+	"unbundle":           func() bool { return unbundleFile != "" },
+	"compile":            func() bool { return compileCalc != "" },
+	"import-diagram":     func() bool { return importDiagramPath != "" },
+	"import":             func() bool { return slices.ContainsFunc(dataImports, func(path string) bool { return path != "" }) },
+	"fix":                func() bool { return fixModel },
+	"rename":             func() bool { return len(refactorings.ops) > 0 },
+	"extract-definition": func() bool { return len(refactorings.ops) > 0 },
+	"inline-definition":  func() bool { return len(refactorings.ops) > 0 },
 }
 
 // anotherOperation reports whether the run asked for work beyond the flags named,
@@ -379,26 +389,12 @@ func anotherOperation(own ...string) bool {
 	if modelRunRequested() {
 		return true
 	}
-	for _, name := range operationFlags {
-		if !slices.Contains(own, name) && flagAsked(name) {
+	for name, asked := range operations {
+		if !slices.Contains(own, name) && asked() {
 			return true
 		}
 	}
 	return false
-}
-
-// flagAsked reports whether the run named this flag to ask for its work: a
-// boolean flag written as -name=false is given, and asks for nothing.
-func flagAsked(name string) bool {
-	asked := false
-	flag.Visit(func(f *flag.Flag) {
-		if f.Name != name {
-			return
-		}
-		boolean, ok := f.Value.(interface{ IsBoolFlag() bool })
-		asked = !ok || !boolean.IsBoolFlag() || f.Value.String() == "true"
-	})
-	return asked
 }
 
 // flagGiven reports whether the run named this flag, which an empty value
