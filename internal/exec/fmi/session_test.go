@@ -7,9 +7,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -420,6 +422,81 @@ func TestSessionIdleCountsFromInit(t *testing.T) {
 	m.evict(clock.Now())
 	if err := s.Step(ctx, 0.2); err != nil {
 		t.Fatalf("the first step after a slow open: %v", err)
+	}
+}
+
+// TestSessionReopenedDuringALongStep pins that an Open waiting behind a step
+// longer than the idle bound leaves the session usable for the next step.
+func TestSessionReopenedDuringALongStep(t *testing.T) {
+	fmu := decayFMU(t)
+	uri := fileURI(fmu)
+	p := parseProbe(t, fmt.Sprintf(decayDriver, uri))
+	call := decayCall(t, p, uri, 3)
+	resetModes(t, "session")
+	clock := newFakeClock()
+	var m *SessionManager
+	var stepping atomic.Bool
+	var reads atomic.Int64
+	now := func() time.Time { reads.Add(1); return clock.Now() }
+	looked := make(chan struct{}, 1)
+	reopened := make(chan error, 1)
+	var again *Session
+	ctx := context.Background()
+	// The manager reads its timeout inside a step, with the session locked: the
+	// second Open reaches the session here, then the idle bound passes.
+	longStep := func() time.Duration {
+		if stepping.CompareAndSwap(true, false) {
+			before := reads.Load()
+			go func() {
+				var err error
+				again, err = m.Open(ctx, "alice", call)
+				reopened <- err
+			}()
+			<-looked
+			// The second Open waits for the session holding the manager's lock.
+			for i := 0; i < 1_000_000 && m.mu.TryLock(); i++ {
+				m.mu.Unlock()
+				goruntime.Gosched()
+			}
+			// An Open that reads the clock before it waits has read it by now.
+			for i := 0; i < 10_000 && reads.Load() == before; i++ {
+				goruntime.Gosched()
+			}
+			clock.Advance(2 * time.Minute)
+		}
+		return 20 * time.Second
+	}
+	look := func() (string, error) {
+		select {
+		case looked <- struct{}{}:
+		default:
+		}
+		return runner(t), nil
+	}
+	m = newSessionManager(look, longStep, func() int { return 1 << 20 }, now,
+		SessionConfig{Idle: time.Minute, Lifetime: time.Hour})
+	t.Cleanup(func() { _ = m.Close() })
+	s, err := m.Open(ctx, "alice", call)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	<-looked
+	started := clock.Now()
+	stepping.Store(true)
+	if err := s.Step(ctx, 0.2); err != nil {
+		t.Fatalf("the long step: %v", err)
+	}
+	if spent := clock.Now().Sub(started); spent <= time.Minute {
+		t.Fatalf("the step took %s on the clock, want more than the idle bound", spent)
+	}
+	if err := <-reopened; err != nil {
+		t.Fatalf("Open during the step: %v", err)
+	}
+	if again != s {
+		t.Fatal("Open during the step did not return the stepping session")
+	}
+	if err := s.Step(ctx, 0.4); err != nil {
+		t.Fatalf("the step after an Open that waited behind a long step: %v", err)
 	}
 }
 

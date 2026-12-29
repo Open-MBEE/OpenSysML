@@ -1,0 +1,1 @@
+- **Re-opening an `fmi` evaluation session during a long step no longer makes it idle.** An `Open` for a session that was in a step longer than the idle bound recorded the time it began waiting as the session's last use, so the next step was refused as idle; the use is now recorded when the session is handed back.

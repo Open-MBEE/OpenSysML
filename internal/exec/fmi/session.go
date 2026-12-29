@@ -362,25 +362,20 @@ func (m *SessionManager) Open(ctx context.Context, caller string, call *runtime.
 		m.mu.Unlock()
 		return nil, &SessionError{Caller: caller, FMU: fmu, Detail: "the session manager is closed"}
 	}
-	now := m.clock()
 	if existing, ok := m.sessions[key]; ok {
-		reason := existing.expired(now)
-		if reason == "" {
-			existing.touch(now)
+		if existing.reuse() {
 			m.mu.Unlock()
 			return existing, nil
 		}
 		delete(m.sessions, key)
-		existing.mu.Lock()
-		_ = existing.expireLocked(reason)
-		existing.mu.Unlock()
 	}
+	now := m.clock()
 	if inFlight := m.opening[key]; inFlight != nil {
 		m.mu.Unlock()
 		select {
 		case <-inFlight.done:
 			if inFlight.session != nil {
-				inFlight.session.touch(m.clock())
+				inFlight.session.touch()
 			}
 			return inFlight.session, inFlight.err
 		case <-ctx.Done():
@@ -497,6 +492,11 @@ type Session struct {
 func (s *Session) expired(now time.Time) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.expiredLocked(now)
+}
+
+// expiredLocked is expired with s.mu held.
+func (s *Session) expiredLocked(now time.Time) string {
 	if s.manager == nil {
 		return "the session is unconfigured"
 	}
@@ -527,11 +527,26 @@ func (s *Session) timeExpired(now time.Time) string {
 	return ""
 }
 
-// touch records that a caller used the session now.
-func (s *Session) touch(now time.Time) {
+// touch records that a caller used the session now. It reads the clock under
+// the lock: a time read before waiting behind a step would set the use back.
+func (s *Session) touch() {
 	s.mu.Lock()
-	s.used = now
+	s.used = s.manager.clock()
 	s.mu.Unlock()
+}
+
+// reuse records an Open's use of a still usable session, reading the clock as
+// touch does; it closes a session that passed a bound and reports false.
+func (s *Session) reuse() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.manager.clock()
+	if reason := s.expiredLocked(now); reason != "" {
+		_ = s.expireLocked(reason)
+		return false
+	}
+	s.used = now
+	return true
 }
 
 // Caller is the identity the session is isolated for.
