@@ -211,19 +211,28 @@ func TestEveryMonteCarloDeclarationIsIdentified(t *testing.T) {
 }
 
 // A return a named connector is written as keeps that connector's xmi:id, as before; the
-// returns beside it take their made ids.
+// returns beside it take their made ids, and so does Mean, whose connector is written as observed.
 func TestReturnOfANamedConnectorKeepsTheConnectorsId(t *testing.T) {
-	r := migrateProject(t, fixtureWith(t, "montecarlo_case",
-		`xmi:id="_bindDeviation">`, `xmi:id="_bindDeviation" name="spread">`), "p")
-	table, idx := identityTable(t, r.Notation)
-	for fqn, id := range map[string]string{
-		"Settling Analysis Monte Carlo":            "_analysis-analysis",
-		"Settling Analysis Monte Carlo::Deviation": "_bindDeviation",
-		"Settling Analysis Monte Carlo::OutOfSpec": "_analysis-analysis-OutOfSpec",
+	for _, c := range []struct{ connector, def, block, stat string }{
+		{"_bindDeviation", "Settling Analysis Monte Carlo", "_analysis", "Deviation"},
+		{"_bindOutOfSpec", "Settling Analysis Monte Carlo", "_analysis", "OutOfSpec"},
+		{"_bindRetriedN", "Retried Settling Monte Carlo", "_retried", "N"},
 	} {
-		wantIdentity(t, table, idx, "Model::"+fqn, id, "p")
+		t.Run(c.connector, func(t *testing.T) {
+			r := migrateProject(t, fixtureWith(t, "montecarlo_case",
+				`xmi:id="`+c.connector+`">`, `xmi:id="`+c.connector+`" name="bound">`), "p")
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Model::"+c.def, c.block+"-analysis", "p")
+			wantIdentity(t, table, idx, "Model::"+c.def+"::"+c.stat, c.connector, "p")
+			wantIdentity(t, table, idx, "Model::"+c.def+"::Mean", c.block+"-analysis-Mean", "p")
+			if strings.Contains(string(r.Notation), `"`+c.block+"-analysis-"+c.stat+`"`) {
+				t.Error("the return of a named connector takes a made id as well")
+			}
+		})
 	}
-	if strings.Contains(string(r.Notation), `"_analysis-analysis-Deviation"`) {
-		t.Error("the return of a named connector takes a made id as well")
-	}
+	r := migrateProject(t, fixtureWith(t, "montecarlo_case",
+		`xmi:id="_bindMean">`, `xmi:id="_bindMean" name="bound">`), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Settling Analysis Monte Carlo::observed", "_bindMean", "p")
+	wantIdentity(t, table, idx, "Model::Settling Analysis Monte Carlo::Mean", "_analysis-analysis-Mean", "p")
 }

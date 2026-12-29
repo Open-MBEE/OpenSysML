@@ -524,10 +524,10 @@ func (m *migration) monteCarloRun(block *sysmlv1.Element) (usage, note string) {
 }
 
 // monteCarloNamedBinding reports whether a named connector of cs.block is written as the
-// return of stat, which then carries that connector's xmi:id and takes no id made of the block's.
+// return of stat, which then carries that connector's xmi:id; one on Mean is written as observed.
 func (m *migration) monteCarloNamedBinding(cs *monteCarloCase, stat string) bool {
 	for c, b := range cs.bindings {
-		if b.stat == stat && b.member != "" && c.Name != "" {
+		if b.stat == stat && stat != monteCarloMean && b.member != "" && c.Name != "" {
 			return true
 		}
 	}
