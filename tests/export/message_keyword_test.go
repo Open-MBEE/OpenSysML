@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
 // messageKeywordModel holds each message that relates no events in its head beside the flows the
@@ -148,19 +149,102 @@ func TestMessageKeywordAbsentFromTheGraph(t *testing.T) {
 	}
 }
 
-// A `message` keyword on a flow owning FlowEnds is refused: `message` would write its ends as events.
+// flowWithEndsModel is an abstract flow between two events: the FlowUsage a `message` keyword contradicts.
+const flowWithEndsModel = "package P {\n    item def M;\n    part a {\n        event occurrence s;\n    }\n    part b {\n        event occurrence r;\n    }\n" +
+	"    abstract flow carried of M from a.s to b.r;\n}\n"
+
+// withoutPropertiesOf drops the properties, and their json: order annotations, from one subject's block.
+func withoutPropertiesOf(t *testing.T, turtle []byte, subject string, properties ...string) []byte {
+	t.Helper()
+	blocks := strings.Split(string(turtle), "\n\n")
+	for i, block := range blocks {
+		if !strings.HasPrefix(block, subject+"\n") {
+			continue
+		}
+		for _, property := range properties {
+			for _, stated := range []string{property, "json:" + strings.TrimPrefix(property, "sysml:")} {
+				block = string(withoutProperty(t, []byte(block), stated))
+			}
+		}
+		blocks[i] = block
+		return []byte(strings.Join(blocks, "\n\n"))
+	}
+	t.Fatalf("%s is not a subject of the graph:\n%s", subject, turtle)
+	return nil
+}
+
+// A `message` keyword on a flow owning FlowEnds is refused however the graph states their ownership:
+// Type::ownedFeature is derived (KerML 8.3.3.1.10), so a conforming graph may state the ends another way.
 func TestMessageKeywordOnAFlowWithFlowEndsIsRefused(t *testing.T) {
 	t.Parallel()
-	const model = "package P {\n    item def M;\n    part a {\n        event occurrence s;\n    }\n    part b {\n        event occurrence r;\n    }\n" +
-		"    abstract flow carried of M from a.s to b.r;\n}\n"
-	turtle, err := convert.Convert("m.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle)
+	turtle, err := convert.Convert("m.sysml", []byte(flowWithEndsModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := editTurtle(t, withoutSourceText(t, turtle), "    sysml:declaredName \"carried\" ;\n",
+	contradicted := editTurtle(t, withoutSourceText(t, turtle), "    sysml:declaredName \"carried\" ;\n",
 		"    sysml:declaredName \"carried\" ;\n    sysx:declaredKeyword \"message\" ;\n")
-	back, err := convert.Convert("m.ttl", edited, convert.FormatTurtle, convert.FormatSysML)
-	if err == nil || !strings.Contains(err.Error(), "sysml:FlowEnd") {
-		t.Fatalf("the contradicted keyword converts to:\n%s\nerror: %v\nwant a refusal naming the sysml:FlowEnd", back, err)
+	for name, omitted := range map[string][]string{
+		"every ownership stated": nil,
+		"no ownedFeature":        {"sysml:ownedFeature"},
+		"end memberships only":   {"sysml:ownedFeature", "sysml:ownedMember", "sysml:connectorEnd", "sysml:ownedEndFeature"},
+		"connectorEnd only": {
+			"sysml:ownedFeature", "sysml:ownedMember", "sysml:ownedEndFeature",
+			"sysml:ownedFeatureMembership", "sysml:ownedMembership", "sysml:ownedRelationship",
+		},
+		// Only the ends and their memberships name the flow: nothing would write them in its head.
+		"membership side only": {
+			"sysml:ownedFeature", "sysml:ownedMember", "sysml:connectorEnd", "sysml:ownedEndFeature",
+			"sysml:ownedFeatureMembership", "sysml:ownedMembership", "sysml:ownedRelationship", "sysx:endForm",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			graph := withoutPropertiesOf(t, contradicted, "elmt:P__carried", omitted...)
+			back, err := convert.Convert("m.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
+			if err == nil || !strings.Contains(err.Error(), "sysml:FlowEnd") {
+				t.Fatalf("the contradicted keyword converts to:\n%s\nerror: %v\nwant a refusal naming the sysml:FlowEnd", back, err)
+			}
+		})
+	}
+}
+
+// The element form refuses the same contradiction without `ownedFeature`, under either id form.
+func TestMessageKeywordOnAFlowWithFlowEndsIsRefusedInAPIJSON(t *testing.T) {
+	t.Parallel()
+	for name, form := range map[string]export.IDForm{"qualified-name ids": export.IDQualifiedName, "uuid ids": export.IDUUID} {
+		for stated, omitted := range map[string]string{"with ownedFeature": "", "without ownedFeature": "ownedFeature"} {
+			t.Run(name+" "+stated, func(t *testing.T) {
+				t.Parallel()
+				data, err := convert.ConvertWith("m.sysml", []byte(flowWithEndsModel), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{ID: form})
+				if err != nil {
+					t.Fatal(err)
+				}
+				var elements []map[string]json.RawMessage
+				if err := json.Unmarshal(data, &elements); err != nil {
+					t.Fatalf("parse api-json: %v", err)
+				}
+				marked := false
+				for _, element := range elements {
+					delete(element, "sysx:sourceText")
+					delete(element, "sysx:sourceTail")
+					if string(element["declaredName"]) == `"carried"` {
+						delete(element, omitted)
+						element["sysx:declaredKeyword"] = json.RawMessage(`"message"`)
+						marked = true
+					}
+				}
+				if !marked {
+					t.Fatalf("the element form holds no element named carried:\n%s", data)
+				}
+				edited, err := json.Marshal(elements)
+				if err != nil {
+					t.Fatal(err)
+				}
+				back, err := convert.Convert("m.json", edited, convert.FormatAPIJSON, convert.FormatSysML)
+				if err == nil || !strings.Contains(err.Error(), "sysml:FlowEnd") {
+					t.Fatalf("the contradicted keyword converts to:\n%s\nerror: %v\nwant a refusal naming the sysml:FlowEnd", back, err)
+				}
+			})
+		}
 	}
 }

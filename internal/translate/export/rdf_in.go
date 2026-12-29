@@ -832,6 +832,9 @@ type decoder struct {
 	// parameterOwned indexes the ParameterMembership elements by the namespace
 	// each names as its own, built on first lookup.
 	parameterOwned map[string][]rdf.Term
+	// flowEndOwned is the first sysml:FlowEnd each owner holds by the end's own
+	// statement of it; built when a `message` keyword is first checked.
+	flowEndOwned map[string]rdf.Term
 	// byQName keys the elements' qualified names on their canonical form, built
 	// on first lookup.
 	byQName map[string]string
@@ -3373,6 +3376,36 @@ func (h *usageHeadWriter) leadingWords() error {
 	return nil
 }
 
+// ownedFlowEnd is a sysml:FlowEnd the flow owns: one of the ends its head writes, one of its owned
+// features, or one only the end's own side states (Type::ownedFeature is derived, KerML 8.3.3.1.10).
+func (d *decoder) ownedFlowEnd(el *element) (rdf.Term, bool) {
+	// The ends' own error surfaces where the head writes them.
+	owned, _ := d.standardEndFeatures(el)
+	owned = append(owned, d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pOwnedFeature)...)
+	for _, feature := range owned {
+		if d.metaclass(feature) == mFlowEnd {
+			return feature, true
+		}
+	}
+	if d.flowEndOwned == nil {
+		d.flowEndOwned = map[string]rdf.Term{}
+		for _, subject := range d.graph.Subjects() {
+			if d.metaclass(subject) != mFlowEnd {
+				continue
+			}
+			owner := firstIRI(d.graph, subject, pOwner, pOwningType, pOwningNamespace).Value
+			if m, stated := d.owningMembership[subject.Value]; stated {
+				owner = m.owner
+			}
+			if _, seen := d.flowEndOwned[owner]; !seen {
+				d.flowEndOwned[owner] = subject
+			}
+		}
+	}
+	end, found := d.flowEndOwned[el.iri]
+	return end, found
+}
+
 // kindKeyword settles the kind keyword where the element says more than the graph recorded.
 func (h *usageHeadWriter) kindKeyword() error {
 	d, el, kind := h.d, h.el, h.kind
@@ -3385,12 +3418,10 @@ func (h *usageHeadWriter) kindKeyword() error {
 		}
 	}
 	if kind == ast.UsageFlow && h.keyword == "message" {
-		for _, feature := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pOwnedFeature) {
-			if d.metaclass(feature) == mFlowEnd {
-				return &UnsupportedError{
-					What: fmt.Sprintf("the `message` declaration <%s>", el.iri),
-					Note: fmt.Sprintf("its sysx:%s is \"message\" and it owns the sysml:FlowEnd <%s>, which only a `flow` states: a message relates events (SysML v2 8.2.2.16 MessageEventMember), so neither keyword writes the graph back", xDeclaredKeyword, feature.Value),
-				}
+		if end, owned := d.ownedFlowEnd(el); owned {
+			return &UnsupportedError{
+				What: fmt.Sprintf("the `message` declaration <%s>", el.iri),
+				Note: fmt.Sprintf("its sysx:%s is \"message\" and it owns the sysml:FlowEnd <%s>, which only a `flow` states: a message relates events (SysML v2 8.2.2.16 MessageEventMember), so neither keyword writes the graph back", xDeclaredKeyword, end.Value),
 			}
 		}
 		// `message` states the abstractness itself (SysML v2 8.2.2.16).
