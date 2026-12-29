@@ -12,6 +12,7 @@ const frameSubjectModel = `package Refs {
 	private import SI::*;
 	private import MeasurementReferences::*;
 	private import SpatialItems::*;
+	private import MeasurementRefCalculations::*;
 	attribute base : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 	attribute posed : CartesianSpatial3dCoordinateFrame {
 		:>> mRefs = (mm, mm, mm);
@@ -27,6 +28,7 @@ const frameSubjectModel = `package Refs {
 		attribute own : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 		attribute tr : CoordinateTransformation;
 		attribute comp : CoordinateFrame;
+		attribute dv : Base::DataValue;
 		attribute n : Real = 1.0;
 		part inner : Holder;
 	}
@@ -35,6 +37,9 @@ const frameSubjectModel = `package Refs {
 	part def Clock { attribute unit : DurationUnit = s; }
 	part clock : Clock;
 	part chained : Vehicle { :>> comp = base / clock.unit; }
+	part product : Vehicle { :>> comp = 'CoordinateFrame*'(base, s); }
+	part scalar : Vehicle { :>> dv = 1.0; }
+	action def Tick { first start; then action a; then done; }
 	part indirect : Vehicle { :>> body = perSecond; }
 	attribute relayed : CoordinateFrame = perSecond;
 	part twice : Vehicle { :>> body = relayed; }
@@ -54,6 +59,7 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 	for subject, want := range map[string]string{
 		"Refs::vehicle.comp": "sysml: comp of Refs::vehicle holds a value, not an object",
 		"Refs::chained.comp": "sysml: comp of Refs::chained holds a value, not an object",
+		"Refs::product.comp": "sysml: comp of Refs::product holds a value, not an object",
 		"Refs::vehicle.n":    "sysml: n of Refs::vehicle holds a value, not an object",
 	} {
 		got := explore(subject)
@@ -61,6 +67,15 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 		if strings.Contains(got.output(), "explored") {
 			t.Errorf("%s: an exploration was reported:\n%s", subject, got.output())
 		}
+	}
+	// What a bound feature holds is the run's to tell: a value in a feature of a general
+	// type, an unset one, or a member the frame bound there lacks is a failing outcome.
+	for subject, want := range map[string]string{
+		"Refs::scalar.dv":         "error: dv of Refs::scalar holds a value (1.0), not an object",
+		"Refs::vehicle.dv":        "error: dv of Refs::vehicle holds a value (<unset>), not an object",
+		"Refs::vehicle.body.nope": `error: Refs::vehicle.body has no feature "nope"`,
+	} {
+		wantReport(t, explore(subject), 1, "✗ explored Refs::F: 1 outcome (0 values, 1 error)", want)
 	}
 	// A frame composed behind a bound feature, at any depth, is told by the run alone:
 	// a failing outcome, the same on each run and under each budget of the exploration.
@@ -89,5 +104,27 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 		t.Fatalf("the failing exploration reports no verdict:\n%s", failing)
 	} else if rest := strings.Replace(with.output(), failing[at:], "", 1); rest != without.output() {
 		t.Errorf("the other explorations report differently beside the failing one:\n%s\nwithout it:\n%s", rest, without.output())
+	}
+}
+
+// A performer path through a frame runs the behavior on the frame under each engine;
+// one through a composed frame is each run's failure, and the SMT engine's refusal.
+func TestFramePerformerExitStatus(t *testing.T) {
+	binary := buildCLI(t)
+	perform := func(performer string, flags ...string) runOutcome {
+		return check(t, binary, frameSubjectModel, append(flags, "-action", "Refs::Tick "+performer)...)
+	}
+	const held = "body of Refs::indirect holds a value (perSecond [mm/s, mm/s, mm/s]), not an object"
+	wantReport(t, perform("Refs::vehicle.body", "-schedule", "explore"), 0, "✓ explored Refs::Tick: 1 outcome")
+	wantReport(t, perform("Refs::vehicle.body", "-engine", "check"), 0, "✓ Action Refs::Tick: no violation, exhaustive")
+	wantReport(t, perform("Refs::vehicle.body", "-engine", "smt"), 0, "✓ Action Refs::Tick: no deadlock or failure")
+	wantReport(t, perform("Refs::vehicle.body", "-runs", "3", "-seed", "1"), 0, "runs Refs::Tick — 3 run(s), seed 1")
+	wantReport(t, perform("Refs::indirect.body", "-schedule", "explore"), 1, "✗ explored Refs::Tick: 1 outcome (0 values, 1 error)", "error: "+held)
+	wantReport(t, perform("Refs::indirect.body", "-engine", "check"), 1, "violation: failure after 0 moves: "+held, "standing: violated")
+	wantReport(t, perform("Refs::indirect.body", "-engine", "smt"), 2, "sysml: "+held, "standing: not covered")
+	wantReport(t, perform("Refs::indirect.body", "-runs", "3", "-seed", "1"), 1, "error 1: "+held, "error 2: "+held, "error 3: "+held)
+	for _, flags := range [][]string{{"-schedule", "explore"}, {"-engine", "check"}, {"-engine", "smt"}, {"-runs", "3", "-seed", "1"}} {
+		got := perform("Refs::vehicle.comp", flags...)
+		wantReport(t, got, 2, "sysml: comp of Refs::vehicle holds a value, not an object")
 	}
 }

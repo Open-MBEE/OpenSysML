@@ -12,6 +12,8 @@ const exploreFrameSubjectSource = `package Refs {
 	private import SI::*;
 	private import MeasurementReferences::*;
 	private import SpatialItems::*;
+	private import Collections::*;
+	private import MeasurementRefCalculations::*;
 	attribute base : CartesianSpatial3dCoordinateFrame { :>> mRefs = (mm, mm, mm); }
 	attribute posed : CartesianSpatial3dCoordinateFrame {
 		:>> mRefs = (mm, mm, mm);
@@ -28,7 +30,13 @@ const exploreFrameSubjectSource = `package Refs {
 		attribute tr : CoordinateTransformation;
 		attribute comp : CoordinateFrame;
 		attribute dflt : CoordinateFrame default = base / s;
+		attribute wa : CoordinateFrame default := base / s;
+		attribute many : CoordinateFrame[0..*] default = base / s;
+		attribute opt : CoordinateFrame[0..1];
 		attribute tensor : TensorMeasurementReference;
+		attribute arr : Array;
+		attribute dv : Base::DataValue;
+		attribute vec : VectorMeasurementReference;
 		attribute n : Real = 1.0;
 		part inner : Holder;
 	}
@@ -38,18 +46,38 @@ const exploreFrameSubjectSource = `package Refs {
 	part clock : Clock;
 	part chained : Vehicle { :>> comp = base / clock.unit; }
 	part subset : Vehicle { attribute mine :> dflt = posed; }
+	part def Subsetting :> Vehicle { attribute mine :> dflt = posed; }
+	part subsetDef : Subsetting;
+	part subsetInitial : Vehicle { attribute mine :> wa = posed; }
+	part subsetDefault : Vehicle { attribute mine :> dflt default = posed; }
+	part subsetMany : Vehicle { attribute mine :> many = posed; }
+	part subsetUnset : Vehicle { attribute mine :> dflt; }
+	part subsetComposed : Vehicle { attribute mine :> dflt = base / s; }
+	attribute def Pt { attribute x : Real = 1.0; }
+	attribute pt : Pt;
+	part general : Vehicle { :>> arr = posed; :>> dv = posed; }
+	part structured : Vehicle { :>> dv = pt; }
+	part scalar : Vehicle { :>> dv = 1.0; :>> vec = mm; }
+	calc def id1 { in f : CoordinateFrame; return : CoordinateFrame = f; }
+	calc def over { in f : CoordinateFrame; return : CoordinateFrame = f / s; }
+	part product : Vehicle { :>> comp = 'CoordinateFrame*'(base, s); }
+	part quotient : Vehicle { :>> comp = 'CoordinateFrame/'(base, s); }
+	part called : Vehicle { :>> comp = id1(posed); }
+	part chosen : Vehicle { :>> comp = if true ? posed else base / s; }
+	part calculated : Vehicle { :>> comp = over(base); }
 	part made : Vehicle { :>> comp = new CartesianSpatial3dCoordinateFrame(mRefs = (mm, mm, mm)); }
 	part indirect : Vehicle { :>> body = perSecond; }
 	attribute relayed : CoordinateFrame = perSecond;
 	part twice : Vehicle { :>> body = relayed; }
 	analysis def F { subject f : CoordinateFrame; return : Real = 1.0; }
+	analysis def D { subject d : Base::DataValue; return : Real = 1.0; }
 	analysis def M { subject m : TensorMeasurementReference; return : Real = 1.0; }
 	analysis def T { subject t : CoordinateTransformation; return : Real = 1.0; }
 	analysis def K { subject h : Holder; return : Real = h.k; }
 }`
 
-// An exploration's subject path steps through a frame or transformation feature to
-// the object it is read from, as the walk of a held object does; a scalar is refused.
+// An exploration's subject path steps through a feature that may hold a frame or transformation
+// to the object it is read from; a scalar or a composition is refused, the rest is the run's.
 func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 	s := loadSource(t, exploreFrameSubjectSource)
 	if err := s.SetSchedule(mustSchedule(t, "explore")); err != nil {
@@ -64,6 +92,26 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"K", "Refs::vehicle.inner", "✓ explored Refs::K: 1 outcome"},
 		{"M", "Refs::vehicle.tensor", "✓ explored Refs::M: 1 outcome"},
 		{"F", "Refs::subset.dflt", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::subsetDef.dflt", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::subsetInitial.wa", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::subsetDefault.dflt", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::subsetMany.many[1]", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::subsetUnset.dflt", "dflt of Refs::subsetUnset holds a value, not an object"},
+		{"F", "Refs::subsetComposed.dflt", "dflt of Refs::subsetComposed holds a value, not an object"},
+		{"D", "Refs::general.arr", "✓ explored Refs::D: 1 outcome"},
+		{"D", "Refs::general.dv", "✓ explored Refs::D: 1 outcome"},
+		{"D", "Refs::structured.dv", "✓ explored Refs::D: 1 outcome"},
+		{"D", "Refs::scalar.dv", "error: dv of Refs::scalar holds a value (1.0), not an object"},
+		{"D", "Refs::vehicle.dv", "error: dv of Refs::vehicle holds a value (<unset>), not an object"},
+		{"F", "Refs::scalar.vec", "error: vec of Refs::scalar holds a value (mm), not an object"},
+		{"F", "Refs::vehicle.opt", "error: opt of Refs::vehicle holds no object"},
+		{"F", "Refs::vehicle.body.dimensions", "error: dimensions of Refs::vehicle.body holds a value (3), not an object"},
+		{"F", "Refs::vehicle.body.nope", "error: Refs::vehicle.body has no feature \"nope\""},
+		{"F", "Refs::product.comp", "comp of Refs::product holds a value, not an object"},
+		{"F", "Refs::quotient.comp", "comp of Refs::quotient holds a value, not an object"},
+		{"F", "Refs::called.comp", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::chosen.comp", "✓ explored Refs::F: 1 outcome"},
+		{"F", "Refs::calculated.comp", "error: comp of Refs::calculated holds a value (comp [mm/s, mm/s, mm/s]), not an object"},
 		{"F", "Refs::made.comp", "✓ explored Refs::F: 1 outcome"},
 		{"F", "Refs::vehicle.comp", "comp of Refs::vehicle holds a value, not an object"},
 		{"F", "Refs::chained.comp", "comp of Refs::chained holds a value, not an object"},

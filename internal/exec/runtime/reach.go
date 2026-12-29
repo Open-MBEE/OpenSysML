@@ -607,10 +607,13 @@ func (ctx *Context) LeadsToObject(typ *symbols.Symbol) bool {
 	return ctx.isFrameType(typ) || ctx.isTransformationType(typ)
 }
 
-// ValueIsFixed reports a feature of typ whose bound value no feature subsetting it
-// replaces: one bound with `=`, or a `default` that nothing of typ subsets.
-func (ctx *Context) ValueIsFixed(typ *symbols.Symbol, feat *EffectiveFeature) bool {
-	return ctx.valueBinds(feat) && (!feat.defaultIsFallback() || len(ctx.SubsettingFeatures(nil, typ, feat.Name)) == 0)
+// ReplacingSubsetters are the features of typ whose values stand in place of feat's
+// bound value: those subsetting it when that value is a `default`, else none.
+func (ctx *Context) ReplacingSubsetters(typ *symbols.Symbol, feat *EffectiveFeature) []EffectiveFeature {
+	if !feat.defaultIsFallback() {
+		return nil
+	}
+	return ctx.SubsettingFeatures(nil, typ, feat.Name)
 }
 
 // ObjectOf is the one object a path through val reaches: the object it is, the

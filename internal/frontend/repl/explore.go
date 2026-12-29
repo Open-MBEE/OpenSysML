@@ -3,6 +3,7 @@ package repl
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -462,11 +463,44 @@ func (s *Session) checkFreshPath(label string, root *symbols.Symbol, path []obje
 	return nil
 }
 
-// composesFrame reports a feature of typ fixed to a product or quotient (`cf / u`),
-// a frame or scale read from no object a path could reach.
+// composesFrame reports a feature of typ bound to a composition, a frame or scale read from
+// no object a path could reach, which no feature subsetting it replaces with another value.
 func composesFrame(ctx *runtime.Context, typ *symbols.Symbol, feat *runtime.EffectiveFeature) bool {
-	composed, ok := feat.DefaultValue.(*ast.OperatorExpr)
-	return ok && (composed.Operator == ast.OpMul || composed.Operator == ast.OpDiv) && ctx.ValueIsFixed(typ, feat)
+	if !composition(ctx, feat) {
+		return false
+	}
+	for _, sub := range ctx.ReplacingSubsetters(typ, feat) {
+		if sub.DefaultValue != nil && !composition(ctx, &sub) {
+			return false
+		}
+	}
+	return true
+}
+
+// frameCompositions are the library calculations a product or quotient of a frame calls.
+var frameCompositions = [][]string{
+	{"MeasurementRefCalculations", "CoordinateFrame*"},
+	{"MeasurementRefCalculations", "CoordinateFrame/"},
+}
+
+// composition reports a bound value that is a product or quotient, written with
+// its operator or as a call of the library calculation the operator stands for.
+func composition(ctx *runtime.Context, feat *runtime.EffectiveFeature) bool {
+	switch e := feat.DefaultValue.(type) {
+	case *ast.OperatorExpr:
+		return e.Operator == ast.OpMul || e.Operator == ast.OpDiv
+	case *ast.InvocationExpr:
+		called, ok := ctx.Resolver().ResolveQualified(feat.DefaultScope(), e.Type)
+		if !ok || called == nil {
+			return false
+		}
+		for _, name := range frameCompositions {
+			if slices.Contains(ctx.Resolver().ResolveGlobal(name), called) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // fixedCount is a multiplicity's upper bound when finite, and whether the lower

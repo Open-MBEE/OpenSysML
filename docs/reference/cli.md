@@ -2323,9 +2323,12 @@ names is not one the session holds but a *recipe* each run follows. Three spelli
 
 The path is planned once, under the session's lock, before any run starts: an unknown usage
 (`Comms::pair.tower`), an index on a usage of one value (`Comms::pair.ground[2]`) or a step through
-a value that is no object are refused by name with nothing run. What only a run can know — a part
-its recipe left unbuilt, an index past what the run created — is that run's error, an outcome of its
-own in the table. The id the report prints (`#2`) and a path rooted at it (`#2.ground`) name an
+a usage that holds a value for certain — a scalar, or a product or quotient where it is bound
+(`:>> comp = base / s`) — are refused by name with nothing run. A usage typed by a coordinate frame,
+a scale or a transformation, or by a type those specialize (`DataValue`), may hold an object the
+path follows, as it does on a held object. What only a run can know — a part its recipe left
+unbuilt, an index past what the run created, a value where such a usage could have held an object,
+a member the object bound there lacks — is that run's error, an outcome of its own in the table. The id the report prints (`#2`) and a path rooted at it (`#2.ground`) name an
 object of *this* session, which no run sees, and are refused saying so: name the declaration
 instead. The prompt's `%instantiate` likewise creates the session's object alone, which no run
 sees; only the CLI's `-instantiate` is given to the runs. The same spellings name the performer and
