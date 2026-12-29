@@ -344,6 +344,13 @@ func (ec *EvalContext) chainMemberValue(value Value, parts []ast.NameSegment, fr
 	case ValUndetermined:
 		return ec.chainThroughUndetermined(value, parts, from)
 	default:
+		if member := ec.chainMember(parts); member != nil {
+			if held, ok, err := ec.bodyMemberValue(value, member); err != nil {
+				return Value{}, err
+			} else if ok {
+				return ec.chainMemberValue(held, parts[1:], member.Name)
+			}
+		}
 		if err := metadataOfAValue(value, parts); err != nil {
 			return Value{}, err
 		}
@@ -351,6 +358,27 @@ func (ec *EvalContext) chainMemberValue(value Value, parts []ast.NameSegment, fr
 	}
 
 	return ec.chainObjectMember(value, parts, from)
+}
+
+// bodyMemberValue reads member from the `{ … }` value is, where the body declares it: a
+// body's value is its Evaluation, whose features its members are (KerML 8.4.4.9.3).
+func (ec *EvalContext) bodyMemberValue(value Value, member *symbols.Symbol) (Value, bool, error) {
+	if value.Kind != valExpr || member == nil {
+		return Value{}, false, nil
+	}
+	env := value.exprEnv(ec)
+	scope := ec.ctx.model.loweredExpr(env.scope, value.expr()).entry.Within
+	if scope == nil || scope == env.scope || member.OwnerScope != scope {
+		return Value{}, false, nil
+	}
+	within := *env
+	within.scope = scope
+	val, ok, err := within.referencedValue(member, member.Name, member.Name)
+	// A member the body states no value for holds none, as an object's unvalued feature does.
+	if _, unvalued := errors.AsType[*NoValueError](err); unvalued {
+		return unsetFeatureValue(member.Name, ec.ctx.featureMultiplicity(member, nil), member), true, nil
+	}
+	return val, ok, err
 }
 
 // chainObjectMember continues a chain through a member of the object an instance or

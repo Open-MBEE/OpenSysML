@@ -346,6 +346,9 @@ type lowered struct {
 // expr is the lowered record.
 func (x lowered) expr() *program.Expr { return &x.entry.Expr }
 
+// answer is what a body expression answers, lowered where the body declares its members.
+func (x lowered) answer() lowered { return lowered{entry: x.entry.Answer} }
+
 // arg is the i-th operand.
 func (x lowered) arg(i int) lowered { return lowered{entry: x.entry.Operands[i]} }
 

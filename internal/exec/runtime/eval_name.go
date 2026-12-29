@@ -209,6 +209,12 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 	if !ok || sym == nil {
 		return Value{}, false, nil
 	}
+	return ec.referencedValue(sym, name, lower.NameText(qn))
+}
+
+// referencedValue is what a reference to sym, named name and written as spelled, evaluates
+// to in this scope: the object, choice or value it denotes, else how it reads without one.
+func (ec *EvalContext) referencedValue(sym *symbols.Symbol, name, spelled string) (Value, bool, error) {
 	// An inherited expression reads the feature as the running behavior
 	// inherits it: through the redefinition, when it states one.
 	sym = ec.ctx.inheritedFeature(ec.runningBehavior(), sym)
@@ -276,7 +282,7 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 	if ec.ctx.model.semantics.IsVariationFeature(sym) {
 		return Value{}, true, fmt.Errorf("%w: %s", ErrVariationUnselected, name)
 	}
-	return settled(ec.resolvedWithoutValue(sym, qn))
+	return settled(ec.withoutValue(sym, spelled))
 }
 
 // evalQualifiedName evaluates a multi-part name through the symbol the checker resolved it to.
