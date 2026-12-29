@@ -520,6 +520,7 @@ func (a *activity) loopParts(n *sysmlv1.Element, s *loopShape, partName [3]strin
 	for part := loopSetup; part <= loopBody; part++ {
 		inner := a.m.newActivity(n, n)
 		inner.nodes = s.parts[part]
+		inner.part, inner.partRole = partPath[part], [3]string{"setup", "test", "body"}[part]
 		// Each part is a named action within the loop: its nodes are members of it.
 		for _, node := range inner.nodes {
 			a.m.nestedIn[node] = partPath[part]
