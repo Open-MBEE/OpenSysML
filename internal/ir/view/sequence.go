@@ -159,7 +159,7 @@ type lifelineEnds struct {
 	proxies   map[lifelineEnd]*Node
 	ports     map[lifelineEnd]string
 	// events are the events on the lifelines referencing an end of a message, nil until one is asked for.
-	events map[semantics.MessageEvent][]lifelineEnd
+	events map[semantics.MessageEvent][]givingEvent
 }
 
 // lifelineEnd is an occurrence on one lifeline: lifelines typed alike each hold

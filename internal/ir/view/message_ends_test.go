@@ -343,3 +343,41 @@ func TestInterconnectionRenderingReadsMessageEndsThroughTheChain(t *testing.T) {
 		})
 	}
 }
+
+// An event naming the message of another occurrence (`other.ping.targetEvent`) gives this one's no end.
+func TestSequenceRenderingReadsOnlyEventsOfItsOwnMessage(t *testing.T) {
+	const seen = `part c { event occurrence seen references other.ping.targetEvent; }`
+	tests := []struct {
+		name, body, exposed string
+		rows, notices       []string
+	}{
+		{"other occurrence alone", seen, "I", nil, []string{"message ping states no target; no message is drawn"}},
+		{"beside its own", `part b { event occurrence got references ping.targetEvent; } ` + seen, "I",
+			[]string{"a.sent -> b.got: ping of Ping"}, nil},
+		{"named through its owner", `part b { event occurrence got references i.ping.targetEvent; }`, "O::i",
+			[]string{"a.sent -> b.got: ping of Ping"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			interaction := `{
+				part a { event occurrence sent references ping.sourceEvent; }
+				` + tt.body + `
+				message ping of Ping;
+				ref occurrence other : I;
+			}`
+			declared := `occurrence def I ` + interaction
+			if tt.exposed == "O::i" {
+				declared = `occurrence def I; occurrence def O { occurrence i ` + interaction + ` }`
+			}
+			rendering := renderSource(t, "P::v", `package P {
+				private import StandardViewDefinitions::*;
+				item def Ping;
+				`+declared+`
+				view v : SequenceView { expose `+tt.exposed+`; }
+			}`)
+			if got := drawnMessages(rendering); !slices.Equal(got, tt.rows) || !slices.Equal(rendering.Notices, tt.notices) {
+				t.Errorf("messages = %q, want %q; notices = %q, want %q", got, tt.rows, rendering.Notices, tt.notices)
+			}
+		})
+	}
+}

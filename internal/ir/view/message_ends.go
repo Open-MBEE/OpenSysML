@@ -25,10 +25,33 @@ func (r *Renderer) endStatings(flow *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// givingEvent is an event on a lifeline that references an end of a message, and the features its chain names
+// the message through, outermost first: `i` for `event i.ping.sourceEvent`.
+type givingEvent struct {
+	lifelineEnd
+	through []*symbols.Symbol
+}
+
+// declaredThrough reports whether inner is declared in the last feature of path, that one in the feature before
+// it, and so on, each by itself or by a feature redefining it.
+func (r *Renderer) declaredThrough(inner *symbols.Symbol, path []*symbols.Symbol) bool {
+	for i := len(path) - 1; i >= 0; i-- {
+		if inner = inner.Owner(); !r.standsFor(inner, path[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// standsFor reports whether sym is feature or redefines it.
+func (r *Renderer) standsFor(sym, feature *symbols.Symbol) bool {
+	return sym != nil && (sym == feature || slices.Contains(r.model.AllRedefinedFeatures(sym), feature))
+}
+
 // eventsOn are the events on the lifelines that give the messages of the rendering their ends.
-func (e *lifelineEnds) eventsOn(event semantics.MessageEvent) []lifelineEnd {
+func (e *lifelineEnds) eventsOn(event semantics.MessageEvent) []givingEvent {
 	if e.events == nil {
-		e.events = map[semantics.MessageEvent][]lifelineEnd{}
+		e.events = map[semantics.MessageEvent][]givingEvent{}
 		shown := make(map[*Node]*symbols.Symbol, len(e.lifelines))
 		for sym, lifeline := range e.lifelines {
 			shown[lifeline] = sym
@@ -63,17 +86,24 @@ func (e *lifelineEnds) collectEvents(lifeline *Node, sym *symbols.Symbol, visite
 				continue
 			}
 			if held := e.r.memberFor(sym, member); held != nil {
-				e.events[event] = append(e.events[event], lifelineEnd{lifeline, held})
+				path, _ := e.r.model.ReferencedFeatureChain(member)
+				e.events[event] = append(e.events[event], givingEvent{lifelineEnd{lifeline, held}, path[:len(path)-2]})
 			}
 		}
 	}
 }
 
-// givenEnd is the end of flow that an event on a lifeline gives by referencing it (`event ping.sourceEvent`).
-// More than one lifeline holding such an event leaves the end undetermined: they are returned as rivals.
-func (e *lifelineEnds) givenEnd(flow *symbols.Symbol, end int) (given lifelineEnd, rivals []*Node) {
+// givenEnd is the end of flow that an event on a lifeline gives by naming it (`event ping.sourceEvent`) in flow or
+// in stating, which flow redefines or subsets; events on several lifelines leave it undetermined, as rivals.
+func (e *lifelineEnds) givenEnd(flow, stating *symbols.Symbol, end int) (given lifelineEnd, rivals []*Node) {
 	for _, participant := range []bool{false, true} {
-		found := e.withoutGenerals(e.eventsOn(semantics.MessageEvent{Flow: flow, End: end, Participant: participant}))
+		var found []lifelineEnd
+		for _, event := range e.eventsOn(semantics.MessageEvent{Flow: stating, End: end, Participant: participant}) {
+			if e.r.declaredThrough(flow, event.through) {
+				found = append(found, event.lifelineEnd)
+			}
+		}
+		found = e.withoutGenerals(found)
 		if len(found) == 0 {
 			continue
 		}
@@ -120,7 +150,7 @@ func (r *Renderer) messageEnds(flow *symbols.Symbol, ends *lifelineEnds) (at [2]
 				at[i] = lifelineEnd{lifeline, occurrence}
 				break
 			}
-			given, rivals := ends.givenEnd(stating, i)
+			given, rivals := ends.givenEnd(flow, stating, i)
 			if len(rivals) > 0 {
 				names := make([]string, len(rivals))
 				for j, rival := range rivals {
@@ -232,26 +262,20 @@ func (w *featureWalk) givenEnd(message *symbols.Symbol, end int, within *Node) [
 	return nil
 }
 
-// referencesInto reports whether the chain event names a message by leads from the node event is stated in to
-// within, the node holding the message: `s1.ping.sourceEvent` names the one in s1, not the one in s2 of the same
-// type. A feature of the chain that is not drawn has to declare the outermost one that is.
+// referencesInto reports whether the chain event names a message by leads to the one within holds: `s1.ping.sourceEvent`
+// names that of s1, not of an s2 typed alike. A feature not drawn has to declare the outermost one drawn.
 func (w *featureWalk) referencesInto(event drawnSite, within *Node) bool {
 	path, _ := w.r.model.ReferencedFeatureChain(event.sym)
 	around, inner := within, path[len(path)-2]
-	for i := len(path) - 3; i >= 0; i-- {
-		if around == nil {
-			if inner = inner.Owner(); !w.standsFor(inner, path[i]) {
-				return false
-			}
-			continue
-		}
+	i := len(path) - 3
+	for ; i >= 0 && around != nil; i-- {
 		drawn := w.drawnAs(around, path[i])
 		if drawn == nil {
 			return false
 		}
 		around, inner = w.parent[around], drawn
 	}
-	return w.holderOf(path[0], event) == around
+	return w.r.declaredThrough(inner, path[:i+1]) && w.holderOf(path[0], event) == around
 }
 
 // holderOf is the innermost node around event drawing an element that has feature as a member; nil without one.
@@ -273,14 +297,9 @@ func (w *featureWalk) holderOf(feature *symbols.Symbol, event drawnSite) *Node {
 // drawnAs is the symbol node draws that is feature or redefines it; nil without one.
 func (w *featureWalk) drawnAs(node *Node, feature *symbols.Symbol) *symbols.Symbol {
 	for _, site := range w.sites {
-		if site.at.node == node && site.at.port == "" && w.standsFor(site.sym, feature) {
+		if site.at.node == node && site.at.port == "" && w.r.standsFor(site.sym, feature) {
 			return site.sym
 		}
 	}
 	return nil
-}
-
-// standsFor reports whether sym is feature or redefines it.
-func (w *featureWalk) standsFor(sym, feature *symbols.Symbol) bool {
-	return sym != nil && (sym == feature || slices.Contains(w.r.model.AllRedefinedFeatures(sym), feature))
 }
