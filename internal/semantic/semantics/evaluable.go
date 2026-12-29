@@ -159,7 +159,13 @@ func (m *Model) evaluableRead(scope *symbols.Scope, qn *ast.QualifiedName, depth
 // ReadModelLevelEvaluable reports whether an expression that reads sym is model-level evaluable,
 // for a caller that holds the referent as a symbol and not as a name written in a scope.
 func (m *Model) ReadModelLevelEvaluable(sym *symbols.Symbol) bool {
-	return m != nil && sym != nil && m.evaluableSymbol(sym, 0)
+	if m == nil || sym == nil || !m.evaluableSymbol(sym, 0) {
+		return false
+	}
+	// A feature some type features outside a metadata type is read of an instance (KerML 8.3.4.8.5).
+	_, isUsage := sym.Decl.(*ast.Usage)
+	featured := isUsage && EnumerationOwning(sym) == nil && !IsMetadataType(m.ownerOf(sym))
+	return !featured || len(m.FeaturingTypes(sym)) == 0
 }
 
 func (m *Model) evaluableSymbol(sym *symbols.Symbol, depth int) bool {
