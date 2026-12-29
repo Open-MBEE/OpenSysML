@@ -88,9 +88,8 @@ func TestMessageIsAbstractInAPIJSON(t *testing.T) {
 	}
 }
 
-// The graph's isAbstract is the keyword's own on a message, so the notation
-// written from it without source text adds no `abstract` the keyword implies,
-// and a second trip states what the first did.
+// A message's isAbstract is its keyword's own: notation written without source text
+// adds no `abstract` the keyword implies, and a second trip states what the first did.
 func TestMessageAbstractnessRoundTripsWithoutSourceText(t *testing.T) {
 	t.Parallel()
 	turtle, err := convert.Convert("message-abstract.sysml", []byte(messageAbstractModel), convert.FormatSysML, convert.FormatTurtle)
