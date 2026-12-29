@@ -858,8 +858,8 @@ func transitionVertexName(source ast.Node) string {
 // transitionDecl is the node a message about a transition points at: its
 // declaration, or its source when it has none.
 func transitionDecl(trans *Transition, source ast.Node) ast.Node {
-	if trans.Decl != nil {
-		return trans.Decl
+	if trans.decl != nil {
+		return trans.decl
 	}
 	return source
 }

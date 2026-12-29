@@ -291,7 +291,7 @@ func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
 			if accept.Awaits != (Awaited{TriggerAfter, "time", "accept after n"}) {
 				t.Errorf("the timed accept awaits %+v", accept.Awaits)
 			}
-			if stated := triggerExpr(accept.Trigger); stated == nil || flow.Exprs.Entry(accept.TriggerExprID).Tree != stated {
+			if stated := triggerExpr(accept.trigger); stated == nil || flow.Exprs.Entry(accept.TriggerExprID).Tree != stated {
 				t.Errorf("the timed accept's expression %d is not its delay in the flow's table", accept.TriggerExprID)
 			}
 			return

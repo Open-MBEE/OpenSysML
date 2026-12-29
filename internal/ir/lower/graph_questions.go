@@ -347,7 +347,7 @@ func (g *ActionGraph) BodyOrderOf(id program.NodeID, stmts []Statement) *Stateme
 
 // Timed reports whether the accept waits on the clock rather than for a message.
 func (a Accept) Timed() bool {
-	_, timed := a.Trigger.(*ast.TimeEvent)
+	_, timed := a.trigger.(*ast.TimeEvent)
 	return timed
 }
 
