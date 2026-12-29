@@ -202,7 +202,14 @@ func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement
 	for _, f := range h.at.Graph.FeaturesOf(nodeID(h.at.Graph, h.perf.decl())) {
 		own[f.Node] = true
 	}
-	fp.Reads, fp.Writes = placesOf(fp.Reads, h.perf.decl(), own), placesOf(fp.Writes, h.perf.decl(), own)
+	node := h.perf.at.flowNode()
+	if h.perf.block != nil {
+		node = lower.FlowNode{}
+		if id := nodeID(h.at.Graph, h.perf.block); id != 0 {
+			node = lower.FlowNode{Graph: h.at.Graph, ID: id}
+		}
+	}
+	fp.Reads, fp.Writes = placesOf(fp.Reads, node, own), placesOf(fp.Writes, node, own)
 	if model.stamped == nil {
 		model.stamped = make(map[stampedFootprint]lower.Footprint)
 	}
@@ -212,8 +219,8 @@ func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement
 
 // placesOf is the places with those declared by node's own features, the
 // declarations in own, stamped as node's; the places themselves when none is.
-func placesOf(places []lower.Place, node ast.Node, own map[ast.Node]bool) []lower.Place {
-	stamps := func(p lower.Place) bool { return p.Node == nil && p.Sym != nil && own[p.Sym.Decl] }
+func placesOf(places []lower.Place, node lower.FlowNode, own map[ast.Node]bool) []lower.Place {
+	stamps := func(p lower.Place) bool { return !p.Node.Named() && p.Sym != nil && own[p.Sym.Decl] }
 	if !slices.ContainsFunc(places, stamps) {
 		return places
 	}

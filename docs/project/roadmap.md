@@ -633,9 +633,9 @@ Saving and SysML ↔ RDF Turtle conversion landed (`internal/translate/rdf`,
 `internal/translate/export`, `%save`, `sysml -convert`, `-sync-diff`); see
 [the RDF mapping](../reference/rdf-mapping.md).
 
-The RDF direction ships **experimental**, because of D1 and D2 below: its vocabulary
-may change without a compatibility path, and the one triplestore interop measured — Flexo — still
-drops what those items carry. Every surface says so (`convert.ExperimentalNotice`), and promoting
+The RDF direction ships **experimental**, because of D1 and D2 below: the one triplestore interop measured — Flexo — still
+drops what those items carry. Its vocabulary is frozen and read forever from release 0.11.0 on
+([Vocabulary versions](../reference/rdf-mapping.md#vocabulary-versions)). Every surface says so (`convert.ExperimentalNotice`), and promoting
 it to stable is re-measuring the harness once those land, not a documentation change.
 
 Measured by the per-file ratchet at this baseline (`TestCorpusRoundTrip`,

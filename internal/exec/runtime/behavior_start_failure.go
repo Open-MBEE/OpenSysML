@@ -284,7 +284,7 @@ func (ctx *Context) mayWrite(b *ObjectBehavior, fv *FeatureValue) (string, bool)
 	}
 	read := lower.Place{Sym: fv.Feature.Symbol, Name: fv.Feature.Name}
 	for _, w := range fp.Writes {
-		if w.Local || w.State != nil || !w.Conflicts(read) {
+		if w.Local || w.State.Named() || !w.Conflicts(read) {
 			continue
 		}
 		if w.Direct {

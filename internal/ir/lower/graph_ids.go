@@ -17,6 +17,17 @@ type FlowNode struct {
 	ID    program.NodeID
 }
 
+// Named reports whether the name is of a node.
+func (n FlowNode) Named() bool { return n.Graph != nil }
+
+// flowNode names node, a node of the graph, by its id there; nil is no node.
+func (g *ActionGraph) flowNode(node ast.Node) FlowNode {
+	if node == nil {
+		return FlowNode{}
+	}
+	return FlowNode{Graph: g, ID: g.ids[node]}
+}
+
 // stampIDs writes, beside each node a record names, the id the graph gave it.
 func (g *ActionGraph) stampIDs() {
 	for id := range g.nodes {
@@ -354,7 +365,7 @@ func (g *StateGraph) VertexDecl(ref program.VertexRef) ast.Node {
 func (g *StateGraph) stampIDs() {
 	behaviors := func(list []StateBehavior) {
 		for i := range list {
-			list[i].OwnerID = g.StateIDOf(list[i].Owner)
+			list[i].OwnerID = g.StateIDOf(list[i].owner)
 		}
 	}
 	for _, own := range g.draft.Behaviors {
@@ -363,7 +374,7 @@ func (g *StateGraph) stampIDs() {
 		behaviors(own.Exit)
 	}
 	for usage, behavior := range g.draft.TerminateBehaviors {
-		behavior.OwnerID = g.StateIDOf(behavior.Owner)
+		behavior.OwnerID = g.StateIDOf(behavior.owner)
 		g.draft.TerminateBehaviors[usage] = behavior
 	}
 	for _, transitions := range g.draft.Transitions {

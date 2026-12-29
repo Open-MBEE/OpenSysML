@@ -362,7 +362,7 @@ func (e *StateExecutor) writesLeaving() bool {
 		}
 		fp, known := footprints[t]
 		if !known || fp.Dynamic || fp.Creates || len(fp.Sends) > 0 ||
-			slices.ContainsFunc(fp.Writes, func(p lower.Place) bool { return p.State == nil }) {
+			slices.ContainsFunc(fp.Writes, func(p lower.Place) bool { return !p.State.Named() }) {
 			return true
 		}
 	}

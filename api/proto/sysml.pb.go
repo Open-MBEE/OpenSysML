@@ -7514,8 +7514,8 @@ type ConvertResponse struct {
 	Diagnostics []*Diagnostic `protobuf:"bytes,5,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
 	// Set when either format is RDF or the API's JSON element form, whose
 	// mapping is experimental: it covers model structure and the behavior its
-	// bodies state, refuses what it cannot write back, and its vocabulary may
-	// change without a compatibility path. Notation to notation is stable and
+	// bodies state, refuses what it cannot write back, and does not yet read
+	// every graph another tool writes. Notation to notation is stable and
 	// leaves this unset.
 	Experimental bool `protobuf:"varint,6,opt,name=experimental,proto3" json:"experimental,omitempty"`
 	// What is experimental about the conversion, in the wording every surface

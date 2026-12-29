@@ -97,7 +97,7 @@ This is stated plainly rather than dressed as a new parser or runtime feature.
 | Surface | Name / shape | Versioning |
 |---|---|---|
 | Notation | `metadata def M { attribute body : String; }` and `@M { body = "<equation>"; }` among a constraint body's members | Standard SysML textual notation; no new token or grammar production |
-| RDF / Turtle | the binding is a `sysml:ReferenceUsage` with a `sysml:value` literal | The RDF mapping is experimental; its vocabulary may change without a compatibility path (`docs/reference/rdf-mapping.md`, Status) |
+| RDF / Turtle | the binding is a `sysml:ReferenceUsage` with a `sysml:value` literal | The RDF mapping is experimental; its vocabulary is frozen from release 0.11.0 on, and it does not yet read back every graph another tool writes (`docs/reference/rdf-mapping.md`, Status) |
 | API element form | the same binding's `value` property | Same experimental status as the RDF mapping |
 | Evaluation | `.metadata#(i).body` evaluates to the exact String | Existing metadata-access expression; no new method or field |
 

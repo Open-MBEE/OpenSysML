@@ -819,7 +819,7 @@ A field that holds a node of the tree where the closed form writes what the node
 succession's declaration beside its ids, a statement's expression beside its `ExprID`) is a
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
-(`lower/closed_fields_test.go`), which only shrinks: 21 of the 90 handles are listed. A record
+(`lower/closed_fields_test.go`), which only shrinks: 20 of the 90 handles are listed. A record
 whose handles are all unexported holds closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
 in the flow's expression table.
@@ -827,13 +827,21 @@ in the flow's expression table.
 That list counts fields, not what the runtime reads. The runtime still reads a declaration
 where a record gives an id and the id is turned back into the declaration (`DeclOf`,
 `Provenance.Node`, `StateOf`), where a method hands the declaration out, and from the records
-the list does not cover (`Place`, `Footprint`, `Transfer`, `FeatureFlow`, `BehaviorOrder`), so
+the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,414 references to the tree in 120
-production files, 180 reads of a tree node from lowering and 3,724 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,410 references to the tree in 120
+production files, 143 reads of a tree node from lowering and 3,672 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
+
+A footprint names what a move touches without the tree: the node whose pin a place is and the
+joins and merges a move converges on are `FlowNode`s (a flow and a node id in it), and the state
+whose activity a place stands for is a `MachineState` (a machine and a state id in it), which the
+runtime builds with `StateGraph.Activity`. A node or state is the same one only within one lowered
+graph, so the pins of a node of a recursive action's body, which is lowered once for the outermost
+performance and once more for every deeper one, are told apart between those two graphs where
+the declaration made them one place.
 
 Where the runtime asked a declaration only what it is, it asks the flow by id instead: a
 token's step is chosen by `StepOf` (with `StepRefusal` for the message refusing a node that
