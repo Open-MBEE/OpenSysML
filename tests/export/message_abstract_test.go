@@ -114,3 +114,26 @@ func TestMessageAbstractnessRoundTripsWithoutSourceText(t *testing.T) {
 	g := turtleOf(t, "message-abstract-again", text)
 	wantMessageAbstractness(t, g)
 }
+
+// TestMessageReadsFromAGraphWrittenBeforeItsFlag reads a graph that keeps a message's
+// text and states no isAbstract for it, as one written before the flag: it stays a message.
+func TestMessageReadsFromAGraphWrittenBeforeItsFlag(t *testing.T) {
+	t.Parallel()
+	const model = "package P {\n    item def M;\n    message bare of M;\n    flow carried of M;\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const flag = "    sysml:isAbstract \"true\"^^xsd:boolean ;\n"
+	if strings.Count(string(turtle), flag) != 1 {
+		t.Fatalf("the graph does not state isAbstract once, for the message:\n%s", turtle)
+	}
+	earlier := strings.Replace(string(turtle), flag, "", 1)
+	back, err := convert.Convert("m.ttl", []byte(earlier), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(back) != model {
+		t.Errorf("the earlier graph reads back as:\n%s\nwant:\n%s", back, model)
+	}
+}
