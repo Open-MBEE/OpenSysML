@@ -114,12 +114,6 @@ func openBranch(ref flexo.BranchRef) (*flexo.Repository, flexo.Config, error) {
 	return flexo.New(cfg).Repository(ref.Project, ref.Branch), cfg, nil
 }
 
-// errRDFProfileTarget refuses -rdf-profile, the default named included, on a target that is not Turtle.
-var errRDFProfileTarget = errors.New("-rdf-profile applies to -convert ttl: it is the Turtle output whose properties it names")
-
-// errOntologyProfileBranch refuses the ontology profile as what a repository branch holds.
-var errOntologyProfileBranch = errors.New("-rdf-profile ontology does not apply to a repository branch: a branch holds the graph in the profile it is read back in")
-
 // readBranch converts a repository branch to -convert's format: the branch is
 // read as its head commit's RDF graph.
 func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
