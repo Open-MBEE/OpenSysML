@@ -51,6 +51,8 @@ const exploreFrameSubjectSource = `package Refs {
 	part subsetChain : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 = posed; }
 	part subsetNull : Vehicle { attribute m1 :> dflt default null; }
 	part subsetNullChain : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 default null; }
+	part subsetEmpty : Vehicle { attribute m1 :> dflt = (); }
+	part subsetNullOver : Vehicle { attribute m1 :> dflt default null; attribute m2 :> m1 = posed; }
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; :>> tensor = posed; }
 	part def Clock { attribute unit : DurationUnit = s; }
 	part clock : Clock;
@@ -116,6 +118,8 @@ func TestExploredSubjectPathsStepThroughFrames(t *testing.T) {
 		{"F", "Refs::subsetChain.dflt", "✓ explored Refs::F: 1 outcome"},
 		{"F", "Refs::subsetNull.dflt", "dflt of Refs::subsetNull holds a value, not an object"},
 		{"F", "Refs::subsetNullChain.dflt", "dflt of Refs::subsetNullChain holds a value, not an object"},
+		{"F", "Refs::subsetEmpty.dflt", "dflt of Refs::subsetEmpty holds a value, not an object"},
+		{"F", "Refs::subsetNullOver.dflt", "✓ explored Refs::F: 1 outcome"},
 		{"F", "Refs::bare.fr", "fr of Refs::bare holds a value, not an object"},
 		{"F", "Refs::extra.fr", "fr of Refs::extra holds a value, not an object"},
 		{"D", "Refs::scalar.dv", "error: dv of Refs::scalar holds a value (1.0), not an object"},

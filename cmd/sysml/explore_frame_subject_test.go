@@ -39,6 +39,7 @@ const frameSubjectModel = `package Refs {
 	part bare : Composed { attribute :>> fr; }
 	part subsetChain : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 = posed; }
 	part subsetNull : Vehicle { attribute m1 :> dflt default = base / s; attribute m2 :> m1 default null; }
+	part subsetNullOver : Vehicle { attribute m1 :> dflt default null; attribute m2 :> m1 = posed; }
 	part vehicle : Vehicle { :>> body = posed; :>> tr = posed.transformation; :>> comp = base / s; }
 	part def Clock { attribute unit : DurationUnit = s; }
 	part clock : Clock;
@@ -63,7 +64,8 @@ func TestExploredFrameSubjectExitStatus(t *testing.T) {
 	}
 	// A frame the feature's own body restates, or a subsetter of a subsetter supplies, stands
 	// in place of the composition the declaration inherits, and is the object the path follows.
-	for _, subject := range []string{"Refs::vehicle.body", "Refs::restated.fr", "Refs::subsetChain.dflt"} {
+	explored := []string{"Refs::vehicle.body", "Refs::restated.fr", "Refs::subsetChain.dflt", "Refs::subsetNullOver.dflt"}
+	for _, subject := range explored {
 		wantReport(t, explore(subject), 0, "✓ explored Refs::F: 1 outcome", "complete (1 runs)")
 	}
 	for subject, want := range map[string]string{
