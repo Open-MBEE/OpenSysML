@@ -487,6 +487,40 @@ func TestSyncApplyMintsAcrossProjects(t *testing.T) {
 	stacks.wantPosted(t, 1, 1, 0, out)
 }
 
+// Minting an element leaves what declares an id alone, however alike the two begin: the next sync
+// of the annotated model has nothing to change.
+func TestSyncApplyMintsAParentOfDeclaredIDs(t *testing.T) {
+	needs(t, syncFeature)
+	t.Parallel()
+	binary := buildCLI(t)
+	for name, members := range map[string]string{
+		"child":               `part def Outer { part own : Outer { @ElementId { id = "Lib__Outer_own"; } } }`,
+		"child with a value":  `part def Outer { attribute limit = 3 { @ElementId { id = "Lib__Outer_part"; } } }`,
+		"grandchild":          `part def Outer { part mid { part leaf : Outer { @ElementId { id = "Lib__Outer_leaf"; } } } }`,
+		"declared generation": `part def Outer { part deep { @ElementId { id = "Lib__Outer_deep"; } part inner : Outer { @ElementId { id = "Lib__Outer_deep_inner"; } } } }`,
+		"sibling":             `part def Outer { part own : Outer; } part near : Outer = 3 { @ElementId { id = "Lib__Outerpart"; } }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			stacks := newProjectStacks(t, viewedModel)
+			model := writeModel(t, t.TempDir(), "model.sysml", viewedModel)
+			if out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL)); code != 0 {
+				t.Fatalf("first sync: exit %d:\n%s", code, out)
+			}
+			writeModel(t, filepath.Dir(model), "model.sysml", editedModel(t, "doc /* first */ }", "doc /* first */ }\n\t"+members))
+			out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL, "-sync-mint-ids", "-sync-annotate", model))
+			if code != 0 || !strings.Contains(out, "Lib::Outer (minted id ") {
+				t.Fatalf("exit %d:\n%s", code, out)
+			}
+			out, code = exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL))
+			if code != 0 || strings.Count(out, "nothing to change") != 3 {
+				t.Errorf("annotated model: exit %d:\n%s", code, out)
+			}
+			stacks.wantPosted(t, 1, 0, 0, out)
+		})
+	}
+}
+
 func TestSyncDiffOfSeveralProjectsReadsAGraphFile(t *testing.T) {
 	needs(t, syncFeature)
 	t.Parallel()

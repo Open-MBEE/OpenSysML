@@ -20,7 +20,10 @@ func TestMintedNodesMatchTheAnnotatedModel(t *testing.T) {
 	part def B :> A;
 	part a : A { attribute m : ScalarValues::Real = 3; part b [2] : B;
 		part own : B { @IdentityMetadata::ElementId { id = "P__a_own"; } }
-		attribute limit = 3 { @IdentityMetadata::ElementId { id = "P__a_part"; } } }
+		attribute limit = 3 { @IdentityMetadata::ElementId { id = "P__a_part"; } }
+		part deep { @IdentityMetadata::ElementId { id = "P__a_deep"; } part inner : B = own { @IdentityMetadata::ElementId { id = "P__a_deep_inner"; } } }
+		part mid { part leaf : B = own { @IdentityMetadata::ElementId { id = "P__a_leaf"; } } } }
+	part near : B = a::own { @IdentityMetadata::ElementId { id = "P__ab"; } }
 	part a2 : A :> a { part :>> b; }
 	part a_two : A { @IdentityMetadata::ElementId { id = "P__A_v2"; } part typed : B; }
 	requirement def R { subject v : A; }
@@ -59,9 +62,14 @@ func TestMintedNodesMatchTheAnnotatedModel(t *testing.T) {
 			t.Errorf("minting writes %s, which the annotated model does not hold", node)
 		}
 	}
-	for _, node := range []string{"P__A_v2_ft0 FeatureTyping", "P__a_own_ft0 FeatureTyping", "P__a_own_om FeatureMembership", "P__a_part_om FeatureMembership"} {
-		if !slices.Contains(got, rdf.Element+node) {
-			t.Errorf("minting moves %s, whose element declares its id", node)
+	for _, node := range want {
+		if !slices.Contains(got, node) && !strings.HasSuffix(node, "Annotation") {
+			t.Errorf("minting does not write %s, which the annotated model holds", node)
+		}
+	}
+	for _, id := range []string{"P__A_v2", "P__a_own", "P__a_part", "P__a_deep", "P__a_deep_inner", "P__a_leaf", "P__ab"} {
+		if !slices.ContainsFunc(got, func(node string) bool { return strings.HasPrefix(node, rdf.Element+id+"_om ") }) {
+			t.Errorf("minting moves the membership of %s, whose element declares its id", id)
 		}
 	}
 }
