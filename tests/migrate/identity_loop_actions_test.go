@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
 // madeLoopActions are actions the migrator makes up for a loop of the loops fixture, each
@@ -137,5 +139,31 @@ func TestMadeLoopActionIdStandsBesideItsPartsStartFork(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The payload id made of a port whose xmi:id would be an id derived under a loop action's
+// made id is not written, and the port's entry says so; the port and the action keep theirs.
+func TestMadeLoopActionIdTakesBackAPayloadIdDerivedUnderIt(t *testing.T) {
+	members := `
+    <packagedElement xmi:type="uml:Class" xmi:id="_b" name="Blk">
+      <ownedAttribute xmi:type="uml:Port" xmi:id="_l-iterate_p" name="feed" type="_speed" aggregation="composite"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_speed" name="Speed"/>
+    <packagedElement xmi:type="uml:Activity" xmi:id="_act" name="Act">` + loopNodeXMI("_l", true, "starts", "", "diamond", "") + `</packagedElement>`
+	r := migrateDocumentOptions(t, members, `
+  <sysml:Block xmi:id="_sb" base_Class="_b"/>
+  <sysml:FlowPort xmi:id="_fp" base_Port="_l-iterate_p" direction="out"/>`, migrate.Options{ProjectID: "p"})
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Act::l::iterate", "_l-iterate", "p")
+	wantIdentity(t, table, idx, "Model::Blk::feed", "_l-iterate_p", "p")
+	wantNoMadeIdentity(t, r.Notation, "_l-iterate_p-payload")
+	notes := ""
+	for _, e := range entriesFor(r, "_l-iterate_p") {
+		notes += e.Note
+	}
+	const want = "the identity _l-iterate_p-payload made of its xmi:id is not written: it is an expression-node id of Model::Act::l::iterate"
+	if !strings.Contains(notes, want) {
+		t.Errorf("_l-iterate_p notes = %q, want %q", notes, want)
 	}
 }
