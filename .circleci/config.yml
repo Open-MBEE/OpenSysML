@@ -4774,9 +4774,8 @@ jobs:
                   mv dist/syson/* dist/release/
                   mv dist/sbom/* dist/release/
                   mv dist/SHA256SUMS.txt dist/release/
-                  # The signature over that manifest, which the Python client verifies
-                  # before it trusts a digest from it.
-                  mv dist/SHA256SUMS.txt.bundle dist/release/
+                  # The signature over that manifest, SHA256SUMS.txt.bundle, stays in dist/:
+                  # it is uploaded last and alone, below.
                   # The SLSA provenance statement over those assets and its signature.
                   mv dist/provenance.intoto.json dist/provenance.intoto.json.bundle dist/release/
                   echo "Release artifacts:"
@@ -4801,6 +4800,16 @@ jobs:
                       -replace \
                       "${VERSION}" \
                       dist/release/
+
+                  # scripts/wait-for-release-gate.sh reads this signature as "the release is
+                  # published", so it goes up only after every other asset has.
+                  ghr -t "${TOKEN}" \
+                      -u "${CIRCLE_PROJECT_USERNAME}" \
+                      -r "${CIRCLE_PROJECT_REPONAME}" \
+                      -c "${CIRCLE_SHA1}" \
+                      -replace \
+                      "${VERSION}" \
+                      dist/SHA256SUMS.txt.bundle
       - when:
           condition: << pipeline.parameters.release_rehearsal >>
           steps:

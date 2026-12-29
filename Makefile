@@ -16,8 +16,9 @@ LDFLAGS := -s -w \
            -X main.GoVersion=$(GO_VERSION)
 # Static binaries: a host-linked libc would pin a build to the builder's glibc.
 # Only Go's net resolver used cgo, so the pure-Go one serves instead.
-GO_BUILD := CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)"
-GO_INSTALL := CGO_ENABLED=0 go install -ldflags "$(LDFLAGS)"
+# -trimpath keeps the builder's checkout path out of every binary.
+GO_BUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
+GO_INSTALL := CGO_ENABLED=0 go install -trimpath -ldflags "$(LDFLAGS)"
 
 # Static-analysis tool versions, pinned so CI and local runs agree
 STATICCHECK_VERSION := 2026.2.2
@@ -284,9 +285,9 @@ BROTLI ?= go run -C $(TOOLS_DIR) ./cmd/brotli
 build-release-wasm: stdlib-snapshot ## Build release bin/wasm/release/{sysml-wasm.wasm,sysml-prod.wasm.gz,wasm_exec.js}
 	@echo "Building release WebAssembly assets..."
 	@mkdir -p $(WASM_DIR)/release
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) $(COMBINED_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-wasm.wasm.br) $(abspath $(WASM_DIR)/release/sysml-wasm.wasm)
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-prod.wasm.br) $(abspath $(WASM_DIR)/release/sysml-prod.wasm)
 	gzip -9nf $(WASM_DIR)/release/sysml-prod.wasm
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/release/wasm_exec.js
@@ -302,7 +303,7 @@ build-syntax: stdlib-snapshot ## Build bin/sysml-syntax natively (opt-in; not re
 # host), GOOS=js under Node or a browser through the toolchain's wasm_exec.js. The
 # version stamps are the -X flags every other build passes; there is no Windows
 # resource to embed and no libc to link. `build` stays native: these are opt-in.
-build-wasm: build-wasm-wasip1 build-wasm-js ## Build all seven commands for both WebAssembly targets
+build-wasm: build-wasm-wasip1 build-wasm-js ## Build every command in WASM_COMMANDS for both WebAssembly targets
 
 build-wasm-wasip1: stdlib-snapshot ## Build bin/wasm/wasip1/*.wasm, runnable under a WASI preview 1 runtime
 	@echo "Building WebAssembly (wasip1)..."
@@ -310,7 +311,7 @@ build-wasm-wasip1: stdlib-snapshot ## Build bin/wasm/wasip1/*.wasm, runnable und
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
 		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
-		GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/wasip1/$$cmd.wasm ./cmd/$$cmd || exit 1; \
+		GOOS=wasip1 GOARCH=wasm $(GO_BUILD) $$tags $$gcflags -o $(WASM_DIR)/wasip1/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm))
 	@echo "✓ Built $(WASM_DIR)/wasip1 ($(VERSION))"
@@ -321,7 +322,7 @@ build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
 		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
-		GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/js/$$cmd.wasm ./cmd/$$cmd || exit 1; \
+		GOOS=js GOARCH=wasm $(GO_BUILD) $$tags $$gcflags -o $(WASM_DIR)/js/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/js/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/js/sysml-lsp.wasm))
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/js/wasm_exec.js
@@ -330,8 +331,8 @@ build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js
 build-wasm-re: stdlib-snapshot ## Build bin/wasm/{js,wasip1}/re/sysml.wasm, the RE build, with -tags sysml_re
 	@echo "Building WebAssembly sysml (RE)..."
 	@mkdir -p $(WASM_DIR)/js/re $(WASM_DIR)/wasip1/re
-	GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re -o $(WASM_DIR)/wasip1/re/sysml.wasm ./cmd/sysml
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re -o $(WASM_DIR)/js/re/sysml.wasm ./cmd/sysml
+	GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -tags sysml_re -o $(WASM_DIR)/wasip1/re/sysml.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -tags sysml_re -o $(WASM_DIR)/js/re/sysml.wasm ./cmd/sysml
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/js/wasm_exec.js
 	@echo "✓ Built $(WASM_DIR)/{js,wasip1}/re/sysml.wasm ($(VERSION))"
 
@@ -1075,10 +1076,10 @@ docs: ## Build the documentation site, failing on a broken link
 # or neither page can load its module.
 docs-engine-assets: stdlib-snapshot ## Build the in-browser WebAssembly assets into docs/assets
 	@mkdir -p docs/assets
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) $(COMBINED_WASM_GCFLAGS) -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(CURDIR)/docs/assets/sysml-wasm.wasm.br $(CURDIR)/docs/assets/sysml-wasm.wasm
 	gzip -9nf docs/assets/sysml-wasm.wasm
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o docs/assets/sysml-repl.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -tags sysml_re $(REPL_WASM_GCFLAGS) -o docs/assets/sysml-repl.wasm ./cmd/sysml
 	$(BROTLI) -o $(CURDIR)/docs/assets/sysml-repl.wasm.br $(CURDIR)/docs/assets/sysml-repl.wasm
 	gzip -9nf docs/assets/sysml-repl.wasm
 	@mkdir -p docs/assets/repl-examples
