@@ -221,6 +221,38 @@ func TestSyncApplyKeepsABaselinePerProject(t *testing.T) {
 }
 
 // A commit refused once another project's landed keeps that one's record.
+// A base file of one project leaves the others the commit the state saw them at.
+func TestSyncApplyKeepsTheBaselineABaseFileLeavesOut(t *testing.T) {
+	needs(t, syncFeature)
+	t.Parallel()
+	binary := buildCLI(t)
+	stacks := newProjectStacks(t, viewedModel)
+	dir := t.TempDir()
+	model := writeModel(t, dir, "model.sysml", viewedModel)
+	if out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL)); code != 0 {
+		t.Fatalf("first run: exit %d:\n%s", code, out)
+	}
+	base := filepath.Join(dir, "lib.ttl")
+	if err := os.WriteFile(base, rdf.WriteTurtle(liveGraph(t, viewedModel[:strings.Index(viewedModel, "package Car")])), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := reposync.Split(liveGraph(t, editedModel(t, "part v1 :", "part x1 :")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range elsewhere {
+		if part.Scope.ProjectID == "car" {
+			stacks.of["car"].edit(part.Graph)
+		}
+	}
+	writeModel(t, dir, "model.sysml", editedModel(t, "part v1 :", "part w1 :"))
+	out, code := exitCode(t, stacks.command(binary, model, "-sync-apply", stacks.server.URL, "-sync-base", base))
+	if code != 1 || !strings.Contains(out, "conflict v1") || !strings.Contains(out, "changed in the repository since") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+	stacks.wantPosted(t, 0, 0, 0, out)
+}
+
 func TestSyncApplyRecordsTheProjectsWrittenBeforeAFailure(t *testing.T) {
 	needs(t, syncFeature)
 	t.Parallel()
