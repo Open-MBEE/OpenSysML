@@ -114,25 +114,61 @@ func TestMessageAbstractnessRoundTripsWithoutSourceText(t *testing.T) {
 	wantMessageAbstractness(t, g)
 }
 
-// TestMessageReadsFromAGraphWrittenBeforeItsFlag reads a graph that keeps a message's
-// text and states no isAbstract for it, as one written before the flag: it stays a message.
-func TestMessageReadsFromAGraphWrittenBeforeItsFlag(t *testing.T) {
-	t.Parallel()
-	const model = "package P {\n    item def M;\n    message bare of M;\n    flow carried of M;\n}\n"
+// earlierMessageGraph writes the model as Turtle and removes each isAbstract a `message`
+// keyword alone states, as a graph written before a message stated it; want counts them.
+func earlierMessageGraph(t *testing.T, model string, want int) []byte {
+	t.Helper()
 	turtle, err := convert.Convert("m.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
 	}
 	const flag = "    sysml:isAbstract \"true\"^^xsd:boolean ;\n"
-	if strings.Count(string(turtle), flag) != 1 {
-		t.Fatalf("the graph does not state isAbstract once, for the message:\n%s", turtle)
+	if got := strings.Count(string(turtle), flag); got != want {
+		t.Fatalf("the graph states isAbstract %d times, want %d:\n%s", got, want, turtle)
 	}
-	earlier := strings.Replace(string(turtle), flag, "", 1)
-	back, err := convert.Convert("m.ttl", []byte(earlier), convert.FormatTurtle, convert.FormatSysML)
+	return []byte(strings.ReplaceAll(string(turtle), flag, ""))
+}
+
+// TestMessageReadsFromAGraphWrittenBeforeItsFlag reads graphs that keep a message's text and
+// state no isAbstract for it, as one written before the flag: each stays a message as written.
+func TestMessageReadsFromAGraphWrittenBeforeItsFlag(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, model string
+		messages    int
+	}{
+		{"beside a flow", "package P {\n    item def M;\n    message bare of M;\n    flow carried of M;\n}\n", 1},
+		{"tag naming abstract or variation", "package P {\n    metadata def 'a abstract b';\n    metadata def 'a variation b';\n    item def M;\n" +
+			"    #'a abstract b' message m1 of M;\n    #'a variation b' message m2 of M;\n}\n", 2},
+		{"unnamed", "package P {\n    message;\n    message{}\n}\n", 2},
+		{"unnamed with a body", "package P {\n    item def M;\n    message{\n        doc /* a body */\n    }\n    message:M;\n}\n", 2},
+		{"keyword against its punctuation", "package P {\n    item def M;\n    message<m1> of M;\n    message/*c*/of M;\n}\n", 2},
+		{"name naming flow or message", "package P {\n    item def M;\n    message 'a flow b' of M;\n    message 'a message b' of M;\n" +
+			"    metadata def 'a flow b tag';\n    #'a flow b tag' message tagged of M;\n}\n", 3},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			back, err := convert.Convert("m.ttl", earlierMessageGraph(t, c.model, c.messages), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(back) != c.model {
+				t.Errorf("the earlier graph reads back as:\n%s\nwant:\n%s", back, c.model)
+			}
+		})
+	}
+}
+
+// TestFlowLosingItsFlagIsNotReadAsAMessage removes isAbstract from an `abstract flow` whose
+// tag names `message`: the text is stale, and the flow is written back concrete.
+func TestFlowLosingItsFlagIsNotReadAsAMessage(t *testing.T) {
+	t.Parallel()
+	const model = "package P {\n    item def M;\n    metadata def 'a message b';\n    abstract #'a message b' flow f of M;\n}\n"
+	back, err := convert.Convert("m.ttl", earlierMessageGraph(t, model, 1), convert.FormatTurtle, convert.FormatSysML)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(back) != model {
-		t.Errorf("the earlier graph reads back as:\n%s\nwant:\n%s", back, model)
+	if want := strings.Replace(model, "abstract ", "", 1); string(back) != want {
+		t.Errorf("the flow reads back as:\n%s\nwant:\n%s", back, want)
 	}
 }

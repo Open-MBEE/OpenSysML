@@ -393,7 +393,8 @@ func messageAbstractOmitted(graph, check *rdf.Graph, t rdf.Triple) bool {
 		return false
 	}
 	text, _ := check.Lexical(t.Subject, rdf.OpenSysML+xSourceText)
-	for _, word := range strings.Fields(naming.WithoutComments(text)) {
+	// Tokens, so a quoted name is one word and `message` ends at its punctuation.
+	for _, word := range words(text) {
 		switch word {
 		case "abstract", "variation":
 			return false
