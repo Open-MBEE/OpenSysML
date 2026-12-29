@@ -50,10 +50,16 @@ func ReadRDFXML(r io.Reader) ([]Triple, error) {
 	return p.triples, nil
 }
 
+// maxNodeDepth bounds how deep node elements nest; an OWL restriction or list
+// in the pinned ontology nests a handful deep.
+const maxNodeDepth = 64
+
 type rdfxmlReader struct {
 	decoder *xml.Decoder
 	base    *url.URL
 	blanks  int
+	// depth counts the node elements open around the one being read.
+	depth int
 	// nodeIDs maps each rdf:nodeID in the document to its generated label, so
 	// explicit and anonymous blank nodes share one label space.
 	nodeIDs map[string]Node
@@ -109,6 +115,10 @@ func (p *rdfxmlReader) nodeElements(parent xml.StartElement) error {
 // nodeElement reads one node element and its property elements, returning the
 // node it describes.
 func (p *rdfxmlReader) nodeElement(start xml.StartElement) (Node, error) {
+	if p.depth++; p.depth > maxNodeDepth {
+		return Node{}, fmt.Errorf("rdfxml: node elements nest deeper than %d", maxNodeDepth)
+	}
+	defer func() { p.depth-- }()
 	var subject Node
 	for _, a := range start.Attr {
 		switch {

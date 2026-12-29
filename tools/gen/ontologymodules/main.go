@@ -81,6 +81,9 @@ func generateFrom(sources string) ([]Output, *Partition, error) {
 	return outputs, partition, err
 }
 
+// maxSourceBytes bounds one source document; the largest pinned one is under 3 MiB.
+const maxSourceBytes = 64 << 20
+
 // withFile runs read over the named file and reports Close failures too.
 func withFile(path string, read func(io.Reader) error) (err error) {
 	f, err := os.Open(path) // #nosec G304 -- the operator names the staged source tree via -sources
@@ -92,10 +95,21 @@ func withFile(path string, read func(io.Reader) error) (err error) {
 			err = cerr
 		}
 	}()
-	if err := read(f); err != nil {
+	if err := readBounded(f, maxSourceBytes, read); err != nil {
 		return fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	return nil
+}
+
+// readBounded runs read over at most limit bytes of r, refusing a longer source
+// rather than reading part of it.
+func readBounded(r io.Reader, limit int64, read func(io.Reader) error) error {
+	bounded := &io.LimitedReader{R: r, N: limit + 1}
+	err := read(bounded)
+	if bounded.N == 0 {
+		return fmt.Errorf("source is over %d bytes", limit)
+	}
+	return err
 }
 
 // readPin parses the .pin file the download script writes:

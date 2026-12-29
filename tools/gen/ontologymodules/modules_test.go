@@ -252,6 +252,69 @@ func TestReadXMI(t *testing.T) {
 	}
 }
 
+// TestSourcesAreBounded pins the limits on what the generator reads: a package
+// name that is no path segment, node elements nested without end, and a source
+// longer than the byte budget are each refused.
+func TestSourcesAreBounded(t *testing.T) {
+	for _, name := range []string{"..", "a/b", `a\b`, ""} {
+		doc := strings.Replace(testXMI, `name="Root"`, `name="`+name+`"`, 1)
+		if err := new(Metamodel).ReadXMI(strings.NewReader(doc)); err == nil || !strings.Contains(err.Error(), "cannot name a module") {
+			t.Errorf("ReadXMI with package name %q = %v, want refusal", name, err)
+		}
+	}
+
+	const open, shut = `<owl:Class><rdfs:subClassOf>`, `</rdfs:subClassOf></owl:Class>`
+	nested := func(depth int) string {
+		return `<rdf:RDF xmlns:rdf="` + RDFNS + `" xmlns:rdfs="` + RDFSNS + `" xmlns:owl="` + OWLNS + `">` +
+			strings.Repeat(open, depth) + strings.Repeat(shut, depth) + `</rdf:RDF>`
+	}
+	if _, err := ReadRDFXML(strings.NewReader(nested(maxNodeDepth))); err != nil {
+		t.Errorf("ReadRDFXML at the depth limit: %v", err)
+	}
+	if _, err := ReadRDFXML(strings.NewReader(nested(maxNodeDepth + 1))); err == nil || !strings.Contains(err.Error(), "nest deeper") {
+		t.Errorf("ReadRDFXML past the depth limit = %v, want refusal", err)
+	}
+
+	drain := func(r io.Reader) error { _, err := io.Copy(io.Discard, r); return err }
+	if err := readBounded(strings.NewReader("12345"), 5, drain); err != nil {
+		t.Errorf("readBounded at the limit: %v", err)
+	}
+	if err := readBounded(strings.NewReader("123456"), 5, drain); err == nil || !strings.Contains(err.Error(), "over 5 bytes") {
+		t.Errorf("readBounded past the limit = %v, want refusal", err)
+	}
+}
+
+// TestWriteTurtleRejectsIRIOutsideIRIRef pins that an IRI holding a character
+// that would end or break out of <...> is refused, not written.
+func TestWriteTurtleRejectsIRIOutsideIRIRef(t *testing.T) {
+	for _, iri := range []string{"https://example.org/a> <b", "https://example.org/a b", `https://example.org/a"b`, "https://example.org/a\nb"} {
+		_, err := WriteTurtle([]Triple{{IRI("https://example.org/s"), IRI(RDFSNS + "seeAlso"), IRI(iri)}})
+		if err == nil || !strings.Contains(err.Error(), "does not allow") {
+			t.Errorf("WriteTurtle with IRI %q = %v, want refusal", iri, err)
+		}
+	}
+}
+
+// TestWriteOutputsKeepsATreeItDidNotWrite pins that Turtle files in a directory
+// holding no catalog of a previous generation are neither removed nor replaced.
+func TestWriteOutputsKeepsATreeItDidNotWrite(t *testing.T) {
+	dir := t.TempDir()
+	mine := filepath.Join(dir, "mine.ttl")
+	if err := os.WriteFile(mine, []byte("hand-written"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outputs := []Output{{Path: "KerML.ttl", Content: []byte("x")}, {Path: CatalogFile, Content: []byte("c")}}
+	if err := WriteOutputs(dir, outputs); err == nil || !strings.Contains(err.Error(), "not a tree this generator wrote") {
+		t.Fatalf("WriteOutputs into a directory of hand-written Turtle = %v, want refusal", err)
+	}
+	if got, err := os.ReadFile(mine); err != nil || string(got) != "hand-written" {
+		t.Errorf("hand-written file after the refusal = %q, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "KerML.ttl")); !os.IsNotExist(err) {
+		t.Errorf("a module was written beside the hand-written file: %v", err)
+	}
+}
+
 func TestPartition(t *testing.T) {
 	p, err := testMetamodel(t).Partition(testTriples(t))
 	if err != nil {

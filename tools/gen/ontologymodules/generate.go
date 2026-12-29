@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -158,6 +159,9 @@ func WriteOutputs(dir string, outputs []Output) (err error) {
 	existing, err := listOutputs(dir)
 	if err != nil {
 		return err
+	}
+	if len(existing) > 0 && !slices.Contains(existing, CatalogFile) {
+		return fmt.Errorf("%s holds %s and no %s: it is not a tree this generator wrote, and its files are not replaced", dir, existing[0], CatalogFile)
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err

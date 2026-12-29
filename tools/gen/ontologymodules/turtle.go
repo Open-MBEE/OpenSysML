@@ -57,6 +57,11 @@ func WriteTurtle(triples []Triple) ([]byte, error) {
 	}
 	var subjects []Node
 	for _, t := range triples {
+		for _, n := range []Node{t.Subject, t.Predicate, t.Object} {
+			if n.Kind == IRINode && strings.ContainsFunc(n.Value, notInIRIRef) {
+				return nil, fmt.Errorf("turtle: IRI %q holds a character Turtle does not allow in one", n.Value)
+			}
+		}
 		if _, seen := w.bySubject[t.Subject]; !seen && t.Subject.Kind == IRINode {
 			subjects = append(subjects, t.Subject)
 		}
@@ -289,6 +294,12 @@ func isInteger(s string) bool {
 		}
 	}
 	return true
+}
+
+// notInIRIRef reports whether c cannot stand unescaped between the angle
+// brackets of a Turtle IRIREF.
+func notInIRIRef(c rune) bool {
+	return c <= 0x20 || strings.ContainsRune("<>\"{}|^`\\", c)
 }
 
 // isLocalName reports whether local can follow a prefix in Turtle without

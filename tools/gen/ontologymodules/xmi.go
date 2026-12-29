@@ -68,6 +68,9 @@ func (m *Metamodel) ReadXMI(r io.Reader) error {
 			}
 			switch kind {
 			case "uml:Package":
+				if !isLocalName(name) {
+					return fmt.Errorf("xmi: package name %q cannot name a module: it is a path segment of the module's file and IRI", name)
+				}
 				path = append(path, name)
 				m.Packages = append(m.Packages, Package{Path: strings.Join(path, "/"), URI: attr(t, "", "URI")})
 			case "uml:Class", "uml:Enumeration":
