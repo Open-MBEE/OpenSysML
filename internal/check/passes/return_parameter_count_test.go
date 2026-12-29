@@ -41,6 +41,9 @@ func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
 		{"override of a hidden override", "m.kerml", "function X { return x; } function Y :> X { out y redefines x; } function Z :> Y { private out z redefines y; } function G :> Z, X, F { out w redefines Y::y; }", 1},
 		{"override that redefines it only indirectly", "m.kerml", "function S :> F { return s redefines r; } function X :> S { private return x; } function Y :> X, F { out y redefines S::s; }", 0},
 		{"override of another branch hidden on the way", "m.kerml", "function X :> F, H { private out x redefines H::s; } function Y :> X { return y; } function G :> H, Y { out g redefines F::r; }", 0},
+		{"parameter at the position of one a general only inherits", "m.kerml", "function P { out a; } function Q :> P { return q redefines a; } function R :> P, Q; function S :> R { out b; }", 0},
+		{"parameter at the position of one a general owns", "m.kerml", "function P { out a; } function Q :> P { return q redefines a; } function S :> P, Q { out b; }", 1},
+		{"parameter that names another of the general's", "m.kerml", "function P { out a; out b; } function Q :> P { return q redefines a; } function S :> P, Q, F { out c redefines P::b; }", 0},
 		{"override below a function left with none", "m.kerml", "function A :> F { out a redefines F::r; } function M :> F, A; function B :> A, M { return b; } function C :> B { out c redefines F::r; }", 2},
 		{"no function", "m.kerml", "behavior A { out r; } behavior B { out s; } behavior C :> A, B;", 0},
 	} {

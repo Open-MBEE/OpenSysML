@@ -123,14 +123,28 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	return held
 }
 
-// directlyRedefinedBy returns the features feature redefines: for one of the kind, those its
-// clauses name and those its owner's generals have that it redefines unstated.
+// directlyRedefinedBy returns the features feature redefines: those its clauses name and, for one of the
+// kind, those its owner's generals have. A parameter also redefines the one at its position that each
+// general owns (KerML 1.1 §8.3.3.3.4 checkFeatureParameterRedefinition), not one the general inherits.
 func (w *featureInheritance) directlyRedefinedBy(feature *symbols.Symbol) []*symbols.Symbol {
 	owner := w.m.ownerOf(feature)
-	if !w.ofKind(feature) || owner == nil {
-		return w.m.DirectRedefinedFeatures(feature)
+	redefined := w.m.writtenRedefinedFeatures(feature)
+	if w.ofKind(feature) && owner != nil {
+		return slices.Concat(redefined, w.of(owner).implied)
 	}
-	return slices.Concat(w.m.writtenRedefinedFeatures(feature), w.of(owner).implied)
+	generals := w.m.DirectMemberSources(owner)
+	positional := w.m.implicitParameterCounterparts(feature)
+	for _, target := range positional {
+		if slices.Contains(generals, w.m.ownerOf(target)) {
+			redefined = append(redefined, target)
+		}
+	}
+	for _, target := range w.m.ImpliedRedefinitions(feature) {
+		if !slices.Contains(positional, target) {
+			redefined = append(redefined, target)
+		}
+	}
+	return redefined
 }
 
 // redefinedBy returns the features feature redefines, directly or indirectly, stated or implied.
