@@ -2865,5 +2865,5 @@
   "$ref": "#/$defs/artifact",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "One lowered action or state machine as tables in which every reference is the 1-based position of a record in a table of the same document; 0, or an absent member, names no record. A member whose value is false, 0, \"\" or an empty list is left out unless it is required. The schema states the shape; that a reference is within its table is checked by the reader, which also refuses any other version.",
-  "title": "OpenSysML closed behavior IR, canonical form, version 1"
+  "title": "OpenSysML closed behavior IR, canonical form, version 2"
 }

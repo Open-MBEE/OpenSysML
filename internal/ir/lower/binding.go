@@ -19,6 +19,8 @@ type Binding struct {
 	Sym *symbols.Symbol
 	// Origin is where the connector was written, Kind "binding"; it has no Path.
 	Origin program.Origin
+	// Name is the name a `bind` was written with, "" for one without and for another connector.
+	Name string
 	// multiplicity is the connector's own as written (`binding [1] bind …`), nil when none.
 	multiplicity *ast.Multiplicity
 	// Links is that multiplicity, how many links the binding has, its bounds read in Scope; nil when none is written.
@@ -159,7 +161,7 @@ func writtenBinding(u *ast.Usage, scope *symbols.Scope) (Binding, bool) {
 			ends[i].expr, ends[i].index = end.AttachedSelection(), index
 		}
 	}
-	return Binding{Ends: ends, Scope: scope, decl: u, Sym: scope.MemberDeclaring(u), Origin: bindingOrigin(u, scope), multiplicity: u.Multiplicity}, true
+	return Binding{Ends: ends, Scope: scope, decl: u, Sym: scope.MemberDeclaring(u), Origin: bindingOrigin(u, scope), Name: bindName(u), multiplicity: u.Multiplicity}, true
 }
 
 // measure reads the multiplicities the binding writes as model evaluates their bounds
@@ -188,6 +190,14 @@ func (b Binding) LinksNothing() bool {
 		return r != nil && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0
 	}
 	return none(b.Links) || none(b.Ends[0].Links) || none(b.Ends[1].Links)
+}
+
+// bindName is the name a `bind` was written with, "" for another connector.
+func bindName(u *ast.Usage) string {
+	if u.Kind != ast.UsageBinding {
+		return ""
+	}
+	return u.Ident.Name
 }
 
 func bindingOrigin(u *ast.Usage, scope *symbols.Scope) program.Origin {

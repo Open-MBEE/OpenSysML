@@ -316,6 +316,8 @@ var closedFields = map[string]fieldDisposition{
 	"PinBinding.Scope":                  fieldClosed,
 	"PinBinding.decl":                   fieldTree,
 	"PinBinding.Origin":                 fieldOrigin,
+	"PinBinding.Sym":                    fieldDerived, // PinSym for a value, the Sym of the binding it was read from otherwise
+	"PinBinding.Name":                   fieldDerived, // the form's name of a `bind`
 	"PinBinding.PinSym":                 fieldClosed,
 	"PinBinding.FromValue":              fieldClosed,
 	"PinBinding.InitializerOnly":        fieldDerived, // false for every binding the form carries
@@ -327,6 +329,7 @@ var closedFields = map[string]fieldDisposition{
 	"Binding.Sym":                       fieldClosed,
 	"Binding.decl":                      fieldTree,
 	"Binding.Origin":                    fieldClosed,
+	"Binding.Name":                      fieldDerived, // the name of Sym where the connector is a `bind`
 	"Binding.multiplicity":              fieldTree,
 	"Binding.Links":                     fieldDerived, // the bounds of Multiplicity, read in Scope
 	"BindingEnd.Path":                   fieldClosed,

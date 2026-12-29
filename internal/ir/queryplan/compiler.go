@@ -561,7 +561,7 @@ func (c *compiler) declaredResult(sym *symbols.Symbol) (effectiveResult, bool, e
 				return effectiveResult{}, false, &Error{
 					Kind:   ErrorUnsupportedResult,
 					Query:  name,
-					Origin: symbols.NodeOrigin(sym.DocName, binding.Declared()),
+					Origin: symbols.OriginAt(sym.DocName, binding.Origin.Span),
 				}
 			}
 			expression = binding.Ends[1-i].Syntax()

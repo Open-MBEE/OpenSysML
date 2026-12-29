@@ -147,14 +147,6 @@ func (e ActionEdge) GateAt() Extent { return extentOf(e.gate) }
 // GateAt is where the succession guarding the flow was declared.
 func (f ObjectFlow) GateAt() Extent { return extentOf(f.gate) }
 
-// At is where the binding was declared.
-func (b PinBinding) At() Extent {
-	if b.decl == nil {
-		return Extent{}
-	}
-	return extentOf(b.decl)
-}
-
 // OtherAt is where the binding's other end was written.
 func (b PinBinding) OtherAt() Extent { return extentOf(b.other) }
 

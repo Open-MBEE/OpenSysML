@@ -79,9 +79,12 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 		t.Fatal("the flow has no bindings")
 	}
 	for _, b := range graph.Bindings {
-		if b.Declared() != b.decl || !b.AtNode() || !b.OtherAtNode() || b.NodeID == 0 || b.OtherNodeID == 0 {
-			t.Errorf("binding: Declared own %v, AtNode %v, OtherAtNode %v, ids %d, %d",
-				b.Declared() == b.decl, b.AtNode(), b.OtherAtNode(), b.NodeID, b.OtherNodeID)
+		if b.Origin.Span != b.decl.Span() || b.Origin.Kind != "binding" || !b.AtNode() || !b.OtherAtNode() || b.NodeID == 0 || b.OtherNodeID == 0 {
+			t.Errorf("binding: origin %+v of the declaration at %v, AtNode %v, OtherAtNode %v, ids %d, %d",
+				b.Origin, b.decl.Span(), b.AtNode(), b.OtherAtNode(), b.NodeID, b.OtherNodeID)
+		}
+		if b.Sym == nil || b.Sym.Decl != ast.Node(b.decl) {
+			t.Errorf("binding at %v names the element %v, want the one its declaration declares", b.Origin.Span, b.Sym)
 		}
 		if b.PinSym != nil {
 			t.Errorf("a binding no pin's value states names the pin %v", b.PinSym)
