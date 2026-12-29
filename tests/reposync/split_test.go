@@ -219,3 +219,33 @@ package B { @IdentityMetadata::ProjectRef { projectId = "b"; branch = "main"; }
 		t.Errorf("comments per project %v, want 2 in a and 1 in b", notes)
 	}
 }
+
+const nestedInOverview = `package Overview {
+	private import IdentityMetadata::*;
+	@ProjectRef { projectId = "overview"; branch = "main"; }
+	package Vehicles {
+		@ProjectRef { projectId = "PROJECT"; branch = "main"; }
+		part def Car;
+	}
+	view shown { expose Vehicles; }
+}
+`
+
+// A package repeating the ProjectRef of the project enclosing it is no root of its own.
+func TestSplitKeepsAPackageRepeatingItsProject(t *testing.T) {
+	parts := splitOf(t, graphOf(t, strings.Replace(nestedInOverview, "PROJECT", "overview", 1)+ownerOne))
+	overview := parts["overview"]
+	owner, ok := overview.Object(rdf.IRI(rdf.Element+"Overview__Vehicles"), rdf.SysML+"owningMembership")
+	if want := rdf.IRI(rdf.Element + "Overview__Vehicles_om"); !ok || owner != want {
+		t.Errorf("Vehicles is owned through %q, want %q", owner.Value, want.Value)
+	}
+}
+
+// An id the package around a nested project declares says nothing about the ids inside it.
+func TestSplitReRootsUnderADeclaredIDEqualToTheName(t *testing.T) {
+	model := strings.Replace(nestedInOverview, "branch = \"main\"; }", "branch = \"main\"; }\n\t@ElementId { id = \"Overview\"; }", 1)
+	parts := splitOf(t, graphOf(t, strings.Replace(model, "PROJECT", "vehicles", 1)))
+	if car := rdf.IRI(rdf.Element + "Vehicles__Car"); parts["vehicles"].Type(car) == "" {
+		t.Errorf("the nested project does not hold %s: %v", car.Value, parts["vehicles"].Subjects())
+	}
+}

@@ -157,7 +157,29 @@ type splitter struct {
 	held    map[Scope]map[rdf.Term]bool // each project's elements by bare IRI, filled on first use
 }
 
+// enclosed lists the roots standing in their own project already: a package
+// repeating the ProjectRef around it.
+func (s *splitter) enclosed() []rdf.Term {
+	var enclosed []rdf.Term
+	for root, scope := range s.roots {
+		seen := map[rdf.Term]bool{root: true}
+		for current := s.owners.Of(root); current.Value != "" && !seen[current]; current = s.owners.Of(current) {
+			seen[current] = true
+			if around, ok := s.roots[current]; ok {
+				if around == scope {
+					enclosed = append(enclosed, root)
+				}
+				break
+			}
+		}
+	}
+	return enclosed
+}
+
 func (s *splitter) parts() ([]Part, error) {
+	for _, root := range s.enclosed() {
+		delete(s.roots, root)
+	}
 	for root := range s.roots {
 		for _, predicate := range []string{"owningMembership", "owningRelationship"} {
 			if membership, ok := s.graph.Object(root, rdf.SysML+predicate); ok {
@@ -361,7 +383,7 @@ func (s *splitter) bareTerm(term rdf.Term) rdf.Term {
 		return term
 	}
 	id := rdf.LocalName(term.Value)
-	if outer := s.outerName(at.root); outer != "" && !s.declaredPrefix(term, id) {
+	if outer := s.outerName(at.root); outer != "" && !s.declaredPrefix(term, id, at.root) {
 		id = strings.TrimPrefix(id, rdf.EncodeElementID(outer+"::"))
 	}
 	bare := rdf.IRI(rdf.Element + id)
@@ -384,13 +406,16 @@ func (s *splitter) outerName(root rdf.Term) string {
 }
 
 // declaredPrefix reports whether an id is, or derives from, one an ElementId
-// annotation declares on the subject or an owner of it.
-func (s *splitter) declaredPrefix(subject rdf.Term, id string) bool {
+// annotation declares on the subject or an owner of it up to its scope root.
+func (s *splitter) declaredPrefix(subject rdf.Term, id string, root rdf.Term) bool {
 	seen := map[rdf.Term]bool{}
 	for current := subject; current.Value != "" && !seen[current]; current = s.owners.Of(current) {
 		seen[current] = true
 		if s.graph.BoolValue(current, rdf.OpenSysML+"declaredId") && strings.HasPrefix(id, rdf.LocalName(current.Value)) {
 			return true
+		}
+		if current == root {
+			break
 		}
 	}
 	return false
