@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"path/filepath"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -13,12 +14,16 @@ import (
 	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/format"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/editorconfig"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
 // formatSource is the formatter behind both formatting requests; tests swap it
 // to exercise the error paths the real one only takes on a formatter bug.
 var formatSource = format.Source
+
+// editorConfigFor resolves a document's .editorconfig settings; tests replace it.
+var editorConfigFor = editorconfig.For
 
 // Formatting lays the whole document out as one edit per changed region, so
 // the editor keeps its undo history, cursor and folds.
@@ -54,6 +59,14 @@ func (s *Server) formattingEdits(docURI uri.URI, opts protocol.FormattingOptions
 	keep := s.keepLineBreaks
 	s.mu.Unlock()
 	fopts := formatOptions(opts, keep)
+	if _, library := libraryURIName(docURI); !library && filepath.IsAbs(name) {
+		// A project's .editorconfig is the project's decision, so it wins over
+		// what this editor happens to be set to. One that cannot be read
+		// configures nothing.
+		if settings, err := editorConfigFor(name); err == nil {
+			fopts = settings.Apply(fopts)
+		}
+	}
 	if w != allLines {
 		fopts.KeptLines = w.has
 	}

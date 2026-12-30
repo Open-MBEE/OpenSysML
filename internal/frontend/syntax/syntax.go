@@ -11,6 +11,7 @@ package syntax
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math"
 
@@ -140,7 +141,42 @@ type formatRequest struct {
 	Language             string `json:"language,omitempty"`
 	TolerateSyntaxErrors bool   `json:"tolerateSyntaxErrors,omitempty"`
 	KeepLineBreaks       bool   `json:"keepLineBreaks,omitempty"`
+	// The layout the caller resolved, from an .editorconfig or its own
+	// settings: this service has no file system to look one up in. Zero values
+	// are the formatter's defaults; lineEnding is "lf", "crlf" or "cr".
+	IndentWidth    int    `json:"indentWidth,omitempty"`
+	UseTabs        bool   `json:"useTabs,omitempty"`
+	LineEnding     string `json:"lineEnding,omitempty"`
+	NoFinalNewline bool   `json:"noFinalNewline,omitempty"`
 }
+
+// layout is the formatter options the request asks for.
+func (req formatRequest) layout() (format.Options, error) {
+	out := format.Options{
+		IndentWidth:     req.IndentWidth,
+		UseTabs:         req.UseTabs,
+		BreakStatements: !req.KeepLineBreaks,
+		NoFinalNewline:  req.NoFinalNewline,
+	}
+	switch req.LineEnding {
+	case "":
+	case "lf":
+		out.LineEnding = "\n"
+	case "crlf":
+		out.LineEnding = "\r\n"
+	case "cr":
+		out.LineEnding = "\r"
+	default:
+		return out, fmt.Errorf("lineEnding is lf, crlf or cr, not %q", req.LineEnding)
+	}
+	if req.IndentWidth < 0 || req.IndentWidth > maxIndentWidth {
+		return out, fmt.Errorf("indentWidth is between 1 and %d, not %d", maxIndentWidth, req.IndentWidth)
+	}
+	return out, nil
+}
+
+// maxIndentWidth bounds a request's indentWidth, which sizes every line's indent.
+const maxIndentWidth = 64
 
 type formatResponse struct {
 	Content     string        `json:"content,omitempty"`
@@ -288,9 +324,9 @@ func formatDocument(req *formatRequest) ([]byte, error) {
 			Diagnostics: syntaxDiagnostics(file, p),
 		})
 	}
-	layout := format.ConvertOptions
-	if req.KeepLineBreaks {
-		layout = format.DefaultOptions
+	layout, err := req.layout()
+	if err != nil {
+		return nil, err
 	}
 	out, ferr := format.Source(contentName, []byte(req.Content), layout)
 	if ferr != nil {

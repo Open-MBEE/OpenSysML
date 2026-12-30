@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -41,6 +42,12 @@ type Options struct {
 	// from the result; a comment whose first line it leaves as written re-indents
 	// against that line rather than against its formatted form.
 	KeptLines func(line int) bool
+	// LineEnding is the line ending written, "\n", "\r\n" or "\r"; empty keeps
+	// the one most of the document's lines end with.
+	LineEnding string
+	// NoFinalNewline ends the result at its last token instead of with one
+	// line ending.
+	NoFinalNewline bool
 }
 
 // DefaultOptions matches the indentation used by the models in examples/.
@@ -65,6 +72,10 @@ func Source(name string, src []byte, opts Options) ([]byte, error) {
 	}
 	toks := tokenize(name, src)
 	f := &formatter{src: src, opts: opts, nl: source.DominantNewline(src)}
+	if opts.LineEnding != "" {
+		f.nl = opts.LineEnding
+	}
+	f.roles, f.broken = tokenRoles(name, src)
 	if opts.KeptLines != nil {
 		f.lines = source.NewLineIndex(src)
 	}
@@ -100,10 +111,17 @@ type formatter struct {
 	pendingNL   int  // newlines seen since the last emitted token
 	pendingWS   bool // same-line whitespace seen since the last emitted token
 	prev        lexer.Token
-	started     bool
-	lastCode    lexer.Kind // last non-comment token: what a line break interrupts
-	lastKeyword string     // its KeywordID, when it is a keyword
-	openComment bool       // the last token is a comment the lexer never saw closed
+	// What the canonical spacing reads besides the two tokens: the parser's
+	// reading of the ambiguous ones, whether the file has syntax errors, whether
+	// each open `[` is a unit's, and whether prev is an import's `*` or `**`.
+	roles        map[int]parser.TokenRole
+	broken       bool
+	units        []bool
+	prevWildcard bool
+	started      bool
+	lastCode     lexer.Kind // last non-comment token: what a line break interrupts
+	lastKeyword  string     // its KeywordID, when it is a keyword
+	openComment  bool       // the last token is a comment the lexer never saw closed
 
 	// inClauseLine: the statement's last line that began with a clause keyword
 	// is the clause still being continued.
@@ -130,7 +148,7 @@ func (f *formatter) run(toks []lexer.Token) []byte {
 	if f.opts.BreakStatements {
 		f.braces = classifyBraces(toks)
 	}
-	for _, tok := range toks {
+	for i, tok := range toks {
 		if tok.Kind == lexer.Whitespace {
 			if n := strings.Count(source.LineBreaks(f.text(tok)), "\n"); n > 0 {
 				f.pendingNL += n
@@ -139,21 +157,30 @@ func (f *formatter) run(toks []lexer.Token) []byte {
 			}
 			continue
 		}
-		f.emit(tok)
+		var next lexer.Token
+		if j := nextSignificant(toks, i+1); j < len(toks) {
+			next = toks[j]
+		}
+		f.emit(tok, next)
 	}
 	out := f.buf.Bytes()
 	if f.started && !f.openComment {
 		// Exactly one trailing newline, whether or not the last token was a line
 		// comment that carried its own. An unterminated comment runs to the end of
 		// the file and would swallow it, changing that token's own text.
-		out = append(bytes.TrimRight(out, "\r\n"), f.nl...)
+		out = bytes.TrimRight(out, "\r\n")
+		// A line comment is only over at its line ending, so one ending the
+		// file keeps it.
+		if !f.opts.NoFinalNewline || f.prev.Kind == lexer.SLNote {
+			out = append(out, f.nl...)
+		}
 	}
 	return out
 }
 
 // emit writes one non-whitespace token, together with the whitespace that
-// should precede it.
-func (f *formatter) emit(tok lexer.Token) {
+// should precede it; next is the non-whitespace token after it.
+func (f *formatter) emit(tok, next lexer.Token) {
 	if tok.Kind == lexer.RBrace {
 		f.depth--
 		if f.depth < 0 {
@@ -176,7 +203,7 @@ func (f *formatter) emit(tok lexer.Token) {
 			}
 		}
 		f.atLineStart = true
-	case f.pendingWS && f.started && !f.atLineStart && f.wantSpace(tok):
+	case f.started && !f.atLineStart && f.wantSpace(tok, next):
 		f.buf.WriteByte(' ')
 	}
 	f.pendingNL, f.pendingWS = 0, false
@@ -197,6 +224,7 @@ func (f *formatter) emit(tok lexer.Token) {
 	if tok.Kind == lexer.LBrace {
 		f.depth++
 	}
+	f.trackSpacing(tok, f.prev)
 	f.prev, f.started, f.atLineStart = tok, true, false
 	f.openComment = tok.Unterminated
 	if f.opts.BreakStatements {
@@ -291,19 +319,22 @@ func keepsLineEndings(kind lexer.Kind) bool {
 	return kind == lexer.String || kind == lexer.UnrestrictedName
 }
 
-// wantSpace reports whether whitespace the author wrote before tok is kept.
-// Only pairs that cannot lex differently once joined are tightened, so removing
-// the space can never merge two tokens into one.
-func (f *formatter) wantSpace(tok lexer.Token) bool {
-	switch tok.Kind {
-	case lexer.Semicolon, lexer.Comma, lexer.RParen, lexer.RBracket:
+// wantSpace reports whether a space goes between the last emitted token and
+// tok. The canonical spacing decides it; a space the author wrote stays where
+// removing it would run the two tokens together into different ones.
+func (f *formatter) wantSpace(tok, next lexer.Token) bool {
+	// Two words written as one (`3x`) only lex apart in a file with a syntax
+	// error, whose text is not the formatter's to pull apart.
+	if !f.pendingWS && isWord(f.prev.Kind) && isWord(tok.Kind) {
 		return false
 	}
-	switch f.prev.Kind {
-	case lexer.LParen, lexer.LBracket:
-		return false
+	switch f.spaceBefore(tok, next) {
+	case spaceOne:
+		return true
+	case spaceAsWritten:
+		return f.pendingWS
 	}
-	return true
+	return f.pendingWS && !f.glues(f.prev, tok)
 }
 
 // continues reports whether the line tok begins carries on the line above it,

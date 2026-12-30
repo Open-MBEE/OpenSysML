@@ -183,6 +183,7 @@ func (p *Parser) parseIdentification() ast.Identification {
 func (p *Parser) parseIdentificationStopping(stop ...string) ast.Identification {
 	var id ast.Identification
 	if p.at(lexer.Lt) {
+		p.markRole(p.peek(), RoleShortNameOpen)
 		p.advance() // <
 		if seg, ok := p.parseNameSegmentRelaxed(); ok {
 			id.ShortName = seg.Text
@@ -190,7 +191,7 @@ func (p *Parser) parseIdentificationStopping(stop ...string) ast.Identification 
 		} else {
 			p.error(p.peek().Span, msgExpectedShortName)
 		}
-		p.expect(lexer.Gt, msgExpectedCloseAngle)
+		p.expectShortNameClose()
 	}
 	// Parse name, but exclude keywords that have special syntax meaning in declaration context
 	// (e.g., "default" introduces a value expression, "connect"/"allocate" introduce connector ends, "first"/"do" for succession, "of" for flow payload)
@@ -236,6 +237,7 @@ func (p *Parser) parseAnnotationIdentification() ast.Identification {
 	}
 	var id ast.Identification
 	ltOff := p.peek().Span.Offset
+	p.markRole(p.peek(), RoleShortNameOpen)
 	p.advance() // <
 	if seg, ok := p.parseNameSegmentRelaxed(); ok {
 		id.ShortName = seg.Text
@@ -243,7 +245,7 @@ func (p *Parser) parseAnnotationIdentification() ast.Identification {
 	} else {
 		p.error(p.peek().Span, msgExpectedShortName)
 	}
-	p.expect(lexer.Gt, msgExpectedCloseAngle)
+	p.expectShortNameClose()
 	p.peek() // force any trailing comment into the pending body
 	if p.pendingCommentAfter(ltOff) {
 		return id
@@ -260,6 +262,7 @@ func (p *Parser) parseAnnotationIdentification() ast.Identification {
 func (p *Parser) parseRepresentationIdentification() ast.Identification {
 	var id ast.Identification
 	if p.at(lexer.Lt) {
+		p.markRole(p.peek(), RoleShortNameOpen)
 		p.advance() // <
 		if seg, ok := p.parseNameSegmentRelaxed(); ok {
 			id.ShortName = seg.Text
@@ -267,7 +270,7 @@ func (p *Parser) parseRepresentationIdentification() ast.Identification {
 		} else {
 			p.error(p.peek().Span, msgExpectedShortName)
 		}
-		p.expect(lexer.Gt, msgExpectedCloseAngle)
+		p.expectShortNameClose()
 	}
 	if p.atName() && !p.atKeyword("language") {
 		if seg, ok := p.parseNameSegmentRelaxed(); ok {

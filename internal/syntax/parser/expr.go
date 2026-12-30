@@ -201,6 +201,9 @@ func (p *Parser) parseUnary() ast.Node {
 	default:
 		return p.parsePrimary()
 	}
+	if op == ast.OpPos || op == ast.OpNeg {
+		p.markRole(p.peek(), RolePrefixOperator)
+	}
 	p.advance() // prefix operator
 	// Reserve the slot before the operand so nested `~~x` records in source order.
 	slot := -1

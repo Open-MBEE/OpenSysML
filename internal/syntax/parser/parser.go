@@ -34,6 +34,10 @@ type Parser struct {
 	// ends it, so no name in it (a clause target, a chain step) is that keyword.
 	acceptEndsDecl bool
 	triv           []ast.Trivia // trivia pending attachment to the next node
+	// roles, while recordRoles is set, holds the reading the grammar gave each
+	// token whose kind does not settle it, in source order (see TokenRoles).
+	roles       []RoledToken
+	recordRoles bool
 	// trivLog logs every trivia appended to triv while a checkpoint is open,
 	// so restore can replay what the abandoned attempt consumed.
 	trivLog []ast.Trivia
@@ -203,6 +207,7 @@ type parseCheckpoint struct {
 	commentBodyLen int
 	attachedLen    int
 	resultEndLen   int
+	roleLen        int
 	// triv is a copy of the pending trivia at the checkpoint; trivLogLen is
 	// how much of trivLog was already lexed then.
 	triv        []ast.Trivia
@@ -906,6 +911,7 @@ func (p *Parser) checkpoint() parseCheckpoint {
 		commentBodyLen: len(p.commentBodies),
 		attachedLen:    len(p.attachedStarts),
 		resultEndLen:   len(p.resultEnds),
+		roleLen:        len(p.roles),
 		triv:           slices.Clone(p.triv),
 		trivLogLen:     len(p.trivLog),
 		pendingSpan:    p.pendingComment,
@@ -936,6 +942,7 @@ func (p *Parser) restore(cp parseCheckpoint) {
 	p.commentBodies = p.commentBodies[:cp.commentBodyLen]
 	p.attachedStarts = p.attachedStarts[:cp.attachedLen]
 	p.resultEnds = p.resultEnds[:cp.resultEndLen]
+	p.roles = p.roles[:cp.roleLen]
 	p.pendingComment = cp.pendingSpan
 	p.hasPendingComment = cp.hadPending
 	p.bodyEnd = cp.bodyEnd
