@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
-// Forms a graph that records no spelling reads back. "same" requires the notation to write the
-// same document again; "notDifferent" allows a refusal by name but never another model, where two
-// features share the segment's name; "notRefused" requires only that the notation is written.
+// Forms a graph that records no spelling reads back: "same" writes the same document again,
+// "notDifferent" may refuse but never states another model, "notRefused" need only be written.
 func TestSourceFreeFormsReadBackFromInterchange(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, file, want, model string }{
@@ -30,9 +30,6 @@ func TestSourceFreeFormsReadBackFromInterchange(t *testing.T) {
 		{"transition: redefined state with a body", "m.sysml", "same", `package T { state def B { state on { state sub; } state off; } state s : B { state :>> on { state x; } transition t first on then off; } }`},
 		{"transition: self transition", "m.sysml", "same", `package T { state def B { state on; } state s : B { state :>> on; transition t first on then on; } }`},
 		{"transition: two redefinitions in one member", "m.sysml", "same", `package T { state def B { state on; state off; } state s : B { state :>> on, off; transition t first on then off; } }`},
-		{"alias: before a then", "m.sysml", "same", `package T { action s { action a; alias x for a; then action b; } }`},
-		{"alias: before two thens", "m.sysml", "same", `package T { action s { action a; alias x for a; then action b; then action c; } }`},
-		{"alias: between thens", "m.sysml", "same", `package T { action s { action a; then action b; alias x for b; then action c; } }`},
 		{"alias: after filter", "m.sysml", "same", `package T { part def A; filter true; alias B for A; part b : B; }`},
 		{"alias: before filter, target later", "m.sysml", "same", `package T { alias B for A; filter true; part def A; part b : B; }`},
 		{"alias: two aliases", "m.sysml", "same", `package T { part def A; part def C; filter true; alias B for A; alias D for C; part b : B; }`},
@@ -76,25 +73,72 @@ func TestSourceFreeFormsReadBackFromInterchange(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			options := convert.Options{Interchange: true}
-			doc, err := convert.ConvertWith(tc.file, []byte(tc.model), convert.FormatSysML, convert.FormatAPIJSON, options)
-			if err != nil {
-				t.Fatalf("to the interchange form: %v", err)
-			}
-			back, language, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
-			if err != nil {
-				if tc.want != "notDifferent" {
-					t.Errorf("refused: %v", err)
-				}
-				return
-			}
-			again, err := convert.ConvertWith("m."+language, back, convert.FormatSysML, convert.FormatAPIJSON, options)
-			if err != nil {
-				t.Fatalf("the notation read back does not convert: %v\n%s", err, back)
-			}
-			if !bytes.Equal(doc, again) && tc.want != "notRefused" {
-				t.Errorf("the notation read back states a different model\n%s", back)
-			}
+			sourceFreeFormReadBack(t, convert.Options{Interchange: true}, tc.file, tc.want, tc.model)
 		})
+	}
+}
+
+// An alias or an import takes a place of its own in a body, and a `then` or a `first a;` beside
+// it keeps the member it sequences from and the place it is written at, under either id form.
+func TestSuccessionsBesideAliasAndImportReadBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, model := range map[string]string{
+		"alias before first":                             `package T { action s { action a; alias b for a; first a; } }`,
+		"alias of another action before first":           `package T { action s { action a; action c; alias b for c; first a; } }`,
+		"alias before first, then declaration":           `package T { action s { action a; alias b for a; first a; then action c; } }`,
+		"alias after first":                              `package T { action s { action a; first a; alias b for a; } }`,
+		"alias before a declared succession":             `package T { action s { action a; action c; alias b for a; first a then c; } }`,
+		"alias of a definition ahead of the action":      `package T { part def P; action s { alias b for P; action a; first a; then action c; } }`,
+		"alias of a definition last":                     `package T { part def P; action s { action a; first a; then action c; alias b for P; } }`,
+		"alias before first start":                       `package T { action s { action a; alias b for a; first start; then a; } }`,
+		"alias after a perform":                          `package T { action s { action a; perform a; alias b for a; first a; then done; } }`,
+		"alias in an action definition":                  `package T { action def S { action a; alias b for a; first a; then action c; } }`,
+		"alias between two starts":                       `package T { action s { action a; action c; succession first a then c; alias b for a; first c; } }`,
+		"alias ahead of its target":                      `package T { action s { alias b for a; first a; action a; then c; action c; } }`,
+		"two firsts around an alias":                     `package T { action s { action a; first a; then c; alias b for a; first a; action c; } }`,
+		"alias before then":                              `package T { action s { action a; alias k for a; then b; action b; } }`,
+		"alias before then declaration":                  `package T { action s { action a; alias k for a; then action b; } }`,
+		"alias before then done":                         `package T { action s { action a; alias k for a; then done; } }`,
+		"import ahead of first":                          `package T { action s { private import ScalarValues::*; action a; first a; } }`,
+		"import ahead of first, then declaration":        `package T { action s { private import ScalarValues::*; action a; first a; then action c; } }`,
+		"import after first":                             `package T { action s { action a; first a; private import ScalarValues::*; } }`,
+		"import between action and first":                `package T { package Q { part def X; } action s { action a; private import Q::*; first a; then action c; } }`,
+		"alias before a then":                            `package T { action s { action a; alias x for a; then action b; } }`,
+		"alias before two thens":                         `package T { action s { action a; alias x for a; then action b; then action c; } }`,
+		"alias between thens":                            `package T { action s { action a; then action b; alias x for b; then action c; } }`,
+		"first member after an import":                   `package T { package Q { part def X; } action s { private import Q::*; action a; first a; then action c; } }`,
+		"first twice after an import, then an alias":     `package T { package Q { part def X; } action s { private import Q::*; action a; first a; then action b; first a; then action c; alias z for b; first b; then action d; } }`,
+		"first start twice and a member after an import": `package T { package Q { part def X; } action s { private import Q::*; first start; then action b; first start; then action c; action a; first a; then action e; } }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+" with "+form, func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}
+
+// sourceFreeFormReadBack converts the model to the interchange form, reads the notation back and
+// converts that again, holding the two documents to want.
+func sourceFreeFormReadBack(t *testing.T, options convert.Options, file, want, model string) {
+	t.Helper()
+	doc, err := convert.ConvertWith(file, []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
+	if err != nil {
+		t.Fatalf("to the interchange form: %v", err)
+	}
+	back, language, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
+	if err != nil {
+		if want != "notDifferent" {
+			t.Errorf("refused: %v", err)
+		}
+		return
+	}
+	again, err := convert.ConvertWith("m."+language, back, convert.FormatSysML, convert.FormatAPIJSON, options)
+	if err != nil {
+		t.Fatalf("the notation read back does not convert: %v\n%s", err, back)
+	}
+	if !bytes.Equal(doc, again) && want != "notRefused" {
+		t.Errorf("the notation read back states a different model\n%s", back)
 	}
 }

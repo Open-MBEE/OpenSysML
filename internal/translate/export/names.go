@@ -496,9 +496,8 @@ func keptSegments(segments map[segmentKey]bool, previous *nameChoices) map[segme
 	return kept
 }
 
-// keptSegmentsRead refuses a segment the rendering writes by its own name, where a spelling was
-// chosen for it, unless that name as it stands reads as its element: a chain the graph keeps as
-// text is written as it stands, whatever was chosen for it.
+// keptSegmentsRead refuses a segment a chain kept as text writes by its own name, where another
+// spelling was chosen for it, unless that name as it stands reads as its element.
 func (e *encoder) keptSegmentsRead(kept map[segmentKey][]segmentKey, refs map[segmentKey][]resolve.Reference) error {
 	for _, as := range slices.SortedFunc(maps.Keys(kept), compareSegmentKeys) {
 		keys := slices.SortedFunc(slices.Values(kept[as]), compareSegmentKeys)
@@ -711,8 +710,7 @@ func fromWritten(spellings []string, written string) []string {
 }
 
 // operandKeys are the operands a chain segment may be noted after: the element the operand reads
-// as, by its name and by its place (memberNameCandidates), then the operand as written, which is
-// all the graph keeps where it links the operand to no element.
+// as, by name and by place (memberNameCandidates), then the operand as written.
 func (e *encoder) operandKeys(ref resolve.Reference) []string {
 	operand := ref
 	if inner, ok := ref.Chain.Operand.(*ast.FeatureChainExpr); ok {

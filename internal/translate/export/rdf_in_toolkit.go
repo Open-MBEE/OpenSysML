@@ -596,10 +596,7 @@ func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Ter
 			ordered = append(ordered, restated)
 			return
 		}
-		if member := firstObject(graph, ms, pMemberElement, "memberFeature", "memberNamespace",
-			pOwnedMemberElement, pOwnedMemberFeature, pOwnedVariantUsage, pOwnedResultExpression,
-			pOwnedMemberParameter, pOwnedSubjectParameter, pOwnedRelatedElement, pImportedMembership,
-			"importedNamespace"); member.Value != "" {
+		if member := n.membershipMember(ms); member.Value != "" {
 			appendMember(member)
 		}
 	}
@@ -1051,10 +1048,11 @@ func (n *normalizer) stateMemberIndices() {
 		if indexed || sameTerms(all, merged) {
 			continue
 		}
+		merged, again := n.withRestatements(owner, merged, children)
 		restated := map[string]int{}
 		for i, m := range merged {
 			if !children[m.Value] {
-				if meta := n.meta(m); importMetaclassName(meta) || n.filterMember(rdf.IRI(owner), meta) || n.aliasMembership(m) {
+				if meta := n.meta(m); importMetaclassName(meta) || n.filterMember(rdf.IRI(owner), meta) || n.aliasMembership(m) || again[m.Value] {
 					n.graph.Add(m, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 					continue
 				}
@@ -1067,9 +1065,48 @@ func (n *normalizer) stateMemberIndices() {
 			if n.meta(n.memberMembership[m.Value]) == mResultExpressionMembership || n.transitionLink(m) {
 				continue
 			}
-			n.indexMember(owner, m, i)
+			n.indexMember(owner, m, i, again)
 		}
 	}
+}
+
+// membershipMember is the element a membership or import of an owner places among its members.
+func (n *normalizer) membershipMember(ms rdf.Term) rdf.Term {
+	return firstObject(n.graph, ms, pMemberElement, "memberFeature", "memberNamespace",
+		pOwnedMemberElement, pOwnedMemberFeature, pOwnedVariantUsage, pOwnedResultExpression,
+		pOwnedMemberParameter, pOwnedSubjectParameter, pOwnedRelatedElement, pImportedMembership,
+		"importedNamespace")
+}
+
+// withRestatements is the order with each plain Membership naming a member of the owner again
+// (`first a;`) at the place it is written: after what the relationship listed before it places.
+func (n *normalizer) withRestatements(owner string, order []rdf.Term, children map[string]bool) ([]rdf.Term, map[string]bool) {
+	graph := n.graph
+	relationships := graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship)
+	again := map[string]bool{}
+	for _, ms := range relationships {
+		if member := firstIRI(graph, ms, pMemberElement); n.meta(ms) == mMembership && !n.aliasMembership(ms) && children[member.Value] {
+			again[ms.Value] = true
+		}
+	}
+	if len(again) == 0 {
+		return order, again
+	}
+	placed := slices.Clone(order)
+	for i, ms := range relationships {
+		if !again[ms.Value] {
+			continue
+		}
+		at := 0
+		for j := i - 1; j >= 0 && at == 0; j-- {
+			before := relationships[j]
+			if at = slices.Index(placed, before) + 1; at == 0 {
+				at = slices.Index(placed, n.membershipMember(before)) + 1
+			}
+		}
+		placed = slices.Insert(placed, at, ms)
+	}
+	return placed, again
 }
 
 // mergedMemberOrder is the owner's members in subject order, the same slots
@@ -1101,20 +1138,20 @@ func (n *normalizer) mergedMemberOrder(owner string, members, subjects []rdf.Ter
 
 // indexMember states the member's place on it, its owning membership, and any
 // plain Membership of the owner naming it.
-func (n *normalizer) indexMember(owner string, m rdf.Term, i int) {
+func (n *normalizer) indexMember(owner string, m rdf.Term, i int, placed map[string]bool) {
 	graph := n.graph
 	graph.Add(m, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 	if ms, ok := n.memberMembership[m.Value]; ok {
 		graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 	}
-	n.indexNamingMemberships(owner, m, i)
+	n.indexNamingMemberships(owner, m, i, placed)
 }
 
 // indexNamingMemberships states the place of every plain Membership of the owner naming m.
-func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int) {
+func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int, placed map[string]bool) {
 	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
-		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m && !n.aliasMembership(ms) {
+		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m && !n.aliasMembership(ms) && !placed[ms.Value] {
 			graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 		}
 	}
@@ -1526,7 +1563,7 @@ func (n *normalizer) transitionPlaced(transition, member rdf.Term) bool {
 }
 
 // restatementsBefore counts the Memberships listed ahead of member that restate a member its owner
-// declares — `first a;`, an alias — each taking a place though it adds no member of its own.
+// declares (`first a;`), each taking a place and adding no member; an alias is a sibling itself.
 func (n *normalizer) restatementsBefore(member rdf.Term) int {
 	owner, owned := n.memberOwner[member.Value]
 	if !owned {
@@ -1541,7 +1578,7 @@ func (n *normalizer) restatementsBefore(member rdf.Term) int {
 		if membership == own {
 			return count
 		}
-		if n.meta(membership) != mMembership {
+		if n.meta(membership) != mMembership || n.aliasMembership(membership) {
 			continue
 		}
 		if restated := firstIRI(n.graph, membership, pMemberElement); n.memberOwner[restated.Value] == owner {
