@@ -166,13 +166,13 @@ func (c *transitionChecker) checkMachine(decl ast.Node, scope *symbols.Scope) {
 // checkParallelStates reports transitions to or from a parallel state's direct substates, its
 // regions (SysML v2 §8.3.18.5, §8.3.18.6); a succession, or an edge between pseudostates, is allowed.
 func (c *transitionChecker) checkParallelStates(owner ast.Node, members []ast.Node, parallel bool, scope *symbols.Scope) {
-	var regions map[string]bool
+	var regions map[ast.Node]bool
 	if parallel {
-		regions = c.directSubstateNames(members, scope)
+		regions = c.directSubstates(members, scope)
 	}
 	for _, member := range members {
 		decl := kit.UnwrapMembership(member)
-		if parallel && namesRegion(decl, regions) {
+		if parallel && c.namesRegion(decl, regions, scope) {
 			if isTransitionUsage(owner, decl) {
 				c.report(decl.Span(), CodeParallelStateTransition, MsgParallelStateTransition)
 			}
@@ -196,38 +196,36 @@ func (c *transitionChecker) checkParallelStates(owner ast.Node, members []ast.No
 	}
 }
 
-// directSubstateNames are the names of the states a body declares directly,
-// which in a parallel body are the names of its regions.
-func (c *transitionChecker) directSubstateNames(members []ast.Node, scope *symbols.Scope) map[string]bool {
-	names := map[string]bool{}
+// directSubstates are the states a body declares directly, which in a parallel
+// body are its regions.
+func (c *transitionChecker) directSubstates(members []ast.Node, scope *symbols.Scope) map[ast.Node]bool {
+	states := map[ast.Node]bool{}
 	for _, member := range members {
 		switch n := kit.UnwrapMembership(member).(type) {
-		case *ast.StateNode:
-			names[n.Name] = true
-		case *ast.SubstateMember:
-			names[n.Name] = true
+		case *ast.StateNode, *ast.SubstateMember:
+			states[n] = true
 		case *ast.Usage:
 			if n.Kind == ast.UsageState {
 				if _, ok := lower.PseudostateMetadata(c.resolver, scope, n); ok {
 					continue
 				}
 				if name, _ := ast.EffectiveName(n); name != "" {
-					names[name] = true
+					states[n] = true
 				}
 			}
 		}
 	}
-	return names
+	return states
 }
 
 // namesRegion reports whether a succession or transition names one of the regions
-// itself, rather than a pseudostate or a state inside one of them.
-func namesRegion(decl ast.Node, regions map[string]bool) bool {
+// itself, by whatever name reaches it, rather than a pseudostate or a state inside one.
+func (c *transitionChecker) namesRegion(decl ast.Node, regions map[ast.Node]bool, scope *symbols.Scope) bool {
 	for _, qn := range orderingEndpoints(decl) {
-		if qn == nil || len(qn.Parts) != 1 {
+		if qn == nil {
 			continue
 		}
-		if regions[qn.Parts[0].Text] {
+		if sym, ok := c.resolver.EndpointSymbol(scope, qn); ok && sym != nil && regions[kit.UnwrapMembership(sym.Decl)] {
 			return true
 		}
 	}

@@ -77,3 +77,56 @@ func TestReturnParameterKeepsItsPrefix(t *testing.T) {
 		}
 	}
 }
+
+// `return` owns a usage element, so the usage prefix stands before the kind keyword and nowhere
+// after it (SysML v2 8.2.2.19 ReturnParameterMember, 8.2.2.6 RefPrefix; KerML 8.2.5.7.1).
+func TestReturnParameterPrefixPrecedesItsKind(t *testing.T) {
+	parse := func(name, text string) (*ast.Usage, int) {
+		p := New(source.New(name, []byte(text)))
+		root := p.ParseFile()
+		var found *ast.Usage
+		ast.Inspect(root, func(n ast.Node) bool {
+			if u, ok := n.(*ast.Usage); ok && u.IsResult && found == nil {
+				found = u
+			}
+			return true
+		})
+		return found, len(p.Diagnostics)
+	}
+	for _, tc := range []struct {
+		member string
+		check  func(*ast.Usage) bool
+	}{
+		{"return ref attribute s : T;", func(u *ast.Usage) bool { return u.IsReference && u.Kind == ast.UsageAttribute }},
+		{"return out attribute s : T;", func(u *ast.Usage) bool { return u.ReturnDirection == ast.DirOut }},
+		{"return in item s : T;", func(u *ast.Usage) bool { return u.ReturnDirection == ast.DirIn && u.Kind == ast.UsageItem }},
+		{"return event occurrence c : T;", func(u *ast.Usage) bool { return u.IsEvent && u.Kind == ast.UsageOccurrence }},
+		{"return out derived abstract constant ref item s : T;", func(u *ast.Usage) bool {
+			return u.IsDerived && u.IsAbstract && u.IsConstant && u.IsReference && u.ReturnDirection == ast.DirOut
+		}},
+		{"return attribute s : T;", func(u *ast.Usage) bool { return u.ReturnDirection == ast.DirNone }},
+	} {
+		u, diags := parse("m.sysml", "calc def C { "+tc.member+" }")
+		if diags != 0 || u == nil || u.Direction != ast.DirOut || !tc.check(u) {
+			t.Errorf("%s: %d diagnostics, usage %+v", tc.member, diags, u)
+		}
+	}
+	for _, member := range []string{"return abstract feature x;", "return in feature x;", "return composite feature x;"} {
+		if u, diags := parse("m.kerml", "function F { "+member+" }"); diags != 0 || u == nil || u.Direction != ast.DirOut {
+			t.Errorf("%s: %d diagnostics, usage %+v", member, diags, u)
+		}
+	}
+	for _, member := range []string{
+		"return attribute out s;", "return attribute in s;", "return item ref s;", "return attribute abstract s;",
+		"return ref out item s;", "return private attribute s;", "return part def D;",
+	} {
+		if _, diags := parse("m.sysml", "calc def C { "+member+" }"); diags == 0 {
+			t.Errorf("%s: parsed without a diagnostic", member)
+		}
+	}
+	for _, member := range []string{"return feature in x;", "return private feature x;"} {
+		if _, diags := parse("m.kerml", "function F { "+member+" }"); diags == 0 {
+			t.Errorf("%s: parsed without a diagnostic", member)
+		}
+	}
+}

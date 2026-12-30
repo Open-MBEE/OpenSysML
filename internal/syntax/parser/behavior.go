@@ -1801,6 +1801,35 @@ func (p *Parser) atReturnedUsage() bool {
 	return declared
 }
 
+// atPrefixedOrKindedUsage reports whether a usage written with a prefix or a kind
+// keyword follows: user-defined keywords, a usage prefix keyword or a kind keyword.
+func (p *Parser) atPrefixedOrKindedUsage() bool {
+	t := p.peek()
+	if t.Kind == lexer.Hash || p.atVarPrefix() || p.atVarPrefixedFeature() {
+		return true
+	}
+	return t.Kind == lexer.Keyword && p.isModifierOrKindKeyword(t.KeywordID) && p.atDefUsageStart()
+}
+
+// returnParameter makes the usage read after `return` the result parameter: its direction
+// is `out`, and the one written is kept for the direction rule. Anything else is refused.
+func (p *Parser) returnParameter(start int, decl ast.Node) ast.Node {
+	u, ok := decl.(*ast.Usage)
+	if !ok {
+		if _, failed := decl.(*ast.ErrorNode); failed {
+			return decl
+		}
+		const msg = "'return' declares a result parameter, which is a usage"
+		p.error(p.spanFrom(start), msg)
+		en := &ast.ErrorNode{Message: msg}
+		en.NodeSpan = p.spanFrom(start)
+		return en
+	}
+	u.IsResult = true
+	u.ReturnDirection, u.Direction = u.Direction, ast.DirOut
+	return u
+}
+
 // parseResultMember parses a `return` member: the declaration of a result
 // parameter (SysML.xtext:1961 ReturnParameterMember), anonymous or named,
 // typed or valued. A computed result is the body's trailing expression, written
@@ -1822,62 +1851,16 @@ func (p *Parser) parseResultMember() ast.Node {
 		return en
 	}
 
-	prefixes := p.parsePrefixMetadata()
-
-	// Parse optional usage kind keyword (e.g., 'attribute')
-	// Default to UsageAttribute if not specified
-	usageKind := ast.UsageAttribute
-	keyword := ""
-	kindToken := p.peek()
-	if p.at(lexer.Keyword) {
-		if kind, ok := p.usageKind(p.peek().KeywordID); ok {
-			usageKind, keyword = kind, p.peek().KeywordID
-			p.advance() // consume kind keyword
-		}
+	// `return` owns a UsageElement, so what follows is read as any other usage is:
+	// the usage prefix, then the kind keyword, then the declaration.
+	if p.atPrefixedOrKindedUsage() {
+		return p.returnParameter(start, p.parseDefUsage(start))
 	}
 
-	// Parse optional feature modifiers after kind keyword
-	mods := p.parseFeatureModifiers()
-	// `individual`, `snapshot` and `timeslice` are the prefix as well as the kind of a usage
-	// that writes no other keyword.
-	switch keyword {
-	case "individual":
-		mods.isIndividual, mods.individual = true, kindToken
-	case "snapshot":
-		mods.portion = ast.PortionSnapshot
-	case "timeslice":
-		mods.portion = ast.PortionTimeslice
-	}
-	prefixes = append(prefixes, p.parsePrefixMetadata()...)
-
-	// A result parameter is a usage, every part optional:
-	// `return [modifiers] <s>? name? : Type[mult] = expr { body }`.
+	// A kindless result parameter is a usage, every part optional:
+	// `return <s>? name? : Type[mult] = expr { body }`.
 	if p.atReturnedUsage() {
-		u := &ast.Usage{
-			Prefixes:          prefixes,
-			Kind:              usageKind,
-			Keyword:           keyword,
-			Direction:         ast.DirOut,
-			IsResult:          true,
-			ReturnDirection:   mods.direction,
-			IsAbstract:        mods.isAbstract,
-			IsVariation:       mods.isVariation,
-			IsReference:       mods.isReference,
-			IsVariable:        mods.isVariable,
-			IsEnd:             mods.isEnd,
-			IsChain:           mods.isChain,
-			IsConstant:        mods.isConstant,
-			IsEvent:           mods.isEvent,
-			IsIndividual:      mods.isIndividual,
-			IndividualKeyword: mods.individual.Span,
-			Portion:           mods.portion,
-			IsComposite:       mods.isComposite,
-			IsPortion:         mods.isPortion,
-			IsDerived:         mods.isDerived,
-			IsOrdered:         mods.isOrdered,
-			IsNonunique:       mods.isNonunique,
-			CrossFeature:      mods.cross,
-		}
+		u := &ast.Usage{Kind: ast.UsageAttribute, Direction: ast.DirOut, IsResult: true}
 
 		if p.atName() || p.at(lexer.Lt) {
 			u.Ident = p.parseIdentification()

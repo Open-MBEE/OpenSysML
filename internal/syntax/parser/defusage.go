@@ -1441,8 +1441,8 @@ func (p *Parser) checkPrefixOrder(o *prefixOrder, t lexer.Token) {
 	o.rank, o.word = rank, t.KeywordID
 }
 
-// misplacedVisibility reports a visibility keyword at the cursor after another visibility or a prefix
-// keyword: a member states one visibility, before any other prefix (SysML.xtext MemberPrefix).
+// misplacedVisibility reports a visibility keyword at the cursor after another visibility, a prefix
+// keyword or `return`: a member states one visibility, before any other prefix (SysML.xtext MemberPrefix).
 func (p *Parser) misplacedVisibility() bool {
 	last, ok := p.lastToken()
 	if !ok {
@@ -1452,7 +1452,7 @@ func (p *Parser) misplacedVisibility() bool {
 	switch {
 	case last.Kind == lexer.Keyword && isVisibilityKeyword(last.KeywordID):
 		p.error(t.Span, "a member states one visibility, and '"+last.KeywordID+"' already gave it")
-	case last.Kind == lexer.Keyword && featureModifierKeywords[last.KeywordID],
+	case last.Kind == lexer.Keyword && (featureModifierKeywords[last.KeywordID] || last.KeywordID == "return"),
 		last.Kind == lexer.Identifier && p.src.Text(last.Span) == varPrefixWord:
 		p.error(t.Span, "a visibility comes first: write '"+t.KeywordID+"' before '"+p.src.Text(last.Span)+"'")
 	default:

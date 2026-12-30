@@ -102,6 +102,29 @@ func TestParallelStateTransitionBetweenRegionsWithMetadataPseudostate(t *testing
 }`, behavior.CodeParallelStateTransition, behavior.MsgParallelStateTransition)
 }
 
+// A transition between a parallel state's regions is refused by whatever name reaches them
+// (SysML v2 8.3.18.5, 8.3.18.6); states of another machine are not mistaken for them.
+func TestParallelStateTransitionBetweenQualifiedRegions(t *testing.T) {
+	for _, src := range []string{
+		`package test { state def M parallel { state a; state b; transition first M::a then M::b; } }`,
+		`package test { state def M parallel { state a; state b; transition first a then M::b; } }`,
+		`package test { state def M parallel { state a; state b; transition first test::M::a then b; } }`,
+		`package test { state def M { state p parallel { state a; state b; transition first p::a then p::b; } } }`,
+		`package test { state def M parallel { state a; state b; transition first a then b; } }`,
+	} {
+		wantOneError(t, src, behavior.CodeParallelStateTransition, behavior.MsgParallelStateTransition)
+	}
+	for _, d := range transitionDiags(t, `package test {
+	state def N { state a; state b; }
+	state def M parallel { state a; state b; transition first N::a then N::b; }
+}`) {
+		if d.Code == behavior.CodeParallelStateTransition {
+			t.Fatalf("states of another machine reported as regions: %+v", d)
+		}
+	}
+	wantClean(t, `package test { state def M parallel { state a; state b; first M::a then M::b; } }`)
+}
+
 // wantClean fails when the pass reports anything about a legal model, which is
 // the failure mode that breaks models a modeller wrote correctly.
 func wantClean(t *testing.T, src string) {
