@@ -95,6 +95,22 @@ func TestReceptionRouteMemberIdGoesWithTheReceptions(t *testing.T) {
 	}
 }
 
+// A reception whose xmi:id is taken back (it is the owning-membership id of a block) leaves
+// its accept loops' members without ids, those via a port included.
+func TestReceptionRouteMemberIdGoesWithATakenBackReceptions(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureWith(t, "heater_receptions"), []byte(`"_rcvSet"`), []byte(`"_room_om"`))
+	r := migrateProject(t, data, "p")
+	wantNoMadeIdentity(t, r.Notation, "_room_om")
+	for _, c := range receptionRouteMembers {
+		if strings.HasPrefix(c.id, "_rcvSet-") {
+			wantNoMadeIdentity(t, r.Notation, strings.Replace(c.id, "_rcvSet", "_room_om", 1))
+		}
+	}
+	if !bytes.Contains(r.Notation, []byte(`id = "_rcvNudge-run"`)) {
+		t.Error("_rcvNudge-run is not written beside a reception whose id is taken back")
+	}
+}
+
 // A loop via a port whose xmi:id is not one an identity may be takes no ids; the loop from
 // the object keeps its own.
 func TestReceptionRouteViaAPortOfNoWrittenIdTakesNoId(t *testing.T) {

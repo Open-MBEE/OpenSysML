@@ -1293,7 +1293,7 @@ type receptionRoute struct {
 // declaration named within, as identified by r's xmi:id and their roles.
 func (m *migration) declaresRoutes(r *sysmlv1.Element, route *receptionRoute, within string) {
 	for _, d := range route.made {
-		m.declares(r, route.owner, within+"::"+d.name, d.role)
+		m.declaresBeside(r, route.owner, within+"::"+d.name, d.role)
 	}
 }
 
