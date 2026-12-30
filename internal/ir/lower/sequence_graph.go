@@ -307,7 +307,8 @@ func (l *sequenceLowerer) holdsInteraction(scope *symbols.Scope, seen map[*symbo
 	seen[scope] = true
 	for _, member := range scope.Members() {
 		if sequenceLifeline(member) {
-			for _, nested := range member.Scope.Members() {
+			// An event referencing a message's (`event ping.sourceEvent;`) is anonymous, which Members leaves out.
+			for _, nested := range member.Scope.AllMembers() {
 				if usage, ok := nested.Decl.(*ast.Usage); ok && usage.IsEvent {
 					return true
 				}

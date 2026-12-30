@@ -178,3 +178,23 @@ func TestOccurrenceRunsAShortNamedMessageOnce(t *testing.T) {
 		})
 	}
 }
+
+// An occurrence usage typed by an interaction whose lifelines hold only unnamed events uses that interaction.
+func TestOccurrencePerformsANestedInteractionOfUnnamedEvents(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+		item def Ping;
+		occurrence def Sub {
+			part client { event ping.sourceEvent; }
+			part server { event ping.targetEvent; }
+			message ping of Ping;
+		}
+		occurrence def Outer { occurrence sub : Sub; }
+	}`))
+	run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), "Outer", ast.DefOccurrence))
+	if err != nil {
+		t.Fatalf("ExecuteOccurrence: %v", err)
+	}
+	if got := transferNames(run); !slices.Equal(got, []string{"ping"}) {
+		t.Errorf("transfers = %v, want [ping]", got)
+	}
+}
