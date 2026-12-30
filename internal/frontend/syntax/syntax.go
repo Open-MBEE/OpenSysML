@@ -328,7 +328,7 @@ func formatDocument(req *formatRequest) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, ferr := format.Source(contentName, []byte(req.Content), layout)
+	out, ferr := format.SourceOfKind(contentName, []byte(req.Content), file.Kind(), layout)
 	if ferr != nil {
 		return marshal(&formatResponse{Error: ferr.Error()})
 	}

@@ -2,6 +2,7 @@ package format
 
 import (
 	"errors"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"testing"
 )
 
@@ -125,5 +126,24 @@ func TestKeepsAdjacentWords(t *testing.T) {
 	}
 	if string(got) != src {
 		t.Fatalf("got %q, want %q", got, src)
+	}
+}
+
+// A syntax error elsewhere does not stop an expression the parser did read
+// from being spaced, and a KerML document is read as KerML whatever its name.
+func TestSpacesReadOperatorsInABrokenFile(t *testing.T) {
+	got, err := Source("t.sysml", []byte("attribute a = b-c<d;\npart def ;;\n"), DefaultOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "attribute a = b - c < d;\npart def;;\n"; string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	got, err = SourceOfKind("<content>", []byte("feature x = - 1;\nvar y = - 2;\n"), source.KindKerML, DefaultOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "feature x = -1;\nvar y = -2;\n"; string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }

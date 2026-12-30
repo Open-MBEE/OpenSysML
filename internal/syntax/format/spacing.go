@@ -32,10 +32,10 @@ const (
 	spaceAsWritten                // one space if the author wrote any
 )
 
-// tokenRoles parses src for the readings its lexer tokens leave open. broken
+// tokenRoles parses file for the readings its lexer tokens leave open. broken
 // reports that the file has syntax errors, so some tokens have no reading.
-func tokenRoles(name string, src []byte) (roles map[int]parser.TokenRole, broken bool) {
-	p := parser.New(source.New(name, src))
+func tokenRoles(file *source.SourceFile) (roles map[int]parser.TokenRole, broken bool) {
+	p := parser.New(file)
 	p.RecordTokenRoles()
 	p.ParseFile()
 	recorded := p.TokenRoles()

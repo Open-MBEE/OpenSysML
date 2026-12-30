@@ -67,6 +67,16 @@ var ErrNotIdempotent = errors.New("format: rewrite would change the token stream
 // formatted bytes, or ErrNotIdempotent (with src unchanged) if the result would
 // not lex back to the same tokens.
 func Source(name string, src []byte, opts Options) ([]byte, error) {
+	return formatFile(name, src, opts, source.New(name, src))
+}
+
+// SourceOfKind formats src as Source does, read as a document of the given
+// language rather than of the one its name's extension says.
+func SourceOfKind(name string, src []byte, kind source.Kind, opts Options) ([]byte, error) {
+	return formatFile(name, src, opts, source.NewWithKind(name, src, kind))
+}
+
+func formatFile(name string, src []byte, opts Options, file *source.SourceFile) ([]byte, error) {
 	if opts.IndentWidth <= 0 {
 		opts.IndentWidth = DefaultOptions.IndentWidth
 	}
@@ -75,7 +85,7 @@ func Source(name string, src []byte, opts Options) ([]byte, error) {
 	if opts.LineEnding != "" {
 		f.nl = opts.LineEnding
 	}
-	f.roles, f.broken = tokenRoles(name, src)
+	f.roles, f.broken = tokenRoles(file)
 	if opts.KeptLines != nil {
 		f.lines = source.NewLineIndex(src)
 	}
