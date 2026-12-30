@@ -223,3 +223,64 @@ func TestNestedStateAttributesSurviveSnapshotRestore(t *testing.T) {
 		t.Errorf("objects after restore = %v, want %v", got, want)
 	}
 }
+
+// A value names the feature its name resolves to where it is written (KerML 1.0 §8.2.3.5), so an inherited
+// one naming a package attribute does not read an attribute of that name the bodies around it declare.
+func TestStateAttributeValueReadsTheFeatureItsNameResolvesTo(t *testing.T) {
+	const base = `attribute g : Integer = 7; state def Base { attribute y : Integer default = g; } `
+	for name, tc := range map[string]struct {
+		model string
+		want  map[string]string
+	}{
+		"nested state binding reads the default": {
+			base + `state def Machine { entry; then s; state s : Base { attribute g : Integer = y; } }`,
+			map[string]string{"s.g": "7", "s.y": "7"},
+		},
+		"nested state declares the name": {
+			`attribute k = 10; state def Base { attribute a default = k; }
+				state def Machine { entry; then s; state s : Base { attribute k = 99; } }`,
+			map[string]string{"s.a": "10", "s.k": "99"},
+		},
+		"enclosing state binds the name": {
+			base + `state def Machine { entry; then o; state o { attribute g = 99; entry; then s; state s : Base; } }`,
+			map[string]string{"o.g": "99", "o.s.y": "7"},
+		},
+		"enclosing state defaults the name": {
+			base + `state def Machine { entry; then o; state o { attribute g default = 99; entry; then s; state s : Base; } }`,
+			map[string]string{"o.g": "99", "o.s.y": "7"},
+		},
+		"enclosing state binds the name a pending attribute reads": {
+			base + `state def Machine { entry; then o;
+				state o { attribute g = 1; entry; then s; state s : Base { attribute h = y; } } }`,
+			map[string]string{"o.g": "1", "o.s.y": "7", "o.s.h": "7"},
+		},
+		"machine declares the name": {
+			base + `state def Machine { attribute g = 99; entry; then s; state s : Base; }`,
+			map[string]string{"g": "99", "s.y": "7"},
+		},
+		"machine binding reads the default": {
+			base + `state def Machine :> Base { attribute g = y; entry; then s; state s; }`,
+			map[string]string{"g": "7", "y": "7"},
+		},
+		"nested state binding reads the inherited binding": {
+			`attribute g : Integer = 7; state def Base { attribute y : Integer = g; }
+				state def Machine { entry; then s; state s : Base { attribute g : Integer = y; } }`,
+			map[string]string{"s.g": "7", "s.y": "7"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, sym := loadState(t, "package test { private import ScalarValues::*; "+tc.model+" }", "Machine")
+			exec, err := newStateExecutor(ctx, sym, nil)
+			if err != nil {
+				t.Fatalf("newStateExecutor: %v", err)
+			}
+			got := map[string]string{}
+			for key, value := range exec.StateData() {
+				got[key] = FormatValue(value)
+			}
+			if !maps.Equal(got, tc.want) {
+				t.Errorf("attributes = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

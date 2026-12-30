@@ -426,6 +426,7 @@ func (e *StateExecutor) initializeAttributes() error {
 	evalDefaults := func() *EvalContext {
 		if ec == nil {
 			ec = e.newEvalContext(e.graph.Scope)
+			ec.asResolved = true
 			ec.pushFrame(e.dataFrame())
 			endStep = ec.beginStep()
 		}
@@ -644,6 +645,7 @@ func (e *StateExecutor) newEvalContext(scope *symbols.Scope) *EvalContext {
 // stateAttributeContext resolves an attribute in machine data and its state frames.
 func (e *StateExecutor) stateAttributeContext(state program.StateID, scope *symbols.Scope) *EvalContext {
 	ec := e.newEvalContext(scope)
+	ec.asResolved = true
 	ec.pushFrame(e.dataFrame())
 	for _, fr := range e.attrFramesFor(state) {
 		ec.pushFrame(fr)

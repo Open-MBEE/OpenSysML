@@ -137,6 +137,15 @@ func (ec *EvalContext) lookupHeld(qn *ast.QualifiedName, at *program.Expr) (val 
 		}
 		return Value{}, false, sym, nil
 	}
+	// No frame holds the feature: where names are read as resolved, no frame binding
+	// the name as another feature answers for it (KerML 1.0 §8.2.3.5).
+	if ec.asResolved {
+		for i := range ec.frames {
+			if ec.frames[i].holdsAnother(name, sym) {
+				return Value{}, false, sym, nil
+			}
+		}
+	}
 	return Value{}, false, nil, nil
 }
 
