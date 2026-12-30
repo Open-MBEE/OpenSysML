@@ -40,7 +40,7 @@ func (a *activity) timings() {
 		t.start = a.fresh(t.name + " start")
 		a.timed = append(a.timed, t)
 		a.m.declares(o, a.def, writeName(t.name), "")
-		a.m.declares(o, a.def, writeName(t.start), "started")
+		a.m.declaresWithOwn(o, a.def, writeName(t.start), "started")
 		a.stampAt(t.from, t.fromEnd, "assign "+writeName(t.start)+" := "+clockRead+";")
 		a.stampAt(t.to, t.toEnd,
 			"if "+writeName(t.start)+"->SequenceFunctions::notEmpty() {",

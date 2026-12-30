@@ -387,6 +387,8 @@ type alsoDeclared struct {
 	within string
 	// yields marks one whose id gives way to any other declaration the id is written for.
 	yields bool
+	// withOwn marks one made beside the declaration of role "" that takes the xmi:id itself.
+	withOwn bool
 }
 
 // alsoIdentified calls write for each declaration of e's that takes an identity, in order:
@@ -394,8 +396,8 @@ type alsoDeclared struct {
 func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func(d alsoDeclared, name, id string)) {
 	stood := map[string]bool{}
 	for _, d := range m.alsoDeclared[e] {
-		// A reception's xmi:id is written for one of these declarations, of role "".
-		own := standing || (d.yields && stood[""])
+		// The element's xmi:id is written for one of these declarations, of role "".
+		own := standing || ((d.yields || d.withOwn) && stood[""])
 		if (d.besideOwn && !own) || (d.within != "" && !stood[d.within]) {
 			continue
 		}
@@ -429,6 +431,14 @@ func (m *migration) declares(e, under *sysmlv1.Element, name, role string) {
 func (m *migration) declaresBeside(e, under *sysmlv1.Element, name, role string) {
 	if m.projectID != "" {
 		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true})
+	}
+}
+
+// declaresWithOwn records, as declaresBeside does, a member identified only where the
+// declaration of e recorded under role "" takes e's xmi:id.
+func (m *migration) declaresWithOwn(e, under *sysmlv1.Element, name, role string) {
+	if m.projectID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true, withOwn: true})
 	}
 }
 

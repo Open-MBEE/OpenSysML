@@ -102,3 +102,59 @@ func TestTimingMemberIdGoesWithItsSources(t *testing.T) {
 		wantNoMadeIdentity(t, bare, c.id)
 	}
 }
+
+// An observation's start attribute takes no id where the observation's own, written first, is
+// taken back; the stamps beside its nodes keep theirs.
+func TestTimingMemberIdGoesWithATakenBackObservations(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureWith(t, "acquisition"), []byte(`"_span"`), []byte(`"_obs_om"`))
+	r := migrateProject(t, data, "p")
+	wantNoMadeIdentity(t, r.Notation, "_obs_om")
+	wantNoMadeIdentity(t, r.Notation, "_obs_om-started")
+	notes := ""
+	for _, e := range entriesFor(r, "_obs_om") {
+		notes += e.Note
+	}
+	if !strings.Contains(notes, "its xmi:id is not written as its identity: it is the owning-membership id of Model::Observatory") {
+		t.Errorf("_obs_om notes = %q", notes)
+	}
+	for _, other := range []string{"_set-start-stamp", "_found-end-stamp", "_between", "_between-started"} {
+		if !bytes.Contains(r.Notation, []byte(`id = "`+other+`"`)) {
+			t.Errorf("%s is not written", other)
+		}
+	}
+}
+
+// The payload id made of a port whose xmi:id would be an id derived under an id written here
+// is not written, and the port's entry says so; the port and the timing member keep theirs.
+func TestTimingMemberIdTakesBackAPayloadIdDerivedUnderIt(t *testing.T) {
+	for id, member := range map[string]string{
+		"_span":            "Time_Loop",
+		"_span-started":    "Time_Loop start",
+		"_set-start-stamp": "stamp",
+	} {
+		t.Run(id, func(t *testing.T) {
+			const at, end = `<packagedElement xmi:type="uml:Class" xmi:id="_obs"`, `</xmi:XMI>`
+			block := `<packagedElement xmi:type="uml:Class" xmi:id="_b" name="Blk">
+      <ownedAttribute xmi:type="uml:Port" xmi:id="` + id + `_p" name="feed" type="_speed" aggregation="composite"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_speed" name="Speed"/>
+    `
+			applied := `<sysml:Block xmi:id="_sb" base_Class="_b"/>
+  <sysml:FlowPort xmi:id="_fp" base_Port="` + id + `_p" direction="out"/>
+`
+			r := migrateProject(t, fixtureWith(t, "acquisition", at, block+at, end, applied+end), "p")
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, acquire+member, id, "p")
+			wantIdentity(t, table, idx, "Model::Blk::feed", id+"_p", "p")
+			wantNoMadeIdentity(t, r.Notation, id+"_p-payload")
+			notes := ""
+			for _, e := range entriesFor(r, id+"_p") {
+				notes += e.Note
+			}
+			want := "the identity " + id + "_p-payload made of its xmi:id is not written: it is an expression-node id of " + acquire + member
+			if !strings.Contains(notes, want) {
+				t.Errorf("%s_p notes = %q, want %q", id, notes, want)
+			}
+		})
+	}
+}
