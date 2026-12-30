@@ -1,4 +1,4 @@
-.PHONY: all build docker stdlib-snapshot stdlib-element-ids stdlib-element-ids-check vulncheck sca-tools pip-lock audit audit-npm audit-python audit-rust audit-java extension-libraries-check extension-libraries-sync extension-libraries-pin-check textmate-grammars-check textmate-grammars-publish build-sysml build-re build-wasm-re build-lsp build-grpc build-mcp build-engine build-core build-syntax build-sysml-wasm build-release-wasm build-wasm build-wasm-wasip1 build-wasm-js wasm-check static-check windows-versioninfo-check man man-check man-lint install-tree pgo-profile conformance conformance-pkg conformance-mcp conformance-rust conformance-julia conformance-matlab conformance-dotnet conformance-dotnet-check test test-shard test-quick test-queue coverage coverage-shard coverage-merge lint clean install help ontology-table ontology-table-check metaclass-graph metaclass-graph-check python-metamodel python-metamodel-check dotnet-metamodel dotnet-metamodel-check fuml-expected python-test python-coverage scripts-coverage node-coverage vscode-coverage jupyterlab-coverage mcp-npm-coverage dotnet-build dotnet-test dotnet-generate dotnet-generate-goldens dotnet-generate-check python-install jupyter-kernel-install jupyter-kernel-test proto proto-buf python-proto proto-ts proto-rust proto-csharp proto-lint proto-breaking jupyterlab-build jupyterlab-test jupyterlab-install vscode-grammar vscode-build vscode-package emacs-keywords emacs-compile emacs-test docs docs-install docs-serve docs-engine-assets docs-landing-assets docs-counts diagnostics-catalogue diagnostics-check docs-check changelog-check changelog-render spec-compliance-check spec-compliance-render self-model mcp-registry-check
+.PHONY: all build docker stdlib-snapshot stdlib-element-ids stdlib-element-ids-check vulncheck sca-tools pip-lock audit audit-npm audit-python audit-rust audit-java extension-libraries-check extension-libraries-sync extension-libraries-pin-check textmate-grammars-check textmate-grammars-publish build-sysml build-re build-wasm-re build-lsp build-grpc build-mcp build-engine build-core build-syntax build-sysml-wasm build-release-wasm build-wasm build-wasm-wasip1 build-wasm-js wasm-check static-check windows-versioninfo-check man man-check man-lint install-tree pgo-profile conformance conformance-pkg conformance-mcp conformance-rust conformance-julia conformance-matlab conformance-dotnet conformance-dotnet-check test test-shard test-quick test-queue coverage coverage-shard coverage-merge lint clean install help ontology-table ontology-table-check ontology-modules ontology-modules-check metaclass-graph metaclass-graph-check python-metamodel python-metamodel-check dotnet-metamodel dotnet-metamodel-check fuml-expected python-test python-coverage scripts-coverage node-coverage vscode-coverage jupyterlab-coverage mcp-npm-coverage dotnet-build dotnet-test dotnet-generate dotnet-generate-goldens dotnet-generate-check python-install jupyter-kernel-install jupyter-kernel-test proto proto-buf python-proto proto-ts proto-rust proto-csharp proto-lint proto-breaking jupyterlab-build jupyterlab-test jupyterlab-install vscode-grammar vscode-build vscode-package emacs-keywords emacs-compile emacs-test docs docs-install docs-serve docs-engine-assets docs-landing-assets docs-counts diagnostics-catalogue diagnostics-check docs-check changelog-check changelog-render spec-compliance-check spec-compliance-render self-model mcp-registry-check
 
 # Version information
 # Only release tags describe a build; the moving `nightly` tag is not a version.
@@ -691,6 +691,17 @@ ontology-table-check: ## Verify the committed metamodel table matches the pinned
 	go run -C $(TOOLS_DIR) ./gen/ontology -check
 	@echo "✓ internal/translate/rdf/ontology/table.go is current"
 
+# The modules are a rendering of Open-MBEE/sysmlv2-rdf-ontology, so they are written on demand
+# into build/ and never committed: that repository stays the one source of the ontology.
+ontology-modules: ## Write the SysML v2 OWL ontology as one Turtle module per metamodel package into build/ontology-modules, from the pinned upstream ontology
+	./scripts/download-ontology-sources.sh
+	go run -C $(TOOLS_DIR) ./gen/ontologymodules
+
+ontology-modules-check: ## Verify the pinned upstream ontology still partitions into modules that hold every source triple once and declare every term of the metamodel table, as CI does
+	./scripts/download-ontology-sources.sh
+	OPENSYSML_REQUIRE_ONTOLOGY_SOURCES=1 go test -C $(TOOLS_DIR) -count=1 -run TestStagedOntologyModules ./gen/ontologymodules
+	@echo "✓ the ontology modules generate from the pinned sources"
+
 metaclass-graph: build-sysml ## Regenerate the metaclass hierarchy Turtle from the committed metamodel table
 	./bin/sysml -metaclass-graph -o internal/translate/rdf/ontology/sysml-metaclasses.ttl
 
@@ -1072,6 +1083,7 @@ docs-engine-assets: stdlib-snapshot ## Build the in-browser WebAssembly assets i
 	gzip -9nf docs/assets/sysml-repl.wasm
 	@mkdir -p docs/assets/repl-examples
 	@cp examples/runtime-showcase/*.sysml docs/assets/repl-examples/
+	@cp examples/bucket-demo/bucket.sysml docs/assets/repl-examples/
 	@cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" docs/assets/
 	@echo "✓ Built docs/assets/sysml-wasm.wasm.gz, sysml-repl.wasm.gz, repl-examples/ + wasm_exec.js"
 

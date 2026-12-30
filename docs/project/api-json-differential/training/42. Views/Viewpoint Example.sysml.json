@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 1549,
+      "presentEqual": 1550,
       "presentDifferent": 212,
-      "oursMissing": 39,
+      "oursMissing": 38,
       "pilotMissing": 15,
       "absentBoth": 1637,
       "indeterminate": 18,
@@ -1133,7 +1133,7 @@
     "ViewpointUsage.requirementDefinition": [1,0,0,0,0,0,0],
     "ViewpointUsage.result": [1,0,0,0,0,0,0],
     "ViewpointUsage.stakeholderParameter": [0,0,0,0,1,0,0],
-    "ViewpointUsage.subjectParameter": [0,0,1,0,0,0,0],
+    "ViewpointUsage.subjectParameter": [1,0,0,0,0,0,0],
     "ViewpointUsage.text": [0,0,0,0,1,0,0],
     "ViewpointUsage.textualRepresentation": [0,0,0,0,1,0,0],
     "ViewpointUsage.type": [1,0,0,0,0,0,0],

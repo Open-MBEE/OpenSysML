@@ -34,9 +34,20 @@ func (e *Evaluator) structureVerifiedRequirements(element Element, class string)
 	if objective.Kind != ElementValue {
 		return sequence(), true, true
 	}
-	memberships, handled, ok := e.structureEffectiveFeatureMemberships(objective.Element)
-	if !handled || !ok {
-		return unsupported(ReasonUnrepresentedEndpoint, "the objective's featureMemberships are unavailable")
+	var memberships Value
+	if symbol := e.structureLibrarySymbol(objective.Element); symbol != nil {
+		// An inherited library objective is read through its symbol: the structure has no rows for it.
+		values, ok := e.structureLibraryTypeMembers(ElementOf(symbol), "featureMembership")
+		if !ok {
+			return unsupported(ReasonUnrepresentedEndpoint, "the library objective's featureMemberships are unavailable")
+		}
+		memberships = sequence(values...)
+	} else {
+		var handled, ok bool
+		memberships, handled, ok = e.structureEffectiveFeatureMemberships(objective.Element)
+		if !handled || !ok {
+			return unsupported(ReasonUnrepresentedEndpoint, "the objective's featureMemberships are unavailable")
+		}
 	}
 	var verified []Value
 	for _, value := range memberships.Values {
