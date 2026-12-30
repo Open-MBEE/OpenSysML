@@ -1310,35 +1310,10 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 		}
 		ports, placed := a.routePorts(node, portBox)
 		if a.headerInlets[id] != 0 {
-			var kept []route.Port
-			for _, pin := range ports {
-				if pin.Side == route.North {
-					if cell, ok := a.portShape(node, a.boxes[id], pin.ID, false); ok {
-						placed = append(placed, cell)
-					}
-				} else {
-					kept = append(kept, pin)
-				}
-			}
-			ports = kept
+			ports, placed = a.northPortsAsShapes(node, id, ports, placed)
 		}
 		if exempt[id] && a.pixelPins && a.labels.skin.modern() {
-			full := a.boxes[id]
-			if full.Height != box.Height {
-				var onHeader []route.Port
-				for _, pin := range ports {
-					if pin.Side != route.South {
-						onHeader = append(onHeader, pin)
-						continue
-					}
-					face := route.PortFace(route.Box(full), pin)
-					cell := route.Box{X: face.X - dotPinSize/2, Y: full.bottom(), Width: dotPinSize, Height: dotPinSize}
-					placed = append(placed, route.Shape{ID: id + ":" + pin.ID, Box: cell, Ports: []route.Port{
-						{ID: pin.ID, Side: pin.Side, Offset: 0.5, Flush: true},
-					}})
-				}
-				ports = onHeader
-			}
+			ports, placed = a.southPortsBelowHeader(id, box, ports, placed)
 		}
 		for _, shape := range placed {
 			// The container's port an edge enters it through keeps its inner face.
@@ -1361,6 +1336,43 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 		shapes = append(shapes, portShapes[id])
 	}
 	return shapes
+}
+
+// northPortsAsShapes turns the north pins of a node with a header inlet into placed shapes and keeps the rest.
+func (a *arranger) northPortsAsShapes(node *Node, id string, ports []route.Port, placed []route.Shape) ([]route.Port, []route.Shape) {
+	var kept []route.Port
+	for _, pin := range ports {
+		if pin.Side == route.North {
+			if cell, ok := a.portShape(node, a.boxes[id], pin.ID, false); ok {
+				placed = append(placed, cell)
+			}
+		} else {
+			kept = append(kept, pin)
+		}
+	}
+	ports = kept
+	return kept, placed
+}
+
+// southPortsBelowHeader moves the south pins of a container routed by its header alone to cells under its full box.
+func (a *arranger) southPortsBelowHeader(id string, box drawioBox, ports []route.Port, placed []route.Shape) ([]route.Port, []route.Shape) {
+	full := a.boxes[id]
+	if full.Height != box.Height {
+		var onHeader []route.Port
+		for _, pin := range ports {
+			if pin.Side != route.South {
+				onHeader = append(onHeader, pin)
+				continue
+			}
+			face := route.PortFace(route.Box(full), pin)
+			cell := route.Box{X: face.X - dotPinSize/2, Y: full.bottom(), Width: dotPinSize, Height: dotPinSize}
+			placed = append(placed, route.Shape{ID: id + ":" + pin.ID, Box: cell, Ports: []route.Port{
+				{ID: pin.ID, Side: pin.Side, Offset: 0.5, Flush: true},
+			}})
+		}
+		ports = onHeader
+	}
+	return ports, placed
 }
 
 func (a *arranger) insideSolidContainer(g routeGroup, id string, exempt map[string]bool) bool {
