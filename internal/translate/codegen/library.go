@@ -139,12 +139,12 @@ func libOpFor(fqn string, args []Type) (LibOp, string) {
 		return LibSqrt, ""
 	case fqn == "RealFunctions::abs":
 		return LibAbsReal, ""
-	case fqn == "RealFunctions::floor" && ints, fqn == "RealFunctions::round" && ints:
+	case fqn == fnRealFloor && ints, fqn == fnRealRound && ints:
 		// An Integer is already whole, and is kept exactly.
 		return LibWholeInt, ""
-	case fqn == "RealFunctions::floor":
+	case fqn == fnRealFloor:
 		return LibFloor, ""
-	case fqn == "RealFunctions::round":
+	case fqn == fnRealRound:
 		return LibRound, ""
 	case fqn == "RealFunctions::max":
 		return LibMaxReal, ""
@@ -221,7 +221,7 @@ func stringLibOp(fqn string, args []Type) (op LibOp, why string, ok bool) {
 			return LibIntToString, "", true
 		}
 		op, want = LibRealToString, []Type{TypeReal}
-	case "BaseFunctions::ToString":
+	case fnBaseToString:
 		if len(args) == 1 {
 			if op, found := toString[args[0]]; found {
 				return op, "", true

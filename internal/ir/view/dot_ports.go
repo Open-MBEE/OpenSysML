@@ -294,7 +294,7 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 	for _, port := range w.ports.of(node) {
 		attrs := []string{"shape=box"}
 		if port.Parameter {
-			attrs = append(attrs, "style="+dotQuote("rounded,filled"), "label="+dotQuote(pinArrow(port.Direction, w.pinNodeSide(node, port))))
+			attrs = append(attrs, "style="+dotQuote("rounded,filled"), dotLabelPrefix+dotQuote(pinArrow(port.Direction, w.pinNodeSide(node, port))))
 		} else {
 			attrs = append(attrs, `label=""`)
 		}

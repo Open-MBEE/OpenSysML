@@ -128,7 +128,7 @@ func TestFrozenLibraryLinksMetadataBodies(t *testing.T) {
 			}
 			for _, child := range example[0].Scope.Children() {
 				if _, ok := child.Node().(*ast.PrefixMetadata); ok {
-					if got := child.Owner(); got != marker[0] {
+					if child.Owner() != marker[0] {
 						t.Error("metadata body owner is not Marker")
 					}
 					return
