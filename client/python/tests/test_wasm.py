@@ -291,7 +291,8 @@ class TestTheHost:
             channel.close()
         assert answer.model_hash == "h"
         (request,) = fake.requests
-        assert request["jsonrpc"] == "2.0" and request["method"] == "ParseFile"
+        assert request["jsonrpc"] == "2.0"
+        assert request["method"] == "ParseFile"
         assert request["params"] == {"filePath": "a.sysml", "strictConformance": True}
 
     def test_an_error_carries_the_module_s_code_and_message(self, fake):
@@ -299,8 +300,9 @@ class TestTheHost:
                                  "error": {"code": 5, "message": "no such model"}}
         channel = WasmChannel(b"module")
         try:
+            stub, sent = _stub(channel), sysml_pb2.GetSymbolRequest()
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).GetSymbol(sysml_pb2.GetSymbolRequest())
+                stub.GetSymbol(sent)
         finally:
             channel.close()
         assert caught.value.code() == grpc.StatusCode.NOT_FOUND
@@ -339,14 +341,16 @@ class TestTheHost:
         fake.answer = answer
         channel = WasmChannel(b"module")
         try:
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.1)
+                stub.GetServerInfo(sent, timeout=0.1)
             assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
             assert "it was stopped" in caught.value.details()
             assert fake.stopped.is_set()
             started = time.monotonic()
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(WasmCallError) as later:
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                stub.GetServerInfo(sent, timeout=30)
             assert time.monotonic() - started < 1
             assert later.value.code() == grpc.StatusCode.UNAVAILABLE
             assert "ran past its deadline" in later.value.details()
@@ -373,9 +377,9 @@ class TestTheHost:
             running.start()
             while not fake.requests:
                 time.sleep(0.01)
+            stub, sent = _stub(channel), sysml_pb2.ParseFileRequest(content="x" * (1 << 20))
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).ParseFile(
-                    sysml_pb2.ParseFileRequest(content="x" * (1 << 20)), timeout=0.1)
+                stub.ParseFile(sent, timeout=0.1)
             assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
             assert "never reached it" in caught.value.details()
             assert (len(channel._waiting), channel._waiting_bytes) == (0, 0)
@@ -385,7 +389,8 @@ class TestTheHost:
         finally:
             release.set()
             channel.close()
-        assert first[0].version == "call 1" and later.version == "call 3"
+        assert first[0].version == "call 1"
+        assert later.version == "call 3"
         assert [r["method"] for r in fake.requests] == ["GetServerInfo", "GetServerInfo"]
 
     @staticmethod
@@ -471,8 +476,9 @@ class TestTheHost:
         monkeypatch.setattr(WasmChannel, "_next_call", handed_over_then_stopped)
         channel = WasmChannel(b"module")
         try:
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+                stub.GetServerInfo(sent, timeout=0.05)
             assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
             assert "it was stopped" in caught.value.details()
             channel._runner.join(5)
@@ -503,8 +509,9 @@ class TestTheHost:
         if descriptors == "exhausted at the stop":
             monkeypatch.setattr(os, "open", exhausted)
         try:
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.05)
+                stub.GetServerInfo(sent, timeout=0.05)
             assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
             assert fake.ended_input.wait(5)
             assert fake.requests == []
@@ -562,8 +569,9 @@ class TestTheHost:
             while not fake.requests:
                 time.sleep(0.01)
             self._interrupt_the_next_call(monkeypatch)
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(KeyboardInterrupt):
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+                stub.GetServerInfo(sent)
             monkeypatch.undo()
             assert (len(channel._waiting), channel._waiting_bytes) == (0, 0)
             release.set()
@@ -583,12 +591,14 @@ class TestTheHost:
         channel = WasmChannel(b"module")
         try:
             self._interrupt_the_next_call(monkeypatch)
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(KeyboardInterrupt):
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+                stub.GetServerInfo(sent)
             monkeypatch.undo()
             assert fake.stopped.is_set()
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(WasmCallError) as later:
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                stub.GetServerInfo(sent, timeout=30)
             assert later.value.code() == grpc.StatusCode.UNAVAILABLE
             assert "was interrupted" in later.value.details()
         finally:
@@ -657,8 +667,9 @@ class TestTheHost:
                 finally:
                     sys.settrace(None)
                 assert fake.stopped.wait(5), lines
+                stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
                 with pytest.raises(WasmCallError) as later:
-                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                    stub.GetServerInfo(sent, timeout=30)
                 assert later.value.code() == grpc.StatusCode.UNAVAILABLE
             finally:
                 channel.close()
@@ -693,8 +704,9 @@ class TestTheHost:
                          late if event == "call" and frame.f_code is code else None)
             started = time.monotonic()
             try:
+                stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
                 with pytest.raises(WasmCallError) as caught:
-                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.3)
+                    stub.GetServerInfo(sent, timeout=0.3)
             finally:
                 sys.settrace(None)
             assert time.monotonic() - started < 0.8
@@ -859,8 +871,9 @@ class TestTheHost:
                     assert (channel._waiting, channel._waiting_bytes) == ({}, 0), lines
                     assert channel._pending == {}, lines
                 if fake.stopped.is_set():
+                    stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
                     with pytest.raises(WasmCallError) as later:
-                        _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                        stub.GetServerInfo(sent, timeout=30)
                     assert later.value.code() == grpc.StatusCode.UNAVAILABLE, lines
                 else:
                     _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
@@ -958,8 +971,9 @@ class TestTheHost:
                     sysml_pb2.ServerInfoRequest(), timeout=30)))
             while len(channel._waiting) < 2:
                 time.sleep(0.01)
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                stub.GetServerInfo(sent, timeout=30)
             assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
             assert "already wait" in caught.value.details()
         finally:
@@ -973,8 +987,9 @@ class TestTheHost:
         channel = WasmChannel(b"module")
         try:
             for _ in range(2):
+                stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
                 with pytest.raises(WasmCallError) as caught:
-                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                    stub.GetServerInfo(sent, timeout=30)
                 assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
                 assert "exited with status 3" in caught.value.details()
         finally:
@@ -991,8 +1006,9 @@ class TestTheHost:
         fake.answer = lambda request: written
         channel = WasmChannel(b"module")
         try:
+            stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                stub.GetServerInfo(sent, timeout=30)
         finally:
             channel.close()
         assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
@@ -1018,8 +1034,9 @@ class TestTheHost:
         assert failure == [grpc.StatusCode.UNAVAILABLE]
         assert fake.ended_input.wait(30)
         assert not channel._runner.is_alive()
+        stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
         with pytest.raises(WasmCallError) as caught:
-            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            stub.GetServerInfo(sent)
         assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
         assert "is closed" in caught.value.details()
         channel.close()
@@ -1121,7 +1138,8 @@ class TestTheHost:
         started = time.monotonic()
         channel.close()
         assert time.monotonic() - started < 2
-        assert fake.stopped.is_set() and not channel._runner.is_alive()
+        assert fake.stopped.is_set()
+        assert not channel._runner.is_alive()
         waiting.join(30)
         _assert_closed(outcome)
 
@@ -1140,8 +1158,9 @@ class TestTheHost:
         try:
             started = time.monotonic()
             channel.close()
-            assert fake.ended_input.is_set() and time.monotonic() - started < 2, (
-                "the child's copy of the module's input kept it open")
+            kept_open = "the child's copy of the module's input kept it open"
+            assert fake.ended_input.is_set(), kept_open
+            assert time.monotonic() - started < 2, kept_open
         finally:
             _, status = os.waitpid(child, 0)
         assert os.waitstatus_to_exitcode(status) == 0
@@ -1296,9 +1315,9 @@ class TestTheHost:
     def test_a_call_larger_than_the_module_reads_is_refused_before_it_is_sent(self, fake):
         channel = WasmChannel(b"module")
         try:
+            stub, sent = _stub(channel), sysml_pb2.ParseFileRequest(content="x" * MAX_FRAME_BYTES)
             with pytest.raises(WasmCallError) as caught:
-                _stub(channel).ParseFile(
-                    sysml_pb2.ParseFileRequest(content="x" * MAX_FRAME_BYTES))
+                stub.ParseFile(sent)
         finally:
             channel.close()
         assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
@@ -1350,8 +1369,9 @@ class TestRunAndLintOptions:
         channel = WasmChannel(b"module")
         try:
             _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            call = getattr(_stub(channel), method)
             with pytest.raises(WasmCallError) as refused:
-                getattr(_stub(channel), method)(request_)
+                call(request_)
         finally:
             channel.close()
         assert refused.value.code() == grpc.StatusCode.UNIMPLEMENTED
@@ -1364,8 +1384,9 @@ class TestRunAndLintOptions:
             self, fake, method, request_, option):
         channel = WasmChannel(b"module")
         try:
+            call = getattr(_stub(channel), method)
             with pytest.raises(WasmCallError, match=option):
-                getattr(_stub(channel), method)(request_)
+                call(request_)
         finally:
             channel.close()
         assert fake.requests == []
@@ -1392,8 +1413,9 @@ class TestRunAndLintOptions:
             _stub(channel).ExecuteAction(sysml_pb2.ExecuteActionRequest(seed=1))
             reports.pop(0)
             _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+            stub, sent = _stub(channel), sysml_pb2.ExecuteActionRequest(seed=1)
             with pytest.raises(WasmCallError, match="seed"):
-                _stub(channel).ExecuteAction(sysml_pb2.ExecuteActionRequest(seed=1))
+                stub.ExecuteAction(sent)
         finally:
             channel.close()
 
@@ -1436,8 +1458,9 @@ class TestRunAndLintOptions:
         fake.answer = _reporting(["parse_sources"])
         channel = WasmChannel(b"module")
         channel.close()
+        stub, sent = _stub(channel), sysml_pb2.ExecuteActionRequest(seed=0)
         with pytest.raises(WasmCallError) as refused:
-            _stub(channel).ExecuteAction(sysml_pb2.ExecuteActionRequest(seed=0))
+            stub.ExecuteAction(sent)
         assert refused.value.code() == grpc.StatusCode.UNAVAILABLE
 
     def test_a_connection_to_a_module_reporting_it_sends_the_lint_selection(self, fake):
@@ -1984,7 +2007,8 @@ os.kill(os.getpid(), signal.SIGKILL)
         monkeypatch.setattr(require_wasmtime().Module, "deserialize_file", unreadable)
         with connect_wasm(source) as conn:
             assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
-        assert kept.closed and opensysml.wasm._kept["file"] is not kept
+        assert kept.closed
+        assert opensysml.wasm._kept["file"] is not kept
 
 
     def test_a_compile_interrupted_while_its_module_is_kept_leaves_what_is_kept_whole(
@@ -2185,8 +2209,9 @@ class TestTheRealModule:
         try:
             channel = WasmChannel(module)
             try:
+                stub, sent = _stub(channel), sysml_pb2.ServerInfoRequest()
                 with pytest.raises(WasmCallError) as caught:
-                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=60)
+                    stub.GetServerInfo(sent, timeout=60)
                 assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
                 assert "MemoryError" in caught.value.details()
             finally:
