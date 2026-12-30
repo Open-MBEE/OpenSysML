@@ -69,13 +69,15 @@ type SequenceOrder struct {
 // that states none carries the payload of the nearest message it redefines
 // that does (KerML 7.3.4.5); PayloadOf is the message stating Payload. A
 // payload stated without a value keeps the value the nearest redefined message
-// binds to its payload: ValueOf is the message whose payload declares it.
+// binds to its payload: Value is that value and ValueOf the message whose
+// payload declares it, in whose scope it is read.
 type Transfer struct {
 	Message   *symbols.Symbol
 	Name      string
 	From, To  *SequenceEvent
 	Payload   *ast.FlowEnds
 	PayloadOf *symbols.Symbol
+	Value     ast.Node
 	ValueOf   *symbols.Symbol
 	position  int
 }
@@ -556,7 +558,7 @@ func (l *sequenceLowerer) payload(t *Transfer) error {
 		return fmt.Errorf("%w: messages %s and %s each bind a value to it", ErrMessagePayloadConflict, orAnonymous(binding[0].Name), orAnonymous(binding[1].Name))
 	}
 	if len(binding) == 1 {
-		t.ValueOf = binding[0]
+		t.Value, t.ValueOf = binding[0].Decl.(*ast.Usage).FlowEnds.PayloadDecl.Value, binding[0]
 	}
 	return nil
 }

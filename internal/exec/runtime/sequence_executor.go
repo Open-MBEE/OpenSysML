@@ -398,8 +398,7 @@ func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Insta
 	if t.ValueOf == nil {
 		return msg, nil
 	}
-	bound := t.ValueOf.Decl.(*ast.Usage).FlowEnds.PayloadDecl.Value
-	value, err := ctx.EvalWithScopeOn(bound, t.ValueOf.OwnerScope, inst)
+	value, err := ctx.EvalWithScopeOn(t.Value, t.ValueOf.OwnerScope, inst)
 	if err != nil {
 		return msg, fmt.Errorf("%w: message %s: %w", errUnboundPayload, t.Name, err)
 	}
