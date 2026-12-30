@@ -39,6 +39,14 @@ func (e *Evaluator) structureViewRendering(element Element) (Value, bool, bool) 
 			return Value{}, true, false
 		}
 		if matches {
+			// An inherited library rendering is read through its symbol: the structure has no rows for it.
+			if member := value.Membership.Member; member != nil && e.model != nil &&
+				e.structureLibrarySymbol(ElementOf(member)) == member {
+				if chain, _ := e.model.ReferencedFeatureChain(member); len(chain) > 0 {
+					member = chain[len(chain)-1]
+				}
+				return elementValue(ElementOf(member)), true, true
+			}
 			return e.structureProperty(membership, "ViewRenderingMembership", "referencedRendering")
 		}
 	}
