@@ -292,7 +292,8 @@ func TestStateAttributeValueReadsThePortItsNameResolvesTo(t *testing.T) {
 		port def P { attribute v : Integer default = 1; }
 		port def Other { attribute w : Integer default = 9; } `
 	const inner = `state def Inner { attribute y default = p.v; } `
-	cases := map[string]struct{ model, key string }{}
+	type portCase struct{ model, key, want string }
+	cases := map[string]portCase{}
 	for _, typ := range []string{"P", "Integer", "Other"} {
 		decl := `attribute p : ` + typ + `; `
 		for bound, exhibit := range map[string]string{
@@ -302,17 +303,35 @@ func TestStateAttributeValueReadsThePortItsNameResolvesTo(t *testing.T) {
 			machine := func(body string) string { return `state def Machine { port p : P; ` + inner + body + ` } ` }
 			tug := func(own string) string { return `part def Tug { port q : P { :>> v = 5; } ` + own + exhibit + `}` }
 			name := " declares the name as " + typ + ", port bound by " + bound
-			cases["inheriting state"+name] = struct{ model, key string }{
-				machine(`entry; then s; state s : Inner { `+decl+`}`) + tug(""), "s.y"}
-			cases["enclosing state"+name] = struct{ model, key string }{
-				machine(`entry; then o; state o { `+decl+`entry; then s; state s : Inner; }`) + tug(""), "o.s.y"}
-			cases["exhibiting part"+name] = struct{ model, key string }{
-				machine(`entry; then s; state s : Inner;`) + tug(decl), "s.y"}
+			cases["inheriting state"+name] = portCase{
+				machine(`entry; then s; state s : Inner { `+decl+`}`) + tug(""), "s.y", "5"}
+			cases["enclosing state"+name] = portCase{
+				machine(`entry; then o; state o { `+decl+`entry; then s; state s : Inner; }`) + tug(""), "o.s.y", "5"}
+			cases["exhibiting part"+name] = portCase{
+				machine(`entry; then s; state s : Inner;`) + tug(decl), "s.y", "5"}
 		}
-		cases["machine declares the name as "+typ+", port of the part"] = struct{ model, key string }{
+		cases["machine declares the name as "+typ+", port of the part"] = portCase{
 			`part def Tug { port p : P { :>> v = 5; } ` + inner +
-				`state def Machine { ` + decl + `entry; then s; state s : Inner; } exhibit state m : Machine; }`, "s.y"}
+				`state def Machine { ` + decl + `entry; then s; state s : Inner; } exhibit state m : Machine; }`, "s.y", "5"}
 	}
+	const other = `part def Tug { port sp : P { attribute :>> v = 42; } exhibit state m : Machine { port :>> p = sp; } }`
+	const plain = `part def Tug { port q : P { :>> v = 5; } exhibit state m : Machine { port :>> p = q; } }`
+	const bound = `part def Tug { port q : P { :>> v = 5; } exhibit state m : Machine; bind m.p = q; }`
+	inheriting := func(decl string) string {
+		return `state def Machine { port p : P; ` + inner + `entry; then s; state s : Inner { ` + decl + ` } } `
+	}
+	enclosing := func(port, decl string) string {
+		return `state def Machine { ` + port + inner + `entry; then o; state o { ` + decl + ` entry; then s; state s : Inner; } } `
+	}
+	cases["inheriting state, another port redefines"] = portCase{inheriting(`attribute p : Integer;`) + other, "s.y", "42"}
+	cases["inheriting state binds the name, another port redefines"] = portCase{inheriting(`attribute p : Integer = 99;`) + other, "s.y", "42"}
+	cases["inheriting state binds the name, port bound by bind"] = portCase{inheriting(`attribute p : Integer = 99;`) + bound, "s.y", "5"}
+	cases["enclosing state, another port redefines"] = portCase{
+		enclosing(`port p : P; `, `attribute p : Integer;`) + other, "o.s.y", "42"}
+	cases["enclosing state binds the name, port bound by redefinition"] = portCase{
+		enclosing(`port p : P; `, `attribute p : Integer = 99;`) + plain, "o.s.y", "5"}
+	cases["enclosing state, the port redefines its value"] = portCase{
+		enclosing(`port p : P { :>> v = 1; } `, `attribute p : Integer;`) + plain, "o.s.y", "5"}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, tug, err := instantiateInSource(t, head+tc.model+" }", "test::Tug")
@@ -323,8 +342,8 @@ func TestStateAttributeValueReadsThePortItsNameResolvesTo(t *testing.T) {
 			if !ok {
 				t.Fatal("Tug exhibits no machine")
 			}
-			if got := FormatValue(behavior.State.StateData()[tc.key]); got != "5" {
-				t.Errorf("%s = %s, want 5, the bound port's value", tc.key, got)
+			if got := FormatValue(behavior.State.StateData()[tc.key]); got != tc.want {
+				t.Errorf("%s = %s, want %s, the bound port's value", tc.key, got, tc.want)
 			}
 		})
 	}
