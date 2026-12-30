@@ -352,16 +352,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	t, held := s.tenants[p.ID()]
 	if !held {
 		if len(s.tenants) >= MaxPrincipalWorkspaces {
-			var oldest int64
-			for id, cand := range s.tenants {
-				if !cand.evictable(nowNano, s.draftIdleTimeout) {
-					continue
-				}
-				used := cand.lastUsed.Load()
-				if evicted == nil || used < oldest {
-					evictID, evicted, oldest = id, cand, used
-				}
-			}
+			evictID, evicted = s.leastRecentEvictable(nowNano)
 			if evicted == nil {
 				s.mu.Unlock()
 				logger.Warn("refusing a session: all principal workspaces are active or hold recent unsaved drafts", "principal", p.Subject, "source", p.Source, "bound", MaxPrincipalWorkspaces)
@@ -387,16 +378,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 		evicted.close(context.WithoutCancel(ctx))
 	}
 	if held {
-		select {
-		case <-t.ready:
-		case <-ctx.Done():
-			t.decPending()
-			return nil
-		}
-		if t.sdk == nil {
-			t.decPending()
-		}
-		return t.sdk
+		return t.awaitBuilt(ctx)
 	}
 	// The build runs outside the lock, under the request.
 	built, err := s.buildFor(ctx, t.touch(s.clock))
@@ -421,6 +403,37 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	if err != nil {
 		logger.Error("refusing a session: the principal's server could not be built", "principal", p.Subject, "source", p.Source, "error", err)
 		return nil
+	}
+	return t.sdk
+}
+
+// leastRecentEvictable is the evictable tenant used longest ago and its id, or nil; the caller holds s.mu.
+func (s *Server) leastRecentEvictable(nowNano int64) (string, *tenant) {
+	var evictID string
+	var evicted *tenant
+	var oldest int64
+	for id, cand := range s.tenants {
+		if !cand.evictable(nowNano, s.draftIdleTimeout) {
+			continue
+		}
+		used := cand.lastUsed.Load()
+		if evicted == nil || used < oldest {
+			evictID, evicted, oldest = id, cand, used
+		}
+	}
+	return evictID, evicted
+}
+
+// awaitBuilt waits for another request's build of the tenant and gives its server, or nil where none came.
+func (t *tenant) awaitBuilt(ctx context.Context) *sdk.Server {
+	select {
+	case <-t.ready:
+	case <-ctx.Done():
+		t.decPending()
+		return nil
+	}
+	if t.sdk == nil {
+		t.decPending()
 	}
 	return t.sdk
 }

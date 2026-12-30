@@ -100,6 +100,7 @@ func (cc *constraintChecker) check(sym *symbols.Symbol) {
 	cc.checkViewSatisfyTarget(sym)
 	cc.checkAtMostOneMember(sym)
 	cc.checkReturnParameterOwner(sym)
+	cc.checkReturnParameterDirection(sym)
 	cc.checkAtMostOneConjugator(sym)
 	cc.checkFeatureEndFeatureMultiplicity(sym)
 	cc.checkActionSuccessionSourceMultiplicity(sym)

@@ -24,13 +24,24 @@ func (m *Model) MessageEventOf(sym *symbols.Symbol) (event MessageEvent, ok bool
 	if usage, isUsage := sym.Decl.(*ast.Usage); !isUsage || !usage.IsEvent {
 		return MessageEvent{}, false
 	}
-	path, _ := m.ReferencedFeatureChain(sym)
+	path := m.MessageEventPath(sym)
 	if len(path) < 2 || !flowKind(path[len(path)-2]) {
 		return MessageEvent{}, false
 	}
 	flow := path[len(path)-2]
 	end, participant, ok := m.messageRole(flow, path[len(path)-1])
 	return MessageEvent{Flow: flow, End: end, Participant: participant}, ok
+}
+
+// MessageEventPath is the feature chain an event references, its own or else that of the nearest event it redefines,
+// whose reference it keeps by subsetting it (KerML 7.3.4.5): `other` of `event occurrence other :>> sent`.
+func (m *Model) MessageEventPath(sym *symbols.Symbol) []*symbols.Symbol {
+	for _, event := range append([]*symbols.Symbol{sym}, m.AllRedefinedFeatures(sym)...) {
+		if path, _ := m.ReferencedFeatureChain(event); len(path) > 0 {
+			return path
+		}
+	}
+	return nil
 }
 
 // messageRole is the end of the library message that feature, a feature of flow, is or redefines the event or

@@ -3334,7 +3334,14 @@ func (p *Parser) parseBodyMember() ast.Node {
 	// Return parameters are admitted by calculation, constraint and case bodies, not requirement bodies.
 	// parseResultMember reports a requirement-body return before parsing it for recovery.
 	if p.isResultKeyword() {
-		return p.parseResultMember()
+		result := p.parseResultMember()
+		if _, declared := result.(*ast.Usage); !declared || vis == ast.VisibilityDefault {
+			return result
+		}
+		m := &ast.Membership{Visibility: vis, Member: result}
+		m.NodeSpan = p.spanFrom(start)
+		m.SetLeadingTrivia(trivia)
+		return m
 	}
 
 	// A KerML relationship written keyword-first: `subset X subsets Y;`,

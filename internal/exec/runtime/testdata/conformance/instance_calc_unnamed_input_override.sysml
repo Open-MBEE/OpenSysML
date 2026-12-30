@@ -13,10 +13,10 @@ package test {
 	calc def Required { in x : Integer; return result : Integer = x; }
 	calc def Supplied :> Required { in : Integer default = 9; }
 	calc def Other { in y : Integer[1]; return result : Integer = y + 1; }
-	calc def Both :> Other, Required { in : Integer default = 9; }
-	calc def BothInOrder :> Required, Other { in : Integer default = 9; }
-	calc def BothByName :> Other, Required { in z :>> x, y default = 8; }
-	calc def BothByClause :> Other, Required { in :>> x, y default = 7; }
+	calc def Both :> Other, Required { in : Integer default = 9; return result : Integer; }
+	calc def BothInOrder :> Required, Other { in : Integer default = 9; return result : Integer; }
+	calc def BothByName :> Other, Required { in z :>> x, y default = 8; return result : Integer; }
+	calc def BothByClause :> Other, Required { in :>> x, y default = 7; return result : Integer; }
 
 	calc def First { in x : Integer[1]; }
 	calc def Next { in y : Integer[1]; }

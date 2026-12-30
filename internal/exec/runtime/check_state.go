@@ -777,6 +777,9 @@ func (s *stateSpeller) message(m Message) string {
 	if m.Signal != nil {
 		b.WriteString(" (" + s.ctx.symbolName(m.Signal) + ")")
 	}
+	for _, further := range m.Signals {
+		b.WriteString(" (" + s.ctx.symbolName(further) + ")")
+	}
 	if m.EventName != "" || m.Event != nil {
 		name := m.EventName
 		if m.Event != nil {

@@ -831,7 +831,7 @@ the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
 (`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,407 references to the tree in 119
-production files, 128 reads of a tree node from lowering and 3,646 expressions holding one. `develop` before the
+production files, 128 reads of a tree node from lowering and 3,642 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
 

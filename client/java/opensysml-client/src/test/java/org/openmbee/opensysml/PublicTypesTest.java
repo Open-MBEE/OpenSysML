@@ -1198,8 +1198,9 @@ class PublicTypesTest {
           new RenderViewOptions(
               RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SEPARATE,
               "", "", "", "", "LR", "", "");
+      Model model = limited.model("hash");
       CapabilityException refused =
-          assertThrows(CapabilityException.class, () -> limited.model("hash").renderView("v", options));
+          assertThrows(CapabilityException.class, () -> model.renderView("v", options));
       assertEquals(Capabilities.RENDER_VIEW_FORM, refused.capability());
     }
   }
@@ -1211,8 +1212,9 @@ class PublicTypesTest {
             new ConnectTransport(
                 "127.0.0.1:1", Encoding.PROTOBUF, Duration.ofSeconds(1), Optional.empty()),
             new Capabilities("dev", java.util.Set.of(Capabilities.INSTANCE_PATHS)))) {
+      Model model = limited.model("hash");
       CapabilityException refused =
-          assertThrows(CapabilityException.class, () -> limited.model("hash").getInstance(1));
+          assertThrows(CapabilityException.class, () -> model.getInstance(1));
       assertEquals(Capabilities.INSTANCE_FETCH, refused.capability());
     }
   }

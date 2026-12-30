@@ -7,9 +7,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/behavior"
 )
 
-// A parallel state orders nothing, so a succession written in one is an error
-// the parser must reach for (SysML v2 §7.19.3).
-func TestW12DParallelStateSuccession(t *testing.T) {
+// `then b;` after a state is a TargetTransitionUsage, not a succession (SysML v2
+// §8.2.2.18.1), so a parallel state admits none between its substates (§8.3.18.5).
+func TestW12DParallelStateTargetTransition(t *testing.T) {
 	got := transitionDiags(t, `package test {
 	state def S1 parallel {
 		state a;
@@ -37,6 +37,34 @@ func TestW12DParallelStateUsageTransition(t *testing.T) {
 }`)
 	if len(got) != 1 || got[0].Code != behavior.CodeParallelStateTransition {
 		t.Fatalf("got %+v, want one %s", got, behavior.CodeParallelStateTransition)
+	}
+}
+
+// The constraint names transitions only (§8.3.18.5, §8.3.18.6), so a succession between
+// the substates is accepted in each of its notations, and a transition is not in any.
+func TestW12DParallelStateAdmitsSuccessions(t *testing.T) {
+	for _, tt := range []struct {
+		body string
+		want int
+	}{
+		{"state a; state b; first a then b;", 0},
+		{"state a; state b; succession s first a then b;", 0},
+		{"state a; then state b;", 0},
+		{"entry; then a; state a; state b;", 0},
+		{"entry action init; succession first init then a; state a; state b;", 0},
+		{"entry; if true then a; state a; state b;", 1},
+		{"state a; if true then b; state b;", 1},
+		{"state a; accept after 1 [SI::s] then b; state b;", 1},
+		{"state a; state b; transition t first a if true then b;", 1},
+		{"state a; state b; succession s first a if true then b;", 1},
+	} {
+		for _, owner := range []string{"state def S parallel", "state s parallel"} {
+			src := "package test { " + owner + " { " + tt.body + " } }"
+			got := transitionDiags(t, src)
+			if len(got) != tt.want || tt.want == 1 && got[0].Code != behavior.CodeParallelStateTransition {
+				t.Errorf("%s: got %+v, want %d %s", src, got, tt.want, behavior.CodeParallelStateTransition)
+			}
+		}
 	}
 }
 

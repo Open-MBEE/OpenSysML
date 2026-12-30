@@ -298,9 +298,9 @@ func anchorLanesTooClose(a, b, c, d Point) bool {
 	overlap := func(a, b, c, d float64) bool {
 		return min(max(a, b), max(c, d))-max(min(a, b), min(c, d)) > separation
 	}
-	close := func(a, b float64) bool { return max(a, b)-min(a, b) < separation }
-	return a.X == b.X && c.X == d.X && close(a.X, c.X) && overlap(a.Y, b.Y, c.Y, d.Y) ||
-		a.Y == b.Y && c.Y == d.Y && close(a.Y, c.Y) && overlap(a.X, b.X, c.X, d.X)
+	within := func(a, b float64) bool { return max(a, b)-min(a, b) < separation }
+	return a.X == b.X && c.X == d.X && within(a.X, c.X) && overlap(a.Y, b.Y, c.Y, d.Y) ||
+		a.Y == b.Y && c.Y == d.Y && within(a.Y, c.Y) && overlap(a.X, b.X, c.X, d.X)
 }
 
 func anchorExpandedBox(box nodeBox, by float64) nodeBox {

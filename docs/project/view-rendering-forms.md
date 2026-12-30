@@ -554,7 +554,12 @@ each `message` or `flow` whose ends are events on them as a directed message, a 
 ends are on one lifeline as a self-message. An end the message does not name in its `from` and `to`
 is read from the `sourceEvent` or `targetEvent` its body redefines, from an event on a lifeline
 referencing it (`event ping.sourceEvent`, `event ping.source`), or from a message it redefines or
-subsets; a message with an end missing, or on more than one lifeline, is reported and not drawn. A
+subsets; a message with an end missing, or on more than one lifeline, is reported and not drawn. An
+event redefining one that references a message's event (`event occurrence other :>> sent`)
+references it too, as it subsets the event it redefines (KerML §7.3.4.5), in a sequence and in an
+interconnection view alike. An exposed occurrence declaring no lifeline and no message of its own
+(`occurrence def Der :> Plain;`, `occurrence seq : Plain;`) is drawn with the lifelines, messages
+and successions it inherits (KerML §7.3.2.3). A
 message is one row, so its send and receive events
 share the row's time, and the rows are ordered by the successions the model states between the
 events on them (`sequence.go`, `orderMessages`): a member-attached `then` and a
