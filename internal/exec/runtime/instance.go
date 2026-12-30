@@ -230,6 +230,31 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 	return ctx.InstantiateRead(sym, nil)
 }
 
+// SubjectObject returns the object a check naming sym is about, standing on its own from then
+// on: the one a read of the usage reaches, whatever made it, else one instantiated here.
+func (ctx *Context) SubjectObject(sym *symbols.Symbol) (*Instance, error) {
+	sym = ctx.declaredSymbol(sym)
+	if !ctx.registersOccurrence(sym) {
+		return ctx.Instantiate(sym)
+	}
+	objs, denoted, err := ctx.namespaceBoundObjects(sym)
+	if err == nil && !denoted {
+		objs, denoted, err = ctx.namespacedSubsetObjects(sym)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !denoted || len(objs) != 1 {
+		return ctx.Instantiate(sym)
+	}
+	inst := objs[0]
+	if !inst.explicit {
+		ctx.noteProbeUndo(func() { inst.explicit = false })
+		inst.explicit = true
+	}
+	return inst, nil
+}
+
 // InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
 // the context to where it stood, undoing what the older objects the creation
 // reached did and what the trace recorded.

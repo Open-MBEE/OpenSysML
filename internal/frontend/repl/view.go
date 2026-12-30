@@ -602,7 +602,7 @@ func (e concernEvaluator) viewSubject(element *symbols.Symbol) (*runtime.Context
 	if inst, ok := e.reported.objects[name]; ok {
 		return ctx, inst, nil
 	}
-	inst, err := ctx.Instantiate(element)
+	inst, err := ctx.SubjectObject(element)
 	if err != nil {
 		return nil, nil, err
 	}

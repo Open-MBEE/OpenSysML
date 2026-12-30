@@ -230,10 +230,10 @@ func (v *verifyContext) object(symbolID string) (*runtime.Instance, error) {
 	return v.instantiate("subject", symbolID, sym)
 }
 
-// instantiate materializes an object of sym, named in a failure by its role and
-// as the request spelt it.
+// instantiate is the object of sym the request is about, made unless another object of the
+// call already reached it, named in a failure by its role and as the request spelt it.
 func (v *verifyContext) instantiate(role, symbolID string, sym *symbols.Symbol) (*runtime.Instance, error) {
-	inst, err := v.runtime.Instantiate(sym)
+	inst, err := v.runtime.SubjectObject(sym)
 	if err != nil {
 		return nil, fmt.Errorf("instantiation of %s %s failed: %w", role, symbolID, err)
 	}

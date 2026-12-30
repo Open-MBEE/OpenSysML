@@ -739,8 +739,10 @@ constraint` the carrier's type declares or inherits, each requirement usage it c
 `satisfy` assertion whose subject is in the tree — one verdict per assertion per object, then
 one about the object itself. The object is an [object reference](04-repl.md#addressing-an-object):
 the name it was instantiated under, an id, or a path into what it holds. A usage no object is held
-under yet is instantiated first, as `%satisfy` creates the subjects of its assertions, so
-`%validate car` needs no `%instantiate` before it; a definition names no one object and still does.
+under yet is the object another one already reached by reference, or else is instantiated first, as
+`%satisfy` finds the subjects of its assertions, so `%validate car` needs no `%instantiate` before
+it and the order usages are validated in changes no verdict; a definition names no one object and
+still needs one.
 
 The sweep also follows references. An object a `ref` usage is bound to is validated though the
 object does not hold it, and so is what that object holds and references in turn. Each object is

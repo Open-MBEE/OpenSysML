@@ -153,3 +153,22 @@ func TestValidateAllOfBoundUsages(t *testing.T) {
 		"✓ assert constraint maxVelocity holds (on Plant::both ID: 2)",
 		"✗ assert constraint maxVelocity fails (on Plant::both ID: 1)")
 }
+
+// TestValidateAllReusesAReferencedObject checks that the sweep validates a usage an earlier
+// one already reached as that object, so a false inequality with it fails.
+func TestValidateAllReusesAReferencedObject(t *testing.T) {
+	binary := buildCLI(t)
+	const model = `package Probe {
+    part def Leaf {}
+    part def Link { ref part leaf : Leaf; }
+    part def View { ref part link : Link; }
+    part edge : Link { ref part :>> leaf = endpoint; assert constraint Points { true } }
+    part endpoint : Leaf { assert constraint Endpoint { true } }
+    part reader : View { ref part :>> link = edge; assert constraint Reads { link.leaf OP endpoint } }
+}
+`
+	wantReport(t, check(t, binary, strings.Replace(model, "OP", "!=", 1), "-validate-all"), 1,
+		"✗ assert constraint Reads fails (on Probe::reader")
+	wantReport(t, check(t, binary, strings.Replace(model, "OP", "==", 1), "-validate-all"), 0,
+		"✓ assert constraint Reads holds (on Probe::reader")
+}
