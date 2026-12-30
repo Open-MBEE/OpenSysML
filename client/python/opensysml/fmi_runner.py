@@ -153,9 +153,9 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
         variable = types.get(name, _Variable())
         column = last[name]
         if variable.is_array:
-            # fmpy answers an array variable as one structured column whose
-            # each entry is the element list, in declaration order.
-            reply["outputs"][name] = [_convert(v, variable.fmi_type) for v in column]
+            # fmpy answers an array variable as one structured column shaped as
+            # declared; the protocol carries its elements flat, in row-major order.
+            reply["outputs"][name] = [_convert(v, variable.fmi_type) for v in _flat(column)]
         else:
             reply["outputs"][name] = _convert(column, variable.fmi_type)
     if series is not None:
@@ -164,6 +164,15 @@ def run(request: dict[str, Any]) -> dict[str, Any]:
         except SeriesRangeError as e:
             return _error(str(e))
     return reply
+
+
+def _flat(value: Any) -> list[Any]:
+    """The elements of a nested array value in row-major order."""
+    if hasattr(value, "tolist"):
+        value = value.tolist()
+    if not isinstance(value, (list, tuple)):
+        return [value]
+    return [element for item in value for element in _flat(item)]
 
 
 def _fields(result: Any) -> list[str]:
