@@ -71,3 +71,25 @@ func TestValidateBoundTargetHasItsOwnStepBudget(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateTargetOrderDoesNotChangeASubsettedUsage checks that validating a usage two others
+// subset leaves it denoting both, so an assertion reading it answers alike in either order.
+func TestValidateTargetOrderDoesNotChangeASubsettedUsage(t *testing.T) {
+	const model = `package Probe {
+    part def Leaf { attribute x = 1; }
+    part many : Leaf { assert constraint Reads { many.x == 1 } }
+    part m1 :> many;
+    part m2 :> many;
+}
+`
+	binary := buildCLI(t)
+	for _, args := range [][]string{
+		{"-validate=Probe::many", "-validate=Probe::m1"},
+		{"-validate=Probe::m1", "-validate=Probe::many"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			wantReport(t, check(t, binary, model, args...), exitFailed,
+				"✗ Probe::many is not valid", "✗ Probe::m1 is not valid")
+		})
+	}
+}

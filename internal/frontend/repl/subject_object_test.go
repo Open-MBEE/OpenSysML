@@ -118,3 +118,39 @@ func TestValidateReportsAUsageThatDenotesTooManyObjects(t *testing.T) {
 	wants(t, run(t, s, "%eval Probe::general == Probe::general"), violation)
 	wants(t, run(t, s, "%validate Probe::general"), violation)
 }
+
+// TestACheckKeepsTheObjectsAUsageDenotes checks that a check of a usage denoting several objects,
+// or none, is made on an object of its own and leaves the usage denoting what it did.
+func TestACheckKeepsTheObjectsAUsageDenotes(t *testing.T) {
+	const model = `package Probe {
+    private import SequenceFunctions::*;
+    part def Leaf {}
+    part many : Leaf { assert constraint Many { true } }
+    part m1 :> many;
+    part m2 :> many;
+    abstract part empty : Leaf { assert constraint Empty { true } }
+    ref part sub :> empty;
+    requirement def LeafSpec { subject l : Leaf; require constraint { true } }
+    requirement leafSpec : LeafSpec;
+    satisfy leafSpec by many;
+}
+`
+	const none = "multiplicity violation: denotes 0 occurrences, not one"
+	for _, tc := range []struct{ name, command, holds, query, want string }{
+		{"several, size", "%validate Probe::many", "Probe::many is valid", "SequenceFunctions::size(Probe::many)", "= 2"},
+		{"several, member", "%validate Probe::many", "Probe::many is valid", "SequenceFunctions::includes(Probe::many, Probe::m1)", "= true"},
+		{"several, satisfy", "%satisfy", "satisfy leafSpec by many holds", "SequenceFunctions::size(Probe::many)", "= 2"},
+		{"none", "%validate Probe::empty", "Probe::empty is valid", "SequenceFunctions::size(Probe::empty)", none},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := loadSource(t, model)
+			wants(t, run(t, s, "%eval "+tc.query), tc.want)
+			wants(t, run(t, s, tc.command), tc.holds)
+			wants(t, run(t, s, "%eval "+tc.query), tc.want)
+
+			unread := loadSource(t, model)
+			wants(t, run(t, unread, tc.command), tc.holds)
+			wants(t, run(t, unread, "%eval "+tc.query), tc.want)
+		})
+	}
+}

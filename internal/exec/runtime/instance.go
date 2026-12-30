@@ -241,8 +241,11 @@ func (ctx *Context) SubjectObject(sym *symbols.Symbol) (*Instance, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !denoted || len(objs) != 1 {
+	if !denoted {
 		return ctx.Instantiate(sym)
+	}
+	if len(objs) != 1 {
+		return ctx.instantiateBeside(sym)
 	}
 	inst := objs[0]
 	if !inst.explicit {
@@ -260,6 +263,22 @@ func (ctx *Context) suppliedObjects(sym *symbols.Symbol) ([]*Instance, bool, err
 		return objs, bound, err
 	}
 	return ctx.namespacedSubsetObjects(sym)
+}
+
+// instantiateBeside is Instantiate for a usage that denotes none or several objects: it goes
+// on denoting those, and the object made here only stands for it in a check.
+func (ctx *Context) instantiateBeside(sym *symbols.Symbol) (*Instance, error) {
+	held, had := ctx.occurrences[sym]
+	inst, err := ctx.Instantiate(sym)
+	if err != nil {
+		return nil, err
+	}
+	if had {
+		ctx.occurrences[sym] = held
+	} else {
+		delete(ctx.occurrences, sym)
+	}
+	return inst, nil
 }
 
 // InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
