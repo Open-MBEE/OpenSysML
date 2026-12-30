@@ -26,8 +26,8 @@ func TestBindingsAnswerNoDeclaration(t *testing.T) {
 	}
 }
 
-// TestPinBindingKeepsNoDeclaration pins that a pin binding holds no syntax node of the
-// declaration it was lowered from, so nothing reads one after lowering.
+// TestPinBindingKeepsNoDeclaration pins that a pin binding does not hold the declaration it was
+// lowered from; the nodes at its two ends remain.
 func TestPinBindingKeepsNoDeclaration(t *testing.T) {
 	record := reflect.TypeFor[PinBinding]()
 	for i := range record.NumField() {
