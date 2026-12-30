@@ -884,9 +884,11 @@ func (n *normalizer) deriveSuccessionEnds() {
 		}
 		source, sourceImplied, target, targetWritten := n.successionEnds(subject)
 		previous, next := n.sequencedNeighbours(owner, subject)
-		if target.Value != "" && target == previous && firstIRI(graph, subject, pSourceFeature) != target {
+		// `action b; then b;` writes no source end and states b as its source: a succession from b.
+		leavesTarget := source.Value == "" && firstIRI(graph, subject, pSourceFeature) == target
+		if target.Value != "" && target == previous && !leavesTarget {
 			// `then action b;` is listed after the member it introduces, so it sequences from the
-			// member before that one (SysML v2 1.0 § 7.17.4); `action b; then b;` states b as its source.
+			// member before that one (SysML v2 1.0 § 7.17.4).
 			previous, _ = n.sequencedNeighbours(owner, previous)
 		}
 		if sourceImplied && n.sequencesFrom(source, previous) {

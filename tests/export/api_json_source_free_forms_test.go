@@ -126,21 +126,24 @@ func TestForwardFirstBesideAliasAndImportReadsBackFromInterchange(t *testing.T) 
 	t.Parallel()
 	const q = `package T { package Q { part def X; } action s { `
 	for name, model := range map[string]string{
-		"alias after a forward first":                   `package T { action s { first a; alias k for a; action a; } }`,
-		"alias after a forward first, then declaration": `package T { action s { first a; alias k for a; action a; then action c; } }`,
-		"two aliases after a forward first":             `package T { action s { first a; alias k for a; alias j for a; action a; } }`,
-		"aliases around a forward first":                `package T { action s { alias k for a; first a; alias j for a; action a; } }`,
-		"alias of a later action after a forward first": `package T { action s { first a; alias k for b; action a; action b; } }`,
-		"forward first after another action":            `package T { action s { action b; first a; alias k for a; action a; } }`,
-		"forward first after first start":               `package T { action s { first start; first a; alias k for a; action a; } }`,
-		"forward first in an action definition":         `package T { action def S { first a; alias k for a; action a; } }`,
-		"forward first in a nested action":              `package T { action s { action n { first a; alias k for a; action a; } } }`,
-		"import and alias around a forward first":       q + `private import Q::*; first a; alias k for a; action a; } }`,
-		"import after a forward first":                  q + `first a; private import Q::*; action a; } }`,
-		"import after a forward first, another action":  q + `first a; private import Q::*; action a; action b; } }`,
-		"import and alias after a forward first":        q + `first a; private import Q::*; alias k for a; action a; } }`,
-		"alias beside first b, then b, first b then a":  `package T { action s { action b; alias k for a; action a; first b; then b; first b then a; } }`,
-		"alias beside first b, then b, first a then b":  `package T { action s { action b; alias k for a; action a; first b; then b; first a then b; } }`,
+		"alias after a forward first":                      `package T { action s { first a; alias k for a; action a; } }`,
+		"alias after a forward first, then declaration":    `package T { action s { first a; alias k for a; action a; then action c; } }`,
+		"two aliases after a forward first":                `package T { action s { first a; alias k for a; alias j for a; action a; } }`,
+		"aliases around a forward first":                   `package T { action s { alias k for a; first a; alias j for a; action a; } }`,
+		"alias of a later action after a forward first":    `package T { action s { first a; alias k for b; action a; action b; } }`,
+		"forward first after another action":               `package T { action s { action b; first a; alias k for a; action a; } }`,
+		"forward first after first start":                  `package T { action s { first start; first a; alias k for a; action a; } }`,
+		"forward first in an action definition":            `package T { action def S { first a; alias k for a; action a; } }`,
+		"forward first in a nested action":                 `package T { action s { action n { first a; alias k for a; action a; } } }`,
+		"import and alias around a forward first":          q + `private import Q::*; first a; alias k for a; action a; } }`,
+		"import after a forward first":                     q + `first a; private import Q::*; action a; } }`,
+		"import after a forward first, another action":     q + `first a; private import Q::*; action a; action b; } }`,
+		"import and alias after a forward first":           q + `first a; private import Q::*; alias k for a; action a; } }`,
+		"first b then b after an action with a short name": `package T { action s { action a; action <b>; first b then b; } }`,
+		"first b then b, short name, then declaration":     `package T { action s { action a; action <b>; first b then b; then action d; } }`,
+		"succession first b then b, short name":            `package T { action s { action a; action <b>; succession first b then b; } }`,
+		"alias beside first b, then b, first b then a":     `package T { action s { action b; alias k for a; action a; first b; then b; first b then a; } }`,
+		"alias beside first b, then b, first a then b":     `package T { action s { action b; alias k for a; action a; first b; then b; first a then b; } }`,
 	} {
 		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
 			t.Run(name+" with "+form, func(t *testing.T) {
@@ -159,6 +162,7 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 	const repeated = `first start; then action b; first start; first a; then action c; `
 	for name, model := range map[string]string{
 		"then naming the action before it":                  `package T { action s { action a; action b; then b; } }`,
+		"then naming the short-named action before it":      `package T { action s { action a; action <b>; then b; } }`,
 		"then naming the action before it, after an import": q + `action a; private import Q::*; action b; then b; } }`,
 		"then naming the action before it, alias later":     `package T { action s { action a; action b; then b; alias k for a; then action c; } }`,
 		"forward first, import, then done":                  q + `first b; action c; private import Q::*; action b; then done; } }`,
