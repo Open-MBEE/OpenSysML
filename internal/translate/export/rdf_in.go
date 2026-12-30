@@ -3396,6 +3396,9 @@ func (d *decoder) ownedFlowEnd(el *element) (rdf.Term, bool) {
 			owner := firstIRI(d.graph, subject, pOwner, pOwningType, pOwningNamespace).Value
 			if m, stated := d.owningMembership[subject.Value]; stated {
 				owner = m.owner
+			} else if m, stated := d.nodeMemberships[subject.Value]; stated {
+				// An end the head writes is owned through a node membership (isNodeMembership).
+				owner = m.owner
 			}
 			if _, seen := d.flowEndOwned[owner]; !seen {
 				d.flowEndOwned[owner] = subject
