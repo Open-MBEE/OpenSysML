@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -568,5 +569,71 @@ func TestTypedPortReceivesASeveralTypedMessageByAnyOfItsTypes(t *testing.T) {
 					c.port, msg.SignalType, receives, refuses, c.receives, c.refuses)
 			}
 		}
+	}
+}
+
+// A message an interaction posts is held for its target event, which only that
+// interaction reaches (SysML 9.2.9.2.3), so an interaction that fails takes back
+// the ones it did not deliver: nothing is left in flight for a later run or a
+// later accept of the lifeline object to find.
+func TestOccurrenceThatFailsLeavesNoMessageInFlight(t *testing.T) {
+	const lifelines = `part client { event occurrence sent; }
+		part server { event occurrence early { %s } then event occurrence got; }
+		message ping of Y from client.sent to server.got;
+		first client.sent then server.early;`
+	for _, c := range []struct {
+		name, model string
+		wantErr     error
+	}{
+		{"an accept nothing feeds", `occurrence def Fails { ` + fmt.Sprintf(lifelines, `perform action r : RecvZ;`) + ` }`, ErrAcceptDeadlock},
+		{"an assertion that does not hold", `occurrence def Fails { ` + fmt.Sprintf(lifelines, `assert constraint { false }`) + ` }`, ErrViolated},
+		{"a nested interaction that fails", `occurrence def Sub { ` + fmt.Sprintf(lifelines, `perform action r : RecvZ;`) + ` }
+			occurrence def Fails {
+				part outerClient { event occurrence sent; }
+				part outerServer { event occurrence got; }
+				occurrence sub : Sub;
+				message outerPing of Y from outerClient.sent to outerServer.got;
+				succession beforeSub first outerClient.sent then sub;
+				succession afterSub first sub then outerServer.got;
+			}`, ErrAcceptDeadlock},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+				item def Y; item def Z;
+				action def RecvY { accept y : Y; }
+				action def RecvZ { accept z : Z; }
+				`+c.model+`
+				occurrence def Good {
+					part client { event occurrence sent; }
+					part server { event occurrence got; }
+					message pong of Y from client.sent to server.got;
+				}
+			}`))
+			root := idx.DocumentRoot("<test>")
+			inFlight := func(after string) {
+				t.Helper()
+				for _, m := range ctx.PendingMessages() {
+					t.Errorf("after %s: message %s of type %s is left in flight", after, m.EventName, m.SignalType)
+				}
+			}
+			for range 2 {
+				if _, err := ctx.ExecuteOccurrence(findSymbolByName(root, "Fails", ast.DefOccurrence)); !errors.Is(err, c.wantErr) {
+					t.Fatalf("ExecuteOccurrence(Fails): %v, want %v", err, c.wantErr)
+				}
+				inFlight("the failed run")
+			}
+			run, err := ctx.ExecuteOccurrence(findSymbolByName(root, "Good", ast.DefOccurrence))
+			if err != nil {
+				t.Fatalf("ExecuteOccurrence(Good): %v", err)
+			}
+			if got := transferNames(run); !slices.Equal(got, []string{"pong"}) {
+				t.Errorf("transfers of the run after = %v, want [pong]", got)
+			}
+			inFlight("the run after")
+			// The leftover is not delivered to a later accept either.
+			if _, err := ctx.ExecuteAction(findSymbolByName(root, "RecvY", ast.DefAction)); !errors.Is(err, ErrAcceptDeadlock) {
+				t.Errorf("a later accept of Y: %v, want it to find no message", err)
+			}
+		})
 	}
 }

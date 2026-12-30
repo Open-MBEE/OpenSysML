@@ -74,8 +74,10 @@ func (ctx *Context) ExecuteOccurrence(sym *symbols.Symbol) (*OccurrenceRun, erro
 // lifeline the use leaves unbound is the outer lifeline of its name, as an
 // interaction use covers the lifelines of the interaction using it. active holds
 // the occurrences being performed, so a use of one of them is refused rather than
-// recursed into.
-func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lower.SequenceGraph, run *OccurrenceRun, outer map[string]*Instance, active map[*symbols.Symbol]bool) error {
+// recursed into. An interaction that fails takes back the messages it posted and
+// did not deliver: they are held for target events only it reaches, so nothing
+// else could take them.
+func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lower.SequenceGraph, run *OccurrenceRun, outer map[string]*Instance, active map[*symbols.Symbol]bool) (err error) {
 	objects := make(map[*symbols.Symbol]*Instance, len(graph.Lifelines))
 	byName := make(map[string]*Instance, len(graph.Lifelines))
 	for _, line := range graph.Lifelines {
@@ -93,6 +95,14 @@ func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lowe
 		byName[line.Name] = obj
 	}
 	posted := make(map[*lower.Transfer]uint64, len(graph.Transfers))
+	defer func() {
+		if err == nil {
+			return
+		}
+		for _, serial := range posted {
+			ctx.takeMessage(func(m Message) bool { return m.Serial == serial })
+		}
+	}()
 	post := func(t *lower.Transfer) error {
 		serial, err := ctx.postTransfer(sym, inst, t, objects[t.From.Lifeline], objects[t.To.Lifeline])
 		if err != nil {
@@ -123,6 +133,7 @@ func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lowe
 			if err != nil {
 				return err
 			}
+			delete(posted, t)
 			run.Transfers = append(run.Transfers, performed)
 		}
 		for _, perform := range ev.Performs {
