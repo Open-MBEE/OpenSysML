@@ -186,7 +186,11 @@ are not known up front:
 - Exit statuses to assert: 0 applied / nothing to change; 1 refused (unconfirmed deletes,
   conflicts, a moved head) or a repository read or write that failed; 2 usage (no token,
   `-sync-mint-ids` without `-sync-annotate`, non-http target for apply, extra positional argument).
-- The full `TestFlexoInterop` + `TestFlexoInteropApply` run takes ~5 minutes against the compose
+- `TestFlexoInteropApplyThroughViews` (matched by `-run TestFlexoInteropApply` too, ~2 min) applies
+  one model of three projects, two owners and a project of views. The stack returns a branch in no
+  order, without `sysx:` properties and with expression nodes under the element namespace; a fake
+  that hands back the exported graph as it was hides what those three break.
+- The full `TestFlexoInterop` + `TestFlexoInteropApply` run takes ~7 minutes against the compose
   stack (the identity and apply rounds each create a project and read every element back), not the
   10–20 s the round-trip gate alone used to take. Do not mistake the silence for a hang; check
   `docker logs --since 1m flexo-sysmlv2` for the requests it is making.

@@ -79,6 +79,26 @@ const applyExpectationHeader = `# What a real Flexo MMS stack does when the iden
 # commit ids, timestamps and durations are not recorded.
 `
 
+// The write-through gate's fixture and expectation.
+const (
+	viewedFixturePath     = "testdata/viewed_model.sysml"
+	viewedExpectationPath = "testdata/viewed_apply_expected.txt"
+)
+
+const viewedExpectationHeader = `# What a real Flexo MMS stack takes when edits made through a view-only project
+# are applied to it, measured by TestFlexoInteropApplyThroughViews. This is a
+# ratchet: every line is adjudicated.
+#
+# Regenerate against a running stack (see .agents/skills/flexo-interop):
+#   FLEXO_INTEROP=1 FLEXO_INTEROP_TOKEN=<jwt> \
+#     go test -C tools -count=1 ./referee/flexo -run TestFlexoInteropApplyThroughViews -update-flexo
+#
+# The fixture binds two owner projects and one that holds only views of them.
+# commits counts what each round added to a project: an owner takes its own
+# edits, the view project none after its first load, and a refused round none
+# anywhere, though another owner's edit in it could have been applied.
+`
+
 // liveStack is the stack the gate asked for, or the skip.
 func liveStack(t *testing.T) (*Stack, context.Context) {
 	t.Helper()
@@ -171,6 +191,41 @@ func TestFlexoInteropApply(t *testing.T) {
 		t.Log(finding)
 	}
 	checkExpectation(t, applyExpectationPath, report.Text(applyExpectationHeader))
+}
+
+// TestFlexoInteropApplyThroughViews applies edits to elements a third project's
+// views show: each lands in the project that owns it, or none is written.
+func TestFlexoInteropApplyThroughViews(t *testing.T) {
+	stack, ctx := liveStack(t)
+
+	model, err := os.ReadFile(viewedFixturePath)
+	if err != nil {
+		t.Fatalf("read %s: %v", viewedFixturePath, err)
+	}
+	report, err := MeasureViewed(ctx, stack, viewedFixturePath, model)
+	if err != nil {
+		t.Fatalf("measure the write-through: %v", err)
+	}
+	for _, problem := range viewedProblems(report) {
+		t.Error(problem)
+	}
+	checkExpectation(t, viewedExpectationPath, report.Text(viewedExpectationHeader))
+}
+
+// viewedProblems is what the write-through must never do, whatever is recorded.
+func viewedProblems(report *ViewedReport) []string {
+	var problems []string
+	for i, round := range report.Rounds {
+		for _, p := range round.Projects {
+			switch {
+			case !round.Applied && p.Commits != 0:
+				problems = append(problems, fmt.Sprintf("%s was refused but wrote %d commit(s) to %s", round.Name, p.Commits, p.Project))
+			case i > 0 && p.Project == "overview" && p.Commits != 0:
+				problems = append(problems, fmt.Sprintf("%s wrote %d commit(s) to the view project", round.Name, p.Commits))
+			}
+		}
+	}
+	return problems
 }
 
 // firstDifference reports the first line the recorded and measured reports

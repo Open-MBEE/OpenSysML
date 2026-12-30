@@ -55,7 +55,7 @@ func (m *migration) identityNotes() {
 	bind := func(root string) {
 		if !bound[root] {
 			bound[root] = true
-			m.w.line("metadata : " + m.identityPrefix() + identity.ProjectRefFQN + " about " + root +
+			m.w.line(m.metadataAbout(identity.ProjectRefFQN) + root +
 				" { projectId = " + source.StandardStringText(m.projectID) + "; }")
 		}
 	}
@@ -103,7 +103,7 @@ func (m *migration) viewIdentity(v *view, bind func(root string)) {
 		return
 	}
 	lost := func(why string) {
-		m.noteView(v, "its xmi:id is not written as its identity: "+why)
+		m.noteView(v, identityNotWritten+why)
 	}
 	id := v.d.ID
 	m.inSource(id)
@@ -128,8 +128,7 @@ func (m *migration) viewIdentity(v *view, bind func(root string)) {
 		}
 		bind(rootSegment(name))
 		m.identifiedViews[id] = v
-		m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
-			" { id = " + source.StandardStringText(id) + "; }")
+		m.w.line(m.elementIDLine(name, id))
 		m.tableIdentity(v)
 	}
 }
@@ -153,7 +152,7 @@ func (m *migration) tableIdentity(v *view) {
 	for _, made := range mades {
 		id := v.d.ID + "-" + made.role
 		lost := func(why string) {
-			m.noteView(v, "no identity is written for "+made.name+": "+why)
+			m.noteView(v, noIdentityWritten+made.name+": "+why)
 		}
 		// A made id gives way to the xmi:ids the document writes, as an element's does.
 		switch other, held := m.sourceSpaces[id]; {
@@ -169,8 +168,7 @@ func (m *migration) tableIdentity(v *view) {
 			if made.within != "" {
 				m.besideOwn[id] = v.d.ID + "-" + made.within
 			}
-			m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + made.name +
-				" { id = " + source.StandardStringText(id) + "; }")
+			m.w.line(m.elementIDLine(made.name, id))
 		}
 	}
 }
@@ -295,7 +293,7 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 	}
 	name := m.qualifiedRef(e, nil)
 	if first, taken := m.identities[name]; taken && first != e {
-		m.note(e, "its xmi:id is not written as its identity: "+name+" is identified by "+first.ID)
+		m.note(e, identityNotWritten+name+" is identified by "+first.ID)
 		return "", false
 	}
 	m.identities[name] = e
@@ -310,8 +308,7 @@ func (m *migration) identityLine(e *sysmlv1.Element, name string) {
 // identityLineOf writes id, which comes of e's xmi:id, as the identity of the declaration name refers to.
 func (m *migration) identityLineOf(e *sysmlv1.Element, name, id string) {
 	m.identifiedBy[id] = e
-	m.w.line("metadata : " + m.identityPrefix() + identity.ElementIdFQN + " about " + name +
-		" { id = " + source.StandardStringText(id) + "; }")
+	m.w.line(m.elementIDLine(name, id))
 }
 
 // alsoDeclared is a named declaration written for a v1 element beside the one that
@@ -490,7 +487,7 @@ func (m *migration) madeIdentity(dp *docPlan, name, shown, role, within string) 
 		return
 	}
 	if id := class.ID + "-" + role; m.madeBlockIDs[id] != 1 {
-		m.note(class, "no identity is written for "+shown+": "+id+" is made of another section or block as well")
+		m.note(class, noIdentityWritten+shown+": "+id+" is made of another section or block as well")
 		return
 	}
 	m.alsoDeclared[class] = append(m.alsoDeclared[class], alsoDeclared{under: dp.host, name: name, role: role, besideOwn: true, within: within})
@@ -529,11 +526,11 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 	// A made id gives way to the xmi:ids the document writes: one that is the made id,
 	// and one that would be an id derived under it.
 	if m.inSource(id) && d.role != "" {
-		m.note(e, "no identity is written for "+name+": "+id+" is the xmi:id of another element")
+		m.note(e, noIdentityWritten+name+": "+id+" is the xmi:id of another element")
 		return "", "", false
 	}
 	if other, held := m.sourceSpaces[id]; held && (d.role != "" || m.givesWay[e]) {
-		m.note(e, "no identity is written for "+name+": the xmi:id "+other+" of another element is an id derived of "+id)
+		m.note(e, noIdentityWritten+name+": the xmi:id "+other+" of another element is an id derived of "+id)
 		return "", "", false
 	}
 	if first, taken := m.identities[name]; taken {
@@ -698,9 +695,9 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 					m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
 				}
 			} else if v != nil {
-				m.noteView(v, "its xmi:id is not written as its identity: "+clash.why)
+				m.noteView(v, identityNotWritten+clash.why)
 			} else if e := m.identifiedBy[id]; e.ID == id {
-				m.note(e, "its xmi:id is not written as its identity: "+clash.why)
+				m.note(e, identityNotWritten+clash.why)
 			} else if clash.why != "" {
 				m.note(e, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
 			}
@@ -777,9 +774,25 @@ func keepAwaited(clashes map[string]*identityClash, held map[*symbols.Symbol][]s
 	}
 }
 
+// The two openings of a note on an identity the migrator does not write.
+const (
+	identityNotWritten = "its xmi:id is not written as its identity: "
+	noIdentityWritten  = "no identity is written for "
+)
+
+// metadataAbout opens the line annotating an element with the identity metadata of the given name.
+func (m *migration) metadataAbout(fqn string) string {
+	return "metadata : " + m.identityPrefix() + fqn + " about "
+}
+
+// elementIDLine is the line stating id as the identity of the named element.
+func (m *migration) elementIDLine(name, id string) string {
+	return m.metadataAbout(identity.ElementIdFQN) + name + " { id = " + source.StandardStringText(id) + "; }"
+}
+
 // identityOf is the id a written line states as an element's identity.
 func (m *migration) identityOf(line string) (string, bool) {
-	rest, ok := strings.CutPrefix(strings.TrimSpace(line), "metadata : "+m.identityPrefix()+identity.ElementIdFQN+" about ")
+	rest, ok := strings.CutPrefix(strings.TrimSpace(line), m.metadataAbout(identity.ElementIdFQN))
 	if !ok {
 		return "", false
 	}
@@ -793,7 +806,7 @@ func (m *migration) identityOf(line string) (string, bool) {
 
 // bindingOf is the name of the root a written line binds to the project.
 func (m *migration) bindingOf(line string) (string, bool) {
-	rest, ok := strings.CutPrefix(line, "metadata : "+m.identityPrefix()+identity.ProjectRefFQN+" about ")
+	rest, ok := strings.CutPrefix(line, m.metadataAbout(identity.ProjectRefFQN))
 	if !ok {
 		return "", false
 	}

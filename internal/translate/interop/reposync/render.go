@@ -34,6 +34,8 @@ func (cs *ChangeSet) Text() string {
 			b.WriteString(" (the annotation names an id the repository branch no longer has)")
 		case change.Conflict == ConflictRepositoryChanged:
 			b.WriteString(" (changed in the repository since the last-seen commit)")
+		case change.Detail != "":
+			fmt.Fprintf(&b, " (%s)", change.Detail)
 		}
 		b.WriteByte('\n')
 		for _, delta := range change.Deltas {

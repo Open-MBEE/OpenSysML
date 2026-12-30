@@ -1,15 +1,13 @@
 {
   "fixtures": 13,
   "elements": 990,
-  "invalidElements": 454,
+  "invalidElements": 413,
   "missingRequired": {
     "directedFeature": 2,
     "directedUsage": 2,
     "endFeature": 2,
     "feature": 2,
     "featureMembership": 2,
-    "general": 57,
-    "individualDefinition": 25,
     "inheritedFeature": 2,
     "inheritedMembership": 2,
     "input": 2,
@@ -38,15 +36,11 @@
     "referent": 2,
     "satisfyingFeature": 3,
     "source": 4,
-    "specific": 57,
-    "subsettedFeature": 23,
-    "subsettingFeature": 7,
+    "specific": 16,
     "target": 2,
     "usage": 2
   },
   "nonSchemaKeys": {},
-  "invalidValues": {
-    "subjectParameter type": 8
-  },
+  "invalidValues": {},
   "unknownMetaclasses": {}
 }

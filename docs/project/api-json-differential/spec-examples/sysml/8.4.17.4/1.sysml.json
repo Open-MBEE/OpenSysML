@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 140,
+      "presentEqual": 142,
       "presentDifferent": 7,
-      "oursMissing": 10,
+      "oursMissing": 8,
       "pilotMissing": 2,
       "absentBoth": 183,
       "indeterminate": 6,
@@ -120,7 +120,7 @@
     "ConcernDefinition.specializes": [0,0,0,2,0,0,0],
     "ConcernDefinition.stakeholderParameter": [0,0,0,0,2,0,0],
     "ConcernDefinition.step": [0,0,2,0,0,0,0],
-    "ConcernDefinition.subjectParameter": [0,0,2,0,0,0,0],
+    "ConcernDefinition.subjectParameter": [2,0,0,0,0,0,0],
     "ConcernDefinition.text": [0,0,0,0,2,0,0],
     "ConcernDefinition.textualRepresentation": [0,0,0,0,2,0,0],
     "ConcernDefinition.unioningType": [0,0,0,0,2,0,0],

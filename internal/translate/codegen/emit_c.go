@@ -1524,6 +1524,9 @@ func cOperator(op ast.OperatorKind) string {
 	return "?"
 }
 
+// cWriteStdout is the C statement writing one quoted string to standard output.
+const cWriteStdout = "fputs(%s, stdout);"
+
 // entry emits the public wrapper and, optionally, main.
 func (e *cEmitter) entry(fn *Func, withMain bool) {
 	e.linef("/* %s: returns 0 and stores the result, or 1 with sysml_error set. */", cComment(fn.Name))
@@ -1635,18 +1638,18 @@ func (e *cEmitter) entry(fn *Func, withMain bool) {
 		e.linef("\tsysml_seq_close();")
 		e.linef("}")
 	case p != nil && !p.Each:
-		e.linef("fputs(%s, stdout);", strconv.Quote(p.Open))
+		e.linef(cWriteStdout, strconv.Quote(p.Open))
 		e.linef("%s(%s);", printer, result)
-		e.linef("fputs(%s, stdout);", strconv.Quote(p.Close))
+		e.linef(cWriteStdout, strconv.Quote(p.Close))
 	case p != nil:
 		e.linef("static const char *const units[] = {%s};", cStrings(p.Units))
-		e.linef("fputs(%s, stdout);", strconv.Quote(p.Open))
+		e.linef(cWriteStdout, strconv.Quote(p.Open))
 		e.linef("for (sysml_int i = 0; i < %s.len; i++) {", result)
 		e.linef("\tif (i > 0) fputs(\", \", stdout);")
 		e.linef("\tsysml_print_num_value(%s.data[i]);", result)
 		e.linef("\tfputs(units[i], stdout);")
 		e.linef("}")
-		e.linef("fputs(%s, stdout);", strconv.Quote(p.Close))
+		e.linef(cWriteStdout, strconv.Quote(p.Close))
 		res = TypeNum
 	case res.IsEnum() && !res.Many():
 		e.linef("sysml_print_enum_value(%s);", result)

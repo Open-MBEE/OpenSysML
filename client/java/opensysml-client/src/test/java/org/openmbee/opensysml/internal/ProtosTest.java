@@ -64,8 +64,10 @@ class ProtosTest {
         new Diagnostic.Fix("Alternative", false, List.of()));
     assertEquals(expected, diagnostic.fixes());
     assertEquals(wire.getFixesList(), diagnostic.fixes().stream().map(Protos::proto).toList());
-    assertThrows(UnsupportedOperationException.class, () -> diagnostic.fixes().clear());
-    assertThrows(UnsupportedOperationException.class, () -> diagnostic.fixes().get(0).edits().clear());
+    var fixes = diagnostic.fixes();
+    assertThrows(UnsupportedOperationException.class, fixes::clear);
+    var edits = fixes.get(0).edits();
+    assertThrows(UnsupportedOperationException.class, edits::clear);
     assertTrue(Protos.diagnostics(List.of(wire.toBuilder().clearFixes().build())).get(0).fixes().isEmpty());
     assertTrue(new Diagnostic(Diagnostic.Severity.WARNING, "m", "", Optional.empty()).fixes().isEmpty());
   }

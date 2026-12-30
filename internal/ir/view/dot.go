@@ -197,7 +197,7 @@ func (w *dotWriter) writeDOT(r *Rendering, edges []Edge, direction Direction) st
 		w.writeEdge(w.anchorPinEdge(edge, i), attrs)
 	}
 	for _, link := range w.rankLinks {
-		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
+		w.writeEdge(Edge{From: link.From, To: link.To}, []string{dotStyleInvis})
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
@@ -214,7 +214,7 @@ func (w *dotWriter) writeEmpty(r *Rendering, edges []Edge) {
 		w.writeFrameCompartments(r)
 		indent = "    "
 	}
-	w.writeDOTNode("empty", indent, []string{"shape=plaintext", "label=" + dotQuote(r.EmptyReason())})
+	w.writeDOTNode("empty", indent, []string{"shape=plaintext", dotLabelPrefix + dotQuote(r.EmptyReason())})
 	if framed {
 		w.b.WriteString("  }\n")
 	}
@@ -961,6 +961,9 @@ const (
 	dotEdgeFontPts   = 13
 	dotPenWidthOne   = "penwidth=1"
 	dotFillBlack     = "fillcolor=black"
+	dotShapePoint    = "shape=point"
+	dotStyleInvis    = "style=invis"
+	dotLabelPrefix   = "label="
 	dotFillWhite     = "fillcolor=white"
 	dotArrowheadNone = "arrowhead=none"
 	dotArrowheadVee  = "arrowhead=vee"
@@ -1858,7 +1861,7 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 	if w.lines == LinesOrtho && len(edge.Route) < 2 {
 		// Graphviz places no label on an orthogonal edge it routes; an xlabel it does.
 		for i, attr := range attrs {
-			if strings.HasPrefix(attr, "label=") {
+			if strings.HasPrefix(attr, dotLabelPrefix) {
 				attrs[i] = "x" + attr
 			}
 		}
@@ -1980,7 +1983,7 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 	stated := node.Geometry != nil && node.Geometry.HasSize
 	switch {
 	case node.Kind == startKind && !w.symbol(node):
-		attrs = []string{"shape=point", dotFillBlack, `label=""`}
+		attrs = []string{dotShapePoint, dotFillBlack, `label=""`}
 	case w.symbol(node):
 		attrs = w.dotSymbolAttributes(node)
 	case itemBox(node):
@@ -2797,7 +2800,7 @@ func (w *dotWriter) dotLinkAttributes(origin Origin, elementID string) []string 
 }
 
 // dotInvisibleAttributes draw a node as nothing: a cluster's anchor, a canvas corner.
-var dotInvisibleAttributes = []string{"shape=point", "style=invis", "width=0", "height=0", `label=""`}
+var dotInvisibleAttributes = []string{dotShapePoint, dotStyleInvis, "width=0", "height=0", `label=""`}
 
 // dotClusterAttributes is a cluster's attribute statements: its label (fitted to
 // its headroom when its box is stated, at the least one line at the floor, since a
@@ -3582,7 +3585,7 @@ func (w *dotWriter) writeAnchors(notes []Note, edges []Edge) {
 				continue
 			}
 			point := dotNoteID(i) + ":on"
-			w.writeDOTNode(point, "  ", []string{"shape=point", "width=0", "height=0", "style=invis", w.dotPin(routeMidpoint(route))})
+			w.writeDOTNode(point, "  ", []string{dotShapePoint, "width=0", "height=0", dotStyleInvis, w.dotPin(routeMidpoint(route))})
 			w.writeEdge(Edge{From: id, To: point}, attrs)
 		}
 	}
@@ -3701,7 +3704,7 @@ func (l labeller) dotFramedExtent(node *Node) (width, height float64) {
 
 // dotLabelAttribute is the `label=` attribute holding a quoted or HTML-like label.
 func dotLabelAttribute(label string) string {
-	return "label=" + label
+	return dotLabelPrefix + label
 }
 
 // dotEscape writes text as HTML-like label content: `&`, `<`, `>`, `"` and `'`

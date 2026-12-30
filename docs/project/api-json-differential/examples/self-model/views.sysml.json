@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 8620,
+      "presentEqual": 8623,
       "presentDifferent": 1475,
-      "oursMissing": 382,
+      "oursMissing": 379,
       "pilotMissing": 104,
       "absentBoth": 9122,
       "indeterminate": 125,
@@ -23,7 +23,7 @@
     "extensionProperties": 1551,
     "duplicateElements": {
       "ours": 0,
-      "pilot": 47672
+      "pilot": 47761
     },
     "ambiguousKeys": {
       "ours": 0,
@@ -31,7 +31,7 @@
     },
     "unkeyableElements": {
       "ours": 13,
-      "pilot": 48463
+      "pilot": 48514
     }
   },
   "rows": {
@@ -974,7 +974,7 @@
     "SatisfyRequirementUsage.result": [1,0,0,0,0,0,0],
     "SatisfyRequirementUsage.satisfiedRequirement": [0,0,1,0,0,0,0],
     "SatisfyRequirementUsage.stakeholderParameter": [0,0,0,0,1,0,0],
-    "SatisfyRequirementUsage.subjectParameter": [0,0,1,0,0,0,0],
+    "SatisfyRequirementUsage.subjectParameter": [1,0,0,0,0,0,0],
     "SatisfyRequirementUsage.text": [0,0,0,0,1,0,0],
     "SatisfyRequirementUsage.textualRepresentation": [0,0,0,0,1,0,0],
     "SatisfyRequirementUsage.type": [1,0,0,0,0,0,0],
@@ -1275,7 +1275,7 @@
     "ViewpointDefinition.result": [0,0,1,0,0,0,0],
     "ViewpointDefinition.stakeholderParameter": [0,0,0,0,1,0,0],
     "ViewpointDefinition.step": [0,0,1,0,0,0,0],
-    "ViewpointDefinition.subjectParameter": [0,0,1,0,0,0,0],
+    "ViewpointDefinition.subjectParameter": [1,0,0,0,0,0,0],
     "ViewpointDefinition.text": [0,0,0,0,1,0,0],
     "ViewpointDefinition.textualRepresentation": [0,0,0,0,1,0,0],
     "ViewpointDefinition.unioningType": [0,0,0,0,1,0,0],
@@ -1392,7 +1392,7 @@
     "ViewpointUsage.requirementDefinition": [1,0,0,0,0,0,0],
     "ViewpointUsage.result": [1,0,0,0,0,0,0],
     "ViewpointUsage.stakeholderParameter": [0,0,0,0,1,0,0],
-    "ViewpointUsage.subjectParameter": [0,0,1,0,0,0,0],
+    "ViewpointUsage.subjectParameter": [1,0,0,0,0,0,0],
     "ViewpointUsage.text": [0,0,0,0,1,0,0],
     "ViewpointUsage.textualRepresentation": [0,0,0,0,1,0,0],
     "ViewpointUsage.type": [1,0,0,0,0,0,0],

@@ -146,30 +146,7 @@ func (l labeller) dotSwimlaneLabel(node *Node, width, height float64, detail boo
 	var size, room float64
 	ruled := detail
 	for size = max(base, dotFitFloor); size >= dotFitFloor; size = max(dotFitFloor, size-1) {
-		parts = labelParts{}
-		room = height
-		if ruled {
-			room -= dotCompartmentChrome
-		}
-		if keyword := l.keyword(node); keyword != "" {
-			pts := l.fittedKeywordSize(size, base)
-			for pts > 1 && dotTextWidth(keyword, pts, false) > width {
-				pts--
-			}
-			parts.keyword = l.sized(0, pts, l.keywordText(dotEscape(keyword)))
-			room -= dotLineHeight(pts)
-		}
-		if detail {
-			for _, row := range l.details(node) {
-				lines := dotWrap(row, width, size, false)
-				parts.details = append(parts.details, l.sized(0, size, dotEscapeLines(lines)))
-				room -= float64(len(lines)) * dotLineHeight(size)
-			}
-		}
-		head = nil
-		for _, line := range l.headLines(node) {
-			head = append(head, dotWrapSwimlaneTitle(line, width, size)...)
-		}
+		parts, head, room = l.swimlaneParts(node, width, height, size, ruled, detail)
 		if float64(len(head))*dotLineHeight(size) <= room {
 			break
 		}
@@ -193,15 +170,7 @@ func (l labeller) dotSwimlaneLabel(node *Node, width, height float64, detail boo
 		}
 		return "", false
 	}
-	for i, line := range head {
-		if dotTextWidth(line, size, true) > width {
-			line = dotEllipsize(line, width, size, true)
-		}
-		trimmed := strings.Trim(line, " ")
-		leading := len(line) - len(strings.TrimLeft(line, " "))
-		head[i] = strings.Repeat("&#160;", leading) + dotEscape(trimmed) +
-			strings.Repeat("&#160;", len(line)-leading-len(trimmed))
-	}
+	padSwimlaneHead(head, width, size)
 	parts.head = l.sized(0, size, "<b>"+strings.Join(head, "<br/>")+"</b>")
 	if !ruled && len(parts.details) > 0 {
 		title := parts.head
@@ -211,6 +180,49 @@ func (l labeller) dotSwimlaneLabel(node *Node, width, height float64, detail boo
 		return dotLabelAttribute("<" + strings.Join(append([]string{title}, parts.details...), "<br/>") + ">"), true
 	}
 	return dotLabelAttribute(l.assemble(parts)), true
+}
+
+// swimlaneParts is the keyword and details of a swimlane label at one size, its wrapped head and the height left for it.
+func (l labeller) swimlaneParts(node *Node, width, height, size float64, ruled, detail bool) (labelParts, []string, float64) {
+	base := l.sizeOf(node)
+	var head []string
+	parts := labelParts{}
+	room := height
+	if ruled {
+		room -= dotCompartmentChrome
+	}
+	if keyword := l.keyword(node); keyword != "" {
+		pts := l.fittedKeywordSize(size, base)
+		for pts > 1 && dotTextWidth(keyword, pts, false) > width {
+			pts--
+		}
+		parts.keyword = l.sized(0, pts, l.keywordText(dotEscape(keyword)))
+		room -= dotLineHeight(pts)
+	}
+	if detail {
+		for _, row := range l.details(node) {
+			lines := dotWrap(row, width, size, false)
+			parts.details = append(parts.details, l.sized(0, size, dotEscapeLines(lines)))
+			room -= float64(len(lines)) * dotLineHeight(size)
+		}
+	}
+	for _, line := range l.headLines(node) {
+		head = append(head, dotWrapSwimlaneTitle(line, width, size)...)
+	}
+	return parts, head, room
+}
+
+// padSwimlaneHead cuts each head line to the width and writes its outer spaces as non-breaking ones.
+func padSwimlaneHead(head []string, width, size float64) {
+	for i, line := range head {
+		if dotTextWidth(line, size, true) > width {
+			line = dotEllipsize(line, width, size, true)
+		}
+		trimmed := strings.Trim(line, " ")
+		leading := len(line) - len(strings.TrimLeft(line, " "))
+		head[i] = strings.Repeat("&#160;", leading) + dotEscape(trimmed) +
+			strings.Repeat("&#160;", len(line)-leading-len(trimmed))
+	}
 }
 
 func (l labeller) compactSwimlaneLabel(node *Node, width, height, pts float64, detail bool) (string, bool) {

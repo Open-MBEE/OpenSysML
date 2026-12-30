@@ -1444,8 +1444,10 @@ func (ctx *Context) endReceivesMessage(scope *symbols.Scope, end string, msg Mes
 			continue
 		}
 		typed = true
-		if ctx.conforms(typeSym, messageSym) || ctx.conforms(messageSym, typeSym) {
-			return true, false
+		for _, signal := range append([]*symbols.Symbol{messageSym}, msg.Signals...) {
+			if ctx.conforms(typeSym, signal) || ctx.conforms(signal, typeSym) {
+				return true, false
+			}
 		}
 	}
 	if typed {

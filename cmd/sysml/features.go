@@ -71,7 +71,7 @@ var (
 	syncFeature = &feature{
 		name: "sync",
 		flags: append(flags("sync-diff", "sync-apply", "sync-base", "sync-state", "sync-annotate"),
-			boolFlags("sync-confirm-deletes", "sync-mint-ids")...),
+			boolFlags("sync-confirm-deletes", "sync-confirm-view-exits", "sync-mint-ids")...),
 		sections: []string{"Syncing against a repository"},
 		markers:  []string{"flexo://", "Flexo"},
 	}

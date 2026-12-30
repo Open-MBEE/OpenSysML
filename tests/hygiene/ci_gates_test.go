@@ -50,6 +50,25 @@ func TestPRWorkflowChecksTheCommittedDocumentationCounts(t *testing.T) {
 	}
 }
 
+// TestPRWorkflowChecksTheGeneratedMetamodel fails when the static job, which every tier runs,
+// drops a check of the committed ontology table or of the Python and .NET types built from it.
+func TestPRWorkflowChecksTheGeneratedMetamodel(t *testing.T) {
+	raw, err := os.ReadFile("../../.github/workflows/pr.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := regexp.MustCompile(`(?s)\n  static-and-integrity:\n.*?\n  [a-z0-9-]+:\n`).FindString(string(raw))
+	if job == "" {
+		t.Fatal("pr.yml no longer has a static-and-integrity job")
+	}
+	for _, target := range []string{"ontology-table-check", "python-metamodel-check", "dotnet-metamodel-check"} {
+		step := regexp.MustCompile(`(?m)^      - name: [^\n]*\n        run: make ` + target + `$`).FindString(job)
+		if step == "" {
+			t.Errorf("the static job has no unconditional step running make %s", target)
+		}
+	}
+}
+
 // A pipeline on an integration branch that cannot cancel the ones it supersedes
 // fails instead of reporting success, so a missing token is seen.
 func TestCircleCICancellationFailsWithoutItsToken(t *testing.T) {
