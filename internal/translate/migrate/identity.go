@@ -308,7 +308,70 @@ func (m *migration) identityLine(e *sysmlv1.Element, name string) {
 // identityLineOf writes id, which comes of e's xmi:id, as the identity of the declaration name refers to.
 func (m *migration) identityLineOf(e *sysmlv1.Element, name, id string) {
 	m.identifiedBy[id] = e
-	m.w.line(m.elementIDLine(name, id))
+	line := m.elementIDLine(name, id)
+	m.madeLines[id] = append(m.madeLines[id], madeLine{e: e, name: name, line: line})
+	m.w.line(line)
+}
+
+// madeLine is one annotation written for an id: the element it comes of and the name it is about.
+type madeLine struct {
+	e          *sysmlv1.Element
+	name, line string
+	// yields marks one that gives way to any other written for the id; beside is its besideOwn.
+	yields bool
+	beside string
+}
+
+// settledIdentities takes out of notation each annotation that gives way to another written
+// for its id, and all of an id only such annotations are written for, noting each element.
+func (m *migration) settledIdentities(notation []byte) []byte {
+	dropped := map[string]bool{}
+	for _, id := range slices.Sorted(maps.Keys(m.madeLines)) {
+		var yielding, standing []madeLine
+		for _, l := range m.madeLines[id] {
+			if l.yields {
+				yielding = append(yielding, l)
+			} else {
+				standing = append(standing, l)
+			}
+		}
+		view := m.identifiedViews[id] != nil
+		switch {
+		case len(yielding) == 0:
+		case len(yielding) == 1 && len(standing) == 0 && !view:
+			m.besideOwn[id] = yielding[0].beside
+		case len(standing) > 0 || view:
+			other := "a declaration written for a diagram"
+			if len(standing) > 0 {
+				other = standing[0].name
+				m.identifiedBy[id] = standing[len(standing)-1].e
+			} else {
+				delete(m.identifiedBy, id)
+			}
+			for _, l := range yielding {
+				dropped[l.line] = true
+				m.note(l.e, noIdentityWritten+l.name+": "+id+" is the identity of "+other)
+			}
+		default:
+			for i, l := range yielding {
+				dropped[l.line] = true
+				other := yielding[(i+1)%len(yielding)].name
+				m.note(l.e, "the identity "+id+" made of its xmi:id is not written: it is the id of "+other+" as well")
+			}
+			delete(m.identifiedBy, id)
+		}
+	}
+	if len(dropped) == 0 {
+		return notation
+	}
+	lines := strings.SplitAfter(string(notation), "\n")
+	kept := lines[:0]
+	for _, line := range lines {
+		if !dropped[strings.TrimSpace(line)] {
+			kept = append(kept, line)
+		}
+	}
+	return []byte(strings.Join(kept, ""))
 }
 
 // alsoDeclared is a named declaration written for a v1 element beside the one that
@@ -322,14 +385,18 @@ type alsoDeclared struct {
 	besideOwn bool
 	// within is the role of the element's made declaration whose identity must stand as well.
 	within string
+	// yields marks one whose id gives way to any other declaration the id is written for.
+	yields bool
 }
 
 // alsoIdentified calls write for each declaration of e's that takes an identity, in order:
-// one made beside e's own only where standing says that is written.
+// one made beside e's own only where that is written (standing, or for a yielding one its role "").
 func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func(d alsoDeclared, name, id string)) {
 	stood := map[string]bool{}
 	for _, d := range m.alsoDeclared[e] {
-		if (d.besideOwn && !standing) || (d.within != "" && !stood[d.within]) {
+		// A reception's xmi:id is written for one of these declarations, of role "".
+		own := standing || (d.yields && stood[""])
+		if (d.besideOwn && !own) || (d.within != "" && !stood[d.within]) {
 			continue
 		}
 		name, id, ok := m.identifiedAlso(e, d)
@@ -339,6 +406,10 @@ func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func
 		stood[d.role] = true
 		write(d, name, id)
 		switch {
+		case d.yields:
+			// Settled once every identity is written: see settledIdentities.
+			last := &m.madeLines[id][len(m.madeLines[id])-1]
+			last.yields, last.beside = true, e.ID
 		case d.within != "":
 			m.besideOwn[id] = e.ID + "-" + d.within
 		case d.besideOwn:
@@ -610,6 +681,7 @@ func rootSegment(qualified string) string {
 // distinctIdentities takes back each identity written into notation that the ids the
 // conversion derives for the other elements cannot stand beside, noting the element it leaves.
 func (m *migration) distinctIdentities(notation []byte) []byte {
+	notation = m.settledIdentities(notation)
 	// Taking one identity back gives its element a derived id, which may meet another: once more.
 	for len(m.identifiedBy)+len(m.identifiedViews) > 0 {
 		clashes, held := m.identityClashes(notation)
