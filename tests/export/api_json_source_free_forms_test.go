@@ -204,10 +204,22 @@ func TestThenAfterThenDoneReadsBackFromInterchange(t *testing.T) {
 func TestSuccessionFromShortNamedMemberReadsBackFromInterchange(t *testing.T) {
 	t.Parallel()
 	for name, model := range map[string]string{
-		"first b then a":              `package T { action s { action a; action <b>; first b then a; } }`,
-		"first b then a, import":      `package T { action s { action a; action <b>; private import ScalarValues::*; first b then a; } }`,
-		"succession first b then a":   `package T { action s { action a; action <b>; succession first b then a; } }`,
-		"first b then b, then others": `package T { action s { action a; action <b>; first b then b; first b then a; } }`,
+		"first b then a":                      `package T { action s { action a; action <b>; first b then a; } }`,
+		"first b then a, import":              `package T { action s { action a; action <b>; private import ScalarValues::*; first b then a; } }`,
+		"succession first b then a":           `package T { action s { action a; action <b>; succession first b then a; } }`,
+		"first b then b, then others":         `package T { action s { action a; action <b>; first b then b; first b then a; } }`,
+		"first a then a":                      `package T { action s { action <a>; first a then a; } }`,
+		"first a, first a then a":             `package T { action s { action <a>; first a; first a then a; } }`,
+		"forward first a, first a then a":     `package T { action s { first a; action <a>; first a then a; } }`,
+		"alias, first a then a":               `package T { action s { action <a>; alias k1 for a; first a then a; } }`,
+		"first b then b in a state":           `package T { state s { state a; state <b>; succession first b then b; } }`,
+		"first b then b in a definition":      `package T { action def S { action a; action <b>; succession first b then b; } }`,
+		"first b then b in an occurrence":     `package T { occurrence def O { occurrence a; occurrence <b>; succession first b then b; } }`,
+		"alias, first b then a":               `package T { action s { action a; action <b>; alias k1 for a; first b then a; } }`,
+		"import, first a then b, declaration": `package T { package Q { part def X; } action s { action <a>; private import Q::*; first a then b; action b; } }`,
+		"import, declaration, first a then b": `package T { package Q { part def X; } action s { action <a>; private import Q::*; action b; first a then b; } }`,
+		"then done, then declaration, import": `package T { package Q { part def X; } action s { private import Q::*; action a; then done; then action b; } }`,
+		"first start, then done, declaration": `package T { action s { first start; then done; then action a; } }`,
 	} {
 		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
 			t.Run(name+"/"+form, func(t *testing.T) {
