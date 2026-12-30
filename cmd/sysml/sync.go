@@ -9,11 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/interop/flexo"
@@ -134,8 +131,11 @@ func runSync(files []string, target string, apply bool) int {
 			for _, change := range annotated.unnamed {
 				fmt.Fprintf(os.Stderr, "note: %s (%s) has no name to write an annotation against; its minted id %s stays in the repository only\n", change.ID, change.Metaclass, change.MintedID)
 			}
+			for _, change := range annotated.unreached {
+				fmt.Fprintf(os.Stderr, "note: no annotation written against the name of %s (%s) resolves to it; its minted id %s stays in the repository only\n", change.ID, change.Metaclass, change.MintedID)
+			}
 			if len(annotated.clauses) == 0 {
-				return fail(fmt.Errorf("nothing to annotate: no minted element has a name to write an annotation against, so %s would repeat the model unchanged", annotated.path))
+				return fail(fmt.Errorf("nothing to annotate: no minted element has a name an annotation can be written against, so %s would repeat the model unchanged", annotated.path))
 			}
 			if err := annotated.write(); err != nil {
 				return fail(err)
@@ -319,8 +319,8 @@ func (r *syncRun) apply(ctx context.Context, annotated *annotation) int {
 	if refused {
 		return exitFailed
 	}
-	if annotated != nil && len(annotated.unnamed) > 0 {
-		fmt.Fprintf(os.Stderr, "%srefused to apply: %v\n", commandPrefix, &UnannotatableError{Changes: annotated.unnamed})
+	if annotated != nil && len(annotated.unnamed)+len(annotated.unreached) > 0 {
+		fmt.Fprintf(os.Stderr, "%srefused to apply: %v\n", commandPrefix, &UnannotatableError{Unnamed: annotated.unnamed, Unreached: annotated.unreached})
 		return exitFailed
 	}
 	results, applyErr := r.write(ctx)
@@ -415,21 +415,6 @@ func (r *syncRun) record(i int, result *reposync.Result) error {
 	return nil
 }
 
-// UnannotatableError is an apply that would mint ids the notation cannot keep:
-// the elements have no name for an about-form annotation to address.
-type UnannotatableError struct {
-	Changes []reposync.Change
-}
-
-func (e *UnannotatableError) Error() string {
-	var ids []string
-	for _, change := range e.Changes {
-		ids = append(ids, fmt.Sprintf("%s (%s)", change.ID, change.Metaclass))
-	}
-	return fmt.Sprintf("%d minted id(s) could not be written back because the elements have no name: %s; name them, declare their ids, or apply without -sync-mint-ids",
-		len(e.Changes), strings.Join(ids, ", "))
-}
-
 // failRepository reports a live repository operation that failed: status 1,
 // as a failed apply, not the misuse status an unusable run gets.
 func failRepository(err error) int {
@@ -519,104 +504,4 @@ func loadSyncGraph(path string) (*rdf.Graph, error) {
 		return nil, fmt.Errorf("%s is SysML v1 XMI, which a sync cannot read; migrate it first with `sysml %s -migrate sysml -o model.sysml`", path, path)
 	}
 	return convert.SysMLToRDF(name, data)
-}
-
-// annotation is the model's original text with an about-form ElementId per
-// minted id appended, analyzed and ready to write; unnamed elements, which no
-// about clause can address, are listed rather than annotated.
-type annotation struct {
-	path     string
-	notation []byte
-	clauses  []mintedClause
-	unnamed  []reposync.Change
-}
-
-// mintedClause is the annotation declaring one minted id.
-type mintedClause struct{ id, text string }
-
-// prepareAnnotation builds the annotated notation and checks that it analyzes,
-// so the write-back is known good before anything reaches a repository.
-func prepareAnnotation(local *rdf.Graph, model string, minted []reposync.Change, path string) (*annotation, error) {
-	if len(minted) == 0 {
-		return nil, fmt.Errorf("nothing to annotate: no id was minted, so %s would repeat the model unchanged", path)
-	}
-	if project.IsStdin(model) {
-		return nil, errors.New("-sync-annotate keeps the model's text, so the model must be a file, not stdin")
-	}
-	name, data, err := project.ReadFile(model)
-	if err != nil {
-		return nil, err
-	}
-	var out strings.Builder
-	out.Write(data)
-	if len(data) > 0 && data[len(data)-1] != '\n' {
-		out.WriteByte('\n')
-	}
-	a := &annotation{path: path}
-	for _, change := range minted {
-		target := annotationPath(local, change.Subject)
-		if target == "" {
-			a.unnamed = append(a.unnamed, change)
-			continue
-		}
-		clause := identity.ElementIdAbout(target, change.MintedID)
-		out.WriteString(clause + "\n")
-		a.clauses = append(a.clauses, mintedClause{id: change.MintedID, text: clause})
-	}
-	a.notation = []byte(out.String())
-	if _, err := convert.SysMLToRDF(name, a.notation); err != nil {
-		return nil, fmt.Errorf("the annotated notation does not analyze: %w", err)
-	}
-	return a, nil
-}
-
-// write puts the annotated notation at its path — the explicit opt-in write-back.
-func (a *annotation) write() error {
-	replaced, err := export.WriteFile(a.path, a.notation)
-	if err != nil {
-		return err
-	}
-	what := ""
-	if replaced {
-		what = ", replaced the existing file"
-	}
-	fmt.Fprintf(os.Stderr, "wrote %s with %d minted id(s) annotated (%d bytes%s)\n", a.path, len(a.clauses), len(a.notation), what)
-	return nil
-}
-
-// byHand lists the annotations of a model that could not be written, for the
-// ids a repository holds.
-func (a *annotation) byHand(held map[string]bool) {
-	landed := slices.DeleteFunc(slices.Clone(a.clauses), func(clause mintedClause) bool { return !held[clause.id] })
-	if len(landed) == 0 {
-		return
-	}
-	fmt.Fprintln(os.Stderr, "declare the ids the repository now holds by hand so the next sync finds these elements again:")
-	for _, clause := range landed {
-		fmt.Fprintf(os.Stderr, "  %s\n", clause.text)
-	}
-}
-
-// annotationPath walks a subject's ownership chain, naming each step by its
-// declared name or else its short name; empty when no name reaches the element.
-func annotationPath(g *rdf.Graph, subject string) string {
-	var segments []string
-	seen := make(map[string]bool)
-	for current := subject; current != "" && !seen[current]; {
-		seen[current] = true
-		term := rdf.IRI(current)
-		name, ok := g.Lexical(term, rdf.SysML+"declaredName")
-		if !ok {
-			if name, ok = g.Lexical(term, rdf.SysML+"declaredShortName"); !ok {
-				return ""
-			}
-		}
-		segments = append([]string{source.NameText(name)}, segments...)
-		owner, ok := g.Object(term, rdf.SysML+"owningNamespace")
-		if !ok {
-			break
-		}
-		current = owner.Value
-	}
-	return strings.Join(segments, "::")
 }

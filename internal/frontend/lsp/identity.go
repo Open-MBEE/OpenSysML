@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 
@@ -71,14 +70,14 @@ func (s *Server) identityActions(name string, doc *model.Document, want source.S
 // and comments at either end of a selection (a whole-line selection) skipped.
 func (s *Server) declarationAt(doc *model.Document, want source.Span) *symbols.Symbol {
 	at, until := want.Offset, want.End()
-	if tokens := trimComments(tokensIn(doc.Content, want)); len(tokens) > 0 {
+	if tokens := trimComments(lexer.TokensIn(doc.Content, want)); len(tokens) > 0 {
 		at, until = tokens[0].Span.Offset, tokens[len(tokens)-1].Span.End()
 	}
 	sym := symbolAtOffset(doc.Scope, at)
 	if sym == nil || sym.Decl == nil || s.ws.EnclosingMetadataBody(sym.OwnerScope) != nil {
 		return nil
 	}
-	body, hasBody := bodyOf(doc.Content, sym.DeclSpan)
+	body, hasBody := identity.BodyOf(doc.Content, sym.DeclSpan)
 	end := body.End()
 	if hasBody {
 		end = body.Offset + 1
@@ -131,7 +130,7 @@ func annotate(content []byte, notes []annotation) []diag.Edit {
 	inline := make(map[*symbols.Symbol][]string)
 	var order []*symbols.Symbol
 	for _, note := range notes {
-		if _, hasBody := bodyOf(content, note.target.DeclSpan); !hasBody {
+		if _, hasBody := identity.BodyOf(content, note.target.DeclSpan); !hasBody {
 			appended = append(appended, note.about)
 			continue
 		}
@@ -141,8 +140,8 @@ func annotate(content []byte, notes []annotation) []diag.Edit {
 		inline[note.target] = append(inline[note.target], note.inline)
 	}
 	for _, target := range order {
-		body, _ := bodyOf(content, target.DeclSpan)
-		edits = append(edits, insertInBody(content, body, inline[target])...)
+		body, _ := identity.BodyOf(content, target.DeclSpan)
+		edits = append(edits, identity.InsertInBody(content, body, inline[target])...)
 	}
 	if len(appended) > 0 {
 		text := strings.Join(appended, "\n") + "\n"
@@ -152,105 +151,4 @@ func annotate(content []byte, notes []annotation) []diag.Edit {
 		edits = append(edits, diag.Insert(len(content), text))
 	}
 	return edits
-}
-
-// insertInBody places texts at the head of a body: on their own lines when the
-// members have theirs, before the first member otherwise, alone if none.
-func insertInBody(content []byte, body source.Span, texts []string) []diag.Edit {
-	open, closeAt := body.Offset, body.End()-1
-	anchor, ownLine, hasMember := bodyAnchor(content, open, closeAt)
-	if !hasMember {
-		interior := source.Span{Offset: open + 1, Len: closeAt - open - 1}
-		joined := " " + strings.Join(texts, " ") + " "
-		if strings.TrimSpace(string(content[open+1:closeAt])) == "" {
-			return []diag.Edit{diag.Replace(interior, joined)}
-		}
-		return []diag.Edit{diag.Insert(open+1, strings.TrimRight(joined, " "))}
-	}
-	edits := make([]diag.Edit, 0, len(texts))
-	for _, text := range texts {
-		if ownLine {
-			edits = append(edits, diag.InsertLine(anchor, text))
-		} else {
-			edits = append(edits, diag.Insert(anchor, text+" "))
-		}
-	}
-	return edits
-}
-
-// bodyAnchor is where a member-bearing body starts: the first token (notes
-// included) opening its own line, else the first member on the brace's line.
-func bodyAnchor(content []byte, open, closeAt int) (anchor int, ownLine, hasMember bool) {
-	first := firstTokenOffset(content, open+1, closeAt)
-	if first < 0 {
-		return 0, false, false
-	}
-	lx := lexer.New(source.New("", content[open+1:first]))
-	for tok := lx.Next(); tok.Kind != lexer.EOF; tok = lx.Next() {
-		if tok.Kind == lexer.Whitespace {
-			continue
-		}
-		if off := open + 1 + tok.Span.Offset; bytes.Contains(content[open+1:off], []byte{'\n'}) {
-			return off, true, true
-		}
-	}
-	return first, bytes.Contains(content[open+1:first], []byte{'\n'}), true
-}
-
-// bodyOf spans the braces of the body a declaration ends in; hasBody is false
-// for one ending in a semicolon or whose body is not closed.
-func bodyOf(content []byte, decl source.Span) (body source.Span, hasBody bool) {
-	tokens := tokensIn(content, decl)
-	if len(tokens) == 0 {
-		return source.Span{}, false
-	}
-	last := tokens[len(tokens)-1]
-	if last.Kind != lexer.RBrace {
-		return source.Span{Offset: decl.Offset, Len: last.Span.End() - decl.Offset}, false
-	}
-	depth := 0
-	for i := len(tokens) - 1; i >= 0; i-- {
-		switch tokens[i].Kind {
-		case lexer.RBrace:
-			depth++
-		case lexer.LBrace:
-			depth--
-			if depth == 0 {
-				open := tokens[i].Span.Offset
-				return source.Span{Offset: open, Len: last.Span.End() - open}, true
-			}
-		}
-	}
-	return source.Span{}, false
-}
-
-// firstTokenOffset is the offset of the first token in [from, to), or -1 when
-// only trivia lies there.
-func firstTokenOffset(content []byte, from, to int) int {
-	tokens := tokensIn(content, source.Span{Offset: from, Len: to - from})
-	if len(tokens) == 0 {
-		return -1
-	}
-	return tokens[0].Span.Offset
-}
-
-// tokensIn lexes the text of span, trivia dropped, with spans in content offsets.
-func tokensIn(content []byte, span source.Span) []lexer.Token {
-	end := span.End()
-	if span.Offset < 0 || end > len(content) || span.Offset >= end {
-		return nil
-	}
-	lx := lexer.New(source.New("", content[span.Offset:end]))
-	var out []lexer.Token
-	for {
-		tok := lx.Next()
-		if tok.Kind == lexer.EOF {
-			return out
-		}
-		if tok.IsTrivia() {
-			continue
-		}
-		tok.Span.Offset += span.Offset
-		out = append(out, tok)
-	}
 }
