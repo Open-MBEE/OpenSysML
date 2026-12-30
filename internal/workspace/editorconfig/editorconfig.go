@@ -17,6 +17,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -217,18 +218,28 @@ func (s section) matches(rel string) bool {
 	return match(glob, rel)
 }
 
-// readFile parses the .editorconfig at path; a missing one is (nil, nil).
+// readFile parses the .editorconfig at path; a missing one, or one that is
+// not a regular file, is (nil, nil).
 func readFile(path string) (*file, error) {
 	info, err := os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) || (err == nil && (info.IsDir() || info.Size() > maxFileSize)) {
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
+	}
+	defer f.Close()
+	// Bounded by the read, not by the size stat reported: the file may grow.
+	data, err := io.ReadAll(io.LimitReader(f, maxFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxFileSize {
+		return nil, nil
 	}
 	return parse(data), nil
 }
