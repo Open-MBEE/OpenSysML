@@ -115,10 +115,13 @@ func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*Sequence
 	if len(g.Events) == 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNoSequence, occurrenceText(sym.Decl))
 	}
-	// A succession or a message may be anonymous, which Members leaves out.
+	// A succession or a message may be anonymous, which Members leaves out; one with a short name is registered
+	// under both names and is one member.
+	seen := map[*symbols.Symbol]bool{}
 	for _, body := range g.Bodies {
 		for _, member := range body.AllMembers() {
-			if usage, ok := member.Decl.(*ast.Usage); ok && usage.Kind == ast.UsageSuccession {
+			if usage, ok := member.Decl.(*ast.Usage); ok && usage.Kind == ast.UsageSuccession && !seen[member] {
+				seen[member] = true
 				l.successionUsage(member, usage)
 			}
 		}
@@ -131,9 +134,10 @@ func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*Sequence
 	for _, body := range g.Bodies {
 		for _, member := range body.AllMembers() {
 			usage, ok := member.Decl.(*ast.Usage)
-			if !ok || usage.Kind != ast.UsageFlow || redefined[member] {
+			if !ok || usage.Kind != ast.UsageFlow || redefined[member] || seen[member] {
 				continue
 			}
+			seen[member] = true
 			if resolver != nil {
 				for _, general := range l.model.AllRedefinedFeatures(member) {
 					redefined[general] = true
@@ -234,12 +238,15 @@ func sequenceLifeline(sym *symbols.Symbol) bool {
 // events, and reports whether it held any.
 func (l *sequenceLowerer) lifeline(line *symbols.Symbol) bool {
 	var events []*SequenceEvent
-	// An event referencing a message's (`event ping.sourceEvent;`) is anonymous, which Members leaves out.
+	// An event referencing a message's (`event ping.sourceEvent;`) is anonymous, which Members leaves out; one
+	// with a short name is registered under both names and is one event.
+	seen := map[*symbols.Symbol]bool{}
 	for _, member := range line.Scope.AllMembers() {
 		usage, ok := member.Decl.(*ast.Usage)
-		if !ok || !usage.IsEvent {
+		if !ok || !usage.IsEvent || seen[member] {
 			continue
 		}
+		seen[member] = true
 		ev := &SequenceEvent{Symbol: member, Lifeline: line, position: len(l.graph.Events) + len(events)}
 		if member.Scope != nil {
 			for _, nested := range member.Scope.AllMembers() {

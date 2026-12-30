@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -124,5 +125,56 @@ func TestOccurrenceOrdersMessagesByAThenBetweenUnnamedEvents(t *testing.T) {
 	}
 	if got := transferNames(run); !slices.Equal(got, []string{"request", "reply"}) {
 		t.Errorf("transfers = %v, want [request reply]", got)
+	}
+}
+
+// An event with a short name is registered under both its names and is one event of its lifeline, so what it
+// performs is performed once.
+func TestSequenceGraphHoldsAShortNamedEventOnce(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+		item def Ping;
+		action def Log;
+		occurrence def Seq {
+			part client { event occurrence <s> sent; }
+			part server { event occurrence <g> got { perform action log : Log; } }
+			message ping of Ping from client.sent to server.got;
+		}
+	}`))
+	graph, err := lower.ToSequenceGraph(findSymbolByName(idx.DocumentRoot("<test>"), "Seq", ast.DefOccurrence), ctx.Resolver())
+	if err != nil {
+		t.Fatalf("ToSequenceGraph: %v", err)
+	}
+	var events []string
+	for _, ev := range graph.Events {
+		events = append(events, ev.Text())
+	}
+	if !slices.Equal(events, []string{"client.sent", "server.got"}) {
+		t.Errorf("events = %v, want [client.sent server.got]", events)
+	}
+}
+
+// A message with a short name is registered under both its names and is one message, run once, whether it states
+// its ends or events give them.
+func TestOccurrenceRunsAShortNamedMessageOnce(t *testing.T) {
+	tests := []struct{ name, body string }{
+		{"stated ends", `part client { event occurrence sent; }
+			part server { event occurrence got; }
+			message <m> ping of Ping from client.sent to server.got;`},
+		{"ends given by events", `part client { event ping.sourceEvent; }
+			part server { event ping.targetEvent; }
+			message <m> ping of Ping;`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t,
+				`package test { item def Ping; occurrence def Seq { `+tt.body+` } }`))
+			run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), "Seq", ast.DefOccurrence))
+			if err != nil {
+				t.Fatalf("ExecuteOccurrence: %v", err)
+			}
+			if got := transferNames(run); !slices.Equal(got, []string{"ping"}) {
+				t.Errorf("transfers = %v, want [ping]", got)
+			}
+		})
 	}
 }
