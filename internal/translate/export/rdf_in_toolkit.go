@@ -1621,7 +1621,8 @@ func (n *normalizer) thenDone(member rdf.Term) bool {
 	}
 	source, implied, target, _ := n.successionEnds(member)
 	name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
-	return (source.Value == "" || implied) && name == ast.DoneFeature
+	_, declared := n.memberOwner[target.Value]
+	return (source.Value == "" || implied) && name == ast.DoneFeature && !declared
 }
 
 // transitionPlaced reports a member a transition's `do` or body declares, as against the source,

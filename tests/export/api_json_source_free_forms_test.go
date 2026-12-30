@@ -186,6 +186,13 @@ func TestThenAfterThenDoneReadsBackFromInterchange(t *testing.T) {
 			sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDQualifiedName}, "m.sysml", "same", model)
 		})
 	}
+	for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+		t.Run("then an action named done with "+form, func(t *testing.T) {
+			t.Parallel()
+			sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same",
+				`package T { action s { action done; action a; then done; action b; } }`)
+		})
+	}
 	t.Run("then done, then a name, then declaration", func(t *testing.T) {
 		t.Parallel()
 		sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDQualifiedName}, "m.sysml", "same",

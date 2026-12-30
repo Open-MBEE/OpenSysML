@@ -6516,6 +6516,8 @@ func intOf(g *rdf.Graph, subject rdf.Term, property string) int {
 // thenDone is normalizer.thenDone read off the normalized graph: a `then` reaching a `done`.
 func (d *decoder) thenDone(subject rdf.Term) bool {
 	form, _ := d.graph.Lexical(subject, rdf.OpenSysML+xEndForm)
-	name, _ := d.graph.Lexical(firstIRI(d.graph, subject, pTargetFeature), rdf.SysML+pDeclaredName)
-	return form == formThen && name == ast.DoneFeature && ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession")
+	target := firstIRI(d.graph, subject, pTargetFeature)
+	name, _ := d.graph.Lexical(target, rdf.SysML+pDeclaredName)
+	_, declared := d.graph.Object(target, rdf.SysML+pOwner)
+	return form == formThen && name == ast.DoneFeature && !declared && ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession")
 }
