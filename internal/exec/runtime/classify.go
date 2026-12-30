@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
@@ -450,6 +451,64 @@ func (ctx *Context) refineFeatureValue(inst *Instance, fv *FeatureValue, feat *E
 		return nil
 	}
 	return ctx.installFeatureValue(inst, fv, feat)
+}
+
+// fixedValuesAgree checks the value fv holds against each literal value another type of the object fixes
+// for it: an object bound into a second feature is an instance of both (KerML 1.0 §7.3.4.6, §8.4.4.6.2).
+func (ctx *Context) fixedValuesAgree(inst *Instance, fv *FeatureValue, name string) error {
+	if len(inst.classifiers) == 0 || fv == nil || !fv.Materialized || fv.Written || !fv.Feature.Binds() {
+		return nil
+	}
+	have := fv.Feature
+	for _, typ := range inst.types() {
+		features := ctx.FeaturesOf(typ)
+		for i := range features {
+			feat := &features[i]
+			if feat.Name != name || !ctx.fixesBeside(feat, have, typ) {
+				continue
+			}
+			stated, err := ctx.evalFeatureValueDefault(inst, &FeatureValue{Feature: feat}, name)
+			if err != nil {
+				return err
+			}
+			if held := fv.HeldValue(); !ctx.equalValues(stated, held) {
+				return &bindingConflictError{
+					Target: inst.Type.Name + "." + name,
+					Left:   SymbolText(have.DefaultDecl), LeftValue: held,
+					Right: SymbolText(feat.DefaultDecl), RightValue: stated,
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// fixesBeside reports whether feat, a feature of typ, fixes a literal value with `=` beside the one have
+// fixes: another declaration, neither redefining the other nor of a narrower type, whose own is read.
+func (ctx *Context) fixesBeside(feat, have *EffectiveFeature, typ *symbols.Symbol) bool {
+	if !feat.Binds() || feat.DefaultDecl == have.DefaultDecl {
+		return false
+	}
+	return !ctx.modelConforms(typ, have.OwnerType) && !ctx.modelConforms(have.OwnerType, typ) &&
+		!slices.Contains(ctx.redefinedFeatures(feat.DefaultDecl, typ), have.DefaultDecl) &&
+		!slices.Contains(ctx.redefinedFeatures(have.DefaultDecl, have.OwnerType), feat.DefaultDecl) &&
+		ctx.statesLiteral(feat.DefaultValueID)
+}
+
+// statesLiteral reports an expression of literals, operators and sequences alone: its value is
+// the same read against any object.
+func (ctx *Context) statesLiteral(id program.ExprID) bool {
+	expr := ctx.model.exprs.At(id)
+	if expr == nil {
+		return false
+	}
+	switch expr.Kind {
+	case program.ExprInt, program.ExprReal, program.ExprBool, program.ExprString, program.ExprInfinity:
+		return true
+	case program.ExprOp, program.ExprSequence:
+		return !slices.ContainsFunc(expr.Args, func(arg program.ExprID) bool { return !ctx.statesLiteral(arg) })
+	}
+	return false
 }
 
 // installFeatureValue puts the classifier's declaration on a carried feature
