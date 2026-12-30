@@ -1297,6 +1297,9 @@ func (inst *Instance) getFeatureValue(ctx *Context, name string, open *openPopul
 	if err == nil {
 		err = inst.refuseBoundOutside(ctx, fv, key)
 	}
+	if err == nil {
+		err = ctx.fixedValuesAgree(inst, fv, name)
+	}
 	if err != nil {
 		// A default read back by what replaces it is one cycle, told the same way by every feature in it.
 		var back *defaultReadBack
