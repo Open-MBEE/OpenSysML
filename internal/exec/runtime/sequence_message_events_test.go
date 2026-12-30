@@ -153,6 +153,39 @@ func TestSequenceGraphHoldsAShortNamedEventOnce(t *testing.T) {
 	}
 }
 
+// An action an event performs, or a constraint it asserts, is registered under both its names when it has a short
+// one and is performed, or checked, once.
+func TestSequenceGraphHoldsAShortNamedPerformOrAssertOfAnEventOnce(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+		item def Ping;
+		action def Log;
+		occurrence def Seq {
+			part client { event occurrence sent; }
+			part server {
+				event occurrence got {
+					perform action <l> log : Log;
+					assert constraint <c> checked { true }
+				}
+			}
+			message ping of Ping from client.sent to server.got;
+		}
+	}`))
+	graph, err := lower.ToSequenceGraph(findSymbolByName(idx.DocumentRoot("<test>"), "Seq", ast.DefOccurrence), ctx.Resolver())
+	if err != nil {
+		t.Fatalf("ToSequenceGraph: %v", err)
+	}
+	for _, ev := range graph.Events {
+		if ev.Text() != "server.got" {
+			continue
+		}
+		if len(ev.Performs) != 1 || len(ev.Asserts) != 1 {
+			t.Errorf("server.got performs %d actions and asserts %d constraints, want 1 and 1", len(ev.Performs), len(ev.Asserts))
+		}
+		return
+	}
+	t.Error("the graph holds no event server.got")
+}
+
 // A message with a short name is registered under both its names and is one message, run once, whether it states
 // its ends or events give them.
 func TestOccurrenceRunsAShortNamedMessageOnce(t *testing.T) {

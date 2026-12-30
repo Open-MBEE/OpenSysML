@@ -242,7 +242,8 @@ func sequenceLifeline(sym *symbols.Symbol) bool {
 func (l *sequenceLowerer) lifeline(line *symbols.Symbol) bool {
 	var events []*SequenceEvent
 	// An event referencing a message's (`event ping.sourceEvent;`) is anonymous, which Members leaves out; one
-	// with a short name is registered under both names and is one event.
+	// with a short name is registered under both names and is one event, as is an action it performs or a
+	// constraint it asserts.
 	seen := map[*symbols.Symbol]bool{}
 	for _, member := range line.Scope.AllMembers() {
 		usage, ok := member.Decl.(*ast.Usage)
@@ -253,6 +254,10 @@ func (l *sequenceLowerer) lifeline(line *symbols.Symbol) bool {
 		ev := &SequenceEvent{Symbol: member, Lifeline: line, position: len(l.graph.Events) + len(events)}
 		if member.Scope != nil {
 			for _, nested := range member.Scope.AllMembers() {
+				if seen[nested] {
+					continue
+				}
+				seen[nested] = true
 				switch u, ok := nested.Decl.(*ast.Usage); {
 				case !ok:
 				case nested.Kind.IsActionUsage():
