@@ -228,6 +228,7 @@ func readFile(path string) (*file, error) {
 	if err != nil {
 		return nil, err
 	}
+	// #nosec G304 -- the .editorconfig of a directory above a file the user named.
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
