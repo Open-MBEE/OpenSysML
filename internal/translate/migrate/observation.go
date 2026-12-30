@@ -39,8 +39,10 @@ func (a *activity) timings() {
 		t.name = a.fresh(a.m.nameFor(o))
 		t.start = a.fresh(t.name + " start")
 		a.timed = append(a.timed, t)
+		// The observation's xmi:id gives way to an xmi:id that is an id derived of it.
+		a.m.givesWay[o] = true
 		a.m.declares(o, a.def, writeName(t.name), "")
-		a.m.declaresWithOwn(o, a.def, writeName(t.start), "started")
+		a.m.declaresGiving(o, a.def, writeName(t.start), "started", true)
 		a.stampAt(t.from, t.fromEnd, "assign "+writeName(t.start)+" := "+clockRead+";")
 		a.stampAt(t.to, t.toEnd,
 			"if "+writeName(t.start)+"->SequenceFunctions::notEmpty() {",
@@ -116,7 +118,7 @@ func (a *activity) stampAt(n *sysmlv1.Element, end bool, lines ...string) {
 	if s == nil {
 		s = &stamp{name: writeName(a.fresh("stamp"))}
 		stamps[n] = s
-		a.made(n, s.name, endName(end)+"-stamp")
+		a.m.declaresGiving(n, a.def, s.name, endName(end)+"-stamp", false)
 	}
 	s.lines = append(s.lines, lines...)
 }

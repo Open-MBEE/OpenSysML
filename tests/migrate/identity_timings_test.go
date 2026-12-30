@@ -158,3 +158,130 @@ func TestTimingMemberIdTakesBackAPayloadIdDerivedUnderIt(t *testing.T) {
 		})
 	}
 }
+
+// An observation's xmi:id gives way to an xmi:id of the document that is an id derived of it:
+// that one stays written, neither attribute of the observation takes an id, and its entry says so.
+func TestTimingObservationIdGivesWayToAnIdDerivedOfIt(t *testing.T) {
+	for _, derived := range []string{"_span_om", "_span_p0"} {
+		t.Run(derived, func(t *testing.T) {
+			data := bytes.ReplaceAll(fixtureWith(t, "acquisition"), []byte(`"_config"`), []byte(`"`+derived+`"`))
+			r := migrateProject(t, data, "p")
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Model::Group 0", derived, "p")
+			wantNoMadeIdentity(t, r.Notation, "_span")
+			wantNoMadeIdentity(t, r.Notation, "_span-started")
+			notes := ""
+			for _, e := range entriesFor(r, "_span") {
+				notes += e.Note
+			}
+			want := "no identity is written for " + acquire + "Time_Loop: the xmi:id " + derived + " of another element is an id derived of _span"
+			if !strings.Contains(notes, want) {
+				t.Errorf("_span notes = %q, want %q", notes, want)
+			}
+			for _, e := range entriesFor(r, derived) {
+				if strings.Contains(e.Note, "is not written") {
+					t.Errorf("%s notes = %q", derived, e.Note)
+				}
+			}
+			for _, other := range []string{"_set-start-stamp", "_found-end-stamp", "_between", "_between-started"} {
+				if !bytes.Contains(r.Notation, []byte(`id = "`+other+`"`)) {
+					t.Errorf("%s is not written", other)
+				}
+			}
+		})
+	}
+}
+
+// A start attribute's and a stamp's id give way to the same id made for a member of a
+// reception's accept loop via a port: that member keeps it, and the timing source's entry says so.
+func TestTimingMemberIdGivesWayToAReceptionRouteMembers(t *testing.T) {
+	for _, c := range []struct{ port, node, observation, id, source, timing, route string }{
+		{"x-started", "_work", "_rcvSet-receive-via-x", "_rcvSet-receive-via-x-started", "_rcvSet-receive-via-x",
+			"Model::TimingAct::'Elapsed start'", "Model::Heater::setLevel::receive via rx"},
+		{"y-start-stamp", "_rcvSet-run-via-y", "_elapsed", "_rcvSet-run-via-y-start-stamp", "_rcvSet-run-via-y",
+			"Model::TimingAct::stamp", "Model::Heater::setLevel::run via rx"},
+	} {
+		t.Run(c.id, func(t *testing.T) {
+			const at = `<packagedElement xmi:type="uml:Class" xmi:id="_thermostat"`
+			activity := `<packagedElement xmi:type="uml:Activity" xmi:id="_tact" name="TimingAct">
+      <node xmi:type="uml:InitialNode" xmi:id="_ti"/>
+      <node xmi:type="uml:CallBehaviorAction" xmi:id="` + c.node + `" name="work"/>
+      <node xmi:type="uml:ActivityFinalNode" xmi:id="_tf"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_te1" source="_ti" target="` + c.node + `"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_te2" source="` + c.node + `" target="_tf"/>
+      <observation xmi:type="uml:DurationObservation" xmi:id="` + c.observation + `" name="Elapsed">
+        <event xmi:idref="` + c.node + `"/>
+      </observation>
+    </packagedElement>
+    `
+			data := bytes.ReplaceAll(fixtureWith(t, "heater_receptions", at, activity+at), []byte(`"_rx"`), []byte(`"`+c.port+`"`))
+			r := migrateProject(t, data, "p")
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, c.route, c.id, "p")
+			if n := bytes.Count(r.Notation, []byte(`id = "`+c.id+`"`)); n != 1 {
+				t.Errorf("%s is written %d times", c.id, n)
+			}
+			notes := ""
+			for _, e := range entriesFor(r, c.source) {
+				notes += e.Note
+			}
+			if !strings.Contains(notes, "no identity is written for "+c.timing+": "+c.id+" is the identity of Model::Heater::setLevel::") {
+				t.Errorf("%s notes = %q", c.source, notes)
+			}
+			for _, e := range entriesFor(r, "_rcvSet") {
+				if strings.Contains(e.Note, c.id) {
+					t.Errorf("_rcvSet notes = %q", e.Note)
+				}
+			}
+		})
+	}
+}
+
+// The timing members of an activity written inline, as a state's entry, do or exit action or
+// as a transition's effect, take no id; the nodes of the activity keep their own.
+func TestTimingMembersOfAnInlineActivityTakeNoId(t *testing.T) {
+	const open, shut = `<ownedBehavior xmi:type="uml:Activity" xmi:id="_acq" name="Acquire">`, `</ownedBehavior>`
+	whole := string(fixtureWith(t, "acquisition"))
+	head, rest, found := strings.Cut(whole, open)
+	body, tail, closed := strings.Cut(rest, shut)
+	if !found || !closed {
+		t.Fatal("the fixture has no Acquire activity")
+	}
+	for _, kind := range []string{"entry", "doActivity", "exit"} {
+		t.Run(kind, func(t *testing.T) {
+			machine := `<ownedBehavior xmi:type="uml:StateMachine" xmi:id="_life" name="Life">
+        <region xmi:type="uml:Region" xmi:id="_lifeR" name="main">
+          <subvertex xmi:type="uml:Pseudostate" xmi:id="_lifeI"/>
+          <subvertex xmi:type="uml:State" xmi:id="_busy" name="Busy">
+            <` + kind + ` xmi:type="uml:Activity" xmi:id="_acq" name="Acquire">` + body + `</` + kind + `>
+          </subvertex>
+          <subvertex xmi:type="uml:State" xmi:id="_rest" name="Rest"/>
+          <transition xmi:type="uml:Transition" xmi:id="_lifeT" source="_lifeI" target="_busy"/>
+          <transition xmi:type="uml:Transition" xmi:id="_go" name="go" source="_busy" target="_rest">
+            <effect xmi:type="uml:Activity" xmi:id="_eff" name="Eff">
+              <node xmi:type="uml:InitialNode" xmi:id="_effI"/>
+              <node xmi:type="uml:CallBehaviorAction" xmi:id="_step" name="step"/>
+              <node xmi:type="uml:ActivityFinalNode" xmi:id="_effF"/>
+              <edge xmi:type="uml:ControlFlow" xmi:id="_effE1" source="_effI" target="_step"/>
+              <edge xmi:type="uml:ControlFlow" xmi:id="_effE2" source="_step" target="_effF"/>
+              <observation xmi:type="uml:DurationObservation" xmi:id="_lap" name="Lap">
+                <event xmi:idref="_step"/>
+              </observation>
+            </effect>
+          </transition>
+        </region>
+      `
+			r := migrateProject(t, []byte(head+machine+shut+tail), "p")
+			for _, written := range []string{"attribute Time_Loop ", "attribute 'Time_Loop start' ", "attribute Lap ", "attribute 'Lap start' ",
+				`id = "_set"`, `id = "_found"`, `id = "_step"`} {
+				if !bytes.Contains(r.Notation, []byte(written)) {
+					t.Errorf("%s is not written", written)
+				}
+			}
+			for _, id := range []string{"_span", "_span-started", "_set-start-stamp", "_found-end-stamp",
+				"_lap", "_lap-started", "_step-start-stamp", "_step-end-stamp"} {
+				wantNoMadeIdentity(t, r.Notation, id)
+			}
+		})
+	}
+}
