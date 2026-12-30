@@ -22,7 +22,7 @@ const NICE_STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
 /** niceCeil is the least NICE_STEPS multiple of a power of ten that is not below `value`; 1 for none. */
 export function niceCeil(value: number): number {
-  if (!(value > 0) || !Number.isFinite(value)) {
+  if (!Number.isFinite(value) || value <= 0) {
     return 1;
   }
   const power = Math.pow(10, Math.floor(Math.log10(value)));
@@ -168,8 +168,9 @@ export function chartElement(run: DynamicsRun | undefined, program: SceneDynamic
       svgElement("text", { class: `osml-plot__bound-label${over ? " is-crossed" : ""}`, x: right, y: y - 5, "text-anchor": "end" }, `${program.bound} = ${withUnit(run.bound, run.unit)}`),
     );
   }
-  if (drawn.length > 0) {
-    const head = over ?? drawn[drawn.length - 1];
+  const last = drawn.at(-1);
+  if (last !== undefined) {
+    const head = over ?? last;
     svg.append(
       svgElement("polyline", { class: "osml-plot__curve", points: plotPoints(run.samples, scale, count) }),
       svgElement("circle", { class: `osml-plot__head${over ? " is-crossed" : ""}`, cx: scale.x(head.time), cy: scale.y(head.value), r: over ? 6 : 4.5 }),
