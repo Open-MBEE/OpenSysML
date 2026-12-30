@@ -3,6 +3,7 @@ package lower
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -64,13 +65,21 @@ type SequenceOrder struct {
 }
 
 // Transfer is one message realized as a transfer from the event it leaves to the
-// event it reaches, carrying the payload its `of` clause states.
+// event it reaches, carrying the payload its `of` clause states. A message
+// that states none carries the payload of the nearest message it redefines
+// that does (KerML 7.3.4.5); PayloadOf is the message stating Payload. A
+// payload stated without a value keeps the value the nearest redefined message
+// binds to its payload: Value is that value and ValueOf the message whose
+// payload declares it, in whose scope it is read.
 type Transfer struct {
-	Message  *symbols.Symbol
-	Name     string
-	From, To *SequenceEvent
-	Payload  *ast.FlowEnds
-	position int
+	Message   *symbols.Symbol
+	Name      string
+	From, To  *SequenceEvent
+	Payload   *ast.FlowEnds
+	PayloadOf *symbols.Symbol
+	Value     ast.Node
+	ValueOf   *symbols.Symbol
+	position  int
 }
 
 var (
@@ -79,6 +88,13 @@ var (
 	ErrNoSequence = errors.New("no lifeline of the occurrence holds an event occurrence")
 	// ErrMessageEndUnowned is a message end naming no event occurrence of a lifeline.
 	ErrMessageEndUnowned = errors.New("message end names no event occurrence of a lifeline")
+	// ErrMessageEndAmbiguous is a message end that events of more than one lifeline give.
+	ErrMessageEndAmbiguous = errors.New("message end is given by events of more than one lifeline")
+	// ErrMessageEndConflict is a message stating no end of its own whose redefined messages end at different events.
+	ErrMessageEndConflict = errors.New("the messages a message redefines end at different event occurrences")
+	// ErrMessagePayloadConflict is a message whose stated payloads, its own and those of the messages it
+	// redefines, hold no type conforming to all the others, or bind more than one value.
+	ErrMessagePayloadConflict = errors.New("the payloads a message and the messages it redefines state conflict")
 	// ErrSequenceCycle is a set of orders no realization order satisfies.
 	ErrSequenceCycle = errors.New("the orders between the events form a cycle")
 )
@@ -88,7 +104,7 @@ var (
 // all simple names of the occurrence's own members and reads no inherited body.
 func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*SequenceGraph, error) {
 	g := &SequenceGraph{Decl: sym.Decl, Scope: sym.Scope}
-	l := &sequenceLowerer{graph: g, resolver: resolver, events: map[*symbols.Symbol]*SequenceEvent{}, byName: map[string]*SequenceEvent{}}
+	l := &sequenceLowerer{graph: g, resolver: resolver, model: semantics.NewModel(resolver), events: map[*symbols.Symbol]*SequenceEvent{}, byName: map[string]*SequenceEvent{}}
 	g.Bodies = l.bodies(sym)
 	if len(g.Bodies) == 0 {
 		return nil, fmt.Errorf("%w: %s declares no body", ErrNoSequence, occurrenceText(sym.Decl))
@@ -113,10 +129,13 @@ func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*Sequence
 	if len(g.Events) == 0 {
 		return nil, fmt.Errorf("%w: %s", ErrNoSequence, occurrenceText(sym.Decl))
 	}
-	// A succession or a message may be anonymous, which Members leaves out.
+	// A succession or a message may be anonymous, which Members leaves out; one with a short name is registered
+	// under both names and is one member.
+	seen := map[*symbols.Symbol]bool{}
 	for _, body := range g.Bodies {
 		for _, member := range body.AllMembers() {
-			if usage, ok := member.Decl.(*ast.Usage); ok && usage.Kind == ast.UsageSuccession {
+			if usage, ok := member.Decl.(*ast.Usage); ok && usage.Kind == ast.UsageSuccession && !seen[member] {
+				seen[member] = true
 				l.successionUsage(member, usage)
 			}
 		}
@@ -124,11 +143,19 @@ func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*Sequence
 	for _, line := range g.Lifelines {
 		l.successionEdges(line)
 	}
+	// A message one of a nearer body redefines is that one in this occurrence (KerML 7.3.4.5), not a second.
+	redefined := map[*symbols.Symbol]bool{}
 	for _, body := range g.Bodies {
 		for _, member := range body.AllMembers() {
 			usage, ok := member.Decl.(*ast.Usage)
-			if !ok || usage.Kind != ast.UsageFlow || usage.FlowEnds == nil {
+			if !ok || usage.Kind != ast.UsageFlow || redefined[member] || seen[member] {
 				continue
+			}
+			seen[member] = true
+			if resolver != nil {
+				for _, general := range l.model.AllRedefinedFeatures(member) {
+					redefined[general] = true
+				}
 			}
 			if err := l.message(member, usage); err != nil {
 				return nil, err
@@ -144,6 +171,7 @@ func ToSequenceGraph(sym *symbols.Symbol, resolver *resolve.Resolver) (*Sequence
 type sequenceLowerer struct {
 	graph    *SequenceGraph
 	resolver *resolve.Resolver
+	model    *semantics.Model
 	events   map[*symbols.Symbol]*SequenceEvent
 	// byName finds an event by `lifeline.event` where an inherited end resolves to
 	// the general's member and a member of the specialization's own body hides it.
@@ -224,14 +252,23 @@ func sequenceLifeline(sym *symbols.Symbol) bool {
 // events, and reports whether it held any.
 func (l *sequenceLowerer) lifeline(line *symbols.Symbol) bool {
 	var events []*SequenceEvent
-	for _, member := range line.Scope.Members() {
+	// An event referencing a message's (`event ping.sourceEvent;`) is anonymous, which Members leaves out; one
+	// with a short name is registered under both names and is one event, as is an action it performs or a
+	// constraint it asserts.
+	seen := map[*symbols.Symbol]bool{}
+	for _, member := range line.Scope.AllMembers() {
 		usage, ok := member.Decl.(*ast.Usage)
-		if !ok || !usage.IsEvent {
+		if !ok || !usage.IsEvent || seen[member] {
 			continue
 		}
+		seen[member] = true
 		ev := &SequenceEvent{Symbol: member, Lifeline: line, position: len(l.graph.Events) + len(events)}
 		if member.Scope != nil {
 			for _, nested := range member.Scope.AllMembers() {
+				if seen[nested] {
+					continue
+				}
+				seen[nested] = true
 				switch u, ok := nested.Decl.(*ast.Usage); {
 				case !ok:
 				case nested.Kind.IsActionUsage():
@@ -249,7 +286,9 @@ func (l *sequenceLowerer) lifeline(line *symbols.Symbol) bool {
 	l.graph.Lifelines = append(l.graph.Lifelines, line)
 	for _, ev := range events {
 		l.events[ev.Symbol] = ev
-		l.byName[line.Name+"."+ev.Symbol.Name] = ev
+		if ev.Symbol.Name != "" {
+			l.byName[line.Name+"."+ev.Symbol.Name] = ev
+		}
 		l.graph.Events = append(l.graph.Events, ev)
 	}
 	return true
@@ -287,7 +326,8 @@ func (l *sequenceLowerer) holdsInteraction(scope *symbols.Scope, seen map[*symbo
 	seen[scope] = true
 	for _, member := range scope.Members() {
 		if sequenceLifeline(member) {
-			for _, nested := range member.Scope.Members() {
+			// An event referencing a message's (`event ping.sourceEvent;`) is anonymous, which Members leaves out.
+			for _, nested := range member.Scope.AllMembers() {
 				if usage, ok := nested.Decl.(*ast.Usage); ok && usage.IsEvent {
 					return true
 				}
@@ -344,7 +384,7 @@ func (l *sequenceLowerer) edgeEnd(line *symbols.Symbol, name *ast.QualifiedName,
 		return l.event(line.Scope, name)
 	}
 	member = unwrapMembership(member)
-	for _, candidate := range line.Scope.Members() {
+	for _, candidate := range line.Scope.AllMembers() {
 		if member != nil && candidate.Decl == member {
 			return l.events[candidate]
 		}
@@ -386,25 +426,215 @@ func (l *sequenceLowerer) event(scope *symbols.Scope, end ast.Node) *SequenceEve
 }
 
 // message records a flow usage of the occurrence as a transfer between the events
-// its ends name; an end naming no event of a lifeline is a typed error.
+// its ends are; an end that is no event of a lifeline is a typed error.
 func (l *sequenceLowerer) message(sym *symbols.Symbol, usage *ast.Usage) error {
 	name, _ := ast.EffectiveName(usage)
-	from := l.event(sym.OwnerScope, ast.EndTarget(usage.FlowEnds.From))
-	to := l.event(sym.OwnerScope, ast.EndTarget(usage.FlowEnds.To))
-	for i, end := range []*SequenceEvent{from, to} {
-		if end == nil || end.Use {
-			which, text := "source", usage.FlowEnds.From
-			if i == 1 {
-				which, text = "target", usage.FlowEnds.To
+	name = orAnonymous(name)
+	var ends [2]*SequenceEvent
+	for i, which := range []string{"source", "target"} {
+		found, err := l.messageEnds(sym, i, map[*symbols.Symbol]bool{})
+		if err != nil {
+			return fmt.Errorf("%w: the %s of message %s", err, which, name)
+		}
+		if len(found) == 0 {
+			return fmt.Errorf("%w: the %s of message %s, which it does not state and no event references", ErrMessageEndUnowned, which, name)
+		}
+		for _, other := range found[1:] {
+			if other.event != found[0].event {
+				return fmt.Errorf("%w: the %s of message %s, %s and %s", ErrMessageEndConflict, which, name, found[0].text(), other.text())
 			}
-			return fmt.Errorf("%w: the %s %s of message %s", ErrMessageEndUnowned, which, flowEndText(text), orAnonymous(name))
+		}
+		if ends[i] = found[0].event; ends[i] == nil || ends[i].Use {
+			return fmt.Errorf("%w: the %s %s of message %s", ErrMessageEndUnowned, which, flowEndText(found[0].stated), name)
 		}
 	}
-	t := &Transfer{Message: sym, Name: orAnonymous(name), From: from, To: to, Payload: usage.FlowEnds, position: len(l.graph.Transfers)}
+	t := &Transfer{Message: sym, Name: name, From: ends[0], To: ends[1], Payload: usage.FlowEnds, PayloadOf: sym, position: len(l.graph.Transfers)}
+	if err := l.payload(t); err != nil {
+		return fmt.Errorf("%w: message %s", err, name)
+	}
 	l.graph.Transfers = append(l.graph.Transfers, t)
-	from.Sends = append(from.Sends, t)
-	to.Receives = append(to.Receives, t)
+	ends[0].Sends = append(ends[0].Sends, t)
+	ends[1].Receives = append(ends[1].Receives, t)
 	return nil
+}
+
+// messageEnd is one event a message's source or target is: the one it states (nil where the stated end
+// names no event) or the one the events of the lifelines give it.
+type messageEnd struct {
+	event  *SequenceEvent
+	stated ast.Node
+}
+
+func (e messageEnd) text() string {
+	if e.event != nil {
+		return e.event.Text()
+	}
+	return flowEndText(e.stated)
+}
+
+// messageEnds are the events a message's source (end 0) or target (end 1) is: the one it states or is
+// given, else those of every message it redefines (KerML 7.3.4.5), each read the same way. A message
+// redefining several has to find one event among them (SysML 9.2.9.2.3: one source and one target event).
+func (l *sequenceLowerer) messageEnds(sym *symbols.Symbol, end int, seen map[*symbols.Symbol]bool) ([]messageEnd, error) {
+	seen[sym] = true
+	if stated, scope := l.statedEnd(sym, end); stated != nil {
+		return []messageEnd{{event: l.event(scope, stated), stated: stated}}, nil
+	}
+	given, err := l.givenEnd(sym, end)
+	if err != nil || given != nil {
+		return []messageEnd{{event: given}}, err
+	}
+	if l.resolver == nil {
+		return nil, nil
+	}
+	var out []messageEnd
+	for _, redefined := range l.model.DirectRedefinedFeatures(sym) {
+		if seen[redefined] {
+			continue
+		}
+		ends, err := l.messageEnds(redefined, end, seen)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ends...)
+	}
+	return out, nil
+}
+
+// payload gives a transfer the payload its message and the messages that one redefines state. A
+// redefinition is a subsetting (KerML 7.3.4.5, 7.3.4.4), so the payload conforms to every stated one:
+// the transfer carries the stated payload conforming to all the others, and a message stating none that
+// does is a typed error. A payload of several types holds values of all of them (KerML 7.3.4.2), so it
+// conforms to another when each type of that one is met by one of its own, in whatever order they are
+// listed. The value is the one the message states, else the one the messages it redefines bind, else
+// the default they give (KerML 7.4.11); two of them binding one each, or two giving a default where
+// none binds, is the same error.
+func (l *sequenceLowerer) payload(t *Transfer) error {
+	if l.resolver == nil {
+		return nil
+	}
+	type statement struct {
+		message *symbols.Symbol
+		types   []*symbols.Symbol
+	}
+	var stated []statement
+	for _, message := range append([]*symbols.Symbol{t.Message}, l.model.AllRedefinedFeatures(t.Message)...) {
+		usage, ok := message.Decl.(*ast.Usage)
+		if !ok || usage.FlowEnds == nil {
+			continue
+		}
+		switch ends := usage.FlowEnds; {
+		case ends.PayloadDecl != nil:
+			stated = append(stated, statement{message: message, types: l.model.FeatureTypes(message.Scope.MemberDeclaring(ends.PayloadDecl))})
+		case ends.Payload != nil:
+			st := statement{message: message}
+			if typ, _ := l.resolver.ResolveTarget(message.OwnerScope, ends.Payload); typ != nil {
+				st.types = []*symbols.Symbol{typ}
+			}
+			stated = append(stated, st)
+		}
+	}
+	if len(stated) > 0 {
+		conforms := func(st, other statement) bool {
+			for _, required := range other.types {
+				if !slices.ContainsFunc(st.types, func(typ *symbols.Symbol) bool { return l.model.Conforms(typ, required) }) {
+					return false
+				}
+			}
+			return true
+		}
+		chosen := slices.IndexFunc(stated, func(st statement) bool {
+			return !slices.ContainsFunc(stated, func(other statement) bool { return !conforms(st, other) })
+		})
+		if chosen < 0 {
+			var names []string
+			for _, st := range stated {
+				for _, typ := range st.types {
+					if !slices.Contains(names, typ.Name) {
+						names = append(names, typ.Name)
+					}
+				}
+			}
+			return fmt.Errorf("%w: no one of the types %s conforms to the others", ErrMessagePayloadConflict, strings.Join(names, ", "))
+		}
+		t.PayloadOf = stated[chosen].message
+		t.Payload = t.PayloadOf.Decl.(*ast.Usage).FlowEnds
+	}
+	what := "bind a value to it"
+	valued := l.payloadValues(t.Message, false, map[*symbols.Symbol]bool{})
+	if len(valued) == 0 {
+		what = "give it a default value, and none binds one"
+		valued = l.payloadValues(t.Message, true, map[*symbols.Symbol]bool{})
+	}
+	if len(valued) > 1 {
+		return fmt.Errorf("%w: messages %s and %s each %s", ErrMessagePayloadConflict, orAnonymous(valued[0].Name), orAnonymous(valued[1].Name), what)
+	}
+	if len(valued) == 1 {
+		t.Value, t.ValueOf = valued[0].Decl.(*ast.Usage).FlowEnds.PayloadDecl.Value, valued[0]
+	}
+	return nil
+}
+
+// payloadValues are the messages whose payload binds the value a message's payload has, or with byDefault
+// gives its default: the message itself, else those every message it redefines reaches, each once. A default
+// is looked for only where none binds, so one stated nearer never hides a bound value (KerML 7.4.11).
+func (l *sequenceLowerer) payloadValues(sym *symbols.Symbol, byDefault bool, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
+	seen[sym] = true
+	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.FlowEnds != nil && usage.FlowEnds.PayloadDecl != nil &&
+		usage.FlowEnds.PayloadDecl.Value != nil && usage.FlowEnds.PayloadDecl.ValueIsDefault == byDefault {
+		return []*symbols.Symbol{sym}
+	}
+	var out []*symbols.Symbol
+	for _, redefined := range l.model.DirectRedefinedFeatures(sym) {
+		if !seen[redefined] {
+			out = append(out, l.payloadValues(redefined, byDefault, seen)...)
+		}
+	}
+	return out
+}
+
+// statedEnd is the node a message states its source (end 0) or target (end 1) with and the scope it resolves
+// in: its `from` or `to`, or the parameter of its body redefining that event (SysML 8.4.12.2); nil for neither.
+func (l *sequenceLowerer) statedEnd(sym *symbols.Symbol, end int) (ast.Node, *symbols.Scope) {
+	if l.resolver == nil {
+		usage, ok := sym.Decl.(*ast.Usage)
+		if !ok || usage.FlowEnds == nil {
+			return nil, nil
+		}
+		return ast.EndTarget([]ast.Node{usage.FlowEnds.From, usage.FlowEnds.To}[end]), sym.OwnerScope
+	}
+	stated, scope := l.model.StatedMessageEnd(sym, end)
+	if stated == nil {
+		return nil, nil
+	}
+	return ast.EndTarget(stated), scope
+}
+
+// givenEnd is the event referencing a message's source (end 0) or target (end 1) event (`event ping.sourceEvent`,
+// SysML 7.9.5), else the occurrence at that end (`event ping.source`); events of two lifelines are a typed error.
+func (l *sequenceLowerer) givenEnd(sym *symbols.Symbol, end int) (*SequenceEvent, error) {
+	if l.resolver == nil {
+		return nil, nil
+	}
+	for _, participant := range []bool{false, true} {
+		var given *SequenceEvent
+		for _, ev := range l.graph.Events {
+			event, ok := l.model.MessageEventOf(ev.Symbol)
+			if !ok || event.End != end || event.Participant != participant || event.Flow != sym {
+				continue
+			}
+			if given != nil && given.Lifeline != ev.Lifeline {
+				return nil, fmt.Errorf("%w: %s and %s", ErrMessageEndAmbiguous, given.Text(), ev.Text())
+			}
+			if given == nil {
+				given = ev
+			}
+		}
+		if given != nil {
+			return given, nil
+		}
+	}
+	return nil, nil
 }
 
 // order places the nodes in a stable topological order over the stated orders
@@ -473,7 +703,14 @@ func (ev *SequenceEvent) Text() string {
 	if ev.Lifeline == nil {
 		return ev.Symbol.Name
 	}
-	return ev.Lifeline.Name + "." + ev.Symbol.Name
+	name := ev.Symbol.Name
+	if usage, ok := ev.Symbol.Decl.(*ast.Usage); ok && name == "" {
+		// An event with no name of its own is named by what it references: `client.(ping.sourceEvent)`.
+		if rel := usage.ReferenceSubsetting(); rel != nil {
+			name = "(" + strings.Join(endSegments(rel.Target), ".") + ")"
+		}
+	}
+	return ev.Lifeline.Name + "." + orAnonymous(name)
 }
 
 // bodyMembers are the members a declaration's body writes, edges included, each

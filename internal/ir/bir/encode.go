@@ -366,6 +366,13 @@ func (v *validator) limit(t reflect.Type) (int, string, bool) {
 	return 0, "", false
 }
 
+// The table and the field names a reference check reports more than once.
+const (
+	expressionTable = "expression table"
+	elementField    = ".element"
+	indexField      = ".index"
+)
+
 func check(path, table string, value uint32, size int) error {
 	if int64(value) > int64(size) {
 		return &RefError{Path: path, Table: table, Value: value, Size: size}
@@ -412,7 +419,7 @@ func (v *validator) walk(val reflect.Value, path string) error {
 func (v *validator) walkStruct(val reflect.Value, path string) error {
 	switch rec := val.Addr().Interface().(type) {
 	case *ExprRef:
-		if err := required(path+".table", "expression table", rec.Table, len(v.expressions)); err != nil {
+		if err := required(path+".table", expressionTable, rec.Table, len(v.expressions)); err != nil {
 			return err
 		}
 		return required(path+".id", "expression", rec.ID, len(v.expressions[rec.Table-1]))
@@ -432,7 +439,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 	case *VertexRef:
 		return v.vertex(rec, path)
 	case *Flow:
-		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
+		if err := check(path+".expressions", expressionTable, rec.Expressions, len(v.expressions)); err != nil {
 			return err
 		}
 		if err := v.enclosing(rec, path); err != nil {
@@ -449,7 +456,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			}
 		}
 	case *Machine:
-		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
+		if err := check(path+".expressions", expressionTable, rec.Expressions, len(v.expressions)); err != nil {
 			return err
 		}
 	case *Unit:
@@ -460,18 +467,18 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		} else if rec.Root != 0 || rec.Machine != nil || rec.Kind != KindAction && rec.Kind != KindStateMachine {
 			return fmt.Errorf("%w: %s is invalid and has a kind alone", ErrMalformed, path)
 		}
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+		if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
 		}
 		outer := v.machine
 		v.machine = rec.Machine
 		defer func() { v.machine = outer }()
 	case *Shape:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+		if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
 		}
 	case *Relations:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+		if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
 		}
 		if v.related[rec.Element] {
@@ -489,7 +496,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			named[m.Name] = true
 		}
 	case *Connector:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+		if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
 		}
 		if v.connected[rec.Element] {
@@ -503,7 +510,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			return fmt.Errorf("%w: %s states no end", ErrMalformed, path)
 		}
 	case *Metadata:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+		if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
 		}
 		if v.annotated[rec.Element] {
@@ -535,7 +542,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			return fmt.Errorf("%w: %s has the name %q and is not named", ErrMalformed, path, rec.Name)
 		}
 	case *Traits:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+		if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
 		}
 		if v.classified[rec.Element] {
@@ -616,11 +623,11 @@ func (v *validator) vertex(ref *VertexRef, path string) error {
 	}
 	switch ref.Kind {
 	case VertexState:
-		return required(path+".index", "state", ref.Index, len(m.States))
+		return required(path+indexField, "state", ref.Index, len(m.States))
 	case VertexPseudostate:
-		return required(path+".index", "pseudostate", ref.Index, len(m.Pseudostates))
+		return required(path+indexField, "pseudostate", ref.Index, len(m.Pseudostates))
 	case VertexTerminate:
-		return required(path+".index", "terminate action", ref.Index, len(m.Terminates))
+		return required(path+indexField, "terminate action", ref.Index, len(m.Terminates))
 	}
 	return fmt.Errorf("%w: %s.kind %q", ErrMalformed, path, ref.Kind)
 }

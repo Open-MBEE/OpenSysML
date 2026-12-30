@@ -145,6 +145,16 @@ def test_array_outputs_are_lists(mocker):
     assert reply["outputs"]["y"] == [2.7, 5.4, 8.1]
 
 
+def test_multidimensional_outputs_are_flat_row_major(mocker):
+    """A matrix column answers its elements flat in row-major order, as FMI 3.0 serializes arrays."""
+    np = pytest.importorskip("numpy")
+    rows = [{"time": 1.0, "m": np.array([[1.0, 2.0], [3.0, 4.0]])}]
+    variables = {"m": ("Float64", [object(), object()])}
+    mocker.patch.dict(sys.modules, {"fmpy": fake_fmpy(rows, variables)})
+    reply = fmi_runner.run(request(outputs=["m"]))
+    assert reply["outputs"]["m"] == [1.0, 2.0, 3.0, 4.0]
+
+
 def test_series_answers_evenly_spaced_samples(mocker):
     """A series request samples the trajectory, not just the last row."""
     rows = [

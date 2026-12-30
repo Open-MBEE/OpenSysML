@@ -26,7 +26,7 @@ Tags:
   - sysml-v2
 Documentations:
   - DocumentLabel: Handbook
-    DocumentUrl: https://open-mbee.github.io/OpenSysML/
+    DocumentUrl: https://runtime.opensysml.org/
 ReleaseNotesUrl: https://github.com/Open-MBEE/OpenSysML/releases/tag/__TAG__
 Icons:
   - IconUrl: https://raw.githubusercontent.com/Open-MBEE/OpenSysML/__TAG__/packaging/msi/opensysml.ico

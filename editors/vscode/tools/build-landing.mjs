@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 // The diagram bundles the browser client from its source in client/node, so the
@@ -11,8 +11,6 @@ const dev = process.argv.includes("--dev");
 const outDir = "../../docs/assets/landing";
 
 await mkdir(outDir, { recursive: true });
-await copyFile("node_modules/libavoid-js/dist/libavoid.wasm", `${outDir}/libavoid.wasm`);
-await copyFile("node_modules/libavoid-js/LICENSE", `${outDir}/libavoid-js.LICENSE.txt`);
 const shared = {
   bundle: true,
   platform: "browser",

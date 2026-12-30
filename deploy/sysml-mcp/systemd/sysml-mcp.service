@@ -2,7 +2,7 @@
 # (beside this unit); deploy/sysml-mcp/README.md lists the installation steps.
 [Unit]
 Description=OpenSysML Model Context Protocol server
-Documentation=man:sysml-mcp(1) https://open-mbee.github.io/OpenSysML/guide/sysml-mcp-service/
+Documentation=man:sysml-mcp(1) https://runtime.opensysml.org/guide/sysml-mcp-service/
 After=network-online.target
 Wants=network-online.target
 

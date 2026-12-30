@@ -5958,20 +5958,29 @@ func (e *Evaluator) structureMembershipsProperty(memberships []Value, property s
 		if !ok {
 			return nil, false
 		}
-		for _, member := range members {
-			if property == "feature" {
-				isFeature, known := e.isMetaclass(member, "Feature")
-				if !known {
-					return nil, false
-				}
-				if !isFeature {
-					continue
-				}
-			}
-			values = append(values, elementValue(member))
+		values, ok = e.appendMembershipMembers(values, members, property)
+		if !ok {
+			return nil, false
 		}
 	}
 	return uniqueOwnedStructureValues(values, e.options.Structure), true
+}
+
+// appendMembershipMembers adds the members a membership projection keeps: every one, or the features alone.
+func (e *Evaluator) appendMembershipMembers(values []Value, members []Element, property string) ([]Value, bool) {
+	for _, member := range members {
+		if property == "feature" {
+			isFeature, known := e.isMetaclass(member, "Feature")
+			if !known {
+				return nil, false
+			}
+			if !isFeature {
+				continue
+			}
+		}
+		values = append(values, elementValue(member))
+	}
+	return values, true
 }
 
 func (e *Evaluator) structureNonPrivateMemberships(
@@ -6729,6 +6738,15 @@ func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[Ele
 		}
 		return types, true, true
 	}
+	// An enumerated value is typed by the EnumerationDefinition owning it, which it specializes as a
+	// variant of that variation (SysML 8.3.6.4 checkUsageVariationDefinitionSpecialization).
+	if enumerated, known := e.isMetaclass(element, "EnumerationUsage"); known && enumerated {
+		if owner, handled, ok := e.structureOwner(element); handled && ok && owner.Kind == ElementValue {
+			if definition, known := e.isMetaclass(owner.Element, "EnumerationDefinition"); known && definition {
+				return sequence(owner), true, true
+			}
+		}
+	}
 	return value, true, true
 }
 
@@ -7201,6 +7219,12 @@ func (e *Evaluator) structureIndividualDefinition(element Element) (Value, bool,
 			return Value{}, true, false
 		}
 		isIndividual, known := e.options.Structure.Attribute(definition.Element, "isIndividual")
+		if !known {
+			// A library definition is read through its symbol: the structure states no attribute of it.
+			if symbol := e.structureLibrarySymbol(definition.Element); symbol != nil {
+				isIndividual, known = booleanValue(semantics.IsIndividualDefinition(symbol)), true
+			}
+		}
 		if !known || isIndividual.Kind != BooleanValue {
 			e.recordUnsupportedReason(
 				element, "OccurrenceUsage", "individualDefinition",

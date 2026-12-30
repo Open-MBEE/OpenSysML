@@ -49,7 +49,8 @@ class TransportFailureTest {
           .proxy(ProxySelector.of(new InetSocketAddress("127.0.0.1", proxy.port()))).build();
       var options = ConnectionOptions.builder().service("127.0.0.1", 1)
           .encoding(Encoding.JSON).token("test-only").httpClient(client);
-      var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+      var guarded = options.build();
+      var refused = assertThrows(ServiceException.class, () -> Connection.open(guarded));
       assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
       assertEquals(0, requests.get());
       try (Connection allowed = Connection.open(options.allowInsecureTokenTransport(true).build())) {
@@ -122,7 +123,9 @@ class TransportFailureTest {
         }
 
         @Override
-        public void connectFailed(URI uri, SocketAddress address, IOException failure) {}
+        public void connectFailed(URI uri, SocketAddress address, IOException failure) {
+          // The test reads the failure from the call, not from the selector.
+        }
       };
       var client = HttpClient.newBuilder().proxy(slowProxy).build();
       var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
@@ -170,7 +173,9 @@ class TransportFailureTest {
       }
 
       @Override
-      public void connectFailed(URI uri, SocketAddress address, IOException failure) {}
+      public void connectFailed(URI uri, SocketAddress address, IOException failure) {
+          // The test reads the failure from the call, not from the selector.
+        }
     };
     var client = HttpClient.newBuilder().proxy(proxy).build();
     var options = ConnectionOptions.builder().service("127.0.0.1", 1).httpClient(client).build();
@@ -220,8 +225,8 @@ class TransportFailureTest {
       })) {
         var options = ConnectionOptions.builder()
             .service("127.0.0.1", stub.port()).encoding(Encoding.JSON);
-        var failed = assertThrows(TransportException.class,
-            () -> Connection.open(options.maxResponseBytes(body.length() - 1).build()));
+        var tooSmall = options.maxResponseBytes(body.length() - 1).build();
+        var failed = assertThrows(TransportException.class, () -> Connection.open(tooSmall));
         assertEquals(StatusCode.RESOURCE_EXHAUSTED, failed.status());
         try (Connection exact = Connection.open(options.maxResponseBytes(body.length()).build());
             Connection defaults = Connection.open(options.maxResponseBytes(0).build())) {
@@ -259,8 +264,9 @@ class TransportFailureTest {
   @Test
   void refusesARedirectingClientWhenTheTokenGuardIsEnabled() {
     var options = ConnectionOptions.builder().service("localhost", 1).token("test-only")
-        .httpClient(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build());
-    var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+        .httpClient(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build())
+        .build();
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(options));
     assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
     assertTrue(refused.getMessage().contains("Redirect.NEVER"));
   }
@@ -268,7 +274,8 @@ class TransportFailureTest {
   @Test
   void refusesRemoteCleartextTokensBeforeDispatchUnlessExplicitlyAllowed() {
     var options = ConnectionOptions.builder().service("192.0.2.1", 80).token("test-only");
-    var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+    var remote = options.build();
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(remote));
     assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
     assertTrue(refused.getMessage().contains("allowInsecureTokenTransport"));
     for (String address : new String[] {

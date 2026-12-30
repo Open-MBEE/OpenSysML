@@ -50,6 +50,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class ConnectTransport implements RpcTransport {
 
   private static final String SERVICE = "sysml.SysMLService";
+  private static final String HTTP_SCHEME = "http://";
   private static final ExecutorService DISPATCH =
       Executors.newCachedThreadPool(
           runnable -> {
@@ -109,7 +110,7 @@ public final class ConnectTransport implements RpcTransport {
             .executor(executor)
             .connectTimeout(requestTimeout)
             .version(HttpClient.Version.HTTP_1_1);
-    if (token.isPresent() && !options.allowInsecureTokenTransport() && baseUrl.startsWith("http://")) {
+    if (token.isPresent() && !options.allowInsecureTokenTransport() && baseUrl.startsWith(HTTP_SCHEME)) {
       builder.proxy(HttpClient.Builder.NO_PROXY);
     }
     this.http = builder.build();
@@ -118,9 +119,9 @@ public final class ConnectTransport implements RpcTransport {
   /** Returns the HTTP base URL for an origin or a bare service address. */
   public static String baseUrl(String address) {
     Objects.requireNonNull(address, "address");
-    return address.startsWith("https://") || address.startsWith("http://")
+    return address.startsWith("https://") || address.startsWith(HTTP_SCHEME)
         ? address
-        : "http://" + address;
+        : HTTP_SCHEME + address;
   }
 
   /**

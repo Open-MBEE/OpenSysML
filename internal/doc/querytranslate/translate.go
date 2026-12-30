@@ -332,14 +332,7 @@ const msgNoComparisonValue = "constraint on %q has no value to compare against"
 func (t *translator) validateComparison(c Comparison, prefix string) error {
 	property := prefix + c.Property
 	if c.Property == query.PropertyType && prefix == "" {
-		exact := c.Operator != InstanceOf
-		if c.Operator != Equal && c.Operator != In && c.Operator != NotEqual && c.Operator != InstanceOf {
-			return errorf(ErrUnorderedProperty, "query property %q is not ordered, so %s cannot compare it", c.Property, c.Operator)
-		}
-		if len(c.Values) == 0 {
-			return errorf(ErrMalformed, msgNoComparisonValue, c.Property)
-		}
-		return t.validateTypes(c.Values, exact)
+		return t.validateTypeComparison(c)
 	}
 	if err := t.knownProperty(property, "a comparison"); err != nil {
 		return err
@@ -347,44 +340,66 @@ func (t *translator) validateComparison(c Comparison, prefix string) error {
 	kind := t.kind(property)
 	switch c.Operator {
 	case Equal, NotEqual, In:
-		if len(c.Values) == 0 {
-			if c.Operator == In {
-				return errorf(ErrMalformed, "in on %q needs a list of values to compare against", property)
-			}
-			return errorf(ErrMalformed, msgNoComparisonValue, property)
-		}
-		if kind == kindBoolean {
-			for _, value := range c.Values {
-				if _, err := strconv.ParseBool(value); err != nil {
-					return errorf(ErrUnparsableValue, "%s on %q needs true or false to compare against, got %q", c.Operator, property, value)
-				}
-			}
-		}
-		if kind == kindNumber {
-			for _, value := range c.Values {
-				if _, err := queryexec.ParseComparisonNumber(value); err != nil {
-					return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, value)
-				}
-			}
-		}
-		return nil
+		return validateEquality(c, property, kind)
 	case Less, LessEqual, Greater, GreaterEqual:
-		if kind != kindNumber && kind != kindUnknown {
-			return errorf(ErrUnorderedProperty, "query property %q is not ordered, so %s cannot compare it", property, c.Operator)
-		}
-		if len(c.Values) != 1 {
-			return errorf(ErrMalformed, "%s on %q compares against exactly one value, got %d", c.Operator, property, len(c.Values))
-		}
-		value := c.Values[0]
-		if _, err := queryexec.ParseComparisonNumber(value); err != nil || strings.Contains(strings.ToLower(strings.ReplaceAll(value, "_", "")), "0x") {
-			return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, value)
-		}
-		return nil
+		return validateOrdering(c, property, kind)
 	case InstanceOf:
 		return errorf(ErrUnorderedProperty, "instanceOf applies to %q, the element's metaclass, not to %q", query.PropertyType, property)
 	default:
 		return errorf(ErrMalformed, "constraint on %q has no operator", property)
 	}
+}
+
+// validateTypeComparison checks a comparison on the element's metaclass.
+func (t *translator) validateTypeComparison(c Comparison) error {
+	exact := c.Operator != InstanceOf
+	if c.Operator != Equal && c.Operator != In && c.Operator != NotEqual && c.Operator != InstanceOf {
+		return errorf(ErrUnorderedProperty, "query property %q is not ordered, so %s cannot compare it", c.Property, c.Operator)
+	}
+	if len(c.Values) == 0 {
+		return errorf(ErrMalformed, msgNoComparisonValue, c.Property)
+	}
+	return t.validateTypes(c.Values, exact)
+}
+
+// validateEquality checks the values of an equality or membership comparison against the property's kind.
+func validateEquality(c Comparison, property string, kind valueKind) error {
+	if len(c.Values) == 0 {
+		if c.Operator == In {
+			return errorf(ErrMalformed, "in on %q needs a list of values to compare against", property)
+		}
+		return errorf(ErrMalformed, msgNoComparisonValue, property)
+	}
+	if kind == kindBoolean {
+		for _, value := range c.Values {
+			if _, err := strconv.ParseBool(value); err != nil {
+				return errorf(ErrUnparsableValue, "%s on %q needs true or false to compare against, got %q", c.Operator, property, value)
+			}
+		}
+	}
+	if kind == kindNumber {
+		for _, value := range c.Values {
+			if _, err := queryexec.ParseComparisonNumber(value); err != nil {
+				return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, value)
+			}
+		}
+	}
+	return nil
+}
+
+// validateOrdering checks that an ordering comparison has one number to compare an ordered property against.
+func validateOrdering(c Comparison, property string, kind valueKind) error {
+	if kind != kindNumber && kind != kindUnknown {
+		return errorf(ErrUnorderedProperty, "query property %q is not ordered, so %s cannot compare it", property, c.Operator)
+	}
+	if len(c.Values) != 1 {
+		return errorf(ErrMalformed, "%s on %q compares against exactly one value, got %d", c.Operator, property, len(c.Values))
+	}
+	value := c.Values[0]
+	if _, err := queryexec.ParseComparisonNumber(value); err != nil || strings.Contains(strings.ToLower(strings.ReplaceAll(value, "_", "")), "0x") {
+		return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, value)
+	}
+	return nil
 }
 
 // validateTypes refuses a type test naming no metaclass of the metamodel.

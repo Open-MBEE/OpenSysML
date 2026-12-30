@@ -55,8 +55,9 @@ func TestAPIJSONStatesACaseObjectiveRequirement(t *testing.T) {
 		}
 		raw := element["objectiveRequirement"]
 		if objective == "" {
-			if len(raw) != 0 && string(raw) != "null" {
-				t.Errorf("%s objectiveRequirement = %s, want none", name, raw)
+			// A case declaring no objective inherits the library's (SysML 9.2.14.2.2 Cases::Case::obj).
+			if err := json.Unmarshal(raw, &got); err != nil || got.ID != libraryID(t, "Cases::Case::obj") {
+				t.Errorf("%s objectiveRequirement = %s, want the id of Cases::Case::obj", name, raw)
 			}
 			continue
 		}

@@ -1,0 +1,357 @@
+{
+  "hash": "89c6f3cda0d2fd7410f776725751a055e928d711530dc4b9e945cce69b71d9fd",
+  "render": {
+    "kind": "interconnection",
+    "stated": "no view declared; rendering BucketDemo::bucket directly",
+    "nodes": [
+      {
+        "id": "n0",
+        "kind": "part",
+        "name": "BucketDemo::bucket",
+        "type": "Bucket",
+        "origin": {
+          "file": "bucket.sysml",
+          "startLine": 41,
+          "startCol": 5,
+          "endLine": 41,
+          "endCol": 26
+        },
+        "shape": "rounded"
+      },
+      {
+        "id": "n1",
+        "kind": "attribute",
+        "name": "capacity",
+        "type": "Real",
+        "parent": "n0",
+        "origin": {
+          "file": "bucket.sysml",
+          "startLine": 14,
+          "startCol": 9,
+          "endLine": 14,
+          "endCol": 42
+        },
+        "inherited": true,
+        "shape": "rounded"
+      },
+      {
+        "id": "n2",
+        "kind": "attribute",
+        "name": "inflow",
+        "type": "Real",
+        "parent": "n0",
+        "origin": {
+          "file": "bucket.sysml",
+          "startLine": 15,
+          "startCol": 9,
+          "endLine": 15,
+          "endCol": 47
+        },
+        "inherited": true,
+        "shape": "rounded"
+      },
+      {
+        "id": "n3",
+        "kind": "attribute",
+        "name": "leak",
+        "type": "Real",
+        "parent": "n0",
+        "origin": {
+          "file": "bucket.sysml",
+          "startLine": 16,
+          "startCol": 9,
+          "endLine": 16,
+          "endCol": 38
+        },
+        "inherited": true,
+        "shape": "rounded"
+      }
+    ],
+    "shown": [
+      "port-symbols",
+      "compartments",
+      "keywords",
+      "typings",
+      "annotations"
+    ]
+  },
+  "instances": [
+    {
+      "id": "1",
+      "typeSymbolId": "BucketDemo::bucket",
+      "featureValues": {
+        "boundingShapes": {
+          "featureName": "boundingShapes",
+          "materialized": true
+        },
+        "capacity": {
+          "featureName": "capacity",
+          "value": {
+            "realValue": 10
+          },
+          "materialized": true
+        },
+        "checkedConstraints": {
+          "featureName": "checkedConstraints",
+          "materialized": true
+        },
+        "envelopingShapes": {
+          "featureName": "envelopingShapes",
+          "materialized": true
+        },
+        "exhibitedStates": {
+          "featureName": "exhibitedStates",
+          "materialized": true
+        },
+        "fill": {
+          "featureName": "fill",
+          "value": {
+            "instanceId": "2"
+          },
+          "materialized": true
+        },
+        "inflow": {
+          "featureName": "inflow",
+          "value": {
+            "realValue": 3
+          },
+          "materialized": true
+        },
+        "isSolid": {
+          "featureName": "isSolid",
+          "value": {
+            "boolValue": true
+          },
+          "materialized": true
+        },
+        "leak": {
+          "featureName": "leak",
+          "value": {
+            "realValue": 0.25
+          },
+          "materialized": true
+        },
+        "ownedActions": {
+          "featureName": "ownedActions",
+          "materialized": true
+        },
+        "ownedPorts": {
+          "featureName": "ownedPorts",
+          "materialized": true
+        },
+        "ownedStates": {
+          "featureName": "ownedStates",
+          "materialized": true
+        },
+        "performedActions": {
+          "featureName": "performedActions",
+          "values": [
+            {
+              "instanceId": "2"
+            }
+          ],
+          "materialized": true
+        },
+        "shape": {
+          "featureName": "shape",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "subitems": {
+          "featureName": "subitems",
+          "materialized": true
+        },
+        "subparts": {
+          "featureName": "subparts",
+          "materialized": true
+        },
+        "voids": {
+          "featureName": "voids",
+          "materialized": true
+        }
+      }
+    },
+    {
+      "id": "2",
+      "typeSymbolId": "BucketDemo::Bucket::fill",
+      "featureValues": {
+        "acceptSubactions": {
+          "featureName": "acceptSubactions",
+          "materialized": true
+        },
+        "assignments": {
+          "featureName": "assignments",
+          "materialized": true
+        },
+        "controls": {
+          "featureName": "controls",
+          "materialized": true
+        },
+        "decisionTransitions": {
+          "featureName": "decisionTransitions",
+          "materialized": true
+        },
+        "decisions": {
+          "featureName": "decisions",
+          "materialized": true
+        },
+        "forLoops": {
+          "featureName": "forLoops",
+          "materialized": true
+        },
+        "forks": {
+          "featureName": "forks",
+          "materialized": true
+        },
+        "ifSubactions": {
+          "featureName": "ifSubactions",
+          "materialized": true
+        },
+        "input": {
+          "featureName": "input",
+          "value": {
+            "vectorQuantity": {
+              "components": [
+                {
+                  "realMagnitude": 3,
+                  "unit": "L",
+                  "unitTerm": {
+                    "scaleNum": 1,
+                    "scaleDen": 1000,
+                    "factors": [
+                      {
+                        "unitId": "SI::metre",
+                        "exponent": 3
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "materialized": true
+        },
+        "joins": {
+          "featureName": "joins",
+          "materialized": true
+        },
+        "loops": {
+          "featureName": "loops",
+          "materialized": true
+        },
+        "merges": {
+          "featureName": "merges",
+          "materialized": true
+        },
+        "neverOverflows": {
+          "featureName": "neverOverflows"
+        },
+        "sendSubactions": {
+          "featureName": "sendSubactions",
+          "materialized": true
+        },
+        "stateSpace": {
+          "featureName": "stateSpace",
+          "value": {
+            "vectorQuantity": {
+              "components": [
+                {
+                  "realMagnitude": 0,
+                  "unit": "L",
+                  "unitTerm": {
+                    "scaleNum": 1,
+                    "scaleDen": 1000,
+                    "factors": [
+                      {
+                        "unitId": "SI::metre",
+                        "exponent": 3
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "materialized": true
+        },
+        "stopTime": {
+          "featureName": "stopTime",
+          "value": {
+            "quantity": {
+              "intMagnitude": "20",
+              "unit": "s",
+              "unitTerm": {
+                "scaleNum": 1,
+                "scaleDen": 1,
+                "factors": [
+                  {
+                    "unitId": "SI::second",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "valueType": "ISQBase::DurationValue"
+            }
+          },
+          "materialized": true
+        },
+        "subactions": {
+          "featureName": "subactions",
+          "materialized": true
+        },
+        "terminateSubactions": {
+          "featureName": "terminateSubactions",
+          "materialized": true
+        },
+        "time": {
+          "featureName": "time",
+          "value": {
+            "unset": true
+          },
+          "materialized": true
+        },
+        "timeStep": {
+          "featureName": "timeStep",
+          "value": {
+            "quantity": {
+              "realMagnitude": 0.5,
+              "unit": "s",
+              "unitTerm": {
+                "scaleNum": 1,
+                "scaleDen": 1,
+                "factors": [
+                  {
+                    "unitId": "SI::second",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "valueType": "ISQBase::DurationValue"
+            }
+          },
+          "materialized": true
+        },
+        "transitions": {
+          "featureName": "transitions",
+          "materialized": true
+        },
+        "whileLoops": {
+          "featureName": "whileLoops",
+          "materialized": true
+        },
+        "zeroCrossingEvents": {
+          "featureName": "zeroCrossingEvents",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "1",
+        "featureName": "fill",
+        "featureSymbolId": "BucketDemo::Bucket::fill",
+        "path": "fill"
+      }
+    }
+  ]
+}

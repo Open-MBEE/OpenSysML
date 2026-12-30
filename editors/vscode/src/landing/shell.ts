@@ -270,13 +270,14 @@ export function mountShell(root: HTMLElement, scene: Scene, options: MountOption
       if (revision !== editSequence || signal.aborted) {
         return;
       }
-      if (current && next !== undefined) {
-        status(next.hint);
-      } else if (current) {
-        status(`Showing ${shortName(scene.rootSymbol)} again: ${readSummary(current)}.`);
-      }
       if (!current) {
         revertVariant();
+        return;
+      }
+      status(next === undefined ? `Showing ${shortName(scene.rootSymbol)} again: ${readSummary(current)}.` : next.hint);
+      // A toggle is a scenario to see the result of, so it runs what it switched to.
+      if (offers("run")) {
+        runBtn.click();
       }
     } catch (error) {
       if (revision === editSequence) {

@@ -1,0 +1,1 @@
+- **The Node client, the VS Code extension and the JupyterLab extension resolve minimatch 11.0.25.** minimatch 11.0.10 is affected by GHSA-p9q2-3w37-w9wr (superlinear compile-time CPU use in `mergeRows` through repeated `#mergeKeys` recomputation), on which `make audit-npm` failed.

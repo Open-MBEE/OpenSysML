@@ -19,21 +19,16 @@ import pathlib
 import re
 import sys
 
-# Documentation a user reads. docs/project/ is deliberately absent: those pages
-# are engineering records that define the labels they use. So are the pages that
-# state this rule, CONTRIBUTING.md and AGENTS.md, which have to quote examples.
-# The archived changelog releases are the one page under docs/project/ a user reads.
+# Documentation a user reads: the root pages and all of docs/ but the engineering records of
+# docs/project/, whose one reader-facing page is the archived changelog.
 READER_FACING = [
     "CHANGELOG.md",
     "docs/project/archive/CHANGELOG-0.0-0.8.md",
     "changes/unreleased",
     "README.md",
-    "docs/index.md",
-    "docs/guide",
-    "docs/reference",
-    "docs/internals",
-    "docs/tutorials",
+    "docs",
 ]
+ENGINEERING_RECORDS = pathlib.Path("docs/project")
 
 # Each pattern is (regex, what to write instead).
 PATTERNS = [
@@ -66,7 +61,9 @@ def targets() -> list[pathlib.Path]:
     for entry in READER_FACING:
         target = pathlib.Path(entry)
         if target.is_dir():
-            paths.extend(sorted(target.rglob("*.md")))
+            paths.extend(
+                path for path in sorted(target.rglob("*.md")) if ENGINEERING_RECORDS not in path.parents
+            )
         elif target.is_file():
             paths.append(target)
     return paths
