@@ -621,91 +621,115 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 			clashes = yields
 		}
 		// The ids made beside a view's or an element's own go with it, and its note says why.
-		followers, following := map[string]string{}, map[string]*identityClash{}
-		for id, v := range m.identifiedViews {
-			if v.d.ID != id {
-				followers[id] = v.d.ID
-			}
-		}
-		for id, own := range m.besideOwn {
-			if m.identifiedBy[id] != nil || m.identifiedViews[id] != nil {
-				followers[id] = own
-			}
-		}
-		// A made id's own clash is looked at again in a pass that leaves its element's identity;
-		// one made beside a made id follows that, so the ids nearest an own id go first.
-		order := slices.SortedFunc(maps.Keys(followers), func(a, b string) int {
-			return cmp.Or(cmp.Compare(followDepth(followers, a), followDepth(followers, b)), cmp.Compare(a, b))
-		})
-		follow := func() {
-			for _, id := range order {
-				if clash := clashes[followers[id]]; clash != nil {
-					following[id] = &identityClash{waits: clash.waits}
-					clashes[id] = following[id]
-				} else if following[id] != nil && clashes[id] == following[id] {
-					delete(clashes, id)
-				}
-			}
-		}
-		follow()
-		// A root none of whose identities stand loses its binding, and its ids leave the project.
-		unbinds := func(root *symbols.Symbol) bool {
-			return !slices.ContainsFunc(held[root], func(id string) bool { return clashes[id] == nil })
-		}
-		// One that meets only what this pass takes out of its project may stand once that is gone.
-		for id, clash := range clashes {
-			if following[id] == clash {
-				continue
-			}
-			clash.waits = len(yields) == 0 && len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
-				return other == id || clashes[other] == nil
-			}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
-				return root == nil || !unbinds(root)
-			})
-		}
-		follow()
+		followers, order := m.identityFollowers()
+		following := map[string]*identityClash{}
+		followClashes(order, followers, following, clashes)
+		markWaiting(clashes, following, held, len(yields) == 0)
+		followClashes(order, followers, following, clashes)
 		if slices.ContainsFunc(slices.Collect(maps.Values(clashes)), func(c *identityClash) bool { return !c.waits }) {
 			maps.DeleteFunc(clashes, func(_ string, c *identityClash) bool { return c.waits })
 		} else {
 			keepAwaited(clashes, held)
 		}
-		follow()
-		unbound := map[string]bool{}
-		for root := range held {
-			if unbinds(root) {
-				unbound[root.Name] = true
-			}
-		}
-		lines := strings.SplitAfter(string(notation), "\n")
-		kept := lines[:0]
-		for _, line := range lines {
-			if id, ok := m.identityOf(line); ok && clashes[id] != nil {
-				continue
-			}
-			if root, ok := m.bindingOf(line); ok && unbound[root] {
-				continue
-			}
-			kept = append(kept, line)
-		}
-		notation = []byte(strings.Join(kept, ""))
-		for _, id := range slices.Sorted(maps.Keys(clashes)) {
-			clash := clashes[id]
-			if v := m.identifiedViews[id]; v != nil && v.d.ID != id {
-				if clash.why != "" {
-					m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
-				}
-			} else if v != nil {
-				m.noteView(v, identityNotWritten+clash.why)
-			} else if e := m.identifiedBy[id]; e.ID == id {
-				m.note(e, identityNotWritten+clash.why)
-			} else if clash.why != "" {
-				m.note(e, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
-			}
-			delete(m.identifiedBy, id)
-			delete(m.identifiedViews, id)
-		}
+		followClashes(order, followers, following, clashes)
+		notation = m.withoutIdentities(notation, clashes, held)
+		m.noteUnwritten(clashes)
 	}
 	return notation
+}
+
+// identityFollowers are the ids made beside a view's or an element's own, in the order they follow it.
+func (m *migration) identityFollowers() (map[string]string, []string) {
+	followers := map[string]string{}
+	for id, v := range m.identifiedViews {
+		if v.d.ID != id {
+			followers[id] = v.d.ID
+		}
+	}
+	for id, own := range m.besideOwn {
+		if m.identifiedBy[id] != nil || m.identifiedViews[id] != nil {
+			followers[id] = own
+		}
+	}
+	// A made id's own clash is looked at again in a pass that leaves its element's identity;
+	// one made beside a made id follows that, so the ids nearest an own id go first.
+	order := slices.SortedFunc(maps.Keys(followers), func(a, b string) int {
+		return cmp.Or(cmp.Compare(followDepth(followers, a), followDepth(followers, b)), cmp.Compare(a, b))
+	})
+	return followers, order
+}
+
+// followClashes gives each follower the clash of the id it follows, and withdraws one that id no longer has.
+func followClashes(order []string, followers map[string]string, following, clashes map[string]*identityClash) {
+	for _, id := range order {
+		if clash := clashes[followers[id]]; clash != nil {
+			following[id] = &identityClash{waits: clash.waits}
+			clashes[id] = following[id]
+		} else if following[id] != nil && clashes[id] == following[id] {
+			delete(clashes, id)
+		}
+	}
+}
+
+// unbindsRoot reports whether none of a root's identities stand, so it loses its binding.
+func unbindsRoot(held map[*symbols.Symbol][]string, clashes map[string]*identityClash, root *symbols.Symbol) bool {
+	return !slices.ContainsFunc(held[root], func(id string) bool { return clashes[id] == nil })
+}
+
+// markWaiting marks the clashes that meet only what this pass takes out of their project.
+func markWaiting(clashes, following map[string]*identityClash, held map[*symbols.Symbol][]string, noYields bool) {
+	for id, clash := range clashes {
+		if following[id] == clash {
+			continue
+		}
+		clash.waits = noYields && len(clash.with)+len(clash.roots) > 0 && !slices.ContainsFunc(clash.with, func(other string) bool {
+			return other == id || clashes[other] == nil
+		}) && !slices.ContainsFunc(clash.roots, func(root *symbols.Symbol) bool {
+			return root == nil || !unbindsRoot(held, clashes, root)
+		})
+	}
+}
+
+// withoutIdentities drops the lines that write a clashing identity or bind a root left with none.
+func (m *migration) withoutIdentities(notation []byte, clashes map[string]*identityClash, held map[*symbols.Symbol][]string) []byte {
+	unbound := map[string]bool{}
+	for root := range held {
+		if unbindsRoot(held, clashes, root) {
+			unbound[root.Name] = true
+		}
+	}
+	lines := strings.SplitAfter(string(notation), "\n")
+	kept := lines[:0]
+	for _, line := range lines {
+		if id, ok := m.identityOf(line); ok && clashes[id] != nil {
+			continue
+		}
+		if root, ok := m.bindingOf(line); ok && unbound[root] {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	return []byte(strings.Join(kept, ""))
+}
+
+// noteUnwritten notes why each clashing identity is not written and forgets it.
+func (m *migration) noteUnwritten(clashes map[string]*identityClash) {
+	for _, id := range slices.Sorted(maps.Keys(clashes)) {
+		clash := clashes[id]
+		if v := m.identifiedViews[id]; v != nil && v.d.ID != id {
+			if clash.why != "" {
+				m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
+			}
+		} else if v != nil {
+			m.noteView(v, identityNotWritten+clash.why)
+		} else if e := m.identifiedBy[id]; e.ID == id {
+			m.note(e, identityNotWritten+clash.why)
+		} else if clash.why != "" {
+			m.note(e, "the identity "+id+" made of its xmi:id is not written: "+clash.why)
+		}
+		delete(m.identifiedBy, id)
+		delete(m.identifiedViews, id)
+	}
 }
 
 // followDepth counts the ids id follows in turn, up to the own id none of them is made of.
@@ -861,23 +885,6 @@ func (m *migration) identityClashes(notation []byte) (map[string]*identityClash,
 	for id := range m.identifiedViews {
 		clashes[id] = &identityClash{why: "no name written at its annotation reaches the declaration written for it"}
 	}
-	meet := func(info, other *identity.Info, why string) {
-		clash := clashes[info.DeclaredID]
-		if clash == nil {
-			clash = &identityClash{why: why, with: []string{}}
-			clashes[info.DeclaredID] = clash
-		}
-		if written := m.writtenIdentity(other); len(written) != 0 {
-			clash.with = append(clash.with, written...)
-			return
-		}
-		// An element that derives its id keeps it while its root is in this identity's project.
-		var root *symbols.Symbol
-		if other.Scope != nil && info.Scope != nil && other.Scope.Symbol != info.Scope.Symbol {
-			root = other.Scope.Symbol
-		}
-		clash.roots = append(clash.roots, root)
-	}
 	for _, sym := range table.Symbols() {
 		info, _ := table.Info(sym)
 		if info == nil || !info.Declared || !m.wroteIdentity(info.DeclaredID) {
@@ -887,18 +894,37 @@ func (m *migration) identityClashes(notation []byte) (map[string]*identityClash,
 		project := info.ProjectKey()
 		for _, other := range byID[key{project, info.EffectiveID}] {
 			if other.Symbol != info.Symbol {
-				meet(info, other, "it is the id of "+other.FQN+" as well")
+				m.meetIdentity(clashes, info, other, "it is the id of "+other.FQN+" as well")
 			}
 		}
 		for _, space := range identity.DerivedSpaces(info.DeclaredID) {
 			for _, owner := range byID[key{project, space.Base}] {
 				if owner.Symbol != info.Symbol {
-					meet(info, owner, "it is "+space.Space+" of "+owner.FQN)
+					m.meetIdentity(clashes, info, owner, "it is "+space.Space+" of "+owner.FQN)
 				}
 			}
 		}
 	}
 	return clashes, held
+}
+
+// meetIdentity records that a declared identity meets another element, by its written ids or by its root.
+func (m *migration) meetIdentity(clashes map[string]*identityClash, info, other *identity.Info, why string) {
+	clash := clashes[info.DeclaredID]
+	if clash == nil {
+		clash = &identityClash{why: why, with: []string{}}
+		clashes[info.DeclaredID] = clash
+	}
+	if written := m.writtenIdentity(other); len(written) != 0 {
+		clash.with = append(clash.with, written...)
+		return
+	}
+	// An element that derives its id keeps it while its root is in this identity's project.
+	var root *symbols.Symbol
+	if other.Scope != nil && info.Scope != nil && other.Scope.Symbol != info.Scope.Symbol {
+		root = other.Scope.Symbol
+	}
+	clash.roots = append(clash.roots, root)
 }
 
 // writtenIdentity is the xmi:id the migration wrote as info's identity, if it wrote one.
