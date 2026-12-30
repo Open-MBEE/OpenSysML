@@ -59,7 +59,7 @@ done
   echo "| **all** | | **$total** |"
 } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-if [ ${#failed[@]} -gt 0 ]; then
+if [[ ${#failed[@]} -gt 0 ]]; then
   echo "error: ${failed[*]}: fails" >&2
   exit 1
 fi
