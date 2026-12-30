@@ -110,6 +110,10 @@ func TestViewRenderingCountFollowsLookupPastAHiddenOverride(t *testing.T) {
 		view def H :> X { private render rendering rh : RD; }
 		view def Y :> H, A, B;
 		view def Two :> A, B;
+		view def V { rendering v; render rendering rv : RD; }
+		view def Without :> V { rendering w :>> rv; }
+		view def Hiding :> V, Without, B { private render rendering h :>> V::v; }
+		view def Last :> B, Hiding, V { rendering l :>> V::v; }
 	}`
 	w8dWantLines(t, src, "only-one-view-rendering", 8)
 }
