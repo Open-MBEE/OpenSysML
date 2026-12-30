@@ -234,3 +234,58 @@ func TestSourceFreeNameLimitsAreRefused(t *testing.T) {
 		})
 	}
 }
+
+// A transition leaving a state that redefines without declaring a name names it by the name it
+// inherits: `first on`, not the branch form, which would drop the transition's name and trigger.
+func TestTransitionFromUnnamedRedefinitionReadsBackFromInterchange(t *testing.T) {
+	for name, transition := range map[string]string{
+		"plain":   "transition t first on then off;",
+		"trigger": "transition t first on accept Sig then off;",
+	} {
+		t.Run(name, func(t *testing.T) {
+			back := sourceFreeReadBack(t, `package T {
+    attribute def Sig;
+    state def Base { state on; state off; }
+    state s : Base {
+        state :>> on;
+        `+transition+`
+        state :>> off;
+    }
+}
+`)
+			if !strings.Contains(back, transition) {
+				t.Errorf("the transition is not written as %q\n%s", transition, back)
+			}
+		})
+	}
+}
+
+// An alias takes the place it is written at, after the `filter` before it, not the place of the
+// element it names.
+func TestAliasKeepsItsPlaceAfterFilterFromInterchange(t *testing.T) {
+	for name, src := range map[string]string{
+		"named members": `package T {
+    part def A;
+    filter true;
+    alias B for A;
+    part b : B;
+}
+`,
+		"unnamed member between": `package T {
+    part def A;
+    filter true;
+    part;
+    alias B for A;
+    part c;
+}
+`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			back := sourceFreeReadBack(t, src)
+			filter, alias := strings.Index(back, "filter true;"), strings.Index(back, "alias B for A;")
+			if filter < 0 || alias < filter {
+				t.Errorf("the alias is not written after the filter\n%s", back)
+			}
+		})
+	}
+}

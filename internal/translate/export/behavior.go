@@ -923,7 +923,7 @@ func (d *decoder) targetTransitionText(el *element, triggerWords []string, guard
 	return "if " + guard + thenKeyword + target, "", nil
 }
 
-// leavesUnnamedMemberBefore reports a transition whose one stated source is the unnamed member
+// leavesUnnamedMemberBefore reports a transition whose one stated source is the member answering to no name
 // before it (`decide; if g then b;`): no `first` can name it, so the branch form writes it.
 func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
 	before := d.precedingSource(el)
@@ -931,7 +931,7 @@ func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
 		return false
 	}
 	subject := rdf.IRI(before.iri)
-	if d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName) {
+	if _, named := d.referableName(before); named {
 		return false
 	}
 	stated := false

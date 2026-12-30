@@ -522,6 +522,13 @@ func importMetaclassName(m string) bool {
 	return strings.HasSuffix(m, "Import") || strings.HasSuffix(m, "Expose")
 }
 
+// aliasMembership reports an `alias B for A;`: a Membership giving its member a name, which
+// takes the place it is written at and not the place of the element it names.
+func (n *normalizer) aliasMembership(ms rdf.Term) bool {
+	return n.meta(ms) == mMembership &&
+		(n.graph.HasProperty(ms, rdf.SysML+pMemberName) || n.graph.HasProperty(ms, rdf.SysML+pMemberShortName))
+}
+
 // filterMember reports the membership a `filter` member of owner is, as against a bracket of the
 // filter package an `import P::*[…]` owns, which is placed among the brackets alone (filterPackageOf).
 func (n *normalizer) filterMember(owner rdf.Term, membership string) bool {
@@ -567,7 +574,7 @@ func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Ter
 		}
 		// An import takes its own place, whatever namespace it imports; so does a `filter` member,
 		// whose condition is an expression and no member.
-		if importMetaclassName(m) || n.filterMember(term, m) {
+		if importMetaclassName(m) || n.filterMember(term, m) || n.aliasMembership(ms) {
 			if !seen[ms.Value] {
 				seen[ms.Value] = true
 				ordered = append(ordered, ms)
@@ -1036,7 +1043,7 @@ func (n *normalizer) stateMemberIndices() {
 		restated := map[string]int{}
 		for i, m := range merged {
 			if !children[m.Value] {
-				if meta := n.meta(m); importMetaclassName(meta) || n.filterMember(rdf.IRI(owner), meta) {
+				if meta := n.meta(m); importMetaclassName(meta) || n.filterMember(rdf.IRI(owner), meta) || n.aliasMembership(m) {
 					n.graph.Add(m, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 					continue
 				}
@@ -1096,7 +1103,7 @@ func (n *normalizer) indexMember(owner string, m rdf.Term, i int) {
 func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int) {
 	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
-		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m {
+		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m && !n.aliasMembership(ms) {
 			graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 		}
 	}
