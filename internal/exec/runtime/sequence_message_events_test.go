@@ -103,3 +103,26 @@ func TestOccurrenceRunsARedefiningMessageBetweenTheEndsTheRedefinedOneStates(t *
 		})
 	}
 }
+
+// A `then` between events with no name of their own orders the messages they give ends to, whatever order the
+// messages are declared in.
+func TestOccurrenceOrdersMessagesByAThenBetweenUnnamedEvents(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+		item def Ping;
+		item def Pong;
+		occurrence def Seq {
+			part client { event reply.targetEvent; }
+			part server { event request.targetEvent; then event reply.sourceEvent; }
+			part asker { event request.sourceEvent; }
+			message reply of Pong;
+			message request of Ping;
+		}
+	}`))
+	run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), "Seq", ast.DefOccurrence))
+	if err != nil {
+		t.Fatalf("ExecuteOccurrence: %v", err)
+	}
+	if got := transferNames(run); !slices.Equal(got, []string{"request", "reply"}) {
+		t.Errorf("transfers = %v, want [request reply]", got)
+	}
+}

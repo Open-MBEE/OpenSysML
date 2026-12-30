@@ -357,7 +357,7 @@ func (l *sequenceLowerer) edgeEnd(line *symbols.Symbol, name *ast.QualifiedName,
 		return l.event(line.Scope, name)
 	}
 	member = unwrapMembership(member)
-	for _, candidate := range line.Scope.Members() {
+	for _, candidate := range line.Scope.AllMembers() {
 		if member != nil && candidate.Decl == member {
 			return l.events[candidate]
 		}

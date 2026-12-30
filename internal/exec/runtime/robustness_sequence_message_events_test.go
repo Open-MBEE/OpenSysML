@@ -25,6 +25,9 @@ func TestRuntimeRobustnessSequenceMessageEvents(t *testing.T) {
 		{"an event gives the end of another message", `part client { event ping.sourceEvent; }
 			part server { event ping.targetEvent; }
 			message ping; message pong;`, lower.ErrMessageEndUnowned},
+		{"a then between unnamed events closes a cycle", `part client { event reply.targetEvent; then event request.sourceEvent; }
+			part server { event request.targetEvent; then event reply.sourceEvent; }
+			message request; message reply;`, lower.ErrSequenceCycle},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
