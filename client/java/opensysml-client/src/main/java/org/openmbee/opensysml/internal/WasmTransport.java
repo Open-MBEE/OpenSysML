@@ -96,6 +96,14 @@ public final class WasmTransport implements RpcTransport {
   }
 
   private void run(Path module, Optional<Path> directory) {
+    try (guestStdin; guestStdout) {
+      runModule(module, directory);
+    } catch (IOException ignored) {
+      // The other end may already be closed.
+    }
+  }
+
+  private void runModule(Path module, Optional<Path> directory) {
     try {
       var parsed = Parser.parse(module);
       if (parsed.importSection().stream().noneMatch(entry -> entry.module().equals("wasi_snapshot_preview1"))
@@ -136,9 +144,6 @@ public final class WasmTransport implements RpcTransport {
       }
     } catch (RuntimeException | LinkageError | StackOverflowError e) {
       engineFailure.set(e);
-    } finally {
-      closeStream(guestStdout);
-      closeStream(guestStdin);
     }
   }
 

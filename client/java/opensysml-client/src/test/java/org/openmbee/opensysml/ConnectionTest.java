@@ -42,8 +42,9 @@ class ConnectionTest {
           "https://sysml.example.com/path", "https://sysml.example.com?query",
           "https://sysml.example.com#fragment", "https://sysml.example.com:65536"
         }) {
-      assertThrows(
-          IllegalArgumentException.class, () -> ConnectionOptions.builder().service(URI.create(url)));
+      URI origin = URI.create(url);
+      var builder = ConnectionOptions.builder();
+      assertThrows(IllegalArgumentException.class, () -> builder.service(origin));
     }
   }
 

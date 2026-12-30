@@ -122,7 +122,7 @@ func (e *lifelineEnds) collectEvents(lifeline *Node, within []*symbols.Symbol, v
 				continue
 			}
 			if held := e.r.memberFor(sym, member); held != nil {
-				path, _ := e.r.model.ReferencedFeatureChain(member)
+				path := e.r.model.MessageEventPath(member)
 				message := path[:len(path)-1]
 				for i := len(within) - 1; i >= 0; i-- {
 					if e.r.holds(within[i], message[0]) {
@@ -397,7 +397,7 @@ func (w *featureWalk) drawn() *drawnPlaces {
 		if site.at.port == "" {
 			around = w.parent[around]
 		}
-		named, _ := w.r.model.ReferencedFeatureChain(site.sym)
+		named := w.r.model.MessageEventPath(site.sym)
 		node, message := w.locate(named[:len(named)-1], around)
 		if w.places.events[event] == nil {
 			w.places.events[event] = map[*Node][]placedEvent{}

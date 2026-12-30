@@ -162,8 +162,8 @@ export const BUCKET_SCENE: Scene = {
 
 export const FLEXO_SCENE: Scene = {
   id: "flexo",
-  title: "OpenSysML with Flexo MMS",
-  description: "How OpenSysML works with Flexo MMS, drawn from the SysML model of the two: the notation OpenSysML reads and runs, and the RDF graph a Flexo branch versions",
+  title: "OpenSysML with Flexo MMS and any SysML v2 API",
+  description: "How OpenSysML works with Flexo MMS and with any SysML v2 API server, drawn from the SysML model of the three: the notation OpenSysML reads and runs, the RDF graph a Flexo branch versions, and the elements a standard API server holds",
   documentName: "opensysml-flexo.sysml",
   rootSymbol: "FlexoIntegration::system",
   view: "#interconnection:FlexoIntegration::system",

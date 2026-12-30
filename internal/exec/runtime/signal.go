@@ -43,6 +43,10 @@ type Message struct {
 	// by conformance, so a subtype message satisfies a supertype accept and
 	// same-named definitions of different packages stay apart.
 	Signal *symbols.Symbol
+	// Signals are the further definitions the message is an instance of beside
+	// Signal: the other types of a payload declared with several (`of p : X, Y`,
+	// KerML 7.3.4.2). An accept matches when any of them conforms.
+	Signals []*symbols.Symbol
 	// Event is the feature the message was sent from (`send shutDown to x`), nil
 	// where none or unresolved; EventName is its written name, the fallback then.
 	// EventObject is the occurrence that feature held when sent, or the object
@@ -97,6 +101,10 @@ const (
 	deliverReceiver
 	// deliverObject is an object itself, whichever of its consumers accepts.
 	deliverObject
+	// deliverEvent is the target event of the message of an interaction that posted
+	// it: the interaction takes it there, so no accept or transition does, at an
+	// earlier event of the lifeline either (SysML 9.2.9.2.3).
+	deliverEvent
 )
 
 // Call is the payload of an eventCall: the operation invoked, its declaration as
@@ -375,6 +383,8 @@ func (m Message) reaches(name, port string, object int64) bool {
 		return m.Target == name && m.Object == object
 	case deliverReceiver:
 		return m.Target == name && (m.Object == object || m.Object == 0 || object == 0)
+	case deliverEvent:
+		return false
 	}
 	return true
 }
@@ -1467,7 +1477,8 @@ func (ctx *Context) featureSymbol(scope *symbols.Scope, path string) (*symbols.S
 // messageMatches reports whether a message satisfies an accept whose parameter
 // is typed as want, written in scope: the message's type must conform to the
 // definition want resolves to, so a subtype message satisfies a supertype
-// accept and same-named definitions of different packages stay apart. Where
+// accept and same-named definitions of different packages stay apart; a message
+// of several types satisfies it by any of them. Where
 // either side resolves to no symbol, the written names are compared instead.
 func (ctx *Context) messageMatches(m Message, want lower.TypeName, scope *symbols.Scope) bool {
 	if !want.Named() {
@@ -1476,7 +1487,8 @@ func (ctx *Context) messageMatches(m Message, want lower.TypeName, scope *symbol
 	if ctx.model.semantics != nil {
 		if signal := ctx.messageSignal(m, scope); signal != nil {
 			if wantSym := ctx.triggerType(scope, want); wantSym != nil {
-				return ctx.signalConforms(signal, wantSym)
+				return ctx.signalConforms(signal, wantSym) ||
+					slices.ContainsFunc(m.Signals, func(further *symbols.Symbol) bool { return ctx.signalConforms(further, wantSym) })
 			}
 		}
 	}
@@ -1693,6 +1705,16 @@ func (ctx *Context) acceptedValueAs(msg *Message, want lower.TypeName, scope *sy
 				return Value{}, err
 			}
 			msg.Signal, msg.Payload = typed.Signal, typed.Payload
+		}
+	}
+	// The occurrence of a message of several types is built as the one the accept took it by.
+	if msg.Value == nil && len(msg.Signals) > 0 && want.Written() && ctx.model.semantics != nil {
+		if w := ctx.triggerType(scope, want); w != nil && !ctx.signalConforms(msg.Signal, w) {
+			if i := slices.IndexFunc(msg.Signals, func(further *symbols.Symbol) bool { return ctx.signalConforms(further, w) }); i >= 0 {
+				msg.Signals = slices.Clone(msg.Signals)
+				msg.Signal, msg.Signals[i] = msg.Signals[i], msg.Signal
+				msg.SignalType = msg.Signal.Name
+			}
 		}
 	}
 	return ctx.acceptedValue(msg)

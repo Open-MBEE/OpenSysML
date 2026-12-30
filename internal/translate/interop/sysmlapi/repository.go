@@ -113,6 +113,22 @@ func ElementsGraph(elements []Element) (*rdf.Graph, error) {
 	return export.ReadAPIJSON(data)
 }
 
+// Preflight reports, as a *StaleBranchError, a head that moved past the one
+// last read or written: a commit computed against that one would be refused.
+func (r *Repository) Preflight(ctx context.Context) error {
+	if !r.read && r.seen == "" {
+		return nil
+	}
+	head, err := r.Head(ctx)
+	if err != nil {
+		return err
+	}
+	if head != r.seen {
+		return &StaleBranchError{Project: r.project, Branch: r.branch, Seen: r.seen, Head: head}
+	}
+	return nil
+}
+
 // Commit writes one batch as one SysML v2 commit. The API takes no
 // precondition, so once a head is known — read by Graph, resumed or written —
 // it is re-read first and a moved one refuses the write as a StaleBranchError;
@@ -122,14 +138,8 @@ func (r *Repository) Commit(ctx context.Context, changes []reposync.ElementChang
 	if err != nil {
 		return "", err
 	}
-	if r.read || r.seen != "" {
-		head, err := r.Head(ctx)
-		if err != nil {
-			return "", err
-		}
-		if head != r.seen {
-			return "", &StaleBranchError{Project: r.project, Branch: r.branch, Seen: r.seen, Head: head}
-		}
+	if err := r.Preflight(ctx); err != nil {
+		return "", err
 	}
 	commit, err := r.client.PostChanges(ctx, r.project, r.branch, body)
 	if err != nil {

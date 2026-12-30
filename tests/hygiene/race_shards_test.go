@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -606,4 +607,81 @@ func TestCoverageRestLSPPartitionsTheRestShard(t *testing.T) {
 	if script := readRepoFile(t, "scripts/race-shard.sh"); strings.Contains(script, "$module/"+dir+"\"") {
 		t.Errorf("scripts/race-shard.sh names %s, so the rest shard does not run it", pkg)
 	}
+}
+
+// TestRaceShardScriptGivesEveryPackageOneShard: the script exits 0 for every shard, whichever shard owns the package
+// `go list` prints last, and each package is in exactly one, a hyphenated shard counting as part of the one it splits.
+func TestRaceShardScriptGivesEveryPackageOneShard(t *testing.T) {
+	const module = "github.com/Open-MBEE/OpenSysML/"
+	list := exec.Command("go", "list", "./...")
+	list.Dir = "../.."
+	out, err := list.Output()
+	if err != nil {
+		t.Fatalf("go list ./...: %v", err)
+	}
+	packages := strings.Fields(string(out))
+	// The last package is one of the internal shard, one of rest and one the script names itself.
+	for _, last := range []string{"internal/syntax/ast", "tests/writethrough", "tests/wasm"} {
+		t.Run(last, func(t *testing.T) {
+			at := slices.Index(packages, module+last)
+			if at < 0 {
+				t.Fatalf("%s is not a package of this module", last)
+			}
+			listed := append(slices.Delete(slices.Clone(packages), at, at+1), module+last)
+			owners := raceShardOwners(t, listed)
+			for _, pkg := range packages {
+				if len(owners[pkg]) != 1 {
+					t.Errorf("%s is in shards %v, want exactly one", pkg, owners[pkg])
+				}
+				delete(owners, pkg)
+			}
+			for pkg, shards := range owners {
+				t.Errorf("shards %v name %s, which is not a package of this module", shards, pkg)
+			}
+		})
+	}
+	owners := raceShardOwners(t, packages)
+	for pkg, want := range map[string]string{
+		"tests/writethrough":                      "rest",
+		"internal/translate/interop/writethrough": "internal",
+	} {
+		if got := owners[module+pkg]; !slices.Equal(got, []string{want}) {
+			t.Errorf("%s is in shards %v, want %s", pkg, got, want)
+		}
+	}
+}
+
+// raceShardOwners runs scripts/race-shard.sh for every shard, with a `go` that lists packages in the given order,
+// and returns the shards naming each package, a hyphenated shard under the name of the one it splits.
+func raceShardOwners(t *testing.T, packages []string) map[string][]string {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "packages"), []byte(strings.Join(packages, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stub := "#!/bin/sh\nexec cat \"$(dirname \"$0\")/packages\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(stub), 0o755); err != nil { // #nosec G306 -- the stub must be executable
+		t.Fatal(err)
+	}
+	owners := map[string][]string{}
+	for _, shard := range raceShards(t) {
+		cmd := exec.Command("bash", "scripts/race-shard.sh", shard) // #nosec G204 -- a script of this repository
+		cmd.Dir = "../.."
+		cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out, err := cmd.Output()
+		if err != nil {
+			t.Errorf("scripts/race-shard.sh %s: %v", shard, err)
+		}
+		named := strings.Fields(string(out))
+		if len(named) == 0 {
+			t.Errorf("scripts/race-shard.sh %s names no package", shard)
+		}
+		whole, _, _ := strings.Cut(shard, "-")
+		for _, pkg := range named {
+			if !slices.Contains(owners[pkg], whole) {
+				owners[pkg] = append(owners[pkg], whole)
+			}
+		}
+	}
+	return owners
 }

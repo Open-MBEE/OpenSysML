@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
@@ -17,6 +18,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/interop/flexo"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/interop/reposync"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/interop/writethrough"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
@@ -31,6 +33,7 @@ func init() {
 		fs.StringVar(&syncBase, "sync-base", "", "Repository graph at the last-seen commit; with it, repository changes since then surface as conflicts")
 		fs.StringVar(&syncState, "sync-state", "", "Sync state file recording project, branch and last-seen commit; default <model>.sync.json beside the model")
 		fs.BoolVar(&syncConfirmDeletes, "sync-confirm-deletes", false, "Confirm repository-side deletes; without it the diff reports them but applying is refused")
+		fs.BoolVar(&syncConfirmViewExits, "sync-confirm-view-exits", false, "Confirm edits that take an element out of every view of another project showing it; without it they are conflicts")
 		fs.BoolVar(&syncMintIDs, "sync-mint-ids", false, "Mint a UUID for each unannotated element being created, so the repository can address it stably")
 		fs.StringVar(&syncAnnotate, "sync-annotate", "", "Write the model to this file with each minted id declared as an @ElementId annotation (needs -sync-mint-ids)")
 	})
@@ -90,51 +93,38 @@ func runSync(files []string, target string, apply bool) int {
 	if err != nil {
 		return fail(err)
 	}
-	scope, err := reposync.GraphScope(local)
-	if err != nil {
-		return fail(err)
-	}
-	state, err := loadSyncState(statePath, scope)
-	if err != nil {
+	run := &syncRun{model: local, target: target, statePath: statePath}
+	if run.parts, err = reposync.Split(local); err != nil {
 		return fail(err)
 	}
 	ctx := context.Background()
-	repository, opts, err := openSyncRepository(target, scope, state)
-	if err != nil {
+	if err := run.open(); err != nil {
 		return fail(err)
 	}
-	opts.ConfirmDeletes, opts.MintIDs = syncConfirmDeletes, syncMintIDs
-
-	switch {
-	case syncBase != "":
-		if opts.Base, err = loadSyncGraph(syncBase); err != nil {
-			return fail(err)
-		}
-	case repository.live != nil && state != nil && state.LastSeenCommit != "":
-		if opts.Base, err = repository.live.GraphAt(ctx, state.LastSeenCommit); err != nil {
-			return failRepository(fmt.Errorf("read the repository at last-seen commit %s: %w", state.LastSeenCommit, err))
-		}
-	}
-	remote, err := repository.graph(ctx)
-	if err != nil {
-		if repository.live != nil {
-			return failRepository(fmt.Errorf("read the repository: %w", err))
+	if live, err := run.read(ctx); err != nil {
+		if live {
+			return failRepository(err)
 		}
 		return fail(err)
 	}
-
-	set, err := reposync.Diff(local, remote, opts)
+	projects, err := writethrough.Diff(local, run.parts, run.branches, writethrough.Options{
+		Diff:             reposync.Options{ConfirmDeletes: syncConfirmDeletes, MintIDs: syncMintIDs, Representation: run.representation},
+		ConfirmViewExits: syncConfirmViewExits,
+	})
 	if err != nil {
 		return fail(err)
 	}
-	fmt.Print(set.Text())
-	if state != nil && state.LastSeenCommit != "" && opts.Base == nil {
-		fmt.Fprintf(os.Stderr, "note: the sync state last saw commit %s; pass its graph with -sync-base to surface repository changes since then as conflicts\n", state.LastSeenCommit)
+	run.projects = projects
+	for i, p := range projects {
+		fmt.Print(p.Set.Text())
+		if state := run.states[i]; state != nil && state.LastSeenCommit != "" && run.branches[i].Base == nil {
+			fmt.Fprintf(os.Stderr, "note: the sync state last saw commit %s%s; pass its graph with -sync-base to surface repository changes since then as conflicts\n", state.LastSeenCommit, run.of(i))
+		}
 	}
 
 	var annotated *annotation
 	if syncAnnotate != "" {
-		if annotated, err = prepareAnnotation(local, model, set, syncAnnotate); err != nil {
+		if annotated, err = prepareAnnotation(local, model, run.minted(), syncAnnotate); err != nil {
 			return fail(err)
 		}
 	}
@@ -151,72 +141,278 @@ func runSync(files []string, target string, apply bool) int {
 				return fail(err)
 			}
 		}
-		if err := set.Appliable(); err != nil {
-			fmt.Fprintf(os.Stderr, "note: applying would be refused: %v\n", err)
+		status := exitHolds
+		for i, p := range projects {
+			if err := p.Set.Appliable(); err != nil {
+				fmt.Fprintf(os.Stderr, "note: applying would be refused%s: %v\n", run.of(i), err)
+			}
+			if p.Set.Conflicts() > 0 {
+				status = exitFailed
+			}
 		}
-		if set.Conflicts() > 0 {
-			return exitFailed
-		}
-		return exitHolds
+		return status
 	}
-	return applySync(ctx, repository.live, set, state, scope, statePath, annotated)
+	return run.apply(ctx, annotated)
 }
 
-// applySync writes an appliable change set and records its last commit; the
-// state only moves past a complete apply, and the annotated model is written
-// only once the repository holds the ids it declares.
-func applySync(ctx context.Context, repo *flexo.Repository, set *reposync.ChangeSet, state *reposync.State, scope reposync.Scope, statePath string, annotated *annotation) int {
-	if err := set.Appliable(); err != nil {
-		fmt.Fprintf(os.Stderr, "%srefused to apply: %v\n", commandPrefix, err)
+// syncRun is one sync of a model, with one entry per project it holds in each
+// list, in the same order.
+type syncRun struct {
+	model          *rdf.Graph
+	target         string
+	statePath      string
+	parts          []reposync.Part
+	file           *reposync.StateFile
+	states         []*reposync.State // nil for a project no sync has seen
+	repositories   []syncRepository
+	branches       []writethrough.Branch
+	representation reposync.Carrier
+	projects       []writethrough.Project
+}
+
+// of names a project in a message about one of several.
+func (r *syncRun) of(i int) string {
+	if len(r.parts) < 2 {
+		return ""
+	}
+	return " for " + r.parts[i].Scope.String()
+}
+
+// open loads the sync state and opens each project's repository.
+func (r *syncRun) open() error {
+	scopes := make([]reposync.Scope, len(r.parts))
+	for i, part := range r.parts {
+		scopes[i] = part.Scope
+	}
+	r.file = &reposync.StateFile{}
+	var err error
+	if r.statePath != "" {
+		if r.file, err = reposync.LoadStateFile(r.statePath); err != nil {
+			return err
+		}
+	}
+	if r.states, err = r.file.Of(scopes...); err != nil {
+		return err
+	}
+	r.repositories = make([]syncRepository, len(r.parts))
+	if !isEndpoint(r.target) {
+		return r.openFile()
+	}
+	for i, scope := range scopes {
+		for _, other := range scopes[:i] {
+			if other.ProjectID == scope.ProjectID {
+				return fmt.Errorf("%s and %s are one project of the stack: name its org in both ProjectRef annotations or in neither", other, scope)
+			}
+		}
+		var opts reposync.Options
+		if r.repositories[i], opts, err = openSyncRepository(r.target, scope, r.states[i]); err != nil {
+			return err
+		}
+		r.representation = opts.Representation
+	}
+	return nil
+}
+
+// openFile takes each project's branch from the graph file that holds them all.
+func (r *syncRun) openFile() error {
+	if len(r.parts) == 1 {
+		repository, _, err := openSyncRepository(r.target, r.parts[0].Scope, r.states[0])
+		r.repositories[0] = repository
+		return err
+	}
+	graphs, err := r.fromFile(r.target)
+	if err != nil {
+		return err
+	}
+	for i, graph := range graphs {
+		if graph == nil {
+			graph = rdf.NewGraph()
+		}
+		r.repositories[i].graph = func(context.Context) (*rdf.Graph, error) { return graph, nil }
+	}
+	return nil
+}
+
+// fromFile reads a graph file as each project's own graph, nil for a project of
+// the model the file does not hold.
+func (r *syncRun) fromFile(path string) ([]*rdf.Graph, error) {
+	graph, err := loadSyncGraph(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.parts) == 1 {
+		return []*rdf.Graph{graph}, nil
+	}
+	parts, err := reposync.Split(graph)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if graph.Len() > 0 && parts[0].Scope.ProjectID == "" {
+		return nil, fmt.Errorf("%s names no project, and the model holds %d: which of them it is the branch of cannot be told", path, len(r.parts))
+	}
+	graphs := make([]*rdf.Graph, len(r.parts))
+	for i, part := range r.parts {
+		for _, held := range parts {
+			if held.Scope.Org == part.Scope.Org && held.Scope.ProjectID == part.Scope.ProjectID {
+				graphs[i] = held.Graph
+			}
+		}
+	}
+	return graphs, nil
+}
+
+// read reads each branch and its last-seen graph: the base file's, else the recorded commit's. With
+// an error it reports whether a live repository failed, or a file did.
+func (r *syncRun) read(ctx context.Context) (live bool, err error) {
+	r.branches = make([]writethrough.Branch, len(r.parts))
+	bases := make([]*rdf.Graph, len(r.parts))
+	if syncBase != "" {
+		if bases, err = r.fromFile(syncBase); err != nil {
+			return false, err
+		}
+	}
+	for i, repository := range r.repositories {
+		if state := r.states[i]; bases[i] == nil && repository.live != nil && state != nil && state.LastSeenCommit != "" {
+			base, err := repository.live.GraphAt(ctx, state.LastSeenCommit)
+			if err != nil {
+				return true, fmt.Errorf("read the repository%s at last-seen commit %s: %w", r.of(i), state.LastSeenCommit, err)
+			}
+			bases[i] = base
+		}
+		remote, err := repository.graph(ctx)
+		if err != nil {
+			if repository.live != nil {
+				return true, fmt.Errorf("read the repository%s: %w", r.of(i), err)
+			}
+			return false, err
+		}
+		r.branches[i] = writethrough.Branch{Repository: remote, Base: bases[i]}
+	}
+	return false, nil
+}
+
+// minted lists the creates that minted an id, each under the subject the whole
+// model gives it.
+func (r *syncRun) minted() []reposync.Change {
+	var minted []reposync.Change
+	for _, p := range r.projects {
+		for _, change := range p.Set.Changes {
+			if change.MintedID != "" {
+				change.Subject = p.Subjects[rdf.IRI(change.Subject)].Value
+				minted = append(minted, change)
+			}
+		}
+	}
+	return minted
+}
+
+// apply writes every project's change set to its own branch, none unless all can be, and records
+// each complete one; the annotated model is written once the repositories hold the ids it declares.
+func (r *syncRun) apply(ctx context.Context, annotated *annotation) int {
+	refused := false
+	for i, p := range r.projects {
+		if err := p.Set.Appliable(); err != nil {
+			fmt.Fprintf(os.Stderr, "%srefused to apply%s: %v\n", commandPrefix, r.of(i), err)
+			refused = true
+		}
+	}
+	if refused {
 		return exitFailed
 	}
 	if annotated != nil && len(annotated.unnamed) > 0 {
 		fmt.Fprintf(os.Stderr, "%srefused to apply: %v\n", commandPrefix, &UnannotatableError{Changes: annotated.unnamed})
 		return exitFailed
 	}
-	result, err := reposync.Apply(ctx, repo, set, reposync.ApplyOptions{Message: "sysml -sync-apply"})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "%sapply failed: %v\n", commandPrefix, err)
-		if result != nil {
-			reportFates(os.Stderr, result)
+	results, applyErr := r.write(ctx)
+	if applyErr != nil {
+		fmt.Fprintf(os.Stderr, "%sapply failed: %v\n", commandPrefix, applyErr)
+	}
+	status := exitHolds
+	written := ""
+	held := map[string]bool{}
+	for i, result := range results {
+		if result == nil {
+			continue
+		}
+		for _, change := range result.Applied {
+			held[change.MintedID] = true
+		}
+		if !result.Complete() {
+			reportFates(os.Stderr, r.of(i), result)
+			continue
+		}
+		if applyErr != nil && len(result.Applied) == 0 {
+			continue
+		}
+		if len(result.Applied) > 0 {
+			written = result.LastCommit()
+		}
+		if err := r.record(i, result); err != nil {
+			status = fail(err)
+		}
+	}
+	if applyErr != nil {
+		if annotated != nil {
+			annotated.byHand(held)
 		}
 		return exitFailed
 	}
+	if annotated != nil && written != "" {
+		if err := annotated.write(); err != nil {
+			fmt.Fprintf(os.Stderr, "%scommit %s holds the minted ids, but the annotated model could not be written: %v\n", commandPrefix, written, err)
+			annotated.byHand(held)
+			return exitFailed
+		}
+	}
+	return status
+}
+
+// write applies the change sets, a result per project.
+func (r *syncRun) write(ctx context.Context) ([]*reposync.Result, error) {
+	opts := reposync.ApplyOptions{Message: "sysml -sync-apply"}
+	if len(r.projects) == 1 {
+		result, err := reposync.Apply(ctx, r.repositories[0].live, r.projects[0].Set, opts)
+		return []*reposync.Result{result}, err
+	}
+	targets := make([]reposync.Target, len(r.projects))
+	for i, p := range r.projects {
+		targets[i] = reposync.Target{Repo: r.repositories[i].live, Set: p.Set}
+	}
+	return reposync.ApplyAll(ctx, targets, opts)
+}
+
+// record moves a project's state to the commit its apply ended on.
+func (r *syncRun) record(i int, result *reposync.Result) error {
+	state, scope := r.states[i], r.parts[i].Scope
 	if state == nil {
 		state = &reposync.State{Org: scope.Org, ProjectID: scope.ProjectID, Branch: scope.Branch}
 	}
 	if len(result.Applied) == 0 {
 		// An agreeing repository still fixes the baseline: the head just read is
 		// what later repository changes are conflicts against.
-		if head := repo.Seen(); head != state.LastSeenCommit {
-			state.LastSeenCommit = head
-			if err := state.Save(statePath); err != nil {
-				return fail(fmt.Errorf("nothing to apply, but could not record head commit %s: %w", head, err))
-			}
-			fmt.Fprintf(os.Stderr, "nothing applied: the repository already agrees with the model; head commit %s recorded in %s\n", head, statePath)
-			return exitHolds
+		head := r.repositories[i].live.Seen()
+		if head == state.LastSeenCommit {
+			fmt.Fprintf(os.Stderr, "nothing applied%s: the repository already agrees with the model\n", r.of(i))
+			return nil
 		}
-		fmt.Fprintln(os.Stderr, "nothing applied: the repository already agrees with the model")
-		return exitHolds
+		state.LastSeenCommit = head
+		r.file.Record(state)
+		if err := r.file.Save(r.statePath); err != nil {
+			return fmt.Errorf("nothing to apply%s, but could not record head commit %s: %w", r.of(i), head, err)
+		}
+		fmt.Fprintf(os.Stderr, "nothing applied%s: the repository already agrees with the model; head commit %s recorded in %s\n", r.of(i), head, r.statePath)
+		return nil
 	}
 	if err := state.Advance(result); err != nil {
-		return fail(err)
+		return err
 	}
-	if err := state.Save(statePath); err != nil {
-		return fail(fmt.Errorf("applied %d change(s) as commit %s, but could not record it: %w", len(result.Applied), result.LastCommit(), err))
+	r.file.Record(state)
+	if err := r.file.Save(r.statePath); err != nil {
+		return fmt.Errorf("applied %d change(s)%s as commit %s, but could not record it: %w", len(result.Applied), r.of(i), result.LastCommit(), err)
 	}
-	fmt.Fprintf(os.Stderr, "applied %d change(s) in %d commit(s); last-seen commit %s recorded in %s\n",
-		len(result.Applied), len(result.Commits), result.LastCommit(), statePath)
-	if annotated != nil {
-		if err := annotated.write(); err != nil {
-			fmt.Fprintf(os.Stderr, "%scommit %s holds the minted ids, but the annotated model could not be written: %v\ndeclare them by hand so the next sync finds these elements again:\n", commandPrefix, result.LastCommit(), err)
-			for _, clause := range annotated.clauses {
-				fmt.Fprintf(os.Stderr, "  %s\n", clause)
-			}
-			return exitFailed
-		}
-	}
-	return exitHolds
+	fmt.Fprintf(os.Stderr, "applied %d change(s) in %d commit(s)%s; last-seen commit %s recorded in %s\n",
+		len(result.Applied), len(result.Commits), r.of(i), result.LastCommit(), r.statePath)
+	return nil
 }
 
 // UnannotatableError is an apply that would mint ids the notation cannot keep:
@@ -242,17 +438,17 @@ func failRepository(err error) int {
 }
 
 // reportFates lists what an interrupted apply did and did not write.
-func reportFates(w io.Writer, result *reposync.Result) {
+func reportFates(w io.Writer, of string, result *reposync.Result) {
 	for _, fate := range []struct {
 		label   string
 		changes []reposync.Change
 	}{{"applied", result.Applied}, {"failed", result.Failed}, {"never sent", result.Pending}} {
 		for _, change := range fate.changes {
-			fmt.Fprintf(w, "  %-10s %-8s %s\n", fate.label, change.Kind, change.ID)
+			fmt.Fprintf(w, "  %-10s %-8s %s%s\n", fate.label, change.Kind, change.ID, of)
 		}
 	}
 	if commit := result.LastCommit(); commit != "" {
-		fmt.Fprintf(w, "the last commit that landed is %s; the sync state was not advanced\n", commit)
+		fmt.Fprintf(w, "the last commit that landed%s is %s; the sync state was not advanced\n", of, commit)
 	}
 }
 
@@ -325,36 +521,22 @@ func loadSyncGraph(path string) (*rdf.Graph, error) {
 	return convert.SysMLToRDF(name, data)
 }
 
-// loadSyncState reads the sync state file, if any, and refuses one pinning
-// another project or branch.
-func loadSyncState(path string, scope reposync.Scope) (*reposync.State, error) {
-	if path == "" {
-		return nil, nil
-	}
-	state, err := reposync.LoadState(path)
-	if err != nil || state == nil {
-		return nil, err
-	}
-	if err := state.Check(scope); err != nil {
-		return nil, err
-	}
-	return state, nil
-}
-
 // annotation is the model's original text with an about-form ElementId per
 // minted id appended, analyzed and ready to write; unnamed elements, which no
 // about clause can address, are listed rather than annotated.
 type annotation struct {
 	path     string
 	notation []byte
-	clauses  []string
+	clauses  []mintedClause
 	unnamed  []reposync.Change
 }
 
+// mintedClause is the annotation declaring one minted id.
+type mintedClause struct{ id, text string }
+
 // prepareAnnotation builds the annotated notation and checks that it analyzes,
 // so the write-back is known good before anything reaches a repository.
-func prepareAnnotation(local *rdf.Graph, model string, set *reposync.ChangeSet, path string) (*annotation, error) {
-	minted := mintedChanges(set)
+func prepareAnnotation(local *rdf.Graph, model string, minted []reposync.Change, path string) (*annotation, error) {
 	if len(minted) == 0 {
 		return nil, fmt.Errorf("nothing to annotate: no id was minted, so %s would repeat the model unchanged", path)
 	}
@@ -379,7 +561,7 @@ func prepareAnnotation(local *rdf.Graph, model string, set *reposync.ChangeSet, 
 		}
 		clause := identity.ElementIdAbout(target, change.MintedID)
 		out.WriteString(clause + "\n")
-		a.clauses = append(a.clauses, clause)
+		a.clauses = append(a.clauses, mintedClause{id: change.MintedID, text: clause})
 	}
 	a.notation = []byte(out.String())
 	if _, err := convert.SysMLToRDF(name, a.notation); err != nil {
@@ -400,6 +582,19 @@ func (a *annotation) write() error {
 	}
 	fmt.Fprintf(os.Stderr, "wrote %s with %d minted id(s) annotated (%d bytes%s)\n", a.path, len(a.clauses), len(a.notation), what)
 	return nil
+}
+
+// byHand lists the annotations of a model that could not be written, for the
+// ids a repository holds.
+func (a *annotation) byHand(held map[string]bool) {
+	landed := slices.DeleteFunc(slices.Clone(a.clauses), func(clause mintedClause) bool { return !held[clause.id] })
+	if len(landed) == 0 {
+		return
+	}
+	fmt.Fprintln(os.Stderr, "declare the ids the repository now holds by hand so the next sync finds these elements again:")
+	for _, clause := range landed {
+		fmt.Fprintf(os.Stderr, "  %s\n", clause.text)
+	}
 }
 
 // annotationPath walks a subject's ownership chain, naming each step by its
@@ -424,15 +619,4 @@ func annotationPath(g *rdf.Graph, subject string) string {
 		current = owner.Value
 	}
 	return strings.Join(segments, "::")
-}
-
-// mintedChanges lists the creates that minted an id, in change-set order.
-func mintedChanges(set *reposync.ChangeSet) []reposync.Change {
-	var minted []reposync.Change
-	for _, change := range set.Changes {
-		if change.MintedID != "" {
-			minted = append(minted, change)
-		}
-	}
-	return minted
 }

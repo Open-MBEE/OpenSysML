@@ -102,18 +102,6 @@ const (
 	predOrg       = rdf.OpenSysML + "org"
 )
 
-// ownerPredicates lead from an element to what owns it, in the forms the
-// mapping writes; owningRelationship leads to the relationship, whose own
-// owner is the element's.
-var ownerPredicates = []string{
-	rdf.SysML + "owner",
-	rdf.SysML + "owningRelatedElement",
-	rdf.SysML + "membershipOwningNamespace",
-	rdf.SysML + "owningNamespace",
-	rdf.SysML + "owningMembership",
-	rdf.SysML + "owningRelationship",
-}
-
 // Scoped returns graph with scope stamped on every root element — each
 // element of the graph that nothing in it owns and that is not a library
 // reference — in place of any scope it carried, so the notation written from
@@ -150,23 +138,12 @@ func Roots(graph *rdf.Graph) []rdf.Term {
 		if !strings.HasPrefix(subject.Value, rdf.Element) || !strings.HasPrefix(graph.Type(subject), rdf.SysML) {
 			continue
 		}
-		if ownerOf(graph, subject).Value != "" || export.LibraryReference(graph, subject) {
+		if reposync.OwnerOf(graph, subject).Value != "" || export.LibraryReference(graph, subject) {
 			continue
 		}
 		roots = append(roots, subject)
 	}
 	return roots
-}
-
-// ownerOf is the element or relationship that owns subject in the graph; the
-// zero term when the graph states none.
-func ownerOf(graph *rdf.Graph, subject rdf.Term) rdf.Term {
-	for _, predicate := range ownerPredicates {
-		if owner, ok := graph.Object(subject, predicate); ok && owner.IsIRI() {
-			return owner
-		}
-	}
-	return rdf.Term{}
 }
 
 // Notation writes a graph as SysML notation, each warning the writer raises
@@ -208,7 +185,7 @@ func RootedAt(graph *rdf.Graph, root rdf.Term) *rdf.Graph {
 	reaches := func(subject rdf.Term) bool {
 		seen := map[rdf.Term]bool{}
 		var chain []rdf.Term
-		for current := subject; current.Value != "" && !seen[current]; current = ownerOf(graph, current) {
+		for current := subject; current.Value != "" && !seen[current]; current = reposync.OwnerOf(graph, current) {
 			if known, ok := inside[current]; ok {
 				for _, c := range chain {
 					inside[c] = known
@@ -229,21 +206,12 @@ func RootedAt(graph *rdf.Graph, root rdf.Term) *rdf.Graph {
 		if !subject.IsIRI() || !reaches(subject) {
 			continue
 		}
-		if subject == root && isOwnerPredicate(triple.Predicate.Value) {
+		if subject == root && reposync.IsOwnerPredicate(triple.Predicate.Value) {
 			continue
 		}
 		out.AddTriple(triple)
 	}
 	return out
-}
-
-func isOwnerPredicate(predicate string) bool {
-	for _, p := range ownerPredicates {
-		if predicate == p {
-			return true
-		}
-	}
-	return false
 }
 
 // readerDerived are the derived properties the notation reader takes from the

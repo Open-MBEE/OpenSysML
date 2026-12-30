@@ -723,7 +723,7 @@ func TestIdentityOfABehaviorsDeclarationsFollowsARenameAndGivesWay(t *testing.T)
 		[]byte(`"_bpnAmount"`), []byte(`"_rcvReset-def"`)), "proj-1")
 	table, idx = identityTable(t, taken.Notation)
 	wantIdentity(t, table, idx, "Model::Heater::reset", "_rcvReset", "proj-1")
-	if got := declaredIdentities(t, table)["_rcvReset-def"]; got == "Model::Heater::Reset" {
+	if declaredIdentities(t, table)["_rcvReset-def"] == "Model::Heater::Reset" {
 		t.Error("Model::Heater::Reset is identified by _rcvReset-def, the xmi:id of another element")
 	}
 	notes := ""
