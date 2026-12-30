@@ -128,6 +128,7 @@ func TestParallelStateTransitionBetweenQualifiedRegions(t *testing.T) {
 	const foreign = `package test { state other : M;
 	state def M parallel { entry action init; state a; state b; %s } }`
 	for _, src := range []string{
+		`package test { state m parallel { state a; state b; transition first m.a then m.b; } }`,
 		`package test { state def Top { state m parallel { state a; state b; transition first m.a then m.b; } } }`,
 		`package test { state def Top { state outer { state m parallel { state a; state b; transition first outer.m.a then outer.m.b; } } } }`,
 		fmt.Sprintf(foreign, `transition first other.a then other.b;`),
