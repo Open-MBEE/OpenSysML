@@ -1460,19 +1460,17 @@ class Connection:
             os.environ.get('OPENSYSML_GRPC_VERSION') if in_service else None) or None
         self._required_capabilities = frozenset(require_capabilities or ())
         named = named_service(host, port) if in_service else None
-        configured_library_path = (
-            user_library_path
-            if user_library_path is not None
-            else os.environ.get("OPENSYSML_USER_LIBRARY_PATH")
-            if in_service and named is None and auto_start else None
-        )
+        configured_library_path = user_library_path
+        if configured_library_path is None and in_service and named is None and auto_start:
+            configured_library_path = os.environ.get("OPENSYSML_USER_LIBRARY_PATH")
         self._user_library_path = (
             os.path.abspath(os.fspath(configured_library_path))
             if configured_library_path else None
         )
         self._resolved_release = _UNRESOLVED
-        self._token = token if token is not None else (
-            os.environ.get(TOKEN_ENV) if in_service else None) or None
+        self._token = token
+        if token is None and in_service:
+            self._token = os.environ.get(TOKEN_ENV) or None
         # An externally managed service that was not listening yet is checked at
         # the first handshake, so connecting stays free of eager I/O.
         self._check_release_on_handshake = False

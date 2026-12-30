@@ -45,13 +45,9 @@ def validate_fingerprint(value, what):
         raise ValueError(f"{what} is not a digest and a byte count")
 
 
-def validate_report(report):
-    """Validate the report fields used by acceptance."""
-    if not isinstance(report, dict) or not isinstance(report.get("entries"), list):
-        raise ValueError("expected a migration report object with an entries array")
-    if not report["entries"]:
-        raise ValueError("report contains no entries; acceptance cannot be established")
-    for index, entry in enumerate(report["entries"]):
+def validate_entries(entries):
+    """Validate the report's entries: each an object with a known verdict and its names."""
+    for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise ValueError(f"entry {index} is not an object")
         verdict = entry.get("verdict")
@@ -60,6 +56,39 @@ def validate_report(report):
         for field in ("id", "kind", "name"):
             if not isinstance(entry.get(field), str):
                 raise ValueError(f"entry {index} has a missing or invalid {field}")
+
+
+def validate_files(files):
+    """Validate the report's files: each a fingerprint under a path beside the model."""
+    if not isinstance(files, dict):
+        raise ValueError("report files is not an object")
+    for name, fingerprint in files.items():
+        if (not name or posixpath.isabs(name) or ".." in name.split("/") or "\\" in name
+                or any(ntpath.splitdrive(part)[0] for part in name.split("/"))):
+            raise ValueError(f"report file {json.dumps(name)} is not a path beside the model")
+        validate_fingerprint(fingerprint, f"report file {json.dumps(name)}")
+
+
+def validate_layout(layout):
+    """Validate the report's layout summary: its loss counts and its tallies of counts."""
+    if not isinstance(layout, dict):
+        raise ValueError("report layout is not an object")
+    for field in LAYOUT_LOSS_COUNTS:
+        if field in layout and not is_count(layout[field]):
+            raise ValueError(f"report layout {field} is not a count")
+    for field in LAYOUT_LOSS_TALLIES:
+        tally = layout.get(field, {})
+        if not isinstance(tally, dict) or not all(is_count(count) for count in tally.values()):
+            raise ValueError(f"report layout {field} is not an object of counts")
+
+
+def validate_report(report):
+    """Validate the report fields used by acceptance."""
+    if not isinstance(report, dict) or not isinstance(report.get("entries"), list):
+        raise ValueError("expected a migration report object with an entries array")
+    if not report["entries"]:
+        raise ValueError("report contains no entries; acceptance cannot be established")
+    validate_entries(report["entries"])
     if "formatVersion" in report:
         version = report["formatVersion"]
         if not is_count(version) or version not in FORMAT_VERSIONS:
@@ -69,25 +98,9 @@ def validate_report(report):
     for field in ("input", "output"):
         if field in report:
             validate_fingerprint(report[field], f"report {field}")
-    files = report.get("files", {})
-    if not isinstance(files, dict):
-        raise ValueError("report files is not an object")
-    for name, fingerprint in files.items():
-        if (not name or posixpath.isabs(name) or ".." in name.split("/") or "\\" in name
-                or any(ntpath.splitdrive(part)[0] for part in name.split("/"))):
-            raise ValueError(f"report file {json.dumps(name)} is not a path beside the model")
-        validate_fingerprint(fingerprint, f"report file {json.dumps(name)}")
+    validate_files(report.get("files", {}))
     if "layout" in report:
-        layout = report["layout"]
-        if not isinstance(layout, dict):
-            raise ValueError("report layout is not an object")
-        for field in LAYOUT_LOSS_COUNTS:
-            if field in layout and not is_count(layout[field]):
-                raise ValueError(f"report layout {field} is not a count")
-        for field in LAYOUT_LOSS_TALLIES:
-            tally = layout.get(field, {})
-            if not isinstance(tally, dict) or not all(is_count(count) for count in tally.values()):
-                raise ValueError(f"report layout {field} is not an object of counts")
+        validate_layout(report["layout"])
     return report
 
 
@@ -199,7 +212,7 @@ def check_binding(report, source, model):
         beside = os.path.dirname(os.path.realpath(model))
         for name, expected in sorted(report.get("files", {}).items()):
             parts = name.split("/")
-            if not matches(os.path.join(beside, *parts), expected, lambda _: open_beside(beside, parts)):
+            if not matches(os.path.join(beside, *parts), expected, lambda _, parts=parts: open_beside(beside, parts)):
                 raise ValueError(f"{os.path.join(beside, *parts)} is not the file this report was written for")
 
 
@@ -294,9 +307,11 @@ def main(argv=None):
         if name is not None:
             print(f"{what}: {name} is the {what} the report was written for")
     if args.reject_layout_loss:
-        print("layout loss: " + (json.dumps(loss, sort_keys=True) if loss else
-                                 "none recorded" if "layout" in report else
-                                 "the report has no layout summary"))
+        if loss:
+            recorded = json.dumps(loss, sort_keys=True)
+        else:
+            recorded = "none recorded" if "layout" in report else "the report has no layout summary"
+        print("layout loss: " + recorded)
     if args.validate_with:
         print(f"validation: {args.validate_with} -validate " +
               (f"exited {invalid}" if invalid else "passed"))

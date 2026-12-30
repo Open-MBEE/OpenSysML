@@ -272,8 +272,7 @@ class WasmChannel:
 
     # -- the slice of grpc.Channel the generated stub uses --
 
-    def unary_unary(self, method, request_serializer=None, response_deserializer=None,
-                    **_options):
+    def unary_unary(self, method, *_args, **_options):
         name = method.rsplit("/", 1)[-1]
         response_type = message_factory.GetMessageClass(
             descriptor_pool.Default().FindMethodByName(method.lstrip("/").replace("/", ".")).output_type)
