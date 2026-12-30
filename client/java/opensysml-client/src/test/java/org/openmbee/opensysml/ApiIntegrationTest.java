@@ -1670,10 +1670,11 @@ class ApiIntegrationTest {
     RenderedView rendered = model.renderView("#tree:RenderViewDemo::Assembly", options);
     assertFalse(rendered.nodes().isEmpty());
     assertTrue(rendered.text().contains("rankdir=LR"), rendered.text());
+    RenderViewOptions unknownForm = new RenderViewOptions("nope");
     ServiceException invalid =
         assertThrows(
             ServiceException.class,
-            () -> model.renderView("#tree:RenderViewDemo::Assembly", new RenderViewOptions("nope")));
+            () -> model.renderView("#tree:RenderViewDemo::Assembly", unknownForm));
     assertEquals(StatusCode.INVALID_ARGUMENT, invalid.status());
   }
 
@@ -2796,9 +2797,10 @@ class ApiIntegrationTest {
       Model reloaded = holdingOne.parse(source);
       reloaded.instantiate("Garage::spare");
       assertThrows(StaleInstanceException.class, () -> reloaded.getInstance(car));
+      Map<String, List<DocumentValue>> staleRoot = Map.of("root", List.of(kept));
       assertThrows(
           StaleInstanceException.class,
-          () -> reloaded.runDocumentQuery("Garage::Drive", Map.of("root", List.of(kept))));
+          () -> reloaded.runDocumentQuery("Garage::Drive", staleRoot));
     } finally {
       service.destroy();
     }
