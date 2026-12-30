@@ -83,9 +83,9 @@ type transitionChecker struct {
 	// judged are the transitions whose source checkAccepterSources reported.
 	judged map[*ast.TransitionMember]bool
 	diags  []diag.Diagnostic
-	// ordered are the members between the regions of a parallel state, whose
-	// endpoints name regions rather than vertices.
-	ordered map[ast.Node]bool
+	// ordered are the members between the regions of a parallel state, each with
+	// those regions: an endpoint naming one names a region rather than a vertex.
+	ordered map[ast.Node]map[ast.Node]bool
 }
 
 // machine holds what checking one state machine needs: the vertices it owns,
@@ -177,9 +177,9 @@ func (c *transitionChecker) checkParallelStates(owner ast.Node, members []ast.No
 				c.report(decl.Span(), CodeParallelStateTransition, MsgParallelStateTransition)
 			}
 			if c.ordered == nil {
-				c.ordered = map[ast.Node]bool{}
+				c.ordered = map[ast.Node]map[ast.Node]bool{}
 			}
-			c.ordered[decl] = true
+			c.ordered[decl] = regions
 		}
 		switch n := decl.(type) {
 		case *ast.Definition:
@@ -225,11 +225,27 @@ func (c *transitionChecker) namesRegion(decl ast.Node, regions map[ast.Node]bool
 		if qn == nil {
 			continue
 		}
-		if sym, ok := c.resolver.EndpointSymbol(scope, qn); ok && sym != nil && regions[kit.UnwrapMembership(sym.Decl)] {
+		if c.isRegion(qn, regions, scope) {
 			return true
 		}
 	}
 	return false
+}
+
+// isRegion reports whether an endpoint resolves to one of the regions.
+func (c *transitionChecker) isRegion(qn *ast.QualifiedName, regions map[ast.Node]bool, scope *symbols.Scope) bool {
+	sym, ok := c.resolver.EndpointSymbol(scope, qn)
+	return ok && sym != nil && regions[kit.UnwrapMembership(sym.Decl)]
+}
+
+// checkOrdered checks the endpoints of a member between regions that name no region:
+// such an end is still a vertex of this machine, or the entry action it starts from.
+func (c *transitionChecker) checkOrdered(m *machine, scope *symbols.Scope, decl ast.Node, regions, starts map[ast.Node]bool) {
+	for i, qn := range orderingEndpoints(decl) {
+		if qn != nil && !c.isRegion(qn, regions, scope) {
+			c.checkEndpoint(m, scope, qn, i == 1, starts)
+		}
+	}
 }
 
 // orderingEndpoints are the endpoints a succession or transition names, in any
@@ -328,7 +344,8 @@ func (c *transitionChecker) walkBody(m *machine, scope *symbols.Scope, members [
 	}
 	for _, member := range members {
 		decl := kit.UnwrapMembership(member)
-		if c.ordered[decl] {
+		if regions, ok := c.ordered[decl]; ok {
+			c.checkOrdered(m, scope, decl, regions, starts)
 			continue
 		}
 		switch n := decl.(type) {

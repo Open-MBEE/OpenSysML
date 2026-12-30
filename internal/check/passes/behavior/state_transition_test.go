@@ -125,6 +125,31 @@ func TestParallelStateTransitionBetweenQualifiedRegions(t *testing.T) {
 	wantClean(t, `package test { state def M parallel { state a; state b; first M::a then M::b; } }`)
 }
 
+// A succession between a region and something else still has that other end checked:
+// a state of another machine is no vertex of this one, by whatever name the region is reached.
+func TestParallelStateSuccessionChecksItsOtherEnd(t *testing.T) {
+	const other = `package test { state def Other { state x; } `
+	for _, body := range []string{
+		`succession first M::a then Other::x;`,
+		`succession first a then Other::x;`,
+		`succession first Other::x then M::b;`,
+		`first a then Other::x;`,
+	} {
+		d := wantOneError(t, other+`state def M parallel { state a; state b; `+body+` } }`,
+			"endpoint-not-of-machine", "Other::x")
+		if d.Span.Len != len("Other::x") {
+			t.Fatalf("%s: reported at %+v, want the foreign endpoint", body, d.Span)
+		}
+	}
+	for _, body := range []string{
+		`entry action init; succession first init then M::a;`,
+		`state c { state j; } succession first M::a then c.j;`,
+		`succession first M::a then b;`,
+	} {
+		wantClean(t, `package test { state def M parallel { state a; state b; `+body+` } }`)
+	}
+}
+
 // wantClean fails when the pass reports anything about a legal model, which is
 // the failure mode that breaks models a modeller wrote correctly.
 func wantClean(t *testing.T, src string) {
