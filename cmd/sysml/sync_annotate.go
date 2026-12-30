@@ -3,10 +3,12 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -97,8 +99,10 @@ func prepareAnnotation(local *rdf.Graph, model string, minted []reposync.Change,
 		a.clauses = append(a.clauses, mintedClause{change: change, place: place})
 	}
 	lines := source.NewLineIndex(data)
+	bodies := bodiesOf(local, lines, data, a.clauses)
 	for {
-		edits := annotationEdits(local, lines, data, a.clauses)
+		edits := annotationEdits(data, bodies, a.clauses)
+		moved := newShifts(edits)
 		a.notation = diag.Resolve(data, []diag.Resolution{{Fix: diag.Fix{Edits: edits}}})
 		graph, err := convert.SysMLToRDF(name, a.notation)
 		if err != nil {
@@ -112,7 +116,7 @@ func prepareAnnotation(local *rdf.Graph, model string, minted []reposync.Change,
 			// Of two members of one name a clause names the first: the id is on the
 			// element it was minted for only where that element's text now is.
 			was := sourceSpan(local, lines, clause.change.Subject)
-			if ok && (was.Len == 0 || sourceSpan(graph, annotatedLines, element).Offset == shifted(data, edits, was.Offset)) {
+			if ok && (was.Len == 0 || sourceSpan(graph, annotatedLines, element).Offset == moved.at(was.Offset)) {
 				reached = append(reached, clause)
 			} else {
 				a.unreached = append(a.unreached, clause.change)
@@ -137,41 +141,77 @@ func declaredElements(graph *rdf.Graph) map[string]string {
 	return declared
 }
 
-// shifted is where the text at offset stands once the edits, none of which
-// covers it, are applied.
-func shifted(data []byte, edits []diag.Edit, offset int) int {
-	at := offset
+// shifts is how far a set of edits moves the text behind each of them.
+type shifts []shift
+
+type shift struct{ offset, by int }
+
+// newShifts sums the edits, which are rendered and do not overlap, in text order.
+func newShifts(edits []diag.Edit) shifts {
+	s := make(shifts, 0, len(edits))
 	for _, edit := range edits {
-		if span, text := edit.Render(data); span.Offset <= offset {
-			at += len(text) - span.Len
+		s = append(s, shift{edit.Span.Offset, len(edit.NewText) - edit.Span.Len})
+	}
+	slices.SortFunc(s, func(a, b shift) int { return cmp.Compare(a.offset, b.offset) })
+	for i := 1; i < len(s); i++ {
+		s[i].by += s[i-1].by
+	}
+	return s
+}
+
+// at is where the text at offset, which no edit covers, stands after the edits.
+func (s shifts) at(offset int) int {
+	behind := sort.Search(len(s), func(i int) bool { return s[i].offset > offset })
+	if behind == 0 {
+		return offset
+	}
+	return offset + s[behind-1].by
+}
+
+// bodiesOf spans the body of each owner the clauses are written in, by its IRI;
+// an owner whose body the text does not show has none.
+func bodiesOf(local *rdf.Graph, lines *source.LineIndex, data []byte, clauses []mintedClause) map[string]source.Span {
+	bodies := map[string]source.Span{}
+	seen := map[string]bool{"": true}
+	for _, clause := range clauses {
+		owner := clause.place.within
+		if seen[owner] {
+			continue
+		}
+		seen[owner] = true
+		if body, ok := identity.BodyOf(data, sourceSpan(local, lines, owner)); ok {
+			bodies[owner] = body
 		}
 	}
-	return at
+	return bodies
 }
 
 // annotationEdits writes each clause at its place in the model's text: at the head of the body it
-// resolves in, or appended. A clause whose body the text does not show is left out.
-func annotationEdits(local *rdf.Graph, lines *source.LineIndex, data []byte, clauses []mintedClause) []diag.Edit {
+// resolves in, or appended. A clause whose owner has no body is left out. The edits are rendered.
+func annotationEdits(data []byte, bodies map[string]source.Span, clauses []mintedClause) []diag.Edit {
 	var appended strings.Builder
-	var bodies []source.Span
+	var order []source.Span
 	inBody := map[source.Span][]string{}
 	for _, clause := range clauses {
 		if clause.place.within == "" {
 			appended.WriteString(clause.text() + "\n")
 			continue
 		}
-		body, ok := identity.BodyOf(data, sourceSpan(local, lines, clause.place.within))
+		body, ok := bodies[clause.place.within]
 		if !ok {
 			continue
 		}
 		if _, seen := inBody[body]; !seen {
-			bodies = append(bodies, body)
+			order = append(order, body)
 		}
 		inBody[body] = append(inBody[body], clause.text())
 	}
+	file := source.New("", data)
 	var edits []diag.Edit
-	for _, body := range bodies {
-		edits = append(edits, identity.InsertInBody(data, body, inBody[body])...)
+	for _, body := range order {
+		for _, edit := range identity.InsertInBody(data, body, inBody[body]) {
+			edits = append(edits, diag.Replace(edit.RenderIn(file)))
+		}
 	}
 	if text := appended.String(); text != "" {
 		if len(data) > 0 && data[len(data)-1] != '\n' {
