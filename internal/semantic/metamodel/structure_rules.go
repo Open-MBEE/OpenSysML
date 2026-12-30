@@ -6794,29 +6794,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, walk *featureType
 
 	conjugators, conjugatorsHandled, conjugatorsOK := e.structureOwnedFilter(element, "Conjugation", false)
 	if conjugatorsHandled && conjugatorsOK && len(conjugators.Values) != 0 {
-		if len(conjugators.Values) != 1 || conjugators.Values[0].Kind != ElementValue {
-			return Value{}, true, false
-		}
-		originalTypes, ok := e.relationshipEndpoints(conjugators.Values[0].Element, "originalType")
-		if !ok {
-			return Value{}, true, false
-		}
-		originalFeatures, ok := e.structureFilterValues(originalTypes, "Feature")
-		if !ok {
-			return Value{}, true, false
-		}
-		var values []Value
-		for _, original := range originalFeatures {
-			if original.Kind != ElementValue {
-				return Value{}, true, false
-			}
-			types, handled, ok := e.structureFeatureTypesFrom(original.Element, walk)
-			if !handled || !ok {
-				return Value{}, true, false
-			}
-			values = append(values, types.Values...)
-		}
-		return e.mostSpecificFeatureTypes(values)
+		return e.conjugatedFeatureTypes(conjugators, walk)
 	}
 	if conjugatorsHandled && !conjugatorsOK && element.Symbol == nil {
 		return Value{}, true, false
@@ -6824,112 +6802,11 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, walk *featureType
 
 	relationships, ok := e.options.Structure.OwnedRelationships(element)
 	if !ok {
-		if element.Symbol != nil {
-			types, supported := e.featureTypes(element.Symbol)
-			if supported {
-				return symbolSequence(types), true, true
-			}
-		}
+		return e.unownedFeatureTypes(element)
+	}
+	values, hasConjugatedPortTyping, ok := e.relationshipFeatureTypes(relationships, walk)
+	if !ok {
 		return Value{}, true, false
-	}
-	values := make([]Value, 0)
-	hasConjugatedPortTyping := false
-	for _, relationship := range relationships {
-		conjugatedPortTyping, known := e.isMetaclass(relationship, "ConjugatedPortTyping")
-		if !known {
-			return Value{}, true, false
-		}
-		if conjugatedPortTyping {
-			hasConjugatedPortTyping = true
-			targets, known := e.relationshipEndpoints(relationship, "conjugatedPortDefinition")
-			if !known {
-				return Value{}, true, false
-			}
-			filtered, known := e.structureFilterValues(targets, "Type")
-			if !known || len(filtered) == 0 {
-				return Value{}, true, false
-			}
-			values = append(values, filtered...)
-			continue
-		}
-		matches, known := e.isMetaclass(relationship, "FeatureTyping")
-		if !known {
-			return Value{}, true, false
-		}
-		if !matches {
-			continue
-		}
-		var targets []Value
-		var targetsKnown bool
-		if e.hasStatedRelatedElement(relationship, "type") {
-			stated, known := e.statedRelatedElements(relationship, "type")
-			if !known {
-				return Value{}, true, false
-			}
-			targets, targetsKnown = e.structureFilterElements(stated, "Type")
-			if !targetsKnown {
-				return Value{}, true, false
-			}
-		} else {
-			targets, targetsKnown = e.relationshipEndpoints(relationship, "type")
-			if !targetsKnown {
-				return Value{}, true, false
-			}
-			targets, targetsKnown = e.structureFilterValues(targets, "Type")
-			if !targetsKnown {
-				return Value{}, true, false
-			}
-		}
-		if !targetsKnown || len(targets) == 0 {
-			return Value{}, true, false
-		}
-		values = append(values, targets...)
-	}
-
-	for _, relationship := range relationships {
-		subsetting, known := e.isMetaclass(relationship, "Subsetting")
-		if !known {
-			return Value{}, true, false
-		}
-		if !subsetting {
-			continue
-		}
-		crossSubsetting, known := e.isMetaclass(relationship, "CrossSubsetting")
-		if !known {
-			return Value{}, true, false
-		}
-		if crossSubsetting {
-			continue
-		}
-		metaclass, known := e.options.Structure.Metaclass(relationship)
-		if !known {
-			return Value{}, true, false
-		}
-		targetProperty := "subsettedFeature"
-		switch {
-		case e.options.Structure.Specializes(metaclass, "Redefinition"):
-			targetProperty = "redefinedFeature"
-		case e.options.Structure.Specializes(metaclass, "ReferenceSubsetting"):
-			targetProperty = "referencedFeature"
-		}
-		targets, ok := e.relationshipEndpoints(relationship, targetProperty)
-		if !ok {
-			return Value{}, true, false
-		}
-		targets, ok = e.structureFilterValues(targets, "Feature")
-		if !ok || len(targets) == 0 {
-			return Value{}, true, false
-		}
-		for _, target := range targets {
-			if target.Kind != ElementValue {
-				return Value{}, true, false
-			}
-			types, handled, ok := e.structureFeatureTypesFrom(target.Element, walk)
-			if !handled || !ok {
-				return Value{}, true, false
-			}
-			values = append(values, types.Values...)
-		}
 	}
 
 	chaining, handled, ok := e.structureFeatureChaining(element)
@@ -6937,6 +6814,212 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, walk *featureType
 		return Value{}, true, false
 	}
 
+	typeSources := e.featureTypeSources(element)
+	if !hasConjugatedPortTyping {
+		if values, ok = e.inheritedFeatureTypes(values, typeSources, len(chaining.Values) > 0); !ok {
+			return Value{}, true, false
+		}
+	}
+	if len(values) == 0 && len(typeSources) == 0 && len(chaining.Values) == 0 {
+		implied, ok := e.structureImpliedFeatureTypes(element)
+		if !ok {
+			return Value{}, true, false
+		}
+		values = append(values, implied...)
+	}
+
+	if values, ok = e.metadataFeatureTypes(element, values, walk); !ok {
+		return Value{}, true, false
+	}
+
+	chained, ok := e.chainedFeatureTypes(chaining, walk)
+	if !ok {
+		return Value{}, true, false
+	}
+	return e.mostSpecificFeatureTypes(append(values, chained...))
+}
+
+// unownedFeatureTypes are the semantic model's types of a feature whose owned relationships the structure does not give.
+func (e *Evaluator) unownedFeatureTypes(element Element) (Value, bool, bool) {
+	if element.Symbol != nil {
+		if types, supported := e.featureTypes(element.Symbol); supported {
+			return symbolSequence(types), true, true
+		}
+	}
+	return Value{}, true, false
+}
+
+// relationshipFeatureTypes are the types a feature's typings name and those of the features it subsets.
+func (e *Evaluator) relationshipFeatureTypes(relationships []Element, walk *featureTypeWalk) ([]Value, bool, bool) {
+	values, hasConjugatedPortTyping, ok := e.statedFeatureTypings(relationships)
+	if !ok {
+		return nil, false, false
+	}
+	subsetted, ok := e.subsettedFeatureTypes(relationships, walk)
+	if !ok {
+		return nil, false, false
+	}
+	return append(values, subsetted...), hasConjugatedPortTyping, true
+}
+
+// chainedFeatureTypes are the types of the last feature of a chain, or none where the feature chains nothing.
+func (e *Evaluator) chainedFeatureTypes(chaining Value, walk *featureTypeWalk) ([]Value, bool) {
+	if len(chaining.Values) == 0 {
+		return nil, true
+	}
+	return e.featureTypesOfEach(chaining.Values[len(chaining.Values)-1:], walk)
+}
+
+// conjugatedFeatureTypes are the types of the features a conjugated feature's one conjugation names as original.
+func (e *Evaluator) conjugatedFeatureTypes(conjugators Value, walk *featureTypeWalk) (Value, bool, bool) {
+	if len(conjugators.Values) != 1 || conjugators.Values[0].Kind != ElementValue {
+		return Value{}, true, false
+	}
+	originalTypes, ok := e.relationshipEndpoints(conjugators.Values[0].Element, "originalType")
+	if !ok {
+		return Value{}, true, false
+	}
+	originalFeatures, ok := e.structureFilterValues(originalTypes, "Feature")
+	if !ok {
+		return Value{}, true, false
+	}
+	values, ok := e.featureTypesOfEach(originalFeatures, walk)
+	if !ok {
+		return Value{}, true, false
+	}
+	return e.mostSpecificFeatureTypes(values)
+}
+
+// featureTypesOfEach are the types of each feature of a list, in order.
+func (e *Evaluator) featureTypesOfEach(features []Value, walk *featureTypeWalk) ([]Value, bool) {
+	var values []Value
+	for _, feature := range features {
+		if feature.Kind != ElementValue {
+			return nil, false
+		}
+		types, handled, ok := e.structureFeatureTypesFrom(feature.Element, walk)
+		if !handled || !ok {
+			return nil, false
+		}
+		values = append(values, types.Values...)
+	}
+	return values, true
+}
+
+// statedFeatureTypings are the types a feature's owned typings name, and whether one is a conjugated port typing.
+func (e *Evaluator) statedFeatureTypings(relationships []Element) ([]Value, bool, bool) {
+	values := make([]Value, 0)
+	hasConjugatedPortTyping := false
+	for _, relationship := range relationships {
+		conjugatedPortTyping, known := e.isMetaclass(relationship, "ConjugatedPortTyping")
+		if !known {
+			return nil, false, false
+		}
+		if conjugatedPortTyping {
+			hasConjugatedPortTyping = true
+			targets, known := e.relationshipEndpoints(relationship, "conjugatedPortDefinition")
+			if !known {
+				return nil, false, false
+			}
+			filtered, known := e.structureFilterValues(targets, "Type")
+			if !known || len(filtered) == 0 {
+				return nil, false, false
+			}
+			values = append(values, filtered...)
+			continue
+		}
+		matches, known := e.isMetaclass(relationship, "FeatureTyping")
+		if !known {
+			return nil, false, false
+		}
+		if !matches {
+			continue
+		}
+		targets, known := e.featureTypingTargets(relationship)
+		if !known || len(targets) == 0 {
+			return nil, false, false
+		}
+		values = append(values, targets...)
+	}
+	return values, hasConjugatedPortTyping, true
+}
+
+// featureTypingTargets are the types a FeatureTyping names, read from its stated element when it has one.
+func (e *Evaluator) featureTypingTargets(relationship Element) ([]Value, bool) {
+	if e.hasStatedRelatedElement(relationship, "type") {
+		stated, known := e.statedRelatedElements(relationship, "type")
+		if !known {
+			return nil, false
+		}
+		return e.structureFilterElements(stated, "Type")
+	}
+	targets, known := e.relationshipEndpoints(relationship, "type")
+	if !known {
+		return nil, false
+	}
+	return e.structureFilterValues(targets, "Type")
+}
+
+// subsettedFeatureTypes are the types of the features a feature subsets, redefines or references.
+func (e *Evaluator) subsettedFeatureTypes(relationships []Element, walk *featureTypeWalk) ([]Value, bool) {
+	var values []Value
+	for _, relationship := range relationships {
+		targetProperty, known := e.subsettingTargetProperty(relationship)
+		if !known {
+			return nil, false
+		}
+		if targetProperty == "" {
+			continue
+		}
+		targets, ok := e.relationshipEndpoints(relationship, targetProperty)
+		if !ok {
+			return nil, false
+		}
+		targets, ok = e.structureFilterValues(targets, "Feature")
+		if !ok || len(targets) == 0 {
+			return nil, false
+		}
+		types, ok := e.featureTypesOfEach(targets, walk)
+		if !ok {
+			return nil, false
+		}
+		values = append(values, types...)
+	}
+	return values, true
+}
+
+// subsettingTargetProperty names the end a Subsetting other than a CrossSubsetting gives its type through, or nothing.
+func (e *Evaluator) subsettingTargetProperty(relationship Element) (string, bool) {
+	subsetting, known := e.isMetaclass(relationship, "Subsetting")
+	if !known {
+		return "", false
+	}
+	if !subsetting {
+		return "", true
+	}
+	crossSubsetting, known := e.isMetaclass(relationship, "CrossSubsetting")
+	if !known {
+		return "", false
+	}
+	if crossSubsetting {
+		return "", true
+	}
+	metaclass, known := e.options.Structure.Metaclass(relationship)
+	if !known {
+		return "", false
+	}
+	targetProperty := "subsettedFeature"
+	switch {
+	case e.options.Structure.Specializes(metaclass, "Redefinition"):
+		targetProperty = "redefinedFeature"
+	case e.options.Structure.Specializes(metaclass, "ReferenceSubsetting"):
+		targetProperty = "referencedFeature"
+	}
+	return targetProperty, true
+}
+
+// featureTypeSources are the feature symbols whose semantic types a feature inherits: its own and the one it instantiates.
+func (e *Evaluator) featureTypeSources(element Element) []*symbols.Symbol {
 	typeSources := make([]*symbols.Symbol, 0, 2)
 	if element.Symbol != nil && element.Symbol.IsFeature() {
 		typeSources = append(typeSources, element.Symbol)
@@ -6949,80 +7032,64 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, walk *featureType
 			typeSources = append(typeSources, typeSource)
 		}
 	}
-	if len(typeSources) > 0 {
-		for _, typeSource := range typeSources {
-			if hasConjugatedPortTyping {
-				continue
-			}
-			if !e.completeFeatureTypeInputs(typeSource) {
-				return Value{}, true, false
-			}
-			inherited := e.model.FeatureTypeSet(typeSource)
-			if len(inherited) == 0 {
-				if _, hasBase := e.model.FeatureBaseFQN(typeSource); hasBase &&
-					len(values) == 0 && len(chaining.Values) == 0 {
-					return Value{}, true, false
-				}
-				continue
-			}
-			for _, target := range inherited {
-				if target == nil {
-					return Value{}, true, false
-				}
-				value := elementValue(ElementOf(target))
-				if !e.containsStructureElement(values, value.Element) {
-					values = append(values, value)
-				}
-			}
-		}
-	}
-	if len(values) == 0 && len(typeSources) == 0 && len(chaining.Values) == 0 {
-		implied, ok := e.structureImpliedFeatureTypes(element)
-		if !ok {
-			return Value{}, true, false
-		}
-		values = append(values, implied...)
-	}
+	return typeSources
+}
 
-	// Semantic metadata makes its feature subset the baseType it names, with no Subsetting stated (KerML 8.3.4.12.3).
+// inheritedFeatureTypes adds the types the semantic model gives each source that the values do not hold yet.
+func (e *Evaluator) inheritedFeatureTypes(values []Value, typeSources []*symbols.Symbol, chained bool) ([]Value, bool) {
+	for _, typeSource := range typeSources {
+		if !e.completeFeatureTypeInputs(typeSource) {
+			return nil, false
+		}
+		inherited := e.model.FeatureTypeSet(typeSource)
+		if len(inherited) == 0 {
+			if _, hasBase := e.model.FeatureBaseFQN(typeSource); hasBase &&
+				len(values) == 0 && !chained {
+				return nil, false
+			}
+			continue
+		}
+		for _, target := range inherited {
+			if target == nil {
+				return nil, false
+			}
+			value := elementValue(ElementOf(target))
+			if !e.containsStructureElement(values, value.Element) {
+				values = append(values, value)
+			}
+		}
+	}
+	return values, true
+}
+
+// metadataFeatureTypes adds the types of the baseTypes a feature's semantic metadata names (KerML 8.3.4.12.3).
+func (e *Evaluator) metadataFeatureTypes(element Element, values []Value, walk *featureTypeWalk) ([]Value, bool) {
 	var metadataTypes []Value
 	metadataBases, ok := e.structureSemanticMetadataBases(element)
 	if !ok {
-		return Value{}, true, false
+		return nil, false
 	}
 	for _, base := range metadataBases {
 		if isFeature, known := e.isMetaclass(base, "Feature"); !known {
-			return Value{}, true, false
+			return nil, false
 		} else if !isFeature {
 			continue
 		}
 		types, handled, ok := e.structureFeatureTypesFrom(base, walk)
 		if !handled || !ok {
-			return Value{}, true, false
+			return nil, false
 		}
 		metadataTypes = append(metadataTypes, types.Values...)
 	}
 	for _, typ := range metadataTypes {
 		if typ.Kind != ElementValue {
-			return Value{}, true, false
+			return nil, false
 		}
 		if !e.containsStructureElement(values, typ.Element) {
 			values = append(values, typ)
 		}
 	}
-
-	if len(chaining.Values) > 0 {
-		last := chaining.Values[len(chaining.Values)-1]
-		if last.Kind != ElementValue {
-			return Value{}, true, false
-		}
-		types, handled, ok := e.structureFeatureTypesFrom(last.Element, walk)
-		if !handled || !ok {
-			return Value{}, true, false
-		}
-		values = append(values, types.Values...)
-	}
-	return e.mostSpecificFeatureTypes(values)
+	return values, true
 }
 
 // containsStructureElement reports whether values holds element, in the form the structure gave it or as its symbol.
