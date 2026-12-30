@@ -223,6 +223,9 @@ func testBoundPartsFixedCollectionOrder(t *testing.T) {
 		{"unordered_ranges_one_apart", "", "1..2000", "2..2001", true},
 		{"nonunique_reordered", " nonunique", "(1, 2, 1)", "(2, 1, 1)", false},
 		{"nonunique_different_counts", " nonunique", "(1, 2, 1)", "(2, 1, 2)", true},
+		{"nonunique_one_count_apart", " nonunique", "(1, 1, 2)", "(1, 2, 2)", true},
+		{"nonunique_same_range", " nonunique", "1..2000", "1..2000", false},
+		{"nonunique_ranges_one_apart", " nonunique", "1..2000", "2..2001", true},
 		{"ordered_reordered", " ordered", "(1, 2)", "(2, 1)", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
