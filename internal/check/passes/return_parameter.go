@@ -60,9 +60,9 @@ func inheritedReturnConflict(model *semantics.Model, sym *symbols.Symbol) (diag.
 	}
 	returns := model.ReturnParametersOf(sym)
 	switch {
-	case len(returns.Found) > 1:
-		names := make([]string, len(returns.Found))
-		for i, r := range returns.Found {
+	case len(returns.Members) > 1:
+		names := make([]string, len(returns.Members))
+		for i, r := range returns.Members {
 			names[i] = returnName(r)
 		}
 		d.Message = "Only one (owned or inherited) return parameter is allowed, found " + strings.Join(names, " and ") +

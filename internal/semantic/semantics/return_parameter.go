@@ -47,8 +47,6 @@ func ResultParameterOwnerValid(sym *symbols.Symbol) bool {
 type ReturnParameters struct {
 	// Members are those it owns or inherits, its own first.
 	Members []*symbols.Symbol
-	// Found are the members name lookup finds in it.
-	Found []*symbols.Symbol
 	// Redefined are those its generals pass on that it does not inherit.
 	Redefined []*symbols.Symbol
 }
@@ -62,7 +60,7 @@ func (m *Model) ReturnParametersOf(sym *symbols.Symbol) ReturnParameters {
 	// A result parameter redefines the result of each general (KerML 1.1 §8.3.3.3.4 checkFeatureResultRedefinition).
 	result := func(general []*symbols.Symbol) []*symbols.Symbol { return general[:min(len(general), 1)] }
 	held := m.featuresHeldBy(sym, isResultParameter, result)
-	return ReturnParameters{Members: held.members, Found: m.foundIn(sym, held.members), Redefined: held.redefined}
+	return ReturnParameters{Members: held.members, Redefined: held.redefined}
 }
 
 func isResultParameter(sym *symbols.Symbol) bool {
