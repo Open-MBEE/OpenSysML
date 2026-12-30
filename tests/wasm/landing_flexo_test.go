@@ -14,8 +14,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/engine"
 )
 
-// TestLandingFlexoModel pins what the landing page's systems diagram reads through sysml-engine:
-// no diagnostic, and the interconnection of OpenSysML and Flexo MMS in the DOT form it draws.
+// TestLandingFlexoModel pins what the landing page's systems diagram reads through sysml-engine: no
+// diagnostic, and OpenSysML wired to Flexo MMS and to a SysML v2 API server in the DOT it draws.
 func TestLandingFlexoModel(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "docs", "assets", "opensysml-flexo.sysml"))
 	if err != nil {
@@ -78,20 +78,25 @@ func TestLandingFlexoModel(t *testing.T) {
 	sort.Strings(parts)
 	wantParts := []string{
 		"FlexoIntegration::system", "auth", "converter", "engine", "flexoMMS", "frontend",
-		"layer1", "opensysml", "quadstore", "syncState", "sysmlv2Api",
+		"layer1", "opensysml", "quadstore", "session", "syncState", "sysmlv2Api", "sysmlv2ApiServer",
 	}
 	if !reflect.DeepEqual(parts, wantParts) {
 		t.Errorf("Flexo diagram parts: got %v, want %v", parts, wantParts)
 	}
-	// The one wire between the two systems is the BranchSync interface, port to port.
-	var between []string
-	for _, edge := range diagram.Edges {
-		if edge.Label == "sync" {
-			between = append(between, names[edge.From]+"->"+names[edge.To])
+	// Each server is wired to OpenSysML by one interface, port to port.
+	for label, want := range map[string]string{
+		"sync":       "opensysml->flexoMMS",
+		"repository": "opensysml->sysmlv2ApiServer",
+	} {
+		var between []string
+		for _, edge := range diagram.Edges {
+			if edge.Label == label {
+				between = append(between, names[edge.From]+"->"+names[edge.To])
+			}
 		}
-	}
-	if !reflect.DeepEqual(between, []string{"opensysml->flexoMMS"}) {
-		t.Errorf("the sync interface is drawn as %v, want one wire from opensysml to flexoMMS", between)
+		if !reflect.DeepEqual(between, []string{want}) {
+			t.Errorf("the %s interface is drawn as %v, want one wire %s", label, between, want)
+		}
 	}
 
 	var built struct {

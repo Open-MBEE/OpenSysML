@@ -1,5 +1,5 @@
-// How OpenSysML is designed to work with Flexo MMS: OpenSysML reads, runs and checks the text;
-// a Flexo branch stores and versions its RDF graph. The landing page draws `system`.
+// How OpenSysML works with Flexo MMS and any SysML v2 API server: it reads, runs and checks the text;
+// a Flexo branch versions its RDF graph, a standard API server its elements. The page draws `system`.
 package FlexoIntegration {
     // A Flexo project branch, flexo://{project}/{branch}: where a model's whole RDF graph is read from or written to.
     port def BranchPort;
@@ -7,6 +7,8 @@ package FlexoIntegration {
     port def NotationPort;
     // The model as an RDF graph: Turtle, each element under its id.
     port def GraphPort;
+    // A SysML v2 API endpoint: the standard projects, branches, commits and elements resources.
+    port def ApiPort;
 
     interface def BranchSync {
         doc /* Pull reads the branch's head commit as its RDF graph; push replaces the
@@ -15,10 +17,18 @@ package FlexoIntegration {
         end branch : ~BranchPort;
     }
 
+    interface def ApiSession {
+        doc /* Load reads the elements at a branch's head into the session; publish writes
+               elements back as a new project or as a commit on the branch. */
+        end client : ApiPort;
+        end server : ~ApiPort;
+    }
+
     part system {
         part opensysml {
             port files : NotationPort;
             port branch : BranchPort;
+            port api : ApiPort;
 
             part frontend {
                 doc /* parse, resolve and validate the notation */
@@ -34,12 +44,18 @@ package FlexoIntegration {
             part syncState {
                 doc /* <model>.sync.json: the head commit last read or pushed */
             }
+            part session {
+                doc /* REPL and Jupyter kernel: %repo, %projects, %load, %publish */
+                port elements : ApiPort;
+            }
 
             connection read connect files to frontend.source;
             connection run connect frontend to engine;
             connection convert connect frontend to converter;
             connection pushOrPull connect converter.graph to branch;
             connection remember connect converter to syncState;
+            connection submit connect session to frontend;
+            connection loadOrPublish connect session.elements to api;
         }
 
         part flexoMMS {
@@ -64,7 +80,15 @@ package FlexoIntegration {
             connection store connect layer1 to quadstore;
         }
 
+        part sysmlv2ApiServer {
+            doc /* any server speaking the standard SysML v2 API, such as the OMG pilot's
+                   SysML-v2-API-Services; Flexo's SysML v2 API service is one too */
+            port api : ~ApiPort;
+        }
+
         interface sync : BranchSync connect
             client ::> opensysml.branch to branch ::> flexoMMS.branches;
+        interface repository : ApiSession connect
+            client ::> opensysml.api to server ::> sysmlv2ApiServer.api;
     }
 }
