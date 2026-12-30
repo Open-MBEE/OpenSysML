@@ -84,6 +84,7 @@ func TestConvertCheckNamesNoncanonicalFiles(t *testing.T) {
 		{"without -convert", []string{dirty, "-check"}, "-check requires -convert sysml or kerml"},
 		{"with -convert ttl", []string{dirty, "-convert", "ttl", "-check"}, "-check applies to -convert sysml or kerml"},
 		{"with -o", []string{dirty, "-convert", "sysml", "-check", "-o", filepath.Join(dir, "o.sysml")}, "-check writes nothing"},
+		{"with -import", []string{dirty, "-convert", "sysml", "-check", "-import", filepath.Join(dir, "v.csv")}, "-check compares a file with its own conversion"},
 		{"no file", []string{"-convert", "sysml", "-check"}, "no model to check"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

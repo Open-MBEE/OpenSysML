@@ -42,6 +42,9 @@ func checkFormat(files []string, to convert.Format) (int, error) {
 	if outputPath != "" {
 		return 0, errors.New("-check writes nothing; drop -o")
 	}
+	if len(modelChecks.records) > 0 || len(dataImports) > 0 {
+		return 0, errors.New("-check compares a file with its own conversion; drop -import and the recording flags")
+	}
 	if len(files) == 0 {
 		return 0, errors.New("no model to check; name the files, as `sysml -convert sysml -check model.sysml`")
 	}
