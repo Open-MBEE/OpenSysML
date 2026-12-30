@@ -976,6 +976,10 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		if n.isMessage(t, m) {
 			return true
 		}
+		// An alias names a member and is none: a `then` after it sequences from the member before.
+		if n.aliasMembership(t) {
+			return false
+		}
 		return m != "" && !ontology.IsAncestorOrSelf(m, "Succession") &&
 			(m == mMembership || m == mSubaction || !relationshipLike(m))
 	}
