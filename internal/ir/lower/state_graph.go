@@ -1745,13 +1745,7 @@ func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source,
 	if isNilEndpoint(source) || isNilEndpoint(target) {
 		return false, nil
 	}
-	entry, ok := g.endpoints.Endpoint(body.scope, source)
-	if !ok {
-		return false, nil
-	}
-	if !ast.IsEntryAction(ast.EntryActions(body.members), entry) &&
-		!ast.IsEntryAction(ast.StateEntryActions(body.containingState), entry) &&
-		!g.startShot(source, entry) {
+	if !g.leavesStart(body, source) {
 		return false, nil
 	}
 	vertex, err := g.targetVertex(body.scope, target, body.owner)
@@ -1769,6 +1763,58 @@ func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source,
 		return false, err
 	}
 	return true, nil
+}
+
+// leavesStart reports whether source names the entry action of body or its start.
+func (g *StateGraph) leavesStart(body transitionBody, source ast.Node) bool {
+	entry, ok := g.endpoints.Endpoint(body.scope, source)
+	return ok && (ast.IsEntryAction(ast.EntryActions(body.members), entry) ||
+		ast.IsEntryAction(ast.StateEntryActions(body.containingState), entry) ||
+		g.startShot(source, entry))
+}
+
+// successionEnd is one end of a `then`: the reference written, or the member beside the keyword.
+func successionEnd(ref *ast.QualifiedName, member ast.Node) ast.Node {
+	if ref != nil {
+		return ref
+	}
+	return unwrapMembership(member)
+}
+
+// regionsUnordered refuses a succession that would order a region of a parallel state. It holds, needing
+// no edge, where every run satisfies it: out of the body's entry action or start, or into its `done`.
+func (g *StateGraph) regionsUnordered(body transitionBody, source, target ast.Node) (holds bool, err error) {
+	region := g.regionNamed(body.scope, source)
+	if region != nil && isDoneEndpoint(target) && g.regionNamed(body.scope, target) == nil {
+		return true, nil
+	}
+	if region == nil {
+		if region = g.regionNamed(body.scope, target); region == nil {
+			return false, nil
+		}
+		if isEntrySubaction(source) || !isNilEndpoint(source) && g.leavesStart(body, source) {
+			return true, nil
+		}
+	}
+	return false, fmt.Errorf("%w: a succession orders region %s of a parallel state, whose regions start together",
+		ErrUnsupportedStateContent, orAnonymous(region.Name))
+}
+
+// regionNamed is the region of a parallel state end names or is, nil when it is none.
+func (g *StateGraph) regionNamed(scope *symbols.Scope, end ast.Node) *ast.StateRegion {
+	if isNilEndpoint(end) {
+		return nil
+	}
+	decl := end
+	if named, ok := g.endpoints.Endpoint(scope, end); ok {
+		decl = named
+	}
+	for region, supplied := range g.draft.regionDecl {
+		if supplied == decl {
+			return region
+		}
+	}
+	return nil
 }
 
 // stateTrigger records on the transition what its trigger states.
@@ -2079,6 +2125,9 @@ func collectUsageTransitions(graph *StateGraph, n *ast.Usage, body transitionBod
 		if source == nil || target == nil {
 			return nil
 		}
+		if holds, err := graph.regionsUnordered(body, source, target); holds || err != nil {
+			return err
+		}
 		sourceVertex, err := graph.endpointVertex(scope, source)
 		if err != nil {
 			return err
@@ -2112,6 +2161,10 @@ func collectUsageTransitions(graph *StateGraph, n *ast.Usage, body transitionBod
 // or the body's starting state when the source is its entry action.
 func collectSuccessionEdge(graph *StateGraph, n *ast.SuccessionEdge, body transitionBody) error {
 	scope, owner, entryOwner := body.scope, body.owner, body.entryOwner
+	source, target := successionEnd(n.Source, n.SourceMember), successionEnd(n.Target, n.TargetMember)
+	if holds, err := graph.regionsUnordered(body, source, target); holds || err != nil {
+		return err
+	}
 	sourceVertex, err := graph.endpointVertex(scope, n.Source)
 	if err != nil {
 		return err

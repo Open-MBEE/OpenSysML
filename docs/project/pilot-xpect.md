@@ -202,12 +202,12 @@ Every difference from the published numbers is accounted for, and none of it is 
 ```
 432 .xt file(s), 0 unparsed, 0 missing declared resource(s)
 1267 assertion(s) declaring 1329 expectation(s)
-agree 1306 (of which wording-only 248) | disagree 23 | unlocated 0 | not adjudicated 0
+agree 1304 (of which wording-only 248) | disagree 25 | unlocated 0 | not adjudicated 0
 ```
 
 | Kind | Expectations | Agree | of which wording-only | Disagree | Not adjudicated | `same-location` | `same-line` | `severity-differs` | `elsewhere` | nothing |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `errors` | 514 | 495 | 248 | 19 | 0 | 10 | 7 | 0 | 2 | 0 |
+| `errors` | 514 | 493 | 248 | 21 | 0 | 12 | 7 | 0 | 2 | 0 |
 | `noErrors` | 277 | 273 | — | 4 | 0 | — | — | — | — | — |
 | `linkedName` | 194 | 194 | — | 0 | 0 | — | — | — | — | — |
 | `warnings` | 113 | 113 | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -219,7 +219,7 @@ Per suite:
 | Suite | Files | Expectations | Agree | Disagree | Not adjudicated |
 |---|---:|---:|---:|---:|---:|
 | `kerml` | 304 | 969 | 953 | 16 | 0 |
-| `sysml` | 128 | 360 | 353 | 7 | 0 |
+| `sysml` | 128 | 360 | 351 | 9 | 0 |
 
 **Read the `errors` row carefully: 248 of its 492 agreements are wording-only, so more than half of
 that column is us stating the pilot's rule in our own words rather than a rule written against its
@@ -246,12 +246,12 @@ run` column is that run's own measurement:
 | `linkedName` | 151 / 194 | **194 / 194** | alias-introduced names resolve to the aliased element, and the `~ B::f` conjugation form parses |
 | `noErrors` | 231 / 275 | **273 / 277** | 6 `ParsingTests_*` files, 4 inherited-name-conflict files and 2 others no longer draw an error, the visibility reconciliation's protected/shadowed path reconciliation cleared 11 more, the anchor-and-residue work closed the 6 protected-import rows the specialization-visibility restoration had made unsatisfiable by modelling `noErrors` as Xpect's residue rather than as file-wide silence, the parser productions cleared `ParsingTests_Indexing` and `SemanticMetadata_valid`, the connector-end and import work closed two more rows, and the redefinition-type warning closed the two `Import3` rows; eight rows then opened where a rule of ours reaches a declared-clean file the pilot has no check for — the five specialization cycles, then the three files the part-definition rule reaches — each adjudicated below, and withdrawing the part-definition rule (its derived `partDefinition` is never empty) cleared the `IndividualTest`, `ItemTest` and `validation/valid/PartUsage` rows, 262 → 265; the five specialization-cycle rows closed when the cycle report became a warning, 266 → 271 |
 | `warnings` | 0 / 113 | **113 / 113** | the duplicate-member-name warnings, the earlier rules written against the declared wording, the library rules, the warnings residue, the usage-typing rules, Step 3's binary-interface end typing, and the binding each operator or invocation argument implies |
-| `errors` | 0 / 510 | **495 / 514** | 247 rows are ours word-for-word; the other 248 are wording-only, admitted centrally after the rule and element were checked, not by adopting the pilot's phrasing |
+| `errors` | 0 / 510 | **493 / 514** | 245 rows are ours word-for-word; the other 248 are wording-only, admitted centrally after the rule and element were checked, not by adopting the pilot's phrasing |
 | `scope` | 73 / 230 | **230 / 230** | the library-member resolver work resolves implicit and inherited members through the library (`library-names` 125 → 27), the visibility reconciliation reconciles the protected and shadowed paths, the re-entry bound bounds re-entry to one per name, the anchor-and-residue work fixes the quoted anchor and stops a recursive import's descent carrying implicit generals, and the scope-traversal work bounds derived `self`/`that` paths and anchors a scope assertion on the reference its text names |
 
 **These tables and the baseline are a fresh-cache run after the transition-guard and KerML
 subsetting-metaclass rules became element-scoped.** Agreement is unchanged, while four rows now
-carry their own diagnostics: `same-location` 7 → **10**, `same-line` 6 → **7**, and
+carry their own diagnostics: `same-location` 7 → **12** (two of them the parallel-state rows adjudicated below, whose rule the specification states of transitions alone), `same-line` 6 → **7**, and
 `elsewhere-in-file` 6 → **2**. The differential census was byte-identical across that round,
 including the 84 only-ours diagnostics it measured then; the current figure is in
 [pilot-differential.md](pilot-differential.md)'s Results table. The largest movement was detection, not classification: the 11
@@ -597,7 +597,7 @@ redefinition removed was silent too.
 
 ---
 
-## errors — 495 of 514, of which 248 wording-only
+## errors — 493 of 514, of which 248 wording-only
 
 Agreement here is 245 rows word-for-word plus 248 wording-only: the same rule about the same element
 at the same offset and severity, in our phrasing. Almost all of the wording-only rows are one family,
@@ -610,7 +610,7 @@ alone. What is left:
 
 | Tolerance | Rows | Meaning |
 |---|---:|---|
-| `same-location` | 10 | we flag the exact declared offset for a **different rule** |
+| `same-location` | 12 | we flag the exact declared offset for a **different rule**, or for the declared rule as the specification narrows it (two parallel-state rows) |
 | `same-line` | 7 | we flag the declared line at a different offset — almost certainly the same defect |
 | `severity-differs` | 0 | **empty:** the usage-typing rule work implemented the declared rules instead |
 | `elsewhere-in-file` | 2 | we report errors, but not where the declaration points |
@@ -674,6 +674,12 @@ standing in for them, and the column closed by implementation rather than by rel
 Every row that is not word-for-word — all 248 wording-only and all 33 disagreements — is recorded
 individually with the declared message and ours in
 [pilot-xpect-baseline.json](pilot-xpect-baseline.json).
+
+Two `same-location` rows are a deviation from the pilot's wording: `TransitionUsage_invalid.sysml.xt`:45 and :68
+declare `A parallel state cannot have successions or transitions.`, and we report `A parallel state cannot have
+transitions to or from its substates.` at the declared offset. Both sides reject the two transitions. SysML §8.3.18.5
+and §8.3.18.6 exclude transitions only, so our message does not name successions, which we accept
+([gap register §35](spec-pilot-gap-register.md)).
 
 ### Attribution of the `same-line` and `elsewhere-in-file` rows
 

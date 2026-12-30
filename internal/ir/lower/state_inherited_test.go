@@ -229,6 +229,38 @@ func TestToStateGraphUnsupportedInheritedMemberIsAnError(t *testing.T) {
 	}
 }
 
+// The regions of a parallel state start together, so a succession ordering one is refused
+// rather than dropped; one out of the entry action or into `done` holds of any run.
+func TestToStateGraphSuccessionOrderingRegions(t *testing.T) {
+	for _, tt := range []struct {
+		body    string
+		refused bool
+	}{
+		{"state a; state b; first a then b;", true},
+		{"state a; state b; succession s first a then b;", true},
+		{"state a; then state b;", true},
+		{"state; then state b;", true},
+		{"state inner parallel { state a; state b; first a then b; }", true},
+		{"state b { state p parallel { state x; state y; succession first x then y; } }", true},
+		{"state a; state done; first a then done;", true},
+		{"state a; state done; succession s first a then done;", true},
+		{"state a; then state done;", true},
+		{"state done; state b; first done then b;", true},
+		{"state start; state b; first start then b;", true},
+		{"state a; state start; first a then start;", true},
+		{"state start; state done; first start then done;", true},
+		{"entry; then start; state start; state done;", false},
+		{"entry; then a; state a; state b;", false},
+		{"entry action init; succession first init then a; state a; state b;", false},
+		{"state a; state b; succession first a then done;", false},
+	} {
+		_, err := stateGraphErr(t, "package test { state def Machine parallel { "+tt.body+" } }", "Machine")
+		if errors.Is(err, ErrUnsupportedStateContent) != tt.refused || !tt.refused && err != nil {
+			t.Errorf("%s: error = %v, want refused %v", tt.body, err, tt.refused)
+		}
+	}
+}
+
 // stateGraphOf lowers the named state definition in src, which must succeed.
 func stateGraphOf(t *testing.T, src, name string) *StateGraph {
 	t.Helper()
