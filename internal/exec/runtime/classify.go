@@ -468,10 +468,13 @@ func (ctx *Context) fixedValuesAgree(inst *Instance, fv *FeatureValue, name stri
 				continue
 			}
 			stated, err := ctx.evalFeatureValueDefault(inst, &FeatureValue{Feature: feat}, name)
+			if err == nil {
+				stated, err = ctx.heldShape(feat, stated)
+			}
 			if err != nil {
 				return err
 			}
-			if held := fv.HeldValue(); !ctx.equalValues(stated, held) {
+			if held := fv.HeldValue(); !ctx.sameFixedValues(feat, have, typ, stated, held) {
 				return &bindingConflictError{
 					Target: inst.Type.Name + "." + name,
 					Left:   SymbolText(have.DefaultDecl), LeftValue: held,
@@ -483,8 +486,8 @@ func (ctx *Context) fixedValuesAgree(inst *Instance, fv *FeatureValue, name stri
 	return nil
 }
 
-// fixesBeside reports whether feat, a feature of typ, fixes a literal value with `=` beside the one have
-// fixes: both redefine one feature under any name, neither redefines the other nor is of a narrower type.
+// fixesBeside reports whether feat, a feature of typ, fixes a literal value with `=` beside the literal one
+// have fixes: both redefine one feature under any name, neither redefines the other nor is of a narrower type.
 func (ctx *Context) fixesBeside(feat, have *EffectiveFeature, typ *symbols.Symbol) bool {
 	if !feat.Binds() || feat.DefaultDecl == have.DefaultDecl {
 		return false
@@ -493,7 +496,27 @@ func (ctx *Context) fixesBeside(feat, have *EffectiveFeature, typ *symbols.Symbo
 	return !ctx.modelConforms(typ, have.OwnerType) && !ctx.modelConforms(have.OwnerType, typ) &&
 		!slices.Contains(redefined, have.DefaultDecl) && !slices.Contains(held, feat.DefaultDecl) &&
 		slices.ContainsFunc(redefined, func(sym *symbols.Symbol) bool { return slices.Contains(held, sym) }) &&
-		ctx.statesLiteral(feat.DefaultValueID)
+		ctx.statesLiteral(feat.DefaultValueID) && ctx.statesLiteral(have.DefaultValueID)
+}
+
+// sameFixedValues reports whether two features fix one value: collections of a feature neither
+// declares ordered, nor any it redefines, are the same in any order (KerML 1.0 §7.3.4.2).
+func (ctx *Context) sameFixedValues(feat, have *EffectiveFeature, typ *symbols.Symbol, stated, held Value) bool {
+	ordered := func(sym, owner *symbols.Symbol) bool {
+		return semantics.DeclaredOrdered(sym) || slices.ContainsFunc(ctx.redefinedFeatures(sym, owner), semantics.DeclaredOrdered)
+	}
+	if stated.Kind != ValSequence || held.Kind != ValSequence || ordered(feat.Symbol, typ) || ordered(have.Symbol, have.OwnerType) {
+		return ctx.equalValues(stated, held)
+	}
+	rest := slices.Clone(elementsOf(held))
+	for _, elem := range elementsOf(stated) {
+		at := slices.IndexFunc(rest, func(other Value) bool { return ctx.valueEqual(elem, other) })
+		if at < 0 {
+			return false
+		}
+		rest = slices.Delete(rest, at, at+1)
+	}
+	return len(rest) == 0
 }
 
 // statesLiteral reports an expression of literals, `()`, operators and sequences alone: its value is
