@@ -365,28 +365,24 @@ func modelRunRequested() bool {
 		listWhat != "" || listKinds != "" || listForm != ""
 }
 
-// operations are the flags outside modelRunRequested that each ask for work of their
-// own, read by value: one switched off or given empty asks for none. A new one
-// belongs here, so a mode that is the whole run refuses it.
+// operations are the flags outside modelRunRequested and rewritesModel that each ask
+// for work of their own, read by value: one switched off or given empty asks for
+// none. A new one belongs here, so a mode that is the whole run refuses it.
 var operations = map[string]func() bool{
-	"html-default-css":   func() bool { return htmlShowCSS },
-	"metaclass-graph":    func() bool { return metaclassGraph },
-	"metamodel-table":    func() bool { return metamodelTable },
-	"bundle":             func() bool { return bundleDir != "" },
-	"unbundle":           func() bool { return unbundleFile != "" },
-	"compile":            func() bool { return compileCalc != "" },
-	"import-diagram":     func() bool { return importDiagramPath != "" },
-	"import":             func() bool { return slices.ContainsFunc(dataImports, func(path string) bool { return path != "" }) },
-	"fix":                func() bool { return fixModel },
-	"rename":             func() bool { return len(refactorings.ops) > 0 },
-	"extract-definition": func() bool { return len(refactorings.ops) > 0 },
-	"inline-definition":  func() bool { return len(refactorings.ops) > 0 },
+	"html-default-css": func() bool { return htmlShowCSS },
+	"metaclass-graph":  func() bool { return metaclassGraph },
+	"metamodel-table":  func() bool { return metamodelTable },
+	"bundle":           func() bool { return bundleDir != "" },
+	"unbundle":         func() bool { return unbundleFile != "" },
+	"compile":          func() bool { return compileCalc != "" },
+	"import-diagram":   func() bool { return importDiagramPath != "" },
+	"import":           func() bool { return slices.ContainsFunc(dataImports, func(path string) bool { return path != "" }) },
 }
 
 // anotherOperation reports whether the run asked for work beyond the flags named,
 // which a mode that is the whole run would otherwise leave undone without a word.
 func anotherOperation(own ...string) bool {
-	if modelRunRequested() {
+	if modelRunRequested() || rewritesModel() {
 		return true
 	}
 	for name, asked := range operations {
