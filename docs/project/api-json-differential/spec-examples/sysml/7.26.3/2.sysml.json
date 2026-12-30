@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 252,
+      "presentEqual": 253,
       "presentDifferent": 64,
-      "oursMissing": 13,
+      "oursMissing": 12,
       "pilotMissing": 6,
       "absentBoth": 271,
       "indeterminate": 1,
@@ -530,7 +530,7 @@
     "ViewpointDefinition.result": [0,0,1,0,0,0,0],
     "ViewpointDefinition.stakeholderParameter": [0,0,0,0,1,0,0],
     "ViewpointDefinition.step": [0,0,1,0,0,0,0],
-    "ViewpointDefinition.subjectParameter": [0,0,1,0,0,0,0],
+    "ViewpointDefinition.subjectParameter": [1,0,0,0,0,0,0],
     "ViewpointDefinition.text": [0,0,0,0,1,0,0],
     "ViewpointDefinition.textualRepresentation": [0,0,0,0,1,0,0],
     "ViewpointDefinition.unioningType": [0,0,0,0,1,0,0],

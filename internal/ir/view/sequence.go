@@ -158,6 +158,8 @@ type lifelineEnds struct {
 	lifelines map[*symbols.Symbol]*Node
 	proxies   map[lifelineEnd]*Node
 	ports     map[lifelineEnd]string
+	// events are the events on the lifelines referencing an end of a message, nil until one is asked for.
+	events map[semantics.MessageEvent][]givingEvent
 }
 
 // lifelineEnd is an occurrence on one lifeline: lifelines typed alike each hold
@@ -229,12 +231,24 @@ func (e *lifelineEnds) end(occurrence *symbols.Symbol, lifeline *Node) (node, po
 	proxy, ok := e.proxies[lifelineEnd{lifeline, occurrence}]
 	if !ok {
 		// A proxy's place is its row on the lifeline, so no Layout positions it; its Style and Notes apply.
-		proxy = &Node{ID: e.ids.take(), Kind: declKind(occurrence), Name: localName(occurrence), Origin: symbolOrigin(occurrence)}
+		proxy = &Node{ID: e.ids.take(), Kind: declKind(occurrence), Name: e.r.proxyLabel(occurrence), Origin: symbolOrigin(occurrence)}
 		e.r.dress(e.view, occurrence, proxy, e.out)
 		e.proxies[lifelineEnd{lifeline, occurrence}] = proxy
 		lifeline.Children = append(lifeline.Children, proxy)
 	}
 	return proxy.ID, ""
+}
+
+// proxyLabel is the name of an event, or for one declared by its reference alone (`event
+// ping.sourceEvent`) the feature chain it names (SysML v2.1 §8.2.3.9 proxy-label).
+func (r *Renderer) proxyLabel(occurrence *symbols.Symbol) string {
+	if name := localName(occurrence); name != "" {
+		return name
+	}
+	if _, written := r.model.ReferencedFeatureChain(occurrence); written != nil {
+		return endText(written)
+	}
+	return ""
 }
 
 // timed reports an occurrence drawn as a proxy on lifeline: an event of its own.
@@ -510,43 +524,26 @@ func declaredMembers(decl ast.Node) []ast.Node {
 	return out
 }
 
-// messages is the message each flow contributes, in the order a reader reads the
-// declarations. An end naming nothing the rendering shows is reported and the
-// message dropped; both ends resolving to one lifeline is a self-message, which
-// a sequence diagram draws.
+// messages is the message each flow contributes, in the order the declarations are read; one with an end
+// not given, or on no lifeline shown, is reported and dropped. Both ends on one lifeline is a self-message.
 func (r *Renderer) messages(view *symbols.Symbol, flows []*symbols.Symbol, ends *lifelineEnds, out *Rendering) []message {
 	var messages []message
 	for _, flow := range flows {
-		usage, _ := flow.Decl.(*ast.Usage)
-		if usage == nil || usage.FlowEnds == nil || usage.FlowEnds.From == nil || usage.FlowEnds.To == nil {
-			out.Notices = append(out.Notices, fmt.Sprintf("%s states no source and target; no message is drawn",
-				r.subject(flow, messageKind(flow))))
+		at, notice, ok := r.messageEnds(flow, ends)
+		if !ok {
+			out.Notices = append(out.Notices, notice)
 			continue
 		}
-		var occurrences []*symbols.Symbol
-		var lifelines []*Node
-		var nodes, ports []string
-		for _, end := range []ast.Node{usage.FlowEnds.From, usage.FlowEnds.To} {
-			occurrence, lifeline := r.messageEnd(flow, ast.EndTarget(end), ends)
-			if lifeline == nil {
-				out.Notices = append(out.Notices, fmt.Sprintf(
-					"%s attaches to %s, which is on no lifeline the rendering shows; no message is drawn",
-					r.subject(flow, messageKind(flow)), endText(end)))
-				break
-			}
-			node, port := ends.end(occurrence, lifeline)
-			occurrences, lifelines = append(occurrences, occurrence), append(lifelines, lifeline)
-			nodes, ports = append(nodes, node), append(ports, port)
-		}
-		if len(nodes) != 2 {
-			continue
+		var nodes, ports [2]string
+		for i, end := range at {
+			nodes[i], ports[i] = ends.end(end.occurrence, end.lifeline)
 		}
 		kind := EdgeFlow
 		if messageKind(flow) == "message" {
 			kind = EdgeMessage
 		}
 		messages = append(messages, message{
-			flow: flow, from: lifelineEnd{lifelines[0], occurrences[0]}, to: lifelineEnd{lifelines[1], occurrences[1]}, fromTimed: ends.timed(occurrences[0], lifelines[0]), toTimed: ends.timed(occurrences[1], lifelines[1]),
+			flow: flow, from: at[0], to: at[1], fromTimed: ends.timed(at[0].occurrence, at[0].lifeline), toTimed: ends.timed(at[1].occurrence, at[1].lifeline),
 			edge: Edge{From: nodes[0], To: nodes[1], FromPort: ports[0], ToPort: ports[1], Label: r.messageLabel(flow), Kind: kind,
 				Origin: symbolOrigin(flow), Route: r.routeOf(view, flow, out),
 				Style: r.edgeDress(view, flow, nodes[0], nodes[1], out)},
@@ -561,15 +558,20 @@ func (r *Renderer) messages(view *symbols.Symbol, flows []*symbols.Symbol, ends 
 // the nearest owner shown — `producer.publish_source_event` is an event of the
 // `producer` lifeline. An event the chain reaches through a lifeline that inherits
 // it is an event of that lifeline, not of the one declaring it.
-func (r *Renderer) messageEnd(flow *symbols.Symbol, end ast.Node, ends *lifelineEnds) (*symbols.Symbol, *Node) {
-	if named, ok := r.resolver.ResolveTarget(flow.OwnerScope, end); ok {
-		through, _ := r.resolver.ResolveTarget(flow.OwnerScope, chainOperand(end))
+func (r *Renderer) messageEnd(scope *symbols.Scope, end ast.Node, ends *lifelineEnds) (*symbols.Symbol, *Node) {
+	if named, ok := r.resolver.ResolveTarget(scope, end); ok {
+		through, _ := r.resolver.ResolveTarget(scope, chainOperand(end))
 		if lifeline := ends.inheritedOn(named, through); lifeline != nil {
 			return named, lifeline
 		}
+		if ends.lifelineOf(named) == nil {
+			if held, lifeline := ends.redefinedOn(r.chainFeatures(scope, end)); lifeline != nil {
+				return held, lifeline
+			}
+		}
 	}
 	for attachment := end; attachment != nil; attachment = chainOperand(attachment) {
-		target, ok := r.resolver.ResolveTarget(flow.OwnerScope, attachment)
+		target, ok := r.resolver.ResolveTarget(scope, attachment)
 		if !ok {
 			continue
 		}

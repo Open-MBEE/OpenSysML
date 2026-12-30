@@ -1,19 +1,8 @@
-import type { RenderResult } from "../protocol";
-import type { LandingActionNode, LandingModel, LandingPart, LandingState } from "./model";
-import { missionTone, phaseTone, presentedMission, presentedPhases, presentedStack, stackTone } from "./present";
+import bucket from "./bucket.json";
+import flexo from "./flexo.json";
 import mass from "./mass.json";
 import mission from "./mission.json";
 import phases from "./phases.json";
-import stack from "./stack.json";
-
-/** A scene whose Run executes a state machine and animates the states it visits. */
-export interface SceneJourney {
-  kind: "journey";
-  /** The state machine the Run and Debug controls execute. */
-  symbol: string;
-  /** The events the Run button sends, in order; each is also a Debug send button. */
-  events: readonly string[];
-}
 
 /** A scene whose Run instantiates the root and animates one feature rolling up through its parts. */
 export interface SceneRollup {
@@ -44,24 +33,35 @@ export interface SceneAction {
   events: readonly string[];
 }
 
-export type SceneProgram = SceneJourney | SceneRollup | SceneClock | SceneAction;
+/** A scene whose Run performs a state-space dynamics on an object and plots the state its trace samples against a bound. */
+export interface SceneDynamics {
+  kind: "dynamics";
+  /** The action ExecuteAction performs: `BucketDemo::Bucket::fill`. */
+  symbol: string;
+  /** The object performing it: `BucketDemo::bucket`. */
+  performer: string;
+  /** The feature of the action the trace samples at every step: `stateSpace`. */
+  state: string;
+  /** What the sampled state is, as the plot's axis names it: `volume`. */
+  quantity: string;
+  /** The performer's feature the action's assertion bounds the state by: `capacity`. */
+  bound: string;
+  /** The assertion the run checks at every step: `neverOverflows`. */
+  constraint: string;
+}
 
-/** The hero's fill for a box, one of the three the page defines; a box with none is drawn plain. */
-export type SceneTone = "primary" | "secondary" | "accent";
+/** A scene with nothing to run: the drawing of the system is what it shows. */
+export interface SceneStatic {
+  kind: "static";
+}
 
-/** A box the hero draws: a part of the root's composition, a state of its machine or a step of its action. */
-export type SceneBox =
-  | { kind: "part"; part: LandingPart }
-  | { kind: "state"; state: LandingState }
-  | { kind: "step"; step: LandingActionNode };
+export type SceneProgram = SceneRollup | SceneClock | SceneAction | SceneDynamics | SceneStatic;
 
-/** A scene drawn as a diagram: the view's boxes and wires, laid out and movable. */
+/** A scene drawn as a diagram: the DOT form the engine renders of the view, laid out by Graphviz. */
 export interface SceneDiagram {
   kind: "diagram";
-  /** How the hero draws the model: the boxes' heads and detail lines. */
-  present: (model: LandingModel, scene: Scene) => RenderResult;
-  /** The tone a box is filled with; undefined leaves it plain. */
-  tone: (box: SceneBox, scene: Scene) => SceneTone | undefined;
+  /** The way the graph flows, as RenderView's `direction` names it. */
+  direction: "LR" | "TB";
   /** The file name Download PNG saves the drawing under. */
   pngName: string;
 }
@@ -73,7 +73,12 @@ export interface SceneTable {
   columns: readonly string[];
 }
 
-export type SceneForm = SceneDiagram | SceneTable;
+/** A scene plotted: what reading the model finds beside the state a run of it samples over time. */
+export interface ScenePlot {
+  kind: "plot";
+}
+
+export type SceneForm = SceneDiagram | SceneTable | ScenePlot;
 
 /** The controls under the stage a scene offers; the page hides the others. */
 export type SceneControl = "run" | "edit" | "debug" | "download";
@@ -112,7 +117,7 @@ export interface Scene {
   description: string;
   /** The name the model text is parsed under; diagnostics and origins name it. */
   documentName: string;
-  /** The part whose composition is shown; its nested parts are the diagram's boxes or the table's rows. */
+  /** The object the scene is about: the part whose composition a table lists, or the performer of the behavior drawn or plotted. */
   rootSymbol: string;
   /** The view RenderView answers, which gives the composition: a declared view's qualified name or a targeted pseudo-view. */
   view: string;
@@ -128,22 +133,45 @@ export interface Scene {
   variants: readonly SceneVariant[];
 }
 
-export const STACK_SCENE: Scene = {
-  id: "stack",
-  title: "OpenSysML stack",
-  description: "The OpenSysML stack, drawn from its SysML model",
-  documentName: "opensysml-stack.sysml",
-  rootSymbol: "OpenSysMLStack::stack",
-  view: "#interconnection:OpenSysMLStack::stack",
-  show: ["edge-labels", "typings", "keywords"],
-  snapshot: stack,
-  controls: ["run", "edit", "debug", "download"],
-  form: { kind: "diagram", present: presentedStack, tone: stackTone, pngName: "opensysml-stack.png" },
-  program: {
-    kind: "journey",
-    symbol: "OpenSysMLStack::ModelJourney",
-    events: ["Commit", "Pull", "Push", "Check"],
-  },
+const FILL = { symbol: "BucketDemo::Bucket::fill", state: "stateSpace", quantity: "volume", bound: "capacity", constraint: "neverOverflows" } as const;
+
+export const BUCKET_SCENE: Scene = {
+  id: "bucket",
+  title: "Why run the model",
+  description: "A leaking bucket under a tap: what reading its SysML model finds, beside the water volume the engine computes by running it",
+  documentName: "bucket.sysml",
+  rootSymbol: "BucketDemo::bucket",
+  view: "#interconnection:BucketDemo::bucket",
+  show: ["typings", "keywords"],
+  snapshot: bucket,
+  controls: ["run", "edit"],
+  form: { kind: "plot" },
+  program: { kind: "dynamics", performer: "BucketDemo::bucket", ...FILL },
+  variants: [
+    {
+      id: "gentle",
+      label: "Turn the tap down",
+      activeLabel: "Turn the tap back up",
+      rootSymbol: "BucketDemo::gentleBucket",
+      view: "#interconnection:BucketDemo::gentleBucket",
+      hint: "gentleBucket is the same Bucket with inflow = 2.0: Run now fills it at 2 L/s, and the same assertion is checked at every step.",
+      program: { kind: "dynamics", performer: "BucketDemo::gentleBucket", ...FILL },
+    },
+  ],
+};
+
+export const FLEXO_SCENE: Scene = {
+  id: "flexo",
+  title: "OpenSysML with Flexo MMS and any SysML v2 API",
+  description: "How OpenSysML works with Flexo MMS and with any SysML v2 API server, drawn from the SysML model of the three: the notation OpenSysML reads and runs, the RDF graph a Flexo branch versions, and the elements a standard API server holds",
+  documentName: "opensysml-flexo.sysml",
+  rootSymbol: "FlexoIntegration::system",
+  view: "#interconnection:FlexoIntegration::system",
+  show: ["edge-labels", "typings"],
+  snapshot: flexo,
+  controls: ["edit", "download"],
+  form: { kind: "diagram", direction: "LR", pngName: "opensysml-flexo.png" },
+  program: { kind: "static" },
   variants: [],
 };
 
@@ -191,7 +219,7 @@ export const MISSION_PHASES_SCENE: Scene = {
   show: ["edge-labels"],
   snapshot: phases,
   controls: ["run", "edit", "debug", "download"],
-  form: { kind: "diagram", present: presentedPhases, tone: phaseTone, pngName: "mission-phases.png" },
+  form: { kind: "diagram", direction: "LR", pngName: "mission-phases.png" },
   program: { kind: "clock", symbol: "MissionSequence::MissionPhases", performer: "MissionSequence::mission", advance: 400000 },
   variants: [
     {
@@ -218,7 +246,7 @@ export const LUNAR_MISSION_SCENE: Scene = {
   show: ["edge-labels"],
   snapshot: mission,
   controls: ["run", "edit", "debug", "download"],
-  form: { kind: "diagram", present: presentedMission, tone: missionTone, pngName: "lunar-mission.png" },
+  form: { kind: "diagram", direction: "LR", pngName: "lunar-mission.png" },
   program: { kind: "action", symbol: "MissionSequence::LunarMission", performer: "MissionSequence::apollo11", events: [] },
   variants: [
     {
@@ -251,7 +279,7 @@ export const LUNAR_MISSION_SCENE: Scene = {
   ],
 };
 
-export const SCENES: readonly Scene[] = [STACK_SCENE, MASS_ROLLUP_SCENE, MISSION_PHASES_SCENE, LUNAR_MISSION_SCENE];
+export const SCENES: readonly Scene[] = [BUCKET_SCENE, FLEXO_SCENE, MASS_ROLLUP_SCENE, MISSION_PHASES_SCENE, LUNAR_MISSION_SCENE];
 
 /** requiredVariant is the variant `variant` builds on; undefined when it stands alone. */
 export function requiredVariant(scene: Scene, variant: SceneVariant): SceneVariant | undefined {
@@ -282,15 +310,11 @@ export function forcedSceneId(url: URL): string | undefined {
   return fragment || undefined;
 }
 
-/**
- * chooseScene is the scene a visit opens on: the one the URL forces when it names one of
- * `scenes`, else one drawn at random with `random`, a uniform draw from [0, 1).
- */
-export function chooseScene(scenes: readonly Scene[], url: URL, random: () => number = Math.random): Scene {
+/** chooseScene is the scene a visit opens on: the one the URL forces when it names one of `scenes`, else the first. */
+export function chooseScene(scenes: readonly Scene[], url: URL): Scene {
   if (scenes.length === 0) {
     throw new Error("no scene to choose from");
   }
   const forced = forcedSceneId(url);
-  const named = forced === undefined ? undefined : scenes.find((scene) => scene.id === forced);
-  return named ?? scenes[Math.min(scenes.length - 1, Math.floor(random() * scenes.length))];
+  return (forced === undefined ? undefined : scenes.find((scene) => scene.id === forced)) ?? scenes[0];
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
 // Format is one of the representations a model can be read from or written to.
@@ -205,9 +206,7 @@ func ModelNotationWithLibrary(name string, data []byte, from Format, warn func(s
 		}
 		return text, language, err
 	case FormatTurtle:
-		if graph, err = rdf.ParseTurtle(data); err != nil {
-			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}
-		}
+		graph, err = ReadTurtle(name, data)
 	default:
 		err = fmt.Errorf("%s is %s, which is not a graph format: expected api-json or ttl", name, from)
 	}
@@ -262,6 +261,8 @@ type Options struct {
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
+	// Profile is the convention Turtle output states metamodel properties in; the zero value is Flexo's.
+	Profile RDFProfile
 	// Grammar is the grammar notation input is read in when its name's extension does not say,
 	// as for a model parsed from a graph (export.ElementIDReader reads its ids the same way).
 	Grammar source.Kind
@@ -350,6 +351,57 @@ func (o *output) Bytes() []byte {
 	}
 	*o = output{}
 	return whole
+}
+
+// RDFProfile is the convention a Turtle output states metamodel properties in.
+type RDFProfile int
+
+const (
+	// ProfileFlexo states each property under its unqualified name (sysml:declaredName), as Flexo's
+	// SysML v2 graphs do. It is the default and the only profile read.
+	ProfileFlexo RDFProfile = iota
+	// ProfileOntology states each property under the IRI of the metaclass declaring it
+	// (sysml:Element_declaredName), as the SysML v2 OWL ontology names it. It is written, never read.
+	ProfileOntology
+)
+
+// ParseRDFProfile is the profile of a name: flexo or ontology.
+func ParseRDFProfile(name string) (RDFProfile, error) {
+	switch name {
+	case "flexo":
+		return ProfileFlexo, nil
+	case "ontology":
+		return ProfileOntology, nil
+	}
+	return ProfileFlexo, fmt.Errorf("unknown RDF profile %q: expected flexo or ontology", name)
+}
+
+func (p RDFProfile) String() string {
+	if p == ProfileOntology {
+		return "ontology"
+	}
+	return "flexo"
+}
+
+// ErrOntologyProfileIncludesImplied refuses the ontology profile with implied relationships included:
+// their provenance record is bound to the output as it reads back, and the profile is not read.
+var ErrOntologyProfileIncludesImplied = errors.New("the ontology profile does not combine with included implied relationships: " +
+	"their record is checked against the output as it reads back, and a graph in the ontology profile is not read")
+
+// ErrOntologyProfileInput refuses a graph in the ontology profile as input.
+var ErrOntologyProfileInput = errors.New("the graph states properties under metaclass-qualified IRIs (sysml:Element_declaredName), " +
+	"the ontology profile, which is written and not read; convert from the model or from its Turtle in the default profile")
+
+// ReadTurtle parses a model graph from Turtle, refusing one in the ontology profile.
+func ReadTurtle(name string, data []byte) (*rdf.Graph, error) {
+	graph, err := rdf.ParseTurtle(data)
+	if err != nil {
+		return nil, &SyntaxError{Name: name, Messages: []string{err.Error()}}
+	}
+	if ontology.IsProfiled(graph) {
+		return nil, fmt.Errorf("%s: %w", name, ErrOntologyProfileInput)
+	}
+	return graph, nil
 }
 
 // ErrInterchangeIncludesImplied refuses the interchange form with implied relationships included:
@@ -628,9 +680,9 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 
 	default:
 		// The input is a graph: Turtle parsed, or one read from a repository.
-		graph, err := rdf.ParseTurtle(data)
+		graph, err := ReadTurtle(name, data)
 		if err != nil {
-			return nil, &SyntaxError{Name: name, Messages: []string{err.Error()}}
+			return nil, err
 		}
 		if err := opts.checkInclusion(name, data, graph, from); err != nil {
 			return nil, err
@@ -664,6 +716,12 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 	switch {
 	case to == FormatSysML:
 		data, err = export.ToSysMLWithLibrary(graph, opts.Warn, opts.Library)
+	case to == FormatTurtle && opts.Profile == ProfileOntology:
+		if export.IncludesImplied(graph) {
+			return ErrOntologyProfileIncludesImplied
+		}
+		profiled, _ := ontology.Profile(graph)
+		data = rdf.WriteTurtle(profiled)
 	case to == FormatTurtle:
 		data = rdf.WriteTurtle(graph)
 	case to == FormatAPIJSON && opts.Compact != nil:

@@ -62,7 +62,13 @@ func TestLandingLunarMissionModel(t *testing.T) {
 		"view":      "#action:MissionSequence::LunarMission",
 		"ports":     "minimal",
 		"show":      []string{"edge-labels"},
+		"form":      "dot",
+		"direction": "LR",
 	}, &diagram)
+	// The page draws the DOT form itself, the text `sysml -render -render-form dot` prints.
+	if !strings.Contains(diagram.Text, "digraph {") || !strings.Contains(diagram.Text, "rankdir=LR") {
+		t.Fatalf("mission diagram carries no left-to-right DOT form:\n%s", diagram.Text)
+	}
 	if diagram.Kind != "action" {
 		t.Fatalf("mission diagram kind = %q, want action", diagram.Kind)
 	}

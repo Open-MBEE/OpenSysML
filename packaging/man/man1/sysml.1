@@ -371,6 +371,19 @@ form for an implied relationship. Not with \-interchange, whose document
 carries no marker to read them back by; \-interchange likewise refuses a graph
 written with this option (default off)
 .TP
+.BR \-rdf\-profile " \fIprofile\fP"
+With \-convert ttl, the convention metamodel properties are stated in, flexo
+or `ontology`: flexo states each under its unqualified name
+(sysml:declaredName), as Flexo's SysML v2 graphs do; ontology states each
+under the IRI of the metaclass that declares it (sysml:Element_declaredName),
+as the SysML v2 OWL ontology names it, and moves a statement the ontology has
+no property for to this tool's extension namespace under the name prefixed
+flexo_ (sysx:flexo_target). An ontology\-profile graph is for OWL tooling: it
+is written and not read back, so it is refused as input, with
+\-include\-implied and as output to a repository branch; the flag, either
+profile named, is refused on any other target (default flexo). The default is
+flexo.
+.TP
 .B \-refuse\-unverified\-implied
 With \-convert of a ttl or api\-json input that includes implied
 relationships, refuse the input unless the provenance record beside it,

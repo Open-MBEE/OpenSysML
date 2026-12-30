@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/bits"
 	"strconv"
 	"strings"
 
@@ -416,7 +417,7 @@ func seriesOutput(d *Description, name string, samples int, raws []json.RawMessa
 // outputValue is the JSON the runner answered for one variable as a ToolValue,
 // typed by the variable's kind and measured in its coherent unit when it
 // resolves one; a sequence for a scalar or a scalar for an array, a wrongly
-// typed value, or an array of the wrong length is a protocol break.
+// typed value, a null array or one of the wrong element count is a protocol break.
 func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolValue, error) {
 	text := strings.TrimSpace(string(raw))
 	unit := ""
@@ -425,11 +426,18 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 	}
 	if len(v.Dimensions) != 0 {
 		var elems []json.RawMessage
-		if err := json.Unmarshal(raw, &elems); err != nil {
+		if err := json.Unmarshal(raw, &elems); err != nil || text == "null" {
 			return runtime.ToolValue{}, fmt.Errorf("output %q is %s, not an array", v.Name, text)
 		}
-		if dim := v.Dimensions[0]; dim.HasStart && uint64(len(elems)) != dim.Start {
-			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimension holds %d", v.Name, len(elems), dim.Start)
+		count, whole, ok := elementCount(v.Dimensions)
+		answered := uint64(len(elems))
+		switch {
+		case !ok && (whole || answered != 0):
+			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimensions hold more than a reply can", v.Name, answered)
+		case ok && (whole || count == 0) && answered != count:
+			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, its dimensions hold %d", v.Name, answered, count)
+		case ok && !whole && count != 0 && answered%count != 0:
+			return runtime.ToolValue{}, fmt.Errorf("output %q answered %d elements, not a multiple of the %d its fixed dimensions hold", v.Name, answered, count)
 		}
 		items := make([]runtime.ToolValue, 0, len(elems))
 		for _, elem := range elems {
@@ -452,6 +460,28 @@ func outputValue(d *Description, v Variable, raw json.RawMessage) (runtime.ToolV
 	}
 	value.Unit = unit
 	return value, nil
+}
+
+// elementCount is the product of the fixed dimensions (FMI 3.0 §2.2.7.1), the array's
+// length when whole (none structural), else its divisor; not ok past uint64, 0 with any 0.
+func elementCount(dims []Dimension) (count uint64, whole, ok bool) {
+	count, whole, ok = 1, true, true
+	zero := false
+	for _, dim := range dims {
+		switch {
+		case !dim.HasStart:
+			whole = false
+		case dim.Start == 0:
+			zero = true
+		case ok:
+			hi, lo := bits.Mul64(count, dim.Start)
+			count, ok = lo, hi == 0
+		}
+	}
+	if zero {
+		return 0, whole, true
+	}
+	return count, whole, ok
 }
 
 // scalarOutput is the JSON of one scalar as a ToolValue, typed by the variable's

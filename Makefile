@@ -1,4 +1,4 @@
-.PHONY: all build docker stdlib-snapshot stdlib-element-ids stdlib-element-ids-check vulncheck sca-tools pip-lock audit audit-npm audit-python audit-rust audit-java extension-libraries-check extension-libraries-sync extension-libraries-pin-check textmate-grammars-check textmate-grammars-publish build-sysml build-re build-wasm-re build-lsp build-grpc build-mcp build-engine build-core build-syntax build-sysml-wasm build-release-wasm build-wasm build-wasm-wasip1 build-wasm-js wasm-check static-check windows-versioninfo-check man man-check man-lint install-tree pgo-profile conformance conformance-pkg conformance-mcp conformance-rust conformance-julia conformance-matlab conformance-dotnet conformance-dotnet-check test test-shard test-quick test-queue coverage coverage-shard coverage-merge lint clean install help ontology-table ontology-table-check metaclass-graph metaclass-graph-check python-metamodel python-metamodel-check dotnet-metamodel dotnet-metamodel-check fuml-expected python-test python-coverage scripts-coverage node-coverage vscode-coverage jupyterlab-coverage mcp-npm-coverage dotnet-build dotnet-test dotnet-generate dotnet-generate-goldens dotnet-generate-check python-install jupyter-kernel-install jupyter-kernel-test proto proto-buf python-proto proto-ts proto-rust proto-csharp proto-lint proto-breaking jupyterlab-build jupyterlab-test jupyterlab-install vscode-grammar vscode-build vscode-package emacs-keywords emacs-compile emacs-test docs docs-install docs-serve docs-engine-assets docs-landing-assets docs-counts diagnostics-catalogue diagnostics-check docs-check changelog-check changelog-render spec-compliance-check spec-compliance-render self-model mcp-registry-check
+.PHONY: all build docker stdlib-snapshot stdlib-element-ids stdlib-element-ids-check vulncheck sca-tools pip-lock audit audit-npm audit-python audit-rust audit-java extension-libraries-check extension-libraries-sync extension-libraries-pin-check textmate-grammars-check textmate-grammars-publish build-sysml build-re build-wasm-re build-lsp build-grpc build-mcp build-engine build-core build-syntax build-sysml-wasm build-release-wasm build-wasm build-wasm-wasip1 build-wasm-js wasm-check static-check windows-versioninfo-check man man-check man-lint install-tree pgo-profile conformance conformance-pkg conformance-mcp conformance-rust conformance-julia conformance-matlab conformance-dotnet conformance-dotnet-check test test-shard test-quick test-queue coverage coverage-shard coverage-merge lint clean install help ontology-table ontology-table-check ontology-modules ontology-modules-check metaclass-graph metaclass-graph-check python-metamodel python-metamodel-check dotnet-metamodel dotnet-metamodel-check fuml-expected python-test python-coverage scripts-coverage node-coverage vscode-coverage jupyterlab-coverage mcp-npm-coverage dotnet-build dotnet-test dotnet-generate dotnet-generate-goldens dotnet-generate-check python-install jupyter-kernel-install jupyter-kernel-test proto proto-buf python-proto proto-ts proto-rust proto-csharp proto-lint proto-breaking jupyterlab-build jupyterlab-test jupyterlab-install vscode-grammar vscode-build vscode-package emacs-keywords emacs-compile emacs-test docs docs-install docs-serve docs-engine-assets docs-landing-assets docs-counts diagnostics-catalogue diagnostics-check docs-check changelog-check changelog-render spec-compliance-check spec-compliance-render self-model mcp-registry-check
 
 # Version information
 # Only release tags describe a build; the moving `nightly` tag is not a version.
@@ -16,8 +16,8 @@ LDFLAGS := -s -w \
            -X main.GoVersion=$(GO_VERSION)
 # Static binaries: a host-linked libc would pin a build to the builder's glibc.
 # Only Go's net resolver used cgo, so the pure-Go one serves instead.
-GO_BUILD := CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)"
-GO_INSTALL := CGO_ENABLED=0 go install -ldflags "$(LDFLAGS)"
+GO_BUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
+GO_INSTALL := CGO_ENABLED=0 go install -trimpath -ldflags "$(LDFLAGS)"
 
 # Static-analysis tool versions, pinned so CI and local runs agree
 STATICCHECK_VERSION := 2026.2.2
@@ -284,9 +284,9 @@ BROTLI ?= go run -C $(TOOLS_DIR) ./cmd/brotli
 build-release-wasm: stdlib-snapshot ## Build release bin/wasm/release/{sysml-wasm.wasm,sysml-prod.wasm.gz,wasm_exec.js}
 	@echo "Building release WebAssembly assets..."
 	@mkdir -p $(WASM_DIR)/release
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) $(COMBINED_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-wasm.wasm.br) $(abspath $(WASM_DIR)/release/sysml-wasm.wasm)
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-prod.wasm.br) $(abspath $(WASM_DIR)/release/sysml-prod.wasm)
 	gzip -9nf $(WASM_DIR)/release/sysml-prod.wasm
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/release/wasm_exec.js
@@ -302,7 +302,7 @@ build-syntax: stdlib-snapshot ## Build bin/sysml-syntax natively (opt-in; not re
 # host), GOOS=js under Node or a browser through the toolchain's wasm_exec.js. The
 # version stamps are the -X flags every other build passes; there is no Windows
 # resource to embed and no libc to link. `build` stays native: these are opt-in.
-build-wasm: build-wasm-wasip1 build-wasm-js ## Build all seven commands for both WebAssembly targets
+build-wasm: build-wasm-wasip1 build-wasm-js ## Build every command in WASM_COMMANDS for both WebAssembly targets
 
 build-wasm-wasip1: stdlib-snapshot ## Build bin/wasm/wasip1/*.wasm, runnable under a WASI preview 1 runtime
 	@echo "Building WebAssembly (wasip1)..."
@@ -310,7 +310,7 @@ build-wasm-wasip1: stdlib-snapshot ## Build bin/wasm/wasip1/*.wasm, runnable und
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
 		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
-		GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/wasip1/$$cmd.wasm ./cmd/$$cmd || exit 1; \
+		GOOS=wasip1 GOARCH=wasm $(GO_BUILD) $$tags $$gcflags -o $(WASM_DIR)/wasip1/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm))
 	@echo "✓ Built $(WASM_DIR)/wasip1 ($(VERSION))"
@@ -321,7 +321,7 @@ build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
 		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
-		GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/js/$$cmd.wasm ./cmd/$$cmd || exit 1; \
+		GOOS=js GOARCH=wasm $(GO_BUILD) $$tags $$gcflags -o $(WASM_DIR)/js/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/js/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/js/sysml-lsp.wasm))
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/js/wasm_exec.js
@@ -330,8 +330,8 @@ build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js
 build-wasm-re: stdlib-snapshot ## Build bin/wasm/{js,wasip1}/re/sysml.wasm, the RE build, with -tags sysml_re
 	@echo "Building WebAssembly sysml (RE)..."
 	@mkdir -p $(WASM_DIR)/js/re $(WASM_DIR)/wasip1/re
-	GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re -o $(WASM_DIR)/wasip1/re/sysml.wasm ./cmd/sysml
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re -o $(WASM_DIR)/js/re/sysml.wasm ./cmd/sysml
+	GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -tags sysml_re -o $(WASM_DIR)/wasip1/re/sysml.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -tags sysml_re -o $(WASM_DIR)/js/re/sysml.wasm ./cmd/sysml
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/js/wasm_exec.js
 	@echo "✓ Built $(WASM_DIR)/{js,wasip1}/re/sysml.wasm ($(VERSION))"
 
@@ -690,6 +690,17 @@ ontology-table-check: ## Verify the committed metamodel table matches the pinned
 	./scripts/download-pilot-metamodel.sh
 	go run -C $(TOOLS_DIR) ./gen/ontology -check
 	@echo "✓ internal/translate/rdf/ontology/table.go is current"
+
+# The modules are a rendering of Open-MBEE/sysmlv2-rdf-ontology, so they are written on demand
+# into build/ and never committed: that repository stays the one source of the ontology.
+ontology-modules: ## Write the SysML v2 OWL ontology as one Turtle module per metamodel package into build/ontology-modules, from the pinned upstream ontology
+	./scripts/download-ontology-sources.sh
+	go run -C $(TOOLS_DIR) ./gen/ontologymodules
+
+ontology-modules-check: ## Verify the pinned upstream ontology still partitions into modules that hold every source triple once and declare every term of the metamodel table, as CI does
+	./scripts/download-ontology-sources.sh
+	OPENSYSML_REQUIRE_ONTOLOGY_SOURCES=1 go test -C $(TOOLS_DIR) -count=1 -run TestStagedOntologyModules ./gen/ontologymodules
+	@echo "✓ the ontology modules generate from the pinned sources"
 
 metaclass-graph: build-sysml ## Regenerate the metaclass hierarchy Turtle from the committed metamodel table
 	./bin/sysml -metaclass-graph -o internal/translate/rdf/ontology/sysml-metaclasses.ttl
@@ -1064,14 +1075,15 @@ docs: ## Build the documentation site, failing on a broken link
 # or neither page can load its module.
 docs-engine-assets: stdlib-snapshot ## Build the in-browser WebAssembly assets into docs/assets
 	@mkdir -p docs/assets
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) $(COMBINED_WASM_GCFLAGS) -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(CURDIR)/docs/assets/sysml-wasm.wasm.br $(CURDIR)/docs/assets/sysml-wasm.wasm
 	gzip -9nf docs/assets/sysml-wasm.wasm
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o docs/assets/sysml-repl.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -tags sysml_re $(REPL_WASM_GCFLAGS) -o docs/assets/sysml-repl.wasm ./cmd/sysml
 	$(BROTLI) -o $(CURDIR)/docs/assets/sysml-repl.wasm.br $(CURDIR)/docs/assets/sysml-repl.wasm
 	gzip -9nf docs/assets/sysml-repl.wasm
 	@mkdir -p docs/assets/repl-examples
 	@cp examples/runtime-showcase/*.sysml docs/assets/repl-examples/
+	@cp examples/bucket-demo/bucket.sysml docs/assets/repl-examples/
 	@cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" docs/assets/
 	@echo "✓ Built docs/assets/sysml-wasm.wasm.gz, sysml-repl.wasm.gz, repl-examples/ + wasm_exec.js"
 

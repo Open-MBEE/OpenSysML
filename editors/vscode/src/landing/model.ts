@@ -5,13 +5,14 @@ import type {
   Instance,
   Magnitude,
   ModelDiagnostic,
+  RenderViewOptions,
   RenderedView,
   SysMLValue,
 } from "@openmbee/opensysml/browser";
 import { ExecutionError, Model, ParseError, instanceFromJson, renderedViewFromJson } from "@openmbee/opensysml/browser";
 import { normalizeRender } from "../protocol";
 import type { RenderEdge, RenderNode, RenderResult } from "../protocol";
-import type { Scene, SceneAction, SceneClock, SceneJourney, SceneProgram } from "./scene";
+import type { Scene, SceneAction, SceneClock, SceneDynamics, SceneProgram } from "./scene";
 
 export interface Diagnostic {
   message: string;
@@ -92,6 +93,8 @@ export interface LandingModel {
   /** The root the model was instantiated from and drawn as. */
   target: SceneTarget;
   render: RenderResult;
+  /** The DOT form RenderView wrote of the view, as `sysml -render -render-form dot` prints it; empty when the scene draws none. */
+  dot: string;
   parts: Map<string, LandingPart>;
   /** The root itself, which the parts compose; it is not drawn as a box, so it is not among `parts`. */
   root: LandingPart;
@@ -156,7 +159,7 @@ export interface Assignment {
   value: string;
 }
 
-export interface JourneyRun {
+export interface BehaviorRun {
   visited: string[];
   trace: TraceRecord[];
   /** The simulated instant the clock stopped at; absent when the run failed. */
@@ -239,11 +242,13 @@ export function instanceRecord(instance: Instance): EngineInstance {
 
 /** The model a scene paints before the module loads, read from its committed snapshot. */
 export function snapshotModel(scene: Scene): LandingModel {
+  const view = renderedViewFromJson(scene.snapshot.render);
   return landingModel(
     { rootSymbol: scene.rootSymbol, view: scene.view },
     scene.snapshot.hash,
-    renderResult(renderedViewFromJson(scene.snapshot.render)),
+    renderResult(view),
     scene.snapshot.instances.map((instance) => instanceRecord(instanceFromJson(instance))),
+    view.text,
   );
 }
 
@@ -368,7 +373,17 @@ export function landingModel(
   hash: string,
   render: RenderResult,
   instances: readonly EngineInstance[],
+  dot = "",
 ): LandingModel {
+  return { ...shapedModel(target, hash, render, instances), dot };
+}
+
+function shapedModel(
+  target: SceneTarget,
+  hash: string,
+  render: RenderResult,
+  instances: readonly EngineInstance[],
+): Omit<LandingModel, "dot"> {
   if (render.kind === "state") {
     return machineModel(target, hash, render, instances);
   }
@@ -526,7 +541,7 @@ function machineModel(
   hash: string,
   render: RenderResult,
   instances: readonly EngineInstance[],
-): LandingModel {
+): Omit<LandingModel, "dot"> {
   const { rootSymbol } = target;
   const rootName = rootSymbol.slice(rootSymbol.lastIndexOf("::") + 2);
   const machines = render.nodes.filter((node) => node.parent === undefined);
@@ -590,7 +605,7 @@ function actionModel(
   hash: string,
   render: RenderResult,
   instances: readonly EngineInstance[],
-): LandingModel {
+): Omit<LandingModel, "dot"> {
   const { rootSymbol } = target;
   const rootName = rootSymbol.slice(rootSymbol.lastIndexOf("::") + 2);
   const actions = render.nodes.filter((node) => node.parent === undefined);
@@ -627,9 +642,9 @@ function actionModel(
   };
 }
 
-/** stateIdOf is the box a state the engine named is drawn as: a machine's state (by path or unambiguous name), an action's node, or the part a journey's state stands for. */
+/** stateIdOf is the box a state the engine named is drawn as: a machine's state (by path or unambiguous name), or an action's node. */
 export function stateIdOf(model: LandingModel, state: string): string | undefined {
-  return model.machine?.states.get(state)?.id ?? model.action?.nodes.get(state)?.id ?? model.parts.get(state)?.id;
+  return model.machine?.states.get(state)?.id ?? model.action?.nodes.get(state)?.id;
 }
 
 /** sceneTarget is the root a scene draws by default, before any variant is switched on. */
@@ -682,16 +697,20 @@ export async function readModel(
   if (diagnostics.some(blocks)) {
     return { diagnostics };
   }
-  const render = renderResult(
-    await connection.renderView(parsed.hash, target.view, {
-      ports: "minimal",
-      show: scene.show,
-      ...(scene.depth === undefined ? {} : { depth: scene.depth }),
-    }),
-  );
+  const view = await connection.renderView(parsed.hash, target.view, renderOptions(scene));
   const tree = await parsed.instantiate(target.rootSymbol);
   const instances = [tree.root, ...tree.all.filter((instance) => instance.id !== tree.root.id)].map(instanceRecord);
-  return { diagnostics, model: await explained(parsed, landingModel(target, parsed.hash, render, instances)) };
+  return { diagnostics, model: await explained(parsed, landingModel(target, parsed.hash, renderResult(view), instances, view.text)) };
+}
+
+/** renderOptions is what a scene asks RenderView for: a diagram also takes the DOT form, flowing the scene's way. */
+export function renderOptions(scene: Scene): RenderViewOptions {
+  return {
+    ports: "minimal",
+    show: scene.show,
+    ...(scene.depth === undefined ? {} : { depth: scene.depth }),
+    ...(scene.form.kind === "diagram" ? { form: "dot", direction: scene.form.direction } : {}),
+  };
 }
 
 /** valueText is a value as the status line prints it: a quantity's digits and unit, or why it is undetermined. */
@@ -738,32 +757,6 @@ export function rollupLevels(model: LandingModel): string[][] {
   return [...byDepth.entries()].sort(([a], [b]) => b - a).map(([, ids]) => ids);
 }
 
-/** journeyOf is the state machine a scene runs; a scene with another program has none to run. */
-export function journeyOf(scene: Scene): SceneJourney {
-  if (scene.program.kind !== "journey") {
-    throw new Error(`the ${scene.id} scene runs no state machine`);
-  }
-  return scene.program;
-}
-
-/** Runs the scene's state machine on all its events; the states visited name the diagram's parts. */
-export async function journey(
-  connection: Connection,
-  scene: Scene,
-  model: LandingModel,
-  seed?: number,
-): Promise<string[]> {
-  const program = journeyOf(scene);
-  const result = await connection.executeState(model.hash, program.symbol, {
-    events: program.events,
-    ...(seed === undefined ? {} : { schedule: `seed:${seed}` }),
-  });
-  return result.statesVisited.flatMap((state) => {
-    const id = stateIdOf(model, state);
-    return id === undefined ? [] : [id];
-  });
-}
-
 /** clockOf is the clocked run a scene's program is; another program has none. */
 export function clockOf(program: SceneProgram): SceneClock {
   if (program.kind !== "clock") {
@@ -773,7 +766,7 @@ export function clockOf(program: SceneProgram): SceneClock {
 }
 
 /** Runs the program's machine, performed by its object, for its simulated duration, with the trace. */
-export async function runClock(connection: Connection, program: SceneClock, model: LandingModel): Promise<JourneyRun> {
+export async function runClock(connection: Connection, program: SceneClock, model: LandingModel): Promise<BehaviorRun> {
   try {
     const result = await connection.executeState(model.hash, program.symbol, {
       performer: program.performer,
@@ -790,7 +783,7 @@ export async function runClock(connection: Connection, program: SceneClock, mode
 }
 
 /** Performs the program's action on its object, posting its events as the run waits, with the trace. */
-export async function runAction(connection: Connection, program: SceneAction, model: LandingModel): Promise<JourneyRun> {
+export async function runAction(connection: Connection, program: SceneAction, model: LandingModel): Promise<BehaviorRun> {
   try {
     const result = await connection.executeAction(model.hash, program.symbol, {
       performer: program.performer,
@@ -811,24 +804,95 @@ export async function runAction(connection: Connection, program: SceneAction, mo
   }
 }
 
-/** Runs the scene's state machine on `events` with its trace; a seed picks each free choice. */
-export async function runJourney(
-  connection: Connection,
-  scene: Scene,
-  model: LandingModel,
-  events: readonly string[],
-  seed?: number,
-): Promise<JourneyRun> {
+/** One sample of a dynamics: the state it holds at an instant of the run's clock. */
+export interface Sample {
+  time: number;
+  value: number;
+}
+
+export interface DynamicsRun {
+  /** The state at each step the trace recorded, in order; a failed run keeps the ones up to its failure. */
+  samples: Sample[];
+  /** The units the samples are in, as the engine prints them: `L` and `s`; empty for a bare number. */
+  unit: string;
+  timeUnit: string;
+  /** The performer's bound on the state, when the engine evaluates it to a number. */
+  bound?: number;
+  error?: string;
+}
+
+function magnitudeNumber(magnitude: Magnitude): number {
+  switch (magnitude.kind) {
+    case "int":
+      return Number(magnitude.value);
+    case "real":
+      return magnitude.value;
+    case "rational":
+      return Number(magnitude.numerator) / Number(magnitude.denominator);
+  }
+}
+
+/** scalarOf reads the one number a value holds, with its unit: a number, a quantity or a one-component vector of either. */
+export function scalarOf(value: SysMLValue | undefined): { value: number; unit: string } | undefined {
+  switch (value?.kind) {
+    case "int":
+      return { value: Number(value.value), unit: "" };
+    case "real":
+      return { value: value.value, unit: "" };
+    case "quantity":
+      return { value: magnitudeNumber(value.magnitude), unit: value.unit };
+    case "vector":
+      return value.components.length === 1 ? { value: magnitudeNumber(value.components[0]), unit: "" } : undefined;
+    case "vectorQuantity":
+      return value.components.length === 1
+        ? { value: magnitudeNumber(value.components[0].magnitude), unit: value.components[0].unit }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function instantOf(time: DocumentValue): { value: number; unit: string } | undefined {
+  if (typeof time === "number" || typeof time === "bigint") {
+    return { value: Number(time), unit: "" };
+  }
+  if (typeof time === "object" && "magnitude" in time && "unit" in time) {
+    return { value: magnitudeNumber(time.magnitude), unit: time.unit };
+  }
+  return undefined;
+}
+
+/** dynamicsSamples reads the samples of `state` a trace recorded: the `assign` records a dynamics writes at each step. */
+export function dynamicsSamples(trace: readonly DocumentEvent[], state: string): Pick<DynamicsRun, "samples" | "unit" | "timeUnit"> {
+  const samples: Sample[] = [];
+  let unit = "";
+  let timeUnit = "";
+  for (const event of trace) {
+    if (event.kind !== "assign" || event.feature !== state) {
+      continue;
+    }
+    const held = scalarOf(event.value);
+    const at = instantOf(event.time);
+    if (held === undefined || at === undefined) {
+      continue;
+    }
+    samples.push({ time: at.value, value: held.value });
+    unit = held.unit;
+    timeUnit = at.unit;
+  }
+  return { samples, unit, timeUnit };
+}
+
+/** Performs the program's dynamics on its object with the trace, and evaluates the bound its assertion holds the state to. */
+export async function runDynamics(connection: Connection, program: SceneDynamics, model: LandingModel): Promise<DynamicsRun> {
+  const bound = scalarOf(await Model.adopt(connection, model.hash).eval(`${program.performer}.${program.bound}`))?.value;
+  const withBound = bound === undefined ? {} : { bound };
   try {
-    const result = await connection.executeState(model.hash, journeyOf(scene).symbol, {
-      events,
-      trace: true,
-      ...(seed === undefined ? {} : { schedule: `seed:${seed}` }),
-    });
-    return { visited: result.statesVisited, trace: result.trace.map(traceRecord) };
+    const result = await connection.executeAction(model.hash, program.symbol, { performer: program.performer, trace: true });
+    return { ...dynamicsSamples(result.trace, program.state), ...withBound };
   } catch (error) {
     if (error instanceof ExecutionError) {
-      return { visited: [], trace: error.trace.map(traceRecord), error: errorMessage(error) };
+      return { ...dynamicsSamples(error.trace, program.state), ...withBound, error: errorMessage(error) };
     }
     throw error;
   }

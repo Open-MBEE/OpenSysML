@@ -759,6 +759,14 @@ func (e *Evaluator) metaclassName(element Element) (string, bool) {
 	}
 	if !ok && element.IsMembership && element.Membership.kind != "" {
 		actual, ok = element.Membership.kind, true
+		// The declaration alone does not tell a subject, actor, stakeholder or objective membership
+		// from a feature membership; the model does (SysML 8.3.20, 8.3.21).
+		if member := element.Membership.Member; member != nil && e.model != nil && member.Owner() != nil &&
+			actual == "FeatureMembership" && element.Membership.Symbol == nil {
+			if kind := e.structureOwningMembershipMetaclass(member); kind != "" {
+				actual = kind
+			}
+		}
 	}
 	return actual, ok && actual != ""
 }
