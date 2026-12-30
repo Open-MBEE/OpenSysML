@@ -1,0 +1,59 @@
+# What a real Flexo MMS stack takes when edits made through a view-only project
+# are applied to it, measured by TestFlexoInteropApplyThroughViews. This is a
+# ratchet: every line is adjudicated.
+#
+# Regenerate against a running stack (see .agents/skills/flexo-interop):
+#   FLEXO_INTEROP=1 FLEXO_INTEROP_TOKEN=<jwt> \
+#     go test -C tools -count=1 ./referee/flexo -run TestFlexoInteropApplyThroughViews -update-flexo
+#
+# The fixture binds two owner projects and one that holds only views of them.
+# commits counts what each round added to a project: an owner takes its own
+# edits, the view project none after its first load, and a refused round none
+# anywhere, though another owner's edit in it could have been applied.
+
+[viewed]
+fixture	viewed_model.sysml
+
+[viewed.initial]
+applied	yes
+overview	creates=15	updates=0	deletes=0	conflicts=0	commits=+1
+requirements	creates=18	updates=0	deletes=0	conflicts=0	commits=+1
+vehicles	creates=23	updates=0	deletes=0	conflicts=0	commits=+1
+
+[viewed.owners-edited]
+applied	yes
+overview	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+requirements	creates=0	updates=1	deletes=0	conflicts=0	commits=+1
+vehicles	creates=0	updates=3	deletes=0	conflicts=0	commits=+1
+
+[viewed.second-run]
+applied	yes
+overview	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+requirements	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+vehicles	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+
+[viewed.view-exit]
+applied	no
+overview	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+requirements	creates=0	updates=0	deletes=3	conflicts=1	commits=+0
+requirements	view-exit	mass
+vehicles	creates=0	updates=3	deletes=0	conflicts=0	commits=+0
+
+[viewed.variant-selection]
+applied	no
+overview	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+requirements	creates=0	updates=1	deletes=0	conflicts=0	commits=+0
+vehicles	creates=0	updates=2	deletes=0	conflicts=1	commits=+0
+vehicles	variant-selection	city-car-engine
+
+[viewed.view-exit-confirmed]
+applied	yes
+overview	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+requirements	creates=0	updates=1	deletes=3	conflicts=0	commits=+1
+vehicles	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+
+[viewed.last-run]
+applied	yes
+overview	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+requirements	creates=0	updates=0	deletes=0	conflicts=0	commits=+0
+vehicles	creates=0	updates=0	deletes=0	conflicts=0	commits=+0

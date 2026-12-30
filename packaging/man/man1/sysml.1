@@ -780,6 +780,10 @@ Sync state file recording project, branch and last\-seen commit; default
 Confirm repository\-side deletes; without it the diff reports them but
 applying is refused
 .TP
+.B \-sync\-confirm\-view\-exits
+Confirm edits that take an element out of every view of another project
+showing it; without it they are conflicts
+.TP
 .B \-sync\-mint\-ids
 Mint a UUID for each unannotated element being created, so the repository can
 address it stably
@@ -1284,6 +1288,13 @@ The last\-seen commit is tool state in <model>.sync.json (or \-sync\-state),
 never written into the notation. \-sync\-apply refuses a change set the dry
 run would have flagged, sends each update under its retained id, and records
 the resulting commit; the token comes from FLEXO_INTEROP_TOKEN.
+.PP
+A model of several projects, each under its own @ProjectRef, syncs every
+project with its own branch: the state keeps one last\-seen commit per
+project, and unless every project's changes can be applied none is. An edit to
+an element another project's view shows needs a declared @ElementId, may not
+change which variant is selected, and needs \-sync\-confirm\-view\-exits when
+no view would show the element any more.
 .SH REFACTORING THE MODEL
 .RS 2
 .nf

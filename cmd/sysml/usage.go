@@ -444,6 +444,13 @@ func doc() usage.Doc {
 					"refuses a change set the dry run would have flagged, sends each " +
 					"update under its retained id, and records the resulting commit; " +
 					"the token comes from " + syncTokenEnv + ".",
+				"A model of several projects, each under its own @ProjectRef, syncs " +
+					"every project with its own branch: the state keeps one last-seen " +
+					"commit per project, and unless every project's changes can be " +
+					"applied none is. An edit to an element another project's view " +
+					"shows needs a declared @ElementId, may not change which variant is " +
+					"selected, and needs -sync-confirm-view-exits when no view would " +
+					"show the element any more.",
 			},
 		}, {
 			Title: "Refactoring the model",
@@ -1169,6 +1176,7 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("sync-base", fileArg),
 			usage.Opt("sync-state", fileArg),
 			usage.Opt("sync-confirm-deletes", ""),
+			usage.Opt("sync-confirm-view-exits", ""),
 			usage.Opt("sync-mint-ids", ""),
 			usage.Opt("sync-annotate", fileArg),
 		},

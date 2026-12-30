@@ -1100,7 +1100,10 @@ func TestSelfModelSyncMatchesImplementation(t *testing.T) {
 	if declared, actual := sync.str("changeKinds"), strings.Join(changeKinds, ", "); declared != actual {
 		t.Errorf("identity.sysml says changeKinds = %q, the implementation has %q", declared, actual)
 	}
-	conflictKinds := []string{string(reposync.ConflictMissingID), string(reposync.ConflictRepositoryChanged)}
+	conflictKinds := []string{
+		string(reposync.ConflictMissingID), string(reposync.ConflictRepositoryChanged), string(reposync.ConflictDerivedID),
+		string(reposync.ConflictVariantSelection), string(reposync.ConflictViewExit),
+	}
 	if declared, actual := sync.str("conflictKinds"), strings.Join(conflictKinds, ", "); declared != actual {
 		t.Errorf("identity.sysml says conflictKinds = %q, the implementation has %q", declared, actual)
 	}
