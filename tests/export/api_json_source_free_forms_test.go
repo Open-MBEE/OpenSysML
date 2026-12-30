@@ -88,6 +88,7 @@ func TestSuccessionsBesideAliasAndImportReadBackFromInterchange(t *testing.T) {
 		"alias of another action before first":           `package T { action s { action a; action c; alias b for c; first a; } }`,
 		"alias before first, then declaration":           `package T { action s { action a; alias b for a; first a; then action c; } }`,
 		"alias after first":                              `package T { action s { action a; first a; alias b for a; } }`,
+		"alias, then first of a name nothing declares":   `package T { action s { alias j for b; action b; first a; first b; } }`,
 		"alias before a declared succession":             `package T { action s { action a; action c; alias b for a; first a then c; } }`,
 		"alias of a definition ahead of the action":      `package T { part def P; action s { alias b for P; action a; first a; then action c; } }`,
 		"alias of a definition last":                     `package T { part def P; action s { action a; first a; then action c; alias b for P; } }`,
@@ -151,6 +152,12 @@ func TestForwardFirstBesideAliasAndImportReadsBackFromInterchange(t *testing.T) 
 		"then declaration after then done and an alias":    `package T { action s { action a; then done; alias k for a; then action b; } }`,
 		"alias beside first b, then b, first b then a":     `package T { action s { action b; alias k for a; action a; first b; then b; first b then a; } }`,
 		"alias beside first b, then b, first a then b":     `package T { action s { action b; alias k for a; action a; first b; then b; first a then b; } }`,
+		"forward first of an action a then introduces":     `package T { action s { action a; first c; action b; then action c; } }`,
+		"forward first of a then's action, alias":          `package T { action s { action a; alias k for b; first c; action b; then action c; } }`,
+		"forward first of a then's action, first, alias":   `package T { action s { action a; first a; alias k for b; first c; action b; then action c; } }`,
+		"forward first of a then's action, fork":           `package T { action s { action a; alias k for b; first c; fork b; then action c; } }`,
+		"forward first of a then's action, two firsts":     `package T { action s { action c; action b; first a; first c; then action a; } }`,
+		"forward first of a then's action, then done":      `package T { action s { action a; alias k for b; first c; action b; then action c; then done; } }`,
 	} {
 		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
 			t.Run(name+" with "+form, func(t *testing.T) {
@@ -245,6 +252,13 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 		"then naming the action a then introduces, first start": `package T { action s { first start; first a; then action a; then a; } }`,
 		"then naming the action a then introduces, import":      q + `private import Q::*; first a; then action a; then a; } }`,
 		"then naming the action before it, alias later":         `package T { action s { action a; action b; then b; alias k for a; then action c; } }`,
+		"then naming its action after first a then done":        `package T { action s { action a; first a then done; action b; then b; } }`,
+		"then naming its action after first then done, import":  q + `action a; first a then done; private import Q::*; action b; then b; } }`,
+		"then naming its action, first then done, import last":  q + `action a; first a then done; action b; then b; private import Q::*; } }`,
+		"then naming the action a perform names":                `package T { action s { perform b; action b; then b; } }`,
+		"then naming the action a perform names, first ahead":   `package T { action s { first b; perform b; action b; then b; } }`,
+		"then naming the action a perform names, firsts after":  `package T { action s { perform b; action b; then b; first start; first b; } }`,
+		"then naming the action a perform names, first then":    `package T { action s { perform a; action a; then a; first start then a; } }`,
 	} {
 		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
 			t.Run(name+" with "+form, func(t *testing.T) {
@@ -266,8 +280,35 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 	}
 }
 
-// sourceFreeFormReadBack converts the model to the interchange form, reads the notation back and
-// converts that again, holding the two documents to want.
+// Known limit: `then done;` ahead of a member the body names `done` reaches that member, which no
+// notation written before its declaration names, so the graph is refused.
+func TestThenDoneAheadOfAMemberNamedDoneIsRefusedFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, model := range map[string]string{
+		"action named done":           `package T { action s { action a; then done; action done; } }`,
+		"fork named done, then join":  `package T { action s { first d; then done; fork done; then join <d>; } }`,
+		"fork named done, first done": `package T { action s { first d; then done; first done; fork done; then join d; } }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+" with "+form, func(t *testing.T) {
+				t.Parallel()
+				options := convert.Options{Interchange: true, ID: id}
+				doc, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
+				if err != nil {
+					t.Fatalf("to the interchange form: %v", err)
+				}
+				back, _, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
+				if err == nil {
+					t.Fatalf("the limit no longer holds; move the row to a read-back test\n%s", back)
+				}
+				if !strings.Contains(err.Error(), "does not read back as") {
+					t.Errorf("refused for another reason: %v", err)
+				}
+			})
+		}
+	}
+}
+
 // A `first start;` written again takes the place it is written at, and so does what follows it.
 func TestRepeatedFirstStartReadsBackFromInterchange(t *testing.T) {
 	t.Parallel()
@@ -295,6 +336,8 @@ func TestRepeatedFirstStartReadsBackFromInterchange(t *testing.T) {
 	}
 }
 
+// sourceFreeFormReadBack converts the model to the interchange form, reads the notation back and
+// converts that again, holding the two documents to want.
 func sourceFreeFormReadBack(t *testing.T, options convert.Options, file, want, model string) {
 	t.Helper()
 	doc, err := convert.ConvertWith(file, []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)

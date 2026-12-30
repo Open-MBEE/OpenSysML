@@ -2142,6 +2142,11 @@ func (d *decoder) successionChild(src *keptSources, child *element) (bool, error
 				from = src.sourceBefore(0)
 			}
 		}
+		// A succession leaving the member it reaches sequences from no member written before that one
+		// but a `first` naming it (`perform b; action b; then b;` is none).
+		if source, states := d.sourceEnd(child); states && target != nil && source.Value == target.iri && (from == nil || !d.initialNode(from)) {
+			return false, d.positionalError(child, "from", "before the member it introduces")
+		}
 		if err := d.attachable(child, from); err != nil {
 			return false, err
 		}

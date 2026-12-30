@@ -40,8 +40,9 @@ type element struct {
 	// place the encoder named the member by.
 	indexStated bool
 	positional  bool
-	// afterAbsorbed marks a `then done;`, whose final node takes the place before it and is no element.
-	afterAbsorbed bool
+	// afterDone is the `done` a `then done;` reaches: a final node taking the place before it and no
+	// element, unless the body declares a member of that name ahead of it.
+	afterDone string
 	// trailing marks a result expression the graph gives no index: it follows
 	// every indexed member, as the grammar has it.
 	trailing bool
@@ -1025,7 +1026,9 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 		if n, ok := positionalIndex(d.graph, subject); ok {
 			el.memberIndex, el.positional = n, true
 		}
-		el.afterAbsorbed = el.positional && d.thenDone(subject)
+		if el.positional {
+			el.afterDone = d.thenDone(subject)
+		}
 	}
 	// The identity key. An old graph without sysml:elementId is keyed on
 	// the encoding of its name, which is what its IRIs carry.
@@ -2466,8 +2469,9 @@ func seatPositional(elements []*element) {
 		}
 	}
 	absorbed := map[int]bool{}
-	for _, el := range leading {
-		if el.afterAbsorbed && el.memberIndex > 0 {
+	for i, el := range leading {
+		declaredAhead := slices.ContainsFunc(leading[:i], func(earlier *element) bool { return earlier.iri == el.afterDone })
+		if el.afterDone != "" && el.memberIndex > 0 && !declaredAhead {
 			absorbed[el.memberIndex-1] = true
 		}
 	}
@@ -6513,11 +6517,13 @@ func intOf(g *rdf.Graph, subject rdf.Term, property string) int {
 	return n
 }
 
-// thenDone is normalizer.thenDone read off the normalized graph: a `then` reaching a `done`.
-func (d *decoder) thenDone(subject rdf.Term) bool {
+// thenDone is the `done` a `then` reaches, read off the normalized graph as normalizer.thenDone reads it.
+func (d *decoder) thenDone(subject rdf.Term) string {
 	form, _ := d.graph.Lexical(subject, rdf.OpenSysML+xEndForm)
 	target := firstIRI(d.graph, subject, pTargetFeature)
 	name, _ := d.graph.Lexical(target, rdf.SysML+pDeclaredName)
-	_, declared := d.graph.Object(target, rdf.SysML+pOwner)
-	return form == formThen && name == ast.DoneFeature && !declared && ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession")
+	if form != formThen || name != ast.DoneFeature || !ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession") {
+		return ""
+	}
+	return target.Value
 }

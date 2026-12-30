@@ -884,14 +884,17 @@ func (n *normalizer) deriveSuccessionEnds() {
 			continue
 		}
 		source, sourceImplied, target, targetWritten := n.successionEnds(subject)
-		previous, next := n.sequencedNeighbours(owner, subject)
+		members := n.writtenOrMembers(owner)
+		at := slices.Index(members, subject)
+		previous, next := n.sequencedNeighbours(owner, members, at)
 		// `action b; then b;` writes no source end and states b as its source: a succession from b,
 		// which `then action b;` states too where a succession is written right before it.
-		leavesTarget := source.Value == "" && firstIRI(graph, subject, pSourceFeature) == target && !n.followsSuccession(owner, target)
+		leavesTarget := source.Value == "" && firstIRI(graph, subject, pSourceFeature) == target && !n.followsSuccession(owner, members, at-1)
 		if target.Value != "" && target == previous && !leavesTarget {
 			// `then action b;` is listed after the member it introduces, so it sequences from the
 			// member before that one (SysML v2 1.0 § 7.17.4).
-			previous, _ = n.sequencedNeighbours(owner, previous)
+			// The member is the entry right before the succession, wherever a `first` names it too.
+			previous, _ = n.sequencedNeighbours(owner, members, lastIndex(members[:at], previous))
 		}
 		if sourceImplied && n.sequencesFrom(source, previous) {
 			source = rdf.Term{}
@@ -926,12 +929,8 @@ func (n *normalizer) deriveSuccessionEnds() {
 
 // followsSuccession reports a member written right after a succession to a node outside the body
 // (`then done;`), an alias or an import aside: a `then` introducing it has no member to sequence from.
-func (n *normalizer) followsSuccession(owner, member rdf.Term) bool {
-	members, ok := n.writtenMembers[owner.Value]
-	if !ok {
-		members = n.ownerMembers[owner.Value]
-	}
-	for i := slices.Index(members, member) - 1; i >= 0; i-- {
+func (n *normalizer) followsSuccession(owner rdf.Term, members []rdf.Term, at int) bool {
+	for i := at - 1; i >= 0; i-- {
 		m := n.meta(members[i])
 		if importMetaclassName(m) || n.aliasMembership(members[i]) {
 			continue
@@ -940,8 +939,10 @@ func (n *normalizer) followsSuccession(owner, member rdf.Term) bool {
 			return false
 		}
 		// A succession between members of the body is none to sequence from either.
+		// One written with both ends (`first a then done;`) leaves the member before it to sequence from.
 		if target := firstIRI(n.graph, members[i], pTargetFeature); n.memberOwner[target.Value] != owner {
-			return target.Value != ""
+			source, implied, _, _ := n.successionEnds(members[i])
+			return target.Value != "" && (source.Value == "" || implied)
 		}
 	}
 	return false
@@ -985,7 +986,10 @@ func (n *normalizer) successionEnds(subject rdf.Term) (source rdf.Term, sourceIm
 // sequencedNeighbours is the members a `then` is written between: the
 // feature (or `first` member) before it, which an empty source end sequences
 // from (SysML v2 1.0 § 7.17.4), and the next, which `then` ahead of it targets.
-func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, next rdf.Term) {
+func (n *normalizer) sequencedNeighbours(owner rdf.Term, members []rdf.Term, at int) (previous, next rdf.Term) {
+	if at < 0 {
+		return previous, next
+	}
 	membershipMembers := map[string]bool{}
 	for _, property := range []string{pOwnedRelationship, pOwnedMembership} {
 		for _, membership := range n.graph.Objects(owner, rdf.SysML+property) {
@@ -1012,29 +1016,37 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		return m != "" && !ontology.IsAncestorOrSelf(m, "Succession") &&
 			(m == mMembership || m == mSubaction || !relationshipLike(m))
 	}
-	members, ok := n.writtenMembers[owner.Value]
-	if !ok {
-		members = n.ownerMembers[owner.Value]
+	for j := at - 1; j >= 0; j-- {
+		if sequenced(members[j]) && !n.writtenDirectioned(members[j]) {
+			previous = members[j]
+			break
+		}
 	}
-	for i, member := range members {
-		if member != subject {
-			continue
+	for _, candidate := range members[at+1:] {
+		if sequenced(candidate) {
+			next = candidate
+			break
 		}
-		for j := i - 1; j >= 0; j-- {
-			if sequenced(members[j]) && !n.writtenDirectioned(members[j]) {
-				previous = members[j]
-				break
-			}
-		}
-		for _, candidate := range members[i+1:] {
-			if sequenced(candidate) {
-				next = candidate
-				break
-			}
-		}
-		break
 	}
 	return previous, next
+}
+
+// writtenOrMembers is the owner's members as written, each `first a;` in its place.
+func (n *normalizer) writtenOrMembers(owner rdf.Term) []rdf.Term {
+	if members, ok := n.writtenMembers[owner.Value]; ok {
+		return members
+	}
+	return n.ownerMembers[owner.Value]
+}
+
+// lastIndex is the place of the last entry of members that is member, or -1.
+func lastIndex(members []rdf.Term, member rdf.Term) int {
+	for i := len(members) - 1; i >= 0; i-- {
+		if members[i] == member {
+			return i
+		}
+	}
+	return -1
 }
 
 // writtenDirectioned is decoder.writtenDirectioned read off an element graph: a parameter,
@@ -1216,7 +1228,8 @@ func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int, pla
 func (n *normalizer) indexNamingMembership(owner string, m rdf.Term, nth, i int) {
 	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
-		if n.meta(ms) != mMembership || firstIRI(graph, ms, pMemberElement) != m {
+		// A name that resolved to nothing is the literal the membership keeps for it.
+		if n.meta(ms) != mMembership || firstObject(graph, ms, pMemberElement) != m {
 			continue
 		}
 		if nth == 0 {
@@ -1621,7 +1634,9 @@ func (n *normalizer) thenDone(member rdf.Term) bool {
 	}
 	source, implied, target, _ := n.successionEnds(member)
 	name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
-	_, declared := n.memberOwner[target.Value]
+	// A member of that name the body declares ahead is the one `then done;` names, and takes no place.
+	members := n.ownerMembers[n.memberOwner[member.Value].Value]
+	declared := slices.Contains(members[:max(slices.Index(members, member), 0)], target)
 	return (source.Value == "" || implied) && name == ast.DoneFeature && !declared
 }
 
