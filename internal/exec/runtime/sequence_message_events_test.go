@@ -370,3 +370,66 @@ func TestOccurrenceTransfersWhatEveryRedefinedMessageAgreesOn(t *testing.T) {
 		})
 	}
 }
+
+// A payload of several types conforms to a redefined one when each type of that one is met by one of its
+// own, however they are listed (KerML 7.3.4.2). A bound payload value wins over a default the other
+// redefined messages give, and a default applies only where none binds (KerML 7.4.11, 8.3.4.8.6).
+func TestOccurrenceTransfersSeveralTypedAndDefaultedPayloads(t *testing.T) {
+	const parts = `part client { event occurrence sent; } part server { event occurrence got; }`
+	const ends = ` from client.sent to server.got; }`
+	typed := func(base, own string) string {
+		return `item def X; item def Y; item def W; item def XSub :> X;
+			occurrence def Base { ` + parts + ` message ping of ` + base + ends + `
+			occurrence def Der :> Base { message pinged :>> ping of ` + own + `; }`
+	}
+	valued := func(p, q, m string) string {
+		return `occurrence def P { ` + parts + ` message a of p : ScalarValues::Integer ` + p + ends + `
+			occurrence def Q { ` + parts + ` message b of p : ScalarValues::Integer ` + q + ends + `
+			occurrence def Der :> P, Q { message m :>> ` + m + `; }`
+	}
+	tests := []struct {
+		name, model string
+		value       int64
+		want        error
+		message     string
+	}{
+		{"the required type listed second", typed("Y", "p : X, Y"), 0, nil, ""},
+		{"the required type listed first", typed("Y", "p : Y, X"), 0, nil, ""},
+		{"a specialization of the required type among several", typed("X", "p : Y, XSub"), 0, nil, ""},
+		{"several required types", typed("p : X, Y", "p : Y, W, XSub"), 0, nil, ""},
+		{"several required types, reversed", typed("p : Y, X", "p : XSub, W, Y"), 0, nil, ""},
+		{"several required types, one unmet", typed("p : X, Y", "p : W, X"), 0, lower.ErrMessagePayloadConflict, "conforms to the others"},
+		{"a default and a bound value", valued("default = 1", "= 42", "a, b"), 42, nil, ""},
+		{"a bound value and a default", valued("default = 1", "= 42", "b, a"), 42, nil, ""},
+		{"one default", valued("default = 1", "", "a, b"), 1, nil, ""},
+		{"two different defaults", valued("default = 1", "default = 2", "a, b"), 0, lower.ErrMessagePayloadConflict, "each give it a default value, and none binds one"},
+		{"two bound values", valued("= 1", "= 2", "a, b"), 0, lower.ErrMessagePayloadConflict, "each bind a value to it"},
+		{"its own value over a default", valued("default = 1", "default = 2", "a, b of p : ScalarValues::Integer = 7"), 7, nil, ""},
+		{"its own default over a bound value and a default", valued("default = 1", "= 42", "a, b of p : ScalarValues::Integer default = 7"), 7, nil, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {`+tt.model+`}`))
+			run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), "Der", ast.DefOccurrence))
+			if tt.want != nil {
+				if !errors.Is(err, tt.want) || !strings.Contains(err.Error(), tt.message) {
+					t.Fatalf("error = %v, want %v saying %q", err, tt.want, tt.message)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ExecuteOccurrence: %v", err)
+			}
+			if len(run.Transfers) != 1 {
+				t.Fatalf("transfers = %v, want one", transferNames(run))
+			}
+			msg := run.Transfers[0].Message
+			if msg.Signal == nil {
+				t.Errorf("the message is typed by no payload type")
+			}
+			if tt.value != 0 && (msg.Value == nil || msg.Value.Const.Int != tt.value) {
+				t.Errorf("value = %v, want %d", msg.Value, tt.value)
+			}
+		})
+	}
+}

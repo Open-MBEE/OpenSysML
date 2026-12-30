@@ -502,17 +502,20 @@ func (l *sequenceLowerer) messageEnds(sym *symbols.Symbol, end int, seen map[*sy
 }
 
 // payload gives a transfer the payload its message and the messages that one redefines state. A
-// redefinition is a subsetting (KerML 7.3.4.5, 7.3.4.4), so the payload conforms to every stated type:
-// the transfer carries the stated type conforming to all the others, and a message stating none that
-// does is a typed error. The value is the one the message binds, else the one the messages it
-// redefines bind (KerML 7.4.11); two of them binding one each is the same error.
+// redefinition is a subsetting (KerML 7.3.4.5, 7.3.4.4), so the payload conforms to every stated one:
+// the transfer carries the stated payload conforming to all the others, and a message stating none that
+// does is a typed error. A payload of several types holds values of all of them (KerML 7.3.4.2), so it
+// conforms to another when each type of that one is met by one of its own, in whatever order they are
+// listed. The value is the one the message states, else the one the messages it redefines bind, else
+// the default they give (KerML 7.4.11); two of them binding one each, or two giving a default where
+// none binds, is the same error.
 func (l *sequenceLowerer) payload(t *Transfer) error {
 	if l.resolver == nil {
 		return nil
 	}
 	type statement struct {
 		message *symbols.Symbol
-		typ     *symbols.Symbol
+		types   []*symbols.Symbol
 	}
 	var stated []statement
 	for _, message := range append([]*symbols.Symbol{t.Message}, l.model.AllRedefinedFeatures(t.Message)...) {
@@ -522,30 +525,34 @@ func (l *sequenceLowerer) payload(t *Transfer) error {
 		}
 		switch ends := usage.FlowEnds; {
 		case ends.PayloadDecl != nil:
+			stated = append(stated, statement{message: message, types: l.model.FeatureTypes(message.Scope.MemberDeclaring(ends.PayloadDecl))})
+		case ends.Payload != nil:
 			st := statement{message: message}
-			if types := l.model.FeatureTypes(message.Scope.MemberDeclaring(ends.PayloadDecl)); len(types) > 0 {
-				st.typ = types[0]
+			if typ, _ := l.resolver.ResolveTarget(message.OwnerScope, ends.Payload); typ != nil {
+				st.types = []*symbols.Symbol{typ}
 			}
 			stated = append(stated, st)
-		case ends.Payload != nil:
-			typ, _ := l.resolver.ResolveTarget(message.OwnerScope, ends.Payload)
-			stated = append(stated, statement{message: message, typ: typ})
 		}
 	}
 	if len(stated) > 0 {
-		chosen := -1
-		for i, st := range stated {
-			if chosen < 0 && !slices.ContainsFunc(stated, func(other statement) bool {
-				return other.typ != nil && (st.typ == nil || !l.model.Conforms(st.typ, other.typ))
-			}) {
-				chosen = i
+		conforms := func(st, other statement) bool {
+			for _, required := range other.types {
+				if !slices.ContainsFunc(st.types, func(typ *symbols.Symbol) bool { return l.model.Conforms(typ, required) }) {
+					return false
+				}
 			}
+			return true
 		}
+		chosen := slices.IndexFunc(stated, func(st statement) bool {
+			return !slices.ContainsFunc(stated, func(other statement) bool { return !conforms(st, other) })
+		})
 		if chosen < 0 {
 			var names []string
 			for _, st := range stated {
-				if st.typ != nil && !slices.Contains(names, st.typ.Name) {
-					names = append(names, st.typ.Name)
+				for _, typ := range st.types {
+					if !slices.Contains(names, typ.Name) {
+						names = append(names, typ.Name)
+					}
 				}
 			}
 			return fmt.Errorf("%w: no one of the types %s conforms to the others", ErrMessagePayloadConflict, strings.Join(names, ", "))
@@ -553,18 +560,26 @@ func (l *sequenceLowerer) payload(t *Transfer) error {
 		t.PayloadOf = stated[chosen].message
 		t.Payload = t.PayloadOf.Decl.(*ast.Usage).FlowEnds
 	}
-	binding := l.payloadValues(t.Message, map[*symbols.Symbol]bool{})
-	if len(binding) > 1 {
-		return fmt.Errorf("%w: messages %s and %s each bind a value to it", ErrMessagePayloadConflict, orAnonymous(binding[0].Name), orAnonymous(binding[1].Name))
+	valued := l.payloadValues(t.Message, map[*symbols.Symbol]bool{})
+	isDefault := func(sym *symbols.Symbol) bool { return sym.Decl.(*ast.Usage).FlowEnds.PayloadDecl.ValueIsDefault }
+	if bound := slices.DeleteFunc(slices.Clone(valued), isDefault); len(bound) > 0 && t.Message != valued[0] {
+		valued = bound
 	}
-	if len(binding) == 1 {
-		t.Value, t.ValueOf = binding[0].Decl.(*ast.Usage).FlowEnds.PayloadDecl.Value, binding[0]
+	if len(valued) > 1 {
+		what := "bind a value to it"
+		if isDefault(valued[0]) {
+			what = "give it a default value, and none binds one"
+		}
+		return fmt.Errorf("%w: messages %s and %s each %s", ErrMessagePayloadConflict, orAnonymous(valued[0].Name), orAnonymous(valued[1].Name), what)
+	}
+	if len(valued) == 1 {
+		t.Value, t.ValueOf = valued[0].Decl.(*ast.Usage).FlowEnds.PayloadDecl.Value, valued[0]
 	}
 	return nil
 }
 
-// payloadValues are the messages whose payload binds the value a message's payload has: the message
-// itself, else those every message it redefines reaches, each once.
+// payloadValues are the messages whose payload gives the value a message's payload has, bound or by
+// default: the message itself, else those every message it redefines reaches, each once.
 func (l *sequenceLowerer) payloadValues(sym *symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
 	seen[sym] = true
 	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.FlowEnds != nil && usage.FlowEnds.PayloadDecl != nil && usage.FlowEnds.PayloadDecl.Value != nil {
