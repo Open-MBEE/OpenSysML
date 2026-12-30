@@ -47,6 +47,8 @@ func TestReturnParameterCountCountsInheritedOnes(t *testing.T) {
 		{"parameter shifted by a redefinition further up", "m.kerml", "function P { return p; out a; out b; } function Q :> P { return q redefines a; } function Q1 :> Q; function Q2 :> Q1; function R :> P { return r redefines b; } function R1 :> R; function R2 :> R1; function S :> P, Q2, R2 { out c; }", 0},
 		{"parameter shifted after an in parameter", "m.kerml", "function P { in i; out a; out b; } function Q :> P { return q redefines a; } function R :> P { return r redefines b; } function S :> P, Q, R { in j; out c; }", 0},
 		{"parameter at the same position after an in parameter", "m.kerml", "function P { in i; out a; } function Q :> P { return q redefines a; } function S :> P, Q { in j; out c; }", 1},
+		{"override of the first of two a general holds", "m.kerml", "function M :> H, F; function N :> H, M { return n; } function K :> H, N; function L :> H, K { return l redefines N::n; }", 4},
+		{"override of the first of two, one named", "m.kerml", "function P { out a; return p; out b; out c; } function M :> F, P; function N :> M { return n redefines P::b; } function K :> N; function L :> P, K { return l redefines P::c; }", 3},
 		{"parameter that names another of the general's", "m.kerml", "function P { out a; out b; } function Q :> P { return q redefines a; } function S :> P, Q, F { out c redefines P::b; }", 0},
 		{"override below a function left with none", "m.kerml", "function A :> F { out a redefines F::r; } function M :> F, A; function B :> A, M { return b; } function C :> B { out c redefines F::r; }", 2},
 		{"no function", "m.kerml", "behavior A { out r; } behavior B { out s; } behavior C :> A, B;", 0},

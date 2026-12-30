@@ -96,6 +96,11 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	}
 
 	held.members = slices.Clone(owned)
+	for _, feature := range owned {
+		if Inheritable(feature) {
+			held.passed = append(held.passed, feature)
+		}
+	}
 	for _, feature := range inheritable {
 		removed := redefined[feature] || targets[feature] ||
 			w.reaches(feature, func(target *symbols.Symbol) bool { return targets[target] })
@@ -108,11 +113,6 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 			held.redefined = append(held.redefined, feature)
 		default:
 			held.members = append(held.members, feature)
-		}
-	}
-	for _, feature := range owned {
-		if Inheritable(feature) {
-			held.passed = append(held.passed, feature)
 		}
 	}
 	for _, feature := range redefining {
