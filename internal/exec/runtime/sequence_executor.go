@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -389,8 +390,8 @@ func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Insta
 		return msg, nil
 	}
 	if decl := t.Payload.PayloadDecl; decl != nil {
-		if typ := ctx.payloadType(t.PayloadOf, decl); typ != nil {
-			msg.SignalType, msg.Signal = typ.Name, typ
+		if types := ctx.payloadTypes(t.PayloadOf, decl); len(types) > 0 {
+			msg.SignalType, msg.Signal, msg.Signals = types[0].Name, types[0], types[1:]
 		}
 	} else if typ, ok := ctx.Resolver().ResolveTarget(t.PayloadOf.OwnerScope, t.Payload.Payload); ok {
 		msg.SignalType, msg.Signal = typ.Name, typ
@@ -412,18 +413,29 @@ func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Insta
 	return msg, nil
 }
 
-// payloadType is the definition a declared payload is typed by, nil for none.
-func (ctx *Context) payloadType(message *symbols.Symbol, decl *ast.Usage) *symbols.Symbol {
+// payloadTypes are the definitions a declared payload is typed by, the one its
+// feature is held as first, none for an untyped one. A payload of several types
+// is an instance of each (KerML 7.3.4.2).
+func (ctx *Context) payloadTypes(message *symbols.Symbol, decl *ast.Usage) []*symbols.Symbol {
 	payload := message.Scope.MemberDeclaring(decl)
 	if payload == nil {
 		return nil
 	}
+	var types []*symbols.Symbol
 	for _, feat := range ctx.FeaturesOf(message) {
-		if feat.Symbol == payload {
-			return feat.Type
+		if feat.Symbol == payload && feat.Type != nil {
+			types = append(types, feat.Type)
 		}
 	}
-	return nil
+	if len(types) == 0 || ctx.model.semantics == nil {
+		return types
+	}
+	for _, typ := range ctx.model.semantics.FeatureTypes(payload) {
+		if !slices.Contains(types, typ) {
+			types = append(types, typ)
+		}
+	}
+	return types
 }
 
 // payloadObject is the object a payload value holds, if it holds one.

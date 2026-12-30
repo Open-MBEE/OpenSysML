@@ -405,7 +405,16 @@ func TestOccurrenceTransfersSeveralTypedAndDefaultedPayloads(t *testing.T) {
 		{"two different defaults", valued("default = 1", "default = 2", "a, b"), 0, lower.ErrMessagePayloadConflict, "each give it a default value, and none binds one"},
 		{"two bound values", valued("= 1", "= 2", "a, b"), 0, lower.ErrMessagePayloadConflict, "each bind a value to it"},
 		{"its own value over a default", valued("default = 1", "default = 2", "a, b of p : ScalarValues::Integer = 7"), 7, nil, ""},
-		{"its own default over a bound value and a default", valued("default = 1", "= 42", "a, b of p : ScalarValues::Integer default = 7"), 7, nil, ""},
+		{"a bound value over its own default", valued("default = 1", "= 42", "a, b of p : ScalarValues::Integer default = 7"), 42, nil, ""},
+		{"its own default over two defaults", valued("default = 1", "default = 2", "a, b of p : ScalarValues::Integer default = 7"), 7, nil, ""},
+		{"a bound value over the default of the message redefining it", `occurrence def BaseBound { ` + parts + ` message a of p : ScalarValues::Integer = 42` + ends + `
+			occurrence def Der :> BaseBound { message m :>> a of p : ScalarValues::Integer default = 1; }`, 42, nil, ""},
+		{"a bound value over a default between it and the message", `occurrence def BaseBound { ` + parts + ` message a of p : ScalarValues::Integer = 42` + ends + `
+			occurrence def MidDef :> BaseBound { message b :>> a of p : ScalarValues::Integer default = 1; }
+			occurrence def Der :> MidDef { message m :>> b; }`, 42, nil, ""},
+		{"a bound value between a default and the message", `occurrence def BaseDef { ` + parts + ` message a of p : ScalarValues::Integer default = 1` + ends + `
+			occurrence def MidBound :> BaseDef { message b :>> a of p : ScalarValues::Integer = 42; }
+			occurrence def Der :> MidBound { message m :>> b; }`, 42, nil, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -431,5 +440,50 @@ func TestOccurrenceTransfersSeveralTypedAndDefaultedPayloads(t *testing.T) {
 				t.Errorf("value = %v, want %d", msg.Value, tt.value)
 			}
 		})
+	}
+}
+
+// A payload of several types is an instance of each (KerML 7.3.4.2), so the message posted carries them all
+// and an accept typed by any of them, or by a supertype of one, takes it, in whatever order they are listed.
+func TestOccurrencePostsEveryTypeOfASeveralTypedPayload(t *testing.T) {
+	const ends = ` from client.sent to server.got; }`
+	const head = `item def S; item def X :> S; item def Y; item def Z;
+		action def RecvX { accept x : X; }
+		action def RecvY { accept y : Y; }
+		action def RecvS { accept s : S; }
+		action def RecvZ { accept z : Z; }
+		occurrence def Base { part client { event occurrence sent; } part server { event occurrence got; }
+			message ping of Y` + ends
+	models := []struct{ name, model string }{
+		{"its own, X first", `occurrence def Der { part client { event occurrence sent; } part server { event occurrence got; }
+			message ping of p : X, Y` + ends},
+		{"its own, Y first", `occurrence def Der { part client { event occurrence sent; } part server { event occurrence got; }
+			message ping of p : Y, X` + ends},
+		{"over a redefined one, X first", `occurrence def Der :> Base { message pinged :>> ping of p : X, Y; }`},
+		{"over a redefined one, Y first", `occurrence def Der :> Base { message pinged :>> ping of p : Y, X; }`},
+	}
+	for _, m := range models {
+		for _, accept := range []struct {
+			action string
+			taken  bool
+		}{{"RecvX", true}, {"RecvY", true}, {"RecvS", true}, {"RecvZ", false}} {
+			t.Run(m.name+"/"+accept.action, func(t *testing.T) {
+				idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {`+head+m.model+`}`))
+				root := idx.DocumentRoot("<test>")
+				run, err := ctx.ExecuteOccurrence(findSymbolByName(root, "Der", ast.DefOccurrence))
+				if err != nil {
+					t.Fatalf("ExecuteOccurrence: %v", err)
+				}
+				if len(run.Transfers) != 1 {
+					t.Fatalf("transfers = %v, want one", transferNames(run))
+				}
+				msg := run.Transfers[0].Message
+				msg.Object, msg.Delivery = 0, 0
+				_, _, err = ctx.ExecuteActionWithEvents(findSymbolByName(root, accept.action, ast.DefAction), nil, nil, []Message{msg})
+				if taken := err == nil; taken != accept.taken {
+					t.Errorf("taken = %v (%v), want %v", taken, err, accept.taken)
+				}
+			})
+		}
 	}
 }

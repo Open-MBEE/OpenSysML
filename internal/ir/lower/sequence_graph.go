@@ -560,16 +560,13 @@ func (l *sequenceLowerer) payload(t *Transfer) error {
 		t.PayloadOf = stated[chosen].message
 		t.Payload = t.PayloadOf.Decl.(*ast.Usage).FlowEnds
 	}
-	valued := l.payloadValues(t.Message, map[*symbols.Symbol]bool{})
-	isDefault := func(sym *symbols.Symbol) bool { return sym.Decl.(*ast.Usage).FlowEnds.PayloadDecl.ValueIsDefault }
-	if bound := slices.DeleteFunc(slices.Clone(valued), isDefault); len(bound) > 0 && t.Message != valued[0] {
-		valued = bound
+	what := "bind a value to it"
+	valued := l.payloadValues(t.Message, false, map[*symbols.Symbol]bool{})
+	if len(valued) == 0 {
+		what = "give it a default value, and none binds one"
+		valued = l.payloadValues(t.Message, true, map[*symbols.Symbol]bool{})
 	}
 	if len(valued) > 1 {
-		what := "bind a value to it"
-		if isDefault(valued[0]) {
-			what = "give it a default value, and none binds one"
-		}
 		return fmt.Errorf("%w: messages %s and %s each %s", ErrMessagePayloadConflict, orAnonymous(valued[0].Name), orAnonymous(valued[1].Name), what)
 	}
 	if len(valued) == 1 {
@@ -578,17 +575,19 @@ func (l *sequenceLowerer) payload(t *Transfer) error {
 	return nil
 }
 
-// payloadValues are the messages whose payload gives the value a message's payload has, bound or by
-// default: the message itself, else those every message it redefines reaches, each once.
-func (l *sequenceLowerer) payloadValues(sym *symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
+// payloadValues are the messages whose payload binds the value a message's payload has, or with byDefault
+// gives its default: the message itself, else those every message it redefines reaches, each once. A default
+// is looked for only where none binds, so one stated nearer never hides a bound value (KerML 7.4.11).
+func (l *sequenceLowerer) payloadValues(sym *symbols.Symbol, byDefault bool, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
 	seen[sym] = true
-	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.FlowEnds != nil && usage.FlowEnds.PayloadDecl != nil && usage.FlowEnds.PayloadDecl.Value != nil {
+	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.FlowEnds != nil && usage.FlowEnds.PayloadDecl != nil &&
+		usage.FlowEnds.PayloadDecl.Value != nil && usage.FlowEnds.PayloadDecl.ValueIsDefault == byDefault {
 		return []*symbols.Symbol{sym}
 	}
 	var out []*symbols.Symbol
 	for _, redefined := range l.model.DirectRedefinedFeatures(sym) {
 		if !seen[redefined] {
-			out = append(out, l.payloadValues(redefined, seen)...)
+			out = append(out, l.payloadValues(redefined, byDefault, seen)...)
 		}
 	}
 	return out
