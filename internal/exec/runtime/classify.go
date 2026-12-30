@@ -464,7 +464,7 @@ func (ctx *Context) fixedValuesAgree(inst *Instance, fv *FeatureValue, name stri
 		features := ctx.FeaturesOf(typ)
 		for i := range features {
 			feat := &features[i]
-			if feat.Name != name || !ctx.fixesBeside(feat, have, typ) {
+			if !ctx.fixesBeside(feat, have, typ) {
 				continue
 			}
 			stated, err := ctx.evalFeatureValueDefault(inst, &FeatureValue{Feature: feat}, name)
@@ -484,18 +484,19 @@ func (ctx *Context) fixedValuesAgree(inst *Instance, fv *FeatureValue, name stri
 }
 
 // fixesBeside reports whether feat, a feature of typ, fixes a literal value with `=` beside the one have
-// fixes: another declaration, neither redefining the other nor of a narrower type, whose own is read.
+// fixes: both redefine one feature under any name, neither redefines the other nor is of a narrower type.
 func (ctx *Context) fixesBeside(feat, have *EffectiveFeature, typ *symbols.Symbol) bool {
 	if !feat.Binds() || feat.DefaultDecl == have.DefaultDecl {
 		return false
 	}
+	redefined, held := ctx.redefinedFeatures(feat.DefaultDecl, typ), ctx.redefinedFeatures(have.DefaultDecl, have.OwnerType)
 	return !ctx.modelConforms(typ, have.OwnerType) && !ctx.modelConforms(have.OwnerType, typ) &&
-		!slices.Contains(ctx.redefinedFeatures(feat.DefaultDecl, typ), have.DefaultDecl) &&
-		!slices.Contains(ctx.redefinedFeatures(have.DefaultDecl, have.OwnerType), feat.DefaultDecl) &&
+		!slices.Contains(redefined, have.DefaultDecl) && !slices.Contains(held, feat.DefaultDecl) &&
+		slices.ContainsFunc(redefined, func(sym *symbols.Symbol) bool { return slices.Contains(held, sym) }) &&
 		ctx.statesLiteral(feat.DefaultValueID)
 }
 
-// statesLiteral reports an expression of literals, operators and sequences alone: its value is
+// statesLiteral reports an expression of literals, `()`, operators and sequences alone: its value is
 // the same read against any object.
 func (ctx *Context) statesLiteral(id program.ExprID) bool {
 	expr := ctx.model.exprs.At(id)
@@ -503,7 +504,7 @@ func (ctx *Context) statesLiteral(id program.ExprID) bool {
 		return false
 	}
 	switch expr.Kind {
-	case program.ExprInt, program.ExprReal, program.ExprBool, program.ExprString, program.ExprInfinity:
+	case program.ExprInt, program.ExprReal, program.ExprBool, program.ExprString, program.ExprInfinity, program.ExprNull:
 		return true
 	case program.ExprOp, program.ExprSequence:
 		return !slices.ContainsFunc(expr.Args, func(arg program.ExprID) bool { return !ctx.statesLiteral(arg) })

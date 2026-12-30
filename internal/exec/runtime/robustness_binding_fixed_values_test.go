@@ -11,6 +11,9 @@ func TestRuntimeRobustnessBindingFixedValues(t *testing.T) {
 	t.Run("explicit_binding_conflict", testBoundPartsFixedValuesConflict)
 	t.Run("redefined_reference_conflict", testRedefinedReferenceFixedValuesConflict)
 	t.Run("agreeing_values_bind", testBoundPartsAgreeingFixedValuesBind)
+	t.Run("renamed_redefinitions_conflict", testBoundPartsRenamedFixedValuesConflict)
+	t.Run("empty_value_conflict", testBoundPartsEmptyFixedValueConflict)
+	t.Run("same_named_features_bind", testBoundPartsSameNamedFeaturesBind)
 }
 
 const boundPartsElement = `
@@ -130,6 +133,69 @@ func testBoundPartsAgreeingFixedValuesBind(t *testing.T) {
 		}
 		if got.Str() != "beta" {
 			t.Fatalf("read %v = %v, want \"beta\"", chain, got)
+		}
+	}
+}
+
+// Two redefinitions of one feature under different names are one feature: either name reports it.
+func testBoundPartsRenamedFixedValuesConflict(t *testing.T) {
+	src := `package P {` + boundPartsElement + `
+		part def Sys {
+			part left : Element {
+				attribute a :>> value = "alpha";
+			}
+			part right : Element {
+				attribute b :>> value = "beta";
+			}
+			bind right = left;
+		}
+	}`
+	for _, chain := range [][]string{{"left", "a"}, {"right", "b"}} {
+		if _, err := readChains(t, "<bound-parts-renamed>", src, "P::Sys", chain); !errors.Is(err, errBindingConflict) {
+			t.Fatalf("read %v = %v, want errBindingConflict", chain, err)
+		}
+	}
+}
+
+// A feature fixed to no value by one part and to some by the other is a conflict too.
+func testBoundPartsEmptyFixedValueConflict(t *testing.T) {
+	src := `package P {
+		part def Element {
+			attribute tags : ScalarValues::Integer [0..*] nonunique;
+		}
+		part def Sys {
+			part left : Element {
+				attribute :>> tags = (1, 2);
+			}
+			part right : Element {
+				attribute :>> tags = ();
+			}
+			bind right = left;
+		}
+	}`
+	for _, chain := range [][]string{{"left", "tags"}, {"right", "tags"}} {
+		if _, err := readChains(t, "<bound-parts-empty>", src, "P::Sys", chain); !errors.Is(err, errBindingConflict) {
+			t.Fatalf("read %v = %v, want errBindingConflict", chain, err)
+		}
+	}
+}
+
+// Features the two parts each declare under one name are two features: their values are not compared.
+func testBoundPartsSameNamedFeaturesBind(t *testing.T) {
+	src := `package P {` + boundPartsElement + `
+		part def Sys {
+			part left : Element {
+				attribute extra = 1;
+			}
+			part right : Element {
+				attribute extra = 2;
+			}
+			bind right = left;
+		}
+	}`
+	for _, chain := range [][]string{{"left", "extra"}, {"right", "extra"}} {
+		if _, err := readChains(t, "<bound-parts-same-name>", src, "P::Sys", chain); err != nil {
+			t.Fatalf("read %v: %v", chain, err)
 		}
 	}
 }
