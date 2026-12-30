@@ -1133,12 +1133,35 @@ func (n *normalizer) withRestatements(owner string, order []rdf.Term, children m
 		for j := i - 1; j >= 0 && at == 0; j-- {
 			before := relationships[j]
 			if at = slices.Index(placed, before) + 1; at == 0 {
-				at = slices.Index(placed, n.membershipMember(before)) + 1
+				at = n.placeAfter(placed, relationships[:j+1])
 			}
 		}
 		placed = slices.Insert(placed, at, ms)
 	}
 	return placed, again
+}
+
+// placeAfter is the place after the member the last of relationships places: where a member is
+// listed again (`first start;` twice), the entry this relationship is, counted among the ones naming it.
+func (n *normalizer) placeAfter(placed, relationships []rdf.Term) int {
+	member := n.membershipMember(relationships[len(relationships)-1])
+	nth := 0
+	for _, earlier := range relationships[:len(relationships)-1] {
+		if n.meta(earlier) == mMembership && !n.aliasMembership(earlier) && n.membershipMember(earlier) == member {
+			nth++
+		}
+	}
+	at := 0
+	for i, entry := range placed {
+		if entry != member {
+			continue
+		}
+		if at = i + 1; nth == 0 {
+			break
+		}
+		nth--
+	}
+	return at
 }
 
 // mergedMemberOrder is the owner's members in subject order, the same slots
@@ -1579,10 +1602,26 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 	}
 	// A restatement listed ahead takes a place too, and so does a sibling seated past them.
 	position += n.restatementsBefore(siblings[i])
+	for _, sibling := range siblings[:i+1] {
+		if !seated[sibling] && n.thenDone(sibling) {
+			position++
+		}
+	}
 	for !seated[siblings[i]] && seats[position] {
 		position++
 	}
 	return position
+}
+
+// thenDone reports a `then done;`: naming.Table gives the final node it names the place before it,
+// which no element of the graph takes.
+func (n *normalizer) thenDone(member rdf.Term) bool {
+	if m := n.meta(member); m == "" || !ontology.IsAncestorOrSelf(m, "Succession") || flowMetaclasses[m] {
+		return false
+	}
+	source, implied, target, _ := n.successionEnds(member)
+	name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
+	return (source.Value == "" || implied) && name == ast.DoneFeature
 }
 
 // transitionPlaced reports a member a transition's `do` or body declares, as against the source,

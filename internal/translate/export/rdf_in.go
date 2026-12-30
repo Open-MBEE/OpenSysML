@@ -40,6 +40,8 @@ type element struct {
 	// place the encoder named the member by.
 	indexStated bool
 	positional  bool
+	// afterAbsorbed marks a `then done;`, whose final node takes the place before it and is no element.
+	afterAbsorbed bool
 	// trailing marks a result expression the graph gives no index: it follows
 	// every indexed member, as the grammar has it.
 	trailing bool
@@ -1023,6 +1025,7 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 		if n, ok := positionalIndex(d.graph, subject); ok {
 			el.memberIndex, el.positional = n, true
 		}
+		el.afterAbsorbed = el.positional && d.thenDone(subject)
 	}
 	// The identity key. An old graph without sysml:elementId is keyed on
 	// the encoding of its name, which is what its IRIs carry.
@@ -2451,8 +2454,8 @@ func sortByIndex(elements []*element) {
 	})
 }
 
-// seatPositional places each positionally named member at its stated index
-// among the non-trailing members, the rest keeping their order, in place.
+// seatPositional places each positionally named member at its stated index among the non-trailing
+// members and the final nodes a `then done;` absorbs, the rest keeping their order, in place.
 func seatPositional(elements []*element) {
 	var leading, trailing []*element
 	for _, el := range elements {
@@ -2462,10 +2465,17 @@ func seatPositional(elements []*element) {
 			leading = append(leading, el)
 		}
 	}
+	absorbed := map[int]bool{}
+	for _, el := range leading {
+		if el.afterAbsorbed && el.memberIndex > 0 {
+			absorbed[el.memberIndex-1] = true
+		}
+	}
+	places := len(leading) + len(absorbed)
 	seats := map[int]*element{}
 	unseated := make([]*element, 0, len(leading))
 	for _, el := range leading {
-		if el.positional && el.memberIndex < len(leading) {
+		if el.positional && el.memberIndex < places && !absorbed[el.memberIndex] {
 			if _, taken := seats[el.memberIndex]; !taken {
 				seats[el.memberIndex] = el
 				continue
@@ -2473,14 +2483,20 @@ func seatPositional(elements []*element) {
 		}
 		unseated = append(unseated, el)
 	}
-	next := 0
-	for i := range leading {
-		if el, ok := seats[i]; ok {
-			elements[i] = el
+	at := 0
+	for place := 0; place < places; place++ {
+		el, seated := seats[place]
+		switch {
+		case absorbed[place]:
+			continue
+		case seated:
+		case len(unseated) > 0:
+			el, unseated = unseated[0], unseated[1:]
+		default:
 			continue
 		}
-		elements[i] = unseated[next]
-		next++
+		elements[at] = el
+		at++
 	}
 	copy(elements[len(leading):], trailing)
 }
@@ -6495,4 +6511,11 @@ func intOf(g *rdf.Graph, subject rdf.Term, property string) int {
 		return 0
 	}
 	return n
+}
+
+// thenDone is normalizer.thenDone read off the normalized graph: a `then` reaching a `done`.
+func (d *decoder) thenDone(subject rdf.Term) bool {
+	form, _ := d.graph.Lexical(subject, rdf.OpenSysML+xEndForm)
+	name, _ := d.graph.Lexical(firstIRI(d.graph, subject, pTargetFeature), rdf.SysML+pDeclaredName)
+	return form == formThen && name == ast.DoneFeature && ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession")
 }

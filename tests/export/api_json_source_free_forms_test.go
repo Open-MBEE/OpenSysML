@@ -176,6 +176,16 @@ func TestThenAfterThenDoneReadsBackFromInterchange(t *testing.T) {
 			sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDUUID}, "m.sysml", "same", model)
 		})
 	}
+	for name, model := range map[string]string{
+		"forward first, then done, declaration": `package T { action s { first a; then done; action a; first a; } }`,
+		"then done, then a short-named action":  `package T { action s { fork a; first b; action <b>; then done; then b; } }`,
+		"then done, declaration, first start":   `package T { action s { action a; then done; action c; first start; } }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDQualifiedName}, "m.sysml", "same", model)
+		})
+	}
 	t.Run("then done, then a name, then declaration", func(t *testing.T) {
 		t.Parallel()
 		sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDQualifiedName}, "m.sysml", "same",
@@ -206,21 +216,16 @@ func TestSuccessionFromShortNamedMemberReadsBackFromInterchange(t *testing.T) {
 func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 	t.Parallel()
 	const q = `package T { package Q { part def X; } action s { `
-	const repeated = `first start; then action b; first start; first a; then action c; `
 	for name, model := range map[string]string{
-		"then naming the action before it":                  `package T { action s { action a; action b; then b; } }`,
-		"then naming the short-named action before it":      `package T { action s { action a; action <b>; then b; } }`,
-		"then naming the action before it, first ahead":     `package T { action s { first a; action b; action a; then a; } }`,
-		"then naming the action before it, after a first":   `package T { action s { action c; first a then c; action a; then a; } }`,
-		"then naming the action before it, after an import": q + `action a; private import Q::*; action b; then b; } }`,
-		"then naming the action before it, alias later":     `package T { action s { action a; action b; then b; alias k for a; then action c; } }`,
-		"first a after a repeated first start":              `package T { action s { action a; ` + repeated + `} }`,
-		"repeated first start after an import":              q + `private import Q::*; action a; ` + repeated + `} }`,
-		"repeated first start, import after the action":     q + `action a; private import Q::*; ` + repeated + `} }`,
-		"repeated first start, import last":                 q + `action a; ` + repeated + `private import Q::*; } }`,
-		"repeated first start after an alias":               `package T { action s { action a; alias k for a; ` + repeated + `} }`,
-		"repeated first start, alias last":                  `package T { action s { action a; ` + repeated + `alias k for a; } }`,
-		"repeated first start after an import and alias":    q + `private import Q::*; action a; alias k for a; ` + repeated + `} }`,
+		"then naming the action before it":                      `package T { action s { action a; action b; then b; } }`,
+		"then naming the short-named action before it":          `package T { action s { action a; action <b>; then b; } }`,
+		"then naming the action before it, first ahead":         `package T { action s { first a; action b; action a; then a; } }`,
+		"then naming the action before it, after a first":       `package T { action s { action c; first a then c; action a; then a; } }`,
+		"then naming the action before it, after an import":     q + `action a; private import Q::*; action b; then b; } }`,
+		"then naming the action a then introduces":              `package T { action s { action a; first b; then action b; then b; } }`,
+		"then naming the action a then introduces, first start": `package T { action s { first start; first a; then action a; then a; } }`,
+		"then naming the action a then introduces, import":      q + `private import Q::*; first a; then action a; then a; } }`,
+		"then naming the action before it, alias later":         `package T { action s { action a; action b; then b; alias k for a; then action c; } }`,
 	} {
 		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
 			t.Run(name+" with "+form, func(t *testing.T) {
@@ -244,6 +249,33 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 
 // sourceFreeFormReadBack converts the model to the interchange form, reads the notation back and
 // converts that again, holding the two documents to want.
+// A `first start;` written again takes the place it is written at, and so does what follows it.
+func TestRepeatedFirstStartReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	const q = `package T { package Q { part def X; } action s { `
+	const repeated = `first start; then action b; first start; first a; then action c; `
+	for name, model := range map[string]string{
+		"first a after a repeated first start":                `package T { action s { action a; ` + repeated + `} }`,
+		"repeated first start after an import":                q + `private import Q::*; action a; ` + repeated + `} }`,
+		"repeated first start, import after the action":       q + `action a; private import Q::*; ` + repeated + `} }`,
+		"repeated first start, import last":                   q + `action a; ` + repeated + `private import Q::*; } }`,
+		"repeated first start after an alias":                 `package T { action s { action a; alias k for a; ` + repeated + `} }`,
+		"repeated first start, alias last":                    `package T { action s { action a; ` + repeated + `alias k for a; } }`,
+		"repeated first start after an import and alias":      q + `private import Q::*; action a; alias k for a; ` + repeated + `} }`,
+		"two first start, forward first":                      `package T { action s { first start; first start; first a; action a; } }`,
+		"repeated first start, forward first":                 `package T { action s { first start; then action a; first start; first b; action b; } }`,
+		"repeated first start, forward first of a short name": `package T { action s { first start; then action a; first start; first b; action <b>; } }`,
+		"first a after each first start":                      `package T { action s { first start; first a; then action a; first start; first a; } }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+" with "+form, func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}
+
 func sourceFreeFormReadBack(t *testing.T, options convert.Options, file, want, model string) {
 	t.Helper()
 	doc, err := convert.ConvertWith(file, []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)

@@ -2145,6 +2145,12 @@ func (d *decoder) successionChild(src *keptSources, child *element) (bool, error
 		if err := d.attachable(child, from); err != nil {
 			return false, err
 		}
+		// One `then` introduces a member: a second reaching it has no member written before it.
+		for other, introduced := range d.folded {
+			if introduced == target && other != child {
+				return false, d.positionalError(child, "from", "before the member it introduces")
+			}
+		}
 		target.prefix = prefix
 		d.folded[child] = target
 		return false, nil
