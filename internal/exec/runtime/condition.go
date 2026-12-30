@@ -2145,15 +2145,17 @@ func isArgument(decl *symbols.Symbol) bool {
 	return !definition
 }
 
-// maskedFrames returns frames whose behavior runs pass over the names features declare, as a
-// parameter masks a same-named feature around its usage; a constraint body's own frame is no run's.
+// maskedFrames returns frames whose behavior runs and state machines pass over the names features
+// declare, as a parameter masks a same-named feature around its usage; a constraint body's own
+// frame is neither.
 func maskedFrames[V any](frames []frame, features map[string]V) []frame {
-	if !slices.ContainsFunc(frames, func(f frame) bool { return f.run != 0 }) {
+	behavior := func(f frame) bool { return f.run != 0 || f.machine != nil }
+	if !slices.ContainsFunc(frames, behavior) {
 		return frames
 	}
 	out := slices.Clone(frames)
 	for i := range out {
-		if out[i].run == 0 {
+		if !behavior(out[i]) {
 			continue
 		}
 		masked := make(map[string]bool, len(out[i].masked)+len(features))

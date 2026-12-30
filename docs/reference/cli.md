@@ -2775,7 +2775,11 @@ definition, which is an action definition: its asserted constraint is evaluated 
 of the machine. A `satisfy` the performing object's type states with no `by`, whose subject
 is the object (SysML v2 7.21.4, 8.4.17.3), holds at all times too: it is evaluated at every
 state of an action or machine the object performs (`checking satisfy bounded`), the
-requirement reading the performance under way through its subject (`subject.fill.level`). A
+requirement reading the performance under way through its subject (`subject.fill.level`) and
+its own features ahead of a same-named feature of the action or machine. `-engine smt` does
+not encode such a satisfaction: a run whose performer states one is *not covered* (`not
+encoded: satisfaction of the performing object`), with or without `-check-property`, where
+`-engine check` decides it. A
 requirement the object only carries, a satisfaction naming another object with `by`, and an
 `assert constraint` of the object's type are asserted of no state of the run: `-validate`
 reports them of the object as the run left it. Two behaviors checked together that assert a constraint of one name have each

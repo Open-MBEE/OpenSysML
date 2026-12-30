@@ -32,6 +32,7 @@ const performerAssertionModel = `package test {
 			then done;
 		}
 		state machine {
+			attribute limit : Integer = 100;
 			entry; then busy;
 			state busy { entry action { assign n := 7; } }
 		}
@@ -108,6 +109,10 @@ func TestRuntimeRobustnessPerformerAssertion(t *testing.T) {
 	})
 	t.Run("requirement_feature_is_not_the_action_feature_of_its_name", func(t *testing.T) {
 		wantAssertedViolation(t, perform(t, "Shadowed"), "satisfy lim")
+		report := check(t, "Shadowed")
+		if report.Verdict != CheckViolation || len(report.Violations) != 1 || report.Violations[0].Name != "satisfy lim" {
+			t.Fatalf("check: %s, want the satisfaction violated", report.Status())
+		}
 	})
 	t.Run("negated_satisfaction", func(t *testing.T) {
 		wantAssertedViolation(t, perform(t, "Denying"), "not satisfy unsat")
@@ -142,6 +147,7 @@ func TestRuntimeRobustnessPerformerAssertion(t *testing.T) {
 			return err
 		}
 		wantAssertedViolation(t, exhibit("Satisfying"), "satisfy sat")
+		wantAssertedViolation(t, exhibit("Shadowed"), "satisfy lim")
 		if err := exhibit("Asserting"); err != nil {
 			t.Fatalf("error = %v, want the machine to run: the constraint is a verdict about the object", err)
 		}
