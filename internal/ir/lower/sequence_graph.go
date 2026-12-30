@@ -66,13 +66,16 @@ type SequenceOrder struct {
 // Transfer is one message realized as a transfer from the event it leaves to the
 // event it reaches, carrying the payload its `of` clause states. A message
 // that states none carries the payload of the nearest message it redefines
-// that does (KerML 7.3.4.5); PayloadOf is the message stating Payload.
+// that does (KerML 7.3.4.5); PayloadOf is the message stating Payload. A
+// payload stated without a value keeps the value the nearest redefined message
+// binds to its payload: ValueOf is the message whose payload declares it.
 type Transfer struct {
 	Message   *symbols.Symbol
 	Name      string
 	From, To  *SequenceEvent
 	Payload   *ast.FlowEnds
 	PayloadOf *symbols.Symbol
+	ValueOf   *symbols.Symbol
 	position  int
 }
 
@@ -448,9 +451,18 @@ func (l *sequenceLowerer) message(sym *symbols.Symbol, usage *ast.Usage) error {
 		}
 	}
 	t := &Transfer{Message: sym, Name: orAnonymous(name), From: ends[0], To: ends[1], Payload: usage.FlowEnds, PayloadOf: sym, position: len(l.graph.Transfers)}
+	stated := false
 	for _, stating := range statings {
-		if stated, ok := stating.Decl.(*ast.Usage); ok && stated.FlowEnds != nil && (stated.FlowEnds.Payload != nil || stated.FlowEnds.PayloadDecl != nil) {
-			t.Payload, t.PayloadOf = stated.FlowEnds, stating
+		message, ok := stating.Decl.(*ast.Usage)
+		if !ok || message.FlowEnds == nil {
+			continue
+		}
+		ends := message.FlowEnds
+		if !stated && (ends.Payload != nil || ends.PayloadDecl != nil) {
+			t.Payload, t.PayloadOf, stated = ends, stating, true
+		}
+		if ends.PayloadDecl != nil && ends.PayloadDecl.Value != nil {
+			t.ValueOf = stating
 			break
 		}
 	}

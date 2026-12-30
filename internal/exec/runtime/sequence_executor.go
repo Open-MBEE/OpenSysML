@@ -388,29 +388,27 @@ func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Insta
 	if t.Payload == nil || t.Payload.Payload == nil && t.Payload.PayloadDecl == nil {
 		return msg, nil
 	}
-	scope := t.PayloadOf.OwnerScope
-	if t.Payload.PayloadDecl != nil {
-		decl := t.Payload.PayloadDecl
+	if decl := t.Payload.PayloadDecl; decl != nil {
 		if typ := ctx.payloadType(t.PayloadOf, decl); typ != nil {
 			msg.SignalType, msg.Signal = typ.Name, typ
 		}
-		if decl.Value != nil {
-			value, err := ctx.EvalWithScopeOn(decl.Value, scope, inst)
-			if err != nil {
-				return msg, fmt.Errorf("%w: message %s: %w", errUnboundPayload, t.Name, err)
-			}
-			msg.Value = &value
-			if obj, ok := ctx.payloadObject(value); ok {
-				msg.Payload = ctx.payloadFeatures(obj)
-				if msg.Signal == nil && obj.Type != nil {
-					msg.SignalType, msg.Signal = obj.Type.Name, obj.Type
-				}
-			}
-		}
+	} else if typ, ok := ctx.Resolver().ResolveTarget(t.PayloadOf.OwnerScope, t.Payload.Payload); ok {
+		msg.SignalType, msg.Signal = typ.Name, typ
+	}
+	if t.ValueOf == nil {
 		return msg, nil
 	}
-	if typ, ok := ctx.Resolver().ResolveTarget(scope, t.Payload.Payload); ok {
-		msg.SignalType, msg.Signal = typ.Name, typ
+	bound := t.ValueOf.Decl.(*ast.Usage).FlowEnds.PayloadDecl.Value
+	value, err := ctx.EvalWithScopeOn(bound, t.ValueOf.OwnerScope, inst)
+	if err != nil {
+		return msg, fmt.Errorf("%w: message %s: %w", errUnboundPayload, t.Name, err)
+	}
+	msg.Value = &value
+	if obj, ok := ctx.payloadObject(value); ok {
+		msg.Payload = ctx.payloadFeatures(obj)
+		if msg.Signal == nil && obj.Type != nil {
+			msg.SignalType, msg.Signal = obj.Type.Name, obj.Type
+		}
 	}
 	return msg, nil
 }

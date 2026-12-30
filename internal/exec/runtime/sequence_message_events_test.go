@@ -265,6 +265,11 @@ func TestOccurrenceTransfersThePayloadTheRedefinedMessageStates(t *testing.T) {
 			attribute v : ScalarValues::Integer = 7;
 			occurrence def DerVal :> Lib::BaseVal { message pinged :>> ping; }`, "", 42},
 		{"its own", "Der", base + `occurrence def Der :> Base { message pinged :>> ping of Pong; }`, "test::Pong", 0},
+		{"a value under a payload it restates", "DerVal", base + `occurrence def DerVal :> BaseVal { message pinged :>> ping of p : ScalarValues::Integer; }`, "ScalarValues::Integer", 42},
+		{"a value under a type it restates", "DerVal", base + `occurrence def DerVal :> BaseVal { message pinged :>> ping of ScalarValues::Integer; }`, "ScalarValues::Integer", 42},
+		{"a value through a restated payload", "DerVal2", base + `occurrence def DerVal :> BaseVal { message pinged :>> ping of p : ScalarValues::Integer; }
+			occurrence def DerVal2 :> DerVal { message pinged2 :>> pinged; }`, "ScalarValues::Integer", 42},
+		{"its own value", "DerVal", base + `occurrence def DerVal :> BaseVal { message pinged :>> ping of p : ScalarValues::Integer = 7; }`, "ScalarValues::Integer", 7},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
