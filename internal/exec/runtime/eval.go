@@ -956,7 +956,7 @@ func (ec *EvalContext) selfFeatureValue(name string) (Value, bool, error) {
 // performanceFeatureValue reads a name resolving to a feature of the behavior performed
 // from the performance's own occurrence, unless a frame holds the feature unset.
 func (ec *EvalContext) performanceFeatureValue(name string, unset *symbols.Symbol) (Value, bool, error) {
-	if ec.occurrence == nil || unset != nil || ec.scope == nil || ec.ctx.model.resolver == nil {
+	if ec.occurrence == nil || ec.holds(unset) || ec.scope == nil || ec.ctx.model.resolver == nil {
 		return Value{}, false, nil
 	}
 	if name == thisName || name == thatName {

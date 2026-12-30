@@ -284,3 +284,48 @@ func TestStateAttributeValueReadsTheFeatureItsNameResolvesTo(t *testing.T) {
 		})
 	}
 }
+
+// A name no frame holds is still read from the running machine's occurrence or the object exhibiting it,
+// whatever body declares the name as another feature: an inherited default naming a port reads the bound port.
+func TestStateAttributeValueReadsThePortItsNameResolvesTo(t *testing.T) {
+	const head = `package test { private import ScalarValues::*;
+		port def P { attribute v : Integer default = 1; }
+		port def Other { attribute w : Integer default = 9; } `
+	const inner = `state def Inner { attribute y default = p.v; } `
+	cases := map[string]struct{ model, key string }{}
+	for _, typ := range []string{"P", "Integer", "Other"} {
+		decl := `attribute p : ` + typ + `; `
+		for bound, exhibit := range map[string]string{
+			"bind":         `exhibit state m : Machine; bind m.p = q; `,
+			"redefinition": `exhibit state m : Machine { port :>> p = q; } `,
+		} {
+			machine := func(body string) string { return `state def Machine { port p : P; ` + inner + body + ` } ` }
+			tug := func(own string) string { return `part def Tug { port q : P { :>> v = 5; } ` + own + exhibit + `}` }
+			name := " declares the name as " + typ + ", port bound by " + bound
+			cases["inheriting state"+name] = struct{ model, key string }{
+				machine(`entry; then s; state s : Inner { `+decl+`}`) + tug(""), "s.y"}
+			cases["enclosing state"+name] = struct{ model, key string }{
+				machine(`entry; then o; state o { `+decl+`entry; then s; state s : Inner; }`) + tug(""), "o.s.y"}
+			cases["exhibiting part"+name] = struct{ model, key string }{
+				machine(`entry; then s; state s : Inner;`) + tug(decl), "s.y"}
+		}
+		cases["machine declares the name as "+typ+", port of the part"] = struct{ model, key string }{
+			`part def Tug { port p : P { :>> v = 5; } ` + inner +
+				`state def Machine { ` + decl + `entry; then s; state s : Inner; } exhibit state m : Machine; }`, "s.y"}
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, tug, err := instantiateInSource(t, head+tc.model+" }", "test::Tug")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			behavior, ok := tug.ExhibitedState()
+			if !ok {
+				t.Fatal("Tug exhibits no machine")
+			}
+			if got := FormatValue(behavior.State.StateData()[tc.key]); got != "5" {
+				t.Errorf("%s = %s, want 5, the bound port's value", tc.key, got)
+			}
+		})
+	}
+}

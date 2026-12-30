@@ -168,6 +168,16 @@ func (ec *EvalContext) lookupNamed(name string, unset *symbols.Symbol) (Value, b
 	return Value{}, false, nil
 }
 
+// holds reports whether a frame holds the feature sym.
+func (ec *EvalContext) holds(sym *symbols.Symbol) bool {
+	for i := range ec.frames {
+		if _, holds := ec.frames[i].heldName(sym); holds {
+			return true
+		}
+	}
+	return false
+}
+
 // writeHeld writes value to the innermost frame holding the feature sym, under the
 // name it binds it by and on the run's own write path, reporting whether one holds it.
 func (ec *EvalContext) writeHeld(sym *symbols.Symbol, value Value) (bool, error) {
