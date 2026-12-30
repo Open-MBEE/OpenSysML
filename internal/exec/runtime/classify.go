@@ -508,15 +508,25 @@ func (ctx *Context) sameFixedValues(feat, have *EffectiveFeature, typ *symbols.S
 	if stated.Kind != ValSequence || held.Kind != ValSequence || ordered(feat.Symbol, typ) || ordered(have.Symbol, have.OwnerType) {
 		return ctx.equalValues(stated, held)
 	}
-	rest := slices.Clone(elementsOf(held))
-	for _, elem := range elementsOf(stated) {
-		at := slices.IndexFunc(rest, func(other Value) bool { return ctx.valueEqual(elem, other) })
+	statedElems, heldElems := elementsOf(stated), elementsOf(held)
+	if len(statedElems) != len(heldElems) {
+		return false
+	}
+	// Equal values share a key, so each is looked for among the few values of its key.
+	rest := make(map[valueKey][]Value, len(heldElems))
+	for _, elem := range heldElems {
+		key := ctx.valueKey(elem)
+		rest[key] = append(rest[key], elem)
+	}
+	for _, elem := range statedElems {
+		key := ctx.valueKey(elem)
+		at := slices.IndexFunc(rest[key], func(other Value) bool { return ctx.valueEqual(elem, other) })
 		if at < 0 {
 			return false
 		}
-		rest = slices.Delete(rest, at, at+1)
+		rest[key] = slices.Delete(rest[key], at, at+1)
 	}
-	return len(rest) == 0
+	return true
 }
 
 // statesLiteral reports an expression of literals, `()`, operators and sequences alone: its value is
