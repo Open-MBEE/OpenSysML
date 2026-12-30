@@ -3,7 +3,6 @@ package lower
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
@@ -403,15 +402,27 @@ func (l *sequenceLowerer) event(scope *symbols.Scope, end ast.Node) *SequenceEve
 // its ends are; an end that is no event of a lifeline is a typed error.
 func (l *sequenceLowerer) message(sym *symbols.Symbol, usage *ast.Usage) error {
 	name, _ := ast.EffectiveName(usage)
+	// A message redefining another keeps the ends that one states or is given (KerML 7.3.4.5), nearest first.
+	statings := []*symbols.Symbol{sym}
+	if l.resolver != nil {
+		statings = append(statings, l.model.AllRedefinedFeatures(sym)...)
+	}
 	var ends [2]*SequenceEvent
 	for i, which := range []string{"source", "target"} {
-		stated, scope := l.messageEnd(sym, usage, i)
-		if stated != nil {
-			ends[i] = l.event(scope, stated)
-		} else if given, err := l.givenEnd(sym, i); err != nil {
-			return fmt.Errorf("%w: the %s of message %s", err, which, orAnonymous(name))
-		} else {
-			ends[i] = given
+		var stated ast.Node
+		for _, stating := range statings {
+			var scope *symbols.Scope
+			if stated, scope = l.statedEnd(stating, i); stated != nil {
+				ends[i] = l.event(scope, stated)
+				break
+			}
+			given, err := l.givenEnd(stating, i)
+			if err != nil {
+				return fmt.Errorf("%w: the %s of message %s", err, which, orAnonymous(name))
+			}
+			if ends[i] = given; given != nil {
+				break
+			}
 		}
 		if stated == nil && ends[i] == nil {
 			return fmt.Errorf("%w: the %s of message %s, which it does not state and no event references", ErrMessageEndUnowned, which, orAnonymous(name))
@@ -427,11 +438,12 @@ func (l *sequenceLowerer) message(sym *symbols.Symbol, usage *ast.Usage) error {
 	return nil
 }
 
-// messageEnd is the node a message states its source (end 0) or target (end 1) with and the scope it resolves
+// statedEnd is the node a message states its source (end 0) or target (end 1) with and the scope it resolves
 // in: its `from` or `to`, or the parameter of its body redefining that event (SysML 8.4.12.2); nil for neither.
-func (l *sequenceLowerer) messageEnd(sym *symbols.Symbol, usage *ast.Usage, end int) (ast.Node, *symbols.Scope) {
+func (l *sequenceLowerer) statedEnd(sym *symbols.Symbol, end int) (ast.Node, *symbols.Scope) {
 	if l.resolver == nil {
-		if usage.FlowEnds == nil {
+		usage, ok := sym.Decl.(*ast.Usage)
+		if !ok || usage.FlowEnds == nil {
 			return nil, nil
 		}
 		return ast.EndTarget([]ast.Node{usage.FlowEnds.From, usage.FlowEnds.To}[end]), sym.OwnerScope
@@ -449,12 +461,11 @@ func (l *sequenceLowerer) givenEnd(sym *symbols.Symbol, end int) (*SequenceEvent
 	if l.resolver == nil {
 		return nil, nil
 	}
-	messages := append([]*symbols.Symbol{sym}, l.model.AllRedefinedFeatures(sym)...)
 	for _, participant := range []bool{false, true} {
 		var given *SequenceEvent
 		for _, ev := range l.graph.Events {
 			event, ok := l.model.MessageEventOf(ev.Symbol)
-			if !ok || event.End != end || event.Participant != participant || !slices.Contains(messages, event.Flow) {
+			if !ok || event.End != end || event.Participant != participant || event.Flow != sym {
 				continue
 			}
 			if given != nil && given.Lifeline != ev.Lifeline {

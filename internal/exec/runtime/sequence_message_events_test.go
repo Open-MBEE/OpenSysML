@@ -72,3 +72,34 @@ func TestOccurrenceRunsARedefinedMessageOnce(t *testing.T) {
 		t.Errorf("transfers = %v, want [pinged]", got)
 	}
 }
+
+// A message redefining one that states its ends, itself stating none, runs between those ends (KerML 7.3.4.5).
+func TestOccurrenceRunsARedefiningMessageBetweenTheEndsTheRedefinedOneStates(t *testing.T) {
+	tests := []struct{ name, message string }{
+		{"from and to", `message ping of Ping from client.sent to server.got;`},
+		{"parameters of its body", `message ping of Ping { in :>> sourceEvent = client.sent; in :>> targetEvent = server.got; }`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+				item def Ping;
+				occurrence def Base {
+					part client { event occurrence sent; }
+					part server { event occurrence got; }
+					`+tt.message+`
+				}
+				occurrence def Der :> Base { message pinged :>> ping; }
+			}`))
+			run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), "Der", ast.DefOccurrence))
+			if err != nil {
+				t.Fatalf("ExecuteOccurrence: %v", err)
+			}
+			if len(run.Transfers) != 1 {
+				t.Fatalf("transfers = %v, want the one message", transferNames(run))
+			}
+			if tr := run.Transfers[0]; tr.Name != "pinged" || tr.FromEvent != "client.sent" || tr.ToEvent != "server.got" {
+				t.Errorf("%s runs %s -> %s, want pinged from client.sent to server.got", tr.Name, tr.FromEvent, tr.ToEvent)
+			}
+		})
+	}
+}
