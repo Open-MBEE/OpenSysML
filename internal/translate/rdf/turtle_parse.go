@@ -447,34 +447,8 @@ func (p *parser) readLiteral() (Term, error) {
 		}
 		c := p.peek()
 		if c == '\\' {
-			p.next()
-			if p.eof() {
-				return Term{}, p.errf("unterminated escape")
-			}
-			esc := p.peek()
-			if !strings.ContainsRune(stringEscapes, rune(esc)) {
-				return Term{}, p.errf("unknown escape \\%c", esc)
-			}
-			p.next()
-			switch esc {
-			case 'n':
-				b.WriteByte('\n')
-			case 'r':
-				b.WriteByte('\r')
-			case 't':
-				b.WriteByte('\t')
-			case 'b':
-				b.WriteByte('\b')
-			case 'f':
-				b.WriteByte('\f')
-			case '\\', '"', '\'':
-				b.WriteByte(esc)
-			case 'u', 'U':
-				value, err := p.readUnicodeEscape(esc)
-				if err != nil {
-					return Term{}, err
-				}
-				b.WriteRune(value)
+			if err := p.readEscape(&b); err != nil {
+				return Term{}, err
 			}
 			continue
 		}
@@ -495,6 +469,45 @@ func (p *parser) readLiteral() (Term, error) {
 		}
 		b.WriteByte(p.next())
 	}
+	return p.literalTerm(b.String())
+}
+
+// readEscape reads the escape at the backslash and writes the character it stands for.
+func (p *parser) readEscape(b *strings.Builder) error {
+	p.next()
+	if p.eof() {
+		return p.errf("unterminated escape")
+	}
+	esc := p.peek()
+	if !strings.ContainsRune(stringEscapes, rune(esc)) {
+		return p.errf("unknown escape \\%c", esc)
+	}
+	p.next()
+	switch esc {
+	case 'n':
+		b.WriteByte('\n')
+	case 'r':
+		b.WriteByte('\r')
+	case 't':
+		b.WriteByte('\t')
+	case 'b':
+		b.WriteByte('\b')
+	case 'f':
+		b.WriteByte('\f')
+	case '\\', '"', '\'':
+		b.WriteByte(esc)
+	case 'u', 'U':
+		value, err := p.readUnicodeEscape(esc)
+		if err != nil {
+			return err
+		}
+		b.WriteRune(value)
+	}
+	return nil
+}
+
+// literalTerm is the literal of the given text with the language tag or datatype that follows it, if any.
+func (p *parser) literalTerm(text string) (Term, error) {
 	if !p.eof() && p.peek() == '@' {
 		p.next()
 		lang := p.readWhile(func(r rune) bool {
@@ -503,7 +516,7 @@ func (p *parser) readLiteral() (Term, error) {
 		if !ValidLangTag(lang) {
 			return Term{}, p.errf("malformed language tag %q", lang)
 		}
-		return LangString(b.String(), lang)
+		return LangString(text, lang)
 	}
 	if strings.HasPrefix(p.src[p.pos:], "^^") {
 		p.next()
@@ -515,9 +528,9 @@ func (p *parser) readLiteral() (Term, error) {
 		if !datatype.IsIRI() {
 			return Term{}, p.errf("datatype must be an IRI")
 		}
-		return TypedLiteral(b.String(), datatype.Value), nil
+		return TypedLiteral(text, datatype.Value), nil
 	}
-	return String(b.String()), nil
+	return String(text), nil
 }
 
 // stringEscapes are the letters a backslash may precede in a string literal.

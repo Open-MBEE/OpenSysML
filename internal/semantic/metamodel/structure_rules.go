@@ -5958,20 +5958,29 @@ func (e *Evaluator) structureMembershipsProperty(memberships []Value, property s
 		if !ok {
 			return nil, false
 		}
-		for _, member := range members {
-			if property == "feature" {
-				isFeature, known := e.isMetaclass(member, "Feature")
-				if !known {
-					return nil, false
-				}
-				if !isFeature {
-					continue
-				}
-			}
-			values = append(values, elementValue(member))
+		values, ok = e.appendMembershipMembers(values, members, property)
+		if !ok {
+			return nil, false
 		}
 	}
 	return uniqueOwnedStructureValues(values, e.options.Structure), true
+}
+
+// appendMembershipMembers adds the members a membership projection keeps: every one, or the features alone.
+func (e *Evaluator) appendMembershipMembers(values []Value, members []Element, property string) ([]Value, bool) {
+	for _, member := range members {
+		if property == "feature" {
+			isFeature, known := e.isMetaclass(member, "Feature")
+			if !known {
+				return nil, false
+			}
+			if !isFeature {
+				continue
+			}
+		}
+		values = append(values, elementValue(member))
+	}
+	return values, true
 }
 
 func (e *Evaluator) structureNonPrivateMemberships(

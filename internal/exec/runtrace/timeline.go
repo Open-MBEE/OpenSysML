@@ -298,16 +298,7 @@ func (lane *timelineLane) apply(records []runtime.TraceRecord) ([]transientState
 		lane.regionOrder(record.Region)
 		switch record.Kind {
 		case runtime.TraceEntry:
-			order, seen := lane.first[key]
-			if !seen {
-				order = lane.nextOrder
-				lane.nextOrder++
-				lane.first[key] = order
-			}
-			if current, ok := lane.states[key]; ok {
-				order = current.order
-			}
-			lane.states[key] = activeState{record: record, order: order}
+			lane.enter(key, record)
 			entered[key] = record
 			changed = true
 		case runtime.TraceExit:
@@ -322,6 +313,25 @@ func (lane *timelineLane) apply(records []runtime.TraceRecord) ([]transientState
 			changed = true
 		}
 	}
+	return lane.passedThrough(exitedLeaves, entered), changed
+}
+
+// enter makes the state active, keeping the order it first had.
+func (lane *timelineLane) enter(key stateKey, record runtime.TraceRecord) {
+	order, seen := lane.first[key]
+	if !seen {
+		order = lane.nextOrder
+		lane.nextOrder++
+		lane.first[key] = order
+	}
+	if current, ok := lane.states[key]; ok {
+		order = current.order
+	}
+	lane.states[key] = activeState{record: record, order: order}
+}
+
+// passedThrough is the exited leaves entered in the same step and not active after it, outermost ancestors dropped.
+func (lane *timelineLane) passedThrough(exitedLeaves []transientState, entered map[stateKey]runtime.TraceRecord) []transientState {
 	through := make([]transientState, 0)
 	for _, exited := range exitedLeaves {
 		if _, wasEntered := entered[exited.key]; !wasEntered {
@@ -352,7 +362,7 @@ func (lane *timelineLane) apply(records []runtime.TraceRecord) ([]transientState
 			filtered = append(filtered, item)
 		}
 	}
-	return filtered, changed
+	return filtered
 }
 
 func (lane *timelineLane) leaves() []activeState {
