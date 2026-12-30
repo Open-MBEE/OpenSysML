@@ -191,3 +191,37 @@ func TestReceptionRouteViaAPortWhoseIdIsTakenBackKeepsItsIds(t *testing.T) {
 	wantIdentity(t, table, idx, "Model::Heater::setLevel::run via rx", "_rcvSet-run-via-_room_om", "p")
 	wantEveryMadeIdentityWritten(t, r)
 }
+
+// Two routes whose reception and port xmi:ids join to one made id (the ids themselves hold
+// "-receive-via-") write it for neither, and a reception's entry says so; the others stand.
+func TestReceptionRouteMemberIdsThatJoinToOneAreNotWritten(t *testing.T) {
+	const link = `<ownedConnector xmi:type="uml:Connector" xmi:id="_roomLink">`
+	aux := `<ownedConnector xmi:type="uml:Connector" xmi:id="_auxLink">
+        <end xmi:type="uml:ConnectorEnd" xmi:id="_auxLink1" role="_tx" partWithPort="_roomT"/>
+        <end xmi:type="uml:ConnectorEnd" xmi:id="_auxLink2" role="_q" partWithPort="_roomH"/>
+      </ownedConnector>
+      `
+	data := fixtureWith(t, "heater_receptions", link, aux+link)
+	for _, to := range [][2]string{
+		{`"_rcvSet"`, `"_r"`}, {`"_rcvStop"`, `"_r-receive-via-_p"`},
+		{`"_rx"`, `"_p-receive-via-_q"`}, {`"_aux"`, `"_q"`},
+	} {
+		data = bytes.ReplaceAll(data, []byte(to[0]), []byte(to[1]))
+	}
+	r := migrateProject(t, data, "p")
+	const joined = "_r-receive-via-_p-receive-via-_q"
+	wantNoMadeIdentity(t, r.Notation, joined)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive via aux", "_r-receive-via-_q", "p")
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::run via rx", "_r-run-via-_p-receive-via-_q", "p")
+	wantIdentity(t, table, idx, "Model::Heater::stop", "_r-receive-via-_p", "p")
+	notes := ""
+	for _, id := range []string{"_r", "_r-receive-via-_p"} {
+		for _, e := range entriesFor(r, id) {
+			notes += e.Note
+		}
+	}
+	if want := "the identity " + joined + " made of its xmi:id is not written: it is the id of Model::Heater::"; !strings.Contains(notes, want) {
+		t.Errorf("notes = %q, want %q", notes, want)
+	}
+}
