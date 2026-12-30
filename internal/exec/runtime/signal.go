@@ -101,6 +101,10 @@ const (
 	deliverReceiver
 	// deliverObject is an object itself, whichever of its consumers accepts.
 	deliverObject
+	// deliverEvent is the target event of the message of an interaction that posted
+	// it: the interaction takes it there, so no accept or transition does, at an
+	// earlier event of the lifeline either (SysML 9.2.9.2.3).
+	deliverEvent
 )
 
 // Call is the payload of an eventCall: the operation invoked, its declaration as
@@ -379,6 +383,8 @@ func (m Message) reaches(name, port string, object int64) bool {
 		return m.Target == name && m.Object == object
 	case deliverReceiver:
 		return m.Target == name && (m.Object == object || m.Object == 0 || object == 0)
+	case deliverEvent:
+		return false
 	}
 	return true
 }

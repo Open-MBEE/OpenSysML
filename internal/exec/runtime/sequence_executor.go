@@ -383,9 +383,10 @@ func (ctx *Context) performInputs(perform *symbols.Symbol, inst *Instance) (map[
 // transferMessage builds the message a transfer posts: typed by the payload its
 // `of` clause states (a declared payload's type, else the named type), named as
 // the message is, and carrying the payload's value evaluated on the occurrence.
+// It is held for the transfer's target event, where takeTransfer takes it.
 func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Instance) (Message, error) {
 	msg := NamedSignalMessage(t.Name, to)
-	msg.EventName = t.Name
+	msg.EventName, msg.Delivery = t.Name, deliverEvent
 	if t.Payload == nil || t.Payload.Payload == nil && t.Payload.PayloadDecl == nil {
 		return msg, nil
 	}

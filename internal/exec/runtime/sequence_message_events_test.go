@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -484,6 +485,88 @@ func TestOccurrencePostsEveryTypeOfASeveralTypedPayload(t *testing.T) {
 					t.Errorf("taken = %v (%v), want %v", taken, err, accept.taken)
 				}
 			})
+		}
+	}
+}
+
+// A message's transfer runs from its source event to its target event (SysML
+// 9.2.9.2.3), so an accept performed at an earlier event of the receiving lifeline
+// takes another message, or waits, and never the one in flight to a later event.
+func TestOccurrenceHoldsAMessageForItsTargetEvent(t *testing.T) {
+	const fed = `part client { event occurrence sent;
+			then event occurrence feed { perform action s : SendY { in target = server; } } }
+		part server { event occurrence early { perform action r : RecvY; } then event occurrence got; }
+		first client.feed then server.early;`
+	const unfed = `part client { event occurrence sent; }
+		part server { event occurrence early { perform action r : RecvY; } then event occurrence got; }
+		first client.sent then server.early;`
+	for _, payload := range []string{"p : X, Y", "p : Y, X", "Y", "p : Y"} {
+		for _, c := range []struct {
+			name, body string
+			wantErr    error
+		}{{"an accept fed by a send", fed, nil}, {"an accept nothing feeds", unfed, ErrAcceptDeadlock}} {
+			t.Run(payload+"/"+c.name, func(t *testing.T) {
+				idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+					item def X; item def Y;
+					action def SendY { in target; send new Y() to target; }
+					action def RecvY { accept y : Y; }
+					occurrence def Der { `+c.body+`
+						message ping of `+payload+` from client.sent to server.got;
+					}
+				}`))
+				run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), "Der", ast.DefOccurrence))
+				if !errors.Is(err, c.wantErr) || errors.Is(err, errTransferLost) {
+					t.Fatalf("ExecuteOccurrence: %v, want %v", err, c.wantErr)
+				}
+				if c.wantErr != nil {
+					return
+				}
+				if got := transferNames(run); !slices.Equal(got, []string{"ping"}) {
+					t.Errorf("transfers = %v, want ping", got)
+				}
+				if tr := run.Transfers[0]; tr.ToEvent != "server.got" || tr.Message.EventName != "ping" {
+					t.Errorf("ping taken at %s as %s, want at server.got", tr.ToEvent, tr.Message.EventName)
+				}
+				if pending := ctx.PendingMessages(); len(pending) != 0 {
+					t.Errorf("%d messages left in flight, want the accept to have taken the sent one", len(pending))
+				}
+			})
+		}
+	}
+}
+
+// A port whose inward feature is typed receives a message of several types by any
+// of them, whichever the message is held as first, and refuses one of none.
+func TestTypedPortReceivesASeveralTypedMessageByAnyOfItsTypes(t *testing.T) {
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package test {
+		item def S; item def X :> S; item def Y; item def Z;
+		port def PX { in item x : X; } port def PY { in item y : Y; }
+		port def PS { in item s : S; } port def PZ { in item z : Z; }
+		part def Server { port px : PX; port py : PY; port ps : PS; port pz : PZ; }
+	}`))
+	root := idx.DocumentRoot("<test>")
+	def := func(name string) *symbols.Symbol {
+		t.Helper()
+		sym := findSymbolByName(root, name, ast.DefItem)
+		if sym == nil {
+			t.Fatalf("no %s", name)
+		}
+		return sym
+	}
+	server := findSymbolByName(root, "Server", ast.DefPart)
+	for _, c := range []struct {
+		port              string
+		receives, refuses bool
+	}{{"px", true, false}, {"py", true, false}, {"ps", true, false}, {"pz", false, true}} {
+		for _, msg := range []Message{
+			{SignalType: "X", Signal: def("X"), Signals: []*symbols.Symbol{def("Y")}},
+			{SignalType: "Y", Signal: def("Y"), Signals: []*symbols.Symbol{def("X")}},
+		} {
+			receives, refuses := ctx.endReceivesMessage(server.Scope, c.port, msg)
+			if receives != c.receives || refuses != c.refuses {
+				t.Errorf("%s, message held as %s: receives %v refuses %v, want %v %v",
+					c.port, msg.SignalType, receives, refuses, c.receives, c.refuses)
+			}
 		}
 	}
 }
