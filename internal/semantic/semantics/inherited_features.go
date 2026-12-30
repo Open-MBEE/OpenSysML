@@ -123,9 +123,8 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	return held
 }
 
-// directlyRedefinedBy returns the features feature redefines: those its clauses name and, for one of the
-// kind, those its owner's generals have. A parameter also redefines the one at its position that each
-// general owns (KerML 1.1 §8.3.3.3.4 checkFeatureParameterRedefinition), not one the general inherits.
+// directlyRedefinedBy returns the features feature redefines, stated or implied: by position, only those
+// a general owns, not those it inherits (KerML 1.1 §8.3.3.3.4 checkFeatureParameterRedefinition).
 func (w *featureInheritance) directlyRedefinedBy(feature *symbols.Symbol) []*symbols.Symbol {
 	owner := w.m.ownerOf(feature)
 	redefined := w.m.writtenRedefinedFeatures(feature)
