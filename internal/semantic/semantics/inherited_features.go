@@ -123,8 +123,8 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	return held
 }
 
-// directlyRedefinedBy returns the features feature redefines, stated or implied: by position, only those
-// a general owns, not those it inherits (KerML 1.1 §8.3.3.3.4 checkFeatureParameterRedefinition).
+// directlyRedefinedBy returns the features feature redefines, stated or implied: by position, only those at
+// its own position among what a general owns (KerML 1.1 §8.3.3.3.4 checkFeatureParameterRedefinition).
 func (w *featureInheritance) directlyRedefinedBy(feature *symbols.Symbol) []*symbols.Symbol {
 	owner := w.m.ownerOf(feature)
 	redefined := w.m.writtenRedefinedFeatures(feature)
@@ -132,9 +132,13 @@ func (w *featureInheritance) directlyRedefinedBy(feature *symbols.Symbol) []*sym
 		return slices.Concat(redefined, w.of(owner).implied)
 	}
 	generals := w.m.DirectMemberSources(owner)
+	position := func(param *symbols.Symbol) int {
+		owned := w.m.parametersOf(w.m.ownerOf(param)).positional
+		return slices.IndexFunc(owned, func(p parameter) bool { return p.sym == param })
+	}
 	positional := w.m.implicitParameterCounterparts(feature)
 	for _, target := range positional {
-		if slices.Contains(generals, w.m.ownerOf(target)) {
+		if slices.Contains(generals, w.m.ownerOf(target)) && position(target) == position(feature) {
 			redefined = append(redefined, target)
 		}
 	}
