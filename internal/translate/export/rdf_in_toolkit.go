@@ -592,7 +592,8 @@ func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Ter
 		// transition's Membership names its source in the head instead.
 		if restated := firstIRI(graph, ms, pMemberElement); m == mMembership && restated.IsIRI() && meta(term) != mTransition &&
 			(restatements || seen[restated.Value] && foreign(restated)) {
-			seen[restated.Value] = true
+			// `first a;` ahead of `action a;` leaves the declaration its own place after it.
+			seen[restated.Value] = seen[restated.Value] || memberOwner[restated.Value].Value != owner
 			ordered = append(ordered, restated)
 			return
 		} else if m == mMembership && meta(term) != mTransition && memberOwner[restated.Value].Value == owner {
@@ -923,16 +924,24 @@ func (n *normalizer) deriveSuccessionEnds() {
 	}
 }
 
-// followsSuccession reports a member written right after a succession, an alias or an import
-// between them aside: no member is there for a `then` introducing it to sequence from.
+// followsSuccession reports a member written right after a succession to a node outside the body
+// (`then done;`), an alias or an import aside: a `then` introducing it has no member to sequence from.
 func (n *normalizer) followsSuccession(owner, member rdf.Term) bool {
 	members, ok := n.writtenMembers[owner.Value]
 	if !ok {
 		members = n.ownerMembers[owner.Value]
 	}
 	for i := slices.Index(members, member) - 1; i >= 0; i-- {
-		if m := n.meta(members[i]); !importMetaclassName(m) && !n.aliasMembership(members[i]) {
-			return ontology.IsAncestorOrSelf(m, "Succession")
+		m := n.meta(members[i])
+		if importMetaclassName(m) || n.aliasMembership(members[i]) {
+			continue
+		}
+		if !ontology.IsAncestorOrSelf(m, "Succession") {
+			return false
+		}
+		// A succession between members of the body is none to sequence from either.
+		if target := firstIRI(n.graph, members[i], pTargetFeature); n.memberOwner[target.Value] != owner {
+			return target.Value != ""
 		}
 	}
 	return false
@@ -942,7 +951,9 @@ func (n *normalizer) followsSuccession(owner, member rdf.Term) bool {
 // names: a nameless member — or the one a nameless `entry;` membership owns —
 // written right before the succession (SysML v2 1.0 § 7.17.4).
 func (n *normalizer) positionalSource(source, previous rdf.Term) bool {
-	return !n.graph.HasProperty(source, rdf.SysML+pDeclaredName) && n.sequencesFrom(source, previous)
+	graph := n.graph
+	named := graph.HasProperty(source, rdf.SysML+pDeclaredName) || graph.HasProperty(source, rdf.SysML+pDeclaredShortName)
+	return !named && n.sequencesFrom(source, previous)
 }
 
 // sequencesFrom reports a source end that is the member before the succession

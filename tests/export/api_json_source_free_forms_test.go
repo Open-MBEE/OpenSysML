@@ -136,6 +136,12 @@ func TestForwardFirstBesideAliasAndImportReadsBackFromInterchange(t *testing.T) 
 		"forward first in an action definition":            `package T { action def S { first a; alias k for a; action a; } }`,
 		"forward first in a nested action":                 `package T { action s { action n { first a; alias k for a; action a; } } }`,
 		"import and alias around a forward first":          q + `private import Q::*; first a; alias k for a; action a; } }`,
+		"forward first, action, then done":                 `package T { action s { first b; action c; action b; then done; } }`,
+		"forward first, action, then declaration":          `package T { action s { first b; action c; action b; then action d; } }`,
+		"forward first, import, then done":                 q + `first b; action c; private import Q::*; action b; then done; } }`,
+		"forward first, import, then declaration":          q + `first b; action c; private import Q::*; action b; then action d; } }`,
+		"forward first, fork, import, then done":           q + `first b; fork f; private import Q::*; action b; then done; } }`,
+		"forward first, alias, then declaration":           `package T { action s { first b; action c; alias k for c; action b; then action d; } }`,
 		"import after a forward first":                     q + `first a; private import Q::*; action a; } }`,
 		"import after a forward first, another action":     q + `first a; private import Q::*; action a; action b; } }`,
 		"import and alias after a forward first":           q + `first a; private import Q::*; alias k for a; action a; } }`,
@@ -155,19 +161,43 @@ func TestForwardFirstBesideAliasAndImportReadsBackFromInterchange(t *testing.T) 
 	}
 }
 
-// A `then action b;` written right after another `then` has no member to sequence from, so its
-// succession leaves b itself; under UUID ids it reads back as written.
-func TestThenDeclarationAfterThenReadsBackFromInterchange(t *testing.T) {
+// After `then done;` no member is left to sequence from, so a `then` leaves the member it names or
+// introduces; under UUID ids it reads back as written.
+func TestThenAfterThenDoneReadsBackFromInterchange(t *testing.T) {
 	t.Parallel()
 	for name, model := range map[string]string{
 		"then done, then declaration":                  `package T { action s { action a; then done; then action b; } }`,
 		"then done, then two declarations":             `package T { action s { action a; then done; then action b; then action c; } }`,
 		"then declaration, then done, then two others": `package T { action s { action a; then action c; then done; then action b; then action d; } }`,
+		"then done, alias, then declaration":           `package T { action s { action a; then done; alias k for a; then action b; } }`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDUUID}, "m.sysml", "same", model)
 		})
+	}
+	t.Run("then done, then a name, then declaration", func(t *testing.T) {
+		t.Parallel()
+		sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDQualifiedName}, "m.sysml", "same",
+			`package T { action s { action b; first start; then done; then b; then action e; } }`)
+	})
+}
+
+// A succession written with both ends keeps them after a member that states only a short name.
+func TestSuccessionFromShortNamedMemberReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, model := range map[string]string{
+		"first b then a":              `package T { action s { action a; action <b>; first b then a; } }`,
+		"first b then a, import":      `package T { action s { action a; action <b>; private import ScalarValues::*; first b then a; } }`,
+		"succession first b then a":   `package T { action s { action a; action <b>; succession first b then a; } }`,
+		"first b then b, then others": `package T { action s { action a; action <b>; first b then b; first b then a; } }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+"/"+form, func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
 	}
 }
 
@@ -180,11 +210,10 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 	for name, model := range map[string]string{
 		"then naming the action before it":                  `package T { action s { action a; action b; then b; } }`,
 		"then naming the short-named action before it":      `package T { action s { action a; action <b>; then b; } }`,
+		"then naming the action before it, first ahead":     `package T { action s { first a; action b; action a; then a; } }`,
+		"then naming the action before it, after a first":   `package T { action s { action c; first a then c; action a; then a; } }`,
 		"then naming the action before it, after an import": q + `action a; private import Q::*; action b; then b; } }`,
 		"then naming the action before it, alias later":     `package T { action s { action a; action b; then b; alias k for a; then action c; } }`,
-		"forward first, import, then done":                  q + `first b; action c; private import Q::*; action b; then done; } }`,
-		"forward first, import, then declaration":           q + `first b; action c; private import Q::*; action b; then action d; } }`,
-		"forward first, fork, import, then done":            q + `first b; fork f; private import Q::*; action b; then done; } }`,
 		"first a after a repeated first start":              `package T { action s { action a; ` + repeated + `} }`,
 		"repeated first start after an import":              q + `private import Q::*; action a; ` + repeated + `} }`,
 		"repeated first start, import after the action":     q + `action a; private import Q::*; ` + repeated + `} }`,
