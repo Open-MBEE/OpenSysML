@@ -120,11 +120,10 @@ func encodedPositionalAddress(subject rdf.Term) (string, bool) {
 	if !subject.IsIRI() {
 		return "", false
 	}
-	id, ok := strings.CutPrefix(subject.Value, rdf.Element)
-	if !ok {
+	if !strings.HasPrefix(subject.Value, rdf.Element) {
 		return "", false
 	}
-	name, ok := rdf.DecodeElementID(id)
+	name, ok := rdf.DecodeElementID(rdf.LocalName(subject.Value)) // past any scope qualifier
 	if !ok || !utf8.ValidString(name) || !isPositionalName(name) {
 		return "", false
 	}

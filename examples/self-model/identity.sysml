@@ -106,18 +106,28 @@ package OpenSysMLIdentity {
         attribute mintsOnlyOnRequest : Boolean = true;
         attribute diffsByEffectiveId : Boolean = true;
         attribute changeKinds : String = "create, update, delete, conflict";
-        attribute conflictKinds : String = "missing-id, repository-changed";
+        attribute conflictKinds : String = "missing-id, repository-changed, derived-id, variant-selection, view-exit";
         attribute deletesNeedConfirmation : Boolean = true;
         attribute stateFileSuffix : String = ".sync.json";
         in item graph : RdfGraph;
         in item repository : RdfGraph;
     }
 
+    // A model of several projects: one change set per project, and the edits
+    // another project's view must not make refused in them.
+    #Identity part def ViewWriteThrough :> CodeUnit {
+        attribute :>> goPackage = "internal/translate/interop/writethrough";
+        attribute changeSetPerProject : Boolean = true;
+        attribute viewExitsNeedConfirmation : Boolean = true;
+        in item graph : RdfGraph;
+        in item repository : RdfGraph;
+    }
+
     // The command-line side of the sync: one model, one repository (a graph
-    // file or a live endpoint); only -sync-apply writes, the rest is a dry run.
+    // file or a live endpoint) per project; only -sync-apply writes, the rest is a dry run.
     #Identity part def SyncCommand :> CodeUnit {
         attribute :>> goPackage = "cmd/sysml";
-        attribute flags : String = "-sync-diff, -sync-apply, -sync-base, -sync-state, -sync-confirm-deletes, -sync-mint-ids, -sync-annotate";
+        attribute flags : String = "-sync-diff, -sync-apply, -sync-base, -sync-state, -sync-confirm-deletes, -sync-confirm-view-exits, -sync-mint-ids, -sync-annotate";
         attribute conflictsFailExit : Boolean = true;
     }
 

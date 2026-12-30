@@ -102,7 +102,7 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── migrate/        # SysML v1 XMI → SysML v2 notation
 │   │   ├── convert/        # Conversion entry point: formats, Convert, Migrate, SyntaxError
 │   │   ├── codegen/        # Native compilation of a calc to Go or C (`sysml -compile`); reached only from cmd/sysml and tests/codegen
-│   │   └── interop/        # Flexo MMS (interop/flexo) and repository sync (interop/reposync)
+│   │   └── interop/        # Flexo MMS (interop/flexo) and repository sync (interop/reposync, interop/writethrough)
 │   ├── doc/
 │   │   ├── queryexec/      # Query plan execution → typed, ordered row sets
 │   │   ├── querytranslate/ # OSLC Query text and the API Query → query plans (the shared translator core)

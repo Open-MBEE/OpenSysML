@@ -271,6 +271,37 @@ of such a class that a kept `sysml:` property does reference (`sysx:Pseudostate`
 and the referencing property: left out, the reference would dangle; sent, the API would refuse
 it (`reposync.UnheldReferenceError`).
 
+### Several projects in one model
+
+A model may hold several projects, each under its own `@ProjectRef`: a project of views over the
+projects it shows, for one. `-sync-diff` and `-sync-apply` then split it, so every element is
+compared with, and written to, the branch of the project that encloses it (`reposync.Split`,
+`writethrough.Diff`, `reposync.ApplyAll`):
+
+- Each project has its own change set, its own baseline and its own last-seen commit. The state
+  file of such a model holds a `projects` list, one entry per project; that of a model with one
+  project keeps the form it had.
+- Every project must be appliable, and no branch may have moved, before the first commit is
+  posted. The repository has no transaction over projects, so a commit refused after another
+  landed stops the run: what landed is recorded, and the next run sends the rest.
+- An element outside every `@ProjectRef` is refused, since no project would own the write. So is a
+  reference to another project's element whose id the referencing project also uses, since a
+  branch holds references by id alone.
+
+Where a view of one project shows elements of another, three more edits to the project shown are
+conflicts:
+
+| Conflict | The edit | What settles it |
+| --- | --- | --- |
+| `derived-id` | changes an element with no declared id: a rename would replace it in its owner | `-sync-mint-ids -sync-annotate` for a new element, or an `@ElementId`, which one the branch already holds is given by syncing its own project alone |
+| `view-exit` | leaves an element no view shows that one showed before | `-sync-confirm-view-exits`, which `-sync-confirm-deletes` does not imply |
+| `variant-selection` | selects another `variant` than the owner's branch does | syncing the owner alone, where a selection is an edit like any other |
+
+Both checks compare the model with the one the branches hold, which is written back as notation
+from its structure alone. A model using a construct the notation writer cannot restate that way
+([rdf-mapping.md](../reference/rdf-mapping.md), "Limitations") is refused with that construct
+named, and its projects are synced one at a time.
+
 This subsumes the notation side of what the Flexo interoperability target needs: the
 graph OpenSysML writes can stand in for the one `flexo-mms-sysmlv2` produces *for the
 same elements across edits*, not merely for one snapshot.
