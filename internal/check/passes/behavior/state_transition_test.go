@@ -124,6 +124,23 @@ func TestParallelStateTransitionBetweenQualifiedRegions(t *testing.T) {
 		}
 	}
 	wantClean(t, `package test { state def M parallel { state a; state b; first M::a then M::b; } }`)
+	// A transition's ends are the features its chains end in, so one through another state so typed is barred too.
+	const foreign = `package test { state other : M;
+	state def M parallel { entry action init; state a; state b; %s } }`
+	for _, src := range []string{
+		`package test { state def Top { state m parallel { state a; state b; transition first m.a then m.b; } } }`,
+		`package test { state def Top { state outer { state m parallel { state a; state b; transition first outer.m.a then outer.m.b; } } } }`,
+		fmt.Sprintf(foreign, `transition first other.a then other.b;`),
+		fmt.Sprintf(foreign, `transition first init then other.a;`),
+	} {
+		wantOneError(t, src, behavior.CodeParallelStateTransition, behavior.MsgParallelStateTransition)
+	}
+	// For the endpoint checks a chain is one of this state's regions only through the state itself:
+	// `other.a` is a vertex like any other, so the succession is read as outside a parallel state.
+	wantOneError(t, fmt.Sprintf(foreign, `succession first init then other.a;`), "endpoint-not-of-machine", "not a vertex")
+	wantOneError(t, fmt.Sprintf(foreign, `first init then other.a;`), "endpoint-not-of-machine", "not a vertex")
+	wantClean(t, fmt.Sprintf(foreign, `junction j; succession first j then other.a;`))
+	wantClean(t, `package test { state def Top { state m parallel { state a; state b; succession first m.a then m.b; } } }`)
 }
 
 // A succession between a region and something else has that other end checked, by whatever name the
