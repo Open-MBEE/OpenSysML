@@ -103,3 +103,18 @@ func TestViewConcernsReuseAReferencedElement(t *testing.T) {
 	s := loadSource(t, linkedFixture)
 	wants(t, run(t, s, "%view Probe::report"), "concern links: conforms", "concern readers: violated")
 }
+
+// TestValidateReportsAUsageThatDenotesTooManyObjects checks that a usage its subsetters give
+// more objects than it admits has no verdict, as a read of it has no value.
+func TestValidateReportsAUsageThatDenotesTooManyObjects(t *testing.T) {
+	s := loadSource(t, `package Probe {
+    part def Leaf {}
+    part general : Leaf [1] { assert constraint General { true } }
+    part left :> general;
+    part right :> general;
+}
+`)
+	const violation = "multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1"
+	wants(t, run(t, s, "%eval Probe::general == Probe::general"), violation)
+	wants(t, run(t, s, "%validate Probe::general"), violation)
+}
