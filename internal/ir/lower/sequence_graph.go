@@ -413,6 +413,9 @@ func (l *sequenceLowerer) message(sym *symbols.Symbol, usage *ast.Usage) error {
 		} else {
 			ends[i] = given
 		}
+		if stated == nil && ends[i] == nil {
+			return fmt.Errorf("%w: the %s of message %s, which it does not state and no event references", ErrMessageEndUnowned, which, orAnonymous(name))
+		}
 		if ends[i] == nil || ends[i].Use {
 			return fmt.Errorf("%w: the %s %s of message %s", ErrMessageEndUnowned, which, flowEndText(stated), orAnonymous(name))
 		}
@@ -440,9 +443,8 @@ func (l *sequenceLowerer) messageEnd(sym *symbols.Symbol, usage *ast.Usage, end 
 	return ast.EndTarget(stated), scope
 }
 
-// givenEnd is the event of a lifeline that gives a message stating no such end its source (end 0) or target
-// (end 1) by referencing it (`event ping.sourceEvent`, SysML 7.9.5), before one referencing the occurrence at
-// that end (`event ping.source`). Events of two lifelines giving one end leave it undetermined, a typed error.
+// givenEnd is the event referencing a message's source (end 0) or target (end 1) event (`event ping.sourceEvent`,
+// SysML 7.9.5), else the occurrence at that end (`event ping.source`); events of two lifelines are a typed error.
 func (l *sequenceLowerer) givenEnd(sym *symbols.Symbol, end int) (*SequenceEvent, error) {
 	if l.resolver == nil {
 		return nil, nil
