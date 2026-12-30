@@ -2147,7 +2147,7 @@ func isArgument(decl *symbols.Symbol) bool {
 
 // maskedFrames returns frames whose behavior runs pass over the names features declare, as a
 // parameter masks a same-named feature around its usage; a constraint body's own frame is no run's.
-func maskedFrames(frames []frame, features map[string]scopedExpr) []frame {
+func maskedFrames[V any](frames []frame, features map[string]V) []frame {
 	if !slices.ContainsFunc(frames, func(f frame) bool { return f.run != 0 }) {
 		return frames
 	}

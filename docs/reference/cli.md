@@ -2772,7 +2772,13 @@ constraint small`); a state where it is false fails a plain run and is a violati
 one where it cannot be evaluated is neither. The same holds of an action declared in another's
 body, over its own performance, of a single step of a paused action, and of a state
 definition, which is an action definition: its asserted constraint is evaluated at every state
-of the machine. Two behaviors checked together that assert a constraint of one name have each
+of the machine. A `satisfy` the performing object's type states with no `by`, whose subject
+is the object (SysML v2 7.21.4, 8.4.17.3), holds at all times too: it is evaluated at every
+state of an action or machine the object performs (`checking satisfy bounded`), the
+requirement reading the performance under way through its subject (`subject.fill.level`). A
+requirement the object only carries, a satisfaction naming another object with `by`, and an
+`assert constraint` of the object's type are asserted of no state of the run: `-validate`
+reports them of the object as the run left it. Two behaviors checked together that assert a constraint of one name have each
 named by its behavior (`assert constraint small of Proof::Kept`). Asked with no property of an action that asserts
 none, `smt` proves only that no schedule deadlocks or fails, and says so:
 

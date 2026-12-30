@@ -1,5 +1,5 @@
 {
-  "hash": "89c6f3cda0d2fd7410f776725751a055e928d711530dc4b9e945cce69b71d9fd",
+  "hash": "2448ce93ec8f08dae75111e50ea63f283aa59ce707c2d243ab0835e956a7a1fa",
   "render": {
     "kind": "interconnection",
     "stated": "no view declared; rendering BucketDemo::bucket directly",
@@ -11,9 +11,9 @@
         "type": "Bucket",
         "origin": {
           "file": "bucket.sysml",
-          "startLine": 41,
+          "startLine": 47,
           "startCol": 5,
-          "endLine": 41,
+          "endLine": 47,
           "endCol": 26
         },
         "shape": "rounded"
@@ -26,9 +26,9 @@
         "parent": "n0",
         "origin": {
           "file": "bucket.sysml",
-          "startLine": 14,
+          "startLine": 20,
           "startCol": 9,
-          "endLine": 14,
+          "endLine": 20,
           "endCol": 42
         },
         "inherited": true,
@@ -42,9 +42,9 @@
         "parent": "n0",
         "origin": {
           "file": "bucket.sysml",
-          "startLine": 15,
+          "startLine": 21,
           "startCol": 9,
-          "endLine": 15,
+          "endLine": 21,
           "endCol": 47
         },
         "inherited": true,
@@ -58,9 +58,9 @@
         "parent": "n0",
         "origin": {
           "file": "bucket.sysml",
-          "startLine": 16,
+          "startLine": 22,
           "startCol": 9,
-          "endLine": 16,
+          "endLine": 22,
           "endCol": 38
         },
         "inherited": true,
@@ -93,6 +93,11 @@
         },
         "checkedConstraints": {
           "featureName": "checkedConstraints",
+          "values": [
+            {
+              "instanceId": "3"
+            }
+          ],
           "materialized": true
         },
         "envelopingShapes": {
@@ -128,6 +133,13 @@
           "featureName": "leak",
           "value": {
             "realValue": 0.25
+          },
+          "materialized": true
+        },
+        "neverOverflows": {
+          "featureName": "neverOverflows",
+          "value": {
+            "instanceId": "3"
           },
           "materialized": true
         },
@@ -245,9 +257,6 @@
           "featureName": "merges",
           "materialized": true
         },
-        "neverOverflows": {
-          "featureName": "neverOverflows"
-        },
         "sendSubactions": {
           "featureName": "sendSubactions",
           "materialized": true
@@ -351,6 +360,76 @@
         "featureName": "fill",
         "featureSymbolId": "BucketDemo::Bucket::fill",
         "path": "fill"
+      }
+    },
+    {
+      "id": "3",
+      "typeSymbolId": "BucketDemo::Bucket::neverOverflows",
+      "featureValues": {
+        "BucketDemo::NeverOverflows::@1": {
+          "featureName": "BucketDemo::NeverOverflows::@1",
+          "value": {
+            "instanceId": "5"
+          },
+          "materialized": true
+        },
+        "actors": {
+          "featureName": "actors"
+        },
+        "assumptions": {
+          "featureName": "assumptions",
+          "materialized": true
+        },
+        "bucket": {
+          "featureName": "bucket",
+          "value": {
+            "instanceId": "1"
+          },
+          "materialized": true
+        },
+        "concerns": {
+          "featureName": "concerns",
+          "materialized": true
+        },
+        "constraints": {
+          "featureName": "constraints",
+          "values": [
+            {
+              "instanceId": "5"
+            }
+          ],
+          "materialized": true
+        },
+        "stakeholders": {
+          "featureName": "stakeholders"
+        },
+        "subj": {
+          "featureName": "subj",
+          "value": {
+            "instanceId": "1"
+          },
+          "materialized": true
+        },
+        "subrequirements": {
+          "featureName": "subrequirements",
+          "materialized": true
+        }
+      },
+      "reachedBy": {
+        "instanceId": "1",
+        "featureName": "neverOverflows",
+        "featureSymbolId": "BucketDemo::Bucket::neverOverflows",
+        "path": "neverOverflows"
+      }
+    },
+    {
+      "id": "5",
+      "typeSymbolId": "BucketDemo::NeverOverflows::",
+      "reachedBy": {
+        "instanceId": "3",
+        "featureName": "BucketDemo::NeverOverflows::@1",
+        "featureSymbolId": "BucketDemo::NeverOverflows::",
+        "path": "neverOverflows.BucketDemo::NeverOverflows::@1"
       }
     }
   ]

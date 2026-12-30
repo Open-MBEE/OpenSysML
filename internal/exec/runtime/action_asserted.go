@@ -17,7 +17,7 @@ import (
 func (e *ActionExecutor) AssertedConstraints() []Asserted {
 	if !e.assertedKnown {
 		e.assertedKnown = true
-		e.asserted = e.ctx.assertedBy(e.graph, e.action, e.performed)
+		e.asserted = append(e.ctx.assertedBy(e.graph, e.action, e.performed), e.ctx.assertedOf(e.self)...)
 	}
 	return e.asserted
 }
@@ -27,7 +27,7 @@ func (e *ActionExecutor) AssertedConstraints() []Asserted {
 func (e *StateExecutor) AssertedConstraints() []Asserted {
 	if !e.assertedKnown {
 		e.assertedKnown = true
-		e.asserted = e.ctx.assertedBy(nil, e.stateMachine)
+		e.asserted = append(e.ctx.assertedBy(nil, e.stateMachine), e.ctx.assertedOf(e.self)...)
 	}
 	return e.asserted
 }
@@ -41,6 +41,31 @@ func (ctx *Context) assertedBy(flow *lower.ActionGraph, behaviors ...*symbols.Sy
 		for _, a := range ctx.AssertionsOf(behavior, nil) {
 			if _, step := flow.NodeIDOf(a.usage); a.Kind == AssertionConstraint && !seen[a.Symbol] && !step {
 				seen[a.Symbol] = true
+				asserted = append(asserted, a)
+			}
+		}
+	}
+	return asserted
+}
+
+// assertedOf lists the satisfactions self's types state with no `by`, whose subject
+// self is (SysML v2 §7.21.4); their `assert constraint`s stay verdicts for validation.
+func (ctx *Context) assertedOf(self *Instance) []Asserted {
+	if self == nil {
+		return nil
+	}
+	var asserted []Asserted
+	seen := make(map[*symbols.Symbol]bool)
+	for _, typ := range self.types() {
+		for _, a := range ctx.AssertionsOf(typ, typ.OwnerScope) {
+			if seen[a.Symbol] {
+				continue
+			}
+			seen[a.Symbol] = true
+			if a.Kind != AssertionSatisfaction {
+				continue
+			}
+			if sa := ctx.satisfyAssertionOf(a.Symbol); sa != nil && sa.StatingType() != nil {
 				asserted = append(asserted, a)
 			}
 		}

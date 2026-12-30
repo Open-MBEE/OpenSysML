@@ -9,11 +9,20 @@ package BucketDemo {
     attribute def TapFlow :> Input;
     attribute def Reading :> Output;
 
+    // The one rule: a bucket never holds more water than it can.
+    requirement def NeverOverflows {
+        subject bucket : Bucket;
+        require constraint { bucket.fill.stateSpace.elements#(1) <= bucket.capacity }
+    }
+
     // A 10-litre bucket under a running tap, with a leak that grows with the water in it.
     part def Bucket {
         attribute capacity : Real = 10.0;    // litres
         attribute inflow : Real default = 3.0;      // litres per second from the tap
         attribute leak : Real = 0.25;        // fraction of the water lost per second
+
+        // Every bucket is asserted to satisfy the rule, as its subject.
+        satisfy requirement neverOverflows : NeverOverflows;
 
         // Filling it: dV/dt = inflow - leak * V, from an empty bucket.
         perform action fill : ContinuousStateSpaceDynamics, FixedStepDynamics {
@@ -21,9 +30,6 @@ package BucketDemo {
             :>> stateSpace : WaterVolume = 1 [L] * VectorOf((0.0));
             :>> timeStep = 0.5 [s];
             :>> stopTime = 20 [s];
-
-            // The one rule: the bucket never holds more water than it can.
-            assert constraint neverOverflows { stateSpace.elements#(1) <= capacity }
 
             calc :>> getDerivative {
                 in input : TapFlow;
