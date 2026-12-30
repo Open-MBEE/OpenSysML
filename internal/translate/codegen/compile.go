@@ -264,6 +264,13 @@ type funcCompiler struct {
 // resultWhere names the result in a multiplicity diagnostic.
 const resultWhere = "result"
 
+// The library functions the compiler and the library table both name.
+const (
+	fnBaseToString = "BaseFunctions::ToString"
+	fnRealFloor    = "RealFunctions::floor"
+	fnRealRound    = "RealFunctions::round"
+)
+
 // paramWhere names a parameter's binding in a multiplicity diagnostic.
 func paramWhere(name string) string { return fmt.Sprintf("argument for parameter %q", name) }
 
@@ -1976,11 +1983,11 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 		}
 		types[a.Param] = args[i].Value.Type()
 	}
-	if fqn == "BaseFunctions::ToString" && len(args) == 1 && types[0].IsEnum() {
+	if fqn == fnBaseToString && len(args) == 1 && types[0].IsEnum() {
 		fc.c.collections = true
 		return EnumText{X: args[0].Value}, nil
 	}
-	if fqn == "BaseFunctions::ToString" && len(args) == 1 && types[0].IsFn() {
+	if fqn == fnBaseToString && len(args) == 1 && types[0].IsFn() {
 		fc.c.collections = true
 		prefix := fmt.Sprintf("type mismatch: function %s parameter %q has no String notation for ", fqn, params[args[0].Param])
 		return Refusal{Operands: []Expr{args[0].Value}, Parts: []string{prefix, ""}, Describe: true, T: TypeString}, nil
@@ -2003,7 +2010,7 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 // isExactLibFn reports whether fqn must see the exact value of a selected branch.
 func isExactLibFn(fqn string) bool {
 	switch fqn {
-	case "RealFunctions::floor", "RealFunctions::round", "RealFunctions::ToString", "BaseFunctions::ToString",
+	case fnRealFloor, fnRealRound, "RealFunctions::ToString", fnBaseToString,
 		"NumericalFunctions::abs", "NumericalFunctions::min", "NumericalFunctions::max",
 		"RationalFunctions::abs", "RationalFunctions::min", "RationalFunctions::max":
 		return true
@@ -2015,7 +2022,7 @@ func isExactLibFn(fqn string) bool {
 // floor/round) operand that carries an exactRational branch so each branch keeps its own exactness.
 func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Arg) (Expr, bool, error) {
 	idx := -1
-	floorOrRound := fqn == "RealFunctions::floor" || fqn == "RealFunctions::round"
+	floorOrRound := fqn == fnRealFloor || fqn == fnRealRound
 	anyExactRat := false
 	for _, a := range args {
 		if fc.exactness(a.Value) == exactRational {
@@ -2098,13 +2105,13 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 				return w, nil
 			}
 		case Refusal:
-			if fqn == "RealFunctions::floor" && w.Floor != nil {
+			if fqn == fnRealFloor && w.Floor != nil {
 				return w.Floor, nil
 			}
-			if fqn == "RealFunctions::round" && w.Floor != nil && w.Fraction != nil {
+			if fqn == fnRealRound && w.Floor != nil && w.Fraction != nil {
 				return fc.roundFromFloor(w.Floor, w.Fraction), nil
 			}
-			if (fqn == "RealFunctions::ToString" || fqn == "BaseFunctions::ToString") &&
+			if (fqn == "RealFunctions::ToString" || fqn == fnBaseToString) &&
 				inExtremum && len(w.Parts) > 0 && strings.HasPrefix(w.Parts[0], "unsupported: ") {
 				return nil, fc.unsupported(strings.Join(w.Parts, ""))
 			}
