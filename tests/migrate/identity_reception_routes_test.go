@@ -162,3 +162,16 @@ func TestReceptionRouteMemberIdTakesBackAPayloadIdDerivedUnderIt(t *testing.T) {
 		t.Errorf("_rcvSet-receive_p notes = %q, want %q", notes, want)
 	}
 }
+
+// A loop via a port whose own xmi:id is taken back (it is the owning-membership id of a block)
+// still takes ids made of that xmi:id: they are told apart by it, not derived under it.
+func TestReceptionRouteViaAPortWhoseIdIsTakenBackKeepsItsIds(t *testing.T) {
+	data := bytes.ReplaceAll(fixtureWith(t, "heater_receptions"), []byte(`"_rx"`), []byte(`"_room_om"`))
+	r := migrateProject(t, data, "p")
+	wantNoMadeIdentity(t, r.Notation, "_room_om")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive via rx", "_rcvSet-receive-via-_room_om", "p")
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive via rx::setLevel via rx", "_rcvSet-payload-via-_room_om", "p")
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::run via rx", "_rcvSet-run-via-_room_om", "p")
+	wantEveryMadeIdentityWritten(t, r)
+}
