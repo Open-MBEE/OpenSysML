@@ -884,8 +884,9 @@ func (n *normalizer) deriveSuccessionEnds() {
 		}
 		source, sourceImplied, target, targetWritten := n.successionEnds(subject)
 		previous, next := n.sequencedNeighbours(owner, subject)
-		// `action b; then b;` writes no source end and states b as its source: a succession from b.
-		leavesTarget := source.Value == "" && firstIRI(graph, subject, pSourceFeature) == target
+		// `action b; then b;` writes no source end and states b as its source: a succession from b,
+		// which `then action b;` states too where a succession is written right before it.
+		leavesTarget := source.Value == "" && firstIRI(graph, subject, pSourceFeature) == target && !n.followsSuccession(owner, target)
 		if target.Value != "" && target == previous && !leavesTarget {
 			// `then action b;` is listed after the member it introduces, so it sequences from the
 			// member before that one (SysML v2 1.0 § 7.17.4).
@@ -920,6 +921,21 @@ func (n *normalizer) deriveSuccessionEnds() {
 			}
 		}
 	}
+}
+
+// followsSuccession reports a member written right after a succession, an alias or an import
+// between them aside: no member is there for a `then` introducing it to sequence from.
+func (n *normalizer) followsSuccession(owner, member rdf.Term) bool {
+	members, ok := n.writtenMembers[owner.Value]
+	if !ok {
+		members = n.ownerMembers[owner.Value]
+	}
+	for i := slices.Index(members, member) - 1; i >= 0; i-- {
+		if m := n.meta(members[i]); !importMetaclassName(m) && !n.aliasMembership(members[i]) {
+			return ontology.IsAncestorOrSelf(m, "Succession")
+		}
+	}
+	return false
 }
 
 // positionalSource reports a resolved source end that only its position

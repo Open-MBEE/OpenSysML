@@ -142,6 +142,7 @@ func TestForwardFirstBesideAliasAndImportReadsBackFromInterchange(t *testing.T) 
 		"first b then b after an action with a short name": `package T { action s { action a; action <b>; first b then b; } }`,
 		"first b then b, short name, then declaration":     `package T { action s { action a; action <b>; first b then b; then action d; } }`,
 		"succession first b then b, short name":            `package T { action s { action a; action <b>; succession first b then b; } }`,
+		"then declaration after then done and an alias":    `package T { action s { action a; then done; alias k for a; then action b; } }`,
 		"alias beside first b, then b, first b then a":     `package T { action s { action b; alias k for a; action a; first b; then b; first b then a; } }`,
 		"alias beside first b, then b, first a then b":     `package T { action s { action b; alias k for a; action a; first b; then b; first a then b; } }`,
 	} {
@@ -151,6 +152,22 @@ func TestForwardFirstBesideAliasAndImportReadsBackFromInterchange(t *testing.T) 
 				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
 			})
 		}
+	}
+}
+
+// A `then action b;` written right after another `then` has no member to sequence from, so its
+// succession leaves b itself; under UUID ids it reads back as written.
+func TestThenDeclarationAfterThenReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, model := range map[string]string{
+		"then done, then declaration":                  `package T { action s { action a; then done; then action b; } }`,
+		"then done, then two declarations":             `package T { action s { action a; then done; then action b; then action c; } }`,
+		"then declaration, then done, then two others": `package T { action s { action a; then action c; then done; then action b; then action d; } }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: export.IDUUID}, "m.sysml", "same", model)
+		})
 	}
 }
 
