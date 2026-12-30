@@ -226,7 +226,8 @@ quick_case_ emacs-format-fixture emacs,go,pilotdiff internal/syntax/format/testd
 quick_case_ emacs-format-golden emacs,go,pilotdiff internal/syntax/format/testdata/continuation.golden.sysml
 quick_case_ format-other-fixture go,pilotdiff internal/syntax/format/testdata/spacing.golden.sysml
 quick_case_ apijson-writer apijson,go internal/translate/export/api_json_absence.go
-quick_case_ proto go api/proto/sysml.proto
+# The four clients that commit generated stubs regenerate and diff them on a schema change.
+quick_case_ proto dotnet,go,node,python,rust api/proto/sysml.proto
 quick_case_ workflow go .github/workflows/pr.yml
 quick_case_ unclaimed go some-new-top-level/thing.txt
 # An action's push runs the Go suite and the other jobs that use the action.
@@ -257,6 +258,9 @@ quick_case_ generator-fixture dotnet,python client/python/tests/fixtures/multifi
 quick_case_ metamodel-reader-fixture dotnet,python client/python/tests/fixtures/metamodel/bigger.full.json
 quick_case_ dotnet-guide docs,dotnet docs/clients/dotnet.md
 quick_case_ metamodel-table dotnet,go,pilotdiff internal/translate/rdf/ontology/table.go
+# The static job regenerates both clients' metamodel types, so an edit to a committed output runs Go too.
+quick_case_ metamodel-python-output go,python client/python/opensysml/metamodel/_generated.py
+quick_case_ metamodel-dotnet-output dotnet,go client/dotnet/src/OpenMBEE.OpenSysML.Metamodel/Generated.cs
 quick_case_ metamodel-hierarchy dotnet,go,pilotdiff internal/translate/rdf/ontology/sysml-metaclasses.ttl
 quick_case_ conformance go conformance/scenarios/01-server-info.json
 quick_case_ vscode-grammar go,vscode editors/vscode/tools/gengrammar/grammar.go
@@ -300,6 +304,7 @@ queue_case_ apijson-baseline docs,go docs/project/api-json-differential/index.js
 queue_case_ pilotdiff-check docs,go internal/check/passes/typing.go
 queue_case_ pilotdiff-baseline docs,go docs/project/pilot-differential-baseline.json
 queue_case_ unclaimed docs,go some-new-top-level/thing.txt
+queue_case_ proto docs,dotnet,go,node,python,rust api/proto/sysml.proto
 queue_case_ packaging-msi-pin go packaging/msi/z3.pin
 queue_case_ emacs-own emacs editors/emacs/sysml-mode.el
 queue_case_ java-own java,mdk,python,syson client/java/pom.xml

@@ -40,7 +40,7 @@
     <Icon Id="OpenSysML.ico" SourceFile="$(var.IconFile)" />
     <Property Id="ARPPRODUCTICON" Value="OpenSysML.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/Open-MBEE/OpenSysML" />
-    <Property Id="ARPHELPLINK" Value="https://open-mbee.github.io/OpenSysML/" />
+    <Property Id="ARPHELPLINK" Value="https://runtime.opensysml.org/" />
     <Property Id="ARPURLUPDATEINFO" Value="https://github.com/Open-MBEE/OpenSysML/releases" />
     <Property Id="ARPCONTACT" Value="https://github.com/Open-MBEE/OpenSysML/issues" />
     <Property Id="ARPCOMMENTS" Value="OpenSysML $(var.Tag): SysML v2 and KerML toolchain (sysml, sysml-lsp, sysml-grpc, sysml-mcp)." />

@@ -328,7 +328,8 @@ syntactic construct the whole corpus does; unset, they walk the whole corpus.
 runner time of the full tier and a third of its wall time: the binaries, the same Go suite without
 `-race` in nine groups of the race shards (`make test-quick`), the cheap static checks
 (gofmt, vet, `make lint`, the production build, grpc imports, proto lint and breaking), the WebAssembly, Xpect
-and conformance gates, and only the clients, editors and docs whose own paths changed. The
+and conformance gates, and only the clients, editors and docs whose own paths changed, plus the Node, Python, Rust and
+.NET clients when `api/proto/` changed, because each regenerates the stubs it commits and fails on a difference. The
 corpus and solver gates, the PDF toolchain and the fan-out from a service change to every
 client wait for the full tier. Only a push touching a path no area claims escalates itself to
 the full tier (`scripts/ci-changed-areas.sh`, and its test pins it).
@@ -342,7 +343,8 @@ job the release-digest copy it ships and the stubs it commits — with three eco
 the `examples/` sweeps alone: those shards run without the race detector, and over the
 construct-cover subset rather than the whole corpus (in the shards and in the static job's two
 round-trip gate steps). The third is the clients, editors and plugins: as in the quick tier, a
-group runs only those whose own paths changed, not the fan-out from a service change to every
+group runs only those whose own paths changed (and the four stub-committing clients on a schema
+change), not the fan-out from a service change to every
 client, because every client job fetches its toolchain and dependencies from a registry (PyPI,
 Maven Central, npm, crates.io, the Julia registry, ftp.gnu.org) and one registry timeout fails
 the whole group. Apart from the sweeps and `translate-structure`, shards run under `-race`.
