@@ -17,6 +17,8 @@ const (
 	// RoleMultiplicityOpen is the `[` of a multiplicity, `part wheels[4]`, as
 	// against the `[` an expression applies to its operand, `9.81 [m/s^2]`.
 	RoleMultiplicityOpen
+	// RoleBinaryOperator is an operator between two operands: `a - b`, `a < b`.
+	RoleBinaryOperator
 )
 
 // RoledToken is a token, by its byte offset in the source, and its role.

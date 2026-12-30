@@ -119,10 +119,12 @@ func TestKeepsLineEndingsInsideLiterals(t *testing.T) {
 	}
 }
 
-func TestDoesNotInsertSpacesTheAuthorOmitted(t *testing.T) {
+// The spacing is canonical, not the author's: an operator the parser read as
+// binary is set off by spaces even in a file with a syntax error elsewhere.
+func TestSpacesABinaryOperatorTheAuthorWroteTight(t *testing.T) {
 	got := format(t, "package P { calc def c { return 1+2; } }\n")
-	if !strings.Contains(got, "1+2") {
-		t.Fatalf("spacing invented:\n%s", got)
+	if !strings.Contains(got, "1 + 2") {
+		t.Fatalf("operator left tight:\n%s", got)
 	}
 }
 

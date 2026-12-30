@@ -152,6 +152,7 @@ func (p *Parser) parseBinary(minPrec int) ast.Node {
 		if !ok || bop.prec < minPrec {
 			break
 		}
+		p.markRole(p.peek(), RoleBinaryOperator)
 		p.advance() // operator
 		e := &ast.OperatorExpr{Operator: bop.op}
 		if bop.classify {
