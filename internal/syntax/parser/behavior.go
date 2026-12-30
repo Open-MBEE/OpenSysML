@@ -56,7 +56,12 @@ func (p *Parser) parseCalcBody() []ast.Node {
 
 		// `return` declares the result parameter (SysML.xtext ReturnParameterMember).
 		if p.isResultKeyword() {
+			if !p.descend() {
+				body.add(p.nestingErrorNode())
+				continue
+			}
 			body.add(p.parseResultMember())
+			p.ascend()
 		} else if p.atCalcBodyItem() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 		} else {
@@ -1801,14 +1806,17 @@ func (p *Parser) atReturnedUsage() bool {
 	return declared
 }
 
-// atPrefixedOrKindedUsage reports whether a usage written with a prefix or a kind
-// keyword follows: user-defined keywords, a usage prefix keyword or a kind keyword.
+// atPrefixedOrKindedUsage reports whether a usage written with a prefix or a kind keyword follows.
+// A word the file's language does not reserve names the result instead: `return classifier default 5;`.
 func (p *Parser) atPrefixedOrKindedUsage() bool {
 	t := p.peek()
-	if t.Kind == lexer.Hash || p.atVarPrefix() || p.atVarPrefixedFeature() {
+	if t.Kind == lexer.Hash || p.atVarPrefix() || p.atVarPrefixedFeature() || p.atUseCase() {
 		return true
 	}
-	return t.Kind == lexer.Keyword && p.isModifierOrKindKeyword(t.KeywordID) && p.atDefUsageStart()
+	if t.Kind != lexer.Keyword || !p.isModifierOrKindKeyword(t.KeywordID) || !p.atDefUsageStart() {
+		return false
+	}
+	return p.reservedWord(t.KeywordID) || !p.atReturnedUsage()
 }
 
 // returnParameter makes the usage read after `return` the result parameter: its direction
@@ -1825,9 +1833,31 @@ func (p *Parser) returnParameter(start int, decl ast.Node) ast.Node {
 		en.NodeSpan = p.spanFrom(start)
 		return en
 	}
+	if msg := returnedUsageError(u); msg != "" {
+		p.error(p.spanFrom(start), msg)
+		en := &ast.ErrorNode{Message: msg}
+		en.NodeSpan = p.spanFrom(start)
+		return en
+	}
 	u.IsResult = true
 	u.ReturnDirection, u.Direction = u.Direction, ast.DirOut
 	return u
+}
+
+// returnedUsageError says why a usage read after `return` is no UsageElement, or nothing: `assume` and
+// `require` open a RequirementConstraintMember, and a usage with no kind keyword or `ref` declares something.
+func returnedUsageError(u *ast.Usage) string {
+	for _, kw := range []string{u.PrefixKeyword, u.Keyword} {
+		if kw == "assume" || kw == "require" {
+			return "'" + kw + "' declares a constraint of a requirement, not a result parameter"
+		}
+	}
+	declared := u.Ident.Name != "" || u.Ident.ShortName != "" || len(u.Relationships) > 0 ||
+		u.Multiplicity != nil || u.IsOrdered || u.IsNonunique
+	if u.Keyword == "" && !u.IsReference && len(u.Prefixes) == 0 && !declared {
+		return "expected the result's name, specialization or multiplicity after 'return'"
+	}
+	return ""
 }
 
 // parseResultMember parses a `return` member: the declaration of a result
@@ -1854,7 +1884,7 @@ func (p *Parser) parseResultMember() ast.Node {
 	// `return` owns a UsageElement, so what follows is read as any other usage is:
 	// the usage prefix, then the kind keyword, then the declaration.
 	if p.atPrefixedOrKindedUsage() {
-		return p.returnParameter(start, p.parseDefUsage(start))
+		return p.returnParameter(start, p.parseDefUsageAfter(start, true))
 	}
 
 	// A kindless result parameter is a usage, every part optional:

@@ -221,11 +221,8 @@ func (c *transitionChecker) directSubstates(members []ast.Node, scope *symbols.S
 // namesRegion reports whether a succession or transition names one of the regions
 // itself, by whatever name reaches it, rather than a pseudostate or a state inside one.
 func (c *transitionChecker) namesRegion(decl ast.Node, regions map[ast.Node]bool, scope *symbols.Scope) bool {
-	for _, qn := range orderingEndpoints(decl) {
-		if qn == nil {
-			continue
-		}
-		if c.isRegion(qn, regions, scope) {
+	for _, end := range orderingEndpoints(decl) {
+		if c.isRegion(end, regions, scope) {
 			return true
 		}
 	}
@@ -233,38 +230,41 @@ func (c *transitionChecker) namesRegion(decl ast.Node, regions map[ast.Node]bool
 }
 
 // isRegion reports whether an endpoint resolves to one of the regions.
-func (c *transitionChecker) isRegion(qn *ast.QualifiedName, regions map[ast.Node]bool, scope *symbols.Scope) bool {
-	sym, ok := c.resolver.EndpointSymbol(scope, qn)
+func (c *transitionChecker) isRegion(end ast.Node, regions map[ast.Node]bool, scope *symbols.Scope) bool {
+	if end == nil {
+		return false
+	}
+	sym, ok := c.resolver.EndpointSymbol(scope, end)
 	return ok && sym != nil && regions[kit.UnwrapMembership(sym.Decl)]
 }
 
 // checkOrdered checks the endpoints of a member between regions that name no region:
 // such an end is still a vertex of this machine, or the entry action it starts from.
 func (c *transitionChecker) checkOrdered(m *machine, scope *symbols.Scope, decl ast.Node, regions, starts map[ast.Node]bool) {
-	for i, qn := range orderingEndpoints(decl) {
-		if qn != nil && !c.isRegion(qn, regions, scope) {
-			c.checkEndpoint(m, scope, qn, i == 1, starts)
+	for i, end := range orderingEndpoints(decl) {
+		if end != nil && !c.isRegion(end, regions, scope) {
+			c.checkEndpoint(m, scope, end, i == 1, starts)
 		}
 	}
 }
 
-// orderingEndpoints are the endpoints a succession or transition names, in any
-// of the notations one is written in.
-func orderingEndpoints(decl ast.Node) []*ast.QualifiedName {
+// orderingEndpoints are the endpoints a succession or transition names, source first, in any
+// of the notations one is written in: a name or a feature chain, nil for an end left out.
+func orderingEndpoints(decl ast.Node) []ast.Node {
 	switch n := decl.(type) {
 	case *ast.SuccessionEdge:
-		return []*ast.QualifiedName{n.Source, n.Target}
+		return []ast.Node{lower.EndpointRef(n.Source), lower.EndpointRef(n.Target)}
 	case *ast.TransitionMember:
-		return []*ast.QualifiedName{n.Source, n.Target}
+		return []ast.Node{lower.EndpointRef(n.Source), lower.EndpointRef(n.Target)}
 	case *ast.TransitionEdge:
-		return []*ast.QualifiedName{n.Source, n.Target}
+		return []ast.Node{lower.EndpointRef(n.Source), lower.EndpointRef(n.Target)}
 	case *ast.Usage:
 		if n.Kind != ast.UsageSuccession && n.Kind != ast.UsageTransition {
 			return nil
 		}
-		ends := make([]*ast.QualifiedName, 0, 2)
+		ends := make([]ast.Node, 0, 2)
 		for _, end := range n.ConnectorEnds {
-			ends = append(ends, connectorEndName(end))
+			ends = append(ends, lower.EndpointRef(end.AttachedTarget()))
 		}
 		return ends
 	}
@@ -626,17 +626,6 @@ func routingPseudostate(kind ast.PseudostateKind) bool {
 		return true
 	}
 	return false
-}
-
-// connectorEndName is the name a succession's end references.
-func connectorEndName(end *ast.ConnectorEnd) *ast.QualifiedName {
-	if end == nil {
-		return nil
-	}
-	if qn := ast.AsQualifiedName(end.Target); qn != nil {
-		return qn
-	}
-	return ast.AsQualifiedName(end.Reference)
 }
 
 // endpointName is the name an endpoint ends in: the member of a chain (`c1` of

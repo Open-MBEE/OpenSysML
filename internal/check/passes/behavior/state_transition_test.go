@@ -1,6 +1,7 @@
 package behavior_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -125,28 +126,62 @@ func TestParallelStateTransitionBetweenQualifiedRegions(t *testing.T) {
 	wantClean(t, `package test { state def M parallel { state a; state b; first M::a then M::b; } }`)
 }
 
-// A succession between a region and something else still has that other end checked:
-// a state of another machine is no vertex of this one, by whatever name the region is reached.
+// A succession between a region and something else has that other end checked, by whatever name the
+// region is reached: a state of another machine is no vertex, one of this machine or its entry action is.
 func TestParallelStateSuccessionChecksItsOtherEnd(t *testing.T) {
-	const other = `package test { state def Other { state x; } `
-	for _, body := range []string{
-		`succession first M::a then Other::x;`,
-		`succession first a then Other::x;`,
-		`succession first Other::x then M::b;`,
-		`first a then Other::x;`,
+	const (
+		inDefinition = `package test { state def Other { state x; } state other : Other;
+	state def M parallel { state a; state b; state c { state j; } %s } }`
+		inUsage = `package test { state def Other { state x; }
+	state def Top { state t; state m parallel { state a; state b; %s } } }`
+	)
+	type form struct{ model, body, foreign string }
+	spellings := func(model, body string, names ...string) []string {
+		var srcs []string
+		for _, name := range names {
+			srcs = append(srcs, fmt.Sprintf(model, fmt.Sprintf(body, name)))
+		}
+		return srcs
+	}
+	for _, f := range []form{
+		{inDefinition, `succession first %s then Other::x;`, "Other::x"},
+		{inDefinition, `succession s first %s then Other::x;`, "Other::x"},
+		{inDefinition, `succession first Other::x then %s;`, "Other::x"},
+		{inDefinition, `first %s then Other::x;`, "Other::x"},
+		{inDefinition, `succession first %s then other.x;`, "other.x"},
+		{inDefinition, `first other.x then %s;`, "other.x"},
+		{inUsage, `succession first %s then Other::x;`, "Other::x"},
 	} {
-		d := wantOneError(t, other+`state def M parallel { state a; state b; `+body+` } }`,
-			"endpoint-not-of-machine", "Other::x")
-		if d.Span.Len != len("Other::x") {
-			t.Fatalf("%s: reported at %+v, want the foreign endpoint", body, d.Span)
+		names := []string{"a", "M::a", "test::M::a"}
+		if f.model == inUsage {
+			names = []string{"a", "m::a", "Top::m::a"}
+		}
+		for _, src := range spellings(f.model, f.body, names...) {
+			d := wantOneError(t, src, "endpoint-not-of-machine", f.foreign)
+			if got := src[d.Span.Offset : d.Span.Offset+d.Span.Len]; got != f.foreign {
+				t.Errorf("%s: reported at %q, want %q", src, got, f.foreign)
+			}
 		}
 	}
-	for _, body := range []string{
-		`entry action init; succession first init then M::a;`,
-		`state c { state j; } succession first M::a then c.j;`,
-		`succession first M::a then b;`,
+	for _, f := range []form{
+		{inDefinition, `entry action init; succession first init then %s;`, ""},
+		{inDefinition, `succession first %s then c.j;`, ""},
+		{inDefinition, `succession first %s then b;`, ""},
+		{inUsage, `succession first %s then t;`, ""},
+		{inUsage, `succession first t then %s;`, ""},
+		{inUsage, `first %s then t;`, ""},
 	} {
-		wantClean(t, `package test { state def M parallel { state a; state b; `+body+` } }`)
+		names := []string{"a", "M::a"}
+		if f.model == inUsage {
+			names = []string{"a", "m::a"}
+		}
+		for _, src := range spellings(f.model, f.body, names...) {
+			wantClean(t, src)
+		}
+	}
+	// A junction that only a succession to a region leaves has no outgoing transition.
+	for _, src := range spellings(inDefinition, `junction j; succession first j then %s;`, "a", "M::a") {
+		wantOneError(t, src, "no-outgoing-transition", "junction j")
 	}
 }
 

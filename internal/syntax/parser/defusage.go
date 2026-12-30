@@ -1584,6 +1584,12 @@ func (p *Parser) parsePortionPrefix(start int, mods *featureMods, prefixes *[]*a
 // parseDefUsage parses a definition or usage declaration. The caller has
 // already established (via atDefUsageStart) that a def/usage begins here.
 func (p *Parser) parseDefUsage(start int) ast.Node {
+	return p.parseDefUsageAfter(start, false)
+}
+
+// parseDefUsageAfter parses a definition or usage declaration. After `return` a usage is
+// written with one kind keyword, where elsewhere a second one after it is read past.
+func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 	// Parse optional `#MetadataType` prefixes (user-defined keywords)
 	prefixes := p.parsePrefixMetadata()
 
@@ -2034,7 +2040,9 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 	// declaration's name (`attribute item : Integer` names the attribute
 	// `item`), and consuming it here would silently discard that name.
 	kindKeyword := kw
+	var secondary lexer.Token
 	if p.atSecondaryKind(kw) {
+		secondary = p.peek()
 		kindKeyword = p.peek().KeywordID
 		defKind = p.definitionKindOf(kindKeyword)
 		// `analysis case` keeps the kind its first word declares and both words
@@ -2076,12 +2084,25 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 	if strings.Contains(kindKeyword, " ") {
 		keyword = kindKeyword
 	}
+	if returned && keyword == kw && secondary.Span.Len > 0 {
+		p.reportSecondKindOfReturn(kw, secondary)
+	}
 	// A KerML classifier is read as a usage and classified later, but its
 	// prefix is still TypePrefix (KerML.xtext:313).
 	if p.src.Kind() == source.KindKerML && isKerMLClassifierDefinitionKeyword(kw) {
 		p.checkDefinitionPrefix(mods)
 	}
 	return applyPrefixes(p.parseUsage(start, p.usageKindOf(kw), keyword, mods, isAll))
+}
+
+// reportSecondKindOfReturn refuses the keyword written after the kind keyword of a return
+// parameter: a prefix word stands before the kind, and no second kind follows it.
+func (p *Parser) reportSecondKindOfReturn(kind string, second lexer.Token) {
+	if usagePrefixRank(second.KeywordID) > 0 {
+		p.error(second.Span, "a usage prefix comes before the kind keyword: write '"+second.KeywordID+"' before '"+kind+"'")
+		return
+	}
+	p.error(second.Span, "'"+second.KeywordID+"' cannot follow '"+kind+"': a return parameter is declared with one kind keyword")
 }
 
 // parseDefinition parses a definition. keyword is the kind keyword as consumed
