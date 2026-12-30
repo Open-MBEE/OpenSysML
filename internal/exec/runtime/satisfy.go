@@ -472,7 +472,7 @@ func (ctx *Context) checkSatisfactionOn(a *SatisfyAssertion, target *symbols.Sym
 		self:     subject,
 		element:  a.Text(),
 		bindings: mapFrame(bindings),
-		frames:   maskedFrames(frames, bindings),
+		frames:   maskedFrames(maskedFrames(frames, bindings), ctx.conditionFeatures(target)),
 		negated:  a.Negated,
 		about:    a.AssertedRequirement(),
 	}

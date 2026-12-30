@@ -14,10 +14,17 @@ const performerAssertionModel = `package test {
 		require constraint { c.n <= c.cap }
 	}
 
+	requirement def Limited {
+		subject c : Counter;
+		attribute limit : Integer = 2;
+		require constraint { c.n <= limit }
+	}
+
 	part def Counter {
 		attribute n : Integer := 0;
 		attribute cap : Integer default = 2;
 		action run {
+			attribute limit : Integer = 100;
 			first start;
 			then action a { assign n := 1; }
 			then action b { assign n := 5; }
@@ -35,6 +42,9 @@ const performerAssertionModel = `package test {
 	}
 	part def Roomy :> Satisfying {
 		attribute :>> cap = 9;
+	}
+	part def Shadowed :> Counter {
+		satisfy requirement lim : Limited;
 	}
 	part def Denying :> Counter {
 		assert not satisfy requirement unsat : Bounded;
@@ -95,6 +105,9 @@ func TestRuntimeRobustnessPerformerAssertion(t *testing.T) {
 		if report := check(t, "Roomy"); report.Verdict != CheckExhaustive {
 			t.Fatalf("check: %s, want the satisfaction to hold", report.Status())
 		}
+	})
+	t.Run("requirement_feature_is_not_the_action_feature_of_its_name", func(t *testing.T) {
+		wantAssertedViolation(t, perform(t, "Shadowed"), "satisfy lim")
 	})
 	t.Run("negated_satisfaction", func(t *testing.T) {
 		wantAssertedViolation(t, perform(t, "Denying"), "not satisfy unsat")
