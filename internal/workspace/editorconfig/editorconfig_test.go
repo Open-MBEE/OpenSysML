@@ -103,6 +103,9 @@ func TestMatch(t *testing.T) {
 		{"\\*.sysml", "a.sysml", false},
 		{"{single}.sysml", "{single}.sysml", true},
 		{"[unclosed.sysml", "[unclosed.sysml", true},
+		{"?.sysml", "é.sysml", true},
+		{"[à-ï].sysml", "é.sysml", true},
+		{"[!é].sysml", "é.sysml", false},
 	}
 	for _, tc := range cases {
 		if got := match(tc.glob, tc.name); got != tc.want {
@@ -132,4 +135,26 @@ func TestMatchIsBounded(t *testing.T) {
 		name += "aa"
 	}
 	match(glob+"b", name)
+}
+
+// A directory or a device named .editorconfig configures nothing and is not read.
+func TestIgnoresANonRegularFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, FileName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "sub", FileName), "root = true\n[*]\nindent_size = 2\n")
+	if err := os.Symlink(os.DevNull, filepath.Join(dir, "dev", FileName)); err == nil {
+		t.Fatal("expected the parent directory to be missing")
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "sub", "dev"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/dev/zero", filepath.Join(dir, "sub", "dev", FileName)); err != nil {
+		t.Skip("no symlinks here")
+	}
+	got, err := For(filepath.Join(dir, "sub", "dev", "m.sysml"))
+	if err != nil || got.IndentSize != 2 {
+		t.Fatalf("%+v, %v", got, err)
+	}
 }

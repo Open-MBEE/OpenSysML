@@ -3,6 +3,7 @@ package editorconfig
 import (
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // match reports whether name matches an EditorConfig glob: `*` is any run
@@ -42,7 +43,8 @@ func matchFrom(glob, name string, budget *int) bool {
 			if name == "" || name[0] == '/' {
 				return false
 			}
-			glob, name = glob[1:], name[1:]
+			_, size := utf8.DecodeRuneInString(name)
+			glob, name = glob[1:], name[size:]
 		case '[':
 			end := strings.IndexByte(glob, ']')
 			if end < 0 || name == "" {
@@ -52,10 +54,11 @@ func matchFrom(glob, name string, budget *int) bool {
 			if strings.HasPrefix(set, "!") {
 				set, negate = set[1:], true
 			}
-			if name[0] == '/' || inSet(set, name[0]) == negate {
+			c, size := utf8.DecodeRuneInString(name)
+			if c == '/' || inSet(set, c) == negate {
 				return false
 			}
-			glob, name = glob[end+1:], name[1:]
+			glob, name = glob[end+1:], name[size:]
 		case '{':
 			end := closingBrace(glob)
 			if end < 0 {
@@ -101,16 +104,17 @@ func matchFrom(glob, name string, budget *int) bool {
 	return name == ""
 }
 
-func inSet(set string, c byte) bool {
-	for i := 0; i < len(set); i++ {
-		if i+2 < len(set) && set[i+1] == '-' {
-			if set[i] <= c && c <= set[i+2] {
+func inSet(set string, c rune) bool {
+	runes := []rune(set)
+	for i := 0; i < len(runes); i++ {
+		if i+2 < len(runes) && runes[i+1] == '-' {
+			if runes[i] <= c && c <= runes[i+2] {
 				return true
 			}
 			i += 2
 			continue
 		}
-		if set[i] == c {
+		if runes[i] == c {
 			return true
 		}
 	}
