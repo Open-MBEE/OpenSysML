@@ -320,3 +320,40 @@ func TestReceptionRouteMemberIdGivesWayToAnotherReceptionsMadeId(t *testing.T) {
 		})
 	}
 }
+
+// The same where the id is a behavior's made "-context" or a state machine's "-regions".
+func TestReceptionRouteMemberIdGivesWayToABehaviorsMadeId(t *testing.T) {
+	const idle = `<subvertex xmi:type="uml:State" xmi:id="_idle" name="Idle"/>`
+	second := idle + `</region><region xmi:type="uml:Region" xmi:id="_rr2"><subvertex xmi:type="uml:State" xmi:id="_idle2" name="Idle2"/>`
+	for role, c := range map[string]struct {
+		reception, port, behavior, fqn, member string
+		data                                   []byte
+	}{
+		"context": {
+			reception: `"_reception"`, port: `"_p"`, behavior: `"_life"`,
+			fqn: "Model::Receiver::Life::context", member: "Model::Receiver::ping::'receive via p'",
+			data: fixtureWith(t, "accept_via_context_port"),
+		},
+		"regions": {
+			reception: `"_rcvSet"`, port: `"_rx"`, behavior: `"_resetting"`,
+			fqn: "Model::Heater::Resetting::regions", member: "Model::Heater::setLevel::'receive via rx'",
+			data: fixtureWith(t, "heater_receptions", idle, second),
+		},
+	} {
+		t.Run(role, func(t *testing.T) {
+			data := c.data
+			for _, to := range [][2]string{{c.reception, `"_a"`}, {c.port, `"` + role + `"`}, {c.behavior, `"_a-receive-via"`}} {
+				data = bytes.ReplaceAll(data, []byte(to[0]), []byte(to[1]))
+			}
+			r := migrateProject(t, data, "p")
+			table, idx := identityTable(t, r.Notation)
+			id := "_a-receive-via-" + role
+			wantIdentity(t, table, idx, c.fqn, id, "p")
+			want := "no identity is written for " + c.member + ": " + id + " is the identity of " + c.fqn
+			if notes := receptionNotes(r, "_a"); !strings.Contains(notes, want) {
+				t.Errorf("_a notes = %q, want %q", notes, want)
+			}
+			wantEveryMadeIdentityWritten(t, r)
+		})
+	}
+}

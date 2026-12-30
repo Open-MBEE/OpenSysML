@@ -393,12 +393,13 @@ type alsoDeclared struct {
 }
 
 // alsoIdentified calls write for each declaration of e's that takes an identity, in order:
-// one made beside e's own only where that is written, as standing says or for one of them.
+// one made beside e's own only where that is written (standing, or for a yielding one its role "").
 func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func(d alsoDeclared, name, id string)) {
 	stood := map[string]bool{}
 	for _, d := range m.alsoDeclared[e] {
-		// The xmi:id itself may be written for one of these declarations, of role "".
-		if (d.besideOwn && !standing && !stood[""]) || (d.within != "" && !stood[d.within]) {
+		// A reception's xmi:id is written for one of these declarations, of role "".
+		own := standing || (d.yields && stood[""])
+		if (d.besideOwn && !own) || (d.within != "" && !stood[d.within]) {
 			continue
 		}
 		name, id, ok := m.identifiedAlso(e, d)
