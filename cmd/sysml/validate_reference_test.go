@@ -45,3 +45,29 @@ func TestValidateTargetOrderDoesNotChangeAReference(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateBoundTargetHasItsOwnStepBudget checks that looking up the object a binding gives
+// a target spends none of the steps an earlier target left.
+func TestValidateBoundTargetHasItsOwnStepBudget(t *testing.T) {
+	const model = `package Probe {
+    part def Leaf { attribute v = 1; assert constraint L { v == 1 } }
+    part def Holder { part held : Leaf; }
+    part def Counter { attribute x = 1; assert constraint C { x + x + x + x + x == 5 } }
+    part heavy : Counter;
+    part holder : Holder;
+    part one : Leaf { assert constraint One { true } }
+    bind one = holder.held;
+}
+`
+	binary := buildCLI(t)
+	t.Setenv("OPENSYSML_MAX_STEPS", "11")
+	for _, args := range [][]string{
+		{"-validate=Probe::one"},
+		{"-validate=Probe::heavy", "-validate=Probe::one"},
+		{"-validate=Probe::one", "-validate=Probe::heavy"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			wantReport(t, check(t, binary, model, args...), exitHolds, "Probe::one is valid: all 2 assertions hold")
+		})
+	}
+}

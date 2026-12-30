@@ -237,10 +237,7 @@ func (ctx *Context) SubjectObject(sym *symbols.Symbol) (*Instance, error) {
 	if !ctx.registersOccurrence(sym) {
 		return ctx.Instantiate(sym)
 	}
-	objs, denoted, err := ctx.namespaceBoundObjects(sym)
-	if err == nil && !denoted {
-		objs, denoted, err = ctx.namespacedSubsetObjects(sym)
-	}
+	objs, denoted, err := ctx.suppliedObjects(sym)
 	if err != nil {
 		return nil, err
 	}
@@ -253,6 +250,16 @@ func (ctx *Context) SubjectObject(sym *symbols.Symbol) (*Instance, error) {
 		inst.explicit = true
 	}
 	return inst, nil
+}
+
+// suppliedObjects is the objects bindings or subsetting usages give a namespace usage, and
+// whether any do, found as a run of its own: an earlier run's steps are not charged to it.
+func (ctx *Context) suppliedObjects(sym *symbols.Symbol) ([]*Instance, bool, error) {
+	defer ctx.beginRun()()
+	if objs, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
+		return objs, bound, err
+	}
+	return ctx.namespacedSubsetObjects(sym)
 }
 
 // InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
