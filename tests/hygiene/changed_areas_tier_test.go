@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -102,6 +103,34 @@ func TestQueueTierRunsClientsOnTheirOwnPathsOnly(t *testing.T) {
 	for area, want := range map[string]string{"emacs": "true", "java": "true", "mdk": "true", "syson": "true", "rust": "false", "node": "false", "julia": "false"} {
 		if own[area] != want {
 			t.Errorf("queue tier on an emacs+java change runs %s=%s, want %s", area, own[area], want)
+		}
+	}
+}
+
+// The Node, Python, Rust and .NET jobs regenerate the stubs they commit, so a schema change
+// runs them in the quick and queue tiers too, where a stale stub would otherwise land.
+func TestSchemaChangeRunsTheStubCommittingClients(t *testing.T) {
+	workflow, err := os.ReadFile("../../.github/workflows/pr.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for area, target := range map[string]string{"node": "proto-ts", "python": "python-proto", "rust": "proto-rust", "dotnet": "proto-csharp"} {
+		job := regexp.MustCompile(`(?s)\n    if: needs\.changes\.outputs\.` + area + ` == 'true'\n.*?\n  [a-z0-9-]+:\n`).Find(workflow)
+		if !regexp.MustCompile(`make .*\b` + target + `\b`).Match(job) {
+			t.Errorf("the job gated on the %s area no longer regenerates its stubs with make %s", area, target)
+		}
+		for _, env := range []string{"CI_EVENT=pull_request", "CI_EVENT=merge_group"} {
+			if got := changedAreas(t, []string{"api/proto/sysml.proto"}, env)[area]; got != "true" {
+				t.Errorf("%s on a schema change: %s=%s, want true", env, area, got)
+			}
+		}
+	}
+	for _, env := range []string{"CI_EVENT=pull_request", "CI_EVENT=merge_group"} {
+		areas := changedAreas(t, []string{"api/proto/sysml.proto"}, env)
+		for _, area := range []string{"java", "julia", "matlab", "emacs"} {
+			if areas[area] != "false" {
+				t.Errorf("%s on a schema change runs %s=%s, which commits no stub", env, area, areas[area])
+			}
 		}
 	}
 }

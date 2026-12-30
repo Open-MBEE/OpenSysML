@@ -22,7 +22,7 @@ import (
 const replGzipBudget = 16242975
 
 // linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
-// Makefile recipe building that module for a page (-trimpath -tags sysml_re) must pass too.
+// Makefile recipe building that module for a page ($(GO_BUILD) -tags sysml_re) must pass too.
 func linkBrowserREPL(t *testing.T) string {
 	t.Helper()
 	gcflags := makefileGCFlags(t, "REPL_WASM_GCFLAGS")
@@ -32,7 +32,7 @@ func linkBrowserREPL(t *testing.T) string {
 	}
 	builds := 0
 	for _, line := range strings.Split(string(raw), "\n") {
-		if !strings.Contains(line, "-trimpath -tags sysml_re") ||
+		if !strings.Contains(line, "$(GO_BUILD) -tags sysml_re") ||
 			(!strings.Contains(line, "sysml-prod.wasm") && !strings.Contains(line, "sysml-repl.wasm")) {
 			continue
 		}

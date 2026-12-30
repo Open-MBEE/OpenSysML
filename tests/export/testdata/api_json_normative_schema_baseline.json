@@ -1,13 +1,13 @@
 {
   "fixtures": 49,
   "elements": 4968,
-  "invalidElements": 40,
+  "invalidElements": 17,
   "missingRequired": {
     "behavior": 2,
     "constraintDefinition": 2,
     "definition": 2,
     "function": 2,
-    "individualDefinition": 4,
+    "individualDefinition": 2,
     "occurrenceDefinition": 2,
     "predicate": 2,
     "relatedElement": 2,
@@ -23,15 +23,13 @@
   },
   "nonSchemaKeys": {},
   "invalidValues": {
-    "enumerationDefinition type": 7,
-    "subjectParameter type": 16,
     "whileArgument type": 4
   },
   "unknownMetaclasses": {},
   "unresolvedModels": {
     "fixtures": 14,
     "elements": 1758,
-    "invalidElements": 70,
+    "invalidElements": 65,
     "missingRequired": {
       "actionDefinition": 5,
       "attributeDefinition": 13,
@@ -79,8 +77,6 @@
     },
     "nonSchemaKeys": {},
     "invalidValues": {
-      "enumerationDefinition type": 2,
-      "subjectParameter type": 3,
       "type type": 1
     },
     "unknownMetaclasses": {

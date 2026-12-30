@@ -140,9 +140,8 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
 
-      # The bundle is CircleCI's last upload, after the suite and build-release passed on
-      # the tag (a night's release is created with it); the tag must still be the commit
-      # checked out here.
+      # CircleCI uploads the release only after the suite and build-release passed on the tag (a
+      # night's is created whole); the gate holds until it is complete and still the commit checked out.
       - name: Wait for the gated release to be published
         env:
           GH_TOKEN: ${{ github.token }}
