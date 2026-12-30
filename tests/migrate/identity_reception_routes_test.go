@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
 // receptionRouteMembers are members of the accept loops written for a reception of the
@@ -98,16 +100,26 @@ func TestReceptionRouteMemberIdGoesWithTheReceptions(t *testing.T) {
 // A reception whose xmi:id is taken back (it is the owning-membership id of a block) leaves
 // its accept loops' members without ids, those via a port included.
 func TestReceptionRouteMemberIdGoesWithATakenBackReceptions(t *testing.T) {
-	data := bytes.ReplaceAll(fixtureWith(t, "heater_receptions"), []byte(`"_rcvSet"`), []byte(`"_room_om"`))
-	r := migrateProject(t, data, "p")
-	wantNoMadeIdentity(t, r.Notation, "_room_om")
-	for _, c := range receptionRouteMembers {
-		if strings.HasPrefix(c.id, "_rcvSet-") {
-			wantNoMadeIdentity(t, r.Notation, strings.Replace(c.id, "_rcvSet", "_room_om", 1))
-		}
-	}
-	if !bytes.Contains(r.Notation, []byte(`id = "_rcvNudge-run"`)) {
-		t.Error("_rcvNudge-run is not written beside a reception whose id is taken back")
+	// _rcvSet is written as an action usage, _rcvReset as an action def.
+	for _, reception := range []string{"_rcvSet", "_rcvReset"} {
+		t.Run(reception, func(t *testing.T) {
+			data := bytes.ReplaceAll(fixtureWith(t, "heater_receptions"), []byte(`"`+reception+`"`), []byte(`"_room_om"`))
+			r := migrateProject(t, data, "p")
+			wantNoMadeIdentity(t, r.Notation, "_room_om")
+			members := 0
+			for _, c := range receptionRouteMembers {
+				if strings.HasPrefix(c.id, reception+"-") {
+					members++
+					wantNoMadeIdentity(t, r.Notation, strings.Replace(c.id, reception, "_room_om", 1))
+				}
+			}
+			if members == 0 {
+				t.Fatalf("no member of %s is looked at", reception)
+			}
+			if !bytes.Contains(r.Notation, []byte(`id = "_rcvNudge-run"`)) {
+				t.Error("_rcvNudge-run is not written beside a reception whose id is taken back")
+			}
+		})
 	}
 }
 
@@ -192,8 +204,17 @@ func TestReceptionRouteViaAPortWhoseIdIsTakenBackKeepsItsIds(t *testing.T) {
 	wantEveryMadeIdentityWritten(t, r)
 }
 
+// receptionNotes joins the notes of the report's entries for the element of xmi:id id.
+func receptionNotes(r *migrate.Result, id string) string {
+	notes := ""
+	for _, e := range entriesFor(r, id) {
+		notes += e.Note
+	}
+	return notes
+}
+
 // Two routes whose reception and port xmi:ids join to one made id (the ids themselves hold
-// "-receive-via-") write it for neither, and a reception's entry says so; the others stand.
+// "-receive-via-" or "-payload-via-") write it for neither, and both receptions' entries say so.
 func TestReceptionRouteMemberIdsThatJoinToOneAreNotWritten(t *testing.T) {
 	const link = `<ownedConnector xmi:type="uml:Connector" xmi:id="_roomLink">`
 	aux := `<ownedConnector xmi:type="uml:Connector" xmi:id="_auxLink">
@@ -201,27 +222,101 @@ func TestReceptionRouteMemberIdsThatJoinToOneAreNotWritten(t *testing.T) {
         <end xmi:type="uml:ConnectorEnd" xmi:id="_auxLink2" role="_q" partWithPort="_roomH"/>
       </ownedConnector>
       `
-	data := fixtureWith(t, "heater_receptions", link, aux+link)
-	for _, to := range [][2]string{
-		{`"_rcvSet"`, `"_r"`}, {`"_rcvStop"`, `"_r-receive-via-_p"`},
-		{`"_rx"`, `"_p-receive-via-_q"`}, {`"_aux"`, `"_q"`},
-	} {
+	for _, role := range []string{"receive", "payload"} {
+		t.Run(role, func(t *testing.T) {
+			second, port := "_r-"+role+"-via-_p", "_p-"+role+"-via-_q"
+			data := fixtureWith(t, "heater_receptions", link, aux+link)
+			for _, to := range [][2]string{{`"_rcvSet"`, `"_r"`}, {`"_rcvStop"`, `"` + second + `"`}, {`"_rx"`, `"` + port + `"`}, {`"_aux"`, `"_q"`}} {
+				data = bytes.ReplaceAll(data, []byte(to[0]), []byte(to[1]))
+			}
+			r := migrateProject(t, data, "p")
+			joined := second + "-" + role + "-via-_q"
+			wantNoMadeIdentity(t, r.Notation, joined)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Model::Heater::setLevel::receive via aux", "_r-receive-via-_q", "p")
+			wantIdentity(t, table, idx, "Model::Heater::setLevel::run via rx", "_r-run-via-"+port, "p")
+			wantIdentity(t, table, idx, "Model::Heater::stop", second, "p")
+			for _, id := range []string{"_r", second} {
+				want := "the identity " + joined + " made of its xmi:id is not written: it is the id of Model::Heater::"
+				if notes := receptionNotes(r, id); !strings.Contains(notes, want) {
+					t.Errorf("%s notes = %q, want %q", id, notes, want)
+				}
+			}
+		})
+	}
+}
+
+// A route via a port and another reception's route from the object that join to one made id
+// write it for neither, and both receptions' entries say so.
+func TestReceptionRouteMemberIdsOfAPortAndAnObjectRouteThatJoinAreNotWritten(t *testing.T) {
+	data := fixtureWith(t, "heater_receptions")
+	for _, to := range [][2]string{{`"_rcvSet"`, `"_a"`}, {`"_rx"`, `"receive"`}, {`"_rcvReset"`, `"_a-receive-via"`}} {
 		data = bytes.ReplaceAll(data, []byte(to[0]), []byte(to[1]))
 	}
 	r := migrateProject(t, data, "p")
-	const joined = "_r-receive-via-_p-receive-via-_q"
+	const joined = "_a-receive-via-receive"
 	wantNoMadeIdentity(t, r.Notation, joined)
 	table, idx := identityTable(t, r.Notation)
-	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive via aux", "_r-receive-via-_q", "p")
-	wantIdentity(t, table, idx, "Model::Heater::setLevel::run via rx", "_r-run-via-_p-receive-via-_q", "p")
-	wantIdentity(t, table, idx, "Model::Heater::stop", "_r-receive-via-_p", "p")
-	notes := ""
-	for _, id := range []string{"_r", "_r-receive-via-_p"} {
-		for _, e := range entriesFor(r, id) {
-			notes += e.Note
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive", "_a-receive", "p")
+	wantIdentity(t, table, idx, "Model::Heater::Reset::receive::reset", "_a-receive-via-payload", "p")
+	for _, id := range []string{"_a", "_a-receive-via"} {
+		want := "the identity " + joined + " made of its xmi:id is not written: it is the id of Model::Heater::"
+		if notes := receptionNotes(r, id); !strings.Contains(notes, want) {
+			t.Errorf("%s notes = %q, want %q", id, notes, want)
 		}
 	}
-	if want := "the identity " + joined + " made of its xmi:id is not written: it is the id of Model::Heater::"; !strings.Contains(notes, want) {
-		t.Errorf("notes = %q, want %q", notes, want)
+}
+
+// A route member's id that an earlier rule writes for another declaration (the payload of a
+// port whose xmi:id is the reception's plus "-receive-via") stays that one's; the member takes none.
+func TestReceptionRouteMemberIdGivesWayToAnIdAlreadyMade(t *testing.T) {
+	const at, end = `<packagedElement xmi:type="uml:Class" xmi:id="_heater"`, `</xmi:XMI>`
+	block := `<packagedElement xmi:type="uml:Class" xmi:id="_b" name="Blk">
+      <ownedAttribute xmi:type="uml:Port" xmi:id="_a-receive-via" name="feed" type="_speed" aggregation="composite"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_speed" name="Speed"/>
+    `
+	applied := `<sysml:Block xmi:id="_sb" base_Class="_b"/>
+  <sysml:FlowPort xmi:id="_fp" base_Port="_a-receive-via" direction="out"/>
+  `
+	data := fixtureWith(t, "heater_receptions", at, block+at, end, applied+end)
+	for _, to := range [][2]string{{`"_rcvSet"`, `"_a"`}, {`"_rx"`, `"payload"`}} {
+		data = bytes.ReplaceAll(data, []byte(to[0]), []byte(to[1]))
+	}
+	r := migrateProject(t, data, "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Blk::feed::feed", "_a-receive-via-payload", "p")
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::run via rx", "_a-run-via-payload", "p")
+	if n := bytes.Count(r.Notation, []byte(`id = "_a-receive-via-payload"`)); n != 1 {
+		t.Errorf("_a-receive-via-payload is written %d times", n)
+	}
+	const want = "no identity is written for Model::Heater::setLevel::'receive via rx': _a-receive-via-payload is the identity of Model::Blk::feed::feed"
+	if notes := receptionNotes(r, "_a"); !strings.Contains(notes, want) {
+		t.Errorf("_a notes = %q, want %q", notes, want)
+	}
+	wantEveryMadeIdentityWritten(t, r)
+}
+
+// The same where the id is another reception's made "-def" or "-spread": that one keeps it.
+func TestReceptionRouteMemberIdGivesWayToAnotherReceptionsMadeId(t *testing.T) {
+	for role, c := range map[string]struct{ reception, fqn string }{
+		"def":    {`"_rcvReset"`, "Model::Heater::Reset"},
+		"spread": {`"_rcvStop"`, "Model::Heater::stop::spread"},
+	} {
+		t.Run(role, func(t *testing.T) {
+			data := fixtureWith(t, "heater_receptions")
+			for _, to := range [][2]string{{`"_rcvSet"`, `"_a"`}, {`"_rx"`, `"` + role + `"`}, {c.reception, `"_a-receive-via"`}} {
+				data = bytes.ReplaceAll(data, []byte(to[0]), []byte(to[1]))
+			}
+			r := migrateProject(t, data, "p")
+			table, idx := identityTable(t, r.Notation)
+			id := "_a-receive-via-" + role
+			wantIdentity(t, table, idx, c.fqn, id, "p")
+			want := "no identity is written for Model::Heater::setLevel::'receive via rx': " + id + " is the identity of " + c.fqn
+			if notes := receptionNotes(r, "_a"); !strings.Contains(notes, want) {
+				t.Errorf("_a notes = %q, want %q", notes, want)
+			}
+			wantEveryMadeIdentityWritten(t, r)
+		})
 	}
 }

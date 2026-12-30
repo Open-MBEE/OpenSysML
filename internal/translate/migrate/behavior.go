@@ -1289,11 +1289,15 @@ type receptionRoute struct {
 	made []alsoDeclared
 }
 
-// declaresRoutes records the members of reception r's accept loops, written within the
-// declaration named within, as identified by r's xmi:id and their roles.
+// declaresRoutes records the members of reception r's accept loops, written within the declaration
+// named within, as identified beside r's xmi:id by it and their roles, unless another is by that id.
 func (m *migration) declaresRoutes(r *sysmlv1.Element, route *receptionRoute, within string) {
 	for _, d := range route.made {
-		m.declaresBeside(r, route.owner, within+"::"+d.name, d.role)
+		if m.projectID != "" {
+			m.alsoDeclared[r] = append(m.alsoDeclared[r], alsoDeclared{
+				under: route.owner, name: within + "::" + d.name, role: d.role, besideOwn: true, yields: true,
+			})
+		}
 	}
 }
 
