@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
@@ -114,6 +115,78 @@ func TestSuccessionsBesideAliasAndImportReadBackFromInterchange(t *testing.T) {
 			t.Run(name+" with "+form, func(t *testing.T) {
 				t.Parallel()
 				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}
+
+// A `first a;` written ahead of `action a;` places nothing: an alias or an import between the two
+// stays between them, and the members after them keep the places their names are derived from.
+func TestForwardFirstBesideAliasAndImportReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	const q = `package T { package Q { part def X; } action s { `
+	for name, model := range map[string]string{
+		"alias after a forward first":                   `package T { action s { first a; alias k for a; action a; } }`,
+		"alias after a forward first, then declaration": `package T { action s { first a; alias k for a; action a; then action c; } }`,
+		"two aliases after a forward first":             `package T { action s { first a; alias k for a; alias j for a; action a; } }`,
+		"aliases around a forward first":                `package T { action s { alias k for a; first a; alias j for a; action a; } }`,
+		"alias of a later action after a forward first": `package T { action s { first a; alias k for b; action a; action b; } }`,
+		"forward first after another action":            `package T { action s { action b; first a; alias k for a; action a; } }`,
+		"forward first after first start":               `package T { action s { first start; first a; alias k for a; action a; } }`,
+		"forward first in an action definition":         `package T { action def S { first a; alias k for a; action a; } }`,
+		"forward first in a nested action":              `package T { action s { action n { first a; alias k for a; action a; } } }`,
+		"import and alias around a forward first":       q + `private import Q::*; first a; alias k for a; action a; } }`,
+		"import after a forward first":                  q + `first a; private import Q::*; action a; } }`,
+		"import after a forward first, another action":  q + `first a; private import Q::*; action a; action b; } }`,
+		"import and alias after a forward first":        q + `first a; private import Q::*; alias k for a; action a; } }`,
+		"alias beside first b, then b, first b then a":  `package T { action s { action b; alias k for a; action a; first b; then b; first b then a; } }`,
+		"alias beside first b, then b, first a then b":  `package T { action s { action b; alias k for a; action a; first b; then b; first a then b; } }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+" with "+form, func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}
+
+// Known limits: a succession whose source is another member than the one a `then` would sequence
+// from has no notation yet, so the graph is refused and never written as another succession.
+func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
+	t.Parallel()
+	const q = `package T { package Q { part def X; } action s { `
+	const repeated = `first start; then action b; first start; first a; then action c; `
+	for name, model := range map[string]string{
+		"then naming the action before it":                  `package T { action s { action a; action b; then b; } }`,
+		"then naming the action before it, after an import": q + `action a; private import Q::*; action b; then b; } }`,
+		"then naming the action before it, alias later":     `package T { action s { action a; action b; then b; alias k for a; then action c; } }`,
+		"forward first, import, then done":                  q + `first b; action c; private import Q::*; action b; then done; } }`,
+		"forward first, import, then declaration":           q + `first b; action c; private import Q::*; action b; then action d; } }`,
+		"forward first, fork, import, then done":            q + `first b; fork f; private import Q::*; action b; then done; } }`,
+		"first a after a repeated first start":              `package T { action s { action a; ` + repeated + `} }`,
+		"repeated first start after an import":              q + `private import Q::*; action a; ` + repeated + `} }`,
+		"repeated first start, import after the action":     q + `action a; private import Q::*; ` + repeated + `} }`,
+		"repeated first start, import last":                 q + `action a; ` + repeated + `private import Q::*; } }`,
+		"repeated first start after an alias":               `package T { action s { action a; alias k for a; ` + repeated + `} }`,
+		"repeated first start, alias last":                  `package T { action s { action a; ` + repeated + `alias k for a; } }`,
+		"repeated first start after an import and alias":    q + `private import Q::*; action a; alias k for a; ` + repeated + `} }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+" with "+form, func(t *testing.T) {
+				t.Parallel()
+				options := convert.Options{Interchange: true, ID: id}
+				doc, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
+				if err != nil {
+					t.Fatalf("to the interchange form: %v", err)
+				}
+				back, _, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
+				if err == nil {
+					t.Fatalf("the limit no longer holds; move the row to a read-back test\n%s", back)
+				}
+				if !strings.Contains(err.Error(), "which is another member of this body") {
+					t.Errorf("refused for another reason: %v", err)
+				}
 			})
 		}
 	}

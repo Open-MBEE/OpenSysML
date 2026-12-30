@@ -595,6 +595,9 @@ func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Ter
 			seen[restated.Value] = true
 			ordered = append(ordered, restated)
 			return
+		} else if m == mMembership && meta(term) != mTransition && memberOwner[restated.Value].Value == owner {
+			// `first a;` ahead of `action a;` places nothing: the member keeps the place it is declared at.
+			return
 		}
 		if member := n.membershipMember(ms); member.Value != "" {
 			appendMember(member)
@@ -881,9 +884,9 @@ func (n *normalizer) deriveSuccessionEnds() {
 		}
 		source, sourceImplied, target, targetWritten := n.successionEnds(subject)
 		previous, next := n.sequencedNeighbours(owner, subject)
-		if target.Value != "" && target == previous {
+		if target.Value != "" && target == previous && firstIRI(graph, subject, pSourceFeature) != target {
 			// `then action b;` is listed after the member it introduces, so it sequences from the
-			// member before that one (SysML v2 1.0 § 7.17.4).
+			// member before that one (SysML v2 1.0 § 7.17.4); `action b; then b;` states b as its source.
 			previous, _ = n.sequencedNeighbours(owner, previous)
 		}
 		if sourceImplied && n.sequencesFrom(source, previous) {
@@ -1545,7 +1548,12 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 	for seats[position] {
 		position++
 	}
-	return position + n.restatementsBefore(siblings[i])
+	// A restatement listed ahead takes a place too, and so does a sibling seated past them.
+	position += n.restatementsBefore(siblings[i])
+	for !seated[siblings[i]] && seats[position] {
+		position++
+	}
+	return position
 }
 
 // transitionPlaced reports a member a transition's `do` or body declares, as against the source,
