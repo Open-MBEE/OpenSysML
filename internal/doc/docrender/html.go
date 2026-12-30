@@ -1165,6 +1165,9 @@ func (w *htmlWriter) writeDiagram(node docir.Content, id string) error {
 	return w.writeFigure(id, node.Name(), w.captions.caption(node), node.Rendering(), figureOptions(node, w.forms))
 }
 
+// htmlNoticeEnd closes a diagram notice paragraph.
+const htmlNoticeEnd = "</em></p>\n"
+
 func (w *htmlWriter) writeFigure(id, name string, caption caption, rendering *view.Rendering, options view.Options) error {
 	if rendering == nil {
 		return &Error{Kind: ErrorMissingRendering, Content: name}
@@ -1212,14 +1215,14 @@ func (w *htmlWriter) writeFigure(id, name string, caption caption, rendering *vi
 		attr("data-direction", string(options.Direction)) + attr("data-palette", string(options.Palette)) +
 		attr("data-style", string(options.Style)) + ">\n")
 	if fallback != "" {
-		w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>" + html.EscapeString(fallback) + "</em></p>\n")
+		w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>" + html.EscapeString(fallback) + htmlNoticeEnd)
 	}
 	if rendering.ExpansionFoldNotice != "" {
-		w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>" + html.EscapeString(rendering.ExpansionFoldNotice) + "</em></p>\n")
+		w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>" + html.EscapeString(rendering.ExpansionFoldNotice) + htmlNoticeEnd)
 	}
 	for _, notice := range notices {
 		if notice != rendering.ExpansionFoldNotice {
-			w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>Not represented: " + htmlText(notice) + "</em></p>\n")
+			w.b.WriteString("<p class=\"sysml-diagram-notice\"><em>Not represented: " + htmlText(notice) + htmlNoticeEnd)
 		}
 	}
 	switch {

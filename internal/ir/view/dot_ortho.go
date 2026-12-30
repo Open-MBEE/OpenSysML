@@ -417,14 +417,14 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 		baseline.placed = slices.Clip(legacy.placed)
 		original := baseline.choose(groups, nominalWidth, nominalHeight)
 		width, height := label.width+labelGap, label.height+labelGap
-		clear := func(at Point) bool {
+		free := func(at Point) bool {
 			area, lines := w.labelCoverage(labelBox(at, label.width, label.height), nodeBox{}, true)
 			box := labelBox(at, width, height)
 			return area == 0 && lines == 0 && !slices.ContainsFunc(legacy.placed, func(other nodeBox) bool {
 				return box.overlap(other) > 0
 			})
 		}
-		groups = fallbackLabelCandidates(groups, path, w.edgeLabelBounds(edge), width, height, w.edgeStroke(edge), original, clear)
+		groups = fallbackLabelCandidates(groups, path, w.edgeLabelBounds(edge), width, height, w.edgeStroke(edge), original, free)
 		at := legacy.choose(groups, width, height)
 		box := legacy.placed[len(legacy.placed)-1]
 		if canvas := w.canvasLabelBounds(); canvas == (nodeBox{}) || canvas.encloses(box) {
@@ -436,7 +436,7 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 	}
 }
 
-func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, width, height, stroke float64, baseline Point, clear func(Point) bool) [][]Point {
+func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, width, height, stroke float64, baseline Point, free func(Point) bool) [][]Point {
 	clamp := func(at Point) Point {
 		if bounds.high.X-bounds.low.X >= width {
 			at.X = max(bounds.low.X+width/2, min(at.X, bounds.high.X-width/2))
@@ -463,7 +463,7 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 			all = append(all, point)
 			if clearsRoute(point) {
 				projected = append(projected, point)
-				if clear(point) {
+				if free(point) {
 					open = append(open, point)
 				}
 			}
@@ -485,7 +485,7 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 	if len(unobstructedClamped) != 0 {
 		return unobstructedClamped
 	}
-	if clamp(baseline) != baseline && clear(baseline) {
+	if clamp(baseline) != baseline && free(baseline) {
 		return [][]Point{{baseline}}
 	}
 	if len(clearClamped) != 0 {
@@ -537,10 +537,10 @@ type orthoLabel struct {
 	first         nodeBox
 }
 
-func (l *orthoLabel) preferClear(clear func(nodeBox) bool) {
+func (l *orthoLabel) preferClear(free func(nodeBox) bool) {
 	var spots []orthoLabelSpot
 	for _, spot := range l.spots {
-		if clear(spot.box) {
+		if free(spot.box) {
 			spots = append(spots, spot)
 		}
 	}
@@ -611,7 +611,7 @@ type orthoLabelSpot struct {
 
 func fitOrthoLabels(labels []orthoLabel) []*orthoLabelSpot {
 	placed := make([]*orthoLabelSpot, len(labels))
-	clear := func(spot *orthoLabelSpot) bool {
+	free := func(spot *orthoLabelSpot) bool {
 		for _, occupied := range placed {
 			if occupied != nil && spot.box.overlap(occupied.padded) > 0 {
 				return false
@@ -629,7 +629,7 @@ func fitOrthoLabels(labels []orthoLabel) []*orthoLabelSpot {
 		pending = append(pending, i)
 		for j := range label.spots {
 			spot := &label.spots[j]
-			if clear(spot) {
+			if free(spot) {
 				placed[i] = spot
 				break
 			}
@@ -670,7 +670,7 @@ func fitOrthoLabels(labels []orthoLabel) []*orthoLabelSpot {
 			var next []*orthoLabelSpot
 			for k := range labels[i].spots {
 				spot := &labels[i].spots[k]
-				if clear(spot) {
+				if free(spot) {
 					next = append(next, spot)
 				}
 			}
@@ -715,8 +715,8 @@ func (w *dotWriter) pinLabelSpots(node *Node, port Port, width, height float64) 
 		{X: left, Y: at.Y}, {X: right, Y: at.Y}, {X: at.X, Y: away}, {X: left, Y: away}, {X: right, Y: away},
 	}
 	if !w.pinNodeSide(node, port).across() {
-		close := away - math.Copysign(labelGap/2, away-at.Y)
-		near = append([]Point{{X: at.X, Y: close}, {X: left, Y: close}, {X: right, Y: close}}, near...)
+		nearY := away - math.Copysign(labelGap/2, away-at.Y)
+		near = append([]Point{{X: at.X, Y: nearY}, {X: left, Y: nearY}, {X: right, Y: nearY}}, near...)
 		near = append(near, Point{X: left, Y: at.Y - labelGap/2}, Point{X: left, Y: at.Y + labelGap/2},
 			Point{X: right, Y: at.Y - labelGap/2}, Point{X: right, Y: at.Y + labelGap/2})
 	}

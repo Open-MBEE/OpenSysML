@@ -206,6 +206,9 @@ func (w *impliedWriter) qualifier(sym *symbols.Symbol) string {
 			return strings.TrimSuffix(id, local)
 		}
 		owners, _ := w.structure.RelatedElements(w.structure.ElementFor(owner), "owner")
+		if len(owners) == 0 { // a relationship nothing owns through a membership
+			owners, _ = w.structure.RelatedElements(w.structure.ElementFor(owner), "owningRelatedElement")
+		}
 		if len(owners) != 1 {
 			return ""
 		}

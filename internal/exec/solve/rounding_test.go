@@ -737,9 +737,9 @@ func TestRoundingSoundInfiniteDivisor(t *testing.T) {
 // Check the exact midpoint against Go's binary64 conversion on both sides
 // of the tie and both signs, independently of the SMT encoding.
 func TestRoundingSoundConversionOverflowBoundary(t *testing.T) {
-	max := new(big.Rat).SetFloat64(math.MaxFloat64)
+	largest := new(big.Rat).SetFloat64(math.MaxFloat64)
 	next := new(big.Rat).SetInt(new(big.Int).Lsh(big.NewInt(1), 1024))
-	midpoint := new(big.Rat).Quo(new(big.Rat).Add(max, next), big.NewRat(2, 1))
+	midpoint := new(big.Rat).Quo(new(big.Rat).Add(largest, next), big.NewRat(2, 1))
 	for _, sign := range []int64{-1, 1} {
 		for _, delta := range []int64{-1, 0, 1} {
 			source := new(big.Rat).Mul(new(big.Rat).Add(midpoint, big.NewRat(delta, 1)), big.NewRat(sign, 1))

@@ -226,15 +226,8 @@ func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, blocked func(
 			frame.Width = max(frame.Width, bounds.right()-frame.X)
 			frame.Height = max(frame.Height, bounds.bottom()-frame.Y)
 		}
-		for _, other := range frames {
-			if frame.overlaps(other) {
-				return false
-			}
-		}
-		for id, other := range a.boxes {
-			if !slices.ContainsFunc(group, func(member *Node) bool { return tree.within(member.ID, id) }) && frame.overlaps(other) {
-				return false
-			}
+		if a.laneFrameOverlaps(frame, frames, group, tree) {
+			return false
 		}
 		boxes[root.ID] = frame
 		frames = append(frames, frame)
@@ -247,6 +240,21 @@ func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, blocked func(
 		a.extend(frame)
 	}
 	return true
+}
+
+// laneFrameOverlaps reports whether a reflowed frame overlaps one already placed or a box outside the group.
+func (a *arranger) laneFrameOverlaps(frame drawioBox, frames []drawioBox, group []*Node, tree nodeTree) bool {
+	for _, other := range frames {
+		if frame.overlaps(other) {
+			return true
+		}
+	}
+	for id, other := range a.boxes {
+		if !slices.ContainsFunc(group, func(member *Node) bool { return tree.within(member.ID, id) }) && frame.overlaps(other) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *arranger) reflowLaneMembers(lane *Node, frame drawioBox, boxes map[string]drawioBox, tree nodeTree) bool {
@@ -1088,15 +1096,7 @@ func (a *arranger) routeEdges(r *Rendering, unpolished map[int][]Point) ([]Edge,
 		scenes = append(scenes, routingScene{asked, shapes, bounds})
 	}
 	for _, scene := range scenes {
-		if unpolished != nil {
-			for _, edge := range scene.edges {
-				if points := routed[edge.Index].Points; len(points) > 2 {
-					for _, p := range points[1 : len(points)-1] {
-						unpolished[edge.Index] = append(unpolished[edge.Index], Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
-					}
-				}
-			}
-		}
+		recordUnpolished(unpolished, scene.edges, routed)
 		route.Polish(routed, scene.edges, scene.shapes, scene.bounds)
 		for _, edge := range scene.edges {
 			i := edge.Index
@@ -1110,6 +1110,22 @@ func (a *arranger) routeEdges(r *Rendering, unpolished map[int][]Point) ([]Edge,
 		}
 	}
 	return edges, nil
+}
+
+// recordUnpolished notes, where asked, the inner points of each edge's route before polishing.
+func recordUnpolished(unpolished map[int][]Point, edges []route.Edge, routed []route.Route) {
+	if unpolished == nil {
+		return
+	}
+	for _, edge := range edges {
+		points := routed[edge.Index].Points
+		if len(points) <= 2 {
+			continue
+		}
+		for _, p := range points[1 : len(points)-1] {
+			unpolished[edge.Index] = append(unpolished[edge.Index], Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
+		}
+	}
 }
 
 // routeGroups indexes the unrouted edges with settled ends by the container

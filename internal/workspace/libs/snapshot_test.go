@@ -128,7 +128,7 @@ func TestFrozenLibraryLinksMetadataBodies(t *testing.T) {
 			}
 			for _, child := range example[0].Scope.Children() {
 				if _, ok := child.Node().(*ast.PrefixMetadata); ok {
-					if got := child.Owner(); got != marker[0] {
+					if child.Owner() != marker[0] {
 						t.Error("metadata body owner is not Marker")
 					}
 					return
@@ -222,7 +222,7 @@ func TestSnapshotIndexMatchesFreshLoad(t *testing.T) {
 
 // snapshotKindDigest pins the SymbolKind and PseudostateKind numbering the snapshot
 // stream persists under snapshotFormatVersion; a kind added or moved renumbers the ones after it.
-const snapshotKindDigest = "7f2fb71176fb16de"
+const snapshotKindDigest = "5a2664d78b6af6e7"
 
 func TestSnapshotFormatVersionPinsSymbolKinds(t *testing.T) {
 	var b strings.Builder

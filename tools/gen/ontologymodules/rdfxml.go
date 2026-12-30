@@ -166,37 +166,9 @@ func (p *rdfxmlReader) nodeElement(start xml.StartElement) (Node, error) {
 // propertyElement reads one property element of subject, emitting its triple.
 func (p *rdfxmlReader) propertyElement(subject Node, start xml.StartElement) error {
 	predicate := IRI(start.Name.Space + start.Name.Local)
-	var (
-		object   Node
-		resolved bool
-		datatype string
-	)
-	for _, a := range start.Attr {
-		switch {
-		case a.Name.Space == RDFNS && (a.Name.Local == "resource" || a.Name.Local == "nodeID"):
-			if resolved {
-				return fmt.Errorf("rdfxml: property %s of %s names two objects", start.Name.Local, subject)
-			}
-			if a.Name.Local == "nodeID" {
-				object = p.blank(a.Value)
-			} else {
-				iri, err := p.resolve(a.Value)
-				if err != nil {
-					return err
-				}
-				object = IRI(iri)
-			}
-			resolved = true
-		case a.Name.Space == RDFNS && a.Name.Local == "datatype":
-			iri, err := p.resolve(a.Value)
-			if err != nil {
-				return err
-			}
-			datatype = iri
-		default:
-			return fmt.Errorf("rdfxml: unsupported attribute %s on property element %s of %s",
-				a.Name.Local, start.Name.Local, subject)
-		}
+	object, resolved, datatype, err := p.propertyAttributes(subject, start)
+	if err != nil {
+		return err
 	}
 	if resolved && datatype != "" {
 		return fmt.Errorf("rdfxml: property %s of %s has both a reference and rdf:datatype", start.Name.Local, subject)
@@ -240,6 +212,38 @@ func (p *rdfxmlReader) propertyElement(subject Node, start xml.StartElement) err
 			text.Reset()
 		}
 	}
+}
+
+// propertyAttributes reads the object reference and the datatype a property element's attributes give.
+func (p *rdfxmlReader) propertyAttributes(subject Node, start xml.StartElement) (object Node, resolved bool, datatype string, err error) {
+	for _, a := range start.Attr {
+		switch {
+		case a.Name.Space == RDFNS && (a.Name.Local == "resource" || a.Name.Local == "nodeID"):
+			if resolved {
+				return object, false, "", fmt.Errorf("rdfxml: property %s of %s names two objects", start.Name.Local, subject)
+			}
+			if a.Name.Local == "nodeID" {
+				object = p.blank(a.Value)
+			} else {
+				iri, err := p.resolve(a.Value)
+				if err != nil {
+					return object, false, "", err
+				}
+				object = IRI(iri)
+			}
+			resolved = true
+		case a.Name.Space == RDFNS && a.Name.Local == "datatype":
+			iri, err := p.resolve(a.Value)
+			if err != nil {
+				return object, false, "", err
+			}
+			datatype = iri
+		default:
+			return object, false, "", fmt.Errorf("rdfxml: unsupported attribute %s on property element %s of %s",
+				a.Name.Local, start.Name.Local, subject)
+		}
+	}
+	return object, resolved, datatype, nil
 }
 
 // resolve turns an rdf:about or rdf:resource value into an absolute IRI

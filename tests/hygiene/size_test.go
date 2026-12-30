@@ -174,10 +174,10 @@ func (c sizeCap) sizeProblem(path string, size int, entry oversize, listed bool)
 }
 
 func TestSizeCapRejectsStaleAllowlistSize(t *testing.T) {
-	cap := sizeCap{limit: 10, unit: "lines", listName: "allowlist"}
+	limit := sizeCap{limit: 10, unit: "lines", listName: "allowlist"}
 	entry := oversize{path: "large_test.go", size: 12}
 	for size, want := range map[int]string{10: "remove its allowlist entry", 11: "shrank from 12 to 11 lines", 12: "", 13: "grew from 12 to 13 lines"} {
-		if got := cap.sizeProblem(entry.path, size, entry, true); (want == "" && got != "") || !strings.Contains(got, want) {
+		if got := limit.sizeProblem(entry.path, size, entry, true); (want == "" && got != "") || !strings.Contains(got, want) {
 			t.Errorf("size %d: got %q, want %q", size, got, want)
 		}
 	}

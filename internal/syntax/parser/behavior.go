@@ -1828,6 +1828,7 @@ func (p *Parser) parseResultMember() ast.Node {
 	// Default to UsageAttribute if not specified
 	usageKind := ast.UsageAttribute
 	keyword := ""
+	kindToken := p.peek()
 	if p.at(lexer.Keyword) {
 		if kind, ok := p.usageKind(p.peek().KeywordID); ok {
 			usageKind, keyword = kind, p.peek().KeywordID
@@ -1837,26 +1838,45 @@ func (p *Parser) parseResultMember() ast.Node {
 
 	// Parse optional feature modifiers after kind keyword
 	mods := p.parseFeatureModifiers()
+	// `individual`, `snapshot` and `timeslice` are the prefix as well as the kind of a usage
+	// that writes no other keyword.
+	switch keyword {
+	case "individual":
+		mods.isIndividual, mods.individual = true, kindToken
+	case "snapshot":
+		mods.portion = ast.PortionSnapshot
+	case "timeslice":
+		mods.portion = ast.PortionTimeslice
+	}
 	prefixes = append(prefixes, p.parsePrefixMetadata()...)
 
 	// A result parameter is a usage, every part optional:
 	// `return [modifiers] <s>? name? : Type[mult] = expr { body }`.
 	if p.atReturnedUsage() {
 		u := &ast.Usage{
-			Prefixes:    prefixes,
-			Kind:        usageKind,
-			Keyword:     keyword,
-			Direction:   ast.DirOut,
-			IsResult:    true,
-			IsAbstract:  mods.isAbstract,
-			IsReference: mods.isReference,
-			IsEnd:       mods.isEnd,
-			IsConstant:  mods.isConstant,
-			IsComposite: mods.isComposite,
-			IsPortion:   mods.isPortion,
-			IsDerived:   mods.isDerived,
-			IsOrdered:   mods.isOrdered,
-			IsNonunique: mods.isNonunique,
+			Prefixes:          prefixes,
+			Kind:              usageKind,
+			Keyword:           keyword,
+			Direction:         ast.DirOut,
+			IsResult:          true,
+			ReturnDirection:   mods.direction,
+			IsAbstract:        mods.isAbstract,
+			IsVariation:       mods.isVariation,
+			IsReference:       mods.isReference,
+			IsVariable:        mods.isVariable,
+			IsEnd:             mods.isEnd,
+			IsChain:           mods.isChain,
+			IsConstant:        mods.isConstant,
+			IsEvent:           mods.isEvent,
+			IsIndividual:      mods.isIndividual,
+			IndividualKeyword: mods.individual.Span,
+			Portion:           mods.portion,
+			IsComposite:       mods.isComposite,
+			IsPortion:         mods.isPortion,
+			IsDerived:         mods.isDerived,
+			IsOrdered:         mods.isOrdered,
+			IsNonunique:       mods.isNonunique,
+			CrossFeature:      mods.cross,
 		}
 
 		if p.atName() || p.at(lexer.Lt) {

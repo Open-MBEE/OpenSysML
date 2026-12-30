@@ -61,7 +61,7 @@ func (u *signalUnion) ReuseDocument(base kit.Regatherer, doc string) bool {
 	return ok
 }
 
-func (u *signalUnion) replaceDocument(doc string, cur map[string]bool, changed map[string]bool) {
+func (u *signalUnion) replaceDocument(doc string, cur, changed map[string]bool) {
 	old := u.perDoc[doc]
 	moved := map[string]bool{}
 	kit.Move(u.sent, old, cur, signalSentName, moved)
