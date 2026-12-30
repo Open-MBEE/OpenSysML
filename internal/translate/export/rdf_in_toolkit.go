@@ -504,7 +504,7 @@ func (n *normalizer) membershipOwners() map[string]bool {
 	}
 	for _, subject := range graph.Subjects() {
 		m := meta(subject)
-		if m == "" || !strings.HasSuffix(m, "Membership") && !strings.HasSuffix(m, "Import") {
+		if m == "" || !strings.HasSuffix(m, "Membership") && !importMetaclassName(m) {
 			continue
 		}
 		owner := firstIRI(graph, subject, pMembershipOwningNamespace, pOwningRelatedElement, pOwner)
@@ -514,6 +514,24 @@ func (n *normalizer) membershipOwners() map[string]bool {
 		owners[owner.Value] = true
 	}
 	return owners
+}
+
+// importMetaclassName reports the class of an import or of an expose, which is an import a view
+// owns.
+func importMetaclassName(m string) bool {
+	return strings.HasSuffix(m, "Import") || strings.HasSuffix(m, "Expose")
+}
+
+// filterMember reports the membership a `filter` member of owner is, as against a bracket of the
+// filter package an `import P::*[…]` owns, which is placed among the brackets alone (filterPackageOf).
+func (n *normalizer) filterMember(owner rdf.Term, membership string) bool {
+	if membership != mElementFilterMembership {
+		return false
+	}
+	if n.meta(owner) != mPackage {
+		return true
+	}
+	return !importMetaclassName(n.meta(firstIRI(n.graph, owner, pOwningRelationship)))
 }
 
 // orderedMembersOf is the owner's members in the order its memberships list them; restatements
@@ -541,10 +559,19 @@ func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Ter
 		// Only memberships and imports take a position; a specialization
 		// or typing beside them is part of the owner's head.
 		m := meta(ms)
-		if m == "" || !strings.HasSuffix(m, "Membership") && !strings.HasSuffix(m, "Import") {
+		if m == "" || !strings.HasSuffix(m, "Membership") && !importMetaclassName(m) {
 			return
 		} else if m == mSubaction && !n.bareSubaction(ms) {
 			appendMember(ms)
+			return
+		}
+		// An import takes its own place, whatever namespace it imports; so does a `filter` member,
+		// whose condition is an expression and no member.
+		if importMetaclassName(m) || n.filterMember(term, m) {
+			if !seen[ms.Value] {
+				seen[ms.Value] = true
+				ordered = append(ordered, ms)
+			}
 			return
 		}
 		// `first start;` written again names the library's member again, at a place of its own; a
@@ -1009,6 +1036,10 @@ func (n *normalizer) stateMemberIndices() {
 		restated := map[string]int{}
 		for i, m := range merged {
 			if !children[m.Value] {
+				if meta := n.meta(m); importMetaclassName(meta) || n.filterMember(rdf.IRI(owner), meta) {
+					n.graph.Add(m, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
+					continue
+				}
 				// A member owned elsewhere (`first start;` names the library's) is here as the plain
 				// Membership naming it, which takes the place: the nth entry is the nth Membership.
 				n.indexNamingMembership(owner, m, restated[m.Value], i)

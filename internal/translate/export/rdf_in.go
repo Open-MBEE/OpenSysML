@@ -2019,6 +2019,11 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			// What a transition's head implies names nothing: the transition writes it.
 			return target, nil
 		}
+		if _, alias := d.aliasName(target); alias {
+			// An alias is named by the name it gives its member (nameMembers), which
+			// `import P::Alias` reads.
+			return target, nil
+		}
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
 			Note: "it is referenced but carries no sysml:qualifiedName, which is where a reference's name is read from",
@@ -2395,9 +2400,14 @@ func (d *decoder) nameMembers(members []*element, owner string) {
 	for i, el := range members {
 		el.scope = owner
 		if el.qname == "" {
-			el.qname = naming.Positional(owner, i)
+			// A stated index is the place, whatever relationships that are no members sort ahead.
+			place := i
+			if el.indexStated {
+				place = el.memberIndex
+			}
+			el.qname = naming.Positional(owner, place)
 			if name, named := d.aliasName(el); named {
-				if q := naming.Qualify(owner, naming.Name{Text: name, Named: true}, i); !taken[q] {
+				if q := naming.Qualify(owner, naming.Name{Text: name, Named: true}, place); !taken[q] {
 					el.qname = q
 				}
 			}

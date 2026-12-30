@@ -896,6 +896,10 @@ func (d *decoder) targetTransitionText(el *element, triggerWords []string, guard
 		return "", "", refuse("it owns an effect, which a `then` transition has no notation for")
 	}
 	isElse := d.boolOf(el, rdf.OpenSysML+xIsElse)
+	if _, stated := d.stringOf(el, rdf.OpenSysML+xTransitionSyntax); !stated && guard == "" && d.inActionBody(el) {
+		// A graph that states no spelling: an action body's branch without a guard is its `else`.
+		isElse = true
+	}
 	if guard == "" && !isElse {
 		// A state body's `then b;` after a state (SysML.xtext TargetTransitionUsage), whose body is its ActionBody.
 		if d.inActionBody(el) {
@@ -917,6 +921,29 @@ func (d *decoder) targetTransitionText(el *element, triggerWords []string, guard
 		return "else " + target, "", nil
 	}
 	return "if " + guard + thenKeyword + target, "", nil
+}
+
+// leavesUnnamedMemberBefore reports a transition whose one stated source is the unnamed member
+// before it (`decide; if g then b;`): no `first` can name it, so the branch form writes it.
+func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
+	before := d.precedingSource(el)
+	if before == nil {
+		return false
+	}
+	subject := rdf.IRI(before.iri)
+	if d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName) {
+		return false
+	}
+	stated := false
+	for _, property := range []string{pSource, pSourceFeature} {
+		for _, source := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+property) {
+			if source != subject {
+				return false
+			}
+			stated = true
+		}
+	}
+	return stated
 }
 
 // precedingSource is the member before el that a positional end is read from:
@@ -2656,8 +2683,11 @@ func (d *decoder) transitionText(el *element, annotations []string, depth int) (
 		return "", "", err
 	}
 	syntax := "first"
-	if written, ok := d.stringOf(el, rdf.OpenSysML+xTransitionSyntax); ok {
+	written, syntaxStated := d.stringOf(el, rdf.OpenSysML+xTransitionSyntax)
+	if syntaxStated {
 		syntax = written
+	} else if d.leavesUnnamedMemberBefore(el) {
+		syntax = targetTransitionSyntax
 	}
 	words, err := d.transitionHead(el, syntax)
 	if err != nil {

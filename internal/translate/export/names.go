@@ -515,7 +515,7 @@ func (e *encoder) chooseRoot(key segmentKey, written string, refs []resolve.Refe
 		for _, ref := range refs {
 			trial := ref
 			trial.QN = spelledName(spelling)
-			if _, reached, ok := e.reads(trial); !ok || reached != key.target {
+			if node, reached, ok := e.reads(trial); !ok || !e.namedBy(node, reached, key.target) {
 				reads = false
 				break
 			}
@@ -555,11 +555,21 @@ func (e *encoder) segmentReads(refs []resolve.Reference, spelling, target string
 		}
 		trial.QN = spelledName(spelling)
 		trial.Chain = &ast.FeatureChainExpr{Operand: ref.Chain.Operand, Member: trial.QN}
-		if _, reached, ok := e.reads(trial); !ok || reached != target {
+		if node, reached, ok := e.reads(trial); !ok || !e.namedBy(node, reached, target) {
 			return false
 		}
 	}
 	return true
+}
+
+// namedBy reports whether target names the element read as node under fqn: by that name, or by the
+// place a graph stating no effective names gives a member that declares none (memberNameCandidates).
+func (e *encoder) namedBy(node ast.Node, fqn, target string) bool {
+	if fqn == target {
+		return true
+	}
+	positional, ok := e.names.Positional[node]
+	return ok && positional == target
 }
 
 // referenceSpellings are the spellings tried for a reference written fully
