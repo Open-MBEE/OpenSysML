@@ -198,3 +198,58 @@ func TestOccurrencePerformsANestedInteractionOfUnnamedEvents(t *testing.T) {
 		t.Errorf("transfers = %v, want [ping]", got)
 	}
 }
+
+// A message redefining another and stating no payload carries the payload the redefined one states, its type and
+// its value alike (KerML 7.3.4.5), read where that message states it; one stating its own carries that.
+func TestOccurrenceTransfersThePayloadTheRedefinedMessageStates(t *testing.T) {
+	const base = `item def Ping;
+		item def Pong :> Ping;
+		occurrence def Base {
+			part client { event occurrence sent; event occurrence sent2; }
+			part server { event occurrence got; }
+			message ping of Ping from client.sent to server.got;
+		}
+		occurrence def BaseVal {
+			attribute v : ScalarValues::Integer = 42;
+			part client { event occurrence sent; }
+			part server { event occurrence got; }
+			message ping of p : ScalarValues::Integer = v from client.sent to server.got;
+		}`
+	tests := []struct {
+		name, occurrence, model, signal string
+		value                           int64
+	}{
+		{"renamed", "Der", base + `occurrence def Der :> Base { message pinged :>> ping; }`, "test::Ping", 0},
+		{"through two redefinitions", "Der2", base + `occurrence def Der :> Base { message pinged :>> ping; }
+			occurrence def Der2 :> Der { message pinged2 :>> pinged; }`, "test::Ping", 0},
+		{"restating its ends", "Der", base + `occurrence def Der :> Base { message pinged :>> ping from client.sent2 to server.got; }`, "test::Ping", 0},
+		{"unnamed", "Der", base + `occurrence def Der :> Base { message :>> ping; }`, "test::Ping", 0},
+		{"a payload with a value", "DerVal", base + `occurrence def DerVal :> BaseVal { message pinged :>> ping; }`, "", 42},
+		{"from another package", "Der", `package Lib {` + base + `}
+			item def Ping;
+			occurrence def Der :> Lib::Base { message pinged :>> ping; }`, "test::Lib::Ping", 0},
+		{"a value from another package", "DerVal", `package Lib {` + base + `}
+			attribute v : ScalarValues::Integer = 7;
+			occurrence def DerVal :> Lib::BaseVal { message pinged :>> ping; }`, "", 42},
+		{"its own", "Der", base + `occurrence def Der :> Base { message pinged :>> ping of Pong; }`, "test::Pong", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {`+tt.model+`}`))
+			run, err := ctx.ExecuteOccurrence(findSymbolByName(idx.DocumentRoot("<test>"), tt.occurrence, ast.DefOccurrence))
+			if err != nil {
+				t.Fatalf("ExecuteOccurrence: %v", err)
+			}
+			if len(run.Transfers) != 1 {
+				t.Fatalf("transfers = %v, want one", transferNames(run))
+			}
+			msg := run.Transfers[0].Message
+			if got := idx.QualifiedIdentity(msg.Signal); tt.signal != "" && got != tt.signal {
+				t.Errorf("signal = %q (type %q), want %s", got, msg.SignalType, tt.signal)
+			}
+			if tt.value != 0 && (msg.Value == nil || msg.Value.Const.Int != tt.value) {
+				t.Errorf("value = %v, want %d", msg.Value, tt.value)
+			}
+		})
+	}
+}

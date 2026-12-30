@@ -388,10 +388,10 @@ func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Insta
 	if t.Payload == nil || t.Payload.Payload == nil && t.Payload.PayloadDecl == nil {
 		return msg, nil
 	}
-	scope := t.Message.OwnerScope
+	scope := t.PayloadOf.OwnerScope
 	if t.Payload.PayloadDecl != nil {
 		decl := t.Payload.PayloadDecl
-		if typ := ctx.payloadType(t.Message, decl); typ != nil {
+		if typ := ctx.payloadType(t.PayloadOf, decl); typ != nil {
 			msg.SignalType, msg.Signal = typ.Name, typ
 		}
 		if decl.Value != nil {
