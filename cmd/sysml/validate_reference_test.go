@@ -93,3 +93,33 @@ func TestValidateTargetOrderDoesNotChangeASubsettedUsage(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateStandInDoesNotReachAReference checks that a reference first read by a behavior the
+// checked usage starts holds the objects the usage denotes, in either target order.
+func TestValidateStandInDoesNotReachAReference(t *testing.T) {
+	const model = `package Probe {
+	private import SequenceFunctions::*;
+	part def Leaf;
+	part def Reader { assert constraint Two { size(every) == 2 } }
+	part many : Leaf {
+		attribute n = 0;
+		assert constraint Many { true }
+		perform action boot { first start; then assign n := size(every); then done; }
+	}
+	ref part every : Leaf [*] = many;
+	part m1 :> many { perform action :>> boot { first start; then done; } }
+	part m2 :> many { perform action :>> boot { first start; then done; } }
+	part reader : Reader;
+}
+`
+	binary := buildCLI(t)
+	for _, args := range [][]string{
+		{"-validate=Probe::many", "-validate=Probe::reader"},
+		{"-validate=Probe::reader", "-validate=Probe::many"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			wantReport(t, check(t, binary, model, args...), exitHolds,
+				"Probe::many is valid", "Probe::reader is valid")
+		})
+	}
+}

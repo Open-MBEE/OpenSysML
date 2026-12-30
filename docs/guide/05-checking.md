@@ -743,7 +743,7 @@ under yet is the object another one already reached by reference, or else is ins
 `%satisfy` finds the subjects of its assertions, so `%validate car` needs no `%instantiate` before
 it and the order usages are validated in changes no verdict; a definition names no one object and
 still needs one. A usage that denotes several objects, or none, is checked on an object made for the
-check and goes on denoting what it did.
+check and goes on denoting what it did, also to a startup action of that object naming the usage.
 
 The sweep also follows references. An object a `ref` usage is bound to is validated though the
 object does not hold it, and so is what that object holds and references in turn. Each object is

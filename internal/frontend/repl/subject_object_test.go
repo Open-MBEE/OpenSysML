@@ -154,3 +154,25 @@ func TestACheckKeepsTheObjectsAUsageDenotes(t *testing.T) {
 		})
 	}
 }
+
+// TestAReferenceAndAnEmptyUsageAgreeAfterACheck checks that a reference first read by a behavior of
+// the object a check makes for a usage denoting none answers as the usage does, not with that object.
+func TestAReferenceAndAnEmptyUsageAgreeAfterACheck(t *testing.T) {
+	const model = `package Probe {
+    part def Leaf { attribute x = 1; }
+    abstract part empty : Leaf {
+        attribute n = 0;
+        assert constraint Empty { true }
+        perform action boot { first start; then assign n := saved.x; then done; }
+    }
+    ref part sub :> empty;
+    ref part saved : Leaf = empty;
+}
+`
+	const none = "multiplicity violation: denotes 0 occurrences, not one"
+	s := loadSource(t, model)
+	wants(t, run(t, s, "%validate Probe::empty"), "Probe::empty is valid")
+	for _, query := range []string{"Probe::saved.x", "Probe::empty.x"} {
+		wants(t, run(t, s, "%eval "+query), none)
+	}
+}

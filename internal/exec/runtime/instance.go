@@ -265,19 +265,14 @@ func (ctx *Context) suppliedObjects(sym *symbols.Symbol) ([]*Instance, bool, err
 	return ctx.namespacedSubsetObjects(sym)
 }
 
-// instantiateBeside is Instantiate for a usage that denotes none or several objects: it goes
-// on denoting those, and the object made here only stands for it in a check.
+// instantiateBeside makes an object standing for a usage that denotes none or several in a check;
+// it is never recorded as what the usage denotes, so its own behaviors read those objects too.
 func (ctx *Context) instantiateBeside(sym *symbols.Symbol) (*Instance, error) {
-	held, had := ctx.occurrences[sym]
-	inst, err := ctx.Instantiate(sym)
+	inst, err := ctx.instantiateAs(sym, 0)
 	if err != nil {
 		return nil, err
 	}
-	if had {
-		ctx.occurrences[sym] = held
-	} else {
-		delete(ctx.occurrences, sym)
-	}
+	inst.explicit = true
 	return inst, nil
 }
 
