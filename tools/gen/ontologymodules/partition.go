@@ -53,21 +53,6 @@ func (m *Metamodel) Partition(source []Triple) (*Partition, error) {
 			blankOwner[t.Object.Value] = t.Subject
 		}
 	}
-	root := func(n Node) (Node, error) {
-		visited := map[string]bool{}
-		for n.Kind == BlankNode {
-			if visited[n.Value] {
-				return n, fmt.Errorf("blank node %s is in a cycle reached from no named subject", n)
-			}
-			visited[n.Value] = true
-			owner, ok := blankOwner[n.Value]
-			if !ok {
-				return n, fmt.Errorf("blank node %s is the object of no triple", n)
-			}
-			n = owner
-		}
-		return n, nil
-	}
 
 	// The module of a named subject: a class or enumeration from the
 	// metamodel directly, a property from its rdfs:domain.
@@ -84,28 +69,12 @@ func (m *Metamodel) Partition(source []Triple) (*Partition, error) {
 			isOntology[t.Subject.Value] = true
 		}
 	}
-	placement := func(iri string) (string, error) {
-		local, ok := strings.CutPrefix(iri, SysMLNS)
-		if !ok {
-			return "", fmt.Errorf("%s is outside the SysML namespace", iri)
-		}
-		if path, ok := m.Owner[local]; ok {
-			return path, nil
-		}
-		if d, ok := domain[iri]; ok {
-			if path, ok := m.Owner[strings.TrimPrefix(d, SysMLNS)]; ok {
-				return path, nil
-			}
-			return "", fmt.Errorf("%s: domain %s is not a class of the metamodel", iri, d)
-		}
-		return "", fmt.Errorf("%s is neither a class or enumeration of the metamodel nor a property with a domain", iri)
-	}
 
 	byPath := make(map[string]*Module)
 	terms := make(map[string]map[string]bool)
 	var header []Triple
 	for _, t := range source {
-		subject, err := root(t.Subject)
+		subject, err := blankRoot(blankOwner, t.Subject)
 		if err != nil {
 			return nil, err
 		}
@@ -113,7 +82,7 @@ func (m *Metamodel) Partition(source []Triple) (*Partition, error) {
 			header = append(header, t)
 			continue
 		}
-		path, err := placement(subject.Value)
+		path, err := m.placement(domain, subject.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -140,32 +109,76 @@ func (m *Metamodel) Partition(source []Triple) (*Partition, error) {
 	for _, path := range sortedKeys(byPath) {
 		mod := byPath[path]
 		mod.Terms = sortedKeys(terms[path])
-		imports := make(map[string]bool)
-		for _, t := range mod.Triples {
-			for _, n := range []Node{t.Predicate, t.Object} {
-				if n.Kind != IRINode {
-					continue
-				}
-				if strings.HasPrefix(n.Value, EcoreNS) {
-					mod.ImportsEcore = true
-				}
-				if !strings.HasPrefix(n.Value, SysMLNS) {
-					continue
-				}
-				other, ok := declaring[n.Value]
-				if !ok {
-					return nil, fmt.Errorf("%s refers to %s, which no module declares", path, n.Value)
-				}
-				if other != path {
-					imports[other] = true
-				}
-			}
+		if err := mod.noteImports(declaring); err != nil {
+			return nil, err
 		}
-		mod.Imports = sortedKeys(imports)
 		p.Modules = append(p.Modules, *mod)
 	}
 	p.Layers = m.layers(byPath)
 	return p, nil
+}
+
+// blankRoot is the named subject that owns a node, following blank nodes to whatever introduced them.
+func blankRoot(blankOwner map[string]Node, n Node) (Node, error) {
+	visited := map[string]bool{}
+	for n.Kind == BlankNode {
+		if visited[n.Value] {
+			return n, fmt.Errorf("blank node %s is in a cycle reached from no named subject", n)
+		}
+		visited[n.Value] = true
+		owner, ok := blankOwner[n.Value]
+		if !ok {
+			return n, fmt.Errorf("blank node %s is the object of no triple", n)
+		}
+		n = owner
+	}
+	return n, nil
+}
+
+// placement is the module path of a named subject: a class or enumeration directly, a property from its domain.
+func (m *Metamodel) placement(domain map[string]string, iri string) (string, error) {
+	local, ok := strings.CutPrefix(iri, SysMLNS)
+	if !ok {
+		return "", fmt.Errorf("%s is outside the SysML namespace", iri)
+	}
+	if path, ok := m.Owner[local]; ok {
+		return path, nil
+	}
+	if d, ok := domain[iri]; ok {
+		if path, ok := m.Owner[strings.TrimPrefix(d, SysMLNS)]; ok {
+			return path, nil
+		}
+		return "", fmt.Errorf("%s: domain %s is not a class of the metamodel", iri, d)
+	}
+	return "", fmt.Errorf("%s is neither a class or enumeration of the metamodel nor a property with a domain", iri)
+}
+
+// noteImports records the modules and the Ecore namespace a module's triples refer to.
+func (mod *Module) noteImports(declaring map[string]string) error {
+	path := mod.Path
+	imports := make(map[string]bool)
+	for _, t := range mod.Triples {
+		for _, n := range []Node{t.Predicate, t.Object} {
+			if n.Kind != IRINode {
+				continue
+			}
+			if strings.HasPrefix(n.Value, EcoreNS) {
+				mod.ImportsEcore = true
+			}
+			if !strings.HasPrefix(n.Value, SysMLNS) {
+				continue
+			}
+			other, ok := declaring[n.Value]
+			if !ok {
+				return fmt.Errorf("%s refers to %s, which no module declares", path, n.Value)
+			}
+			if other != path {
+				imports[other] = true
+			}
+		}
+	}
+	mod.Imports = sortedKeys(imports)
+	return nil
 }
 
 // layers builds the container packages above the modules: each imports its
