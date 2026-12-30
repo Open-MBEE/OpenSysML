@@ -3381,7 +3381,9 @@ func (h *usageHeadWriter) leadingWords() error {
 func (d *decoder) ownedFlowEnd(el *element) (rdf.Term, bool) {
 	// The ends' own error surfaces where the head writes them.
 	owned, _ := d.standardEndFeatures(el)
-	owned = append(owned, d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pOwnedFeature)...)
+	for _, property := range []string{pOwnedFeature, pOwnedEndFeature, pOwnedMember, pFlowEnd} {
+		owned = append(owned, d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+property)...)
+	}
 	for _, feature := range owned {
 		if d.metaclass(feature) == mFlowEnd {
 			return feature, true

@@ -81,6 +81,7 @@ const (
 	pRelatedFeature              = "relatedFeature"
 	pChainingFeature             = "chainingFeature"
 	pOwnedEndFeature             = "ownedEndFeature"
+	pFlowEnd                     = "flowEnd"
 	pImportedNamespace           = "importedNamespace"
 	pImportedMembership          = "importedMembership"
 	pImportedElement             = "importedElement"

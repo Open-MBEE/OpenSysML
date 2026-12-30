@@ -223,6 +223,27 @@ func TestMessageKeywordOnAFlowWithFlowEndsIsRefused(t *testing.T) {
 	}
 }
 
+// A FlowEnd the flow alone names is refused under each property that states one, derived ones included.
+func TestMessageKeywordOnAFlowNamingAFlowEndIsRefused(t *testing.T) {
+	t.Parallel()
+	turtle, err := convert.Convert("m.sysml", []byte("package P {\n    item def M;\n    abstract flow carried of M;\n}\n"), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, property := range []string{"sysml:ownedFeature", "sysml:connectorEnd", "sysml:ownedEndFeature", "sysml:ownedMember", "sysml:flowEnd"} {
+		t.Run(property, func(t *testing.T) {
+			t.Parallel()
+			graph := editTurtle(t, withoutSourceText(t, turtle), "    sysml:declaredName \"carried\" ;\n",
+				"    sysml:declaredName \"carried\" ;\n    sysx:declaredKeyword \"message\" ;\n    "+property+" <urn:opensysml:expr:P__carried_pend0> ;\n")
+			graph = append(graph, "\n<urn:opensysml:expr:P__carried_pend0> a sysml:FlowEnd .\n"...)
+			back, err := convert.Convert("m.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
+			if err == nil || !strings.Contains(err.Error(), "sysml:FlowEnd") {
+				t.Fatalf("the contradicted keyword converts to:\n%s\nerror: %v\nwant a refusal naming the sysml:FlowEnd", back, err)
+			}
+		})
+	}
+}
+
 // The element form refuses the same contradiction without `ownedFeature`, under either id form.
 func TestMessageKeywordOnAFlowWithFlowEndsIsRefusedInAPIJSON(t *testing.T) {
 	t.Parallel()
