@@ -59,7 +59,7 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 			if w.ofKind(member) {
 				owned = append(owned, member)
 			}
-			if len(w.m.AllRedefinedFeatures(member)) > 0 {
+			if len(w.m.AllRedefinedFeatures(member)) > 0 || len(w.m.implicitParameterCounterparts(member)) > 0 {
 				redefining = append(redefining, member)
 			}
 		}
