@@ -135,3 +135,30 @@ func TestReceptionRouteMemberIdsOfTwoReceptionsAndTwoPortsDiffer(t *testing.T) {
 	}
 	wantEveryMadeIdentityWritten(t, r)
 }
+
+// The payload id made of a port whose xmi:id would be an id derived under a member's made id
+// is not written, and the port's entry says so; the port and the member keep theirs.
+func TestReceptionRouteMemberIdTakesBackAPayloadIdDerivedUnderIt(t *testing.T) {
+	const at, end = `<packagedElement xmi:type="uml:Class" xmi:id="_heater"`, `</xmi:XMI>`
+	block := `<packagedElement xmi:type="uml:Class" xmi:id="_b" name="Blk">
+      <ownedAttribute xmi:type="uml:Port" xmi:id="_rcvSet-receive_p" name="feed" type="_speed" aggregation="composite"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:DataType" xmi:id="_speed" name="Speed"/>
+    `
+	applied := `<sysml:Block xmi:id="_sb" base_Class="_b"/>
+  <sysml:FlowPort xmi:id="_fp" base_Port="_rcvSet-receive_p" direction="out"/>
+  `
+	r := migrateProject(t, fixtureWith(t, "heater_receptions", at, block+at, end, applied+end), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Heater::setLevel::receive", "_rcvSet-receive", "p")
+	wantIdentity(t, table, idx, "Model::Blk::feed", "_rcvSet-receive_p", "p")
+	wantNoMadeIdentity(t, r.Notation, "_rcvSet-receive_p-payload")
+	notes := ""
+	for _, e := range entriesFor(r, "_rcvSet-receive_p") {
+		notes += e.Note
+	}
+	const want = "the identity _rcvSet-receive_p-payload made of its xmi:id is not written: it is an expression-node id of Model::Heater::setLevel::receive"
+	if !strings.Contains(notes, want) {
+		t.Errorf("_rcvSet-receive_p notes = %q, want %q", notes, want)
+	}
+}
