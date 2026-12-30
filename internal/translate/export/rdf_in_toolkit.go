@@ -442,7 +442,7 @@ func (n *normalizer) indexMemberships() {
 			memberMembership[member.Value] = subject
 			ownerMembers[subject.Value] = append(ownerMembers[subject.Value], member)
 		case m != mResultExpressionMembership && (m == mFeatureValue ||
-			expressionMetaclasses[meta(member)] && !n.multiplicityMember(member) ||
+			expressionMetaclasses[meta(member)] && !n.multiplicityMember(member) && !n.declaredExpression(m, owner, member) ||
 			(m == mParameterMembership || m == mReturnParameterMembership) && expressionMetaclasses[meta(owner)]):
 			// A node of an expression tree; a result expression is instead a
 			// member of the body it closes.
@@ -472,6 +472,13 @@ func (n *normalizer) endCrossFeature(end, member rdf.Term) bool {
 // which takes a place among its owner's members as a feature's `[n]` does not.
 func (n *normalizer) multiplicityMember(member rdf.Term) bool {
 	return n.meta(member) == mMultiplicityRange && n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
+}
+
+// declaredExpression reports an `expr e { … }` a namespace declares: a member that takes a place,
+// as against a node of an expression tree, which an expression owns.
+func (n *normalizer) declaredExpression(membership string, owner, member rdf.Term) bool {
+	return (membership == mOwningMembership || membership == mFeatureMembership) && n.meta(member) == mExpression &&
+		!expressionMetaclasses[n.meta(owner)]
 }
 
 // orderMembers orders each owner's members the way the owner lists them: the

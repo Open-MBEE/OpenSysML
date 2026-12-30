@@ -467,7 +467,7 @@ refused:syntax	spec-examples/kerml/7.4.8.5/3.kerml
 refused:syntax	spec-examples/kerml/7.4.9.3/1.kerml
 refused:syntax	spec-examples/kerml/7.4.9.3/2.kerml
 refused:syntax	spec-examples/kerml/7.4.9.3/3.kerml
-unwritable	spec-examples/kerml/7.4.9.4/1.kerml
+graph-diff	spec-examples/kerml/7.4.9.4/1.kerml
 graph-diff	spec-examples/kerml/7.4.9.4/2.kerml
 graph-diff	spec-examples/kerml/7.4.9.4/3.kerml
 graph-diff	spec-examples/kerml/7.4.9.4/4.kerml

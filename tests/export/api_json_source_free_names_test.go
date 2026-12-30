@@ -189,22 +189,6 @@ func TestSourceFreeNameLimitsAreRefused(t *testing.T) {
     }
 }
 `, "T::sr::subj"},
-		"a KerML result typed by an imported library type": {"m.kerml", `package T {
-    private import Base::Anything;
-    function UnaryFunction {in x : Anything; return: Anything;}
-    function apply {
-        in expr fn : UnaryFunction;
-        in value : Anything;
-        return : Anything = fn(value);
-    }
-}
-`, "Base::Anything"},
-		"an import of a library function beside a wildcard import that also reaches it": {"m.kerml", `package T {
-    private import ScalarFunctions::*;
-    private import BaseFunctions::ToString;
-    expr totalMass: TotalMass { in mass; in sub; }
-}
-`, "BaseFunctions::ToString"},
 		"a KerML succession declaring its ends": {"m.kerml", `package T {
     class A {
         feature a : A;

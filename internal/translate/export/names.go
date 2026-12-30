@@ -300,18 +300,35 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	// A chain reads from its root, so its segments are spelled once the root is:
 	// what a segment reaches depends on the operand before it.
 	segments := map[segmentKey][]resolve.Reference{}
+	kept, keptRefs := keptSegments(want.segments, previous), map[segmentKey][]resolve.Reference{}
 	for _, ref := range chains {
 		read := ref
 		read.Chain = respelled(ref.Chain, chosen)
 		read.QN = read.Chain.Member
 		as := segmentKey{member: e.memberOf(ref), name: qualifiedText(ref.QN)}
-		for _, operand := range e.operandKeys(read) {
+		operands := e.operandKeys(read)
+		for _, operand := range operands {
+			as.operand = operand
+			if _, ok := kept[as]; ok {
+				keptRefs[as] = append(keptRefs[as], read)
+			}
+		}
+		for _, operand := range operands {
 			as.operand = operand
 			if _, ok := writtenAs[as]; ok {
 				segments[as] = append(segments[as], ref)
 				break
 			}
 		}
+	}
+	for as, keys := range kept {
+		// A segment written as it was last spelled is checked as that spelling.
+		kept[as] = slices.DeleteFunc(keys, func(key segmentKey) bool {
+			return len(segments[key.written(previous.segments[key])]) > 0
+		})
+	}
+	if err := e.keptSegmentsRead(kept, keptRefs); err != nil {
+		return nil, false, err
 	}
 	unsettled := map[*ast.QualifiedName]bool{}
 	// A segment reads from the segments before it, so the nearer the root the sooner it is spelled.
@@ -461,6 +478,48 @@ func writtenKeys(references map[nameKey]wantedReference) map[nameKey]nameKey {
 		delete(written, as)
 	}
 	return written
+}
+
+// keptSegments indexes, by the name each is written under, the wanted segments previous spelled
+// otherwise: one the rendering still writes by its own name was not respelled.
+func keptSegments(segments map[segmentKey]bool, previous *nameChoices) map[segmentKey][]segmentKey {
+	kept := map[segmentKey][]segmentKey{}
+	if previous == nil {
+		return kept
+	}
+	for key := range segments {
+		if spelling, ok := previous.segments[key]; ok && spelling != key.name {
+			as := key.written(key.name)
+			kept[as] = append(kept[as], key)
+		}
+	}
+	return kept
+}
+
+// keptSegmentsRead refuses a segment the rendering writes by its own name, where a spelling was
+// chosen for it, unless that name as it stands reads as its element: a chain the graph keeps as
+// text is written as it stands, whatever was chosen for it.
+func (e *encoder) keptSegmentsRead(kept map[segmentKey][]segmentKey, refs map[segmentKey][]resolve.Reference) error {
+	for _, as := range slices.SortedFunc(maps.Keys(kept), compareSegmentKeys) {
+		keys := slices.SortedFunc(slices.Values(kept[as]), compareSegmentKeys)
+		for _, key := range keys {
+			if len(refs[as]) > 0 && !slices.ContainsFunc(refs[as], func(ref resolve.Reference) bool {
+				node, reached, ok := e.reads(ref)
+				return ok && e.namedBy(node, reached, key.target)
+			}) {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the feature chain in %s reaching %s", key.member, key.target),
+					Note: fmt.Sprintf("the graph states the chain as text naming its segment %s, which reads as another element there", key.name),
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func compareSegmentKeys(a, b segmentKey) int {
+	return cmp.Or(cmp.Compare(a.member, b.member), cmp.Compare(a.operand, b.operand),
+		cmp.Compare(a.name, b.name), cmp.Compare(a.target, b.target))
 }
 
 // writtenSegments indexes the wanted segments by the spelling the rendering
@@ -651,9 +710,9 @@ func fromWritten(spellings []string, written string) []string {
 	return spellings
 }
 
-// operandKeys are the operands a chain segment may be noted after: the element
-// the operand reads as, then the operand as written, which is all the graph
-// keeps where it links the operand to no element.
+// operandKeys are the operands a chain segment may be noted after: the element the operand reads
+// as, by its name and by its place (memberNameCandidates), then the operand as written, which is
+// all the graph keeps where it links the operand to no element.
 func (e *encoder) operandKeys(ref resolve.Reference) []string {
 	operand := ref
 	if inner, ok := ref.Chain.Operand.(*ast.FeatureChainExpr); ok {
@@ -664,8 +723,12 @@ func (e *encoder) operandKeys(ref resolve.Reference) []string {
 	if operand.QN == nil {
 		return []string{""}
 	}
-	_, fqn, _ := e.reads(operand)
-	return []string{fqn, qualifiedText(operand.QN)}
+	node, fqn, _ := e.reads(operand)
+	keys := []string{fqn}
+	if positional, ok := e.names.Positional[node]; ok {
+		keys = append(keys, positional)
+	}
+	return append(keys, qualifiedText(operand.QN))
 }
 
 // reads is the element a reference reads as where it is written.
