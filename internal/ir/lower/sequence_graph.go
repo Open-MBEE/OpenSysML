@@ -3,6 +3,7 @@ package lower
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -87,6 +88,11 @@ var (
 	ErrMessageEndUnowned = errors.New("message end names no event occurrence of a lifeline")
 	// ErrMessageEndAmbiguous is a message end that events of more than one lifeline give.
 	ErrMessageEndAmbiguous = errors.New("message end is given by events of more than one lifeline")
+	// ErrMessageEndConflict is a message stating no end of its own whose redefined messages end at different events.
+	ErrMessageEndConflict = errors.New("the messages a message redefines end at different event occurrences")
+	// ErrMessagePayloadConflict is a message whose stated payloads, its own and those of the messages it
+	// redefines, hold no type conforming to all the others, or bind more than one value.
+	ErrMessagePayloadConflict = errors.New("the payloads a message and the messages it redefines state conflict")
 	// ErrSequenceCycle is a set of orders no realization order satisfies.
 	ErrSequenceCycle = errors.New("the orders between the events form a cycle")
 )
@@ -421,55 +427,154 @@ func (l *sequenceLowerer) event(scope *symbols.Scope, end ast.Node) *SequenceEve
 // its ends are; an end that is no event of a lifeline is a typed error.
 func (l *sequenceLowerer) message(sym *symbols.Symbol, usage *ast.Usage) error {
 	name, _ := ast.EffectiveName(usage)
-	// A message redefining another keeps the ends that one states or is given (KerML 7.3.4.5), nearest first.
-	statings := []*symbols.Symbol{sym}
-	if l.resolver != nil {
-		statings = append(statings, l.model.AllRedefinedFeatures(sym)...)
-	}
+	name = orAnonymous(name)
 	var ends [2]*SequenceEvent
 	for i, which := range []string{"source", "target"} {
-		var stated ast.Node
-		for _, stating := range statings {
-			var scope *symbols.Scope
-			if stated, scope = l.statedEnd(stating, i); stated != nil {
-				ends[i] = l.event(scope, stated)
-				break
-			}
-			given, err := l.givenEnd(stating, i)
-			if err != nil {
-				return fmt.Errorf("%w: the %s of message %s", err, which, orAnonymous(name))
-			}
-			if ends[i] = given; given != nil {
-				break
+		found, err := l.messageEnds(sym, i, map[*symbols.Symbol]bool{})
+		if err != nil {
+			return fmt.Errorf("%w: the %s of message %s", err, which, name)
+		}
+		if len(found) == 0 {
+			return fmt.Errorf("%w: the %s of message %s, which it does not state and no event references", ErrMessageEndUnowned, which, name)
+		}
+		for _, other := range found[1:] {
+			if other.event != found[0].event {
+				return fmt.Errorf("%w: the %s of message %s, %s and %s", ErrMessageEndConflict, which, name, found[0].text(), other.text())
 			}
 		}
-		if stated == nil && ends[i] == nil {
-			return fmt.Errorf("%w: the %s of message %s, which it does not state and no event references", ErrMessageEndUnowned, which, orAnonymous(name))
-		}
-		if ends[i] == nil || ends[i].Use {
-			return fmt.Errorf("%w: the %s %s of message %s", ErrMessageEndUnowned, which, flowEndText(stated), orAnonymous(name))
+		if ends[i] = found[0].event; ends[i] == nil || ends[i].Use {
+			return fmt.Errorf("%w: the %s %s of message %s", ErrMessageEndUnowned, which, flowEndText(found[0].stated), name)
 		}
 	}
-	t := &Transfer{Message: sym, Name: orAnonymous(name), From: ends[0], To: ends[1], Payload: usage.FlowEnds, PayloadOf: sym, position: len(l.graph.Transfers)}
-	stated := false
-	for _, stating := range statings {
-		message, ok := stating.Decl.(*ast.Usage)
-		if !ok || message.FlowEnds == nil {
-			continue
-		}
-		ends := message.FlowEnds
-		if !stated && (ends.Payload != nil || ends.PayloadDecl != nil) {
-			t.Payload, t.PayloadOf, stated = ends, stating, true
-		}
-		if ends.PayloadDecl != nil && ends.PayloadDecl.Value != nil {
-			t.ValueOf = stating
-			break
-		}
+	t := &Transfer{Message: sym, Name: name, From: ends[0], To: ends[1], Payload: usage.FlowEnds, PayloadOf: sym, position: len(l.graph.Transfers)}
+	if err := l.payload(t); err != nil {
+		return fmt.Errorf("%w: message %s", err, name)
 	}
 	l.graph.Transfers = append(l.graph.Transfers, t)
 	ends[0].Sends = append(ends[0].Sends, t)
 	ends[1].Receives = append(ends[1].Receives, t)
 	return nil
+}
+
+// messageEnd is one event a message's source or target is: the one it states (nil where the stated end
+// names no event) or the one the events of the lifelines give it.
+type messageEnd struct {
+	event  *SequenceEvent
+	stated ast.Node
+}
+
+func (e messageEnd) text() string {
+	if e.event != nil {
+		return e.event.Text()
+	}
+	return flowEndText(e.stated)
+}
+
+// messageEnds are the events a message's source (end 0) or target (end 1) is: the one it states or is
+// given, else those of every message it redefines (KerML 7.3.4.5), each read the same way. A message
+// redefining several has to find one event among them (SysML 9.2.9.2.3: one source and one target event).
+func (l *sequenceLowerer) messageEnds(sym *symbols.Symbol, end int, seen map[*symbols.Symbol]bool) ([]messageEnd, error) {
+	seen[sym] = true
+	if stated, scope := l.statedEnd(sym, end); stated != nil {
+		return []messageEnd{{event: l.event(scope, stated), stated: stated}}, nil
+	}
+	given, err := l.givenEnd(sym, end)
+	if err != nil || given != nil {
+		return []messageEnd{{event: given}}, err
+	}
+	if l.resolver == nil {
+		return nil, nil
+	}
+	var out []messageEnd
+	for _, redefined := range l.model.DirectRedefinedFeatures(sym) {
+		if seen[redefined] {
+			continue
+		}
+		ends, err := l.messageEnds(redefined, end, seen)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ends...)
+	}
+	return out, nil
+}
+
+// payload gives a transfer the payload its message and the messages that one redefines state. A
+// redefinition is a subsetting (KerML 7.3.4.5, 7.3.4.4), so the payload conforms to every stated type:
+// the transfer carries the stated type conforming to all the others, and a message stating none that
+// does is a typed error. The value is the one the message binds, else the one the messages it
+// redefines bind (KerML 7.4.11); two of them binding one each is the same error.
+func (l *sequenceLowerer) payload(t *Transfer) error {
+	if l.resolver == nil {
+		return nil
+	}
+	type statement struct {
+		message *symbols.Symbol
+		typ     *symbols.Symbol
+	}
+	var stated []statement
+	for _, message := range append([]*symbols.Symbol{t.Message}, l.model.AllRedefinedFeatures(t.Message)...) {
+		usage, ok := message.Decl.(*ast.Usage)
+		if !ok || usage.FlowEnds == nil {
+			continue
+		}
+		switch ends := usage.FlowEnds; {
+		case ends.PayloadDecl != nil:
+			st := statement{message: message}
+			if types := l.model.FeatureTypes(message.Scope.MemberDeclaring(ends.PayloadDecl)); len(types) > 0 {
+				st.typ = types[0]
+			}
+			stated = append(stated, st)
+		case ends.Payload != nil:
+			typ, _ := l.resolver.ResolveTarget(message.OwnerScope, ends.Payload)
+			stated = append(stated, statement{message: message, typ: typ})
+		}
+	}
+	if len(stated) > 0 {
+		chosen := -1
+		for i, st := range stated {
+			if chosen < 0 && !slices.ContainsFunc(stated, func(other statement) bool {
+				return other.typ != nil && (st.typ == nil || !l.model.Conforms(st.typ, other.typ))
+			}) {
+				chosen = i
+			}
+		}
+		if chosen < 0 {
+			var names []string
+			for _, st := range stated {
+				if st.typ != nil && !slices.Contains(names, st.typ.Name) {
+					names = append(names, st.typ.Name)
+				}
+			}
+			return fmt.Errorf("%w: no one of the types %s conforms to the others", ErrMessagePayloadConflict, strings.Join(names, ", "))
+		}
+		t.PayloadOf = stated[chosen].message
+		t.Payload = t.PayloadOf.Decl.(*ast.Usage).FlowEnds
+	}
+	binding := l.payloadValues(t.Message, map[*symbols.Symbol]bool{})
+	if len(binding) > 1 {
+		return fmt.Errorf("%w: messages %s and %s each bind a value to it", ErrMessagePayloadConflict, orAnonymous(binding[0].Name), orAnonymous(binding[1].Name))
+	}
+	if len(binding) == 1 {
+		t.ValueOf = binding[0]
+	}
+	return nil
+}
+
+// payloadValues are the messages whose payload binds the value a message's payload has: the message
+// itself, else those every message it redefines reaches, each once.
+func (l *sequenceLowerer) payloadValues(sym *symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
+	seen[sym] = true
+	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.FlowEnds != nil && usage.FlowEnds.PayloadDecl != nil && usage.FlowEnds.PayloadDecl.Value != nil {
+		return []*symbols.Symbol{sym}
+	}
+	var out []*symbols.Symbol
+	for _, redefined := range l.model.DirectRedefinedFeatures(sym) {
+		if !seen[redefined] {
+			out = append(out, l.payloadValues(redefined, seen)...)
+		}
+	}
+	return out
 }
 
 // statedEnd is the node a message states its source (end 0) or target (end 1) with and the scope it resolves

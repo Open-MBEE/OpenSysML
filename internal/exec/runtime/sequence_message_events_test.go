@@ -1,7 +1,9 @@
 package runtime
 
 import (
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -287,6 +289,83 @@ func TestOccurrenceTransfersThePayloadTheRedefinedMessageStates(t *testing.T) {
 			}
 			if tt.value != 0 && (msg.Value == nil || msg.Value.Const.Int != tt.value) {
 				t.Errorf("value = %v, want %d", msg.Value, tt.value)
+			}
+		})
+	}
+}
+
+// A message redefining several messages conforms to each (KerML 7.3.4.5, 7.3.4.4): it posts the stated
+// payload type conforming to all the others, whatever the order or depth it is stated at, and ends where
+// they all end unless it states its own ends.
+func TestOccurrenceTransfersWhatEveryRedefinedMessageAgreesOn(t *testing.T) {
+	const parts = `part client { event occurrence sent; event occurrence sent2; }
+		part server { event occurrence got; event occurrence got2; }`
+	model := func(types, old, b, bEnds, m string) string {
+		generals := "A, B"
+		if strings.Contains(m, "c, ") || strings.HasSuffix(m, ", c") {
+			generals += ", C"
+		}
+		return `item def X; ` + types + `
+			occurrence def Old { ` + parts + ` message old of ` + old + ` from client.sent to server.got; }
+			occurrence def A :> Old { message a :>> old; }
+			occurrence def B { ` + parts + ` message b of ` + b + ` ` + bEnds + `; }
+			occurrence def C { ` + parts + ` message c of Z from client.sent to server.got; }
+			occurrence def Der :> ` + generals + ` { message m :>> ` + m + `; }`
+	}
+	const same, other = "from client.sent to server.got", "from client.sent2 to server.got2"
+	const unrelated, special = `item def Y; item def Z :> X, Y;`, `item def Y :> X; item def Z :> Y;`
+	tests := []struct {
+		name, model, signal, from string
+		want                      error
+	}{
+		{"unrelated types", model(unrelated, "X", "Y", same, "a, b"), "", "", lower.ErrMessagePayloadConflict},
+		{"unrelated types, reversed", model(unrelated, "X", "Y", same, "b, a"), "", "", lower.ErrMessagePayloadConflict},
+		{"a more specific type", model(special, "X", "Y", same, "a, b"), "test::Y", "client.sent", nil},
+		{"a more specific type, reversed", model(special, "X", "Y", same, "b, a"), "test::Y", "client.sent", nil},
+		{"different ends", model(special, "X", "Y", other, "a, b"), "", "", lower.ErrMessageEndConflict},
+		{"different ends, reversed", model(special, "X", "Y", other, "b, a"), "", "", lower.ErrMessageEndConflict},
+		{"the more specific type stated deeper", model(special, "Y", "X", same, "a, b"), "test::Y", "client.sent", nil},
+		{"the more specific type stated deeper, reversed", model(special, "Y", "X", same, "b, a"), "test::Y", "client.sent", nil},
+		{"its own type conforming to unrelated ones", model(unrelated, "X", "Y", same, "a, b of Z"), "test::Z", "client.sent", nil},
+		{"its own type conforming to one only", model(unrelated+` item def W :> X;`, "X", "Y", same, "a, b of W"), "", "", lower.ErrMessagePayloadConflict},
+		{"its own ends over different ones", model(special, "X", "Y", other, "a, b from client.sent2 to server.got"), "test::Y", "client.sent2", nil},
+		{"three messages", model(special, "X", "Y", same, "a, b, c"), "test::Z", "client.sent", nil},
+		{"three messages, one unrelated", model(`item def Y :> X; item def Z;`, "X", "Y", same, "c, b, a"), "", "", lower.ErrMessagePayloadConflict},
+		{"one message by two paths", `item def X;
+			occurrence def Old { ` + parts + ` message old of X from client.sent to server.got; }
+			occurrence def A :> Old { message a :>> old; }
+			occurrence def A2 :> Old { message a2 :>> old; }
+			occurrence def Der :> A, A2 { message m :>> a, a2; }`, "test::X", "client.sent", nil},
+		{"two bound values", `occurrence def P { ` + parts + ` message p of v : ScalarValues::Integer = 1 from client.sent to server.got; }
+			occurrence def Q { ` + parts + ` message q of v : ScalarValues::Integer = 2 from client.sent to server.got; }
+			occurrence def Der :> P, Q { message m :>> p, q; }`, "", "", lower.ErrMessagePayloadConflict},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {`+tt.model+`}`))
+			der := findSymbolByName(idx.DocumentRoot("<test>"), "Der", ast.DefOccurrence)
+			run, err := ctx.ExecuteOccurrence(der)
+			if tt.want != nil {
+				if !errors.Is(err, tt.want) {
+					t.Fatalf("error = %v, want %v", err, tt.want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ExecuteOccurrence: %v", err)
+			}
+			if len(run.Transfers) != 1 {
+				t.Fatalf("transfers = %v, want one", transferNames(run))
+			}
+			if got := idx.QualifiedIdentity(run.Transfers[0].Message.Signal); got != tt.signal {
+				t.Errorf("signal = %q, want %s", got, tt.signal)
+			}
+			graph, err := lower.ToSequenceGraph(der, ctx.Resolver())
+			if err != nil {
+				t.Fatalf("ToSequenceGraph: %v", err)
+			}
+			if got := graph.Transfers[0].From.Text(); got != tt.from {
+				t.Errorf("source = %s, want %s", got, tt.from)
 			}
 		})
 	}
