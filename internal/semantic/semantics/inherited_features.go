@@ -53,32 +53,8 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 	}
 	held := &featuresHeld{}
 	w.held[sym] = held // a specialization cycle adds nothing
-	var owned, redefining []*symbols.Symbol
-	if sym.Scope != nil {
-		for _, member := range declaredMembers(sym.Scope) {
-			if w.ofKind(member) {
-				owned = append(owned, member)
-			}
-			if len(w.m.AllRedefinedFeatures(member)) > 0 || len(w.m.implicitParameterCounterparts(member)) > 0 {
-				redefining = append(redefining, member)
-			}
-		}
-	}
-
-	var inheritable []*symbols.Symbol
-	listed := map[*symbols.Symbol]bool{}
-	for _, general := range w.m.DirectMemberSources(sym) {
-		from := w.of(general)
-		for _, feature := range from.passed {
-			if !listed[feature] {
-				listed[feature] = true
-				inheritable = append(inheritable, feature)
-			}
-		}
-		if len(owned) > 0 {
-			held.implied = append(held.implied, w.overridden(from.members)...)
-		}
-	}
+	owned, redefining := w.ownedBy(sym)
+	inheritable := w.inheritableBy(sym, held, len(owned) > 0)
 	// targets are the features those sym owns redefine directly.
 	targets := map[*symbols.Symbol]bool{}
 	for _, feature := range slices.Concat(owned, redefining) {
@@ -121,6 +97,42 @@ func (w *featureInheritance) of(sym *symbols.Symbol) *featuresHeld {
 		}
 	}
 	return held
+}
+
+// ownedBy returns the members sym declares that are of the kind, and those that redefine a feature.
+func (w *featureInheritance) ownedBy(sym *symbols.Symbol) (owned, redefining []*symbols.Symbol) {
+	if sym.Scope == nil {
+		return nil, nil
+	}
+	for _, member := range declaredMembers(sym.Scope) {
+		if w.ofKind(member) {
+			owned = append(owned, member)
+		}
+		if len(w.m.AllRedefinedFeatures(member)) > 0 || len(w.m.implicitParameterCounterparts(member)) > 0 {
+			redefining = append(redefining, member)
+		}
+	}
+	return owned, redefining
+}
+
+// inheritableBy returns what sym's generals pass to it, each once, and when sym owns a feature of the
+// kind records in held the features its generals' members imply it overrides.
+func (w *featureInheritance) inheritableBy(sym *symbols.Symbol, held *featuresHeld, owns bool) []*symbols.Symbol {
+	var inheritable []*symbols.Symbol
+	listed := map[*symbols.Symbol]bool{}
+	for _, general := range w.m.DirectMemberSources(sym) {
+		from := w.of(general)
+		for _, feature := range from.passed {
+			if !listed[feature] {
+				listed[feature] = true
+				inheritable = append(inheritable, feature)
+			}
+		}
+		if owns {
+			held.implied = append(held.implied, w.overridden(from.members)...)
+		}
+	}
+	return inheritable
 }
 
 // directlyRedefinedBy returns the features feature redefines, stated or implied: by position, only those at
