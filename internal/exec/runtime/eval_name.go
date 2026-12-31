@@ -512,6 +512,10 @@ func (ec *EvalContext) subsettedOfEnclosingType(sym *symbols.Symbol) (Value, boo
 	if ec.self != nil || ec.inBehaviorBody || ec.hasPerformanceFrame() || !sym.Named() {
 		return Value{}, false, nil
 	}
+	// A feature of the check itself holds what the check binds, which no exemplar carries.
+	if _, own := ec.features[sym.Name]; own {
+		return Value{}, false, nil
+	}
 	for scope := ec.scope; scope != nil; scope = scope.Parent() {
 		owner := scope.Owner()
 		if owner == nil || owner == sym || !ec.ctx.isFeatureOf(owner, sym, sym) {
