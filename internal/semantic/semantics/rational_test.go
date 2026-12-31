@@ -233,3 +233,39 @@ func TestRationalBinaryBoundary(t *testing.T) {
 		}
 	}
 }
+
+// A Real bound to a Rational keeps the Rational through packing and negation,
+// without allocating where the Rational's terms are held inline.
+func TestRealOfRetainsSourceWithoutAllocating(t *testing.T) {
+	huge := RatValue(new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Lsh(big.NewInt(1), 40)))
+	for _, source := range []Value{frac(t, 1, 10), frac(t, 2, 1), frac(t, -1, 3), frac(t, 1<<53+1, 3), huge} {
+		held, err := RealOf(source)
+		if err != nil {
+			t.Fatalf("RealOf(%s): %v", source.ratView().String(), err)
+		}
+		if held.Kind != ValReal || held.Real != source.AsReal() {
+			t.Fatalf("RealOf(%s) = %v, want the Real %v", source.ratView().String(), held, source.AsReal())
+		}
+		neg, _ := EvalUnary(ast.OpNeg, held)
+		for _, tc := range []struct{ got, want Value }{
+			{held, source},
+			{held.Pack().Unpack(), source},
+			{neg, RatNeg(source)},
+			{neg.Pack().Unpack(), RatNeg(source)},
+		} {
+			if got := tc.got.ComparisonValue(); got.Kind != ValRational || CompareRat(got, tc.want) != 0 {
+				t.Errorf("source of %v = %v, want %s", tc.got, got, tc.want.ratView().String())
+			}
+			if tc.got.Real != tc.want.AsReal() {
+				t.Errorf("Real of %v = %v, want %v", tc.got, tc.got.Real, tc.want.AsReal())
+			}
+		}
+	}
+	tenth := frac(t, 1, 10)
+	if allocs := testing.AllocsPerRun(100, func() {
+		held, _ := RealOf(tenth)
+		_ = held.Pack().Unpack().ComparisonValue()
+	}); allocs != 0 {
+		t.Errorf("holding 1/10 as a Real allocates %v times, want 0", allocs)
+	}
+}

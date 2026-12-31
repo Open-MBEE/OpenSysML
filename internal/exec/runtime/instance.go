@@ -2015,7 +2015,7 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 // subsets it, a link stated of it or its namespace class gives it its values.
 func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, name string) (*FeatureValue, error) {
 	// One a feature below populates holds that feature's values, which the collection's value then reads.
-	if !ctx.populatedBelow(inst, name) {
+	if inst.subsetsDerivingCollection(ctx, fv) && !ctx.populatedBelow(inst, name) {
 		if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
 			return nil, err
 		}
@@ -2038,12 +2038,24 @@ func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, nam
 	return inst.holdContributions(ctx, fv, name)
 }
 
+// derivingCollection reports a collection of inst whose value is being derived.
+func (inst *Instance) derivingCollection(ctx *Context, name string) bool {
+	above := inst.FeatureValues[name]
+	return above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: name}]
+}
+
+// subsetsDerivingCollection reports whether fv subsets a collection whose value is being derived.
+func (inst *Instance) subsetsDerivingCollection(ctx *Context, fv *FeatureValue) bool {
+	return slices.ContainsFunc(ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), func(sub string) bool {
+		return inst.derivingCollection(ctx, sub)
+	})
+}
+
 // readDerivingSubsetted reads each collection fv subsets whose value is being derived:
 // one whose value is reading fv is a cycle.
 func (inst *Instance) readDerivingSubsetted(ctx *Context, fv *FeatureValue, name string) error {
 	for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
-		above := inst.FeatureValues[sub]
-		if above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}] {
+		if inst.derivingCollection(ctx, sub) {
 			if _, err := inst.GetFeatureValue(ctx, sub); err != nil {
 				return ctx.belowErr(inst, "subsetted", sub, name, err)
 			}
