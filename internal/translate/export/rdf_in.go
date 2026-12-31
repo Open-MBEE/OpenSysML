@@ -2470,6 +2470,10 @@ func (d *decoder) statedFirstDone(members []*element) {
 		if el.trailing {
 			break
 		}
+		if el.implied {
+			// A relationship the head states is no member of the body and takes no place in it.
+			continue
+		}
 		at, positional := d.statedPlace(el, place)
 		switch {
 		case el.metaclass == mMembership && el.membershipKeyword == "done" && stated == nil:
