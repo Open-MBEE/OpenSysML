@@ -2,7 +2,9 @@ package export_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -40,7 +42,10 @@ func TestSuccessionEndQualifiedPastAFirstOfItsNameReadsBackFromInterchange(t *te
 // ones API JSON cannot tell apart, read back from it.
 func TestSuccessionEndQualifiedPastAFirstOfItsNameReadsBackFromTurtle(t *testing.T) {
 	t.Parallel()
-	models := append(qualifiedPastAFirst[:len(qualifiedPastAFirst):len(qualifiedPastAFirst)], bothEndsQualifiedPastFirsts...)
+	models := append(qualifiedPastAFirst[:len(qualifiedPastAFirst):len(qualifiedPastAFirst)], twoQualifiedPastFirsts...)
+	for _, tc := range bothEndsQualifiedPastFirsts {
+		models = append(models, struct{ name, model string }{tc.name, tc.model})
+	}
 	for _, tc := range models {
 		for _, id := range bothIDForms {
 			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
@@ -66,18 +71,42 @@ func TestSuccessionEndQualifiedPastAFirstOfItsNameReadsBackFromTurtle(t *testing
 	}
 }
 
-// bothEndsQualifiedPastFirsts are successions whose two ends are each written by a qualified name past
-// a `first` of that name.
-var bothEndsQualifiedPastFirsts = []struct{ name, model string }{
-	{"one action at both ends", `package T { action a; action s { first a; first T::a then T::a; } }`},
-	{"one action at both ends, first after", `package T { action a; action s { succession first T::a then T::a; first a; } }`},
+// twoQualifiedPastFirsts are successions whose ends are written by qualified names reaching two actions
+// of an outer body, each past a `first` of its name: each end owns a multiplicity only when written so.
+var twoQualifiedPastFirsts = []struct{ name, model string }{
 	{"two actions", `package T { action a; action b; action s { first a; first b; first T::a then T::b; } }`},
 	{"two actions, named succession, firsts after", `package T { action a; action b; action s { succession link first T::b then T::a; first a; first b; } }`},
 }
 
-// Known limit: where both ends of a succession name actions of an outer body beside a `first` of each
-// name, an API JSON document states the same of the qualified names and of the names the `first`s
-// take, so the graph is refused and never written with either.
+func TestSuccessionBetweenTwoQualifiedEndsPastFirstsReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, tc := range twoQualifiedPastFirsts {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", tc.model)
+			})
+		}
+	}
+}
+
+// bothEndsQualifiedPastFirsts are successions whose two ends are written by a qualified name reaching
+// one action of an outer body past a `first` of that name, each beside the form with one end plain.
+var bothEndsQualifiedPastFirsts = []struct{ name, model, mixed string }{
+	{
+		"one action at both ends",
+		`package T { action a; action s { first a; first T::a then T::a; } }`,
+		`package T { action a; action s { first a; first T::a then a; } }`,
+	},
+	{
+		"one action at both ends, first after",
+		`package T { action a; action s { succession first T::a then T::a; first a; } }`,
+		`package T { action a; action s { succession first T::a then a; first a; } }`,
+	},
+}
+
+// Known limit: an API JSON document states the same elements and values of a succession from an outer
+// action to itself with both ends qualified and with one end plain, so the graph is refused.
 func TestSuccessionWithBothEndsBesideFirstsOfTheirNamesIsRefusedFromInterchange(t *testing.T) {
 	t.Parallel()
 	for _, tc := range bothEndsQualifiedPastFirsts {
@@ -88,6 +117,20 @@ func TestSuccessionWithBothEndsBesideFirstsOfTheirNamesIsRefusedFromInterchange(
 				doc, err := convert.ConvertWith("m.sysml", []byte(tc.model), convert.FormatSysML, convert.FormatAPIJSON, options)
 				if err != nil {
 					t.Fatalf("to the interchange form: %v", err)
+				}
+				mixed, err := convert.ConvertWith("m.sysml", []byte(tc.mixed), convert.FormatSysML, convert.FormatAPIJSON, options)
+				if err != nil {
+					t.Fatalf("the form with one end plain, to the interchange form: %v", err)
+				}
+				var qualifiedValue, mixedValue any
+				if err := json.Unmarshal(doc, &qualifiedValue); err != nil {
+					t.Fatal(err)
+				}
+				if err := json.Unmarshal(mixed, &mixedValue); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(qualifiedValue, mixedValue) {
+					t.Fatalf("the two spellings no longer state the same document; tell them apart and move the row to a read-back test")
 				}
 				back, _, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
 				if err == nil {
@@ -140,6 +183,28 @@ func TestUnnamedMemberAfterThenDoneReadsBackFromInterchange(t *testing.T) {
 			t.Run(fmt.Sprintf("%s with %v", name, id), func(t *testing.T) {
 				t.Parallel()
 				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}
+
+// A `then` written after a `then done;` sequences from `done`, not from the member written before both.
+func TestThenAfterThenDoneSequencesFromDoneFromInterchange(t *testing.T) {
+	t.Parallel()
+	models := []struct{ name, model string }{
+		{"after an action", `package T { action c; action s { action b; then done; then a; } }`},
+		{"after first start", `package T { action s { first start; then done; then b; } }`},
+	}
+	t.Run("past a succession written with both ends", func(t *testing.T) {
+		t.Parallel()
+		sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: bothIDForms[0]}, "m.sysml", "same",
+			`package T { action s { action c; then done; first a then done; then a; } }`)
+	})
+	for _, tc := range models {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", tc.model)
 			})
 		}
 	}

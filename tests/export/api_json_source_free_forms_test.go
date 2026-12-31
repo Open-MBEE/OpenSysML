@@ -282,9 +282,8 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 	}
 }
 
-// Known limit: a succession end naming an action of an outer body beside a `first` of that name in
-// its own body has no spelling that reads back as the outer action, so the graph is refused and never
-// written with the name the `first` takes.
+// Known limit: an API JSON document does not tell a plain end naming an outer action beside a `first`
+// of that name from the start the name reads as, so the reader refuses the graph.
 func TestSuccessionEndBesideAFirstOfItsNameIsRefusedFromInterchange(t *testing.T) {
 	t.Parallel()
 	for name, model := range map[string]string{
@@ -370,9 +369,8 @@ func TestRepeatedFirstStartReadsBackFromInterchange(t *testing.T) {
 	}
 }
 
-// A `first` of a name its body does not declare takes the place it is written at each time it is
-// written, a `then` declaration after a `first a then done;` sequences from what is written before
-// that, and a `then done;` after a `first done …;` names that end and takes no place for a node.
+// A `first` of a name its body does not declare keeps each place it is written at, and a `then done;`
+// after a `first done …;` names that end and takes no place for a node.
 func TestRepeatedFirstAndFirstDoneReadBackFromInterchange(t *testing.T) {
 	t.Parallel()
 	const outer = `package T { action a; action b; `

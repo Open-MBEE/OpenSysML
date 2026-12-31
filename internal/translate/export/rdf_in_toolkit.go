@@ -947,7 +947,10 @@ func (n *normalizer) followsSuccession(owner rdf.Term, members []rdf.Term, at in
 		// A succession between members of the body is none to sequence from either.
 		// One written with both ends (`first a then done;`) takes no member: what is written before it decides.
 		if target := firstIRI(n.graph, members[i], pTargetFeature); n.memberOwner[target.Value] != owner {
-			if source, implied, _, _ := n.successionEnds(members[i]); target.Value != "" && (source.Value == "" || implied) {
+			// A `then done;` naming a member written ahead is an edge between members, as above.
+			name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
+			if source, implied, _, _ := n.successionEnds(members[i]); target.Value != "" && (source.Value == "" || implied) &&
+				(name != ast.DoneFeature || n.thenDone(members[i])) {
 				return true
 			}
 		}

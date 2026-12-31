@@ -2467,10 +2467,8 @@ func (d *decoder) sortByIndex(elements []*element) {
 	})
 }
 
-// statedFirstDone writes `first done;` for the Membership of the library's final node that a later
-// `then done;` names: `done;` states the same Membership, but the `then done;` after it names a final
-// node of its own, which takes the place before the succession. The place the succession's identity
-// states tells the two apart.
+// statedFirstDone writes `first done;` for the final node's Membership that a later `then done;` names;
+// the place the succession's identity states tells it from a `done;`.
 func (d *decoder) statedFirstDone(members []*element) {
 	var stated *element
 	place := 0
@@ -2487,6 +2485,10 @@ func (d *decoder) statedFirstDone(members []*element) {
 		case el.metaclass == mMembership && el.membershipKeyword == "done" && stated == nil:
 			stated = el
 		case stated != nil && d.thenDone(rdf.IRI(el.iri)):
+			// Only a `then done;` reaching the feature the member names tells how the member was written.
+			if firstIRI(d.graph, rdf.IRI(el.iri), pTargetFeature) != firstIRI(d.graph, rdf.IRI(stated.iri), pMemberElement) {
+				return
+			}
 			if positional && at == place {
 				stated.membershipKeyword = "first"
 			}
@@ -2499,9 +2501,8 @@ func (d *decoder) statedFirstDone(members []*element) {
 	}
 }
 
-// statedPlace is the place among its owner's members that el's identity states: the `@n` of the
-// qualified name the graph gives it, or the one of place and the place after it that its derived
-// element id encodes.
+// statedPlace is the place among its owner's members that el's identity states: the `@n` of its
+// qualified name, or the place its derived element id encodes.
 func (d *decoder) statedPlace(el *element, place int) (int, bool) {
 	if d.statedNames[el.iri] {
 		return positionalIndex(d.graph, rdf.IRI(el.iri))
@@ -6164,15 +6165,36 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 	}
 	key := nameKey{member: d.writtenQName(el), target: target.qname}
 	scope := referenceScope(spelled, target.qname, el.qname, el.scope)
-	written := spelled
+	written, selected := spelled, false
 	if d.names != nil {
-		if selected, ok := d.names.references[key]; ok {
-			written = selected
+		var choice string
+		if choice, selected = d.names.references[key]; selected {
+			written = choice
 		} else {
 			written = relativeName(spelled, scope)
 		}
 	} else if scope != el.scope {
 		written = relativeName(spelled, scope)
+	}
+	// A member of the body a succession is written in is reached by its own name there.
+	if segments := naming.Segments(written); el.metaclass == mSuccession && target.owner == el.owner && target != el &&
+		!selected && len(segments) > 1 {
+		written = segments[len(segments)-1]
+	}
+	// A member declaring no name is written by the name it takes from what it redefines or performs.
+	if segments := naming.Segments(written); !el.implied && target != el && strings.HasPrefix(segments[len(segments)-1], "@") {
+		name, named := d.nameOf(target, rdf.SysML+pName)
+		if !named {
+			return "", &UnsupportedError{
+				What: fmt.Sprintf("the reference to <%s> from %s", term.Value, el.qname),
+				Note: "the element it names states no name, so the notation has no name to write for it",
+			}
+		}
+		segments[len(segments)-1] = naming.Segment(name)
+		if target.owner == el.owner {
+			segments = segments[len(segments)-1:]
+		}
+		written = strings.Join(segments, "::")
 	}
 	// An implied element is never written, so a reference inside it is no
 	// spelling a rendering could check.

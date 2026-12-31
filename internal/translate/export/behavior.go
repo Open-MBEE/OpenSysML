@@ -1806,14 +1806,35 @@ func (d *decoder) successionEndText(el *element, index int) (string, error) {
 	if err := d.endBesideStart(el, term); err != nil {
 		return "", err
 	}
+	if err := d.endPastNamesake(el, term); err != nil {
+		return "", err
+	}
 	return d.referenceName(term, el)
 }
 
-// endBesideStart refuses a succession end naming an element of another body by the name a `first` of the
-// succession's own body states: the parser reads that name there as the start, which relates another graph.
-// An end written with a name that reaches the element past the `first` is one the succession both relates
-// and states as its source or target, where the name of the `first` leaves one of the two out. A succession
-// whose two ends both name such elements states the same of either spelling, so it is refused.
+// endPastNamesake refuses a succession end naming a member of its own body that another member written
+// ahead shares its name with: the name reaches the earlier one, and both answer to one qualified name.
+func (d *decoder) endPastNamesake(el *element, end rdf.Term) error {
+	target, known := d.byIRI[end.Value]
+	if !known || target.owner == nil || target.owner != el.owner || target.positional {
+		return nil
+	}
+	for _, member := range target.owner.children {
+		if member == target {
+			return nil
+		}
+		if member.qname == target.qname && !member.positional {
+			return &UnsupportedError{
+				What: fmt.Sprintf("the succession <%s>", el.iri),
+				Note: fmt.Sprintf("its end names <%s> by a name <%s>, written ahead of it in the same body, has too, so the name reaches that member instead", end.Value, member.iri),
+			}
+		}
+	}
+	return nil
+}
+
+// endBesideStart refuses a succession end naming an element of another body by the name a `first` of its
+// own body states, unless the document shows the end was written with a name that reaches past the `first`.
 func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
 	name, beside := d.namedByStart(el, end)
 	if !beside {
@@ -1830,10 +1851,15 @@ func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
 		if !first || !second {
 			return nil
 		}
+		// Two ends past `first`s of two names own a multiplicity only when written with names that reach
+		// the elements; two ends naming one element state the same whether one or both are so written.
+		if source != target && d.endsOwnMultiplicity(el) {
+			return nil
+		}
 	}
 	return &UnsupportedError{
 		What: fmt.Sprintf("the succession <%s>", el.iri),
-		Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, so no spelling of the end is known to read back as that element", end.Value, name),
+		Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, which the reader cannot tell from that start in a graph that records no spelling", end.Value, name),
 	}
 }
 
@@ -1843,6 +1869,9 @@ func (d *decoder) namedByStart(el *element, end rdf.Term) (string, bool) {
 		return "", false
 	}
 	name, named := d.graph.Lexical(end, rdf.SysML+pDeclaredName)
+	if !named {
+		name, named = d.graph.Lexical(end, rdf.SysML+pDeclaredShortName)
+	}
 	if _, owner := d.ownership(end); !named || owner.Value == el.owner.iri {
 		return "", false
 	}
@@ -2142,6 +2171,16 @@ func (k *keptSources) sourceBefore(skip int) *element {
 	return nil
 }
 
+// thenDoneAfterSource is the last `then done;` written after the member sourceBefore(0) returns, if any.
+func (k *keptSources) thenDoneAfterSource() *element {
+	for i := len(k.kept) - 1; i >= 0 && !k.d.isSuccessionSource(k.kept[i]); i-- {
+		if k.kept[i].metaclass == mSuccession && k.d.thenDone(rdf.IRI(k.kept[i].iri)) {
+			return k.kept[i]
+		}
+	}
+	return nil
+}
+
 // sourceBeforeMember is the source a `then` targeting member sequences from.
 func (k *keptSources) sourceBeforeMember(member *element) *element {
 	for i, keptMember := range k.kept {
@@ -2221,7 +2260,7 @@ func (d *decoder) successionChild(src *keptSources, child *element) (bool, error
 	if positionalTarget {
 		return false, d.positionalError(child, "to", "before it")
 	}
-	if err := d.impliedSource(child, src.sourceBefore(0)); err != nil {
+	if err := d.impliedSource(child, src.sourceBefore(0), src.thenDoneAfterSource()); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -2416,11 +2455,24 @@ func (d *decoder) sequencesFrom(el, from *element) bool {
 
 // impliedSource checks a `then <target>`, whose source end is the member before
 // it: the graph has to agree, or the order it states would not be written back.
-func (d *decoder) impliedSource(el, from *element) error {
+func (d *decoder) impliedSource(el, from, thenDone *element) error {
 	if _, states := d.sourceEnd(el); !states {
 		return d.missing(el, sysmlPrefix+pSourceFeature, "a succession written as `then` sequences from the member before it")
 	}
 	if !d.sequencesFrom(el, from) {
+		return d.positionalError(el, "from", "before it")
+	}
+	// The member before it by place is the source only where the graph states no other feature for it.
+	stated, states := d.graph.Object(rdf.IRI(el.iri), rdf.SysML+pSourceFeature)
+	target, _ := d.successionEnd(el, 1)
+	// A `then` written after a `then done;` sequences from `done`.
+	afterDone := thenDone != nil && stated.Equal(firstIRI(d.graph, rdf.IRI(thenDone.iri), pTargetFeature))
+	// A graph stating the features the succession relates and no source feature has none to sequence from.
+	derives := d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature)
+	other, known := d.byIRI[stated.Value]
+	sibling := known && other.owner == el.owner
+	if states && sibling && !stated.Equal(target) && !afterDone && !d.namesMember(stated, from) ||
+		!states && derives && !d.sequencesFromNothing(el, from) {
 		return d.positionalError(el, "from", "before it")
 	}
 	return nil
@@ -2447,9 +2499,8 @@ func (d *decoder) attachable(el, from *element) error {
 	return nil
 }
 
-// sequencesFromNothing reports a succession that sequences from a `first` whose name resolved to
-// nothing: its source end names no element and the graph states no source for it, so the member it
-// introduces is the only one beside it.
+// sequencesFromNothing reports a succession after a `first` whose name resolved to nothing: the graph
+// states no source for it, and its source end names what it introduces.
 func (d *decoder) sequencesFromNothing(el, from *element) bool {
 	if from == nil || from.metaclass != mMembership || !d.initialNode(from) {
 		return false
