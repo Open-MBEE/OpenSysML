@@ -198,6 +198,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	// A graph in the normative element form — the toolkit's interchange JSON —
 	// mints what this mapping collapses; complete it with the collapsed
 	// properties and qualified names the decoder reads before anything else.
+	relatedTwice := relatedFeatureListedTwice(graph)
 	graph, statedNames, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		return nil, "", err
@@ -233,7 +234,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 			warn(message)
 		}
 	}
-	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "", library)
+	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, relatedTwice, report, "", library)
 	if unrecorded && err == nil {
 		// A rendering with no reference to check was never read back, so it is read here: SysML
 		// is only what the graph is written as when the notation parses as SysML.
@@ -249,7 +250,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	if errors.As(err, &unparsed) && (unrecorded && unparsed.unparsed || unparsed.kermlOnly) {
 		// Notation no grammar is recorded for, which does not read as SysML or holds what only
 		// KerML writes, is KerML if it reads as that; a graph recording SysML is refused again.
-		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml", library)
+		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, relatedTwice, report, "kerml", library)
 		if kermlErr == nil {
 			return kerml, "kerml", nil
 		}
@@ -265,10 +266,11 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
 // that grammar ("" for a buffer read with no extension) and whether the graph records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
-	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string, library *Library,
+	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames, relatedTwice map[string]bool, report func(string), language string, library *Library,
 ) (notation []byte, written string, unrecorded bool, err error) {
 	first := newDecoder(graph, metaclasses, statedNames, nil, report, library)
 	first.unrecordedLanguage = language
+	first.relatedTwice = relatedTwice
 	text, roots, err := first.notation()
 	if err != nil {
 		return nil, "", false, err
@@ -286,6 +288,7 @@ func spellNotation(
 	for {
 		d := newDecoder(graph, metaclasses, statedNames, names, report, library)
 		d.unrecordedLanguage = language
+		d.relatedTwice = relatedTwice
 		if text, _, err = d.notation(); err != nil {
 			return nil, "", unrecorded, err
 		}
@@ -376,6 +379,22 @@ func (d *decoder) wantReferenceNames() {
 	}
 }
 
+// relatedFeatureListedTwice returns the subjects of an element-form graph whose relatedFeature collection
+// lists one feature as both of its two members.
+func relatedFeatureListedTwice(graph *rdf.Graph) map[string]bool {
+	twice := map[string]bool{}
+	for _, triple := range graph.Triples() {
+		if triple.Predicate.Value != rdf.AnnotationJSON+pRelatedFeature || !triple.Object.IsLiteral() {
+			continue
+		}
+		members, err := rdf.ParseCollectionJSON(triple.Object.Value)
+		if err == nil && len(members) == 2 && members[0].ID != "" && members[0].ID == members[1].ID {
+			twice[triple.Subject.Value] = true
+		}
+	}
+	return twice
+}
+
 // wantSuccessions records what the graph states of the ends of the successions each body owns, in the
 // order it owns them, for chooseNames to check against the successions its notation reads back as.
 func (d *decoder) wantSuccessions() {
@@ -400,6 +419,7 @@ func (d *decoder) wantSuccessions() {
 			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) {
 				want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
 			}
+			want.twice = d.relatedTwice[el.iri]
 			owned = append(owned, want)
 		}
 		if name := d.writtenQName(owner); len(owned) > 0 && !positionalName(name) {
@@ -862,6 +882,9 @@ type decoder struct {
 	spelledOutTyping string
 	// unrecordedLanguage is the grammar a graph recording none is written in; "" is SysML.
 	unrecordedLanguage string
+	// relatedTwice are the connectors whose document lists one feature as both related features, which
+	// the graph normalized from it states once.
+	relatedTwice map[string]bool
 	// statedNames are the subjects whose sysml:qualifiedName the graph itself
 	// stated, as against one derived for it; only a stated positional name
 	// (`Owner::@3`) places its member.

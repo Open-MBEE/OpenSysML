@@ -87,6 +87,9 @@ type wantedSuccession struct {
 	// unresolved holds the ends the graph derives a feature for and relates no element by: the writer
 	// states one so where the name written for it reaches more than one element.
 	unresolved [2]bool
+	// twice holds a document that lists one feature as both related features: the writer states a
+	// succession so where its ends name their feature as a `first` of the body names its member.
+	twice bool
 }
 
 type wantedReference struct {
@@ -951,6 +954,12 @@ func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[stri
 				return &UnsupportedError{
 					What: fmt.Sprintf("the succession %s", fqn),
 					Note: fmt.Sprintf("the notation written for it reads back as sequencing %s where the graph states %s", reached, end.wanted),
+				}
+			}
+			if source, ok := e.graph.Object(subject, e.sysml(pSourceFeature).Value); want.twice && ok && source.IsIRI() {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession %s", fqn),
+					Note: "the document lists one feature as both of its related features, and the notation written for it reads back listing it once",
 				}
 			}
 			if related := len(e.graph.ObjectsView(subject, e.sysml(pRelatedFeature).Value)); want.related >= 0 && want.related != related {
