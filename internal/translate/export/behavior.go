@@ -2480,7 +2480,7 @@ func (d *decoder) impliedSource(el, from, thenDone *element) error {
 	derives := d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature)
 	other, known := d.byIRI[stated.Value]
 	sibling := known && other.owner == el.owner
-	if states && sibling && !stated.Equal(target) && !afterDone && !d.namesMember(stated, from) ||
+	if states && sibling && !stated.Equal(target) && !afterDone && !d.namesMember(stated, from) && !d.reachedByNameOf(other, from) ||
 		!states && derives && !d.sequencesFromNothing(el, from) {
 		return d.positionalError(el, "from", "before it")
 	}
@@ -2505,6 +2505,33 @@ func (d *decoder) afterStatedFirstDone(el *element) bool {
 			}
 		case named.Value != "" && firstIRI(d.graph, rdf.IRI(member.iri), pTargetFeature) == named:
 			return true
+		}
+	}
+	return false
+}
+
+// reachedByNameOf reports the member the name of from reaches where an earlier member of the body
+// states that name too: the parser sequences a `then` written after from from that earlier one.
+func (d *decoder) reachedByNameOf(other, from *element) bool {
+	if from == nil || from.owner == nil || other.owner != from.owner {
+		return false
+	}
+	names := func(el *element) []string {
+		var stated []string
+		for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+			if name, ok := d.nameOf(el, rdf.SysML+property); ok && name != "" {
+				stated = append(stated, name)
+			}
+		}
+		return stated
+	}
+	sought := names(from)
+	for _, member := range from.owner.children {
+		if member == from {
+			return false
+		}
+		if slices.ContainsFunc(names(member), func(name string) bool { return slices.Contains(sought, name) }) {
+			return member == other
 		}
 	}
 	return false
