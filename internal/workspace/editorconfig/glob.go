@@ -6,11 +6,8 @@ import (
 	"unicode/utf8"
 )
 
-// match reports whether name matches an EditorConfig glob: `*` is any run
-// without a slash, `**` any run, `?` one character but a slash, `[seq]` and
-// `[!seq]` one character in or out of a set, `{a,b}` any of the alternatives
-// and `{n..m}` any integer in the range. A backslash takes the next character
-// literally.
+// match reports whether name matches an EditorConfig glob: `*`, `**`, `?`, `[seq]`, `[!seq]`, `{a,b}` and `{n..m}`,
+// with a backslash taking the next character literally. `*` and `?` stop at a slash.
 func match(glob, name string) bool {
 	// Every alternative of a brace group is tried, so the work is bounded by
 	// the steps taken rather than by the pattern's shape.

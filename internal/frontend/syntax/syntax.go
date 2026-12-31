@@ -141,9 +141,8 @@ type formatRequest struct {
 	Language             string `json:"language,omitempty"`
 	TolerateSyntaxErrors bool   `json:"tolerateSyntaxErrors,omitempty"`
 	KeepLineBreaks       bool   `json:"keepLineBreaks,omitempty"`
-	// The layout the caller resolved, from an .editorconfig or its own
-	// settings: this service has no file system to look one up in. Zero values
-	// are the formatter's defaults; lineEnding is "lf", "crlf" or "cr".
+	// The layout the caller resolved, since this service has no file system to find an .editorconfig in.
+	// Zero values are the formatter's defaults; lineEnding is "lf", "crlf" or "cr".
 	IndentWidth    int    `json:"indentWidth,omitempty"`
 	UseTabs        bool   `json:"useTabs,omitempty"`
 	LineEnding     string `json:"lineEnding,omitempty"`

@@ -60,9 +60,8 @@ func (s *Server) formattingEdits(docURI uri.URI, opts protocol.FormattingOptions
 	s.mu.Unlock()
 	fopts := formatOptions(opts, keep)
 	if _, library := libraryURIName(docURI); !library && filepath.IsAbs(name) {
-		// A project's .editorconfig is the project's decision, so it wins over
-		// what this editor happens to be set to. One that cannot be read
-		// configures nothing.
+		// A project's .editorconfig is the project's decision, so it wins over this editor's settings.
+		// One that cannot be read configures nothing.
 		if settings, err := editorConfigFor(name); err == nil {
 			fopts = settings.Apply(fopts)
 		}

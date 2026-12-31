@@ -1,16 +1,5 @@
-// Package editorconfig reads the formatting a project asks for in its
-// .editorconfig files (https://spec.editorconfig.org) and applies it to the
-// notation formatter's options.
-//
-// Only layout is configurable: indentation, the line ending, the final newline
-// and whether the author's line breaks are kept. The spacing between tokens is
-// one canonical style with no setting, trailing white space is always trimmed,
-// and max_line_length is read by nothing, since the formatter wraps no line.
-//
-// The package reads the file system, so only a surface that has one imports
-// it: the command line and the language server. A surface without one — the
-// syntax service, the gRPC and MCP conversions, a WebAssembly build — takes
-// the resolved options from its caller.
+// Package editorconfig reads the layout a project asks for in its .editorconfig files (https://spec.editorconfig.org)
+// and applies it to the notation formatter's options. Only a surface with a file system imports it.
 package editorconfig
 
 import (
@@ -89,10 +78,8 @@ func (s Settings) Apply(base format.Options) format.Options {
 	return base
 }
 
-// For returns the settings for the file at path, which need not exist: the
-// .editorconfig files of its directory and of each one above it, up to the one
-// that states `root = true`. A nearer file's property wins over a farther
-// one's, and within a file a later section's over an earlier one's.
+// For returns the settings for the file at path, which need not exist, from the .editorconfig files of its directory
+// and each one above it up to a `root = true`. A nearer file wins over a farther one, a later section over an earlier.
 func For(path string) (Settings, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -204,9 +191,8 @@ type section struct {
 	props [][2]string
 }
 
-// matches reports whether the section applies to rel, the file's slash-separated
-// path below the .editorconfig's directory. A glob without a slash matches the
-// file name in any directory; one with a slash is anchored at that directory.
+// matches reports whether the section applies to rel, the file's slash-separated path below the .editorconfig.
+// A glob without a slash matches the file name in any directory; one with a slash is anchored at that directory.
 func (s section) matches(rel string) bool {
 	glob := s.glob
 	switch {
@@ -245,9 +231,8 @@ func readFile(path string) (*file, error) {
 	return parse(data), nil
 }
 
-// parse reads the INI form of an .editorconfig. Keys and values are
-// case-insensitive; a line that is neither a section, a pair nor a comment is
-// skipped, as the specification asks.
+// parse reads the INI form of an .editorconfig. Keys and values are case-insensitive;
+// a line that is neither a section, a pair nor a comment is skipped, as the specification asks.
 func parse(data []byte) *file {
 	f := &file{}
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))

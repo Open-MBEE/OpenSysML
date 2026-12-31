@@ -6,22 +6,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// The canonical spacing between two tokens on one line. It is one fixed style,
-// decided by the tokens and by how the grammar read them, never by what the
-// author typed:
-//
-//   - one space around `:`, `:>`, `:>>`, `::>`, `=`, `:=`, `=>` and the binary
-//     operators, before `{` and inside a one-line `{ body }`;
-//   - none before `;` and `,`, inside `( )` and `[ ]`, around `.`, `::`, `..`
-//     and `->`, after a prefix operator (`-x`, `~T`, `@M`, `#m`) or inside a
-//     `<shortName>`;
-//   - a name carries its `(arguments)`, its `[multiplicity]` and its `#(index)`
-//     with no space, while an expression carries its `[unit]` after one;
-//   - a power is written tight, `m^2`, and so is a whole unit: `[m/s]`,
-//     `[kg*m^2]`.
-//
-// A comment keeps the spacing it was written with, and so does a `+`, `-`, `<`,
-// `>` or `[` in a file with syntax errors that the parser did not get to read.
+// The canonical spacing between two tokens on one line: one fixed style, decided by the tokens and how the
+// grammar read them, never by what the author typed. docs/guide/07-saving-and-rdf.md lists the rules.
 
 // spacing is the decision for the gap before a token.
 type spacing int

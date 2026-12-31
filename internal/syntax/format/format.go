@@ -121,9 +121,8 @@ type formatter struct {
 	pendingNL   int  // newlines seen since the last emitted token
 	pendingWS   bool // same-line whitespace seen since the last emitted token
 	prev        lexer.Token
-	// What the canonical spacing reads besides the two tokens: the parser's
-	// reading of the ambiguous ones, whether the file has syntax errors, whether
-	// each open `[` is a unit's, and whether prev is an import's `*` or `**`.
+	// What canonical spacing reads besides the two tokens: the parser's roles, whether the file has syntax
+	// errors, whether each open `[` is a unit's, and whether prev is an import's `*` or `**`.
 	roles        map[int]parser.TokenRole
 	broken       bool
 	units        []bool
@@ -329,9 +328,8 @@ func keepsLineEndings(kind lexer.Kind) bool {
 	return kind == lexer.String || kind == lexer.UnrestrictedName
 }
 
-// wantSpace reports whether a space goes between the last emitted token and
-// tok. The canonical spacing decides it; a space the author wrote stays where
-// removing it would run the two tokens together into different ones.
+// wantSpace reports whether a space goes between the last emitted token and tok. Canonical spacing decides,
+// but a space the author wrote stays where removing it would merge the two tokens into different ones.
 func (f *formatter) wantSpace(tok, next lexer.Token) bool {
 	// Two words written as one (`3x`) only lex apart in a file with a syntax
 	// error, whose text is not the formatter's to pull apart.

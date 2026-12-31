@@ -261,10 +261,8 @@ type Options struct {
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
-	// Layout is the indentation, line ending and final newline notation →
-	// notation writes; the zero value is the formatter's defaults. Its
-	// BreakStatements is KeepLineBreaks' to set, and KeptLines is unused. The
-	// spacing between tokens is canonical and has no option.
+	// Layout is the indentation, line ending and final newline notation → notation writes; zero is the defaults.
+	// KeepLineBreaks sets its BreakStatements, KeptLines is unused, and token spacing has no option.
 	Layout format.Options
 	// Profile is the convention Turtle output states metamodel properties in; the zero value is Flexo's.
 	Profile RDFProfile

@@ -365,6 +365,7 @@ func (p *Parser) parsePostfixes(start int, expr ast.Node) ast.Node {
 
 		case p.at(lexer.LBracket):
 			// `[ index ]` operator index.
+			p.markRole(p.peek(), RoleIndexOpen)
 			p.advance() // [
 			idx := p.parseSequenceExpr(lexer.RBracket)
 			p.expect(lexer.RBracket, "expected ']'")

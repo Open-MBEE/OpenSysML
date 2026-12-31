@@ -77,14 +77,25 @@ func TestSpacingNeverMergesTokens(t *testing.T) {
 	}
 }
 
-// In a file with syntax errors the tokens the parser skipped keep their
-// spacing, since nothing says whether a `-` there negates or subtracts; the
-// rest of the file is still canonical.
+// In a file with syntax errors the tokens the parser skipped keep their spacing, since nothing says whether
+// a `-` there negates or subtracts; the rest of the file is still canonical.
 func TestSpacingInBrokenFile(t *testing.T) {
 	src := "part def A{ attribute x:Real=-1; }\n= -1 -  2 <a> b<c;\npart def B{}\n"
 	want := "part def A { attribute x : Real = -1; }\n= -1 - 2 <a> b<c;\npart def B {}\n"
 	if got := format(t, src); got != want {
 		t.Fatalf("got:  %q\nwant: %q", got, want)
+	}
+}
+
+// A syntax error elsewhere leaves what the parser did read canonical, a unit's `[` included.
+func TestSpacingBesideUnrelatedSyntaxError(t *testing.T) {
+	src := "part def P {\n    attribute a = 1+2;\n    attribute b = 3-4;\n    attribute c = 5<6;\n" +
+		"    attribute d = 7>8;\n    attribute e = 9.81[m];\n    part ?? ?;\n}\n"
+	want := "part def P {\n    attribute a = 1 + 2;\n    attribute b = 3 - 4;\n    attribute c = 5 < 6;\n" +
+		"    attribute d = 7 > 8;\n    attribute e = 9.81 [m];\n    part ?? ?;\n}\n"
+	got, err := Source("broken.sysml", []byte(src), DefaultOptions)
+	if err != nil || string(got) != want {
+		t.Fatalf("got:  %q, %v\nwant: %q", got, err, want)
 	}
 }
 

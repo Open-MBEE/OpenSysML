@@ -12,10 +12,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
 
-// applyEditorConfig sets the layout a notation → notation conversion of input
-// writes from the .editorconfig files above it; standard input is laid out as
-// a file in the working directory would be. A -keep-line-breaks on the command
-// line outranks the files' sysml_keep_line_breaks.
+// applyEditorConfig lays a notation → notation conversion of input out as the .editorconfig files above it ask;
+// standard input counts as a file in the working directory, and -keep-line-breaks outranks sysml_keep_line_breaks.
 func applyEditorConfig(input string, opts *convert.Options) error {
 	path := input
 	if project.IsStdin(input) {
@@ -32,9 +30,8 @@ func applyEditorConfig(input string, opts *convert.Options) error {
 	return nil
 }
 
-// checkFormat is `-convert sysml -check`: it names, one per line on stdout,
-// each file whose text differs from what the conversion would write, and
-// writes no file. The status is 1 when it named one.
+// checkFormat is `-convert sysml -check`: it prints each file the conversion would change and writes none.
+// The status is 1 when it printed one.
 func checkFormat(files []string, to convert.Format) (int, error) {
 	if to != convert.FormatSysML {
 		return 0, errors.New("-check applies to -convert sysml or kerml of a model in that notation")

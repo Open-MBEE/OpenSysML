@@ -9,9 +9,8 @@ import (
 	"testing"
 )
 
-// A project's .editorconfig sets the layout -convert sysml writes, the nearest
-// file winning; -keep-line-breaks on the command line outranks its
-// sysml_keep_line_breaks.
+// A project's .editorconfig sets the layout -convert sysml writes, the nearest file winning;
+// -keep-line-breaks on the command line outranks its sysml_keep_line_breaks.
 func TestConvertReadsEditorConfig(t *testing.T) {
 	binary := buildCLI(t)
 	dir := t.TempDir()
