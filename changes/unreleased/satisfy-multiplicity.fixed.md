@@ -1,0 +1,1 @@
+- **A satisfaction may state a multiplicity.** `assert satisfy requirement s : R [0..*];` and `satisfy r [0..1] by v;` were refused with `expected '{' or ';' after declaration`; a satisfaction takes a `FeatureSpecializationPart` like any usage. A verified reference (`verify r [1];`) still takes none.
