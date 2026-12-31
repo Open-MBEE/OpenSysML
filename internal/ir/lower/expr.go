@@ -63,6 +63,9 @@ type ExprEntry struct {
 	Operands []*ExprEntry
 	// Answer is the entry behind Result, nil for none.
 	Answer *ExprEntry
+	// Within is where an ExprBody declares its parameters and members and resolves its
+	// result: Scope for a body declaring none, nil for any other expression.
+	Within *symbols.Scope
 }
 
 // Entry is the expression behind an id with its tree and scope, nil for none.
@@ -255,14 +258,14 @@ func (l *exprLowering) body(entry *ExprEntry, n *ast.BodyExpr) {
 		entry.Params[i].Name, entry.Params[i].Span = n.Params[i].Name, n.Params[i].Span
 	}
 	entry.Locals = len(n.Members)
+	entry.Within = l.scope
+	if inner := symbols.BodyExprScope(l.scope, n); inner != nil {
+		entry.Within = inner
+	}
 	if n.Result == nil {
 		return
 	}
-	scope := l.scope
-	if inner := symbols.BodyExprScope(scope, n); inner != nil {
-		scope = inner
-	}
-	entry.Result = l.table.lower(n.Result, scope, l.resolver)
+	entry.Result = l.table.lower(n.Result, entry.Within, l.resolver)
 	entry.Answer = l.table.entries[entry.Result]
 }
 

@@ -266,7 +266,19 @@ func (w *Workspace) writeRecordsLocked(names []string, batch *passes.Batch) {
 	if w.records == nil {
 		return
 	}
-	src := w.sourcesOverLocked(w.batchContextLocked(batch))
+	w.writeRecordsOverLocked(names, w.sourcesOverLocked(w.batchContextLocked(batch)))
+}
+
+// writeRecordsAloneLocked is writeRecordsLocked for documents analyzed over
+// the workspace's resolver. Caller holds the write lock.
+func (w *Workspace) writeRecordsAloneLocked(names []string) {
+	if w.records == nil || len(names) == 0 {
+		return
+	}
+	w.writeRecordsOverLocked(names, w.sourcesLocked())
+}
+
+func (w *Workspace) writeRecordsOverLocked(names []string, src libs.Sources) {
 	for _, name := range names {
 		doc := w.docs[name]
 		if doc == nil || doc.Recorded() {

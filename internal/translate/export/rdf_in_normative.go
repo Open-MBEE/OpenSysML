@@ -764,6 +764,12 @@ func (d *decoder) normativeMemberHead(el *element) (string, bool, error) {
 		head, err := d.conditionHead(el, keyword)
 		return head, true, err
 	case el.metaclass == mAssertConstraintUsage && d.constraintMemberOwner(el.owner):
+		// A referenced assertion's multiplicity part (`assert c [1] :> d;`,
+		// `assert c : C ordered;`) is written by the usage head alone.
+		if _, condition := d.stringOf(el, rdf.OpenSysML+xCondition); !condition && d.statesMultiplicityPart(el) &&
+			len(d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelReferences])) > 0 {
+			return "", false, nil
+		}
 		keyword := "assert"
 		if written, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword); ok {
 			keyword = written

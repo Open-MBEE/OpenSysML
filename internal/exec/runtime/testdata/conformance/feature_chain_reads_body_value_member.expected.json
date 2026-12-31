@@ -1,0 +1,12 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "direct": {"type": "Integer", "value": 3},
+    "valued": {"type": "Integer", "value": 2},
+    "fromEnclosing": {"type": "Integer", "value": 6},
+    "throughOther": {"type": "Integer", "value": 3},
+    "unvalued": {"type": "Undetermined", "value": "[1]"}
+  }
+}

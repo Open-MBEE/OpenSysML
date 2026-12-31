@@ -162,16 +162,22 @@ type Regatherer interface {
 	Regather(docs map[string]bool) (changed []string)
 }
 
-// InDocument runs f, the analysis of doc: what it memoizes about doc's own
-// nodes is owned by doc, and the documents it reads are doc's dependencies.
-// Failures resolved here are reported to f and memoized as reported, so the
-// analysis must be the first to resolve doc's references (see Query).
+// InDocument runs f, the analysis of doc, which owns what f memoizes of doc's nodes and depends on what
+// f reads. A failure is memoized as reported, so f starts from none of doc's answers and reports each.
 func (r *Resolver) InDocument(doc string, f func()) {
 	if !r.Tracking() {
 		f()
 		return
 	}
 	r.Diagnostics = nil
+	if len(r.stack) == 0 {
+		r.emptyFrame(doc)
+		r.passing = true
+		defer func() {
+			r.passing = false
+			clear(r.missedAside)
+		}()
+	}
 	r.EnterDoc(doc)
 	defer r.LeaveDoc()
 	f()
@@ -514,6 +520,13 @@ func (r *Resolver) InvalidateAll() {
 }
 
 func (r *Resolver) dropFrame(doc string) {
+	r.emptyFrame(doc)
+	delete(r.owners, doc)
+}
+
+// emptyFrame drops what doc's frame owns and read, keeping the frame itself: the frames that
+// entered it still hold it (see frame.recent), and what they write of doc's next has to join it.
+func (r *Resolver) emptyFrame(doc string) {
 	f := r.owners[doc]
 	if f == nil {
 		return
@@ -526,7 +539,7 @@ func (r *Resolver) dropFrame(doc string) {
 			delete(r.dependents, dep)
 		}
 	}
-	delete(r.owners, doc)
+	*f = frame{doc: doc, all: doc == ""}
 }
 
 // Dependents reports the documents whose state was computed from doc's,
