@@ -2,6 +2,7 @@ package lower
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -562,6 +563,41 @@ func TestToStateGraphTypedParallelStateUsageSkipsInheritedViewsAndMetadata(t *te
 	for _, name := range []string{"idle", "busy"} {
 		if stateNamed(graph, name) == nil {
 			t.Fatalf("inherited region substate %s was not collected", name)
+		}
+	}
+}
+
+// A redefining attribute stands where the inherited one it replaces stood, so the
+// attributes after that one still follow it (KerML 1.1 §7.3.4.5 Redefinition).
+func TestToStateGraphRedefinedAttributeKeepsInheritedPosition(t *testing.T) {
+	graph := stateGraphOf(t, `
+		package test {
+			state def Base {
+				attribute a default = 1;
+				attribute b = a + 1;
+				attribute c default = 3;
+				attribute d = c + 1;
+			}
+			state def Machine :> Base {
+				attribute own = 0;
+				attribute :>> c = 7;
+				attribute :>> a = 5;
+				entry; then s;
+				state s;
+			}
+		}
+	`, "Machine")
+
+	var names []string
+	for _, attr := range graph.Attributes {
+		names = append(names, attr.Name)
+	}
+	if want := []string{"a", "b", "c", "d", "own"}; !slices.Equal(names, want) {
+		t.Fatalf("attribute order = %v, want %v", names, want)
+	}
+	for _, attr := range graph.Attributes {
+		if attr.Shadowed {
+			t.Errorf("attribute %s is held as shadowed, want the redefined one replaced", attr.Name)
 		}
 	}
 }
