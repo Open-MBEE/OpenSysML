@@ -667,23 +667,18 @@ func (ctx *Context) satisfactionResult(holds bool, subject *Instance, reached ca
 	return ctx.checkResultOf(holds, reached)
 }
 
-// SatisfySubject returns an object of the feature a satisfaction assertion names
-// with `by`: the object its requirement is evaluated against when the caller
-// supplies none. A plain name is instantiated afresh; a feature chain is read
-// as the expression it is, so `config.child` materializes the occurrence
-// `config` and answers the object its `child` holds. An assertion naming no
-// subject is about the objects of the type stating it: one stated by a usage
-// instantiates that usage, while one stated by a definition is about whichever
-// objects of it exist (SatisfactionSubjects), so none is made up here.
+// SatisfySubject returns the object an assertion's requirement is evaluated against when the
+// caller supplies none: the one `by` names, else that of the usage stating the assertion.
 func (ctx *Context) SatisfySubject(a *SatisfyAssertion) (*Instance, error) {
 	if a == nil || a.Symbol == nil {
 		return nil, ErrNotASatisfaction
 	}
 	if typ := a.StatingType(); typ != nil {
+		// A definition's assertion is about whichever objects of it exist (SatisfactionSubjects).
 		if _, isUsage := typ.Decl.(*ast.Usage); !isUsage {
 			return nil, fmt.Errorf("%s: %w: an object of %s is needed", a.Text(), errNoSubject, ctx.QualifiedName(typ))
 		}
-		inst, err := ctx.Instantiate(typ)
+		inst, err := ctx.SubjectObject(typ)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w: %w", a.Text(), errNoSubject, err)
 		}
@@ -692,6 +687,7 @@ func (ctx *Context) SatisfySubject(a *SatisfyAssertion) (*Instance, error) {
 	if a.Subject == nil {
 		return nil, fmt.Errorf("%s: %w: %s", a.Text(), errNoSubject, a.SubjectRef)
 	}
+	// A chain is read as the expression it is, reaching the object its last feature holds.
 	if a.SubjectChain != nil {
 		return ctx.chainSubject(a)
 	}
@@ -704,7 +700,7 @@ func (ctx *Context) SatisfySubject(a *SatisfyAssertion) (*Instance, error) {
 			return nil, nil
 		}
 	}
-	inst, err := ctx.Instantiate(a.Subject)
+	inst, err := ctx.SubjectObject(a.Subject)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w: %w", a.Text(), errNoSubject, err)
 	}

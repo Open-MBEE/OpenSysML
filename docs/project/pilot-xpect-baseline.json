@@ -23,16 +23,16 @@
         "digest": "sha256:2ab96c36445009f83900a27716327e68876de7165a45ace4e8440ca07abac0de"
       }
     ],
-    "recorded": "2026-12-13"
+    "recorded": "2026-12-29"
   },
   "totals": {
     "files": 432,
     "filesUnparsed": 0,
     "assertions": 1267,
     "rows": 1329,
-    "agree": 1306,
+    "agree": 1304,
     "wordingOnly": 248,
-    "disagree": 23,
+    "disagree": 25,
     "unlocated": 0,
     "notAdjudicated": 0,
     "missingResources": 0,
@@ -44,12 +44,12 @@
       "assertions": 490,
       "blockAssertions": 27,
       "rows": 514,
-      "agree": 495,
+      "agree": 493,
       "wordingOnly": 248,
-      "disagree": 19,
+      "disagree": 21,
       "unlocated": 0,
       "notAdjudicated": 0,
-      "sameLocation": 10,
+      "sameLocation": 12,
       "sameLine": 7,
       "severityDiffers": 0,
       "elsewhereInFile": 2
@@ -4580,9 +4580,9 @@
         "filesUnparsed": 0,
         "assertions": 312,
         "rows": 360,
-        "agree": 353,
+        "agree": 351,
         "wordingOnly": 5,
-        "disagree": 7,
+        "disagree": 9,
         "unlocated": 0,
         "notAdjudicated": 0,
         "missingResources": 0,
@@ -4594,12 +4594,12 @@
           "assertions": 176,
           "blockAssertions": 10,
           "rows": 186,
-          "agree": 182,
+          "agree": 180,
           "wordingOnly": 5,
-          "disagree": 4,
+          "disagree": 6,
           "unlocated": 0,
           "notAdjudicated": 0,
-          "sameLocation": 2,
+          "sameLocation": 4,
           "sameLine": 1,
           "severityDiffers": 0,
           "elsewhereInFile": 1
@@ -5309,8 +5309,17 @@
           "path": "src/org/omg/sysml/xpect/tests/validation/invalid/TransitionUsage_invalid.sysml.xt",
           "setupClass": "org.omg.sysml.xpect.tests.validation.invalid.SysMLTests",
           "expectations": 4,
-          "agree": 3,
+          "agree": 1,
           "rows": [
+            {
+              "kind": "errors",
+              "line": 45,
+              "at": "then S1_2;",
+              "verdict": "disagree",
+              "tolerance": "same-location",
+              "declared": "error: \"A parallel state cannot have successions or transitions.\"",
+              "ours": "line 46 offset 1699: A parallel state cannot have transitions to or from its substates."
+            },
             {
               "kind": "errors",
               "line": 60,
@@ -5319,6 +5328,15 @@
               "tolerance": "same-line",
               "declared": "error: \"Must be a Boolean expression.\"",
               "ours": "line 61 offset 2043: transition guard must be Boolean, found String"
+            },
+            {
+              "kind": "errors",
+              "line": 68,
+              "at": "then s1_2;",
+              "verdict": "disagree",
+              "tolerance": "same-location",
+              "declared": "error: \"A parallel state cannot have successions or transitions.\"",
+              "ours": "line 69 offset 2218: A parallel state cannot have transitions to or from its substates."
             }
           ]
         },
@@ -5681,9 +5699,9 @@
       "filesUnparsed": 0,
       "assertions": 1267,
       "rows": 1329,
-      "agree": 1306,
+      "agree": 1304,
       "wordingOnly": 248,
-      "disagree": 23,
+      "disagree": 25,
       "unlocated": 0,
       "notAdjudicated": 0,
       "missingResources": 0,
@@ -5695,12 +5713,12 @@
         "assertions": 490,
         "blockAssertions": 27,
         "rows": 514,
-        "agree": 495,
+        "agree": 493,
         "wordingOnly": 248,
-        "disagree": 19,
+        "disagree": 21,
         "unlocated": 0,
         "notAdjudicated": 0,
-        "sameLocation": 10,
+        "sameLocation": 12,
         "sameLine": 7,
         "severityDiffers": 0,
         "elsewhereInFile": 2

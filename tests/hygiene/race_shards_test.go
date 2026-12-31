@@ -30,7 +30,8 @@ const (
 	circleGRPCReadsNode = "grpc-reads"
 	// The go-race-test entry that runs tests/grpc, the grpc shard's other package.
 	circleGRPCTestsNode = "grpc-tests"
-	// The coverage shard that runs one package of the rest shard, which that shard drops.
+	// The coverage shard that runs one package of the rest shard, which that shard drops;
+	// the go-race-test entry of the same name splits the rest shard the same way.
 	coverageRestLSP = "rest-lsp"
 )
 
@@ -103,12 +104,12 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	coverage := strings.Fields(arrays[1][1])
 
 	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep job's
-	// shards they run every shard once, in whatever order. grpc-reads and grpc-tests are no shards but entries of this job.
+	// shards they run every shard once, in whatever order. grpc-reads, grpc-tests and rest-lsp are no shards but entries of this job.
 	sweepNodes := strings.Fields(firstSubmatch(t, circleSweepJob, config, ".circleci/config.yml go-race-sweep"))
 	race := slices.Clone(sweepNodes)
 	for _, node := range raceNodes {
 		for _, entry := range strings.Fields(node) {
-			if entry != circleGRPCReadsNode && entry != circleGRPCTestsNode {
+			if entry != circleGRPCReadsNode && entry != circleGRPCTestsNode && entry != coverageRestLSP {
 				race = append(race, entry)
 			}
 		}
@@ -684,4 +685,37 @@ func raceShardOwners(t *testing.T, packages []string) map[string][]string {
 		}
 	}
 	return owners
+}
+
+// TestRaceRestLSPPartitionsTheRestShard: CircleCI runs the rest shard on two go-race-test nodes, split by the
+// package coverage splits it by: rest-lsp runs that package and rest every other, each once.
+func TestRaceRestLSPPartitionsTheRestShard(t *testing.T) {
+	config := readRepoFile(t, ".circleci/config.yml")
+	pkg := firstSubmatch(t, regexp.MustCompile(`(?m)^\s*restlsp='([^']+)'$`), config, ".circleci/config.yml restlsp=")
+	want := firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_REST_LSP := (.+)$`), readRepoFile(t, "Makefile"), "Makefile COVERAGE_REST_LSP")
+	if pkg != want {
+		t.Errorf(".circleci/config.yml restlsp %q, Makefile COVERAGE_REST_LSP %q", pkg, want)
+	}
+	nodes := shardArrayEntries(firstSubmatch(t, circleShardArrays, config, ".circleci/config.yml go-race-test shards="))
+	var entries []string
+	for _, node := range nodes {
+		entries = append(entries, strings.Fields(node)...)
+	}
+	for _, entry := range []string{"rest", coverageRestLSP} {
+		if n := len(slices.DeleteFunc(slices.Clone(entries), func(e string) bool { return e != entry })); n != 1 {
+			t.Errorf("go-race-test nodes %q run %s %d times, want once", nodes, entry, n)
+		}
+	}
+	if slices.Contains(raceShards(t), coverageRestLSP) {
+		t.Errorf("scripts/race-shard.sh names %s, which is a CircleCI entry of the rest shard, not a shard", coverageRestLSP)
+	}
+	for _, want := range []string{
+		coverageRestLSP + `) pkgs=$(scripts/race-shard.sh rest) ;;`,
+		coverageRestLSP + `) go test -json -race -pgo=off -timeout 45m $(grep -Fx -- "$restlsp" \<<<"$pkgs") | stream ;;`,
+		`rest) go test -json -race -pgo=off -timeout 45m $(grep -Fxv -- "$restlsp" \<<<"$pkgs") | stream ;;`,
+	} {
+		if strings.Count(config, want) != 1 {
+			t.Errorf(".circleci/config.yml: expected one line %q", want)
+		}
+	}
 }

@@ -16,6 +16,12 @@ func TestNegative(t *testing.T) {
 		input string
 	}{
 		{"unclosed_brace", "part {"},
+		// A usage prefix stands before the kind keyword of a return parameter, and its
+		// visibility before `return` (SysML v2 8.2.2.19 ReturnParameterMember, 8.2.2.6 RefPrefix).
+		{"return_direction_after_kind", "package P { calc def A { return attribute out s; } }"},
+		{"return_reference_after_kind", "package P { item def I; calc def A { return item ref s : I; } }"},
+		{"return_visibility_after_return", "package P { calc def A { return private s; } }"},
+		{"return_individual_after_kind", "package P { calc def A { return part individual x; } }"},
 		// A state's entry/do/exit accept takes an ActionBody (`;` or a block), so `then`
 		// cannot follow it directly, and it needs a payload (SysML.xtext StateAcceptActionUsage).
 		{"state_entry_accept_then", "package P { attribute def Sig; state def S { state s { entry accept a : Sig then s; } } }"},

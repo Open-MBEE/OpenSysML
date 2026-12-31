@@ -71,8 +71,8 @@ func (s *Session) instanceVerdicts(ref string, inst *runtime.Instance, label str
 	return append(verdicts, standing(summary, plan)), len(report.Verdicts) == 0 && report.Complete()
 }
 
-// materializeUsage creates and holds an object of the usage a reference found none under,
-// as %instantiate does. A definition or data value names no one object: the refusal stands.
+// materializeUsage holds the object of the usage a reference found none under: the one the
+// usage already denotes, else one made as %instantiate does. A definition or data value names no one object: the refusal stands.
 func (s *Session) materializeUsage(refused *NotInstantiatedError) (*runtime.Instance, error) {
 	sym := refused.sym
 	if sym == nil {
@@ -85,7 +85,7 @@ func (s *Session) materializeUsage(refused *NotInstantiatedError) (*runtime.Inst
 	if err != nil {
 		return nil, err
 	}
-	inst, err := ctx.Instantiate(sym)
+	inst, err := ctx.SubjectObject(sym)
 	if err != nil {
 		return nil, fmt.Errorf("instantiation of %s failed: %w", refused.Name, err)
 	}

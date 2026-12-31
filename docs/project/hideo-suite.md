@@ -19,7 +19,7 @@ the pilot's, or the suite's. It is never evidence of SysML v2 conformance.
 | | |
 |---|---|
 | Repository | <https://github.com/hideo67/sysmlv2-tests> |
-| Commit | `a747a001406e55274c3333439323f2f0cabcc240`, the suite's release `v1.7.2` and the head of its default branch on 2026-12-13 |
+| Commit | `f0ee00025c54e4699ea42dd1606f9ddac3335872`, three commits after the suite's release `v1.7.3` and the head of its default branch on 2026-12-30 |
 | Pin | `scripts/hideo-suite-pin.sh` (`HIDEO_SUITE_REPO`, `HIDEO_SUITE_COMMIT`) |
 | Download | `./scripts/download-hideo-suite.sh`, into the git-ignored `build/hideo-suite/`, idempotently; a checkout that is not the pinned commit, or that holds no case file, is refused, and the ratchet refuses to run a checkout whose commit or tracked files are not the pinned ones |
 | Contents | 24 matrices (`A01` … `F10`) under `test-suite/data/matrices/`, the cases generated from them under `test-suite/data/cases/` (2,143 at this pin), and the models they read under `test-suite/data/` |

@@ -467,31 +467,39 @@ func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
 		if width, height := cell.size(); width <= 0 || height <= 0 {
 			continue
 		}
-		for _, box := range w.boxes {
-			if cell.overlap(box) > 0 {
-				return true
-			}
-		}
-		for _, box := range w.noteBoxes {
-			if cell.overlap(box) > 0 {
-				return true
-			}
-		}
-		for _, picture := range w.pictures {
-			if cell.overlap(pictureBox(picture)) > 0 {
-				return true
-			}
-		}
-		if w.placer != nil && slices.ContainsFunc(w.placer.placed, func(label nodeBox) bool {
-			return cell.overlap(label) > 0
-		}) {
+		if w.cellDrawnOver(edges, cell) {
 			return true
 		}
-		for _, edge := range edges {
-			for i := 1; i < len(edge.Route); i++ {
-				if cell.crossing(edge.Route[i-1], edge.Route[i]) > 0 {
-					return true
-				}
+	}
+	return false
+}
+
+// cellDrawnOver reports whether a node, note, picture, placed label or route already occupies the cell.
+func (w *dotWriter) cellDrawnOver(edges []Edge, cell nodeBox) bool {
+	for _, box := range w.boxes {
+		if cell.overlap(box) > 0 {
+			return true
+		}
+	}
+	for _, box := range w.noteBoxes {
+		if cell.overlap(box) > 0 {
+			return true
+		}
+	}
+	for _, picture := range w.pictures {
+		if cell.overlap(pictureBox(picture)) > 0 {
+			return true
+		}
+	}
+	if w.placer != nil && slices.ContainsFunc(w.placer.placed, func(label nodeBox) bool {
+		return cell.overlap(label) > 0
+	}) {
+		return true
+	}
+	for _, edge := range edges {
+		for i := 1; i < len(edge.Route); i++ {
+			if cell.crossing(edge.Route[i-1], edge.Route[i]) > 0 {
+				return true
 			}
 		}
 	}
@@ -1998,30 +2006,7 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 	case annotationKind(node.Kind):
 		attrs = w.dotAnnotationAttributes(node)
 	default:
-		if (w.kind == KindCase || w.kind == KindMixed) && caseNodeKind(node.Kind) {
-			attrs = append(attrs, "shape=ellipse")
-		} else if w.kind == KindCase || w.kind == KindMixed {
-			switch node.Kind {
-			case "objective":
-				attrs = append(attrs, shapeNote)
-			case "actor", "subject":
-				attrs = append(attrs, shapeBox)
-			default:
-				if w.skin.rounded(node.Kind) {
-					attrs = append(attrs, `style="rounded,filled"`)
-				}
-			}
-		} else if w.skin.rounded(node.Kind) {
-			attrs = append(attrs, `style="rounded,filled"`)
-		}
-		attrs = append(attrs, w.fillAttributes(node)...)
-		if stated && !w.fullArrangedLabels {
-			attrs = append(attrs, w.dotStatedLabel(node)...)
-		} else if w.fullArrangedLabels {
-			attrs = append(attrs, w.labels.dotLabel(node), dotMarginZero)
-		} else {
-			attrs = append(attrs, w.labels.dotLabel(node))
-		}
+		attrs = w.dotPlainAttributes(node, stated)
 	}
 	for i, attr := range attrs {
 		attrs[i] = w.skin.styledLabel(attr, node.Style)
@@ -2041,6 +2026,36 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 		attrs = append(attrs, `comment="collapsed"`)
 	}
 	attrs = append(attrs, w.dotLinkAttributes(node.Origin, node.ElementID)...)
+	return attrs
+}
+
+// dotPlainAttributes are the shape, fill and label of a node no special drawing applies to.
+func (w *dotWriter) dotPlainAttributes(node *Node, stated bool) []string {
+	var attrs []string
+	if (w.kind == KindCase || w.kind == KindMixed) && caseNodeKind(node.Kind) {
+		attrs = append(attrs, "shape=ellipse")
+	} else if w.kind == KindCase || w.kind == KindMixed {
+		switch node.Kind {
+		case "objective":
+			attrs = append(attrs, shapeNote)
+		case "actor", "subject":
+			attrs = append(attrs, shapeBox)
+		default:
+			if w.skin.rounded(node.Kind) {
+				attrs = append(attrs, `style="rounded,filled"`)
+			}
+		}
+	} else if w.skin.rounded(node.Kind) {
+		attrs = append(attrs, `style="rounded,filled"`)
+	}
+	attrs = append(attrs, w.fillAttributes(node)...)
+	if stated && !w.fullArrangedLabels {
+		attrs = append(attrs, w.dotStatedLabel(node)...)
+	} else if w.fullArrangedLabels {
+		attrs = append(attrs, w.labels.dotLabel(node), dotMarginZero)
+	} else {
+		attrs = append(attrs, w.labels.dotLabel(node))
+	}
 	return attrs
 }
 

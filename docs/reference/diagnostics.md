@@ -1083,6 +1083,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`identity-id-shape`](#identity-id-shape) | error | an element id that is empty or holds a character outside [a-zA-Z0-9_-] |
 | [`identity-unscoped-id`](#identity-unscoped-id) | error | an element id with no enclosing project to resolve against |
 | [`import-top-level-visibility`](#import-top-level-visibility) | error | a top-level import that is not private |
+| [`inherited-return-parameter`](#inherited-return-parameter) | error | a function that inherits several return parameters, or none |
 | [`initial-value-not-variable`](#initial-value-not-variable) | error | an initial value (`:=`) on a feature that is not variable |
 | [`join-outgoing-successions`](#join-outgoing-successions) | error | a join node with more than one outgoing succession |
 | [`merge-incoming-multiplicity`](#merge-incoming-multiplicity) | error | a succession into a merge node with a source multiplicity other than 0..1 |
@@ -1102,7 +1103,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`only-one-objective`](#only-one-objective) | error | a case with more than one objective |
 | [`only-one-subject`](#only-one-subject) | error | a requirement or case with more than one subject |
 | [`only-one-view-rendering`](#only-one-view-rendering) | error | a view with more than one rendering |
-| [`parallel-state-transition`](#parallel-state-transition) | error | a transition or succession between the direct substates of a parallel state |
+| [`parallel-state-transition`](#parallel-state-transition) | error | a transition to or from a direct substate of a parallel state |
 | [`parameter-redefinition-type-conflict`](#parameter-redefinition-type-conflict) | error | a calculation parameter typed apart from the parameter it redefines |
 | [`port-conjugation`](#port-conjugation) | warning | an interface joining two ports whose directed features are not conjugate |
 | [`portion-owner`](#portion-owner) | error | a portion (snapshot or timeslice) owned by a non-occurrence |
@@ -1118,6 +1119,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`reference-subsetting-at-most-one`](#reference-subsetting-at-most-one) | error | a feature with more than one reference subsetting |
 | [`related-elements`](#related-elements) | error | an association with fewer than two related types |
 | [`result-expression-at-most-one`](#result-expression-at-most-one) | error | a function or expression with more than one result expression |
+| [`return-parameter-direction`](#return-parameter-direction) | error | `return in` or `return inout` |
 | [`return-parameter-owner`](#return-parameter-owner) | error | `return` outside a function, expression or calculation |
 | [`send-payload-missing`](#send-payload-missing) | error | a send as a state subaction or transition effect with no payload |
 | [`send-receiver-not-occurrence`](#send-receiver-not-occurrence) | warning | a send whose receiver is no occurrence |
@@ -1572,6 +1574,14 @@ An import owned by the root namespace of a file is private: there is no namespac
 
 Specification: KerML 1.0 validateImportTopLevelVisibility
 
+#### `inherited-return-parameter`
+
+**error** · Constraints · a function that inherits several return parameters, or none
+
+A function, expression or calculation has exactly one return parameter, inherited ones included. One specializing two functions with unrelated results declares a `return` of its own, which redefines both; a feature redefining an inherited result is written with `return`.
+
+Specification: KerML 1.1 validateFunctionResultParameterMembership and validateExpressionResultParameterMembership
+
 #### `initial-value-not-variable`
 
 **error** · Constraints · an initial value (`:=`) on a feature that is not variable
@@ -1720,15 +1730,15 @@ Specification: SysML v2 validateRequirementDefinitionOnlyOneSubject, validateReq
 
 **error** · Constraints · a view with more than one rendering
 
-A view definition or usage has at most one view rendering. Keep one `render`.
+A view definition or usage has at most one view rendering, inherited ones included. Keep one `render`; one the view states itself takes the place of those it would inherit.
 
 Specification: SysML v2 validateViewDefinitionOnlyOneViewRendering and validateViewUsageOnlyOneRendering
 
 #### `parallel-state-transition`
 
-**error** · Constraints · a transition or succession between the direct substates of a parallel state
+**error** · Constraints · a transition to or from a direct substate of a parallel state
 
-The direct substates of a `parallel` state run concurrently, so no transition or succession orders them. Drop the transition, or nest the ordered states in one region (a non-parallel substate).
+The direct substates of a `parallel` state run concurrently, so none has an incoming or outgoing transition. A `then x;` after a state is a transition; `first a then b;` is a succession, which is allowed. Drop the transition, or nest the ordered states in one region (a non-parallel substate).
 
 Specification: SysML v2 validateStateDefinitionParallelSubactions and validateStateUsageParallelSubactions
 
@@ -1845,6 +1855,14 @@ Specification: KerML 1.0 validateAssociationRelatedTypes
 A function, expression or calculation body ends in at most one result expression, owned or inherited; this one has several. Keep one result, and bind the others to `out` parameters.
 
 Specification: KerML 1.0 validateFunctionResultExpressionMembership and validateExpressionResultExpressionMembership
+
+#### `return-parameter-direction`
+
+**error** · Constraints · `return in` or `return inout`
+
+A result parameter has direction `out`. Write `return` alone or `return out`, or declare an input without `return`.
+
+Specification: KerML 1.1 validateParameterMembershipParameterDirection (ReturnParameterMembership::parameterDirection)
 
 #### `return-parameter-owner`
 

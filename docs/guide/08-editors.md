@@ -584,8 +584,9 @@ same way, so its imports of sibling files resolve rather than being reported unr
   unresolved name, importing the namespace that declares it, inserting a missing
   semicolon the parser located exactly; and the `refactor.rewrite` actions on a
   declaration's header that annotate it with a minted element id (an
-  `IdentityMetadata::ElementId`, UUID v4, inline in its body or standalone at
-  the end of the file) and bind an unbound root namespace to a project
+  `IdentityMetadata::ElementId`, UUID v4, inline in its body, or standalone at
+  the end of the file or, for a `private` or `protected` member, at the head of its
+  owner's body) and bind an unbound root namespace to a project
   (`IdentityMetadata::ProjectRef` with a placeholder `projectId` to fill in), see
   [element identity](../project/element-identity-annotations.md). A named
   standard-library element already carries the normative id the specification

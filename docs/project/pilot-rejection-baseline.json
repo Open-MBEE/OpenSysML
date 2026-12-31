@@ -27,17 +27,17 @@
         "name": "negative-corpus",
         "dir": "tools/referee/reject/testdata/negative",
         "origin": "ours",
-        "files": 366,
-        "digest": "sha256:12e582ef29879434b3fbe32fa706dc42290c921841a49847dde58222a58e4cea"
+        "files": 374,
+        "digest": "sha256:cafc2fbba830286403776d963a82b94f37fa693a0948187b483a848e4e559aa6"
       }
     ],
-    "recorded": "2026-12-10"
+    "recorded": "2026-12-29"
   },
   "totals": {
-    "cases": 366,
-    "bothReject": 350,
+    "cases": 374,
+    "bothReject": 352,
     "pilotOnlyRejects": 0,
-    "oursOnlyRejects": 16,
+    "oursOnlyRejects": 22,
     "bothAccept": 0
   },
   "strictOnlyAgreements": [
@@ -63,10 +63,10 @@
     },
     {
       "source": "semantic",
-      "cases": 204,
-      "bothReject": 188,
+      "cases": 212,
+      "bothReject": 190,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 16,
+      "oursOnlyRejects": 22,
       "bothAccept": 0
     },
     {
@@ -1292,6 +1292,30 @@
       "pilotErrors": 1
     },
     {
+      "path": "semantic/calc-def-inherits-two-return-parameters.sysml",
+      "source": "semantic",
+      "rule": "A calculation definition has exactly one return parameter, owned or inherited (KerML 8.3.4.7.4 Function; pilot validateFunctionResultParameterMembership).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 5: Only one (owned or inherited) return parameter is allowed, found F::r and H::s: declare one `return` that redefines them"
+      ]
+    },
+    {
+      "path": "semantic/calc-return-parameter-inout.sysml",
+      "source": "semantic",
+      "rule": "A return parameter has direction out (KerML 8.3.4.6.4 ParameterMembership, 8.3.4.7.8 ReturnParameterMembership; pilot validateParameterMembershipDirection).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 3: A return parameter has direction `out`, not `inout`: drop the direction, or declare a parameter without `return`"
+      ]
+    },
+    {
       "path": "semantic/cn01-fork-two-incoming.sysml",
       "source": "semantic",
       "rule": "a fork node may have at most one incoming succession (SysML v2 8.3.17.8; pilot validateForkNodeIncomingSuccessions, unimplemented at the pin, so this case lands in ours-only-rejects).",
@@ -1406,6 +1430,18 @@
       "pilotErrors": 1
     },
     {
+      "path": "semantic/expr-inherits-two-return-parameters.kerml",
+      "source": "semantic",
+      "rule": "An expression has exactly one return parameter, owned or inherited (KerML 8.3.4.7.3 Expression; pilot validateExpressionResultParameterMembership).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 5: Only one (owned or inherited) return parameter is allowed, found F::r and H::s: declare one `return` that redefines them"
+      ]
+    },
+    {
       "path": "semantic/flow-def-end-not-usage.sysml",
       "source": "semantic",
       "rule": "a flow definition end must be a usage, inherited ends included (SysML v2.1 Beta 2 8.3.16.2 flowEnd : Usage redefines associationEnd; pilot validateFlowDefinitionEndsAreUsages since release 2026-09, so both reject).",
@@ -1413,6 +1449,42 @@
       "bucket": "both-reject",
       "oursErrors": 1,
       "pilotErrors": 1
+    },
+    {
+      "path": "semantic/function-inherits-two-return-parameters.kerml",
+      "source": "semantic",
+      "rule": "A function has exactly one return parameter, owned or inherited (KerML 8.3.4.7.4 Function; pilot validateFunctionResultParameterMembership).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 5: Only one (owned or inherited) return parameter is allowed, found F::r and H::s: declare one `return` that redefines them"
+      ]
+    },
+    {
+      "path": "semantic/function-return-parameter-in.kerml",
+      "source": "semantic",
+      "rule": "A return parameter has direction out (KerML 8.3.4.6.4 ParameterMembership, 8.3.4.7.8 ReturnParameterMembership; pilot validateParameterMembershipDirection).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 3: A return parameter has direction `out`, not `in`: drop the direction, or declare a parameter without `return`"
+      ]
+    },
+    {
+      "path": "semantic/function-return-redefined-by-out-parameter.kerml",
+      "source": "semantic",
+      "rule": "A function has exactly one return parameter, and one redefined by an ordinary parameter is not inherited (KerML 8.3.4.7.4 Function; pilot validateFunctionResultParameterMembership).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 4: The return parameter F::r is redefined by a feature that is no return parameter, which leaves none: write `return` on the redefining feature"
+      ]
     },
     {
       "path": "semantic/k01-two-owned-multiplicities.kerml",
@@ -2721,9 +2793,9 @@
       "pilotErrors": 1
     },
     {
-      "path": "semantic/s33-parallel-state-usage-with-succession.sysml",
+      "path": "semantic/s33-parallel-state-usage-with-transition.sysml",
       "source": "semantic",
-      "rule": "A parallel state usage cannot have successions or transitions (SysML 7.17 States; pilot validateStateUsageParallelSubactions).",
+      "rule": "A parallel state usage cannot have transitions to or from its substates (SysML 8.3.18.6 StateUsage; pilot validateStateUsageParallelSubactions).",
       "mode": "default",
       "bucket": "both-reject",
       "oursErrors": 1,
@@ -3132,6 +3204,24 @@
       ]
     },
     {
+      "path": "semantic/view-def-inherits-two-renderings.sysml",
+      "source": "semantic",
+      "rule": "A view definition may have at most one view rendering, owned or inherited (SysML 8.3.26.7 ViewDefinition; pilot validateViewDefinitionOnlyOnvViewRendering).",
+      "mode": "default",
+      "bucket": "both-reject",
+      "oursErrors": 1,
+      "pilotErrors": 1
+    },
+    {
+      "path": "semantic/view-inherits-two-renderings.sysml",
+      "source": "semantic",
+      "rule": "A view may have at most one view rendering, owned or inherited (SysML 8.3.26.11 ViewUsage; pilot validateViewUsageOnlyOneRendering).",
+      "mode": "default",
+      "bucket": "both-reject",
+      "oursErrors": 1,
+      "pilotErrors": 2
+    },
+    {
       "path": "xpect/p01-public-root-import.kerml",
       "source": "xpect",
       "rule": "a root-namespace import must be private (KerML 8.2.3.5.2 validateImportTopLevelVisibility; pilot Import_RootNamspace_invalid.kerml.xt).",
@@ -3305,7 +3395,7 @@
     {
       "path": "xpect/p19-parallel-state-with-transition.sysml",
       "source": "xpect",
-      "rule": "A parallel state cannot have successions or transitions (SysML 7.16 validateStateDefinitionParallelSubactions; pilot StateUsage_invalid.sysml.xt).",
+      "rule": "A parallel state cannot have transitions to or from its substates (SysML 8.3.18.5 validateStateDefinitionParallelSubactions; pilot StateUsage_invalid.sysml.xt).",
       "mode": "default",
       "bucket": "both-reject",
       "oursErrors": 1,
@@ -3559,10 +3649,10 @@
       }
     ],
     "totals": {
-      "cases": 366,
-      "bothReject": 350,
+      "cases": 374,
+      "bothReject": 352,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 16,
+      "oursOnlyRejects": 22,
       "bothAccept": 0
     },
     "note": "no declared correction lies under tools/referee/reject/testdata/negative, so the errata-applied corpus is byte-identical to the published one and both figures coincide"

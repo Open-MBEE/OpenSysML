@@ -397,6 +397,8 @@ type subjectView struct {
 	metaclass     string
 	classes       []string // every class stated, metaclass being the last
 	declared      bool
+	// implied marks a node its owner's declaration implies: see impliedNode.
+	implied bool
 	// normative marks the id the norm fixes for a standard-library element:
 	// implied by the name, so neither declared nor minted for.
 	normative bool
@@ -534,6 +536,7 @@ func carriedContent(rep Carrier, view *subjectView, triple rdf.Triple) (carried 
 // settleViews settles each indexed view in id order: its sorted values, name, identity
 // and mintability. Two classes under a representation is an error, the first such subject's.
 func settleViews(g *rdf.Graph, views map[string]*subjectView, rep Carrier) error {
+	satellites := satellitesOf(g)
 	for _, id := range slices.Sorted(maps.Keys(views)) {
 		view := views[id]
 		for _, values := range view.props {
@@ -544,6 +547,7 @@ func settleViews(g *rdf.Graph, views map[string]*subjectView, rep Carrier) error
 			return &AmbiguousMetaclassError{Subject: view.name(), Classes: view.classes}
 		}
 		view.normative = export.NormativeSubject(view.id, view.qualifiedName)
+		view.implied = impliedNode(g, satellites, rdf.IRI(view.subject))
 		view.declared = declaredID(g, view)
 		view.mintable = mintable(view)
 	}
@@ -599,14 +603,20 @@ func unheldReference(g *rdf.Graph, views map[string]*subjectView, unheld map[str
 	return nil
 }
 
-// declaredID mirrors the RDF reader: an explicit declaredId marker, or an id
-// that is neither the encoding of the subject's qualified name nor the one the
-// norm fixes for it, was declared by an annotation rather than derived.
+// impliedNode reports whether only its owner's declaration implies subject, under no declared name: a
+// port definition's conjugate, the subject a `satisfy … by` binds.
+func impliedNode(g *rdf.Graph, satellites map[rdf.Term]rdf.Term, subject rdf.Term) bool {
+	return satellites[subject].Value != "" &&
+		!g.HasProperty(subject, rdf.SysML+"declaredName") && !g.HasProperty(subject, rdf.SysML+"declaredShortName")
+}
+
+// declaredID mirrors the RDF reader: an annotation declared an id marked declaredId, or one that neither
+// the qualified name, the owner of an implied node nor the norm gives.
 func declaredID(g *rdf.Graph, view *subjectView) bool {
 	if g.BoolValue(rdf.IRI(view.subject), rdf.OpenSysML+"declaredId") {
 		return true
 	}
-	if !view.mintableIRI() || view.qualifiedName == "" || view.normative {
+	if !view.mintableIRI() || view.qualifiedName == "" || view.normative || view.implied {
 		return false
 	}
 	return view.id != rdf.EncodeElementID(view.qualifiedName)
@@ -621,7 +631,7 @@ func (v *subjectView) mintableIRI() bool {
 // mintable reports whether the subject is an element proper (by rdf:type, which
 // an id cannot fake) whose id the norm does not fix.
 func mintable(view *subjectView) bool {
-	if !view.mintableIRI() || view.normative {
+	if !view.mintableIRI() || view.normative || view.implied {
 		return false
 	}
 	if view.metaclass == "OwningMembership" || view.metaclass == "FeatureMembership" {

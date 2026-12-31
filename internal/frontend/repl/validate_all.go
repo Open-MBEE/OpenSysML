@@ -96,9 +96,9 @@ func (s *Session) usageVerdicts(ctx *runtime.Context, usage *symbols.Symbol) []V
 	}
 	switch {
 	case !usage.Named():
-		// No name holds an unnamed usage's object, so each is made for this validation.
+		// No name holds an unnamed usage's object, so the validation asks the runtime for it.
 		var err error
-		if made, err = ctx.Instantiate(usage); err != nil {
+		if made, err = ctx.SubjectObject(usage); err != nil {
 			return []Verdict{unresolvedVerdict(label, fmt.Sprintf("instantiation of %s failed: %v", label, err))}
 		}
 		inst = made

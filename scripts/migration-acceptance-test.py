@@ -380,8 +380,9 @@ class AcceptanceTest(unittest.TestCase):
             (directory / "linked").symlink_to(Path(tmp) / "elsewhere")
             for parts in (["images", "a.png"], ["linked", "a.png"]):
                 asked.clear()
+                beside = str(directory)
                 with self.subTest(parts=parts), self.assertRaisesRegex(ValueError, "is reached through a link"):
-                    os.close(open_beside(str(directory), parts))
+                    open_beside(beside, parts)
                 self.assertEqual(len(asked), 1)
 
     def test_validation_tool_is_stopped_with_an_interrupted_checker(self):
