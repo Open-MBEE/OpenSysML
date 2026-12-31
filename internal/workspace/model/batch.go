@@ -281,16 +281,52 @@ func (w *Workspace) commitBatch(ctx context.Context, was map[string]uint64, docs
 	w.invalidateLocked(stale...)
 }
 
-// DiagnosticsAll returns the named documents' diagnostics in the order named (nil
-// for an unknown name), analyzing the uncached ones on the workers, then caching.
-// The workers share one gather of the workspace-wide audits, made on first use.
-// Pending regathers settle first, so no cached entry they would drop is served.
+// rebuildForBatchLocked drops what the resolver keeps when a batch will analyze more of names than it
+// keeps, as on a reload, so one batch takes them all. Records are read over the resolver, which stays.
+func (w *Workspace) rebuildForBatchLocked(names []string) {
+	if w.resolver == nil || w.records != nil || len(w.regatherPending) == 0 {
+		return
+	}
+	batch, kept := 0, len(w.diagCache)
+	for _, name := range names {
+		if _, cached := w.diagCache[name]; w.docs[name] == nil || cached {
+			continue
+		}
+		if w.alone[name] {
+			kept++
+		} else {
+			batch++
+		}
+	}
+	if batch > 1 && batch > kept {
+		w.invalidateAllLocked()
+		clear(w.alone)
+	}
+}
+
+// DiagnosticsAll returns the named documents' diagnostics in the order named (nil for an unknown name),
+// analyzing the uncached ones on the workers, or alone those an edit to another took a batch's from.
 func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	// The workers share one gather of the workspace-wide audits, made on first use.
+	// Pending regathers settle first, so no cached entry they would drop is served.
 	var out [][]diag.Diagnostic
 	var pending []string
 	var batch *passes.Batch
+	var alone []string
+	w.rebuildForBatchLocked(names)
+	for _, name := range names {
+		doc := w.docs[name]
+		if doc == nil || doc.Recorded() || !w.alone[name] {
+			continue
+		}
+		w.settleGathersLocked()
+		if _, cached := w.diagCache[name]; !cached {
+			w.diagnosticsLocked(name, doc)
+			alone = append(alone, name)
+		}
+	}
 	for {
 		w.settleGathersLocked()
 		out, pending = make([][]diag.Diagnostic, len(names)), nil
@@ -308,6 +344,15 @@ func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 				queued[name] = true
 				pending = append(pending, name)
 			}
+		}
+		if len(pending) == 1 && w.resolver != nil {
+			// One document has no workers to spread over; the resolver is in use.
+			w.diagnosticsLocked(pending[0], w.docs[pending[0]])
+			alone = append(alone, pending[0])
+			continue
+		}
+		if len(pending) == 0 {
+			break
 		}
 		batch = &passes.Batch{Documents: pending, Gathers: passes.NewGathers(), Source: w.sourceText(), Record: w.records != nil}
 		passes.PrepareBatch(w.index, batch)
@@ -328,7 +373,10 @@ func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 		}
 		break
 	}
-	w.writeRecordsLocked(pending, batch)
+	if len(pending) > 0 {
+		w.writeRecordsLocked(pending, batch)
+	}
+	w.writeRecordsAloneLocked(alone)
 	for i, name := range names {
 		if doc := w.docs[name]; out[i] == nil && doc != nil && !doc.Recorded() {
 			out[i] = w.diagCache[name]

@@ -1440,6 +1440,13 @@ func (run *calcRun) memberValue(ctx *Context, name string) (Value, bool, error) 
 	}
 	param := run.shape.Parameter(name)
 	if param == nil && !run.shape.declaresUsage(name) {
+		if feature, ok := run.unvaluedLocal(ctx, name); ok {
+			// One that may hold nothing holds nothing, as on an object; a required one is unset.
+			count := ctx.effectiveFeature(name, feature, run.shape.Sym).Multiplicity
+			if lower := count.Lower; lower.Known && !lower.Infinite && lower.Value > 0 {
+				return unsetFeatureValue(name, count, feature), true, nil
+			}
+		}
 		if value, ok := run.lookupBody(ctx, name); ok {
 			return value, true, nil
 		}
@@ -1558,6 +1565,22 @@ func (run *calcRun) lookupBody(ctx *Context, name string) (Value, bool) {
 		}
 	}
 	return Value{}, false
+}
+
+// unvaluedLocal is the feature name denotes when the body states it without a value and no
+// step wrote it: bound to nothing (KerML 8.4.4.11), though the body reads it as null.
+func (run *calcRun) unvaluedLocal(ctx *Context, name string) (*symbols.Symbol, bool) {
+	feature, resolved := ctx.model.semantics.LookupMember(run.shape.Sym, name)
+	if !resolved || !run.shape.declaresLocal(name) {
+		return nil, false
+	}
+	for i := len(run.bodyFrames) - 1; i >= 0; i-- {
+		f := &run.bodyFrames[i]
+		if f.stated[program.Canonical(f.aliases, name)] {
+			return feature, true
+		}
+	}
+	return nil, false
 }
 
 // unboundSubjectRead answers a read of the subject the case binds nothing to as

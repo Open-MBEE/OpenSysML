@@ -119,7 +119,7 @@ func TestMadeControlNodeIdGoesWithItsOwn(t *testing.T) {
 // Every fork, join, merge and terminate the migrator makes up in the control-flow fixtures
 // is identified, but those written for a node whose own xmi:id is not written; each id once.
 func TestEveryMadeControlNodeIsIdentified(t *testing.T) {
-	left := map[string]int{"acquisition": 2, "empty_behaviors": 1}
+	left := map[string]int{"acquisition": 2}
 	for _, fixture := range []string{"accept_via_context_port", "acquisition", "adjunct_properties", "calc_context",
 		"decision_property_probability", "empty_behaviors", "heater_receptions", "loops", "object_flows",
 		"ported_calls", "simconfig", "stub_actions", "variables", "weighted_decision"} {

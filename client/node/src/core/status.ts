@@ -172,8 +172,10 @@ function notFoundError(
   if (lowered.includes("symbol not found")) {
     return new SymbolNotFoundError(symbolNameIn(message), [], { cause });
   }
-  const cls = notFound === "file" ? ModelFileNotFoundError
-    : notFound === "instance" ? InstanceNotFoundError : ModelNotFoundError;
+  if (notFound === "file") {
+    return new ModelFileNotFoundError(message, { cause, code: status });
+  }
+  const cls = notFound === "instance" ? InstanceNotFoundError : ModelNotFoundError;
   return new cls(message, { cause, code: status });
 }
 

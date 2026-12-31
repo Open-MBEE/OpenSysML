@@ -1175,15 +1175,19 @@ func (r *Resolver) aliasPending(sym *symbols.Symbol) bool {
 // aliasUnread reports whether sym is an alias whose own target reference has
 // no answer yet, so whether it names nothing (AliasNamesNothing) is not known.
 func (r *Resolver) aliasUnread(sym *symbols.Symbol) bool {
-	if sym == nil || sym.Kind != symbols.SymbolAlias || sym.Recorded() {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
 		return false
+	}
+	if sym.Recorded() {
+		end, named := r.recordedAliasEnd(sym)
+		return r.foreignAlias(sym) && !named || end != nil && r.aliasUnread(end)
 	}
 	al, ok := sym.Decl.(*ast.Alias)
 	if !ok || al.For == nil {
 		return false
 	}
-	_, done := r.memo[al.For]
-	return !done
+	_, read := r.aliasTargetRead(sym, al)
+	return !read
 }
 
 // aliasMissed reports whether sym is an alias standing for itself that named

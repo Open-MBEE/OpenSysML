@@ -1,0 +1,88 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="P" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="metadata" abstract=false variation=false name="Tag"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="id" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=String
+                (*ast.QualifiedName))))))
+      (Membership visibility="default"
+        (Definition kind="constraint" abstract=false variation=false name="Positive"
+          (Membership visibility="default"
+            (PrefixMetadata type="$::P::Tag"
+              (Membership visibility="default"
+                (Usage kind="attribute" name="id" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                  (LiteralString value="\"a\"")))))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="x" ref=false direction="in" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Real
+                (*ast.QualifiedName))))
+          (ConstraintMember assert=true negated=false
+            (OperatorExpr operator=">"
+              (FeatureReference name="x")
+              (LiteralInteger value="0")))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="empty" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (PrefixMetadata type="$::P::Tag" emptyBody=true))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=Positive
+            (*ast.QualifiedName))
+          (Membership visibility="default"
+            (PrefixMetadata type="$::P::Tag"))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="named" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (PrefixMetadata type="$::P::Tag" name="m"
+              (Membership visibility="default"
+                (Usage kind="attribute" name="id" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                  (LiteralString value="\"m\"")))))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="short" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (PrefixMetadata type="$::P::Tag" name="<t>"))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="typed" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (PrefixMetadata type="$::P::Tag" name="t" typedBy=true))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="outer" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (PrefixMetadata type="$::P::Tag" about="c"))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="tagged" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (ConstraintMember assert=true negated=false
+            (OperatorExpr operator="@"
+              (FeatureReference name="$::P::Tag")))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="tagged2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (ConstraintMember assert=true negated=false
+            (OperatorExpr operator="and"
+              (OperatorExpr operator="@"
+                (FeatureReference name="$::P::Tag"))
+              (LiteralBool value=true)))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="less" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (ConstraintMember assert=true negated=false terminated=true
+            (OperatorExpr operator="<"
+              (OperatorExpr operator="@"
+                (FeatureReference name="$::P::Tag"))
+              (FeatureReference name="x")))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="tested" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="attribute" name="x" ref=false direction="in" composite=false derived=false ordered=false nonunique=false))
+          (ConstraintMember assert=true negated=false
+            (OperatorExpr operator="@"
+              (FeatureReference name="x")
+              (FeatureReference name="$::P::Tag")))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="tested2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="attribute" name="x" ref=false direction="in" composite=false derived=false ordered=false nonunique=false))
+          (ConstraintMember assert=true negated=false terminated=true
+            (OperatorExpr operator="@"
+              (FeatureReference name="x")
+              (FeatureReference name="$::P::Tag"))))))))
