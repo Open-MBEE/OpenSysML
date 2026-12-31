@@ -348,29 +348,59 @@ func (d *decoder) notation() ([]byte, []*element, error) {
 		return nil, nil, err
 	}
 	d.wantSuccessions()
+	d.wantReferenceNames()
 	return []byte(text), roots, nil
 }
 
-// wantSuccessions records what the graph states of each succession's ends, for chooseNames to check
-// against the succession its notation reads back as.
-func (d *decoder) wantSuccessions() {
+// wantReferenceNames records the usages that declare no name and take the name of the feature they reference
+// (`perform b;`), for chooseNames to check that their notation reads back under that name.
+func (d *decoder) wantReferenceNames() {
 	for _, el := range d.byIRI {
-		if el.metaclass != mSuccession {
+		subject := rdf.IRI(el.iri)
+		if el.owner == nil || d.graph.BoolValue(subject, rdf.SysML+pIsEnd) ||
+			d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName) {
 			continue
 		}
-		subject := rdf.IRI(el.iri)
-		want := wantedSuccession{related: -1}
-		for property, name := range map[string]*string{pSourceFeature: &want.source, pTargetFeature: &want.target} {
-			if end := firstIRI(d.graph, subject, property); end.Value != "" {
-				if target, err := d.referencedElement(end.Value); err == nil {
-					*name = target.qname
-				}
+		name, ok := d.nameOf(el, rdf.SysML+pName)
+		owner := d.writtenQName(el.owner)
+		if !ok || name == "" || positionalName(owner) {
+			continue
+		}
+		for _, relationship := range d.graph.ObjectsView(subject, rdf.SysML+pOwnedRelationship) {
+			if d.metaclass(relationship) == mReferenceSubsetting && !d.graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
+				d.wanted.named[owner+"::"+naming.Segment(name)] = true
+				break
 			}
 		}
-		if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) {
-			want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
+	}
+}
+
+// wantSuccessions records what the graph states of the ends of the successions each body owns, in the
+// order it owns them, for chooseNames to check against the successions its notation reads back as.
+func (d *decoder) wantSuccessions() {
+	for _, owner := range d.byIRI {
+		var owned []wantedSuccession
+		for _, el := range owner.children {
+			if el.metaclass != mSuccession {
+				continue
+			}
+			subject := rdf.IRI(el.iri)
+			want := wantedSuccession{related: -1}
+			for property, name := range map[string]*string{pSourceFeature: &want.source, pTargetFeature: &want.target} {
+				if end := firstIRI(d.graph, subject, property); end.Value != "" {
+					if target, err := d.referencedElement(end.Value); err == nil {
+						*name = target.qname
+					}
+				}
+			}
+			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) {
+				want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
+			}
+			owned = append(owned, want)
 		}
-		d.wanted.successions[d.writtenQName(el)] = want
+		if name := d.writtenQName(owner); len(owned) > 0 && !positionalName(name) {
+			d.wanted.successions[name] = owned
+		}
 	}
 }
 

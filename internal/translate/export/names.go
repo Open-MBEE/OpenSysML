@@ -73,8 +73,10 @@ type wanted struct {
 	variants map[string]string
 	// dones holds the `done` features the `then done;` successions of an owner (member) are to reach.
 	dones map[nameKey]bool
-	// successions holds, per succession, the features the graph states it relates.
-	successions map[string]wantedSuccession
+	// successions holds, per body, the features the graph states each succession it owns relates, in order.
+	successions map[string][]wantedSuccession
+	// named holds the usages that take the name of the feature they reference, by qualified name.
+	named map[string]bool
 }
 
 // wantedSuccession is what a graph states of a succession's ends: the name of its source and of its target
@@ -100,12 +102,13 @@ func newWanted() *wanted {
 		starts:      map[string]string{},
 		variants:    map[string]string{},
 		dones:       map[nameKey]bool{},
-		successions: map[string]wantedSuccession{},
+		successions: map[string][]wantedSuccession{},
+		named:       map[string]bool{},
 	}
 }
 
 func (w *wanted) empty() bool {
-	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0 && len(w.successions) == 0
+	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0 && len(w.successions) == 0 && len(w.named) == 0
 }
 
 // onlySuccessions reports that nothing but the ends of successions is to be checked.
@@ -392,6 +395,14 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 		// The spellings are settled, so the successions read back are the ones the notation states.
 		if err := e.checkSuccessions(root, want.successions, declared); err != nil {
 			return nil, false, err
+		}
+		for _, fqn := range slices.Sorted(maps.Keys(want.named)) {
+			if _, ok := declared[fqn]; !ok {
+				return nil, false, &UnsupportedError{
+					What: fmt.Sprintf("the usage %s", fqn),
+					Note: "it takes its name from the feature it references, and the notation written for it reads back under another name",
+				}
+			}
 		}
 	}
 	return names, changed, nil
@@ -886,10 +897,12 @@ func (e *encoder) checkStarts(starts map[string]string, declared map[string]ast.
 	return nil
 }
 
-// checkSuccessions refuses a succession whose notation reads back relating other features than the
-// graph states: a source or target of another name, or another number of related features. It
-// compares what the writer states of the notation read back, which root is the tree of.
-func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[string]wantedSuccession, declared map[string]ast.Node) error {
+// checkSuccessions refuses a body with a succession whose notation reads back relating other features than
+// the graph states: a source or target of another name, or another number of related features. It compares
+// what the writer states of the notation read back, which root is the tree of, pairing the successions of a
+// body in the order it owns them: one that declares no name is named by its place, which the two sides
+// count apart.
+func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[string][]wantedSuccession, declared map[string]ast.Node) error {
 	if len(successions) == 0 {
 		return nil
 	}
@@ -897,49 +910,45 @@ func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[stri
 	if err := e.encodeDocument(root); err != nil {
 		return nil
 	}
-	for _, fqn := range slices.Sorted(maps.Keys(successions)) {
-		node, ok := declared[fqn]
-		if !ok {
+	written := map[string][]ast.Node{}
+	for fqn, node := range declared {
+		at := strings.LastIndex(fqn, "::")
+		if at < 0 {
 			continue
 		}
-		subject := e.ids.subjectForNode(node, fqn)
-		if e.graph.Type(subject) != e.sysml(mSuccession).Value {
+		if _, wanted := successions[fqn[:at]]; wanted && e.graph.Type(e.ids.subjectForNode(node, fqn)) == e.sysml(mSuccession).Value {
+			written[fqn[:at]] = append(written[fqn[:at]], node)
+		}
+	}
+	for _, owner := range slices.Sorted(maps.Keys(successions)) {
+		nodes := written[owner]
+		slices.SortFunc(nodes, func(a, b ast.Node) int { return cmp.Compare(a.Span().Offset, b.Span().Offset) })
+		// Another number of successions pairs none of them.
+		if len(nodes) != len(successions[owner]) {
 			continue
 		}
-		want := successions[fqn]
-		// A succession named by its place may be another one where the two sides count places apart,
-		// so an end is compared only beside one that agrees.
-		var reached [2]string
-		agree, differ := 0, -1
-		for at, end := range []struct{ property, wanted string }{{pSourceFeature, want.source}, {pTargetFeature, want.target}} {
-			stated := firstIRI(e.graph, subject, end.property)
-			if stated.Value == "" || end.wanted == "" {
-				continue
+		for at, want := range successions[owner] {
+			fqn := e.names.FQN[nodes[at]]
+			subject := e.ids.subjectForNode(nodes[at], fqn)
+			for _, end := range []struct{ property, wanted string }{{pSourceFeature, want.source}, {pTargetFeature, want.target}} {
+				stated := firstIRI(e.graph, subject, end.property)
+				if stated.Value == "" || end.wanted == "" {
+					continue
+				}
+				reached, ok := addressOf(e.graph, stated)
+				if !ok || positionalName(end.wanted) || positionalName(reached) || reached == end.wanted {
+					continue
+				}
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession %s", fqn),
+					Note: fmt.Sprintf("the notation written for it reads back as sequencing %s where the graph states %s", reached, end.wanted),
+				}
 			}
-			address, ok := addressOf(e.graph, stated)
-			if !ok || positionalName(end.wanted) || positionalName(address) {
-				continue
-			}
-			reached[at] = address
-			if address == end.wanted {
-				agree++
-			} else {
-				differ = at
-			}
-		}
-		if positionalName(fqn) && agree == 0 {
-			continue
-		}
-		if differ >= 0 {
-			return &UnsupportedError{
-				What: fmt.Sprintf("the succession %s", fqn),
-				Note: fmt.Sprintf("the notation written for it reads back as sequencing %s where the graph states %s", reached[differ], []string{want.source, want.target}[differ]),
-			}
-		}
-		if related := len(e.graph.ObjectsView(subject, e.sysml(pRelatedFeature).Value)); want.related >= 0 && want.related != related {
-			return &UnsupportedError{
-				What: fmt.Sprintf("the succession %s", fqn),
-				Note: fmt.Sprintf("the notation written for it reads back relating %d features where the graph states %d", related, want.related),
+			if related := len(e.graph.ObjectsView(subject, e.sysml(pRelatedFeature).Value)); want.related >= 0 && want.related != related {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession %s", fqn),
+					Note: fmt.Sprintf("the notation written for it reads back relating %d features where the graph states %d", related, want.related),
+				}
 			}
 		}
 	}
