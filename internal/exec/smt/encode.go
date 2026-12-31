@@ -764,10 +764,15 @@ func (e *Encoding) variable(name string, scope *symbols.Scope, within, label str
 	if held, ok := e.features[v.Name]; ok {
 		return held, nil
 	}
-	e.features[v.Name] = v
 	if v.Symbol != nil {
-		e.canonical[v.Symbol] = v
+		key := e.held.PerformerFeature(v.Symbol)
+		if held, ok := e.canonical[key]; ok {
+			e.aliases[v.Name] = held
+			return held, nil
+		}
+		e.canonical[key] = v
 	}
+	e.features[v.Name] = v
 	return v, nil
 }
 
@@ -778,7 +783,7 @@ func (e *Encoding) resolve(v *solve.Var) *solve.Var {
 		return held
 	}
 	if v.Symbol != nil {
-		if held, ok := e.canonical[v.Symbol]; ok {
+		if held, ok := e.canonical[e.held.PerformerFeature(v.Symbol)]; ok {
 			e.aliases[v.Name] = held
 			return held
 		}

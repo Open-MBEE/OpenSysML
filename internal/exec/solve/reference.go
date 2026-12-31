@@ -112,6 +112,10 @@ func (t *translator) performerPath(node *lower.ExprEntry, segments []string) ([]
 		return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`",
 			"`"+segments[1]+"` names no feature of the performing object")
 	}
+	if other := t.subsetting(segments[1]); other != "" {
+		return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`",
+			"`"+segments[1]+"` and `"+other+"` of the performing object are related by subsetting, which the encoding does not carry")
+	}
 	chain := []*symbols.Symbol{sym}
 	for _, segment := range segments[2:] {
 		next, ok := t.model.LookupMember(sym, segment)

@@ -565,6 +565,8 @@ type translator struct {
 	// performer names a feature of the performing object a subject bound to no `by`
 	// stands for; nil reads the subject's features in scope.
 	performer func(name string) *symbols.Symbol
+	// subsetting names the feature of the performer one it holds subsets or is subset by.
+	subsetting func(name string) string
 
 	// frame is where the condition being translated is read from — the held
 	// object stating it and the selections it applies under — and frames holds

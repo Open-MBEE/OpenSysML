@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,6 +47,41 @@ const provableModel = `package P {
 		constraint nonNeg { n >= 0 }
 	}
 	part obj : Counter;
+}
+`
+
+// generalActionModel: the action of the general type writes n and the object's type declares %s,
+// which the requirement reads as c.%s of a subject typed %s.
+const generalActionModel = `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : %[3]s; require constraint { c.%[2]s <= 3 } }
+	part def Base {
+		attribute n : Integer := 0;
+		action run { first start; then action bump { assign n := 5; } then done; }
+	}
+	part def Sub :> Base {
+		%[1]s
+		satisfy requirement sat : Bounded;
+	}
+	part obj : Sub;
+}
+`
+
+// statedByAPartModel: a part the performing object holds states the satisfaction and exhibits
+// a machine; both conform to the subject's type and only the performing object's n is written.
+const statedByAPartModel = `package P {
+	private import ScalarValues::*;
+	part def Common { attribute n : Integer := 0; }
+	requirement def Bounded { subject c : Common; require constraint { c.n <= 3 } }
+	part def Inner :> Common {
+		satisfy requirement innerSat : Bounded;
+		exhibit state m { entry; then s; state s; }
+	}
+	part def Outer :> Common {
+		part inner : Inner;
+		action run { first start; then action bump { assign n := 5; } then done; }
+	}
+	part obj : Outer;
 }
 `
 
@@ -326,5 +362,53 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		run(t, 1, violated, append(slices.Clone(nonNeg), broken)...)
 		run(t, 1, "at step 2: satisfaction satisfy sat: require condition evaluated to false: c.n <= limit",
 			append(slices.Clone(action), write(t, shadowedLimitModel))...)
+	})
+
+	t.Run("SMTReadsAFeatureOfTheObjectAsTheGeneralActionWritesIt", func(t *testing.T) {
+		needsSolver(t)
+		const checked = "violation: satisfy sat is false after 2 moves"
+		violated := func(read string) string {
+			return "satisfaction satisfy sat: require condition evaluated to false: c." + read + " <= 3"
+		}
+		for _, tc := range []struct{ name, declares, reads, subject, smt string }{
+			{"Redefined", "attribute :>> n : Integer;", "n", "Base", ""},
+			{"RedefinedUnderAnotherName", "attribute m :>> n;", "m", "Sub", ""},
+			{"DerivedOverTheRedefined", "attribute :>> n : Integer; attribute twice : Integer = n * 2;", "twice", "Sub", ""},
+			{"Subsetting", "attribute sub : Integer :> n;", "sub", "Sub",
+				"`sub` and `n` of the performing object are related by subsetting, which the encoding does not carry"},
+			{"BoundByAConnector", "attribute m : Integer; bind m = n;", "m", "Sub",
+				"a binding connector of the performing object ends at it"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				model := write(t, fmt.Sprintf(generalActionModel, tc.declares, tc.reads, tc.subject))
+				for _, action := range []string{"P::Base::run P::obj", "P::Sub::run P::obj"} {
+					run(t, 1, checked, "-engine", "check", "-action", action, model)
+					if tc.smt != "" {
+						run(t, 2, tc.smt, "-engine", "smt", "-action", action, model)
+						continue
+					}
+					run(t, 1, violated(tc.reads), "-engine", "smt", "-action", action, model)
+				}
+			})
+		}
+	})
+
+	t.Run("SMTLeavesASatisfactionAnotherObjectStatesNotCovered", func(t *testing.T) {
+		needsSolver(t)
+		model := write(t, statedByAPartModel)
+		run(t, 0, "standing: outcomes", "-engine", "check", "-action", "P::Outer::run P::obj", model)
+		run(t, 2, "not covered (smt: not encoded: satisfaction innerSat of another object: an object of P::Inner states it, not the performing object",
+			"-engine", "smt", "-action", "P::Outer::run P::obj", model)
+	})
+
+	t.Run("SMTLeavesARequirementFeatureWithADefaultNotCovered", func(t *testing.T) {
+		needsSolver(t)
+		for _, value := range []string{"default 0", "default = 0", ":= 0"} {
+			model := write(t, strings.NewReplacer("subject c : Counter;", "subject c : Counter; attribute limit : Integer "+value+";",
+				"c.n <= 10", "c.n <= limit").Replace(provableModel))
+			run(t, 1, "violation: satisfy sat is false after 2 moves", "-engine", "check", "-action", "P::Counter::run P::obj", model)
+			run(t, 2, "not covered (smt: not encoded: node start: satisfaction sat: it reads P::Bounded::limit, a feature the action does not carry",
+				"-engine", "smt", "-action", "P::Counter::run P::obj", model)
+		}
 	})
 }

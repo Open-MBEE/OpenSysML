@@ -54,8 +54,8 @@ func NewTranslator(ctx *runtime.Context, subject Subject) (*Translator, error) {
 }
 
 // PerformerSatisfaction translates a satisfaction the performing object's type states with no
-// `by` (SysML v2 §7.21.4): a read through the subject names the feature member finds.
-func PerformerSatisfaction(ctx *runtime.Context, assertion *runtime.SatisfyAssertion, member func(name string) *symbols.Symbol) (*Translator, []runtime.Condition, error) {
+// `by` (SysML v2 §7.21.4): a read through the subject names the feature held holds of it.
+func PerformerSatisfaction(ctx *runtime.Context, assertion *runtime.SatisfyAssertion, held runtime.Held) (*Translator, []runtime.Condition, error) {
 	if assertion == nil || assertion.Symbol == nil {
 		return nil, nil, fmt.Errorf("satisfaction: %w", runtime.ErrNoRequirement)
 	}
@@ -71,7 +71,7 @@ func PerformerSatisfaction(ctx *runtime.Context, assertion *runtime.SatisfyAsser
 	if target == nil {
 		target = assertion.Symbol
 	}
-	x.t.performer = member
+	x.t.performer, x.t.subsetting = held.PerformerMember, held.PerformerSubsetting
 	x.t.subjects = map[*symbols.Symbol][]*symbols.Symbol{}
 	for _, member := range ctx.SubjectMembersOf(target) {
 		x.t.subjects[member] = []*symbols.Symbol{}

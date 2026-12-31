@@ -175,7 +175,11 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 // conditions, or those of the requirement a satisfaction asserts of the performing object.
 func (e *Encoding) conditionsOf(ctx *runtime.Context, sym *symbols.Symbol, scope *symbols.Scope) (*solve.Translator, []runtime.Condition, PropertyKind, error) {
 	if assertion, err := ctx.SatisfyAssertionOf(sym); err == nil && assertion.StatingType() != nil {
-		translator, conds, err := solve.PerformerSatisfaction(ctx, assertion, e.held.PerformerMember)
+		if !e.held.PerformerStates(sym) {
+			return nil, nil, 0, &UnsupportedError{Construct: "satisfaction " + sym.Name + " of another object",
+				Reason: "an object of " + ctx.QualifiedName(assertion.StatingType()) + " states it, not the performing object; the encoding carries the performing object's features only"}
+		}
+		translator, conds, err := solve.PerformerSatisfaction(ctx, assertion, e.held)
 		return translator, conds, PropertySatisfaction, err
 	}
 	kind := PropertyConstraint
@@ -295,7 +299,7 @@ func (a *adoption) unheld(v, held *solve.Var) *solve.Term {
 	e := a.e
 	f, binds := a.bound[v.Symbol]
 	if _, _, owned := e.held.PerformerValue(v.Symbol); a.carry && !binds && owned {
-		e.features[held.Name], e.canonical[v.Symbol] = held, held
+		e.features[held.Name], e.canonical[e.held.PerformerFeature(v.Symbol)] = held, held
 		return nil
 	}
 	if !binds || a.reading[v.Symbol] {
