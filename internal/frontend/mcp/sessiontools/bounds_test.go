@@ -239,3 +239,23 @@ func TestManagerExpiredDefaultsBounded(t *testing.T) {
 		t.Fatalf("expiredDefaults still contains %s after ForgetExpired", lastOwner)
 	}
 }
+
+// TestManagerDefaultPerOwnerLimit pins the bound a manager has before SetLimits:
+// one owner opens DefaultMaxSessionsPerOwner sessions and the next is refused.
+func TestManagerDefaultPerOwnerLimit(t *testing.T) {
+	m := newTestManager(t)
+	if DefaultMaxSessionsPerOwner != 16 {
+		t.Errorf("DefaultMaxSessionsPerOwner = %d, want 16", DefaultMaxSessionsPerOwner)
+	}
+	for i := range DefaultMaxSessionsPerOwner {
+		if _, err := m.Open("alice", fmt.Sprintf("s%d", i)); err != nil {
+			t.Fatalf("open session %d of %d: %v", i+1, DefaultMaxSessionsPerOwner, err)
+		}
+	}
+	if _, err := m.Open("alice", "one-more"); !errors.Is(err, ErrTooManySessions) {
+		t.Fatalf("open past the default bound = %v, want ErrTooManySessions", err)
+	}
+	if _, err := m.Open("bob", "s0"); err != nil {
+		t.Errorf("another owner under the default bound: %v", err)
+	}
+}
