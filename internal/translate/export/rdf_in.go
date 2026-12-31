@@ -3810,9 +3810,8 @@ func (h *usageHeadWriter) included() error {
 			h.skip = append(h.skip, ast.RelReferences)
 		}
 		if len(d.identWords(el)) == 0 {
-			// `include <ref>;` states no kind keyword and takes the inclusion in
-			// its place; a typing by that same target is the one derived from it,
-			// and any other is one the usage states (`include n : U;`).
+			// `include <ref>;` has no kind keyword; a typing by the included case is
+			// derived from it, any other is stated (`include n : U;`).
 			h.words = append(h.words[:h.keywordAt:h.keywordAt], "include", strings.Join(included, ", "))
 			typed, err := d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelTyping])
 			if err != nil {

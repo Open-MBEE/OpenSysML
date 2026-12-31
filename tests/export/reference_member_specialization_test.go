@@ -7,9 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 )
 
-// A referenced member states its typing, specializations and multiplicity after
-// the reference (SysML.xtext IncludeUseCaseUsage, PerformActionUsageDeclaration,
-// ExhibitStateUsage); each comes back from the graph alone.
+// A referenced include, perform or exhibit states its typing, specializations
+// and multiplicity after the reference; each comes back from the graph alone.
 func TestReferenceMemberSpecializationPartComesBackFromTheGraphAlone(t *testing.T) {
 	t.Parallel()
 	members := []struct{ written, back string }{
