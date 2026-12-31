@@ -44,9 +44,9 @@ export interface SceneDynamics {
   state: string;
   /** What the sampled state is, as the plot's axis names it: `volume`. */
   quantity: string;
-  /** The performer's feature the action's assertion bounds the state by: `capacity`. */
+  /** The performer's feature its requirement bounds the state by: `capacity`. */
   bound: string;
-  /** The assertion the run checks at every step: `neverOverflows`. */
+  /** The requirement the performer satisfies, checked at every step of the run: `neverOverflows`. */
   constraint: string;
 }
 
@@ -154,7 +154,7 @@ export const BUCKET_SCENE: Scene = {
       activeLabel: "Turn the tap back up",
       rootSymbol: "BucketDemo::gentleBucket",
       view: "#interconnection:BucketDemo::gentleBucket",
-      hint: "gentleBucket is the same Bucket with inflow = 2.0: Run now fills it at 2 L/s, and the same assertion is checked at every step.",
+      hint: "gentleBucket is the same Bucket with inflow = 2.0: Run now fills it at 2 L/s, and the same requirement is checked at every step.",
       program: { kind: "dynamics", performer: "BucketDemo::gentleBucket", ...FILL },
     },
   ],

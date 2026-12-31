@@ -33,8 +33,11 @@ type stmtEnv struct {
 	localCells    *bodyCells
 	localHeld     map[*symbols.Symbol]string
 	unvaluedLocal map[string]bool
-	frames        []map[string]Value
-	cells         []*bodyCells
+	// statedLocal names the root locals a calc body stated without a value that no
+	// step has written: a read of the usage's member answers those as unset.
+	statedLocal map[string]bool
+	frames      []map[string]Value
+	cells       []*bodyCells
 	// held indexes, per frame, the features the frame's declarations are.
 	held []map[*symbols.Symbol]string
 	// unvalued names, per frame, the features a frame declares but holds no value
@@ -108,6 +111,18 @@ func (env *stmtEnv) declareUnvalued(name string) {
 	env.unvalued[depth-1][name] = true
 }
 
+// stateWithoutValue records that the body's own data holds name as stated without a
+// value: bound null for the body to read, unset to a read of the member from outside.
+func (env *stmtEnv) stateWithoutValue(name string) {
+	if len(env.frames) != 0 {
+		return
+	}
+	if env.statedLocal == nil {
+		env.statedLocal = make(map[string]bool)
+	}
+	env.statedLocal[name] = true
+}
+
 // frameDeclares reports whether the i-th entered block declares name, valued or not.
 func (env *stmtEnv) frameDeclares(i int, name string) bool {
 	if _, ok := env.frames[i][name]; ok {
@@ -129,6 +144,7 @@ func (env *stmtEnv) declare(ctx *Context, name string, value Value) {
 		return
 	}
 	delete(env.unvaluedLocal, name)
+	delete(env.statedLocal, name)
 	if env.localCells != nil {
 		ctx.writeBodyCell(env.localCells, name, value)
 	} else {
@@ -160,6 +176,7 @@ func (env *stmtEnv) assignRootLocal(ctx *Context, name string, value Value) bool
 		return false
 	}
 	delete(env.unvaluedLocal, name)
+	delete(env.statedLocal, name)
 	if env.localCells != nil {
 		ctx.writeBodyCell(env.localCells, name, value)
 	} else {
@@ -242,6 +259,9 @@ func (env *stmtEnv) writeLocal(ctx *Context, depth int, name string, value Value
 		locals, cells, unvalued = env.frames[depth-1], env.cells[depth-1], env.unvalued[depth-1]
 	}
 	delete(unvalued, name)
+	if depth == 0 {
+		delete(env.statedLocal, name)
+	}
 	if cells != nil {
 		ctx.writeBodyCell(cells, name, value)
 	} else {
@@ -335,6 +355,7 @@ func (env *stmtEnv) localFrame() frame {
 func (env *stmtEnv) rootFrame() frame {
 	root := env.bodyFrame(env.locals, env.localCells, env.unvaluedLocal)
 	root.write = env.rootWrite
+	root.stated = env.statedLocal
 	return root
 }
 
@@ -1089,6 +1110,9 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			e.env.declareUnvalued(s.Name)
 		} else {
 			e.env.declare(e.ctx, s.Name, Value{Kind: ValNull})
+			if _, calc := e.host.(*calcStmtHost); calc {
+				e.env.stateWithoutValue(s.Name)
+			}
 		}
 		e.env.hold(e.ctx, s.Symbol, s.Name)
 		return flowNext, nil

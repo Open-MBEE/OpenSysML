@@ -21,6 +21,9 @@ type frame struct {
 	// unvalued marks names the frame declares but holds no value for: a read
 	// answers as missing, a write binds.
 	unvalued map[string]bool
+	// stated marks names a calc body stated without a value and nothing has written
+	// since: the null the frame holds for one is the run's, not a value of the model.
+	stated map[string]bool
 	// aliases map the name of a redefined feature to the name of the feature
 	// redefining it, which the frame binds it under (`in g :>> x` holds x as g).
 	aliases map[string]string
@@ -29,6 +32,9 @@ type frame struct {
 	// it under, so a read resolved to a feature finds its cell whatever else
 	// shares the name (feature_identity.go).
 	held map[*symbols.Symbol]string
+	// first gives a nested state's attribute still pending under a name its first value,
+	// set while that state's attributes are initialized (initializeStateAttributes).
+	first func(key string) (bool, error)
 	// perf is the action performance vars belongs to, if any, whose flow's nodes
 	// the frame also answers for (action_frame.go).
 	perf *actionFrame
@@ -147,7 +153,7 @@ func (f frame) performs() *symbols.Symbol {
 // the same run and performance.
 func (f frame) withVars(vars map[string]Value) frame {
 	return frame{
-		vars: vars, masked: f.masked, visible: f.visible, unvalued: f.unvalued,
+		vars: vars, masked: f.masked, visible: f.visible, unvalued: f.unvalued, stated: f.stated,
 		aliases: f.aliases, held: f.held, perf: f.perf, owner: f.owner, lexical: f.lexical, write: f.write,
 		performed: f.performed, run: f.run, merged: f.merged, firing: f.firing, machine: f.machine,
 	}
@@ -272,6 +278,7 @@ func (f *frame) markUnvalued(name string) {
 func (f frame) set(name string, value Value) {
 	name = program.Canonical(f.aliases, name)
 	delete(f.unvalued, name)
+	delete(f.stated, name)
 	if f.slots != nil && f.slots.set(name, value) {
 		return
 	}
@@ -282,6 +289,7 @@ func (f frame) set(name string, value Value) {
 func (f frame) setBody(ctx *Context, name string, value Value) {
 	name = program.Canonical(f.aliases, name)
 	delete(f.unvalued, name)
+	delete(f.stated, name)
 	if f.slots != nil && f.slots.set(name, value) {
 		return
 	}
@@ -296,6 +304,7 @@ func (f frame) setBody(ctx *Context, name string, value Value) {
 func (f frame) bindParam(i int, name string, value Value) {
 	name = program.Canonical(f.aliases, name)
 	delete(f.unvalued, name)
+	delete(f.stated, name)
 	if f.slots != nil {
 		f.slots.bind(i, value)
 		return
@@ -365,6 +374,7 @@ func (f frame) snapshot() frame {
 		}
 	}
 	out.unvalued = maps.Clone(f.unvalued)
+	out.stated = maps.Clone(f.stated)
 	if len(f.aliases) > 0 {
 		out.aliases = make(map[string]string, len(f.aliases))
 		for name, alias := range f.aliases {

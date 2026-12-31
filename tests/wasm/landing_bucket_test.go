@@ -96,7 +96,7 @@ func TestLandingBucketModel(t *testing.T) {
 		wantError   string
 	}{
 		// 3 L/s in: the volume passes the 10 L capacity inside the step that ends at t = 7.5 s.
-		{"BucketDemo::bucket", 16, 7.5, 10.15973, "constraint neverOverflows: assertion evaluated to false"},
+		{"BucketDemo::bucket", 16, 7.5, 10.15973, "satisfaction satisfy neverOverflows: require condition evaluated to false"},
 		// 2 L/s in: the volume levels off below the capacity and the run completes.
 		{"BucketDemo::gentleBucket", 41, 20, 7.94610, ""},
 	} {

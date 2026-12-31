@@ -440,7 +440,7 @@ func (ctx *Context) readInSatisfaction(a *SatisfyAssertion, subject *Instance, b
 
 // checkSatisfactionOn is CheckSatisfactionOn evaluated on the object it resolved
 // to, named by where it was reached from.
-func (ctx *Context) checkSatisfactionOn(a *SatisfyAssertion, target *symbols.Symbol, reached carrier, by satisfier) (_ CheckResult, retErr error) {
+func (ctx *Context) checkSatisfactionOn(a *SatisfyAssertion, target *symbols.Symbol, reached carrier, by satisfier, frames ...frame) (_ CheckResult, retErr error) {
 	subject := reached.instance
 
 	// Every subject the chain declares names the object `by` supplies, which is
@@ -472,6 +472,7 @@ func (ctx *Context) checkSatisfactionOn(a *SatisfyAssertion, target *symbols.Sym
 		self:     subject,
 		element:  a.Text(),
 		bindings: mapFrame(bindings),
+		frames:   maskedFrames(maskedFrames(frames, bindings), ctx.conditionFeatures(target)),
 		negated:  a.Negated,
 		about:    a.AssertedRequirement(),
 	}

@@ -2773,7 +2773,33 @@ constraint small`); a state where it is false fails a plain run and is a violati
 one where it cannot be evaluated is neither. The same holds of an action declared in another's
 body, over its own performance, of a single step of a paused action, and of a state
 definition, which is an action definition: its asserted constraint is evaluated at every state
-of the machine. Two behaviors checked together that assert a constraint of one name have each
+of the machine. A `satisfy` the performing object's type states with no `by`, whose subject
+is the object (SysML v2 7.21.4, 8.4.17.3), holds at all times too: it is evaluated at every
+state of an action or machine the object performs (`checking satisfy bounded`), the
+requirement reading the performance under way through its subject (`subject.fill.level`) and
+its own features ahead of a same-named feature of the action or machine. `-engine smt` does
+not encode such a satisfaction: a run whose performer states one is *not covered* (`not
+encoded: satisfaction of the performing object`), with or without `-check-property`, where
+`-engine check` decides it. An action the object performs (`perform action`) or a machine it
+exhibits that has no time to wait for runs while the object is created, so a satisfaction it
+breaks fails it there: the plain run reports that failure and `-engine check` reports it as a
+violation with no move (`failure after 0 moves: performed action run of object #1:
+satisfaction satisfy bounded: ...`), as it does any other failure of that start.
+That holds of a machine with no initial state (`no initial state found`), of an object a
+part holds, and of each side of a succession between two performed actions; a constraint the
+action itself asserts is worded as that failure too (`failure after 0 moves: performed action
+run of object #1: constraint small: ...`). `-engine explore` reports the same failure as the
+one outcome of the run (`error: performed action run of object #1: satisfaction satisfy
+bounded: ...`, exit 1), for an action and for a machine.
+`-engine smt` still encodes that performance, so it reports a constraint the action itself
+asserts as before and leaves a satisfaction not covered, and `-engine all` then answers with
+`check`'s violation. A known
+limit: the subject reads the performance under way only of an action the object performs, so
+a requirement reading a feature of a plain `action run` of its subject (`subject.run.x`)
+reads that feature as declared, not as the run assigns it. A
+requirement the object only carries, a satisfaction naming another object with `by`, and an
+`assert constraint` of the object's type are asserted of no state of the run: `-validate`
+reports them of the object as the run left it. Two behaviors checked together that assert a constraint of one name have each
 named by its behavior (`assert constraint small of Proof::Kept`). Asked with no property of an action that asserts
 none, `smt` proves only that no schedule deadlocks or fails, and says so:
 

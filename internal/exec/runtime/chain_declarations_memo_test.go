@@ -26,7 +26,8 @@ func chainNoteAllocs(t *testing.T, n int) (float64, int) {
 		t.Fatal("rig.panel.area did not parse as a nested chain")
 	}
 	base, parts := ast.FeatureChainBase(chain)
-	if decls := ec.chainDeclarations(chain, base, parts); decls == nil || len(decls.syms) != 2 || decls.syms[0] != lookupOne(t, idx, "test::Rig::panel") || decls.syms[1] != lookupOne(t, idx, "test::Panel::area") {
+	x := ec.lowered(chain)
+	if decls := ec.chainDeclarations(x, chain, base, parts); decls == nil || len(decls.syms) != 2 || decls.syms[0] != lookupOne(t, idx, "test::Rig::panel") || decls.syms[1] != lookupOne(t, idx, "test::Panel::area") {
 		t.Fatalf("chainDeclarations(rig, panel.area) = %v, want Rig::panel and Panel::area", decls)
 	}
 	flatten := testing.AllocsPerRun(20, func() {
@@ -37,7 +38,7 @@ func chainNoteAllocs(t *testing.T, n int) (float64, int) {
 	note := testing.AllocsPerRun(20, func() {
 		for i := 0; i < n; i++ {
 			base, parts := ast.FeatureChainBase(chain)
-			ec.restoreChain(ec.noteChainMembers(chain, base, parts))
+			ec.restoreChain(ec.noteChainMembers(x, chain, base, parts))
 		}
 	})
 	return note - flatten, len(ctx.model.chainDeclarations)

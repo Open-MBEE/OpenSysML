@@ -1507,6 +1507,11 @@ func (p *Parser) parsePostModifiers(kind ast.UsageKind) featureMods {
 // into m and reports whether it closed one; any other kind has it diagnosed.
 func (p *Parser) parseTerminateClose(kind ast.UsageKind, m *featureMods) bool {
 	t := p.advance()
+	if p.referenceMember != "" {
+		// A TerminateNode declares its own action (SysML.xtext TerminateNode).
+		p.error(t.Span, "'terminate' closes an action usage that declares its action: a '"+p.referenceMember+"' reference names an existing one")
+		return false
+	}
 	if kind != ast.UsageAction {
 		p.error(t.Span, "'terminate' closes an action usage: a "+kind.String()+" usage is no terminate action usage")
 		return false
@@ -1876,10 +1881,9 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 				p.error(p.peek().Span, "expected a use case reference after 'include'")
 			}
 
-			// Optional multiplicity after reference
-			if p.at(lexer.LBracket) {
-				u.Multiplicity = p.parseMultiplicity()
-			}
+			// FeatureSpecializationPart? ValuePart? (SysML.xtext:2300)
+			p.parseFeatureSpecializationPart(u)
+			p.parseUsageValue(u)
 
 			// Expect semicolon or body
 			if p.accept2(lexer.Semicolon) {
@@ -2579,8 +2583,7 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 			if !p.atKeyword("by") {
 				u.Ident = p.parseUsageIdentification(kind)
 			}
-			declRels := p.parseRelationships(declFeature)
-			u.Relationships = append(u.Relationships, declRels...)
+			p.parseFeatureSpecializationPart(u)
 		} else if reqName := p.parseChainedName(); reqName != nil {
 			// SysML.xtext:2119's OwnedReferenceSubsetting reaches a nested feature
 			// through a '.' chain (KerML.xtext:699).
@@ -2588,10 +2591,13 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 				Kind:   ast.RelReferences,
 				Target: reqName,
 			})
-			// The reference form takes specializations of its own:
-			// `verify r :>> massRequirement;` (SysML.xtext:2272,
-			// RequirementVerificationUsage's `FeatureSpecialization*`).
-			u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+			// A satisfaction takes a FeatureSpecializationPart, multiplicity included
+			// (SysML.xtext:2119); a verification `FeatureSpecialization*` (:2272).
+			if keyword == "verify" {
+				u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+			} else {
+				p.parseFeatureSpecializationPart(u)
+			}
 		}
 
 		// ValuePart? — a satisfy usage may bind a value like any usage.
@@ -3965,12 +3971,18 @@ func (p *Parser) parseReferenceMemberUsage(start int, kind ast.UsageKind, kw, no
 		p.error(p.peek().Span, fmt.Sprintf("expected a %s reference after '%s'", noun, kw))
 	}
 
-	// FeatureSpecializationPart? ValuePart?
-	if p.at(lexer.LBracket) {
-		u.Multiplicity = p.parseMultiplicity()
+	// FeatureSpecializationPart? ValuePart?; a VariantReference takes
+	// `FeatureSpecialization*` (SysML.xtext:640).
+	if kw == "variant" {
+		if p.at(lexer.LBracket) {
+			u.Multiplicity = p.parseMultiplicity()
+		}
+		u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+	} else {
+		p.referenceMember = kw
+		p.parseFeatureSpecializationPart(u)
+		p.referenceMember = ""
 	}
-	specRels := p.parseRelationships(declFeature)
-	u.Relationships = append(u.Relationships, specRels...)
 	if allowValue {
 		p.parseUsageValue(u)
 	}

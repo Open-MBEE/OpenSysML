@@ -1111,6 +1111,7 @@ func (s *stateRegion) initial(entered bool) {
 		s.m.w.line(entryThen(true, name, to))
 	default:
 		s.m.unbound(eff, "an initial transition accepts no signal")
+		s.m.enteredBy[eff] = true
 		s.m.w.line(entryThen(s.m.inlineBehavior("entry action", eff, t), name, to))
 	}
 	if e.donor == nil {
@@ -2302,6 +2303,27 @@ func (m *migration) inlineBehaviorHeaded(kw, head string, b, owner *sysmlv1.Elem
 	return m.writeInlineBody(kw, b, owner, header)
 }
 
+// statingIdentity is enclose leaving room in the body it writes for the identities that
+// body states of inline action b: after what it holds, or as all of a body that holds nothing.
+func (m *migration) statingIdentity(b *sysmlv1.Element, enclose func(string, func())) func(string, func()) {
+	return func(header string, body func()) {
+		held := false
+		text := m.w.aside(func() {
+			enclose(header, func() {
+				body()
+				if held = m.w.buf().Len() > 0; held {
+					m.w.holeLast(func() { m.inlineIdentity(b) })
+				}
+			})
+		})
+		if held {
+			_, _ = m.w.buf().WriteString(text)
+			return
+		}
+		m.w.holeLast(func() { enclose(header, func() { m.inlineIdentity(b) }) })
+	}
+}
+
 // effectClause reports whether kw is a transition's effect, which its target
 // follows on the next line, so no `;` may end it; a state's action stands alone.
 func effectClause(kw string, owner *sysmlv1.Element) bool {
@@ -2314,6 +2336,11 @@ func (m *migration) writeInlineBody(kw string, b, owner *sysmlv1.Element, header
 	enclose := m.w.block
 	if effectClause(kw, owner) {
 		enclose = m.w.braced
+	}
+	// The action's xmi:id gives way to an xmi:id that is an id derived of it.
+	m.givesWay[b] = true
+	if m.projectID != "" && owner.Type == "Transition" && m.nameOf(b) != "" {
+		enclose = m.statingIdentity(b, enclose)
 	}
 	switch b.Type {
 	case "Activity":

@@ -1,0 +1,9 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "fromInitial": {"type": "Integer", "value": 0},
+    "fromBound": {"type": "Integer", "value": 0}
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "onDefault": {"type": "Integer", "value": 5},
+    "onRedefined": {"type": "Integer", "value": 21},
+    "memberOnRedefined": {"type": "Integer", "value": 21},
+    "siblingOnRedefined": {"type": "Integer", "value": 21},
+    "siblingPartOnDefault": {"type": "Integer", "value": 15},
+    "siblingPartOnRedefined": {"type": "Integer", "value": 31},
+    "outsideBody": {"type": "Integer", "value": 21}
+  }
+}

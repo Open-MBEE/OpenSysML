@@ -79,7 +79,7 @@ export function graphDrawing(svgText: string, edges: readonly GraphEdge[], doc: 
     throw new Error("Graphviz drew no graph");
   }
   const [, , width, height] = (source.getAttribute("viewBox") ?? "").split(/\s+/u).map(Number);
-  if (!(width > 0) || !(height > 0)) {
+  if (![width, height].every((side) => side > 0)) {
     throw new Error("Graphviz drew a graph of no size");
   }
   const group = doc.importNode(graph, true) as unknown as SVGGElement;

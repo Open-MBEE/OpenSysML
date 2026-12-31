@@ -33,6 +33,12 @@ func beginInvocation(ctx *Context, start Starter) (*invocationRun, error) {
 	if err != nil {
 		return r, err
 	}
+	// A behavior the object's creation already ran to its failure is attached
+	// ended: the failure is the start's, not a state to search.
+	if err := inv.StartFailure(ctx); err != nil {
+		inv.Release()
+		return r, err
+	}
 	r.inv = inv
 	return r, nil
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -361,9 +362,37 @@ func resolveJobs() (int, error) {
 // conversion, migration, sync, query, graph, evaluation, check or listing).
 func modelRunRequested() bool {
 	return renderDoc != "" || renderDocsDir != "" || renderView != "" || renderAllDir != "" ||
-		convertFormat != "" || migrateFormat != "" || flagGiven("sync-diff") || flagGiven("sync-apply") ||
+		convertFormat != "" || migrateFormat != "" || syncDiffWith != "" || syncApplyTo != "" ||
 		queryText != "" || graphsSubject != "" || len(evalExprs) > 0 || modelChecks.requested() ||
-		flagGiven("list") || flagGiven("list-kind") || flagGiven("list-form")
+		listWhat != "" || listKinds != "" || listForm != ""
+}
+
+// operations are the flags outside modelRunRequested and rewritesModel that each ask
+// for work of their own, read by value: one switched off or given empty asks for
+// none. A new one belongs here, so a mode that is the whole run refuses it.
+var operations = map[string]func() bool{
+	"html-default-css": func() bool { return htmlShowCSS },
+	"metaclass-graph":  func() bool { return metaclassGraph },
+	"metamodel-table":  func() bool { return metamodelTable },
+	"bundle":           func() bool { return bundleDir != "" },
+	"unbundle":         func() bool { return unbundleFile != "" },
+	"compile":          func() bool { return compileCalc != "" },
+	"import-diagram":   func() bool { return importDiagramPath != "" },
+	"import":           func() bool { return slices.ContainsFunc(dataImports, func(path string) bool { return path != "" }) },
+}
+
+// anotherOperation reports whether the run asked for work beyond the flags named,
+// which a mode that is the whole run would otherwise leave undone without a word.
+func anotherOperation(own ...string) bool {
+	if modelRunRequested() || rewritesModel() {
+		return true
+	}
+	for name, asked := range operations {
+		if !slices.Contains(own, name) && asked() {
+			return true
+		}
+	}
+	return false
 }
 
 // flagGiven reports whether the run named this flag, which an empty value
@@ -651,7 +680,7 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || metaclassGraph || metamodelTable:
+		case anotherOperation("html-default-css"):
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven():
@@ -675,7 +704,7 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy of the pinned metamodel, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || htmlShowCSS || metamodelTable:
+		case anotherOperation("metaclass-graph"):
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
@@ -697,7 +726,7 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the pinned metamodel's table, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || htmlShowCSS:
+		case anotherOperation("metamodel-table"):
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the metamodel table and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
@@ -724,7 +753,7 @@ func runCLI() int {
 			fmt.Fprintln(os.Stderr, "sysml: -bundle writes an archive and -unbundle a directory; ask for one per run")
 		case bundleDir == "" && unbundleFile == "":
 			fmt.Fprintln(os.Stderr, "sysml: -bundle names the project directory to archive and -unbundle the archive to write out; neither may be empty")
-		case len(args) > 0 || modelChecks.requested() || convertFormat != "" || migrateFormat != "" || renderView != "" || renderDoc != "" || len(evalExprs) > 0:
+		case len(args) > 0 || anotherOperation("bundle", "unbundle"):
 			fmt.Fprintln(os.Stderr, "sysml: -bundle and -unbundle copy a project and load no model; run them on their own")
 		default:
 			if bundleDir != "" {

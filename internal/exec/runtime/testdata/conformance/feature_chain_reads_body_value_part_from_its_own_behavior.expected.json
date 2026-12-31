@@ -1,0 +1,9 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "throughBody": {"type": "Integer", "value": 3},
+    "besideInBody": {"type": "Integer", "value": 9}
+  }
+}

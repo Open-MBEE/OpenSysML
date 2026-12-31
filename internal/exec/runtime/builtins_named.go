@@ -4,8 +4,8 @@ import (
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -70,15 +70,14 @@ func (ec *EvalContext) deferredCount(val Value) semantics.Range {
 		return countOf(val)
 	}
 	env := val.exprEnv(ec)
-	body, ok := val.expr().(*ast.BodyExpr)
-	if !ok {
-		return ec.declaredCount(env.scope, ec.ctx.model.loweredExpr(env.scope, val.expr()))
+	body := ec.ctx.model.loweredExpr(env.scope, val.expr())
+	if body.expr().Kind != program.ExprBody {
+		return ec.declaredCount(env.scope, body)
 	}
-	if body.Result == nil || env.scope == nil {
+	if body.entry.Answer == nil || env.scope == nil {
 		return openRange()
 	}
-	within := symbols.BodyExprScope(env.scope, body)
-	return ec.declaredCount(within, ec.ctx.model.loweredExpr(within, body.Result))
+	return ec.declaredCount(body.entry.Within, body.answer())
 }
 
 // builtinControlIf is ControlFunctions::'if'(test, thenValue, elseValue): the
