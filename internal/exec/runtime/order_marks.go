@@ -91,7 +91,7 @@ func makeWrittenPlaceKey(serial int64, p lower.Place) writtenPlaceKey {
 type orderMarks struct {
 	entries       []orderMark
 	seeds         map[int64]markSeed
-	objects       map[featureMarkKey][]int64
+	objects       objectMarks
 	writtenPlaces map[writtenPlaceKey]bool
 }
 
@@ -105,20 +105,69 @@ func (m orderMarks) clone() orderMarks {
 			out.seeds[s] = seed
 		}
 	}
-	if m.objects != nil {
-		out.objects = maps.Clone(m.objects)
-	}
+	out.objects = m.objects.clone()
 	if m.writtenPlaces != nil {
 		out.writtenPlaces = maps.Clone(m.writtenPlaces)
 	}
 	return out
 }
 
-func (m *orderMarks) setObject(key featureMarkKey, by []int64) {
-	if m.objects == nil {
-		m.objects = make(map[featureMarkKey][]int64)
+// objectMark is one feature of an object and the choice points its value stands on.
+type objectMark struct {
+	key featureMarkKey
+	by  []int64
+}
+
+// objectMarks is what the features written on objects stand on, in the order first
+// written: a run writing few is scanned, one writing more than objectMarkScanLimit indexed.
+type objectMarks struct {
+	list  []objectMark
+	index map[featureMarkKey]int
+}
+
+// objectMarkScanLimit is how many marks are found by scanning before an index is kept.
+const objectMarkScanLimit = 8
+
+func (o *objectMarks) at(key featureMarkKey) (int, bool) {
+	if o.index != nil {
+		i, ok := o.index[key]
+		return i, ok
 	}
-	m.objects[key] = by
+	i := slices.IndexFunc(o.list, func(m objectMark) bool { return m.key == key })
+	return i, i >= 0
+}
+
+// get is what the feature stands on, and whether a write of it was recorded.
+func (o *objectMarks) get(key featureMarkKey) ([]int64, bool) {
+	if i, ok := o.at(key); ok {
+		return o.list[i].by, true
+	}
+	return nil, false
+}
+
+func (o *objectMarks) set(key featureMarkKey, by []int64) {
+	if i, ok := o.at(key); ok {
+		o.list[i].by = by
+		return
+	}
+	o.list = append(o.list, objectMark{key: key, by: by})
+	switch {
+	case o.index != nil:
+		o.index[key] = len(o.list) - 1
+	case len(o.list) > objectMarkScanLimit:
+		o.index = make(map[featureMarkKey]int, 2*len(o.list))
+		for i, m := range o.list {
+			o.index[m.key] = i
+		}
+	}
+}
+
+func (o objectMarks) clone() objectMarks {
+	return objectMarks{list: slices.Clone(o.list), index: maps.Clone(o.index)}
+}
+
+func (m *orderMarks) setObject(key featureMarkKey, by []int64) {
+	m.objects.set(key, by)
 }
 
 func (m *orderMarks) recordWrittenPlace(serial int64, p lower.Place) {
@@ -518,7 +567,8 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 		}
 		ownsOwn := p.Via == nil && ctx.instanceOwnsFeature(inst, p)
 		matchedObj := false
-		for key, by := range marks.objects {
+		for _, mark := range marks.objects.list {
+			key, by := mark.key, mark.by
 			if key.inst == nil || key.fv == nil || key.fv.Feature == nil {
 				continue
 			}

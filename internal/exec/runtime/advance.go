@@ -337,17 +337,24 @@ func (ctx *Context) contended(w clockWaiter) bool {
 // gateFutures readies the futures of this instant's executors under a policy
 // interleaving turns, reporting whether one does.
 func (ctx *Context) gateFutures() bool {
-	if sched := ctx.scheduling(); !sched.interleavesTurns() && !sched.checking() {
+	if !ctx.weighsFutures() {
 		return false
 	}
 	ctx.futureFootprints().gate()
 	return true
 }
 
+// weighsFutures reports whether the policy interleaves turns, so that what an
+// executor may yet do decides who moves next; no other policy asks for a footprint.
+func (ctx *Context) weighsFutures() bool {
+	sched := ctx.scheduling()
+	return sched.interleavesTurns() || sched.checking()
+}
+
 // endContended reports whether the driver's next move may end its run while
 // another executor may still move at this instant: an end observes every place.
 func (ctx *Context) endContended(driver clockWaiter) bool {
-	return mayEnd(driver) && ctx.gateFutures() && len(ctx.rivals(driver)) > 0
+	return ctx.weighsFutures() && mayEnd(driver) && ctx.gateFutures() && len(ctx.rivals(driver)) > 0
 }
 
 // mayEnd reports whether the executor's next move may end its performance: a
