@@ -3322,7 +3322,6 @@ type usageHeadWriter struct {
 	referenced     bool
 	// multPart is the multiplicity still to place, typedPart the one the typing clause takes.
 	multPart, typedPart string
-	namedMult           bool
 	typed               []string
 	relationships       []string
 }
@@ -3627,8 +3626,8 @@ func (h *usageHeadWriter) declaredPrefix() error {
 			}
 		}
 		h.prefix, h.hasPrefix = "assert", true
-		// `assert <ref>` states only the constraint it names; one with members
-		// or a `not` is the anonymous declaration `assert constraint references`.
+		// `assert <ref>` only names a constraint; members, a `not` or a declared
+		// name make it an `assert constraint` declaration (SysML v2 7.20.3).
 		bodied := h.negated
 		for _, child := range el.children {
 			bodied = bodied || !child.implied
@@ -3637,6 +3636,12 @@ func (h *usageHeadWriter) declaredPrefix() error {
 			h.keyword = "assert"
 		}
 		if h.keyword == "assert" {
+			if len(h.identWords) > 0 {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the `assert` declaration <%s>", el.iri),
+					Note: "it declares a name (sysml:declaredName), which `assert` written as the kind keyword cannot: the name after it is the constraint it refers to, so the notation would come back as a reference to a different element; a declaration is written `assert constraint <name>`",
+				}
+			}
 			h.keyword, h.asserted = "", true
 		}
 	}
@@ -3835,7 +3840,7 @@ func (h *usageHeadWriter) referenceWords() error {
 	// as `event m.start` and `assert c` name an occurrence or a constraint.
 	effectReference := h.keyword == "" && el.metaclass == mPerform && len(h.references) > 0 && d.effectMembership(el)
 	referencing := referenceMemberKeyword(h.keyword) || h.keyword == "event" || h.asserted || h.variantReference || effectReference
-	if referencing && len(h.identWords) > 0 && !h.asserted {
+	if referencing && len(h.identWords) > 0 {
 		// `event e;` names the `e` it refers to; a declared `e` spells its kind
 		// keyword out (`event occurrence e;`), which the graph does not state.
 		return &UnsupportedError{
@@ -3905,7 +3910,7 @@ func (h *usageHeadWriter) multiplicity() error {
 	switch {
 	case inline && len(h.identWords) > 0 && h.multPart != "":
 		h.identWords[len(h.identWords)-1] += h.multPart
-		h.namedMult, h.multPart = true, ""
+		h.multPart = ""
 	case inline && h.referenced && h.multPart != "":
 		h.words[len(h.words)-1] += h.multPart
 		h.multPart = ""
@@ -4078,15 +4083,6 @@ func (h *usageHeadWriter) closing() (string, error) {
 	// An assignment stating no sysx:assignedValue is an older graph's, whose value is the operand after `:=`.
 	if _, assigned := d.stringOf(el, rdf.OpenSysML+xAssignedValue); el.metaclass == mAssignment && !assigned {
 		hasValue = false
-	}
-	// `assert c;`, `assert c[1]` and `assert c { … }` name the `c` they refer to;
-	// a declared `c` is read only where a typing, specialization or value follows.
-	if h.asserted && len(h.identWords) > 0 && !strings.HasPrefix(h.identWords[0], "<") &&
-		(h.namedMult || (len(h.relationships) == 0 && !hasValue)) {
-		return "", &UnsupportedError{
-			What: fmt.Sprintf("the `assert` declaration <%s>", el.iri),
-			Note: "it declares a name (sysml:declaredName) that nothing but a body or a multiplicity follows, the shape in which `assert <name>` names the constraint it refers to, so the notation would come back as a reference to a different element; a declaration is written `assert constraint <name>`",
-		}
 	}
 	if hasValue {
 		head += " " + d.valueOperator(el) + " " + value
@@ -5858,6 +5854,12 @@ func (d *decoder) multiplicityText(el *element) string {
 	lower, hasLower := d.stringOf(el, rdf.SysML+pLowerBound)
 	upper, hasUpper := d.stringOf(el, rdf.SysML+pUpperBound)
 	return multiplicityNotation(lower, upper, hasLower, hasUpper)
+}
+
+// statesMultiplicityPart reports whether el states any of a MultiplicityPart:
+// bounds, `ordered` or `nonunique`.
+func (d *decoder) statesMultiplicityPart(el *element) bool {
+	return d.multiplicityText(el) != "" || d.boolOf(el, rdf.SysML+"isOrdered") || d.nonunique(el)
 }
 
 // multiplicityNotation writes the bounds a subject states, or "" for none.
