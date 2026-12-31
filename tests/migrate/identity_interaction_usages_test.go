@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
 // The occurrence usage by which a block binds an interaction's lifelines to its features takes
@@ -148,4 +150,53 @@ func TestInteractionUsesRepeatedAndNestedTakeDistinctIds(t *testing.T) {
 			t.Errorf("%s is written %d times", id, n)
 		}
 	}
+}
+
+// An interaction use written without a name gives its xmi:id up, with a note, to an xmi:id of
+// the document that would be an id derived of it, which that element keeps.
+func TestInteractionUseWithoutANameGivesWayToAnIdDerivedOfIt(t *testing.T) {
+	for _, suffix := range []string{"_om", "_p0"} {
+		t.Run(suffix, func(t *testing.T) {
+			held := "_oUse" + suffix
+			r := migrateProject(t, fixtureWith(t, "interaction_use", `"_runAt30"`, `"`+held+`"`), "p")
+			wantClean(t, "interaction_use.sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Model::Rig::Run::m::at30", held, "p")
+			if bytes.Contains(r.Notation, []byte(`id = "_oUse"`)) {
+				t.Error("_oUse is written beside an id derived of it")
+			}
+			var noted bool
+			for _, e := range entriesFor(r, "_oUse") {
+				noted = noted || strings.Contains(e.Note, "its xmi:id is not written as its identity: the xmi:id "+held+" of another element is an id derived of it")
+			}
+			if !noted {
+				t.Errorf("_oUse entries = %+v", entriesFor(r, "_oUse"))
+			}
+		})
+	}
+}
+
+// An interaction use under a combined fragment's operand, named or not, is written as an
+// occurrence usage that takes no id: a known limit.
+func TestInteractionUseUnderAnOperandTakesNoId(t *testing.T) {
+	const use = `<fragment xmi:type="uml:InteractionUse" xmi:id="_oUse" covered="_olC _olM" refersTo="_spinup">
+          <argument xmi:type="uml:LiteralReal" xmi:id="_oUseRpm" value="5.0"/>
+        </fragment>`
+	r := migrateProject(t, fixtureWith(t, "interaction_use", use, use+`
+        <fragment xmi:type="uml:CombinedFragment" xmi:id="_opt" interactionOperator="opt">
+          <operand xmi:type="uml:InteractionOperand" xmi:id="_optA">
+            <fragment xmi:type="uml:InteractionUse" xmi:id="_opUse" covered="_olC _olM" refersTo="_spinup"/>
+            <fragment xmi:type="uml:InteractionUse" xmi:id="_opNamed" name="again" covered="_olC _olM" refersTo="_spinup"/>
+          </operand>
+        </fragment>`), "p")
+	wantClean(t, "interaction_use.sysml", r)
+	wantTarget(t, r, "_opUse", migrate.Mapped, "'spin Up2'")
+	wantTarget(t, r, "_opNamed", migrate.Mapped, "again")
+	for _, id := range []string{"_opUse", "_opNamed"} {
+		if bytes.Contains(r.Notation, []byte(`id = "`+id+`"`)) {
+			t.Errorf("%s is written as an identity", id)
+		}
+	}
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rig::Overrun::spin Up", "_oUse", "p")
 }

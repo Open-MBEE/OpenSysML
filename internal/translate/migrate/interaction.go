@@ -366,7 +366,7 @@ func (s *scenario) use(f *sysmlv1.Element, body *[]*scenarioStep) (*scenarioStep
 	if n := s.m.nameOf(f); n != "" {
 		base = n
 	} else {
-		s.m.synthesized[f] = true
+		s.m.synthesized[f], s.m.givesWay[f] = true, true
 	}
 	step.base = freshIn(s.used, base)
 	s.m.names[f] = step.base
