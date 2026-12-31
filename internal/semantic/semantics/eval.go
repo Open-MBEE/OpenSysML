@@ -169,8 +169,8 @@ type Value struct {
 	den  uint32
 	Int  int64
 	Real float64
-	// A Real bound to an exact number retains it for comparisons: a Rational
-	// of at most 53 numerator bits in Int and den, any other in ext.
+	// A Real bound to an exact number retains it for comparisons: a nonzero
+	// Rational of at most 53 numerator bits in Int and den, any other in ext.
 	ext *big.Rat
 }
 

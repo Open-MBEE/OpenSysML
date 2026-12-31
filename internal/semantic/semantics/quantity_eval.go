@@ -470,7 +470,8 @@ func RealOf(v Value) (Value, error) {
 	r, err := RealResult(x)
 	switch {
 	case err != nil || v.Kind == ValInt && CompareIntReal(v, x) == 0:
-	case v.Kind == ValRational && v.ext == nil && abs64(v.Int) <= 1<<53:
+	// The terms of a zero would lose the sign a negated Real zero carries.
+	case v.Kind == ValRational && v.ext == nil && v.Int != 0 && abs64(v.Int) <= 1<<53:
 		r.Int, r.den = v.Int, v.den
 	default:
 		r.ext = v.ratView()

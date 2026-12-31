@@ -238,7 +238,7 @@ func TestRationalBinaryBoundary(t *testing.T) {
 // without allocating where the Rational's terms are held inline.
 func TestRealOfRetainsSourceWithoutAllocating(t *testing.T) {
 	huge := RatValue(new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Lsh(big.NewInt(1), 40)))
-	for _, source := range []Value{frac(t, 1, 10), frac(t, 2, 1), frac(t, -1, 3), frac(t, 1<<53+1, 3), huge} {
+	for _, source := range []Value{frac(t, 1, 10), frac(t, 2, 1), frac(t, -1, 3), frac(t, 1<<53+1, 3), huge, frac(t, 0, 1)} {
 		held, err := RealOf(source)
 		if err != nil {
 			t.Fatalf("RealOf(%s): %v", source.ratView().String(), err)
@@ -259,6 +259,9 @@ func TestRealOfRetainsSourceWithoutAllocating(t *testing.T) {
 			if tc.got.Real != tc.want.AsReal() {
 				t.Errorf("Real of %v = %v, want %v", tc.got, tc.got.Real, tc.want.AsReal())
 			}
+		}
+		if packed := neg.Pack().Unpack().Real; math.Signbit(packed) != math.Signbit(neg.Real) {
+			t.Errorf("packing the negation of %s as a Real changes its sign to %v", source.ratView().String(), packed)
 		}
 	}
 	tenth := frac(t, 1, 10)
