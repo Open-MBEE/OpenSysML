@@ -90,6 +90,10 @@ func (ec *EvalContext) evalSimpleName(qn *ast.QualifiedName, unset *symbols.Symb
 	if value, ok, err := ec.calcRun.lookupOutput(ec.ctx, name); ok {
 		return value, err
 	}
+	// Then a feature of the element being evaluated that its own subsetters give its values.
+	if val, ok, err := ec.gatheredValue(name); ok {
+		return val, err
+	}
 	// Then a valued feature of the element being evaluated, masking the carrying object's member
 	// and a redefined default; one whose own value is being evaluated is skipped (`in mass = mass`).
 	if val, ok, err := ec.valuedFeatureValue(name); ok {
@@ -212,59 +216,67 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 	// An inherited expression reads the feature as the running behavior
 	// inherits it: through the redefinition, when it states one.
 	sym = ec.ctx.inheritedFeature(ec.runningBehavior(), sym)
+	if val, ok, err := ec.gatheredFeature(sym); ok {
+		return val, true, err
+	}
+	return settled(ec.declarationValue(sym, name, lower.NameText(qn)))
+}
+
+// declarationValue is the value of the declaration sym read as name, spelled as written.
+func (ec *EvalContext) declarationValue(sym *symbols.Symbol, name, spelled string) (Value, error) {
 	ec.ctx.noteDeclarationRead(sym)
 	// An enumerated value is the value of its enumeration it stands
 	// for; any other variant names a choice, not the value it declares.
 	if semantics.EnumerationOwning(sym) != nil {
-		return settled(ec.enumLiteralValue(sym))
+		return ec.enumLiteralValue(sym)
 	}
 	if ec.ctx.model.semantics.VariationPointOwning(sym) != nil {
-		return variantReference(sym), true, nil
+		return variantReference(sym), nil
 	}
 	// A feature of an enclosing type, named from a nested usage, is read from the object
 	// enclosing the bound one: `e1` inside `e3` is the containing rectangle's e1.
 	if val, ok, err := ec.outerFeatureValue(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A transformation's target is the frame featuring it, which its
 	// value carries and no object states.
 	if val, ok, err := ec.featuringReferenceValue(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A library feature's value comes from the feature seam, not its
 	// declared body: a warm library cache restores symbols without AST.
 	if val, ok, err := ec.ctx.libraryFeatureValue(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A measurement unit declaration is the measurement reference it names.
 	if val, ok, err := ec.ctx.MeasurementUnitValue(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A connection a behavior being performed declares is that performance's own connector.
 	if val, ok, err := ec.performedConnector(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A feature the enclosing type's own features subset holds what they hold.
 	if val, ok, err := ec.subsettedOfEnclosingType(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A part, item or structured value names an object, so the name evaluates to
 	// that object rather than to a value the declaration would have to hold.
 	if val, ok, err := ec.occurrenceReference(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A calc definition, or a calc usage awaiting arguments, is a function.
 	if val, ok, err := ec.calcAsValue(sym); ok {
-		return val, true, err
+		return val, err
 	}
 	// A calc usage returning one unnamed result is read as that result.
 	if lower.IsCalcUsageSymbol(sym) && ec.ctx.returnsResult(sym) {
-		return settled(ec.evalCalcUsageMembers(sym, resultSegments))
+		return ec.evalCalcUsageMembers(sym, resultSegments)
 	}
 	// A feature declared with no value, whose multiplicity admits none,
 	// states the empty sequence — what an object holding nothing reads.
 	if val, ok := ec.emptyDeclaredFeature(sym); ok {
-		return val, true, nil
+		return val, nil
 	}
 	if value := ec.ctx.extractDefaultValue(sym); value != nil {
 		if ec.resolving == nil {
@@ -273,14 +285,14 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 		ec.resolving[name] = true
 		val, err := ec.declaredValue(sym, value)
 		delete(ec.resolving, name)
-		return val, true, err
+		return val, err
 	}
 	// A variation holds nothing until it is bound, whether it is read
 	// through an object or through its declaration.
 	if ec.ctx.model.semantics.IsVariationFeature(sym) {
-		return Value{}, true, fmt.Errorf("%w: %s", ErrVariationUnselected, name)
+		return Value{}, fmt.Errorf("%w: %s", ErrVariationUnselected, name)
 	}
-	return settled(ec.resolvedWithoutValue(sym, qn))
+	return ec.withoutValue(sym, spelled)
 }
 
 // evalQualifiedName evaluates a multi-part name through the symbol the checker resolved it to.
@@ -338,6 +350,10 @@ func (ec *EvalContext) evalQualifiedName(qn *ast.QualifiedName, at *program.Expr
 	}
 	// A qualified feature of the behavior performed (`SM::entryAction`) is the performance's.
 	if val, ok, err := ec.performanceFeatureOf(currentSym); ok {
+		return val, err
+	}
+	// A qualified feature of the element being checked holds what its subsetters give it.
+	if val, ok, err := ec.gatheredFeature(currentSym); ok {
 		return val, err
 	}
 	// A qualified feature of an enclosing type (`Rectangle::length` inside its

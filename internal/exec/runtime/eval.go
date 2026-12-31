@@ -39,6 +39,12 @@ type EvalContext struct {
 	// written in terms of a same-named outer one does not resolve to itself.
 	resolving map[string]bool
 
+	// gathering holds the features whose subsetters are being read, so a cycle among them is an error.
+	gathering map[gatheredKey]bool
+	// checkFrames counts the frames a condition starts in, beneath those its expression's bodies push.
+	// It is nil where no condition set it.
+	checkFrames *int
+
 	// calcRun is the calc evaluation whose output feature is being computed, so an
 	// output binding written in terms of the calc's other outputs reads them from
 	// the same evaluation. It is nil everywhere else.
@@ -116,9 +122,9 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 	return &EvalContext{
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
-		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
+		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved, checkFrames: ec.checkFrames,
 	}
 }
 
@@ -173,6 +179,7 @@ func (ec *EvalContext) inEnv(env *conditionEnv) *EvalContext {
 	}
 	out := ec.over(ec.scope, append(slices.Clone(env.frames), env.bindings))
 	out.features = env.features
+	out.beginCheck()
 	if env.enclosing {
 		out.resolving = nil
 	}
@@ -235,9 +242,9 @@ func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 	return &EvalContext{
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
-		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
+		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved, checkFrames: ec.checkFrames,
 	}
 }
 

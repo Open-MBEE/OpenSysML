@@ -2,5 +2,5 @@
   "type": "constraint",
   "evaluate": "test::A::check",
   "libraries": true,
-  "satisfied": false
+  "satisfied": true
 }
