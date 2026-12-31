@@ -610,10 +610,28 @@ func freshSemantics(r *resolve.Resolver) (*resolve.Resolver, *semantics.Model) {
 	return fresh, semantics.NewModel(fresh)
 }
 
-// isolatedSemantics is a resolver and semantic model one query at a time reads.
+// isolatedSemantics is a resolver and the semantic model attached to it that one query at
+// a time reads, built together when a query first resolves a name or asks what a feature redefines.
 type isolatedSemantics struct {
+	index    *symbols.Index
 	resolver *resolve.Resolver
 	sem      *semantics.Model
+}
+
+// names is the resolver over the index with its model attached, nil without an index:
+// a resolver answers inherited and redefined names only through the model.
+func (s *isolatedSemantics) names() *resolve.Resolver {
+	if s.resolver == nil && s.index != nil {
+		s.resolver = resolve.New(s.index)
+		s.sem = semantics.NewModel(s.resolver)
+	}
+	return s.resolver
+}
+
+// model is the semantic model over the resolver, nil without one.
+func (s *isolatedSemantics) model() *semantics.Model {
+	s.names()
+	return s.sem
 }
 
 // querySemantics keeps one isolatedSemantics between the lazy footprint and order queries a
@@ -626,7 +644,9 @@ type querySemantics struct {
 func (q *querySemantics) take(r *resolve.Resolver) (s *isolatedSemantics, done func()) {
 	if s = q.idle.Swap(nil); s == nil {
 		s = &isolatedSemantics{}
-		s.resolver, s.sem = freshSemantics(r)
+		if r != nil {
+			s.index = r.Index()
+		}
 	}
 	return s, func() { q.idle.Store(s) }
 }
@@ -640,9 +660,10 @@ func (g *ActionGraph) footprintList() []Footprint {
 		declared := declaredFeatures(g)
 		own, done := g.querySemantics().take(g.resolver)
 		defer done()
+		b := &footprintBuilder{own: own, graph: g, declared: declared}
 		for id, node := range g.Provenance.nodes {
 			if id != 0 {
-				g.footprints[id] = footprintOf(g, node, declared, own.resolver, own.sem)
+				g.footprints[id] = b.footprintOf(node)
 			}
 		}
 	})
@@ -661,15 +682,14 @@ func declaredFeatures(graph *ActionGraph) map[ast.Node]ast.Node {
 	return declared
 }
 
-// footprintOf projects the footprint of one node from the graph's side tables;
-// declared is declaredFeatures(graph).
-func footprintOf(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node, resolver *resolve.Resolver, sem *semantics.Model) Footprint {
-	b := &footprintBuilder{resolver: resolver, sem: sem, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared}
+// footprintOf projects the footprint of one node from the graph's side tables.
+func (b *footprintBuilder) footprintOf(node ast.Node) Footprint {
+	b.aim(node)
 	if nodePerformsAction(node) {
 		// The performed action runs in an executor of its own; what it touches is its.
 		b.footprint.Dynamic = true
 	}
-	b.statements(graph.bodyAt(node))
+	b.statements(b.graph.bodyAt(node))
 	b.features()
 	b.bindings()
 	b.flows()
@@ -690,11 +710,12 @@ func (g *ActionGraph) bindingFootprintList() []Footprint {
 		declared := declaredFeatures(g)
 		own, done := g.querySemantics().take(g.resolver)
 		defer done()
+		b := &footprintBuilder{own: own, graph: g, declared: declared}
 		for id, node := range g.Provenance.nodes {
 			if id == 0 {
 				continue
 			}
-			b := &footprintBuilder{resolver: own.resolver, sem: own.sem, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
+			b.aim(node)
 			b.features()
 			b.bindings()
 			b.flows()
@@ -755,8 +776,17 @@ type footprintBuilder struct {
 	expandedRoot expandedUsage
 	expanded     []expandedUsage
 	visitedCalcs map[ast.Node]bool
-	// sem answers what a feature redefines, explicitly or by position.
+	// sem answers what a feature redefines, explicitly or by position; own is
+	// where a builder given none takes it from, nil for a model of its own.
 	sem *semantics.Model
+	own *isolatedSemantics
+}
+
+// aim turns the builder to a node of its graph with nothing gathered, so one builder
+// serves every node of a graph or statement of a list in turn.
+func (b *footprintBuilder) aim(node ast.Node) {
+	*b = footprintBuilder{resolver: b.resolver, sem: b.sem, own: b.own, graph: b.graph, declared: b.declared, mode: b.mode,
+		node: node, scope: nodeScopeOf(b.graph, node)}
 }
 
 // ConstraintBodyFootprint projects the reads and writes of one constraint
@@ -832,8 +862,8 @@ func (b *footprintBuilder) placeOutput(scope *symbols.Scope, segments []string, 
 			each(p)
 		}
 	}
-	if sym.Kind == symbols.SymbolAlias && b.resolver != nil {
-		if target, ok := b.resolver.ResolveAliasTarget(sym); ok && target != nil && IsCalcUsageSymbol(target) {
+	if sym.Kind == symbols.SymbolAlias && b.names() != nil {
+		if target, ok := b.names().ResolveAliasTarget(sym); ok && target != nil && IsCalcUsageSymbol(target) {
 			if !b.calcUsageSymbolFootprint(scope, target, via, selectedOutput, direct) {
 				if usage, ok := target.Decl.(*ast.Usage); ok {
 					b.calcUsage(target, usage)
@@ -917,8 +947,19 @@ func (b *footprintBuilder) boundValue(sym *symbols.Symbol, direct bool) {
 	b.reads(scope, usage.Value)
 }
 
+// names is the resolver the builder was given, else the one its isolated semantics hold.
+func (b *footprintBuilder) names() *resolve.Resolver {
+	if b.resolver == nil && b.own != nil {
+		b.resolver = b.own.names()
+	}
+	return b.resolver
+}
+
 // semantics is the model the builder was given, else a fresh isolated one, nil without a resolver.
 func (b *footprintBuilder) semantics() *semantics.Model {
+	if b.sem == nil && b.own != nil {
+		b.resolver, b.sem = b.own.names(), b.own.model()
+	}
 	if b.sem == nil && b.resolver != nil {
 		if b.resolver.Index() != nil {
 			b.resolver, b.sem = freshSemantics(b.resolver)
@@ -1063,9 +1104,9 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 				chain := append([]string{ref.Name.Parts[0].Text}, segments...)
 				b.boundValue(b.path(scope, chain, b.read), false)
 				// Follow inherited calc-usage chain prefixes not visible in lexical scope.
-				if _, found := resolve.FeatureSymbolInScope(scope, chain[:1]); !found && b.resolver != nil {
+				if _, found := resolve.FeatureSymbolInScope(scope, chain[:1]); !found && b.names() != nil {
 					prefix := &ast.QualifiedName{Parts: []ast.NameSegment{{Text: chain[0]}}}
-					if part, ok := b.resolver.ReadQualified(scope, prefix).Symbol(); ok && part != nil {
+					if part, ok := b.names().ReadQualified(scope, prefix).Symbol(); ok && part != nil {
 						if target := b.calcUsageTarget(part); target != nil {
 							if !b.calcUsageSymbolFootprint(scope, target, nil, chain[1], true) {
 								if usage, ok := target.Decl.(*ast.Usage); ok {
@@ -1078,8 +1119,8 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 				return
 			}
 			// Qualified calc-usage chain (e.g. Base::measure.reading or Run::measure.target.level).
-			if b.resolver != nil {
-				if part, ok := b.resolver.ReadQualified(scope, ref.Name).Symbol(); ok && part != nil {
+			if b.names() != nil {
+				if part, ok := b.names().ReadQualified(scope, ref.Name).Symbol(); ok && part != nil {
 					if target := b.calcUsageTarget(part); target != nil {
 						if !b.calcUsageSymbolFootprint(scope, target, nil, segments[0], false) {
 							if usage, ok := target.Decl.(*ast.Usage); ok {
@@ -1207,7 +1248,7 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 		return
 	}
 	if len(qn.Parts) == 1 {
-		if sym, found := resolve.FeatureSymbolInScope(scope, []string{qn.Parts[0].Text}); found || b.resolver == nil {
+		if sym, found := resolve.FeatureSymbolInScope(scope, []string{qn.Parts[0].Text}); found || b.names() == nil {
 			b.readPlace(scope, []string{qn.Parts[0].Text})
 			if found && b.fallsThrough(sym) {
 				b.readPlace(b.graph.Scope, []string{qn.Parts[0].Text})
@@ -1216,12 +1257,12 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 		}
 	}
 	name := qn.Parts[len(qn.Parts)-1].Text
-	if b.resolver != nil {
+	if b.names() != nil {
 		// Follow calc-usage prefixes (e.g. measure::reading), mirroring runtime calcUsageQualifier.
 		var prevSym *symbols.Symbol
 		for i := 1; i < len(qn.Parts); i++ {
 			prefix := &ast.QualifiedName{Global: qn.Global, Parts: qn.Parts[:i]}
-			if part, ok := b.resolver.ReadQualified(scope, prefix).Symbol(); ok && part != nil {
+			if part, ok := b.names().ReadQualified(scope, prefix).Symbol(); ok && part != nil {
 				if target := b.calcUsageTarget(part); target != nil {
 					var receiver *symbols.Symbol
 					if i > 1 && prevSym != nil {
@@ -1240,7 +1281,7 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 				prevSym = nil
 			}
 		}
-		if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
+		if sym, ok := b.names().ReadQualified(scope, qn).Symbol(); ok && sym != nil {
 			b.read(Place{Sym: sym, Name: name, Local: b.declaredByNode(sym), Direct: len(qn.Parts) == 1})
 			b.boundValue(sym, len(qn.Parts) == 1)
 			if target := b.calcUsageTarget(sym); target != nil {
@@ -1266,8 +1307,8 @@ func (b *footprintBuilder) calcUsageTarget(sym *symbols.Symbol) *symbols.Symbol 
 	if sym == nil {
 		return nil
 	}
-	if sym.Kind == symbols.SymbolAlias && b.resolver != nil {
-		if target, ok := b.resolver.ResolveAliasTarget(sym); ok && target != nil {
+	if sym.Kind == symbols.SymbolAlias && b.names() != nil {
+		if target, ok := b.names().ResolveAliasTarget(sym); ok && target != nil {
 			sym = target
 		}
 	}
@@ -1288,9 +1329,9 @@ func (b *footprintBuilder) isZeroArgCalcUsage(sym *symbols.Symbol, usage *ast.Us
 	}
 	calc, _ := ToCalc(sym, CalcEnv{
 		Semantics: sem,
-		Resolver:  b.resolver,
+		Resolver:  b.names(),
 		Realized: func(s *symbols.Symbol) bool {
-			return b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(s).Semantic()
+			return b.names() != nil && b.names().Index() != nil && b.names().Index().LibraryTier(s).Semantic()
 		},
 	})
 	return len(calc.Params) == 0
@@ -1485,14 +1526,14 @@ func (b *footprintBuilder) resolveInvokedDecl(scope *symbols.Scope, qn *ast.Qual
 		return nil, nil, false
 	}
 	var sym *symbols.Symbol
-	if b.resolver != nil {
+	if b.names() != nil {
 		var unique *symbols.Symbol
-		for _, c := range b.resolver.InvocationCandidates(scope, qn) {
+		for _, c := range b.names().InvocationCandidates(scope, qn) {
 			if c == nil {
 				continue
 			}
 			if c.Kind == symbols.SymbolAlias {
-				if target, ok := b.resolver.ResolveAliasTarget(c); ok && target != nil {
+				if target, ok := b.names().ResolveAliasTarget(c); ok && target != nil {
 					c = target
 				}
 			}
@@ -1512,14 +1553,14 @@ func (b *footprintBuilder) resolveInvokedDecl(scope *symbols.Scope, qn *ast.Qual
 			if sym == nil {
 				return decl, defScope, true
 			}
-		} else if b.resolver != nil {
-			if s, ok := b.resolver.ResolveInvocationName(scope, qn); ok && s != nil {
+		} else if b.names() != nil {
+			if s, ok := b.names().ResolveInvocationName(scope, qn); ok && s != nil {
 				sym = s
 			}
 		}
 	}
-	if sym != nil && sym.Kind == symbols.SymbolAlias && b.resolver != nil {
-		if target, ok := b.resolver.ResolveAliasTarget(sym); ok && target != nil {
+	if sym != nil && sym.Kind == symbols.SymbolAlias && b.names() != nil {
+		if target, ok := b.names().ResolveAliasTarget(sym); ok && target != nil {
 			sym = target
 		}
 	}
@@ -1660,7 +1701,7 @@ func (b *footprintBuilder) calcUsageSymbolFootprint(scope *symbols.Scope, sym, r
 
 func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Scope, e *ast.InvocationExpr, selectedOutput string, receiver *symbols.Symbol) bool {
 	sym := defScope.Owner()
-	if sym != nil && b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(sym).Semantic() {
+	if sym != nil && b.names() != nil && b.names().Index() != nil && b.names().Index().LibraryTier(sym).Semantic() {
 		return true
 	}
 	// Function-valued parameters and refs are bound at runtime (e.g. closures); keep Dynamic.
@@ -1684,9 +1725,9 @@ func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Sc
 
 	env := CalcEnv{
 		Semantics: sem,
-		Resolver:  b.resolver,
+		Resolver:  b.names(),
 		Realized: func(s *symbols.Symbol) bool {
-			return b.resolver != nil && b.resolver.Index() != nil && b.resolver.Index().LibraryTier(s).Semantic()
+			return b.names() != nil && b.names().Index() != nil && b.names().Index().LibraryTier(s).Semantic()
 		},
 	}
 	calc, trees := ToCalc(sym, env)
@@ -1729,7 +1770,7 @@ func (b *footprintBuilder) calcDeclFootprint(decl ast.Node, defScope *symbols.Sc
 	}
 
 	sub := &footprintBuilder{
-		resolver:          b.resolver,
+		resolver:          b.names(),
 		graph:             b.graph,
 		node:              decl,
 		scope:             defScope,
@@ -1864,12 +1905,12 @@ func (b *footprintBuilder) isPureLibraryInvocation(scope *symbols.Scope, qn *ast
 	if qn == nil {
 		return false
 	}
-	if b.resolver == nil || b.resolver.Index() == nil {
+	if b.names() == nil || b.names().Index() == nil {
 		_, _, ok := resolve.TypeDeclInScope(scope, qn)
 		return !ok
 	}
-	idx := b.resolver.Index()
-	if cands := b.resolver.InvocationCandidates(scope, qn); len(cands) > 0 {
+	idx := b.names().Index()
+	if cands := b.names().InvocationCandidates(scope, qn); len(cands) > 0 {
 		for _, sym := range cands {
 			if sym == nil || !idx.LibraryTier(sym).Semantic() {
 				return false
@@ -1877,7 +1918,7 @@ func (b *footprintBuilder) isPureLibraryInvocation(scope *symbols.Scope, qn *ast
 		}
 		return true
 	}
-	if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok && sym != nil {
+	if sym, ok := b.names().ReadQualified(scope, qn).Symbol(); ok && sym != nil {
 		return idx.LibraryTier(sym).Semantic()
 	}
 	return false
@@ -1886,10 +1927,10 @@ func (b *footprintBuilder) isPureLibraryInvocation(scope *symbols.Scope, qn *ast
 // controlCallbackArity returns the applyBody callback arity for semantic ControlFunctions
 // higher-order ops (2 for reduce, 1 for select/reject/selectOne/collect/minimize/maximize/forAll/exists, else 0).
 func (b *footprintBuilder) controlCallbackArity(scope *symbols.Scope, qn *ast.QualifiedName) int {
-	if qn == nil || b.resolver == nil || b.resolver.Index() == nil {
+	if qn == nil || b.names() == nil || b.names().Index() == nil {
 		return 0
 	}
-	idx := b.resolver.Index()
+	idx := b.names().Index()
 	arityOf := func(sym *symbols.Symbol) int {
 		if sym == nil || !idx.LibraryTier(sym).Semantic() || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
 			return 0
@@ -1906,12 +1947,12 @@ func (b *footprintBuilder) controlCallbackArity(scope *symbols.Scope, qn *ast.Qu
 			return 0
 		}
 	}
-	for _, sym := range b.resolver.InvocationCandidates(scope, qn) {
+	for _, sym := range b.names().InvocationCandidates(scope, qn) {
 		if n := arityOf(sym); n > 0 {
 			return n
 		}
 	}
-	if sym, ok := b.resolver.ReadQualified(scope, qn).Symbol(); ok {
+	if sym, ok := b.names().ReadQualified(scope, qn).Symbol(); ok {
 		return arityOf(sym)
 	}
 	return 0
@@ -2076,7 +2117,7 @@ func (b *footprintBuilder) orderedStatements(stmts []Statement, order *Statement
 			continue
 		}
 		sub := &footprintBuilder{resolver: b.resolver, graph: b.graph, node: b.node, scope: b.scope,
-			sem: b.sem, declared: b.declared, localDeclarations: b.localDeclarations, mode: b.mode, visitedCalcs: b.visitedCalcs}
+			sem: b.sem, own: b.own, declared: b.declared, localDeclarations: b.localDeclarations, mode: b.mode, visitedCalcs: b.visitedCalcs}
 		sub.statement(stmt)
 		b.merge(sub.footprint)
 		b.footprint.Flows = append(b.footprint.Flows, Flow{Reads: sub.footprint.Reads, Writes: sub.footprint.Writes})
