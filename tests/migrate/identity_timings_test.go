@@ -285,3 +285,46 @@ func TestTimingMembersOfAnInlineActivityTakeNoId(t *testing.T) {
 		})
 	}
 }
+
+// The timing members of an observation a loop node owns are written in the loop's parts and
+// take no id, with a note on the observation's and the node's entry; the node keeps its own.
+func TestTimingMembersOfALoopOwnedObservationTakeNoId(t *testing.T) {
+	const first = `<node xmi:type="uml:OpaqueAction" xmi:id="_zero" name="zero">`
+	const unreached = "no name written at its annotation reaches the declaration written for it"
+	for _, event := range []string{"_zero", "_inc"} {
+		t.Run(event, func(t *testing.T) {
+			r := migrateProject(t, fixtureWith(t, "loops", first, `<observation xmi:type="uml:DurationObservation" xmi:id="_lpObs" name="InPart">
+            <event xmi:idref="`+event+`"/>
+          </observation>
+          `+first), "p")
+			for _, written := range []string{"attribute InPart ", "attribute 'InPart start' ", `id = "` + event + `"`} {
+				if !bytes.Contains(r.Notation, []byte(written)) {
+					t.Errorf("%s is not written", written)
+				}
+			}
+			if !bytes.Contains(r.Notation, []byte(":= localClock.currentTime")) {
+				t.Error("no stamp reads the clock")
+			}
+			for _, id := range []string{"_lpObs", "_lpObs-started", event + "-start-stamp", event + "-end-stamp"} {
+				wantNoMadeIdentity(t, r.Notation, id)
+			}
+			for id, notes := range map[string][]string{
+				"_lpObs": {"its xmi:id is not written as its identity: " + unreached},
+				event: {
+					"the identity " + event + "-start-stamp made of its xmi:id is not written: " + unreached,
+					"the identity " + event + "-end-stamp made of its xmi:id is not written: " + unreached,
+				},
+			} {
+				got := ""
+				for _, e := range entriesFor(r, id) {
+					got += e.Note
+				}
+				for _, want := range notes {
+					if !strings.Contains(got, want) {
+						t.Errorf("%s notes = %q, want %q", id, got, want)
+					}
+				}
+			}
+		})
+	}
+}
