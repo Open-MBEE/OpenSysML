@@ -7,7 +7,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 )
 
-// A referenced include, perform or exhibit states its typing, specializations
+// A referenced include, perform, exhibit or assert states its typing, specializations
 // and multiplicity after the reference; each comes back from the graph alone.
 func TestReferenceMemberSpecializationPartComesBackFromTheGraphAlone(t *testing.T) {
 	t.Parallel()
@@ -18,10 +18,17 @@ func TestReferenceMemberSpecializationPartComesBackFromTheGraphAlone(t *testing.
 		{written: "include n : U [0..1] :> b;", back: "include n : U[0..1] subsets b;"},
 		{written: "perform a0 : A [0..1] :> a0;", back: "perform a0 : A[0..1] subsets a0;"},
 		{written: "exhibit s0 : S [0..1];", back: "exhibit s0 : S[0..1];"},
+		{written: "assert c0 : C;"},
+		{written: "assert P::c0 : C;", back: "assert c0 : C;"},
+		{written: "assert not c0 [1] :> c0;", back: "assert not c0 [1] subsets c0;"},
+		{written: "assert c0 : C [0..1] { }", back: "assert c0 : C[0..1] {"},
+		{written: "constraint g {\n            assert c0 : C;\n        }", back: "assert c0 : C;"},
+		{written: "constraint g {\n            assert not c0 [1] subsets c0;\n        }", back: "assert not c0 [1] subsets c0;"},
+		{written: "assert constraint d : C;"},
 	}
 	for _, member := range members {
 		t.Run(member.written, func(t *testing.T) {
-			src := "package P {\n    use case def U;\n    action def A;\n    state def S;\n    use case b : U;\n    use case n :> b;\n    action a0 : A;\n    state s0 : S;\n    part base {\n        include b;\n        perform a0;\n        exhibit s0;\n    }\n    part site :> base {\n        " + member.written + "\n    }\n}\n"
+			src := "package P {\n    use case def U;\n    action def A;\n    state def S;\n    constraint def C;\n    use case b : U;\n    use case n :> b;\n    action a0 : A;\n    state s0 : S;\n    constraint c0 : C;\n    part base {\n        include b;\n        perform a0;\n        exhibit s0;\n    }\n    part site :> base {\n        " + member.written + "\n    }\n}\n"
 			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 			if err != nil {
 				t.Fatalf("to turtle: %v", err)

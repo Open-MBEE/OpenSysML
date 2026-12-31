@@ -770,29 +770,12 @@ func namesDeclaration(t lexer.Token) bool {
 }
 
 // atAssertedReference reports whether an `assert` names an existing constraint,
-// as against stating a condition of its own: the name is the whole declaration,
-// so only a body or a terminator may follow it.
+// as against declaring one: only `assert constraint` declares, so anything but
+// a kind keyword after `assert` is the OwnedReferenceSubsetting, and what
+// follows it the reference's FeatureSpecializationPart (SysML v2 7.20.3,
+// 8.2.2.20.2).
 func (p *Parser) atAssertedReference() bool {
-	nameOffset := 0
-	if p.peekN(0).Kind == lexer.Dollar && p.peekN(1).Kind == lexer.ColonColon {
-		nameOffset = 2
-	}
-	if p.isKindKeywordAfter("assert", p.peekN(nameOffset)) || !p.namesReference(nameOffset) {
-		return false
-	}
-	for i := nameOffset + 1; ; i += 2 {
-		switch sep := p.peekN(i).Kind; sep {
-		case lexer.Dot, lexer.ColonColon:
-			if next := p.peekN(i + 1); next.Kind != lexer.Identifier &&
-				next.Kind != lexer.UnrestrictedName && next.Kind != lexer.Keyword {
-				return false
-			}
-		case lexer.Semicolon, lexer.LBrace, lexer.LBracket:
-			return true
-		default:
-			return false
-		}
-	}
+	return p.namesReference(0) && !p.isKindKeywordAfter("assert", p.peek())
 }
 
 // namesReference reports whether the token at n can name a referenced usage —
@@ -1942,12 +1925,12 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 			}
 		}
 
-		// `assert c;` and `assert not c { … }` name an existing constraint rather
-		// than declaring one named `c` (SysML.xtext:2009, AssertConstraintUsage's
-		// OwnedReferenceSubsetting).
+		// `assert c;`, `assert not c { … }` and `assert c : C;` name an existing
+		// constraint rather than declaring one named `c`, and take no ValuePart
+		// (SysML v2 8.2.2.20.2, AssertConstraintUsage's OwnedReferenceSubsetting).
 		if kw == "assert" && p.atAssertedReference() {
 			u := p.parseReferenceMemberUsage(
-				start, ast.UsageConstraint, kw, "constraint", mods, p.parseConstraintBody, true)
+				start, ast.UsageConstraint, kw, "constraint", mods, p.parseConstraintBody, false)
 			u.IsNegated = mods.isNegated
 			return applyPrefixes(u)
 		}
