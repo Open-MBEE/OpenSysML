@@ -47,7 +47,7 @@ func (p *Parser) parseCalcBody() []ast.Node {
 
 		// A constraint body that declares parameters is read here, so its
 		// asserted conditions are members of this body too.
-		if p.atConstraintCondition() {
+		if p.atConstraintCondition() && !p.atSpecializedAssertedReference() {
 			m := p.parseConstraintMember()
 			body.add(m)
 			p.endResultAfterCondition(m)
@@ -1973,7 +1973,7 @@ func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 			member = p.parseDocumentation(before)
 		case p.atKeyword("comment"):
 			member = p.parseComment(before)
-		case p.atNamedAssertedConstraint():
+		case p.atNamedAssertedConstraint() || p.atSpecializedAssertedReference():
 			member = p.parseBodyMember()
 		case p.atKeyword("assert") || p.atKeyword("assume"):
 			member = p.parseConstraintMember()
@@ -2088,6 +2088,32 @@ func (p *Parser) atNamedAssertedConstraint() bool {
 		return false
 	}
 	return isNameToken(p.peekN(n+1).Kind) || p.peekN(n+1).Kind == lexer.Lt
+}
+
+// atSpecializedAssertedReference reports an asserted usage in a body, `assert
+// [not] <ref>` with a FeatureSpecializationPart (SysML v2 8.2.2.20.2).
+func (p *Parser) atSpecializedAssertedReference() bool {
+	if !p.atKeyword("assert") {
+		return false
+	}
+	n := 1
+	if t := p.peekN(n); t.Kind == lexer.Keyword && t.KeywordID == "not" {
+		n++
+	}
+	if !p.namesReference(n) || p.isKindKeywordAfter("assert", p.peekN(n)) {
+		return false
+	}
+	if p.peekN(n).Kind == lexer.Dollar {
+		n += 2
+	}
+	n++
+	for (p.peekN(n).Kind == lexer.ColonColon || p.peekN(n).Kind == lexer.Dot) && p.namesReference(n+1) {
+		n += 2
+	}
+	if t := p.peekN(n); t.Kind == lexer.Keyword && (t.KeywordID == "ordered" || t.KeywordID == "nonunique") {
+		return true
+	}
+	return p.peekN(n).Kind == lexer.LBracket || p.featureSpecializationAt(n)
 }
 
 // atConstraintCondition reports whether an `assert`/`assume` condition follows,

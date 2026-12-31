@@ -174,12 +174,12 @@ func TestContradictoryKeywordGraphsAreRefused(t *testing.T) {
 		name: "assert_named_body", fixture: "anonymous_assertions.sysml",
 		old:  "    sysx:declaredKeyword \"assert\" ;\n    sysml:isVariable \"true\"^^xsd:boolean ;\n    sysml:mayTimeVary \"true\"^^xsd:boolean ;\n    sysml:references elmt:AnonymousAssertions__massConstraint ;",
 		new:  "    sysx:declaredKeyword \"assert\" ;\n    sysml:declaredName \"c2\" ;",
-		want: []string{"the `assert` declaration <urn:sysmlv2:element:AnonymousAssertions__Vehicle___402>", "nothing but a body or a multiplicity follows", "a declaration is written `assert constraint <name>`"},
+		want: []string{"the `assert` declaration <urn:sysmlv2:element:AnonymousAssertions__Vehicle___402>", "it declares a name (sysml:declaredName), which `assert` written as the kind keyword cannot", "a declaration is written `assert constraint <name>`"},
 	}, {
 		name: "assert_named_multiplicity", fixture: "anonymous_assertions.sysml",
 		old:  "    sysx:declaredKeyword \"assert\" ;\n    sysml:isVariable \"true\"^^xsd:boolean ;\n    sysml:mayTimeVary \"true\"^^xsd:boolean ;\n    sysml:references elmt:AnonymousAssertions__massConstraint ;",
 		new:  "    sysx:declaredKeyword \"assert\" ;\n    sysml:declaredName \"c2\" ;\n    sysml:upperBound \"1\"^^xsd:integer ;\n    sysml:references elmt:AnonymousAssertions__massConstraint ;",
-		want: []string{"the `assert` declaration <urn:sysmlv2:element:AnonymousAssertions__Vehicle___402>", "nothing but a body or a multiplicity follows"},
+		want: []string{"the `assert` declaration <urn:sysmlv2:element:AnonymousAssertions__Vehicle___402>", "would come back as a reference to a different element"},
 	}, {
 		name: "assert_other_prefix", fixture: "anonymous_assertions.sysml",
 		old: asserted, new: asserted + "\n    sysx:declaredPrefix \"assume\" ;",
