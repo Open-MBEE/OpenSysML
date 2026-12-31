@@ -453,6 +453,13 @@ type Context struct {
 	// namespaceCollecting holds the namespace usages whose subsetting usages are
 	// being read, so two subsetting each other are reported as a cycle.
 	namespaceCollecting map[*symbols.Symbol]bool
+
+	// bodyMemberReading holds the members of `{ … }` bodies whose values are being evaluated,
+	// by declaration: a namesake a nested body declares is another feature, not a cycle.
+	bodyMemberReading map[*symbols.Symbol]bool
+	// bodyOccurrences is the object each part a `{ … }` body declares denotes, per object
+	// the body's value is read on; an entry whose object is gone is made again.
+	bodyOccurrences map[bodyOccurrenceKey]int64
 }
 
 // featureValueRef identifies one feature value of one instance.
@@ -551,6 +558,8 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		namespaceChainReads:       make(map[*namespaceClass]bool),
 		namespaceChainTakes:       make(map[*namespaceClass]int64),
 		namespaceCollecting:       make(map[*symbols.Symbol]bool),
+		bodyMemberReading:         make(map[*symbols.Symbol]bool),
+		bodyOccurrences:           make(map[bodyOccurrenceKey]int64),
 
 		shareDefaults:  sharedDefaultsFromEnv(),
 		sharedDefaults: make(map[sharedKey]*sharedDefault),
