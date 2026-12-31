@@ -610,27 +610,27 @@ func freshSemantics(r *resolve.Resolver) (*resolve.Resolver, *semantics.Model) {
 	return fresh, semantics.NewModel(fresh)
 }
 
-// isolatedSemantics is a resolver and the semantic model over it that one query at a
-// time reads, each built when a query first resolves a name or asks what a feature redefines.
+// isolatedSemantics is a resolver and the semantic model attached to it that one query at
+// a time reads, built together when a query first resolves a name or asks what a feature redefines.
 type isolatedSemantics struct {
 	index    *symbols.Index
 	resolver *resolve.Resolver
 	sem      *semantics.Model
 }
 
-// names is the resolver over the index, nil without one.
+// names is the resolver over the index with its model attached, nil without an index:
+// a resolver answers inherited and redefined names only through the model.
 func (s *isolatedSemantics) names() *resolve.Resolver {
 	if s.resolver == nil && s.index != nil {
 		s.resolver = resolve.New(s.index)
+		s.sem = semantics.NewModel(s.resolver)
 	}
 	return s.resolver
 }
 
 // model is the semantic model over the resolver, nil without one.
 func (s *isolatedSemantics) model() *semantics.Model {
-	if s.sem == nil && s.names() != nil {
-		s.sem = semantics.NewModel(s.resolver)
-	}
+	s.names()
 	return s.sem
 }
 

@@ -911,6 +911,12 @@ func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
 		t.Fatalf("resolvedStateGraph: %v", err)
 	}
 	first, done := graph.isolated.take(graph.resolver)
+	if first.resolver != nil || first.sem != nil {
+		t.Fatalf("the query's semantics were built before a query read them")
+	}
+	if first.names() == nil || first.sem == nil {
+		t.Fatalf("the query's resolver was built without its semantic model attached")
+	}
 	if first.model() == nil || first.names() == graph.resolver {
 		t.Fatalf("the query's semantics are not isolated from the graph's resolver")
 	}
@@ -988,7 +994,7 @@ func TestPerCallQueriesLeaveKeptSemanticsAlone(t *testing.T) {
 	kept := func() int {
 		own, done := graph.isolated.take(graph.resolver)
 		defer done()
-		return own.resolver.MemoSize()
+		return own.names().MemoSize()
 	}
 	for name, query := range queries {
 		first := query()
