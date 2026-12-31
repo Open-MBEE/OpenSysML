@@ -108,6 +108,11 @@ func (w *wanted) empty() bool {
 	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0 && len(w.successions) == 0
 }
 
+// onlySuccessions reports that nothing but the ends of successions is to be checked.
+func (w *wanted) onlySuccessions() bool {
+	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0
+}
+
 // chooseNames reads a rendering as the language name says, in the place of the
 // bundled library document it is a version of if any, and picks each reference
 // and chain segment the shortest spelling that resolves to its target there,
@@ -124,6 +129,11 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	// A rendering that cannot be read back leaves every spelling unchecked, so
 	// none is chosen by guess.
 	file, root, ok := readNotation(name, text)
+	if !ok && want.onlySuccessions() {
+		// A succession's ends are checked against the notation read back; one that does not parse
+		// leaves them as unchecked as they are without the check.
+		return names, false, nil
+	}
 	if !ok {
 		return nil, false, &UnsupportedError{
 			What:     "the references the graph links",
@@ -380,7 +390,7 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	}
 	if !changed {
 		// The spellings are settled, so the successions read back are the ones the notation states.
-		if err := e.checkSuccessions(want.successions, declared); err != nil {
+		if err := e.checkSuccessions(root, want.successions, declared); err != nil {
 			return nil, false, err
 		}
 	}
@@ -877,47 +887,56 @@ func (e *encoder) checkStarts(starts map[string]string, declared map[string]ast.
 }
 
 // checkSuccessions refuses a succession whose notation reads back relating other features than the
-// graph states: a source or target of another name, or another number of related features.
-func (e *encoder) checkSuccessions(successions map[string]wantedSuccession, declared map[string]ast.Node) error {
+// graph states: a source or target of another name, or another number of related features. It
+// compares what the writer states of the notation read back, which root is the tree of.
+func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[string]wantedSuccession, declared map[string]ast.Node) error {
+	if len(successions) == 0 {
+		return nil
+	}
+	// A notation the writer refuses states nothing to compare; reading it back reports that itself.
+	if err := e.encodeDocument(root); err != nil {
+		return nil
+	}
 	for _, fqn := range slices.Sorted(maps.Keys(successions)) {
 		node, ok := declared[fqn]
 		if !ok {
 			continue
 		}
-		sym := e.ids.declSym[node]
-		if sym == nil {
+		subject := e.ids.subjectForNode(node, fqn)
+		if e.graph.Type(subject) != e.sysml(mSuccession).Value {
 			continue
 		}
-		ends := e.ids.model.ConnectorRelatedFeaturesByEnd(sym)
-		if len(ends) != 2 {
-			continue
-		}
-		want, related := successions[fqn], 0
-		if want.source == want.target {
-			// One feature stated as both ends is also what a succession writing no source end states,
-			// which the features its ends resolve to do not tell apart.
-			continue
-		}
-		for at, wanted := range []string{want.source, want.target} {
-			if ends[at] == nil {
+		want := successions[fqn]
+		// A succession named by its place may be another one where the two sides count places apart,
+		// so an end is compared only beside one that agrees.
+		var reached [2]string
+		agree, differ := 0, -1
+		for at, end := range []struct{ property, wanted string }{{pSourceFeature, want.source}, {pTargetFeature, want.target}} {
+			stated := firstIRI(e.graph, subject, end.property)
+			if stated.Value == "" || end.wanted == "" {
 				continue
 			}
-			if at == 0 || ends[1] != ends[0] {
-				// relatedFeature holds a feature both ends reference once.
-				related++
+			address, ok := addressOf(e.graph, stated)
+			if !ok || positionalName(end.wanted) || positionalName(address) {
+				continue
 			}
-			_, reached, ok := e.linked(ends[at], true)
-			if !ok {
-				reached = e.names.FQN[ends[at].Decl]
-			}
-			if wanted != "" && reached != "" && reached != wanted {
-				return &UnsupportedError{
-					What: fmt.Sprintf("the succession %s", fqn),
-					Note: fmt.Sprintf("the notation written for it reads back as sequencing %s where the graph states %s", reached, wanted),
-				}
+			reached[at] = address
+			if address == end.wanted {
+				agree++
+			} else {
+				differ = at
 			}
 		}
-		if want.related >= 0 && want.related != related {
+		if positionalName(fqn) && agree == 0 {
+			continue
+		}
+		if differ >= 0 {
+			return &UnsupportedError{
+				What: fmt.Sprintf("the succession %s", fqn),
+				Note: fmt.Sprintf("the notation written for it reads back as sequencing %s where the graph states %s", reached[differ], []string{want.source, want.target}[differ]),
+			}
+		}
+		if related := len(e.graph.ObjectsView(subject, e.sysml(pRelatedFeature).Value)); want.related >= 0 && want.related != related {
 			return &UnsupportedError{
 				What: fmt.Sprintf("the succession %s", fqn),
 				Note: fmt.Sprintf("the notation written for it reads back relating %d features where the graph states %d", related, want.related),
@@ -925,6 +944,11 @@ func (e *encoder) checkSuccessions(successions map[string]wantedSuccession, decl
 		}
 	}
 	return nil
+}
+
+// positionalName reports a qualified name with a segment naming a member by its place.
+func positionalName(qname string) bool {
+	return strings.Contains(qname, "::@")
 }
 
 // donesReach reports whether every `then done;` among owner's members, read back, reaches the feature

@@ -830,28 +830,11 @@ func (e *encoder) encodeGuardedTarget(n *ast.ControlFlowEdge, head func(rdf.Term
 	e.graph.Add(subject, e.sysml(pOwnedMembership), membership)
 	e.emitMembershipCore(membership, succession, subject, mOwningMembership, true)
 	e.transitionLinkMember(subject)
-	if e.ids.declSym[n] == nil {
-		e.branchPartNames(subject)
-	}
 	if source.Value != "" {
 		e.graph.Add(subject, e.sysml(pSource), source)
 	}
 	e.graph.Add(subject, e.sysml(pTarget), e.transitionTargetReference(n, n.Target))
 	return nil
-}
-
-// branchPartNames states the names a decision branch's link parameter and link take from the library
-// features they redefine, as effectiveNames states them of a transition that has a symbol.
-func (e *encoder) branchPartNames(subject rdf.Term) {
-	for _, part := range []struct{ suffix, name string }{
-		{"_" + transitionLinkParameterSlots[0], "transitionLinkSource"},
-		{transitionLinkSuffix, "transitionLink"},
-	} {
-		feature := e.ids.minted(rdf.IRI(subject.Value+part.suffix), subject, part.suffix)
-		membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
-		e.graph.Add(feature, e.sysml(pName), rdf.String(part.name))
-		e.graph.Add(membership, e.sysml(pMemberName), rdf.String(part.name))
-	}
 }
 
 // encodeTargetTransition emits a state body's `then x;` after a state as the TransitionUsage the grammar builds
@@ -962,6 +945,17 @@ func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
 		}
 	}
 	return stated
+}
+
+// branchLinkParameter reports a transition whose link parameter takes no name: the one a decision's branch
+// owns, where a transition written with `first` names it after the library feature it redefines.
+func (d *decoder) branchLinkParameter(el *element) bool {
+	parameters := d.parameterChildren(el)
+	if len(parameters) == 0 {
+		return false
+	}
+	name, named := d.nameOf(parameters[0], rdf.SysML+pName)
+	return !named || name == ""
 }
 
 // precedingSource is the member before el that a positional end is read from:
@@ -2900,7 +2894,7 @@ func (d *decoder) transitionText(el *element, annotations []string, depth int) (
 	written, syntaxStated := d.stringOf(el, rdf.OpenSysML+xTransitionSyntax)
 	if syntaxStated {
 		syntax = written
-	} else if d.leavesUnnamedMemberBefore(el) {
+	} else if d.leavesUnnamedMemberBefore(el) || d.branchLinkParameter(el) {
 		syntax = targetTransitionSyntax
 	}
 	words, err := d.transitionHead(el, syntax)
