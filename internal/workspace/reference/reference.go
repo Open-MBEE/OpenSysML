@@ -30,7 +30,7 @@ const (
 // ExtensionCommit is the commit go.mod requires the Extensions Library module
 // at, which bundles the OpenSysML Libraries, and extensionPath their directory at it.
 const (
-	ExtensionCommit = "31294b33fa7611bb7e3913059622a939d12340bb"
+	ExtensionCommit = "877675cd52ffb00e3b3f32f22893a6f948288bef"
 	extensionPath   = "libraries"
 )
 

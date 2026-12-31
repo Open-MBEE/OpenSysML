@@ -185,8 +185,10 @@ def parse_service_url(text, port=None):
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     if written is not None and port is not None and port != written:
         raise ValueError(f"{text!r} and port={port} name different ports; give the port once")
-    if written is None:
-        written = port if port is not None else (443 if scheme == "https" else 80)
+    if written is None and port is not None:
+        written = port
+    elif written is None:
+        written = 443 if scheme == "https" else 80
     return ServiceAddress(scheme, host, written)
 
 
@@ -728,7 +730,7 @@ class ConnectClient:
                 json_format.Parse(body.decode("utf-8"), response, ignore_unknown_fields=True)
             else:
                 response.ParseFromString(body)
-        except (DecodeError, json_format.ParseError, UnicodeDecodeError, ValueError) as exc:
+        except (DecodeError, json_format.ParseError, ValueError) as exc:
             raise ConnectCallError(
                 grpc.StatusCode.INTERNAL,
                 f"{method}: the answer from {self._address.url} is not the response "

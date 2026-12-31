@@ -81,6 +81,7 @@ const (
 	pRelatedFeature              = "relatedFeature"
 	pChainingFeature             = "chainingFeature"
 	pOwnedEndFeature             = "ownedEndFeature"
+	pFlowEnd                     = "flowEnd"
 	pImportedNamespace           = "importedNamespace"
 	pImportedMembership          = "importedMembership"
 	pImportedElement             = "importedElement"
@@ -1795,6 +1796,10 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		switch {
 		case payload:
 			// A payload is written after `of` with no kind keyword of its own.
+		case n.DeclaredMessage():
+			// `message` and `abstract flow` state one FlowUsage (SysML v2 8.2.2.16
+			// Message), so only the keyword tells a message with no events apart.
+			e.graph.Add(subject, e.sysx(xDeclaredKeyword), rdf.String(n.Keyword))
 		case verbatimUsage(n):
 			// A verbatim head is reproduced as written, so its keyword needs no
 			// reconstructing and never has to be refused.

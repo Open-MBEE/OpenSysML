@@ -132,7 +132,7 @@ func testSatisfyTypedDeclarationWithoutConditions(t *testing.T) {
 // testSatisfyBoundedByTheStepBudget: a satisfaction check is one run, so its
 // condition evaluation spends the run's budget instead of resetting it.
 func testSatisfyBoundedByTheStepBudget(t *testing.T) {
-	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `
+	const src = `
 		package test {
 			part def Lander { attribute verticalSpeed = 1.2; }
 			part lander : Lander;
@@ -146,14 +146,19 @@ func testSatisfyBoundedByTheStepBudget(t *testing.T) {
 				assert satisfy touchdown by lander;
 			}
 		}
-	`))
-	assertions := ctx.SatisfyAssertionsIn(idx.DocumentRoot("<test>"))
-	if len(assertions) != 1 {
-		t.Fatalf("found %d satisfaction assertions, want 1", len(assertions))
+	`
+	build := func() (*Context, *SatisfyAssertion) {
+		idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
+		assertions := ctx.SatisfyAssertionsIn(idx.DocumentRoot("<test>"))
+		if len(assertions) != 1 {
+			t.Fatalf("found %d satisfaction assertions, want 1", len(assertions))
+		}
+		return ctx, assertions[0]
 	}
+	ctx, assertion := build()
 	ctx.maxSteps = 2
 
-	satisfied, err := ctx.EvaluateSatisfaction(assertions[0])
+	satisfied, err := ctx.EvaluateSatisfaction(assertion)
 	if err == nil {
 		t.Fatalf("expected the step budget to bound the check, got satisfied = %v", satisfied)
 	}
@@ -166,8 +171,9 @@ func testSatisfyBoundedByTheStepBudget(t *testing.T) {
 
 	// The subject is built inside the same run, so a budget exhausted there is
 	// still reported as such rather than as a missing subject.
+	ctx, assertion = build()
 	ctx.maxSteps = 0
-	if _, err := ctx.EvaluateSatisfaction(assertions[0]); !errors.Is(err, ErrStepLimitExceeded) || !errors.Is(err, errNoSubject) {
+	if _, err := ctx.EvaluateSatisfaction(assertion); !errors.Is(err, ErrStepLimitExceeded) || !errors.Is(err, errNoSubject) {
 		t.Errorf("expected ErrStepLimitExceeded while building the subject, got: %v", err)
 	}
 }

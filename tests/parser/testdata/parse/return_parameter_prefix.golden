@@ -1,0 +1,31 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="ReturnParameterPrefix" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="item" abstract=false variation=false name="I"))
+      (Membership visibility="default"
+        (Definition kind="calc" abstract=false variation=false name="Referenced"
+          (Usage kind="attribute" name="s" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+            (Relationship kind="typing" target=ScalarValues::Integer
+              (*ast.QualifiedName)))))
+      (Membership visibility="default"
+        (Definition kind="calc" abstract=false variation=false name="Directed"
+          (Usage kind="attribute" name="s" ref=false direction="out" composite=false derived=false ordered=false nonunique=false
+            (Relationship kind="typing" target=ScalarValues::Integer
+              (*ast.QualifiedName)))))
+      (Membership visibility="default"
+        (Definition kind="calc" abstract=false variation=false name="Occurring"
+          (Usage kind="occurrence" name="c" ref=false direction="out" composite=false derived=false ordered=false nonunique=false
+            (Relationship kind="typing" target=I
+              (*ast.QualifiedName)))))
+      (Membership visibility="default"
+        (Definition kind="calc" abstract=false variation=false name="Ordered"
+          (Usage kind="item" name="s" ref=true direction="out" composite=false derived=true ordered=false nonunique=false
+            (Relationship kind="typing" target=I
+              (*ast.QualifiedName)))))
+      (Membership visibility="protected"
+        (Definition kind="calc" abstract=false variation=false name="Visible"
+          (Membership visibility="private"
+            (Usage kind="item" name="s" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=I
+                (*ast.QualifiedName)))))))))

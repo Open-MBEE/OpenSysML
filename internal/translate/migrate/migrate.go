@@ -287,6 +287,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		identities:        map[string]*sysmlv1.Element{},
 		privateLocals:     map[*sysmlv1.Element]bool{},
 		identifiedBy:      map[string]*sysmlv1.Element{},
+		madeLines:         map[string][]madeLine{},
 		identifiedViews:   map[string]*view{},
 		besideOwn:         map[string]string{},
 		madeBlockIDs:      map[string]int{},
@@ -449,6 +450,8 @@ type migration struct {
 	// identityRoots lists, in the order met, the roots whose bodies state an identity.
 	identityRoots []string
 	identifiedBy  map[string]*sysmlv1.Element
+	// madeLines holds the annotations written for each id through identityLineOf, in order.
+	madeLines map[string][]madeLine
 	// identifiedViews is the view each written identity of a diagram is written for.
 	identifiedViews map[string]*view
 	// besideOwn holds, for each written made id that stands only beside another, that id:

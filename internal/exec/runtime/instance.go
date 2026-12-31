@@ -230,6 +230,52 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 	return ctx.InstantiateRead(sym, nil)
 }
 
+// SubjectObject returns the object a check naming sym is about, standing on its own from then
+// on: the one a read of the usage reaches, whatever made it, else one instantiated here.
+func (ctx *Context) SubjectObject(sym *symbols.Symbol) (*Instance, error) {
+	sym = ctx.declaredSymbol(sym)
+	if !ctx.registersOccurrence(sym) {
+		return ctx.Instantiate(sym)
+	}
+	objs, denoted, err := ctx.suppliedObjects(sym)
+	if err != nil {
+		return nil, err
+	}
+	if !denoted {
+		return ctx.Instantiate(sym)
+	}
+	if len(objs) != 1 {
+		return ctx.instantiateBeside(sym)
+	}
+	inst := objs[0]
+	if !inst.explicit {
+		ctx.noteProbeUndo(func() { inst.explicit = false })
+		inst.explicit = true
+	}
+	return inst, nil
+}
+
+// suppliedObjects is the objects bindings or subsetting usages give a namespace usage, and
+// whether any do, found as a run of its own: an earlier run's steps are not charged to it.
+func (ctx *Context) suppliedObjects(sym *symbols.Symbol) ([]*Instance, bool, error) {
+	defer ctx.beginRun()()
+	if objs, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
+		return objs, bound, err
+	}
+	return ctx.namespacedSubsetObjects(sym)
+}
+
+// instantiateBeside makes an object standing for a usage that denotes none or several in a check;
+// it is never recorded as what the usage denotes, so its own behaviors read those objects too.
+func (ctx *Context) instantiateBeside(sym *symbols.Symbol) (*Instance, error) {
+	inst, err := ctx.instantiateAs(sym, 0)
+	if err != nil {
+		return nil, err
+	}
+	inst.explicit = true
+	return inst, nil
+}
+
 // InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
 // the context to where it stood, undoing what the older objects the creation
 // reached did and what the trace recorded.
@@ -1250,6 +1296,9 @@ func (inst *Instance) getFeatureValue(ctx *Context, name string, open *openPopul
 	}
 	if err == nil {
 		err = inst.refuseBoundOutside(ctx, fv, key)
+	}
+	if err == nil {
+		err = ctx.fixedValuesAgree(inst, fv, name)
 	}
 	if err != nil {
 		// A default read back by what replaces it is one cycle, told the same way by every feature in it.
