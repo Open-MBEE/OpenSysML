@@ -362,6 +362,7 @@ var closedFields = map[string]fieldDisposition{
 	"ExprEntry.Scope":                   fieldClosed,
 	"ExprEntry.Operands":                fieldDerived,
 	"ExprEntry.Answer":                  fieldDerived,
+	"ExprEntry.Within":                  fieldDerived, // the body scope of Scope and Expr
 	"Expr.Kind":                         fieldClosed,
 	"Expr.Op":                           fieldClosed,
 	"Expr.Bracket":                      fieldClosed,

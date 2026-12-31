@@ -1,0 +1,9 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "outer": {"type": "Integer", "value": 6},
+    "nested": {"type": "Integer", "value": 5}
+  }
+}

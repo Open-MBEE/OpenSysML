@@ -86,6 +86,10 @@ package test {
 		calc scaled : Scaled { in n = 2; }
 		calc unbound : Unbound;
 		calc local { attribute t : Integer = 7; }
+		calc unvalued { attribute t : Integer; }
+		calc unvaluedReturning { attribute t : Integer; return : Integer = 1; }
+		calc written { attribute t : Integer; assign t := 4; }
+		calc optional { attribute t : Integer[0..1]; }
 		calc templated : Template;
 		calc redefined : Template { attribute :>> t = 9; }
 		calc derived : Derived;
@@ -123,6 +127,13 @@ package test {
 		attribute besideNamedResult : Integer = answering.result.z;
 		// The subject a case binds nothing to holds no value, with or without a result.
 		attribute unboundSubject : Integer = surveying.v.mass;
+
+		// An attribute stated without a value holds none
+		// until a step of the body writes one.
+		attribute unvaluedLocal : Integer = unvalued.t;
+		attribute unvaluedBesideResult : Integer = unvaluedReturning.t;
+		attribute writtenLocal : Integer = written.t;
+		attribute optionalLocal : Integer[0..1] = optional.t;
 
 		attribute noResult : Integer = c.result;
 		attribute noOutput : Integer = unbound.o;
