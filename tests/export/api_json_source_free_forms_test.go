@@ -89,6 +89,7 @@ func TestSuccessionsBesideAliasAndImportReadBackFromInterchange(t *testing.T) {
 		"alias before first, then declaration":           `package T { action s { action a; alias b for a; first a; then action c; } }`,
 		"alias after first":                              `package T { action s { action a; first a; alias b for a; } }`,
 		"alias, then first of a name nothing declares":   `package T { action s { alias j for b; action b; first a; first b; } }`,
+		"alias and first of a name nothing declares":     `package T { action s { action b; alias k for a; succession first a then b; first a; first b then b; } }`,
 		"alias before a declared succession":             `package T { action s { action a; action c; alias b for a; first a then c; } }`,
 		"alias of a definition ahead of the action":      `package T { part def P; action s { alias b for P; action a; first a; then action c; } }`,
 		"alias of a definition last":                     `package T { part def P; action s { action a; first a; then action c; alias b for P; } }`,

@@ -1229,7 +1229,7 @@ func (n *normalizer) indexNamingMembership(owner string, m rdf.Term, nth, i int)
 	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
 		// A name that resolved to nothing is the literal the membership keeps for it.
-		if n.meta(ms) != mMembership || firstObject(graph, ms, pMemberElement) != m {
+		if n.meta(ms) != mMembership || n.aliasMembership(ms) || firstObject(graph, ms, pMemberElement) != m {
 			continue
 		}
 		if nth == 0 {
