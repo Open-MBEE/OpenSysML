@@ -1819,10 +1819,6 @@ func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
 	if _, owner := d.ownership(end); !named || owner.Value == el.owner.iri {
 		return nil
 	}
-	// A succession that relates the element was written with a name that reaches it past the `first`.
-	if slices.Contains(d.graph.ObjectsView(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature), end) {
-		return nil
-	}
 	for _, member := range el.owner.children {
 		if member.metaclass != mMembership || !d.initialNode(member) {
 			continue
