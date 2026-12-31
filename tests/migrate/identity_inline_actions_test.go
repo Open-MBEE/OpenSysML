@@ -1,6 +1,7 @@
 package migrate_test
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
 	"testing"
@@ -158,4 +159,61 @@ func TestEffectOfATransitionWrittenForEachTriggerTakesNoId(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The timing members of an unnamed transition's effect take their ids in the effect's body.
+func TestTimingMembersOfAnUnnamedTransitionsEffectTakeTheirIds(t *testing.T) {
+	const step = `<node xmi:type="uml:CallBehaviorAction" xmi:id="_saCall" behavior="_ackOn"/>`
+	r := migrateProject(t, fixtureWith(t, "instant_waits", step, step+`
+              <observation xmi:type="uml:DurationObservation" xmi:id="_lap" name="Lap">
+                <event xmi:idref="_saCall"/>
+              </observation>`), "p")
+	wantClean(t, "instant_waits.sysml", r)
+	for _, about := range [][2]string{{"Lap", "_lap"}, {"'Lap start'", "_lap-started"}, {"call", "_saCall"}} {
+		wantIdentityLine(t, r.Notation, about[0], about[1])
+	}
+	for _, id := range []string{"_saCall-start-stamp", "_saCall-end-stamp"} {
+		if n := bytes.Count(r.Notation, []byte(`id = "`+id+`"`)); n != 1 {
+			t.Errorf("%s is written %d times, want once", id, n)
+		}
+	}
+}
+
+// An inline action's xmi:id, and that of a node in an unnamed transition's effect, gives way
+// to an xmi:id of the document that is an id derived of it, which stays written.
+func TestInlineActionIdGivesWayToAnIdDerivedOfIt(t *testing.T) {
+	for _, c := range []struct{ fixture, held, own string }{
+		{"empty_behaviors", "_log", "_idleEntry"},
+		{"plant_states", "_hold", "_resumeLog"},
+		{"instant_waits", "_cmdOn", "_saCall"},
+	} {
+		for _, suffix := range []string{"_om", "_p0"} {
+			t.Run(c.own+suffix, func(t *testing.T) {
+				derived := c.own + suffix
+				data := bytes.ReplaceAll(fixtureWith(t, c.fixture), []byte(`"`+c.held+`"`), []byte(`"`+derived+`"`))
+				r := migrateProject(t, data, "p")
+				wantClean(t, c.fixture+".sysml", r)
+				if !bytes.Contains(r.Notation, []byte(`id = "`+derived+`"`)) {
+					t.Errorf("%s is not written", derived)
+				}
+				wantNoMadeIdentity(t, r.Notation, c.own)
+				got := ""
+				for _, e := range entriesFor(r, c.own) {
+					got += e.Note
+				}
+				if want := "its xmi:id is not written as its identity: the xmi:id " + derived + " of another element is an id derived of it"; !strings.Contains(got, want) {
+					t.Errorf("%s notes = %q, want %q", c.own, got, want)
+				}
+			})
+		}
+	}
+}
+
+// An effect that states nothing in its body, its xmi:id being no id an identity may hold, is
+// written as it is without a project id.
+func TestInlineActionStatingNothingKeepsItsForm(t *testing.T) {
+	r := migrateProject(t, fixtureWith(t, "empty_behaviors", `xmi:id="_effGoBusy"`, `xmi:id="eff GoBusy"`), "p")
+	wantClean(t, "empty_behaviors.sysml", r)
+	wantLine(t, r.Notation, "do action effect { }\nthen Busy;")
+	wantNoMadeIdentity(t, r.Notation, "eff GoBusy")
 }

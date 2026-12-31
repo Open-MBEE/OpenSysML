@@ -258,9 +258,8 @@ func (m *migration) inlineIdentity(b *sysmlv1.Element) {
 	visit(b)
 }
 
-// withinInline is the name that reaches, from inside inline action b's body, the declaration
-// the report names top: the members on the way from b, and none for b itself, which a
-// declaration of its body may share the name of.
+// withinInline is the name that reaches the declaration the report names top from inside
+// inline action b's body: none for b itself, whose name a declaration of its body may share.
 func (m *migration) withinInline(top string, b *sysmlv1.Element) string {
 	rest, within := strings.CutPrefix(top, m.qualifiedRef(b, nil))
 	if !within {
