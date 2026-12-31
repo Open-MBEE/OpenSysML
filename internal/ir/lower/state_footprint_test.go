@@ -911,7 +911,7 @@ func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
 		t.Fatalf("resolvedStateGraph: %v", err)
 	}
 	first, done := graph.isolated.take(graph.resolver)
-	if first.model() == nil || first.resolver == graph.resolver {
+	if first.model() == nil || first.names() == graph.resolver {
 		t.Fatalf("the query's semantics are not isolated from the graph's resolver")
 	}
 	second, doneSecond := graph.isolated.take(graph.resolver)

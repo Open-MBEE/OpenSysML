@@ -190,7 +190,7 @@ func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node
 		if held != nil {
 			own, done := held.take(graph.resolver)
 			defer done()
-			resolver, isolated = own.resolver, own
+			isolated = own
 		} else {
 			resolver, sem = freshSemantics(graph.resolver)
 		}
