@@ -198,7 +198,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	// A graph in the normative element form — the toolkit's interchange JSON —
 	// mints what this mapping collapses; complete it with the collapsed
 	// properties and qualified names the decoder reads before anything else.
-	relatedTwice := relatedFeatureListedTwice(graph)
+	documentEnds := documentEndsOf(graph, metaclasses)
 	graph, statedNames, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		return nil, "", err
@@ -234,7 +234,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 			warn(message)
 		}
 	}
-	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, relatedTwice, report, "", library)
+	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, documentEnds, report, "", library)
 	if unrecorded && err == nil {
 		// A rendering with no reference to check was never read back, so it is read here: SysML
 		// is only what the graph is written as when the notation parses as SysML.
@@ -250,7 +250,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	if errors.As(err, &unparsed) && (unrecorded && unparsed.unparsed || unparsed.kermlOnly) {
 		// Notation no grammar is recorded for, which does not read as SysML or holds what only
 		// KerML writes, is KerML if it reads as that; a graph recording SysML is refused again.
-		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, relatedTwice, report, "kerml", library)
+		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, documentEnds, report, "kerml", library)
 		if kermlErr == nil {
 			return kerml, "kerml", nil
 		}
@@ -266,11 +266,11 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
 // that grammar ("" for a buffer read with no extension) and whether the graph records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
-	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames, relatedTwice map[string]bool, report func(string), language string, library *Library,
+	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, documentEnds map[string]documentEnds, report func(string), language string, library *Library,
 ) (notation []byte, written string, unrecorded bool, err error) {
 	first := newDecoder(graph, metaclasses, statedNames, nil, report, library)
 	first.unrecordedLanguage = language
-	first.relatedTwice = relatedTwice
+	first.documentEnds = documentEnds
 	text, roots, err := first.notation()
 	if err != nil {
 		return nil, "", false, err
@@ -288,7 +288,7 @@ func spellNotation(
 	for {
 		d := newDecoder(graph, metaclasses, statedNames, names, report, library)
 		d.unrecordedLanguage = language
-		d.relatedTwice = relatedTwice
+		d.documentEnds = documentEnds
 		if text, _, err = d.notation(); err != nil {
 			return nil, "", unrecorded, err
 		}
@@ -379,20 +379,39 @@ func (d *decoder) wantReferenceNames() {
 	}
 }
 
-// relatedFeatureListedTwice returns the subjects of an element-form graph whose relatedFeature collection
-// lists one feature as both of its two members.
-func relatedFeatureListedTwice(graph *rdf.Graph) map[string]bool {
-	twice := map[string]bool{}
-	for _, triple := range graph.Triples() {
-		if triple.Predicate.Value != rdf.AnnotationJSON+pRelatedFeature || !triple.Object.IsLiteral() {
+// documentEnds is what an element-form document states of a connector's ends that the graph normalized
+// from it no longer tells apart.
+type documentEnds struct {
+	// twice holds a relatedFeature collection that lists one feature as both of its two members.
+	twice bool
+	// unrelated holds, for the source and the target, a derived feature stated with no element related
+	// by that end: the writer states one so where the name written for the end reaches more than one element.
+	unrelated [2]bool
+}
+
+// documentEndsOf returns what an element-form graph states of the ends of its successions, before it is normalized.
+func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[string]documentEnds {
+	if !externalElementForm(graph) {
+		return nil
+	}
+	stated := map[string]documentEnds{}
+	for subject, class := range metaclasses {
+		if rdf.LocalName(class) != mSuccession {
 			continue
 		}
-		members, err := rdf.ParseCollectionJSON(triple.Object.Value)
-		if err == nil && len(members) == 2 && members[0].ID != "" && members[0].ID == members[1].ID {
-			twice[triple.Subject.Value] = true
+		var ends documentEnds
+		if listed, ok := graph.Object(subject, rdf.AnnotationJSON+pRelatedFeature); ok && listed.IsLiteral() {
+			members, err := rdf.ParseCollectionJSON(listed.Value)
+			ends.twice = err == nil && len(members) == 2 && members[0].ID != "" && members[0].ID == members[1].ID
+		}
+		for i, pair := range [][2]string{{pSourceFeature, pSource}, {pTargetFeature, pTarget}} {
+			ends.unrelated[i] = firstIRI(graph, subject, pair[0]).Value != "" && !graph.HasProperty(subject, rdf.SysML+pair[1])
+		}
+		if ends != (documentEnds{}) {
+			stated[subject.Value] = ends
 		}
 	}
-	return twice
+	return stated
 }
 
 // wantSuccessions records what the graph states of the ends of the successions each body owns, in the
@@ -411,7 +430,6 @@ func (d *decoder) wantSuccessions() {
 				if end.Value == "" {
 					continue
 				}
-				want.unresolved[i] = !d.graph.HasProperty(subject, rdf.SysML+[]string{pSource, pTarget}[i])
 				if target, err := d.referencedElement(end.Value); err == nil {
 					*[]*string{&want.source, &want.target}[i] = target.qname
 				}
@@ -419,7 +437,7 @@ func (d *decoder) wantSuccessions() {
 			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) {
 				want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
 			}
-			want.twice = d.relatedTwice[el.iri]
+			want.twice, want.unresolved = d.documentEnds[el.iri].twice, d.documentEnds[el.iri].unrelated
 			owned = append(owned, want)
 		}
 		if name := d.writtenQName(owner); len(owned) > 0 && !positionalName(name) {
@@ -882,9 +900,8 @@ type decoder struct {
 	spelledOutTyping string
 	// unrecordedLanguage is the grammar a graph recording none is written in; "" is SysML.
 	unrecordedLanguage string
-	// relatedTwice are the connectors whose document lists one feature as both related features, which
-	// the graph normalized from it states once.
-	relatedTwice map[string]bool
+	// documentEnds is what the document stated of the ends of its successions before it was normalized.
+	documentEnds map[string]documentEnds
 	// statedNames are the subjects whose sysml:qualifiedName the graph itself
 	// stated, as against one derived for it; only a stated positional name
 	// (`Owner::@3`) places its member.
