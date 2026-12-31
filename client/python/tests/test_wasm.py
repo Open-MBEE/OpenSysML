@@ -133,7 +133,7 @@ def _in_thread(call):
 
 
 def _descriptors():
-    """This process's open descriptors, once the null device a stop uses is open.
+    """This process's open descriptors but an event poller's, once a stop's null device is open.
 
     Collected first: a module's memory image goes with the last object holding it.
     """
@@ -143,7 +143,21 @@ def _descriptors():
         if thread.name.startswith("sysml-wasm"):
             thread.join(5)
     gc.collect()
-    return sorted(os.listdir("/proc/self/fd"))
+    listing = os.open("/proc/self/fd", os.O_RDONLY)
+    try:
+        return sorted(name for name in os.listdir(listing)
+                      if int(name) != listing and not _belongs_to_a_poller(name, listing))
+    finally:
+        os.close(listing)
+
+
+def _belongs_to_a_poller(name, listing):
+    """Whether a descriptor is an event poller's: grpc closes its own in the background."""
+    try:
+        target = os.readlink(name, dir_fd=listing)
+    except FileNotFoundError:  # closed since it was listed
+        return True
+    return target in ("anon_inode:[eventpoll]", "anon_inode:[eventfd]")
 
 
 def _close_quietly(fd):

@@ -283,7 +283,7 @@ func (ctx *Context) OrderDependentFeature(inst *Instance, fv *FeatureValue) int 
 		return ctx.OrderDependent(fv.Feature.Name)
 	}
 	live := ctx.liveChoices()
-	if by, ok := ctx.run.marks.objects[featureMarkKey{inst: inst, fv: fv}]; ok {
+	if by, ok := ctx.run.marks.objects.get(featureMarkKey{inst: inst, fv: fv}); ok {
 		count := 0
 		for _, s := range by {
 			if live[s] {
@@ -302,18 +302,20 @@ func (ctx *Context) OrderDependentFeature(inst *Instance, fv *FeatureValue) int 
 }
 
 func (ctx *Context) seedObjectMarks(c ChoicePoint, owner *Instance) {
-	if c.Independent || c.serial == 0 || len(c.touched) == 0 || len(ctx.run.marks.objects) == 0 {
+	if c.Independent || c.serial == 0 || len(c.touched) == 0 || len(ctx.run.marks.objects.list) == 0 {
 		return
 	}
 	selves := ctx.performerSelves()
 	by := []int64{c.serial}
-	for key, existing := range ctx.run.marks.objects {
+	marks := ctx.run.marks.objects.list
+	for i, mark := range marks {
+		key, existing := mark.key, mark.by
 		if key.inst == nil || key.fv == nil || key.fv.Feature == nil {
 			continue
 		}
 		for _, p := range c.touched {
 			if ctx.placeOnFeature(p, owner, key.inst, key.fv.Feature, selves) {
-				ctx.run.marks.objects[key] = unionSerials(existing, by)
+				marks[i].by = unionSerials(existing, by)
 				break
 			}
 		}

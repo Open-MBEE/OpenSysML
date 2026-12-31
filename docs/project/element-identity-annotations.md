@@ -184,7 +184,12 @@ OpenSysML mints ids in exactly two places, never during parsing or analysis:
   minted element id" code action (kind `refactor.rewrite`) on the declaration's header
   (a cursor on it, or a selection of it — whole-line selections included), minting a
   UUID v4 and inserting the annotation as a text edit — inline at the head of a body,
-  standalone about-form at the end of the file for a bodiless declaration. Under
+  standalone about-form at the end of the file for a bodiless declaration, or at the head
+  of the owner's body when the name resolves only from there (a `private` or `protected`
+  member, or one below an unnamed owner). It is not offered on the second of two such
+  members of one name, which no annotation can address. Where a member of the model named
+  `IdentityMetadata` hides the library package, the annotation names its type
+  `$::IdentityMetadata::…`. Under
   no `ProjectRef`, the same edit also binds the root with a placeholder `projectId` for
   the user to fill in; a bare "Bind … to a project" action does that alone.
 - **On import from a repository**, elements arrive with ids; the writer emits
@@ -260,8 +265,14 @@ precondition for, so it narrows the window rather than closing it, but never ove
 edit it has seen. A bearer token is not sent over plaintext `http://` to a host other than the
 local machine unless `FLEXO_ALLOW_PLAIN_HTTP=1` says so. An apply that mints ids
 (`-sync-mint-ids -sync-annotate`) writes the annotated model only after the commit holding
-those ids lands, and is refused before any write when a minted element has no name for an
-annotation to address — an id the notation cannot keep would be lost to the next parse. Both
+those ids lands. Each annotation is appended about-form, except that a `private` or `protected`
+member, whose name resolves only from inside its owner, is annotated about-form at the head of
+the owner's body. The apply is refused before any write when a minted element has no name for an
+annotation to address, or when the annotated model, read back, does not declare the id on that
+element (the second of two members of one name) — an id the notation cannot keep would be lost to
+the next parse. A node its owner's declaration implies (a port definition's conjugate, the subject
+a `satisfy … by` binds) derives its id from the owner's: it is never minted for, nor taken for a
+declared id the branch has lost. Both
 sides of a diff are compared under the repository's *representation* — what its commit path
 can store of a graph — so what it has no place for is reported as not compared rather than
 reapplied on every run: every `sysx:` property, and every node of a class the repository has no

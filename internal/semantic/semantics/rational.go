@@ -183,8 +183,12 @@ func ratToFloat(v Value) float64 {
 // ComparisonValue recovers the source of a Real bound to an exact number.
 // A computed Real has only its binary64 value.
 func (v Value) ComparisonValue() Value {
-	if v.Kind == ValReal && v.ext != nil {
+	switch {
+	case v.Kind != ValReal:
+	case v.ext != nil:
 		return RatValue(v.ext)
+	case v.den != 0:
+		return Value{Kind: ValRational, Int: v.Int, den: v.den}
 	}
 	return v
 }

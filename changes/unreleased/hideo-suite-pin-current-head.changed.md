@@ -1,0 +1,1 @@
+- The cross-MDK conformance suite is pinned at its head of 2026-12-30 (`f0ee00025c54`, three commits after its release `v1.7.3`), whose Go reader's `go.mod` and `go.sum` follow this module's dependency updates. No case or model changed: the baseline holds the same 2,143 cases with the same outcome for every reader.
