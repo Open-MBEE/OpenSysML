@@ -124,8 +124,10 @@ func eitherValue(g *gathered, open Value, fallback semantics.Range) Value {
 	if len(g.shared) == 0 {
 		count.Lower = semantics.CountRange(min(1, fewestOf(fallback))).Lower
 	}
-	if upper := fallback.Upper; !count.Upper.Infinite && (!upper.Known || upper.Infinite || upper.Value > count.Upper.Value) {
-		count.Upper = upper
+	if most := count.Upper; most.Known && !most.Infinite {
+		if upper := fallback.Upper; !upper.Known || upper.Infinite || upper.Value > most.Value {
+			count.Upper = upper
+		}
 	}
 	return open.Undetermined().counting(count)
 }

@@ -5,9 +5,11 @@ package test {
     private import SequenceFunctions::size;
 
     part def P {
+        attribute n : Integer;
         constraint none { ref xs : Integer[0..*] default = 9; in a : Integer[0] subsets xs; true }
         constraint one { ref xs : Integer[0..*] default = 9; in a : Integer[0..1] subsets xs; true }
         constraint two { ref xs : Integer[0..*] default = (1, 2); in a : Integer[0..1] subsets xs; true }
+        constraint upToN { ref xs : Integer[0..*] default = 9; in a : Integer[0..n] subsets xs; true }
         constraint below {
             ref xs : Integer[0..*];
             ref mid : Integer[0..*] subsets xs default = 9;
@@ -19,6 +21,7 @@ package test {
         attribute oneSize : Integer = size(one.xs);
         attribute twoSize : Integer = size(two.xs);
         attribute twoValue : Integer[0..*] = two.xs;
+        attribute upToNSize : Integer = size(upToN.xs);
         attribute belowSize : Integer = size(below.xs);
     }
     part p : P;

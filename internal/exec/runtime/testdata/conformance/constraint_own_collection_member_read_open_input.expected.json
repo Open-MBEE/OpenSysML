@@ -8,6 +8,7 @@
     "oneSize": {"type": "Integer", "value": 1},
     "twoSize": {"type": "Undetermined", "value": "[1]"},
     "twoValue": {"type": "Undetermined", "value": "[1..2]"},
+    "upToNSize": {"type": "Undetermined", "value": "[1]"},
     "belowSize": {"type": "Integer", "value": 1}
   }
 }
