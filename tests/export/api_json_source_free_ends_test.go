@@ -105,10 +105,18 @@ var bothEndsQualifiedPastFirsts = []struct{ name, model, mixed string }{
 	},
 }
 
-// Known limit: an API JSON document states the same elements and values of a succession from an outer
-// action to itself with both ends qualified and with one end plain, so the graph is refused.
-func TestSuccessionWithBothEndsBesideFirstsOfTheirNamesIsRefusedFromInterchange(t *testing.T) {
+// An API JSON document states the same elements and values of a succession from an outer action to
+// itself with both ends qualified and with one end plain, so both read back as the one graph they state.
+func TestSuccessionWithBothEndsBesideFirstsOfTheirNamesReadsBackFromInterchange(t *testing.T) {
 	t.Parallel()
+	parsed := func(t *testing.T, document []byte) any {
+		t.Helper()
+		var value any
+		if err := json.Unmarshal(document, &value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
 	for _, tc := range bothEndsQualifiedPastFirsts {
 		for _, id := range bothIDForms {
 			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
@@ -122,22 +130,22 @@ func TestSuccessionWithBothEndsBesideFirstsOfTheirNamesIsRefusedFromInterchange(
 				if err != nil {
 					t.Fatalf("the form with one end plain, to the interchange form: %v", err)
 				}
-				var qualifiedValue, mixedValue any
-				if err := json.Unmarshal(doc, &qualifiedValue); err != nil {
-					t.Fatal(err)
+				stated := parsed(t, doc)
+				if !reflect.DeepEqual(stated, parsed(t, mixed)) {
+					t.Fatalf("the two spellings no longer state the same document")
 				}
-				if err := json.Unmarshal(mixed, &mixedValue); err != nil {
-					t.Fatal(err)
-				}
-				if !reflect.DeepEqual(qualifiedValue, mixedValue) {
-					t.Fatalf("the two spellings no longer state the same document; tell them apart and move the row to a read-back test")
-				}
-				back, _, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
-				if err == nil {
-					t.Fatalf("the limit no longer holds; move the row to a read-back test\n%s", back)
-				}
-				if !strings.Contains(err.Error(), "a member of another body") {
-					t.Errorf("refused for another reason: %v", err)
+				for _, document := range [][]byte{doc, mixed} {
+					back, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil)
+					if err != nil {
+						t.Fatalf("refused: %v", err)
+					}
+					again, err := convert.ConvertWith("m.sysml", back, convert.FormatSysML, convert.FormatAPIJSON, options)
+					if err != nil {
+						t.Fatalf("the notation read back does not convert: %v\n%s", err, back)
+					}
+					if !reflect.DeepEqual(stated, parsed(t, again)) {
+						t.Errorf("the notation read back states a different model\n%s", back)
+					}
 				}
 			})
 		}
@@ -205,6 +213,95 @@ func TestThenAfterThenDoneSequencesFromDoneFromInterchange(t *testing.T) {
 			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
 				t.Parallel()
 				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", tc.model)
+			})
+		}
+	}
+}
+
+// sourceFreeSameValues reads the interchange form of model back and returns the notation, which has to
+// state the values of the document read; the place of a key inside an object is no part of them.
+func sourceFreeSameValues(t *testing.T, id export.IDForm, model string) string {
+	t.Helper()
+	options := convert.Options{Interchange: true, ID: id}
+	doc, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
+	if err != nil {
+		t.Fatalf("to the interchange form: %v", err)
+	}
+	back, _, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	again, err := convert.ConvertWith("m.sysml", back, convert.FormatSysML, convert.FormatAPIJSON, options)
+	if err != nil {
+		t.Fatalf("the notation read back does not convert: %v\n%s", err, back)
+	}
+	var stated, read any
+	if err := json.Unmarshal(doc, &stated); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(again, &read); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(stated, read) {
+		t.Errorf("the notation read back states a different model\n%s", back)
+	}
+	return string(back)
+}
+
+// A succession written with `succession` and plain names beside `first`s of those names states what the
+// qualified spelling states, and reads back as that spelling.
+func TestSuccessionKeywordBesideFirstsReadsBackQualifiedFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{
+		"first a; first b; succession first a then b;",
+		"first a; first b; succession link first a then b;",
+	} {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", body, id), func(t *testing.T) {
+				t.Parallel()
+				back := sourceFreeSameValues(t, id, "package T { action a; action b; action s { "+body+" } }")
+				if !strings.Contains(back, "first T::a then T::b;") {
+					t.Errorf("not read back with qualified ends:\n%s", back)
+				}
+			})
+		}
+	}
+}
+
+// A `done;` restates the final node and declares no member, so a `then done;` after it takes a place
+// of its own and the `then` after that one sequences from it.
+func TestThenAfterThenDoneBehindDoneReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, head := range []string{"action s", "action s : Base"} {
+		for _, body := range []string{
+			"done; action a; then done; then action c;",
+			"done; action a; then done; action c; then c;",
+			"done; done; action a; then done; then action c; then done;",
+			"action z; done; action a; then done; then done; then action c;",
+			"done; first start; action a; then done; then action c; then action d;",
+		} {
+			for _, id := range bothIDForms {
+				t.Run(fmt.Sprintf("%s { %s } with %v", head, body, id), func(t *testing.T) {
+					t.Parallel()
+					sourceFreeSameValues(t, id, "package T { action def Base; action "+strings.TrimPrefix(head, "action ")+" { "+body+" } }")
+				})
+			}
+		}
+	}
+}
+
+// After a `then done;` naming a `first done;` written ahead, a succession leaving the member it reaches
+// has no `then` form: it is refused, never written as the `then` from the member before.
+func TestSuccessionLeavingItsTargetAfterNamedDoneIsRefusedFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{
+		"first done; action a; then done; action c; then c;",
+		"first done; then done; action c; then c;",
+	} {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", body, id), func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "notDifferent", "package T { action s { "+body+" } }")
 			})
 		}
 	}

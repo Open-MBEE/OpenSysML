@@ -1853,7 +1853,7 @@ func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
 		}
 		// Two ends past `first`s of two names own a multiplicity only when written with names that reach
 		// the elements; two ends naming one element state the same whether one or both are so written.
-		if source != target && d.endsOwnMultiplicity(el) {
+		if source == target || d.endsOwnMultiplicity(el) {
 			return nil
 		}
 	}
@@ -2245,6 +2245,11 @@ func (d *decoder) successionChild(src *keptSources, child *element) (bool, error
 		if err := d.attachable(child, from); err != nil {
 			return false, err
 		}
+		// After a `then done;` naming a `first done;` written ahead, a `then` sequences from the member
+		// before it, so a succession leaving the member it reaches is not one this form writes.
+		if target != nil && d.leaves(child, target) && d.afterStatedFirstDone(child) {
+			return false, d.positionalError(child, "from", "before the member it introduces")
+		}
 		// One `then` introduces a member: a second reaching it has no member written before it.
 		for other, introduced := range d.folded {
 			if introduced == target && other != child {
@@ -2480,6 +2485,29 @@ func (d *decoder) impliedSource(el, from, thenDone *element) error {
 		return d.positionalError(el, "from", "before it")
 	}
 	return nil
+}
+
+// leaves reports a succession whose graph states the member it reaches as its source too.
+func (d *decoder) leaves(el, target *element) bool {
+	return slices.Contains(d.graph.ObjectsView(rdf.IRI(el.iri), rdf.SysML+pSourceFeature), rdf.IRI(target.iri))
+}
+
+// afterStatedFirstDone reports a member written after a `then done;` that names a `first done;` ahead of it.
+func (d *decoder) afterStatedFirstDone(el *element) bool {
+	var named rdf.Term
+	for _, member := range el.owner.children {
+		switch {
+		case member == el:
+			return false
+		case member.metaclass == mMembership && member.membershipKeyword == "first" && named.Value == "":
+			if name, _ := d.graph.Lexical(firstIRI(d.graph, rdf.IRI(member.iri), pMemberElement), rdf.SysML+pDeclaredName); name == ast.DoneFeature {
+				named = firstIRI(d.graph, rdf.IRI(member.iri), pMemberElement)
+			}
+		case named.Value != "" && firstIRI(d.graph, rdf.IRI(member.iri), pTargetFeature) == named:
+			return true
+		}
+	}
+	return false
 }
 
 // attachable checks a succession folded into the member it introduces: a plain

@@ -950,12 +950,20 @@ func (n *normalizer) followsSuccession(owner rdf.Term, members []rdf.Term, at in
 			// A `then done;` naming a member written ahead is an edge between members, as above.
 			name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
 			if source, implied, _, _ := n.successionEnds(members[i]); target.Value != "" && (source.Value == "" || implied) &&
-				(name != ast.DoneFeature || n.thenDone(members[i])) {
+				(name != ast.DoneFeature || n.thenDone(members[i]) || !n.statesFirstDone(owner, members[:i])) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// statesFirstDone reports a member ahead that a `then done;` names and that is no restated final node:
+// a `done;` declares no member, so the `then done;` after it takes a place of its own.
+func (n *normalizer) statesFirstDone(owner rdf.Term, ahead []rdf.Term) bool {
+	return slices.ContainsFunc(ahead, func(member rdf.Term) bool {
+		return n.answersToDone(member) && n.memberOwner[member.Value] == owner
+	})
 }
 
 // positionalSource reports a resolved source end that only its position

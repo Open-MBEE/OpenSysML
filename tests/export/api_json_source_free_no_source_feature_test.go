@@ -2,61 +2,87 @@ package export_test
 
 import (
 	"encoding/json"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
-// A document that leaves the derived sourceFeature of a succession out still states the two
-// features it relates, and a `then` reads back from the member before it.
-func TestThenReadsBackFromInterchangeWithoutSourceFeature(t *testing.T) {
+// A document that leaves derived ends of a succession out still states the features it relates,
+// and reads back to the graph of the whole document.
+func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 	t.Parallel()
-	bodies := []string{
-		"action a; then action b;",
-		"action a; action b; first a; then b;",
-		"first start; then action a; then done;",
-		"action a; then action b; then action c;",
-		"perform x; then action b;",
+	models := []string{
+		`package T { action x; action s { action a; then action b; } }`,
+		`package T { action x; action s { perform x; then action b; } }`,
+		`package T { action s { action a; action b; first a; then b; } }`,
+		`package T { action s { first start; then action a; then done; } }`,
+		`package T { action s { action a; then action b; then action c; } }`,
+		`package T { action s { action a; then b; action b; } }`,
+		`package T { action s { first start; then fork f; then a; then b; action a; action b; } }`,
+		`package T { action def S { action a; then action b; then done; } }`,
+		`package T { state t { entry; then a; state a; then b; state b; } }`,
+		`package T { action s { action a; action b; first a then b; } }`,
+		`package T { action s { action a; action b; succession l first a then b; } }`,
 	}
-	for _, body := range bodies {
+	drops := []string{
+		"sourceFeature", "targetFeature", "relatedFeature", "sourceFeature targetFeature", "sourceFeature source",
+		"sourceFeature targetFeature relatedFeature source target relatedElement",
+	}
+	for _, model := range models {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
-			model := "package T { action x; action s { " + body + " } }"
 			options := convert.Options{Interchange: true, ID: id}
 			document, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var elements []map[string]any
-			if err := json.Unmarshal(document, &elements); err != nil {
+			var whole []map[string]any
+			if err := json.Unmarshal(document, &whole); err != nil {
 				t.Fatal(err)
 			}
-			removed := 0
-			for _, element := range elements {
-				if _, stated := element["sourceFeature"]; stated && element["@type"] == "SuccessionAsUsage" {
-					delete(element, "sourceFeature")
-					removed++
+			for _, drop := range drops {
+				var elements []map[string]any
+				if err := json.Unmarshal(document, &elements); err != nil {
+					t.Fatal(err)
 				}
-			}
-			if removed == 0 {
-				t.Fatalf("%s (%v): no succession states a sourceFeature", body, id)
-			}
-			without, err := json.Marshal(elements)
-			if err != nil {
-				t.Fatal(err)
-			}
-			notation, _, err := convert.ModelNotation("m.json", without, convert.FormatAPIJSON, nil)
-			if err != nil {
-				t.Errorf("%s (%v): refused without sourceFeature: %v", body, id, err)
-				continue
-			}
-			again, err := convert.ConvertWith("m.sysml", notation, convert.FormatSysML, convert.FormatAPIJSON, options)
-			if err != nil {
-				t.Errorf("%s (%v): read back as %s, which does not convert: %v", body, id, notation, err)
-				continue
-			}
-			if string(again) != string(document) {
-				t.Errorf("%s (%v): read back as another graph:\n%s", body, id, notation)
+				removed := 0
+				for _, element := range elements {
+					if metaclass, _ := element["@type"].(string); !strings.HasPrefix(metaclass, "Succession") {
+						continue
+					}
+					for _, property := range strings.Fields(drop) {
+						if _, stated := element[property]; stated {
+							delete(element, property)
+							removed++
+						}
+					}
+				}
+				if removed == 0 {
+					t.Fatalf("%s (%v): no succession states %s", model, id, drop)
+				}
+				without, err := json.Marshal(elements)
+				if err != nil {
+					t.Fatal(err)
+				}
+				notation, _, err := convert.ModelNotation("m.json", without, convert.FormatAPIJSON, nil)
+				if err != nil {
+					t.Errorf("%s (%v): refused without %s: %v", model, id, drop, err)
+					continue
+				}
+				again, err := convert.ConvertWith("m.sysml", notation, convert.FormatSysML, convert.FormatAPIJSON, options)
+				if err != nil {
+					t.Errorf("%s (%v) without %s: read back as %s, which does not convert: %v", model, id, drop, notation, err)
+					continue
+				}
+				var back []map[string]any
+				if err := json.Unmarshal(again, &back); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(whole, back) {
+					t.Errorf("%s (%v) without %s: read back as another graph:\n%s", model, id, drop, notation)
+				}
 			}
 		}
 	}
