@@ -818,12 +818,11 @@ func (e *encoder) encodeGuardedTarget(n *ast.ControlFlowEdge, head func(rdf.Term
 	}
 	source := e.transitionSourceTerm(n, n.Source, n.SourceMember, e.names.Preceding[n])
 	e.targetTransitionHeadMembers(subject, source, e.ids.declSym[n])
-	// The succession is written ahead of the guard, as encodeTransition writes it, and owned after it.
-	succession, membership, err := e.transitionSuccession(subject, n, &ast.TransitionMember{Target: n.Target}, owner, source)
-	if err != nil {
+	if err := e.expressionAs(subject, e.sysx(xGuard), xGuard, owner, n.Guard, mTransitionFeatureMembership); err != nil {
 		return err
 	}
-	if err := e.expressionAs(subject, e.sysx(xGuard), xGuard, owner, n.Guard, mTransitionFeatureMembership); err != nil {
+	succession, membership, err := e.transitionSuccession(subject, n, &ast.TransitionMember{Target: n.Target}, owner, source)
+	if err != nil {
 		return err
 	}
 	e.graph.Add(subject, e.sysml(pOwnedRelationship), membership)

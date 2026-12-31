@@ -363,7 +363,8 @@ func (d *decoder) wantReferenceNames() {
 		}
 		name, ok := d.nameOf(el, rdf.SysML+pName)
 		owner := d.writtenQName(el.owner)
-		if !ok || name == "" || positionalName(owner) {
+		// A feature written in its owner's head (a flow's payload) is no member its body declares.
+		if !ok || name == "" || positionalName(owner) || !slices.Contains(d.bodyChildren(el.owner), el) {
 			continue
 		}
 		for _, relationship := range d.graph.ObjectsView(subject, rdf.SysML+pOwnedRelationship) {
@@ -386,11 +387,14 @@ func (d *decoder) wantSuccessions() {
 			}
 			subject := rdf.IRI(el.iri)
 			want := wantedSuccession{related: -1}
-			for property, name := range map[string]*string{pSourceFeature: &want.source, pTargetFeature: &want.target} {
-				if end := firstIRI(d.graph, subject, property); end.Value != "" {
-					if target, err := d.referencedElement(end.Value); err == nil {
-						*name = target.qname
-					}
+			for i, property := range []string{pSourceFeature, pTargetFeature} {
+				end := firstIRI(d.graph, subject, property)
+				if end.Value == "" {
+					continue
+				}
+				want.unresolved[i] = !d.graph.HasProperty(subject, rdf.SysML+[]string{pSource, pTarget}[i])
+				if target, err := d.referencedElement(end.Value); err == nil {
+					*[]*string{&want.source, &want.target}[i] = target.qname
 				}
 			}
 			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) {

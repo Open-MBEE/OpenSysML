@@ -84,6 +84,9 @@ type wanted struct {
 type wantedSuccession struct {
 	source, target string
 	related        int
+	// unresolved holds the ends the graph derives a feature for and relates no element by: the writer
+	// states one so where the name written for it reaches more than one element.
+	unresolved [2]bool
 }
 
 type wantedReference struct {
@@ -930,8 +933,14 @@ func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[stri
 		for at, want := range successions[owner] {
 			fqn := e.names.FQN[nodes[at]]
 			subject := e.ids.subjectForNode(nodes[at], fqn)
-			for _, end := range []struct{ property, wanted string }{{pSourceFeature, want.source}, {pTargetFeature, want.target}} {
+			for i, end := range []struct{ property, wanted string }{{pSourceFeature, want.source}, {pTargetFeature, want.target}} {
 				stated := firstIRI(e.graph, subject, end.property)
+				if want.unresolved[i] && len(e.graph.ObjectsView(subject, e.sysml([]string{pSource, pTarget}[i]).Value)) > 0 {
+					return &UnsupportedError{
+						What: fmt.Sprintf("the succession %s", fqn),
+						Note: "the graph relates no element by one of its ends, and the notation written for it reads back as relating one",
+					}
+				}
 				if stated.Value == "" || end.wanted == "" {
 					continue
 				}
