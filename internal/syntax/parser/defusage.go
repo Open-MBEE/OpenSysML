@@ -1596,49 +1596,36 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 // written with one kind keyword, where elsewhere a second one after it is read past.
 func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 	// Parse optional `#MetadataType` prefixes (user-defined keywords)
-	prefixes := p.parsePrefixMetadata()
-
-	// Helper to apply prefixes to result node
-	applyPrefixes := func(node ast.Node) ast.Node {
-		if len(prefixes) == 0 {
-			return node
-		}
-		if u, ok := node.(*ast.Usage); ok {
-			u.Prefixes = append(prefixes, u.Prefixes...)
-		} else if d, ok := node.(*ast.Definition); ok {
-			d.Prefixes = append(prefixes, d.Prefixes...)
-		}
-		return node
-	}
+	h := &declHead{p: p, start: start, prefixes: p.parsePrefixMetadata()}
 
 	// A specialization where the name would go declares an unnamed usage of the
 	// default kind (`:>> x`, `redefines x`), whichever spelling it was written in.
 	if p.atFeatureSpecialization() {
 		u := p.parseUsage(start, ast.UsageAttribute, "", featureMods{}, false)
-		return applyPrefixes(u)
+		return h.finish(u)
 	}
 
-	mods := p.parseFeatureModifiers()
+	h.mods = p.parseFeatureModifiers()
 
 	// A satisfaction is negated with no `assert` before it: `not satisfy r by p;`
 	// (SysML.xtext:2118, SatisfyRequirementUsage `'assert'? isNegated ?= 'not'?`).
 	if p.atNegatedSatisfy() {
-		mods.isNegated = true
+		h.mods.isNegated = true
 		p.advance() // 'not'
 	}
 
 	// UsagePrefix ends in UsageExtensionKeyword* (SysML.xtext:582), so prefix
 	// metadata may follow the modifiers: `abstract #Classified z;`.
-	prefixes = append(prefixes, p.parsePrefixMetadata()...)
+	h.prefixes = append(h.prefixes, p.parsePrefixMetadata()...)
 
 	// `abstract #M ordered;`: the declaration after the keywords is its MultiplicityPart alone.
 	if isPostModifierKeyword(p.peek()) {
-		p.parseMoreFeatureModifiers(&mods)
+		p.parseMoreFeatureModifiers(&h.mods)
 		p.checkNameAfterMultiplicityPart()
 	}
 
-	if u := p.parsePortionPrefix(start, &mods, &prefixes); u != nil {
-		return applyPrefixes(u)
+	if u := p.parsePortionPrefix(start, &h.mods, &h.prefixes); u != nil {
+		return h.finish(u)
 	}
 
 	// Two-word `use case` kind keyword.
@@ -1647,9 +1634,9 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 		p.advance() // 'case'
 		if p.atKeyword("def") {
 			p.advance() // 'def'
-			return applyPrefixes(p.parseDefinition(start, ast.DefUseCase, useCaseKind, mods, false, true))
+			return h.finish(p.parseDefinition(start, ast.DefUseCase, useCaseKind, h.mods, false, true))
 		}
-		return applyPrefixes(p.parseUsage(start, ast.UsageUseCase, useCaseKind, mods, false))
+		return h.finish(p.parseUsage(start, ast.UsageUseCase, useCaseKind, h.mods, false))
 	}
 
 	t := p.peek()
@@ -1665,317 +1652,11 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 		p.advance() // consume 'perform'
 		// The prefix says the action is performed by whatever declares it, which
 		// the kind keyword alone would lose (PerformActionUsage, SysML v2 §7.17.6).
-		mods.prefixKeyword = "perform"
+		h.mods.prefixKeyword = "perform"
 		kw = "action" // treat as regular action keyword
 		// Continue to dual-keyword path (don't enter usage-only block)
-	} else if kw == "subject" || kw == "objective" || kw == "succession" || kw == "inv" || kw == "connect" || kw == "connector" || kw == "bind" || kw == "satisfy" || kw == "verify" || kw == "include" || kw == "step" || kw == "expr" || kw == "interaction" || kw == "require" || kw == "transition" || kw == "perform" || kw == "exhibit" || kw == "variant" || kw == "assert" || kw == "assume" || kw == "event" || kw == "stakeholder" || kw == "frame" || kw == "actor" || kw == "expose" || kw == "render" || kw == "allocate" {
-		// Check for usage-only keywords that never have def forms
-
-		// Special case: perform <ref>; (shorthand without action keyword)
-		// Must check BEFORE consuming keyword token
-		if kw == "perform" && !p.atKeyword("action") {
-			p.advance() // consume 'perform'
-			return applyPrefixes(p.parsePerformedActionReference(start, mods, "perform"))
-		}
-
-		// A member keyword can also be an ordinary name: KerML has no `frame` or
-		// `render` keyword, and the Kernel Semantic Library writes `in frame :
-		// SpatialFrame[1]`. Read the keyword as the declaration's own name
-		// unless what follows can begin the member form.
-		if memberKeywordNames[kw] && !p.atMemberKeywordUsedAsKeyword(kw) {
-			return applyPrefixes(p.parseUsage(start, ast.UsageAttribute, "", mods, false))
-		}
-
-		// `connect a to b { … }` is a connection usage whose ends the keyword
-		// introduces; it declares nothing of its own (SysML.xtext ConnectionUsage).
-		if kw == "connect" {
-			p.advance() // consume 'connect'
-			return applyPrefixes(p.parseUsage(start, ast.UsageConnection, "connect", mods, false))
-		}
-
-		// `inv true v { … }` and `inv false v { … }`: the truth keyword is the
-		// invariant's polarity, not its name (KerML.xtext Invariant, isNegated ?= 'false').
-		if kw == "inv" && (p.peekN(1).KeywordID == "true" || p.peekN(1).KeywordID == "false") {
-			p.advance() // 'inv'
-			mods.isNegated = p.peek().KeywordID == "false"
-			p.advance()
-			return applyPrefixes(p.parseUsage(start, ast.UsageConstraint, "inv", mods, false))
-		}
-
-		if len(prefixes) > 0 && prefixMetadataFollowsKeyword(kw) {
-			p.reportMisplacedPrefixMetadata(prefixes, t)
-			p.recoverComments(prefixes[0].Span().Offset, t)
-		}
-
-		// A subject, actor, stakeholder, objective or rendering the body does
-		// not own is parsed as itself and then replaced by an ErrorNode.
-		// `assume`/`require` are exempt here: they spell a constraint usage
-		// (`require x { }`) as well as prefixing one (`require constraint { }`),
-		// and only the prefix form is body-owned — atKindPrefix reports it.
-		if !p.bodyAdmitsMember(kw) && kw != "assume" && kw != "require" {
-			en := p.misplacedMember(t)
-			applyPrefixes = func(ast.Node) ast.Node {
-				en.NodeSpan = p.spanFrom(start)
-				return en
-			}
-		}
-
-		p.advance() // consume the kind keyword
-		if prefixMetadataFollowsKeyword(kw) {
-			prefixes = append(prefixes, p.parsePrefixMetadata()...)
-		}
-		// `variant x` declares a variant of the variation that owns it
-		// (VariantMembership, SysML v2 §7.20).
-		if kw == "variant" {
-			mods.isVariant = true
-			mods.noteUsageOnly(t)
-			// The variant element carries its own usage prefix (SysML.xtext
-			// VariantUsageElement → OccurrenceUsagePrefix): `variant ref port a;`.
-			beforeModifiers := p.peek().Span.Offset
-			p.parseMoreFeatureModifiers(&mods)
-			prefixed := p.peek().Span.Offset != beforeModifiers
-			prefixes = append(prefixes, p.parsePrefixMetadata()...)
-			if u := p.parsePortionPrefix(start, &mods, &prefixes); u != nil {
-				return applyPrefixes(u)
-			}
-			// `variant part def D;`: a VariantUsageElement is a usage (SysML.xtext:700),
-			// so the definition is read and rejected at `variant`.
-			if p.isKindKeywordAfter(kw, p.peek()) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "def" {
-				defKw := p.advance().KeywordID
-				p.advance() // 'def'
-				return applyPrefixes(p.parseDefinition(start, p.definitionKindOf(defKw), defKw, mods, false, true))
-			}
-			// `variant P::x;` and `variant a.b;` name the feature they reference
-			// (SysML-textual-bnf VariantReference :343-345, whose
-			// OwnedReferenceSubsetting is a qualified name or a feature chain);
-			// a lone `variant x;` keeps x as the name its reference resolves.
-			// A VariantReference takes no usage prefix, so `variant ref P::x;`
-			// is read as the declaration it is not and reported there.
-			if !prefixed && p.atQualifiedOrChainedName() {
-				u := p.parseReferenceMemberUsage(start, ast.UsagePart, "variant", "feature", mods, p.parseDefUsageBodyMembers, false)
-				u.IsVariant = true
-				return applyPrefixes(u)
-			}
-		}
-		isAll := p.acceptSufficientAll()
-		// `render` names the rendering a view uses (ViewRenderingMember) and
-		// `frame` the concern a requirement frames (FramedConcernMember). Each
-		// owns a usage that either references an existing element —
-		// `render asTreeDiagram;`, `frame 'system breakdown';` — or declares one
-		// after the kind keyword the notation spells out, `render rendering r`
-		// and `frame concern c` (SysML.xtext ViewRenderingUsage,
-		// FramedConcernUsage; SysML v2 §8.3.20, §8.3.26). Only the declaration
-		// form states a name.
-		if kw == "render" || kw == "frame" {
-			declKeyword, noun, body := "rendering", "rendering", p.parseDefUsageBodyMembers
-			if kw == "frame" {
-				declKeyword, noun, body = "concern", "concern", p.parseRequirementBody
-			}
-			if p.acceptKeyword(declKeyword) {
-				return applyPrefixes(p.parseUsage(start, p.usageKindOf(kw), kw, mods, isAll))
-			}
-			return applyPrefixes(p.parseReferenceMemberUsage(start, p.usageKindOf(kw), kw, noun, mods, body, false))
-		}
-
-		// Only `exhibit state` declares a state; every other exhibit names an
-		// existing one through an OwnedReferenceSubsetting (SysML.xtext
-		// ExhibitStateUsage; SysML v2 §8.3.17).
-		if kw == "exhibit" {
-			if p.acceptKeyword("state") {
-				return applyPrefixes(p.parseUsage(start, ast.UsageState, "exhibit state", mods, isAll))
-			}
-			return applyPrefixes(p.parseReferenceMemberUsage(
-				start, ast.UsageState, kw, "state", mods, p.parseStateBody, true))
-		}
-
-		// Special case: include use case <name> (full form)
-		// If include is followed by "use case", consume them and parse as use case with includes relationship
-		if kw == "include" && p.atUseCase() {
-			p.advance() // consume 'use'
-			p.advance() // consume 'case'
-			// The prefix says the use case is included, which the kind keyword alone
-			// would lose (IncludeUseCaseUsage, SysML v2 §7.23.4).
-			mods.prefixKeyword = "include"
-			u := p.parseUsage(start, ast.UsageUseCase, useCaseKind, mods, isAll)
-			if u != nil {
-				// Add includes relationship to first typing target
-				// Actually, include use case <name> : Type means: create use case usage <name> typed by Type, with includes semantics
-				// The includes relationship is implicit in the 'include' keyword context
-				// For now, we'll add an includes relationship with nil target (self-referential)
-				// Or use a special flag. But spec may expect includes to target the typing.
-				// Simplest: add includes relationship AFTER typing parsed
-				if len(u.Relationships) > 0 && u.Relationships[0].Kind == ast.RelTyping {
-					// Insert includes relationship pointing to typing target
-					typing := u.Relationships[0].Target
-					u.Relationships = append([]*ast.Relationship{
-						{Kind: ast.RelIncludes, Target: typing},
-					}, u.Relationships...)
-				}
-			}
-			return applyPrefixes(u)
-		}
-
-		// A guard between the ends makes the succession a transition
-		// (SysML.xtext:1719 GuardedSuccession returns TransitionUsage):
-		// `succession S first a if g then b;`.
-		if kw == "succession" && p.atGuardedSuccession() {
-			node := p.parseTransitionMember(start)
-			if tm, ok := node.(*ast.TransitionMember); ok {
-				tm.IsSuccession = true
-			}
-			return applyPrefixes(node)
-		}
-
-		// `succession flow from X to Y` is a flow that is also a succession
-		// (SysML.xtext:1278 SuccessionFlowUsage); the prefix keeps it apart.
-		if kw == "succession" && p.atKeyword("flow") {
-			// Its `all` belongs to the FlowDeclaration, after `flow` (KerML.xtext:1001).
-			if isAll {
-				p.error(p.peek().Span, "'all' follows 'flow' in a succession flow: write `succession flow all`")
-			}
-			p.advance()
-			mods.prefixKeyword = kw
-			return applyPrefixes(p.parseUsage(start, ast.UsageFlow, "flow", mods, p.acceptSufficientAll() || isAll))
-		}
-
-		// `event m.start;` names an existing occurrence rather than declaring
-		// one, and takes a value part like any usage (SysML.xtext
-		// EventOccurrenceUsage: `'event' ( OwnedReferenceSubsetting
-		// FeatureSpecializationPart? | OccurrenceUsageKeyword UsageDeclaration? )
-		// UsageCompletion`).
-		if kw == "event" && !p.atKeyword("occurrence") && !p.at(lexer.Colon) {
-			u := p.parseReferenceMemberUsage(
-				start, ast.UsageOccurrence, kw, "occurrence", mods, p.parseDefUsageBodyMembers, true)
-			u.IsEvent = true
-			return applyPrefixes(u)
-		}
-
-		// Special case: include <ref>; (shorthand for use case with includes relationship)
-		// If include is NOT followed by "use case", parse as use case usage with includes
-		// Pattern: include <ref>[mult] { body };
-		if kw == "include" && !p.atUseCase() {
-			u := &ast.Usage{
-				Kind:        ast.UsageUseCase,
-				IsAbstract:  mods.isAbstract,
-				IsReference: mods.isReference,
-				IsVariable:  mods.isVariable,
-				IsEnd:       mods.isEnd,
-				Visibility:  mods.visibility,
-				Direction:   mods.direction,
-				IsComposite: mods.isComposite,
-				IsPortion:   mods.isPortion,
-			}
-			u.NodeBase.NodeSpan = p.spanFrom(start)
-
-			// Parse reference target
-			target := p.parseRelationshipTarget()
-			if target != nil {
-				// Add as includes relationship
-				u.Relationships = append(u.Relationships, &ast.Relationship{
-					Kind:   ast.RelIncludes,
-					Target: target,
-				})
-			} else {
-				// The reference form of `include` subsets an existing use case, so it
-				// names one (SysML.xtext:2300 IncludeUseCaseUsage).
-				p.error(p.peek().Span, "expected a use case reference after 'include'")
-			}
-
-			// FeatureSpecializationPart? ValuePart? (SysML.xtext:2300)
-			p.parseFeatureSpecializationPart(u)
-			p.parseUsageValue(u)
-
-			// Expect semicolon or body
-			if p.accept2(lexer.Semicolon) {
-				u.HasBody = false
-			} else if p.at(lexer.LBrace) {
-				p.advance() // consume '{'
-				// Parse body members
-				var members []ast.Node
-				leave := p.pushBodyContext(usageBodyContext(ast.UsageUseCase))
-				for !p.at(lexer.RBrace) && !p.atEOF() {
-					members = append(members, p.memberStart()...)
-					m := p.parseBodyMember()
-					if m != nil {
-						members = append(p.markAttached(m, members), p.takeRecovered()...)
-						members = append(members, m)
-					}
-				}
-				leave()
-				members = append(members, p.closeComments()...)
-				p.expect(lexer.RBrace, msgExpectedBodyClose)
-				u.Members = members
-				u.HasBody = true
-			} else {
-				p.expectBodyOrEnd("include")
-			}
-
-			u.NodeSpan = p.spanFrom(start)
-			return applyPrefixes(u)
-		}
-
-		// `assert constraint { ... }` (likewise `assume`/`require`) spells the
-		// kind after the prefix: the second keyword is the kind, so the
-		// declaration is an anonymous constraint rather than one named
-		// `constraint`.
-		// `variant` likewise prefixes a kind when a name follows it
-		// (`variant attribute diameterSmall = 70[mm];`); with no name, the
-		// second keyword is the variant's own name.
-		// `assert not constraint { … }` and `assert not satisfy … by …` negate the
-		// declaration the prefix qualifies (Invariant::isNegated), so the `not`
-		// belongs to it rather than to an expression. `assert not c { … }` negates
-		// the reference form the same way, where `assert not (x > 1);` does negate
-		// an expression (SysML.xtext:2008, AssertConstraintUsage).
-		if kindPrefixKeywords[kw] && p.atKeyword("not") &&
-			(p.isKindKeywordAfter(kw, p.peekN(1)) || p.namesReference(1)) {
-			mods.isNegated = true
-			p.advance()
-		}
-
-		// A `not` with nothing after it negates neither a declaration nor an
-		// expression, so the assertion states no condition at all.
-		if kindPrefixKeywords[kw] && p.atKeyword("not") {
-			switch p.peekN(1).Kind {
-			case lexer.Semicolon, lexer.RBrace, lexer.EOF:
-				p.advance() // 'not'
-				return p.errorNodeSkip(start, "expected a condition after 'not'")
-			}
-		}
-
-		// `assert c;` and `assert not c { … }` name an existing constraint rather
-		// than declaring one named `c` (SysML.xtext:2009, AssertConstraintUsage's
-		// OwnedReferenceSubsetting).
-		if kw == "assert" && p.atAssertedReference() {
-			u := p.parseReferenceMemberUsage(
-				start, ast.UsageConstraint, kw, "constraint", mods, p.parseConstraintBody, true)
-			u.IsNegated = mods.isNegated
-			return applyPrefixes(u)
-		}
-
-		// A prefix keyword qualifies a two-word kind as well as a one-word one:
-		// `variant use case uc11;` is a use case usage (SysML.xtext:700,
-		// VariantUsageElement).
-		if (kindPrefixKeywords[kw] || kw == "variant") && p.atUseCase() {
-			p.advance() // 'use'
-			p.advance() // 'case'
-			if kindPrefixKeywords[kw] {
-				mods.prefixKeyword = kw
-			}
-			return applyPrefixes(p.parseUsage(start, ast.UsageUseCase, useCaseKind, mods, isAll))
-		}
-
-		kindKeyword := kw
-		if p.isKindKeywordAfter(kw, p.peek()) &&
-			(kindPrefixKeywords[kw] || (kw == "variant" && !namesDeclaration(p.peekN(1)))) {
-			kindKeyword = p.peek().KeywordID
-			// `variant` is a modifier of the declaration it prefixes, recorded
-			// as isVariant; a prefix keyword says what the declaration is for.
-			if kindPrefixKeywords[kw] {
-				mods.prefixKeyword = kw
-			}
-			p.advance()
-		}
-		return applyPrefixes(p.parseUsage(start, p.usageKindOf(kindKeyword), kindKeyword, mods, isAll))
+	} else if isUsageOnlyKeyword(kw) {
+		return p.parseUsageOnlyMember(h, kw, t)
 	}
 
 	// Special case: if current token is 'def' (after prefixes/modifiers), parse as generic definition
@@ -1984,65 +1665,423 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 		p.advance() // consume 'def'
 		// `individual #Tag def F` is an IndividualDefinition, not a generic class: the
 		// metadata sits between the two words (SysML.xtext IndividualDefinition).
-		if mods.isIndividual {
-			return applyPrefixes(p.parseDefinition(start, ast.DefIndividual, "individual", mods, false, true))
+		if h.mods.isIndividual {
+			return h.finish(p.parseDefinition(start, ast.DefIndividual, "individual", h.mods, false, true))
 		}
 		// Use generic definition kind (or could extract from prefix)
-		return applyPrefixes(p.parseDefinition(start, ast.DefClass, "", mods, false, true))
+		return h.finish(p.parseDefinition(start, ast.DefClass, "", h.mods, false, true))
 	}
 
 	defKind, ok := p.definitionKind(kw)
 	if !ok {
-		// Fallback: if we have modifiers but no kind keyword, assume it's a generic usage (e.g., "in x: Integer;")
-		// This is common for parameters in calc/action bodies.
-		// Also check if name + multiplicity/modifiers follow (e.g., "in seq[1..*] ordered;")
-		// An `end` whose declaration is omitted entirely is only an interface
-		// default end or an `end ref` (SysML v2 8.2.2.14.1).
-		if mods.isEnd && (p.at(lexer.Semicolon) || p.at(lexer.LBrace)) {
-			return applyPrefixes(p.parseAnonymousEndUsage(start, mods))
-		}
-
-		// `ordered;`, `ordered nonunique : T;`: a declaration may be its MultiplicityPart
-		// alone (SysML.xtext FeatureSpecializationPart).
-		hasModifiers := mods.direction != ast.DirNone || mods.isReference || mods.isEnd ||
-			mods.isComposite || mods.isDerived || mods.isIndividual || mods.isEvent ||
-			mods.portion != ast.PortionNone || mods.isOrdered || mods.isNonunique
-		hasNameWithMultOrMods := p.atNameOrKeyword() && (p.peekN(1).Kind == lexer.LBracket || p.peekN(1).Kind == lexer.Colon || isPostModifierKeyword(p.peekN(1)))
-		// A DefaultReferenceUsage needs no keyword at all (SysML.xtext:632):
-		// `T1 = 10.0;`, `distancePerVolume :> scalarQuantities = d / v;`.
-		keywordlessDecl := p.atKeywordlessFeature()
-		// SysML v2 §7.27.4: a user-defined keyword may declare a usage without
-		// any language-defined keyword (`#cause 'battery old' { ... }`). The
-		// kind of such a usage comes from the metadata, not the syntax.
-		keywordOnlyUsage := len(prefixes) > 0 && p.extendedUsageDeclarationAt(0)
-		if hasModifiers || hasNameWithMultOrMods || keywordOnlyUsage || keywordlessDecl {
-			kind, keyword := modifierImpliedKind(mods)
-			return applyPrefixes(p.parseUsage(start, kind, keyword, mods, false))
-		}
-		return applyPrefixes(nil)
+		return p.parseKeywordlessUsage(h)
 	}
+	return p.parseKindedDeclaration(h, kw, t, defKind, returned)
+}
+
+// declHead is what parseDefUsageAfter has read of a declaration when its kind keyword decides the rest.
+type declHead struct {
+	p        *Parser
+	start    int
+	mods     featureMods
+	prefixes []*ast.PrefixMetadata
+	// misplaced replaces the declaration once parsed, when the body does not own such a member.
+	misplaced *ast.ErrorNode
+}
+
+// finish gives the parsed declaration its prefix metadata, or returns the error node standing in for it.
+func (h *declHead) finish(node ast.Node) ast.Node {
+	if h.misplaced != nil {
+		h.misplaced.NodeSpan = h.p.spanFrom(h.start)
+		return h.misplaced
+	}
+	if len(h.prefixes) == 0 {
+		return node
+	}
+	if u, ok := node.(*ast.Usage); ok {
+		u.Prefixes = append(h.prefixes, u.Prefixes...)
+	} else if d, ok := node.(*ast.Definition); ok {
+		d.Prefixes = append(h.prefixes, d.Prefixes...)
+	}
+	return node
+}
+
+// isUsageOnlyKeyword reports whether kw is a usage-only keyword, one that never has a def form.
+func isUsageOnlyKeyword(kw string) bool {
+	return kw == "subject" || kw == "objective" || kw == "succession" || kw == "inv" || kw == "connect" || kw == "connector" || kw == "bind" || kw == "satisfy" || kw == "verify" || kw == "include" || kw == "step" || kw == "expr" || kw == "interaction" || kw == "require" || kw == "transition" || kw == "perform" || kw == "exhibit" || kw == "variant" || kw == "assert" || kw == "assume" || kw == "event" || kw == "stakeholder" || kw == "frame" || kw == "actor" || kw == "expose" || kw == "render" || kw == "allocate"
+}
+
+// parseUsageOnlyMember parses the declaration a usage-only keyword begins; t is that keyword, not yet consumed.
+func (p *Parser) parseUsageOnlyMember(h *declHead, kw string, t lexer.Token) ast.Node {
+	if node, done := p.parseUnprefixedKeywordForm(h, kw); done {
+		return node
+	}
+
+	if len(h.prefixes) > 0 && prefixMetadataFollowsKeyword(kw) {
+		p.reportMisplacedPrefixMetadata(h.prefixes, t)
+		p.recoverComments(h.prefixes[0].Span().Offset, t)
+	}
+
+	// A member the body does not own is parsed as itself and then replaced by an ErrorNode. `assume` and
+	// `require` also spell a constraint usage (`require x { }`); atKindPrefix reports their prefix form.
+	if !p.bodyAdmitsMember(kw) && kw != "assume" && kw != "require" {
+		h.misplaced = p.misplacedMember(t)
+	}
+
+	p.advance() // consume the kind keyword
+	if prefixMetadataFollowsKeyword(kw) {
+		h.prefixes = append(h.prefixes, p.parsePrefixMetadata()...)
+	}
+	if kw == "variant" {
+		if node, done := p.parseVariantElement(h, kw, t); done {
+			return node
+		}
+	}
+	isAll := p.acceptSufficientAll()
+	switch kw {
+	case "render", "frame":
+		return p.parseRenderOrFrameMember(h, kw, isAll)
+	case "exhibit":
+		// Only `exhibit state` declares a state; every other exhibit names an existing one through an
+		// OwnedReferenceSubsetting (SysML.xtext ExhibitStateUsage; SysML v2 §8.3.17).
+		if p.acceptKeyword("state") {
+			return h.finish(p.parseUsage(h.start, ast.UsageState, "exhibit state", h.mods, isAll))
+		}
+		return h.finish(p.parseReferenceMemberUsage(
+			h.start, ast.UsageState, kw, "state", h.mods, p.parseStateBody, true))
+	case "include":
+		if p.atUseCase() {
+			return p.parseIncludedUseCaseDeclaration(h, isAll)
+		}
+		return p.parseIncludedUseCaseReference(h)
+	case "succession":
+		if node, done := p.parseSuccessionForm(h, kw, isAll); done {
+			return node
+		}
+	case "event":
+		// `event m.start;` names an existing occurrence rather than declaring one, and takes a value part
+		// like any usage (SysML.xtext EventOccurrenceUsage).
+		if !p.atKeyword("occurrence") && !p.at(lexer.Colon) {
+			u := p.parseReferenceMemberUsage(
+				h.start, ast.UsageOccurrence, kw, "occurrence", h.mods, p.parseDefUsageBodyMembers, true)
+			u.IsEvent = true
+			return h.finish(u)
+		}
+	}
+	return p.parseKindPrefixedUsage(h, kw, isAll)
+}
+
+// parseUnprefixedKeywordForm parses the forms of a usage-only keyword that are decided before the keyword
+// is consumed. It reports false when the keyword is still to be read as a member keyword.
+func (p *Parser) parseUnprefixedKeywordForm(h *declHead, kw string) (ast.Node, bool) {
+	// Special case: perform <ref>; (shorthand without action keyword)
+	// Must check BEFORE consuming keyword token
+	if kw == "perform" && !p.atKeyword("action") {
+		p.advance() // consume 'perform'
+		return h.finish(p.parsePerformedActionReference(h.start, h.mods, "perform")), true
+	}
+
+	// A member keyword can also be an ordinary name (KerML has no `frame` or `render` keyword; the library
+	// writes `in frame : SpatialFrame[1]`): it is the name unless what follows can begin the member form.
+	if memberKeywordNames[kw] && !p.atMemberKeywordUsedAsKeyword(kw) {
+		return h.finish(p.parseUsage(h.start, ast.UsageAttribute, "", h.mods, false)), true
+	}
+
+	// `connect a to b { … }` is a connection usage whose ends the keyword
+	// introduces; it declares nothing of its own (SysML.xtext ConnectionUsage).
+	if kw == "connect" {
+		p.advance() // consume 'connect'
+		return h.finish(p.parseUsage(h.start, ast.UsageConnection, "connect", h.mods, false)), true
+	}
+
+	// `inv true v { … }` and `inv false v { … }`: the truth keyword is the
+	// invariant's polarity, not its name (KerML.xtext Invariant, isNegated ?= 'false').
+	if kw == "inv" && (p.peekN(1).KeywordID == "true" || p.peekN(1).KeywordID == "false") {
+		p.advance() // 'inv'
+		h.mods.isNegated = p.peek().KeywordID == "false"
+		p.advance()
+		return h.finish(p.parseUsage(h.start, ast.UsageConstraint, "inv", h.mods, false)), true
+	}
+	return nil, false
+}
+
+// parseVariantElement reads what follows `variant`, which declares a variant of the variation that owns it
+// (VariantMembership, SysML v2 §7.20). It reports false when the declaration is still to be parsed.
+func (p *Parser) parseVariantElement(h *declHead, kw string, t lexer.Token) (ast.Node, bool) {
+	h.mods.isVariant = true
+	h.mods.noteUsageOnly(t)
+	// The variant element carries its own usage prefix (SysML.xtext
+	// VariantUsageElement → OccurrenceUsagePrefix): `variant ref port a;`.
+	beforeModifiers := p.peek().Span.Offset
+	p.parseMoreFeatureModifiers(&h.mods)
+	prefixed := p.peek().Span.Offset != beforeModifiers
+	h.prefixes = append(h.prefixes, p.parsePrefixMetadata()...)
+	if u := p.parsePortionPrefix(h.start, &h.mods, &h.prefixes); u != nil {
+		return h.finish(u), true
+	}
+	// `variant part def D;`: a VariantUsageElement is a usage (SysML.xtext:700),
+	// so the definition is read and rejected at `variant`.
+	if p.isKindKeywordAfter(kw, p.peek()) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "def" {
+		defKw := p.advance().KeywordID
+		p.advance() // 'def'
+		return h.finish(p.parseDefinition(h.start, p.definitionKindOf(defKw), defKw, h.mods, false, true)), true
+	}
+	// `variant P::x;` and `variant a.b;` name the feature they reference (SysML-textual-bnf VariantReference
+	// :343-345); a lone `variant x;` declares x, and a VariantReference takes no usage prefix.
+	if !prefixed && p.atQualifiedOrChainedName() {
+		u := p.parseReferenceMemberUsage(h.start, ast.UsagePart, "variant", "feature", h.mods, p.parseDefUsageBodyMembers, false)
+		u.IsVariant = true
+		return h.finish(u), true
+	}
+	return nil, false
+}
+
+// parseRenderOrFrameMember parses `render`, the rendering a view uses, or `frame`, the concern a requirement
+// frames: a reference, or a declaration after `rendering` or `concern` (SysML v2 §8.3.20, §8.3.26).
+func (p *Parser) parseRenderOrFrameMember(h *declHead, kw string, isAll bool) ast.Node {
+	declKeyword, noun, body := "rendering", "rendering", p.parseDefUsageBodyMembers
+	if kw == "frame" {
+		declKeyword, noun, body = "concern", "concern", p.parseRequirementBody
+	}
+	if p.acceptKeyword(declKeyword) {
+		return h.finish(p.parseUsage(h.start, p.usageKindOf(kw), kw, h.mods, isAll))
+	}
+	return h.finish(p.parseReferenceMemberUsage(h.start, p.usageKindOf(kw), kw, noun, h.mods, body, false))
+}
+
+// parseIncludedUseCaseDeclaration parses the full form `include use case <name>`, at `use`.
+func (p *Parser) parseIncludedUseCaseDeclaration(h *declHead, isAll bool) ast.Node {
+	p.advance() // consume 'use'
+	p.advance() // consume 'case'
+	// The prefix says the use case is included, which the kind keyword alone
+	// would lose (IncludeUseCaseUsage, SysML v2 §7.23.4).
+	h.mods.prefixKeyword = "include"
+	u := p.parseUsage(h.start, ast.UsageUseCase, useCaseKind, h.mods, isAll)
+	if u != nil {
+		// `include use case <name> : Type` is a use case usage typed by Type that includes it.
+		if len(u.Relationships) > 0 && u.Relationships[0].Kind == ast.RelTyping {
+			// Insert includes relationship pointing to typing target
+			typing := u.Relationships[0].Target
+			u.Relationships = append([]*ast.Relationship{
+				{Kind: ast.RelIncludes, Target: typing},
+			}, u.Relationships...)
+		}
+	}
+	return h.finish(u)
+}
+
+// parseIncludedUseCaseReference parses the shorthand `include <ref>[mult] { body };`, a use case usage
+// with an includes relationship.
+func (p *Parser) parseIncludedUseCaseReference(h *declHead) ast.Node {
+	u := &ast.Usage{
+		Kind:        ast.UsageUseCase,
+		IsAbstract:  h.mods.isAbstract,
+		IsReference: h.mods.isReference,
+		IsVariable:  h.mods.isVariable,
+		IsEnd:       h.mods.isEnd,
+		Visibility:  h.mods.visibility,
+		Direction:   h.mods.direction,
+		IsComposite: h.mods.isComposite,
+		IsPortion:   h.mods.isPortion,
+	}
+	u.NodeBase.NodeSpan = p.spanFrom(h.start)
+
+	// Parse reference target
+	target := p.parseRelationshipTarget()
+	if target != nil {
+		// Add as includes relationship
+		u.Relationships = append(u.Relationships, &ast.Relationship{
+			Kind:   ast.RelIncludes,
+			Target: target,
+		})
+	} else {
+		// The reference form of `include` subsets an existing use case, so it
+		// names one (SysML.xtext:2300 IncludeUseCaseUsage).
+		p.error(p.peek().Span, "expected a use case reference after 'include'")
+	}
+
+	// FeatureSpecializationPart? ValuePart? (SysML.xtext:2300)
+	p.parseFeatureSpecializationPart(u)
+	p.parseUsageValue(u)
+
+	// Expect semicolon or body
+	if p.accept2(lexer.Semicolon) {
+		u.HasBody = false
+	} else if p.at(lexer.LBrace) {
+		p.advance() // consume '{'
+		u.Members = p.parseIncludedUseCaseBody()
+		u.HasBody = true
+	} else {
+		p.expectBodyOrEnd("include")
+	}
+
+	u.NodeSpan = p.spanFrom(h.start)
+	return h.finish(u)
+}
+
+// parseIncludedUseCaseBody parses the members of an `include <ref> { … }` body, after its `{`.
+func (p *Parser) parseIncludedUseCaseBody() []ast.Node {
+	var members []ast.Node
+	leave := p.pushBodyContext(usageBodyContext(ast.UsageUseCase))
+	for !p.at(lexer.RBrace) && !p.atEOF() {
+		members = append(members, p.memberStart()...)
+		m := p.parseBodyMember()
+		if m != nil {
+			members = append(p.markAttached(m, members), p.takeRecovered()...)
+			members = append(members, m)
+		}
+	}
+	leave()
+	members = append(members, p.closeComments()...)
+	p.expect(lexer.RBrace, msgExpectedBodyClose)
+	return members
+}
+
+// parseSuccessionForm parses the two successions that are not a plain usage, a guarded one and a
+// succession flow. It reports false for any other.
+func (p *Parser) parseSuccessionForm(h *declHead, kw string, isAll bool) (ast.Node, bool) {
+	// A guard between the ends makes the succession a transition
+	// (SysML.xtext:1719 GuardedSuccession returns TransitionUsage): `succession S first a if g then b;`.
+	if p.atGuardedSuccession() {
+		node := p.parseTransitionMember(h.start)
+		if tm, ok := node.(*ast.TransitionMember); ok {
+			tm.IsSuccession = true
+		}
+		return h.finish(node), true
+	}
+
+	// `succession flow from X to Y` is a flow that is also a succession
+	// (SysML.xtext:1278 SuccessionFlowUsage); the prefix keeps it apart.
+	if p.atKeyword("flow") {
+		// Its `all` belongs to the FlowDeclaration, after `flow` (KerML.xtext:1001).
+		if isAll {
+			p.error(p.peek().Span, "'all' follows 'flow' in a succession flow: write `succession flow all`")
+		}
+		p.advance()
+		h.mods.prefixKeyword = kw
+		return h.finish(p.parseUsage(h.start, ast.UsageFlow, "flow", h.mods, p.acceptSufficientAll() || isAll)), true
+	}
+	return nil, false
+}
+
+// acceptKindPrefixNegation reads the `not` after `assert`, `assume` or `require` when it negates the
+// declaration (Invariant::isNegated, SysML.xtext:2008); a `not` with nothing after it is the node returned.
+func (p *Parser) acceptKindPrefixNegation(h *declHead, kw string) *ast.ErrorNode {
+	if !kindPrefixKeywords[kw] {
+		return nil
+	}
+	// `assert not c { … }` negates the reference form too, where `assert not (x > 1);` negates an expression.
+	if p.atKeyword("not") &&
+		(p.isKindKeywordAfter(kw, p.peekN(1)) || p.namesReference(1)) {
+		h.mods.isNegated = true
+		p.advance()
+	}
+
+	// A `not` with nothing after it negates neither a declaration nor an
+	// expression, so the assertion states no condition at all.
+	if p.atKeyword("not") {
+		switch p.peekN(1).Kind {
+		case lexer.Semicolon, lexer.RBrace, lexer.EOF:
+			p.advance() // 'not'
+			return p.errorNodeSkip(h.start, "expected a condition after 'not'")
+		}
+	}
+	return nil
+}
+
+// parseKindPrefixedUsage parses the usage after a usage-only keyword that may prefix a kind:
+// `assert constraint { … }` is an anonymous constraint, not one named `constraint`.
+func (p *Parser) parseKindPrefixedUsage(h *declHead, kw string, isAll bool) ast.Node {
+	if en := p.acceptKindPrefixNegation(h, kw); en != nil {
+		return en
+	}
+
+	// `assert c;` and `assert not c { … }` name an existing constraint rather than declaring one named
+	// `c` (SysML.xtext:2009, AssertConstraintUsage's OwnedReferenceSubsetting).
+	if kw == "assert" && p.atAssertedReference() {
+		u := p.parseReferenceMemberUsage(
+			h.start, ast.UsageConstraint, kw, "constraint", h.mods, p.parseConstraintBody, true)
+		u.IsNegated = h.mods.isNegated
+		return h.finish(u)
+	}
+
+	// A prefix keyword qualifies a two-word kind as well as a one-word one: `variant use case uc11;`
+	// is a use case usage (SysML.xtext:700, VariantUsageElement).
+	if (kindPrefixKeywords[kw] || kw == "variant") && p.atUseCase() {
+		p.advance() // 'use'
+		p.advance() // 'case'
+		if kindPrefixKeywords[kw] {
+			h.mods.prefixKeyword = kw
+		}
+		return h.finish(p.parseUsage(h.start, ast.UsageUseCase, useCaseKind, h.mods, isAll))
+	}
+
+	// `variant` prefixes a kind when a name follows it (`variant attribute diameterSmall = 70[mm];`);
+	// with no name, the second keyword is the variant's own name.
+	kindKeyword := kw
+	if p.isKindKeywordAfter(kw, p.peek()) &&
+		(kindPrefixKeywords[kw] || (kw == "variant" && !namesDeclaration(p.peekN(1)))) {
+		kindKeyword = p.peek().KeywordID
+		// `variant` is a modifier of the declaration it prefixes, recorded
+		// as isVariant; a prefix keyword says what the declaration is for.
+		if kindPrefixKeywords[kw] {
+			h.mods.prefixKeyword = kw
+		}
+		p.advance()
+	}
+	return h.finish(p.parseUsage(h.start, p.usageKindOf(kindKeyword), kindKeyword, h.mods, isAll))
+}
+
+// parseKeywordlessUsage parses a declaration that has no kind keyword, such as a parameter in a calc
+// or action body (`in x: Integer;`, `in seq[1..*] ordered;`), or returns nil when nothing declares one.
+func (p *Parser) parseKeywordlessUsage(h *declHead) ast.Node {
+	// An `end` whose declaration is omitted entirely is only an interface
+	// default end or an `end ref` (SysML v2 8.2.2.14.1).
+	if h.mods.isEnd && (p.at(lexer.Semicolon) || p.at(lexer.LBrace)) {
+		return h.finish(p.parseAnonymousEndUsage(h.start, h.mods))
+	}
+
+	// `ordered;`, `ordered nonunique : T;`: a declaration may be its MultiplicityPart
+	// alone (SysML.xtext FeatureSpecializationPart).
+	hasModifiers := h.mods.direction != ast.DirNone || h.mods.isReference || h.mods.isEnd ||
+		h.mods.isComposite || h.mods.isDerived || h.mods.isIndividual || h.mods.isEvent ||
+		h.mods.portion != ast.PortionNone || h.mods.isOrdered || h.mods.isNonunique
+	hasNameWithMultOrMods := p.atNameOrKeyword() && (p.peekN(1).Kind == lexer.LBracket || p.peekN(1).Kind == lexer.Colon || isPostModifierKeyword(p.peekN(1)))
+	// A DefaultReferenceUsage needs no keyword at all (SysML.xtext:632):
+	// `T1 = 10.0;`, `distancePerVolume :> scalarQuantities = d / v;`.
+	keywordlessDecl := p.atKeywordlessFeature()
+	// SysML v2 §7.27.4: a user-defined keyword may declare a usage without any language-defined keyword
+	// (`#cause 'battery old' { ... }`); its kind comes from the metadata, not the syntax.
+	keywordOnlyUsage := len(h.prefixes) > 0 && p.extendedUsageDeclarationAt(0)
+	if hasModifiers || hasNameWithMultOrMods || keywordOnlyUsage || keywordlessDecl {
+		kind, keyword := modifierImpliedKind(h.mods)
+		return h.finish(p.parseUsage(h.start, kind, keyword, h.mods, false))
+	}
+	return h.finish(nil)
+}
+
+// parseKindedDeclaration parses the definition or usage the kind keyword kw begins; t is the token
+// parseDefUsageAfter read the kind from, and the kind keyword is not yet consumed.
+func (p *Parser) parseKindedDeclaration(h *declHead, kw string, t lexer.Token, defKind ast.DefinitionKind, returned bool) ast.Node {
 	p.advance() // consume the kind keyword
 
 	// `individual : T` is an anonymous individual occurrence usage; `snapshot` is
 	// handled with the usage-only keywords above.
 	if kw == "individual" {
-		mods.isIndividual = true
-		mods.individual = t
+		h.mods.isIndividual = true
+		h.mods.individual = t
 	}
 
 	// Parse 'all' modifier if present (appears after keyword, before name)
 	isAll := p.acceptSufficientAll()
 
 	if p.atChainModifier() {
-		mods.isChain = true
+		h.mods.isChain = true
 		p.advance()
 	}
 
-	// Parse a secondary kind keyword, which happens either in a compound kind
-	// (`assoc struct`) or when the first keyword prefixes the second
-	// (`item part Shape`). A kind keyword that is not one of those is the
-	// declaration's name (`attribute item : Integer` names the attribute
-	// `item`), and consuming it here would silently discard that name.
+	// A secondary kind keyword makes a compound kind (`assoc struct`) or is prefixed by the first
+	// (`item part Shape`); any other kind keyword is the name (`attribute item : Integer`) and stays.
 	kindKeyword := kw
 	var secondary lexer.Token
 	if p.atSecondaryKind(kw) {
@@ -2060,27 +2099,22 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 
 	if p.atKeyword("def") {
 		p.advance() // consume 'def'
-		return applyPrefixes(p.parseDefinition(start, defKind, kindKeyword, mods, isAll, true))
+		return h.finish(p.parseDefinition(h.start, defKind, kindKeyword, h.mods, isAll, true))
 	}
 
-	// Check if this is a definition-only keyword (not in usageKindKeywords)
-	// Examples: metaclass, struct, class, predicate, bool
-	// These keywords don't require "def" suffix and can't be used as usages
+	// A definition-only keyword (metaclass, struct, class, predicate, bool) needs no `def` suffix
+	// and has no usage form.
 	_, hasUsageForm := p.usageKind(kw)
 	if !hasUsageForm {
 		// Definition-only keyword - parse as definition directly
-		return applyPrefixes(p.parseDefinition(start, defKind, kindKeyword, mods, isAll, false))
+		return h.finish(p.parseDefinition(h.start, defKind, kindKeyword, h.mods, isAll, false))
 	}
 
-	// Note: 'datatype' is treated uniformly as a usage keyword by the parser.
-	// Semantic classification (def vs usage) is deferred to the symbol builder
-	// and semantics passes, which have full context (relationships, body structure).
-	// This follows Phase 4 principle: parse syntax uniformly, classify semantically.
+	// 'datatype' is parsed uniformly as a usage keyword; the symbol builder and the semantics passes,
+	// which see relationships and body structure, classify it as a definition or a usage.
 
-	// A secondary keyword refines a definition's kind (`individual item def`),
-	// but a usage keeps the kind of the first keyword (`item part Shape` is an
-	// item usage), so the keyword recorded here is that first one; the compound
-	// `assoc struct` keeps both words since it declares an association structure.
+	// A secondary keyword refines a definition's kind (`individual item def`); a usage keeps the first
+	// keyword's kind and keyword (`item part Shape` is an item usage), and `assoc struct` keeps both words.
 	keyword := kw
 	if kw == "assoc" && kindKeyword == "struct" {
 		keyword = "assoc struct"
@@ -2094,9 +2128,9 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 	// A KerML classifier is read as a usage and classified later, but its
 	// prefix is still TypePrefix (KerML.xtext:313).
 	if p.src.Kind() == source.KindKerML && isKerMLClassifierDefinitionKeyword(kw) {
-		p.checkDefinitionPrefix(mods)
+		p.checkDefinitionPrefix(h.mods)
 	}
-	return applyPrefixes(p.parseUsage(start, p.usageKindOf(kw), keyword, mods, isAll))
+	return h.finish(p.parseUsage(h.start, p.usageKindOf(kw), keyword, h.mods, isAll))
 }
 
 // reportSecondKindOfReturn refuses the keyword written after the kind keyword of a return
