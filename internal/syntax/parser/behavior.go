@@ -2048,7 +2048,10 @@ func (p *Parser) atMetadataMember() bool {
 		}
 		n = m + 2
 	}
-	// The metaclass, a qualified name.
+	// The metaclass, a qualified name, which `$::` may begin (KerML 8.2.3.4.1).
+	if p.peekN(n).Kind == lexer.Dollar && p.peekN(n+1).Kind == lexer.ColonColon {
+		n += 2
+	}
 	if !isNameToken(p.peekN(n).Kind) {
 		return false
 	}
