@@ -6579,7 +6579,9 @@ func (d *decoder) thenDone(subject rdf.Term) bool {
 // answersToDone is normalizer.answersToDone over the elements read: a member a later `then done;` names.
 func (d *decoder) answersToDone(el *element) bool {
 	term, _ := d.answersTo(el)
-	if verb, _ := d.stringOf(el, rdf.OpenSysML+xEndVerb); el.metaclass == mSuccession && verb == "first" {
+	subject := rdf.IRI(el.iri)
+	named := d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName)
+	if verb, _ := d.stringOf(el, rdf.OpenSysML+xEndVerb); el.metaclass == mSuccession && verb == "first" && !named {
 		term, _ = d.successionEnd(el, 0)
 	}
 	name, named := d.graph.Lexical(term, rdf.SysML+pDeclaredName)

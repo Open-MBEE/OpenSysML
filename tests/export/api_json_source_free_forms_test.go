@@ -417,6 +417,8 @@ func TestRepeatedFirstAndFirstDoneReadBackFromInterchange(t *testing.T) {
 		{"done ahead of an action and then done", `package T { action s { done; action b; then done; } }`, both},
 		{"first done then b after perform done", `package T { action b; action s { perform done; first done then b; } }`, both},
 		{"first done then b after perform done, then done", `package T { action b; action s { perform b; perform done; first done then b; then done; } }`, both},
+		{"named succession from done ahead of then done", `package T { action s { action a; succession link first done then a; action x; then done; action y; } }`, both},
+		{"named succession from done ahead of its target and then done", `package T { action s { succession link first done then a; action a; then done; action x; } }`, both},
 		{"then declaration after a first of an undeclared name", `package T { action s { first a; first b; then action a; } }`, both},
 		{"then declaring done after a first of an undeclared name", `package T { action s { first done; first b; then action done; } }`, both},
 		{"then declaring done beside an outer action named done", `package T { action done; action s { first done; first b; then action done; } }`, both},

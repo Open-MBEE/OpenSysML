@@ -1673,15 +1673,16 @@ func (n *normalizer) answersToDone(member rdf.Term) bool {
 		}
 		return name == ast.DoneFeature || !term.IsIRI() && term.Value == ast.DoneFeature
 	}
-	if m := n.meta(member); m != "" && ontology.IsAncestorOrSelf(m, "Succession") && !flowMetaclasses[m] {
-		source, implied, _, _ := n.successionEnds(member)
-		return source.Value != "" && !implied && done(source)
-	}
 	if done(member) {
 		return true
 	}
+	// A named member answers to its own name only, a `succession link first done then b;` included.
 	if graph.HasProperty(member, rdf.SysML+pDeclaredName) || graph.HasProperty(member, rdf.SysML+pDeclaredShortName) {
 		return false
+	}
+	if m := n.meta(member); m != "" && ontology.IsAncestorOrSelf(m, "Succession") && !flowMetaclasses[m] {
+		source, implied, _, _ := n.successionEnds(member)
+		return source.Value != "" && !implied && done(source)
 	}
 	for _, relationship := range []string{relationshipProperty[ast.RelReferences], relationshipProperty[ast.RelRedefines]} {
 		if named := graph.Objects(member, rdf.SysML+relationship); len(named) > 0 {
