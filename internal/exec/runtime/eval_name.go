@@ -508,7 +508,8 @@ func (ec *EvalContext) resolveClassificationType(qn *ast.QualifiedName, at *prog
 // subsettedOfEnclosingType reads, in a check about no object, a feature the enclosing type's own
 // features subset on that type's exemplar, as `this.<name>` does.
 func (ec *EvalContext) subsettedOfEnclosingType(sym *symbols.Symbol) (Value, bool, error) {
-	if !ec.modelLevel() || !sym.Named() {
+	// The check's own parameters and attributes (ec.features) are not an object it is about.
+	if ec.self != nil || ec.inBehaviorBody || ec.hasPerformanceFrame() || !sym.Named() {
 		return Value{}, false, nil
 	}
 	for scope := ec.scope; scope != nil; scope = scope.Parent() {
