@@ -69,8 +69,7 @@ func TestInteractionCallTakesAnIdMadeOfItsMessagesXMIID(t *testing.T) {
 	})
 }
 
-// Two calls of one operation in one interaction, and a message written without a name,
-// take distinct ids or none: no id is written twice.
+// Two calls of one operation in one interaction take distinct ids: no id is written twice.
 func TestInteractionCallsOfOneOperationTakeDistinctIds(t *testing.T) {
 	const ret = `<message xmi:type="uml:Message" xmi:id="_mRet" name="spun"`
 	r := migrateProject(t, fixtureWith(t, "rig_interactions",
@@ -94,6 +93,19 @@ func TestInteractionCallsOfOneOperationTakeDistinctIds(t *testing.T) {
 		if n := bytes.Count(r.Notation, []byte(`id = "`+id+`"`)); n != 1 {
 			t.Errorf("%s is written %d times", id, n)
 		}
+	}
+}
+
+// A message written without a name takes no id, and neither does the call its receiving
+// event performs nor the parameter that call binds: a known limit.
+func TestInteractionCallOfAMessageWithoutANameTakesNoId(t *testing.T) {
+	r := migrateProject(t, fixtureWith(t, "rig_interactions"), "p")
+	wantClean(t, "rig_interactions.sysml", r)
+	if !bytes.Contains(r.Notation, []byte("perform action callSpin ::> Motor::spin {")) {
+		t.Fatalf("the call of the message without a name is not written:\n%s", r.Notation)
+	}
+	for _, id := range []string{"_mSpin2", "_mSpin2-call", "_mSpin2Rpm"} {
+		wantNoMadeIdentity(t, r.Notation, id)
 	}
 }
 
