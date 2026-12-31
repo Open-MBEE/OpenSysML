@@ -238,8 +238,8 @@ func TestTimingMemberIdGivesWayToAReceptionRouteMembers(t *testing.T) {
 }
 
 // The timing members of an activity written inline, as a state's entry, do or exit action or
-// as a transition's effect, take no id; the nodes of the activity keep their own.
-func TestTimingMembersOfAnInlineActivityTakeNoId(t *testing.T) {
+// as a named transition's effect, take their ids as those of any activity do.
+func TestTimingMembersOfAnInlineActivityTakeTheirIds(t *testing.T) {
 	const open, shut = `<ownedBehavior xmi:type="uml:Activity" xmi:id="_acq" name="Acquire">`, `</ownedBehavior>`
 	whole := string(fixtureWith(t, "acquisition"))
 	head, rest, found := strings.Cut(whole, open)
@@ -278,9 +278,16 @@ func TestTimingMembersOfAnInlineActivityTakeNoId(t *testing.T) {
 					t.Errorf("%s is not written", written)
 				}
 			}
-			for _, id := range []string{"_span", "_span-started", "_set-start-stamp", "_found-end-stamp",
-				"_lap", "_lap-started", "_step-start-stamp", "_step-end-stamp"} {
-				wantNoMadeIdentity(t, r.Notation, id)
+			wantClean(t, "inline.sysml", r)
+			const busy, eff = "Model::Observatory::Life::Busy::Acquire", "Model::Observatory::Life::go::Eff"
+			for _, about := range [][2]string{{busy, "_acq"}, {busy + "::Time_Loop", "_span"}, {busy + "::'Time_Loop start'", "_span-started"},
+				{eff, "_eff"}, {eff + "::Lap", "_lap"}, {eff + "::'Lap start'", "_lap-started"}} {
+				wantIdentityLine(t, r.Notation, about[0], about[1])
+			}
+			for _, id := range []string{"_set-start-stamp", "_found-end-stamp", "_step-start-stamp", "_step-end-stamp"} {
+				if n := bytes.Count(r.Notation, []byte(`id = "`+id+`"`)); n != 1 {
+					t.Errorf("%s is written %d times, want once", id, n)
+				}
 			}
 		})
 	}

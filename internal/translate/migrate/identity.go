@@ -65,8 +65,8 @@ func (m *migration) identityNotes() {
 	}
 	var visit func(e *sysmlv1.Element)
 	visit = func(e *sysmlv1.Element) {
-		if m.hiddenMember(e) {
-			// No path from the top level reaches it: its owner's body states its identity.
+		if m.hiddenMember(e) || m.statedInline[e] {
+			// No path from the top level reaches it: its owner's body, or its own, states its identity.
 			return
 		}
 		own, standing := m.identified(e)
@@ -225,6 +225,45 @@ func (m *migration) hiddenIdentity(owner *sysmlv1.Element) {
 	}
 }
 
+// inlineIdentity writes, inside the body of inline action b, the identities of b and of what
+// it holds where no name from the top level reaches them: an unnamed transition owns b.
+func (m *migration) inlineIdentity(b *sysmlv1.Element) {
+	if m.inlineWritten(b) {
+		return
+	}
+	m.statedInline[b] = true
+	m.stating = b
+	defer func() { m.stating = nil }()
+	var visit func(e *sysmlv1.Element)
+	visit = func(e *sysmlv1.Element) {
+		if m.privateLocals[e] {
+			// The body that declares it has stated it: see localIdentity.
+			return
+		}
+		// Its xmi:id, written here first, gives way to an xmi:id that is an id derived of it.
+		m.givesWay[e] = true
+		top, standing := m.identified(e)
+		if standing {
+			m.identityLineAt(e, top, m.withinInline(top, b), e.ID)
+			m.identityRoot(top)
+		}
+		m.alsoIdentified(e, standing, func(_ alsoDeclared, top, id string) {
+			m.identityLineAt(e, top, m.withinInline(top, b), id)
+			m.identityRoot(top)
+		})
+		for _, c := range e.Children {
+			visit(c)
+		}
+	}
+	visit(b)
+}
+
+// withinInline is the name that reaches, from inside inline action b's body, the declaration
+// the report names top: b's own name, then the members on the way.
+func (m *migration) withinInline(top string, b *sysmlv1.Element) string {
+	return writeName(m.nameOf(b)) + strings.TrimPrefix(top, m.qualifiedRef(b, nil))
+}
+
 // hiddenMember reports whether e is written as a private or protected feature.
 func (m *migration) hiddenMember(e *sysmlv1.Element) bool {
 	switch e.Type {
@@ -257,7 +296,7 @@ func (m *migration) identityRoot(top string) {
 // xmi:id as its identity; ok is false, with a note where the id is lost, when none does.
 func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 	// A private local is declared by the body that asks, whatever its own kind writes.
-	if e.ID == "" || m.surviving(e) != e || !(m.written(e) || m.privateLocals[e]) {
+	if e.ID == "" || m.surviving(e) != e || !(m.written(e) || m.privateLocals[e] || m.inlineWritten(e)) {
 		return "", false
 	}
 	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated) {
@@ -307,8 +346,13 @@ func (m *migration) identityLine(e *sysmlv1.Element, name string) {
 
 // identityLineOf writes id, which comes of e's xmi:id, as the identity of the declaration name refers to.
 func (m *migration) identityLineOf(e *sysmlv1.Element, name, id string) {
+	m.identityLineAt(e, name, name, id)
+}
+
+// identityLineAt is identityLineOf for a declaration the notes call name and the line reaches as local.
+func (m *migration) identityLineAt(e *sysmlv1.Element, name, local, id string) {
 	m.identifiedBy[id] = e
-	line := m.elementIDLine(name, id)
+	line := m.elementIDLine(local, id)
 	m.madeLines[id] = append(m.madeLines[id], madeLine{e: e, name: name, line: line})
 	m.w.line(line)
 }
@@ -628,7 +672,7 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 		return "", "", false
 	}
 	if d.under != e {
-		if d.under == nil || !m.written(d.under) {
+		if d.under == nil || !m.reaches(d.under) {
 			return "", "", false
 		}
 	}
