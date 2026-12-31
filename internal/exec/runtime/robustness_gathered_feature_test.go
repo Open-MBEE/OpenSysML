@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 )
 
 // TestRuntimeRobustnessGatheredFeature reads a check's own collection from subsetters that give it
@@ -39,9 +40,33 @@ func TestRuntimeRobustnessGatheredFeature(t *testing.T) {
 }
 
 // TestGatheredSharedPathsHoldOneValue reads a subsetter reached along paths that split and merge
-// repeatedly: what is kept of it does not grow with the number of paths.
+// repeatedly: neither what is kept of it nor the time grows with the number of paths.
 func TestGatheredSharedPathsHoldOneValue(t *testing.T) {
-	const layers = 10
+	// The shallow diamond bounds what is kept before the deep one, of 2^40 paths, bounds the time.
+	for _, layers := range []int{10, 40} {
+		start := time.Now()
+		g := gatherDiamond(t, layers)
+		if len(g.held) != 1 || len(g.shared) > 1 {
+			t.Fatalf("%d layers: held %d value(s), shared %d, want one and at most one", layers, len(g.held), len(g.shared))
+		}
+		if want := 2*layers + 2; len(g.read) != want {
+			t.Fatalf("%d layers: read %d subsetters, want %d", layers, len(g.read), want)
+		}
+		for sub, holds := range g.read {
+			if len(holds) != 1 {
+				t.Fatalf("%d layers: %s keeps %d value(s), want 1", layers, sub.Name, len(holds))
+			}
+		}
+		if took := time.Since(start); took > 30*time.Second {
+			t.Fatalf("%d layers took %v", layers, took)
+		}
+	}
+}
+
+// gatherDiamond gathers a0, whose one valued subsetter lies below layers pairs of features
+// each subsetting both features of the pair above.
+func gatherDiamond(t *testing.T, layers int) *gathered {
+	t.Helper()
 	body := `ref a0 : Integer[0..*] nonunique; ref b0 : Integer[0..*] nonunique subsets a0;`
 	for i := 1; i <= layers; i++ {
 		for _, side := range []string{"a", "b"} {
@@ -52,18 +77,14 @@ func TestGatheredSharedPathsHoldOneValue(t *testing.T) {
 		constraint def Check { %s in leaf : Integer subsets a%d, b%d = 5; a0 == 5 } }`, body, layers, layers)
 	idx, _, ctx := buildRuntimeWithLibraries(t, "shared.sysml", parseAndBuild(t, src))
 	check := oneSymbol(t, idx, "test::Check")
+	if held, err := ctx.EvaluateConstraint(check, check.OwnerScope); err != nil || !held {
+		t.Fatalf("%d layers: satisfied = %v, error = %v", layers, held, err)
+	}
 	env := NewEvalContextIn(ctx, check.OwnerScope, nil)
 	env.features = ctx.conditionFeatures(check)
 	g, err := env.checkEnv(nil).gather(check, "a0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.held) != 1 || len(g.shared) > 1 {
-		t.Fatalf("held %d value(s), shared %d, want one and at most one", len(g.held), len(g.shared))
-	}
-	for sub, holds := range g.read {
-		if len(holds) != 1 {
-			t.Errorf("%s keeps %d value(s), want 1", sub.Name, len(holds))
-		}
-	}
+	return g
 }
