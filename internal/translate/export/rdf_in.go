@@ -988,14 +988,15 @@ func (d *decoder) build() ([]*element, error) {
 	d.sortByIndex(roots)
 	d.groupByDocument(roots)
 	seatDocumentRoots(roots)
+	// Placing a member walks up to its root, so a cycle of owners is reported first.
+	if err := d.checkReachable(roots, order); err != nil {
+		return nil, err
+	}
 	for _, el := range order {
 		d.sortByIndex(el.children)
 		d.statedFirstDone(el.children)
 	}
 	d.nameMembers(roots, "")
-	if err := d.checkReachable(roots, order); err != nil {
-		return nil, err
-	}
 	var kept []*element
 	for _, el := range roots {
 		if !d.transparentRoot(el) {
