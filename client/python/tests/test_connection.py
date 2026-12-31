@@ -467,7 +467,8 @@ def test_a_user_library_child_gets_a_private_token_shared_by_its_connections(
         user_library_path=library
     ) as second:
         token = first._private.token
-        assert token and len(token) >= 32
+        assert token
+        assert len(token) >= 32
         assert token != "external-token"
         assert first._private is second._private
         assert first._token == second._token == token

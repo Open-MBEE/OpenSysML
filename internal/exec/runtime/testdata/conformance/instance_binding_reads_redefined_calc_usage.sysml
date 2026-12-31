@@ -74,7 +74,7 @@ package test {
 	}
 	part def Derived :> Base {
 		calc :>> computation : Ok;
-		calc :>> scaled : Tenfold;
+		calc :>> scaled : Tenfold { return :>> result; }
 	}
 	part def Renamed :> Base {
 		verification :>> check : Check {
@@ -100,7 +100,7 @@ package test {
 	}
 	part def Deeper :> Derived;
 	part def Twice :> Derived {
-		calc :>> computation : Other;
+		calc :>> computation : Other { return :>> result; }
 	}
 
 	part rig {
@@ -114,7 +114,7 @@ package test {
 		part deeper : Deeper;
 		part twice : Twice;
 		part local : Derived {
-			calc :>> computation : Other;
+			calc :>> computation : Other { return :>> result; }
 		}
 		part reused : Renamed {
 			calc computation : Other;

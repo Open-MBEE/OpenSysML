@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 22165,
+      "presentEqual": 22167,
       "presentDifferent": 3024,
-      "oursMissing": 306,
+      "oursMissing": 304,
       "pilotMissing": 89,
       "absentBoth": 20333,
       "indeterminate": 1116,
@@ -117,7 +117,7 @@
     "AnalysisCaseDefinition.qualifiedName": [2,0,0,0,0,0,0],
     "AnalysisCaseDefinition.result": [0,0,2,0,0,0,0],
     "AnalysisCaseDefinition.step": [0,0,2,0,0,0,0],
-    "AnalysisCaseDefinition.subjectParameter": [0,0,2,0,0,0,0],
+    "AnalysisCaseDefinition.subjectParameter": [2,0,0,0,0,0,0],
     "AnalysisCaseDefinition.textualRepresentation": [0,0,0,0,2,0,0],
     "AnalysisCaseDefinition.unioningType": [0,0,0,0,2,0,0],
     "AnalysisCaseDefinition.usage": [2,0,0,0,0,0,0],

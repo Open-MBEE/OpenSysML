@@ -512,6 +512,9 @@ type Usage struct {
 	// NodeParameterMember); nil when it terminates the occurrence containing it.
 	Terminates *TerminateStatement
 	IsResult   bool // declared with 'return': the result parameter of a calculation/expression
+	// ReturnDirection is the direction written on a result parameter (`return in s`), DirNone
+	// for none; Direction is `out` whatever was written, as its membership requires.
+	ReturnDirection FeatureDirection
 	// IsNegated is the `not` of `assert not constraint { … }` and
 	// `assert not satisfy … by …`: the conditions are asserted to be false
 	// (Invariant::isNegated, SysML v2 §8.3.21.10).

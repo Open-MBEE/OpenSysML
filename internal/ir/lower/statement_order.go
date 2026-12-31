@@ -184,19 +184,21 @@ func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node
 	var (
 		resolver *resolve.Resolver
 		sem      *semantics.Model
+		isolated *isolatedSemantics
 	)
 	if graph != nil {
 		if held != nil {
 			own, done := held.take(graph.resolver)
 			defer done()
-			resolver, sem = own.resolver, own.sem
+			isolated = own
 		} else {
 			resolver, sem = freshSemantics(graph.resolver)
 		}
 	}
+	b := &footprintBuilder{resolver: resolver, sem: sem, own: isolated, graph: graph, declared: declared, mode: mode}
 	for i, stmt := range stmts {
 		o.fixed[i] = chained || keepsPlace(stmt)
-		b := &footprintBuilder{resolver: resolver, sem: sem, graph: graph, node: node, scope: nodeScopeOf(graph, node), declared: declared, mode: mode}
+		b.aim(node)
 		b.statement(stmt)
 		footprints[i] = b.footprint
 		o.dependent[i], o.shared[i] = make([]bool, n), make([]bool, n)

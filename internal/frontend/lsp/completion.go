@@ -7,6 +7,7 @@ import (
 
 	"go.lsp.dev/protocol"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -860,7 +861,7 @@ func bodyScopeAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scop
 	if owner == nil {
 		return scope
 	}
-	if body, hasBody := bodyOf(content, owner.DeclSpan); !hasBody || offset <= body.Offset {
+	if body, hasBody := identity.BodyOf(content, owner.DeclSpan); !hasBody || offset <= body.Offset {
 		return scope.Parent()
 	}
 	return scope

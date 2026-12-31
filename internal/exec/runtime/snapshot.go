@@ -112,6 +112,7 @@ type traceCapture struct {
 	records []TraceRecord
 	printed int
 	dropped int
+	slack   int
 	horizon float64
 	enabled bool
 	depth   int
@@ -122,7 +123,7 @@ func captureTrace(tr *TraceRecorder) traceCapture {
 		return traceCapture{}
 	}
 	return traceCapture{
-		records: tr.records, printed: tr.printed, dropped: tr.dropped, horizon: tr.horizon,
+		records: tr.records, printed: tr.printed, dropped: tr.dropped, slack: tr.slack, horizon: tr.horizon,
 		enabled: tr.enabled, depth: tr.depth,
 	}
 }
@@ -130,7 +131,7 @@ func captureTrace(tr *TraceRecorder) traceCapture {
 func (c traceCapture) restore(tr *TraceRecorder) {
 	if tr != nil {
 		tr.records, tr.enabled, tr.depth = c.records, c.enabled, c.depth
-		tr.dropped, tr.horizon = c.dropped, c.horizon
+		tr.dropped, tr.slack, tr.horizon = c.dropped, c.slack, c.horizon
 		tr.printed = min(c.printed, len(c.records))
 	}
 }

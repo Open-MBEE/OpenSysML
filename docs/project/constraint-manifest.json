@@ -1467,14 +1467,16 @@
         "clause": "8.3.4.7.3",
         "name": "validateExpressionResultParameterMembership"
       },
-      "checks": "An expression owns at most one return parameter",
-      "implementation": "internal/check/passes/w10b_structural.go:W10BStructuralPass.Run",
+      "checks": "An expression has exactly one return parameter, owned or inherited: it owns at most one, one typed by two functions declares its own, and a feature redefining the inherited one is itself a `return`; the pilot counts owned ones only (gap register §36)",
+      "implementation": "internal/check/passes/w10b_structural.go:W10BStructuralPass.Run and internal/check/passes/w8c_result_expression.go:ResultExpressionPass.Run over internal/semantic/semantics/return_parameter.go:Model.ReturnParametersOf",
       "message": "—",
-      "negativeCase": "`semantic/k28-expr-two-return-parameters.kerml`",
+      "negativeCase": "`semantic/k28-expr-two-return-parameters.kerml`, `semantic/expr-inherits-two-return-parameters.kerml`",
       "codes": [
+        "inherited-return-parameter",
         "only-one-return-parameter"
       ],
       "passes": [
+        "constraint",
         "type"
       ],
       "status": "faithful"
@@ -2250,14 +2252,16 @@
         "clause": "8.3.4.7.4",
         "name": "validateFunctionResultParameterMembership"
       },
-      "checks": "A function or expression owns at most one return parameter, including calculations, constraints, predicates/Boolean expressions, requirement-like kinds and cases with their usages",
-      "implementation": "internal/check/passes/w10b_structural.go:W10BStructuralPass.Run via internal/semantic/semantics/return_parameter.go `DeclaresFunction`",
+      "checks": "A function has exactly one return parameter, owned or inherited, including calculations, constraints, predicates, requirement-like kinds and cases with their usages: it owns at most one, one specializing two functions with unrelated results declares its own, which redefines both, and a feature redefining the inherited one is itself a `return`; the pilot counts owned ones only (gap register §36)",
+      "implementation": "internal/check/passes/w10b_structural.go:W10BStructuralPass.Run and internal/check/passes/w8c_result_expression.go:ResultExpressionPass.Run over internal/semantic/semantics/return_parameter.go:Model.ReturnParametersOf",
       "message": "—",
-      "negativeCase": "`xpect/p17-calc-two-return-parameters.sysml`",
+      "negativeCase": "`xpect/p17-calc-two-return-parameters.sysml`, `semantic/function-inherits-two-return-parameters.kerml`, `semantic/calc-def-inherits-two-return-parameters.sysml`, `semantic/function-return-redefined-by-out-parameter.kerml`",
       "codes": [
+        "inherited-return-parameter",
         "only-one-return-parameter"
       ],
       "passes": [
+        "constraint",
         "type"
       ],
       "status": "faithful"
@@ -3086,14 +3090,17 @@
         "clause": "8.3.4.6.4",
         "name": "validateParameterMembershipParameterDirection"
       },
-      "checks": "A parameter has the direction its membership requires (`Must have direction '{direction}'`); derived-property based: the pilot's `ParameterMembershipAdapter.postProcess` overwrites the member's direction with the membership's (`in` for an argument or body parameter, `out` for a `return`), so a textual argument or return can never disagree — `function F { return in r : Integer = 1; }` and the SysML `calc def` spelling validate clean in both tools; a directed feature of a behavior is written through an ordinary `FeatureMembership`, which the check does not visit",
-      "implementation": "—",
+      "checks": "A parameter has the direction its membership requires (`Must have direction '{direction}'`): `return in s` and `return inout s` are reported, `return s` and `return out s` accepted. The pilot's `ParameterMembershipAdapter.postProcess` overwrites the written direction first, so it never reports one (gap register §37). Only `return` lets the notation state a direction on a member of a ParameterMembership; a directed feature of a behavior is written through an ordinary `FeatureMembership`",
+      "implementation": "internal/check/passes/return_parameter.go:constraintChecker.checkReturnParameterDirection",
       "message": "—",
-      "negativeCase": "none",
-      "codes": [],
-      "passes": [],
-      "status": "unknown",
-      "rationale": "no case and no identifiable pass yet"
+      "negativeCase": "`semantic/function-return-parameter-in.kerml`, `semantic/calc-return-parameter-inout.sysml`",
+      "codes": [
+        "return-parameter-direction"
+      ],
+      "passes": [
+        "constraint"
+      ],
+      "status": "faithful"
     },
     {
       "name": "validateParameterMembershipOwningType",
@@ -3782,7 +3789,7 @@
         "clause": "8.3.18.5",
         "name": "validateStateDefinitionParallelSubactions"
       },
-      "checks": "A parallel state definition has no successions or transitions",
+      "checks": "A parallel state definition has no transition into a direct substate nor out of one: `first a then b;`, `succession s first a then b;`, `then state b;` and `entry; then a;` are successions and accepted, where the pilot rejects them too (gap register §35)",
       "implementation": "internal/check/passes/behavior/state_transition.go:transitionChecker.checkParallelStates",
       "message": "—",
       "negativeCase": "`xpect/p19-parallel-state-with-transition.sysml`",
@@ -3848,10 +3855,10 @@
         "clause": "8.3.18.6",
         "name": "validateStateUsageParallelSubactions"
       },
-      "checks": "A parallel state usage has no successions or transitions",
+      "checks": "A parallel state usage has no transition into a direct substate nor out of one: `first a then b;`, `succession s first a then b;`, `then state b;` and `entry; then a;` are successions and accepted, where the pilot rejects them too (gap register §35)",
       "implementation": "internal/check/passes/behavior/state_transition.go:transitionChecker.checkParallelStates",
       "message": "—",
-      "negativeCase": "`semantic/s33-parallel-state-usage-with-succession.sysml`",
+      "negativeCase": "`semantic/s33-parallel-state-usage-with-transition.sysml`",
       "codes": [
         "parallel-state-transition"
       ],
@@ -4570,10 +4577,10 @@
         "clause": "8.3.26.7",
         "name": "validateViewDefinitionOnlyOneViewRendering"
       },
-      "checks": "A view definition has at most one view rendering (the pilot's constant is spelled `Onv`)",
+      "checks": "A view definition has at most one view rendering, owned or inherited: one it owns takes the place of those it would inherit (the pilot's constant is spelled `Onv`)",
       "implementation": "internal/check/passes/diagram/view_rendering.go:ViewRenderingPass.Run",
       "message": "—",
-      "negativeCase": "`semantic/s40-view-def-two-renderings.sysml`",
+      "negativeCase": "`semantic/s40-view-def-two-renderings.sysml`, `semantic/view-def-inherits-two-renderings.sysml`",
       "codes": [
         "only-one-view-rendering"
       ],
@@ -4614,10 +4621,10 @@
         "clause": "8.3.26.11",
         "name": "validateViewUsageOnlyOneViewRendering"
       },
-      "checks": "A view usage has at most one view rendering",
+      "checks": "A view usage has at most one view rendering, owned or inherited: one it owns takes the place of those it would inherit",
       "implementation": "internal/check/passes/diagram/view_rendering.go:ViewRenderingPass.Run",
       "message": "—",
-      "negativeCase": "`xpect/p30-two-view-renderings.sysml`",
+      "negativeCase": "`xpect/p30-two-view-renderings.sysml`, `semantic/view-inherits-two-renderings.sysml`",
       "codes": [
         "only-one-view-rendering"
       ],

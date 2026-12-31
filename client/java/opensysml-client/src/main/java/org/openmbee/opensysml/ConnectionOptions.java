@@ -93,9 +93,8 @@ public final class ConnectionOptions {
     this.allowUnpinnedDownload = builder.allowUnpinnedDownload;
     this.encoding = builder.encoding;
     this.requestTimeout = builder.requestTimeout;
-    this.startupTimeout = builder.startupTimeout != null
-        ? builder.startupTimeout
-        : inProcess ? Duration.ofMinutes(5) : Duration.ofSeconds(30);
+    Duration defaultStartup = inProcess ? Duration.ofMinutes(5) : Duration.ofSeconds(30);
+    this.startupTimeout = builder.startupTimeout != null ? builder.startupTimeout : defaultStartup;
     this.isolatedService = builder.isolatedService;
     this.requiredCapabilities = Set.copyOf(builder.requiredCapabilities);
   }

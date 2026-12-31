@@ -492,6 +492,7 @@ func (e *ActionExecutor) settleStep(run *stateSpaceRun, state Value, input *Valu
 	if tr := e.trace(); tr != nil {
 		tr.recordStateSpaceStep(SymbolText(e.action), now, state, output)
 	}
+	e.recordAssign(e.action.Name, lower.StateSpaceFeature, state)
 	return e.watchCrossings(run, now, state, input)
 }
 

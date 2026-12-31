@@ -82,16 +82,18 @@ fi
 
 # locked <name>: build/doc-pdf/<name> was installed from the lockfile scripts/<name> commits.
 locked() {
-	cmp -s "$repo_root/scripts/$1/package.json" "$dest/$1/package.json" &&
-		cmp -s "$repo_root/scripts/$1/package-lock.json" "$dest/$1/package-lock.json"
+	local name=$1
+	cmp -s "$repo_root/scripts/$name/package.json" "$dest/$name/package.json" &&
+		cmp -s "$repo_root/scripts/$name/package-lock.json" "$dest/$name/package-lock.json"
 }
 
 # install_locked <name>: installs exactly the packages the lockfile names, each against its digest.
 # No dependency's lifecycle script runs.
 install_locked() {
-	mkdir -p "$dest/$1"
-	cp "$repo_root/scripts/$1/package.json" "$repo_root/scripts/$1/package-lock.json" "$dest/$1/"
-	(cd "$dest/$1" && npm ci --silent --no-fund --no-audit --ignore-scripts)
+	local name=$1
+	mkdir -p "$dest/$name"
+	cp "$repo_root/scripts/$name/package.json" "$repo_root/scripts/$name/package-lock.json" "$dest/$name/"
+	(cd "$dest/$name" && npm ci --silent --no-fund --no-audit --ignore-scripts)
 }
 
 mermaid="$dest/mermaid"

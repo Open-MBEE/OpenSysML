@@ -409,7 +409,7 @@ func TestDOTOrthoToasterRoutesPortInTightSpace(t *testing.T) {
 				t.Fatal(err)
 			}
 			line := regexp.MustCompile(`(?m)^\s*"n2\.0" -> "n4" \[.*\];$`).FindString(got)
-			if pos := orthoPosAttr.FindStringSubmatch(line); pos == nil {
+			if orthoPosAttr.FindStringSubmatch(line) == nil {
 				t.Fatalf("durationOut has no explicit route: %q", line)
 			}
 			checkOrthoDOT(t, "ToasterViews::toasterView", got, true)

@@ -113,6 +113,44 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 			}
 		}
 	}
+	return w.interchangeRedefinitions(metaclass, element)
+}
+
+var apiJSONInterchangeRedefinitionGroupsByMetaclass sync.Map
+
+// interchangeRedefinitionGroups is a metaclass's redefinition groups, computed once per metaclass.
+func interchangeRedefinitionGroups(metaclass string) [][]ontology.Property {
+	if groups, ok := apiJSONInterchangeRedefinitionGroupsByMetaclass.Load(metaclass); ok {
+		return groups.([][]ontology.Property)
+	}
+	groups, _ := apiJSONInterchangeRedefinitionGroupsByMetaclass.LoadOrStore(metaclass, apiJSONOwnedAbsenceRedefinitionGroups(metaclass))
+	return groups.([][]ontology.Property)
+}
+
+// interchangeRedefinitions states a left-out owned property with the value of the one it redefines
+// or is redefined by (KerML 10.4.5), as a requirement's reqId is its declaredShortName.
+func (w *apiJSONElementWriter) interchangeRedefinitions(metaclass string, element apiJSONObject) apiJSONObject {
+	for _, group := range interchangeRedefinitionGroups(metaclass) {
+		var stated ontology.Property
+		var value any
+		for _, property := range group {
+			if member := apiJSONMemberValue(element, property.Name); member != nil && value == nil {
+				stated, value = property, member
+			}
+		}
+		if value == nil {
+			continue
+		}
+		for _, property := range group {
+			// A relationship's source and target are completed above, where an unresolved name holds them back.
+			if property.Many != stated.Many || interchangeRelationshipEnd(property) || apiJSONHasMember(element, property.Name) {
+				continue
+			}
+			if _, declared := apiJSONNormativeProperty(metaclass, property.Name); declared {
+				element = append(element, apiJSONMember{key: property.Name, value: value})
+			}
+		}
+	}
 	return element
 }
 

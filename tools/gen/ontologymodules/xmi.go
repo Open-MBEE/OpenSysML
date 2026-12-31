@@ -56,33 +56,9 @@ func (m *Metamodel) ReadXMI(r io.Reader) error {
 			if !isPackageElement(t.Name) {
 				continue
 			}
-			name := attr(t, "", "name")
-			kind := attr(t, xmiNS, "type")
-			if t.Name.Space == umlNS && t.Name.Local == "Package" {
-				kind = "uml:Package"
-			}
-			switch kind {
-			case "uml:Package":
-				if !isLocalName(name) {
-					return fmt.Errorf("xmi: package name %q cannot name a module: it is a path segment of the module's file and IRI", name)
-				}
-				path = append(path, name)
-				m.Packages = append(m.Packages, Package{Path: strings.Join(path, "/"), URI: attr(t, "", "URI")})
-			case "uml:Class", "uml:Enumeration":
-				if len(path) == 0 {
-					return fmt.Errorf("xmi: %s %s outside any package", kind, name)
-				}
-				if prior, dup := m.Owner[name]; dup {
-					return fmt.Errorf("xmi: %s declared in both %s and %s", name, prior, strings.Join(path, "/"))
-				}
-				m.Owner[name] = strings.Join(path, "/")
-				if err := decoder.Skip(); err != nil {
-					return err
-				}
-			default:
-				if err := decoder.Skip(); err != nil {
-					return err
-				}
+			var err error
+			if path, err = m.readPackageElement(decoder, t, path); err != nil {
+				return err
 			}
 		}
 	}
@@ -90,6 +66,39 @@ func (m *Metamodel) ReadXMI(r io.Reader) error {
 		return errors.New("xmi: unbalanced package elements")
 	}
 	return nil
+}
+
+// readPackageElement records a package, class or enumeration element and returns the package path after it.
+func (m *Metamodel) readPackageElement(decoder *xml.Decoder, t xml.StartElement, path []string) ([]string, error) {
+	name := attr(t, "", "name")
+	kind := attr(t, xmiNS, "type")
+	if t.Name.Space == umlNS && t.Name.Local == "Package" {
+		kind = "uml:Package"
+	}
+	switch kind {
+	case "uml:Package":
+		if !isLocalName(name) {
+			return nil, fmt.Errorf("xmi: package name %q cannot name a module: it is a path segment of the module's file and IRI", name)
+		}
+		path = append(path, name)
+		m.Packages = append(m.Packages, Package{Path: strings.Join(path, "/"), URI: attr(t, "", "URI")})
+	case "uml:Class", "uml:Enumeration":
+		if len(path) == 0 {
+			return nil, fmt.Errorf("xmi: %s %s outside any package", kind, name)
+		}
+		if prior, dup := m.Owner[name]; dup {
+			return nil, fmt.Errorf("xmi: %s declared in both %s and %s", name, prior, strings.Join(path, "/"))
+		}
+		m.Owner[name] = strings.Join(path, "/")
+		if err := decoder.Skip(); err != nil {
+			return nil, err
+		}
+	default:
+		if err := decoder.Skip(); err != nil {
+			return nil, err
+		}
+	}
+	return path, nil
 }
 
 // isPackageElement reports whether an element may be a package, class or

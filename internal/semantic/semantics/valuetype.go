@@ -275,28 +275,9 @@ func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 	case *ast.OperatorExpr:
 		switch {
 		case n.Operator == ast.OpConditional && len(n.Operands) == 3:
-			switch at, ok := s.taken(n.Span()); {
-			case ok && at == TakesNothing:
-				return StatedNever
-			case ok && (at == 1 || at == 2):
-				return s.of(scope, n.Operands[at])
-			}
-			return oneOf(s.of(scope, n.Operands[1]), s.of(scope, n.Operands[2]))
+			return s.ofConditional(scope, n)
 		case n.Operator == ast.OpNullCoalesce && len(n.Operands) == 2:
-			switch at, ok := s.taken(n.Span()); {
-			case ok && at == TakesNothing:
-				return StatedNever
-			case ok && (at == 0 || at == 1):
-				return s.of(scope, n.Operands[at])
-			}
-			// A first operand of a structured type may still be empty and leave the second to be
-			// read, unless it constructs its value.
-			first, second := s.of(scope, n.Operands[0]), s.of(scope, n.Operands[1])
-			_, constructs := n.Operands[0].(*ast.ConstructorExpr)
-			if first == StatedAlways && (constructs || second == StatedAlways) {
-				return StatedAlways
-			}
-			return min(max(first, second), StatedPossibly)
+			return s.ofNullCoalesce(scope, n)
 		}
 	case *ast.IndexExpr:
 		if !n.Bracket {
@@ -315,6 +296,35 @@ func (s *statedValue) of(scope *symbols.Scope, node ast.Node) Stated {
 		return StatedAlways
 	}
 	return state
+}
+
+// ofConditional is how a conditional expression states a value.
+func (s *statedValue) ofConditional(scope *symbols.Scope, n *ast.OperatorExpr) Stated {
+	switch at, ok := s.taken(n.Span()); {
+	case ok && at == TakesNothing:
+		return StatedNever
+	case ok && (at == 1 || at == 2):
+		return s.of(scope, n.Operands[at])
+	}
+	return oneOf(s.of(scope, n.Operands[1]), s.of(scope, n.Operands[2]))
+}
+
+// ofNullCoalesce is how a null-coalescing expression states a value.
+func (s *statedValue) ofNullCoalesce(scope *symbols.Scope, n *ast.OperatorExpr) Stated {
+	switch at, ok := s.taken(n.Span()); {
+	case ok && at == TakesNothing:
+		return StatedNever
+	case ok && (at == 0 || at == 1):
+		return s.of(scope, n.Operands[at])
+	}
+	// A first operand of a structured type may still be empty and leave the second to be
+	// read, unless it constructs its value.
+	first, second := s.of(scope, n.Operands[0]), s.of(scope, n.Operands[1])
+	_, constructs := n.Operands[0].(*ast.ConstructorExpr)
+	if first == StatedAlways && (constructs || second == StatedAlways) {
+		return StatedAlways
+	}
+	return min(max(first, second), StatedPossibly)
 }
 
 // ofElement reads one element of a sequence: one a run reads as nothing adds no value to it.

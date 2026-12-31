@@ -1,8 +1,10 @@
 package migrate
 
 import (
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
 )
@@ -373,6 +375,7 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 		partPath[loopBody] = []string{iterate, cycle, closing, again, body}
 	}
 	writers := a.loopParts(n, s, partName, partPath, ended)
+	a.loopIdentities(n, s, partPath, next, results)
 	a.m.w.block(actionKw+name, func() {
 		for _, madeUp := range []string{iterate, results, ended} {
 			a.madeUp(writeName(madeUp))
@@ -422,6 +425,30 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 		})
 	})
 	a.m.add(n, Mapped, name, "")
+}
+
+// loopIdentities records each action made up for loop n as identified by n's xmi:id and what
+// it is of the loop, where n's own stands; the private flag takes none, as no name reaches it.
+func (a *activity) loopIdentities(n *sysmlv1.Element, s *loopShape, partPath [3][]string, next, results string) {
+	body := partPath[loopBody]
+	made := map[string][]string{
+		"iterate": body[:1], "cycle": body[:2], "test": partPath[loopTest], "body": body,
+		"next": append(body[:len(body)-1:len(body)-1], next), "results": {results},
+	}
+	if len(s.parts[loopSetup]) > 0 {
+		made["setup"] = partPath[loopSetup]
+	}
+	if s.testedFirst {
+		made["closing"], made["again"] = body[:3], body[:4]
+	}
+	for _, role := range slices.Sorted(maps.Keys(made)) {
+		path := made[role]
+		names := make([]string, len(path))
+		for i, name := range path {
+			names[i] = writeName(name)
+		}
+		a.m.declaresBeside(n, n, strings.Join(names, "::"), role)
+	}
 }
 
 // loopCycle writes one iteration: test before body when the loop tests first,

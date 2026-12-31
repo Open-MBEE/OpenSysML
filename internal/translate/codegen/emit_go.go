@@ -1203,18 +1203,7 @@ func (e *goEmitter) stmt(s Stmt) {
 func (e *goEmitter) expr(x Expr) string {
 	switch x := x.(type) {
 	case IntLit:
-		if c := x.check; c != nil {
-			x.check = c.previous
-			return fmt.Sprintf("sysmlCheckedLiteral(%s, %q, %d, %d)", e.expr(x), c.Text, c.Lower, c.Reduced)
-		}
-		if x.Big != nil {
-			e.bigLits = append(e.bigLits, x.Big.String())
-			return fmt.Sprintf("sysmlLit%d", len(e.bigLits)-1)
-		}
-		if x.Value == math.MinInt64 {
-			return "sysmlI(math.MinInt64)"
-		}
-		return fmt.Sprintf("sysmlI(%d)", x.Value)
+		return e.intLit(x)
 	case RealLit:
 		return "float64(" + cReal(x.Value) + ")"
 	case BoolLit:
@@ -1233,30 +1222,9 @@ func (e *goEmitter) expr(x Expr) string {
 		num, den := x.factor()
 		return fmt.Sprintf("sysmlRescale(%s, %s, %s)", e.expr(x.X), cReal(num), cReal(den))
 	case ToReal:
-		if x.X.Type().Many() {
-			return "sysmlWiden(" + e.expr(x.X) + ")"
-		}
-		if x.X.Type() == TypeNum {
-			if x.Exact {
-				return e.expr(x.X) + ".toRealExact()"
-			}
-			return e.expr(x.X) + ".toReal()"
-		}
-		if x.Exact {
-			return "sysmlToRealExact(" + e.expr(x.X) + ")"
-		}
-		return "sysmlToReal(" + e.expr(x.X) + ")"
+		return e.toReal(x)
 	case ToNum:
-		switch x.X.Type() {
-		case TypeInt:
-			return "sysmlNI(" + e.expr(x.X) + ")"
-		case TypeReal:
-			if source, ok := boundSource(x.X); ok {
-				return fmt.Sprintf("sysmlBound(%s, %q)", e.expr(x.X), source)
-			}
-			return "sysmlNR(" + e.expr(x.X) + ")"
-		}
-		return "sysmlNums(" + e.expr(x.X) + ")"
+		return e.toNum(x)
 	case AsInt:
 		return e.expr(x.X) + ".i"
 	case NumSplit:
@@ -1266,23 +1234,8 @@ func (e *goEmitter) expr(x Expr) string {
 		}
 		return fmt.Sprintf("func() %s { if %s { return %s }; return %s }()", goType(x.T), strings.Join(ints, " && "), e.expr(x.Int), e.expr(x.Real))
 	case Unary:
-		operand := e.expr(x.X)
-		switch x.Op {
-		case ast.OpNot:
-			return "(!" + operand + ")"
-		case ast.OpPos:
-			return operand
-		case ast.OpNeg:
-			if x.T == TypeNum {
-				return "sysmlNegNum(" + operand + ")"
-			}
-			if x.T == TypeInt {
-				return "sysmlNeg(" + operand + ")"
-			}
-			if x.Exact {
-				return "(0 - " + operand + ")"
-			}
-			return "(-" + operand + ")"
+		if s, ok := e.unary(x); ok {
+			return s
 		}
 	case Binary:
 		return e.binary(x)
@@ -1307,6 +1260,76 @@ func (e *goEmitter) expr(x Expr) string {
 	}
 	e.err = fmt.Errorf("codegen: Go emitter has no case for %T", x)
 	return "0"
+}
+
+// intLit is the Go text of an Integer literal.
+func (e *goEmitter) intLit(x IntLit) string {
+	if c := x.check; c != nil {
+		x.check = c.previous
+		return fmt.Sprintf("sysmlCheckedLiteral(%s, %q, %d, %d)", e.expr(x), c.Text, c.Lower, c.Reduced)
+	}
+	if x.Big != nil {
+		e.bigLits = append(e.bigLits, x.Big.String())
+		return fmt.Sprintf("sysmlLit%d", len(e.bigLits)-1)
+	}
+	if x.Value == math.MinInt64 {
+		return "sysmlI(math.MinInt64)"
+	}
+	return fmt.Sprintf("sysmlI(%d)", x.Value)
+}
+
+// toReal is the Go text converting a value or a sequence to Real.
+func (e *goEmitter) toReal(x ToReal) string {
+	if x.X.Type().Many() {
+		return "sysmlWiden(" + e.expr(x.X) + ")"
+	}
+	if x.X.Type() == TypeNum {
+		if x.Exact {
+			return e.expr(x.X) + ".toRealExact()"
+		}
+		return e.expr(x.X) + ".toReal()"
+	}
+	if x.Exact {
+		return "sysmlToRealExact(" + e.expr(x.X) + ")"
+	}
+	return "sysmlToReal(" + e.expr(x.X) + ")"
+}
+
+// toNum is the Go text widening an Integer or a Real, or a sequence of either, to a number.
+func (e *goEmitter) toNum(x ToNum) string {
+	switch x.X.Type() {
+	case TypeInt:
+		return "sysmlNI(" + e.expr(x.X) + ")"
+	case TypeReal:
+		if source, ok := boundSource(x.X); ok {
+			return fmt.Sprintf("sysmlBound(%s, %q)", e.expr(x.X), source)
+		}
+		return "sysmlNR(" + e.expr(x.X) + ")"
+	}
+	return "sysmlNums(" + e.expr(x.X) + ")"
+}
+
+// unary is the Go text of a unary operation, if the emitter has its operator.
+func (e *goEmitter) unary(x Unary) (string, bool) {
+	operand := e.expr(x.X)
+	switch x.Op {
+	case ast.OpNot:
+		return "(!" + operand + ")", true
+	case ast.OpPos:
+		return operand, true
+	case ast.OpNeg:
+		if x.T == TypeNum {
+			return "sysmlNegNum(" + operand + ")", true
+		}
+		if x.T == TypeInt {
+			return "sysmlNeg(" + operand + ")", true
+		}
+		if x.Exact {
+			return "(0 - " + operand + ")", true
+		}
+		return "(-" + operand + ")", true
+	}
+	return "", false
 }
 
 // call emits a call; Go evaluates operands left to right, so only arguments

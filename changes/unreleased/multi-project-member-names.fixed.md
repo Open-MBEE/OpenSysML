@@ -1,0 +1,1 @@
+- **An expression's parameter memberships keep their names in a model of several projects.** The RDF of a model with two `@ProjectRef` scopes left `sysml:memberName` off the memberships an operator's or call's parameters imply, which that of a model with one states.

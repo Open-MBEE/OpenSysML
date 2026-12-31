@@ -946,15 +946,7 @@ func (v *v2Measures) readsQuantity(n ast.Node) bool {
 
 func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 	binary := len(e.Operands) == 2
-	switch e.Operator {
-	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod, ast.OpPow, ast.OpNeg, ast.OpPos, ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe:
-		for _, o := range e.Operands {
-			if mayBeNone(o) && v.why == "" {
-				start, end := v.span(o)
-				v.why = "`" + v.text[start:end] + "` may be no value, which v2 has no arithmetic and no order for, so the expression evaluates on one branch alone"
-			}
-		}
-	}
+	v.noteMayBeNone(e)
 	switch e.Operator {
 	case ast.OpAdd, ast.OpSub:
 		if binary {
@@ -978,16 +970,7 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 		}
 	case ast.OpPow:
 		if binary {
-			power, whole := "", false
-			exponent := e.Operands[1]
-			if neg, ok := exponent.(*ast.OperatorExpr); ok && (neg.Operator == ast.OpNeg || neg.Operator == ast.OpPos) && len(neg.Operands) == 1 {
-				exponent = neg.Operands[0]
-			}
-			if _, ok := exponent.(*ast.LiteralInteger); ok {
-				start, end := v.span(e.Operands[1])
-				power, whole = strings.ReplaceAll(v.text[start:end], " ", ""), true
-			}
-			return powered(v.walk(e.Operands[0]), v.walk(e.Operands[1]), power, whole)
+			return v.power(e)
 		}
 	case ast.OpNeg, ast.OpPos:
 		if len(e.Operands) == 1 {
@@ -1003,4 +986,31 @@ func (v *v2Measures) operator(e *ast.OperatorExpr) dimension {
 		v.walk(o)
 	}
 	return dimension{}
+}
+
+// noteMayBeNone records the first operand of an arithmetic or ordering operator that may be no value.
+func (v *v2Measures) noteMayBeNone(e *ast.OperatorExpr) {
+	switch e.Operator {
+	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod, ast.OpPow, ast.OpNeg, ast.OpPos, ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe:
+		for _, o := range e.Operands {
+			if mayBeNone(o) && v.why == "" {
+				start, end := v.span(o)
+				v.why = "`" + v.text[start:end] + "` may be no value, which v2 has no arithmetic and no order for, so the expression evaluates on one branch alone"
+			}
+		}
+	}
+}
+
+// power is the dimension of a base raised to an exponent, exact when the exponent is a signed Integer literal.
+func (v *v2Measures) power(e *ast.OperatorExpr) dimension {
+	power, whole := "", false
+	exponent := e.Operands[1]
+	if neg, ok := exponent.(*ast.OperatorExpr); ok && (neg.Operator == ast.OpNeg || neg.Operator == ast.OpPos) && len(neg.Operands) == 1 {
+		exponent = neg.Operands[0]
+	}
+	if _, ok := exponent.(*ast.LiteralInteger); ok {
+		start, end := v.span(e.Operands[1])
+		power, whole = strings.ReplaceAll(v.text[start:end], " ", ""), true
+	}
+	return powered(v.walk(e.Operands[0]), v.walk(e.Operands[1]), power, whole)
 }

@@ -122,7 +122,7 @@ systematically from four sources, one subdirectory each:
    through a feature chain, and the action a transition written without a source follows; both
    tools report the constraint's message at the accepter.
 
-What this corpus cannot see: it tests the invalid models we thought to write. **We authored all 350
+What this corpus cannot see: it tests the invalid models we thought to write. **We authored all 374
 cases ourselves**, so the denominator measures our coverage of the rejection surface, not our
 conformance: it is a **sample, not a proof** — a clean bucket here does not mean OpenSysML rejects
 everything the reference rejects, and no official conformance suite exists to make that claim
@@ -170,7 +170,7 @@ measured at their own round and are not the current baseline.
 Under the default `-conformance auto`:
 
 ```
-366 case(s): 350 both reject, 0 only the pilot rejects, 16 only we reject, 0 both accept
+374 case(s): 352 both reject, 0 only the pilot rejects, 22 only we reject, 0 both accept
   of which 2 agree only because we were asked strictly (the default mode accepts them, by design)
 ```
 
@@ -178,10 +178,10 @@ Under the default `-conformance auto`:
 | --- | --- | --- | --- | --- | --- |
 | extensions | 13 | 13 | 0 | 0 | 0 |
 | grammar | 114 | 114 | 0 | 0 | 0 |
-| semantic | 204 | 188 | 0 | 16 | 0 |
+| semantic | 212 | 190 | 0 | 22 | 0 |
 | xpect | 35 | 35 | 0 | 0 | 0 |
 
-Eight of the sixteen ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
+Eight of the twenty-two ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
 the pinned pilot does not implement; `s81` is a non-Boolean guard on an action body's
 guarded succession, which the pinned pilot's `validateTransitionFeatureMembershipGuardExpression`
 leaves silent once the standard library types the guard (see the gap table below); and
@@ -192,7 +192,10 @@ Beta 2 §8.3.13.3 `connectionEnd : Usage` and §8.3.16.2 `flowEnd : Usage` — a
 in release `2026-09`, so both cases are both-reject since that pin; and `variation-usage-objective-not-variant` is an objective owned by a
 variation case usage, which SysML v2.1 Beta 2 §8.3.6.4 `validateUsageVariationOwnedFeatureMembership`
 (`isVariation implies ownedFeatureMembership->isEmpty()`) rejects and the pinned `SysMLValidator.checkUsage`
-exempts by its own `TODO` (see [gap register §27](spec-pilot-gap-register.md#27-variation-parameters-and-stakeholder-specialization)). `k80` and `k81` are a feature that subsets or redefines one
+exempts by its own `TODO` (see [gap register §27](spec-pilot-gap-register.md#27-variation-parameters-and-stakeholder-specialization)). Six are the return-parameter rules
+KerML §8.3.4.7.3, §8.3.4.7.4 and §8.3.4.6.4 state and the pilot does not apply: a function, a calculation definition and
+an expression inheriting two return parameters, a function whose inherited one an `out` parameter redefines, and `return in` and
+`return inout` (see [gap register §36](spec-pilot-gap-register.md) and §37). `k80` and `k81` are a feature that subsets or redefines one
 whose featuring type a `featuring g by T;` declaration of its own states: KerML §8.3.3.3.4
 `deriveFeatureFeaturingType` derives `featuringType` from every TypeFeaturing of the feature, so §8.3.3.3.10
 `validateSubsettingFeaturingTypes` rejects both, while the pinned pilot rejects only the `featured by` clause
@@ -271,7 +274,7 @@ only features that have none, so both validators reject each end under
 each a syntax error under the pinned grammar, as our parser now reports them) and `x12` (`then
 <target>;` in a view body, a succession member no non-action body admits) brought it to 328; `s108`
 (a usage subsetting a constant usage) to 329; and the two definition-end usage cases
-(`connection-def-end-not-usage`, `flow-def-end-not-usage`), both ours-only, to 331; the end-feature owner cases `k75`, `s110` and `s111` (a non-end feature redefining an inherited end from inside a KerML connector, a SysML connection definition and a connection usage — the owners KerML 1.1 §8.3.3.3.8 `validateRedefinitionEndConformance` names — `Redefining feature must be an end feature` at the redefinition on both sides) brought it to 334; the variant-kind case (`variant-kind-inconsistent-with-variation`, an action variant of a part variation definition and an action and an attribute variant of a part variation usage, which the variant's implied specialization of its variation types — SysML v2 §7.6.7, `checkUsageVariationDefinitionSpecialization`, `checkUsageVariationUsageSpecialization` — `An action must be typed by action definitions.` on both sides) brought it to 335; the subject-position cases `s112` and `s113` (a stakeholder declared before any subject in a concern definition, displacing the subject it inherits, and a stakeholder a framed concern declares ahead of the subject it inherits from its definition — SysML v2 §8.3.21.8 `validateRequirementDefinitionSubjectParameterPosition` and §8.3.21.9 `validateRequirementUsageSubjectParameterPosition`, both-reject) to 337; and the objective owned by a variation case usage (`variation-usage-objective-not-variant`, ours-only: SysML v2 §8.3.6.4 `validateUsageVariationOwnedFeatureMembership` rejects it and the pinned pilot exempts it by its own `TODO`) to 338; the constructor-argument case `s114` (`new A(x = 2)` and `new A(3)` under `attribute x : Integer = 1`, each argument a feature of the result redefining `x` with a value of its own — KerML 1.1 §8.3.4.10.2 `validateFeatureValueOverriding`, `Cannot override a binding feature value` at the argument values on both sides) brought it to 339; the standalone-subsetting case `k77` (`specialization subset fu :> A::a;` naming a feature of another struct — KerML 1.1 §8.3.3.3.10 `validateSubsettingFeaturingTypes`, `Must be an accessible feature (use dot notation for nesting)` at the subsetted name on both sides) brought it to 340; the direction-conformance cases `s115`, `s116` and `k76` (a usage-body `:>> durationS = 3.0` under `in durationS`, a step whose first parameter `out :>> output` redefines `in input` by position, and KerML `feature :>> x; feature :>> y;` under `in x; inout y;` — KerML 1.1 §8.3.3.3.8 `validateRedefinitionDirectionConformance`, `Redefining feature must have a compatible direction` on both sides) brought it to 343; the owned-cross-feature case `k78` (a `member` binding connector written ahead of an end's cross feature is not the owned cross feature, so the mistyped feature after it still has to carry the end's type — KerML 1.1 §8.3.3.3.4 `Feature::ownedCrossFeature`, `validateFeatureCrossFeatureType` on both sides) brought it to 344; the feature-chain typing cases `s117` and `g86` (a `ref` and a `part` typed by `rig.wheel`, a chain that ends in a feature where a usage's types are Classifiers, nominally Definitions — SysML v2 §8.3.6.4 `Usage::definition`, `validateUsageType`/`validateOccurrenceUsageType`, `A usage must be typed by definitions.` / `An occurrence, item or part must be typed by occurrence definitions.` on both sides — and a conjugated port typing followed by a feature chain, `~hub.socket`, which the pinned grammar has no production for, `no viable alternative at input '.'`, and which our parser now reports) brought it to 346; the `typed by` spelling case `x13` (a typing written with KerML's `typed by` in a `.sysml` file — a `kerml-notation` warning by default, an error in strict mode, which is how it agrees with the pilot's parse error) brought it to 347; and the message-typing case `s19b` (`message note : Note from sender.emit to receiver.receive;` with `Note` an item definition — a message declaration is an abstract flow usage, SysML v2 §8.4.12.2, `validateFlowUsageType`, `A flow connection must be typed by flow connection definitions.` on both sides) brought it to 348.
+(`connection-def-end-not-usage`, `flow-def-end-not-usage`), both ours-only, to 331; the end-feature owner cases `k75`, `s110` and `s111` (a non-end feature redefining an inherited end from inside a KerML connector, a SysML connection definition and a connection usage — the owners KerML 1.1 §8.3.3.3.8 `validateRedefinitionEndConformance` names — `Redefining feature must be an end feature` at the redefinition on both sides) brought it to 334; the variant-kind case (`variant-kind-inconsistent-with-variation`, an action variant of a part variation definition and an action and an attribute variant of a part variation usage, which the variant's implied specialization of its variation types — SysML v2 §7.6.7, `checkUsageVariationDefinitionSpecialization`, `checkUsageVariationUsageSpecialization` — `An action must be typed by action definitions.` on both sides) brought it to 335; the subject-position cases `s112` and `s113` (a stakeholder declared before any subject in a concern definition, displacing the subject it inherits, and a stakeholder a framed concern declares ahead of the subject it inherits from its definition — SysML v2 §8.3.21.8 `validateRequirementDefinitionSubjectParameterPosition` and §8.3.21.9 `validateRequirementUsageSubjectParameterPosition`, both-reject) to 337; and the objective owned by a variation case usage (`variation-usage-objective-not-variant`, ours-only: SysML v2 §8.3.6.4 `validateUsageVariationOwnedFeatureMembership` rejects it and the pinned pilot exempts it by its own `TODO`) to 338; the constructor-argument case `s114` (`new A(x = 2)` and `new A(3)` under `attribute x : Integer = 1`, each argument a feature of the result redefining `x` with a value of its own — KerML 1.1 §8.3.4.10.2 `validateFeatureValueOverriding`, `Cannot override a binding feature value` at the argument values on both sides) brought it to 339; the standalone-subsetting case `k77` (`specialization subset fu :> A::a;` naming a feature of another struct — KerML 1.1 §8.3.3.3.10 `validateSubsettingFeaturingTypes`, `Must be an accessible feature (use dot notation for nesting)` at the subsetted name on both sides) brought it to 340; the direction-conformance cases `s115`, `s116` and `k76` (a usage-body `:>> durationS = 3.0` under `in durationS`, a step whose first parameter `out :>> output` redefines `in input` by position, and KerML `feature :>> x; feature :>> y;` under `in x; inout y;` — KerML 1.1 §8.3.3.3.8 `validateRedefinitionDirectionConformance`, `Redefining feature must have a compatible direction` on both sides) brought it to 343; the owned-cross-feature case `k78` (a `member` binding connector written ahead of an end's cross feature is not the owned cross feature, so the mistyped feature after it still has to carry the end's type — KerML 1.1 §8.3.3.3.4 `Feature::ownedCrossFeature`, `validateFeatureCrossFeatureType` on both sides) brought it to 344; the feature-chain typing cases `s117` and `g86` (a `ref` and a `part` typed by `rig.wheel`, a chain that ends in a feature where a usage's types are Classifiers, nominally Definitions — SysML v2 §8.3.6.4 `Usage::definition`, `validateUsageType`/`validateOccurrenceUsageType`, `A usage must be typed by definitions.` / `An occurrence, item or part must be typed by occurrence definitions.` on both sides — and a conjugated port typing followed by a feature chain, `~hub.socket`, which the pinned grammar has no production for, `no viable alternative at input '.'`, and which our parser now reports) brought it to 346; the `typed by` spelling case `x13` (a typing written with KerML's `typed by` in a `.sysml` file — a `kerml-notation` warning by default, an error in strict mode, which is how it agrees with the pilot's parse error) brought it to 347; and the message-typing case `s19b` (`message note : Note from sender.emit to receiver.receive;` with `Note` an item definition — a message declaration is an abstract flow usage, SysML v2 §8.4.12.2, `validateFlowUsageType`, `A flow connection must be typed by flow connection definitions.` on both sides) brought it to 348; and the return-parameter and inherited view-rendering cases (`function-inherits-two-return-parameters`, `calc-def-inherits-two-return-parameters`, `expr-inherits-two-return-parameters`, `function-return-redefined-by-out-parameter`, `function-return-parameter-in`, `calc-return-parameter-inout`, all ours-only, and `view-def-inherits-two-renderings`, `view-inherits-two-renderings`, both-reject) brought it to 374.
 The KerML constraints in that
 source reopened 14 gaps — all of them semantic rules the pilot enforces and we did not; the
 named-argument validation that landed alongside closed one of them (`k33`), the constructor
@@ -319,7 +322,7 @@ when it was first written, six were closed by the validation work itself — `p0
 Read those two as agreement *when asked strictly*, not as gaps that disappeared. An opt-in
 check is weaker evidence than a default one: it says the strict question has an answer we agree on,
 not that the pipeline a user gets by default rejects the notation — by design it does not. And
-because we authored all 350 cases ourselves, a small gap count means we ran out of questions we
+because we authored all 374 cases ourselves, a small gap count means we ran out of questions we
 thought to ask, not that we stopped being permissive: the denominator measures our coverage of the
 rejection surface, not our conformance.
 
@@ -412,7 +415,7 @@ isolate it. The reason is recorded so a later round does not repeat the search.
   `validateEndFeatureMembershpIsEnd` (the pilot's spelling), `validateFeatureEndNoDirection`,
   `validateFeatureEndNotDerivedAbstractCompositeOrPortion` (an `end` prefix excludes the
   conflicting prefixes), `validateMultiplicityRangeBounds` (bound order and ownership),
-  `validateParameterMembershipOwningType`, `validateParameterMembershipDirection`,
+  `validateParameterMembershipOwningType`,
   `validateResultExpressionMembershipOwningType`
   (parameter and result memberships cannot be spelled outside a behavior, step, function or
   expression; `validateReturnParameterMembershipOwningType` was listed with them until `k44`,
@@ -558,11 +561,9 @@ reach: `(1, 2,)` (a trailing comma in a sequence expression, which we rejected a
 grammar admits it — `SequenceExpression` in KerMLExpressions.xtext — and we accept it now) and a
 String transition guard, which we reject and the reference does not.
 
-Two agreements are agreements on the bucket, not on the rule: `p19` (a parallel state with a
-transition) is rejected by us with `expected '{' or ';'` — our parser does not accept the pinned
-`state def S parallel` form at all — and `p34` (an accepter whose source is not a state) is rejected
-by us as a transition endpoint that is not a vertex. The bucket records rejection, not agreement on
-the rule.
+One agreement is an agreement on the bucket, not on the rule: `p34` (an accepter whose source is
+not a state) is rejected by us as a transition endpoint that is not a vertex. The bucket records
+rejection, not agreement on the rule.
 
 ### Should the default mode reject the `extensions/` cases?
 
@@ -716,10 +717,10 @@ for the gaps, and names where in OpenSysML the rule would have to fire.
 | `validateRequirementVerificationMembershipOwningType` | existing: `xpect/p29-verify-outside-objective.sysml` | both-reject | A requirement verification must be in the objective of a verification case. | A requirement verification must be in the objective of a verification case. | — |
 | `validateSatisfyRequirementUsageReference` | `semantic/s32-satisfy-references-non-requirement.sysml` | both-reject | Must reference a requirement. | satisfy target must be a requirement usage, found constraintUsage | — |
 | `validateStakeholderMembershipOwningType` | `grammar/g64-stakeholder-outside-requirement-body.sysml` | both-reject | mismatched input 'stakeholder' expecting '}' / extraneous input '}' expecting EOF | 'stakeholder' declares a stakeholder of a requirement and is only allowed in a requirement body; move it into the requirement it belongs to | — |
-| `validateStateDefinitionParallelSubactions` | existing: `xpect/p19-parallel-state-with-transition.sysml` | both-reject | A parallel state cannot have successions or transitions. | A parallel state cannot have successions or transitions. | — |
+| `validateStateDefinitionParallelSubactions` | existing: `xpect/p19-parallel-state-with-transition.sysml` | both-reject | A parallel state cannot have transitions to or from its substates. | A parallel state cannot have successions or transitions. | — |
 | `validateStateDefinitionSubactionKind` | existing: `xpect/p13-state-two-entry-actions.sysml` | both-reject | A state may have at most one entry action. | A state may have at most one entry action. | — |
 | `validateStateSubactionMembershioOwningType` | `grammar/g65-entry-action-outside-state-body.sysml` | both-reject | mismatched input 'entry' expecting '}' / extraneous input '}' expecting EOF | 'entry' declares the entry action of a state and is only allowed in a state body; move it into the state it belongs to | — |
-| `validateStateUsageParallelSubactions` | `semantic/s33-parallel-state-usage-with-succession.sysml` | both-reject | A parallel state cannot have successions or transitions. | A parallel state cannot have successions or transitions. | — |
+| `validateStateUsageParallelSubactions` | `semantic/s33-parallel-state-usage-with-transition.sysml` | both-reject | A parallel state cannot have transitions to or from its substates. | A parallel state cannot have successions or transitions. | — |
 | `validateStateUsageSubactionKind` | `semantic/s34-state-usage-two-entry-actions.sysml` | both-reject | A state may have at most one entry action. | A state may have at most one entry action. | — |
 | `validateStateUsageType` | `semantic/s35-state-typed-by-part-def.sysml` | both-reject | A state must be typed by state definitions. | A state must be typed by state definitions. | — |
 | `validateSubjectMembershipOwningType` | `grammar/g62-subject-outside-requirement-body.sysml` | both-reject | mismatched input 'subject' expecting '}' / extraneous input '}' expecting EOF | 'subject' declares the subject of a requirement or case and is only allowed in a requirement or case body; move it into the requirement or case it belongs to | — |

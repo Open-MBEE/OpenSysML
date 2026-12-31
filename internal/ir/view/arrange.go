@@ -226,15 +226,8 @@ func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, blocked func(
 			frame.Width = max(frame.Width, bounds.right()-frame.X)
 			frame.Height = max(frame.Height, bounds.bottom()-frame.Y)
 		}
-		for _, other := range frames {
-			if frame.overlaps(other) {
-				return false
-			}
-		}
-		for id, other := range a.boxes {
-			if !slices.ContainsFunc(group, func(member *Node) bool { return tree.within(member.ID, id) }) && frame.overlaps(other) {
-				return false
-			}
+		if a.laneFrameOverlaps(frame, frames, group, tree) {
+			return false
 		}
 		boxes[root.ID] = frame
 		frames = append(frames, frame)
@@ -247,6 +240,21 @@ func (a *arranger) tryLaneReflowSide(group []*Node, tree nodeTree, blocked func(
 		a.extend(frame)
 	}
 	return true
+}
+
+// laneFrameOverlaps reports whether a reflowed frame overlaps one already placed or a box outside the group.
+func (a *arranger) laneFrameOverlaps(frame drawioBox, frames []drawioBox, group []*Node, tree nodeTree) bool {
+	for _, other := range frames {
+		if frame.overlaps(other) {
+			return true
+		}
+	}
+	for id, other := range a.boxes {
+		if !slices.ContainsFunc(group, func(member *Node) bool { return tree.within(member.ID, id) }) && frame.overlaps(other) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *arranger) reflowLaneMembers(lane *Node, frame drawioBox, boxes map[string]drawioBox, tree nodeTree) bool {
@@ -1088,15 +1096,7 @@ func (a *arranger) routeEdges(r *Rendering, unpolished map[int][]Point) ([]Edge,
 		scenes = append(scenes, routingScene{asked, shapes, bounds})
 	}
 	for _, scene := range scenes {
-		if unpolished != nil {
-			for _, edge := range scene.edges {
-				if points := routed[edge.Index].Points; len(points) > 2 {
-					for _, p := range points[1 : len(points)-1] {
-						unpolished[edge.Index] = append(unpolished[edge.Index], Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
-					}
-				}
-			}
-		}
+		recordUnpolished(unpolished, scene.edges, routed)
 		route.Polish(routed, scene.edges, scene.shapes, scene.bounds)
 		for _, edge := range scene.edges {
 			i := edge.Index
@@ -1110,6 +1110,22 @@ func (a *arranger) routeEdges(r *Rendering, unpolished map[int][]Point) ([]Edge,
 		}
 	}
 	return edges, nil
+}
+
+// recordUnpolished notes, where asked, the inner points of each edge's route before polishing.
+func recordUnpolished(unpolished map[int][]Point, edges []route.Edge, routed []route.Route) {
+	if unpolished == nil {
+		return
+	}
+	for _, edge := range edges {
+		points := routed[edge.Index].Points
+		if len(points) <= 2 {
+			continue
+		}
+		for _, p := range points[1 : len(points)-1] {
+			unpolished[edge.Index] = append(unpolished[edge.Index], Point{X: drawioRound(p.X), Y: drawioRound(p.Y)})
+		}
+	}
 }
 
 // routeGroups indexes the unrouted edges with settled ends by the container
@@ -1294,35 +1310,10 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 		}
 		ports, placed := a.routePorts(node, portBox)
 		if a.headerInlets[id] != 0 {
-			var kept []route.Port
-			for _, pin := range ports {
-				if pin.Side == route.North {
-					if cell, ok := a.portShape(node, a.boxes[id], pin.ID, false); ok {
-						placed = append(placed, cell)
-					}
-				} else {
-					kept = append(kept, pin)
-				}
-			}
-			ports = kept
+			ports, placed = a.northPortsAsShapes(node, id, ports, placed)
 		}
 		if exempt[id] && a.pixelPins && a.labels.skin.modern() {
-			full := a.boxes[id]
-			if full.Height != box.Height {
-				var onHeader []route.Port
-				for _, pin := range ports {
-					if pin.Side != route.South {
-						onHeader = append(onHeader, pin)
-						continue
-					}
-					face := route.PortFace(route.Box(full), pin)
-					cell := route.Box{X: face.X - dotPinSize/2, Y: full.bottom(), Width: dotPinSize, Height: dotPinSize}
-					placed = append(placed, route.Shape{ID: id + ":" + pin.ID, Box: cell, Ports: []route.Port{
-						{ID: pin.ID, Side: pin.Side, Offset: 0.5, Flush: true},
-					}})
-				}
-				ports = onHeader
-			}
+			ports, placed = a.southPortsBelowHeader(id, box, ports, placed)
 		}
 		for _, shape := range placed {
 			// The container's port an edge enters it through keeps its inner face.
@@ -1345,6 +1336,43 @@ func (a *arranger) routeGroupShapes(g routeGroup, header drawioBox, memberPins [
 		shapes = append(shapes, portShapes[id])
 	}
 	return shapes
+}
+
+// northPortsAsShapes turns the north pins of a node with a header inlet into placed shapes and keeps the rest.
+func (a *arranger) northPortsAsShapes(node *Node, id string, ports []route.Port, placed []route.Shape) ([]route.Port, []route.Shape) {
+	var kept []route.Port
+	for _, pin := range ports {
+		if pin.Side == route.North {
+			if cell, ok := a.portShape(node, a.boxes[id], pin.ID, false); ok {
+				placed = append(placed, cell)
+			}
+		} else {
+			kept = append(kept, pin)
+		}
+	}
+	ports = kept
+	return kept, placed
+}
+
+// southPortsBelowHeader moves the south pins of a container routed by its header alone to cells under its full box.
+func (a *arranger) southPortsBelowHeader(id string, box drawioBox, ports []route.Port, placed []route.Shape) ([]route.Port, []route.Shape) {
+	full := a.boxes[id]
+	if full.Height != box.Height {
+		var onHeader []route.Port
+		for _, pin := range ports {
+			if pin.Side != route.South {
+				onHeader = append(onHeader, pin)
+				continue
+			}
+			face := route.PortFace(route.Box(full), pin)
+			cell := route.Box{X: face.X - dotPinSize/2, Y: full.bottom(), Width: dotPinSize, Height: dotPinSize}
+			placed = append(placed, route.Shape{ID: id + ":" + pin.ID, Box: cell, Ports: []route.Port{
+				{ID: pin.ID, Side: pin.Side, Offset: 0.5, Flush: true},
+			}})
+		}
+		ports = onHeader
+	}
+	return ports, placed
 }
 
 func (a *arranger) insideSolidContainer(g routeGroup, id string, exempt map[string]bool) bool {

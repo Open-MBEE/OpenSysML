@@ -246,10 +246,7 @@ Documentation::documentedElement	9	symbol-78
 Documentation::owningAnnotatingRelationship	9	symbol-45
 EndFeatureMembership::ownedMemberFeature	2287	symbol-16
 EnumerationDefinition::enumeratedValue	13	symbol-97
-EnumerationUsage::attributeDefinition	47	symbol-40
-EnumerationUsage::definition	47	symbol-37
 EnumerationUsage::enumerationDefinition	47	symbol-45
-EnumerationUsage::type	47	symbol-19
 EventOccurrenceUsage::definition	86	symbol-37
 EventOccurrenceUsage::eventOccurrence	172	symbol-45
 EventOccurrenceUsage::occurrenceDefinition	86	symbol-41
@@ -294,7 +291,7 @@ FeatureInverting::documentation	1	symbol-50
 FeatureInverting::ownedAnnotation	1	symbol-05
 FeatureInverting::ownedElement	1	symbol-50
 FeatureMembership::ownedMemberFeature	198	symbol-16
-FeatureReferenceExpression::isModelLevelEvaluable	1244	symbol-45
+FeatureReferenceExpression::isModelLevelEvaluable	1779	symbol-45
 FeatureReferenceExpression::name	2	symbol-86
 FeatureReferenceExpression::qualifiedName	2	symbol-86
 FeatureTyping::documentation	1	symbol-50
@@ -408,11 +405,11 @@ JoinNode::behavior	10	symbol-26
 JoinNode::definition	10	symbol-37
 JoinNode::occurrenceDefinition	10	symbol-41
 JoinNode::type	10	symbol-19
-LiteralBoolean::isModelLevelEvaluable	412	symbol-45
+LiteralBoolean::isModelLevelEvaluable	414	symbol-45
 LiteralInfinity::isModelLevelEvaluable	182	symbol-45
 LiteralInteger::isModelLevelEvaluable	1085	symbol-45
 LiteralRational::isModelLevelEvaluable	285	symbol-45
-LiteralString::isModelLevelEvaluable	1557	symbol-45
+LiteralString::isModelLevelEvaluable	1559	symbol-45
 Membership::memberElementId	31	symbol-47
 Membership::membershipOwningNamespace	2783	symbol-07
 Membership::relatedElement	366	symbol-10
@@ -428,10 +425,10 @@ MergeNode::definition	18	symbol-37
 MergeNode::occurrenceDefinition	18	symbol-41
 MergeNode::type	18	symbol-19
 MetadataAccessExpression::isModelLevelEvaluable	6	symbol-45
-MetadataUsage::metaclass	616	symbol-45
+MetadataUsage::metaclass	617	symbol-45
 MetadataUsage::ownedAnnotation	11	symbol-05
 MetadataUsage::owningAnnotatingRelationship	10	symbol-45
-Multiplicity::type	3475	symbol-19
+Multiplicity::type	3481	symbol-19
 MultiplicityRange::type	546	symbol-19
 NamespaceExpose::importedElement	14	symbol-75
 NamespaceExpose::relatedElement	24	symbol-10
@@ -446,7 +443,7 @@ OccurrenceUsage::occurrenceDefinition	32	symbol-41
 OccurrenceUsage::type	32	symbol-19
 OperatorExpression::input	16	symbol-51
 OperatorExpression::instantiatedType	1155	symbol-29
-OperatorExpression::isModelLevelEvaluable	842	symbol-45
+OperatorExpression::isModelLevelEvaluable	996	symbol-45
 OperatorExpression::name	14	symbol-86
 OperatorExpression::operand	1107	symbol-30
 OperatorExpression::qualifiedName	4	symbol-86
@@ -621,7 +618,7 @@ TransitionUsage::parameter	288	symbol-27
 TransitionUsage::source	4	symbol-11
 TransitionUsage::type	187	symbol-19
 TriggerInvocationExpression::instantiatedType	57	symbol-29
-TriggerInvocationExpression::isModelLevelEvaluable	15	symbol-45
+TriggerInvocationExpression::isModelLevelEvaluable	49	symbol-45
 TriggerInvocationExpression::operand	57	symbol-30
 Type::ownedConjugator	3	symbol-45
 Usage::definition	4	symbol-37
@@ -694,7 +691,7 @@ ViewUsage::partDefinition	37	symbol-34
 ViewUsage::type	37	symbol-19
 ViewUsage::viewCondition	4	symbol-45
 ViewUsage::viewDefinition	111	symbol-45
-ViewUsage::viewRendering	29	symbol-45
+ViewUsage::viewRendering	44	symbol-45
 ViewpointDefinition::expression	5	symbol-28
 ViewpointDefinition::isModelLevelEvaluable	7	symbol-45
 ViewpointDefinition::ownedConcern	4	symbol-45

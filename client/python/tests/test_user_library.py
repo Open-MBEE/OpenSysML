@@ -31,7 +31,8 @@ def test_shared_library_matches_combined_parse(tmp_path, monkeypatch):
         assert plain._private.token is None
         assert shared._private is shared_again._private
         private_token = shared._private.token
-        assert private_token and private_token != "parent-process-token"
+        assert private_token
+        assert private_token != "parent-process-token"
         assert shared.server_info().user_library_configured
         assert not plain.server_info().user_library_configured
         assert not shared.diagnostics(user_library=True)
@@ -49,7 +50,8 @@ def test_shared_library_matches_combined_parse(tmp_path, monkeypatch):
             assert authorized.server_info().user_library_configured
         reference = plain.parse_sources([library, project])
         actual = shared.parse_sources([project])
-        assert not reference.diagnostics and not actual.diagnostics
+        assert not reference.diagnostics
+        assert not actual.diagnostics
         for inherited in (False, True):
             for include in (False, True):
                 def members(model):

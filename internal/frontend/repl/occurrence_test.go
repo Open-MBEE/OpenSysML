@@ -113,3 +113,47 @@ func TestOccurrenceCommandNamesItsError(t *testing.T) {
 		t.Errorf("%%occurrence on a message end no lifeline owns printed:\n%s", text)
 	}
 }
+
+// A session keeps one runtime across its commands, so a `%occurrence` that fails
+// leaves none of its messages in flight there: the next run starts from an empty
+// bus and delivers only its own.
+func TestOccurrenceCommandThatFailsLeavesNoMessageInFlight(t *testing.T) {
+	s := NewSession()
+	res := s.Submit(`package Flight {
+        item def Y; item def Z;
+        action def RecvZ { accept z : Z; }
+        occurrence def Fails {
+            part client { event occurrence sent; }
+            part server { event occurrence early { perform action r : RecvZ; } then event occurrence got; }
+            message ping of Y from client.sent to server.got;
+            first client.sent then server.early;
+        }
+        occurrence def Good {
+            part client { event occurrence sent; }
+            part server { event occurrence got; }
+            message pong of Y from client.sent to server.got;
+        }
+    }`)
+	for _, d := range res.Diagnostics {
+		if d.Severity == diag.SeverityError {
+			t.Fatalf("model did not load: %v", res.Diagnostics)
+		}
+	}
+	inFlight := func(after string) {
+		t.Helper()
+		for _, m := range s.rtCtx.PendingMessages() {
+			t.Errorf("after %s: message %s is left in flight", after, m.EventName)
+		}
+	}
+	for range 2 {
+		if verdict := s.RunOccurrence("Flight::Fails"); verdict.Status != VerdictUnresolved {
+			t.Fatalf("RunOccurrence(Fails) = %+v, want it unresolved", verdict)
+		}
+		inFlight("the failed run")
+	}
+	verdict := s.RunOccurrence("Flight::Good")
+	if verdict.Status != VerdictHolds || len(verdict.Values) != 1 || verdict.Values[0].Name != "1 pong" {
+		t.Errorf("RunOccurrence(Good) = %+v, want the one transfer pong", verdict)
+	}
+	inFlight("the run after")
+}

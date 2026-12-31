@@ -157,8 +157,8 @@ func kernelInfo(info buildinfo.Info) jupyter.Info {
 		Language:              language,
 		Banner:                fmt.Sprintf("OpenSysML %s — SysML v2 in Jupyter. Declarations accumulate into the session model; %%help lists the commands.", info.Version),
 		HelpLinks: []jupyter.HelpLink{
-			{Text: "OpenSysML REPL guide", URL: "https://open-mbee.github.io/OpenSysML/guide/04-repl/"},
-			{Text: "REPL command reference", URL: "https://open-mbee.github.io/OpenSysML/reference/repl-commands/"},
+			{Text: "OpenSysML REPL guide", URL: "https://runtime.opensysml.org/guide/04-repl/"},
+			{Text: "REPL command reference", URL: "https://runtime.opensysml.org/reference/repl-commands/"},
 		},
 	}
 }

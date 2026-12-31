@@ -218,13 +218,25 @@ func (b blockedOrthoLabels) texts() []string {
 }
 
 func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
-	var blocked blockedOrthoLabels
 	if w.lines != LinesOrtho || !w.placement.positioned() {
-		return blocked
+		return nil
 	}
 	w.orthoLabels = make(map[int][3]Point)
 	w.pinLabels = make(map[string]Point)
 	w.initLabelPlacer(edges)
+	canvas := w.canvasLabelBounds()
+	labels := w.pinOrthoLabels(canvas, w.anchorRunSegments(edges))
+	obstacles := w.labelObstacles()
+	for i, edge := range edges {
+		if len(edge.Route) >= 2 {
+			labels = append(labels, w.edgeOrthoLabels(i, edge, canvas, obstacles)...)
+		}
+	}
+	return w.seatOrthoLabels(labels)
+}
+
+// anchorRunSegments are the cleared boxes around every segment of an edge that ends at a header pin.
+func (w *dotWriter) anchorRunSegments(edges []Edge) []nodeBox {
 	var anchorSegments []nodeBox
 	for i, edge := range edges {
 		if _, header := w.headerPins[i]; !header {
@@ -239,6 +251,11 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			}, anchorRunClearance+w.edgeStroke(edge)/2))
 		}
 	}
+	return anchorSegments
+}
+
+// labelObstacles are the drawn boxes and the stroked boxes of every routed segment.
+func (w *dotWriter) labelObstacles() []nodeBox {
 	obstacles := w.drawnBoxes()
 	for i, segment := range w.segments {
 		a, b := segment[0], segment[1]
@@ -248,26 +265,32 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 			high: Point{X: max(a.X, b.X) + half, Y: max(a.Y, b.Y) + half},
 		})
 	}
-	var labels []orthoLabel
-	canvas := w.canvasLabelBounds()
-	add := func(label *orthoLabel, points []Point, seen map[Point]bool, region nodeBox, bounds ...nodeBox) {
-		for _, point := range points {
-			point = Point{X: math.Round(point.X*10) / 10, Y: math.Round(point.Y*10) / 10}
-			if seen[point] {
-				continue
-			}
-			box := labelBox(point, label.width, label.height)
-			padded := labelBox(point, label.width+labelGap, label.height+labelGap)
-			if slices.ContainsFunc(bounds, func(bound nodeBox) bool { return !bound.encloses(padded) }) {
-				continue
-			}
-			area, lines := w.labelCoverIn(box, region)
-			if area == 0 && lines == 0 {
-				seen[point] = true
-				label.spots = append(label.spots, orthoLabelSpot{point, box, padded})
-			}
+	return obstacles
+}
+
+// addLabelSpots appends each point where the label fits inside its bounds and covers nothing in the region.
+func (w *dotWriter) addLabelSpots(label *orthoLabel, points []Point, seen map[Point]bool, region nodeBox, bounds ...nodeBox) {
+	for _, point := range points {
+		point = Point{X: math.Round(point.X*10) / 10, Y: math.Round(point.Y*10) / 10}
+		if seen[point] {
+			continue
+		}
+		box := labelBox(point, label.width, label.height)
+		padded := labelBox(point, label.width+labelGap, label.height+labelGap)
+		if slices.ContainsFunc(bounds, func(bound nodeBox) bool { return !bound.encloses(padded) }) {
+			continue
+		}
+		area, lines := w.labelCoverIn(box, region)
+		if area == 0 && lines == 0 {
+			seen[point] = true
+			label.spots = append(label.spots, orthoLabelSpot{point, box, padded})
 		}
 	}
+}
+
+// pinOrthoLabels are the labels of the drawn pins, each with the spots open to it.
+func (w *dotWriter) pinOrthoLabels(canvas nodeBox, anchorSegments []nodeBox) []orthoLabel {
+	var labels []orthoLabel
 	for _, id := range slices.Sorted(maps.Keys(w.pins)) {
 		node := w.ported[id]
 		if node == nil || w.omitted[node.ID] {
@@ -278,81 +301,94 @@ func (w *dotWriter) prepareOrthoLabels(edges []Edge) blockedOrthoLabels {
 				continue
 			}
 			if text := w.ports.pinLabel(port); text != "" {
-				width := dotPinLabelWidth(text)
-				height := max(dotPinPts*dotLineEm, dotLineHeight(dotPinPts))
-				points := w.pinLabelSpots(node, port, width, height)
-				label := orthoLabel{
-					orthoLabelID: orthoLabelID{pin: id},
-					pinSide:      pinLabelSide{node.ID, w.pinNodeSide(node, port)},
-					pinRoom:      labelBox(w.pins[id].centre(), 2*width+3*dotPinSize, 2*height+3*dotPinSize),
-					text:         text, width: width, height: height, first: labelBox(points[0], width, height),
-				}
-				stripped := w.stated != nil && !w.stated[node.ID]
-				var bounds []nodeBox
-				for _, owner := range w.enclosing[node.ID] {
-					if box, ok := w.boxes[owner]; ok && !(stripped && w.stated[owner]) {
-						bounds = append(bounds, box)
-					}
-				}
-				region := canvas
-				if stripped {
-					region = w.stripLabelBounds
-				}
-				add(&label, points, make(map[Point]bool), region, bounds...)
-				label.preferClear(func(box nodeBox) bool {
-					return !slices.ContainsFunc(anchorSegments, func(segment nodeBox) bool { return box.overlap(segment) > 0 })
-				})
-				labels = append(labels, label)
+				labels = append(labels, w.pinOrthoLabel(node, port, text, canvas, anchorSegments))
 			}
 			break
 		}
 	}
-	for i, edge := range edges {
-		if len(edge.Route) < 2 {
-			continue
-		}
-		from, label, to := w.edgeTexts(edge)
-		path := w.pinnedRoute(edge)
-		gap := max(labelGap, w.edgeStroke(edge)/2+1)
-		_, header := w.headerPins[i]
-		if header {
-			gap = anchorRunClearance + w.edgeStroke(edge)/2 + 1
-		}
-		bounds := w.edgeLabelBounds(edge)
-		for end, text := range [3]string{label, from, to} {
-			if text == "" {
-				continue
-			}
-			pts := w.edgePts(edge)
-			width, height := dotTextExtent(strings.Split(text, "\n"), pts)
-			spots := func(width, height float64) []Point {
-				if end == int(labelMid) {
-					return allMidCandidates(path, width, height, gap)
-				}
-				return slices.Concat(endCandidates(path, width, height, labelEnd(end), gap)...)
-			}
-			points := spots(width, height)
-			nominalWidth, nominalHeight := width, height
-			for _, line := range strings.Split(text, "\n") {
-				width = max(width, dotTextWidth(line, pts, false))
-			}
-			height = max(height, float64(strings.Count(text, "\n")+1)*dotLineHeight(pts))
-			label := orthoLabel{orthoLabelID: orthoLabelID{edge: i, end: labelEnd(end)}, text: text, width: width, height: height, first: labelBox(points[0], width, height)}
-			seen := make(map[Point]bool)
-			w.placer.bounds = bounds
-			add(&label, points, seen, canvas)
-			w.placer.bounds = nodeBox{}
-			add(&label, points, seen, canvas)
-			add(&label, spots(width, height), seen, canvas)
-			if end == int(labelMid) && len(label.spots) == 0 {
-				add(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height, gap), seen, canvas)
-			}
-			if header {
-				label.preferClear(w.clearAnchorLabel)
-			}
-			labels = append(labels, label)
+	return labels
+}
+
+// pinOrthoLabel is the label of one pin with the spots open to it inside the pin node's enclosing boxes.
+func (w *dotWriter) pinOrthoLabel(node *Node, port Port, text string, canvas nodeBox, anchorSegments []nodeBox) orthoLabel {
+	id := port.ID
+	width := dotPinLabelWidth(text)
+	height := max(dotPinPts*dotLineEm, dotLineHeight(dotPinPts))
+	points := w.pinLabelSpots(node, port, width, height)
+	label := orthoLabel{
+		orthoLabelID: orthoLabelID{pin: id},
+		pinSide:      pinLabelSide{node.ID, w.pinNodeSide(node, port)},
+		pinRoom:      labelBox(w.pins[id].centre(), 2*width+3*dotPinSize, 2*height+3*dotPinSize),
+		text:         text, width: width, height: height, first: labelBox(points[0], width, height),
+	}
+	stripped := w.stated != nil && !w.stated[node.ID]
+	var bounds []nodeBox
+	for _, owner := range w.enclosing[node.ID] {
+		if box, ok := w.boxes[owner]; ok && !(stripped && w.stated[owner]) {
+			bounds = append(bounds, box)
 		}
 	}
+	region := canvas
+	if stripped {
+		region = w.stripLabelBounds
+	}
+	w.addLabelSpots(&label, points, make(map[Point]bool), region, bounds...)
+	label.preferClear(func(box nodeBox) bool {
+		return !slices.ContainsFunc(anchorSegments, func(segment nodeBox) bool { return box.overlap(segment) > 0 })
+	})
+	return label
+}
+
+// edgeOrthoLabels are the middle and end labels of one routed edge, each with the spots open to it.
+func (w *dotWriter) edgeOrthoLabels(i int, edge Edge, canvas nodeBox, obstacles []nodeBox) []orthoLabel {
+	var labels []orthoLabel
+	from, label, to := w.edgeTexts(edge)
+	path := w.pinnedRoute(edge)
+	gap := max(labelGap, w.edgeStroke(edge)/2+1)
+	_, header := w.headerPins[i]
+	if header {
+		gap = anchorRunClearance + w.edgeStroke(edge)/2 + 1
+	}
+	bounds := w.edgeLabelBounds(edge)
+	for end, text := range [3]string{label, from, to} {
+		if text == "" {
+			continue
+		}
+		pts := w.edgePts(edge)
+		width, height := dotTextExtent(strings.Split(text, "\n"), pts)
+		spots := func(width, height float64) []Point {
+			if end == int(labelMid) {
+				return allMidCandidates(path, width, height, gap)
+			}
+			return slices.Concat(endCandidates(path, width, height, labelEnd(end), gap)...)
+		}
+		points := spots(width, height)
+		nominalWidth, nominalHeight := width, height
+		for _, line := range strings.Split(text, "\n") {
+			width = max(width, dotTextWidth(line, pts, false))
+		}
+		height = max(height, float64(strings.Count(text, "\n")+1)*dotLineHeight(pts))
+		label := orthoLabel{orthoLabelID: orthoLabelID{edge: i, end: labelEnd(end)}, text: text, width: width, height: height, first: labelBox(points[0], width, height)}
+		seen := make(map[Point]bool)
+		w.placer.bounds = bounds
+		w.addLabelSpots(&label, points, seen, canvas)
+		w.placer.bounds = nodeBox{}
+		w.addLabelSpots(&label, points, seen, canvas)
+		w.addLabelSpots(&label, spots(width, height), seen, canvas)
+		if end == int(labelMid) && len(label.spots) == 0 {
+			w.addLabelSpots(&label, routeGapSpots(path, obstacles, nominalWidth, nominalHeight, width, height, gap), seen, canvas)
+		}
+		if header {
+			label.preferClear(w.clearAnchorLabel)
+		}
+		labels = append(labels, label)
+	}
+	return labels
+}
+
+// seatOrthoLabels records the spot each label was fitted to and returns the labels left without one.
+func (w *dotWriter) seatOrthoLabels(labels []orthoLabel) blockedOrthoLabels {
+	var blocked blockedOrthoLabels
 	for i, spot := range fitOrthoLabelSides(labels) {
 		label := labels[i]
 		if spot == nil {
@@ -417,14 +453,14 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 		baseline.placed = slices.Clip(legacy.placed)
 		original := baseline.choose(groups, nominalWidth, nominalHeight)
 		width, height := label.width+labelGap, label.height+labelGap
-		clear := func(at Point) bool {
+		free := func(at Point) bool {
 			area, lines := w.labelCoverage(labelBox(at, label.width, label.height), nodeBox{}, true)
 			box := labelBox(at, width, height)
 			return area == 0 && lines == 0 && !slices.ContainsFunc(legacy.placed, func(other nodeBox) bool {
 				return box.overlap(other) > 0
 			})
 		}
-		groups = fallbackLabelCandidates(groups, path, w.edgeLabelBounds(edge), width, height, w.edgeStroke(edge), original, clear)
+		groups = fallbackLabelCandidates(groups, path, w.edgeLabelBounds(edge), width, height, w.edgeStroke(edge), original, free)
 		at := legacy.choose(groups, width, height)
 		box := legacy.placed[len(legacy.placed)-1]
 		if canvas := w.canvasLabelBounds(); canvas == (nodeBox{}) || canvas.encloses(box) {
@@ -436,25 +472,9 @@ func (w *dotWriter) placeBlockedEdgeLabels(edges []Edge, blocked blockedOrthoLab
 	}
 }
 
-func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, width, height, stroke float64, baseline Point, clear func(Point) bool) [][]Point {
-	clamp := func(at Point) Point {
-		if bounds.high.X-bounds.low.X >= width {
-			at.X = max(bounds.low.X+width/2, min(at.X, bounds.high.X-width/2))
-		}
-		if bounds.high.Y-bounds.low.Y >= height {
-			at.Y = max(bounds.low.Y+height/2, min(at.Y, bounds.high.Y-height/2))
-		}
-		return at
-	}
-	clearsRoute := func(at Point) bool {
-		box := labelBox(at, width-labelGap+stroke, height-labelGap+stroke)
-		for i := 1; i < len(path); i++ {
-			if box.crossing(path[i-1], path[i]) > 0 {
-				return false
-			}
-		}
-		return true
-	}
+func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, width, height, stroke float64, baseline Point, free func(Point) bool) [][]Point {
+	clamp := func(at Point) Point { return clampLabel(at, bounds, width, height) }
+	clearsRoute := func(at Point) bool { return labelClearsRoute(at, path, width-labelGap+stroke, height-labelGap+stroke) }
 	var clearClamped, clearOriginal, clamped, unobstructedClamped [][]Point
 	for _, group := range groups {
 		var projected, original, all, open []Point
@@ -463,7 +483,7 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 			all = append(all, point)
 			if clearsRoute(point) {
 				projected = append(projected, point)
-				if clear(point) {
+				if free(point) {
 					open = append(open, point)
 				}
 			}
@@ -485,7 +505,7 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 	if len(unobstructedClamped) != 0 {
 		return unobstructedClamped
 	}
-	if clamp(baseline) != baseline && clear(baseline) {
+	if clamp(baseline) != baseline && free(baseline) {
 		return [][]Point{{baseline}}
 	}
 	if len(clearClamped) != 0 {
@@ -497,6 +517,28 @@ func fallbackLabelCandidates(groups [][]Point, path []Point, bounds nodeBox, wid
 	return clamped
 }
 
+// clampLabel moves a label centre inside the bounds on each axis the label fits.
+func clampLabel(at Point, bounds nodeBox, width, height float64) Point {
+	if bounds.high.X-bounds.low.X >= width {
+		at.X = max(bounds.low.X+width/2, min(at.X, bounds.high.X-width/2))
+	}
+	if bounds.high.Y-bounds.low.Y >= height {
+		at.Y = max(bounds.low.Y+height/2, min(at.Y, bounds.high.Y-height/2))
+	}
+	return at
+}
+
+// labelClearsRoute reports whether a label box of the given size at a point crosses no segment of the route.
+func labelClearsRoute(at Point, path []Point, width, height float64) bool {
+	box := labelBox(at, width, height)
+	for i := 1; i < len(path); i++ {
+		if box.crossing(path[i-1], path[i]) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeight, width, height, gap float64) []Point {
 	var spots []Point
 	for i := 1; i < len(path); i++ {
@@ -505,21 +547,27 @@ func routeGapSpots(path []Point, obstacles []nodeBox, nominalWidth, nominalHeigh
 			continue
 		}
 		for _, side := range []float64{-1, 1} {
-			for _, box := range obstacles {
-				if a.Y == b.Y {
-					y := a.Y + side*(nominalHeight/2+gap)
-					if y+height/2 >= box.low.Y && y-height/2 <= box.high.Y {
-						for _, x := range []float64{box.low.X - width/2 - 0.25, box.high.X + width/2 + 0.25} {
-							spots = append(spots, Point{X: max(min(a.X, b.X), min(max(a.X, b.X), x)), Y: y})
-						}
-					}
-				} else if a.X == b.X {
-					x := a.X + side*(nominalWidth/2+gap)
-					if x+width/2 >= box.low.X && x-width/2 <= box.high.X {
-						for _, y := range []float64{box.low.Y - height/2 - 0.25, box.high.Y + height/2 + 0.25} {
-							spots = append(spots, Point{X: x, Y: max(min(a.Y, b.Y), min(max(a.Y, b.Y), y))})
-						}
-					}
+			spots = segmentGapSpots(spots, a, b, side, obstacles, nominalWidth, nominalHeight, width, height, gap)
+		}
+	}
+	return spots
+}
+
+// segmentGapSpots appends the spots beside one route segment that sit just past each obstacle on the given side.
+func segmentGapSpots(spots []Point, a, b Point, side float64, obstacles []nodeBox, nominalWidth, nominalHeight, width, height, gap float64) []Point {
+	for _, box := range obstacles {
+		if a.Y == b.Y {
+			y := a.Y + side*(nominalHeight/2+gap)
+			if y+height/2 >= box.low.Y && y-height/2 <= box.high.Y {
+				for _, x := range []float64{box.low.X - width/2 - 0.25, box.high.X + width/2 + 0.25} {
+					spots = append(spots, Point{X: max(min(a.X, b.X), min(max(a.X, b.X), x)), Y: y})
+				}
+			}
+		} else if a.X == b.X {
+			x := a.X + side*(nominalWidth/2+gap)
+			if x+width/2 >= box.low.X && x-width/2 <= box.high.X {
+				for _, y := range []float64{box.low.Y - height/2 - 0.25, box.high.Y + height/2 + 0.25} {
+					spots = append(spots, Point{X: x, Y: max(min(a.Y, b.Y), min(max(a.Y, b.Y), y))})
 				}
 			}
 		}
@@ -537,10 +585,10 @@ type orthoLabel struct {
 	first         nodeBox
 }
 
-func (l *orthoLabel) preferClear(clear func(nodeBox) bool) {
+func (l *orthoLabel) preferClear(free func(nodeBox) bool) {
 	var spots []orthoLabelSpot
 	for _, spot := range l.spots {
-		if clear(spot.box) {
+		if free(spot.box) {
 			spots = append(spots, spot)
 		}
 	}
@@ -560,40 +608,19 @@ func fitOrthoLabelSides(labels []orthoLabel) []*orthoLabelSpot {
 	var bySide map[pinLabelSide][]int
 	for {
 		var pending []pinLabelSide
-		fallBack := func(side pinLabelSide) {
-			if !fallback[side] {
-				fallback[side] = true
-				pending = append(pending, side)
-			}
-		}
 		for i, label := range labels {
-			if label.pin != "" && spots[i] == nil {
-				fallBack(label.pinSide)
+			if label.pin != "" && spots[i] == nil && !fallback[label.pinSide] {
+				fallback[label.pinSide] = true
+				pending = append(pending, label.pinSide)
 			}
 		}
 		if len(pending) == 0 {
 			return spots
 		}
 		if bySide == nil {
-			bySide = make(map[pinLabelSide][]int)
-			for i, label := range labels {
-				if label.pin != "" {
-					bySide[label.pinSide] = append(bySide[label.pinSide], i)
-				}
-			}
+			bySide = pinLabelsBySide(labels)
 		}
-		for len(pending) != 0 {
-			side := pending[0]
-			pending = pending[1:]
-			// Automatic labels can also crowd an adjacent side, including one across the same wire.
-			for _, member := range bySide[side] {
-				for _, neighbor := range labels {
-					if neighbor.pin != "" && !fallback[neighbor.pinSide] && labels[member].pinRoom.overlap(neighbor.pinRoom) > 0 {
-						fallBack(neighbor.pinSide)
-					}
-				}
-			}
-		}
+		spreadFallback(labels, bySide, fallback, pending)
 		remaining := slices.Clone(labels)
 		for i, label := range remaining {
 			if label.pin != "" && fallback[label.pinSide] {
@@ -604,101 +631,142 @@ func fitOrthoLabelSides(labels []orthoLabel) []*orthoLabelSpot {
 	}
 }
 
+// pinLabelsBySide indexes the pin labels by the node side they sit on.
+func pinLabelsBySide(labels []orthoLabel) map[pinLabelSide][]int {
+	bySide := make(map[pinLabelSide][]int)
+	for i, label := range labels {
+		if label.pin != "" {
+			bySide[label.pinSide] = append(bySide[label.pinSide], i)
+		}
+	}
+	return bySide
+}
+
+// spreadFallback marks every side whose pin labels crowd a side already falling back, transitively.
+func spreadFallback(labels []orthoLabel, bySide map[pinLabelSide][]int, fallback map[pinLabelSide]bool, pending []pinLabelSide) {
+	for len(pending) != 0 {
+		side := pending[0]
+		pending = pending[1:]
+		// Automatic labels can also crowd an adjacent side, including one across the same wire.
+		for _, member := range bySide[side] {
+			for _, neighbor := range labels {
+				if neighbor.pin != "" && !fallback[neighbor.pinSide] && labels[member].pinRoom.overlap(neighbor.pinRoom) > 0 {
+					fallback[neighbor.pinSide] = true
+					pending = append(pending, neighbor.pinSide)
+				}
+			}
+		}
+	}
+}
+
 type orthoLabelSpot struct {
 	point       Point
 	box, padded nodeBox
 }
 
 func fitOrthoLabels(labels []orthoLabel) []*orthoLabelSpot {
-	placed := make([]*orthoLabelSpot, len(labels))
-	clear := func(spot *orthoLabelSpot) bool {
-		for _, occupied := range placed {
-			if occupied != nil && spot.box.overlap(occupied.padded) > 0 {
-				return false
-			}
-		}
-		return true
-	}
+	fit := &orthoLabelFit{labels: labels, placed: make([]*orthoLabelSpot, len(labels)), budget: 8192}
 	var pending []int
-	available := 0
 	for i, label := range labels {
 		if len(label.spots) == 0 {
 			continue
 		}
-		available++
+		fit.available++
 		pending = append(pending, i)
 		for j := range label.spots {
 			spot := &label.spots[j]
-			if clear(spot) {
-				placed[i] = spot
+			if fit.free(spot) {
+				fit.placed[i] = spot
 				break
 			}
 		}
 	}
-	if !slices.Contains(placed, nil) {
-		return placed
+	if !slices.Contains(fit.placed, nil) {
+		return fit.placed
 	}
-	best := slices.Clone(placed)
-	bestCount := 0
-	for _, spot := range best {
+	fit.best = slices.Clone(fit.placed)
+	for _, spot := range fit.best {
 		if spot != nil {
-			bestCount++
+			fit.bestCount++
 		}
 	}
-	if bestCount == available {
-		return best
+	if fit.bestCount == fit.available {
+		return fit.best
 	}
 
-	required := slices.Clone(best)
-	for i := range placed {
-		placed[i] = nil
+	fit.required = slices.Clone(fit.best)
+	for i := range fit.placed {
+		fit.placed[i] = nil
 	}
-	budget := 8192
-	var search func([]int, int)
-	search = func(todo []int, count int) {
-		if count+len(todo) <= bestCount || budget == 0 {
-			return
-		}
-		budget--
-		if len(todo) == 0 {
-			best, bestCount = slices.Clone(placed), count
-			return
-		}
-		pick := 0
-		var viable []*orthoLabelSpot
-		for j, i := range todo {
-			var next []*orthoLabelSpot
-			for k := range labels[i].spots {
-				spot := &labels[i].spots[k]
-				if clear(spot) {
-					next = append(next, spot)
-				}
-			}
-			if len(next) == 0 && required[i] != nil {
-				return
-			}
-			if j == 0 || len(next) < len(viable) {
-				pick, viable = j, next
-			}
-		}
-		i := todo[pick]
-		todo[pick], todo[len(todo)-1] = todo[len(todo)-1], i
-		defer func() { todo[pick], todo[len(todo)-1] = i, todo[pick] }()
-		rest := todo[:len(todo)-1]
-		for _, spot := range viable {
-			placed[i] = spot
-			search(rest, count+1)
-			if bestCount == available || budget == 0 {
-				break
-			}
-		}
-		placed[i] = nil
-		if required[i] == nil {
-			search(rest, count)
+	fit.search(pending, 0)
+	return fit.best
+}
+
+// orthoLabelFit is one search for the placement that seats the most labels within a step budget.
+type orthoLabelFit struct {
+	labels                 []orthoLabel
+	placed, required, best []*orthoLabelSpot
+	bestCount, available   int
+	budget                 int
+}
+
+func (f *orthoLabelFit) free(spot *orthoLabelSpot) bool {
+	for _, occupied := range f.placed {
+		if occupied != nil && spot.box.overlap(occupied.padded) > 0 {
+			return false
 		}
 	}
-	search(pending, 0)
-	return best
+	return true
+}
+
+// fewestChoices picks the pending label with the fewest free spots; ok is false when a required label has none.
+func (f *orthoLabelFit) fewestChoices(todo []int) (pick int, viable []*orthoLabelSpot, ok bool) {
+	for j, i := range todo {
+		var next []*orthoLabelSpot
+		for k := range f.labels[i].spots {
+			spot := &f.labels[i].spots[k]
+			if f.free(spot) {
+				next = append(next, spot)
+			}
+		}
+		if len(next) == 0 && f.required[i] != nil {
+			return 0, nil, false
+		}
+		if j == 0 || len(next) < len(viable) {
+			pick, viable = j, next
+		}
+	}
+	return pick, viable, true
+}
+
+func (f *orthoLabelFit) search(todo []int, count int) {
+	if count+len(todo) <= f.bestCount || f.budget == 0 {
+		return
+	}
+	f.budget--
+	if len(todo) == 0 {
+		f.best, f.bestCount = slices.Clone(f.placed), count
+		return
+	}
+	pick, viable, ok := f.fewestChoices(todo)
+	if !ok {
+		return
+	}
+	i := todo[pick]
+	todo[pick], todo[len(todo)-1] = todo[len(todo)-1], i
+	defer func() { todo[pick], todo[len(todo)-1] = i, todo[pick] }()
+	rest := todo[:len(todo)-1]
+	for _, spot := range viable {
+		f.placed[i] = spot
+		f.search(rest, count+1)
+		if f.bestCount == f.available || f.budget == 0 {
+			break
+		}
+	}
+	f.placed[i] = nil
+	if f.required[i] == nil {
+		f.search(rest, count)
+	}
 }
 
 func (w *dotWriter) pinLabelSpots(node *Node, port Port, width, height float64) []Point {
@@ -715,8 +783,8 @@ func (w *dotWriter) pinLabelSpots(node *Node, port Port, width, height float64) 
 		{X: left, Y: at.Y}, {X: right, Y: at.Y}, {X: at.X, Y: away}, {X: left, Y: away}, {X: right, Y: away},
 	}
 	if !w.pinNodeSide(node, port).across() {
-		close := away - math.Copysign(labelGap/2, away-at.Y)
-		near = append([]Point{{X: at.X, Y: close}, {X: left, Y: close}, {X: right, Y: close}}, near...)
+		nearY := away - math.Copysign(labelGap/2, away-at.Y)
+		near = append([]Point{{X: at.X, Y: nearY}, {X: left, Y: nearY}, {X: right, Y: nearY}}, near...)
 		near = append(near, Point{X: left, Y: at.Y - labelGap/2}, Point{X: left, Y: at.Y + labelGap/2},
 			Point{X: right, Y: at.Y - labelGap/2}, Point{X: right, Y: at.Y + labelGap/2})
 	}
@@ -815,20 +883,7 @@ func (a *arranger) labelRoom(r *Rendering) (map[string]float64, map[string]float
 	tree := r.nodeTree()
 	widths, pad := map[string]float64{}, map[string]float64{}
 	for _, edge := range r.Edges {
-		if edge.From == edge.To && edge.FromPort != "" && edge.ToPort != "" {
-			if owner := tree.parents[edge.From]; owner != "" {
-				pad[owner] = max(pad[owner], 2*route.Clearance+route.PortSize+route.Nudging)
-			}
-		}
-		for _, id := range []string{edge.From, edge.To} {
-			if node := tree.nodes[id]; node != nil && len(node.Children) != 0 &&
-				tree.within(id, edge.From) && tree.within(id, edge.To) {
-				pad[id] = max(pad[id], 2*route.Clearance+route.PortSize)
-				if owner := tree.parents[id]; owner != "" {
-					pad[owner] = max(pad[owner], route.Clearance+dotPinSize)
-				}
-			}
-		}
+		notePortPadding(tree, pad, edge)
 		if edge.Label == "" {
 			continue
 		}
@@ -840,19 +895,42 @@ func (a *arranger) labelRoom(r *Rendering) (map[string]float64, map[string]float
 			continue
 		}
 		width, _ := dotTextExtent(strings.Split(edge.Label, "\n"), pts)
-		for owner := tree.parents[edge.From]; owner != ""; owner = tree.parents[owner] {
-			if !tree.within(owner, edge.To) || owner == edge.To {
-				continue
-			}
-			if from, to := tree.nodes[edge.From], tree.nodes[edge.To]; from != nil && to != nil {
-				fromWidth, _ := a.labels.dotBox(from)
-				toWidth, _ := a.labels.dotBox(to)
-				widths[owner] = max(widths[owner], max(fromWidth, toWidth)+width+2*(route.Clearance+labelGap))
-			}
-			break
-		}
+		a.widenForTransitionLabel(tree, widths, edge, width)
 	}
 	return widths, pad
+}
+
+// notePortPadding records the padding a container needs for an edge between its own ports or to its own border.
+func notePortPadding(tree nodeTree, pad map[string]float64, edge Edge) {
+	if edge.From == edge.To && edge.FromPort != "" && edge.ToPort != "" {
+		if owner := tree.parents[edge.From]; owner != "" {
+			pad[owner] = max(pad[owner], 2*route.Clearance+route.PortSize+route.Nudging)
+		}
+	}
+	for _, id := range []string{edge.From, edge.To} {
+		if node := tree.nodes[id]; node != nil && len(node.Children) != 0 &&
+			tree.within(id, edge.From) && tree.within(id, edge.To) {
+			pad[id] = max(pad[id], 2*route.Clearance+route.PortSize)
+			if owner := tree.parents[id]; owner != "" {
+				pad[owner] = max(pad[owner], route.Clearance+dotPinSize)
+			}
+		}
+	}
+}
+
+// widenForTransitionLabel gives the nearest container holding both ends of a transition the width its label needs.
+func (a *arranger) widenForTransitionLabel(tree nodeTree, widths map[string]float64, edge Edge, width float64) {
+	for owner := tree.parents[edge.From]; owner != ""; owner = tree.parents[owner] {
+		if !tree.within(owner, edge.To) || owner == edge.To {
+			continue
+		}
+		if from, to := tree.nodes[edge.From], tree.nodes[edge.To]; from != nil && to != nil {
+			fromWidth, _ := a.labels.dotBox(from)
+			toWidth, _ := a.labels.dotBox(to)
+			widths[owner] = max(widths[owner], max(fromWidth, toWidth)+width+2*(route.Clearance+labelGap))
+		}
+		break
+	}
 }
 
 // layeredEdges are the edges the layered layout ranks the nodes by: the rendering's own, one against
