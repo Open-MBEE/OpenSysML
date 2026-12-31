@@ -2464,6 +2464,10 @@ func (d *decoder) impliedSource(el, from, thenDone *element) error {
 	}
 	// The member before it by place is the source only where the graph states no other feature for it.
 	stated, states := d.graph.Object(rdf.IRI(el.iri), rdf.SysML+pSourceFeature)
+	// A graph leaving the derived source out states it as the first of the two features the succession relates.
+	if related := d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature); !states && len(related) == 2 {
+		stated, states = related[0], true
+	}
 	target, _ := d.successionEnd(el, 1)
 	// A `then` written after a `then done;` sequences from `done`.
 	afterDone := thenDone != nil && stated.Equal(firstIRI(d.graph, rdf.IRI(thenDone.iri), pTargetFeature))
