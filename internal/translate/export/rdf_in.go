@@ -347,7 +347,31 @@ func (d *decoder) notation() ([]byte, []*element, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	d.wantSuccessions()
 	return []byte(text), roots, nil
+}
+
+// wantSuccessions records what the graph states of each succession's ends, for chooseNames to check
+// against the succession its notation reads back as.
+func (d *decoder) wantSuccessions() {
+	for _, el := range d.byIRI {
+		if el.metaclass != mSuccession {
+			continue
+		}
+		subject := rdf.IRI(el.iri)
+		want := wantedSuccession{related: -1}
+		for property, name := range map[string]*string{pSourceFeature: &want.source, pTargetFeature: &want.target} {
+			if end := firstIRI(d.graph, subject, property); end.Value != "" {
+				if target, err := d.referencedElement(end.Value); err == nil {
+					*name = target.qname
+				}
+			}
+		}
+		if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) {
+			want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
+		}
+		d.wanted.successions[d.writtenQName(el)] = want
+	}
 }
 
 // checkExtensionNamespace refuses a graph written with the pre-rename extension

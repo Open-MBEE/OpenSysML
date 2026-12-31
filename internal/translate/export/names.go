@@ -73,6 +73,15 @@ type wanted struct {
 	variants map[string]string
 	// dones holds the `done` features the `then done;` successions of an owner (member) are to reach.
 	dones map[nameKey]bool
+	// successions holds, per succession, the features the graph states it relates.
+	successions map[string]wantedSuccession
+}
+
+// wantedSuccession is what a graph states of a succession's ends: the name of its source and of its target
+// where it states them, and how many features it relates where it states those (-1 where it does not).
+type wantedSuccession struct {
+	source, target string
+	related        int
 }
 
 type wantedReference struct {
@@ -86,16 +95,17 @@ type wantedReference struct {
 
 func newWanted() *wanted {
 	return &wanted{
-		references: map[nameKey]wantedReference{},
-		segments:   map[segmentKey]bool{},
-		starts:     map[string]string{},
-		variants:   map[string]string{},
-		dones:      map[nameKey]bool{},
+		references:  map[nameKey]wantedReference{},
+		segments:    map[segmentKey]bool{},
+		starts:      map[string]string{},
+		variants:    map[string]string{},
+		dones:       map[nameKey]bool{},
+		successions: map[string]wantedSuccession{},
 	}
 }
 
 func (w *wanted) empty() bool {
-	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0
+	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0 && len(w.successions) == 0
 }
 
 // chooseNames reads a rendering as the language name says, in the place of the
@@ -366,6 +376,12 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 					chosen[ref.QN] = spelling
 				}
 			}
+		}
+	}
+	if !changed {
+		// The spellings are settled, so the successions read back are the ones the notation states.
+		if err := e.checkSuccessions(want.successions, declared); err != nil {
+			return nil, false, err
 		}
 	}
 	return names, changed, nil
@@ -855,6 +871,57 @@ func (e *encoder) checkStarts(starts map[string]string, declared map[string]ast.
 		return &UnsupportedError{
 			What: fmt.Sprintf("the initial node %s", fqn),
 			Note: "the notation written for it does not read back as an initial node, so its start cannot be checked",
+		}
+	}
+	return nil
+}
+
+// checkSuccessions refuses a succession whose notation reads back relating other features than the
+// graph states: a source or target of another name, or another number of related features.
+func (e *encoder) checkSuccessions(successions map[string]wantedSuccession, declared map[string]ast.Node) error {
+	for _, fqn := range slices.Sorted(maps.Keys(successions)) {
+		node, ok := declared[fqn]
+		if !ok {
+			continue
+		}
+		sym := e.ids.declSym[node]
+		if sym == nil {
+			continue
+		}
+		ends := e.ids.model.ConnectorRelatedFeaturesByEnd(sym)
+		if len(ends) != 2 {
+			continue
+		}
+		want, related := successions[fqn], 0
+		if want.source == want.target {
+			// One feature stated as both ends is also what a succession writing no source end states,
+			// which the features its ends resolve to do not tell apart.
+			continue
+		}
+		for at, wanted := range []string{want.source, want.target} {
+			if ends[at] == nil {
+				continue
+			}
+			if at == 0 || ends[1] != ends[0] {
+				// relatedFeature holds a feature both ends reference once.
+				related++
+			}
+			_, reached, ok := e.linked(ends[at], true)
+			if !ok {
+				reached = e.names.FQN[ends[at].Decl]
+			}
+			if wanted != "" && reached != "" && reached != wanted {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession %s", fqn),
+					Note: fmt.Sprintf("the notation written for it reads back as sequencing %s where the graph states %s", reached, wanted),
+				}
+			}
+		}
+		if want.related >= 0 && want.related != related {
+			return &UnsupportedError{
+				What: fmt.Sprintf("the succession %s", fqn),
+				Note: fmt.Sprintf("the notation written for it reads back relating %d features where the graph states %d", related, want.related),
+			}
 		}
 	}
 	return nil
