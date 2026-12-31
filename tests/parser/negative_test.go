@@ -576,6 +576,11 @@ func TestNegative(t *testing.T) {
 		{"ref_redefines_no_target", "part def T { ref redefines [4]; }"},
 		{"ref_redefines_unclosed_multiplicity", "part def T { ref redefines x[4; }"},
 		{"verify_redefines_no_target", "requirement def R { verify r :>> ; }"},
+		// A verified requirement reference takes `FeatureSpecialization*`, which
+		// has no multiplicity part (SysML.xtext:2272); a satisfied one does.
+		{"verify_reference_multiplicity", "requirement def R { verify r [1]; }"},
+		{"satisfy_second_multiplicity", "part def T { satisfy requirement s [1] : R [2]; }"},
+		{"satisfy_reference_unclosed_multiplicity", "part def T { satisfy r [2; }"},
 		{"variant_use_case_no_type", "use case def U { variant use case uc : ; }"},
 		{"assert_not_no_condition", "part def T { assert not ; }"},
 		{"assert_not_no_body_end", "part def T { assert not c { }"},

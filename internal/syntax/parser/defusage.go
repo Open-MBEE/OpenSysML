@@ -2579,8 +2579,7 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 			if !p.atKeyword("by") {
 				u.Ident = p.parseUsageIdentification(kind)
 			}
-			declRels := p.parseRelationships(declFeature)
-			u.Relationships = append(u.Relationships, declRels...)
+			p.parseFeatureSpecializationPart(u)
 		} else if reqName := p.parseChainedName(); reqName != nil {
 			// SysML.xtext:2119's OwnedReferenceSubsetting reaches a nested feature
 			// through a '.' chain (KerML.xtext:699).
@@ -2588,10 +2587,13 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 				Kind:   ast.RelReferences,
 				Target: reqName,
 			})
-			// The reference form takes specializations of its own:
-			// `verify r :>> massRequirement;` (SysML.xtext:2272,
-			// RequirementVerificationUsage's `FeatureSpecialization*`).
-			u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+			// A satisfaction takes a FeatureSpecializationPart, multiplicity included
+			// (SysML.xtext:2119); a verification `FeatureSpecialization*` (:2272).
+			if keyword == "verify" {
+				u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+			} else {
+				p.parseFeatureSpecializationPart(u)
+			}
 		}
 
 		// ValuePart? — a satisfy usage may bind a value like any usage.
