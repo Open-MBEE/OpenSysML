@@ -48,6 +48,112 @@ const provableModel = `package P {
 }
 `
 
+// startViolations are models whose object fails its satisfaction while it is created: the
+// action it performs, or the machine it exhibits, runs to the violation before any command
+// attaches to it. Each names the behavior flag and the condition that fails.
+var startViolations = []struct {
+	name, flag, behavior, condition, model string
+}{
+	{"ActionFeature", "-action", "P::Counter::run", "c.run.x <= 3", `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.run.x <= 3 } }
+	part def Counter {
+		satisfy requirement sat : Bounded;
+		perform action run { attribute x : Integer := 0; first start; then action bump { assign x := 5; } then done; }
+	}
+	part obj : Counter;
+}
+`},
+	{"PartFeature", "-action", "P::Counter::run", "c.x <= 3", `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.x <= 3 } }
+	part def Counter {
+		attribute x : Integer := 0;
+		satisfy requirement sat : Bounded;
+		perform action run { first start; then action bump { assign x := 5; } then done; }
+	}
+	part obj : Counter;
+}
+`},
+	{"TypedAction", "-action", "P::Counter::run", "c.run.x <= 3", `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.run.x <= 3 } }
+	action def Run { attribute x : Integer := 0; first start; then action bump { assign x := 5; } then done; }
+	part def Counter {
+		satisfy requirement sat : Bounded;
+		perform action run : Run;
+	}
+	part obj : Counter;
+}
+`},
+	{"RestoredLater", "-action", "P::Counter::run", "c.run.x <= 3", `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.run.x <= 3 } }
+	part def Counter {
+		satisfy requirement sat : Bounded;
+		perform action run {
+			attribute x : Integer := 0;
+			first start; then action up { assign x := 1; } then action over { assign x := 5; } then action back { assign x := 0; } then done;
+		}
+	}
+	part obj : Counter;
+}
+`},
+	{"Fork", "-action", "P::Counter::run", "c.run.x <= 3", `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.run.x <= 3 } }
+	part def Counter {
+		satisfy requirement sat : Bounded;
+		perform action run {
+			attribute x : Integer := 0;
+			attribute y : Integer := 0;
+			first start; then fork f; then a; then b;
+			action a { assign x := 5; }
+			action b { assign y := 1; }
+			first a then j; first b then j;
+			join j; then done;
+		}
+	}
+	part obj : Counter;
+}
+`},
+	{"ExhibitedMachine", "-state", "P::Counter::machine", "c.n <= 3", `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.n <= 3 } }
+	part def Counter {
+		attribute n : Integer := 0;
+		satisfy requirement sat : Bounded;
+		exhibit state machine { entry; then busy; state busy { entry action { assign n := 5; } } }
+	}
+	part obj : Counter;
+}
+`},
+}
+
+// unperformedActionModel: run is an action of Counter the object does not perform, so
+// c.run names no performance of obj and the condition reads x as declared.
+const unperformedActionModel = `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.run.x <= 3 } }
+	part def Counter {
+		satisfy requirement sat : Bounded;
+		action run { attribute x : Integer := 0; first start; then action bump { assign x := 5; } then done; }
+	}
+	part obj : Counter;
+}
+`
+
+// failedStartModel: the performed action fails on a division by zero while obj is created.
+const failedStartModel = `package P {
+	private import ScalarValues::*;
+	part def Counter {
+		attribute z : Real = 0.0;
+		perform action run { attribute x : Real := 0.0; first start; then action bump { assign x := 5.0 / z; } then done; }
+	}
+	part obj : Counter;
+}
+`
+
 // TestPerformerSatisfactionCommands pins what each command answers for a satisfaction the
 // performing object's type states: the requirement reads its own features, the performer is the
 // object checked, and -engine smt leaves the run not covered.
@@ -90,6 +196,27 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 			model := write(t, strings.Replace(classifierBindingModel, "%s", body, 1))
 			run(t, 2, violated, "-instantiate", "P::sys", "-action", "P::Base::run P::sys::raw", model)
 		}
+	})
+
+	t.Run("CheckReportsTheBehaviorThatFailedWhileTheObjectWasCreated", func(t *testing.T) {
+		for _, tc := range startViolations {
+			t.Run(tc.name, func(t *testing.T) {
+				model := write(t, tc.model)
+				violated := "satisfaction satisfy sat: require condition evaluated to false: " + tc.condition
+				run(t, 1, "violation: failure after 0 moves", "-engine", "check", tc.flag, tc.behavior+" P::obj", model)
+				run(t, 1, violated, "-engine", "check", tc.flag, tc.behavior+" P::obj", model)
+			})
+		}
+		model := write(t, failedStartModel)
+		run(t, 1, "violation: failure after 0 moves: performed action run of object #1: eval assignment RHS: division by zero",
+			"-engine", "check", "-action", "P::Counter::run P::obj", model)
+	})
+
+	// A known limit: a requirement reads a feature of an action its subject does not perform as declared.
+	t.Run("UnperformedActionFeatureReadsAsDeclared", func(t *testing.T) {
+		model := write(t, unperformedActionModel)
+		run(t, 0, "no violation, exhaustive (4 states, 3 moves, depth 3)", "-engine", "check", "-action", "P::Counter::run P::obj", model)
+		run(t, 0, "x = 5", "-instantiate", "P::obj", "-action", "P::Counter::run P::obj", model)
 	})
 
 	t.Run("SMTLeavesTheRunNotCovered", func(t *testing.T) {
