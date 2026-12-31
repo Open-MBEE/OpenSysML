@@ -153,9 +153,10 @@ type scopedExpr struct {
 	// named constraint's parameter value; nil for a feature read in place.
 	env *conditionEnv
 
-	// owner is the element whose feature this is, and fallback says expr was written with `default`.
-	owner    *symbols.Symbol
-	fallback bool
+	// owner is the element whose feature this is; valued says it states a value, fallback one
+	// written with `default`.
+	owner            *symbols.Symbol
+	valued, fallback bool
 	// around is the environment the owner's features are read in, when a nested check masks them.
 	around *conditionEnv
 }
@@ -2068,14 +2069,14 @@ func (ctx *Context) conditionFeatures(sym *symbols.Symbol) map[string]scopedExpr
 		if _, present := out[feat.Name]; feat.Name == "" || present {
 			return
 		}
-		expr := feat.DefaultValue
-		if !ctx.valueBinds(feat) {
+		expr, valued := feat.DefaultValue, ctx.valueBinds(feat)
+		if !valued {
 			// A body governing over the inherited value supersedes it, so a
 			// condition read without an object reports the feature
 			// uninitialized rather than the value materializing replaces.
 			expr = nil
 		}
-		out[feat.Name] = scopedExpr{expr: expr, scope: feat.DefaultScope(), decl: feat.DefaultDecl, held: feat.Symbol, owner: sym, fallback: feat.defaultIsFallback()}
+		out[feat.Name] = scopedExpr{expr: expr, scope: feat.DefaultScope(), decl: feat.DefaultDecl, held: feat.Symbol, owner: sym, valued: valued, fallback: feat.defaultIsFallback()}
 	}
 	for i := range features {
 		add(&features[i])

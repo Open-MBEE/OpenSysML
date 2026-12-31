@@ -43,7 +43,7 @@ func (ec *EvalContext) gatheredValue(name string) (val Value, ok bool, err error
 	if err := in.gather(g, feat.owner, name); err != nil {
 		return Value{}, true, err
 	}
-	if len(g.known) == 0 && (len(g.open) == 0 || feat.expr != nil) {
+	if len(g.known) == 0 && (len(g.open) == 0 || feat.valued) {
 		return Value{}, false, nil
 	}
 	val, err = in.holdGathered(g, feat.held, name)
@@ -60,7 +60,7 @@ func (ec *EvalContext) gatheredFeature(sym *symbols.Symbol) (Value, bool, error)
 
 // gathers reports a feature whose subsetters give it its values: one stating none but a `default`.
 func (f scopedExpr) gathers() bool {
-	return f.owner != nil && f.held != nil && (f.expr == nil || f.fallback)
+	return f.owner != nil && f.held != nil && (!f.valued || f.fallback)
 }
 
 // beginCheck marks the frames pushed so far as those the checked element's features are read over.
@@ -142,12 +142,12 @@ func (ec *EvalContext) gatherFrom(g *gathered, owner *symbols.Symbol, sub *Effec
 		return g.add(ec, val, err)
 	}
 	feat := ec.features[sub.Name]
-	if feat.expr == nil || feat.fallback {
+	if !feat.valued || feat.fallback {
 		below := &gathered{read: maps.Clone(g.read)}
 		if err := ec.gather(below, owner, sub.Name); err != nil {
 			return err
 		}
-		if len(below.known) > 0 || len(below.open) > 0 && feat.expr == nil {
+		if len(below.known) > 0 || len(below.open) > 0 && !feat.valued {
 			g.known, g.open, g.read = append(g.known, below.known...), append(g.open, below.open...), below.read
 			return nil
 		}
