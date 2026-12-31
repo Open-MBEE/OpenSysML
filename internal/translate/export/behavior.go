@@ -1864,7 +1864,7 @@ func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
 		}
 		// Two ends past `first`s of two names own a multiplicity only when written with names that reach
 		// the elements; two ends naming one element state the same whether one or both are so written.
-		if source == target || d.endsOwnMultiplicity(el) {
+		if d.endsOwnMultiplicity(el) {
 			return nil
 		}
 	}

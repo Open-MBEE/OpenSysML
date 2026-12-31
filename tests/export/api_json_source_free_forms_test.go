@@ -292,6 +292,8 @@ func TestSuccessionEndBesideAFirstOfItsNameIsRefusedFromInterchange(t *testing.T
 		"member ahead":                     `package T { action b; action s { action c; first b then done; first b; } }`,
 		"succession first b then a":        `package T { action a; action b; action s { succession first b then a; first b; } }`,
 		"first b, succession first b then": `package T { action a; action b; action s { first b; succession first b then a; } }`,
+		"first b, first b then T::b":       `package T { action b; action s { first b; first b then T::b; } }`,
+		"first b, first b then b":          `package T { action b; action s { first b; first b then b; } }`,
 	} {
 		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
 			t.Run(name+" with "+form, func(t *testing.T) {
