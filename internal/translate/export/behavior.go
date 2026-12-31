@@ -1803,7 +1803,34 @@ func (d *decoder) successionEndText(el *element, index int) (string, error) {
 	if !ok {
 		return "", nil
 	}
+	if err := d.endBesideStart(el, term); err != nil {
+		return "", err
+	}
 	return d.referenceName(term, el)
+}
+
+// endBesideStart refuses a succession end naming an element of another body by the name a `first` of the
+// succession's own body states: the parser reads that name there as the start, which relates another graph.
+func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
+	if el.owner == nil || !end.IsIRI() {
+		return nil
+	}
+	name, named := d.graph.Lexical(end, rdf.SysML+pDeclaredName)
+	if _, owner := d.ownership(end); !named || owner.Value == el.owner.iri {
+		return nil
+	}
+	for _, member := range el.owner.children {
+		if member.metaclass != mMembership || !d.initialNode(member) {
+			continue
+		}
+		if start, ok := d.startOf(member); ok && start.IsLiteral() && start.Value == name {
+			return &UnsupportedError{
+				What: fmt.Sprintf("the succession <%s>", el.iri),
+				Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, so no spelling of the end is known to read back as that element", end.Value, name),
+			}
+		}
+	}
+	return nil
 }
 
 // initialEndsAgree refuses a `first a then b` whose stated source and target are not the features its two ends
@@ -1882,6 +1909,11 @@ func (d *decoder) initialNodeHead(el *element) (string, error) {
 	}
 	words := []string{"first"}
 	if start, ok := d.startOf(el); ok {
+		if el.metaclass != mMembership {
+			if err := d.endBesideStart(el, start); err != nil {
+				return "", err
+			}
+		}
 		name, target, err := d.memberName(start)
 		if err != nil {
 			return "", err
@@ -2385,10 +2417,29 @@ func (d *decoder) attachable(el, from *element) error {
 			Note: "it states a guard and reaches a member that states no name, a form that carries no guard",
 		}
 	}
-	if _, states := d.sourceEnd(el); states && !d.sequencesFrom(el, from) {
+	if _, states := d.sourceEnd(el); states && !d.sequencesFrom(el, from) && !d.sequencesFromNothing(el, from) {
 		return d.positionalError(el, "from", "before the member it introduces")
 	}
 	return nil
+}
+
+// sequencesFromNothing reports a succession that sequences from a `first` whose name resolved to
+// nothing: its source end names no element and the graph states no source for it, so the member it
+// introduces is the only one beside it.
+func (d *decoder) sequencesFromNothing(el, from *element) bool {
+	if from == nil || from.metaclass != mMembership || !d.initialNode(from) {
+		return false
+	}
+	start, ok := d.startOf(from)
+	if !ok || start.IsIRI() && d.metaclass(start) != "" {
+		return false
+	}
+	if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pSourceFeature) {
+		return false
+	}
+	source, _ := d.sourceEnd(el)
+	target, targeted := d.successionEnd(el, 1)
+	return targeted && source.Equal(target)
 }
 
 // positionalError reports a succession whose ends the graph states in an order

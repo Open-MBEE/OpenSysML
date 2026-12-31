@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -281,6 +282,38 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 	}
 }
 
+// Known limit: a succession end naming an action of an outer body beside a `first` of that name in
+// its own body has no spelling that reads back as the outer action, so the graph is refused and never
+// written with the name the `first` takes.
+func TestSuccessionEndBesideAFirstOfItsNameIsRefusedFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, model := range map[string]string{
+		"first b then done, first b":       `package T { action b; action s { first b then done; first b; } }`,
+		"first b, first b then done":       `package T { action b; action s { first b; first b then done; } }`,
+		"member ahead":                     `package T { action b; action s { action c; first b then done; first b; } }`,
+		"succession first b then a":        `package T { action a; action b; action s { succession first b then a; first b; } }`,
+		"first b, succession first b then": `package T { action a; action b; action s { first b; succession first b then a; } }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+" with "+form, func(t *testing.T) {
+				t.Parallel()
+				options := convert.Options{Interchange: true, ID: id}
+				doc, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
+				if err != nil {
+					t.Fatalf("to the interchange form: %v", err)
+				}
+				back, _, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
+				if err == nil {
+					t.Fatalf("the limit no longer holds; move the row to a read-back test\n%s", back)
+				}
+				if !strings.Contains(err.Error(), "a member of another body") {
+					t.Errorf("refused for another reason: %v", err)
+				}
+			})
+		}
+	}
+}
+
 // Known limit: `then done;` ahead of a member the body names `done` reaches that member, which no
 // notation written before its declaration names, so the graph is refused.
 func TestThenDoneAheadOfAMemberNamedDoneIsRefusedFromInterchange(t *testing.T) {
@@ -332,6 +365,66 @@ func TestRepeatedFirstStartReadsBackFromInterchange(t *testing.T) {
 			t.Run(name+" with "+form, func(t *testing.T) {
 				t.Parallel()
 				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}
+
+// A `first` of a name its body does not declare takes the place it is written at each time it is
+// written, a `then` declaration after a `first a then done;` sequences from what is written before
+// that, and a `then done;` after a `first done …;` names that end and takes no place for a node.
+func TestRepeatedFirstAndFirstDoneReadBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	const outer = `package T { action a; action b; `
+	both := []export.IDForm{export.IDQualifiedName, export.IDUUID}
+	names, uuids := both[:1], both[1:]
+	for _, tc := range []struct {
+		name, model string
+		ids         []export.IDForm
+	}{
+		{"first a, first b, first a", `package T { action s { first a; first b; first a; } }`, both},
+		{"first a around an alias of it", `package T { action s { first a; alias k for a; first a; } }`, both},
+		{"first a three times, then first b", `package T { action s { first a; first a; first a; first b; } }`, both},
+		{"first a around a first of a member", `package T { action s { action b; first a; first b; first a; } }`, uuids},
+		{"first a twice ahead of a first of a member", `package T { action s { action b; first a; first a; first b; } }`, uuids},
+		{"first a around a first of another name", `package T { action s { action b; first a; first c; first a; } }`, both},
+		{"first a around a forward first's declaration", `package T { action s { first b; first a; action b; first a; } }`, uuids},
+		{"first a twice ahead of a declaration", `package T { action s { first a; first a; action b; first b; } }`, uuids},
+		{"first a twice after an alias and its target", `package T { action s { alias j for b; action b; first a; first a; } }`, both},
+		{"first a twice after an alias of it", `package T { action s { action b; alias k for a; first a; first a; } }`, both},
+		{"first of an outer action around another", outer + `action s { first a; first b; first a; } }`, both},
+		{"first of an outer action in a definition", outer + `action def S { first a; first b; first a; } }`, both},
+		{"first of an outer action three times", outer + `action s { first a; first a; first a; first b; } }`, both},
+		{"first of an outer action twice, then a member", outer + `action s { action c; first a; first a; first c; } }`, uuids},
+		{"first of an outer action around a member", outer + `action s { action c; first a; first c; first a; } }`, uuids},
+		{"first of an outer action in a nested body", outer + `action s { action n { first a; first b; first a; } } }`, both},
+		{"first of an outer action twice after an alias", outer + `action s { action c; alias k for c; first a; first a; } }`, both},
+		{"then declaration after first a then done", `package T { action s { first start; then done; first a then done; then action a; } }`, names},
+		{"then declaration after first b then done", `package T { action s { action b; first start; then done; first b then done; then action a; } }`, names},
+		{"then declaration after first a then done, then done", `package T { action s { first start; then done; first a then done; then action a; then done; } }`, names},
+		{"then declaration after a chain and first a then done", `package T { action s { first start; then action b; then done; first a then done; then action a; } }`, names},
+		{"first done then c ahead of then done", `package T { action s { action c; first done then c; then done; } }`, both},
+		{"first done then a forward member", `package T { action s { first done then b; action b; then done; } }`, both},
+		{"first done then done ahead of then done", `package T { action s { action c; first done then done; then done; } }`, both},
+		{"first done ahead of then done and an action named done", `package T { action s { first done then b; action b; then done; action done; } }`, both},
+		{"first done ahead of then done and a then declaring done", `package T { action s { first done then b; action b; then done; then action done; } }`, both},
+		{"first done after a chain, action named done last", `package T { action s { first start; then action a; first done then a; then done; action done; } }`, both},
+		{"perform done ahead of then done", `package T { action s { perform done; action d; then done; } }`, both},
+		{"then done ahead of first done then start", `package T { action s { first start; then done; first done then start; action e; then done; } }`, names},
+		{"succession first done ahead of then done", `package T { action s { succession first done then c; action c; then done; } }`, both},
+		{"first done ahead of a fork and then done", `package T { action s { first b; first done; fork b; then done; } }`, both},
+		{"first done ahead of an action and then done", `package T { action s { first done; action b; then done; } }`, both},
+		{"done ahead of an action and then done", `package T { action s { done; action b; then done; } }`, both},
+		{"first done then b after perform done", `package T { action b; action s { perform done; first done then b; } }`, both},
+		{"first done then b after perform done, then done", `package T { action b; action s { perform b; perform done; first done then b; then done; } }`, both},
+		{"then declaration after a first of an undeclared name", `package T { action s { first a; first b; then action a; } }`, both},
+		{"then declaring done after a first of an undeclared name", `package T { action s { first done; first b; then action done; } }`, both},
+		{"then declaring done beside an outer action named done", `package T { action done; action s { first done; first b; then action done; } }`, both},
+	} {
+		for _, id := range tc.ids {
+			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", tc.model)
 			})
 		}
 	}

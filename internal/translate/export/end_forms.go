@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
 // endNotation writes the ends of an end-binding head — `connect a to b`,
@@ -372,6 +373,15 @@ func (d *decoder) endWords(el *element, form string, declared bool) (string, err
 	ends, payload, err := d.relatedEnds(el)
 	if err != nil {
 		return "", err
+	}
+	if ontology.IsAncestorOrSelf(el.metaclass, "Succession") {
+		for i := range 2 {
+			if end, ok := d.successionEnd(el, i); ok {
+				if err := d.endBesideStart(el, end); err != nil {
+					return "", err
+				}
+			}
+		}
 	}
 	verb, _ := d.stringOf(el, rdf.OpenSysML+xEndVerb)
 	if verb == "" && declared {

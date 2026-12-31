@@ -40,9 +40,9 @@ type element struct {
 	// place the encoder named the member by.
 	indexStated bool
 	positional  bool
-	// afterDone is the `done` a `then done;` reaches: a final node taking the place before it and no
-	// element, unless the body declares a member of that name ahead of it.
-	afterDone string
+	// afterDone marks a `then done;`: its final node takes the place before it and is no element,
+	// unless a member written ahead answers to that name.
+	afterDone bool
 	// trailing marks a result expression the graph gives no index: it follows
 	// every indexed member, as the grammar has it.
 	trailing bool
@@ -985,11 +985,12 @@ func (d *decoder) build() ([]*element, error) {
 			el.memberIndex, el.indexStated, el.positional = el.children[0].memberIndex, el.children[0].indexStated, el.children[0].positional
 		}
 	}
-	sortByIndex(roots)
+	d.sortByIndex(roots)
 	d.groupByDocument(roots)
 	seatDocumentRoots(roots)
 	for _, el := range order {
-		sortByIndex(el.children)
+		d.sortByIndex(el.children)
+		d.statedFirstDone(el.children)
 	}
 	d.nameMembers(roots, "")
 	if err := d.checkReachable(roots, order); err != nil {
@@ -2439,13 +2440,13 @@ func (d *decoder) aliasName(el *element) (string, bool) {
 // Where no member states an index, the ones named by their position take it,
 // and the others fill the remaining places in the graph's order: a store that
 // keeps no order on ownedRelationship would otherwise drift the positional names.
-func sortByIndex(elements []*element) {
+func (d *decoder) sortByIndex(elements []*element) {
 	stated := false
 	for _, el := range elements {
 		stated = stated || el.indexStated
 	}
 	if !stated {
-		seatPositional(elements)
+		d.seatPositional(elements)
 		return
 	}
 	sort.SliceStable(elements, func(i, j int) bool {
@@ -2457,9 +2458,60 @@ func sortByIndex(elements []*element) {
 	})
 }
 
+// statedFirstDone writes `first done;` for the Membership of the library's final node that a later
+// `then done;` names: `done;` states the same Membership, but the `then done;` after it names a final
+// node of its own, which takes the place before the succession. The place the succession's identity
+// states tells the two apart.
+func (d *decoder) statedFirstDone(members []*element) {
+	var stated *element
+	place := 0
+	for _, el := range members {
+		if el.trailing {
+			break
+		}
+		at, positional := d.statedPlace(el, place)
+		switch {
+		case el.metaclass == mMembership && el.membershipKeyword == "done" && stated == nil:
+			stated = el
+		case stated != nil && d.thenDone(rdf.IRI(el.iri)):
+			if positional && at == place {
+				stated.membershipKeyword = "first"
+			}
+			return
+		}
+		if positional {
+			place = at
+		}
+		place++
+	}
+}
+
+// statedPlace is the place among its owner's members that el's identity states: the `@n` of the
+// qualified name the graph gives it, or the one of place and the place after it that its derived
+// element id encodes.
+func (d *decoder) statedPlace(el *element, place int) (int, bool) {
+	if d.statedNames[el.iri] {
+		return positionalIndex(d.graph, rdf.IRI(el.iri))
+	}
+	if el.owner == nil || el.owner.address == "" {
+		return 0, false
+	}
+	root := d.rootOf(el).address
+	if root == "" {
+		return 0, false
+	}
+	pkg := identity.NamespaceOf(rdf.Element + rdf.EncodeElementID(root))
+	for _, at := range []int{place, place + 1} {
+		if el.iri == rdf.ElementIRIForID(identity.DerivedID(pkg, rdf.EncodeElementID(el.owner.address+"::@"+strconv.Itoa(at)))).Value {
+			return at, true
+		}
+	}
+	return 0, false
+}
+
 // seatPositional places each positionally named member at its stated index among the non-trailing
 // members and the final nodes a `then done;` absorbs, the rest keeping their order, in place.
-func seatPositional(elements []*element) {
+func (d *decoder) seatPositional(elements []*element) {
 	var leading, trailing []*element
 	for _, el := range elements {
 		if el.trailing {
@@ -2470,8 +2522,7 @@ func seatPositional(elements []*element) {
 	}
 	absorbed := map[int]bool{}
 	for i, el := range leading {
-		declaredAhead := slices.ContainsFunc(leading[:i], func(earlier *element) bool { return earlier.iri == el.afterDone })
-		if el.afterDone != "" && el.memberIndex > 0 && !declaredAhead {
+		if el.afterDone && el.memberIndex > 0 && !slices.ContainsFunc(leading[:i], d.answersToDone) {
 			absorbed[el.memberIndex-1] = true
 		}
 	}
@@ -6517,13 +6568,22 @@ func intOf(g *rdf.Graph, subject rdf.Term, property string) int {
 	return n
 }
 
-// thenDone is the `done` a `then` reaches, read off the normalized graph as normalizer.thenDone reads it.
-func (d *decoder) thenDone(subject rdf.Term) string {
+// thenDone reports a `then` reaching a `done`, read off the normalized graph as normalizer.thenDone reads it.
+func (d *decoder) thenDone(subject rdf.Term) bool {
 	form, _ := d.graph.Lexical(subject, rdf.OpenSysML+xEndForm)
-	target := firstIRI(d.graph, subject, pTargetFeature)
-	name, _ := d.graph.Lexical(target, rdf.SysML+pDeclaredName)
-	if form != formThen || name != ast.DoneFeature || !ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession") {
-		return ""
+	name, _ := d.graph.Lexical(firstIRI(d.graph, subject, pTargetFeature), rdf.SysML+pDeclaredName)
+	return form == formThen && name == ast.DoneFeature && ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession")
+}
+
+// answersToDone is normalizer.answersToDone over the elements read: a member a later `then done;` names.
+func (d *decoder) answersToDone(el *element) bool {
+	term, _ := d.answersTo(el)
+	if verb, _ := d.stringOf(el, rdf.OpenSysML+xEndVerb); el.metaclass == mSuccession && verb == "first" {
+		term, _ = d.successionEnd(el, 0)
 	}
-	return target.Value
+	name, named := d.graph.Lexical(term, rdf.SysML+pDeclaredName)
+	if !named {
+		name, _ = d.graph.Lexical(term, rdf.SysML+pDeclaredShortName)
+	}
+	return name == ast.DoneFeature || !term.IsIRI() && term.Value == ast.DoneFeature
 }

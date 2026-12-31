@@ -600,7 +600,13 @@ func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Ter
 			// `first a;` ahead of `action a;` places nothing: the member keeps the place it is declared at.
 			return
 		}
-		if member := n.membershipMember(ms); member.Value != "" {
+		member := n.membershipMember(ms)
+		if m == mMembership && meta(term) != mTransition && member.Value != "" && !member.IsIRI() {
+			// A name that resolved to nothing is no element: each `first a;` naming it takes its own place.
+			ordered = append(ordered, member)
+			return
+		}
+		if member.Value != "" {
 			appendMember(member)
 		}
 	}
@@ -939,10 +945,11 @@ func (n *normalizer) followsSuccession(owner rdf.Term, members []rdf.Term, at in
 			return false
 		}
 		// A succession between members of the body is none to sequence from either.
-		// One written with both ends (`first a then done;`) leaves the member before it to sequence from.
+		// One written with both ends (`first a then done;`) takes no member: what is written before it decides.
 		if target := firstIRI(n.graph, members[i], pTargetFeature); n.memberOwner[target.Value] != owner {
-			source, implied, _, _ := n.successionEnds(members[i])
-			return target.Value != "" && (source.Value == "" || implied)
+			if source, implied, _, _ := n.successionEnds(members[i]); target.Value != "" && (source.Value == "" || implied) {
+				return true
+			}
 		}
 	}
 	return false
@@ -954,7 +961,20 @@ func (n *normalizer) followsSuccession(owner rdf.Term, members []rdf.Term, at in
 func (n *normalizer) positionalSource(source, previous rdf.Term) bool {
 	graph := n.graph
 	named := graph.HasProperty(source, rdf.SysML+pDeclaredName) || graph.HasProperty(source, rdf.SysML+pDeclaredShortName)
-	return !named && n.sequencesFrom(source, previous)
+	return !named && !n.namedByReference(source) && n.sequencesFrom(source, previous)
+}
+
+// namedByReference reports a nameless usage that answers to the name of the feature it references or
+// redefines (`perform done;`): an end written to that name states it, and position does not.
+func (n *normalizer) namedByReference(member rdf.Term) bool {
+	for _, relationship := range []string{relationshipProperty[ast.RelReferences], relationshipProperty[ast.RelRedefines]} {
+		for _, named := range n.graph.Objects(member, rdf.SysML+relationship) {
+			if n.graph.HasProperty(named, rdf.SysML+pDeclaredName) || n.graph.HasProperty(named, rdf.SysML+pDeclaredShortName) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // sequencesFrom reports a source end that is the member before the succession
@@ -1634,10 +1654,41 @@ func (n *normalizer) thenDone(member rdf.Term) bool {
 	}
 	source, implied, target, _ := n.successionEnds(member)
 	name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
-	// A member of that name the body declares ahead is the one `then done;` names, and takes no place.
+	if source.Value != "" && !implied || name != ast.DoneFeature {
+		return false
+	}
+	// A member written ahead that answers to `done` is the one `then done;` names, and no node takes a place.
 	members := n.ownerMembers[n.memberOwner[member.Value].Value]
-	declared := slices.Contains(members[:max(slices.Index(members, member), 0)], target)
-	return (source.Value == "" || implied) && name == ast.DoneFeature && !declared
+	return !slices.ContainsFunc(members[:max(slices.Index(members, member), 0)], n.answersToDone)
+}
+
+// answersToDone reports a member the parser lets a later `then done;` name (memberDeclaredName): one named
+// `done`, an unnamed usage of a feature of that name, a `first done;` and a `first done then b;`.
+func (n *normalizer) answersToDone(member rdf.Term) bool {
+	graph := n.graph
+	done := func(term rdf.Term) bool {
+		name, named := graph.Lexical(term, rdf.SysML+pDeclaredName)
+		if !named {
+			name, _ = graph.Lexical(term, rdf.SysML+pDeclaredShortName)
+		}
+		return name == ast.DoneFeature || !term.IsIRI() && term.Value == ast.DoneFeature
+	}
+	if m := n.meta(member); m != "" && ontology.IsAncestorOrSelf(m, "Succession") && !flowMetaclasses[m] {
+		source, implied, _, _ := n.successionEnds(member)
+		return source.Value != "" && !implied && done(source)
+	}
+	if done(member) {
+		return true
+	}
+	if graph.HasProperty(member, rdf.SysML+pDeclaredName) || graph.HasProperty(member, rdf.SysML+pDeclaredShortName) {
+		return false
+	}
+	for _, relationship := range []string{relationshipProperty[ast.RelReferences], relationshipProperty[ast.RelRedefines]} {
+		if named := graph.Objects(member, rdf.SysML+relationship); len(named) > 0 {
+			return done(named[0])
+		}
+	}
+	return false
 }
 
 // transitionPlaced reports a member a transition's `do` or body declares, as against the source,
