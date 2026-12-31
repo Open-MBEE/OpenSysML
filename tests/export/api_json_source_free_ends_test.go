@@ -124,3 +124,23 @@ func TestDoneAheadOfThenDoneInABodyWithAStatedHeadReadsBackFromInterchange(t *te
 		}
 	}
 }
+
+// A `then done;` names a final node that takes a place and is no element of the graph, so an unnamed
+// member written after it is named by the place its id derives from, one past its place in the graph.
+func TestUnnamedMemberAfterThenDoneReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, model := range map[string]string{
+		"first start after then done":            `package T { action a; action s { perform a; then done; first start; } }`,
+		"first start after then done, typed":     `package T { action def Base; action a; action s : Base { perform a; then done; first start; } }`,
+		"first start after then done, subset":    `package T { action base; action s :> base { action a; fork b; then done; first start; } }`,
+		"first of a fork after then done":        `package T { action def Base; action s : Base { first start; then done; fork c; first c; } }`,
+		"first start after an import, then done": `package T { package Q { part def X; } action def Base; action s : Base { private import Q::*; perform c; then done; first start; } }`,
+	} {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", name, id), func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}

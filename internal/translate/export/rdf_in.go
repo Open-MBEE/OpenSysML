@@ -2405,6 +2405,9 @@ func reseat(el *element, prefix int, seat string) {
 // member, unless an earlier sibling took it, and any other by its position.
 func (d *decoder) nameMembers(members []*element, owner string) {
 	taken := map[string]bool{}
+	// absorbed counts the final nodes the `then done;`s written so far name, which take a place each
+	// and are no element of the graph; the id a later member derives from its place tells of them.
+	absorbed := 0
 	for i, el := range members {
 		el.scope = owner
 		if el.qname == "" {
@@ -2412,6 +2415,11 @@ func (d *decoder) nameMembers(members []*element, owner string) {
 			place := i
 			if el.indexStated {
 				place = el.memberIndex
+			}
+			place += absorbed
+			if at, stated := d.statedPlace(el, place); stated {
+				absorbed += at - place
+				place = at
 			}
 			el.qname = naming.Positional(owner, place)
 			if name, named := d.aliasName(el); named {
