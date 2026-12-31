@@ -191,6 +191,29 @@ const satisfiedStartModel = `package P {
 // TestPerformerSatisfactionCommands pins what each command answers for a satisfaction the
 // performing object's type states: the requirement reads its own features, the performer is the
 // object checked, and -engine smt leaves the run not covered.
+// dividedActionModel and dividedMachineModel divide by zero while obj is created:
+// in the action it performs, and in the entry action of the machine it exhibits.
+const dividedActionModel = `package P {
+	private import ScalarValues::*;
+	part def Counter {
+		attribute z : Real = 0.0;
+		perform action run { attribute x : Real := 0.0; first start; then action bump { assign x := 5.0 / z; } then done; }
+	}
+	part obj : Counter;
+}
+`
+
+const dividedMachineModel = `package P {
+	private import ScalarValues::*;
+	part def Counter {
+		attribute z : Real = 0.0;
+		attribute n : Real := 0.0;
+		exhibit state machine { entry; then busy; state busy { entry action { assign n := 5.0 / z; } } }
+	}
+	part obj : Counter;
+}
+`
+
 func TestPerformerSatisfactionCommands(t *testing.T) {
 	binary := buildCLI(t)
 	write := func(t *testing.T, src string) string {
@@ -267,6 +290,24 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 			"-engine", "smt", "-action", "P::Counter::run P::obj", satisfied)
 		run(t, 1, "all: check violated (witnessed), smt not covered",
 			"-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", satisfied)
+	})
+
+	t.Run("ExploreReportsTheBehaviorThatFailedWhileTheObjectWasCreated", func(t *testing.T) {
+		explore := func(wantExit int, want, flag, behavior, model string) {
+			t.Helper()
+			run(t, wantExit, want, "-engine", "explore", flag, behavior+" P::obj", write(t, model))
+		}
+		machine := startViolations[len(startViolations)-1]
+		explore(1, "error: exhibited state machine machine of object #1: satisfaction satisfy sat: require condition evaluated to false: c.n <= 3",
+			machine.flag, machine.behavior, machine.model)
+		explore(1, "enter state busy: entry action: eval assignment RHS: division by zero",
+			"-state", "P::Counter::machine", dividedMachineModel)
+		explore(1, "error: performed action run of object #1: satisfaction satisfy sat: require condition evaluated to false: c.run.x <= 3",
+			"-action", "P::Counter::run", satisfiedStartModel)
+		explore(1, "error: performed action run of object #1: constraint small: assertion evaluated to false: x <= 3",
+			"-action", "P::Counter::run", assertedStartModel)
+		explore(1, "error: performed action run of object #1: eval assignment RHS: division by zero",
+			"-action", "P::Counter::run", dividedActionModel)
 	})
 
 	t.Run("SMTLeavesTheRunNotCovered", func(t *testing.T) {
