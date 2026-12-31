@@ -11,6 +11,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
@@ -36,13 +37,12 @@ func (s *Server) identityActions(name string, doc *model.Document, want source.S
 		return nil, nil
 	}
 	root := identity.Root(info.Symbol)
-	uri := nameToURI(name)
 	var out []protocol.CodeAction
 	if info.Scope == nil && root == info.Symbol {
 		out = append(out, protocol.CodeAction{
 			Title: fmt.Sprintf("Bind '%s' to a project", sym.Name),
 			Kind:  new(identityActionKind),
-			Edit:  workspaceEdit(uri, positionsOf(doc), annotate(doc.Content, []annotation{projectRef(doc.Content, root)})),
+			Edit:  s.annotationEdit(name, doc, []annotation{projectRef(doc.Content, root)}),
 		})
 	}
 	if info.Annotated || info.Fixed() {
@@ -65,9 +65,31 @@ func (s *Server) identityActions(name string, doc *model.Document, want source.S
 	out = append(out, protocol.CodeAction{
 		Title: title,
 		Kind:  new(identityActionKind),
-		Edit:  workspaceEdit(uri, positionsOf(doc), annotate(doc.Content, notes)),
+		Edit:  s.annotationEdit(name, doc, notes),
 	})
 	return out, nil
+}
+
+// annotationEdit is the edit writing the annotations, each naming its type so
+// that it resolves where the annotation is written.
+func (s *Server) annotationEdit(name string, doc *model.Document, notes []annotation) *protocol.WorkspaceEdit {
+	for i, note := range notes {
+		if s.metaclassHidden(name, note) {
+			notes[i].text = identity.Rooted(note.text)
+		}
+	}
+	return workspaceEdit(nameToURI(name), positionsOf(doc), annotate(doc.Content, notes))
+}
+
+// metaclassHidden reports whether the plain name of the annotation's type, read
+// where the annotation is written, misses the library's metadata definition.
+func (s *Server) metaclassHidden(name string, note annotation) bool {
+	want, ok := s.ws.ReadQualifiedInDoc(name, note.scope, note.metaclass.rooted)
+	if !ok {
+		return false
+	}
+	got, ok := s.ws.ReadQualifiedInDoc(name, note.scope, note.metaclass.plain)
+	return !ok || got != want
 }
 
 // declarationAt returns the declaration whose header — the text before its
@@ -105,22 +127,40 @@ func trimComments(tokens []lexer.Token) []lexer.Token {
 }
 
 // annotation is one metadata annotation to write: at the head of a body, or at
-// the end of the file when body is empty.
+// the end of the file when body is empty. Its metaclass is resolved from scope.
 type annotation struct {
-	body source.Span
-	text string
+	body      source.Span
+	scope     *symbols.Scope
+	metaclass *metaclassName
+	text      string
+}
+
+// metaclassName is an annotation type's name as written plainly and from the
+// global namespace. The nodes are shared: the resolver keeps its answers by node.
+type metaclassName struct{ plain, rooted *ast.QualifiedName }
+
+var (
+	elementIDType  = newMetaclassName(identity.ElementIdFQN)
+	projectRefType = newMetaclassName(identity.ProjectRefFQN)
+)
+
+func newMetaclassName(fqn string) *metaclassName {
+	segments := strings.Split(fqn, "::")
+	name := &metaclassName{plain: ast.QualifiedNameOf(segments...), rooted: ast.QualifiedNameOf(segments...)}
+	name.rooted.Global = true
+	return name
 }
 
 // elementID annotates target inline when it has a body, else by name where that
 // name resolves to it; ok is false when nowhere does.
 func elementID(content []byte, target *symbols.Symbol, id string) (note annotation, ok bool) {
 	if body, hasBody := identity.BodyOf(content, target.DeclSpan); hasBody {
-		return annotation{body, identity.ElementIdInline(id)}, true
+		return annotation{body, target.Scope, elementIDType, identity.ElementIdInline(id)}, true
 	}
 	within, path := aboutPlaceOf(target)
 	about := identity.ElementIdAbout(source.QualifiedNameOf(namesOf(path)), id)
 	if within == nil {
-		return annotation{text: about}, true
+		return annotation{scope: identity.Root(target).OwnerScope, metaclass: elementIDType, text: about}, true
 	}
 	// Of two members of one name, a reference in their owner's body means the first.
 	for _, sym := range path {
@@ -129,7 +169,7 @@ func elementID(content []byte, target *symbols.Symbol, id string) (note annotati
 		}
 	}
 	body, hasBody := identity.BodyOf(content, within.DeclSpan)
-	return annotation{body, about}, hasBody
+	return annotation{body, within.Scope, elementIDType, about}, hasBody
 }
 
 // aboutPlaceOf is where a declaration is nameable: path, outermost first, leads
@@ -158,9 +198,10 @@ func namesOf(path []*symbols.Symbol) []string {
 // projectRef binds a root declaration, so its qualified name is its own.
 func projectRef(content []byte, target *symbols.Symbol) annotation {
 	if body, hasBody := identity.BodyOf(content, target.DeclSpan); hasBody {
-		return annotation{body, identity.ProjectRefInline(placeholderProjectID)}
+		return annotation{body, target.Scope, projectRefType, identity.ProjectRefInline(placeholderProjectID)}
 	}
-	return annotation{text: identity.ProjectRefAbout(source.NameText(target.Name), placeholderProjectID)}
+	about := identity.ProjectRefAbout(source.NameText(target.Name), placeholderProjectID)
+	return annotation{scope: target.OwnerScope, metaclass: projectRefType, text: about}
 }
 
 // annotate computes the edits writing the annotations, in order, without

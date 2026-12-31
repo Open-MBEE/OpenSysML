@@ -1,6 +1,21 @@
 package identity
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
+
+// Rooted names the type of a rendered annotation from the global namespace, for
+// a place where a member of the model hides the library package.
+func Rooted(annotation string) string {
+	pkg, _, _ := strings.Cut(ElementIdFQN, "::")
+	rooted := strings.Replace(annotation, pkg+"::", "$::"+pkg+"::", 1)
+	// The keyword, not its `@` form: a constraint body reads `@$::` as a condition.
+	if usage, inline := strings.CutPrefix(rooted, "@"); inline {
+		return "metadata " + usage
+	}
+	return rooted
+}
 
 // ElementIdInline renders an ElementId annotation for the body of the element
 // it identifies.
