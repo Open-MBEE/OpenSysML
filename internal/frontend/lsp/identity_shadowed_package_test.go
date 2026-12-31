@@ -1,6 +1,13 @@
 package lsp
 
-import "testing"
+import (
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
+)
 
 // shadowedHead opens a package bound to a project, up to an owner whose member
 // hides the library's IdentityMetadata package.
@@ -74,4 +81,34 @@ func TestIdentityActionProjectRefWhereIdentityPackageIsHidden(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An editor asks for actions at every cursor move, so asking again about an
+// unchanged document keeps nothing. Not parallel: it reads the heap's size.
+func TestIdentityActionsKeepNothingPerRequest(t *testing.T) {
+	const file = "/tmp/identity_requests.sysml"
+	const src = "package P {\n    part def A;\n    part hidden : A;\n}\n"
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	ws.Open(file, []byte(src), 1)
+	doc := ws.Document(file)
+	at := source.Span{Offset: strings.Index(src, "hidden")}
+	heapAfter := func(requests int) uint64 {
+		for range requests {
+			if acts, err := s.identityActions(file, doc, at); err != nil || len(acts) != 1 {
+				t.Fatalf("identity actions = %+v, %v, want one", acts, err)
+			}
+		}
+		runtime.GC()
+		runtime.GC()
+		var stats runtime.MemStats
+		runtime.ReadMemStats(&stats)
+		return stats.HeapAlloc
+	}
+	warm := heapAfter(10)
+	const requests, limit = 1000, 256 << 10
+	if grown := int64(heapAfter(requests)) - int64(warm); grown > limit {
+		t.Errorf("%d more requests keep %d bytes, want at most %d", requests, grown, limit)
+	}
+	runtime.KeepAlive(s)
 }

@@ -84,14 +84,11 @@ func (s *Server) annotationEdit(name string, doc *model.Document, notes []annota
 // metaclassHidden reports whether the plain name of the annotation's type, read
 // where the annotation is written, misses the library's metadata definition.
 func (s *Server) metaclassHidden(name string, note annotation) bool {
-	plain := ast.QualifiedNameOf(strings.Split(note.metaclass, "::")...)
-	rooted := *plain
-	rooted.Global = true
-	want, ok := s.ws.ResolveQualifiedInDoc(name, note.scope, &rooted)
+	want, ok := s.ws.ReadQualifiedInDoc(name, note.scope, note.metaclass.rooted)
 	if !ok {
 		return false
 	}
-	got, ok := s.ws.ResolveQualifiedInDoc(name, note.scope, plain)
+	got, ok := s.ws.ReadQualifiedInDoc(name, note.scope, note.metaclass.plain)
 	return !ok || got != want
 }
 
@@ -134,20 +131,36 @@ func trimComments(tokens []lexer.Token) []lexer.Token {
 type annotation struct {
 	body      source.Span
 	scope     *symbols.Scope
-	metaclass string
+	metaclass *metaclassName
 	text      string
+}
+
+// metaclassName is an annotation type's name as written plainly and from the
+// global namespace. The nodes are shared: the resolver keeps its answers by node.
+type metaclassName struct{ plain, rooted *ast.QualifiedName }
+
+var (
+	elementIDType  = newMetaclassName(identity.ElementIdFQN)
+	projectRefType = newMetaclassName(identity.ProjectRefFQN)
+)
+
+func newMetaclassName(fqn string) *metaclassName {
+	segments := strings.Split(fqn, "::")
+	name := &metaclassName{plain: ast.QualifiedNameOf(segments...), rooted: ast.QualifiedNameOf(segments...)}
+	name.rooted.Global = true
+	return name
 }
 
 // elementID annotates target inline when it has a body, else by name where that
 // name resolves to it; ok is false when nowhere does.
 func elementID(content []byte, target *symbols.Symbol, id string) (note annotation, ok bool) {
 	if body, hasBody := identity.BodyOf(content, target.DeclSpan); hasBody {
-		return annotation{body, target.Scope, identity.ElementIdFQN, identity.ElementIdInline(id)}, true
+		return annotation{body, target.Scope, elementIDType, identity.ElementIdInline(id)}, true
 	}
 	within, path := aboutPlaceOf(target)
 	about := identity.ElementIdAbout(source.QualifiedNameOf(namesOf(path)), id)
 	if within == nil {
-		return annotation{scope: identity.Root(target).OwnerScope, metaclass: identity.ElementIdFQN, text: about}, true
+		return annotation{scope: identity.Root(target).OwnerScope, metaclass: elementIDType, text: about}, true
 	}
 	// Of two members of one name, a reference in their owner's body means the first.
 	for _, sym := range path {
@@ -156,7 +169,7 @@ func elementID(content []byte, target *symbols.Symbol, id string) (note annotati
 		}
 	}
 	body, hasBody := identity.BodyOf(content, within.DeclSpan)
-	return annotation{body, within.Scope, identity.ElementIdFQN, about}, hasBody
+	return annotation{body, within.Scope, elementIDType, about}, hasBody
 }
 
 // aboutPlaceOf is where a declaration is nameable: path, outermost first, leads
@@ -185,10 +198,10 @@ func namesOf(path []*symbols.Symbol) []string {
 // projectRef binds a root declaration, so its qualified name is its own.
 func projectRef(content []byte, target *symbols.Symbol) annotation {
 	if body, hasBody := identity.BodyOf(content, target.DeclSpan); hasBody {
-		return annotation{body, target.Scope, identity.ProjectRefFQN, identity.ProjectRefInline(placeholderProjectID)}
+		return annotation{body, target.Scope, projectRefType, identity.ProjectRefInline(placeholderProjectID)}
 	}
 	about := identity.ProjectRefAbout(source.NameText(target.Name), placeholderProjectID)
-	return annotation{scope: target.OwnerScope, metaclass: identity.ProjectRefFQN, text: about}
+	return annotation{scope: target.OwnerScope, metaclass: projectRefType, text: about}
 }
 
 // annotate computes the edits writing the annotations, in order, without
