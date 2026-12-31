@@ -287,6 +287,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		identities:        map[string]*sysmlv1.Element{},
 		privateLocals:     map[*sysmlv1.Element]bool{},
 		statedInline:      map[*sysmlv1.Element]bool{},
+		enteredBy:         map[*sysmlv1.Element]bool{},
 		identifiedBy:      map[string]*sysmlv1.Element{},
 		madeLines:         map[string][]madeLine{},
 		identifiedViews:   map[string]*view{},
@@ -451,6 +452,8 @@ type migration struct {
 	// the one whose body is doing so, which the names written there reach.
 	statedInline map[*sysmlv1.Element]bool
 	stating      *sysmlv1.Element
+	// enteredBy are the effects of initial transitions written as the entry action of a body.
+	enteredBy map[*sysmlv1.Element]bool
 	// identifiedBy is the element each written identity is the xmi:id of.
 	// identityRoots lists, in the order met, the roots whose bodies state an identity.
 	identityRoots []string
@@ -3344,7 +3347,11 @@ func (m *migration) nestedAction(t *sysmlv1.Element) bool {
 // inlineWritten reports whether e is an inlined behavior written as a named action of a
 // written state or transition, so a qualified name reaches the members of its body.
 func (m *migration) inlineWritten(e *sysmlv1.Element) bool {
-	return inlinedBehavior(e) && hasActionForm(e) && m.nameOf(e) != "" && (m.written(e.Parent) || e == m.stating)
+	if !inlinedBehavior(e) || !hasActionForm(e) || m.nameOf(e) == "" {
+		return false
+	}
+	// An initial transition's effect is the entry action beside it, which its name does not hold.
+	return e == m.stating || m.written(e.Parent) && !m.enteredBy[e]
 }
 
 // hasActionForm reports whether behavior b is written inline as an action

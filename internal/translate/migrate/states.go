@@ -1111,6 +1111,7 @@ func (s *stateRegion) initial(entered bool) {
 		s.m.w.line(entryThen(true, name, to))
 	default:
 		s.m.unbound(eff, "an initial transition accepts no signal")
+		s.m.enteredBy[eff] = true
 		s.m.w.line(entryThen(s.m.inlineBehavior("entry action", eff, t), name, to))
 	}
 	if e.donor == nil {

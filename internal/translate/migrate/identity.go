@@ -236,8 +236,8 @@ func (m *migration) inlineIdentity(b *sysmlv1.Element) {
 	defer func() { m.stating = nil }()
 	var visit func(e *sysmlv1.Element)
 	visit = func(e *sysmlv1.Element) {
-		if m.privateLocals[e] {
-			// The body that declares it has stated it: see localIdentity.
+		if m.privateLocals[e] && !(e.Type == "Variable" && e.Parent == b) {
+			// The body that declares it has stated it; b's own variables it leaves: see localIdentity.
 			return
 		}
 		// Its xmi:id, written here first, gives way to an xmi:id that is an id derived of it.
@@ -259,9 +259,14 @@ func (m *migration) inlineIdentity(b *sysmlv1.Element) {
 }
 
 // withinInline is the name that reaches, from inside inline action b's body, the declaration
-// the report names top: b's own name, then the members on the way.
+// the report names top: the members on the way from b, and none for b itself, which a
+// declaration of its body may share the name of.
 func (m *migration) withinInline(top string, b *sysmlv1.Element) string {
-	return writeName(m.nameOf(b)) + strings.TrimPrefix(top, m.qualifiedRef(b, nil))
+	rest, within := strings.CutPrefix(top, m.qualifiedRef(b, nil))
+	if !within {
+		return top
+	}
+	return strings.TrimPrefix(rest, "::")
 }
 
 // hiddenMember reports whether e is written as a private or protected feature.
@@ -349,10 +354,15 @@ func (m *migration) identityLineOf(e *sysmlv1.Element, name, id string) {
 	m.identityLineAt(e, name, name, id)
 }
 
-// identityLineAt is identityLineOf for a declaration the notes call name and the line reaches as local.
+// identityLineAt is identityLineOf for a declaration the notes call name and the line reaches
+// as local, or annotates as the owner of the body it is written in where local is empty.
 func (m *migration) identityLineAt(e *sysmlv1.Element, name, local, id string) {
 	m.identifiedBy[id] = e
 	line := m.elementIDLine(local, id)
+	if local == "" {
+		// The body it is written in is the declaration's own.
+		line = m.ownIDLine(id)
+	}
 	m.madeLines[id] = append(m.madeLines[id], madeLine{e: e, name: name, line: line})
 	m.w.line(line)
 }
@@ -973,9 +983,14 @@ func (m *migration) elementIDLine(name, id string) string {
 	return m.metadataAbout(identity.ElementIdFQN) + name + " { id = " + source.StandardStringText(id) + "; }"
 }
 
+// ownIDLine is the line stating id as the identity of the element whose body holds it.
+func (m *migration) ownIDLine(id string) string {
+	return "metadata : " + m.identityPrefix() + identity.ElementIdFQN + " { id = " + source.StandardStringText(id) + "; }"
+}
+
 // identityOf is the id a written line states as an element's identity.
 func (m *migration) identityOf(line string) (string, bool) {
-	rest, ok := strings.CutPrefix(strings.TrimSpace(line), m.metadataAbout(identity.ElementIdFQN))
+	rest, ok := strings.CutPrefix(strings.TrimSpace(line), "metadata : "+m.identityPrefix()+identity.ElementIdFQN)
 	if !ok {
 		return "", false
 	}
