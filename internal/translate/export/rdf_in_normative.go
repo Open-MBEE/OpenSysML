@@ -764,9 +764,10 @@ func (d *decoder) normativeMemberHead(el *element) (string, bool, error) {
 		head, err := d.conditionHead(el, keyword)
 		return head, true, err
 	case el.metaclass == mAssertConstraintUsage && d.constraintMemberOwner(el.owner):
-		// A referenced assertion with a multiplicity places it among its
-		// specializations (`assert c [1] :> d;`), which the usage head writes.
-		if _, condition := d.stringOf(el, rdf.OpenSysML+xCondition); !condition && d.multiplicityText(el) != "" &&
+		// A referenced assertion with a multiplicity part (`assert c [1] :> d;`,
+		// `assert c : C ordered;`) places it among its specializations, which
+		// the usage head writes and a condition's head does not.
+		if _, condition := d.stringOf(el, rdf.OpenSysML+xCondition); !condition && d.statesMultiplicityPart(el) &&
 			len(d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelReferences])) > 0 {
 			return "", false, nil
 		}

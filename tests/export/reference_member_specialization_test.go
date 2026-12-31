@@ -24,6 +24,10 @@ func TestReferenceMemberSpecializationPartComesBackFromTheGraphAlone(t *testing.
 		{written: "assert c0 : C [0..1] { }", back: "assert c0 : C[0..1] {"},
 		{written: "constraint g {\n            assert c0 : C;\n        }", back: "assert c0 : C;"},
 		{written: "constraint g {\n            assert not c0 [1] subsets c0;\n        }", back: "assert not c0 [1] subsets c0;"},
+		{written: "constraint g {\n            assert c0 : C ordered;\n        }", back: "assert c0 : C ordered;"},
+		{written: "constraint g {\n            assert c0 ordered : C;\n        }", back: "assert c0 : C ordered;"},
+		{written: "constraint g {\n            assert not c0 nonunique;\n        }", back: "assert not c0 nonunique;"},
+		{written: "calc m {\n            assert c0 : C ordered nonunique;\n            1\n        }", back: "assert c0 : C ordered nonunique;"},
 		{written: "assert constraint d : C;"},
 	}
 	for _, member := range members {

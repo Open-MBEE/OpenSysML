@@ -5858,6 +5858,12 @@ func (d *decoder) multiplicityText(el *element) string {
 	return multiplicityNotation(lower, upper, hasLower, hasUpper)
 }
 
+// statesMultiplicityPart reports whether el states any of a MultiplicityPart:
+// bounds, `ordered` or `nonunique`.
+func (d *decoder) statesMultiplicityPart(el *element) bool {
+	return d.multiplicityText(el) != "" || d.boolOf(el, rdf.SysML+"isOrdered") || d.nonunique(el)
+}
+
 // multiplicityNotation writes the bounds a subject states, or "" for none.
 func multiplicityNotation(lower, upper string, hasLower, hasUpper bool) string {
 	switch {
