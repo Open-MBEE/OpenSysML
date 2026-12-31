@@ -26,6 +26,10 @@ type Parser struct {
 	pos  int
 	// checkpoints counts the outstanding checkpoints; they pin the window.
 	checkpoints int
+	// referenceMember is the keyword of the member whose reference form is
+	// reading its specialization part (`perform`, `exhibit`): such a member
+	// names an existing feature, so no `terminate` closes it.
+	referenceMember string
 	// indexedEnds admits `#( index )` after a connector end while the ends of a
 	// connector, binding or flow parse: an OpenSysML extension selecting one
 	// element of a collection-valued feature (see parseEndIndex).

@@ -588,6 +588,8 @@ func TestNegative(t *testing.T) {
 		{"perform_reference_second_multiplicity", "part def T { perform a :>> a0 [1] [2]; }"},
 		{"exhibit_reference_dangling_typing", "part def T { exhibit s : ; }"},
 		{"include_reference_dangling_redefinition", "part def T { include n :>> ; }"},
+		{"perform_reference_terminate", "action def M { perform notify terminate; }"},
+		{"perform_reference_terminate_after_specialization", "action def M { perform notify :> n [1] terminate; }"},
 		{"variant_use_case_no_type", "use case def U { variant use case uc : ; }"},
 		{"assert_not_no_condition", "part def T { assert not ; }"},
 		{"assert_not_no_body_end", "part def T { assert not c { }"},
