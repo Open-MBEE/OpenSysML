@@ -16,35 +16,14 @@ type gatheredKey struct {
 	name  string
 }
 
-// supply is how much a subsetter gives the feature it subsets.
-type supply int
-
-const (
-	holdsNothing supply = iota
-	holdsOpen
-	holdsKnown
-)
-
 // gathered is what the features subsetting one feature of a checked element hold: values
 // and the reads the model leaves undetermined, in declaration order.
 type gathered struct {
 	held []Value
 	// read is what each subsetter read so far holds: one reached along two paths adds its values once.
-	read map[*symbols.Symbol]supply
-	// shared is the most a subsetter whose values another path added holds.
-	shared supply
-}
-
-// holds is the most a subsetter gathered holds, whichever path added its values.
-func (g *gathered) holds() supply {
-	most := g.shared
-	for _, v := range g.held {
-		if v.Kind != ValUndetermined {
-			return holdsKnown
-		}
-		most = max(most, holdsOpen)
-	}
-	return most
+	read map[*symbols.Symbol][]Value
+	// shared is what subsetters another path added hold.
+	shared []Value
 }
 
 // gatheredValue reads name, a feature of the checked element stating no value, as the values its
@@ -66,10 +45,11 @@ func (ec *EvalContext) gatheredValue(name string) (val Value, ok bool, err error
 	if err != nil {
 		return Value{}, true, err
 	}
-	if !g.governs(feat) {
+	held, ok := g.valueOf(feat)
+	if !ok {
 		return Value{}, false, nil
 	}
-	val, err = in.holdGathered(g.held, feat.held, name)
+	val, err = in.holdGathered(held, feat.held, name)
 	return val, true, err
 }
 
@@ -108,29 +88,38 @@ func (ec *EvalContext) checkEnv(around *conditionEnv) *EvalContext {
 	return ec.over(ec.scope, frames)
 }
 
-// governs reports whether what the subsetters of feat hold is its value: a known value is
-// before a `default`, an undetermined one only where feat states none.
-func (g *gathered) governs(feat scopedExpr) bool {
-	holds := g.holds()
-	return holds == holdsKnown || holds == holdsOpen && !feat.valued
+// valueOf is what the subsetters of feat give it; ok is false where they hold none and its `default`
+// or declaration does. Where they may all hold none, whether a `default` applies is undetermined.
+func (g *gathered) valueOf(feat scopedExpr) (held []Value, ok bool) {
+	all := slices.Concat(g.held, g.shared)
+	if len(all) == 0 {
+		return nil, false
+	}
+	if !feat.valued || slices.ContainsFunc(all, certainlyNonEmpty) {
+		return g.held, true
+	}
+	either := undeterminedElements(all)
+	u := either.Undetermined()
+	u.count, u.positions = openRange(), nil
+	return []Value{either}, true
 }
 
 // gather is what each feature of owner subsetting the named one holds, in declaration order,
 // beyond the subsetters read already.
-func (ec *EvalContext) gather(owner *symbols.Symbol, name string, read map[*symbols.Symbol]supply) (*gathered, error) {
+func (ec *EvalContext) gather(owner *symbols.Symbol, name string, read map[*symbols.Symbol][]Value) (*gathered, error) {
 	key := gatheredKey{owner, name}
 	if ec.gathering[key] {
 		return nil, fmt.Errorf("%w: %s subsets itself", ErrCyclicFeatureValue, name)
 	}
 	ec.gathering[key] = true
 	defer delete(ec.gathering, key)
-	g := &gathered{read: make(map[*symbols.Symbol]supply, len(read))}
+	g := &gathered{read: make(map[*symbols.Symbol][]Value, len(read))}
 	maps.Copy(g.read, read)
 	subsetters := ec.ctx.subsettersOf(owner, name)
 	for i := range subsetters {
 		sub := &subsetters[i]
 		if holds, seen := g.read[sub.Symbol]; seen {
-			g.shared = max(g.shared, holds)
+			g.shared = append(g.shared, holds...)
 			continue
 		}
 		if ec.ctx.readThroughAnother(owner, sub, subsetters) {
@@ -142,8 +131,8 @@ func (ec *EvalContext) gather(owner *symbols.Symbol, name string, read map[*symb
 		}
 		g.held = append(g.held, part.held...)
 		maps.Copy(g.read, part.read)
-		g.read[sub.Symbol] = part.holds()
-		g.shared = max(g.shared, part.shared)
+		g.read[sub.Symbol] = slices.Concat(part.held, part.shared)
+		g.shared = append(g.shared, part.shared...)
 	}
 	return g, nil
 }
@@ -178,7 +167,7 @@ func (ctx *Context) directlySubsets(owner *symbols.Symbol, sub, general *Effecti
 
 // gatherFrom is what sub, a feature of owner, holds: what the check binds or the feature states,
 // else what its own subsetters hold, else its `default` or its declaration.
-func (ec *EvalContext) gatherFrom(owner *symbols.Symbol, sub *EffectiveFeature, read map[*symbols.Symbol]supply) (*gathered, error) {
+func (ec *EvalContext) gatherFrom(owner *symbols.Symbol, sub *EffectiveFeature, read map[*symbols.Symbol][]Value) (*gathered, error) {
 	if val, ok, err := ec.Lookup(sub.Name); ok || err != nil {
 		return ec.gatheredFrom(val, err)
 	}
@@ -188,7 +177,8 @@ func (ec *EvalContext) gatherFrom(owner *symbols.Symbol, sub *EffectiveFeature, 
 		if err != nil {
 			return nil, err
 		}
-		if below.governs(feat) {
+		if held, ok := below.valueOf(feat); ok {
+			below.held = held
 			return below, nil
 		}
 	}

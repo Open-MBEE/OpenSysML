@@ -3,6 +3,8 @@ package runtime
 import (
 	"errors"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
 // TestRuntimeRobustnessGatheredFeature reads a check's own collection from subsetters that give it
@@ -16,6 +18,8 @@ func TestRuntimeRobustnessGatheredFeature(t *testing.T) {
 		{"value reading its collection", `ref xs : Integer[0..*]; in a : Integer subsets xs = size(xs); size(xs) == 1`, ErrCyclicFeatureValue},
 		{"more values than the multiplicity", `ref xs : Integer[0..1]; in a : Integer subsets xs = 1; in b : Integer subsets xs = 2; size(xs) == 1`, ErrMultiplicityViolation},
 		{"required subsetter without a value", `ref xs : Integer[0..*]; attribute a : Integer subsets xs; xs == 5`, ErrNoValue},
+		{"default over an unknown value", `ref xs : Integer[0..*] default = 9; attribute a : Integer subsets xs; xs == 9`, ErrNoValue},
+		{"default of a subsetter over an unknown value", `ref xs : Integer[0..*]; ref ys : Integer[0..*] subsets xs default = 9; attribute a : Integer subsets ys; xs == 9`, ErrNoValue},
 		{"position after an unknown value", `ref xs : Integer[0..*] ordered nonunique; attribute a : Integer subsets xs; attribute b : Integer subsets xs = 7; xs#(1) == 7`, ErrNoValue},
 		{"unknown value equal to a known one", `ref xs : Integer[0..*]; attribute a : Integer subsets xs; attribute b : Integer subsets xs = 7; size(xs) == 2`, ErrNoValue},
 		{"fewer values than a nonunique minimum", `ref xs : Integer[3..*] nonunique; attribute a : Integer subsets xs; size(xs) == 1`, ErrNoValue},
@@ -32,5 +36,36 @@ func TestRuntimeRobustnessGatheredFeature(t *testing.T) {
 				t.Fatalf("satisfied = %v, error = %v, want %v", held, err, tc.want)
 			}
 		}))
+	}
+}
+
+// TestGatheredValueOverDefault gives a feature with a `default` what its subsetters surely hold; an
+// open one that may hold none leaves the count open, since the default would then apply.
+func TestGatheredValueOverDefault(t *testing.T) {
+	open := func(fewest int64) Value {
+		count := semantics.CountRange(1)
+		count.Lower.Value = fewest
+		return NewUndeterminedValue("open", count)
+	}
+	withDefault := scopedExpr{valued: true, fallback: true}
+	if _, ok := (&gathered{}).valueOf(withDefault); ok {
+		t.Error("subsetters holding nothing mask the default")
+	}
+	for _, tc := range []struct {
+		name  string
+		g     gathered
+		exact bool
+	}{
+		{"surely one value", gathered{held: []Value{open(1)}}, true},
+		{"maybe none", gathered{held: []Value{open(0)}}, false},
+		{"maybe none, along another path", gathered{shared: []Value{open(0)}}, false},
+	} {
+		held, ok := tc.g.valueOf(withDefault)
+		if !ok || len(held) != 1 {
+			t.Fatalf("%s: held = %v, %v, want one undetermined value", tc.name, held, ok)
+		}
+		if _, exact := countOf(held[0]).Exactly(); exact != tc.exact {
+			t.Errorf("%s: count exact = %v, want %v", tc.name, exact, tc.exact)
+		}
 	}
 }
