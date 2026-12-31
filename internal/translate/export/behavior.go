@@ -818,22 +818,40 @@ func (e *encoder) encodeGuardedTarget(n *ast.ControlFlowEdge, head func(rdf.Term
 	}
 	source := e.transitionSourceTerm(n, n.Source, n.SourceMember, e.names.Preceding[n])
 	e.targetTransitionHeadMembers(subject, source, e.ids.declSym[n])
-	if err := e.expressionAs(subject, e.sysx(xGuard), xGuard, owner, n.Guard, mTransitionFeatureMembership); err != nil {
-		return err
-	}
+	// The succession is written ahead of the guard, as encodeTransition writes it, and owned after it.
 	succession, membership, err := e.transitionSuccession(subject, n, &ast.TransitionMember{Target: n.Target}, owner, source)
 	if err != nil {
+		return err
+	}
+	if err := e.expressionAs(subject, e.sysx(xGuard), xGuard, owner, n.Guard, mTransitionFeatureMembership); err != nil {
 		return err
 	}
 	e.graph.Add(subject, e.sysml(pOwnedRelationship), membership)
 	e.graph.Add(subject, e.sysml(pOwnedMembership), membership)
 	e.emitMembershipCore(membership, succession, subject, mOwningMembership, true)
 	e.transitionLinkMember(subject)
+	if e.ids.declSym[n] == nil {
+		e.branchPartNames(subject)
+	}
 	if source.Value != "" {
 		e.graph.Add(subject, e.sysml(pSource), source)
 	}
 	e.graph.Add(subject, e.sysml(pTarget), e.transitionTargetReference(n, n.Target))
 	return nil
+}
+
+// branchPartNames states the names a decision branch's link parameter and link take from the library
+// features they redefine, as effectiveNames states them of a transition that has a symbol.
+func (e *encoder) branchPartNames(subject rdf.Term) {
+	for _, part := range []struct{ suffix, name string }{
+		{"_" + transitionLinkParameterSlots[0], "transitionLinkSource"},
+		{transitionLinkSuffix, "transitionLink"},
+	} {
+		feature := e.ids.minted(rdf.IRI(subject.Value+part.suffix), subject, part.suffix)
+		membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
+		e.graph.Add(feature, e.sysml(pName), rdf.String(part.name))
+		e.graph.Add(membership, e.sysml(pMemberName), rdf.String(part.name))
+	}
 }
 
 // encodeTargetTransition emits a state body's `then x;` after a state as the TransitionUsage the grammar builds
