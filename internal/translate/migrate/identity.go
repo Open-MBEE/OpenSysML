@@ -320,6 +320,8 @@ type madeLine struct {
 	// yields marks one that gives way to any other written for the id; beside is its besideOwn.
 	yields bool
 	beside string
+	// gives marks one that gives way to every other written for the id, a yielding one included.
+	gives bool
 }
 
 // settledIdentities takes out of notation each annotation that gives way to another written
@@ -327,15 +329,41 @@ type madeLine struct {
 func (m *migration) settledIdentities(notation []byte) []byte {
 	dropped := map[string]bool{}
 	for _, id := range slices.Sorted(maps.Keys(m.madeLines)) {
-		var yielding, standing []madeLine
+		var yielding, standing, giving []madeLine
 		for _, l := range m.madeLines[id] {
-			if l.yields {
+			switch {
+			case l.gives:
+				giving = append(giving, l)
+			case l.yields:
 				yielding = append(yielding, l)
-			} else {
+			default:
 				standing = append(standing, l)
 			}
 		}
 		view := m.identifiedViews[id] != nil
+		switch others := append(slices.Clone(standing), yielding...); {
+		case len(giving) == 0:
+		case len(others) == 0 && !view:
+			m.besideOwn[id] = giving[0].beside
+		case len(standing) == 0 && !view && len(yielding) > 1:
+			// The yielding ones are written for none below; neither is this one.
+			for _, l := range giving {
+				dropped[l.line] = true
+				m.note(l.e, "the identity "+id+" made of its xmi:id is not written: it is the id of "+yielding[0].name+" as well")
+			}
+		default:
+			other := "a declaration written for a diagram"
+			if len(others) > 0 {
+				other = others[0].name
+				m.identifiedBy[id] = others[len(others)-1].e
+			} else {
+				delete(m.identifiedBy, id)
+			}
+			for _, l := range giving {
+				dropped[l.line] = true
+				m.note(l.e, noIdentityWritten+l.name+": "+id+" is the identity of "+other)
+			}
+		}
 		switch {
 		case len(yielding) == 0:
 		case len(yielding) == 1 && len(standing) == 0 && !view:
@@ -387,6 +415,10 @@ type alsoDeclared struct {
 	within string
 	// yields marks one whose id gives way to any other declaration the id is written for.
 	yields bool
+	// gives marks one made beside e's own whose id gives way to a yielding one as well.
+	gives bool
+	// withOwn marks one made beside the declaration of role "" that takes the xmi:id itself.
+	withOwn bool
 }
 
 // alsoIdentified calls write for each declaration of e's that takes an identity, in order:
@@ -394,8 +426,8 @@ type alsoDeclared struct {
 func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func(d alsoDeclared, name, id string)) {
 	stood := map[string]bool{}
 	for _, d := range m.alsoDeclared[e] {
-		// A reception's xmi:id is written for one of these declarations, of role "".
-		own := standing || (d.yields && stood[""])
+		// The element's xmi:id is written for one of these declarations, of role "".
+		own := standing || ((d.yields || d.withOwn) && stood[""])
 		if (d.besideOwn && !own) || (d.within != "" && !stood[d.within]) {
 			continue
 		}
@@ -406,8 +438,11 @@ func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func
 		stood[d.role] = true
 		write(d, name, id)
 		switch {
-		case d.yields:
+		case d.gives:
 			// Settled once every identity is written: see settledIdentities.
+			last := &m.madeLines[id][len(m.madeLines[id])-1]
+			last.gives, last.beside = true, e.ID
+		case d.yields:
 			last := &m.madeLines[id][len(m.madeLines[id])-1]
 			last.yields, last.beside = true, e.ID
 		case d.within != "":
@@ -429,6 +464,14 @@ func (m *migration) declares(e, under *sysmlv1.Element, name, role string) {
 func (m *migration) declaresBeside(e, under *sysmlv1.Element, name, role string) {
 	if m.projectID != "" {
 		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true})
+	}
+}
+
+// declaresGiving records, as declaresBeside does, a member whose id gives way to every other
+// declaration of it; withOwn has it identified only where e's role "" declaration takes e's xmi:id.
+func (m *migration) declaresGiving(e, under *sysmlv1.Element, name, role string, withOwn bool) {
+	if m.projectID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true, withOwn: withOwn, gives: true})
 	}
 }
 
