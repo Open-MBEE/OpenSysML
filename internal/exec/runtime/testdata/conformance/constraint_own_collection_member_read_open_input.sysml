@@ -1,0 +1,25 @@
+// A member read of a check whose input nothing binds: the input may hold a value or none, so the
+// collection holds that value or its default (KerML 1.1 7.4.11), and its size where both agree.
+package test {
+    private import ScalarValues::Integer;
+    private import SequenceFunctions::size;
+
+    part def P {
+        constraint none { ref xs : Integer[0..*] default = 9; in a : Integer[0] subsets xs; true }
+        constraint one { ref xs : Integer[0..*] default = 9; in a : Integer[0..1] subsets xs; true }
+        constraint two { ref xs : Integer[0..*] default = (1, 2); in a : Integer[0..1] subsets xs; true }
+        constraint below {
+            ref xs : Integer[0..*];
+            ref mid : Integer[0..*] subsets xs default = 9;
+            in a : Integer[0..1] subsets mid;
+            true
+        }
+        attribute noneValue : Integer[0..*] = none.xs;
+        attribute oneValue : Integer[0..*] = one.xs;
+        attribute oneSize : Integer = size(one.xs);
+        attribute twoSize : Integer = size(two.xs);
+        attribute twoValue : Integer[0..*] = two.xs;
+        attribute belowSize : Integer = size(below.xs);
+    }
+    part p : P;
+}

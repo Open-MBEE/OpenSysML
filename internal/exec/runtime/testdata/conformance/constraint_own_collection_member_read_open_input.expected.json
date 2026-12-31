@@ -1,0 +1,13 @@
+{
+  "type": "instance",
+  "instantiate": "test::p",
+  "libraries": true,
+  "slots": {
+    "noneValue": {"type": "Sequence", "elements": [{"type": "Integer", "value": 9}]},
+    "oneValue": {"type": "Undetermined", "value": "[1]"},
+    "oneSize": {"type": "Integer", "value": 1},
+    "twoSize": {"type": "Undetermined", "value": "[1]"},
+    "twoValue": {"type": "Undetermined", "value": "[1..2]"},
+    "belowSize": {"type": "Integer", "value": 1}
+  }
+}

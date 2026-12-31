@@ -20,10 +20,19 @@ type gatheredKey struct {
 // and the reads the model leaves undetermined, in declaration order.
 type gathered struct {
 	held []Value
-	// read is what each subsetter read so far holds: one reached along two paths adds its values once.
+	// read is the surest value each subsetter read so far holds, if any: one reached along two paths
+	// adds its values once.
 	read map[*symbols.Symbol][]Value
-	// shared is what subsetters another path added hold.
+	// shared is the surest value subsetters another path added hold, if any.
 	shared []Value
+}
+
+// surest is the one of vals that says most surely that there is a value, if any.
+func surest(vals ...Value) []Value {
+	if i := slices.IndexFunc(vals, certainlyNonEmpty); i >= 0 {
+		return vals[i : i+1 : i+1]
+	}
+	return vals[:min(len(vals), 1):min(len(vals), 1)]
 }
 
 // gatheredValue reads name, a feature of the checked element stating no value, as the values its
@@ -45,9 +54,9 @@ func (ec *EvalContext) gatheredValue(name string) (val Value, ok bool, err error
 	if err != nil {
 		return Value{}, true, err
 	}
-	held, ok := g.valueOf(feat)
-	if !ok {
-		return Value{}, false, nil
+	held, ok, err := in.valueOf(g, feat, name)
+	if !ok || err != nil {
+		return Value{}, err != nil, err
 	}
 	val, err = in.holdGathered(held, feat.held, name)
 	return val, true, err
@@ -88,20 +97,37 @@ func (ec *EvalContext) checkEnv(around *conditionEnv) *EvalContext {
 	return ec.over(ec.scope, frames)
 }
 
-// valueOf is what the subsetters of feat give it; ok is false where they hold none and its `default`
-// or declaration does. Where they may all hold none, whether a `default` applies is undetermined.
-func (g *gathered) valueOf(feat scopedExpr) (held []Value, ok bool) {
-	all := slices.Concat(g.held, g.shared)
-	if len(all) == 0 {
-		return nil, false
+// valueOf is what the subsetters of the feature feat, named name, give it; ok is false where they
+// hold none and its `default` or declaration does. Where they may hold none, either may.
+func (ec *EvalContext) valueOf(g *gathered, feat scopedExpr, name string) (held []Value, ok bool, err error) {
+	sure := surest(slices.Concat(g.held, g.shared)...)
+	if len(sure) == 0 {
+		return nil, false, nil
 	}
-	if !feat.valued || slices.ContainsFunc(all, certainlyNonEmpty) {
-		return g.held, true
+	if !feat.valued || certainlyNonEmpty(sure[0]) {
+		return g.held, true, nil
 	}
-	either := undeterminedElements(all)
-	u := either.Undetermined()
-	u.count, u.positions = openRange(), nil
-	return []Value{either}, true
+	val, _, err := ec.valuedFeatureValue(name)
+	if err != nil {
+		return nil, false, err
+	}
+	return []Value{eitherValue(g, sure[0], countOf(val))}, true, nil
+}
+
+// eitherValue is the undetermined value of a feature whose subsetters may hold none, open as they
+// are: at least one value of theirs, or the fallback values its `default` gives.
+func eitherValue(g *gathered, open Value, fallback semantics.Range) Value {
+	count := semantics.CountRange(0)
+	for _, v := range g.held {
+		count = count.Plus(countOf(v))
+	}
+	if len(g.shared) == 0 {
+		count.Lower = semantics.CountRange(min(1, fewestOf(fallback))).Lower
+	}
+	if upper := fallback.Upper; !count.Upper.Infinite && (!upper.Known || upper.Infinite || upper.Value > count.Upper.Value) {
+		count.Upper = upper
+	}
+	return open.Undetermined().counting(count)
 }
 
 // gather is what each feature of owner subsetting the named one holds, in declaration order,
@@ -119,7 +145,7 @@ func (ec *EvalContext) gather(owner *symbols.Symbol, name string, read map[*symb
 	for i := range subsetters {
 		sub := &subsetters[i]
 		if holds, seen := g.read[sub.Symbol]; seen {
-			g.shared = append(g.shared, holds...)
+			g.shared = surest(slices.Concat(g.shared, holds)...)
 			continue
 		}
 		if ec.ctx.readThroughAnother(owner, sub, subsetters) {
@@ -131,8 +157,8 @@ func (ec *EvalContext) gather(owner *symbols.Symbol, name string, read map[*symb
 		}
 		g.held = append(g.held, part.held...)
 		maps.Copy(g.read, part.read)
-		g.read[sub.Symbol] = slices.Concat(part.held, part.shared)
-		g.shared = append(g.shared, part.shared...)
+		g.read[sub.Symbol] = surest(slices.Concat(part.held, part.shared)...)
+		g.shared = surest(slices.Concat(g.shared, part.shared)...)
 	}
 	return g, nil
 }
@@ -177,7 +203,11 @@ func (ec *EvalContext) gatherFrom(owner *symbols.Symbol, sub *EffectiveFeature, 
 		if err != nil {
 			return nil, err
 		}
-		if held, ok := below.valueOf(feat); ok {
+		held, ok, err := ec.valueOf(below, feat, sub.Name)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			below.held = held
 			return below, nil
 		}
@@ -199,7 +229,7 @@ func (ec *EvalContext) gatherFrom(owner *symbols.Symbol, sub *EffectiveFeature, 
 	return ec.gatheredFrom(val, err)
 }
 
-// gatheredFrom is what a subsetter read as val holds.
+// gatheredFrom is what a subsetter read as val holds; an unknown value of count zero is none.
 func (ec *EvalContext) gatheredFrom(val Value, err error) (*gathered, error) {
 	if err != nil {
 		return nil, err
@@ -208,7 +238,10 @@ func (ec *EvalContext) gatheredFrom(val Value, err error) (*gathered, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &gathered{held: held}, ec.ctx.chargeElements(int64(len(held)))
+	if err := ec.ctx.chargeElements(int64(len(held))); err != nil {
+		return nil, err
+	}
+	return &gathered{held: slices.DeleteFunc(slices.Clone(held), certainlyEmpty)}, nil
 }
 
 // holdGathered holds the values gathered as those of sym: a unique feature holds each once, and

@@ -2,9 +2,8 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"testing"
-
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
 // TestRuntimeRobustnessGatheredFeature reads a check's own collection from subsetters that give it
@@ -39,33 +38,32 @@ func TestRuntimeRobustnessGatheredFeature(t *testing.T) {
 	}
 }
 
-// TestGatheredValueOverDefault gives a feature with a `default` what its subsetters surely hold; an
-// open one that may hold none leaves the count open, since the default would then apply.
-func TestGatheredValueOverDefault(t *testing.T) {
-	open := func(fewest int64) Value {
-		count := semantics.CountRange(1)
-		count.Lower.Value = fewest
-		return NewUndeterminedValue("open", count)
-	}
-	withDefault := scopedExpr{valued: true, fallback: true}
-	if _, ok := (&gathered{}).valueOf(withDefault); ok {
-		t.Error("subsetters holding nothing mask the default")
-	}
-	for _, tc := range []struct {
-		name  string
-		g     gathered
-		exact bool
-	}{
-		{"surely one value", gathered{held: []Value{open(1)}}, true},
-		{"maybe none", gathered{held: []Value{open(0)}}, false},
-		{"maybe none, along another path", gathered{shared: []Value{open(0)}}, false},
-	} {
-		held, ok := tc.g.valueOf(withDefault)
-		if !ok || len(held) != 1 {
-			t.Fatalf("%s: held = %v, %v, want one undetermined value", tc.name, held, ok)
+// TestGatheredSharedPathsHoldOneValue reads a subsetter reached along paths that split and merge
+// repeatedly: what is kept of it does not grow with the number of paths.
+func TestGatheredSharedPathsHoldOneValue(t *testing.T) {
+	const layers = 10
+	body := `ref a0 : Integer[0..*] nonunique; ref b0 : Integer[0..*] nonunique subsets a0;`
+	for i := 1; i <= layers; i++ {
+		for _, side := range []string{"a", "b"} {
+			body += fmt.Sprintf(" ref %s%d : Integer[0..*] nonunique subsets a%d, b%d;", side, i, i-1, i-1)
 		}
-		if _, exact := countOf(held[0]).Exactly(); exact != tc.exact {
-			t.Errorf("%s: count exact = %v, want %v", tc.name, exact, tc.exact)
+	}
+	src := fmt.Sprintf(`package test { private import ScalarValues::Integer;
+		constraint def Check { %s in leaf : Integer subsets a%d, b%d = 5; a0 == 5 } }`, body, layers, layers)
+	idx, _, ctx := buildRuntimeWithLibraries(t, "shared.sysml", parseAndBuild(t, src))
+	check := oneSymbol(t, idx, "test::Check")
+	env := NewEvalContextIn(ctx, check.OwnerScope, nil)
+	env.features = ctx.conditionFeatures(check)
+	g, err := env.checkEnv(nil).gather(check, "a0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.held) != 1 || len(g.shared) > 1 {
+		t.Fatalf("held %d value(s), shared %d, want one and at most one", len(g.held), len(g.shared))
+	}
+	for sub, holds := range g.read {
+		if len(holds) != 1 {
+			t.Errorf("%s keeps %d value(s), want 1", sub.Name, len(holds))
 		}
 	}
 }
