@@ -581,6 +581,15 @@ func TestNegative(t *testing.T) {
 		{"verify_reference_multiplicity", "requirement def R { verify r [1]; }"},
 		{"satisfy_second_multiplicity", "part def T { satisfy requirement s [1] : R [2]; }"},
 		{"satisfy_reference_unclosed_multiplicity", "part def T { satisfy r [2; }"},
+		// A referenced include, perform or exhibit takes one FeatureSpecializationPart
+		// (SysML.xtext:2300, :1415, :1840), so one multiplicity.
+		{"include_reference_second_multiplicity", "part def T { include n [1] [2]; }"},
+		{"include_reference_multiplicity_after_specialization", "part def T { include n :>> b [1] :> n [2]; }"},
+		{"perform_reference_second_multiplicity", "part def T { perform a :>> a0 [1] [2]; }"},
+		{"exhibit_reference_dangling_typing", "part def T { exhibit s : ; }"},
+		{"include_reference_dangling_redefinition", "part def T { include n :>> ; }"},
+		{"perform_reference_terminate", "action def M { perform notify terminate; }"},
+		{"perform_reference_terminate_after_specialization", "action def M { perform notify :> n [1] terminate; }"},
 		{"variant_use_case_no_type", "use case def U { variant use case uc : ; }"},
 		{"assert_not_no_condition", "part def T { assert not ; }"},
 		{"assert_not_no_body_end", "part def T { assert not c { }"},
