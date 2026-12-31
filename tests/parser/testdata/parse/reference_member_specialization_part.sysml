@@ -29,7 +29,10 @@ package ReferenceMemberSpecializationPart {
         perform a0 :>> a0 [1] ordered;
         exhibit s0 : S [0..1];
         exhibit s0 :>> s0 [1];
+        assert c0 : C;
         assert c0 : C [1];
+        assert ReferenceMemberSpecializationPart::c0 : C;
+        assert c0 subsets c0 { }
         assert not c0 :>> c0 [1] { }
         event o0 : O [1] :> o0;
     }
@@ -40,5 +43,25 @@ package ReferenceMemberSpecializationPart {
 
     requirement q {
         frame k0 :> k0 [1];
+    }
+
+    constraint guarded {
+        assert c0 : C;
+        assert not ReferenceMemberSpecializationPart::c0 [1] :> c0;
+        assert c0;
+        assert c0 ordered : C;
+        assert not c0 nonunique;
+        assert c0 nonunique : C;
+        assert c0 ordered;
+    }
+
+    calc measured {
+        in x : C;
+        assert c0 : C;
+        assert c0 : C ordered nonunique;
+        assert c0 ordered : C;
+        assert c0 nonunique : C;
+        assert c0 ordered;
+        1
     }
 }

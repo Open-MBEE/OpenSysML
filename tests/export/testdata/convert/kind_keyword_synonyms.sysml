@@ -12,7 +12,7 @@ package Synonyms {
     state def Idle;
     part def Vehicle {
         exhibit idling : Idle;
-        assert safe : Safe;
+        assert constraint safe : Safe;
         inv alsoSafe : Safe;
     }
     rendering def AsTree;

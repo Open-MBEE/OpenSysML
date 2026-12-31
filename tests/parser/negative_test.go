@@ -391,6 +391,13 @@ func TestNegative(t *testing.T) {
 		// A rendering reference takes no value: ViewRenderingUsage has no
 		// ValuePart, unlike the performed action reference that shares its shape.
 		{"render_reference_value", "view def V { render r = 3; }"},
+		// Nor does an asserted constraint reference (SysML v2 8.2.2.20.2,
+		// AssertConstraintUsage), and its typing needs a type.
+		{"assert_reference_value", "part def D { assert c = true; }"},
+		{"assert_reference_value_after_typing", "part def D { assert c : C = true; }"},
+		{"assert_reference_dangling_typing", "part def D { assert P::c : ; }"},
+		{"assert_reference_value_in_constraint", "constraint k { assert c : C = true; }"},
+		{"assert_reference_dangling_typing_in_calc", "calc k { assert c : ; 1 }"},
 
 		// FramedConcernMember is a RequirementBodyItem, ElementFilterMember a
 		// package/view-body item, and AcceptNode an ActionBodyItem (SysML.xtext):

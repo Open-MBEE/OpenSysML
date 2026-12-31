@@ -2408,11 +2408,10 @@ either of the keyword's two places, `perform a` and `perform action a`. With a
 `sysml:declaredName` under `perform`, `exhibit`, `entry`/`do`/`exit` or `event`
 the name has no place at all: `event e;` names the `e` it refers to, and the
 declaration is spelled `event occurrence e;`, which the graph does not state.
-Under `assert` a name is read only where a typing, specialization, `references`
-clause or value follows it (`assert safe : Safe;`, which the parser reads as a
-declaration), so a named assertion that nothing but a body or a multiplicity
-follows — `assert c { … }`, `assert c[1]` — is refused rather than written as a
-reference to a different constraint. The parser never produces these shapes
+The same holds under `assert`: the name after it is the constraint the
+assertion refers to, whatever follows (`assert safe : Safe;` types the
+reference, SysML v2 7.20.3), and the declaration is spelled
+`assert constraint safe : Safe;`. The parser never produces these shapes
 (`perform;` declares a feature named `perform`), so only a graph from another
 tool, or one edited by hand, states them; the decoder's refusal names the
 keyword and the fact at odds.
