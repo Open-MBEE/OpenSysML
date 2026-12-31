@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -41,7 +42,7 @@ func (s *Server) identityActions(name string, doc *model.Document, want source.S
 		out = append(out, protocol.CodeAction{
 			Title: fmt.Sprintf("Bind '%s' to a project", sym.Name),
 			Kind:  new(identityActionKind),
-			Edit:  workspaceEdit(uri, positionsOf(doc), annotate(doc.Content, []annotation{projectRef(root)})),
+			Edit:  workspaceEdit(uri, positionsOf(doc), annotate(doc.Content, []annotation{projectRef(doc.Content, root)})),
 		})
 	}
 	if info.Annotated || info.Fixed() {
@@ -51,11 +52,15 @@ func (s *Server) identityActions(name string, doc *model.Document, want source.S
 	if err != nil {
 		return nil, err
 	}
+	note, ok := elementID(doc.Content, info.Symbol, id)
+	if !ok {
+		return out, nil
+	}
 	title := fmt.Sprintf("Annotate '%s' with a minted element id", sym.Name)
-	notes := []annotation{elementID(info.Symbol, info.FQN, id)}
+	notes := []annotation{note}
 	if info.Scope == nil {
 		title += fmt.Sprintf(" and bind '%s' to a project", root.Name)
-		notes = append([]annotation{projectRef(root)}, notes...)
+		notes = append([]annotation{projectRef(doc.Content, root)}, notes...)
 	}
 	out = append(out, protocol.CodeAction{
 		Title: title,
@@ -99,27 +104,63 @@ func trimComments(tokens []lexer.Token) []lexer.Token {
 	return tokens
 }
 
-// annotation is one metadata annotation to write: inline in the target's body
-// when it has one, else standalone (about-form) at the end of the file.
+// annotation is one metadata annotation to write: at the head of a body, or at
+// the end of the file when body is empty.
 type annotation struct {
-	target *symbols.Symbol
-	inline string
-	about  string
+	body source.Span
+	text string
 }
 
-func elementID(target *symbols.Symbol, fqn, id string) annotation {
-	path := source.QualifiedNameText(fqn)
-	return annotation{target: target, inline: identity.ElementIdInline(id), about: identity.ElementIdAbout(path, id)}
+// elementID annotates target inline when it has a body, else by name where that
+// name resolves to it; ok is false when nowhere does.
+func elementID(content []byte, target *symbols.Symbol, id string) (note annotation, ok bool) {
+	if body, hasBody := identity.BodyOf(content, target.DeclSpan); hasBody {
+		return annotation{body, identity.ElementIdInline(id)}, true
+	}
+	within, path := aboutPlaceOf(target)
+	about := identity.ElementIdAbout(source.QualifiedNameOf(namesOf(path)), id)
+	if within == nil {
+		return annotation{text: about}, true
+	}
+	// Of two members of one name, a reference in their owner's body means the first.
+	for _, sym := range path {
+		if first, _ := sym.OwnerScope.LookupLocal(sym.Name); first != sym {
+			return annotation{}, false
+		}
+	}
+	body, hasBody := identity.BodyOf(content, within.DeclSpan)
+	return annotation{body, about}, hasBody
+}
+
+// aboutPlaceOf is where a declaration is nameable: path, outermost first, leads
+// to it from the body of within, or from the end of the file when within is nil.
+func aboutPlaceOf(sym *symbols.Symbol) (within *symbols.Symbol, path []*symbols.Symbol) {
+	path = []*symbols.Symbol{sym}
+	for owner := sym.Owner(); owner != nil; sym, owner = owner, owner.Owner() {
+		if !owner.Named() || !symbols.VisibleOutside(sym.Visibility) {
+			within = owner
+			break
+		}
+		path = append(path, owner)
+	}
+	slices.Reverse(path)
+	return within, path
+}
+
+func namesOf(path []*symbols.Symbol) []string {
+	names := make([]string, len(path))
+	for i, sym := range path {
+		names[i] = sym.Name
+	}
+	return names
 }
 
 // projectRef binds a root declaration, so its qualified name is its own.
-func projectRef(target *symbols.Symbol) annotation {
-	path := source.NameText(target.Name)
-	return annotation{
-		target: target,
-		inline: identity.ProjectRefInline(placeholderProjectID),
-		about:  identity.ProjectRefAbout(path, placeholderProjectID),
+func projectRef(content []byte, target *symbols.Symbol) annotation {
+	if body, hasBody := identity.BodyOf(content, target.DeclSpan); hasBody {
+		return annotation{body, identity.ProjectRefInline(placeholderProjectID)}
 	}
+	return annotation{text: identity.ProjectRefAbout(source.NameText(target.Name), placeholderProjectID)}
 }
 
 // annotate computes the edits writing the annotations, in order, without
@@ -127,21 +168,20 @@ func projectRef(target *symbols.Symbol) annotation {
 func annotate(content []byte, notes []annotation) []diag.Edit {
 	var edits []diag.Edit
 	var appended []string
-	inline := make(map[*symbols.Symbol][]string)
-	var order []*symbols.Symbol
+	inBody := make(map[source.Span][]string)
+	var order []source.Span
 	for _, note := range notes {
-		if _, hasBody := identity.BodyOf(content, note.target.DeclSpan); !hasBody {
-			appended = append(appended, note.about)
+		if note.body.Len == 0 {
+			appended = append(appended, note.text)
 			continue
 		}
-		if _, seen := inline[note.target]; !seen {
-			order = append(order, note.target)
+		if _, seen := inBody[note.body]; !seen {
+			order = append(order, note.body)
 		}
-		inline[note.target] = append(inline[note.target], note.inline)
+		inBody[note.body] = append(inBody[note.body], note.text)
 	}
-	for _, target := range order {
-		body, _ := identity.BodyOf(content, target.DeclSpan)
-		edits = append(edits, identity.InsertInBody(content, body, inline[target])...)
+	for _, body := range order {
+		edits = append(edits, identity.InsertInBody(content, body, inBody[body])...)
 	}
 	if len(appended) > 0 {
 		text := strings.Join(appended, "\n") + "\n"

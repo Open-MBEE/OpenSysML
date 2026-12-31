@@ -184,7 +184,10 @@ OpenSysML mints ids in exactly two places, never during parsing or analysis:
   minted element id" code action (kind `refactor.rewrite`) on the declaration's header
   (a cursor on it, or a selection of it — whole-line selections included), minting a
   UUID v4 and inserting the annotation as a text edit — inline at the head of a body,
-  standalone about-form at the end of the file for a bodiless declaration. Under
+  standalone about-form at the end of the file for a bodiless declaration, or at the head
+  of the owner's body when the name resolves only from there (a `private` or `protected`
+  member, or one below an unnamed owner). It is not offered on the second of two such
+  members of one name, which no annotation can address. Under
   no `ProjectRef`, the same edit also binds the root with a placeholder `projectId` for
   the user to fill in; a bare "Bind … to a project" action does that alone.
 - **On import from a repository**, elements arrive with ids; the writer emits
