@@ -230,6 +230,52 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 	return ctx.InstantiateRead(sym, nil)
 }
 
+// SubjectObject returns the object a check naming sym is about, standing on its own from then
+// on: the one a read of the usage reaches, whatever made it, else one instantiated here.
+func (ctx *Context) SubjectObject(sym *symbols.Symbol) (*Instance, error) {
+	sym = ctx.declaredSymbol(sym)
+	if !ctx.registersOccurrence(sym) {
+		return ctx.Instantiate(sym)
+	}
+	objs, denoted, err := ctx.suppliedObjects(sym)
+	if err != nil {
+		return nil, err
+	}
+	if !denoted {
+		return ctx.Instantiate(sym)
+	}
+	if len(objs) != 1 {
+		return ctx.instantiateBeside(sym)
+	}
+	inst := objs[0]
+	if !inst.explicit {
+		ctx.noteProbeUndo(func() { inst.explicit = false })
+		inst.explicit = true
+	}
+	return inst, nil
+}
+
+// suppliedObjects is the objects bindings or subsetting usages give a namespace usage, and
+// whether any do, found as a run of its own: an earlier run's steps are not charged to it.
+func (ctx *Context) suppliedObjects(sym *symbols.Symbol) ([]*Instance, bool, error) {
+	defer ctx.beginRun()()
+	if objs, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
+		return objs, bound, err
+	}
+	return ctx.namespacedSubsetObjects(sym)
+}
+
+// instantiateBeside makes an object standing for a usage that denotes none or several in a check;
+// it is never recorded as what the usage denotes, so its own behaviors read those objects too.
+func (ctx *Context) instantiateBeside(sym *symbols.Symbol) (*Instance, error) {
+	inst, err := ctx.instantiateAs(sym, 0)
+	if err != nil {
+		return nil, err
+	}
+	inst.explicit = true
+	return inst, nil
+}
+
 // InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
 // the context to where it stood, undoing what the older objects the creation
 // reached did and what the trace recorded.
@@ -1251,6 +1297,9 @@ func (inst *Instance) getFeatureValue(ctx *Context, name string, open *openPopul
 	if err == nil {
 		err = inst.refuseBoundOutside(ctx, fv, key)
 	}
+	if err == nil {
+		err = ctx.fixedValuesAgree(inst, fv, name)
+	}
 	if err != nil {
 		// A default read back by what replaces it is one cycle, told the same way by every feature in it.
 		var back *defaultReadBack
@@ -1675,6 +1724,12 @@ func (inst *Instance) materializeIntrinsicValue(ctx *Context, name string, open 
 			err = inst.readUngivenDeriving(ctx, fv, name)
 		}
 		ctx.afterWrite(fv, before)
+		if err != nil {
+			return err
+		}
+		if err = ctx.rereadSkipping(inst, fv, name); err != nil {
+			ctx.invalidate([]*FeatureValue{fv})
+		}
 		return err
 	})
 	if err != nil {
@@ -1960,7 +2015,7 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 // subsets it, a link stated of it or its namespace class gives it its values.
 func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, name string) (*FeatureValue, error) {
 	// One a feature below populates holds that feature's values, which the collection's value then reads.
-	if !ctx.populatedBelow(inst, name) {
+	if inst.subsetsDerivingCollection(ctx, fv) && !ctx.populatedBelow(inst, name) {
 		if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
 			return nil, err
 		}
@@ -1983,12 +2038,24 @@ func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, nam
 	return inst.holdContributions(ctx, fv, name)
 }
 
+// derivingCollection reports a collection of inst whose value is being derived.
+func (inst *Instance) derivingCollection(ctx *Context, name string) bool {
+	above := inst.FeatureValues[name]
+	return above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: name}]
+}
+
+// subsetsDerivingCollection reports whether fv subsets a collection whose value is being derived.
+func (inst *Instance) subsetsDerivingCollection(ctx *Context, fv *FeatureValue) bool {
+	return slices.ContainsFunc(ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), func(sub string) bool {
+		return inst.derivingCollection(ctx, sub)
+	})
+}
+
 // readDerivingSubsetted reads each collection fv subsets whose value is being derived:
 // one whose value is reading fv is a cycle.
 func (inst *Instance) readDerivingSubsetted(ctx *Context, fv *FeatureValue, name string) error {
 	for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
-		above := inst.FeatureValues[sub]
-		if above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}] {
+		if inst.derivingCollection(ctx, sub) {
 			if _, err := inst.GetFeatureValue(ctx, sub); err != nil {
 				return ctx.belowErr(inst, "subsetted", sub, name, err)
 			}
@@ -2526,12 +2593,15 @@ func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key feature
 			return nil
 		}
 		stated, held := elementsOf(again), elementsOf(fv.HeldValue())
-		if len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
-			return !slices.ContainsFunc(held, func(in Value) bool {
+		differs := len(stated) != len(held)
+		for i := 0; i < len(stated) && !differs; i++ {
+			same := func(in Value) bool {
 				// Two values the model leaves undetermined are no two values to disagree.
-				return ctx.equalValues(value, in) || value.Kind == ValUndetermined && in.Kind == ValUndetermined
-			})
-		}) {
+				return ctx.equalValues(stated[i], in) || stated[i].Kind == ValUndetermined && in.Kind == ValUndetermined
+			}
+			differs = !same(held[i]) && !slices.ContainsFunc(held, same)
+		}
+		if differs {
 			return fmt.Errorf("%w: %s.%s: the value of %s reads %s, and no value %s draws from it agrees with it",
 				ErrCyclicFeatureValue, inst.Type.Name, key.feature, key.feature, below.Name, below.Name)
 		}
@@ -3560,6 +3630,9 @@ func (ctx *Context) valueBinds(feat *EffectiveFeature) bool {
 	}
 	return !ctx.bodyGovernsInheritedValue(feat)
 }
+
+// ValueBinds reports whether the value bound to feat governs it, as valueBinds does.
+func (ctx *Context) ValueBinds(feat *EffectiveFeature) bool { return ctx.valueBinds(feat) }
 
 // bodyGovernsInheritedValue reports whether a feature's own body values what the value
 // it inherits from the declaration it redefines would supply, superseding that value.

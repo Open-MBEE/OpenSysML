@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -73,8 +74,10 @@ func (ctx *Context) ExecuteOccurrence(sym *symbols.Symbol) (*OccurrenceRun, erro
 // lifeline the use leaves unbound is the outer lifeline of its name, as an
 // interaction use covers the lifelines of the interaction using it. active holds
 // the occurrences being performed, so a use of one of them is refused rather than
-// recursed into.
-func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lower.SequenceGraph, run *OccurrenceRun, outer map[string]*Instance, active map[*symbols.Symbol]bool) error {
+// recursed into. An interaction that fails takes back the messages it posted and
+// did not deliver: they are held for target events only it reaches, so nothing
+// else could take them.
+func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lower.SequenceGraph, run *OccurrenceRun, outer map[string]*Instance, active map[*symbols.Symbol]bool) (err error) {
 	objects := make(map[*symbols.Symbol]*Instance, len(graph.Lifelines))
 	byName := make(map[string]*Instance, len(graph.Lifelines))
 	for _, line := range graph.Lifelines {
@@ -92,6 +95,14 @@ func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lowe
 		byName[line.Name] = obj
 	}
 	posted := make(map[*lower.Transfer]uint64, len(graph.Transfers))
+	defer func() {
+		if err == nil {
+			return
+		}
+		for _, serial := range posted {
+			ctx.takeMessage(func(m Message) bool { return m.Serial == serial })
+		}
+	}()
 	post := func(t *lower.Transfer) error {
 		serial, err := ctx.postTransfer(sym, inst, t, objects[t.From.Lifeline], objects[t.To.Lifeline])
 		if err != nil {
@@ -122,6 +133,7 @@ func (ctx *Context) runSequence(sym *symbols.Symbol, inst *Instance, graph *lowe
 			if err != nil {
 				return err
 			}
+			delete(posted, t)
 			run.Transfers = append(run.Transfers, performed)
 		}
 		for _, perform := range ev.Performs {
@@ -382,51 +394,60 @@ func (ctx *Context) performInputs(perform *symbols.Symbol, inst *Instance) (map[
 // transferMessage builds the message a transfer posts: typed by the payload its
 // `of` clause states (a declared payload's type, else the named type), named as
 // the message is, and carrying the payload's value evaluated on the occurrence.
+// It is held for the transfer's target event, where takeTransfer takes it.
 func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Instance) (Message, error) {
 	msg := NamedSignalMessage(t.Name, to)
-	msg.EventName = t.Name
+	msg.EventName, msg.Delivery = t.Name, deliverEvent
 	if t.Payload == nil || t.Payload.Payload == nil && t.Payload.PayloadDecl == nil {
 		return msg, nil
 	}
-	scope := t.Message.OwnerScope
-	if t.Payload.PayloadDecl != nil {
-		decl := t.Payload.PayloadDecl
-		if typ := ctx.payloadType(t.Message, decl); typ != nil {
-			msg.SignalType, msg.Signal = typ.Name, typ
+	if decl := t.Payload.PayloadDecl; decl != nil {
+		if types := ctx.payloadTypes(t.PayloadOf, decl); len(types) > 0 {
+			msg.SignalType, msg.Signal, msg.Signals = types[0].Name, types[0], types[1:]
 		}
-		if decl.Value != nil {
-			value, err := ctx.EvalWithScopeOn(decl.Value, scope, inst)
-			if err != nil {
-				return msg, fmt.Errorf("%w: message %s: %w", errUnboundPayload, t.Name, err)
-			}
-			msg.Value = &value
-			if obj, ok := ctx.payloadObject(value); ok {
-				msg.Payload = ctx.payloadFeatures(obj)
-				if msg.Signal == nil && obj.Type != nil {
-					msg.SignalType, msg.Signal = obj.Type.Name, obj.Type
-				}
-			}
-		}
+	} else if typ, ok := ctx.Resolver().ResolveTarget(t.PayloadOf.OwnerScope, t.Payload.Payload); ok {
+		msg.SignalType, msg.Signal = typ.Name, typ
+	}
+	if t.ValueOf == nil {
 		return msg, nil
 	}
-	if typ, ok := ctx.Resolver().ResolveTarget(scope, t.Payload.Payload); ok {
-		msg.SignalType, msg.Signal = typ.Name, typ
+	value, err := ctx.EvalWithScopeOn(t.Value, t.ValueOf.OwnerScope, inst)
+	if err != nil {
+		return msg, fmt.Errorf("%w: message %s: %w", errUnboundPayload, t.Name, err)
+	}
+	msg.Value = &value
+	if obj, ok := ctx.payloadObject(value); ok {
+		msg.Payload = ctx.payloadFeatures(obj)
+		if msg.Signal == nil && obj.Type != nil {
+			msg.SignalType, msg.Signal = obj.Type.Name, obj.Type
+		}
 	}
 	return msg, nil
 }
 
-// payloadType is the definition a declared payload is typed by, nil for none.
-func (ctx *Context) payloadType(message *symbols.Symbol, decl *ast.Usage) *symbols.Symbol {
+// payloadTypes are the definitions a declared payload is typed by, the one its
+// feature is held as first, none for an untyped one. A payload of several types
+// is an instance of each (KerML 7.3.4.2).
+func (ctx *Context) payloadTypes(message *symbols.Symbol, decl *ast.Usage) []*symbols.Symbol {
 	payload := message.Scope.MemberDeclaring(decl)
 	if payload == nil {
 		return nil
 	}
+	var types []*symbols.Symbol
 	for _, feat := range ctx.FeaturesOf(message) {
-		if feat.Symbol == payload {
-			return feat.Type
+		if feat.Symbol == payload && feat.Type != nil {
+			types = append(types, feat.Type)
 		}
 	}
-	return nil
+	if len(types) == 0 || ctx.model.semantics == nil {
+		return types
+	}
+	for _, typ := range ctx.model.semantics.FeatureTypes(payload) {
+		if !slices.Contains(types, typ) {
+			types = append(types, typ)
+		}
+	}
+	return types
 }
 
 // payloadObject is the object a payload value holds, if it holds one.

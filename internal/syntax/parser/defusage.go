@@ -1441,8 +1441,8 @@ func (p *Parser) checkPrefixOrder(o *prefixOrder, t lexer.Token) {
 	o.rank, o.word = rank, t.KeywordID
 }
 
-// misplacedVisibility reports a visibility keyword at the cursor after another visibility or a prefix
-// keyword: a member states one visibility, before any other prefix (SysML.xtext MemberPrefix).
+// misplacedVisibility reports a visibility keyword at the cursor after another visibility, a prefix
+// keyword or `return`: a member states one visibility, before any other prefix (SysML.xtext MemberPrefix).
 func (p *Parser) misplacedVisibility() bool {
 	last, ok := p.lastToken()
 	if !ok {
@@ -1452,7 +1452,7 @@ func (p *Parser) misplacedVisibility() bool {
 	switch {
 	case last.Kind == lexer.Keyword && isVisibilityKeyword(last.KeywordID):
 		p.error(t.Span, "a member states one visibility, and '"+last.KeywordID+"' already gave it")
-	case last.Kind == lexer.Keyword && featureModifierKeywords[last.KeywordID],
+	case last.Kind == lexer.Keyword && (featureModifierKeywords[last.KeywordID] || last.KeywordID == "return"),
 		last.Kind == lexer.Identifier && p.src.Text(last.Span) == varPrefixWord:
 		p.error(t.Span, "a visibility comes first: write '"+t.KeywordID+"' before '"+p.src.Text(last.Span)+"'")
 	default:
@@ -1507,6 +1507,11 @@ func (p *Parser) parsePostModifiers(kind ast.UsageKind) featureMods {
 // into m and reports whether it closed one; any other kind has it diagnosed.
 func (p *Parser) parseTerminateClose(kind ast.UsageKind, m *featureMods) bool {
 	t := p.advance()
+	if p.referenceMember != "" {
+		// A TerminateNode declares its own action (SysML.xtext TerminateNode).
+		p.error(t.Span, "'terminate' closes an action usage that declares its action: a '"+p.referenceMember+"' reference names an existing one")
+		return false
+	}
 	if kind != ast.UsageAction {
 		p.error(t.Span, "'terminate' closes an action usage: a "+kind.String()+" usage is no terminate action usage")
 		return false
@@ -1584,6 +1589,12 @@ func (p *Parser) parsePortionPrefix(start int, mods *featureMods, prefixes *[]*a
 // parseDefUsage parses a definition or usage declaration. The caller has
 // already established (via atDefUsageStart) that a def/usage begins here.
 func (p *Parser) parseDefUsage(start int) ast.Node {
+	return p.parseDefUsageAfter(start, false)
+}
+
+// parseDefUsageAfter parses a definition or usage declaration. After `return` a usage is
+// written with one kind keyword, where elsewhere a second one after it is read past.
+func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 	// Parse optional `#MetadataType` prefixes (user-defined keywords)
 	prefixes := p.parsePrefixMetadata()
 
@@ -1870,10 +1881,9 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 				p.error(p.peek().Span, "expected a use case reference after 'include'")
 			}
 
-			// Optional multiplicity after reference
-			if p.at(lexer.LBracket) {
-				u.Multiplicity = p.parseMultiplicity()
-			}
+			// FeatureSpecializationPart? ValuePart? (SysML.xtext:2300)
+			p.parseFeatureSpecializationPart(u)
+			p.parseUsageValue(u)
 
 			// Expect semicolon or body
 			if p.accept2(lexer.Semicolon) {
@@ -2034,7 +2044,9 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 	// declaration's name (`attribute item : Integer` names the attribute
 	// `item`), and consuming it here would silently discard that name.
 	kindKeyword := kw
+	var secondary lexer.Token
 	if p.atSecondaryKind(kw) {
+		secondary = p.peek()
 		kindKeyword = p.peek().KeywordID
 		defKind = p.definitionKindOf(kindKeyword)
 		// `analysis case` keeps the kind its first word declares and both words
@@ -2076,12 +2088,25 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 	if strings.Contains(kindKeyword, " ") {
 		keyword = kindKeyword
 	}
+	if returned && keyword == kw && secondary.Span.Len > 0 {
+		p.reportSecondKindOfReturn(kw, secondary)
+	}
 	// A KerML classifier is read as a usage and classified later, but its
 	// prefix is still TypePrefix (KerML.xtext:313).
 	if p.src.Kind() == source.KindKerML && isKerMLClassifierDefinitionKeyword(kw) {
 		p.checkDefinitionPrefix(mods)
 	}
 	return applyPrefixes(p.parseUsage(start, p.usageKindOf(kw), keyword, mods, isAll))
+}
+
+// reportSecondKindOfReturn refuses the keyword written after the kind keyword of a return
+// parameter: a prefix word stands before the kind, and no second kind follows it.
+func (p *Parser) reportSecondKindOfReturn(kind string, second lexer.Token) {
+	if usagePrefixRank(second.KeywordID) > 0 {
+		p.error(second.Span, "a usage prefix comes before the kind keyword: write '"+second.KeywordID+"' before '"+kind+"'")
+		return
+	}
+	p.error(second.Span, "'"+second.KeywordID+"' cannot follow '"+kind+"': a return parameter is declared with one kind keyword")
 }
 
 // parseDefinition parses a definition. keyword is the kind keyword as consumed
@@ -2558,8 +2583,7 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 			if !p.atKeyword("by") {
 				u.Ident = p.parseUsageIdentification(kind)
 			}
-			declRels := p.parseRelationships(declFeature)
-			u.Relationships = append(u.Relationships, declRels...)
+			p.parseFeatureSpecializationPart(u)
 		} else if reqName := p.parseChainedName(); reqName != nil {
 			// SysML.xtext:2119's OwnedReferenceSubsetting reaches a nested feature
 			// through a '.' chain (KerML.xtext:699).
@@ -2567,10 +2591,13 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 				Kind:   ast.RelReferences,
 				Target: reqName,
 			})
-			// The reference form takes specializations of its own:
-			// `verify r :>> massRequirement;` (SysML.xtext:2272,
-			// RequirementVerificationUsage's `FeatureSpecialization*`).
-			u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+			// A satisfaction takes a FeatureSpecializationPart, multiplicity included
+			// (SysML.xtext:2119); a verification `FeatureSpecialization*` (:2272).
+			if keyword == "verify" {
+				u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+			} else {
+				p.parseFeatureSpecializationPart(u)
+			}
 		}
 
 		// ValuePart? — a satisfy usage may bind a value like any usage.
@@ -3334,7 +3361,14 @@ func (p *Parser) parseBodyMember() ast.Node {
 	// Return parameters are admitted by calculation, constraint and case bodies, not requirement bodies.
 	// parseResultMember reports a requirement-body return before parsing it for recovery.
 	if p.isResultKeyword() {
-		return p.parseResultMember()
+		result := p.parseResultMember()
+		if _, declared := result.(*ast.Usage); !declared || vis == ast.VisibilityDefault {
+			return result
+		}
+		m := &ast.Membership{Visibility: vis, Member: result}
+		m.NodeSpan = p.spanFrom(start)
+		m.SetLeadingTrivia(trivia)
+		return m
 	}
 
 	// A KerML relationship written keyword-first: `subset X subsets Y;`,
@@ -3937,12 +3971,18 @@ func (p *Parser) parseReferenceMemberUsage(start int, kind ast.UsageKind, kw, no
 		p.error(p.peek().Span, fmt.Sprintf("expected a %s reference after '%s'", noun, kw))
 	}
 
-	// FeatureSpecializationPart? ValuePart?
-	if p.at(lexer.LBracket) {
-		u.Multiplicity = p.parseMultiplicity()
+	// FeatureSpecializationPart? ValuePart?; a VariantReference takes
+	// `FeatureSpecialization*` (SysML.xtext:640).
+	if kw == "variant" {
+		if p.at(lexer.LBracket) {
+			u.Multiplicity = p.parseMultiplicity()
+		}
+		u.Relationships = append(u.Relationships, p.parseRelationships(declFeature)...)
+	} else {
+		p.referenceMember = kw
+		p.parseFeatureSpecializationPart(u)
+		p.referenceMember = ""
 	}
-	specRels := p.parseRelationships(declFeature)
-	u.Relationships = append(u.Relationships, specRels...)
 	if allowValue {
 		p.parseUsageValue(u)
 	}

@@ -81,6 +81,7 @@ const (
 	pRelatedFeature              = "relatedFeature"
 	pChainingFeature             = "chainingFeature"
 	pOwnedEndFeature             = "ownedEndFeature"
+	pFlowEnd                     = "flowEnd"
 	pImportedNamespace           = "importedNamespace"
 	pImportedMembership          = "importedMembership"
 	pImportedElement             = "importedElement"
@@ -1795,6 +1796,10 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		switch {
 		case payload:
 			// A payload is written after `of` with no kind keyword of its own.
+		case n.DeclaredMessage():
+			// `message` and `abstract flow` state one FlowUsage (SysML v2 8.2.2.16
+			// Message), so only the keyword tells a message with no events apart.
+			e.graph.Add(subject, e.sysx(xDeclaredKeyword), rdf.String(n.Keyword))
 		case verbatimUsage(n):
 			// A verbatim head is reproduced as written, so its keyword needs no
 			// reconstructing and never has to be refused.
@@ -1831,7 +1836,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			portion = portionKeyword(n.Portion)
 		}
 		e.flags(subject, []boolProperty{
-			{"isAbstract", n.IsAbstract || n.IsVariation},
+			{"isAbstract", n.IsAbstract || n.IsVariation || n.DeclaredMessage()},
 			{"isVariation", n.IsVariation},
 			{"isVariant", e.variantMember(n, ownerTerm)},
 			{"isNegated", n.IsNegated},
@@ -2682,7 +2687,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 	// A `message` is a FlowUsage whose ends are the events it relates
 	// (SysML.xtext MessageDeclaration): an EventOccurrenceUsage held through a
 	// ParameterMembership, not the connector-end features a `flow` owns.
-	message := n.Kind == ast.UsageFlow && n.Keyword == "message"
+	message := n.DeclaredMessage()
 	for i, target := range []ast.Node{n.FlowEnds.From, n.FlowEnds.To} {
 		if target == nil {
 			continue

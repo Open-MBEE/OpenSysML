@@ -912,7 +912,7 @@ public final class Connection implements AutoCloseable {
       return false;
     }
     for (String octet : octets) {
-      if (!octet.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(octet) > 255) {
+      if (!octet.matches("0|[1-9]\\d{0,2}") || Integer.parseInt(octet) > 255) {
         return false;
       }
     }

@@ -249,7 +249,9 @@ and specialization targets states `LOOKUP_KIND_ELEMENT_ID`; for a service withou
 `symbol_lookup_kind` the former sets `resolveName` and the latter does not. `members` is every
 member it has (KerML `Type::member`) — the owned ones first, in declaration order, then the
 inherited ones in inheritance order, each with its `kind`, `inherited` and `inheritedFrom`, a
-redefinition masking what it redefines and a private member of a supertype left out. Members
+redefinition masking what it redefines and a private member of a supertype left out. A member of the `{ … }` a feature is valued with is
+read by name (`mount.pin`) but has no id, so `members` and `attributes` list it only once the
+feature redefines it. Members
 inherited from standard-library content are withheld and counted in `withheldLibraryMembers`
 unless the request sets `includeLibraryMembers`, which lists them marked `library`. The
 `symbol_members` capability advertises the field; a service without it answers no `members`.

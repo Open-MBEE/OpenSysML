@@ -166,15 +166,18 @@ func (m *migration) simulationConfig(e *sysmlv1.Element, header, note string) {
 			part := m.freshName(e, "target")
 			results.Target = part
 			m.w.line("part " + writeName(part) + m.targetRelation(target.element) + m.ref(target.element, e) + ";")
+			m.declaresBeside(e, e, writeName(part), "target")
 			switch {
 			case target.usage != "":
 				run := m.freshName(e, "run")
 				results.Behavior = run
 				m.w.line("perform action " + writeName(run) + " ::> " + writeName(part) + "." + writeName(target.usage) + ";")
+				m.declaresBeside(e, e, writeName(run), "run")
 			case target.testCase != nil:
 				run := m.freshName(e, "run")
 				results.Behavior = run
 				m.w.line("verification " + writeName(run) + " : " + m.ref(target.testCase, e) + " { subject " + writeName(target.subject) + " = " + writeName(part) + "; }")
+				m.declaresBeside(e, e, writeName(run), "run")
 			}
 		}
 		if results.Location != "" {

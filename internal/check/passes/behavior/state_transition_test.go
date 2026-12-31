@@ -1,6 +1,7 @@
 package behavior_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -100,6 +101,106 @@ func TestParallelStateTransitionBetweenRegionsWithMetadataPseudostate(t *testing
 		transition first left then right;
 	}
 }`, behavior.CodeParallelStateTransition, behavior.MsgParallelStateTransition)
+}
+
+// A transition between a parallel state's regions is refused by whatever name reaches them
+// (SysML v2 8.3.18.5, 8.3.18.6); states of another machine are not mistaken for them.
+func TestParallelStateTransitionBetweenQualifiedRegions(t *testing.T) {
+	for _, src := range []string{
+		`package test { state def M parallel { state a; state b; transition first M::a then M::b; } }`,
+		`package test { state def M parallel { state a; state b; transition first a then M::b; } }`,
+		`package test { state def M parallel { state a; state b; transition first test::M::a then b; } }`,
+		`package test { state def M { state p parallel { state a; state b; transition first p::a then p::b; } } }`,
+		`package test { state def M parallel { state a; state b; transition first a then b; } }`,
+	} {
+		wantOneError(t, src, behavior.CodeParallelStateTransition, behavior.MsgParallelStateTransition)
+	}
+	for _, d := range transitionDiags(t, `package test {
+	state def N { state a; state b; }
+	state def M parallel { state a; state b; transition first N::a then N::b; }
+}`) {
+		if d.Code == behavior.CodeParallelStateTransition {
+			t.Fatalf("states of another machine reported as regions: %+v", d)
+		}
+	}
+	wantClean(t, `package test { state def M parallel { state a; state b; first M::a then M::b; } }`)
+	// A transition's ends are the features its chains end in, so one through another state so typed is barred too.
+	const foreign = `package test { state other : M;
+	state def M parallel { entry action init; state a; state b; %s } }`
+	for _, src := range []string{
+		`package test { state m parallel { state a; state b; transition first m.a then m.b; } }`,
+		`package test { state def Top { state m parallel { state a; state b; transition first m.a then m.b; } } }`,
+		`package test { state def Top { state outer { state m parallel { state a; state b; transition first outer.m.a then outer.m.b; } } } }`,
+		fmt.Sprintf(foreign, `transition first other.a then other.b;`),
+		fmt.Sprintf(foreign, `transition first init then other.a;`),
+	} {
+		wantOneError(t, src, behavior.CodeParallelStateTransition, behavior.MsgParallelStateTransition)
+	}
+	// For the endpoint checks a chain is one of this state's regions only through the state itself:
+	// `other.a` is a vertex like any other, so the succession is read as outside a parallel state.
+	wantOneError(t, fmt.Sprintf(foreign, `succession first init then other.a;`), "endpoint-not-of-machine", "not a vertex")
+	wantOneError(t, fmt.Sprintf(foreign, `first init then other.a;`), "endpoint-not-of-machine", "not a vertex")
+	wantClean(t, fmt.Sprintf(foreign, `junction j; succession first j then other.a;`))
+	wantClean(t, `package test { state def Top { state m parallel { state a; state b; succession first m.a then m.b; } } }`)
+}
+
+// A succession between a region and something else has that other end checked, by whatever name the
+// region is reached: a state of another machine is no vertex, one of this machine or its entry action is.
+func TestParallelStateSuccessionChecksItsOtherEnd(t *testing.T) {
+	const (
+		inDefinition = `package test { state def Other { state x; } state other : Other;
+	state def M parallel { state a; state b; state c { state j; } %s } }`
+		inUsage = `package test { state def Other { state x; }
+	state def Top { state t; state m parallel { state a; state b; %s } } }`
+	)
+	type form struct{ model, body, foreign string }
+	spellings := func(model, body string, names ...string) []string {
+		var srcs []string
+		for _, name := range names {
+			srcs = append(srcs, fmt.Sprintf(model, fmt.Sprintf(body, name)))
+		}
+		return srcs
+	}
+	for _, f := range []form{
+		{inDefinition, `succession first %s then Other::x;`, "Other::x"},
+		{inDefinition, `succession s first %s then Other::x;`, "Other::x"},
+		{inDefinition, `succession first Other::x then %s;`, "Other::x"},
+		{inDefinition, `first %s then Other::x;`, "Other::x"},
+		{inDefinition, `succession first %s then other.x;`, "other.x"},
+		{inDefinition, `first other.x then %s;`, "other.x"},
+		{inUsage, `succession first %s then Other::x;`, "Other::x"},
+	} {
+		names := []string{"a", "M::a", "test::M::a"}
+		if f.model == inUsage {
+			names = []string{"a", "m::a", "Top::m::a"}
+		}
+		for _, src := range spellings(f.model, f.body, names...) {
+			d := wantOneError(t, src, "endpoint-not-of-machine", f.foreign)
+			if got := src[d.Span.Offset : d.Span.Offset+d.Span.Len]; got != f.foreign {
+				t.Errorf("%s: reported at %q, want %q", src, got, f.foreign)
+			}
+		}
+	}
+	for _, f := range []form{
+		{inDefinition, `entry action init; succession first init then %s;`, ""},
+		{inDefinition, `succession first %s then c.j;`, ""},
+		{inDefinition, `succession first %s then b;`, ""},
+		{inUsage, `succession first %s then t;`, ""},
+		{inUsage, `succession first t then %s;`, ""},
+		{inUsage, `first %s then t;`, ""},
+	} {
+		names := []string{"a", "M::a"}
+		if f.model == inUsage {
+			names = []string{"a", "m::a"}
+		}
+		for _, src := range spellings(f.model, f.body, names...) {
+			wantClean(t, src)
+		}
+	}
+	// A junction that only a succession to a region leaves has no outgoing transition.
+	for _, src := range spellings(inDefinition, `junction j; succession first j then %s;`, "a", "M::a") {
+		wantOneError(t, src, "no-outgoing-transition", "junction j")
+	}
 }
 
 // wantClean fails when the pass reports anything about a legal model, which is

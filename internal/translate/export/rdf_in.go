@@ -832,6 +832,9 @@ type decoder struct {
 	// parameterOwned indexes the ParameterMembership elements by the namespace
 	// each names as its own, built on first lookup.
 	parameterOwned map[string][]rdf.Term
+	// flowEndOwned is the first sysml:FlowEnd each owner holds by the end's own
+	// statement of it; built when a `message` keyword is first checked.
+	flowEndOwned map[string]rdf.Term
 	// byQName keys the elements' qualified names on their canonical form, built
 	// on first lookup.
 	byQName map[string]string
@@ -3373,6 +3376,41 @@ func (h *usageHeadWriter) leadingWords() error {
 	return nil
 }
 
+// ownedFlowEnd is a sysml:FlowEnd the flow owns: one of the ends its head writes, one of its owned
+// features, or one only the end's own side states (Type::ownedFeature is derived, KerML 8.3.3.1.10).
+func (d *decoder) ownedFlowEnd(el *element) (rdf.Term, bool) {
+	// The ends' own error surfaces where the head writes them.
+	owned, _ := d.standardEndFeatures(el)
+	for _, property := range []string{pOwnedFeature, pOwnedEndFeature, pOwnedMember, pFlowEnd} {
+		owned = append(owned, d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+property)...)
+	}
+	for _, feature := range owned {
+		if d.metaclass(feature) == mFlowEnd {
+			return feature, true
+		}
+	}
+	if d.flowEndOwned == nil {
+		d.flowEndOwned = map[string]rdf.Term{}
+		for _, subject := range d.graph.Subjects() {
+			if d.metaclass(subject) != mFlowEnd {
+				continue
+			}
+			owner := firstIRI(d.graph, subject, pOwner, pOwningType, pOwningNamespace).Value
+			if m, stated := d.owningMembership[subject.Value]; stated {
+				owner = m.owner
+			} else if m, stated := d.nodeMemberships[subject.Value]; stated {
+				// An end the head writes is owned through a node membership (isNodeMembership).
+				owner = m.owner
+			}
+			if _, seen := d.flowEndOwned[owner]; !seen {
+				d.flowEndOwned[owner] = subject
+			}
+		}
+	}
+	end, found := d.flowEndOwned[el.iri]
+	return end, found
+}
+
 // kindKeyword settles the kind keyword where the element says more than the graph recorded.
 func (h *usageHeadWriter) kindKeyword() error {
 	d, el, kind := h.d, h.el, h.kind
@@ -3383,6 +3421,16 @@ func (h *usageHeadWriter) kindKeyword() error {
 		if ends, err := d.messageEnds(el); err == nil && len(ends) > 0 {
 			h.keyword = "message"
 		}
+	}
+	if kind == ast.UsageFlow && h.keyword == "message" {
+		if end, owned := d.ownedFlowEnd(el); owned {
+			return &UnsupportedError{
+				What: fmt.Sprintf("the `message` declaration <%s>", el.iri),
+				Note: fmt.Sprintf("its sysx:%s is \"message\" and it owns the sysml:FlowEnd <%s>, which only a `flow` states: a message relates events (SysML v2 8.2.2.16 MessageEventMember), so neither keyword writes the graph back", xDeclaredKeyword, end.Value),
+			}
+		}
+		// `message` states the abstractness itself (SysML v2 8.2.2.16).
+		h.words = slices.DeleteFunc(h.words, func(word string) bool { return word == "abstract" })
 	}
 	// The RequirementUsage a RequirementVerificationMembership owns is spelled
 	// `verify`, whether or not the graph recorded the keyword.
@@ -3762,10 +3810,16 @@ func (h *usageHeadWriter) included() error {
 			h.skip = append(h.skip, ast.RelReferences)
 		}
 		if len(d.identWords(el)) == 0 {
-			// `include <ref>;` states no kind keyword and takes the inclusion in
-			// its place; the typing the parser derives from it is that same target.
+			// `include <ref>;` has no kind keyword; a typing by the included case is
+			// derived from it, any other is stated (`include n : U;`).
 			h.words = append(h.words[:h.keywordAt:h.keywordAt], "include", strings.Join(included, ", "))
-			h.skip = append(h.skip, ast.RelTyping)
+			typed, err := d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelTyping])
+			if err != nil {
+				return err
+			}
+			if len(typed) == 0 || slices.Equal(typed, included) {
+				h.skip = append(h.skip, ast.RelTyping)
+			}
 		} else if !h.hasPrefix || h.prefix != "include" {
 			h.words = append(h.words[:h.keywordAt:h.keywordAt], append([]string{"include"}, h.words[h.keywordAt:]...)...)
 		}
@@ -6059,6 +6113,11 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		return "", err
 	}
 	spelled := d.spelledName(target)
+	if short, ok := d.redefinedByShortName(el, term, target); ok {
+		segments := naming.Segments(spelled)
+		segments[len(segments)-1] = naming.Segment(short)
+		spelled = strings.Join(segments, "::")
+	}
 	key := nameKey{member: d.writtenQName(el), target: target.qname}
 	scope := referenceScope(spelled, target.qname, el.qname, el.scope)
 	written := spelled
@@ -6081,6 +6140,35 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		}
 	}
 	return qualifiedNameText(written), nil
+}
+
+// redefinedByShortName is target's short name where el, declaring no name, redefines target and is
+// named by that short name: written by target's own name, the redefinition would name el otherwise.
+func (d *decoder) redefinedByShortName(el *element, term rdf.Term, target *element) (string, bool) {
+	subject := rdf.IRI(el.iri)
+	if !slices.Contains(d.graph.Objects(subject, rdf.SysML+"redefines"), term) {
+		return "", false
+	}
+	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+		if _, declared := d.nameOf(el, rdf.SysML+property); declared {
+			return "", false
+		}
+	}
+	stated, ok := d.nameOf(el, rdf.SysML+pName)
+	if !ok {
+		return "", false
+	}
+	if name, ok := d.effectiveName(target); !ok || name == stated {
+		return "", false
+	}
+	short, ok := d.nameOf(target, rdf.SysML+pDeclaredShortName)
+	if target.library {
+		short, ok = "", false
+		if lib, found := d.libraryCatalog.ElementNamed(target.qname); found && lib.Symbol != nil && lib.Symbol.HasShortName() {
+			short, ok = lib.Symbol.ShortName, true
+		}
+	}
+	return short, ok && short == stated
 }
 
 // unshadowedName is the shortest spelling of qname relative to scope whose first segment no namespace

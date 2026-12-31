@@ -1,0 +1,7 @@
+{
+  "type": "occurrence",
+  "evaluate": "Sequences::RequestReply",
+  "libraries": true,
+  "transfers": ["request", "reply"],
+  "trace": true
+}

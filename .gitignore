@@ -34,7 +34,8 @@ client/julia/**/Manifest.toml
 /examples/reference-fmus/
 
 # Python
-/src/  # Legacy Python layout shadow directory (superseded by client/python/)
+# Legacy Python layout shadow directory (superseded by client/python/)
+/src/
 __pycache__/
 *.py[cod]
 *$py.class

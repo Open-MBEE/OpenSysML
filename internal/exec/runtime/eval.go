@@ -54,6 +54,10 @@ type EvalContext struct {
 	// reads undetermined rather than falling back to the object's same-named feature.
 	openInputs bool
 
+	// asResolved marks the value of a state machine's or a state's attribute, where a name
+	// is read only from a frame holding the feature it resolves to (see lookupHeld).
+	asResolved bool
+
 	// valuing is the pin whose value the expression states, so `inout log = log`
 	// written at that pin reads the log around it rather than the pin itself.
 	valuing *symbols.Symbol
@@ -114,7 +118,7 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
 	}
 }
 
@@ -233,7 +237,7 @@ func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
 	}
 }
 
@@ -952,7 +956,7 @@ func (ec *EvalContext) selfFeatureValue(name string) (Value, bool, error) {
 // performanceFeatureValue reads a name resolving to a feature of the behavior performed
 // from the performance's own occurrence, unless a frame holds the feature unset.
 func (ec *EvalContext) performanceFeatureValue(name string, unset *symbols.Symbol) (Value, bool, error) {
-	if ec.occurrence == nil || unset != nil || ec.scope == nil || ec.ctx.model.resolver == nil {
+	if ec.occurrence == nil || ec.holds(unset) || ec.scope == nil || ec.ctx.model.resolver == nil {
 		return Value{}, false, nil
 	}
 	if name == thisName || name == thatName {

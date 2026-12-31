@@ -1,0 +1,3 @@
+- **The editor's "Annotate … with a minted element id" action declares the id of a `private` or `protected` member without a body.** The annotation was appended to the file as `about P::B::hidden`, which does not resolve from outside `B`, so the edit added an unresolved reference and the member kept its derived id. It is now written in the owner's body.
+- **The same action annotates a public member of an unnamed owner in that owner's body.** Without a body of its own, such a member was annotated at the end of the file, where no qualified name reaches it.
+- **The same action is no longer offered on the second of two `private` or `protected` members of one name without a body.** No annotation can address it: in the owner's body the name means the first.

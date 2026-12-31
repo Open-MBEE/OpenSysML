@@ -34,6 +34,10 @@ func convertBranch(input string, to convert.Format) (status int, handled bool, e
 	switch {
 	case includeImplied && (inputIsURL || outputIsURL):
 		return 0, true, errors.New("-include-implied does not apply to a repository branch: it writes ttl or api-json from a model in the textual notation")
+	case flagGiven("rdf-profile") && to != convert.FormatTurtle && (inputIsURL || outputIsURL):
+		return 0, true, errRDFProfileTarget
+	case rdfProfile.profile != convert.ProfileFlexo && outputIsURL:
+		return 0, true, errOntologyProfileBranch
 	case refuseUnverifiedImplied && inputIsURL:
 		return 0, true, errors.New("-refuse-unverified-implied does not apply to a repository branch: the record it reads is the file beside a ttl or api-json input")
 	case inputIsURL && outputIsURL:
@@ -123,6 +127,9 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 	if interchangeForm && to != convert.FormatAPIJSON {
 		return 0, errors.New("-interchange requires -convert api-json")
 	}
+	if flagGiven("rdf-profile") && to != convert.FormatTurtle {
+		return 0, errRDFProfileTarget
+	}
 	for _, notice := range convert.Notices(convert.FormatTurtle, to) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)
 	}
@@ -139,24 +146,17 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 	if statePath != "" && outputPath != "" && samePath(statePath, outputPath) {
 		return 0, fmt.Errorf("-o and -sync-state both name %s; the model would replace the recorded commit", outputPath)
 	}
-	var state *reposync.State
-	if statePath != "" {
-		if state, err = reposync.LoadState(statePath); err != nil {
-			return 0, err
-		}
-	}
 	scope := reposync.Scope{Org: cfg.Org, ProjectID: ref.Project, Branch: ref.Branch}
-	if state != nil {
-		if err := state.Check(scope); err != nil {
-			return 0, err
-		}
+	states, state, err := branchState(statePath, scope)
+	if err != nil {
+		return 0, err
 	}
 	graph, err := repo.Graph(context.Background())
 	if err != nil {
 		return failRepository(fmt.Errorf("read the repository: %w", err)), nil
 	}
 	err = writeProduced(to, func(out io.Writer) error {
-		return convert.FromGraphTo(out, graph, to, convert.Options{Interchange: interchangeForm})
+		return convert.FromGraphTo(out, graph, to, convert.Options{Interchange: interchangeForm, Profile: rdfProfile.profile})
 	})
 	if err != nil {
 		return 0, err
@@ -164,7 +164,7 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 	if statePath == "" {
 		return exitHolds, nil
 	}
-	return recordBranchState(repo.Seen(), state, scope, statePath)
+	return recordBranchState(repo.Seen(), states, state, scope, statePath)
 }
 
 // pushBranch replaces a branch's model graph with the input written as Turtle
@@ -198,14 +198,11 @@ func pushBranch(input string, to convert.Format, ref flexo.BranchRef, verb strin
 		return 0, err
 	}
 	scope := reposync.Scope{Org: cfg.Org, ProjectID: ref.Project, Branch: ref.Branch}
-	state, err := reposync.LoadState(statePath)
+	states, state, err := branchState(statePath, scope)
 	if err != nil {
 		return 0, err
 	}
 	if state != nil {
-		if err := state.Check(scope); err != nil {
-			return 0, err
-		}
 		repo.Resume(state.LastSeenCommit)
 	}
 	from, err := resolveFormat(fromFormat, input)
@@ -252,7 +249,7 @@ func pushBranch(input string, to convert.Format, ref flexo.BranchRef, verb strin
 		}
 		return 0, fmt.Errorf("%s; the branch is left as it was", made.empty)
 	}
-	status, err := pushGraph(repo, ref, scope, made.out, fmt.Sprintf("sysml %s %s", verb, to), state, statePath)
+	status, err := pushGraph(repo, ref, scope, made.out, fmt.Sprintf("sysml %s %s", verb, to), states, state, statePath)
 	if err != nil || status != exitHolds {
 		beside.discard()
 		return status, err
@@ -274,26 +271,21 @@ func pushLibrary(graph *rdf.Graph, to convert.Format, files int) (int, error) {
 		return 0, err
 	}
 	scope := reposync.Scope{Org: cfg.Org, ProjectID: ref.Project, Branch: ref.Branch}
-	var state *reposync.State
-	if syncState != "" {
-		if state, err = reposync.LoadState(syncState); err != nil {
-			return 0, err
-		}
-		if state != nil {
-			if err := state.Check(scope); err != nil {
-				return 0, err
-			}
-			repo.Resume(state.LastSeenCommit)
-		}
+	states, state, err := branchState(syncState, scope)
+	if err != nil {
+		return 0, err
+	}
+	if state != nil {
+		repo.Resume(state.LastSeenCommit)
 	}
 	turtle := rdf.WriteTurtle(graph)
 	fmt.Fprintf(os.Stderr, "publishing the standard library: %d files, %d subjects, %d triples\n", files, len(graph.Subjects()), graph.Len())
-	return pushGraph(repo, ref, scope, turtle, fmt.Sprintf("sysml -stdlib -convert %s", to), state, syncState)
+	return pushGraph(repo, ref, scope, turtle, fmt.Sprintf("sysml -stdlib -convert %s", to), states, state, syncState)
 }
 
 // pushGraph replaces the branch's graph with turtle and records the head commit
 // in the sync state at statePath; an empty statePath reports the head only.
-func pushGraph(repo *flexo.Repository, ref flexo.BranchRef, scope reposync.Scope, turtle []byte, message string, state *reposync.State, statePath string) (int, error) {
+func pushGraph(repo *flexo.Repository, ref flexo.BranchRef, scope reposync.Scope, turtle []byte, message string, states *reposync.StateFile, state *reposync.State, statePath string) (int, error) {
 	head, err := repo.Push(context.Background(), turtle, message)
 	if err != nil {
 		var stale *flexo.StaleBranchError
@@ -318,7 +310,8 @@ func pushGraph(repo *flexo.Repository, ref flexo.BranchRef, scope reposync.Scope
 		state = &reposync.State{}
 	}
 	state.Org, state.ProjectID, state.Branch, state.LastSeenCommit = scope.Org, scope.ProjectID, scope.Branch, head
-	if err := state.Save(statePath); err != nil {
+	states.Record(state)
+	if err := states.Save(statePath); err != nil {
 		return 0, fmt.Errorf("pushed %d bytes of Turtle as commit %s, but could not record it: %w", len(turtle), head, err)
 	}
 	fmt.Fprintf(os.Stderr, "pushed %d bytes of Turtle to branch %s of %s; head commit %s recorded in %s\n",
@@ -326,9 +319,26 @@ func pushGraph(repo *flexo.Repository, ref flexo.BranchRef, scope reposync.Scope
 	return exitHolds, nil
 }
 
+// branchState loads the sync state file and the record in it of one branch, nil
+// when no sync has seen it; an empty path holds none.
+func branchState(path string, scope reposync.Scope) (*reposync.StateFile, *reposync.State, error) {
+	if path == "" {
+		return &reposync.StateFile{}, nil, nil
+	}
+	states, err := reposync.LoadStateFile(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	found, err := states.Of(scope)
+	if err != nil {
+		return nil, nil, err
+	}
+	return states, found[0], nil
+}
+
 // recordBranchState writes the head commit the run stood at to the sync state
 // file, over the state already loaded and checked for this scope.
-func recordBranchState(head string, state *reposync.State, scope reposync.Scope, statePath string) (int, error) {
+func recordBranchState(head string, states *reposync.StateFile, state *reposync.State, scope reposync.Scope, statePath string) (int, error) {
 	if head == "" {
 		return exitHolds, nil
 	}
@@ -339,7 +349,8 @@ func recordBranchState(head string, state *reposync.State, scope reposync.Scope,
 		state = &reposync.State{}
 	}
 	state.Org, state.ProjectID, state.Branch, state.LastSeenCommit = scope.Org, scope.ProjectID, scope.Branch, head
-	if err := state.Save(statePath); err != nil {
+	states.Record(state)
+	if err := states.Save(statePath); err != nil {
 		return 0, fmt.Errorf("could not record head commit %s: %w", head, err)
 	}
 	fmt.Fprintf(os.Stderr, "head commit %s recorded in %s\n", head, statePath)

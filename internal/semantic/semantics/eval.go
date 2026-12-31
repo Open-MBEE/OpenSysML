@@ -169,7 +169,9 @@ type Value struct {
 	den  uint32
 	Int  int64
 	Real float64
-	ext  *big.Rat // Also retains the exact source of a rounded Real for comparisons.
+	// A Real bound to an exact number retains it for comparisons: a nonzero
+	// Rational of at most 53 numerator bits in Int and den, any other in ext.
+	ext *big.Rat
 }
 
 // Packed is an Integer, Rational, Real or Boolean Value in three words, for a
@@ -187,6 +189,10 @@ func (v Value) Pack() Packed {
 	switch v.Kind {
 	case ValReal:
 		p.Bits = math.Float64bits(v.Real)
+		if v.den != 0 {
+			// The quotient of the retained terms is exactly Real.
+			p.Bits = uint64(v.Int) // #nosec G115 -- the numerator's two's-complement bits are stored, not its magnitude.
+		}
 	case ValBool:
 		if v.Bool {
 			p.Bits = 1
@@ -203,6 +209,10 @@ func (p Packed) Unpack() Value {
 	switch p.Kind {
 	case ValReal:
 		v.Real = math.Float64frombits(p.Bits)
+		if p.Den != 0 {
+			v.Int = int64(p.Bits) // #nosec G115 -- the inverse of Pack: the same bits read back as the numerator.
+			v.Real = float64(v.Int) / float64(p.Den)
+		}
 	case ValBool:
 		v.Bool = p.Bits != 0
 	default:
@@ -597,7 +607,7 @@ func EvalUnary(op ast.OperatorKind, v Value) (Value, bool) {
 			return RatNeg(v), true
 		}
 		if v.Kind == ValReal {
-			v.Real = -v.Real
+			v.Real, v.Int = -v.Real, -v.Int
 			if v.ext != nil {
 				v.ext = new(big.Rat).Neg(v.ext)
 			}

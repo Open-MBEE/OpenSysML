@@ -708,6 +708,31 @@ func (ctx *Context) beginHoldJournal() (commit, rollback func()) {
 	}
 }
 
+// beginTrial is beginJournal for holds that may be given up while the store they are under goes on: it closes the
+// hold journal one of them left to that store, which on commit is left the trial's in its place.
+func (ctx *Context) beginTrial() (commit, rollback func()) {
+	commit, rollback = ctx.beginJournal()
+	n := len(ctx.storing)
+	if n == 0 || ctx.storing[n-1].commit != nil {
+		return commit, rollback
+	}
+	s, keep, undo := ctx.storing[n-1], commit, rollback
+	return func() {
+			if s.commit == nil {
+				keep()
+				return
+			}
+			s.commit()
+			s.commit, s.rollback = keep, undo
+		}, func() {
+			if s.rollback != nil {
+				s.rollback()
+				s.commit, s.rollback = nil, nil
+			}
+			undo()
+		}
+}
+
 // materializeBehavingParts materializes the required composite parts of an
 // object whose type runs behaviors, so the object runs to quiescence as a whole
 // when it is created rather than part by part in the order its parts are first

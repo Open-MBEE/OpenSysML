@@ -27,7 +27,7 @@ func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared
 	}
 	for i := len(ec.frames) - 1; i >= 0; i-- {
 		f := ec.frames[i].perf
-		if f == nil {
+		if f == nil || ec.frames[i].hides(name) {
 			continue
 		}
 		if perf, declared, err = f.subaction(name, decl); declared {

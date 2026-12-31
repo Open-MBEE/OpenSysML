@@ -128,7 +128,7 @@ func (s *Scope) LoopSequence(enclosing *Scope) *Scope {
 	if s == nil || s == enclosing {
 		return enclosing
 	}
-	if guard := s.LoopGuard(); guard == s {
+	if s.LoopGuard() == s {
 		return s
 	}
 	if s.sequence != nil {

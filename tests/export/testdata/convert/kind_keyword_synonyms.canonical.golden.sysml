@@ -5,7 +5,7 @@ package Synonyms {
     occurrence base;
     snapshot atStart;
     timeslice during;
-    flow note;
+    message note;
     allocate reading to base;
     use case def Drive;
     constraint def Safe;

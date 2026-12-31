@@ -371,6 +371,19 @@ form for an implied relationship. Not with \-interchange, whose document
 carries no marker to read them back by; \-interchange likewise refuses a graph
 written with this option (default off)
 .TP
+.BR \-rdf\-profile " \fIprofile\fP"
+With \-convert ttl, the convention metamodel properties are stated in, flexo
+or `ontology`: flexo states each under its unqualified name
+(sysml:declaredName), as Flexo's SysML v2 graphs do; ontology states each
+under the IRI of the metaclass that declares it (sysml:Element_declaredName),
+as the SysML v2 OWL ontology names it, and moves a statement the ontology has
+no property for to this tool's extension namespace under the name prefixed
+flexo_ (sysx:flexo_target). An ontology\-profile graph is for OWL tooling: it
+is written and not read back, so it is refused as input, with
+\-include\-implied and as output to a repository branch; the flag, either
+profile named, is refused on any other target (default flexo). The default is
+flexo.
+.TP
 .B \-refuse\-unverified\-implied
 With \-convert of a ttl or api\-json input that includes implied
 relationships, refuse the input unless the provenance record beside it,
@@ -766,6 +779,10 @@ Sync state file recording project, branch and last\-seen commit; default
 .B \-sync\-confirm\-deletes
 Confirm repository\-side deletes; without it the diff reports them but
 applying is refused
+.TP
+.B \-sync\-confirm\-view\-exits
+Confirm edits that take an element out of every view of another project
+showing it; without it they are conflicts
 .TP
 .B \-sync\-mint\-ids
 Mint a UUID for each unannotated element being created, so the repository can
@@ -1170,8 +1187,8 @@ by id.
 .PP
 RDF conversion \(em Turtle and the API's JSON element form alike \(em is
 experimental: the mapping covers model structure and the behavior its bodies
-state, refuses what it cannot write back, and its vocabulary may change
-without a compatibility path; see docs/reference/rdf\-mapping.md \(sc Status
+state, refuses what it cannot write back, and does not yet read every graph
+another tool writes; see docs/reference/rdf\-mapping.md \(sc Status
 .PP
 Every run that converts RDF says so on stderr. Saving to .sysml or .kerml is
 stable.
@@ -1271,6 +1288,13 @@ The last\-seen commit is tool state in <model>.sync.json (or \-sync\-state),
 never written into the notation. \-sync\-apply refuses a change set the dry
 run would have flagged, sends each update under its retained id, and records
 the resulting commit; the token comes from FLEXO_INTEROP_TOKEN.
+.PP
+A model of several projects, each under its own @ProjectRef, syncs every
+project with its own branch: the state keeps one last\-seen commit per
+project, and unless every project's changes can be applied none is. An edit to
+an element another project's view shows needs a declared @ElementId, may not
+change which variant is selected, and needs \-sync\-confirm\-view\-exits when
+no view would show the element any more.
 .SH REFACTORING THE MODEL
 .RS 2
 .nf

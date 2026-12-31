@@ -149,7 +149,6 @@ FlowUsage::featureMembership	6	symbol-51
 FlowUsage::inheritedFeature	6	symbol-51
 FlowUsage::inheritedMembership	6	symbol-51
 FlowUsage::input	6	symbol-53
-FlowUsage::isAbstract	19	export-56
 FlowUsage::member	6	symbol-51
 FlowUsage::membership	6	symbol-51
 FlowUsage::occurrenceDefinition	3	symbol-92

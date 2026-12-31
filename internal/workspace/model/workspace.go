@@ -1453,6 +1453,17 @@ func (w *Workspace) ResolveQualifiedInDoc(name string, scope *symbols.Scope, qn 
 	return w.ResolveReferenceInDoc(name, resolve.Reference{Scope: scope, QN: qn})
 }
 
+// ReadQualifiedInDoc resolves qn as if it were written in scope. The answer is
+// kept by scope and node, so a caller asking again passes the same node.
+func (w *Workspace) ReadQualifiedInDoc(name string, scope *symbols.Scope, qn *ast.QualifiedName) (sym *symbols.Symbol, ok bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.queryLocked(name, func(resolver *resolve.Resolver, _ *semantics.Model) {
+		sym, ok = resolver.ReadQualified(scope, qn).Symbol()
+	})
+	return sym, ok
+}
+
 // ResolveReferenceInDoc resolves one name occurrence, which may be the target of
 // a reference subsetting or a feature chain's member segment (see
 // resolve.Reference).

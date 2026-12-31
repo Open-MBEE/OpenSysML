@@ -200,6 +200,7 @@ def test_a_fresh_install_registers_the_kernel_and_runs_a_session(session):
     assert diagram["text/plain"]
 
     (error,) = [o for o in cells["broken"]["outputs"] if o["type"] == "error"]
-    assert "Missing" in error["evalue"] and error["traceback"]
+    assert "Missing" in error["evalue"]
+    assert error["traceback"]
 
     assert session["matches"] == ["Vehicles::Vehicle", "Vehicles::sedan"]

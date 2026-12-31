@@ -47,7 +47,7 @@ msiexec /i opensysml-0.5.0-windows-amd64.msi ADDLOCAL=Core /qn                # 
 msiexec /x opensysml-0.5.0-windows-amd64.msi /qn                              # uninstall
 ```
 
-Feature ids: `Core`, `GrpcService`, `Z3`.
+Feature ids: `Core`, `GrpcService`, `McpServer`, `Z3`.
 
 Both `PATH` entries live in the MSI `Environment` table and are removed when
 their component is uninstalled. The product shows up in *Apps & features* /

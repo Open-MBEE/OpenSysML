@@ -428,6 +428,9 @@ type Context struct {
 	// drawingSubsetters holds the features drawing their values from what they subset
 	// (materializeFromSubsetted), so a read of the subsetted feature meanwhile skips them.
 	drawingSubsetters map[featureValueRef]bool
+	// skippedBy holds, per subsetter skipped while drawing, the feature values read without it, which are
+	// read again where they lack the value it comes to hold (rereadSkipping).
+	skippedBy map[*FeatureValue][]*FeatureValue
 	// readingHoldersOf holds the features whose holders are being read ahead of them
 	// (materializeHolders), so a holder's derivation does not give way to a read of one again.
 	readingHoldersOf map[featureValueRef]bool
@@ -540,6 +543,7 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
+		skippedBy:               make(map[*FeatureValue][]*FeatureValue),
 		readingHoldersOf:        make(map[featureValueRef]bool),
 		successionOrderNotes:    make(map[successionOrderNoteKey]bool),
 
@@ -875,7 +879,11 @@ type runState struct {
 	// fixedLimit marks an evidence probe's fixed caps: its refusals name no
 	// variable that can lift them.
 	fixedLimit bool
-	notes      []RunNote
+	// drawing is set while a value is tried for a feature drawing one (beginDraw).
+	drawing bool
+	// givenBack counts the steps spent trying values that were given up, which steps leaves out.
+	givenBack int64
+	notes     []RunNote
 	// marks is what the run's values stand on (order_marks.go).
 	marks orderMarks
 	// performers are the objects the run's executors have performed on, kept
@@ -1178,6 +1186,30 @@ func (ctx *Context) beginProbe() func() {
 			run.steps, run.elements = steps, elements
 		}
 	}
+}
+
+// triedPerStep is how many steps the values a run tries and gives up may spend for each step of its limit.
+const triedPerStep = 100
+
+// beginDraw brackets trying a feature's values in turn. charge gives back what one given up spent but a step, and fails
+// once they spend triedPerStep times the step limit. Within another drawing or an evidence preview it gives none back.
+func (ctx *Context) beginDraw() (charge func() error, end func()) {
+	run := ctx.run
+	if run.drawing || run.fixedLimit {
+		return func() error { return nil }, func() { /* what brackets this one ends */ }
+	}
+	run.drawing = true
+	steps := run.steps
+	return func() error {
+		run.givenBack += run.steps - steps
+		if run.givenBack/triedPerStep >= ctx.stepBudget() {
+			return ctx.stepLimitExceeded()
+		}
+		run.steps = steps
+		err := ctx.incrementStep()
+		steps = run.steps
+		return err
+	}, func() { run.drawing = false }
 }
 
 // runBoundary is where in objectBehaviors and pendingBehaviors the behaviors

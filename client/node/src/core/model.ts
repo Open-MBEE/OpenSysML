@@ -1439,7 +1439,11 @@ export class InstanceTree {
     this.diagnostics = diagnostics;
     this.cutoffs = diagnostics.filter(({ code }) =>
       code === "graph-object-bound" || code === "graph-depth-bound" || code === "graph-recursive-type");
-    this.complete = this.cutoffs.length > 0 ? false : cutoffsReported ? true : undefined;
+    if (this.cutoffs.length > 0) {
+      this.complete = false;
+    } else {
+      this.complete = cutoffsReported ? true : undefined;
+    }
   }
 
   /** The value of one feature of the root object. */

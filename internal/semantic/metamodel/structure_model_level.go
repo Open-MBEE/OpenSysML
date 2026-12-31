@@ -174,6 +174,11 @@ func (e *Evaluator) structureReferenceModelLevelEvaluable(expression Element, wa
 	if self {
 		return true, true
 	}
+	// A library element is read through its symbol: the structure holds neither its owner nor its value.
+	if symbol := e.structureElementSymbol(feature); symbol != nil && e.model != nil && e.resolver != nil &&
+		e.resolver.Index() != nil && e.resolver.Index().Library(symbol) {
+		return e.model.ReadModelLevelEvaluable(symbol), true
+	}
 	if on := walk.visited[key]; on != nil {
 		walk.cut(on)
 		return false, true

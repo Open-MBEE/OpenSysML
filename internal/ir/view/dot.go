@@ -197,7 +197,7 @@ func (w *dotWriter) writeDOT(r *Rendering, edges []Edge, direction Direction) st
 		w.writeEdge(w.anchorPinEdge(edge, i), attrs)
 	}
 	for _, link := range w.rankLinks {
-		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
+		w.writeEdge(Edge{From: link.From, To: link.To}, []string{dotStyleInvis})
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
@@ -214,7 +214,7 @@ func (w *dotWriter) writeEmpty(r *Rendering, edges []Edge) {
 		w.writeFrameCompartments(r)
 		indent = "    "
 	}
-	w.writeDOTNode("empty", indent, []string{"shape=plaintext", "label=" + dotQuote(r.EmptyReason())})
+	w.writeDOTNode("empty", indent, []string{"shape=plaintext", dotLabelPrefix + dotQuote(r.EmptyReason())})
 	if framed {
 		w.b.WriteString("  }\n")
 	}
@@ -467,31 +467,39 @@ func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
 		if width, height := cell.size(); width <= 0 || height <= 0 {
 			continue
 		}
-		for _, box := range w.boxes {
-			if cell.overlap(box) > 0 {
-				return true
-			}
-		}
-		for _, box := range w.noteBoxes {
-			if cell.overlap(box) > 0 {
-				return true
-			}
-		}
-		for _, picture := range w.pictures {
-			if cell.overlap(pictureBox(picture)) > 0 {
-				return true
-			}
-		}
-		if w.placer != nil && slices.ContainsFunc(w.placer.placed, func(label nodeBox) bool {
-			return cell.overlap(label) > 0
-		}) {
+		if w.cellDrawnOver(edges, cell) {
 			return true
 		}
-		for _, edge := range edges {
-			for i := 1; i < len(edge.Route); i++ {
-				if cell.crossing(edge.Route[i-1], edge.Route[i]) > 0 {
-					return true
-				}
+	}
+	return false
+}
+
+// cellDrawnOver reports whether a node, note, picture, placed label or route already occupies the cell.
+func (w *dotWriter) cellDrawnOver(edges []Edge, cell nodeBox) bool {
+	for _, box := range w.boxes {
+		if cell.overlap(box) > 0 {
+			return true
+		}
+	}
+	for _, box := range w.noteBoxes {
+		if cell.overlap(box) > 0 {
+			return true
+		}
+	}
+	for _, picture := range w.pictures {
+		if cell.overlap(pictureBox(picture)) > 0 {
+			return true
+		}
+	}
+	if w.placer != nil && slices.ContainsFunc(w.placer.placed, func(label nodeBox) bool {
+		return cell.overlap(label) > 0
+	}) {
+		return true
+	}
+	for _, edge := range edges {
+		for i := 1; i < len(edge.Route); i++ {
+			if cell.crossing(edge.Route[i-1], edge.Route[i]) > 0 {
+				return true
 			}
 		}
 	}
@@ -961,6 +969,9 @@ const (
 	dotEdgeFontPts   = 13
 	dotPenWidthOne   = "penwidth=1"
 	dotFillBlack     = "fillcolor=black"
+	dotShapePoint    = "shape=point"
+	dotStyleInvis    = "style=invis"
+	dotLabelPrefix   = "label="
 	dotFillWhite     = "fillcolor=white"
 	dotArrowheadNone = "arrowhead=none"
 	dotArrowheadVee  = "arrowhead=vee"
@@ -1858,7 +1869,7 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 	if w.lines == LinesOrtho && len(edge.Route) < 2 {
 		// Graphviz places no label on an orthogonal edge it routes; an xlabel it does.
 		for i, attr := range attrs {
-			if strings.HasPrefix(attr, "label=") {
+			if strings.HasPrefix(attr, dotLabelPrefix) {
 				attrs[i] = "x" + attr
 			}
 		}
@@ -1980,7 +1991,7 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 	stated := node.Geometry != nil && node.Geometry.HasSize
 	switch {
 	case node.Kind == startKind && !w.symbol(node):
-		attrs = []string{"shape=point", dotFillBlack, `label=""`}
+		attrs = []string{dotShapePoint, dotFillBlack, `label=""`}
 	case w.symbol(node):
 		attrs = w.dotSymbolAttributes(node)
 	case itemBox(node):
@@ -1995,30 +2006,7 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 	case annotationKind(node.Kind):
 		attrs = w.dotAnnotationAttributes(node)
 	default:
-		if (w.kind == KindCase || w.kind == KindMixed) && caseNodeKind(node.Kind) {
-			attrs = append(attrs, "shape=ellipse")
-		} else if w.kind == KindCase || w.kind == KindMixed {
-			switch node.Kind {
-			case "objective":
-				attrs = append(attrs, shapeNote)
-			case "actor", "subject":
-				attrs = append(attrs, shapeBox)
-			default:
-				if w.skin.rounded(node.Kind) {
-					attrs = append(attrs, `style="rounded,filled"`)
-				}
-			}
-		} else if w.skin.rounded(node.Kind) {
-			attrs = append(attrs, `style="rounded,filled"`)
-		}
-		attrs = append(attrs, w.fillAttributes(node)...)
-		if stated && !w.fullArrangedLabels {
-			attrs = append(attrs, w.dotStatedLabel(node)...)
-		} else if w.fullArrangedLabels {
-			attrs = append(attrs, w.labels.dotLabel(node), dotMarginZero)
-		} else {
-			attrs = append(attrs, w.labels.dotLabel(node))
-		}
+		attrs = w.dotPlainAttributes(node, stated)
 	}
 	for i, attr := range attrs {
 		attrs[i] = w.skin.styledLabel(attr, node.Style)
@@ -2038,6 +2026,36 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 		attrs = append(attrs, `comment="collapsed"`)
 	}
 	attrs = append(attrs, w.dotLinkAttributes(node.Origin, node.ElementID)...)
+	return attrs
+}
+
+// dotPlainAttributes are the shape, fill and label of a node no special drawing applies to.
+func (w *dotWriter) dotPlainAttributes(node *Node, stated bool) []string {
+	var attrs []string
+	if (w.kind == KindCase || w.kind == KindMixed) && caseNodeKind(node.Kind) {
+		attrs = append(attrs, "shape=ellipse")
+	} else if w.kind == KindCase || w.kind == KindMixed {
+		switch node.Kind {
+		case "objective":
+			attrs = append(attrs, shapeNote)
+		case "actor", "subject":
+			attrs = append(attrs, shapeBox)
+		default:
+			if w.skin.rounded(node.Kind) {
+				attrs = append(attrs, `style="rounded,filled"`)
+			}
+		}
+	} else if w.skin.rounded(node.Kind) {
+		attrs = append(attrs, `style="rounded,filled"`)
+	}
+	attrs = append(attrs, w.fillAttributes(node)...)
+	if stated && !w.fullArrangedLabels {
+		attrs = append(attrs, w.dotStatedLabel(node)...)
+	} else if w.fullArrangedLabels {
+		attrs = append(attrs, w.labels.dotLabel(node), dotMarginZero)
+	} else {
+		attrs = append(attrs, w.labels.dotLabel(node))
+	}
 	return attrs
 }
 
@@ -2797,7 +2815,7 @@ func (w *dotWriter) dotLinkAttributes(origin Origin, elementID string) []string 
 }
 
 // dotInvisibleAttributes draw a node as nothing: a cluster's anchor, a canvas corner.
-var dotInvisibleAttributes = []string{"shape=point", "style=invis", "width=0", "height=0", `label=""`}
+var dotInvisibleAttributes = []string{dotShapePoint, dotStyleInvis, "width=0", "height=0", `label=""`}
 
 // dotClusterAttributes is a cluster's attribute statements: its label (fitted to
 // its headroom when its box is stated, at the least one line at the floor, since a
@@ -3582,7 +3600,7 @@ func (w *dotWriter) writeAnchors(notes []Note, edges []Edge) {
 				continue
 			}
 			point := dotNoteID(i) + ":on"
-			w.writeDOTNode(point, "  ", []string{"shape=point", "width=0", "height=0", "style=invis", w.dotPin(routeMidpoint(route))})
+			w.writeDOTNode(point, "  ", []string{dotShapePoint, "width=0", "height=0", dotStyleInvis, w.dotPin(routeMidpoint(route))})
 			w.writeEdge(Edge{From: id, To: point}, attrs)
 		}
 	}
@@ -3701,7 +3719,7 @@ func (l labeller) dotFramedExtent(node *Node) (width, height float64) {
 
 // dotLabelAttribute is the `label=` attribute holding a quoted or HTML-like label.
 func dotLabelAttribute(label string) string {
-	return "label=" + label
+	return dotLabelPrefix + label
 }
 
 // dotEscape writes text as HTML-like label content: `&`, `<`, `>`, `"` and `'`

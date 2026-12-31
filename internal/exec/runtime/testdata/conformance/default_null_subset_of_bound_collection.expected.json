@@ -1,0 +1,12 @@
+{
+  "type": "instance",
+  "libraries": true,
+  "instantiate": "test::example",
+  "slots": {
+    "items": {"type": "Sequence", "elements": [{"type": "Instance"}]},
+    "selected": {"type": "Sequence", "elements": [{"type": "Instance"}]},
+    "source": {"type": "Instance"},
+    "held": {"type": "Integer", "value": 1},
+    "includesSource": {"type": "Boolean", "value": true}
+  }
+}

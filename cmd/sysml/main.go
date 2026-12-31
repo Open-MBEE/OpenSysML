@@ -126,6 +126,7 @@ var (
 	inheritedMembers            bool
 	interchangeForm             bool
 	includeImplied              bool
+	rdfProfile                  rdfProfileSelection
 	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
@@ -199,13 +200,14 @@ var (
 	compileTarget            string
 	compileSource            bool
 
-	syncDiffWith       string
-	syncApplyTo        string
-	syncBase           string
-	syncState          string
-	syncConfirmDeletes bool
-	syncMintIDs        bool
-	syncAnnotate       string
+	syncDiffWith         string
+	syncApplyTo          string
+	syncBase             string
+	syncState            string
+	syncConfirmDeletes   bool
+	syncConfirmViewExits bool
+	syncMintIDs          bool
+	syncAnnotate         string
 )
 
 // budgets holds the run bounds the environment resolves to, read once at startup.
@@ -292,6 +294,22 @@ func (u *unitSystemSelection) Set(value string) error {
 		return fmt.Errorf("name a unit system: %s or %s", semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
 	}
 	u.system = system
+	return nil
+}
+
+// rdfProfileSelection is -rdf-profile as written: the convention Turtle output states properties in.
+type rdfProfileSelection struct {
+	profile convert.RDFProfile
+}
+
+func (r *rdfProfileSelection) String() string { return r.profile.String() }
+
+func (r *rdfProfileSelection) Set(value string) error {
+	profile, err := convert.ParseRDFProfile(value)
+	if err != nil {
+		return err
+	}
+	r.profile = profile
 	return nil
 }
 
@@ -639,7 +657,7 @@ func runCLI() int {
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet itself; the document and stylesheet options shape a rendered document, not the sheet")
 			return 2
 		case fromFormat != "" || strictMode || syncBase != "" || syncState != "" ||
-			syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
+			syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet, which reads no input; the input and repository options do not apply")
 			return 2
 		}
@@ -661,7 +679,7 @@ func runCLI() int {
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
 			fromFormat != "" || strictMode || syncBase != "" || syncState != "" ||
-			syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
+			syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy, which reads no input; the input, repository and document options do not apply")
 			return 2
 		}
@@ -683,7 +701,7 @@ func runCLI() int {
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
 			fromFormat != "" || strictMode || syncBase != "" || syncState != "" ||
-			syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
+			syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the metamodel table, which reads no input; the input, repository and document options do not apply")
 			return 2
 		}
@@ -771,6 +789,10 @@ func runCLI() int {
 	}
 	if includeImplied && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -include-implied requires -convert")
+		return 2
+	}
+	if flagGiven("rdf-profile") && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -rdf-profile requires -convert ttl")
 		return 2
 	}
 	if refuseUnverifiedImplied && convertFormat == "" {
@@ -867,8 +889,8 @@ func runCLI() int {
 		case convertFormat != "" || migrateFormat != "" || renderView != "" || renderAllDir != "" || renderDoc != "" || renderDocsDir != "" || queryText != "" || graphsSubject != "" || len(evalExprs) > 0 || fromFormat != "" || syncDiffWith != "" || syncApplyTo != "":
 			fmt.Fprintln(os.Stderr, "sysml: -compile builds an executable; it cannot be combined with -convert, -migrate, -render, -render-all, -render-document, -render-documents, -query, -graphs, -eval, -from, -sync-diff or -sync-apply")
 			return 2
-		case syncBase != "" || syncState != "" || syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
-			fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-state, -sync-confirm-deletes, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply, not to -compile")
+		case syncBase != "" || syncState != "" || syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
+			fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-state, -sync-confirm-deletes, -sync-confirm-view-exits, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply, not to -compile")
 			return 2
 		case modelChecks.requested():
 			return refuse(modelChecks,
@@ -911,8 +933,8 @@ func runCLI() int {
 		}
 		return runSyncDiff(args)
 	}
-	if syncBase != "" || syncConfirmDeletes || syncMintIDs || syncAnnotate != "" {
-		fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-confirm-deletes, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply; name the repository to sync against")
+	if syncBase != "" || syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "" {
+		fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-confirm-deletes, -sync-confirm-view-exits, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply; name the repository to sync against")
 		return 2
 	}
 	if syncState != "" && convertFormat == "" && migrateFormat == "" {

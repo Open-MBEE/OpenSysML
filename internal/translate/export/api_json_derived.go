@@ -296,7 +296,8 @@ func (w *apiJSONElementWriter) completeDerived(subject rdf.Term, metaclass strin
 	var completed []any
 	for _, property := range apiJSONCompletedPropertiesOf(metaclass) {
 		if w.graph.HasProperty(subject, property.predicate) || apiJSONHasMember(element, property.name) ||
-			(apiJSONInheritedFamilies[property.name] && !w.options.InheritedMembers) {
+			(apiJSONInheritedFamilies[property.name] && !w.options.InheritedMembers) ||
+			(w.options.skipsCompleted != nil && w.options.skipsCompleted(metaclass, property.name)) {
 			continue
 		}
 		spelled := property.defaultValue

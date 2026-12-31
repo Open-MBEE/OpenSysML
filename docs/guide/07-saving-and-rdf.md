@@ -8,8 +8,8 @@ The vocabulary each triple uses, and the constructs the mapping does not cover, 
 in [reference/rdf-mapping.md](../reference/rdf-mapping.md).
 
 > **RDF conversion is experimental.** It covers model structure and the behavior written in model
-> bodies, refuses any construct it cannot write back, and its vocabulary may change without a
-> compatibility path. Every run that converts RDF prints a note saying so. Saving to `.sysml` or
+> bodies, refuses any construct it cannot write back, and does not yet read
+> every graph another tool writes. Every run that converts RDF prints a note saying so. Saving to `.sysml` or
 > `.kerml` is stable and exact. See
 > [reference/rdf-mapping.md § Status](../reference/rdf-mapping.md#status-experimental).
 
@@ -26,7 +26,7 @@ sysml> %save my_model.sysml
 saved 102 bytes of sysml to my_model.sysml
 
 sysml> %save my_model.ttl
-note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and its vocabulary may change without a compatibility path; see docs/reference/rdf-mapping.md § Status
+note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and does not yet read every graph another tool writes; see docs/reference/rdf-mapping.md § Status
 saved 6971 bytes of ttl to my_model.ttl
 ```
 
@@ -237,10 +237,10 @@ model converts in both directions:
 
 ```bash
 $ sysml examples/rdf-interop-demo.sysml -convert ttl -o /tmp/rover.ttl
-note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and its vocabulary may change without a compatibility path; see docs/reference/rdf-mapping.md § Status
+note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and does not yet read every graph another tool writes; see docs/reference/rdf-mapping.md § Status
 wrote /tmp/rover.ttl (ttl, 91906 bytes)
 $ sysml /tmp/rover.ttl -convert sysml -o /tmp/rover-back.sysml
-note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and its vocabulary may change without a compatibility path; see docs/reference/rdf-mapping.md § Status
+note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and does not yet read every graph another tool writes; see docs/reference/rdf-mapping.md § Status
 wrote /tmp/rover-back.sysml (sysml, 1014 bytes)
 ```
 
@@ -260,7 +260,7 @@ conversion stopped and says why the graph could not carry it:
 
 ```bash
 $ sysml examples/parser_features_demo_action_semantics.sysml -convert ttl -o /tmp/action-semantics.ttl; echo $?
-note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and its vocabulary may change without a compatibility path; see docs/reference/rdf-mapping.md § Status
+note: RDF conversion — Turtle and the API's JSON element form alike — is experimental: the mapping covers model structure and the behavior its bodies state, refuses what it cannot write back, and does not yet read every graph another tool writes; see docs/reference/rdf-mapping.md § Status
 wrote /tmp/action-semantics.ttl (ttl, 312205 bytes)
 0
 ```

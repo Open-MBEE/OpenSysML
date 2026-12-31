@@ -203,11 +203,15 @@ func (m *migration) indexTransitions(sm *sysmlv1.Element) {
 	walk(sm)
 }
 
+// regionsRole is the role of the identity made for the parallel state holding several regions.
+const regionsRole = "regions"
+
 // nameRegions names a machine or state's regions: a State's one region and
 // several regions become state usages; a StateMachine's one stays inline.
 func (m *migration) nameRegions(regions []*sysmlv1.Element, owner *sysmlv1.Element, used map[string]bool) {
 	if len(regions) > 1 {
 		name := m.freshMember(owner, used, "regions")
+		m.declaresBeside(owner, owner, writeName(name), regionsRole)
 		inner := inheritedStateNamesSet()
 		for _, r := range regions {
 			rname := m.nameOf(r)

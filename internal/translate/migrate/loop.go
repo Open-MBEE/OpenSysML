@@ -1,8 +1,10 @@
 package migrate
 
 import (
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
 )
@@ -373,6 +375,7 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 		partPath[loopBody] = []string{iterate, cycle, closing, again, body}
 	}
 	writers := a.loopParts(n, s, partName, partPath, ended)
+	a.loopIdentities(n, s, partPath, next, results)
 	a.m.w.block(actionKw+name, func() {
 		for _, madeUp := range []string{iterate, results, ended} {
 			a.madeUp(writeName(madeUp))
@@ -397,14 +400,18 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 			a.m.localIdentity(v, vname)
 		}
 		a.m.w.line("private attribute " + writeName(ended) + " : ScalarValues::Boolean := false;")
+		// The loop follows the setup; with none, `first start then iterate;` already sequences it, and a
+		// `then` there would look past that succession to the member before it (SysML v2 §7.17.4).
+		afterSetup := ""
 		if len(s.parts[loopSetup]) > 0 {
 			a.m.w.line(firstKw + "start" + thenKw + writeName(setup) + ";")
 			a.m.w.block(actionKw+writeName(setup), func() { writers[loopSetup].write() })
+			afterSetup = "then "
 		} else {
 			a.m.w.line(firstKw + "start" + thenKw + writeName(iterate) + ";")
 		}
 		// The loop and its body are both named, so a qualified name reaches the parts.
-		a.m.w.line("then " + actionKw + writeName(iterate) + " loop " + actionKw + writeName(cycle) + " {")
+		a.m.w.line(afterSetup + actionKw + writeName(iterate) + " loop " + actionKw + writeName(cycle) + " {")
 		a.m.w.indented(func() { a.loopCycle(writers, s, test, body, next, ended, closing, again) })
 		a.m.w.line("} until " + writeName(ended) + ";")
 		a.m.w.block("then "+actionKw+writeName(results), func() {
@@ -418,6 +425,30 @@ func (a *activity) loopNode(n *sysmlv1.Element, name string, s *loopShape) {
 		})
 	})
 	a.m.add(n, Mapped, name, "")
+}
+
+// loopIdentities records each action made up for loop n as identified by n's xmi:id and what
+// it is of the loop, where n's own stands; the private flag takes none, as no name reaches it.
+func (a *activity) loopIdentities(n *sysmlv1.Element, s *loopShape, partPath [3][]string, next, results string) {
+	body := partPath[loopBody]
+	made := map[string][]string{
+		"iterate": body[:1], "cycle": body[:2], "test": partPath[loopTest], "body": body,
+		"next": append(body[:len(body)-1:len(body)-1], next), "results": {results},
+	}
+	if len(s.parts[loopSetup]) > 0 {
+		made["setup"] = partPath[loopSetup]
+	}
+	if s.testedFirst {
+		made["closing"], made["again"] = body[:3], body[:4]
+	}
+	for _, role := range slices.Sorted(maps.Keys(made)) {
+		path := made[role]
+		names := make([]string, len(path))
+		for i, name := range path {
+			names[i] = writeName(name)
+		}
+		a.m.declaresBeside(n, n, strings.Join(names, "::"), role)
+	}
 }
 
 // loopCycle writes one iteration: test before body when the loop tests first,
@@ -516,6 +547,7 @@ func (a *activity) loopParts(n *sysmlv1.Element, s *loopShape, partName [3]strin
 	for part := loopSetup; part <= loopBody; part++ {
 		inner := a.m.newActivity(n, n)
 		inner.nodes = s.parts[part]
+		inner.part, inner.partRole = partPath[part], [3]string{"setup", "test", "body"}[part]
 		// Each part is a named action within the loop: its nodes are members of it.
 		for _, node := range inner.nodes {
 			a.m.nestedIn[node] = partPath[part]

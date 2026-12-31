@@ -80,6 +80,9 @@ turned out to rest on a clause after all — retained so it is not re-audited).
 | 31 | Spurious error | `A package-level feature cannot be redefined` where the redefined feature does not resolve (`feature x redefines g;` with no `g`) | reported beside `Couldn't resolve reference` | the unresolved reference alone; the redefinition constraint is reported when both features resolve | spec clear: `validateRedefinitionFeaturingTypes` ranges over the redefined feature's featuringTypes, which an unresolved target has none of |
 | 32 | Spurious warning | `Duplicate of other owned member name` on the anonymous members the pilot's syntax recovery makes of a specification fragment (`succession s1 first a1[1..1] then j[1..1];`, a bare `sensors.{in s: Sensor; s.reading}`) | warnings on the recovered tree | the syntax error alone | not adjudicable against the spec: diagnostics on a recovered tree, of text that parses clean where the specification shows it |
 | 33 | Spurious warning | `Duplicate of inherited member name` at a feature bound to a view (`ref src = vm;` where `vm` exposes `Ex::**` holding two `subj`) | `'subj' from , b` at the feature and at its value | silent | spec clear: a FeatureValue is a Membership, not a Specialization (§8.3.4.10), so the feature inherits nothing from the view, and the two `subj` are a collision §7.2.5.4 hides in the view (item 13) |
+| 35 | Spurious error | A succession between the substates of a parallel state (`first a then b;`, `then state b;`, `entry; then a;`) | `A parallel state cannot have successions or transitions` | accepted; a transition is reported | spec clear: SysML §8.3.18.5, §8.3.18.6 exclude transitions only |
+| 36 | Missed diagnostic | A function inheriting several return parameters, or none (`function G specializes F, H;`) | accepts | `inherited-return-parameter` | spec clear: KerML §8.3.4.7.3, §8.3.4.7.4 count owned and inherited ones |
+| 37 | Missed diagnostic | A direction written on a return parameter (`return in s;`) | accepts, reads `out` | `return-parameter-direction` | spec clear: KerML §8.3.4.6.4, §8.3.4.7.8 |
 
 Grouped inventories follow the detailed items: [the `spec-compliance.md` rows whose
 justification is the pilot or nothing](#inventory-a--spec-compliancemd-rows-justified-by-the-pilot-or-by-nothing),
@@ -1645,6 +1648,83 @@ removed." `BooleanEvaluation` and `Calculation` both specialize `Evaluation` and
 
 **Assessment:** spec clear; the pilot's type leaves out a subsetting the constraint requires.
 Nothing to change.
+
+### 35. Successions between the substates of a parallel state
+
+**Model text**
+
+```sysml
+state def S parallel { state a; state b; first a then b; }
+state def T parallel { state a; then state b; }
+state def U parallel { entry; then a; state a; state b; }
+```
+
+**Pilot:** rejects all three, `A parallel state cannot have successions or transitions.` (observed
+at `2026-10`).
+
+**OpenSysML:** accepts all three. It reports `parallel-state-transition` on a transition to or from
+a substate, a `then b;` written after a state included, which `StateBodyItem` parses as a
+`TargetTransitionUsage`.
+
+**Specification:** SysML §8.3.18.5 `validateStateDefinitionParallelSubactions`: "If a StateDefinition
+is parallel, then its ownedActions (which includes its ownedStates) must not have any
+incomingTransitions or outgoingTransitions." §8.3.18.6 `validateStateUsageParallelSubactions` says
+the same of `nestedActions`, and the OCL of both tests `incomingTransition` and `outgoingTransition`
+alone. §7.18.2 and §7.18.3 rule out transitions only. §8.2.2.18.1 parses `first a then b;`, the
+`then` of `then state b;` and the `then a;` after `entry;` as `SuccessionAsUsage`.
+
+**Assessment:** spec clear; the pilot is stricter than the constraint. Running a machine whose
+succession orders two regions is refused, because the executor starts the regions of a parallel
+state together: a run that ignored the succession would perform the second before the first is done.
+One out of the entry action, or into `done`, holds of every run and is not refused.
+
+### 36. Inherited return parameters
+
+**Model text**
+
+```kerml
+function F { return r; }
+function H { return s; }
+function G specializes F, H;
+function K specializes F { out x redefines r; }
+expr e : F, H;
+```
+
+**Pilot:** accepts all of them (observed at `2026-10`); it counts the return parameters a function
+or expression owns.
+
+**OpenSysML:** reports `inherited-return-parameter` on `G`, `K` and `e`, and on the SysML forms
+(`calc def G :> F, H;`).
+
+**Specification:** KerML §8.3.4.7.4 `validateFunctionResultParameterMembership`: "A Function must have
+exactly one featureMembership (owned or inherited) that is a ResultParameterMembership." §8.3.4.7.3
+`validateExpressionResultParameterMembership` says the same of an Expression. §8.3.3.1.10
+`removeRedefinedFeatures` drops from what a type inherits a feature another of its features
+redefines, and §8.3.3.3.4 `checkFeatureResultRedefinition` has an owned result redefine the result of
+each direct supertype. So `G` has two, `K` none, and `function G specializes F, H { return q; }` one.
+
+**Assessment:** spec clear; the pilot does not count what is inherited.
+
+### 37. A direction written on a return parameter
+
+**Model text**
+
+```kerml
+function F { return in s; }
+```
+
+**Pilot:** accepts it (observed at `2026-10`): `ParameterMembershipAdapter.postProcess` overwrites the
+written direction with `out` before the check reads it.
+
+**OpenSysML:** reports `return-parameter-direction` on `return in` and `return inout`; `return out s`
+and `return s` are accepted.
+
+**Specification:** KerML §8.3.4.6.4 `validateParameterMembershipParameterDirection`: "The
+ownedMemberParameter of a ParameterMembership must have a direction equal to the result of the
+parameterDirection() operation." §8.3.4.7.8 redefines that operation for a ReturnParameterMembership:
+"The ownedMemberParameter of a ReturnParameterMembership must have direction out."
+
+**Assessment:** spec clear; the pilot drops the written direction silently.
 
 ## Inventory A — `spec-compliance.md` rows justified by the pilot or by nothing
 

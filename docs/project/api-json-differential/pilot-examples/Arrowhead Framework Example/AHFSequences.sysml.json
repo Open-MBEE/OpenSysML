@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 17059,
-      "presentDifferent": 2860,
+      "presentEqual": 17067,
+      "presentDifferent": 2852,
       "oursMissing": 516,
       "pilotMissing": 200,
       "absentBoth": 17713,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 5
     },
     "unkeyedReferences": 1501,
-    "extensionProperties": 1810,
+    "extensionProperties": 1812,
     "duplicateElements": {
       "ours": 0,
       "pilot": 1575
@@ -586,7 +586,7 @@
     "FlowUsage.input": [14,0,0,0,0,0,0],
     "FlowUsage.interaction": [0,0,14,0,0,0,0],
     "FlowUsage.intersectingType": [0,0,0,0,14,0,0],
-    "FlowUsage.isAbstract": [6,8,0,0,0,0,0],
+    "FlowUsage.isAbstract": [14,0,0,0,0,0,0],
     "FlowUsage.isComposite": [14,0,0,0,0,0,0],
     "FlowUsage.isConjugated": [14,0,0,0,0,0,0],
     "FlowUsage.isConstant": [14,0,0,0,0,0,0],

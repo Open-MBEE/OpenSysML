@@ -35,6 +35,33 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 			fc.c.widen(*b.slot)
 		}
 	}
+	v, err := fc.widenBound(v, b, where)
+	if err != nil {
+		return nil, err
+	}
+	if b.t.Scalar() {
+		return fc.bindScalar(v, b, where, label)
+	}
+	fc.c.collections = true
+	many, err := fc.toMany(v, b.t, where)
+	if err != nil {
+		return nil, err
+	}
+	if fc.c.sets && !b.local {
+		// A feature that holds a sequence holds a set written to it as one.
+		many = Held{X: many, As: HeldSeq}
+	}
+	if b.shaped {
+		many = Held{X: many, Many: b.m.MultiValued()}
+	}
+	if b.m == MultAny && b.r == RangeAny && !b.unique {
+		return many, nil
+	}
+	return Checked{X: many, M: b.m, R: b.r, Unique: b.unique, Where: label}, nil
+}
+
+// widenBound converts a value to the wider type of the feature it is bound to, widening the feature where it must.
+func (fc *funcCompiler) widenBound(v Expr, b binding, where string) (Expr, error) {
 	switch ve := v.Type().Elem(); {
 	case b.t.Elem() == TypeReal && (ve == TypeInt || ve == TypeNum):
 		// An Integer written to a Real-typed feature stays an Integer.
@@ -63,35 +90,22 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 		}
 		v = FnWiden{X: v, T: t}
 	}
+	return v, nil
+}
+
+// bindScalar is a value bound to a feature that holds one value.
+func (fc *funcCompiler) bindScalar(v Expr, b binding, where, label string) (Expr, error) {
 	vt := v.Type()
-	if b.t.Scalar() {
-		switch {
-		case vt == b.t:
-			return v, nil
-		case vt == TypeNull:
-			return ToOne{X: fc.retype(v, b.t.Seq()), Where: label}, nil
-		case vt.Many() && vt.Elem() == b.t:
-			fc.c.collections = true
-			return ToOne{X: v, Where: label}, nil
-		}
-		return nil, fc.unsupported(fmt.Sprintf("a %s bound at %s, which holds %s", vt, where, b.t))
+	switch {
+	case vt == b.t:
+		return v, nil
+	case vt == TypeNull:
+		return ToOne{X: fc.retype(v, b.t.Seq()), Where: label}, nil
+	case vt.Many() && vt.Elem() == b.t:
+		fc.c.collections = true
+		return ToOne{X: v, Where: label}, nil
 	}
-	fc.c.collections = true
-	many, err := fc.toMany(v, b.t, where)
-	if err != nil {
-		return nil, err
-	}
-	if fc.c.sets && !b.local {
-		// A feature that holds a sequence holds a set written to it as one.
-		many = Held{X: many, As: HeldSeq}
-	}
-	if b.shaped {
-		many = Held{X: many, Many: b.m.MultiValued()}
-	}
-	if b.m == MultAny && b.r == RangeAny && !b.unique {
-		return many, nil
-	}
-	return Checked{X: many, M: b.m, R: b.r, Unique: b.unique, Where: label}, nil
+	return nil, fc.unsupported(fmt.Sprintf("a %s bound at %s, which holds %s", vt, where, b.t))
 }
 
 // toBoundNum lifts a scalar Real or Integer expression to TypeNum, preserving

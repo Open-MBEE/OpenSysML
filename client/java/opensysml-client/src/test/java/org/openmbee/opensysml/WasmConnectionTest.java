@@ -50,11 +50,11 @@ class WasmConnectionTest {
       var model = connection.parse("package Demo { part def Vehicle; }");
       assertEquals("Vehicle", model.symbol("Demo::Vehicle").name());
       assertEquals("Vehicle", connection.load(Path.of("vehicle.sysml")).symbol("Demo::Vehicle").name());
-      var error = assertThrows(ModelFileNotFoundException.class,
-          () -> connection.load(Path.of("missing-wasm-test.sysml")));
+      var missingFile = Path.of("missing-wasm-test.sysml");
+      var error = assertThrows(ModelFileNotFoundException.class, () -> connection.load(missingFile));
       assertEquals(StatusCode.NOT_FOUND, error.status());
-      var missingModel = assertThrows(ModelNotFoundException.class,
-          () -> connection.model("missing-wasm-test-model").diagnostics());
+      var unknown = connection.model("missing-wasm-test-model");
+      var missingModel = assertThrows(ModelNotFoundException.class, unknown::diagnostics);
       assertEquals(StatusCode.NOT_FOUND, missingModel.status());
     }
     assertThrows(IllegalStateException.class, () -> connection.parse(""));
@@ -62,30 +62,31 @@ class WasmConnectionTest {
 
   @Test
   void rejectsAnExplicitServiceAlongsideTheEngine() {
-    assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
-        .service("localhost", 1).inProcess(Path.of("engine.wasm")).build());
+    var builder = ConnectionOptions.builder().service("localhost", 1).inProcess(Path.of("engine.wasm"));
+    assertThrows(IllegalArgumentException.class, builder::build);
   }
 
   @Test
   void rejectsAnExplicitServiceOriginAlongsideTheEngine() {
-    var failure = assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
-        .inProcess().service(URI.create("https://sysml.example.com")).build());
+    var builder = ConnectionOptions.builder()
+        .inProcess().service(URI.create("https://sysml.example.com"));
+    var failure = assertThrows(IllegalArgumentException.class, builder::build);
     assertEquals("inProcess cannot be combined with service options", failure.getMessage());
   }
 
   @Test
   void rejectsHttpTransportOptionsAlongsideTheEngine() {
-    assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
-        .inProcess().httpClient(HttpClient.newHttpClient()).build());
-    assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
-        .inProcess().allowInsecureTokenTransport(true).build());
+    var withClient = ConnectionOptions.builder().inProcess().httpClient(HttpClient.newHttpClient());
+    assertThrows(IllegalArgumentException.class, withClient::build);
+    var withInsecureToken = ConnectionOptions.builder().inProcess().allowInsecureTokenTransport(true);
+    assertThrows(IllegalArgumentException.class, withInsecureToken::build);
   }
 
   @Test
   void namesTheMissingModule(@TempDir Path directory) {
     var module = directory.resolve("missing.wasm");
-    var failure = assertThrows(ServiceStartException.class,
-        () -> Connection.open(ConnectionOptions.builder().inProcess(module).build()));
+    var options = ConnectionOptions.builder().inProcess(module).build();
+    var failure = assertThrows(ServiceStartException.class, () -> Connection.open(options));
     assertTrue(failure.getMessage().contains(module.toString()));
   }
 
@@ -93,8 +94,8 @@ class WasmConnectionTest {
   void rejectsAModuleWithoutWasiImports(@TempDir Path directory) throws IOException {
     var module = directory.resolve("not-wasi.wasm");
     Files.write(module, new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0});
-    assertThrows(ServiceStartException.class,
-        () -> Connection.open(ConnectionOptions.builder().inProcess(module).build()));
+    var options = ConnectionOptions.builder().inProcess(module).build();
+    assertThrows(ServiceStartException.class, () -> Connection.open(options));
   }
 
   @Test
@@ -207,8 +208,10 @@ class WasmConnectionTest {
       var pending = new FutureTask<>(() -> {
         var payload = ByteString.copyFrom(new byte[1 << 20]);
         bytes.set(new WeakReference<>(payload));
-        return assertThrows(TransportException.class, () -> connection.call("ParseFile",
-            BytesValue.of(payload), BytesValue.getDefaultInstance()));
+        var request = BytesValue.of(payload);
+        var response = BytesValue.getDefaultInstance();
+        return assertThrows(TransportException.class,
+            () -> connection.call("ParseFile", request, response));
       });
       var caller = new Thread(pending);
       try {
@@ -347,8 +350,9 @@ class WasmConnectionTest {
             () -> model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal"))),
         () -> assertUnsupportedOption("disableLint",
             () -> model.diagnostics(DiagnosticsOptions.defaults().disabling("undeclared-signal"))));
-    var combined = assertThrows(ServiceException.class, () -> model.executeAction(
-        "Test::Action", Map.of(), defaults.withSeed(0).withDraws("min").withClockStep(4)));
+    var seededDrawsAndClock = defaults.withSeed(0).withDraws("min").withClockStep(4);
+    var combined = assertThrows(ServiceException.class,
+        () -> model.executeAction("Test::Action", Map.of(), seededDrawsAndClock));
     assertEquals(StatusCode.UNIMPLEMENTED, combined.status());
     assertEquals("sysml-wasm ExecuteAction does not support field(s): clockStep, draws, seed",
         combined.serviceMessage());

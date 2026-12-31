@@ -321,7 +321,6 @@
                       (IfBranchNode kind="then"
                         (*ast.AssignmentActionNode)))
                     (SuccessionEdge source="test" target="@if"))))
-              (SuccessionEdge source="start" target="iterate")
               (Membership visibility="default"
                 (Usage kind="action" name="results" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
                   (*ast.AssignmentActionNode)))

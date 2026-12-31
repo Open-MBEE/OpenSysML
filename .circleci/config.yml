@@ -774,8 +774,8 @@ jobs:
           command: |
             set -o pipefail
             # One entry per node; a quoted entry runs its shards in turn (tests/hygiene keeps the entries
-            # the shard list of scripts/race-shard.sh, and grpc-reads and grpc-tests, which are this job's alone).
-            shards=(runtime "runtime-corpus grpc-tests" model smt "corpus codegen" export export-library export-examples export-corpus "graph graph-corpora" "translate translate-structure" grpc grpc-reads tools internal rest "migrate runtime-exploration" cli)
+            # the shard list of scripts/race-shard.sh, and grpc-reads, grpc-tests and rest-lsp, which are this job's alone).
+            shards=(runtime "runtime-corpus grpc-tests" model "smt rest-lsp" "corpus codegen" export export-library export-examples export-corpus "graph graph-corpora" "translate translate-structure" grpc grpc-reads tools internal rest "migrate runtime-exploration" cli)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the shard array has ${#shards[@]} nodes" >&2
               exit 1
@@ -783,6 +783,7 @@ jobs:
             for shard in ${shards[$CIRCLE_NODE_INDEX]}; do
             case "$shard" in
               grpc-reads|grpc-tests) pkgs=$(scripts/race-shard.sh grpc) ;;
+              rest-lsp) pkgs=$(scripts/race-shard.sh rest) ;;
               *) pkgs=$(scripts/race-shard.sh "$shard") ;;
             esac
             echo "shard $shard:"; echo "$pkgs"
@@ -807,6 +808,8 @@ jobs:
             grpclibrary='^TestRenderedLibraryElementIDsReadBack$'
             # The Makefile's COVERAGE_GRPC_READS; tests/hygiene keeps the two the same.
             grpcreads='^Test(Rendered|Element|Symbol|Query|Get)'
+            # The Makefile's COVERAGE_REST_LSP; tests/hygiene keeps the two the same.
+            restlsp='github.com/Open-MBEE/OpenSysML/internal/frontend/lsp'
             case "$shard" in
               # Its own shard and process: alone it nears 5 GB, the five suites together 9 GB under -race,
               # over this class's 8 GB. The Makefile's RACE_RUNTIME_EXPLORATION; tests/hygiene keeps the two the same.
@@ -844,10 +847,16 @@ jobs:
                 GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 4 -run "$grpcreads" -skip "$grpclibrary" ./internal/frontend/grpc | stream
                 ;;
               grpc-tests) GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 4 ./tests/grpc | stream ;;
+              # The rest shard on two nodes, split by package as coverage splits it: internal/frontend/lsp ran 36-40 of the
+              # node's 47-51 minutes, and the node passed the job's 60 when internal/frontend/repl ran past its usual 33.
+              # The package runs after smt, the job's shortest node. 45 minutes each, so that a test that stops reports
+              # its stack inside the job's hour: at 55 the job limit came first and named no test.
+              rest-lsp) go test -json -race -pgo=off -timeout 45m $(grep -Fx -- "$restlsp" \<<<"$pkgs") | stream ;;
+              rest) go test -json -race -pgo=off -timeout 45m $(grep -Fxv -- "$restlsp" \<<<"$pkgs") | stream ;;
               *)
                 # tests/migrate ran 23-32 minutes under -race on this class, internal/workspace/model 26, and
-                # internal/frontend/lsp (rest) and internal/check/passes (cli) passed 30: the Makefile's timeout.
-                timeout=30m; case "$shard" in migrate|model|rest|cli) timeout=55m ;; esac
+                # internal/check/passes (cli) passed 30: the Makefile's timeout.
+                timeout=30m; case "$shard" in migrate|model|cli) timeout=55m ;; esac
                 go test -json -race -pgo=off -timeout "$timeout" $pkgs | stream
                 ;;
             esac
@@ -1099,6 +1108,25 @@ jobs:
       - run:
           name: Check the metamodel table matches the pinned SysML.ecore
           command: make ontology-table-check
+
+      # The modules are never committed, so the check is that the pinned sources still partition:
+      # every source triple in one module, every metamodel term declared by one.
+      - restore_cache:
+          keys:
+            - ontology-sources-v1-{{ checksum "scripts/download-ontology-sources.sh" }}
+
+      - run:
+          name: Download the ontology sources
+          command: ./scripts/download-ontology-sources.sh
+
+      - save_cache:
+          key: ontology-sources-v1-{{ checksum "scripts/download-ontology-sources.sh" }}
+          paths:
+            - build/ontology-sources
+
+      - run:
+          name: Check the ontology modules generate from the pinned sources
+          command: make ontology-modules-check
 
       # The index of the library's element ids is committed: a change to the library
       # files or to how the conversion mints ids without regenerating it fails here.

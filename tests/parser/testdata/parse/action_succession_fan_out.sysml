@@ -1,11 +1,11 @@
 action def FanOut {
 	attribute armed : Integer = 0;
 
-	first start;
-	then action a;
 	action b;
 	action c;
 	action d;
+	first start;
+	then action a;
 
 	succession first a then b;
 	succession first a if armed > 0 then c;

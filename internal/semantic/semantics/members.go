@@ -261,6 +261,30 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 		}
 	}
 
+	// The `{ … }` owner is valued with is no source of its own: owner inherits the body's public
+	// members through its value's result (KerML 8.3.3.3.4, 8.3.4.8.5), after what it declares itself.
+	collectValueBody := func(owner *symbols.Symbol) {
+		if stopped {
+			return
+		}
+		var names []string
+		for _, s := range m.valueBodyMembers(owner) {
+			name := m.EffectiveNameOf(s)
+			if seenName[name] || seenSym[s] || m.maskedBy(mask, s) {
+				continue
+			}
+			seenSym[s] = true
+			names = append(names, name)
+			if !yield(s) {
+				stopped = true
+				return
+			}
+		}
+		for _, name := range names {
+			seenName[name] = true
+		}
+	}
+
 	collect(sym.Scope, false)
 	if sym.Scope == nil {
 		// A flow's end declares no body, and the feature it owns is its member all the same.
@@ -271,11 +295,13 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 			}
 		}
 	}
+	collectValueBody(sym)
 	for _, src := range m.MemberSources(sym) {
 		if stopped {
 			return
 		}
 		collect(src.Scope, true)
+		collectValueBody(src)
 	}
 }
 
@@ -356,6 +382,9 @@ func (m *Model) MemberNames(sym *symbols.Symbol) []string {
 		for _, member := range m.impliedNamedMembers(owner) {
 			add(m.EffectiveNameOf(member))
 		}
+		for _, member := range m.valueBodyMembers(owner) {
+			add(m.EffectiveNameOf(member))
+		}
 	}
 	return out
 }
@@ -406,9 +435,17 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 	if target, ok := m.resolver.ResolveAliasTarget(sym); ok {
 		sym = target
 	}
+	// The `{ … }` a feature is valued with is no source of its own: the feature inherits the body's
+	// public members through its value's result (KerML 8.3.3.3.4, 8.3.4.8.5), after what it declares.
+	if s, ok := m.valueBodyMember(sym, name); ok && !yield(s) {
+		return
+	}
 	for _, sup := range m.lookupSources(sym) {
 		if sup.Scope != nil {
 			if !m.eachScopedContribution(sym, sup, name, yield) {
+				return
+			}
+			if s, ok := m.valueBodyMember(sup, name); ok && m.passedOnTo(sym, s) && !yield(s) {
 				return
 			}
 			continue

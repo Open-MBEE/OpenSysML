@@ -1,6 +1,10 @@
 package runtime
 
-import "testing"
+import (
+	goruntime "runtime"
+	"testing"
+	"weak"
+)
 
 // A bounded trace recorder drops printed records past its limit, but never a
 // line it has not printed yet.
@@ -91,5 +95,54 @@ func TestBoundedTraceRecorderClearTrimsToTheLimit(t *testing.T) {
 	}
 	if len(tr.Entries()) != 0 {
 		t.Errorf("entries after Clear = %v, want none", tr.Entries())
+	}
+}
+
+// Clear lets go of the objects of the records it drops at once: the array that
+// held them is not kept until the recorder next outgrows it.
+func TestBoundedTraceRecorderClearReleasesDroppedObjects(t *testing.T) {
+	tr := NewBoundedTraceRecorder(2)
+	dropped := make([]weak.Pointer[Instance], 0, 6)
+	for i := range 8 {
+		object := &Instance{ID: int64(i)}
+		if i < 6 {
+			dropped = append(dropped, weak.Make(object))
+		}
+		tr.RecordStateEntry(TraceOrigin{At: float64(i), Object: object}, "s", "s", "", false)
+	}
+	tr.Clear()
+	goruntime.GC()
+	for i, object := range dropped {
+		if object.Value() != nil {
+			t.Errorf("the object of dropped record %d is still held after Clear", i)
+		}
+	}
+	records := tr.Records()
+	if len(records) != 2 || records[0].Origin.Object.ID != 6 || records[1].Origin.Object.ID != 7 {
+		t.Errorf("records after Clear = %+v, want the last two kept", records)
+	}
+	if count, upTo := tr.Dropped(); count != 6 || upTo != 5 {
+		t.Errorf("dropped = %d up to %v, want 6 up to 5", count, upTo)
+	}
+}
+
+// A recorder nothing prints lets go of what it drops as it records, never
+// holding more dropped records than it keeps.
+func TestEventRecorderReleasesDroppedObjectsAsItRecords(t *testing.T) {
+	tr := NewEventRecorder(4)
+	tr.records = make([]TraceRecord, 0, 1024)
+	first := &Instance{ID: 0}
+	held := weak.Make(first)
+	tr.RecordStateEntry(TraceOrigin{Object: first}, "s", "s", "", false)
+	first = nil
+	for i := range 8 {
+		tr.RecordStateEntry(TraceOrigin{At: float64(i + 1), Object: &Instance{ID: int64(i + 1)}}, "s", "s", "", false)
+	}
+	goruntime.GC()
+	if held.Value() != nil {
+		t.Error("the object of a record dropped eight records ago is still held")
+	}
+	if got := len(tr.Records()); got != 4 {
+		t.Errorf("records = %d, want the limit of 4", got)
 	}
 }

@@ -9,20 +9,21 @@ import {
   EngineInstance,
   clockOf,
   debugSteps,
+  dynamicsSamples,
+  renderOptions,
+  scalarOf,
+  snapshotModel,
   landingModel,
-  journey,
   readModel,
   renderResult,
   runAction,
   runClock,
-  runJourney,
   stateIdOf,
   TraceRecord,
-  journeyOf,
   sceneTarget,
   traceRecord,
 } from "./model";
-import { LUNAR_MISSION_SCENE, MISSION_PHASES_SCENE, STACK_SCENE, programOf } from "./scene";
+import { BUCKET_SCENE, LUNAR_MISSION_SCENE, MASS_ROLLUP_SCENE, MISSION_PHASES_SCENE, programOf, type Scene } from "./scene";
 import { readSummary } from "./shell";
 
 interface LandingFixture {
@@ -32,7 +33,18 @@ interface LandingFixture {
   instances: EngineInstance[];
 }
 
-const fixture = JSON.parse(readFileSync("src/landing/stack.json", "utf8")) as LandingFixture;
+// A recorded interconnection of ported, nested parts: what the engine answered for a three-project stack model.
+const fixture = JSON.parse(readFileSync("src/landing/testdata/stack.json", "utf8")) as LandingFixture;
+const STACK_SCENE: Scene = {
+  ...MASS_ROLLUP_SCENE,
+  id: "stack",
+  documentName: "opensysml-stack.sysml",
+  rootSymbol: "OpenSysMLStack::stack",
+  view: "#interconnection:OpenSysMLStack::stack",
+  depth: undefined,
+  show: ["edge-labels", "typings", "keywords"],
+  variants: [],
+};
 const fixtureView = renderedViewFromJson(fixture.render);
 const fixtureRender: RenderResult = renderResult(fixtureView);
 const phasesFixture = JSON.parse(readFileSync("src/landing/phases.json", "utf8")) as LandingFixture;
@@ -266,91 +278,6 @@ test("readModel asks the engine why the root's unvalued feature is so, on the ro
   }
 });
 
-test("journey maps visited feature names to node ids and drops unknown states", async () => {
-  const model = landingModel(sceneTarget(STACK_SCENE), fixture.hash, fixtureRender, fixture.instances);
-  const { connection, calls } = fakeConnection({
-    statesVisited: ["start", "opensysml", "unknown", "flexo", "pilot", "flexo", "pilot"],
-  });
-  assert.deepEqual(
-    await journey(connection, STACK_SCENE, model),
-    ["opensysml", "flexo", "pilot", "flexo", "pilot"].map((feature) => model.parts.get(feature)!.id),
-  );
-  assert.deepEqual(calls, [{
-    method: "ExecuteState",
-    params: [fixture.hash, journeyOf(STACK_SCENE).symbol, { events: journeyOf(STACK_SCENE).events }],
-  }]);
-});
-
-test("journey adds a seed only when defined", async () => {
-  const model = landingModel(sceneTarget(STACK_SCENE), fixture.hash, fixtureRender, fixture.instances);
-  const { connection, calls } = fakeConnection();
-
-  await journey(connection, STACK_SCENE, model, 42);
-  await journey(connection, STACK_SCENE, model);
-
-  assert.deepEqual(calls.map(({ params }) => params[2]), [
-    { events: journeyOf(STACK_SCENE).events, schedule: "seed:42" },
-    { events: journeyOf(STACK_SCENE).events },
-  ]);
-});
-
-test("runJourney requests a trace and adds a seed only when defined", async () => {
-  const model = landingModel(sceneTarget(STACK_SCENE), fixture.hash, fixtureRender, fixture.instances);
-  const { connection, calls } = fakeConnection({
-    statesVisited: ["start", "flexo"],
-    trace: [
-      { kind: "entry", state: "start", text: "entry start" },
-      { kind: "accept", event: "Commit", text: "accept Commit" },
-    ],
-  });
-  const unseededEvents = ["Commit", "Pull", "Check", "Push"];
-  const unseeded = await runJourney(connection, STACK_SCENE, model, unseededEvents);
-  assert.deepEqual(calls[0], {
-    method: "ExecuteState",
-    params: [fixture.hash, journeyOf(STACK_SCENE).symbol, { events: unseededEvents, trace: true }],
-  });
-  assert.deepEqual(unseeded, {
-    visited: ["start", "flexo"],
-    trace: [
-      { kind: "entry", state: "start", text: "entry start" },
-      { kind: "accept", event: "Commit", text: "accept Commit" },
-    ],
-  });
-  assert.equal(Object.hasOwn(unseeded.trace[1], "state"), false);
-
-  const seededEvents = ["Commit", "Pull"];
-  await runJourney(connection, STACK_SCENE, model, seededEvents, 2);
-  assert.deepEqual(calls[1].params, [
-    fixture.hash,
-    journeyOf(STACK_SCENE).symbol,
-    { events: seededEvents, trace: true, schedule: "seed:2" },
-  ]);
-});
-
-test("runJourney returns the partial trace of a failed run and rethrows other errors", async () => {
-  const model = landingModel(sceneTarget(STACK_SCENE), fixture.hash, fixtureRender, fixture.instances);
-  const trace: TraceRecord[] = [
-    { kind: "entry", state: "start", text: "entry start" },
-    { kind: "accept", event: "Commit", text: "accept Commit" },
-  ];
-  const failed = fakeConnection({
-    executeError: new ExecutionError(
-      "state machine execution failed: incomplete run",
-      "unspecified",
-      [],
-      trace.map(traceEvent),
-    ),
-  });
-  assert.deepEqual(await runJourney(failed.connection, STACK_SCENE, model, ["Commit"]), {
-    visited: [],
-    trace,
-    error: "state machine execution failed: incomplete run",
-  });
-
-  const unavailable = fakeConnection({ executeError: new Error("engine unavailable") });
-  await assert.rejects(runJourney(unavailable.connection, STACK_SCENE, model, ["Commit"]), /engine unavailable/);
-});
-
 test("landingModel lifts a state view's states out of the machine's box and keys them by name", () => {
   const model = landingModel(sceneTarget(MISSION_PHASES_SCENE), phasesFixture.hash, phasesRender, phasesFixture.instances);
   assert.ok(model.machine, "a state view gives a machine");
@@ -405,7 +332,7 @@ test("landingModel lifts a state view's states out of the machine's box and keys
   assert.equal(stateIdOf(composite, "landing"), "n9");
   assert.equal(composite.machine?.states.get("onSurface.prelaunch")?.id, "n10");
   assert.equal(stateIdOf(composite, "prelaunch"), model.machine.states.get("prelaunch")?.id, "a repeated name stays with the machine's own state");
-  assert.equal(stateIdOf(stack, "flexo"), stack.parts.get("flexo")?.id, "a journey's states name parts");
+  assert.equal(stateIdOf(stack, "flexo"), undefined, "a composition has no states to name");
   assert.throws(
     () => landingModel(sceneTarget(MISSION_PHASES_SCENE), phasesFixture.hash, { ...phasesRender, nodes: [] }, phasesFixture.instances),
     /draws 0 machines/u,
@@ -673,4 +600,53 @@ test("debugSteps follows an action's token through its steps and accumulates the
   ]);
   assert.deepEqual(steps.map(({ accepted }) => accepted), [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
   assert.equal(Object.hasOwn(steps[7], "ignored"), false, "an action's accept is followed by a step, not a transition");
+});
+
+test("renderOptions asks for the DOT form of a diagram scene only, flowing the scene's way", () => {
+  assert.deepEqual(renderOptions(MISSION_PHASES_SCENE), { ports: "minimal", show: ["edge-labels"], form: "dot", direction: "LR" });
+  assert.deepEqual(renderOptions(MASS_ROLLUP_SCENE), { ports: "minimal", show: ["typings", "keywords"], depth: 3 });
+  assert.deepEqual(renderOptions(BUCKET_SCENE), { ports: "minimal", show: ["typings", "keywords"] });
+});
+
+test("a diagram scene's snapshot carries the DOT form its first paint draws; a table's and a plot's carry none", () => {
+  assert.match(snapshotModel(MISSION_PHASES_SCENE).dot, /^\/\/ kind: state\n[\s\S]*rankdir=LR/u);
+  assert.match(snapshotModel(LUNAR_MISSION_SCENE).dot, /^\/\/ kind: action\n/u);
+  assert.equal(snapshotModel(MASS_ROLLUP_SCENE).dot, "");
+  assert.equal(snapshotModel(BUCKET_SCENE).dot, "");
+});
+
+test("scalarOf reads one number with its unit and refuses what holds none or several", () => {
+  const litres = (value: number) => ({ magnitude: { kind: "real" as const, value }, unit: "L" });
+  assert.deepEqual(scalarOf({ kind: "real", value: 10 }), { value: 10, unit: "" });
+  assert.deepEqual(scalarOf({ kind: "int", value: 3n }), { value: 3, unit: "" });
+  assert.deepEqual(scalarOf({ kind: "vectorQuantity", components: [litres(2.5)] } as SysMLValue), { value: 2.5, unit: "L" });
+  assert.deepEqual(scalarOf({ kind: "vector", components: [{ kind: "rational", numerator: 1n, denominator: 4n }] } as SysMLValue), { value: 0.25, unit: "" });
+  assert.equal(scalarOf({ kind: "vectorQuantity", components: [litres(1), litres(2)] } as SysMLValue), undefined);
+  assert.equal(scalarOf({ kind: "string", value: "10" }), undefined);
+  assert.equal(scalarOf(undefined), undefined);
+});
+
+test("dynamicsSamples keeps the timed assign records of the sampled state, in order", () => {
+  const seconds = (value: number): DocumentEvent["time"] =>
+    ({ kind: "quantity", magnitude: { kind: "real", value }, unit: "s" }) as DocumentEvent["time"];
+  const volume = (value: number): SysMLValue =>
+    ({ kind: "vectorQuantity", components: [{ magnitude: { kind: "real", value }, unit: "L" }] }) as SysMLValue;
+  const event = (fields: Partial<DocumentEvent>): DocumentEvent =>
+    ({ ...traceEvent({ kind: "assign", text: "" }), ...fields }) as DocumentEvent;
+  const trace = [
+    event({ feature: "stateSpace", time: seconds(0), value: volume(0) }),
+    event({ feature: "remaining", time: seconds(0.2), value: volume(99) }),
+    event({ kind: "step", feature: "stateSpace", time: seconds(0.3), value: volume(98) }),
+    event({ feature: "stateSpace", time: seconds(0.5), value: volume(1.5) }),
+    event({ feature: "stateSpace", time: seconds(1), value: { kind: "string", value: "full" } }),
+  ];
+  assert.deepEqual(dynamicsSamples(trace, "stateSpace"), {
+    samples: [
+      { time: 0, value: 0 },
+      { time: 0.5, value: 1.5 },
+    ],
+    unit: "L",
+    timeUnit: "s",
+  });
+  assert.deepEqual(dynamicsSamples([], "stateSpace"), { samples: [], unit: "", timeUnit: "" });
 });

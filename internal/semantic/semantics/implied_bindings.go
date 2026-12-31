@@ -586,7 +586,7 @@ func (m *Model) implyDeclaredFeatures(sym *symbols.Symbol, out *impliedFeatures)
 	if !ok || !resolve.ValuationSpecializes(usage) {
 		return
 	}
-	if dir, _ := ReflectiveDirection(sym); dir == ast.DirNone && !m.RestatesMetadataBodyFeature(sym) {
+	if m.valuationImplied(sym) {
 		// checkFeatureValuationSpecialization: the value, then its result.
 		if value, result := m.boundValue(sym); value != nil && result != nil {
 			out.valuation = m.heldChain(sym, []*symbols.Symbol{value, result})

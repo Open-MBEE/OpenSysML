@@ -23,10 +23,11 @@ report:
   per-file ratchet in `tests/corpus/roundtrip_test.go`, described
   in [rdf-corpus-roundtrip.md](../project/rdf-corpus-roundtrip.md). See
   [Behavior](#behavior) and [Limitations](#limitations).
-- **The vocabulary may change without a compatibility path.** A graph written by
-  one release may not read back into the next, and no migration is provided.
-  Treat a `.ttl` as an interchange artifact you can regenerate, not as the copy
-  of record.
+- **The vocabulary is frozen, and a graph written by release 0.11.0 or a later
+  one still reads.** A term is added and never renamed, removed or given another
+  meaning, so a stored `.ttl` or `.json` needs no migration and carries no version
+  mark. A graph an older release wrote is refused by the term it states.
+  [Vocabulary versions](#vocabulary-versions) states the rule and what holds it.
 - **Interoperability is not yet demonstrated**, and the gap is measured rather
   than argued. The `sysml:` vocabulary and the `elmt:` element base match Flexo
   MMS's `Namespaces.kt`. OpenSysML's ids (the part of an IRI after the final
@@ -77,9 +78,9 @@ each stands rather than what is intended.
 | Commitment a stable mapping makes | Where it stands |
 |---|---|
 | The service states the status and every client believes it | Done: `ConvertResponse.stability`, read by all eight maintained clients, with the fallback against an older service tested in each. |
-| A graph an earlier release wrote still reads | Gated for one structural model written by 0.11.0, 0.12.1, 0.13.0 and 0.14.1, and for a requirements model and a behavior model written by 0.11.0 and 0.12.1 (`TestPriorReleaseGraphsStillRead`, as written and with the kept source removed). Measured over the 77 committed examples, the reader reads every graph 0.14.1, 0.12.1 and 0.11.0 wrote, and 76 of 0.13.0's. The one refusal is a graph whose reference spelling predates the current one; it is not yet read. |
+| A graph an earlier release wrote still reads | Gated for one structural model written by 0.11.0, 0.12.1, 0.13.0 and 0.14.1, and for a requirements model and a behavior model written by 0.11.0 and 0.12.1 (`TestPriorReleaseGraphsStillRead`, as written and with the kept source removed). A redefinition 0.13.0 wrote by a short name is gated beside them (`TestPriorReleaseShortNameRedefinitionStillReads`). Measured over the 77 committed examples, the reader reads every graph 0.14.1, 0.13.0, 0.12.1 and 0.11.0 wrote, as Turtle and as API JSON. |
 | A graph that carries no `sysx:` property reads back, which is what another tool sends | Not met. Of the 909 corpus files of the interchange read-back gate, 207 read back to the same graph and 120 to a different one; 544 cannot be written without `sysx:`, 37 are refused for their syntax and 1 does not parse ([rdf-corpus-roundtrip.md](../project/rdf-corpus-roundtrip.md)). |
-| The vocabulary is versioned, and a change to it comes with a reader for the old form | Not met. The readers kept for earlier shapes are listed under [Limitations](#limitations); nothing yet obliges a change to add one. |
+| A stored graph survives a change to the vocabulary | Done, as a rule and a gate: the vocabulary is frozen and read forever from release 0.11.0 on ([Vocabulary versions](#vocabulary-versions)). `TestVocabularyTermsAreFrozen` fails on a term the committed release graphs state that is not on the frozen list, and on a listed term no committed graph states any more; `TestPriorReleaseGraphsStillRead` fails when a covered release's graph stops reading. |
 | Another implementation exchanges models through it | Partly measured. A Flexo MMS stack returns every element and standard property of the reference fixture and drops the `sysx:` ones (above); no other reader or writer has been measured. |
 
 What a consumer can rely on today, label notwithstanding: the `sysml:` properties are the
@@ -119,7 +120,44 @@ OpenSysML's own additions live in a separate `sysx:` namespace so a consumer can
 tell them apart from the standard vocabulary and ignore them if it wants only
 standard SysML.
 
-A graph an earlier release wrote with terms this one no longer reads is refused
+### Vocabulary versions
+
+The vocabulary is frozen and read forever. It has no version number, and a graph
+carries no version mark, because no later release may make an earlier graph mean
+something else:
+
+- **A term is never renamed, removed or given another meaning** once a release has
+  written it. That holds for a metaclass, a property, a datatype and a namespace, in
+  `sysml:`, `sysx:` and `json:` alike, and for the
+  [API element form](#the-api-element-form), which is the same graph written as JSON
+  under the same names.
+- **A term may be added.** The reader that learns it keeps reading a graph that
+  does not state it.
+- **The writer may stop stating a term, or state a construct another way.** The
+  reader keeps the earlier form: a change to what is written comes with a graph, as
+  the earlier release wrote it, committed under `tests/export/testdata/releases/`
+  and read by `TestPriorReleaseGraphsStillRead`.
+- **A graph written by release 0.11.0 or a later one reads in every later
+  release**, to the model it stated when it was written. Where the bundled library has
+  grown since, a name the graph resolved then is written so that it still reaches the
+  element the graph states, not the one the name would reach today.
+- **What is refused stays refused by name.** The freeze does not widen the mapping:
+  a construct it does not represent is still refused rather than converted in part
+  ([Limitations](#limitations)).
+
+The freeze starts at 0.11.0 because that is the earliest release whose graphs are
+measured: its own binary wrote the committed fixtures and the 77 examples the
+[status table](#what-stands-between-this-mapping-and-a-stable-one) counts. Two gates
+hold the rule. `tests/export/testdata/releases/frozen-terms.txt` lists every term the
+committed release graphs state and every term today's writer states for the same
+models; `TestVocabularyTermsAreFrozen` fails when a graph states a term the list
+lacks, so a rename shows up as a new term, and when a listed term is stated by no
+committed graph any more, so a term the writer drops keeps a graph that gates its
+reader. The list covers the terms those models reach, not the whole vocabulary; a
+change that writes a term for the first time adds it.
+
+A graph a release before 0.11.0 wrote with terms this one no longer reads is outside
+the freeze. It is refused
 rather than read without what those terms said: the pre-rename namespace
 `urn:systemica:sysml:`, and the metadata properties `sysx:prefixMetadata` and
 `sysml:annotates` that release 0.4.3 wrote for a `#` prefix and an `about`
@@ -2010,8 +2048,13 @@ the exception: `message m from a to b;` owns each end through a
 `sysml:ParameterMembership` owning a `sysml:EventOccurrenceUsage`
 (SysML.xtext `MessageEventMember`, `MessageEvent`), the same
 `ReferenceSubsetting` naming the linked feature and the same chain feature for
-a qualified target; the metaclass of the ends is what reads the head back as
-`message` rather than `flow` when no `sysx:declaredKeyword` is written. The
+a qualified target. A message states `sysx:declaredKeyword "message"`: `message m of M;`
+and `abstract flow m of M;` are one abstract `sysml:FlowUsage` (SysML v2 § 8.2.2.16 `Message`,
+`{ isAbstract = true }`), so where the head relates no events the keyword alone reads it back as
+`message`, and a graph recording none reads back as `abstract flow`, the same element; the
+metaclass of the ends is what reads the head back as `message` rather than `flow` when no
+`sysx:declaredKeyword` is written, and the keyword on a flow owning a `sysml:FlowEnd` is refused, whichever
+property states that ownership (`sysml:ownedFeature` is derived, KerML § 8.3.3.1.10). The
 ends may be linked from the flow's own `sysml:ownedMembership`, or named only
 by the memberships' side (`sysml:membershipOwningNamespace`); when both shapes
 appear for one message, `sysx:memberIndex` on the memberships orders the ends,
@@ -2256,7 +2299,9 @@ definition or `package`, a `multiplicity` declaration — declares
 nothing a succession can run from, so a `then` written after one is read past it. A connector of any kind, named or not
 (`connect p to q;`, `interface i connect …`, `allocate`, `bind`, `flow`,
 `succession`), and a transition relate other members rather than declaring one,
-so those are read past too, while an `attribute`, a `part`, an `action`, a
+so those are read past too, an action body's `first a then b;` among them: it is
+`succession first a then b;` with its optional keyword left out (§7.13.5), where the one-ended
+`first a;` marks an occurrence and is the source. An `attribute`, a `part`, an `action`, a
 metadata usage or any other feature is the source. This is the pilot
 implementation's rule (`UsageUtil.getPreviousFeature`, which walks back over
 every owned member that is not a Feature). Skipping the non-feature members is
@@ -3068,6 +3113,90 @@ are meant to agree in full, and that agreement is measured
 (`OPENSYSML_STRUCTURE_DIFFERENTIAL_INCLUDE_IMPLIED=1 go test ./internal/translate/export -run TestSymbolStructureMatchesGraphStructure`)
 but not yet gated: differences remain. The option applies to a model in the
 notation; the service and the client libraries do not take it yet.
+
+## The ontology profile
+
+`sysml -convert ttl -rdf-profile ontology` writes the same graph in the convention of the
+SysML v2 OWL ontology ([Open-MBEE/sysmlv2-rdf-ontology](https://github.com/Open-MBEE/sysmlv2-rdf-ontology)).
+The ontology uses the namespace this mapping does and names each metaclass as this mapping does;
+it differs in the properties, each of which it qualifies by the metaclass that declares it. One
+graph cannot hold both conventions, so the profile is a second output selected by the flag, and
+the default, `-rdf-profile flexo`, is the mapping the rest of this page describes.
+
+| Default profile | Ontology profile | When |
+|---|---|---|
+| `sysml:declaredName` | `sysml:Element_declaredName` | The metamodel declares the property on the subject's metaclass or an ancestor of it, and the object is of the property's kind (an element for an object property, a literal for a datatype property). |
+| `sysml:type` on a `Feature` | `sysml:Feature_type` | One of the 58 names more than one metaclass declares: the subject's metaclass picks the declaration, the most specific one that applies. |
+| `sysml:type` on a `FeatureTyping` | `sysml:FeatureTyping_type` | The same name on another metaclass. |
+| `sysml:specializes` | `sysx:flexo_specializes` | The ontology has no property for the statement: no metaclass declares the name, the subject's metaclass is outside the property's domain, the object is a name written as a literal where the property ranges over elements, or the subject's class is one of this mapping's own (`sysx:Note`). |
+
+Every statement of the default graph is in the profile once; only predicates change. `rdf:type`
+and the statements already in the `sysx:` namespace are written as they are. A moved statement
+keeps its unqualified name behind the `flexo_` prefix, which no other `sysx:` term carries, so it
+never takes the name of an existing term (`sysx:target` already means an assignment's target). The
+prefix and the terms under it are additions to the vocabulary and, like the rest of it, are never
+renamed or removed.
+
+The profile states nothing the ontology disagrees with: every `sysml:` predicate in it is a
+property IRI of the ontology, on a subject within its domain, with an object of its kind
+(`TestGoldenGraphsInOntologyProfile`). It is not a complete instance graph of the ontology. The
+statements under `sysx:` are outside it, and they are the places this mapping collapses a
+relationship or membership element into the element it concerns or writes a name where the
+metamodel has an element, the same inventory `tests/export/testdata/ontology-known-violations.txt`
+keeps for the default profile.
+
+The profile is written and not read. A Turtle input in it is refused, as is `-rdf-profile ontology`
+with `-include-implied` (the record of included relationships is checked against the output as it
+reads back) and with `-o` naming a repository branch (a branch holds the graph in the profile it
+is read back in). A Turtle file or a branch in the default profile converts to the ontology
+profile as a model does. The flag names a Turtle output's properties, so it is refused on any
+other target, `-rdf-profile flexo` included.
+
+One limit comes from the ontology: it declares the `value` of a `LiteralInteger` with the range
+`xsd:int`, and an integer above 2147483647 is written as `xsd:integer` in either profile. No gate
+checks a literal's datatype against a declared range, so such a graph is outside that range
+unreported.
+
+### Ontology modules
+
+`make ontology-modules` writes the ontology itself as one Turtle module per package of the
+normative KerML and SysML metamodel (`KerML/Root/Elements.ttl`, `SysML/Systems/Requirements.ttl`,
+…) into `build/ontology-modules/`, with a layer ontology per containing package that imports its
+children, `owl:imports` computed from the terms each module uses, a `catalog.tsv` from term to
+declaring module and a `catalog-v001.xml` that resolves every import to its file. Every triple of
+the source ontology is in exactly one module. The modules are generated from
+`Open-MBEE/sysmlv2-rdf-ontology` at the commit `scripts/download-ontology-sources.sh` pins and from
+the OMG XMI of the same metamodel version; they are a rendering of that repository's ontology, so
+they are written on demand and not committed here.
+
+Each module is an ontology named under `https://www.openmbee.org/sysmlv2-rdf-ontology/modules/`
+by its path: `KerML/Root/Elements.ttl` is
+`https://www.openmbee.org/sysmlv2-rdf-ontology/modules/KerML/Root/Elements`, and that IRI is what
+another module's `owl:imports` and an importing ontology name. The base is on Open-MBEE's domain
+because the cut into modules is Open-MBEE's, not OMG's; the terms inside keep their
+`https://www.omg.org/spec/SysML#` IRIs. The base is permanent once a module is published, since a
+changed base breaks every import of one.
+
+The modules have three sources, staged by `scripts/download-ontology-sources.sh`, which holds the
+pins; none is committed here.
+
+| Source | From | Pin | Terms |
+|---|---|---|---|
+| `SysML.owl` | `Open-MBEE/sysmlv2-rdf-ontology`, `sysml2/owl/www.omg.org/spec/SysML.owl` | commit `9a7a7d93c3e26226ea40f49ce3f58026e33c8c99` | Apache-2.0, that repository's `LICENSE` |
+| `KerML.xmi` | `https://www.omg.org/spec/KerML/20250201/KerML.xmi` | SHA-256 `45b18775afe2b2fcdc70e24f37c6d2f344defcc3f38a02075a193354e2d7b466` | OMG specification licence |
+| `SysML.xmi` | `https://www.omg.org/spec/SysML/20250201/SysML.xmi` | SHA-256 `caa65d54f56798bf7582d173f7567e1eea37a49c45984f8bd7df145011cf8c6f` | OMG specification licence |
+
+The XMI files state no terms of their own. The KerML and SysML specifications they are the
+machine-readable part of license their use "to create and distribute software and special purpose
+specifications that are based upon this specification", and do not license modified copies of the
+specification. So the generator takes only the package names from the XMI, which decide the
+module a term is in and that module's path; it copies no text from them, the package comments
+included. Every class, property, axiom and comment in a module is a triple of `SysML.owl`.
+
+The modules repeat the source ontology's `owl:imports` of `http://www.eclipse.org/emf/2002/Ecore`,
+which `SysML.owl` itself states. That address serves an HTML page and not an ontology, so the
+import does not resolve; the generated XML catalog leaves it out, and a tool that follows every
+import has to be told to skip it.
 
 ## Metaclass hierarchy graph
 

@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 3446,
+      "presentEqual": 3449,
       "presentDifferent": 541,
-      "oursMissing": 60,
+      "oursMissing": 57,
       "pilotMissing": 39,
       "absentBoth": 3851,
       "indeterminate": 161,
@@ -1307,7 +1307,7 @@
     "RequirementUsage.requirementDefinition": [3,0,0,0,0,0,0],
     "RequirementUsage.result": [3,0,0,0,0,0,0],
     "RequirementUsage.stakeholderParameter": [0,0,0,0,3,0,0],
-    "RequirementUsage.subjectParameter": [0,0,3,0,0,0,0],
+    "RequirementUsage.subjectParameter": [3,0,0,0,0,0,0],
     "RequirementUsage.text": [3,0,0,0,0,0,0],
     "RequirementUsage.textualRepresentation": [0,0,0,0,3,0,0],
     "RequirementUsage.type": [3,0,0,0,0,0,0],

@@ -74,6 +74,37 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 	// A cluster is transparent to its members, but an outside edge must
 	// reach its pin from the outside rather than run across the cluster.
 	blockBody := !w.clusters[member] || !body.holds(anchor)
+	obstacles := w.anchorPinObstacles(member, pin, container, blockBody)
+	to := target.centre()
+	end := target.toward(anchor)
+	modernDiagonal := w.skin.modern() && anchor.X != end.X && anchor.Y != end.Y
+	if !modernDiagonal && !anchorPathBlocked(obstacles, []Point{anchor, end}) {
+		return nil, false
+	}
+	side := body.nearestSide(to, Point{X: to.X - body.centre().X, Y: to.Y - body.centre().Y})
+	portSide := [...]route.Side{leftSide: route.West, rightSide: route.East, topSide: route.North, bottomSide: route.South}[side]
+	if !blockBody {
+		portSide = opposite(portSide)
+	}
+	bounds := anchorRouteBox(container)
+	const minHeader, maxHeaderInset = 24, 42
+	if height, ok := w.headroom(w.nodes.nodes[owner]); ok && height >= minHeader {
+		headerPortSide := portSide
+		if w.skin.modern() && !blockBody {
+			headerPortSide = opposite(portSide)
+		}
+		headerObstacles := w.headerAnchorObstacles(owner, member, pin, obstacles, body, blockBody)
+		at := Point{X: body.centre().X, Y: container.low.Y + min(height/2, maxHeaderInset)}
+		if path, ok := w.routeHeaderAnchor(at, container, target, headerPortSide, headerObstacles, bounds, edges, used); ok {
+			return path, true
+		}
+	}
+	path := routeDOTAnchor(anchor, target, portSide, obstacles, bounds, false)
+	return w.separateAnchorLanes(path, edges, container, obstacles), false
+}
+
+// anchorPinObstacles are the boxes an anchor route to the pin must go around.
+func (w *dotWriter) anchorPinObstacles(member, pin string, container nodeBox, blockBody bool) []nodeBox {
 	var obstacles []nodeBox
 	for _, id := range slices.Sorted(maps.Keys(w.boxes)) {
 		if !w.omitted[id] && (!w.clusters[id] || id == member && blockBody) {
@@ -93,71 +124,62 @@ func (w *dotWriter) routeAnchorPin(owner, member, pin string, edges []Edge, used
 	for _, picture := range w.pictures {
 		obstacles = append(obstacles, pictureBox(picture))
 	}
-	to := target.centre()
-	end := target.toward(anchor)
-	modernDiagonal := w.skin.modern() && anchor.X != end.X && anchor.Y != end.Y
-	if !modernDiagonal && !anchorPathBlocked(obstacles, []Point{anchor, end}) {
-		return nil, false
+	return obstacles
+}
+
+// headerAnchorObstacles are the obstacles of a route that starts in the owner's header.
+func (w *dotWriter) headerAnchorObstacles(owner, member, pin string, obstacles []nodeBox, body nodeBox, blockBody bool) []nodeBox {
+	headerObstacles := slices.Clone(obstacles)
+	if w.skin.modern() && !blockBody {
+		headerObstacles = append(headerObstacles, body)
 	}
-	side := body.nearestSide(to, Point{X: to.X - body.centre().X, Y: to.Y - body.centre().Y})
-	portSide := [...]route.Side{leftSide: route.West, rightSide: route.East, topSide: route.North, bottomSide: route.South}[side]
-	if !blockBody {
-		portSide = opposite(portSide)
+	for _, id := range slices.Sorted(maps.Keys(w.boxes)) {
+		if id != member && !w.omitted[id] && w.clusters[id] &&
+			slices.Contains(w.enclosing[id], owner) && !slices.Contains(w.enclosing[member], id) {
+			headerObstacles = append(headerObstacles, w.boxes[id])
+		}
 	}
-	bounds := anchorRouteBox(container)
-	const minHeader, maxHeaderInset = 24, 42
-	if height, ok := w.headroom(w.nodes.nodes[owner]); ok && height >= minHeader {
-		headerObstacles := slices.Clone(obstacles)
-		headerPortSide := portSide
-		if w.skin.modern() && !blockBody {
-			headerObstacles = append(headerObstacles, body)
-			headerPortSide = opposite(portSide)
+	for _, id := range slices.Sorted(maps.Keys(w.pins)) {
+		if id != pin {
+			headerObstacles = append(headerObstacles, anchorExpandedBox(w.pins[id], anchorRunClearance))
 		}
-		for _, id := range slices.Sorted(maps.Keys(w.boxes)) {
-			if id != member && !w.omitted[id] && w.clusters[id] &&
-				slices.Contains(w.enclosing[id], owner) && !slices.Contains(w.enclosing[member], id) {
-				headerObstacles = append(headerObstacles, w.boxes[id])
-			}
+	}
+	if w.skin.modern() {
+		headerObstacles = outerAnchorObstacles(headerObstacles)
+	}
+	return headerObstacles
+}
+
+// routeHeaderAnchor routes from the free header lane nearest the start to the pin, reporting whether one was found.
+func (w *dotWriter) routeHeaderAnchor(start Point, container, target nodeBox, headerPortSide route.Side, headerObstacles []nodeBox, bounds route.Box, edges []Edge, used map[Point]bool) ([]Point, bool) {
+	x, y := start.X, start.Y
+	candidates := []float64{x}
+	for _, obstacle := range headerObstacles {
+		candidates = append(candidates, obstacle.low.X-route.Nudging, obstacle.high.X+route.Nudging)
+	}
+	slices.SortStableFunc(candidates, func(a, b float64) int {
+		return cmp.Compare(math.Abs(a-x), math.Abs(b-x))
+	})
+	for _, lane := range candidates {
+		at := Point{X: lane, Y: y}
+		for used[at] {
+			at.X += dotPinSize
 		}
-		for _, id := range slices.Sorted(maps.Keys(w.pins)) {
-			if id != pin {
-				headerObstacles = append(headerObstacles, anchorExpandedBox(w.pins[id], anchorRunClearance))
-			}
+		if at.X <= container.low.X+dotAnchorClearance || at.X >= container.high.X-dotAnchorClearance || !clearOf(headerObstacles, at) {
+			continue
 		}
-		if w.skin.modern() {
-			headerObstacles = outerAnchorObstacles(headerObstacles)
-		}
-		y := container.low.Y + min(height/2, maxHeaderInset)
-		x := body.centre().X
-		candidates := []float64{x}
-		for _, obstacle := range headerObstacles {
-			candidates = append(candidates, obstacle.low.X-route.Nudging, obstacle.high.X+route.Nudging)
-		}
-		slices.SortStableFunc(candidates, func(a, b float64) int {
-			return cmp.Compare(math.Abs(a-x), math.Abs(b-x))
-		})
-		for _, lane := range candidates {
-			at := Point{X: lane, Y: y}
-			for used[at] {
-				at.X += dotPinSize
-			}
-			if at.X <= container.low.X+dotAnchorClearance || at.X >= container.high.X-dotAnchorClearance || !clearOf(headerObstacles, at) {
-				continue
-			}
-			if path := routeDOTAnchor(at, target, headerPortSide, headerObstacles, bounds, true); len(path) > 0 {
-				if blocked, conflicts := w.anchorLaneObstacles(path, edges); conflicts > 0 {
-					if alternate := routeDOTAnchor(at, target, headerPortSide, append(slices.Clone(headerObstacles), blocked...), bounds, true); len(alternate) > 0 &&
-						w.anchorLaneConflicts(alternate, edges) < conflicts {
-						path = alternate
-					}
-					path = w.separateAnchorLanes(path, edges, container, headerObstacles)
+		if path := routeDOTAnchor(at, target, headerPortSide, headerObstacles, bounds, true); len(path) > 0 {
+			if blocked, conflicts := w.anchorLaneObstacles(path, edges); conflicts > 0 {
+				if alternate := routeDOTAnchor(at, target, headerPortSide, append(slices.Clone(headerObstacles), blocked...), bounds, true); len(alternate) > 0 &&
+					w.anchorLaneConflicts(alternate, edges) < conflicts {
+					path = alternate
 				}
-				return path, true
+				path = w.separateAnchorLanes(path, edges, container, headerObstacles)
 			}
+			return path, true
 		}
 	}
-	path := routeDOTAnchor(anchor, target, portSide, obstacles, bounds, false)
-	return w.separateAnchorLanes(path, edges, container, obstacles), false
+	return nil, false
 }
 
 // Libavoid can route through a filled cluster when it also sees the obstacles inside it.
@@ -298,9 +320,9 @@ func anchorLanesTooClose(a, b, c, d Point) bool {
 	overlap := func(a, b, c, d float64) bool {
 		return min(max(a, b), max(c, d))-max(min(a, b), min(c, d)) > separation
 	}
-	close := func(a, b float64) bool { return max(a, b)-min(a, b) < separation }
-	return a.X == b.X && c.X == d.X && close(a.X, c.X) && overlap(a.Y, b.Y, c.Y, d.Y) ||
-		a.Y == b.Y && c.Y == d.Y && close(a.Y, c.Y) && overlap(a.X, b.X, c.X, d.X)
+	within := func(a, b float64) bool { return max(a, b)-min(a, b) < separation }
+	return a.X == b.X && c.X == d.X && within(a.X, c.X) && overlap(a.Y, b.Y, c.Y, d.Y) ||
+		a.Y == b.Y && c.Y == d.Y && within(a.Y, c.Y) && overlap(a.X, b.X, c.X, d.X)
 }
 
 func anchorExpandedBox(box nodeBox, by float64) nodeBox {

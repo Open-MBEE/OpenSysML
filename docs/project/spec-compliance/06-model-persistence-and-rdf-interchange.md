@@ -85,7 +85,7 @@ follow the metamodel's own attribute names and the Flexo service's conventions.
 A model converted here is faithful to *itself* on a round trip; a third-party
 triplestore has been shown to load it (the Flexo MMS gate above), but no
 unrelated SysML RDF tool is guaranteed to interpret it identically. The
-vocabulary may also change without a compatibility path, so a `.ttl` is an
-artifact to regenerate rather than the copy of record.
+vocabulary is frozen from release 0.11.0 on, so a `.ttl` such a release wrote
+still reads (`docs/reference/rdf-mapping.md`, Vocabulary versions).
 
 ---

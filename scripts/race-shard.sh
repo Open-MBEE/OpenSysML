@@ -124,7 +124,9 @@ case "$shard" in
         "$module"/internal/*) owner=internal ;;
         *) owner=rest ;;
       esac
-      [[ $owner == "$shard" ]] && printf '%s\n' "$package"
+      if [[ $owner == "$shard" ]]; then
+        printf '%s\n' "$package"
+      fi
     done <<<"$packages"
     ;;
   *)

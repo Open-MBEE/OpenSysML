@@ -16,6 +16,12 @@ func TestNegative(t *testing.T) {
 		input string
 	}{
 		{"unclosed_brace", "part {"},
+		// A usage prefix stands before the kind keyword of a return parameter, and its
+		// visibility before `return` (SysML v2 8.2.2.19 ReturnParameterMember, 8.2.2.6 RefPrefix).
+		{"return_direction_after_kind", "package P { calc def A { return attribute out s; } }"},
+		{"return_reference_after_kind", "package P { item def I; calc def A { return item ref s : I; } }"},
+		{"return_visibility_after_return", "package P { calc def A { return private s; } }"},
+		{"return_individual_after_kind", "package P { calc def A { return part individual x; } }"},
 		// A state's entry/do/exit accept takes an ActionBody (`;` or a block), so `then`
 		// cannot follow it directly, and it needs a payload (SysML.xtext StateAcceptActionUsage).
 		{"state_entry_accept_then", "package P { attribute def Sig; state def S { state s { entry accept a : Sig then s; } } }"},
@@ -570,6 +576,20 @@ func TestNegative(t *testing.T) {
 		{"ref_redefines_no_target", "part def T { ref redefines [4]; }"},
 		{"ref_redefines_unclosed_multiplicity", "part def T { ref redefines x[4; }"},
 		{"verify_redefines_no_target", "requirement def R { verify r :>> ; }"},
+		// A verified requirement reference takes `FeatureSpecialization*`, which
+		// has no multiplicity part (SysML.xtext:2272); a satisfied one does.
+		{"verify_reference_multiplicity", "requirement def R { verify r [1]; }"},
+		{"satisfy_second_multiplicity", "part def T { satisfy requirement s [1] : R [2]; }"},
+		{"satisfy_reference_unclosed_multiplicity", "part def T { satisfy r [2; }"},
+		// A referenced include, perform or exhibit takes one FeatureSpecializationPart
+		// (SysML.xtext:2300, :1415, :1840), so one multiplicity.
+		{"include_reference_second_multiplicity", "part def T { include n [1] [2]; }"},
+		{"include_reference_multiplicity_after_specialization", "part def T { include n :>> b [1] :> n [2]; }"},
+		{"perform_reference_second_multiplicity", "part def T { perform a :>> a0 [1] [2]; }"},
+		{"exhibit_reference_dangling_typing", "part def T { exhibit s : ; }"},
+		{"include_reference_dangling_redefinition", "part def T { include n :>> ; }"},
+		{"perform_reference_terminate", "action def M { perform notify terminate; }"},
+		{"perform_reference_terminate_after_specialization", "action def M { perform notify :> n [1] terminate; }"},
 		{"variant_use_case_no_type", "use case def U { variant use case uc : ; }"},
 		{"assert_not_no_condition", "part def T { assert not ; }"},
 		{"assert_not_no_body_end", "part def T { assert not c { }"},

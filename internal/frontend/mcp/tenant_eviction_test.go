@@ -178,7 +178,7 @@ func TestPrincipalWorkspacePendingConnectSurvivesSiblingTraffic(t *testing.T) {
 	}
 
 	// p32 must not evict p0 while S2 has not completed initialize.
-	if got := srv.serverFor(ctx, principal(MaxPrincipalWorkspaces)); got != nil {
+	if srv.serverFor(ctx, principal(MaxPrincipalWorkspaces)) != nil {
 		t.Fatal("p32 evicted p0 while S2 was still attaching")
 	}
 
@@ -281,7 +281,7 @@ func TestPrincipalWorkspaceRetainsUnsavedDraftsUntilIdleTimeout(t *testing.T) {
 	})
 
 	// Before 30m idle, user-0's unsaved draft protects it, so p32 is refused.
-	if got := srv.serverFor(ctx, principal(MaxPrincipalWorkspaces)); got != nil {
+	if srv.serverFor(ctx, principal(MaxPrincipalWorkspaces)) != nil {
 		t.Fatal("evicted disconnected tenant with unsaved draft before idle timeout")
 	}
 

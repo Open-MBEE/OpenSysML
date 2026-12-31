@@ -62,8 +62,8 @@ public sealed record Conversion
 
     /// <summary>
     /// Whether either format is RDF or the API's JSON element form, whose mapping is experimental: it covers model
-    /// structure and the behavior its bodies state, refuses what it cannot write back, and its vocabulary may change
-    /// without a compatibility path. Notation to notation is stable.
+    /// structure and the behavior its bodies state, refuses what it cannot write back, and does not yet read
+    /// every graph another tool writes. Notation to notation is stable.
     /// </summary>
     public bool Experimental { get; }
 

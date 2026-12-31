@@ -137,26 +137,16 @@ func formatEdits(content, formatted []byte, w lineWindow) []protocol.TextEdit {
 			editLine(i, j)
 		}
 	}
-	var hunks []model.Hunk
-	if aligned {
-		hunks = blankRunHunks(oldLines, newLines)
-	} else {
-		hunks = searchHunks(oldLines, newLines, len(content), len(formatted))
-	}
-	hunks = append(hunks, model.Hunk{OldStart: len(oldLines), OldEnd: len(oldLines), NewStart: len(newLines), NewEnd: len(newLines)})
+	hunks := formatHunks(oldLines, newLines, aligned, len(content), len(formatted))
 	oldNext, newNext := 0, 0
 	for _, h := range hunks {
 		surplus := (h.OldEnd - h.OldStart) - (h.NewEnd - h.NewStart)
 		pairLines(oldNext, h.OldStart, newNext)
 		oldNext, newNext = h.OldEnd, h.NewEnd
-		if surplus == 0 {
+		if surplus <= 0 {
+			// As many new lines as old or more: pair in order, insert the rest after the hunk.
 			pairLines(h.OldStart, h.OldEnd, h.NewStart)
-			continue
-		}
-		if surplus < 0 {
-			// More new lines than old: pair in order, insert the rest after the hunk.
-			pairLines(h.OldStart, h.OldEnd, h.NewStart)
-			if w.has(max(h.OldEnd-1, 0)) {
+			if surplus < 0 && w.has(max(h.OldEnd-1, 0)) {
 				replace(oldOffsets[h.OldEnd], oldOffsets[h.OldEnd], strings.Join(newLines[h.NewStart+h.OldEnd-h.OldStart:h.NewEnd], ""))
 			}
 			continue
@@ -170,19 +160,9 @@ func formatEdits(content, formatted []byte, w lineWindow) []protocol.TextEdit {
 		}
 		dropFrom := max(to-surplus, from)
 		outside := surplus - (to - dropFrom)
-		dropped := func(i int) bool {
-			switch {
-			case i >= to:
-				return h.OldEnd-i <= outside
-			case i < from:
-				return i-h.OldStart < outside-(h.OldEnd-to)
-			default:
-				return i >= dropFrom
-			}
-		}
 		j := h.NewStart
 		for i := h.OldStart; i < h.OldEnd; i++ {
-			if dropped(i) {
+			if droppedLine(i, h, from, to, dropFrom, outside) {
 				continue
 			}
 			editLine(i, j)
@@ -194,6 +174,30 @@ func formatEdits(content, formatted []byte, w lineWindow) []protocol.TextEdit {
 		replace(oldOffsets[dropFrom], oldOffsets[to], "")
 	}
 	return edits
+}
+
+// formatHunks is the hunks between the old and new lines, closed by an empty one after the last line.
+func formatHunks(oldLines, newLines []string, aligned bool, oldSize, newSize int) []model.Hunk {
+	var hunks []model.Hunk
+	if aligned {
+		hunks = blankRunHunks(oldLines, newLines)
+	} else {
+		hunks = searchHunks(oldLines, newLines, oldSize, newSize)
+	}
+	return append(hunks, model.Hunk{OldStart: len(oldLines), OldEnd: len(oldLines), NewStart: len(newLines), NewEnd: len(newLines)})
+}
+
+// droppedLine reports whether old line i of a hunk that drops lines is one dropped, where the window's part
+// of the hunk is from..to, dropFrom is the first line dropped inside it and outside the count dropped beyond it.
+func droppedLine(i int, h model.Hunk, from, to, dropFrom, outside int) bool {
+	switch {
+	case i >= to:
+		return h.OldEnd-i <= outside
+	case i < from:
+		return i-h.OldStart < outside-(h.OldEnd-to)
+	default:
+		return i >= dropFrom
+	}
 }
 
 // blankRunHunks diffs lines whose non-blank ones pair off in order, as regroupLines

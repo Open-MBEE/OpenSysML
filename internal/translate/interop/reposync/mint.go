@@ -33,15 +33,16 @@ func WriteBack(g *rdf.Graph, mints map[string]string) (*rdf.Graph, error) {
 	if err != nil {
 		return nil, err
 	}
+	m := minter{mints: mints, satellites: satellitesOf(g)}
 	typed := rdf.NewGraph()
 	for _, triple := range g.Triples() {
 		if !rdf.IsAnnotationJSON(triple.Predicate.Value) {
-			typed.AddTriple(mintTriple(triple, mints))
+			typed.AddTriple(m.triple(triple))
 		}
 	}
 	out := rdf.NewGraph()
 	for _, triple := range g.Triples() {
-		minted := mintTriple(triple, mints)
+		minted := m.triple(triple)
 		if key, ok := strings.CutPrefix(triple.Predicate.Value, rdf.AnnotationJSON); ok {
 			text, err := rdf.CollectionJSON(minted.Subject, typed.Objects(minted.Subject, rdf.SysML+key))
 			if err != nil {
@@ -60,22 +61,64 @@ func WriteBack(g *rdf.Graph, mints map[string]string) (*rdf.Graph, error) {
 	return out, nil
 }
 
-// mintTriple moves one triple onto minted spellings, its subject and object
+// minter moves a graph's IRIs onto minted spellings.
+type minter struct {
+	mints      map[string]string
+	satellites map[rdf.Term]rdf.Term // see satellitesOf
+}
+
+// satellitesOf maps each implied node onto what its id derives from: a membership's member, else the
+// nearest owner the id extends by a suffix, a member's own following "__". A declared id is nobody's.
+func satellitesOf(g *rdf.Graph) map[rdf.Term]rdf.Term {
+	satellites := map[rdf.Term]rdf.Term{}
+	owners := NewOwners(g)
+	for _, subject := range g.Subjects() {
+		if !subject.IsIRI() || !strings.HasPrefix(subject.Value, rdf.Element) && !strings.HasPrefix(subject.Value, rdf.Expression) ||
+			g.BoolValue(subject, rdf.OpenSysML+"declaredId") {
+			continue
+		}
+		member := rdf.IRI(strings.TrimSuffix(subject.Value, membershipSuffix))
+		if member != subject && !g.HasProperty(subject, rdf.SysML+"qualifiedName") && g.HasProperty(member, rdf.RDFType) {
+			satellites[subject] = member
+			continue
+		}
+		seen := map[rdf.Term]bool{subject: true}
+		for owner := owners.Of(subject); owner.Value != "" && !seen[owner]; owner = owners.Of(owner) {
+			seen[owner] = true
+			if suffix, ok := strings.CutPrefix(rdf.LocalName(subject.Value), rdf.LocalName(owner.Value)+"_"); ok && !strings.HasPrefix(suffix, "_") {
+				satellites[subject] = owner
+				break
+			}
+		}
+	}
+	return satellites
+}
+
+// triple moves one triple onto minted spellings, its subject and object
 // alike, keeping a moved subject's elementId literal in step with its IRI.
-func mintTriple(triple rdf.Triple, mints map[string]string) rdf.Triple {
-	subject := mintedTerm(triple.Subject, mints)
-	object := mintedTerm(triple.Object, mints)
+func (m minter) triple(triple rdf.Triple) rdf.Triple {
+	subject := m.term(triple.Subject)
+	object := m.term(triple.Object)
 	if triple.Predicate.Value == rdf.SysML+"elementId" && subject != triple.Subject {
 		object = rdf.String(rdf.LocalName(subject.Value))
 	}
 	return rdf.Triple{Subject: subject, Predicate: triple.Predicate, Object: object}
 }
 
-// mintedTerm maps an IRI onto its minted spelling: the element itself exactly,
-// its owning membership by its exact suffix, and its expression nodes by the
-// longest minted owner — never another element whose id merely shares a prefix.
-func mintedTerm(term rdf.Term, mints map[string]string) rdf.Term {
+// term maps an IRI onto its minted spelling: the element's, or that of a node deriving its id from
+// one, told by ownership or else by suffix, never by a merely shared prefix.
+func (m minter) term(term rdf.Term) rdf.Term {
 	if !term.IsIRI() {
+		return term
+	}
+	mints := m.mints
+	if _, own := mints[rdf.LocalName(term.Value)]; !own && m.satellites[term].Value != "" {
+		for owner, ok := m.satellites[term]; ok; owner, ok = m.satellites[owner] {
+			if minted, exists := mints[rdf.LocalName(owner.Value)]; exists {
+				id := rdf.LocalName(term.Value)
+				return rdf.IRI(strings.TrimSuffix(term.Value, id) + minted + strings.TrimPrefix(id, rdf.LocalName(owner.Value)))
+			}
+		}
 		return term
 	}
 	switch {
