@@ -1811,26 +1811,50 @@ func (d *decoder) successionEndText(el *element, index int) (string, error) {
 
 // endBesideStart refuses a succession end naming an element of another body by the name a `first` of the
 // succession's own body states: the parser reads that name there as the start, which relates another graph.
+// An end written with a name that reaches the element past the `first` is one the succession both relates
+// and states as its source or target, where the name of the `first` leaves one of the two out. A succession
+// whose two ends both name such elements states the same of either spelling, so it is refused.
 func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
-	if el.owner == nil || !end.IsIRI() {
+	name, beside := d.namedByStart(el, end)
+	if !beside {
 		return nil
+	}
+	subject := rdf.IRI(el.iri)
+	stated := slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end) &&
+		(slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pSource), end) || slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pTarget), end))
+	if stated {
+		source, _ := d.successionEnd(el, 0)
+		target, _ := d.successionEnd(el, 1)
+		_, first := d.namedByStart(el, source)
+		_, second := d.namedByStart(el, target)
+		if !first || !second {
+			return nil
+		}
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the succession <%s>", el.iri),
+		Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, so no spelling of the end is known to read back as that element", end.Value, name),
+	}
+}
+
+// namedByStart reports the name of an element of another body that a `first` of el's own body states.
+func (d *decoder) namedByStart(el *element, end rdf.Term) (string, bool) {
+	if el.owner == nil || !end.IsIRI() {
+		return "", false
 	}
 	name, named := d.graph.Lexical(end, rdf.SysML+pDeclaredName)
 	if _, owner := d.ownership(end); !named || owner.Value == el.owner.iri {
-		return nil
+		return "", false
 	}
 	for _, member := range el.owner.children {
 		if member.metaclass != mMembership || !d.initialNode(member) {
 			continue
 		}
 		if start, ok := d.startOf(member); ok && start.IsLiteral() && start.Value == name {
-			return &UnsupportedError{
-				What: fmt.Sprintf("the succession <%s>", el.iri),
-				Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, so no spelling of the end is known to read back as that element", end.Value, name),
-			}
+			return name, true
 		}
 	}
-	return nil
+	return "", false
 }
 
 // initialEndsAgree refuses a `first a then b` whose stated source and target are not the features its two ends

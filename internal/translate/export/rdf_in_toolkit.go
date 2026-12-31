@@ -2501,6 +2501,10 @@ func (d *defaultDropper) dropsRestatedEnd(subject rdf.Term, local string, object
 		// A membership's generic ends restate its member ends; a member an
 		// expression owns by node is not among them.
 		return true
+	case (local == pSource || local == pTarget) && ontology.IsAncestorOrSelf(d.meta(subject), "Succession") && !flowMetaclasses[d.meta(subject)]:
+		// A succession's source and target tell an end written with a name that reaches its element
+		// from one whose name the body states another way, so they stay.
+		return false
 	case membershipEnds[local] && relationshipLike(d.meta(subject)) && d.meta(subject) != "ReferenceSubsetting":
 		// A relationship's generic ends restate its member ends, the client
 		// and supplier it owns by name aside.

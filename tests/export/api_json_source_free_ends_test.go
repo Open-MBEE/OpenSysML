@@ -1,0 +1,126 @@
+package export_test
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
+)
+
+var bothIDForms = []export.IDForm{export.IDQualifiedName, export.IDUUID}
+
+// qualifiedPastAFirst are successions with one end written by a qualified name that reaches an action
+// of an outer body past a `first` of that name in their own body.
+var qualifiedPastAFirst = []struct{ name, model string }{
+	{"first b, first T::b then done", `package T { action b; action s { first b; first T::b then done; } }`},
+	{"first T::b then done, first b", `package T { action b; action s { first T::b then done; first b; } }`},
+	{"first b, succession first T::b then a", `package T { action a; action b; action s { first b; succession first T::b then a; } }`},
+	{"first b, named succession then T::b", `package T { action a; action b; action s { first b; succession link first a then T::b; } }`},
+	{"named succession first T::b, first b", `package T { action a; action b; action s { succession link first T::b then a; first b; } }`},
+}
+
+// The succession relates the outer action and states it as its source or target, which the name the
+// `first` takes does not, so the end is written with the qualified name again.
+func TestSuccessionEndQualifiedPastAFirstOfItsNameReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, tc := range qualifiedPastAFirst {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", tc.model)
+			})
+		}
+	}
+}
+
+// Turtle states an end written with the name of a `first` as that name, so the same models, and the
+// ones API JSON cannot tell apart, read back from it.
+func TestSuccessionEndQualifiedPastAFirstOfItsNameReadsBackFromTurtle(t *testing.T) {
+	t.Parallel()
+	models := append(qualifiedPastAFirst[:len(qualifiedPastAFirst):len(qualifiedPastAFirst)], bothEndsQualifiedPastFirsts...)
+	for _, tc := range models {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
+				t.Parallel()
+				options := convert.Options{Interchange: true, ID: id}
+				doc, err := convert.ConvertWith("m.sysml", []byte(tc.model), convert.FormatSysML, convert.FormatTurtle, options)
+				if err != nil {
+					t.Fatalf("to the interchange form: %v", err)
+				}
+				back, language, err := convert.ModelNotation("m.ttl", doc, convert.FormatTurtle, nil)
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				again, err := convert.ConvertWith("m."+language, back, convert.FormatSysML, convert.FormatTurtle, options)
+				if err != nil {
+					t.Fatalf("the notation read back does not convert: %v\n%s", err, back)
+				}
+				if !bytes.Equal(doc, again) {
+					t.Errorf("the notation read back states a different model\n%s", back)
+				}
+			})
+		}
+	}
+}
+
+// bothEndsQualifiedPastFirsts are successions whose two ends are each written by a qualified name past
+// a `first` of that name.
+var bothEndsQualifiedPastFirsts = []struct{ name, model string }{
+	{"one action at both ends", `package T { action a; action s { first a; first T::a then T::a; } }`},
+	{"one action at both ends, first after", `package T { action a; action s { succession first T::a then T::a; first a; } }`},
+	{"two actions", `package T { action a; action b; action s { first a; first b; first T::a then T::b; } }`},
+	{"two actions, named succession, firsts after", `package T { action a; action b; action s { succession link first T::b then T::a; first a; first b; } }`},
+}
+
+// Known limit: where both ends of a succession name actions of an outer body beside a `first` of each
+// name, an API JSON document states the same of the qualified names and of the names the `first`s
+// take, so the graph is refused and never written with either.
+func TestSuccessionWithBothEndsBesideFirstsOfTheirNamesIsRefusedFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, tc := range bothEndsQualifiedPastFirsts {
+		for _, id := range bothIDForms {
+			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {
+				t.Parallel()
+				options := convert.Options{Interchange: true, ID: id}
+				doc, err := convert.ConvertWith("m.sysml", []byte(tc.model), convert.FormatSysML, convert.FormatAPIJSON, options)
+				if err != nil {
+					t.Fatalf("to the interchange form: %v", err)
+				}
+				back, _, err := convert.ModelNotation("m.json", doc, convert.FormatAPIJSON, nil)
+				if err == nil {
+					t.Fatalf("the limit no longer holds; move the row to a read-back test\n%s", back)
+				}
+				if !strings.Contains(err.Error(), "a member of another body") {
+					t.Errorf("refused for another reason: %v", err)
+				}
+			})
+		}
+	}
+}
+
+// A typing, subsetting, redefinition or subclassification the head states is no member of the body,
+// so it takes no place among the members that tell `done;` from `first done;` ahead of `then done;`.
+func TestDoneAheadOfThenDoneInABodyWithAStatedHeadReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for head, model := range map[string]string{
+		"typing":               `package T { action def Base; action s : Base { %s action c; then done; } }`,
+		"two typings":          `package T { action def Base; action def Other; action s : Base, Other { %s action c; then done; } }`,
+		"subsetting":           `package T { action base; action s :> base { %s action c; then done; } }`,
+		"redefinition":         `package T { action base; action s :>> base { %s action c; then done; } }`,
+		"typing and subset":    `package T { action def Base; action base; action s : Base :> base { %s action c; then done; } }`,
+		"subclassification":    `package T { action def Base; action def S :> Base { %s action c; then done; } }`,
+		"typing, multiplicity": `package T { action def Base; action s : Base [2] { %s action c; then done; } }`,
+	} {
+		for _, member := range []string{"done;", "first done;"} {
+			for _, id := range bothIDForms {
+				t.Run(fmt.Sprintf("%s, %s with %v", head, member, id), func(t *testing.T) {
+					t.Parallel()
+					sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", fmt.Sprintf(model, member))
+				})
+			}
+		}
+	}
+}
