@@ -371,10 +371,16 @@ func (d *decoder) wantReferenceNames() {
 			continue
 		}
 		for _, relationship := range d.graph.ObjectsView(subject, rdf.SysML+pOwnedRelationship) {
-			if d.metaclass(relationship) == mReferenceSubsetting && !d.graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
-				d.wanted.named[owner+"::"+naming.Segment(name)] = true
-				break
+			if d.metaclass(relationship) != mReferenceSubsetting || d.graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
+				continue
 			}
+			// The reference is spelled by the feature's declared name, which names the usage unless the
+			// usage took the feature's short name.
+			referenced, _ := d.graph.Object(relationship, rdf.SysML+pReferencedFeature)
+			if spelled, ok := d.graph.Lexical(referenced, rdf.SysML+pDeclaredName); ok && spelled != name {
+				d.wanted.named[owner+"::"+naming.Segment(name)] = true
+			}
+			break
 		}
 	}
 }

@@ -9,7 +9,7 @@
 # This is a per-file ratchet, not a claim that any verdict is right;
 # see docs/project/rdf-corpus-roundtrip.md. Regenerate with:
 #   go test ./tests/corpus -run TestExamplesSweep -update-api-json-readback
-graph-diff	action-executor-demo.sysml
+stable	action-executor-demo.sysml
 graph-diff	analysis-demo/lander.sysml
 graph-diff	analysis-results-demo/lander-results.sysml
 stable	bucket-demo/bucket.sysml
@@ -285,7 +285,7 @@ stable	repl-behavioral-demo.sysml
 graph-diff	run-timeline/run-timeline.sysml
 stable	runtime-showcase/delta-v-budget.sysml
 graph-diff	runtime-showcase/mass-rollup.sysml
-graph-diff	runtime-showcase/mission-sequence.sysml
+stable	runtime-showcase/mission-sequence.sysml
 graph-diff	runtime-showcase/reliability.sysml
 stable	runtime-showcase/spacecraft-comms.sysml
 stable	self-check-rules/rover.sysml
@@ -844,7 +844,7 @@ stable	sysml-v2-training/14. Action Definitions/Action Succession Example-1.sysm
 stable	sysml-v2-training/14. Action Definitions/Action Succession Example-2.sysml
 stable	sysml-v2-training/15. Actions/Action Decomposition.sysml
 stable	sysml-v2-training/16. Conditional Succession/Conditional Succession Example-1.sysml
-graph-diff	sysml-v2-training/16. Conditional Succession/Conditional Succession Example-2.sysml
+stable	sysml-v2-training/16. Conditional Succession/Conditional Succession Example-2.sysml
 graph-diff	sysml-v2-training/17. Control/Camera.sysml
 stable	sysml-v2-training/17. Control/Control Structures Example.sysml
 stable	sysml-v2-training/17. Control/Decision Example.sysml
