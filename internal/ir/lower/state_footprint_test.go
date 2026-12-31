@@ -911,11 +911,11 @@ func TestQuerySemanticsServesOneQueryAtATime(t *testing.T) {
 		t.Fatalf("resolvedStateGraph: %v", err)
 	}
 	first, done := graph.isolated.take(graph.resolver)
-	if first.sem == nil || first.resolver == graph.resolver {
+	if first.model() == nil || first.resolver == graph.resolver {
 		t.Fatalf("the query's semantics are not isolated from the graph's resolver")
 	}
 	second, doneSecond := graph.isolated.take(graph.resolver)
-	if second == first || second.sem == first.sem {
+	if second == first || second.model() == first.model() {
 		t.Errorf("two queries in flight share one semantic model")
 	}
 	doneSecond()
