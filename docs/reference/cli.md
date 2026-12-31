@@ -2783,7 +2783,10 @@ encoded: satisfaction of the performing object`), with or without `-check-proper
 exhibits that has no time to wait for runs while the object is created, so a satisfaction it
 breaks fails it there: the plain run reports that failure and `-engine check` reports it as a
 violation with no move (`failure after 0 moves: performed action run of object #1:
-satisfaction satisfy bounded: ...`), as it does any other failure of that start. A known
+satisfaction satisfy bounded: ...`), as it does any other failure of that start.
+`-engine smt` still encodes that performance, so it reports a constraint the action itself
+asserts as before and leaves a satisfaction not covered, and `-engine all` then answers with
+`check`'s violation. A known
 limit: the subject reads the performance under way only of an action the object performs, so
 a requirement reading a feature of a plain `action run` of its subject (`subject.run.x`)
 reads that feature as declared, not as the run assigns it. A

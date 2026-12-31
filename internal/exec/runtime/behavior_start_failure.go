@@ -358,3 +358,20 @@ func machineFootprint(g *lower.StateGraph) lower.Footprint {
 	}
 	return fp
 }
+
+// startFailure is the failure recorded on a behavior of an object the invocation
+// attached to: the creation ran it to that failure, so the invocation runs no more of it.
+func (inv *Invocation) startFailure(ctx *Context) error {
+	for _, b := range ctx.objectBehaviors {
+		if b.Err == nil {
+			continue
+		}
+		if b.Action != nil && slices.Contains(inv.Actions, b.Action) {
+			return b.Err
+		}
+		if b.State != nil && slices.Contains(inv.States, b.State) {
+			return b.Err
+		}
+	}
+	return nil
+}

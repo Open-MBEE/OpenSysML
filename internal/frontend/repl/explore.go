@@ -827,9 +827,7 @@ func freshAction(objects *freshObjects, sym *symbols.Symbol, name string, perfor
 		switch performed := self.PerformedActionsOf(sym); len(performed) {
 		case 0:
 		case 1:
-			if exec, err = ctx.PerformedExecutor(performed[0]); err != nil {
-				return nil, "", err
-			}
+			exec = performed[0].Action
 		default:
 			return nil, "", performersError(name, []exhibitor{{carrier: carrier{name: label, inst: self}, machines: performed}})
 		}
@@ -866,10 +864,7 @@ func freshMachine(objects *freshObjects, sym *symbols.Symbol, name string, perfo
 			if len(ex.machines) > 1 {
 				return nil, "", ambiguousMachine(name, ex.inst, ex.name, ex.machines)
 			}
-			if exec, err = startedMachine(ex.machines[0]); err != nil {
-				return nil, "", err
-			}
-			label = ex.name
+			exec, label = ex.machines[0].State, ex.name
 		default:
 			return nil, "", freshExhibitorsError(name, nil, exhibitors)
 		}
@@ -878,9 +873,7 @@ func freshMachine(objects *freshObjects, sym *symbols.Symbol, name string, perfo
 		switch exhibited := self.ExhibitedStatesOf(sym); len(exhibited) {
 		case 0:
 		case 1:
-			if exec, err = startedMachine(exhibited[0]); err != nil {
-				return nil, "", err
-			}
+			exec = exhibited[0].State
 		default:
 			return nil, "", ambiguousMachine(name, self, label, exhibited)
 		}
@@ -893,16 +886,6 @@ func freshMachine(objects *freshObjects, sym *symbols.Symbol, name string, perfo
 	}
 	exec.SetTrace(ctx.Trace())
 	return exec, label, nil
-}
-
-// startedMachine is the executor of a machine the object exhibits, nil while a
-// succession order holds it back; one whose start failed has no run left to
-// search, and its failure is the start's.
-func startedMachine(behavior *runtime.ObjectBehavior) (*runtime.StateExecutor, error) {
-	if behavior.Err != nil {
-		return nil, behavior.Err
-	}
-	return behavior.State, nil
 }
 
 // completedActionOutcome is the outcome of an action run that ended, completed or

@@ -154,6 +154,40 @@ const failedStartModel = `package P {
 }
 `
 
+// assertedStartModel: the performed action breaks a constraint it asserts itself while obj is
+// created; no satisfaction is stated.
+const assertedStartModel = `package P {
+	private import ScalarValues::*;
+	part def Counter {
+		attribute n : Integer := 0;
+		perform action run {
+			attribute x : Integer := 0;
+			assert constraint small { x <= 3 }
+			first start;
+			then action bump { assign x := 5; }
+			then done;
+		}
+		constraint nonNeg { n >= 0 }
+	}
+	part obj : Counter;
+}
+`
+
+// satisfiedStartModel: the performed action breaks the satisfaction while obj is created, beside
+// a property of the part to name.
+const satisfiedStartModel = `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject c : Counter; require constraint { c.run.x <= 3 } }
+	part def Counter {
+		attribute n : Integer = 0;
+		constraint nonNeg { n >= 0 }
+		satisfy requirement sat : Bounded;
+		perform action run { attribute x : Integer := 0; first start; then action bump { assign x := 5; } then done; }
+	}
+	part obj : Counter;
+}
+`
+
 // TestPerformerSatisfactionCommands pins what each command answers for a satisfaction the
 // performing object's type states: the requirement reads its own features, the performer is the
 // object checked, and -engine smt leaves the run not covered.
@@ -217,6 +251,22 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		model := write(t, unperformedActionModel)
 		run(t, 0, "no violation, exhaustive (4 states, 3 moves, depth 3)", "-engine", "check", "-action", "P::Counter::run P::obj", model)
 		run(t, 0, "x = 5", "-instantiate", "P::obj", "-action", "P::Counter::run P::obj", model)
+	})
+
+	// The other engines attach to the failed performance as before: smt reports the constraint
+	// the action asserts, refuses the satisfaction it does not encode, and all keeps check's violation.
+	t.Run("OtherEnginesOnTheBehaviorThatFailedWhileTheObjectWasCreated", func(t *testing.T) {
+		needsSolver(t)
+		asserted := write(t, assertedStartModel)
+		run(t, 1, "at step 0: constraint small: assertion evaluated to false: x <= 3",
+			"-engine", "smt", "-action", "P::Counter::run P::obj", asserted)
+		run(t, 1, "all: check violated (witnessed), smt not covered",
+			"-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", asserted)
+		satisfied := write(t, satisfiedStartModel)
+		run(t, 2, "not covered (smt: not encoded: satisfaction of the performing object",
+			"-engine", "smt", "-action", "P::Counter::run P::obj", satisfied)
+		run(t, 1, "all: check violated (witnessed), smt not covered",
+			"-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", satisfied)
 	})
 
 	t.Run("SMTLeavesTheRunNotCovered", func(t *testing.T) {
