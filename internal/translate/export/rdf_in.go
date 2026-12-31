@@ -3626,10 +3626,8 @@ func (h *usageHeadWriter) declaredPrefix() error {
 			}
 		}
 		h.prefix, h.hasPrefix = "assert", true
-		// `assert <ref>` states only the constraint it names; one with members
-		// or a `not` is the anonymous declaration `assert constraint references`,
-		// and one declaring a name is `assert constraint <name>`: `assert`
-		// alone declares none (SysML v2 7.20.3).
+		// `assert <ref>` only names a constraint; members, a `not` or a declared
+		// name make it an `assert constraint` declaration (SysML v2 7.20.3).
 		bodied := h.negated
 		for _, child := range el.children {
 			bodied = bodied || !child.implied

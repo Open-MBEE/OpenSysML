@@ -769,11 +769,8 @@ func namesDeclaration(t lexer.Token) bool {
 	return false
 }
 
-// atAssertedReference reports whether an `assert` names an existing constraint,
-// as against declaring one: only `assert constraint` declares, so anything but
-// a kind keyword after `assert` is the OwnedReferenceSubsetting, and what
-// follows it the reference's FeatureSpecializationPart (SysML v2 7.20.3,
-// 8.2.2.20.2).
+// atAssertedReference reports whether an `assert` names an existing constraint:
+// only `assert constraint` declares one (SysML v2 7.20.3, 8.2.2.20.2).
 func (p *Parser) atAssertedReference() bool {
 	return p.namesReference(0) && !p.isKindKeywordAfter("assert", p.peek())
 }
@@ -1925,9 +1922,8 @@ func (p *Parser) parseDefUsageAfter(start int, returned bool) ast.Node {
 			}
 		}
 
-		// `assert c;`, `assert not c { … }` and `assert c : C;` name an existing
-		// constraint rather than declaring one named `c`, and take no ValuePart
-		// (SysML v2 8.2.2.20.2, AssertConstraintUsage's OwnedReferenceSubsetting).
+		// `assert c;` and `assert c : C;` name an existing constraint and take
+		// no ValuePart (SysML v2 8.2.2.20.2, AssertConstraintUsage).
 		if kw == "assert" && p.atAssertedReference() {
 			u := p.parseReferenceMemberUsage(
 				start, ast.UsageConstraint, kw, "constraint", mods, p.parseConstraintBody, false)
@@ -3928,16 +3924,24 @@ func (p *Parser) reportMisplacedPrefixMetadata(prefixes []*ast.PrefixMetadata, k
 // names and the concern a requirement frames do not.
 func (p *Parser) parseReferenceMemberUsage(start int, kind ast.UsageKind, kw, noun string, mods featureMods, parseBody func() []ast.Node, allowValue bool) *ast.Usage {
 	u := &ast.Usage{
-		Kind:        kind,
-		Keyword:     kw,
-		IsAbstract:  mods.isAbstract,
-		IsReference: mods.isReference,
-		IsVariable:  mods.isVariable,
-		IsEnd:       mods.isEnd,
-		Visibility:  mods.visibility,
-		Direction:   mods.direction,
-		IsComposite: mods.isComposite,
-		IsPortion:   mods.isPortion,
+		Kind:              kind,
+		Keyword:           kw,
+		IsAbstract:        mods.isAbstract,
+		IsVariation:       mods.isVariation,
+		IsReference:       mods.isReference,
+		IsVariable:        mods.isVariable,
+		IsEnd:             mods.isEnd,
+		IsConstant:        mods.isConstant,
+		IsIndividual:      mods.isIndividual,
+		IndividualKeyword: mods.individual.Span,
+		Portion:           mods.portion,
+		Visibility:        mods.visibility,
+		Direction:         mods.direction,
+		IsComposite:       mods.isComposite,
+		IsPortion:         mods.isPortion,
+		IsDerived:         mods.isDerived,
+		IsOrdered:         mods.isOrdered,
+		IsNonunique:       mods.isNonunique,
 	}
 	u.NodeBase.NodeSpan = p.spanFrom(start)
 

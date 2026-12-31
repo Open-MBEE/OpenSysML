@@ -217,6 +217,16 @@
           (Membership visibility="default"
             (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true keyword="assert" negated=true
               (Relationship kind="references" target=c0
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
                 (*ast.QualifiedName))))))
       (Membership visibility="default"
         (Usage kind="calc" name="measured" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
@@ -235,5 +245,21 @@
               (Relationship kind="references" target=c0
                 (*ast.QualifiedName))
               (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
                 (*ast.QualifiedName))))
           (LiteralInteger value="1"))))))

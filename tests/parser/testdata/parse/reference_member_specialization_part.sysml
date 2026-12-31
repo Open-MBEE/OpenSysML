@@ -51,12 +51,17 @@ package ReferenceMemberSpecializationPart {
         assert c0;
         assert c0 ordered : C;
         assert not c0 nonunique;
+        assert c0 nonunique : C;
+        assert c0 ordered;
     }
 
     calc measured {
         in x : C;
         assert c0 : C;
         assert c0 : C ordered nonunique;
+        assert c0 ordered : C;
+        assert c0 nonunique : C;
+        assert c0 ordered;
         1
     }
 }

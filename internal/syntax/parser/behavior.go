@@ -2087,11 +2087,8 @@ func (p *Parser) atNamedAssertedConstraint() bool {
 	return isNameToken(p.peekN(n+1).Kind) || p.peekN(n+1).Kind == lexer.Lt
 }
 
-// atSpecializedAssertedReference reports `assert [not] <reference>` followed by
-// a FeatureSpecializationPart — `assert c : C;`, `assert not P::c [1] :> d;`,
-// `assert c ordered : C;`, whose MultiplicityPart may be the ordering alone —
-// which the body holds as the asserted usage it is rather than as a condition
-// naming `c` (SysML v2 8.2.2.20.2, AssertConstraintUsage).
+// atSpecializedAssertedReference reports an asserted usage in a body, `assert
+// [not] <ref>` with a FeatureSpecializationPart (SysML v2 8.2.2.20.2).
 func (p *Parser) atSpecializedAssertedReference() bool {
 	if !p.atKeyword("assert") {
 		return false
