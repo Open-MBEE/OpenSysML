@@ -27,14 +27,54 @@ func (r *Resolver) AliasNamesNothing(sym *symbols.Symbol) bool {
 		return false
 	}
 	if sym.Recorded() {
-		return sym.Facts.Alias.IsZero()
+		if r.foreignAlias(sym) {
+			return false
+		}
+		end, named := r.recordedAliasEnd(sym)
+		return !named || end != nil && r.AliasNamesNothing(end)
 	}
 	al, ok := sym.Decl.(*ast.Alias)
 	if !ok || al.For == nil {
 		return false
 	}
+	failed, read := r.aliasTargetRead(sym, al)
+	return read && failed
+}
+
+// recordedAliasEnd follows the recorded alias sym through the recorded aliases it names to the alias
+// read from source they end in, nil where they end in none; named is false where one names nothing.
+func (r *Resolver) recordedAliasEnd(sym *symbols.Symbol) (end *symbols.Symbol, named bool) {
+	seen := map[*symbols.Symbol]bool{}
+	for cur := sym; ; {
+		if cur.Kind != symbols.SymbolAlias || seen[cur] {
+			return nil, true
+		}
+		if !cur.Recorded() {
+			return cur, true
+		}
+		seen[cur] = true
+		if cur = r.idx.Element(cur.Facts.Alias); cur == nil {
+			return nil, false
+		}
+	}
+}
+
+// aliasTargetRead answers whether the alias sym's target reference failed, once it is read. Another
+// document's alias never reads as failed: that failure is its own document's to report.
+func (r *Resolver) aliasTargetRead(sym *symbols.Symbol, al *ast.Alias) (failed, read bool) {
 	res, done := r.memo[al.For]
-	return done && !res.ok
+	if r.foreignAlias(sym) {
+		return false, done && res.ok
+	}
+	if !done && r.missedAside[al.For] {
+		return true, true
+	}
+	return done && !res.ok, done
+}
+
+// foreignAlias reports whether sym is declared outside the document whose names are being resolved.
+func (r *Resolver) foreignAlias(sym *symbols.Symbol) bool {
+	return r.document != "" && sym.DocName != "" && sym.DocName != r.document
 }
 
 // ResolveAliasTarget follows an alias symbol to its ultimate non-alias target.
