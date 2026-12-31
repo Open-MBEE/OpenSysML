@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -330,8 +331,8 @@ func TestStateAttributeValueReadsThePortItsNameResolvesTo(t *testing.T) {
 		enclosing(`port p : P; `, `attribute p : Integer;`) + other, "o.s.y", "42"}
 	cases["enclosing state binds the name, port bound by redefinition"] = portCase{
 		enclosing(`port p : P; `, `attribute p : Integer = 99;`) + plain, "o.s.y", "5"}
-	cases["enclosing state, the port redefines its value"] = portCase{
-		enclosing(`port p : P { :>> v = 1; } `, `attribute p : Integer;`) + plain, "o.s.y", "5"}
+	cases["enclosing state, the port defaults its value"] = portCase{
+		enclosing(`port p : P { :>> v default = 1; } `, `attribute p : Integer;`) + plain, "o.s.y", "5"}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, tug, err := instantiateInSource(t, head+tc.model+" }", "test::Tug")
@@ -347,4 +348,14 @@ func TestStateAttributeValueReadsThePortItsNameResolvesTo(t *testing.T) {
 			}
 		})
 	}
+	// The port and the port bound to it fix different values for one feature, a binding conflict
+	// (KerML 1.0 §7.3.4.6) that only a read of the bound port reports.
+	t.Run("enclosing state, the port fixes another value than the bound port", func(t *testing.T) {
+		model := enclosing(`port p : P { :>> v = 1; } `, `attribute p : Integer;`) + plain
+		if _, _, err := instantiateInSource(t, head+model+" }", "test::Tug"); !errors.Is(err, errBindingConflict) {
+			t.Fatalf("instantiate: %v, want errBindingConflict", err)
+		} else if !strings.Contains(err.Error(), "q.v") {
+			t.Errorf("instantiate: %v, want the conflict at q.v", err)
+		}
+	})
 }
