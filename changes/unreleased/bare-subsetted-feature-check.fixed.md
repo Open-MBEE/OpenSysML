@@ -1,0 +1,1 @@
+- **A constraint read about its declaration counts what subsets a feature it names bare.** `size(subparts)` or `size(subactions)` in a part's or action's own constraint, and any feature the type's features `subsets`, read as empty under `-constraint` while `this.subparts` read the nested parts; both now read the same.

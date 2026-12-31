@@ -244,6 +244,10 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 	if val, ok, err := ec.performedConnector(sym); ok {
 		return val, true, err
 	}
+	// A feature the enclosing type's own features subset holds what they hold.
+	if val, ok, err := ec.subsettedOfEnclosingType(sym); ok {
+		return val, true, err
+	}
 	// A part, item or structured value names an object, so the name evaluates to
 	// that object rather than to a value the declaration would have to hold.
 	if val, ok, err := ec.occurrenceReference(sym); ok {
@@ -499,4 +503,30 @@ func (ec *EvalContext) resolveClassificationType(qn *ast.QualifiedName, at *prog
 	}
 	ec.ctx.noteDeclarationRead(target)
 	return target, true
+}
+
+// subsettedOfEnclosingType reads, in a check about no object, a feature the enclosing type's own
+// features subset on that type's exemplar, as `this.<name>` does.
+func (ec *EvalContext) subsettedOfEnclosingType(sym *symbols.Symbol) (Value, bool, error) {
+	if !ec.modelLevel() || !sym.Named() {
+		return Value{}, false, nil
+	}
+	for scope := ec.scope; scope != nil; scope = scope.Parent() {
+		owner := scope.Owner()
+		if owner == nil || owner == sym || !ec.ctx.isFeatureOf(owner, sym, sym) {
+			continue
+		}
+		if len(ec.ctx.subsettersOf(owner, sym.Name)) == 0 {
+			return Value{}, false, nil
+		}
+		inst, checking, err := ec.ctx.exemplarOf(owner)
+		if !checking {
+			return Value{}, false, nil
+		}
+		if err != nil {
+			return Value{}, true, fmt.Errorf("%w: no exemplar of %s: %v", ErrNoValue, SymbolText(owner), err)
+		}
+		return ec.featureValueOn(inst, sym.Name)
+	}
+	return Value{}, false, nil
 }
