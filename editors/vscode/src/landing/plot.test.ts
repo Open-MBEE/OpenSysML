@@ -18,7 +18,7 @@ const overflowing: DynamicsRun = {
   unit: "L",
   timeUnit: "s",
   bound: 10,
-  error: "constraint neverOverflows: assertion evaluated to false",
+  error: "satisfaction satisfy neverOverflows: require condition evaluated to false",
 };
 const holding: DynamicsRun = {
   samples: [

@@ -281,6 +281,43 @@ func TestEngineRefusesWhatItDoesNotEncode(t *testing.T) {
 	}
 }
 
+// TestEngineRefusesPerformerSatisfaction: a satisfaction the performing object's type
+// asserts of it is outside the encoding, so the run is not covered rather than an error.
+func TestEngineRefusesPerformerSatisfaction(t *testing.T) {
+	src := `package test {
+	private import ScalarValues::*;
+	requirement def Bounded {
+		subject c : Counter;
+		require constraint { c.n <= 2 }
+	}
+	part def Counter {
+		attribute n : Integer := 0;
+		satisfy requirement bounded : Bounded;
+		action run {
+			first start;
+			then action a { assign n := 1; }
+			then done;
+			assert constraint small { n <= 3 }
+		}
+	}
+}`
+	d := indexed(t, "performer.sysml", src)
+	q := d.holds(t, "test::Counter::run", "test::Counter::run::small")
+	q.Holds.Start = func(ctx *runtime.Context) (*runtime.ActionExecutor, error) {
+		self, err := ctx.Instantiate(lookup(t, d.idx, "test::Counter"))
+		if err != nil {
+			return nil, err
+		}
+		return ctx.CreateActionExecutorFor(q.Holds.Behavior, self)
+	}
+	e := New(func() (*solve.Solver, error) { return &solve.Solver{Name: "none", Path: "/nonexistent"}, nil })
+	result := answer(t, e, d, q, analysis.Budget{Depth: 4})
+	expect(t, result, analysis.ClaimNone, analysis.NotCovered)
+	if !strings.Contains(result.Reason, ErrNotEncoded.Error()) || !strings.Contains(result.Reason, "satisfaction") {
+		t.Fatalf("reason = %q, want the performer's satisfaction refused", result.Reason)
+	}
+}
+
 // TestEngineReportsUnknownAsNotCovered: a solver that runs out of the budget's
 // time on the first query leaves the question not covered, never proved, with the
 // solver bound reached and the undecided query reported.

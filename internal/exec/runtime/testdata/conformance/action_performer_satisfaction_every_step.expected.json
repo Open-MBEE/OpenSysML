@@ -1,0 +1,8 @@
+{
+	"type": "action",
+	"evaluate": "test::Counter::run",
+	"performers": [
+		{"object": "test::tight", "error": "satisfaction satisfy bounded: require condition evaluated to false: c.n <= c.cap"},
+		{"object": "test::roomy", "slots": {"n": {"type": "Integer", "value": 0}}}
+	]
+}

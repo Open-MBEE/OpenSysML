@@ -188,6 +188,9 @@ func (r *freshInvocation) run(ctx *runtime.Context) (runtime.Outcome, error) {
 	if err != nil {
 		return runtime.Outcome{}, err
 	}
+	if err := inv.StartFailure(ctx); err != nil {
+		return runtime.Outcome{}, err
+	}
 	switch {
 	case r.horizon != nil:
 		if _, err := ctx.Advance(*r.horizon); err != nil {
