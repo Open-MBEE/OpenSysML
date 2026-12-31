@@ -16,12 +16,35 @@ type gatheredKey struct {
 	name  string
 }
 
-// gathered is what the features subsetting one feature of a checked element hold: the
-// values known, and the reads the model leaves undetermined.
+// supply is how much a subsetter gives the feature it subsets.
+type supply int
+
+const (
+	holdsNothing supply = iota
+	holdsOpen
+	holdsKnown
+)
+
+// gathered is what the features subsetting one feature of a checked element hold: values
+// and the reads the model leaves undetermined, in declaration order.
 type gathered struct {
-	known, open []Value
-	// read are the subsetters read so far: one reached along two paths adds its values once.
-	read map[*symbols.Symbol]bool
+	held []Value
+	// read is what each subsetter read so far holds: one reached along two paths adds its values once.
+	read map[*symbols.Symbol]supply
+	// shared is the most a subsetter whose values another path added holds.
+	shared supply
+}
+
+// holds is the most a subsetter gathered holds, whichever path added its values.
+func (g *gathered) holds() supply {
+	most := g.shared
+	for _, v := range g.held {
+		if v.Kind != ValUndetermined {
+			return holdsKnown
+		}
+		most = max(most, holdsOpen)
+	}
+	return most
 }
 
 // gatheredValue reads name, a feature of the checked element stating no value, as the values its
@@ -39,14 +62,14 @@ func (ec *EvalContext) gatheredValue(name string) (val Value, ok bool, err error
 		return Value{}, false, nil
 	}
 	in := ec.checkEnv(feat.around)
-	g := &gathered{read: make(map[*symbols.Symbol]bool)}
-	if err := in.gather(g, feat.owner, name); err != nil {
+	g, err := in.gather(feat.owner, name, nil)
+	if err != nil {
 		return Value{}, true, err
 	}
-	if len(g.known) == 0 && (len(g.open) == 0 || feat.valued) {
+	if !g.governs(feat) {
 		return Value{}, false, nil
 	}
-	val, err = in.holdGathered(g, feat.held, name)
+	val, err = in.holdGathered(g.held, feat.held, name)
 	return val, true, err
 }
 
@@ -85,26 +108,44 @@ func (ec *EvalContext) checkEnv(around *conditionEnv) *EvalContext {
 	return ec.over(ec.scope, frames)
 }
 
-// gather adds to g what each feature of owner subsetting the named one holds, in declaration order.
-func (ec *EvalContext) gather(g *gathered, owner *symbols.Symbol, name string) error {
+// governs reports whether what the subsetters of feat hold is its value: a known value is
+// before a `default`, an undetermined one only where feat states none.
+func (g *gathered) governs(feat scopedExpr) bool {
+	holds := g.holds()
+	return holds == holdsKnown || holds == holdsOpen && !feat.valued
+}
+
+// gather is what each feature of owner subsetting the named one holds, in declaration order,
+// beyond the subsetters read already.
+func (ec *EvalContext) gather(owner *symbols.Symbol, name string, read map[*symbols.Symbol]supply) (*gathered, error) {
 	key := gatheredKey{owner, name}
 	if ec.gathering[key] {
-		return fmt.Errorf("%w: %s subsets itself", ErrCyclicFeatureValue, name)
+		return nil, fmt.Errorf("%w: %s subsets itself", ErrCyclicFeatureValue, name)
 	}
 	ec.gathering[key] = true
 	defer delete(ec.gathering, key)
+	g := &gathered{read: make(map[*symbols.Symbol]supply, len(read))}
+	maps.Copy(g.read, read)
 	subsetters := ec.ctx.subsettersOf(owner, name)
 	for i := range subsetters {
 		sub := &subsetters[i]
-		if g.read[sub.Symbol] || ec.ctx.readThroughAnother(owner, sub, subsetters) {
+		if holds, seen := g.read[sub.Symbol]; seen {
+			g.shared = max(g.shared, holds)
 			continue
 		}
-		g.read[sub.Symbol] = true
-		if err := ec.gatherFrom(g, owner, sub); err != nil {
-			return err
+		if ec.ctx.readThroughAnother(owner, sub, subsetters) {
+			continue
 		}
+		part, err := ec.gatherFrom(owner, sub, g.read)
+		if err != nil {
+			return nil, err
+		}
+		g.held = append(g.held, part.held...)
+		maps.Copy(g.read, part.read)
+		g.read[sub.Symbol] = part.holds()
+		g.shared = max(g.shared, part.shared)
 	}
-	return nil
+	return g, nil
 }
 
 // readThroughAnother reports a subsetter whose values another of subsetters holds: one that other
@@ -135,98 +176,124 @@ func (ctx *Context) directlySubsets(owner *symbols.Symbol, sub, general *Effecti
 	return false
 }
 
-// gatherFrom adds to g what sub, a feature of owner, holds: what the check binds or the feature states,
+// gatherFrom is what sub, a feature of owner, holds: what the check binds or the feature states,
 // else what its own subsetters hold, else its `default` or its declaration.
-func (ec *EvalContext) gatherFrom(g *gathered, owner *symbols.Symbol, sub *EffectiveFeature) error {
+func (ec *EvalContext) gatherFrom(owner *symbols.Symbol, sub *EffectiveFeature, read map[*symbols.Symbol]supply) (*gathered, error) {
 	if val, ok, err := ec.Lookup(sub.Name); ok || err != nil {
-		return g.add(ec, val, err)
+		return ec.gatheredFrom(val, err)
 	}
 	feat := ec.features[sub.Name]
 	if !feat.valued || feat.fallback {
-		below := &gathered{read: maps.Clone(g.read)}
-		if err := ec.gather(below, owner, sub.Name); err != nil {
-			return err
+		below, err := ec.gather(owner, sub.Name, read)
+		if err != nil {
+			return nil, err
 		}
-		if len(below.known) > 0 || len(below.open) > 0 && !feat.valued {
-			g.known, g.open, g.read = append(g.known, below.known...), append(g.open, below.open...), below.read
-			return nil
+		if below.governs(feat) {
+			return below, nil
 		}
 	}
 	if val, ok, err := ec.valuedFeatureValue(sub.Name); ok {
-		return g.add(ec, val, err)
+		return ec.gatheredFrom(val, err)
 	}
 	if ec.resolving[sub.Name] {
-		return fmt.Errorf("%w: %s subsets itself", ErrCyclicFeatureValue, sub.Name)
+		return nil, fmt.Errorf("%w: %s subsets itself", ErrCyclicFeatureValue, sub.Name)
 	}
 	if val, ok := ec.openConditionInput(sub.Name); ok {
-		return g.add(ec, val, nil)
+		return ec.gatheredFrom(val, nil)
 	}
 	val, err := ec.declarationValue(sub.Symbol, sub.Name, sub.Name)
 	var unset *NoValueError
 	if errors.As(err, &unset) && unset.Feature == sub.Name {
 		val, err = ec.undeterminedFeature(sub.Symbol, sub.Name), nil
 	}
-	return g.add(ec, val, err)
+	return ec.gatheredFrom(val, err)
 }
 
-// add adds what a subsetter read as val holds.
-func (g *gathered) add(ec *EvalContext, val Value, err error) error {
+// gatheredFrom is what a subsetter read as val holds.
+func (ec *EvalContext) gatheredFrom(val Value, err error) (*gathered, error) {
 	if err != nil {
-		return err
+		return nil, err
 	}
 	held, err := ec.ctx.HeldElements(val)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for _, v := range held {
-		if v.Kind == ValUndetermined {
-			g.open = append(g.open, v)
-		} else {
-			g.known = append(g.known, v)
-		}
-	}
-	return ec.ctx.chargeElements(int64(len(held)))
+	return &gathered{held: held}, ec.ctx.chargeElements(int64(len(held)))
 }
 
 // holdGathered holds the values gathered as those of sym: a unique feature holds each once, and
-// values its lower bound asks for beyond them are undetermined.
-func (ec *EvalContext) holdGathered(g *gathered, sym *symbols.Symbol, name string) (Value, error) {
+// values its lower bound asks for beyond them are undetermined, at no position the model fixes.
+func (ec *EvalContext) holdGathered(held []Value, sym *symbols.Symbol, name string) (Value, error) {
 	unique := ec.ctx.model.semantics.IsUnique(sym)
-	known := g.known
 	if unique {
-		known = ec.ctx.distinctValues(known)
+		held = ec.ctx.distinctValues(held)
+	}
+	count, leading := semantics.CountRange(0), len(held)
+	for i, v := range held {
+		count = count.Plus(countOf(v))
+		if v.Kind == ValUndetermined {
+			leading = min(leading, i)
+		}
+	}
+	open := leading < len(held)
+	if unique && open {
+		count.Lower = ec.ctx.fewestDistinct(held)
 	}
 	mult := ec.ctx.featureMultiplicity(sym, ec.ctx.findOwnerType(sym))
-	count := int64(len(known))
-	if len(g.open) == 0 && count >= fewestOf(mult) || mult.Upper.Known && !mult.Upper.Infinite && count > mult.Upper.Value {
-		return ec.conformBodyDeclared(sym, sequenceOf(known))
+	short := count.Lower.Value < fewestOf(mult)
+	if !open && !short {
+		return ec.conformBodyDeclared(sym, sequenceOf(held))
 	}
-	elements := append(append([]Value{}, known...), g.open...)
-	atLeast := max(fewestOf(mult), count)
-	if len(g.open) == 0 {
-		rest := semantics.Range{Lower: semantics.Bound{Value: atLeast - count, Known: true}, Upper: semantics.Bound{Infinite: true, Known: true}}
-		elements = append(elements, undeterminedFeatureValue(noValueReason(name), rest, sym))
+	if short {
+		count = semantics.Range{Lower: semantics.CountRange(fewestOf(mult)).Lower, Upper: openRange().Upper}
+		held = append(slices.Clone(held), undeterminedFeatureValue(noValueReason(name), openRange(), sym))
 	}
-	val := undeterminedElements(elements)
-	u := val.Undetermined()
-	if unique {
-		// Two subsetters may hold one value, so the open ones add at least one only to none.
-		if u.count.Lower.Known && u.count.Lower.Value > 0 {
-			atLeast = max(atLeast, 1)
+	if stated, ok := ec.ctx.statedMultiplicity(sym); ok {
+		if msg := stated.HeldViolation(count); msg != "" {
+			return Value{}, fmt.Errorf("feature value %s: %w: %s", ec.ctx.QualifiedName(sym), ErrMultiplicityViolation, msg)
 		}
-		u.count.Lower = semantics.Bound{Value: atLeast, Known: true}
+		if upper := stated.Upper; upper.Known && !upper.Infinite && (count.Upper.Infinite || count.Upper.Value > upper.Value) {
+			count.Upper = upper
+		}
 	}
-	if mult.Upper.Known && !mult.Upper.Infinite && (u.count.Upper.Infinite || u.count.Upper.Value > mult.Upper.Value) {
-		u.count.Upper = mult.Upper
+	val := undeterminedElements(held)
+	u := val.Undetermined()
+	u.count = count
+	switch {
+	case short:
+		u.positions = nil
+	case unique:
+		// An open value may equal a later one, which then holds no position of its own.
+		u.positions = held[:leading:leading]
 	}
 	return val, nil
 }
 
-// distinctValues keeps the first of each value of els.
+// fewestDistinct is the fewest values a unique feature holding held has: each known one once,
+// an open one possibly equal to one of them.
+func (ctx *Context) fewestDistinct(held []Value) semantics.Bound {
+	var known []Value
+	var some bool
+	for _, v := range held {
+		known = append(known, knownElementsOf(v)...)
+		some = some || certainlyNonEmpty(v)
+	}
+	fewest := int64(len(ctx.distinctValues(known)))
+	if some {
+		fewest = max(fewest, 1)
+	}
+	return semantics.CountRange(fewest).Lower
+}
+
+// distinctValues keeps the first of each value of els, and every undetermined one.
 func (ctx *Context) distinctValues(els []Value) []Value {
 	seen := make(map[valueKey]bool, len(els))
 	out := make([]Value, 0, len(els))
 	for _, v := range els {
+		if v.Kind == ValUndetermined {
+			out = append(out, v)
+			continue
+		}
 		key := ctx.valueKey(v)
 		if !seen[key] {
 			seen[key] = true
