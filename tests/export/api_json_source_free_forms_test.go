@@ -282,6 +282,26 @@ func TestSuccessionsWithNoNotationAreRefusedFromInterchange(t *testing.T) {
 	}
 }
 
+// A succession end written with a qualified name reaches the action of the enclosing body past a
+// `first` of the same name in its own body, and is read back with that name.
+func TestSuccessionEndQualifiedPastAFirstOfItsNameReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, model := range map[string]string{
+		"first b, first T::b then done":       `package T { action b; action s { first b; first T::b then done; } }`,
+		"first T::b then done, first b":       `package T { action b; action s { first T::b then done; first b; } }`,
+		"first b, succession first T::b then": `package T { action a; action b; action s { first b; succession first T::b then a; } }`,
+		"named succession then T::b":          `package T { action a; action b; action s { first b; succession link first a then T::b; } }`,
+		"named succession first T::b":         `package T { action a; action b; action s { succession link first T::b then a; first b; } }`,
+	} {
+		for form, id := range map[string]export.IDForm{"qualified names": export.IDQualifiedName, "uuids": export.IDUUID} {
+			t.Run(name+" with "+form, func(t *testing.T) {
+				t.Parallel()
+				sourceFreeFormReadBack(t, convert.Options{Interchange: true, ID: id}, "m.sysml", "same", model)
+			})
+		}
+	}
+}
+
 // Known limit: a succession end naming an action of an outer body beside a `first` of that name in
 // its own body has no spelling that reads back as the outer action, so the graph is refused and never
 // written with the name the `first` takes.
