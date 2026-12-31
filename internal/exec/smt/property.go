@@ -20,6 +20,8 @@ const (
 	PropertyRequirement
 	// PropertyConstraint asks that a constraint's conditions hold at every move boundary.
 	PropertyConstraint
+	// PropertySatisfaction asks that a satisfaction the performing object's type states holds at every move boundary.
+	PropertySatisfaction
 	// PropertyConditions asks that requirements and constraints together hold at every move boundary.
 	PropertyConditions
 )
@@ -32,6 +34,8 @@ func (k PropertyKind) String() string {
 		return "requirement"
 	case PropertyConstraint:
 		return "constraint"
+	case PropertySatisfaction:
+		return "satisfaction"
 	case PropertyConditions:
 		return "conditions"
 	}
@@ -153,19 +157,11 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 	if sym == nil {
 		return 0, nil, fmt.Errorf("%w: no constraint or requirement named", runtime.ErrNotAConstraint)
 	}
-	kind := PropertyConstraint
-	if err := runtime.RequireConstraint(sym); err != nil {
-		if runtime.RequireRequirement(sym) != nil {
-			return 0, nil, err
-		}
-		kind = PropertyRequirement
-	}
-	subject := solve.Subject{Kind: kind.String(), Name: sym.Name, Symbol: sym, Negated: runtime.NegatedDecl(sym)}
-	translator, err := solve.NewTranslator(ctx, subject)
+	translator, conds, kind, err := e.conditionsOf(ctx, sym, scope)
 	if err != nil {
 		return 0, nil, err
 	}
-	expr, err := translator.Conditions(ctx.ConditionsOf(sym, scope))
+	expr, err := translator.Conditions(conds)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -175,14 +171,33 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 	return kind, expr, nil
 }
 
+// conditionsOf starts the translation of what sym states: a constraint's or requirement's
+// conditions, or those of the requirement a satisfaction asserts of the performing object.
+func (e *Encoding) conditionsOf(ctx *runtime.Context, sym *symbols.Symbol, scope *symbols.Scope) (*solve.Translator, []runtime.Condition, PropertyKind, error) {
+	if assertion, err := ctx.SatisfyAssertionOf(sym); err == nil && assertion.StatingType() != nil {
+		translator, conds, err := solve.PerformerSatisfaction(ctx, assertion, e.held.PerformerMember)
+		return translator, conds, PropertySatisfaction, err
+	}
+	kind := PropertyConstraint
+	if err := runtime.RequireConstraint(sym); err != nil {
+		if runtime.RequireRequirement(sym) != nil {
+			return nil, nil, 0, err
+		}
+		kind = PropertyRequirement
+	}
+	subject := solve.Subject{Kind: kind.String(), Name: sym.Name, Symbol: sym, Negated: runtime.NegatedDecl(sym)}
+	translator, err := solve.NewTranslator(ctx, subject)
+	return translator, ctx.ConditionsOf(sym, scope), kind, err
+}
+
 // carryAsserted makes features of the attributes of the performing object that an asserted
 // constraint reads; what it cannot translate is refused where the property is built.
 func (e *Encoding) carryAsserted(a runtime.Asserted) {
-	translator, err := solve.NewTranslator(e.ctx, solve.Subject{Kind: PropertyConstraint.String(), Name: a.Symbol.Name, Symbol: a.Symbol, Negated: runtime.NegatedDecl(a.Symbol)})
+	translator, conds, _, err := e.conditionsOf(e.ctx, a.Symbol, a.Scope)
 	if err != nil {
 		return
 	}
-	expr, err := translator.Conditions(e.ctx.ConditionsOf(a.Symbol, a.Scope))
+	expr, err := translator.Conditions(conds)
 	if err != nil {
 		return
 	}

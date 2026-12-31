@@ -3854,6 +3854,8 @@ type Held struct {
 	data      map[string]Value
 	aliases   map[string]string
 	performer map[*symbols.Symbol]performerValue
+	// members are the features the performing object holds, by name.
+	members map[string]*symbols.Symbol
 }
 
 // performerValue is what the performing object holds for one of its attributes.
@@ -3876,7 +3878,22 @@ func (e *ActionExecutor) Held() Held {
 		data:      maps.Clone(e.root.data),
 		aliases:   maps.Clone(e.root.aliases),
 		performer: e.performerHeld(),
+		members:   e.performerMembers(),
 	}
+}
+
+// performerMembers names each feature the performing object holds; nil without one.
+func (e *ActionExecutor) performerMembers() map[string]*symbols.Symbol {
+	if e.self == nil {
+		return nil
+	}
+	members := make(map[string]*symbols.Symbol, len(e.self.FeatureValues))
+	for name, fv := range e.self.FeatureValues {
+		if of := fv.Feature; of != nil && of.Symbol != nil {
+			members[name] = of.Symbol
+		}
+	}
+	return members
 }
 
 // performerHeld reads each attribute of the performing object as an outcome reports
@@ -3912,6 +3929,11 @@ func (e *ActionExecutor) performerHeld() map[*symbols.Symbol]performerValue {
 func (h Held) PerformerValue(sym *symbols.Symbol) (value Value, held, owned bool) {
 	v, owned := h.performer[sym]
 	return v.value, v.held, owned
+}
+
+// PerformerMember is the feature the performing object holds under name, nil for none.
+func (h Held) PerformerMember(name string) *symbols.Symbol {
+	return h.members[name]
 }
 
 // PerformerBinding is the expression binding the performing object's attribute sym

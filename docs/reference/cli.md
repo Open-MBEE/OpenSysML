@@ -2776,10 +2776,11 @@ of the machine. A `satisfy` the performing object's type states with no `by`, wh
 is the object (SysML v2 7.21.4, 8.4.17.3), holds at all times too: it is evaluated at every
 state of an action or machine the object performs (`checking satisfy bounded`), the
 requirement reading the performance under way through its subject (`subject.fill.level`) and
-its own features ahead of a same-named feature of the action or machine. `-engine smt` does
-not encode such a satisfaction: a run whose performer states one is *not covered* (`not
-encoded: satisfaction of the performing object`), with or without `-check-property`, where
-`-engine check` decides it. An action the object performs (`perform action`) or a machine it
+its own features ahead of a same-named feature of the action or machine. `-engine smt` decides
+it as it does a constraint the action asserts, the subject's features read as the performing
+object holds them (`standing: holds (proved over schedules: checking satisfy bounded)`), and a
+property named with `-check-property` beside it; a requirement reading a feature of a part of
+the subject is *not covered*, naming the feature. An action the object performs (`perform action`) or a machine it
 exhibits that has no time to wait for runs while the object is created, so a satisfaction it
 breaks fails it there: the plain run reports that failure and `-engine check` reports it as a
 violation with no move (`failure after 0 moves: performed action run of object #1:

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -34,7 +35,7 @@ const classifierBindingModel = `package P {
 }
 `
 
-// provableModel: the satisfaction and nonNeg both hold at every state of run.
+// provableModel: the satisfaction and nonNeg both hold at every state of run, which leaves n at 1.
 const provableModel = `package P {
 	private import ScalarValues::*;
 	requirement def Bounded { subject c : Counter; require constraint { c.n <= 10 } }
@@ -188,9 +189,6 @@ const satisfiedStartModel = `package P {
 }
 `
 
-// TestPerformerSatisfactionCommands pins what each command answers for a satisfaction the
-// performing object's type states: the requirement reads its own features, the performer is the
-// object checked, and -engine smt leaves the run not covered.
 // dividedActionModel and dividedMachineModel divide by zero while obj is created:
 // in the action it performs, and in the entry action of the machine it exhibits.
 const dividedActionModel = `package P {
@@ -214,6 +212,8 @@ const dividedMachineModel = `package P {
 }
 `
 
+// TestPerformerSatisfactionCommands pins each command's answer for a satisfaction the performing
+// object's type states; -engine smt decides it and a property named beside it.
 func TestPerformerSatisfactionCommands(t *testing.T) {
 	binary := buildCLI(t)
 	write := func(t *testing.T, src string) string {
@@ -276,8 +276,8 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		run(t, 0, "x = 5", "-instantiate", "P::obj", "-action", "P::Counter::run P::obj", model)
 	})
 
-	// The other engines attach to the failed performance as before: smt reports the constraint
-	// the action asserts, refuses the satisfaction it does not encode, and all keeps check's violation.
+	// smt reports the constraint the action asserts; its violated satisfaction is not replayed
+	// on the ended performance and stays not covered, and all keeps check's violation.
 	t.Run("OtherEnginesOnTheBehaviorThatFailedWhileTheObjectWasCreated", func(t *testing.T) {
 		needsSolver(t)
 		asserted := write(t, assertedStartModel)
@@ -286,7 +286,7 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		run(t, 1, "all: check violated (witnessed), smt not covered",
 			"-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", asserted)
 		satisfied := write(t, satisfiedStartModel)
-		run(t, 2, "not covered (smt: not encoded: satisfaction of the performing object",
+		run(t, 2, "not covered (the solver claims a violation at move 0; the interpreter passed step 0 without a violation)",
 			"-engine", "smt", "-action", "P::Counter::run P::obj", satisfied)
 		run(t, 1, "all: check violated (witnessed), smt not covered",
 			"-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", satisfied)
@@ -310,11 +310,21 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 			"-action", "P::Counter::run", dividedActionModel)
 	})
 
-	t.Run("SMTLeavesTheRunNotCovered", func(t *testing.T) {
+	t.Run("SMTDecidesTheSatisfaction", func(t *testing.T) {
 		needsSolver(t)
+		action := []string{"-engine", "smt", "-action", "P::Counter::run P::obj"}
+		nonNeg := append(slices.Clone(action), "-check-property", "P::Counter::nonNeg")
 		model := write(t, provableModel)
-		const refused = "not covered (smt: not encoded: satisfaction of the performing object"
-		run(t, 2, refused, "-engine", "smt", "-action", "P::Counter::run P::obj", model)
-		run(t, 2, refused, "-engine", "smt", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", model)
+		const proved = "standing: holds (proved over schedules: checking satisfy sat)"
+		run(t, 0, proved, append(slices.Clone(action), model)...)
+		run(t, 0, proved, append(slices.Clone(nonNeg), model)...)
+		run(t, 1, "constraint nonNeg: assertion evaluated to false: n >= 1",
+			append(slices.Clone(nonNeg), write(t, strings.Replace(provableModel, "n >= 0", "n >= 1", 1)))...)
+		const violated = "at step 2: satisfaction satisfy sat: require condition evaluated to false: c.n <= 0"
+		broken := write(t, strings.Replace(provableModel, "c.n <= 10", "c.n <= 0", 1))
+		run(t, 1, violated, append(slices.Clone(action), broken)...)
+		run(t, 1, violated, append(slices.Clone(nonNeg), broken)...)
+		run(t, 1, "at step 2: satisfaction satisfy sat: require condition evaluated to false: c.n <= limit",
+			append(slices.Clone(action), write(t, shadowedLimitModel))...)
 	})
 }
