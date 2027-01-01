@@ -107,8 +107,7 @@ func TestSyncAnnotatesHiddenMembersWhereAMemberHidesTheIdentityPackage(t *testin
 }
 
 // A top-level declaration or a root import hides the library package from the clauses written at the
-// end of the file too: they name their type from the global namespace, and the model read back declares
-// every id an annotation can carry.
+// end of the file too: they name their type from the global namespace, so the model read back has the ids.
 func TestSyncAnnotatesAtTheEndOfTheFileWhereTheRootHidesTheIdentityPackage(t *testing.T) {
 	needs(t, syncFeature)
 	t.Parallel()
