@@ -2374,6 +2374,10 @@
           "$ref": "#/$defs/exprRef",
           "description": "The behavior a start `effect` starts."
         },
+        "startedOn": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The object a start `effect` names before the behavior it starts; absent where it names none."
+        },
         "target": {
           "description": "An `assign`'s target as written, or the name a `send` is addressed to.",
           "type": "string"

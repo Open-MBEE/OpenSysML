@@ -398,6 +398,8 @@ type Statement struct {
 	TargetName string   `json:"targetName,omitempty"`
 	TargetExpr *ExprRef `json:"targetExpr,omitempty"`
 	Started    *ExprRef `json:"started,omitempty"`
+	// StartedOn is the object a start effect names before the behavior, absent where it names none.
+	StartedOn *ExprRef `json:"startedOn,omitempty"`
 	// Call is the action a perform effect names.
 	Call *Call `json:"call,omitempty"`
 

@@ -342,3 +342,42 @@ func TestClosedSuccessionNamesTheFlowItCarries(t *testing.T) {
 		t.Errorf("%d carrying successions, want 1", carried)
 	}
 }
+
+// A start names its object in the flow's own table, so a decoded form starts the behavior on
+// what that expression denotes; a start naming no object states none.
+func TestClosedStartNamesItsObject(t *testing.T) {
+	t.Parallel()
+	const model = `
+		part def Runner { action beh; }
+		action def A {
+			action kick { in target : Runner; perform target.beh.start; }
+			action own { perform beh.start; }
+		}
+	`
+	decl, scope, _ := inheritedActionDecl(t, model, "A")
+	graph, err := ToActionGraph(decl, scope)
+	if err != nil {
+		t.Fatalf("lower A: %v", err)
+	}
+	art, err := graph.Closed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts := map[string]bir.Statement{}
+	for _, node := range art.Flows[art.Root-1].Nodes {
+		if len(node.Body) == 1 && node.Body[0].Effect == "start" {
+			starts[node.Origin.Name] = node.Body[0]
+		}
+	}
+	kick, own := starts["kick"], starts["own"]
+	if kick.Started == nil || kick.StartedOn == nil || kick.TargetExpr == nil || kick.StartedOn.Table != kick.TargetExpr.Table {
+		t.Fatalf("kick = %+v, want the started behavior and its object, the object in the flow's table", kick)
+	}
+	object := art.Expressions[kick.StartedOn.Table-1][kick.StartedOn.ID-1]
+	if object.Kind != "ref" || object.Ref == nil || object.Ref.Name != "target" {
+		t.Errorf("kick starts on %+v, want the reference to target", object)
+	}
+	if own.Started == nil || own.StartedOn != nil {
+		t.Errorf("own = %+v, want a started behavior naming no object", own)
+	}
+}
