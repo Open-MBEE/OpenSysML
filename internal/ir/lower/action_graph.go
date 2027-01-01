@@ -266,9 +266,8 @@ func (d performedDraft) fill(p *PerformedType, resolver *resolve.Resolver, exprs
 			p.Chained = true
 			p.Path = FeaturePath(call.Chain)
 			p.Performer = exprs.Intern(call.Chain.Operand, p.Scope)
-			// A `::>` target is written in the usage's head, so it resolves in the
-			// scope enclosing the usage, not the usage's own scope where a parameter
-			// the typed def declares would shadow the enclosing def's.
+			// A `::>` target is written in the usage's head, so it resolves in the scope
+			// enclosing the usage, where a parameter of the typed def cannot shadow it.
 			if scope != nil {
 				if owner := scope.Owner(); owner != nil && owner.Decl == ast.Node(d.referrer) && scope.Parent() != nil {
 					scope = scope.Parent()

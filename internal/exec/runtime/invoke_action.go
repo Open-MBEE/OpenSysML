@@ -37,9 +37,8 @@ type actionInvocation struct {
 	// referrer is the usage owning a reference subsetting, whose own effective
 	// name is the one the target names (see resolve.ResolveReferenceTarget).
 	referrer ast.Node
-	// resolved is the inherited or merged action lowering resolved where the node
-	// redefined was declared, in place of target, chain and referrer; exprs is the
-	// table its performer is read from.
+	// resolved is the action lowering resolved where the redefined node was declared, in
+	// place of target, chain and referrer; exprs is the table its performer is read from.
 	resolved *lower.PerformedType
 	exprs    *lower.ExprTable
 	// step is the usage declaring the invocation, whose metadata and parameters
