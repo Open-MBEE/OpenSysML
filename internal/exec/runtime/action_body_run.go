@@ -592,9 +592,8 @@ type bodyDivision struct {
 	open bool
 }
 
-// runBody starts work for the token at tokenIdx and drives it to its first pause or end.
-// A run one move at a time with another move open goes one move at a time inside
-// the work too, through the flows and actions it performs (stepsTokens).
+// runBody starts work for the token at tokenIdx and drives it to its first pause or end. A run one
+// move at a time steps the flows the work performs too (stepsTokens), a lone token's as any other's.
 func (e *ActionExecutor) runBody(tokenIdx int, work bodyWork) error {
 	run := &bodyRun{work: work, awaitsMessages: true}
 	if outer := e.ctx.body; outer != nil {
@@ -603,7 +602,7 @@ func (e *ActionExecutor) runBody(tokenIdx int, work bodyWork) error {
 	}
 	open := run.steps
 	scheduling := e.ctx.scheduling()
-	if scheduling.oneMove() && len(e.tokens) > 1 && !run.steps {
+	if scheduling.oneMove() && !run.steps {
 		run.steps, run.shared = true, true
 	}
 	if _, draws := scheduling.bodyYields(len(e.tokens) > 1); draws && !run.stepDraws {
