@@ -304,6 +304,35 @@ func TestSyntaxCLIParity(t *testing.T) {
 		}
 	}
 
+	// The layout fields are what the caller resolved from an .editorconfig:
+	// the service reads no file, so it takes them as given.
+	lreq, err := json.Marshal(map[string]any{"content": oneLiner, "indentWidth": 2, "lineEnding": "crlf", "noFinalNewline": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lbody, err := fsyntax.Call(ctx, "Format", lreq)
+	if err != nil {
+		t.Fatalf("Format refused: %v", err)
+	}
+	var laid struct {
+		Content string `json:"content"`
+	}
+	if err := json.Unmarshal(lbody, &laid); err != nil {
+		t.Fatalf("decoding the Format answer: %v\n%s", err, lbody)
+	}
+	if want := "package P {\r\n  part def A;\r\n}"; laid.Content != want {
+		t.Errorf("Format with layout fields content = %q, want %q", laid.Content, want)
+	}
+	for _, bad := range []map[string]any{{"content": oneLiner, "lineEnding": "nel"}, {"content": oneLiner, "indentWidth": 1000}} {
+		breq, err := json.Marshal(bad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fsyntax.Call(ctx, "Format", breq); err == nil {
+			t.Errorf("Format accepted %v", bad)
+		}
+	}
+
 	// A document with syntax errors is refused in the response's error, with
 	// the message the converter reports — unless the request tolerates them.
 	ebody, err := fsyntax.Call(ctx, "Format", []byte(syntaxParams(t, "malformed.sysml", nil)))

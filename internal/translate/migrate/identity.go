@@ -394,53 +394,8 @@ func (m *migration) settledIdentities(notation []byte) []byte {
 			}
 		}
 		view := m.identifiedViews[id] != nil
-		switch others := append(slices.Clone(standing), yielding...); {
-		case len(giving) == 0:
-		case len(others) == 0 && !view:
-			m.besideOwn[id] = giving[0].beside
-		case len(standing) == 0 && !view && len(yielding) > 1:
-			// The yielding ones are written for none below; neither is this one.
-			for _, l := range giving {
-				dropped[l.line] = true
-				m.note(l.e, "the identity "+id+" made of its xmi:id is not written: it is the id of "+yielding[0].name+" as well")
-			}
-		default:
-			other := "a declaration written for a diagram"
-			if len(others) > 0 {
-				other = others[0].name
-				m.identifiedBy[id] = others[len(others)-1].e
-			} else {
-				delete(m.identifiedBy, id)
-			}
-			for _, l := range giving {
-				dropped[l.line] = true
-				m.note(l.e, noIdentityWritten+l.name+": "+id+" is the identity of "+other)
-			}
-		}
-		switch {
-		case len(yielding) == 0:
-		case len(yielding) == 1 && len(standing) == 0 && !view:
-			m.besideOwn[id] = yielding[0].beside
-		case len(standing) > 0 || view:
-			other := "a declaration written for a diagram"
-			if len(standing) > 0 {
-				other = standing[0].name
-				m.identifiedBy[id] = standing[len(standing)-1].e
-			} else {
-				delete(m.identifiedBy, id)
-			}
-			for _, l := range yielding {
-				dropped[l.line] = true
-				m.note(l.e, noIdentityWritten+l.name+": "+id+" is the identity of "+other)
-			}
-		default:
-			for i, l := range yielding {
-				dropped[l.line] = true
-				other := yielding[(i+1)%len(yielding)].name
-				m.note(l.e, "the identity "+id+" made of its xmi:id is not written: it is the id of "+other+" as well")
-			}
-			delete(m.identifiedBy, id)
-		}
+		m.settleGiving(id, giving, standing, yielding, view, dropped)
+		m.settleYielding(id, yielding, standing, view, dropped)
 	}
 	if len(dropped) == 0 {
 		return notation
@@ -453,6 +408,59 @@ func (m *migration) settledIdentities(notation []byte) []byte {
 		}
 	}
 	return []byte(strings.Join(kept, ""))
+}
+
+// settleGiving drops the giving annotations of id that give way to another written for it.
+func (m *migration) settleGiving(id string, giving, standing, yielding []madeLine, view bool, dropped map[string]bool) {
+	switch others := append(slices.Clone(standing), yielding...); {
+	case len(giving) == 0:
+	case len(others) == 0 && !view:
+		m.besideOwn[id] = giving[0].beside
+	case len(standing) == 0 && !view && len(yielding) > 1:
+		// The yielding ones are written for none below; neither is this one.
+		for _, l := range giving {
+			dropped[l.line] = true
+			m.note(l.e, "the identity "+id+" made of its xmi:id is not written: it is the id of "+yielding[0].name+" as well")
+		}
+	default:
+		m.dropFor(id, giving, m.identityHolder(id, others), dropped)
+	}
+}
+
+// settleYielding drops the yielding annotations of id that give way to another, or to each other.
+func (m *migration) settleYielding(id string, yielding, standing []madeLine, view bool, dropped map[string]bool) {
+	switch {
+	case len(yielding) == 0:
+	case len(yielding) == 1 && len(standing) == 0 && !view:
+		m.besideOwn[id] = yielding[0].beside
+	case len(standing) > 0 || view:
+		m.dropFor(id, yielding, m.identityHolder(id, standing), dropped)
+	default:
+		for i, l := range yielding {
+			dropped[l.line] = true
+			other := yielding[(i+1)%len(yielding)].name
+			m.note(l.e, "the identity "+id+" made of its xmi:id is not written: it is the id of "+other+" as well")
+		}
+		delete(m.identifiedBy, id)
+	}
+}
+
+// identityHolder names what id stays the identity of, and records the last of others as identified by it.
+func (m *migration) identityHolder(id string, others []madeLine) string {
+	if len(others) == 0 {
+		delete(m.identifiedBy, id)
+		return "a declaration written for a diagram"
+	}
+	m.identifiedBy[id] = others[len(others)-1].e
+	return others[0].name
+}
+
+// dropFor drops each of lines, noting on its element that id is the identity of other.
+func (m *migration) dropFor(id string, lines []madeLine, other string, dropped map[string]bool) {
+	for _, l := range lines {
+		dropped[l.line] = true
+		m.note(l.e, noIdentityWritten+l.name+": "+id+" is the identity of "+other)
+	}
 }
 
 // alsoDeclared is a named declaration written for a v1 element beside the one that

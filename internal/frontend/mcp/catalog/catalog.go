@@ -275,6 +275,7 @@ var Unserved = map[string]string{
 	"portable":                  "MigrateRequest has no portable field",
 	"project-id":                "MigrateRequest has no project_id field",
 	"keep-line-breaks":          "ConvertRequest has no keep-line-breaks field",
+	"check":                     "ConvertRequest has no check field: the service reads no .editorconfig and compares no file",
 	"interchange":               "ConvertRequest has no interchange field",
 	"include-implied":           "ConvertRequest has no include-implied field",
 	"rdf-profile":               "ConvertRequest has no RDF profile field: the service writes the default profile",

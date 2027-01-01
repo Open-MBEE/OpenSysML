@@ -206,49 +206,18 @@ func (s *splitter) parts() ([]Part, error) {
 	for _, root := range s.enclosed() {
 		delete(s.roots, root)
 	}
-	for root := range s.roots {
-		for _, predicate := range []string{"owningMembership", "owningRelationship"} {
-			if membership, ok := s.graph.Object(root, rdf.SysML+predicate); ok {
-				s.dropped[membership] = root
-			}
-		}
-	}
-	library := map[rdf.Term]bool{}
-	for _, subject := range s.graph.Subjects() {
-		switch {
-		case !subject.IsIRI() || s.dropped[subject].Value != "":
-		case export.LibraryReference(s.graph, subject):
-			library[subject] = true
-		default:
-			if _, err := s.homeOf(subject); err != nil {
-				return nil, err
-			}
-		}
+	s.dropRootMemberships()
+	library, err := s.libraryReferences()
+	if err != nil {
+		return nil, err
 	}
 	graphs := map[Scope]*rdf.Graph{}
 	for _, scope := range s.roots {
 		graphs[scope] = rdf.NewGraph()
 	}
-	referenced := map[Scope]map[rdf.Term]bool{}
-	for _, triple := range s.graph.Triples() {
-		at, held := s.homes[triple.Subject]
-		if !held || s.severed(triple, at) {
-			continue
-		}
-		if err := s.checkReference(triple, at); err != nil {
-			return nil, err
-		}
-		if library[triple.Object] {
-			if referenced[at.scope] == nil {
-				referenced[at.scope] = map[rdf.Term]bool{}
-			}
-			referenced[at.scope][triple.Object] = true
-		}
-		local := s.localized(triple, at)
-		if triple.Predicate.Value == rdf.OpenSysML+"mappingQualifiedName" && naming.Escaped(local.Object.Value) == local.Object.Value {
-			continue // stated only for a name that needs quotes, which the outer one did
-		}
-		graphs[at.scope].AddTriple(local)
+	referenced, err := s.fillGraphs(graphs, library)
+	if err != nil {
+		return nil, err
 	}
 	subjects := map[Scope]map[rdf.Term]rdf.Term{}
 	for subject, at := range s.homes {
@@ -271,6 +240,60 @@ func (s *splitter) parts() ([]Part, error) {
 	}
 	slices.SortFunc(parts, func(a, b Part) int { return a.Scope.compare(b.Scope) })
 	return parts, nil
+}
+
+// dropRootMemberships records the membership that owns each scope root as dropped.
+func (s *splitter) dropRootMemberships() {
+	for root := range s.roots {
+		for _, predicate := range []string{"owningMembership", "owningRelationship"} {
+			if membership, ok := s.graph.Object(root, rdf.SysML+predicate); ok {
+				s.dropped[membership] = root
+			}
+		}
+	}
+}
+
+// libraryReferences settles the home of every kept subject and returns those that are library references.
+func (s *splitter) libraryReferences() (map[rdf.Term]bool, error) {
+	library := map[rdf.Term]bool{}
+	for _, subject := range s.graph.Subjects() {
+		switch {
+		case !subject.IsIRI() || s.dropped[subject].Value != "":
+		case export.LibraryReference(s.graph, subject):
+			library[subject] = true
+		default:
+			if _, err := s.homeOf(subject); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return library, nil
+}
+
+// fillGraphs adds each kept triple to its scope's graph and returns the library subjects each scope references.
+func (s *splitter) fillGraphs(graphs map[Scope]*rdf.Graph, library map[rdf.Term]bool) (map[Scope]map[rdf.Term]bool, error) {
+	referenced := map[Scope]map[rdf.Term]bool{}
+	for _, triple := range s.graph.Triples() {
+		at, held := s.homes[triple.Subject]
+		if !held || s.severed(triple, at) {
+			continue
+		}
+		if err := s.checkReference(triple, at); err != nil {
+			return nil, err
+		}
+		if library[triple.Object] {
+			if referenced[at.scope] == nil {
+				referenced[at.scope] = map[rdf.Term]bool{}
+			}
+			referenced[at.scope][triple.Object] = true
+		}
+		local := s.localized(triple, at)
+		if triple.Predicate.Value == rdf.OpenSysML+"mappingQualifiedName" && naming.Escaped(local.Object.Value) == local.Object.Value {
+			continue // stated only for a name that needs quotes, which the outer one did
+		}
+		graphs[at.scope].AddTriple(local)
+	}
+	return referenced, nil
 }
 
 func (s Scope) compare(other Scope) int {

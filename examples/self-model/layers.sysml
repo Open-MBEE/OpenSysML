@@ -142,6 +142,7 @@ package OpenSysMLLayers {
             part 'internal/workspace/modeldoc' : GoPackage;
             part 'internal/workspace/modelrt' : GoPackage;
             part 'internal/workspace/notebook' : GoPackage;
+            part 'internal/workspace/editorconfig' : GoPackage;
             part 'internal/workspace/project' : GoPackage;
             part 'internal/workspace/reference' : GoPackage;
             part 'internal/workspace/selfcheck' : GoPackage;
