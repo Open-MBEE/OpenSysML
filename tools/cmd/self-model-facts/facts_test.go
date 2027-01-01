@@ -67,13 +67,13 @@ func TestFactsOfAnotherModuleAreRefused(t *testing.T) {
 	}
 }
 
-// TestHelpIsNoFailure checks -help writes the usage to stdout and is not reported as an
-// error, while a flag the command does not have still is and writes nothing there.
+// TestHelpIsNoFailure checks -help writes the usage to stdout and exits 0, while a flag
+// the command does not have exits 1 with one line on stderr and no usage.
 func TestHelpIsNoFailure(t *testing.T) {
 	for _, arg := range []string{"-help", "-h", "--help"} {
-		var stdout bytes.Buffer
-		if err := command([]string{arg}, &stdout); err != nil {
-			t.Errorf("%s: got %v, want no error", arg, err)
+		var stdout, stderr bytes.Buffer
+		if code := execute([]string{arg}, &stdout, &stderr); code != 0 || stderr.Len() != 0 {
+			t.Errorf("%s: got exit code %d and stderr %q, want 0 and nothing written", arg, code, &stderr)
 		}
 		for _, want := range []string{"Usage of self-model-facts:", "-facts", "-module", "-o "} {
 			if !strings.Contains(stdout.String(), want) {
@@ -81,8 +81,9 @@ func TestHelpIsNoFailure(t *testing.T) {
 			}
 		}
 	}
-	var stdout bytes.Buffer
-	if err := command([]string{"-no-such-flag"}, &stdout); err == nil || stdout.Len() != 0 {
-		t.Errorf("-no-such-flag: got error %v and stdout %q, want an error and nothing written", err, &stdout)
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"-no-such-flag"}, &stdout, &stderr)
+	if want := "self-model-facts: flag provided but not defined: -no-such-flag\n"; code != 1 || stderr.String() != want || stdout.Len() != 0 {
+		t.Errorf("-no-such-flag: got exit code %d, stderr %q and stdout %q, want 1, %q and nothing", code, &stderr, &stdout, want)
 	}
 }

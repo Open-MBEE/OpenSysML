@@ -15,10 +15,17 @@ import (
 )
 
 func main() {
-	if err := command(os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "self-model-facts:", err)
-		os.Exit(1)
+	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// execute runs one command line and returns the exit code, reporting a failure as one
+// line on stderr.
+func execute(args []string, stdout, stderr io.Writer) int {
+	if err := command(args, stdout); err != nil {
+		fmt.Fprintln(stderr, "self-model-facts:", err)
+		return 1
 	}
+	return 0
 }
 
 // command runs one command line; a request for help writes the usage to stdout and is
