@@ -127,6 +127,33 @@ func TestAcceptTriggerReferences(t *testing.T) {
 			wantTransition: "unresolved reference: cond",
 			wantAction:     "unresolved reference: cond",
 		},
+		// A payload that takes its value from a trigger declares no name the guard or effect can
+		// read yet, though SysML v2 7.18.1 makes the payload available to both (8.4.14 names the
+		// transition's payload parameter after it): nothing binds a change or time signal at execution.
+		{
+			name:           "typed payload with a change trigger is not yet visible to the guard",
+			decls:          "item def Start; attribute cond;",
+			transition:     "accept tick : Start when cond if tick != null",
+			wantTransition: "unresolved reference: tick",
+		},
+		{
+			name:           "typed payload with a time trigger is not yet visible to the guard",
+			decls:          "item def Start; attribute t;",
+			transition:     "accept tick : Start at t if tick != null",
+			wantTransition: "unresolved reference: tick",
+		},
+		{
+			name:           "named payload with a change trigger is not yet visible to the guard",
+			decls:          "attribute cond;",
+			transition:     "accept Engage when cond if Engage != null",
+			wantTransition: "unresolved reference: Engage",
+		},
+		{
+			name:           "named payload with a change trigger is not yet visible to the effect",
+			decls:          "attribute cond; attribute seen;",
+			transition:     "accept Engage when cond do assign seen := Engage",
+			wantTransition: "unresolved reference: Engage",
+		},
 		{
 			name:       "when name remains injected signal",
 			transition: "when Name",

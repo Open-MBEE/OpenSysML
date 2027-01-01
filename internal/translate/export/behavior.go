@@ -2841,7 +2841,15 @@ func (d *decoder) transitionHead(el *element, syntax string) ([]string, error) {
 	words = append(words, ident...)
 	// A declared transition states its specializations, the multiplicity part after its typing;
 	// a `via` an earlier release recorded on it is its trigger's.
-	relationships, err := d.relationshipWords(el, d.multiplicityPart(el), ast.RelVia)
+	part := d.multiplicityPart(el)
+	if typed, err := d.typingNames(el); err != nil {
+		return nil, err
+	} else if placed, _ := d.multiplicityPlacement(el); !placed && len(typed) == 0 && part != "" {
+		// With no typing to follow, the part follows the name.
+		words = append(words, strings.TrimSpace(part))
+		part = ""
+	}
+	relationships, err := d.relationshipWords(el, part, ast.RelVia)
 	if err != nil {
 		return nil, err
 	}

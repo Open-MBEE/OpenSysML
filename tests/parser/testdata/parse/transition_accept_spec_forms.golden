@@ -23,6 +23,11 @@
               (ChangeEvent
                 (OperatorExpr operator="not"
                   (FeatureReference name="key")))))
+          (TransitionMember source="engaged" target="off"
+            (Usage kind="attribute" name="<s>" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+              (ChangeEvent
+                (OperatorExpr operator="not"
+                  (FeatureReference name="key")))))
           (TransitionMember source="off" target="engaged" name="t1"
             (Relationship kind="typing" target=T
               (*ast.QualifiedName)))
@@ -33,7 +38,8 @@
               (*ast.QualifiedName))
             (Multiplicity range=false
               (LiteralInteger value="1"))
-            (FeatureReference name="key"))))
+            (FeatureReference name="key"))
+          (TransitionMember source="off" target="engaged" name="t3" ordered=true)))
       (Membership visibility="default"
         (Definition kind="action" abstract=false variation=false name="Receive"
           (Membership visibility="default"
@@ -52,7 +58,13 @@
                     (*ast.QualifiedName))
                   (Multiplicity range=true
                     (LiteralInteger value="0")
-                    (LiteralInfinity))))))))
+                    (LiteralInfinity))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sorted" ref=true direction="out" composite=false derived=false ordered=true nonunique=false
+                  (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))))))))
       (Membership visibility="default"
         (Definition kind="action" abstract=false variation=false name="Stop"
           (Usage kind="action" name="process" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
