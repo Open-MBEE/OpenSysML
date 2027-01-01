@@ -182,8 +182,8 @@ var closedFields = map[string]fieldDisposition{
 	"Effect.TargetExprID":               fieldClosed,
 	"Effect.Started":                    fieldClosed,
 	"StartedBehavior.Text":              fieldDerived, // the closed started expression as written
-	"StartedBehavior.Chained":           fieldDerived, // whether Performer is stated
-	"StartedBehavior.Performer":         fieldClosed,
+	"StartedBehavior.Chained":           fieldDerived, // whether the started expression is a chain
+	"StartedBehavior.Performer":         fieldDerived, // the operand of the closed started expression
 	"StartedBehavior.Member":            fieldDerived, // what the started expression denotes in the effect's scope
 	"If.condition":                      fieldTree,
 	"If.ConditionID":                    fieldClosed,

@@ -656,9 +656,6 @@ func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 		return rec
 	}
 	rec.Started = c.tree(s.Target, s.Scope)
-	if chain, ok := s.Target.(*ast.FeatureChainExpr); ok && s.Started != nil {
-		rec.StartedOn = c.expr(in, s.Started.Performer, chain.Operand, s.Scope)
-	}
 	return rec
 }
 
