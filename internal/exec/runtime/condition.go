@@ -152,6 +152,13 @@ type scopedExpr struct {
 	// env is the environment the expression's names resolve in when it is a
 	// named constraint's parameter value; nil for a feature read in place.
 	env *conditionEnv
+
+	// owner is the element whose feature this is; valued says it states a value, fallback one
+	// written with `default`.
+	owner            *symbols.Symbol
+	valued, fallback bool
+	// around is the environment the owner's features are read in, when a nested check masks them.
+	around *conditionEnv
 }
 
 // conditionEnv is what a condition's names resolve to: the features in scope
@@ -1762,6 +1769,7 @@ func (env conditionReading) evalContext(ctx *Context, scope *symbols.Scope) *Eva
 	if env.stepFrame != nil {
 		ec.pushFrame(*env.stepFrame)
 	}
+	ec.beginCheck()
 	return ec
 }
 
@@ -2061,14 +2069,14 @@ func (ctx *Context) conditionFeatures(sym *symbols.Symbol) map[string]scopedExpr
 		if _, present := out[feat.Name]; feat.Name == "" || present {
 			return
 		}
-		expr := feat.DefaultValue
-		if !ctx.valueBinds(feat) {
+		expr, valued := feat.DefaultValue, ctx.valueBinds(feat)
+		if !valued {
 			// A body governing over the inherited value supersedes it, so a
 			// condition read without an object reports the feature
 			// uninitialized rather than the value materializing replaces.
 			expr = nil
 		}
-		out[feat.Name] = scopedExpr{expr: expr, scope: feat.DefaultScope(), decl: feat.DefaultDecl, held: feat.Symbol}
+		out[feat.Name] = scopedExpr{expr: expr, scope: feat.DefaultScope(), decl: feat.DefaultDecl, held: feat.Symbol, owner: sym, valued: valued, fallback: feat.defaultIsFallback()}
 	}
 	for i := range features {
 		add(&features[i])
@@ -2091,6 +2099,9 @@ func (ctx *Context) constraintScope(
 	enclosing := &conditionEnv{features: features, bindings: bindings, frames: frames, enclosing: true}
 	out := make(map[string]scopedExpr, len(features)+len(own))
 	for name, feat := range features {
+		if feat.around == nil {
+			feat.around = enclosing
+		}
 		out[name] = feat
 	}
 	inner := &conditionEnv{features: out, bindings: unmasked(bindings, own), frames: maskedFrames(frames, own)}
