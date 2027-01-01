@@ -221,6 +221,9 @@ type NameSegment struct {
 	Chained bool
 }
 
+// Names reports whether the record names an action; an empty Name can be a written name.
+func (p PerformedType) Names() bool { return len(p.Segments) > 0 || p.Referenced }
+
 // performedDraft is a performed type as lowering finds it written: target for one
 // performed by typing, else referrer, the redefined node performing by reference subsetting.
 type performedDraft struct {

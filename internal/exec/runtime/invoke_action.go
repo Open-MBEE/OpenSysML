@@ -117,7 +117,7 @@ func nestedInvocationInGraph(graph *lower.ActionGraph, usage *ast.Usage) (action
 		return actionInvocation{}, false
 	}
 	performed, ok := graph.PerformedOf(nodeID(graph, usage))
-	if !ok || performed.Name == "" {
+	if !ok || !performed.Names() {
 		return actionInvocation{}, false
 	}
 	return actionInvocation{resolved: &performed, exprs: graph.Exprs, scope: performed.Scope}, true
@@ -133,7 +133,7 @@ func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (a
 // mergedTypedInvocationAt is the action the node behind id merges the typed body of, if it does.
 func mergedTypedInvocationAt(graph *lower.ActionGraph, id program.NodeID) (actionInvocation, bool) {
 	typed, ok := graph.MergedTypeOf(id)
-	if !ok || typed.Name == "" {
+	if !ok || !typed.Names() {
 		return actionInvocation{}, false
 	}
 	return actionInvocation{resolved: &typed, exprs: graph.Exprs, scope: typed.Scope}, true
