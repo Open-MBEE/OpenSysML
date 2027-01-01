@@ -40,6 +40,8 @@ var otherGraphOnReadBack = []struct{ name, model string }{
 	{"perform of a member redefining by a short name, beside an alias", `package T { action <b> bb; action s { alias k1 for b; perform b; action :>> b; } }`},
 	{"a guarded then done after first done", `package T { action def S { first done; then done; if true then done; } }`},
 	{"a flow to a feature name that resolves only once qualified", `package T { action c { in y; } action s { action b { out x; } flow b.x to c.y; first start then b; first c; } }`},
+	{"a message to an outer action beside a first of its name", `package T { item def I; action c { in y; } action k { in y; } action s { action b { out x; } message of I from b to c; first c; } }`},
+	{"a message from a short name to an outer action beside a first of its name", `package T { item def I; action c { in y; } action k { in y; } action s { action <b> bb { out x; } message of I from b to c; first c; } }`},
 	{"a first naming a perform of a redefined action", `package T { action def Base { action a; action done; } action def D :> Base { then perform a; first a then T::a; first done; action :>> a; } }`},
 }
 

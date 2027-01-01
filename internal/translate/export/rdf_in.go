@@ -446,7 +446,7 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
 		}
 		// The document shows such an end by listing fewer than two related elements (or features) where the
-		// ends name two of its elements, one of them another body's member or one of two members of a name; where it lists neither, only the latter.
+		// ends name two of its elements, one of them another body's member; where it lists neither, only one of two members of a name there.
 		related, listed := listedCount(graph, subject, pRelatedElement)
 		if !listed {
 			related, listed = listedCount(graph, subject, pRelatedFeature)
@@ -461,7 +461,7 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			}
 			index()
 			owner, owned := owners[referenced]
-			ends.unrelated[i] = shared[referenced] || listed && owned && owner != owners[subject]
+			ends.unrelated[i] = owned && owner != owners[subject] && (listed || shared[referenced])
 		}
 		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
 		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)

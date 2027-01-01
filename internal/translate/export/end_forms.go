@@ -380,7 +380,7 @@ func (d *decoder) endWords(el *element, form string, declared bool) (string, err
 				if err := d.endBesideStart(el, end); err != nil {
 					return "", err
 				}
-				if err := d.endPastNamesake(el, end); err != nil {
+				if err := d.endPastNamesake(el, end, i); err != nil {
 					return "", err
 				}
 			}
@@ -642,6 +642,11 @@ func (d *decoder) standardEndText(end rdf.Term, in *element) (string, error) {
 		text, err = d.referenceName(target, in)
 		if err != nil {
 			return "", err
+		}
+		if strings.Contains(text, "::") && ontology.IsAncestorOrSelf(in.metaclass, "Flow") {
+			if err := d.flowEndBesideStart(in, target); err != nil {
+				return "", err
+			}
 		}
 	}
 	element, err := d.endElementText(end, in)
@@ -1072,6 +1077,31 @@ func (d *decoder) flowEndText(end rdf.Term, in *element) (string, error) {
 	return text, nil
 }
 
+// flowEndBesideStart refuses a flow end written with a qualified name past a `first` of its own body that states
+// the name, where the related features or elements the flow lists leave the element out: the flow relates none by it.
+func (d *decoder) flowEndBesideStart(el *element, end rdf.Term) error {
+	name, beside := d.namedByStart(el, end)
+	if !beside {
+		return nil
+	}
+	subject := rdf.IRI(el.iri)
+	listed := false
+	for _, property := range []string{pRelatedFeature, pRelatedElement, pSource, pTarget} {
+		related := d.graph.ObjectsView(subject, rdf.SysML+property)
+		if slices.Contains(related, end) {
+			return nil
+		}
+		listed = listed || len(related) > 0
+	}
+	if !listed {
+		return nil
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the flow <%s>", el.iri),
+		Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, and the flow relates no element by that end, which a name that reaches the element would", end.Value, name),
+	}
+}
+
 // endElementText is the `#( index )` an indexed end selects its element with,
 // the expression node sysx:endElement states written back as notation; "" for
 // an end attaching the whole feature.
@@ -1170,8 +1200,13 @@ func (d *decoder) flowEndSegments(end rdf.Term, in *element) ([]rdf.Term, error)
 		return refuse(fmt.Sprintf("its FlowFeature redefines %d features, and a flow end names exactly one", len(redefined)))
 	}
 	if name := redefined[0]; unresolvedName(name) && len(segments) > 0 {
-		// The name is written after the feature before it, whose own member of that name it would reach.
-		if before := d.byIRI[segments[len(segments)-1].Value]; before != nil {
+		// The name is written after the feature before it, whose own member of that name it would reach
+		// where that feature is written with a qualified name, past what its simple name reaches in the source.
+		parts, err := d.segmentsText(segments, "", in)
+		if err != nil {
+			return nil, err
+		}
+		if before := d.byIRI[segments[len(segments)-1].Value]; before != nil && strings.Contains(parts[len(parts)-1], "::") {
 			for _, member := range before.children {
 				if declared, ok := d.nameOf(member, rdf.SysML+pDeclaredName); ok && declared == canonicalName(name.Value) {
 					return refuse(fmt.Sprintf(

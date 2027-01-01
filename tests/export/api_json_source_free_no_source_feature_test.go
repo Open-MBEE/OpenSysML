@@ -310,3 +310,56 @@ func TestEndOfAnotherBodyBesideUndeclaredEndReadsBackFromInterchangeWithoutDeriv
 		"target", "target targetFeature", "target relatedFeature", "target relatedElement", "target targetFeature relatedFeature",
 	})
 }
+
+// An end naming one of two members of a name in another body reads back where the document relates the member
+// by it: a simple name reaches the first of them, an inherited one too, and only a qualified name reaches both.
+func TestEndNamingFirstOfTwoMembersOfAnotherBodyReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, model := range []string{
+		`package T { action def Base { action a; action b; part b; } action s : Base { first a then b; } }`,
+		`package T { action b; part b; action s { first b then c; } }`,
+		`package T { part b; action b; action s { first c then b; } }`,
+		`package T { action b; part b; action s { action c; then b; } }`,
+		`package T { action <b> bb; action b; action s { first bb then c; } }`,
+		`package T { action o { action b; fork b; action s { first b then b; } } }`,
+	} {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			sourceFreeSameValues(t, id, model)
+		}
+	}
+}
+
+// Two members of one name in a succession's own body leave its ends related: a document that leaves most
+// derived ends out reads back, as the simple name reaches the member the end references.
+func TestEndNamingOwnBodyNamesakeReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
+	t.Parallel()
+	models := []string{
+		`package T { action s { action a; attribute a; action b; first a then b; } }`,
+		`package T { action s { action <k> b; part k; action c; first b then c; } }`,
+		`package T { action s { action <k> b; action <k> c; first b then c; } }`,
+	}
+	readsBackWithout(t, models, "Succession", []string{
+		"targetFeature source target relatedFeature relatedElement", "sourceFeature targetFeature source target relatedFeature relatedElement",
+	})
+}
+
+// A flow to a feature of an inherited action reads back beside a `first` of that action: the action is
+// written by its simple name, which reaches what the source reached.
+func TestFlowToInheritedActionBesideFirstReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	for _, model := range []string{
+		`package T { item def I; action def K { action c { in y; } action k { in y; } } action s : K { action b { out x; } flow b.x to c.y; first c; } }`,
+		`package T { item def I; action def K { action c { in y; } action k { in y; } } action s : K { action <b> bb { out x; } succession flow b.x to c.y; first c; } }`,
+	} {
+		sourceFreeSameValues(t, export.IDQualifiedName, model)
+	}
+}
+
+// A trigger shows a transition, which a decision's branch has no notation for, where the document leaves
+// the name out of every ReferenceUsage and states derived names elsewhere.
+func TestTransitionWithTriggerReadsBackFromInterchangeWithoutReferenceUsageNames(t *testing.T) {
+	t.Parallel()
+	readsBackWithout(t, []string{
+		`package T { attribute def Sig; state t { entry; then a; state a; transition tr first a accept s : Sig if s == s do action e then b; state b; } }`,
+	}, "ReferenceUsage", []string{"name"})
+}

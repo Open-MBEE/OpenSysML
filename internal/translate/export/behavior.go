@@ -962,6 +962,11 @@ func (d *decoder) branchLinkParameter(el *element) bool {
 		_, declared := d.nameOf(child, rdf.SysML+pDeclaredName)
 		return named && name != "" && !declared
 	})
+	// A branch has no notation for a trigger, so one shows a transition whose document left the name out.
+	trigger, err := d.transitionTrigger(el)
+	if err != nil || len(trigger) > 0 {
+		return false
+	}
 	if !d.namesOmitted && !derived {
 		return true
 	}
@@ -975,10 +980,6 @@ func (d *decoder) branchLinkParameter(el *element) bool {
 				return false
 			}
 		}
-	}
-	trigger, err := d.transitionTrigger(el)
-	if err != nil || len(trigger) > 0 {
-		return false
 	}
 	effect, body, hasEffect, hasBody, err := d.transitionMembers(el)
 	return err == nil && !hasEffect && len(effect) == 0 && !hasBody && len(body) == 0
@@ -1844,20 +1845,35 @@ func (d *decoder) successionEndText(el *element, index int) (string, error) {
 	if err := d.endBesideStart(el, term); err != nil {
 		return "", err
 	}
-	if err := d.endPastNamesake(el, term); err != nil {
+	if err := d.endPastNamesake(el, term, index); err != nil {
 		return "", err
 	}
 	return d.referenceName(term, el)
 }
 
-// endPastNamesake refuses a succession end naming a member that shares its name with another of its body:
-// one written ahead of it in the succession's own body, which the name reaches instead, or any in another body.
-func (d *decoder) endPastNamesake(el *element, end rdf.Term) error {
+// endPastNamesake refuses a succession end naming a member that shares its name with another of its body: one written
+// ahead of it in the succession's own body, which the name reaches instead, or any in another body the document relates no element by.
+func (d *decoder) endPastNamesake(el *element, end rdf.Term, index int) error {
 	target, known := d.byIRI[end.Value]
 	if !known || target.owner == nil || target.positional {
 		return nil
 	}
 	if target.owner != el.owner {
+		// The document shows the name reaching more than one element by leaving the end out of the related
+		// elements (or features) it lists; one that lists neither shows nothing, and the shared name decides.
+		stated, external := d.documentEnds[el.iri]
+		subject := rdf.IRI(el.iri)
+		switch {
+		case !external || stated.unrelated[index]:
+		case !stated.noRelatedElement:
+			if slices.Contains(stated.relatedElement, end) {
+				return nil
+			}
+		case !stated.noRelatedFeature:
+			if slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end) {
+				return nil
+			}
+		}
 		for _, member := range target.owner.children {
 			if member != target && d.sharesDeclaredName(member, target) {
 				return &UnsupportedError{
