@@ -133,15 +133,18 @@ func readsBackWithout(t *testing.T, models []string, prefix string, drops []stri
 	}
 }
 
-// A succession end whose qualified name reaches two elements relates no element, which its document shows
-// by the one element relatedElement lists; leaving a derived feature out does not make it read back as relating one.
+// A succession end whose qualified name reaches two elements relates no element: the document shows it by the
+// one element its lists hold or, with both lists left out, by the two members of one name.
 func TestEndNamingTwoElementsIsNotRelatedFromInterchangeWithoutDerivedEnds(t *testing.T) {
 	t.Parallel()
 	models := []string{
 		`package T { action b; part b; action s { perform c; first T::b then c; then done; action a; } }`,
 		`package T { action <b>; part b; action s { merge a; then done; first c then T::b; } }`,
 	}
-	drops := []string{"sourceFeature", "targetFeature", "relatedFeature sourceFeature", "relatedFeature targetFeature"}
+	drops := []string{
+		"sourceFeature", "targetFeature", "relatedFeature sourceFeature", "relatedFeature targetFeature",
+		"relatedFeature relatedElement", "relatedFeature relatedElement sourceFeature", "relatedFeature relatedElement targetFeature",
+	}
 	for _, model := range models {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 			options := convert.Options{Interchange: true, ID: id}

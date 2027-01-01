@@ -419,6 +419,13 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		return nil
 	}
 	stated := map[string]documentEnds{}
+	var shared map[rdf.Term]bool
+	sharedNames := func() map[rdf.Term]bool {
+		if shared == nil {
+			shared = membersSharingName(graph, metaclasses)
+		}
+		return shared
+	}
 	for subject, class := range metaclasses {
 		if rdf.LocalName(class) != mSuccession {
 			continue
@@ -436,13 +443,18 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
 		}
 		// The document shows such an end by listing fewer than two related elements, or related features
-		// where it leaves those out; a document that lists neither reads back as relating both ends.
+		// where it leaves those out; where it lists neither, by the end's feature sharing its name with a sibling.
 		related, listed := listedCount(graph, subject, pRelatedElement)
 		if !listed {
 			related, listed = listedCount(graph, subject, pRelatedFeature)
 		}
 		for i := range feature {
-			ends.unrelated[i] = listed && related < 2 && !element[i] && !element[1-i] && !feature[1-i]
+			ends.unrelated[i] = !element[i] && !element[1-i] && !feature[1-i]
+			if listed {
+				ends.unrelated[i] = ends.unrelated[i] && related < 2
+			} else {
+				ends.unrelated[i] = ends.unrelated[i] && sharedNames()[endReferences(graph, metaclasses, subject)[i]]
+			}
 		}
 		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
 		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
@@ -451,6 +463,59 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		stated[subject.Value] = ends
 	}
 	return stated
+}
+
+// membersSharingName holds the owned members that declare a name or short name a sibling declares too,
+// so a qualified name written for one reaches more than one element.
+func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[rdf.Term]bool {
+	type named struct {
+		owner rdf.Term
+		name  string
+	}
+	members := map[named][]rdf.Term{}
+	for membership := range metaclasses {
+		member := firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
+		owner := firstIRI(graph, membership, pMembershipOwningNamespace, pOwningRelatedElement)
+		if member.Value == "" || owner.Value == "" {
+			continue
+		}
+		for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+			if name, ok := graph.Lexical(member, rdf.SysML+property); ok && name != "" {
+				key := named{owner, name}
+				if !slices.Contains(members[key], member) {
+					members[key] = append(members[key], member)
+				}
+			}
+		}
+	}
+	shared := map[rdf.Term]bool{}
+	for _, siblings := range members {
+		if len(siblings) > 1 {
+			for _, member := range siblings {
+				shared[member] = true
+			}
+		}
+	}
+	return shared
+}
+
+// endReferences holds the features the source end and the target end of a succession reference.
+func endReferences(graph *rdf.Graph, metaclasses map[rdf.Term]string, succession rdf.Term) [2]rdf.Term {
+	var referenced [2]rdf.Term
+	at := 0
+	for _, membership := range graph.ObjectsView(succession, rdf.SysML+pOwnedRelationship) {
+		if rdf.LocalName(metaclasses[membership]) != mEndFeatureMembership || at == len(referenced) {
+			continue
+		}
+		end := firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
+		for _, relationship := range graph.ObjectsView(end, rdf.SysML+pOwnedRelationship) {
+			if rdf.LocalName(metaclasses[relationship]) == mReferenceSubsetting {
+				referenced[at] = firstIRI(graph, relationship, pReferencedFeature, pSubsettedFeature, pGeneral)
+			}
+		}
+		at++
+	}
+	return referenced
 }
 
 // listedCount is how many members a succession's document lists for a collection, and whether it lists any.
