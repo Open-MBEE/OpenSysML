@@ -435,6 +435,7 @@ func (ctx *Context) readInSatisfaction(a *SatisfyAssertion, subject *Instance, b
 	if f := mapFrame(bindings); f.vars != nil {
 		ec.pushFrame(f)
 	}
+	ec.beginCheck()
 	return ec.Eval(ref)
 }
 

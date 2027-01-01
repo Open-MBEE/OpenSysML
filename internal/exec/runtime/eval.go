@@ -39,6 +39,12 @@ type EvalContext struct {
 	// written in terms of a same-named outer one does not resolve to itself.
 	resolving map[string]bool
 
+	// gathering holds the features whose subsetters are being read, so a cycle among them is an error.
+	gathering map[gatheredKey]bool
+	// checkFrames counts the frames a condition starts in, beneath those its expression's bodies push.
+	// It is nil where no condition set it.
+	checkFrames *int
+
 	// calcRun is the calc evaluation whose output feature is being computed, so an
 	// output binding written in terms of the calc's other outputs reads them from
 	// the same evaluation. It is nil everywhere else.
@@ -116,9 +122,9 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 	return &EvalContext{
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
-		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
+		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved, checkFrames: ec.checkFrames,
 	}
 }
 
@@ -136,21 +142,34 @@ func (ec *EvalContext) valuedFeatureValue(name string) (val Value, ok bool, err 
 	if !ok {
 		return Value{}, false, nil
 	}
+	val, err = ec.evaluatedFeature(bound, name)
+	if err != nil {
+		return val, true, err
+	}
+	val, err = ec.conformFeature(bound, val)
+	return val, true, err
+}
+
+// evaluatedFeature is what the expression of bound, the feature named name, evaluates to.
+func (ec *EvalContext) evaluatedFeature(bound scopedExpr, name string) (Value, error) {
 	if ec.resolving == nil {
 		ec.resolving = map[string]bool{}
 	}
 	ec.resolving[name] = true
-	val, err = ec.evalIn(bound.scope).inEnv(bound.env).Eval(bound.expr)
-	delete(ec.resolving, name)
-	if err != nil || bound.decl == nil {
-		return val, true, err
+	defer delete(ec.resolving, name)
+	return ec.evalIn(bound.scope).inEnv(bound.env).Eval(bound.expr)
+}
+
+// conformFeature holds val as the value of the feature bound declares, if any.
+func (ec *EvalContext) conformFeature(bound scopedExpr, val Value) (Value, error) {
+	if bound.decl == nil {
+		return val, nil
 	}
 	held := bound.held
 	if held == nil {
 		held = bound.decl
 	}
-	val, err = ec.conformBodyDeclared(held, val)
-	return val, true, err
+	return ec.conformBodyDeclared(held, val)
 }
 
 // conformBodyDeclared holds val as the value of a declaration a body carries: its count
@@ -173,6 +192,7 @@ func (ec *EvalContext) inEnv(env *conditionEnv) *EvalContext {
 	}
 	out := ec.over(ec.scope, append(slices.Clone(env.frames), env.bindings))
 	out.features = env.features
+	out.beginCheck()
 	if env.enclosing {
 		out.resolving = nil
 	}
@@ -235,9 +255,9 @@ func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 	return &EvalContext{
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
-		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
+		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved, checkFrames: ec.checkFrames,
 	}
 }
 

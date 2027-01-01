@@ -1,0 +1,6 @@
+{
+  "type": "constraint",
+  "evaluate": "test::Outer",
+  "libraries": true,
+  "satisfied": true
+}
