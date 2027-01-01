@@ -180,6 +180,7 @@ var closedFields = map[string]fieldDisposition{
 	"Effect.Target":                     fieldTree,
 	"Effect.targetExpr":                 fieldTree,
 	"Effect.TargetExprID":               fieldClosed,
+	"Effect.Started":                    fieldDerived, // what Target names, resolved in Scope
 	"If.condition":                      fieldTree,
 	"If.ConditionID":                    fieldClosed,
 	"If.Then":                           fieldClosed,

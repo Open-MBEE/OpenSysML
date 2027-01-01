@@ -724,6 +724,45 @@ type Effect struct {
 	targetExpr ast.Node
 	// TargetExprID is TargetExpr in the table of the flow or body the statement was lowered for.
 	TargetExprID program.ExprID
+	// Started is the behavior a start begins, nil for any other effect.
+	Started *StartedBehavior
+}
+
+// StartedBehavior is what `perform obj.beh.start` begins, settled where it was written.
+type StartedBehavior struct {
+	// Text is the behavior as written, `obj.beh` or `beh`.
+	Text string
+	// Chained says an object is named; Performer is then the expression denoting it.
+	Chained   bool
+	Performer program.ExprID
+	// Member is the feature binding the behavior, nil where the name denotes none.
+	Member *symbols.Symbol
+}
+
+// startedBehaviorOf is what a start of target, written by node in scope, begins.
+func startedBehaviorOf(node, target ast.Node, scope *symbols.Scope, exprs *ExprTable) *StartedBehavior {
+	started := &StartedBehavior{Text: referenceText(target)}
+	if chain, ok := target.(*ast.FeatureChainExpr); ok {
+		started.Chained = true
+		started.Performer = exprs.Intern(chain.Operand, scope)
+	}
+	if exprs.resolver != nil {
+		started.Member, _ = exprs.resolver.ResolveReferenceTarget(scope, node, target)
+	}
+	return started
+}
+
+// referenceText renders a reference as written: a name, or a chain joined by dots.
+func referenceText(node ast.Node) string {
+	chain, ok := node.(*ast.FeatureChainExpr)
+	if !ok {
+		return NameText(ast.AsQualifiedName(node))
+	}
+	operand, member := referenceText(chain.Operand), NameText(chain.Member)
+	if operand == "" || member == "" {
+		return ""
+	}
+	return operand + "." + member
 }
 
 // performEffect lowers a `perform`: one naming the `start` of a behavior held by
