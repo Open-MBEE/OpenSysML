@@ -333,6 +333,11 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
 			return "", false
 		}
+		if e.Type == "Message" && m.sourceCount[e.ID] > 1 {
+			// A message named after what it does took no id before; the other element keeps its own.
+			m.note(e, "its xmi:id is not written as its identity: "+e.ID+" is the xmi:id of another element as well")
+			return "", false
+		}
 	}
 	name := m.qualifiedRef(e, nil)
 	if first, taken := m.identities[name]; taken && first != e {
