@@ -87,6 +87,8 @@ type wantedSuccession struct {
 	// unresolved holds the ends the graph derives a feature for and relates no element by: the writer
 	// states one so where the name written for it reaches more than one element.
 	unresolved [2]bool
+	// undecided holds such an end whose document does not show whether it relates an element.
+	undecided [2]bool
 	// twice holds a document that lists one feature as both related features: the writer states a
 	// succession so where its ends name their feature as a `first` of the body names its member.
 	twice bool
@@ -945,10 +947,11 @@ func (e *encoder) checkSuccessions(successions map[string][]wantedSuccession, de
 			for i, end := range []struct{ property, wanted string }{{pSourceFeature, want.source}, {pTargetFeature, want.target}} {
 				stated := firstIRI(e.graph, subject, end.property)
 				if want.unresolved[i] && len(e.graph.ObjectsView(subject, e.sysml([]string{pSource, pTarget}[i]).Value)) > 0 {
-					return &UnsupportedError{
-						What: fmt.Sprintf("the succession %s", fqn),
-						Note: "the graph relates no element by one of its ends, and the notation written for it reads back as relating one",
+					note := "the graph relates no element by one of its ends, and the notation written for it reads back as relating one"
+					if want.undecided[i] {
+						note = "the document does not show whether one of its ends relates an element: it leaves out the end's element beside an end naming nothing declared, as the complete document of a `succession first` of a name a `first` of the body states does, which relates none, and the notation written for it reads back as relating one"
 					}
+					return &UnsupportedError{What: fmt.Sprintf("the succession %s", fqn), Note: note}
 				}
 				if stated.Value == "" || end.wanted == "" {
 					continue

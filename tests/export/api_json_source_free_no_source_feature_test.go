@@ -363,3 +363,89 @@ func TestTransitionWithTriggerReadsBackFromInterchangeWithoutReferenceUsageNames
 		`package T { attribute def Sig; state t { entry; then a; state a; transition tr first a accept s : Sig if s == s do action e then b; state b; } }`,
 	}, "ReferenceUsage", []string{"name"})
 }
+
+// withoutSuccessionProperties is the interchange document of a model with properties removed from its successions.
+func withoutSuccessionProperties(t *testing.T, id export.IDForm, model, drop string) (document []byte, whole any) {
+	t.Helper()
+	full, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true, ID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(full, &elements); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(full, &whole); err != nil {
+		t.Fatal(err)
+	}
+	for _, element := range elements {
+		if metaclass, _ := element["@type"].(string); strings.HasPrefix(metaclass, "Succession") {
+			for _, property := range strings.Fields(drop) {
+				delete(element, property)
+			}
+		}
+	}
+	document, err = json.Marshal(elements)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return document, whole
+}
+
+// A limit: `first T::b then x;` beside a `first b;`, its `source` left out, is the complete document of
+// `succession first b then x;` there, which relates no element by that end, so the reader refuses both.
+func TestEndBesideStartAndUndeclaredEndIsRefusedFromInterchangeWithoutSource(t *testing.T) {
+	t.Parallel()
+	for _, pair := range [][2]string{
+		{`package T { action b; action s { first b; first T::b then x; } }`, `package T { action b; action s { first b; succession first b then x; } }`},
+		{`package T { action b; action s { first T::b then x; first b; } }`, `package T { action b; action s { succession first b then x; first b; } }`},
+	} {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			without, _ := withoutSuccessionProperties(t, id, pair[0], "source")
+			twin, _ := withoutSuccessionProperties(t, id, pair[1], "")
+			var left, stated any
+			if err := json.Unmarshal(without, &left); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(twin, &stated); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(left, stated) {
+				t.Errorf("%s (%v) without source is not the document of %s", pair[0], id, pair[1])
+			}
+			for _, document := range [][]byte{without, twin} {
+				_, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil)
+				if err == nil || !strings.Contains(err.Error(), "does not show whether one of its ends relates an element") {
+					t.Errorf("%s (%v): want the refusal of a document that does not show the end, got %v", pair[0], id, err)
+				}
+			}
+		}
+	}
+}
+
+// A limit: an end named as a `first` of its body names its member, beside an end naming nothing declared, is
+// refused while the document lists related features or elements; with both lists left out it no longer shows
+// the end relates no element and is written with a name that reaches one.
+func TestEndNamedAsStartBesideUndeclaredEndFromInterchangeWithoutRelatedLists(t *testing.T) {
+	t.Parallel()
+	for _, model := range []string{
+		`package T { action <b>; action s { first b; first b then a; alias k1 for c; } }`,
+		`package T { action <b>; action s { first b; first b; succession first b then a; } }`,
+		`package T { action <b> bb; part p { perform action s { alias k1 for b; first b then T::c; first b; } } }`,
+	} {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			for _, drop := range []string{"", "relatedFeature", "relatedElement", "source target relatedFeature", "sourceFeature relatedElement", "targetFeature relatedFeature"} {
+				document, _ := withoutSuccessionProperties(t, id, model, drop)
+				if notation, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err == nil {
+					t.Errorf("%s (%v) without %q: written, where the document relates no element by the end:\n%s", model, id, drop, notation)
+				}
+			}
+			for _, drop := range []string{"relatedFeature relatedElement", "source target relatedFeature relatedElement", "sourceFeature relatedFeature relatedElement"} {
+				document, _ := withoutSuccessionProperties(t, id, model, drop)
+				if _, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err != nil {
+					t.Errorf("%s (%v) without %q: want the end written with a name that reaches its element, got %v", model, id, drop, err)
+				}
+			}
+		}
+	}
+}

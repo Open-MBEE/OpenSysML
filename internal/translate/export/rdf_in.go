@@ -585,9 +585,14 @@ func (d *decoder) wantSuccessions() {
 			stated := d.documentEnds[el.iri]
 			want.twice, want.unresolved = stated.twice, stated.unrelated
 			for i, referenced := range stated.besideUndeclared {
-				if referenced.Value != "" && !d.namedByAnyStart(el, referenced) {
+				if referenced.Value == "" {
+					continue
+				}
+				if !d.namedByAnyStart(el, referenced) {
 					want.unresolved[i] = false
 				}
+				// Ends that own a multiplicity are written `succession first` or with a name that reaches the element.
+				want.undecided[i] = want.unresolved[i] && d.endsOwnMultiplicity(el)
 			}
 			owned = append(owned, want)
 		}
