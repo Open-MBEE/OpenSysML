@@ -172,6 +172,53 @@ func TestRuntimeRobustnessCountedRuns(t *testing.T) {
 	}
 }
 
+// TestRuntimeRobustnessRunsBesideSubsetters checks that a feature counts a run and the objects its
+// subsetters hold, up to its upper bound, on an object made to be read as on one made to run.
+func TestRuntimeRobustnessRunsBesideSubsetters(t *testing.T) {
+	m := parseLibraryModel(t, `package test {
+	private import ScalarValues::*;
+	action def Run { attribute x : Integer := 0; first start; then action raise { assign x := 5; } then done; }
+	part def Reader;
+	part def Open { action run : Run [0..*]; action s : Run :> run; }
+	part def Full { action run : Run [2]; action s : Run :> run; action u : Run :> run; }
+	part anOpen : Open;
+	part aFull : Full;
+}`)
+	for _, c := range []struct{ part, def, values string }{
+		{"test::anOpen", "test::Open", "[0, 5]"},
+		{"test::aFull", "test::Full", ""},
+	} {
+		for _, read := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/read=%t", c.part, read), func(t *testing.T) {
+				ctx, err := m.fresh()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var self *Instance
+				if read {
+					reader, err := ctx.Instantiate(lookupOne(t, m.idx, "test::Reader"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					id, _ := mustEvalOn(t, ctx, reader, c.part).Object()
+					self, _ = ctx.Instance(id)
+				} else if self, err = ctx.Instantiate(lookupOne(t, m.idx, c.part)); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.ExecuteActionPerformedBy(lookupOne(t, m.idx, c.def+"::run"), self, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := FormatValue(mustEvalOn(t, ctx, self, "SequenceFunctions::size("+c.part+".run)")); got != "2" {
+					t.Errorf("size(run) = %s, want 2", got)
+				}
+				if got := FormatValue(mustEvalOn(t, ctx, self, c.part+".run.x")); c.values != "" && got != c.values {
+					t.Errorf("run.x = %s, want %s", got, c.values)
+				}
+			})
+		}
+	}
+}
+
 // searchUnheldRun checks that check answers want of run performed by an object of part, and
 // that explore agrees; reasons are what each says where the satisfaction was not evaluated.
 func searchUnheldRun(t *testing.T, m *exploreModel, object, behavior string, state bool, want CheckVerdict, reasons ...string) {

@@ -156,7 +156,7 @@ func (ec *EvalContext) unheldRuns(self *Instance, fv *FeatureValue, held []Value
 
 // heldBesideRuns is what fv, read as open, holds as objects: all of it, or what is certain of it.
 func heldBesideRuns(fv *FeatureValue, open *openPopulation) []Value {
-	if open != nil {
+	if open != nil && open.Stopped {
 		return open.Contributed
 	}
 	return elementsOf(fv.HeldValue())
@@ -176,8 +176,9 @@ func (ec *EvalContext) unheldRunsRead(self *Instance, fv *FeatureValue, open *op
 	ec.ctx.noteRead(self, fv)
 	count := fv.Feature.Multiplicity
 	fewest := int64(len(held) + len(runs))
-	if fv.Feature.Scalar() {
-		fewest = 1
+	if most := count.Upper; most.Known && !most.Infinite && fewest > most.Value {
+		// The feature holds no more than it declares, so a run past that adds no value.
+		fewest = max(most.Value, int64(len(runs)))
 	}
 	switch {
 	case (open == nil || !open.Stopped) && !slices.ContainsFunc(runs, func(run ownedRun) bool { return run.replaced }):
