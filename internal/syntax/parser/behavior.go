@@ -3022,15 +3022,14 @@ func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Tri
 // `p :>> Base::event` (SysML.xtext `PayloadFeatureSpecializationPart`). A bare
 // name is not one — it types the payload and is read as a signal reference.
 func (p *Parser) atPayloadSpecialization() bool {
-	i := 0
-	if p.atNameOrKeyword() {
-		i = 1
-	}
-	switch p.peekN(i).Kind {
-	case lexer.Colon, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
+	if p.atPayloadOperator() {
 		return true
 	}
-	return false
+	i := p.pastIdentification(0)
+	if i == 0 && p.atNameOrKeyword() {
+		i = 1
+	}
+	return i > 0 && p.payloadOperatorAt(i)
 }
 
 // atNamedTriggerPayload reports whether a payload parameter names itself and takes its value
@@ -3088,7 +3087,7 @@ func (p *Parser) parsePayloadParameter() *ast.Usage {
 					param.Multiplicity = p.parseMultiplicity()
 				}
 				p.parsePayloadFlags(param)
-				if p.atPayloadOperator() || p.atRelationshipKeyword() {
+				if p.atPayloadOperator() {
 					param.Relationships = append(param.Relationships, p.parseRelationships(declFeature)...)
 				}
 			}
@@ -3142,7 +3141,7 @@ func (p *Parser) namesPayloadType() bool {
 				lexer.Identifier, lexer.UnrestrictedName:
 				return false
 			case lexer.Keyword:
-				return !isTriggerKeyword(tok.KeywordID)
+				return !isTriggerKeyword(tok.KeywordID) && !p.payloadOperatorAt(i)
 			}
 			return true
 		}
@@ -3171,10 +3170,20 @@ func isTriggerKeyword(kw string) bool {
 
 // atPayloadOperator reports whether the parser is at a specialization operator,
 // which a payload parameter may begin with when it declares no name.
-func (p *Parser) atPayloadOperator() bool {
-	switch p.peek().Kind {
+func (p *Parser) atPayloadOperator() bool { return p.payloadOperatorAt(0) }
+
+// payloadOperatorAt is atPayloadOperator at the token i ahead: a symbol or the keyword spelling it.
+func (p *Parser) payloadOperatorAt(i int) bool {
+	switch t := p.peekN(i); t.Kind {
 	case lexer.Colon, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
 		return true
+	case lexer.Keyword:
+		switch t.KeywordID {
+		case "subsets", "references", "redefines":
+			return true
+		case "defined", "typed":
+			return p.peekIsKeyword(i+1, "by")
+		}
 	}
 	return false
 }

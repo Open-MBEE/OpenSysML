@@ -80,7 +80,17 @@
                   (Relationship kind="typing" target=M
                     (*ast.QualifiedName))
                   (Relationship kind="subsets" target=msg
-                    (*ast.QualifiedName))))))))
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="spelled" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="subsets" target=msg
+                    (*ast.QualifiedName))
+                  (Relationship kind="redefines" target=keyed
+                    (*ast.QualifiedName))
+                  (Multiplicity range=false
+                    (LiteralInteger value="1"))))))))
       (Membership visibility="default"
         (Definition kind="action" abstract=false variation=false name="Stop"
           (Usage kind="action" name="process" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)

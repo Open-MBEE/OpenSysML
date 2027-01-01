@@ -218,33 +218,64 @@ func TestMultiplicityPartOfFlagsAlone(t *testing.T) {
 
 // A flag after a short name alone is the multiplicity part, not the transition's name.
 func TestTransitionShortNameThenFlag(t *testing.T) {
-	file, p := parseSpecForm(t, "state def S { state a; state b; transition <t> ordered first a then b; }")
-	if len(p.Diagnostics) != 0 {
-		t.Fatalf("diagnostics = %v, want none", p.Diagnostics)
-	}
-	tm := findNode[*ast.TransitionMember](t, file)
-	if tm.ShortName != "t" || tm.Name != "" || !tm.IsOrdered {
-		t.Errorf("short name = %q name = %q ordered = %t, want short name t, no name, ordered", tm.ShortName, tm.Name, tm.IsOrdered)
+	for _, flag := range []string{"ordered", "nonunique"} {
+		file, p := parseSpecForm(t, "state def S { state a; state b; transition <t> "+flag+" first a then b; }")
+		if len(p.Diagnostics) != 0 {
+			t.Fatalf("%s: diagnostics = %v, want none", flag, p.Diagnostics)
+		}
+		tm := findNode[*ast.TransitionMember](t, file)
+		if tm.ShortName != "t" || tm.Name != "" || tm.IsOrdered != (flag == "ordered") || tm.IsNonunique != (flag == "nonunique") {
+			t.Errorf("%s: short name = %q name = %q ordered = %t nonunique = %t, want short name t, no name, the flag", flag, tm.ShortName, tm.Name, tm.IsOrdered, tm.IsNonunique)
+		}
 	}
 }
 
-// Specializations after the multiplicity part may be spelled with their keywords
-// (SysML v2 8.2.2.16: `FeatureSpecialization+ MultiplicityPart? FeatureSpecialization*`).
-func TestAcceptPayloadKeywordSpecializationAfterMultiplicity(t *testing.T) {
-	for _, part := range []string{"ordered", "[1]", "[1] nonunique"} {
-		file, p := parseSpecForm(t, "action def A { accept msg : M "+part+" subsets original; }")
-		if len(p.Diagnostics) != 0 {
-			t.Fatalf("%s: diagnostics = %v, want none", part, p.Diagnostics)
-		}
-		var payload *ast.Usage
-		ast.Inspect(file, func(n ast.Node) bool {
-			if u, ok := n.(*ast.Usage); ok && u.Ident.Name == "msg" {
-				payload = u
+// A payload's specializations may be spelled with their keywords, before and after the
+// multiplicity part (SysML v2 8.2.2.16: `FeatureSpecialization+ MultiplicityPart? FeatureSpecialization*`).
+func TestAcceptPayloadKeywordSpecializations(t *testing.T) {
+	for _, first := range []string{": M", "defined by M", "subsets sig", "references sig", "redefines sig"} {
+		for _, part := range []string{"", "ordered", "nonunique", "[1]", "[1] ordered nonunique"} {
+			for _, second := range []string{"", "subsets original", "redefines original", "references original", "defined by N"} {
+				if part == "" && second != "" {
+					continue
+				}
+				src := "action def A { accept msg " + first + " " + part + " " + second + "; }"
+				file, p := parseSpecForm(t, src)
+				if len(p.Diagnostics) != 0 {
+					t.Fatalf("%s: diagnostics = %v, want none", src, p.Diagnostics)
+				}
+				var payload *ast.Usage
+				ast.Inspect(file, func(n ast.Node) bool {
+					if u, ok := n.(*ast.Usage); ok && u.Ident.Name == "msg" {
+						payload = u
+					}
+					return true
+				})
+				want := 1
+				if second != "" {
+					want = 2
+				}
+				if payload == nil || len(payload.Relationships) != want ||
+					payload.IsOrdered != strings.Contains(part, "ordered") || payload.IsNonunique != strings.Contains(part, "nonunique") ||
+					(payload.Multiplicity != nil) != strings.Contains(part, "[") {
+					t.Errorf("%s: payload = %#v, want %d specializations and the part %q", src, payload, want, part)
+				}
 			}
-			return true
-		})
-		if payload == nil || len(payload.Relationships) != 2 {
-			t.Errorf("%s: payload = %#v, want a typing and a subsetting", part, payload)
+		}
+	}
+}
+
+// A transition's trigger reads the payload as an accept action does: short name, keyword specializations.
+func TestTransitionTriggerPayloadForms(t *testing.T) {
+	for _, payload := range []string{"<e> : M", "<e> msg : M ordered", "msg subsets sig", "subsets sig [1]", "msg defined by M [1] redefines original"} {
+		src := "state def S { state a; state b; transition first a accept " + payload + " then b; }"
+		file, p := parseSpecForm(t, src)
+		if len(p.Diagnostics) != 0 {
+			t.Fatalf("%s: diagnostics = %v, want none", src, p.Diagnostics)
+		}
+		tm := findNode[*ast.TransitionMember](t, file)
+		if u, ok := tm.Trigger.(*ast.Usage); !ok || len(u.Relationships) == 0 || tm.Target == nil {
+			t.Errorf("%s: trigger = %#v, want a payload parameter with its specializations", src, tm.Trigger)
 		}
 	}
 }

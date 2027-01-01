@@ -4294,11 +4294,21 @@ func (d *decoder) acceptParam(el *element) *element {
 func (d *decoder) payloadWords(accept *element) ([]string, error) {
 	words := d.identWords(accept)
 	// The payload's multiplicity part follows its typing (SysML v2 8.2.2.16 PayloadFeatureSpecializationPart).
-	relationships, err := d.relationshipWords(accept, d.multiplicityPart(accept))
+	part := d.multiplicityPart(accept)
+	typed, err := d.typingNames(accept)
+	if err != nil {
+		return nil, err
+	}
+	placed, _ := d.multiplicityPlacement(accept)
+	relationships, err := d.relationshipWords(accept, part)
 	if err != nil {
 		return nil, err
 	}
 	words = append(words, relationships...)
+	// With no typing to follow and no membership placing it, the part ends the specializations.
+	if !placed && len(typed) == 0 && part != "" && len(relationships) > 0 {
+		words = append(words, strings.TrimSpace(part))
+	}
 	// A trigger (`when`/`at`/`after` …) is what the payload accepts, written
 	// in place of a type rather than as a value clause.
 	if trigger, ok := d.stringOf(accept, rdf.SysML+pValue); ok {

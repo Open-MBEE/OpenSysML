@@ -29,6 +29,7 @@ package test {
 		accept sorted : M ordered;
 		accept repeated : M nonunique;
         accept keyed : M ordered subsets msg;
+        accept spelled subsets msg [1] redefines keyed;
 	}
 
 	action def Stop {
