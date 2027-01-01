@@ -473,10 +473,9 @@ type migration struct {
 	// lands in a derived id space, by that space's owner; both are read once, on first use.
 	sourceIDs    map[string]bool
 	sourceSpaces map[string]string
-	// sourceCount is the number of elements that write each xmi:id; an archive's documents may share one.
+	// sourceCount is the number of model elements that write each xmi:id, which an archive's
+	// documents may share; a diagram is not counted, its view taking no id an element writes.
 	sourceCount map[string]int
-	// elementCount is the number of model elements among them: a diagram takes no id an element writes.
-	elementCount map[string]int
 	// givesWay are the elements whose own xmi:id, written as an identity, gives way to an
 	// xmi:id of the document that would be an id derived under it.
 	givesWay map[*sysmlv1.Element]bool

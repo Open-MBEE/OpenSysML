@@ -226,6 +226,40 @@ func TestMessageWithoutANameKeepsItsIdAgainstADiagram(t *testing.T) {
 	}
 }
 
+// A parameter keeps its argument's xmi:id against a diagram of another document that writes it,
+// whose view takes none, under a named message and under one written without a name.
+func TestCallParameterKeepsItsIdAgainstADiagram(t *testing.T) {
+	rig := fixtureWith(t, "rig_interactions")
+	for id, parameter := range map[string]string{
+		"_mSpinRpm":  "Model::Rig::Spinup::m::spinReceived::spinCall::rpm",
+		"_mSpin2Rpm": "Model::Rig::Spinup::m::callSpinReceived::callSpin::rpm",
+	} {
+		second := secondModel(viewDiagram(id, "Second BDD", ""))
+		for order, documents := range map[string][][]byte{
+			"the interaction's document first": {rig, second},
+			"the other document first":         {second, rig},
+		} {
+			t.Run(id+", "+order, func(t *testing.T) {
+				r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, documents...), migrate.Options{ProjectID: "p"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantClean(t, "rig.sysml", r)
+				table, idx := identityTable(t, r.Notation)
+				wantIdentity(t, table, idx, parameter, id, "p")
+				if n := bytes.Count(r.Notation, []byte(`id = "`+id+`"`)); n != 1 {
+					t.Errorf("%s is written %d times", id, n)
+				}
+				for _, e := range entriesFor(r, strings.TrimSuffix(id, "Rpm")) {
+					if strings.Contains(e.Note, "no identity is written") {
+						t.Errorf("message entry = %+v", e)
+					}
+				}
+			})
+		}
+	}
+}
+
 // The call and the parameter of a message written without a name give way, with a note, to an
 // element of another document of the archive that writes their id; the message keeps its own.
 func TestCallOfAMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.T) {
