@@ -333,11 +333,6 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
 			return "", false
 		}
-		if e.Type == "Message" && slices.ContainsFunc(m.sourceElements[e.ID], func(o *sysmlv1.Element) bool { return o != e && (m.mayBeIdentified(o) || m.declaredAsItself(o)) }) {
-			// A message named after what it does took no id before; another element that writes the id keeps it.
-			m.note(e, "its xmi:id is not written as its identity: "+e.ID+" is the xmi:id of another element as well")
-			return "", false
-		}
 	}
 	name := m.qualifiedRef(e, nil)
 	if first, taken := m.identities[name]; taken && first != e {
@@ -346,32 +341,6 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 	}
 	m.identities[name] = e
 	return name, true
-}
-
-// mayBeIdentified reports whether a declaration written for e may take its xmi:id, a message
-// written without a name among them; it notes nothing.
-func (m *migration) mayBeIdentified(e *sysmlv1.Element) bool {
-	if m.surviving(e) != e || !(m.written(e) || m.privateLocals[e] || m.inlineWritten(e)) {
-		return false
-	}
-	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated) {
-		return false
-	}
-	return m.methodOf[e] == nil && !m.pins[e].inherited && (e.Name != "" || m.synthesized[e] || e.Type == "Message")
-}
-
-// declaredAsItself reports whether a declaration made for e, as a reception's action is,
-// takes e's xmi:id, or one made for another element takes it in place of a made id.
-func (m *migration) declaredAsItself(e *sysmlv1.Element) bool {
-	if slices.ContainsFunc(m.alsoDeclared[e], func(d alsoDeclared) bool { return d.role == "" && !d.besideOwn }) {
-		return true
-	}
-	for _, made := range m.alsoDeclared {
-		if slices.ContainsFunc(made, func(d alsoDeclared) bool { return d.source == e }) {
-			return true
-		}
-	}
-	return false
 }
 
 // identityLine writes e's xmi:id as the identity of the declaration name refers to.
@@ -393,7 +362,9 @@ func (m *migration) identityLineAt(e *sysmlv1.Element, name, local, id string) {
 		// The body it is written in is the declaration's own.
 		line = m.ownIDLine(id)
 	}
-	m.madeLines[id] = append(m.madeLines[id], madeLine{e: e, name: name, line: line})
+	// A message named after what it does took no id before: another declaration of the id keeps it.
+	own := id == e.ID && e.Type == "Message" && m.givesWay[e]
+	m.madeLines[id] = append(m.madeLines[id], madeLine{e: e, name: name, line: line, own: own})
 	m.w.line(line)
 }
 
@@ -406,6 +377,8 @@ type madeLine struct {
 	beside string
 	// gives marks one that gives way to every other written for the id, a yielding one included.
 	gives bool
+	// own marks one for an xmi:id of the source that gives way to any other written for the id.
+	own bool
 }
 
 // settledIdentities takes out of notation each annotation that gives way to another written
@@ -413,9 +386,11 @@ type madeLine struct {
 func (m *migration) settledIdentities(notation []byte) []byte {
 	dropped := map[string]bool{}
 	for _, id := range slices.Sorted(maps.Keys(m.madeLines)) {
-		var yielding, standing, giving []madeLine
+		var yielding, standing, giving, own []madeLine
 		for _, l := range m.madeLines[id] {
 			switch {
+			case l.own:
+				own = append(own, l)
 			case l.gives:
 				giving = append(giving, l)
 			case l.yields:
@@ -425,6 +400,7 @@ func (m *migration) settledIdentities(notation []byte) []byte {
 			}
 		}
 		view := m.identifiedViews[id] != nil
+		m.settleOwn(id, own, slices.Concat(standing, yielding, giving), view, dropped)
 		m.settleGiving(id, giving, standing, yielding, view, dropped)
 		m.settleYielding(id, yielding, standing, view, dropped)
 	}
@@ -439,6 +415,39 @@ func (m *migration) settledIdentities(notation []byte) []byte {
 		}
 	}
 	return []byte(strings.Join(kept, ""))
+}
+
+// settleOwn drops the annotations of a source xmi:id that give way to another written for
+// it, and with a message's own those made beside it, noting which declaration keeps the id.
+func (m *migration) settleOwn(id string, own, others []madeLine, view bool, dropped map[string]bool) {
+	if len(own) == 0 || len(others) == 0 && !view {
+		return
+	}
+	holder := m.identityHolder(id, others)
+	for _, l := range own {
+		dropped[l.line] = true
+		if l.e.ID != id {
+			m.note(l.e, noIdentityWritten+l.name+": "+id+" is the xmi:id of another element as well, the identity of "+holder)
+			continue
+		}
+		m.note(l.e, "its xmi:id is not written as its identity: "+id+" is the xmi:id of another element as well, the identity of "+holder)
+		for made, lines := range m.madeLines {
+			if made == id {
+				continue
+			}
+			m.madeLines[made] = slices.DeleteFunc(lines, func(beside madeLine) bool {
+				if beside.e != l.e {
+					return false
+				}
+				dropped[beside.line] = true
+				if m.identifiedBy[made] == l.e {
+					delete(m.identifiedBy, made)
+					delete(m.besideOwn, made)
+				}
+				return true
+			})
+		}
+	}
 }
 
 // settleGiving drops the giving annotations of id that give way to another written for it.
@@ -537,6 +546,10 @@ func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func
 		}
 		stood[d.role] = true
 		write(d, name, id)
+		if d.source != nil {
+			// The documents of an archive may each write the id: see settleOwn.
+			m.madeLines[id][len(m.madeLines[id])-1].own = true
+		}
 		switch {
 		case d.gives:
 			// Settled once every identity is written: see settledIdentities.
@@ -749,11 +762,6 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 			m.note(e, noIdentityWritten+name+": an element id holds only letters, digits, _ and -")
 			return "", "", false
 		}
-		// The documents of an archive may each write the id: the other element keeps it, a diagram none.
-		if m.inSource(id); len(m.sourceElements[id]) > 1 {
-			m.note(e, noIdentityWritten+name+": "+id+" is the xmi:id of another element as well")
-			return "", "", false
-		}
 	case d.role != "":
 		id += "-" + d.role
 	}
@@ -782,7 +790,7 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 // stereotype application, a diagram or a diagram's symbol.
 func (m *migration) inSource(id string) bool {
 	if m.sourceIDs == nil {
-		m.sourceIDs, m.sourceSpaces, m.sourceElements = map[string]bool{}, map[string]string{}, map[string][]*sysmlv1.Element{}
+		m.sourceIDs, m.sourceSpaces = map[string]bool{}, map[string]string{}
 		add := func(id string) {
 			if id == "" || m.sourceIDs[id] {
 				return
@@ -796,7 +804,6 @@ func (m *migration) inSource(id string) bool {
 		}
 		var visit func(e *sysmlv1.Element)
 		visit = func(e *sysmlv1.Element) {
-			m.sourceElements[e.ID] = append(m.sourceElements[e.ID], e)
 			add(e.ID)
 			for _, c := range e.Children {
 				visit(c)

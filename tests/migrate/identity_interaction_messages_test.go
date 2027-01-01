@@ -179,31 +179,50 @@ func TestMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.T) {
 	}
 }
 
-// A reception's xmi:id is taken by the action its owner performs, which the message gives way to as well.
-func TestMessageWithoutANameGivesWayToAnotherDocumentsReception(t *testing.T) {
+// A message written without a name gives way to a declaration made for another element that
+// takes that element's xmi:id: the action performed for a reception, the parameter of a pin.
+func TestMessageWithoutANameGivesWayToADeclarationMadeForAnotherElement(t *testing.T) {
 	interaction := fixtureWith(t, "rig_interactions")
-	second := secondModel(`
+	for kind, c := range map[string]struct {
+		other  []byte
+		holder string
+	}{
+		"a reception": {secondModel(`
     <packagedElement xmi:type="uml:Signal" xmi:id="_sg9" name="Stop"/>
     <packagedElement xmi:type="uml:Class" xmi:id="_c9" name="Alpha">
       <ownedReception xmi:type="uml:Reception" xmi:id="_mSpin2" name="Stop" signal="_sg9"/>
-    </packagedElement>`)
-	for name, documents := range map[string][][]byte{
-		"the interaction's document first": {interaction, second},
-		"the other document first":         {second, interaction},
+    </packagedElement>`), "Second::Alpha::stop"},
+		"a pin": {fixtureWith(t, "accept_payload_name", `xmi:id="_m" name="Model"`, `xmi:id="_m9" name="Other"`,
+			`xmi:id="_payload"`, `xmi:id="_mSpin2"`), "Other::AccProbe::Wait::wait::s3"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, documents...), migrate.Options{ProjectID: "p"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			wantClean(t, "rig.sysml", r)
-			table, idx := identityTable(t, r.Notation)
-			wantIdentity(t, table, idx, "Second::Alpha::stop", "_mSpin2", "p")
-			if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
-				t.Errorf("_mSpin2 is written %d times", n)
-			}
-			wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
-		})
+		note := "its xmi:id is not written as its identity: _mSpin2 is the xmi:id of another element as well, the identity of " + c.holder
+		for name, o := range map[string]struct {
+			documents [][]byte
+			noted     bool
+		}{
+			// One entry is kept for an xmi:id: the other element's where its document is read last.
+			"the interaction's document first": {[][]byte{interaction, c.other}, false},
+			"the other document first":         {[][]byte{c.other, interaction}, true},
+		} {
+			t.Run(kind+", "+name, func(t *testing.T) {
+				r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, o.documents...), migrate.Options{ProjectID: "p"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantClean(t, "rig.sysml", r)
+				table, idx := identityTable(t, r.Notation)
+				wantIdentity(t, table, idx, c.holder, "_mSpin2", "p")
+				if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
+					t.Errorf("_mSpin2 is written %d times", n)
+				}
+				wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
+				wantNoMadeIdentity(t, r.Notation, "_mSpin2Rpm")
+				entries := entriesFor(r, "_mSpin2")
+				if len(entries) != 1 || strings.Contains(entries[0].Note, note) != o.noted {
+					t.Errorf("entries = %+v, want the note %q: %v", entries, note, o.noted)
+				}
+			})
+		}
 	}
 }
 
