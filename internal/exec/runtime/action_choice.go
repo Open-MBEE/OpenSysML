@@ -203,11 +203,13 @@ type stepOrder struct {
 	acted    []Token
 	// able are the tokens the step handed its policy, as they stood before it.
 	able []Token
+	// taken is how many choices the context had taken when the step began.
+	taken int
 }
 
 // beginStepOrder opens the order of a step about to run.
 func (e *ActionExecutor) beginStepOrder() stepOrder {
-	order := stepOrder{firstNew: e.nextTokenID, unready: make(map[int64]bool), offered: make(map[int64]bool)}
+	order := stepOrder{firstNew: e.nextTokenID, unready: make(map[int64]bool), offered: make(map[int64]bool), taken: len(e.ctx.choices)}
 	for _, t := range e.tokens {
 		if consumed, held := e.arrivals(t); held && consumed == nil {
 			order.unready[t.ID] = true
@@ -383,7 +385,11 @@ func (e *ActionExecutor) noteTokenOrder(step int, order stepOrder, schedule *tok
 	}
 	choice.alike = e.ctx.heldAlike
 	classifyChoice(e.ctx.choiceSerials, &choice, fps, nil)
+	before := len(e.ctx.choices)
 	e.noteChoice(choice)
+	if len(e.ctx.choices) == before+1 {
+		e.ctx.leadChoice(order.taken)
+	}
 }
 
 // labeledFootprints is what each token a step picked among, by its label, may

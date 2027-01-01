@@ -506,7 +506,9 @@ refused. UML, fUML and PSSM were not used to settle any of these.
 
 ### Concurrent branches writing one feature: the value is open, the writes are not
 
-Fixture: `action_fork_branches_write_one_feature` (golden).
+Fixtures: `action_fork_branches_write_one_feature` (golden),
+`action_explore_nested_fork_same_labels` (explored: the fork is in a calculation a branch of
+another fork invokes, with the same step number and branch names).
 
 ```
 start → split ⇉ left  { x := 1; leftRan := true  } ─┐
