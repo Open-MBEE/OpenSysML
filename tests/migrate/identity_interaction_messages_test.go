@@ -179,6 +179,34 @@ func TestMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.T) {
 	}
 }
 
+// A reception's xmi:id is taken by the action its owner performs, which the message gives way to as well.
+func TestMessageWithoutANameGivesWayToAnotherDocumentsReception(t *testing.T) {
+	interaction := fixtureWith(t, "rig_interactions")
+	second := secondModel(`
+    <packagedElement xmi:type="uml:Signal" xmi:id="_sg9" name="Stop"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c9" name="Alpha">
+      <ownedReception xmi:type="uml:Reception" xmi:id="_mSpin2" name="Stop" signal="_sg9"/>
+    </packagedElement>`)
+	for name, documents := range map[string][][]byte{
+		"the interaction's document first": {interaction, second},
+		"the other document first":         {second, interaction},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, documents...), migrate.Options{ProjectID: "p"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantClean(t, "rig.sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Second::Alpha::stop", "_mSpin2", "p")
+			if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
+				t.Errorf("_mSpin2 is written %d times", n)
+			}
+			wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
+		})
+	}
+}
+
 // A message written without a name, into a gate too, gives way only to an element that writes
 // its xmi:id itself: not to a diagram, nor to a comment or an import, which take none.
 func TestMessageWithoutANameKeepsItsIdAgainstWhatWritesNone(t *testing.T) {

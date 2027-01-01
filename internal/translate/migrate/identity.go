@@ -333,7 +333,7 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
 			return "", false
 		}
-		if e.Type == "Message" && slices.ContainsFunc(m.sourceElements[e.ID], func(o *sysmlv1.Element) bool { return o != e && m.mayBeIdentified(o) }) {
+		if e.Type == "Message" && slices.ContainsFunc(m.sourceElements[e.ID], func(o *sysmlv1.Element) bool { return o != e && (m.mayBeIdentified(o) || m.declaredAsItself(o)) }) {
 			// A message named after what it does took no id before; another element that writes the id keeps it.
 			m.note(e, "its xmi:id is not written as its identity: "+e.ID+" is the xmi:id of another element as well")
 			return "", false
@@ -358,6 +358,20 @@ func (m *migration) mayBeIdentified(e *sysmlv1.Element) bool {
 		return false
 	}
 	return m.methodOf[e] == nil && !m.pins[e].inherited && (e.Name != "" || m.synthesized[e] || e.Type == "Message")
+}
+
+// declaredAsItself reports whether a declaration made for e, as a reception's action is,
+// takes e's xmi:id, or one made for another element takes it in place of a made id.
+func (m *migration) declaredAsItself(e *sysmlv1.Element) bool {
+	if slices.ContainsFunc(m.alsoDeclared[e], func(d alsoDeclared) bool { return d.role == "" && !d.besideOwn }) {
+		return true
+	}
+	for _, made := range m.alsoDeclared {
+		if slices.ContainsFunc(made, func(d alsoDeclared) bool { return d.source == e }) {
+			return true
+		}
+	}
+	return false
 }
 
 // identityLine writes e's xmi:id as the identity of the declaration name refers to.
