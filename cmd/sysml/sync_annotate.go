@@ -34,13 +34,21 @@ type annotation struct {
 	unreached []reposync.Change
 }
 
-// mintedClause is the annotation declaring one minted id.
+// mintedClause is the annotation declaring one minted id. It names its type from the global
+// namespace once the plain name, read in the body it is written in, proved not to reach the library's.
 type mintedClause struct {
 	change reposync.Change
 	place  aboutPlace
+	rooted bool
 }
 
-func (c mintedClause) text() string { return identity.ElementIdAbout(c.place.path, c.change.MintedID) }
+func (c mintedClause) text() string {
+	about := identity.ElementIdAbout(c.place.path, c.change.MintedID)
+	if c.rooted {
+		return identity.Rooted(about)
+	}
+	return about
+}
 
 // aboutPlace is where an about clause reaches an element: path resolves to it
 // in the body of within, or at the end of the file when within is empty.
@@ -110,22 +118,29 @@ func prepareAnnotation(local *rdf.Graph, model string, minted []reposync.Change,
 		}
 		annotatedLines := source.NewLineIndex(a.notation)
 		declared := declaredElements(graph)
-		var reached []mintedClause
+		settled := true
+		var kept []mintedClause
 		for _, clause := range a.clauses {
 			element, ok := declared[clause.change.MintedID]
 			// Of two members of one name a clause names the first: the id is on the
 			// element it was minted for only where that element's text now is.
 			was := sourceSpan(local, lines, clause.change.Subject)
-			if ok && (was.Len == 0 || sourceSpan(graph, annotatedLines, element).Offset == moved.at(was.Offset)) {
-				reached = append(reached, clause)
-			} else {
+			switch {
+			case ok && (was.Len == 0 || sourceSpan(graph, annotatedLines, element).Offset == moved.at(was.Offset)):
+			case clause.place.within != "" && !clause.rooted:
+				// A member visible in the body may hide the library package: name the type past it.
+				clause.rooted, settled = true, false
+			default:
 				a.unreached = append(a.unreached, clause.change)
+				settled = false
+				continue
 			}
+			kept = append(kept, clause)
 		}
-		if len(reached) == len(a.clauses) {
+		a.clauses = kept
+		if settled {
 			return a, nil
 		}
-		a.clauses = reached
 	}
 }
 

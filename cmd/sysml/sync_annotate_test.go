@@ -69,6 +69,42 @@ func TestSyncAnnotatesHiddenMembersWhereTheirNamesResolve(t *testing.T) {
 	}
 }
 
+// Where a member visible in the owner's body hides the library package, the clause names its type from
+// the global namespace, so the hidden member still gets its id and the model agrees with the branch.
+func TestSyncAnnotatesHiddenMembersWhereAMemberHidesTheIdentityPackage(t *testing.T) {
+	needs(t, syncFeature)
+	t.Parallel()
+	const head = `package P { @$::IdentityMetadata::ProjectRef { projectId = "p"; branch = "main"; } part def A; `
+	for name, test := range map[string]struct{ model, clause string }{
+		"owned feature":   {`part def B { part IdentityMetadata : A; private part hidden : A; } }`, `part def B { metadata : $::IdentityMetadata::ElementId about hidden { id = `},
+		"sibling package": {`package IdentityMetadata { part def X; } private part def Hidden; }`, `package P { metadata : $::IdentityMetadata::ElementId about Hidden { id = `},
+		"enclosing scope": {`package IdentityMetadata { part def X; } part def B { private part hidden : A; } }`, `part def B { metadata : $::IdentityMetadata::ElementId about hidden { id = `},
+		"inherited":       {`part def Base { part IdentityMetadata : A; } part def B :> Base { protected part kept : A; } }`, `part def B :> Base { metadata : $::IdentityMetadata::ElementId about kept { id = `},
+		"its own ElementId": {`package Q { package IdentityMetadata { metadata def ElementId { attribute id : ScalarValues::String; } } private part def Z; } }`,
+			`package Q { metadata : $::IdentityMetadata::ElementId about Z { id = `},
+		"only where hidden": {`part def B { part IdentityMetadata : A; private part hidden : A; } part def C { private part plain : A; } }`,
+			`part def C { metadata : IdentityMetadata::ElementId about plain { id = `},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			stacks, stack, out, code, annotated := mintInto(t, rdf.NewGraph(), head+test.model+"\n")
+			if code != 0 || len(stack.posted()) != 1 {
+				t.Fatalf("exit %d, %d commit(s):\n%s", code, len(stack.posted()), out)
+			}
+			text, err := os.ReadFile(annotated)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(text), test.clause) {
+				t.Errorf("the annotated model does not hold %q:\n%s", test.clause, text)
+			}
+			if out, code := exitCode(t, stacks.command(buildCLI(t), annotated, "-sync-diff", stack.server.URL)); code != 0 || !strings.Contains(out, "nothing to change") {
+				t.Errorf("the annotated model against the branch: exit %d:\n%s\n%s", code, out, text)
+			}
+		})
+	}
+}
+
 // The clauses change nothing else in the model's text.
 func TestSyncAnnotateKeepsTheTextAroundHiddenMembers(t *testing.T) {
 	needs(t, syncFeature)
