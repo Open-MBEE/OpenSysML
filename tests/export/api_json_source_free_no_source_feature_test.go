@@ -265,3 +265,48 @@ func TestEndNamingTwoElementsIsNotRelatedFromInterchangeWithoutDerivedEnds(t *te
 		}
 	}
 }
+
+// An end naming a member of another body reaches one element where a sibling shares only a name the end is
+// not written with: the member's short name, or a name the sibling declares beside the shared short name.
+func TestEndPastSiblingOfAnotherNameReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	models := []string{
+		`package T { action <k> b; part k; action s { action c; first T::b then c; } }`,
+		`package T { action <k> b; part k; action s { action c; first c then T::b; } }`,
+		`package T { action <k> b; part <k> d; action s { action c; first T::b then c; } }`,
+		`package T { action <k> b; part <k> d; action s { action c; first b then c; } }`,
+		`package T { action <k> b; part <k> d; action s { action c; first c then T::b; } }`,
+		`package T { action <b> q; part b; action s { action c; first T::q then c; } }`,
+		`package T { action <b> q; part b; action s { action c; first c then T::q; } }`,
+	}
+	for _, model := range models {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			sourceFreeSameValues(t, id, model)
+		}
+	}
+	drops := []string{
+		"source", "target", "sourceFeature", "targetFeature", "source target", "relatedFeature relatedElement",
+		"source target sourceFeature relatedFeature relatedElement", "source target targetFeature relatedFeature relatedElement",
+	}
+	readsBackWithout(t, models, "Succession", drops)
+}
+
+// An end naming a member of another body relates that member where the other end names nothing declared:
+// the document lists one related element because the ends name one, not because the end relates none.
+func TestEndOfAnotherBodyBesideUndeclaredEndReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
+	t.Parallel()
+	sources := []string{
+		`package T { action b; action s { first T::b then x; } }`,
+		`package T { action b; action s { first b then x; } }`,
+		`package T { action <k> b; part k; action s { first T::b then x; } }`,
+	}
+	readsBackWithout(t, sources, "Succession", []string{
+		"source", "source sourceFeature", "source relatedFeature", "source relatedElement", "source sourceFeature relatedFeature",
+	})
+	readsBackWithout(t, []string{`package T { action b; action s { action c; first T::b then x; then c; } }`}, "Succession", []string{
+		"source", "source relatedFeature", "source relatedElement",
+	})
+	readsBackWithout(t, []string{`package T { action b; action s { first x then T::b; } }`}, "Succession", []string{
+		"target", "target targetFeature", "target relatedFeature", "target relatedElement", "target targetFeature relatedFeature",
+	})
+}

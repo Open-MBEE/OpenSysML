@@ -1884,16 +1884,17 @@ func (d *decoder) endPastNamesake(el *element, end rdf.Term) error {
 	return nil
 }
 
-// sharesDeclaredName reports two elements one of which declares a name or short name the other declares too.
+// sharesDeclaredName reports that the name written for b, its declared name or else its short name, is one a declares too.
 func (d *decoder) sharesDeclaredName(a, b *element) bool {
-	var declared []string
-	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
-		if name, ok := d.nameOf(a, rdf.SysML+property); ok && name != "" {
-			declared = append(declared, name)
-		}
+	written, ok := d.nameOf(b, rdf.SysML+pDeclaredName)
+	if !ok || written == "" {
+		written, ok = d.nameOf(b, rdf.SysML+pDeclaredShortName)
+	}
+	if !ok || written == "" {
+		return false
 	}
 	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
-		if name, ok := d.nameOf(b, rdf.SysML+property); ok && slices.Contains(declared, name) {
+		if name, ok := d.nameOf(a, rdf.SysML+property); ok && name == written {
 			return true
 		}
 	}
@@ -1959,15 +1960,32 @@ func (d *decoder) namedByStart(el *element, end rdf.Term) (string, bool) {
 	if _, owner := d.ownership(end); !named || owner.Value == el.owner.iri {
 		return "", false
 	}
-	for _, member := range el.owner.children {
-		if member.metaclass != mMembership || !d.initialNode(member) {
-			continue
-		}
-		if start, ok := d.startOf(member); ok && start.IsLiteral() && start.Value == name {
-			return name, true
-		}
+	if d.startStates(el.owner, name) {
+		return name, true
 	}
 	return "", false
+}
+
+// startStates reports a `first` of a body that states a name.
+func (d *decoder) startStates(body *element, name string) bool {
+	return slices.ContainsFunc(body.children, func(member *element) bool {
+		if member.metaclass != mMembership || !d.initialNode(member) {
+			return false
+		}
+		start, ok := d.startOf(member)
+		return ok && start.IsLiteral() && start.Value == name
+	})
+}
+
+// namedByAnyStart reports an element of another body whose name or short name a `first` of el's own body states.
+func (d *decoder) namedByAnyStart(el *element, end rdf.Term) bool {
+	if _, owner := d.ownership(end); el.owner == nil || !end.IsIRI() || owner.Value == el.owner.iri {
+		return false
+	}
+	return slices.ContainsFunc([]string{pDeclaredName, pDeclaredShortName}, func(property string) bool {
+		name, named := d.graph.Lexical(end, rdf.SysML+property)
+		return named && d.startStates(el.owner, name)
+	})
 }
 
 // initialEndsAgree refuses a `first a then b` whose stated source and target are not the features its two ends

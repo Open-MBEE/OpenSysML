@@ -405,6 +405,9 @@ type documentEnds struct {
 	// unrelated holds, for the source and the target, a derived feature stated with no element related
 	// by that end: the writer states one so where the name written for the end reaches more than one element.
 	unrelated [2]bool
+	// besideUndeclared holds the feature such an end references where the other end names nothing declared: the
+	// one element the document then lists is this end's unless a `first` of the body states its name.
+	besideUndeclared [2]rdf.Term
 	// noRelatedFeature, noRelatedElement and noElement hold the derived collections the document leaves out:
 	// relatedFeature, relatedElement, and the source and the target.
 	noRelatedFeature, noRelatedElement bool
@@ -443,7 +446,7 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
 		}
 		// The document shows such an end by listing fewer than two related elements (or features) where the
-		// ends name two, one of them another body's member or one of two members of a name; where it lists neither, only the latter.
+		// ends name two of its elements, one of them another body's member or one of two members of a name; where it lists neither, only the latter.
 		related, listed := listedCount(graph, subject, pRelatedElement)
 		if !listed {
 			related, listed = listedCount(graph, subject, pRelatedFeature)
@@ -452,6 +455,9 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		for i, referenced := range references {
 			if element[i] || element[1-i] || feature[1-i] || listed && related >= 2 || referenced == references[1-i] {
 				continue
+			}
+			if metaclasses[references[1-i]] == "" {
+				ends.besideUndeclared[i] = referenced
 			}
 			index()
 			owner, owned := owners[referenced]
@@ -466,14 +472,16 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 	return stated
 }
 
-// membersSharingName holds the owned members that declare a name or short name a sibling declares too,
-// so a qualified name written for one reaches more than one element, and the owner of every owned member.
+// membersSharingName holds the owned members whose written name, the declared name or else the short name, is a
+// name or short name a sibling declares too, so a qualified name written for one reaches more than one element,
+// and the owner of every owned member.
 func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) (shared map[rdf.Term]bool, owners map[rdf.Term]rdf.Term) {
 	type named struct {
 		owner rdf.Term
 		name  string
 	}
 	members := map[named][]rdf.Term{}
+	written := map[rdf.Term]string{}
 	owners = map[rdf.Term]rdf.Term{}
 	for membership := range metaclasses {
 		member := firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
@@ -484,6 +492,9 @@ func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) (shar
 		owners[member] = owner
 		for _, property := range []string{pDeclaredName, pDeclaredShortName} {
 			if name, ok := graph.Lexical(member, rdf.SysML+property); ok && name != "" {
+				if written[member] == "" {
+					written[member] = name
+				}
 				key := named{owner, name}
 				if !slices.Contains(members[key], member) {
 					members[key] = append(members[key], member)
@@ -492,12 +503,8 @@ func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) (shar
 		}
 	}
 	shared = map[rdf.Term]bool{}
-	for _, siblings := range members {
-		if len(siblings) > 1 {
-			for _, member := range siblings {
-				shared[member] = true
-			}
-		}
+	for member, name := range written {
+		shared[member] = len(members[named{owners[member], name}]) > 1
 	}
 	return shared, owners
 }
@@ -575,7 +582,13 @@ func (d *decoder) wantSuccessions() {
 			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !positionalName(d.writtenQName(owner)) {
 				want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
 			}
-			want.twice, want.unresolved = d.documentEnds[el.iri].twice, d.documentEnds[el.iri].unrelated
+			stated := d.documentEnds[el.iri]
+			want.twice, want.unresolved = stated.twice, stated.unrelated
+			for i, referenced := range stated.besideUndeclared {
+				if referenced.Value != "" && !d.namedByAnyStart(el, referenced) {
+					want.unresolved[i] = false
+				}
+			}
 			owned = append(owned, want)
 		}
 		if name := d.writtenQName(owner); len(owned) > 0 {
