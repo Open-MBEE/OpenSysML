@@ -238,6 +238,9 @@ type Context struct {
 	// body is the body run on the stack a breakpoint or a wait on the clock
 	// pauses (action_body_run.go), nil while none is.
 	body *bodyRun
+	// invoking marks an invocation evaluated in one piece with no body on the stack:
+	// the order of its tokens is still a choice of the invoking move.
+	invoking bool
 	// clockHeldBy names the behavior on the stack that must end at the instant it
 	// runs at, so no wait on the clock under it may advance the clock; "" for none.
 	clockHeldBy string

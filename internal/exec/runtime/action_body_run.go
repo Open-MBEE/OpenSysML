@@ -384,9 +384,19 @@ func (ctx *Context) pausing(f bodyFrame, err error) error {
 // syncBoundary runs what follows with no body to pause: a wait under it drives the
 // clock itself, or is an error where a behavior holds it. It returns the restorer.
 func (ctx *Context) syncBoundary() func() {
-	outer := ctx.body
-	ctx.body = nil
-	return func() { ctx.body = outer }
+	return ctx.boundary(false)
+}
+
+// invocationBoundary is a syncBoundary around an invocation's steps, whose token
+// orders stay choices of the invoking move.
+func (ctx *Context) invocationBoundary() func() {
+	return ctx.boundary(true)
+}
+
+func (ctx *Context) boundary(invoking bool) func() {
+	outer, was := ctx.body, ctx.invoking
+	ctx.body, ctx.invoking = nil, invoking
+	return func() { ctx.body, ctx.invoking = outer, was }
 }
 
 // readBoundary runs what follows, an expression's read of a case, in one piece: only a
@@ -787,9 +797,12 @@ func (ctx *Context) stepsTokens() bool {
 }
 
 // choosesTokens reports whether a step's order among the tokens able to act is a choice:
-// the body on the stack pauses after each move, or is a case read in one piece.
+// the body on the stack pauses after each move, or the step is of a case taken in one piece.
 func (ctx *Context) choosesTokens() bool {
-	return ctx.body != nil && (ctx.body.steps || ctx.body.whole)
+	if ctx.body == nil {
+		return ctx.invoking
+	}
+	return ctx.body.steps || ctx.body.whole
 }
 
 // guardPerformed notes an `if`'s guard read by the body on the stack, after which a
