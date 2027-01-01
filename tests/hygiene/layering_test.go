@@ -2,246 +2,246 @@ package hygiene
 
 import (
 	"os"
-	"os/exec"
-	"path"
 	"path/filepath"
-	"sort"
+	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/asbuilt"
 )
 
 const modulePath = "github.com/Open-MBEE/OpenSysML/"
 
-// layersModel is the self-model file that holds the layer table: the layers, the
-// layers each may import, and the layer of every package.
-const layersModel = "../../examples/self-model/layers.sysml"
+// selfModelDir holds the self-model; layers.sysml is the design and
+// conformance.sysml the requirements that hold what is built to it.
+const selfModelDir = "../../examples/self-model"
 
-// layerTable is the layer table as layers.sysml states it.
-type layerTable struct {
-	// permitted names the layers each layer may import, its own included.
-	permitted map[string][]string
-	// packageLayer assigns every package under internal/, cmd/, api/ and client/ to a layer.
-	packageLayer map[string]string
+// conformance is the outcome of one conformance requirement over an as-built tree.
+type conformance struct {
+	holds bool
+	// offenders is the value of the requirement's offender calculation as the prompt prints it.
+	offenders string
+	lines     []string
 }
 
-// readLayerTable instantiates OpenSysMLLayers::LayeredCodebase and reads each layer
-// part's directory, mayImport and package parts.
-func readLayerTable(t *testing.T) layerTable {
+// evaluateConformance loads the design (layers.sysml unless another file is given), the
+// requirements and the as-built package of pkgs, and evaluates every conformance requirement.
+func evaluateConformance(t *testing.T, design string, pkgs []asbuilt.GoPackage) map[string]conformance {
 	t.Helper()
+	if design == "" {
+		design = filepath.Join(selfModelDir, "layers.sysml")
+	}
 
-	content, err := os.ReadFile(layersModel)
+	built := filepath.Join(t.TempDir(), "as-built.sysml")
+	if err := os.WriteFile(built, asbuilt.Render(pkgs), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	session := repl.NewSession()
+	report, err := session.LoadPathsReport([]string{
+		design,
+		filepath.Join(selfModelDir, "conformance.sysml"),
+		built,
+	})
 	if err != nil {
-		t.Fatalf("read the layer table: %v", err)
+		t.Fatalf("load the self-model with the as-built package: %v", err)
 	}
-	name := filepath.Base(layersModel)
-	idx, _ := model.NewIndexWithStdlib()
-	idx.AddDocument(name, parser.New(source.New(name, content)).ParseFile())
-	defs := idx.LookupQualified("OpenSysMLLayers::LayeredCodebase")
-	if len(defs) != 1 {
-		t.Fatalf("%s declares OpenSysMLLayers::LayeredCodebase %d times", name, len(defs))
-	}
-	resolver := resolve.New(idx)
-	ctx := runtime.NewContext(runtime.NewModel(passes.NewTypedModel(resolver), resolver), 100000)
-	codebase, err := ctx.Instantiate(defs[0])
-	if err != nil {
-		t.Fatalf("instantiate LayeredCodebase: %v", err)
+	if report.Errors || len(report.Found) > 0 {
+		t.Fatalf("the self-model with the as-built package does not analyse cleanly:\n%s", strings.Join(report.Found, "\n"))
 	}
 
-	table := layerTable{permitted: map[string][]string{}, packageLayer: map[string]string{}}
-	for feature, layer := range objectFeatures(t, ctx, codebase) {
-		layerName := path.Base(stringFeature(t, ctx, layer, feature, "directory"))
-		if _, dup := table.permitted[layerName]; dup {
-			t.Fatalf("%s models layer %q twice", name, layerName)
+	outcomes := map[string]conformance{}
+	for _, req := range asbuilt.Requirements() {
+		verdict := session.CheckRequirement(req.Name)
+		if verdict.Status == repl.VerdictUnresolved {
+			t.Fatalf("%s was not decided:\n%s", req.Name, strings.Join(verdict.Lines, "\n"))
 		}
-		table.permitted[layerName] = strings.Split(stringFeature(t, ctx, layer, feature, "mayImport"), ", ")
-		for pkg := range objectFeatures(t, ctx, layer) {
-			if other, dup := table.packageLayer[pkg]; dup {
-				t.Fatalf("%s names %s in both %s and %s", name, pkg, other, layerName)
-			}
-			table.packageLayer[pkg] = layerName
-		}
-	}
-	if len(table.permitted) == 0 || len(table.packageLayer) == 0 {
-		t.Fatalf("%s models %d layers and %d packages", name, len(table.permitted), len(table.packageLayer))
-	}
-	return table
-}
-
-// objectFeatures returns the instance's features that hold one object each, by name.
-func objectFeatures(t *testing.T, ctx *runtime.Context, inst *runtime.Instance) map[string]*runtime.Instance {
-	t.Helper()
-
-	parts := map[string]*runtime.Instance{}
-	for feature := range inst.FeatureValues {
-		fv, err := inst.GetFeatureValue(ctx, feature)
+		offenders, err := session.Evaluate(req.Offenders)
 		if err != nil {
-			t.Fatalf("%s: %v", feature, err)
+			t.Fatalf("%s: %v", req.Offenders, err)
 		}
-		id, ok := fv.Value.Object()
-		if !ok {
-			continue
+		holds := verdict.Status == repl.VerdictHolds
+		none := offenders.Value.Kind == runtime.ValNull ||
+			(offenders.Value.Kind == runtime.ValSequence && offenders.Value.Sequence().Size() == 0)
+		if none != holds {
+			t.Fatalf("%s holds=%v, and %s = %s", req.Name, holds, req.Offenders, offenders.Text)
 		}
-		part, ok := ctx.Instance(id)
-		if !ok {
-			t.Fatalf("%s denotes object %d, which the runtime does not hold", feature, id)
-		}
-		parts[feature] = part
+		outcomes[req.Definition] = conformance{holds: holds, offenders: offenders.Text, lines: verdict.Lines}
 	}
-	return parts
+	return outcomes
 }
 
-// stringFeature reads a String attribute of the named layer part.
-func stringFeature(t *testing.T, ctx *runtime.Context, inst *runtime.Instance, owner, feature string) string {
+// TestPackageLayering generates the as-built package from the import graph and holds it to
+// the self-model's layers: every conformance requirement holds over what is built.
+func TestPackageLayering(t *testing.T) {
+	pkgs, err := asbuilt.List("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	outcomes := evaluateConformance(t, "", pkgs)
+	for _, req := range asbuilt.Requirements() {
+		if outcome := outcomes[req.Definition]; !outcome.holds {
+			t.Errorf("OpenSysMLConformance::%s is violated by %s\n  %s\n  edit examples/self-model/layers.sysml or the import: %s",
+				req.Definition, outcome.offenders, strings.Join(outcome.lines, "\n  "), requirementDoc(t, req.Definition))
+		}
+	}
+}
+
+// TestPackageLayeringDetectsDrift drifts the import graph or the design once per requirement
+// and checks that requirement, and no other, names what drifted.
+func TestPackageLayeringDetectsDrift(t *testing.T) {
+	pkgs, err := asbuilt.List("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withImport := func(importer, imported string) []asbuilt.GoPackage {
+		out := append([]asbuilt.GoPackage(nil), pkgs...)
+		for i := range out {
+			if out[i].Path == importer {
+				out[i].Imports = append(append([]string(nil), out[i].Imports...), imported)
+				return out
+			}
+		}
+		t.Fatalf("the module builds no %s", importer)
+		return nil
+	}
+	without := func(drop func(pkg asbuilt.GoPackage, imported string) bool) []asbuilt.GoPackage {
+		var out []asbuilt.GoPackage
+		for _, pkg := range pkgs {
+			if drop(pkg, "") {
+				continue
+			}
+			kept := asbuilt.GoPackage{Path: pkg.Path}
+			for _, imported := range pkg.Imports {
+				if !drop(pkg, imported) {
+					kept.Imports = append(kept.Imports, imported)
+				}
+			}
+			out = append(out, kept)
+		}
+		return out
+	}
+
+	// twoLayers is the design with a package of the syntax layer named in the semantic layer too.
+	twoLayers := filepath.Join(t.TempDir(), "layers.sysml")
+	semantic := "part semanticLayer :> layers {\n"
+	layers := readSelfModel(t, "layers.sysml")
+	if strings.Count(layers, semantic) != 1 {
+		t.Fatalf("layers.sysml does not declare %q once", strings.TrimSpace(semantic))
+	}
+	duplicated := strings.Replace(layers, semantic,
+		semantic+`part 'internal/syntax/semtok' :> packages { :>> path = "internal/syntax/semtok"; }`+"\n", 1)
+	if err := os.WriteFile(twoLayers, []byte(duplicated), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name, violated, offender string
+		design                   string
+		pkgs                     []asbuilt.GoPackage
+	}{
+		{
+			name: "a package no layer names", violated: "EveryBuiltPackageHasALayer", offender: "internal/syntax/unmodelled",
+			pkgs: append(append([]asbuilt.GoPackage(nil), pkgs...), asbuilt.GoPackage{Path: "internal/syntax/unmodelled"}),
+		},
+		{
+			name: "a package two layers name", violated: "NoPackageHasTwoLayers", offender: "internal/syntax/semtok",
+			design: twoLayers, pkgs: pkgs,
+		},
+		{
+			name: "a named package that is gone", violated: "EveryDesignedPackageIsBuilt", offender: "internal/syntax/semtok",
+			pkgs: without(func(pkg asbuilt.GoPackage, imported string) bool {
+				return pkg.Path == "internal/syntax/semtok" || imported == "internal/syntax/semtok"
+			}),
+		},
+		{
+			name: "an import up the layers", violated: "ImportsFollowTheLayers", offender: "internal/syntax/lexer -> internal/frontend/repl",
+			pkgs: withImport("internal/syntax/lexer", "internal/frontend/repl"),
+		},
+		{
+			name: "an import of test support", violated: "ImportsFollowTheLayers", offender: "internal/syntax/lexer -> tests/testutil/gobuild",
+			pkgs: withImport("internal/syntax/lexer", "tests/testutil/gobuild"),
+		},
+		{
+			name: "a removed import back", violated: "RemovedImportsStayRemoved", offender: "internal/frontend/repl -> internal/frontend/grpc",
+			pkgs: withImport("internal/frontend/repl", "internal/frontend/grpc"),
+		},
+		{
+			name: "a tolerated import gone", violated: "ToleratedImportsStillExist", offender: "internal/exec/runtime -> internal/workspace/envvar",
+			pkgs: without(func(pkg asbuilt.GoPackage, imported string) bool {
+				return pkg.Path == "internal/exec/runtime" && imported == "internal/workspace/envvar"
+			}),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for definition, outcome := range evaluateConformance(t, tc.design, tc.pkgs) {
+				switch {
+				case definition != tc.violated && !outcome.holds:
+					t.Errorf("%s is violated too, by %s", definition, outcome.offenders)
+				case definition == tc.violated && outcome.holds:
+					t.Errorf("%s holds", definition)
+				case definition == tc.violated && !strings.Contains(outcome.offenders, `"`+tc.offender+`"`):
+					t.Errorf("%s names %s, not %q", definition, outcome.offenders, tc.offender)
+				}
+			}
+		})
+	}
+}
+
+// TestPackageLayeringHoldsEveryRequirement checks the as-built package states a usage of every
+// requirement conformance.sysml defines, and that each layer part is named by the path it states.
+func TestPackageLayeringHoldsEveryRequirement(t *testing.T) {
+	held := map[string]bool{}
+	for _, req := range asbuilt.Requirements() {
+		held[req.Definition] = true
+	}
+	text := readSelfModel(t, "conformance.sysml")
+	defined := regexp.MustCompile(`(?m)^\s*requirement def (\w+)`).FindAllStringSubmatch(text, -1)
+	if len(defined) == 0 {
+		t.Fatal("conformance.sysml defines no requirement")
+	}
+	for _, m := range defined {
+		if !held[m[1]] {
+			t.Errorf("conformance.sysml defines %s, which tests/testutil/asbuilt does not hold the built tree to", m[1])
+		}
+		delete(held, m[1])
+	}
+	for definition := range held {
+		t.Errorf("tests/testutil/asbuilt holds the built tree to %s, which conformance.sysml does not define", definition)
+	}
+
+	named := regexp.MustCompile(`part '([^']+)' :> packages \{ :>> path = "([^"]+)"; \}`).FindAllStringSubmatch(readSelfModel(t, "layers.sysml"), -1)
+	if len(named) == 0 {
+		t.Fatal("layers.sysml names no package")
+	}
+	for _, m := range named {
+		if m[1] != m[2] {
+			t.Errorf("layers.sysml names the part %q for the package %q", m[1], m[2])
+		}
+	}
+}
+
+// requirementDoc returns the documentation of a conformance requirement definition, which says what to do.
+func requirementDoc(t *testing.T, definition string) string {
 	t.Helper()
 
-	fv, err := inst.GetFeatureValue(ctx, feature)
+	m := regexp.MustCompile(`requirement def ` + definition + ` \{\s*doc /\* (.*?) \*/`).FindStringSubmatch(readSelfModel(t, "conformance.sysml"))
+	if m == nil {
+		t.Fatalf("conformance.sysml documents no requirement def %s", definition)
+	}
+	return m[1]
+}
+
+func readSelfModel(t *testing.T, name string) string {
+	t.Helper()
+
+	content, err := os.ReadFile(filepath.Join(selfModelDir, name))
 	if err != nil {
-		t.Fatalf("%s.%s: %v", owner, feature, err)
+		t.Fatal(err)
 	}
-	if fv.Value.Kind != runtime.ValString {
-		t.Fatalf("%s.%s is %s, not a string", owner, feature, fv.Value.Kind)
-	}
-	return fv.Value.Str()
-}
-
-// tolerated is the imports the layer table does not permit and that still
-// exist, importer → imported; an entry whose edge is gone fails, so it only shrinks.
-var tolerated = map[string][]string{
-	"internal/exec/analysis/modelform": {"internal/workspace/libs"},
-	"internal/translate/codegen":       {"internal/check/passes"},
-	"internal/translate/export":        {"internal/workspace/libs", "internal/check/passes"},
-	"internal/semantic/identity":       {"internal/translate/rdf"},
-	"internal/translate/migrate":       {"internal/workspace/libs"},
-	"internal/exec/runtime":            {"internal/workspace/envvar"},
-}
-
-// removed is the imports the layering took out, importer → imported; reintroducing
-// one fails even where the layer table would permit it.
-var removed = map[string][]string{
-	"internal/exec/analysis":            {"internal/translate/export", "internal/syntax/ast"},
-	"internal/exec/analysis/enginewire": {"internal/translate/export"},
-	"internal/translate/export":         {"internal/translate/migrate", "internal/exec/runtime", "internal/ir/lower"},
-	"internal/workspace/model":          {"internal/exec/runtime", "internal/doc/queryexec", "internal/doc/docir", "internal/doc/docrender", "internal/translate/filename"},
-	"internal/check/passes/kit":         {"internal/check/passes"},
-	"internal/check/passes/document":    {"internal/check/passes"},
-	"internal/check/passes/diagram":     {"internal/check/passes"},
-	"internal/check/passes/identity":    {"internal/check/passes", "internal/translate/rdf"},
-	"internal/check/passes/behavior":    {"internal/check/passes"},
-	"internal/exec/runtime":             {"internal/syntax/parser", "internal/check/passes"},
-	"internal/semantic/query":           {"internal/translate/rdf"},
-	"internal/frontend/repl":            {"internal/frontend/grpc"},
-	"internal/ir/program":               {"internal/syntax/ast"},
-	"internal/ir/bir":                   {"internal/syntax/ast", "internal/syntax/source", "internal/semantic/symbols", "internal/semantic/semantics", "internal/ir/program", "internal/ir/lower"},
-	"internal/exec/smt":                 {"internal/syntax/ast"},
-	"internal/exec/solve":               {"internal/syntax/ast"},
-	"internal/exec/analysis/modelform":  {"internal/syntax/ast"},
-	"internal/exec/sweep":               {"internal/syntax/ast"},
-}
-
-// TestPackageLayering checks the import graph against the self-model's layer table: every
-// package has a layer, and the imports outside permitted are exactly the tolerated ones.
-func TestPackageLayering(t *testing.T) {
-	table := readLayerTable(t)
-	permitted, packageLayer := table.permitted, table.packageLayer
-	allowed := map[string]map[string]bool{}
-	for layer, targets := range permitted {
-		allowed[layer] = map[string]bool{}
-		for _, target := range targets {
-			if _, known := permitted[target]; !known {
-				t.Fatalf("layer %q may import unknown layer %q", layer, target)
-			}
-			allowed[layer][target] = true
-		}
-	}
-
-	// The api/ and client/ packages the model names are listed by path: client/ holds vendored trees.
-	patterns := []string{"./internal/...", "./cmd/..."}
-	for pkg := range packageLayer {
-		if !strings.HasPrefix(pkg, "internal/") && !strings.HasPrefix(pkg, "cmd/") {
-			patterns = append(patterns, "./"+pkg)
-		}
-	}
-	sort.Strings(patterns)
-	cmd := exec.Command("go", append([]string{"list", "-f", "{{.ImportPath}} {{join .Imports \" \"}}"}, patterns...)...)
-	cmd.Dir = "../.."
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("go list: %v", err)
-	}
-
-	seen := map[string]bool{}
-	listed := map[string]bool{}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) == 0 {
-			continue
-		}
-		from := strings.TrimPrefix(fields[0], modulePath)
-		listed[from] = true
-		fromLayer, ok := packageLayer[from]
-		if !ok {
-			t.Errorf("%s is not assigned to a layer; name it in examples/self-model/layers.sysml", from)
-			continue
-		}
-		for _, imp := range fields[1:] {
-			if !strings.HasPrefix(imp, modulePath) {
-				continue
-			}
-			to := strings.TrimPrefix(imp, modulePath)
-			if strings.HasPrefix(to, "tests/") {
-				t.Errorf("%s imports %s; test support under tests/ is not reached from internal/ or cmd/", from, to)
-				continue
-			}
-			toLayer, ok := packageLayer[to]
-			if !ok {
-				t.Errorf("%s imports %s, which is not assigned to a layer", from, to)
-				continue
-			}
-			if contains(removed[from], to) {
-				t.Errorf("%s imports %s again; the layering removed that edge", from, to)
-				continue
-			}
-			if allowed[fromLayer][toLayer] {
-				continue
-			}
-			if !contains(tolerated[from], to) {
-				t.Errorf("%s (%s) imports %s (%s); %s may import only %s", from, fromLayer, to, toLayer, fromLayer, strings.Join(permitted[fromLayer], ", "))
-				continue
-			}
-			seen[from+" -> "+to] = true
-		}
-	}
-
-	var stale []string
-	for from, tos := range tolerated {
-		for _, to := range tos {
-			if edge := from + " -> " + to; !seen[edge] {
-				stale = append(stale, edge)
-			}
-		}
-	}
-	sort.Strings(stale)
-	for _, edge := range stale {
-		t.Errorf("%s no longer exists; move it from tolerated to removed so it cannot return", edge)
-	}
-
-	var gone []string
-	for pkg := range packageLayer {
-		if !listed[pkg] {
-			gone = append(gone, pkg)
-		}
-	}
-	sort.Strings(gone)
-	for _, pkg := range gone {
-		t.Errorf("%s is not in the module; remove it from examples/self-model/layers.sysml", pkg)
-	}
+	return string(content)
 }
 
 func contains(list []string, s string) bool {

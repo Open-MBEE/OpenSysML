@@ -48,13 +48,20 @@ package OpenSysMLDocument {
         )
     }
 
-    // Every layer, with its directory and the layers it may import.
+    // Every layer, with its directory and the layers it may import; the part
+    // the layers subset carries no directory and drops out here.
     calc def LayersWithImports :> Query {
         in root : Element;
         Project(
-            source = WhereType(
-                source = OwnedElements(source = DefinitionOf(root = root)),
-                type = "PartUsage"
+            source = WhereFeature(
+                tolerate = true,
+                source = WhereType(
+                    source = OwnedElements(source = DefinitionOf(root = root)),
+                    type = "PartUsage"
+                ),
+                'feature' = "directory",
+                operator = "!=",
+                value = ""
             ),
             properties = ("name", "directory", "mayImport")
         )
