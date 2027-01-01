@@ -386,6 +386,23 @@ func (ctx *Context) syncBoundary() func() {
 	return func() { ctx.body = outer }
 }
 
+// readBoundary runs what follows, an expression's read of a case, in one piece: the
+// body on the stack, if any, is paused by a wait under it and by nothing else, so no
+// move around the read is made inside the case's steps. It returns the restorer.
+func (ctx *Context) readBoundary() func() {
+	outer := ctx.body
+	if outer == nil {
+		return func() { /* no body to pause */ }
+	}
+	ctx.body = &bodyRun{awaitsMessages: outer.awaitsMessages, holdsClock: outer.holdsClock}
+	return func() {
+		if ctx.body.paused.onWait {
+			outer.paused = ctx.body.paused
+		}
+		ctx.body = outer
+	}
+}
+
 // usageWork is a token's step of a nested action usage: the case it is or the
 // action it performs, then its own body, then the succession out of it.
 type usageWork struct {
