@@ -314,37 +314,11 @@ func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 	var out [][]diag.Diagnostic
 	var pending []string
 	var batch *passes.Batch
-	var alone []string
 	w.rebuildForBatchLocked(names)
-	for _, name := range names {
-		doc := w.docs[name]
-		if doc == nil || doc.Recorded() || !w.alone[name] {
-			continue
-		}
-		w.settleGathersLocked()
-		if _, cached := w.diagCache[name]; !cached {
-			w.diagnosticsLocked(name, doc)
-			alone = append(alone, name)
-		}
-	}
+	alone := w.analyzeAloneLocked(names)
 	for {
 		w.settleGathersLocked()
-		out, pending = make([][]diag.Diagnostic, len(names)), nil
-		queued := map[string]bool{}
-		for i, name := range names {
-			doc := w.docs[name]
-			if doc == nil {
-				continue
-			}
-			if doc.Recorded() {
-				out[i] = doc.recorded.diagnostics
-			} else if cached, ok := w.diagCache[name]; ok {
-				out[i] = cached
-			} else if !queued[name] {
-				queued[name] = true
-				pending = append(pending, name)
-			}
-		}
+		out, pending = w.servedLocked(names)
 		if len(pending) == 1 && w.resolver != nil {
 			// One document has no workers to spread over; the resolver is in use.
 			w.diagnosticsLocked(pending[0], w.docs[pending[0]])
@@ -354,24 +328,10 @@ func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 		if len(pending) == 0 {
 			break
 		}
-		batch = &passes.Batch{Documents: pending, Gathers: passes.NewGathers(), Source: w.sourceText(), Record: w.records != nil}
-		passes.PrepareBatch(w.index, batch)
-		analyzed := make([][]diag.Diagnostic, len(pending))
-		reads := make([]*resolve.Reads, len(pending))
-		trees := make([]bool, len(pending))
-		ParallelFor(w.workers, len(pending), func(i int) {
-			analyzed[i], reads[i], trees[i] = w.analyze(pending[i], w.docs[pending[i]], batch)
-		})
-		// What an analysis read of a record's missing tree is short: analyze over the trees.
-		if slices.Contains(trees, true) && w.hydrateAllLocked() {
-			continue
+		var again bool
+		if batch, again = w.analyzeBatchLocked(pending); !again {
+			break
 		}
-		for i, name := range pending {
-			w.diagCache[name] = analyzed[i]
-			w.batched[name] = reads[i]
-			w.stampLocked(name)
-		}
-		break
 	}
 	if len(pending) > 0 {
 		w.writeRecordsLocked(pending, batch)
@@ -384,6 +344,69 @@ func (w *Workspace) DiagnosticsAll(names []string) [][]diag.Diagnostic {
 		out[i] = passes.WithoutLints(out[i], w.disabledLints, w.enabledLints)
 	}
 	return out
+}
+
+// analyzeAloneLocked analyzes, one at a time, the uncached named documents an edit
+// to another took a batch's diagnostics from, and returns their names.
+func (w *Workspace) analyzeAloneLocked(names []string) []string {
+	var alone []string
+	for _, name := range names {
+		doc := w.docs[name]
+		if doc == nil || doc.Recorded() || !w.alone[name] {
+			continue
+		}
+		w.settleGathersLocked()
+		if _, cached := w.diagCache[name]; !cached {
+			w.diagnosticsLocked(name, doc)
+			alone = append(alone, name)
+		}
+	}
+	return alone
+}
+
+// servedLocked returns the recorded or cached diagnostics of the named documents in
+// the order named, and the names, each once, of those that have neither.
+func (w *Workspace) servedLocked(names []string) (out [][]diag.Diagnostic, pending []string) {
+	out = make([][]diag.Diagnostic, len(names))
+	queued := map[string]bool{}
+	for i, name := range names {
+		doc := w.docs[name]
+		if doc == nil {
+			continue
+		}
+		if doc.Recorded() {
+			out[i] = doc.recorded.diagnostics
+		} else if cached, ok := w.diagCache[name]; ok {
+			out[i] = cached
+		} else if !queued[name] {
+			queued[name] = true
+			pending = append(pending, name)
+		}
+	}
+	return out, pending
+}
+
+// analyzeBatchLocked analyzes the pending documents on the workers and caches the results;
+// again reports that trees were hydrated instead and the batch has to be made anew.
+func (w *Workspace) analyzeBatchLocked(pending []string) (batch *passes.Batch, again bool) {
+	batch = &passes.Batch{Documents: pending, Gathers: passes.NewGathers(), Source: w.sourceText(), Record: w.records != nil}
+	passes.PrepareBatch(w.index, batch)
+	analyzed := make([][]diag.Diagnostic, len(pending))
+	reads := make([]*resolve.Reads, len(pending))
+	trees := make([]bool, len(pending))
+	ParallelFor(w.workers, len(pending), func(i int) {
+		analyzed[i], reads[i], trees[i] = w.analyze(pending[i], w.docs[pending[i]], batch)
+	})
+	// What an analysis read of a record's missing tree is short: analyze over the trees.
+	if slices.Contains(trees, true) && w.hydrateAllLocked() {
+		return batch, true
+	}
+	for i, name := range pending {
+		w.diagCache[name] = analyzed[i]
+		w.batched[name] = reads[i]
+		w.stampLocked(name)
+	}
+	return batch, false
 }
 
 // ParallelFor runs fn(i) for every i below n on up to workers goroutines, and

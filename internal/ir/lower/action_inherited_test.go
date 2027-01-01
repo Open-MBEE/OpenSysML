@@ -1396,7 +1396,7 @@ func TestToActionGraphInheritedActionNodeFeaturesKeepDeclarationScope(t *testing
 		t.Fatal("Base::a not found")
 	}
 	performed, ok := graph.PerformedOf(graph.ids[node])
-	if !ok || performed.Target == nil || performed.Target.Text() != "Foo" || performed.Scope != base[0].Scope {
+	if !ok || performed.Name != "Foo" || performed.Referenced || performed.Scope != base[0].Scope {
 		t.Fatalf("Derived::a performed type = %+v, want Foo from Base's scope", performed)
 	}
 	subflow := graph.at(node).subflow
@@ -1459,9 +1459,9 @@ func TestToActionGraphInheritsTypingAcrossTwoRedefinitions(t *testing.T) {
 	}
 	performed, ok := graph.PerformedOf(graph.ids[node])
 	baseScope := scope.Parent().ChildFor(actionDefinition(t, root, "Base"))
-	if !ok || performed.Target == nil || performed.Target.Text() != "Foo" || performed.Scope != baseScope {
+	if !ok || performed.Name != "Foo" || performed.Referenced || performed.Scope != baseScope {
 		t.Fatalf("Narrow::a performed type = %s in %p, want Foo from Base's scope %p",
-			ast.SimpleName(performed.Target), performed.Scope, baseScope)
+			performed.Name, performed.Scope, baseScope)
 	}
 }
 

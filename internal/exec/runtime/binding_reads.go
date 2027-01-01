@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -261,6 +262,18 @@ func (ctx *Context) lookupNameExcluding(scope *symbols.Scope, name string, exclu
 		ctx.noteNameRead(scope, read, denoted, renders)
 	}
 	return sym, ok
+}
+
+// spellSegments is spell for a name lowering closed into its segments.
+func spellSegments(segments []lower.NameSegment, global bool) spelledName {
+	parts := make([]string, len(segments))
+	for i, seg := range segments {
+		parts[i] = seg.Text
+		if seg.Chained {
+			parts[i] = chainedMark + seg.Text
+		}
+	}
+	return spelledName{parts: strings.Join(parts, segmentSeparator), global: global}
 }
 
 // resolveQualified is the resolver's ResolveQualified, recorded for the binding being made.
