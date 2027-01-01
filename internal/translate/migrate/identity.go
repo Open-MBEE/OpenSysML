@@ -420,26 +420,41 @@ func (m *migration) settledIdentities(notation []byte) []byte {
 // settleOwn drops the annotations of a source xmi:id that give way to another written for
 // it, and with a message's own those made beside it, noting which declaration keeps the id.
 func (m *migration) settleOwn(id string, own, others []madeLine, view bool, dropped map[string]bool) {
+	// several tells that parameters alone share the id, which none of them then keeps.
+	several := false
 	if len(others) == 0 && !view {
-		// Only such annotations are written for it: a message's yields to a parameter's.
-		made := slices.IndexFunc(own, func(l madeLine) bool { return l.e.ID != id })
-		if made < 0 || !slices.ContainsFunc(own, func(l madeLine) bool { return l.e.ID == id }) {
+		// Only such annotations are written for it: a message's yields to the parameters'.
+		for _, l := range own {
+			if l.e.ID != id {
+				others = append(others, l)
+			}
+		}
+		if len(others) == 0 {
 			return
 		}
-		others, own = own[made:made+1], slices.Delete(slices.Clone(own), made, made+1)
+		own = slices.DeleteFunc(slices.Clone(own), func(l madeLine) bool { return l.e.ID != id })
+		several = len(others) > 1
 	}
 	if len(own) == 0 {
 		return
 	}
 	holder := m.identityHolder(id, others)
+	if several {
+		names := make([]string, len(others))
+		for i, l := range others {
+			names[i] = l.name
+		}
+		slices.Sort(names)
+		holder = strings.Join(names, " and ")
+	}
 	for _, l := range own {
 		dropped[l.line] = true
 		if l.e.ID != id {
-			m.note(l.e, noIdentityWritten+l.name+": "+id+" is the xmi:id of another element as well, the identity of "+holder)
+			m.gaveWay = append(m.gaveWay, gaveWay{l.e, id, noIdentityWritten + l.name, holder, several})
 			m.standsWithout(id, l.e)
 			continue
 		}
-		m.note(l.e, "its xmi:id is not written as its identity: "+id+" is the xmi:id of another element as well, the identity of "+holder)
+		m.gaveWay = append(m.gaveWay, gaveWay{l.e, id, "its xmi:id is not written as its identity", holder, several})
 		for made, lines := range m.madeLines {
 			if made == id {
 				continue
@@ -461,6 +476,32 @@ func (m *migration) settleOwn(id string, own, others []madeLine, view bool, drop
 			}
 		}
 	}
+}
+
+// gaveWay is an annotation of a source xmi:id dropped for the declaration holder names.
+type gaveWay struct {
+	e                *sysmlv1.Element
+	id, lead, holder string
+	// several tells that holder names the declarations written with the id, none keeping it.
+	several bool
+}
+
+// noteGaveWay notes each annotation that gave way, naming the declaration that keeps the id
+// or, where that one's was taken back afterwards, why the id is written for none.
+func (m *migration) noteGaveWay() {
+	for _, g := range m.gaveWay {
+		note := g.lead + ": " + g.id + " is the xmi:id of another element as well, "
+		if why, taken := m.takenBack[g.id]; g.several {
+			note = g.lead + ": " + g.id + " is the xmi:id of other elements as well, and is written for none: " +
+				g.holder + " are each written with it"
+		} else if taken {
+			note += "and is written for none: the identity of " + g.holder + " is not written: " + why
+		} else {
+			note += "the identity of " + g.holder
+		}
+		m.note(g.e, note)
+	}
+	m.gaveWay = nil
 }
 
 // standsWithout forgets that id stands only where an identity made of e's xmi:id does.
@@ -898,6 +939,7 @@ func (m *migration) distinctIdentities(notation []byte) []byte {
 		notation = m.withoutIdentities(notation, clashes, held)
 		m.noteUnwritten(clashes)
 	}
+	m.noteGaveWay()
 	return notation
 }
 
@@ -975,10 +1017,25 @@ func (m *migration) withoutIdentities(notation []byte, clashes map[string]*ident
 	return []byte(strings.Join(kept, ""))
 }
 
+// clashReason is why id clashes, or why the id it is written beside does where it only follows that.
+func (m *migration) clashReason(clashes map[string]*identityClash, id string) string {
+	if clashes[id].why != "" {
+		return clashes[id].why
+	}
+	seen := map[string]bool{id: true}
+	for beside := m.besideOwn[id]; clashes[beside] != nil && !seen[beside]; beside = m.besideOwn[beside] {
+		if seen[beside] = true; clashes[beside].why != "" {
+			return "the identity " + beside + " it follows is not written: " + clashes[beside].why
+		}
+	}
+	return "the identity it follows is not written"
+}
+
 // noteUnwritten notes why each clashing identity is not written and forgets it.
 func (m *migration) noteUnwritten(clashes map[string]*identityClash) {
 	for _, id := range slices.Sorted(maps.Keys(clashes)) {
 		clash := clashes[id]
+		m.takenBack[id] = m.clashReason(clashes, id)
 		if v := m.identifiedViews[id]; v != nil && v.d.ID != id {
 			if clash.why != "" {
 				m.noteView(v, "the identity "+id+" made of its xmi:id is not written: "+clash.why)

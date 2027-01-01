@@ -276,6 +276,93 @@ func TestMessageWithoutANameGivesWayToAnotherCallsParameter(t *testing.T) {
 	}
 }
 
+// A parameter of another document's call that keeps the message's xmi:id takes none where its
+// call's message takes none: the id is then written for neither, as before, and the note says why.
+func TestMessageWithoutANameAndAParameterLeftWithoutItsId(t *testing.T) {
+	interaction := fixtureWith(t, "rig_interactions")
+	other := []byte(strings.NewReplacer(`"_`, `"_z`, ` _`, ` _z`, `name="Model"`, `name="Other"`).Replace(string(interaction)))
+	other = bytes.ReplaceAll(other, []byte("_zmSpinRpm"), []byte("_mSpin2"))
+	other = bytes.ReplaceAll(other, []byte(`"_zmSpin"`), []byte(`"_zq_om"`))
+	class := secondModel(`<packagedElement xmi:type="uml:Class" xmi:id="_zq" name="Q"/>`)
+	const note = "; its xmi:id is not written as its identity: _mSpin2 is the xmi:id of another element as well, " +
+		"and is written for none: the identity of Other::Rig::Spinup::m::spinReceived::spinCall::rpm is not written: " +
+		"the identity _zq_om it follows is not written: it is the owning-membership id of Second::Q"
+	for name, c := range map[string]struct {
+		documents [][]byte
+		noted     bool
+	}{
+		"the interaction, the call, the class": {[][]byte{interaction, other, class}, false},
+		"the interaction, the class, the call": {[][]byte{interaction, class, other}, false},
+		"the class, the interaction, the call": {[][]byte{class, interaction, other}, false},
+		"the call, the interaction, the class": {[][]byte{other, interaction, class}, true},
+		"the call, the class, the interaction": {[][]byte{other, class, interaction}, true},
+		"the class, the call, the interaction": {[][]byte{class, other, interaction}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, c.documents...), migrate.Options{ProjectID: "p"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantClean(t, "rig.sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Second::Q", "_zq", "p")
+			for _, id := range []string{"_mSpin2", "_mSpin2-call", "_mSpin2Rpm", "_zq_om", "_zq_om-call"} {
+				wantNoMadeIdentity(t, r.Notation, id)
+			}
+			wantSettled(t, r)
+			if _, err := convert.Convert("rig.sysml", r.Notation, convert.FormatSysML, convert.FormatTurtle); err != nil {
+				t.Errorf("the notation does not convert to Turtle: %v", err)
+			}
+			// Read before the call's document the interaction is not migrated, so the message has no entry.
+			entries := entriesFor(r, "_mSpin2")
+			if noted := len(entries) == 1 && strings.HasSuffix(entries[0].Note, note); noted != c.noted || len(entries) > 1 {
+				t.Errorf("entries = %+v, want the note %q: %v", entries, note, c.noted)
+			}
+		})
+	}
+}
+
+// Where the parameters of two other documents' calls are written with the message's xmi:id,
+// none of the three takes it in any document order, as before, and the message's note names both.
+func TestMessageWithoutANameAndTwoParametersOfItsId(t *testing.T) {
+	interaction := fixtureWith(t, "rig_interactions")
+	renamed := func(prefix, model string) []byte {
+		other := strings.NewReplacer(`"_`, `"_`+prefix, ` _`, ` _`+prefix, `name="Model"`, `name="`+model+`"`).Replace(string(interaction))
+		return []byte(strings.ReplaceAll(other, "_"+prefix+"mSpinRpm", "_mSpin2"))
+	}
+	other, third := renamed("z", "Other"), renamed("y", "Third")
+	const note = "; its xmi:id is not written as its identity: _mSpin2 is the xmi:id of other elements as well, and is written for none: " +
+		"Other::Rig::Spinup::m::spinReceived::spinCall::rpm and Third::Rig::Spinup::m::spinReceived::spinCall::rpm are each written with it"
+	for name, c := range map[string]struct {
+		documents [][]byte
+		noted     bool
+	}{
+		"the interaction's document first": {[][]byte{interaction, other, third}, false},
+		"the other documents first":        {[][]byte{other, third, interaction}, true},
+		"the other documents reversed":     {[][]byte{third, other, interaction}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, c.documents...), migrate.Options{ProjectID: "p"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantClean(t, "rig.sysml", r)
+			for _, id := range []string{"_mSpin2", "_mSpin2-call", "_mSpin2Rpm"} {
+				wantNoMadeIdentity(t, r.Notation, id)
+			}
+			wantSettled(t, r)
+			if _, err := convert.Convert("rig.sysml", r.Notation, convert.FormatSysML, convert.FormatTurtle); err != nil {
+				t.Errorf("the notation does not convert to Turtle: %v", err)
+			}
+			// Read before the calls' documents the interaction is not migrated, so the message has no entry.
+			entries := entriesFor(r, "_mSpin2")
+			if noted := len(entries) == 1 && strings.HasSuffix(entries[0].Note, note); noted != c.noted || len(entries) > 1 {
+				t.Errorf("entries = %+v, want the note %q: %v", entries, note, c.noted)
+			}
+		})
+	}
+}
+
 // A class keeping the id of a message's parameter is still checked against the ids derived
 // of others, and keeps it where the message's own id is taken back or given up afterwards.
 func TestClassKeepingAParametersIdOfAMessage(t *testing.T) {

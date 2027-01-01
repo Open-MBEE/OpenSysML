@@ -289,6 +289,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		statedInline:      map[*sysmlv1.Element]bool{},
 		enteredBy:         map[*sysmlv1.Element]bool{},
 		identifiedBy:      map[string]*sysmlv1.Element{},
+		takenBack:         map[string]string{},
 		madeLines:         map[string][]madeLine{},
 		identifiedViews:   map[string]*view{},
 		besideOwn:         map[string]string{},
@@ -462,6 +463,10 @@ type migration struct {
 	madeLines map[string][]madeLine
 	// identifiedViews is the view each written identity of a diagram is written for.
 	identifiedViews map[string]*view
+	// gaveWay are the annotations settleOwn dropped, noted once the identities are distinct;
+	// takenBack holds why each identity taken back after that was.
+	gaveWay   []gaveWay
+	takenBack map[string]string
 	// besideOwn holds, for each written made id that stands only beside another, that id:
 	// its element's own identity, or the made one it is written within.
 	besideOwn map[string]string
