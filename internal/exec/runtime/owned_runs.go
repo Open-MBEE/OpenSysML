@@ -7,7 +7,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // ownedRun is a run, by action or state, of a behavior an object's type declares without `perform`
@@ -186,63 +185,18 @@ func (ctx *Context) keepsRuns(self *Instance, fv *FeatureValue) bool {
 	return slices.ContainsFunc(self.runs, func(run ownedRun) bool { return run.feature == fv })
 }
 
-// unheldRunsNamed reads the chain parts as unheldRunsMember does, through the feature sym names
-// on the object evaluated or one holding it.
-func (ec *EvalContext) unheldRunsNamed(sym *symbols.Symbol, parts []ast.NameSegment) (Value, bool, error) {
+// runsNamed is the object evaluated, or one holding it, that keeps runs and holds the feature
+// sym names, and the name it holds it under; nil where there is none.
+func (ec *EvalContext) runsNamed(sym *symbols.Symbol) (*Instance, string) {
 	for inst := ec.self; inst != nil; inst = inst.owner {
 		if len(inst.runs) == 0 {
 			continue
 		}
 		if slot, ok := ec.ctx.featureSlot(inst, sym); ok && inst.FeatureValues[slot] != nil {
-			return ec.unheldRunsMember(inst, slot, parts)
+			return inst, slot
 		}
 	}
-	return Value{}, false, nil
-}
-
-// unheldRunsMember reads the chain parts from what self holds under name: its objects, then each
-// of its unheldRuns in begin order; false where there are none, or none holds the first member.
-func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast.NameSegment) (Value, bool, error) {
-	if !ec.ctx.keepsRuns(self, self.FeatureValues[name]) {
-		return Value{}, false, nil
-	}
-	fv, open, err := ec.memberFeatureValue(self, name)
-	if err != nil {
-		return Value{}, true, err
-	}
-	held := heldBesideRuns(fv, open)
-	var ran []Value
-	answered := false
-	for _, run := range ec.unheldRuns(self, fv, held) {
-		val, ok, err := ec.runMember(run, parts[0].Text, parts)
-		if err != nil {
-			return Value{}, true, err
-		}
-		if ok {
-			answered = true
-			ran = append(ran, val)
-		}
-	}
-	if !answered {
-		return Value{}, false, nil
-	}
-	ec.ctx.noteRead(self, fv)
-	if fv.Feature.Scalar() {
-		return ran[0], true, nil
-	}
-	var collected []Value
-	for _, elem := range held {
-		val, err := ec.chainMemberValue(elem, parts, name)
-		if err != nil {
-			return Value{}, true, err
-		}
-		collected = append(collected, elementsOf(val)...)
-	}
-	for _, val := range ran {
-		collected = append(collected, elementsOf(val)...)
-	}
-	val, _, err := ec.ctx.answerSequence(collected)
-	return val, true, err
+	return nil, ""
 }
 
 // holds reports whether run holds name: a feature it declares, valued or not, or a stored value.

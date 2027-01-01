@@ -2810,10 +2810,12 @@ asserts as before and leaves a satisfaction not covered, and `-engine all` then 
 the same way once it is run on the object: `subject.run.x` is what the run under way holds and,
 after it, what the latest run left, for a plain run, `check`, `explore` and `smt` alike, and an
 attribute of the object valued over it follows. One run
-of `action run [0..*]` is read so too, but while such a feature holds several values at once
+of `action run [0..1]` or `action run [0..*]` is read so too, and is a value of the feature:
+`isEmpty(subject.run)` is false once it ran. While such a feature holds several values at once
 (several runs under way, or another action subsetting it) a condition comparing it as one value
-cannot be evaluated, and is reported as above; `smt` leaves a feature of several values, and one
-another subsets, *not covered*. A
+cannot be evaluated, nor can one fixing the size of an open count, which is known only to be at
+least the runs kept; both are reported as above. `smt` leaves a feature of an open count, one
+another subsets, and `isEmpty` or `size` of any, *not covered*. A
 requirement the object only carries, a satisfaction naming another object with `by`, and an
 `assert constraint` of the object's type are asserted of no state of the run: `-validate`
 reports them of the object as the run left it. Two behaviors checked together that assert a constraint of one name have each

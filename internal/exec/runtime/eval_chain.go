@@ -186,8 +186,10 @@ func (ec *EvalContext) operandChainValue(operand Value, base ast.Node, parts []a
 	}
 	if operand.Kind == ValUndetermined {
 		if sym, ok := ec.chainBaseSymbol(base); ok {
-			if val, ok, err := ec.unheldRunsNamed(sym, parts); ok {
-				return val, err
+			if inst, name := ec.runsNamed(sym); inst != nil {
+				if val, ok, err := ec.unheldRunsMember(inst, name, parts); ok {
+					return val, err
+				}
 			}
 		}
 	}
@@ -406,7 +408,7 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 		if err := metadataOfAValue(value, parts); err != nil {
 			return Value{}, err
 		}
-		return Value{}, &memberOfValueError{member: parts[0].Text, from: from, value: value}
+		return Value{}, &memberOfValueError{member: name, from: from, value: value}
 	}
 	inst, ok := ec.ctx.instances[id]
 	if !ok {
@@ -490,6 +492,51 @@ func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegm
 		return Value{}, err != nil, err
 	}
 	val, err = ec.chainMemberValue(val, parts[1:], name)
+	return val, true, err
+}
+
+// unheldRunsMember reads the chain parts from what self holds under name: its objects, then each
+// of its unheldRuns in begin order; false where there are none, or none holds the first member.
+func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast.NameSegment) (Value, bool, error) {
+	if !ec.ctx.keepsRuns(self, self.FeatureValues[name]) {
+		return Value{}, false, nil
+	}
+	fv, open, err := ec.memberFeatureValue(self, name)
+	if err != nil {
+		return Value{}, true, err
+	}
+	held := heldBesideRuns(fv, open)
+	var ran []Value
+	answered := false
+	for _, run := range ec.unheldRuns(self, fv, held) {
+		val, ok, err := ec.runMember(run, parts[0].Text, parts)
+		if err != nil {
+			return Value{}, true, err
+		}
+		if ok {
+			answered = true
+			ran = append(ran, val)
+		}
+	}
+	if !answered {
+		return Value{}, false, nil
+	}
+	ec.ctx.noteRead(self, fv)
+	if fv.Feature.Scalar() {
+		return ran[0], true, nil
+	}
+	var collected []Value
+	for _, elem := range held {
+		val, err := ec.chainMemberValue(elem, parts, name)
+		if err != nil {
+			return Value{}, true, err
+		}
+		collected = append(collected, elementsOf(val)...)
+	}
+	for _, val := range ran {
+		collected = append(collected, elementsOf(val)...)
+	}
+	val, _, err := ec.ctx.answerSequence(collected)
 	return val, true, err
 }
 

@@ -267,6 +267,23 @@ const dividedMachineModel = `package P {
 }
 `
 
+// startedMachineModel: machines no object exhibits, each judged in the state its start leaves.
+const startedMachineModel = `package P {
+	private import ScalarValues::*;
+	state def Raising { attribute x : Integer := 0; entry; then busy; state busy { entry action { assign x := 5; } } }
+	state def Resting { attribute x : Integer := 0; entry; then busy; state busy; }
+	state def Blank { attribute x : Integer; entry; then busy; state busy; }
+	requirement def HighLimit { subject c : High; require constraint { c.run.x <= 3 } }
+	requirement def LowLimit { subject c : Low; require constraint { c.run.x <= 3 } }
+	requirement def UnsetLimit { subject c : Unset; require constraint { c.run.x <= 3 } }
+	part def High { satisfy requirement sat : HighLimit; state run : Raising; }
+	part def Low { satisfy requirement sat : LowLimit; state run : Resting; }
+	part def Unset { satisfy requirement sat : UnsetLimit; state run : Blank; }
+	part high : High;
+	part low : Low;
+	part unset : Unset;
+}`
+
 // TestPerformerSatisfactionCommands pins each command's answer for a satisfaction the performing
 // object's type states; -engine smt decides it and a property named beside it.
 func TestPerformerSatisfactionCommands(t *testing.T) {
@@ -322,6 +339,17 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		model := write(t, failedStartModel)
 		run(t, 1, "violation: failure after 0 moves: performed action run of object #1: eval assignment RHS: division by zero",
 			"-engine", "check", "-action", "P::Counter::run P::obj", model)
+	})
+
+	t.Run("ExploreJudgesTheStateAMachineStartsIn", func(t *testing.T) {
+		model := write(t, startedMachineModel)
+		const violated = "satisfaction satisfy sat: require condition evaluated to false: c.run.x <= 3"
+		run(t, 1, "violation: satisfy sat is false after 0 moves", "-engine", "check", "-state", "P::High::run P::high", model)
+		run(t, 1, violated, "-engine", "explore", "-state", "P::High::run P::high", model)
+		run(t, 2, "not every satisfaction evaluated", "-engine", "check", "-state", "P::Unset::run P::unset", model)
+		run(t, 2, "not evaluated: satisfaction satisfy sat", "-engine", "explore", "-state", "P::Unset::run P::unset", model)
+		run(t, 0, "no violation, exhaustive", "-engine", "check", "-state", "P::Low::run P::low", model)
+		run(t, 0, "complete (1 runs)", "-engine", "explore", "-state", "P::Low::run P::low", model)
 	})
 
 	t.Run("UnperformedActionFeatureReadsTheRun", func(t *testing.T) {

@@ -118,6 +118,25 @@ func TestRuntimeRobustnessUnheldRuns(t *testing.T) {
 			if report.Verdict != tc.want {
 				t.Errorf("check: %s, want %s", report.Status(), tc.want)
 			}
+			// A machine explored with no advance is only started.
+			x, err := Explore(context.Background(), mustPolicy(t, "explore"), m.fresh, func(ctx *Context) (Outcome, error) {
+				inv, err := start(ctx)
+				if err != nil {
+					return Outcome{}, err
+				}
+				for _, exec := range inv.Actions {
+					if err := exec.RunToCompletion(); err != nil {
+						return Outcome{}, err
+					}
+				}
+				return inv.Outcome(), nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if failed := x.FailedLinearizations() != 0; failed != (tc.want == CheckViolation) || (!failed && x.Complete()) {
+				t.Errorf("explore: failed %v, complete %v, want what check answers: %s", failed, x.Complete(), tc.want)
+			}
 		})
 	}
 }

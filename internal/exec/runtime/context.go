@@ -2756,6 +2756,12 @@ func (ctx *Context) startStateRun(stateMachine *symbols.Symbol, self *Instance, 
 	if err := exec.initialize(); err != nil {
 		return exec, fmt.Errorf("initialize state machine: %w", err)
 	}
+	// An exploration may observe the machine where its start left it, no unit of its work run.
+	if ctx.scheduling().policy.kind == scheduleExplore {
+		if err := assertedViolation(exec); err != nil {
+			return exec, fmt.Errorf("initialize state machine: %w", err)
+		}
+	}
 	return exec, nil
 }
 
