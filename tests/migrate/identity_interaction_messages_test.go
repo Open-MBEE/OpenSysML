@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
 )
 
@@ -234,6 +235,19 @@ func TestMessageWithoutANameGivesWayToADeclarationMadeForAnotherElement(t *testi
 	}
 }
 
+// wantSettled fails unless the notation converts to API JSON and every note gives its reason.
+func wantSettled(t *testing.T, r *migrate.Result) {
+	t.Helper()
+	if _, err := convert.Convert("rig.sysml", r.Notation, convert.FormatSysML, convert.FormatAPIJSON); err != nil {
+		t.Errorf("the notation does not convert to API JSON: %v", err)
+	}
+	for _, e := range r.Report.Entries {
+		if strings.HasSuffix(e.Note, ": ") || strings.Contains(e.Note, ": ;") {
+			t.Errorf("the note of %s gives no reason: %q", e.ID, e.Note)
+		}
+	}
+}
+
 // A message written without a name gives way to the parameter another document's call binds
 // with its xmi:id, where nothing else is written for it; develop writes the id for neither.
 func TestMessageWithoutANameGivesWayToAnotherCallsParameter(t *testing.T) {
@@ -257,13 +271,14 @@ func TestMessageWithoutANameGivesWayToAnotherCallsParameter(t *testing.T) {
 			}
 			wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
 			wantNoMadeIdentity(t, r.Notation, "_mSpin2Rpm")
+			wantSettled(t, r)
 		})
 	}
 }
 
-// A class keeping the id of an unnamed message's parameter is still checked against the ids
-// derived of others, and keeps it where the message's own id is taken back afterwards.
-func TestClassKeepingAParametersIdOfAMessageWithoutAName(t *testing.T) {
+// A class keeping the id of a message's parameter is still checked against the ids derived
+// of others, and keeps it where the message's own id is taken back or given up afterwards.
+func TestClassKeepingAParametersIdOfAMessage(t *testing.T) {
 	class := func(id, name string) string {
 		return `<packagedElement xmi:type="uml:Class" xmi:id="` + id + `" name="` + name + `"/>`
 	}
@@ -287,6 +302,12 @@ func TestClassKeepingAParametersIdOfAMessageWithoutAName(t *testing.T) {
 			map[string]string{"_w9": "Second::B", "_q": "Second::Q"},
 			[]string{"_q_om", "_q_om-call"},
 		},
+		"a named message gives its id up": {
+			rig,
+			secondModel(class("_mSpin", "Other") + class("_mSpinRpm", "Keeper")),
+			map[string]string{"_mSpinRpm": "Second::Keeper"},
+			[]string{"_mSpin-call"},
+		},
 	} {
 		for name, documents := range map[string][][]byte{
 			"the interaction's document first": {c.interaction, c.other},
@@ -305,6 +326,7 @@ func TestClassKeepingAParametersIdOfAMessageWithoutAName(t *testing.T) {
 				for _, id := range c.unwritten {
 					wantNoMadeIdentity(t, r.Notation, id)
 				}
+				wantSettled(t, r)
 			})
 		}
 	}
