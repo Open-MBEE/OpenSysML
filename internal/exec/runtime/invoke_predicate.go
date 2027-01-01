@@ -268,6 +268,9 @@ func (ec *EvalContext) hostFeatures(host *symbols.Symbol) map[string]scopedExpr 
 		if feat.env == nil {
 			feat.env = env
 		}
+		if feat.around == nil {
+			feat.around = env
+		}
 		if out == nil {
 			out = make(map[string]scopedExpr, len(ec.features))
 		}

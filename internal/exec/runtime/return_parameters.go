@@ -419,7 +419,12 @@ func (ec *EvalContext) constraintMemberValue(inst *Instance, sym *symbols.Symbol
 	env := NewEvalContextIn(ec.ctx, scope, inst)
 	env.features = features
 	env.openInputs = true
-	if val, ok, err := env.valuedFeatureValue(name); ok {
+	env.beginCheck()
+	val, ok, err := env.gatheredValue(name)
+	if !ok {
+		val, ok, err = env.valuedFeatureValue(name)
+	}
+	if ok {
 		if err != nil {
 			return Value{}, true, fmt.Errorf("constraint %s: %s: %w", sym.Name, name, err)
 		}

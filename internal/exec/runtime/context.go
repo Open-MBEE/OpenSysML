@@ -1649,6 +1649,7 @@ func (b *memberBinder) evalIn(memberScope *symbols.Scope) *EvalContext {
 		ec.pushFrame(b.enclosing)
 	}
 	ec.Push(b.bindings)
+	ec.beginCheck()
 	return ec
 }
 
