@@ -54,6 +54,39 @@ func TestRuntimeRobustnessGatheredFeatureDefaultWithoutEnd(t *testing.T) {
 	}
 }
 
+// TestRuntimeRobustnessGatheredFeatureDefaultMakesNoObject reads a collection whose `default`, which may
+// not apply, makes objects: the read keeps none, whether or not the feature can hold them.
+func TestRuntimeRobustnessGatheredFeatureDefaultMakesNoObject(t *testing.T) {
+	src := `package test { private import SequenceFunctions::size; part def A; part def B;
+		part def P {
+			constraint over { ref xs : A[1] default = (new A(), new A()); in a : A[0..1] subsets xs; true }
+			constraint under { ref xs : A[0..*]; ref mid : A[1] subsets xs default = (new A(), new A()); in a : A[0..1] subsets mid; true }
+			constraint typed { ref xs : A[1] default = new B(); in a : A[0..1] subsets xs; true }
+			constraint fits { ref xs : A[1] default = new A(); in a : A[0..1] subsets xs; true }
+		}
+		part p : P; }`
+	for _, tc := range []struct {
+		check string
+		want  error
+	}{
+		{"over", ErrMultiplicityViolation},
+		{"under", ErrMultiplicityViolation},
+		{"typed", ErrTypeMismatch},
+		{"fits", nil},
+	} {
+		t.Run(tc.check, inParallel(func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "objects.sysml", parseAndBuild(t, src))
+			scope := oneSymbol(t, idx, "test").Scope
+			if val, err := evalIn(t, ctx, scope, "size(p."+tc.check+".xs)"); !errors.Is(err, tc.want) {
+				t.Fatalf("size = %v, error = %v, want %v", val, err, tc.want)
+			}
+			if val, err := evalIn(t, ctx, scope, "size(all A) + size(all B)"); err != nil || FormatValue(val) != "0" {
+				t.Fatalf("objects after the read = %v, error = %v, want none", val, err)
+			}
+		}))
+	}
+}
+
 // TestGatheredSharedPathsHoldOneValue reads a subsetter reached along paths that split and merge
 // repeatedly: neither what is kept of it nor the time grows with the number of paths.
 func TestGatheredSharedPathsHoldOneValue(t *testing.T) {

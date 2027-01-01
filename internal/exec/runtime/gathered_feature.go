@@ -125,16 +125,16 @@ func (ec *EvalContext) fallbackCount(feat scopedExpr, name string) (count semant
 	if !ok {
 		return openRange(), false, nil
 	}
-	commit, rollback := ec.ctx.beginJournal()
+	// Only the count is kept: no feature holds the objects the `default` makes.
+	_, rollback := ec.ctx.beginJournal()
+	defer rollback()
 	val, err := ec.evaluatedFeature(bound, name)
 	if err != nil {
-		rollback()
 		if endsRun(err) {
 			return semantics.Range{}, false, err
 		}
 		return openRange(), false, nil
 	}
-	commit()
 	val, err = ec.conformFeature(bound, val)
 	return countOf(val), true, err
 }
