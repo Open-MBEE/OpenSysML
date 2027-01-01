@@ -195,6 +195,14 @@ func (r *Renderer) declaredEdgeDress(view, elem *symbols.Symbol, decl ast.Node, 
 	return r.edgeDress(view, sym, from, to, out)
 }
 
+// symbolEdgeDress is edgeDress for the edge sym declares, nil for no symbol.
+func (r *Renderer) symbolEdgeDress(view, sym *symbols.Symbol, from, to string, out *Rendering) *Style {
+	if sym == nil {
+		return nil
+	}
+	return r.edgeDress(view, sym, from, to, out)
+}
+
 // dress gives node the Style of elem in view and adds the Notes anchored to it.
 func (r *Renderer) dress(view, elem *symbols.Symbol, node *Node, out *Rendering) *Node {
 	node.Style = r.styleOf(view, elem, out)
@@ -396,6 +404,14 @@ func (r *Renderer) routePoints(site *semantics.LayoutSite, elem *symbols.Symbol,
 func (r *Renderer) declaredRouteOf(view, elem *symbols.Symbol, decl ast.Node, out *Rendering) []Point {
 	edge, ok := r.model.SymbolDeclaring(documentScope(elem), decl)
 	if !ok {
+		return nil
+	}
+	return r.symbolRouteOf(view, edge, out)
+}
+
+// symbolRouteOf is the route of the edge the symbol edge declares, nil for no symbol.
+func (r *Renderer) symbolRouteOf(view, edge *symbols.Symbol, out *Rendering) []Point {
+	if edge == nil {
 		return nil
 	}
 	if !annotatable(edge) {

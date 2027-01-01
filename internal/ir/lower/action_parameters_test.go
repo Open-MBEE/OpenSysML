@@ -3,6 +3,7 @@ package lower
 import (
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -73,6 +74,9 @@ func TestActionGraphValueBindings(t *testing.T) {
 		if got.node != w.node || got.Pin != w.pin || got.otherNode != w.otherNode || got.OtherPin != w.otherPin || got.OtherParameter != w.parameter || !got.FromValue {
 			t.Errorf("value binding %d = node %s pin %s other %v.%s parameter %q, want %+v", i, getNodeName(got.node), got.Pin, got.otherNode, got.OtherPin, got.OtherParameter, w)
 		}
+		if pin, ok := usageDeclaredBy(got.PinSym); !ok || pin.Value == nil || pin.Span() != got.Origin.Span {
+			t.Errorf("value binding %d names the pin %v, want the symbol of the pin its value is written at", i, got.PinSym)
+		}
 	}
 	if len(graph.Bindings) != 1 || graph.Bindings[0].node != pack || graph.Bindings[0].Pin != "boxed" || graph.Bindings[0].OtherParameter != "toast" {
 		t.Errorf("bindings = %+v, want pack.boxed to the parameter toast", graph.Bindings)
@@ -108,4 +112,13 @@ func TestActionGraphValueBindingsShadowed(t *testing.T) {
 	if len(graph.ValueBindings) != 1 || graph.ValueBindings[0].OtherParameter != "bread" {
 		t.Errorf("value bindings = %+v, want heat.b to the inherited parameter bread", graph.ValueBindings)
 	}
+}
+
+// usageDeclaredBy is the usage sym declares, false for no symbol and for another declaration.
+func usageDeclaredBy(sym *symbols.Symbol) (*ast.Usage, bool) {
+	if sym == nil {
+		return nil, false
+	}
+	pin, ok := sym.Decl.(*ast.Usage)
+	return pin, ok && pin != nil
 }
