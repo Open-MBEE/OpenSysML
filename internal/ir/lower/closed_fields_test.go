@@ -241,8 +241,8 @@ var closedFields = map[string]fieldDisposition{
 	"Subflow.Graph":                     fieldClosed,
 	"Subflow.Err":                       fieldClosed,
 	"Subflow.Deferred":                  fieldClosed,
-	"PerformedType.target":              fieldTree,
-	"PerformedType.referrer":            fieldTree,
+	"PerformedType.Target":              fieldClosed,
+	"PerformedType.Referrer":            fieldClosed,
 	"PerformedType.Name":                fieldClosed,
 	"PerformedType.Path":                fieldDerived, // the chain of referrer as written
 	"PerformedType.Segments":            fieldDerived, // the segments of target

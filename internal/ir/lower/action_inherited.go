@@ -159,7 +159,7 @@ func recordInheritedPerform(graph *flowDraft, replacement, redefined ast.Node, d
 	if !ok || !node.Kind.IsAction() || graph == nil {
 		return
 	}
-	performed := PerformedType{target: typingTarget(node), Scope: declaringScope}
+	performed := performedDraft{target: typingTarget(node), Scope: declaringScope}
 	if performed.target == nil {
 		if !referenceSubsets(node) {
 			return
@@ -171,7 +171,7 @@ func recordInheritedPerform(graph *flowDraft, replacement, redefined ast.Node, d
 		return
 	}
 	if graph.Performs == nil {
-		graph.Performs = make(map[ast.Node]PerformedType)
+		graph.Performs = make(map[ast.Node]performedDraft)
 	}
 	if _, recorded := graph.Performs[replacement]; !recorded {
 		graph.Performs[replacement] = performed

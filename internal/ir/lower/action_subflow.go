@@ -93,7 +93,7 @@ func (g *ActionGraph) rootGraph() *ActionGraph {
 
 // recordDeferredSubflow records a typed body nested in its own type as a flow
 // lowered when first performed; it is a merged typed body, not an invocation.
-func recordDeferredSubflow(graph *flowDraft, node *ast.Usage, scope *symbols.Scope, target ast.Node, typed PerformedType) {
+func recordDeferredSubflow(graph *flowDraft, node *ast.Usage, scope *symbols.Scope, target ast.Node, typed performedDraft) {
 	if graph.Subflows == nil {
 		graph.Subflows = make(map[ast.Node]*Subflow)
 	}
@@ -102,7 +102,7 @@ func recordDeferredSubflow(graph *flowDraft, node *ast.Usage, scope *symbols.Sco
 	}}
 	if typed.target != nil {
 		if graph.MergedTypedSubflows == nil {
-			graph.MergedTypedSubflows = make(map[ast.Node]PerformedType)
+			graph.MergedTypedSubflows = make(map[ast.Node]performedDraft)
 		}
 		graph.MergedTypedSubflows[node] = typed
 	}
@@ -214,13 +214,13 @@ func lowerActionNode(graph *flowDraft, node *ast.Usage, scope *symbols.Scope) {
 	graph.Subflows[node] = &Subflow{Graph: sub, Err: err}
 	if typedBody && typedAction.target != nil {
 		if graph.MergedTypedSubflows == nil {
-			graph.MergedTypedSubflows = make(map[ast.Node]PerformedType)
+			graph.MergedTypedSubflows = make(map[ast.Node]performedDraft)
 		}
 		graph.MergedTypedSubflows[node] = typedAction
 	}
 }
 
-func resolveTypedActionTarget(resolver *resolve.Resolver, typed PerformedType) ast.Node {
+func resolveTypedActionTarget(resolver *resolve.Resolver, typed performedDraft) ast.Node {
 	if typed.target == nil || typed.Scope == nil {
 		return nil
 	}
@@ -287,9 +287,9 @@ func typedBodyHasExecutableContent(members []ast.Node) bool {
 	return false
 }
 
-func mergedTypedActionBody(node *ast.Usage, scope *symbols.Scope) (bool, PerformedType) {
+func mergedTypedActionBody(node *ast.Usage, scope *symbols.Scope) (bool, performedDraft) {
 	if node == nil || !node.HasBody || declaresOnlyFeatures(node.Members) {
-		return false, PerformedType{}
+		return false, performedDraft{}
 	}
 	for _, rel := range node.Relationships {
 		if rel == nil || (rel.Kind != ast.RelTyping && !rel.Kind.ReferenceSubsets()) {
@@ -303,9 +303,9 @@ func mergedTypedActionBody(node *ast.Usage, scope *symbols.Scope) (bool, Perform
 		if declaringScope != nil && declaringScope.Parent() != nil {
 			declaringScope = declaringScope.Parent()
 		}
-		return true, PerformedType{target: target, Scope: declaringScope}
+		return true, performedDraft{target: target, Scope: declaringScope}
 	}
-	return false, PerformedType{}
+	return false, performedDraft{}
 }
 
 type effectiveActionMember struct {

@@ -54,11 +54,11 @@ type flowDraft struct {
 
 	// Performs records the inherited action type a redefining node performs
 	// when the node has no own invocation.
-	Performs map[ast.Node]PerformedType
+	Performs map[ast.Node]performedDraft
 
 	// MergedTypedSubflows records typed action nodes whose body was merged into
 	// their subflow.
-	MergedTypedSubflows map[ast.Node]PerformedType
+	MergedTypedSubflows map[ast.Node]performedDraft
 
 	replacedByIncompatible map[ast.Node]ast.Node
 
@@ -152,12 +152,10 @@ func (d *flowDraft) record(node ast.Node) flowNode {
 		rec.accept = &accept
 	}
 	if performs, ok := d.Performs[node]; ok {
-		performs.close(d.resolver, d.Exprs)
-		rec.performs = &performs
+		rec.performs = performs.close(d.resolver, d.Exprs)
 	}
 	if merged, ok := d.MergedTypedSubflows[node]; ok {
-		merged.close(d.resolver, d.Exprs)
-		rec.mergedType = &merged
+		rec.mergedType = merged.close(d.resolver, d.Exprs)
 	}
 	return rec
 }

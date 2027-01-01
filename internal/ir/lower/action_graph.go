@@ -191,10 +191,9 @@ type flowNode struct {
 // PerformedType is an action invocation inherited through action-node
 // redefinition, resolved where the redefined node was declared.
 type PerformedType struct {
-	target *ast.QualifiedName
-	// referrer is the redefined node when it performs by reference subsetting
-	// (`perform v.close;`) rather than by typing; target is then nil.
-	referrer *ast.Usage
+	// Target is the name of a type performed by typing as the closed form writes it, and
+	// Referrer the name of the redefined node performing by reference subsetting.
+	Target, Referrer string
 	// Name is the action named, the last member of a `part.callee`; empty when the
 	// redefined node names none.
 	Name string
@@ -222,23 +221,40 @@ type NameSegment struct {
 	Chained bool
 }
 
-// close reads what the record's syntax names into the fields the interpreter
-// performs it by, resolving in the scope the redefined node was declared in.
-func (p *PerformedType) close(resolver *resolve.Resolver, exprs *ExprTable) {
+// performedDraft is a performed type as lowering finds it written: target for one
+// performed by typing, else referrer, the redefined node performing by reference subsetting.
+type performedDraft struct {
+	target   *ast.QualifiedName
+	referrer *ast.Usage
+	Scope    *symbols.Scope
+}
+
+// close reads what the draft's syntax names into the record the interpreter
+// performs by, resolving in the scope the redefined node was declared in.
+func (d performedDraft) close(resolver *resolve.Resolver, exprs *ExprTable) *PerformedType {
+	p := &PerformedType{Target: ast.QualifiedNameText(d.target), Scope: d.Scope}
+	if d.referrer != nil {
+		p.Referrer, _ = ast.EffectiveName(d.referrer)
+	}
+	d.fill(p, resolver, exprs)
+	return p
+}
+
+func (d performedDraft) fill(p *PerformedType, resolver *resolve.Resolver, exprs *ExprTable) {
 	switch {
-	case p.target != nil:
-		p.Name = p.target.Text()
-		p.Global = p.target.Global
-		for _, seg := range p.target.Parts {
+	case d.target != nil:
+		p.Name = d.target.Text()
+		p.Global = d.target.Global
+		for _, seg := range d.target.Parts {
 			p.Segments = append(p.Segments, NameSegment{Text: seg.Text, Chained: seg.Chained})
 		}
 		if resolver != nil && p.Scope != nil {
-			if callee, ok := resolver.ResolveQualified(p.Scope, p.target); ok {
+			if callee, ok := resolver.ResolveQualified(p.Scope, d.target); ok {
 				p.Callee = callee
 			}
 		}
-	case p.referrer != nil:
-		call, ok := ReferencedCall(p.referrer)
+	case d.referrer != nil:
+		call, ok := ReferencedCall(d.referrer)
 		if !ok {
 			return
 		}
@@ -254,18 +270,18 @@ func (p *PerformedType) close(resolver *resolve.Resolver, exprs *ExprTable) {
 			// scope enclosing the usage, not the usage's own scope where a parameter
 			// the typed def declares would shadow the enclosing def's.
 			if scope != nil {
-				if owner := scope.Owner(); owner != nil && owner.Decl == ast.Node(p.referrer) && scope.Parent() != nil {
+				if owner := scope.Owner(); owner != nil && owner.Decl == ast.Node(d.referrer) && scope.Parent() != nil {
 					scope = scope.Parent()
 				}
 			}
 			target = call.Chain
 		}
 		if resolver != nil && scope != nil {
-			if callee, ok := resolver.ResolveReferenceTarget(scope, p.referrer, target); ok {
+			if callee, ok := resolver.ResolveReferenceTarget(scope, d.referrer, target); ok {
 				p.Callee = callee
 			}
 		}
-		p.Self = p.Callee != nil && p.Callee.Decl == ast.Node(p.referrer)
+		p.Self = p.Callee != nil && p.Callee.Decl == ast.Node(d.referrer)
 	}
 }
 
