@@ -98,6 +98,9 @@ type bodyRun struct {
 	steps, shared bool
 	// holdsClock means a clock wait is the hold's refusal, not a body pause.
 	holdsClock bool
+	// whole marks a case an expression reads in one piece: the order of its tokens is
+	// still a choice of the reader's move.
+	whole bool
 	// stepDraws has a seeded run draw whether to pause after a callee's start shot or a
 	// move of its flow where two of its moves may touch what another does.
 	stepDraws bool
@@ -393,7 +396,7 @@ func (ctx *Context) readBoundary() func() {
 	if outer == nil {
 		return func() { /* no body to pause */ }
 	}
-	ctx.body = &bodyRun{awaitsMessages: outer.awaitsMessages, holdsClock: outer.holdsClock}
+	ctx.body = &bodyRun{awaitsMessages: outer.awaitsMessages, holdsClock: outer.holdsClock, whole: true}
 	return func() {
 		if ctx.body.paused.onWait {
 			outer.paused = ctx.body.paused
@@ -781,6 +784,12 @@ func (run *bodyRun) listsMoved() {
 // stepsTokens reports whether the body on the stack pauses after each token move.
 func (ctx *Context) stepsTokens() bool {
 	return ctx.body != nil && ctx.body.steps
+}
+
+// choosesTokens reports whether a step's order among the tokens able to act is a choice:
+// the body on the stack pauses after each move, or is a case read in one piece.
+func (ctx *Context) choosesTokens() bool {
+	return ctx.body != nil && (ctx.body.steps || ctx.body.whole)
 }
 
 // guardPerformed notes an `if`'s guard read by the body on the stack, after which a

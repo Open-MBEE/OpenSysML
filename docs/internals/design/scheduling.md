@@ -350,7 +350,8 @@ per statement, an `assign` writing when it ends. Another performance may run bet
   one move at a time whether or not another token of the caller's flow is able to act
   (`ActionExecutor.runBody`), while a calculation an expression invokes is evaluated in one
   piece (`Context.runCalcBody`), as is a case usage whose result an expression reads
-  (`Context.readBoundary`), which a wait alone still pauses to be refused. When the body or flow
+  (`Context.readBoundary`), which a wait alone still pauses to be refused and whose token
+  orders stay choices of the reading move (`Context.choosesTokens`). When the body or flow
   driving it goes one move at a time, the callee's start shot is a boundary
   (`Context.startShotMove`), its own bodies divide where two of their moves may touch what they
   do not hold (`lower.BodySharesMoves`), and its flow pauses after each move when two of its
