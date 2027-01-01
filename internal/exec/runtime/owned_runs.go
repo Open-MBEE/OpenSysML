@@ -1,7 +1,9 @@
 package runtime
 
 import (
+	"cmp"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -198,19 +200,35 @@ func fillsFeature(fv *FeatureValue, held []Value) bool {
 }
 
 // countPerformed is how many values the objects held answer, each as many as counts says, once
-// ran of them, whichever they are, answer the ranAnswers values of the runs they perform instead.
-func countPerformed(counts []int, ran, ranAnswers int) semantics.Range {
-	counts = slices.Sorted(slices.Values(counts))
-	kept := max(len(counts)-ran, 0)
-	fewest, most := ranAnswers, ranAnswers
-	for i := range kept {
-		fewest += counts[i]
-		most += counts[len(counts)-1-i]
+// ran of them, whichever they are, answer the values of the runs they perform instead.
+func countPerformed(counts []semantics.Range, ran int, answered semantics.Range) semantics.Range {
+	fewest := slices.SortedFunc(slices.Values(counts), func(a, b semantics.Range) int {
+		return cmp.Compare(fewestOf(a), fewestOf(b))
+	})
+	most := slices.SortedFunc(slices.Values(counts), func(a, b semantics.Range) int {
+		return cmp.Compare(mostOf(b), mostOf(a))
+	})
+	for i := range max(len(counts)-ran, 0) {
+		answered = answered.Plus(semantics.Range{Lower: fewest[i].Lower, Upper: most[i].Upper})
 	}
-	return semantics.Range{
-		Lower: semantics.Bound{Value: int64(fewest), Known: true},
-		Upper: semantics.Bound{Value: int64(most), Known: true},
+	return answered
+}
+
+// mostOf is the most values count admits, the greatest int64 where it sets no bound.
+func mostOf(count semantics.Range) int64 {
+	if most := count.Upper; most.Known && !most.Infinite {
+		return most.Value
 	}
+	return math.MaxInt64
+}
+
+// countOfAll is how many values elements are together, an undetermined one as many as it may hold.
+func countOfAll(elements []Value) semantics.Range {
+	count := semantics.CountRange(0)
+	for _, elem := range elements {
+		count = count.Plus(countOf(elem))
+	}
+	return count
 }
 
 // standsForRun reports whether the object val denotes stands for a run its owner keeps, or is one.

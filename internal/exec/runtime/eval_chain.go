@@ -7,6 +7,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -488,6 +489,12 @@ func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegm
 	}
 	data, key := run.dataFrame(name)
 	val, held, err := data.read(ec.ctx, key)
+	// A member the run gives no value is unset, as an object's unvalued feature is.
+	if unvalued, ok := errors.AsType[*NoValueError](err); ok && unvalued.Feature == key {
+		if member, ok := ec.ctx.declaredMember(run.feature.Feature.Symbol, name); ok {
+			val, held, err = unsetFeatureValue(name, ec.ctx.featureMultiplicity(member, nil), member), true, nil
+		}
+	}
 	if err != nil || !held {
 		return Value{}, err != nil, err
 	}
@@ -526,28 +533,31 @@ func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast
 		return ran[0], true, nil
 	}
 	var collected, certain []Value
-	var counts []int
+	var counts []semantics.Range
 	for _, elem := range held {
 		val, err := ec.chainMemberValue(elem, parts, name)
 		if err != nil {
 			return Value{}, true, err
 		}
-		counts = append(counts, len(elementsOf(val)))
+		counts = append(counts, countOfAll(elementsOf(val)))
 		collected = append(collected, elementsOf(val)...)
 		if ec.ctx.standsForRun(elem) {
-			certain = append(certain, elementsOf(val)...)
+			certain = append(certain, knownElementsOf(val)...)
 		}
 	}
 	answers := len(collected)
 	for _, val := range ran {
 		collected = append(collected, elementsOf(val)...)
-		certain = append(certain, elementsOf(val)...)
+		certain = append(certain, knownElementsOf(val)...)
 	}
 	if fillsFeature(fv, held) {
-		count := countPerformed(counts, len(ran), len(collected)-answers)
+		count := countPerformed(counts, len(ran), countOfAll(collected[answers:]))
 		return Value{Kind: ValUndetermined, ref: &Undetermined{
-			reason: name + " holds a run no object stands for", count: count, known: certain,
+			reason: name + " holds a run no object stands for", count: count, known: certain, causes: unsetsAmong(collected...),
 		}}, true, nil
+	}
+	if _, open := undeterminedIn(collected...); open {
+		return undeterminedElements(collected), true, nil
 	}
 	val, _, err := ec.ctx.answerSequence(collected)
 	return val, true, err

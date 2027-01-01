@@ -292,6 +292,44 @@ func TestRuntimeRobustnessRunsAgainstTheBound(t *testing.T) {
 	}
 }
 
+// TestRuntimeRobustnessUnsetOutputsOfRuns checks that what a run has not written yet counts as many
+// values as it declares, as on an object, and that a condition on the value itself stays unevaluated.
+func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
+	const two = "run : Run [2]; BEHAVIOR s : Run :> run; BEHAVIOR u : Run :> run;"
+	for _, tc := range []struct {
+		name, output, features, condition string
+		want                              CheckVerdict
+	}{
+		{"alone", "[2]", "run : Run;", "size(c.run.y) == 2", CheckExhaustive},
+		{"alone/wrong", "[2]", "run : Run;", "size(c.run.y) == 1", CheckViolation},
+		{"alone/value", "[2]", "run : Run;", "includes(c.run.y, 2)", CheckUnevaluated},
+		{"alone/open", "[1..3]", "run : Run;", "size(c.run.y) == 2", CheckUnevaluated},
+		{"filled", "[2]", two, "size(c.run.y) == 4", CheckExhaustive},
+		{"filled/wrong", "[2]", two, "size(c.run.y) == 3", CheckViolation},
+		{"room", "[2]", "run : Run [0..*]; BEHAVIOR s : Run :> run;", "size(c.run.y) == 2 or size(c.run.y) == 4", CheckExhaustive},
+	} {
+		for behavior, body := range map[string]string{
+			"action": "first start; then action raise { assign y := (1, 2); } then done;",
+			"state":  "entry; then idle; state idle; transition first idle do assign y := (1, 2) then busy; state busy;",
+		} {
+			// What an object holds of an unset collection, which a resting machine reads, is a known count alone.
+			if behavior == "state" && tc.want == CheckUnevaluated {
+				continue
+			}
+			t.Run(tc.name+"/"+behavior, func(t *testing.T) {
+				m := parseLibraryModel(t, fmt.Sprintf(`package test {
+	private import ScalarValues::*;
+	private import SequenceFunctions::*;
+	%[1]s def Run { attribute y : Integer %[2]s; %[3]s }
+	requirement def Limit { subject c : C; require constraint { %[4]s } }
+	part def C { satisfy requirement sat : Limit; %[1]s %[5]s }
+}`, behavior, tc.output, body, tc.condition, strings.ReplaceAll(tc.features, "BEHAVIOR", behavior)))
+				searchUnheldRun(t, m, "C", "C::run", behavior == "state", tc.want)
+			})
+		}
+	}
+}
+
 // searchUnheldRun checks that check answers want of run performed by an object of part, and
 // that explore agrees; reasons are what each says where the satisfaction was not evaluated.
 func searchUnheldRun(t *testing.T, m *exploreModel, object, behavior string, state bool, want CheckVerdict, reasons ...string) {
