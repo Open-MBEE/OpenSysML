@@ -2359,7 +2359,7 @@ func (e *performances) beginInvocation(perf *actionFrame, inv actionInvocation) 
 		}
 	}
 	performer := e.self
-	if inv.chain != nil {
+	if inv.chained() {
 		ec := e.evalContextAround(perf, nodeScope(perf.flow, perf.decl()))
 		defer ec.beginStep()()
 		if performer, err = e.ctx.performerOf(ec, inv, e.self); err != nil {
@@ -2376,7 +2376,7 @@ func (e *performances) beginInvocation(perf *actionFrame, inv actionInvocation) 
 	sort.Strings(out)
 	listener := &outputListener{perf: perf, take: e.streamCalleeOutput(perf, out)}
 	var occurrence *Instance
-	if inv.chain == nil {
+	if !inv.chained() {
 		occurrence = e.calleeOccurrence(perf, sym)
 	}
 	callee, err := e.ctx.beginOrJoinCallee(inv, sym, performer, occurrence, inputs, listener)
@@ -2398,7 +2398,7 @@ func (e *performances) beginInvocation(perf *actionFrame, inv actionInvocation) 
 func (e *performances) bindPerformerInputs(perf *actionFrame, inv actionInvocation, params []actionParameter, in []string, inputs map[string]Value, performer *Instance) error {
 	if inv.expr == nil {
 		refInputs := make(map[string]bool)
-		if inv.chain != nil {
+		if inv.chained() {
 			for _, param := range params {
 				if param.IsReference && e.ctx.performerSuppliesRef(param, performer) {
 					refInputs[param.Name] = true
@@ -2416,7 +2416,7 @@ func (e *performances) bindPerformerInputs(perf *actionFrame, inv actionInvocati
 			}
 		}
 	}
-	if inv.chain == nil {
+	if !inv.chained() {
 		return nil
 	}
 	for _, param := range params {
