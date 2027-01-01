@@ -1528,10 +1528,72 @@ var referenceProperties = func() map[string]bool {
 	return set
 }()
 
+// endChainOwner recognizes the owner of the anonymous chain in an end's
+// ReferenceSubsetting. The connector spells the path through the part usage.
+func (d *decoder) endChainOwner(triple rdf.Triple) (bool, error) {
+	if triple.Predicate.Value != rdf.SysML+pOwner || d.byIRI[triple.Object.Value] == nil ||
+		!d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) {
+		return false, nil
+	}
+	subsetting, end := d.ownership(triple.Subject)
+	if end != triple.Object || d.metaclass(subsetting) != mReferenceSubsetting ||
+		!slices.Contains(d.graph.Objects(end, rdf.SysML+pOwnedRelationship), subsetting) ||
+		firstIRI(d.graph, subsetting, pReferencedFeature) != triple.Subject {
+		return false, nil
+	}
+	if chain, err := d.chainFeatureTerm(triple.Subject); err != nil || !chain {
+		return false, err
+	}
+	for _, owned := range d.graph.Objects(end, rdf.SysML+pOwnedReferenceSubsetting) {
+		if owned != subsetting {
+			return false, &UnsupportedError{
+				What: fmt.Sprintf("the connector end <%s>", end.Value),
+				Note: fmt.Sprintf("its sysml:ownedReferenceSubsetting is %s while the chain belongs to <%s>", owned, subsetting.Value),
+			}
+		}
+	}
+	what := fmt.Sprintf("the reference subsetting <%s>", subsetting.Value)
+	referencing, stated, err := d.agreedObject(subsetting, what, "referencing feature",
+		pReferencingFeature, pSubsettingFeature, pSpecific, pSource, pOwningFeature, pOwningType, pOwningRelatedElement)
+	if err != nil || stated && referencing != end {
+		return false, err
+	}
+	target, _, err := d.agreedObject(subsetting, what, "referenced feature",
+		pReferencedFeature, pSubsettedFeature, pGeneral, pTarget, pOwnedRelatedElement)
+	if err != nil || target != triple.Subject {
+		return false, err
+	}
+	for _, related := range d.graph.Objects(subsetting, rdf.SysML+pRelatedElement) {
+		if related != end && related != target {
+			return false, &UnsupportedError{
+				What: what,
+				Note: fmt.Sprintf("it relates %s in addition to its referencing and referenced features", related),
+			}
+		}
+	}
+	if !d.graph.HasProperty(end, rdf.OpenSysML+xEndElement) {
+		if text, ok := d.graph.Lexical(end, rdf.OpenSysML+xSourceText); ok && strings.Contains(text, "#") {
+			expr := parser.New(source.New("<end>", []byte(text))).ParseExpression()
+			if index, indexed := expr.(*ast.IndexExpr); indexed && !index.Bracket {
+				return false, &UnsupportedError{
+					What: fmt.Sprintf("the connector end <%s>", end.Value),
+					Note: "its spelling selects an index but the graph states no sysx:endElement to write it from",
+				}
+			}
+		}
+	}
+	return true, nil
+}
+
 // checkReferences refuses a graph whose element references cannot be named
 // from the graph itself, which would otherwise be written back mis-named.
 func (d *decoder) checkReferences() error {
+	var usedChainOwner bool
+	var misplacedSelector string
 	for _, triple := range d.graph.Triples() {
+		if triple.Predicate.Value == rdf.OpenSysML+xEndElement && !d.graph.BoolValue(triple.Subject, rdf.SysML+pIsEnd) {
+			misplacedSelector = triple.Subject.Value
+		}
 		if triple.Object.Kind() != rdf.TermIRI || !referenceProperties[triple.Predicate.Value] {
 			continue
 		}
@@ -1603,7 +1665,18 @@ func (d *decoder) checkReferences() error {
 			continue
 		}
 		if _, err := d.referencedElement(triple.Object.Value); err != nil {
-			return err
+			if owned, ownerErr := d.endChainOwner(triple); ownerErr != nil {
+				return ownerErr
+			} else if !owned {
+				return err
+			}
+			usedChainOwner = true
+		}
+	}
+	if usedChainOwner && misplacedSelector != "" {
+		return &UnsupportedError{
+			What: fmt.Sprintf("the element <%s>", misplacedSelector),
+			Note: "it states sysx:endElement but only a connector end can carry a selector",
 		}
 	}
 	return nil

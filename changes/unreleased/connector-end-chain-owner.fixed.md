@@ -1,0 +1,1 @@
+- The API JSON reader now reads back connections between ports on different part usages when the graph uses UUIDs.
