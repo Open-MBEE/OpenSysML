@@ -234,9 +234,8 @@ func TestMessageWithoutANameGivesWayToADeclarationMadeForAnotherElement(t *testi
 	}
 }
 
-// A call's target pin takes its xmi:id where the flow that feeds it reaches it; read before
-// the message's document, the flow reaches the message, the pin is not written and the
-// message keeps the id.
+// A call's target pin keeps the id where the flow feeding it reaches it; read before the
+// message's document the flow reaches the message, no pin is written and the message keeps it.
 func TestMessageWithoutANameAndACallTargetPinOfItsId(t *testing.T) {
 	interaction := fixtureWith(t, "rig_interactions")
 	other := secondModel(strings.ReplaceAll(strings.ReplaceAll(createdTarget, `"_`, `"_t9`), "_t9callTgt", "_mSpin2"))
