@@ -44,28 +44,7 @@ func (t *translator) resolvePath(node *lower.ExprEntry, scope *symbols.Scope, se
 		return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`", "it is written in no scope")
 	}
 	resolver := t.ctx.Resolver()
-	var chain []*symbols.Symbol
-	// A member the objective being translated owns or inherits shadows the case's
-	// and is read through it, so two objectives' `best` are two values.
-	sym, ok := t.localTo(t.within, scope, segments[0])
-	if !ok {
-		if sym, ok = t.model.LookupMember(t.within, segments[0]); ok {
-			// A nested objective's member is read through its stage too, as the
-			// stage's own conditions read it (`goal.weight`), so it is one value.
-			if t.stage != nil {
-				chain = append(chain, t.stage)
-			}
-			chain = append(chain, t.within)
-		} else if sym, ok = t.localTo(t.stage, scope, segments[0]); ok {
-			// A member local to the stage is read as itself, like one local to the objective.
-		} else if sym, ok = t.model.LookupMember(t.stage, segments[0]); ok {
-			chain = append(chain, t.stage)
-		} else if sym, chain, ok = t.featureNamed(segments[0]); !ok {
-			if sym, ok = resolver.LookupName(scope, segments[0]); ok {
-				sym, chain = t.enclosingHolding(sym)
-			}
-		}
-	}
+	sym, chain, ok := t.resolveHead(scope, segments[0])
 	if !ok {
 		// A qualified name may name a package member or a library element.
 		if whole, found := resolver.ResolveSegments(scope, segments...); found {
@@ -88,8 +67,49 @@ func (t *translator) resolvePath(node *lower.ExprEntry, scope *symbols.Scope, se
 		chain = append(chain, by[:len(by)-1]...)
 		sym = by[len(by)-1]
 	}
-	chain = append(chain, sym)
-	for _, segment := range segments[1:] {
+	return t.memberPath(node, segments, append(chain, sym), segments[1:])
+}
+
+// resolveHead resolves the first name of a reference and the chain it is read
+// through: a member of the objective being translated, then of its stage, then
+// a feature of the stating element, then a name in scope.
+func (t *translator) resolveHead(scope *symbols.Scope, name string) (*symbols.Symbol, []*symbols.Symbol, bool) {
+	// A member the objective being translated owns or inherits shadows the case's
+	// and is read through it, so two objectives' `best` are two values.
+	if sym, ok := t.localTo(t.within, scope, name); ok {
+		return sym, nil, true
+	}
+	if sym, ok := t.model.LookupMember(t.within, name); ok {
+		// A nested objective's member is read through its stage too, as the
+		// stage's own conditions read it (`goal.weight`), so it is one value.
+		var chain []*symbols.Symbol
+		if t.stage != nil {
+			chain = append(chain, t.stage)
+		}
+		return sym, append(chain, t.within), true
+	}
+	// A member local to the stage is read as itself, like one local to the objective.
+	if sym, ok := t.localTo(t.stage, scope, name); ok {
+		return sym, nil, true
+	}
+	if sym, ok := t.model.LookupMember(t.stage, name); ok {
+		return sym, []*symbols.Symbol{t.stage}, true
+	}
+	if sym, chain, ok := t.featureNamed(name); ok {
+		return sym, chain, true
+	}
+	if sym, ok := t.ctx.Resolver().LookupName(scope, name); ok {
+		sym, chain := t.enclosingHolding(sym)
+		return sym, chain, true
+	}
+	return nil, nil, false
+}
+
+// memberPath extends chain, whose last symbol the previous name found, by each
+// further name as a member or a variant of what the name before it found.
+func (t *translator) memberPath(node *lower.ExprEntry, segments []string, chain []*symbols.Symbol, rest []string) ([]*symbols.Symbol, error) {
+	sym := chain[len(chain)-1]
+	for _, segment := range rest {
 		next, ok := t.model.LookupMember(sym, segment)
 		if !ok {
 			next, ok = t.model.VariantOf(sym, segment)
@@ -116,20 +136,7 @@ func (t *translator) performerPath(node *lower.ExprEntry, segments []string) ([]
 		return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`",
 			"`"+segments[1]+"` and `"+other+"` of the performing object are related by subsetting, which the encoding does not carry")
 	}
-	chain := []*symbols.Symbol{sym}
-	for _, segment := range segments[2:] {
-		next, ok := t.model.LookupMember(sym, segment)
-		if !ok {
-			next, ok = t.model.VariantOf(sym, segment)
-		}
-		if !ok {
-			return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`",
-				"`"+segment+"` names no member of `"+sym.Name+"`")
-		}
-		sym = next
-		chain = append(chain, sym)
-	}
-	return chain, nil
+	return t.memberPath(node, segments, []*symbols.Symbol{sym}, segments[2:])
 }
 
 // localTo resolves name to a declaration nested inside owner (an objective or a
