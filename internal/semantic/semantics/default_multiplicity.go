@@ -110,9 +110,13 @@ func (m *Model) declaresMultiplicity(sym *symbols.Symbol) bool {
 
 // DeclaredMultiplicityMember is the nameless MultiplicityRange a usage's written range
 // (`[4]`) declares, owned at the clause as the conversion writes it; nil without a range.
+// A transition declares one before its `first` (SysML v2 8.2.2.18.3 TransitionUsage).
 func (m *Model) DeclaredMultiplicityMember(sym *symbols.Symbol) *symbols.Symbol {
-	if m == nil || sym == nil || sym.Implicit != nil || sym.Chain != nil || sym.Expr != nil ||
-		(!sym.DeclaresUsage() && !DeclaresEndFeature(sym) && sym.Kind != symbols.SymbolCrossFeature) {
+	if m == nil || sym == nil || sym.Implicit != nil || sym.Chain != nil || sym.Expr != nil {
+		return nil
+	}
+	if _, transition := sym.Decl.(*ast.TransitionMember); !transition &&
+		!sym.DeclaresUsage() && !DeclaresEndFeature(sym) && sym.Kind != symbols.SymbolCrossFeature {
 		return nil
 	}
 	mult := UsageMultiplicityOf(sym)

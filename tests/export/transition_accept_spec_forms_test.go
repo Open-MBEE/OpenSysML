@@ -20,6 +20,8 @@ func TestTransitionAndAcceptFormsComeBackFromTheGraphAlone(t *testing.T) {
 		{"payload identified by its short name alone", "state def S {\n        attribute key : ScalarValues::Boolean;\n        state a;\n        state b;\n        transition first a accept <e> when key then b;\n    }", "sysml:AcceptActionUsage"},
 		{"transition stating ordered without bounds", "state def S {\n        state a;\n        state b;\n        transition t1 ordered first a then b;\n    }", "sysml:isOrdered"},
 		{"transition stating bounds with no typing", "state def S {\n        state a;\n        state b;\n        transition t0 first a then b;\n        transition t1 [2] nonunique subsets t0 first a then b;\n    }", "sysml:upperBound"},
+		{"transition stating nonunique without bounds", "state def S {\n        state a;\n        state b;\n        transition t1 nonunique first a then b;\n    }", "sysml:isUnique"},
+		{"payload stating nonunique without bounds", "action def A {\n        accept msg : M nonunique;\n    }", "sysml:isUnique"},
 		{"payload stating ordered without bounds", "action def A {\n        accept msg : M ordered;\n    }", "sysml:isOrdered"},
 		{"terminate ending in a body", "action def A {\n        terminate {\n            action process;\n        }\n    }", "sysml:TerminateActionUsage"},
 		{"terminate of a target ending in an empty body", "action def A {\n        action p;\n        terminate p {\n        }\n    }", "sysml:TerminateActionUsage"},

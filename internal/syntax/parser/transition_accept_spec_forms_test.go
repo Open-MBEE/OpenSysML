@@ -189,16 +189,29 @@ func TestTransitionAcceptsShortNamedPayloadWithTrigger(t *testing.T) {
 
 // A MultiplicityPart may be `ordered` or `nonunique` with no bounds (SysML v2 8.2.2.6).
 func TestMultiplicityPartOfFlagsAlone(t *testing.T) {
-	file, p := parseSpecForm(t, "state def S { state a; state b; transition t ordered first a accept msg : M nonunique then b; }")
-	if len(p.Diagnostics) != 0 {
-		t.Fatalf("diagnostics = %v, want none", p.Diagnostics)
-	}
-	tm := findNode[*ast.TransitionMember](t, file)
-	if !tm.IsOrdered || tm.Multiplicity != nil {
-		t.Errorf("transition ordered = %t multiplicity = %v, want ordered with no bounds", tm.IsOrdered, tm.Multiplicity)
-	}
-	payload, ok := tm.Trigger.(*ast.Usage)
-	if !ok || !payload.IsNonunique || payload.Multiplicity != nil {
-		t.Errorf("payload = %#v, want nonunique with no bounds", tm.Trigger)
+	for _, flag := range []string{"ordered", "nonunique"} {
+		file, p := parseSpecForm(t, "state def S { state a; state b; transition t "+flag+" first a then b; }")
+		if len(p.Diagnostics) != 0 {
+			t.Fatalf("transition %s: diagnostics = %v, want none", flag, p.Diagnostics)
+		}
+		tm := findNode[*ast.TransitionMember](t, file)
+		if tm.IsOrdered != (flag == "ordered") || tm.IsNonunique != (flag == "nonunique") || tm.Multiplicity != nil {
+			t.Errorf("transition %s: ordered = %t nonunique = %t multiplicity = %v, want the flag with no bounds", flag, tm.IsOrdered, tm.IsNonunique, tm.Multiplicity)
+		}
+
+		file, p = parseSpecForm(t, "action def A { accept msg : M "+flag+"; }")
+		if len(p.Diagnostics) != 0 {
+			t.Fatalf("accept %s: diagnostics = %v, want none", flag, p.Diagnostics)
+		}
+		var payload *ast.Usage
+		ast.Inspect(file, func(n ast.Node) bool {
+			if u, ok := n.(*ast.Usage); ok && u.Ident.Name == "msg" {
+				payload = u
+			}
+			return true
+		})
+		if payload == nil || payload.IsOrdered != (flag == "ordered") || payload.IsNonunique != (flag == "nonunique") || payload.Multiplicity != nil {
+			t.Errorf("accept %s: payload = %#v, want the flag with no bounds", flag, payload)
+		}
 	}
 }
