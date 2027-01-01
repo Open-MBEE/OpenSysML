@@ -195,10 +195,6 @@ func (r *run) encode() (refusal error, err error) {
 		return &UnsupportedError{Construct: "asserted constraint beside a machine",
 			Reason: "a machine the performing object exhibits may take a transition while the constraint is checked; the encoding does not carry the machine's transitions"}, nil
 	}
-	if slices.ContainsFunc(asserted, func(a runtime.Asserted) bool { return a.Kind == runtime.AssertionSatisfaction }) {
-		return &UnsupportedError{Construct: "satisfaction of the performing object",
-			Reason: "the performing object's type asserts a satisfy usage of it at every state; the encoding does not carry the requirement's subject"}, nil
-	}
 	asserted = append(slices.Clip(asserted), attached...)
 	encoding, err := EncodeAsserting(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, asserted, Unrolling{Moves: r.moves, Loops: r.unroll})
 	if err != nil {
