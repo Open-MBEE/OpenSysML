@@ -791,6 +791,15 @@ func (e *Encoding) resolve(v *solve.Var) *solve.Var {
 	return v
 }
 
+// written is the variable the states carry for the feature name resolves to in scope.
+func (e *Encoding) written(name string, scope *symbols.Scope) *solve.Var {
+	translated := e.translatedName(name, scope)
+	if v, ok := e.features[translated]; ok {
+		return v
+	}
+	return e.aliases[translated]
+}
+
 // expression translates node once, in scope, registering the features it reads.
 func (e *Encoding) expression(node *lower.ExprEntry, scope *symbols.Scope, within, label string) (*solve.Expression, error) {
 	if expr, ok := e.exprs[node]; ok {
@@ -1925,7 +1934,7 @@ func (e *Encoding) statements(x *nodeEffect, body []lower.Statement, path *solve
 	for _, stmt := range body {
 		switch s := stmt.(type) {
 		case lower.Assign:
-			target := e.features[e.translatedName(s.Target, s.Scope)]
+			target := e.written(s.Target, s.Scope)
 			value, defined := x.env.evaluate(e.exprs[node.entry(s.ValueID)])
 			x.fail(path, defined)
 			e.write(x, path, target, value, where)

@@ -67,6 +67,24 @@ const generalActionModel = `package P {
 }
 `
 
+// redefinedAsOneModel: the action of the general type writes a then b, which the object's type
+// redefines as the one feature c the requirement reads.
+const redefinedAsOneModel = `package P {
+	private import ScalarValues::*;
+	requirement def Bounded { subject s : Sub; require constraint { s.c <= 1 } }
+	part def Base {
+		attribute a : Integer;
+		attribute b : Integer;
+		action run { first start; then action s1 { assign a := 1; } then action s2 { assign b := 2; } then done; }
+	}
+	part def Sub :> Base {
+		attribute c : Integer :>> a, b := 0;
+		satisfy requirement sat : Bounded;
+	}
+	part obj : Sub;
+}
+`
+
 // statedByAPartModel: a part the performing object holds states the satisfaction and exhibits
 // a machine; both conform to the subject's type and only the performing object's n is written.
 const statedByAPartModel = `package P {
@@ -391,6 +409,18 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 				}
 			})
 		}
+	})
+
+	t.Run("SMTWritesTwoFeaturesTheObjectRedefinesAsOne", func(t *testing.T) {
+		needsSolver(t)
+		model := write(t, redefinedAsOneModel)
+		run(t, 1, "violation: satisfy sat is false after 3 moves",
+			"-engine", "check", "-action", "P::Base::run P::obj", model)
+		run(t, 1, "at step 3: satisfaction satisfy sat: require condition evaluated to false: s.c <= 1",
+			"-engine", "smt", "-action", "P::Base::run P::obj", model)
+		unstated := write(t, strings.Replace(redefinedAsOneModel, "satisfy requirement sat : Bounded;", "", 1))
+		run(t, 0, "standing: no deadlock or failure (proved over schedules: by smt)",
+			"-engine", "smt", "-action", "P::Base::run P::obj", unstated)
 	})
 
 	t.Run("SMTLeavesASatisfactionAnotherObjectStatesNotCovered", func(t *testing.T) {
