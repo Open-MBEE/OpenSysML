@@ -1836,10 +1836,11 @@ func (t *Transition) stateTrigger(trigger ast.Node) {
 func AcceptedNames(trigger ast.Node) []string {
 	switch t := trigger.(type) {
 	case *ast.AcceptEvent:
-		if t.Payload == nil || !t.Payload.Ident.HasName() {
+		if t.Payload == nil || !t.Payload.Ident.Declared() {
 			return nil
 		}
-		return []string{t.Payload.Ident.Name}
+		name, _ := t.Payload.Ident.DeclaredName()
+		return []string{name}
 	case *ast.CallEvent:
 		if len(t.Parameters) == 0 {
 			return nil
