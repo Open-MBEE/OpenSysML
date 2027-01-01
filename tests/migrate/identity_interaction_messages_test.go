@@ -179,6 +179,53 @@ func TestMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.T) {
 	}
 }
 
+// A message written without a name keeps its xmi:id, its call's and its parameter's against a diagram
+// of another document that writes it, whose view takes none; it gives way where an element writes it too.
+func TestMessageWithoutANameKeepsItsIdAgainstADiagram(t *testing.T) {
+	rig := fixtureWith(t, "rig_interactions")
+	const call = "Model::Rig::Spinup::m::callSpinReceived::callSpin"
+	diagram := secondModel(viewDiagram("_mSpin2", "Second BDD", ""))
+	clash := bytes.Replace(secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="_mSpin2" name="Clash"/>`), []byte(`xmi:id="_m2" name="Second"`), []byte(`xmi:id="_m3" name="Third"`), 1)
+	for name, c := range map[string]struct {
+		others [][]byte
+		kept   bool
+	}{
+		"a diagram":                {[][]byte{diagram}, true},
+		"a diagram and an element": {[][]byte{diagram, clash}, false},
+	} {
+		for order, documents := range map[string][][]byte{
+			"the interaction's document first": append([][]byte{rig}, c.others...),
+			"the other documents first":        append(append([][]byte{}, c.others...), rig),
+		} {
+			t.Run(name+", "+order, func(t *testing.T) {
+				r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, documents...), migrate.Options{ProjectID: "p"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantClean(t, "rig.sysml", r)
+				table, idx := identityTable(t, r.Notation)
+				if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
+					t.Errorf("_mSpin2 is written %d times", n)
+				}
+				if !c.kept {
+					wantIdentity(t, table, idx, "Third::Clash", "_mSpin2", "p")
+					wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
+					return
+				}
+				wantIdentity(t, table, idx, "Model::Rig::Spinup::callSpin", "_mSpin2", "p")
+				wantIdentity(t, table, idx, call, "_mSpin2-call", "p")
+				wantIdentity(t, table, idx, call+"::rpm", "_mSpin2Rpm", "p")
+				for _, e := range entriesFor(r, "_mSpin2") {
+					if e.Kind == "Message" && strings.Contains(e.Note, "identity") {
+						t.Errorf("message entry = %+v", e)
+					}
+				}
+			})
+		}
+	}
+}
+
 // The call and the parameter of a message written without a name give way, with a note, to an
 // element of another document of the archive that writes their id; the message keeps its own.
 func TestCallOfAMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.T) {
