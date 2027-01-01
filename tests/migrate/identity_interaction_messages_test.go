@@ -179,30 +179,38 @@ func TestMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.T) {
 	}
 }
 
-// A message written without a name gives way to a declaration made for another element that
-// takes that element's xmi:id: the action performed for a reception, the parameter of a pin.
+// A message written without a name, into a gate too, gives way to a declaration made for
+// another element that takes that element's xmi:id, whatever the element is.
 func TestMessageWithoutANameGivesWayToADeclarationMadeForAnotherElement(t *testing.T) {
-	interaction := fixtureWith(t, "rig_interactions")
-	for kind, c := range map[string]struct {
-		other  []byte
-		holder string
-	}{
-		"a reception": {secondModel(`
-    <packagedElement xmi:type="uml:Signal" xmi:id="_sg9" name="Stop"/>
-    <packagedElement xmi:type="uml:Class" xmi:id="_c9" name="Alpha">
-      <ownedReception xmi:type="uml:Reception" xmi:id="_mSpin2" name="Stop" signal="_sg9"/>
-    </packagedElement>`), "Second::Alpha::stop"},
-		"a pin": {fixtureWith(t, "accept_payload_name", `xmi:id="_m" name="Model"`, `xmi:id="_m9" name="Other"`,
-			`xmi:id="_payload"`, `xmi:id="_mSpin2"`), "Other::AccProbe::Wait::wait::s3"},
-	} {
-		note := "its xmi:id is not written as its identity: _mSpin2 is the xmi:id of another element as well, the identity of " + c.holder
+	rig := fixtureWith(t, "rig_interactions")
+	relay := fixtureWith(t, "interaction_use", `xmi:id="_ryCmd" name="cmd"`, `xmi:id="_ryCmd"`)
+	holders := map[string]string{
+		"a reception":                   "Second::Alpha::stop",
+		"a named constraint":            "Second::Alpha::pos",
+		"an unnamed constraint":         "Second::Alpha::Constraint",
+		"an input pin":                  "Second::FlowB::Compute::x",
+		"an association without a name": "Second::'Pilot to Fly'",
+		"the result of reading self":    "Second::Box::run::self2::result",
+	}
+	type clash struct {
+		interaction, other []byte
+		id, holder         string
+	}
+	clashes := map[string]clash{"a reception, into a gate": {
+		relay, bytes.ReplaceAll(madeForAnother()["a reception"], []byte("_mSpin2"), []byte("_ryCmd")), "_ryCmd", holders["a reception"],
+	}}
+	for kind, holder := range holders {
+		clashes[kind] = clash{rig, madeForAnother()[kind], "_mSpin2", holder}
+	}
+	for kind, c := range clashes {
+		note := "its xmi:id is not written as its identity: " + c.id + " is the xmi:id of another element as well, the identity of " + c.holder
 		for name, o := range map[string]struct {
 			documents [][]byte
 			noted     bool
 		}{
-			// One entry is kept for an xmi:id: the other element's where its document is read last.
-			"the interaction's document first": {[][]byte{interaction, c.other}, false},
-			"the other document first":         {[][]byte{c.other, interaction}, true},
+			// One entry is kept for an xmi:id: the other element's own where its document is read last.
+			"the interaction's document first": {[][]byte{c.interaction, c.other}, false},
+			"the other document first":         {[][]byte{c.other, c.interaction}, true},
 		} {
 			t.Run(kind+", "+name, func(t *testing.T) {
 				r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, o.documents...), migrate.Options{ProjectID: "p"})
@@ -211,18 +219,46 @@ func TestMessageWithoutANameGivesWayToADeclarationMadeForAnotherElement(t *testi
 				}
 				wantClean(t, "rig.sysml", r)
 				table, idx := identityTable(t, r.Notation)
-				wantIdentity(t, table, idx, c.holder, "_mSpin2", "p")
-				if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
-					t.Errorf("_mSpin2 is written %d times", n)
+				wantIdentity(t, table, idx, strings.ReplaceAll(c.holder, "'", ""), c.id, "p")
+				if n := bytes.Count(r.Notation, []byte(`id = "`+c.id+`"`)); n != 1 {
+					t.Errorf("%s is written %d times", c.id, n)
 				}
-				wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
-				wantNoMadeIdentity(t, r.Notation, "_mSpin2Rpm")
-				entries := entriesFor(r, "_mSpin2")
+				wantNoMadeIdentity(t, r.Notation, c.id+"-call")
+				wantNoMadeIdentity(t, r.Notation, c.id+"Rpm")
+				entries := entriesFor(r, c.id)
 				if len(entries) != 1 || strings.Contains(entries[0].Note, note) != o.noted {
 					t.Errorf("entries = %+v, want the note %q: %v", entries, note, o.noted)
 				}
 			})
 		}
+	}
+}
+
+// A call's target pin takes its xmi:id where the flow that feeds it reaches it; read before
+// the message's document, the flow reaches the message, the pin is not written and the
+// message keeps the id.
+func TestMessageWithoutANameAndACallTargetPinOfItsId(t *testing.T) {
+	interaction := fixtureWith(t, "rig_interactions")
+	other := secondModel(strings.ReplaceAll(strings.ReplaceAll(createdTarget, `"_`, `"_t9`), "_t9callTgt", "_mSpin2"))
+	for name, c := range map[string]struct {
+		documents [][]byte
+		holder    string
+	}{
+		"the interaction's document first": {[][]byte{interaction, other}, "Second::Build::spin::target"},
+		"the other document first":         {[][]byte{other, interaction}, "Model::Rig::Spinup::callSpin"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, c.documents...), migrate.Options{ProjectID: "p"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantClean(t, "rig.sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, c.holder, "_mSpin2", "p")
+			if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
+				t.Errorf("_mSpin2 is written %d times", n)
+			}
+		})
 	}
 }
 
@@ -386,5 +422,53 @@ func TestCallOfAMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.
 				}
 			})
 		}
+	}
+}
+
+// madeForAnother are second documents in which a declaration made for an element takes
+// the xmi:id _mSpin2 that element writes, by the kind of the element.
+func madeForAnother() map[string][]byte {
+	return map[string][]byte{
+		"a reception": secondModel(`
+    <packagedElement xmi:type="uml:Signal" xmi:id="_sg9" name="Stop"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_c9" name="Alpha">
+      <ownedReception xmi:type="uml:Reception" xmi:id="_mSpin2" name="Stop" signal="_sg9"/>
+    </packagedElement>`),
+		"a named constraint": secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="_c9" name="Alpha">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_c9x" name="x"/>
+      <ownedRule xmi:type="uml:Constraint" xmi:id="_mSpin2" name="pos" constrainedElement="_c9">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="_c9s"><body>x > 0</body><language>SysML</language></specification>
+      </ownedRule>
+    </packagedElement>`),
+		"an unnamed constraint": secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="_c9" name="Alpha">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_c9x" name="x"/>
+      <ownedRule xmi:type="uml:Constraint" xmi:id="_mSpin2" constrainedElement="_c9">
+        <specification xmi:type="uml:OpaqueExpression" xmi:id="_c9s"><body>x > 0</body><language>SysML</language></specification>
+      </ownedRule>
+    </packagedElement>`),
+		"an input pin": secondModel(`
+    <packagedElement xmi:type="uml:Activity" xmi:id="_a9" name="FlowB">
+      <node xmi:type="uml:InitialNode" xmi:id="_a9i"/>
+      <node xmi:type="uml:OpaqueAction" xmi:id="_a9c" name="Compute">
+        <inputValue xmi:type="uml:InputPin" xmi:id="_mSpin2" name="x"/>
+      </node>
+      <node xmi:type="uml:ActivityFinalNode" xmi:id="_a9f"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_a9e1" source="_a9i" target="_a9c"/>
+      <edge xmi:type="uml:ControlFlow" xmi:id="_a9e2" source="_a9c" target="_a9f"/>
+    </packagedElement>`),
+		"an association without a name": secondModel(`
+    <packagedElement xmi:type="uml:Actor" xmi:id="_p9" name="Pilot"/>
+    <packagedElement xmi:type="uml:UseCase" xmi:id="_u9" name="Fly"/>
+    <packagedElement xmi:type="uml:Association" xmi:id="_mSpin2" memberEnd="_p9e _u9e">
+      <ownedEnd xmi:type="uml:Property" xmi:id="_p9e" type="_p9" association="_mSpin2"/>
+      <ownedEnd xmi:type="uml:Property" xmi:id="_u9e" type="_u9" association="_mSpin2"/>
+    </packagedElement>`),
+		"the result of reading self": secondModel(`<packagedElement xmi:type="uml:Class" xmi:id="_box" name="Box">` + objectWriteFeatures +
+			objectWriteActivity("", `<node xmi:type="uml:ReadSelfAction" xmi:id="_self" name="self">
+          <result xmi:type="uml:OutputPin" xmi:id="_mSpin2" name="result" type="_box"/>
+        </node>`, "", "_self") + `</packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_child" name="Child"/>`),
 	}
 }
