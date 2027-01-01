@@ -243,12 +243,14 @@ var closedFields = map[string]fieldDisposition{
 	"Subflow.Deferred":                  fieldClosed,
 	"PerformedType.Target":              fieldClosed,
 	"PerformedType.Referrer":            fieldClosed,
-	"PerformedType.Name":                fieldClosed,
+	"PerformedType.Name":                fieldDerived, // the last segment of target or of referrer's reference
 	"PerformedType.Path":                fieldDerived, // the chain of referrer as written
 	"PerformedType.Segments":            fieldDerived, // the segments of target
 	"PerformedType.Global":              fieldDerived, // the leading `::` of target
 	"PerformedType.Callee":              fieldDerived, // what the name denotes in Scope
-	"PerformedType.Referenced":          fieldClosed,
+	"PerformedType.Referenced":          fieldDerived, // whether referrer names the action
+	"PerformedType.Named":               fieldDerived, // whether a name was written
+	"PerformedType.Simple":              fieldDerived, // whether the name is one segment
 	"PerformedType.Chained":             fieldDerived, // whether referrer names a chain
 	"PerformedType.Self":                fieldDerived, // whether Callee is referrer
 	"PerformedType.Performer":           fieldDerived, // the operand of referrer's chain

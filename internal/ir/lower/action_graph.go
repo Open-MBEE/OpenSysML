@@ -209,6 +209,9 @@ type PerformedType struct {
 	// Referenced is set for an action named by reference subsetting, Chained for a
 	// `part.callee` among those, and Self when the reference names the node itself.
 	Referenced, Chained, Self bool
+	// Named is set when a name was written, which `''` is too, and Simple when it is
+	// written as one segment and not as a `part.callee`.
+	Named, Simple bool
 	// Performer is the operand of a `part.callee`, which denotes the object performing.
 	Performer program.ExprID
 	Scope     *symbols.Scope
@@ -220,9 +223,6 @@ type NameSegment struct {
 	Text    string
 	Chained bool
 }
-
-// Names reports whether the record names an action; an empty Name can be a written name.
-func (p PerformedType) Names() bool { return len(p.Segments) > 0 || p.Referenced }
 
 // performedDraft is a performed type as lowering finds it written: target for one
 // performed by typing, else referrer, the redefined node performing by reference subsetting.
@@ -247,6 +247,8 @@ func (d performedDraft) fill(p *PerformedType, resolver *resolve.Resolver, exprs
 	switch {
 	case d.target != nil:
 		p.Name = d.target.Text()
+		p.Named = true
+		p.Simple = len(d.target.Parts) == 1
 		p.Global = d.target.Global
 		for _, seg := range d.target.Parts {
 			p.Segments = append(p.Segments, NameSegment{Text: seg.Text, Chained: seg.Chained})
@@ -263,6 +265,8 @@ func (d performedDraft) fill(p *PerformedType, resolver *resolve.Resolver, exprs
 		}
 		p.Referenced = true
 		p.Name = call.Target.Text()
+		p.Named = true
+		p.Simple = call.Chain == nil && len(call.Target.Parts) == 1
 		scope := p.Scope
 		var target ast.Node = call.Target
 		if call.Chain != nil {

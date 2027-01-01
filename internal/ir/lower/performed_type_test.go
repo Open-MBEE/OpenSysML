@@ -47,6 +47,9 @@ func TestPerformedTypeNamesTheCalleeLoweringResolved(t *testing.T) {
 		if len(got.Segments) != 1 || got.Segments[0].Text != "Foo" || got.Global {
 			t.Errorf("segments = %+v, want the one segment Foo", got.Segments)
 		}
+		if !got.Named || !got.Simple {
+			t.Errorf("named, simple = %v, %v, want a name of one segment", got.Named, got.Simple)
+		}
 		if got.Callee == nil || got.Callee.Name != "Foo" {
 			t.Errorf("callee = %v, want Foo", got.Callee)
 		}
@@ -61,6 +64,9 @@ func TestPerformedTypeNamesTheCalleeLoweringResolved(t *testing.T) {
 		`, "Derived", "c2")
 		if got.Name != "close" || !got.Referenced || got.Chained || got.Self || got.Segments != nil {
 			t.Fatalf("performed = %+v, want close by reference", got)
+		}
+		if !got.Named || !got.Simple {
+			t.Errorf("named, simple = %v, %v, want a name of one segment", got.Named, got.Simple)
 		}
 		if got.Callee == nil || got.Callee.Name != "close" {
 			t.Errorf("callee = %v, want close", got.Callee)
@@ -77,11 +83,24 @@ func TestPerformedTypeNamesTheCalleeLoweringResolved(t *testing.T) {
 		if got.Name != "close" || got.Path != "v.close" || !got.Referenced || !got.Chained || got.Self {
 			t.Fatalf("performed = %+v, want v.close by reference", got)
 		}
+		if !got.Named || got.Simple {
+			t.Errorf("named, simple = %v, %v, want a name written as a chain", got.Named, got.Simple)
+		}
 		if got.Performer == 0 {
 			t.Error("the part performing has no expression")
 		}
 		if got.Callee == nil || got.Callee.Name != "close" || got.Callee.Owner() == nil || got.Callee.Owner().Name != "Vehicle" {
 			t.Errorf("callee = %v, want Vehicle::close", got.Callee)
+		}
+	})
+	t.Run("empty name", func(t *testing.T) {
+		got := performedIn(t, `
+			action def '';
+			action def Base { action a : ''; }
+			action def Derived :> Base { action a2 :>> a; }
+		`, "Derived", "a2")
+		if got.Name != "" || !got.Named || !got.Simple || got.Callee == nil {
+			t.Fatalf("performed = %+v, want the written empty name denoting its action", got)
 		}
 	})
 	t.Run("unresolved", func(t *testing.T) {

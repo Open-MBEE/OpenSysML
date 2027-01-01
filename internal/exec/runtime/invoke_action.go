@@ -82,7 +82,7 @@ func (inv actionInvocation) chained() bool {
 // simplyNamed reports whether the invocation names its action by one segment.
 func (inv actionInvocation) simplyNamed() bool {
 	if p := inv.resolved; p != nil {
-		return !p.Chained && len(p.Segments) == 1
+		return p.Simple
 	}
 	return inv.chain == nil && len(inv.target.Parts) == 1
 }
@@ -117,7 +117,7 @@ func nestedInvocationInGraph(graph *lower.ActionGraph, usage *ast.Usage) (action
 		return actionInvocation{}, false
 	}
 	performed, ok := graph.PerformedOf(nodeID(graph, usage))
-	if !ok || !performed.Names() {
+	if !ok || !performed.Named {
 		return actionInvocation{}, false
 	}
 	return actionInvocation{resolved: &performed, exprs: graph.Exprs, scope: performed.Scope}, true
@@ -133,7 +133,7 @@ func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (a
 // mergedTypedInvocationAt is the action the node behind id merges the typed body of, if it does.
 func mergedTypedInvocationAt(graph *lower.ActionGraph, id program.NodeID) (actionInvocation, bool) {
 	typed, ok := graph.MergedTypeOf(id)
-	if !ok || !typed.Names() {
+	if !ok || !typed.Named {
 		return actionInvocation{}, false
 	}
 	return actionInvocation{resolved: &typed, exprs: graph.Exprs, scope: typed.Scope}, true
