@@ -947,14 +947,37 @@ func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
 }
 
 // branchLinkParameter reports a transition whose link parameter takes no name: the one a decision's branch
-// owns, where a transition written with `first` names it after the library feature it redefines.
+// owns, where a transition written with `first` names it after the library feature it redefines. A document
+// that leaves derived names out tells the two apart by nothing, so there a branch is only a transition that
+// leaves the decision before it and states what a branch can write.
 func (d *decoder) branchLinkParameter(el *element) bool {
 	parameters := d.parameterChildren(el)
 	if len(parameters) == 0 {
 		return false
 	}
-	name, named := d.nameOf(parameters[0], rdf.SysML+pName)
-	return !named || name == ""
+	if name, named := d.nameOf(parameters[0], rdf.SysML+pName); named && name != "" {
+		return false
+	}
+	if !d.namesOmitted {
+		return true
+	}
+	before := d.precedingSource(el)
+	if before == nil || before.metaclass != mDecision {
+		return false
+	}
+	for _, property := range []string{pSource, pSourceFeature} {
+		for _, stated := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+property) {
+			if stated != rdf.IRI(before.iri) {
+				return false
+			}
+		}
+	}
+	trigger, err := d.transitionTrigger(el)
+	if err != nil || len(trigger) > 0 {
+		return false
+	}
+	effect, body, hasEffect, hasBody, err := d.transitionMembers(el)
+	return err == nil && !hasEffect && len(effect) == 0 && !hasBody && len(body) == 0
 }
 
 // precedingSource is the member before el that a positional end is read from:

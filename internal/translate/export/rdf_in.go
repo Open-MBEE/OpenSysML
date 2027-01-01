@@ -199,6 +199,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	// mints what this mapping collapses; complete it with the collapsed
 	// properties and qualified names the decoder reads before anything else.
 	documentEnds := documentEndsOf(graph, metaclasses)
+	namesOmitted := omitsDerivedNames(graph)
 	graph, statedNames, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		return nil, "", err
@@ -234,7 +235,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 			warn(message)
 		}
 	}
-	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, documentEnds, report, "", library)
+	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, documentEnds, namesOmitted, report, "", library)
 	if unrecorded && err == nil {
 		// A rendering with no reference to check was never read back, so it is read here: SysML
 		// is only what the graph is written as when the notation parses as SysML.
@@ -250,7 +251,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	if errors.As(err, &unparsed) && (unrecorded && unparsed.unparsed || unparsed.kermlOnly) {
 		// Notation no grammar is recorded for, which does not read as SysML or holds what only
 		// KerML writes, is KerML if it reads as that; a graph recording SysML is refused again.
-		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, documentEnds, report, "kerml", library)
+		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, documentEnds, namesOmitted, report, "kerml", library)
 		if kermlErr == nil {
 			return kerml, "kerml", nil
 		}
@@ -266,11 +267,11 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
 // that grammar ("" for a buffer read with no extension) and whether the graph records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
-	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, documentEnds map[string]documentEnds, report func(string), language string, library *Library,
+	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, documentEnds map[string]documentEnds, namesOmitted bool, report func(string), language string, library *Library,
 ) (notation []byte, written string, unrecorded bool, err error) {
 	first := newDecoder(graph, metaclasses, statedNames, nil, report, library)
 	first.unrecordedLanguage = language
-	first.documentEnds = documentEnds
+	first.documentEnds, first.namesOmitted = documentEnds, namesOmitted
 	text, roots, err := first.notation()
 	if err != nil {
 		return nil, "", false, err
@@ -288,7 +289,7 @@ func spellNotation(
 	for {
 		d := newDecoder(graph, metaclasses, statedNames, names, report, library)
 		d.unrecordedLanguage = language
-		d.documentEnds = documentEnds
+		d.documentEnds, d.namesOmitted = documentEnds, namesOmitted
 		if text, _, err = d.notation(); err != nil {
 			return nil, "", unrecorded, err
 		}
@@ -425,6 +426,16 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		}
 	}
 	return stated
+}
+
+// omitsDerivedNames reports an element-form graph none of whose elements states a name it does not declare.
+func omitsDerivedNames(graph *rdf.Graph) bool {
+	if !externalElementForm(graph) {
+		return false
+	}
+	return !slices.ContainsFunc(graph.SubjectsView(), func(subject rdf.Term) bool {
+		return graph.HasProperty(subject, rdf.SysML+pName) && !graph.HasProperty(subject, rdf.SysML+pDeclaredName)
+	})
 }
 
 // wantSuccessions records what the graph states of the ends of the successions each body owns, in the
@@ -915,6 +926,9 @@ type decoder struct {
 	unrecordedLanguage string
 	// documentEnds is what the document stated of the ends of its successions before it was normalized.
 	documentEnds map[string]documentEnds
+	// namesOmitted holds an element-form document that states no derived name, so that an element without
+	// one is not thereby unnamed.
+	namesOmitted bool
 	// statedNames are the subjects whose sysml:qualifiedName the graph itself
 	// stated, as against one derived for it; only a stated positional name
 	// (`Owner::@3`) places its member.

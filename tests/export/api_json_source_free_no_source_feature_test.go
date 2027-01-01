@@ -35,6 +35,23 @@ func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 	readsBackWithout(t, models, "Succession", drops)
 }
 
+// A document that leaves the derived names out names no link parameter of a transition, which is how a
+// decision's branch owns its own: only a transition leaving the decision before it is then written as a branch.
+func TestTransitionReadsBackFromInterchangeWithoutDerivedNames(t *testing.T) {
+	t.Parallel()
+	models := []string{
+		`package T { attribute def Sig; state def S { state a; state b; transition first a accept Sig then b; } }`,
+		`package T { attribute def Sig; state def S { state a; state b; transition t first a accept Sig then b; } }`,
+		`package T { attribute def Sig; state def S { state a; accept Sig then b; state b; } }`,
+		`package T { attribute def Sig; state def S { state a; state b; transition first a accept Sig if true do action x then b; } }`,
+		`package T { state def S { state a; state b; transition first a then b; } }`,
+		`package T { action s { action a; action b; first a if true then b; } }`,
+		`package T { action s { action b; action a; first a if true then b; } }`,
+		`package T { action s { action b; decide d; if true then b; else done; } }`,
+	}
+	readsBackWithout(t, models, "", []string{"name", "name qualifiedName"})
+}
+
 // readsBackWithout removes each set of properties from every element of a metaclass with the prefix, in
 // the interchange document of each model under both id forms, and requires the graph of the whole document back.
 func readsBackWithout(t *testing.T, models []string, prefix string, drops []string) {
