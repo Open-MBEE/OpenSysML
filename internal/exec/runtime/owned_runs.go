@@ -5,7 +5,9 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // ownedRun is a run, by action or state, of a behavior an object's type declares without `perform`
@@ -80,16 +82,21 @@ func (ctx *Context) runUnderWay(run ownedRun) bool {
 	return !waiter.finished() && slices.Contains(ctx.clock.waiters, waiter)
 }
 
-// runStoodFor is the run inst stands for in its owner's feature: the one the evaluation is within,
-// else the latest under way, else the latest; false where a performance runs as inst or none ran.
+// runStoodFor is the run inst stands for in its owner's feature, as runOf picks it; false where
+// a performance runs as inst.
 func (ctx *Context) runStoodFor(inst *Instance, within []frame) (ownedRun, bool) {
 	if inst.owner == nil || inst.performed || len(inst.owner.runs) == 0 {
 		return ownedRun{}, false
 	}
-	feature := inst.owner.FeatureValues[inst.ownerFeature]
+	return ctx.runOf(inst.owner, inst.owner.FeatureValues[inst.ownerFeature], within)
+}
+
+// runOf is the run self keeps under fv that answers for one value of it: the one the evaluation
+// is within, else the latest under way, else the latest; false where none ran.
+func (ctx *Context) runOf(self *Instance, fv *FeatureValue, within []frame) (ownedRun, bool) {
 	var latest, underWay ownedRun
-	for _, run := range inst.owner.runs {
-		if run.feature != feature {
+	for _, run := range self.runs {
+		if run.feature != fv {
 			continue
 		}
 		if slices.ContainsFunc(within, run.answers) {
@@ -118,10 +125,21 @@ func (r ownedRun) dataFrame(name string) (frame, string) {
 	return performanceFrame(r.action.root), r.action.root.key(name)
 }
 
-// unheldRuns are the runs self keeps under fv where fv, a feature of no required count, holds no
-// object to stand for them; none where it holds one.
-func (ctx *Context) unheldRuns(self *Instance, fv *FeatureValue) []ownedRun {
-	if len(self.runs) == 0 || fv.Feature.Scalar() || len(heldObjects(fv.HeldValue())) != 0 {
+// unheldRuns are the runs self keeps under fv, holding held, where no object in held is of fv's
+// own making and so stands for them: a feature requiring no value makes none, and holds at most
+// its subsetters'. A feature of at most one value holds the one run that answers for it.
+func (ec *EvalContext) unheldRuns(self *Instance, fv *FeatureValue, held []Value) []ownedRun {
+	if len(self.runs) == 0 || slices.ContainsFunc(held, func(val Value) bool {
+		id, _ := val.Object()
+		inst, ok := ec.ctx.Instance(id)
+		return ok && inst.owner == self && self.FeatureValues[inst.ownerFeature] == fv
+	}) {
+		return nil
+	}
+	if fv.Feature.Scalar() {
+		if run, ok := ec.ctx.runOf(self, fv, ec.frames); ok {
+			return []ownedRun{run}
+		}
 		return nil
 	}
 	var runs []ownedRun
@@ -133,19 +151,106 @@ func (ctx *Context) unheldRuns(self *Instance, fv *FeatureValue) []ownedRun {
 	return runs
 }
 
-// unheldRunsNamed is the feature value sym names, on the object evaluated or one holding it, and
-// its unheldRuns.
-func (ec *EvalContext) unheldRunsNamed(sym *symbols.Symbol) (*Instance, *FeatureValue, []ownedRun) {
+// heldBesideRuns is what fv, read as open, holds as objects: all of it, or what is certain of it.
+func heldBesideRuns(fv *FeatureValue, open *openPopulation) []Value {
+	if open != nil {
+		return open.Contributed
+	}
+	return elementsOf(fv.HeldValue())
+}
+
+// unheldRunsRead is the read of fv where self keeps unheldRuns under it: undetermined, as no
+// object is the value a run is, of a count no fewer than those runs and the objects held; an
+// ended run another replaced is not kept, so more may have run.
+func (ec *EvalContext) unheldRunsRead(self *Instance, fv *FeatureValue, open *openPopulation, spelled string) (Value, bool) {
+	if !ec.ctx.keepsRuns(self, fv) {
+		return Value{}, false
+	}
+	held := heldBesideRuns(fv, open)
+	runs := ec.unheldRuns(self, fv, held)
+	if len(runs) == 0 {
+		return Value{}, false
+	}
+	ec.ctx.noteRead(self, fv)
+	count := fv.Feature.Multiplicity
+	if fewest := int64(len(held) + len(runs)); fewest > fewestOf(count) {
+		count.Lower = semantics.Bound{Value: fewest, Known: true}
+	}
+	return Value{Kind: ValUndetermined, ref: &Undetermined{
+		reason: spelled + " holds a run no object stands for", count: count, known: held, feature: fv.Feature.Symbol,
+	}}, true
+}
+
+// keepsRuns reports whether self keeps a run under fv.
+func (ctx *Context) keepsRuns(self *Instance, fv *FeatureValue) bool {
+	return slices.ContainsFunc(self.runs, func(run ownedRun) bool { return run.feature == fv })
+}
+
+// unheldRunsNamed reads the chain parts as unheldRunsMember does, through the feature sym names
+// on the object evaluated or one holding it.
+func (ec *EvalContext) unheldRunsNamed(sym *symbols.Symbol, parts []ast.NameSegment) (Value, bool, error) {
 	for inst := ec.self; inst != nil; inst = inst.owner {
 		if len(inst.runs) == 0 {
 			continue
 		}
 		if slot, ok := ec.ctx.featureSlot(inst, sym); ok && inst.FeatureValues[slot] != nil {
-			fv := inst.FeatureValues[slot]
-			return inst, fv, ec.ctx.unheldRuns(inst, fv)
+			return ec.unheldRunsMember(inst, slot, parts)
 		}
 	}
-	return nil, nil, nil
+	return Value{}, false, nil
+}
+
+// unheldRunsMember reads the chain parts from what self holds under name: its objects, then each
+// of its unheldRuns in begin order; false where there are none, or none holds the first member.
+func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast.NameSegment) (Value, bool, error) {
+	if !ec.ctx.keepsRuns(self, self.FeatureValues[name]) {
+		return Value{}, false, nil
+	}
+	fv, open, err := ec.memberFeatureValue(self, name)
+	if err != nil {
+		return Value{}, true, err
+	}
+	held := heldBesideRuns(fv, open)
+	var ran []Value
+	answered := false
+	for _, run := range ec.unheldRuns(self, fv, held) {
+		val, ok, err := ec.runMember(run, parts[0].Text, parts)
+		if err != nil {
+			return Value{}, true, err
+		}
+		if ok {
+			answered = true
+			ran = append(ran, val)
+		}
+	}
+	if !answered {
+		return Value{}, false, nil
+	}
+	ec.ctx.noteRead(self, fv)
+	if fv.Feature.Scalar() {
+		return ran[0], true, nil
+	}
+	var collected []Value
+	for _, elem := range held {
+		val, err := ec.chainMemberValue(elem, parts, name)
+		if err != nil {
+			return Value{}, true, err
+		}
+		collected = append(collected, elementsOf(val)...)
+	}
+	for _, val := range ran {
+		collected = append(collected, elementsOf(val)...)
+	}
+	val, _, err := ec.ctx.answerSequence(collected)
+	return val, true, err
+}
+
+// holds reports whether run holds name: a feature it declares, valued or not, or a stored value.
+func (r ownedRun) holds(name string) bool {
+	if r.state != nil {
+		return r.state.declaresAttribute(name)
+	}
+	return r.action.root.holds(name)
 }
 
 // adoptOwnedRunWrite has the run inst stands for hold what a write landed on fv, a feature of
@@ -156,13 +261,10 @@ func (ctx *Context) adoptOwnedRunWrite(inst *Instance, fv *FeatureValue) {
 		return
 	}
 	for _, name := range slices.Sorted(maps.Keys(inst.FeatureValues)) {
-		if inst.FeatureValues[name] != fv {
+		if inst.FeatureValues[name] != fv || !run.holds(name) {
 			continue
 		}
 		data, key := run.dataFrame(name)
-		if _, held := data.vars[key]; !held {
-			continue
-		}
 		ctx.writeBodyValue(data.cells, data.vars, key, fv.HeldValue())
 		if run.state != nil {
 			ctx.noteStateDataWrite()

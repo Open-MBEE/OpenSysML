@@ -184,12 +184,10 @@ func (ec *EvalContext) operandChainValue(operand Value, base ast.Node, parts []a
 			return Value{}, fmt.Errorf("instance ID %d not found", operand.Instance)
 		}
 	}
-	if len(elementsOf(operand)) == 0 {
+	if operand.Kind == ValUndetermined {
 		if sym, ok := ec.chainBaseSymbol(base); ok {
-			if inst, fv, runs := ec.unheldRunsNamed(sym); len(runs) != 0 {
-				if val, ok, err := ec.runsMember(inst, fv, runs, parts); ok {
-					return val, err
-				}
+			if val, ok, err := ec.unheldRunsNamed(sym, parts); ok {
+				return val, err
 			}
 		}
 	}
@@ -459,8 +457,8 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 	if !ok {
 		return ec.chainUnheldMember(inst, name, rest, from)
 	}
-	if runs := ec.ctx.unheldRuns(inst, fvDecl); len(runs) != 0 && len(rest) != 0 {
-		if val, ok, err := ec.runsMember(inst, fvDecl, runs, rest); ok {
+	if len(rest) != 0 {
+		if val, ok, err := ec.unheldRunsMember(inst, name, rest); ok {
 			return val, err
 		}
 	}
@@ -492,29 +490,6 @@ func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegm
 		return Value{}, err != nil, err
 	}
 	val, err = ec.chainMemberValue(val, parts[1:], name)
-	return val, true, err
-}
-
-// runsMember reads the chain parts from each of runs, which self keeps under fv, in begin order;
-// false where none holds its first member.
-func (ec *EvalContext) runsMember(self *Instance, fv *FeatureValue, runs []ownedRun, parts []ast.NameSegment) (Value, bool, error) {
-	var collected []Value
-	ran := false
-	for _, run := range runs {
-		val, ok, err := ec.runMember(run, parts[0].Text, parts)
-		if err != nil {
-			return Value{}, true, err
-		}
-		if ok {
-			ran = true
-			collected = append(collected, elementsOf(val)...)
-		}
-	}
-	if !ran {
-		return Value{}, false, nil
-	}
-	ec.ctx.noteRead(self, fv)
-	val, _, err := ec.ctx.answerSequence(collected)
 	return val, true, err
 }
 
