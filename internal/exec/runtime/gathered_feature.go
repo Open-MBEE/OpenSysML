@@ -115,7 +115,7 @@ func (ec *EvalContext) valueOf(g *gathered, feat scopedExpr, name string) (held 
 }
 
 // fallbackCount is how many values the `default` of feat, named name, gives where it applies. It may
-// not, so one that cannot be evaluated fails no read: its count is the one declared.
+// not, so one that cannot be evaluated fails no read: it gives as many as the feature states.
 func (ec *EvalContext) fallbackCount(feat scopedExpr, name string) (semantics.Range, error) {
 	commit, rollback := ec.ctx.beginJournal()
 	val, _, err := ec.valuedFeatureValue(name)
@@ -127,7 +127,10 @@ func (ec *EvalContext) fallbackCount(feat scopedExpr, name string) (semantics.Ra
 	if endsRun(err) {
 		return semantics.Range{}, err
 	}
-	return ec.declaredCount(feat.scope, ec.ctx.model.loweredExpr(feat.scope, feat.expr)), nil
+	if stated, ok := ec.ctx.statedMultiplicity(feat.held); ok {
+		return stated, nil
+	}
+	return openRange(), nil
 }
 
 // eitherValue is the undetermined value of a feature whose subsetters may hold none, open as they

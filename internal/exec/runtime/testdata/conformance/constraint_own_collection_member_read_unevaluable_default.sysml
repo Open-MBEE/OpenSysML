@@ -18,6 +18,18 @@ package test {
             in a : Real[0..1] subsets mid;
             true
         }
+        constraint single {
+            ref xs : Real[0..*] default = 9.0;
+            ref mid : Real[1] subsets xs default = 1.0 / 0.0;
+            in a : Real[0..1] subsets mid;
+            true
+        }
+        constraint unstated {
+            ref xs : Real[0..*] default = 9.0;
+            ref mid : Real subsets xs default = 1.0 / 0.0;
+            in a : Real[0..1] subsets mid;
+            true
+        }
         constraint beside {
             ref xs : Real[0..*];
             ref mid : Real[0..*] subsets xs default = 1.0 / 0.0;
@@ -29,6 +41,8 @@ package test {
         attribute underHolds : Boolean = under.xs == 9.0;
         attribute validValue : Real[0..*] = valid.xs;
         attribute validHolds : Boolean = valid.xs == 9.0;
+        attribute singleSize : Integer = size(single.xs);
+        attribute unstatedValue : Real[0..*] = unstated.xs;
         attribute besideValue : Real[0..*] = beside.xs;
         attribute besideHolds : Boolean = size(beside.xs) >= 1;
     }
