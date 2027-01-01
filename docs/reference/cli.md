@@ -2811,7 +2811,11 @@ the same way once it is run on the object: `subject.run.x` is what the run under
 after it, what the latest run left, for a plain run, `check`, `explore` and `smt` alike, and an
 attribute of the object valued over it follows. One run
 of `action run [0..1]` or `action run [0..*]` is read so too, and is a value of the feature:
-`isEmpty(subject.run)` is false once it ran, and `size(subject.run)` is 1. While such a feature
+`isEmpty(subject.run)` is false once it ran, and `size(subject.run)` is 1. Beside actions
+subsetting the feature the run is one value more (3 with two of them on `[0..*]` or `[2..*]`), unless
+they already fill the declared upper bound: on `[2]` two of them are all the values there are, the run is a
+performance of one, and the size stays 2. A count is never cut to the bound, so three
+on `[2]` are counted as 3. While such a feature
 holds several values at once (several runs under way, or another action subsetting it) a
 condition comparing it as one value cannot be evaluated, whatever else it reads first. Nor can
 one on the size of a `[0..*]` action run again after it ended: only the latest run is kept, so

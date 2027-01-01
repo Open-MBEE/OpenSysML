@@ -219,6 +219,79 @@ func TestRuntimeRobustnessRunsBesideSubsetters(t *testing.T) {
 	}
 }
 
+// TestRuntimeRobustnessRunsAgainstTheBound checks that a run beside subsetters that fill the
+// declared multiplicity adds no value, and that more runs or subsetters than it admits are told.
+func TestRuntimeRobustnessRunsAgainstTheBound(t *testing.T) {
+	const two, three = "action s : Run :> run; action u : Run :> run;", "action s : Run :> run; action u : Run :> run; action v : Run :> run;"
+	const clean, violated, open = CheckExhaustive, CheckViolation, CheckUnevaluated
+	for _, tc := range []struct {
+		name, features, condition, performed string
+		want                                 CheckVerdict
+	}{
+		{"exact/run", "action run : Run [2];" + two, "size(c.run) <= 2", "run", clean},
+		{"exact/count", "action run : Run [2];" + two, "size(c.run) == 2", "run", clean},
+		{"exact/values", "action run : Run [2];" + two, "size(c.run.x) == 2", "run", clean},
+		{"exact/all", "action run : Run [2];" + two, "size(c.run) <= 2 and size(c.run.x) <= 2", "run s u", clean},
+		{"exact/too_many", "action run : Run [2];" + three, "size(c.run) <= 2", "run", violated},
+		{"exact/value", "action run : Run [2];" + two, "c.run.x->ControlFunctions::forAll { in v : Integer; v <= 3 }", "run", violated},
+		{"exact/compared", "action run : Run [2];" + two, "c.run.x <= 3", "run", open},
+		{"some/run", "action run : Run [1..2];" + two, "size(c.run) <= 2", "run", clean},
+		{"some/all", "action run : Run [1..2];" + two, "size(c.run) <= 2", "run s u", clean},
+		{"some/too_many", "action run : Run [1..2];" + three, "size(c.run) <= 2", "run", violated},
+		{"up_to/run", "action run : Run [0..2];" + two, "size(c.run) <= 2", "run", clean},
+		{"up_to/all", "action run : Run [0..2];" + two, "size(c.run) <= 2", "run s u", clean},
+		{"up_to/too_many", "action run : Run [0..2];" + three, "size(c.run) <= 2", "run", violated},
+		{"up_to/room", "action run : Run [0..2]; action s : Run :> run;", "size(c.run) <= 1", "run", violated},
+		{"any/run", "action run : Run [0..*]; action s : Run :> run;", "size(c.run) == 2", "run", violated},
+		{"any/counted", "action run : Run [0..*]; action s : Run :> run;", "size(c.run) >= 1", "run", clean},
+		{"any/all", "action run : Run [0..*]; action s : Run :> run;", "size(c.run) <= 1", "run s", violated},
+		{"two_or_more", "action run : Run [2..*];" + two, "size(c.run) <= 2", "run", violated},
+		{"one/run", "action run : Run [1];", "size(c.run) == 1", "run", clean},
+		{"optional/run", "action run : Run [0..1]; action s : Run [0..1] :> run;", "size(c.run) <= 1", "run", clean},
+		{"optional/all", "action run : Run [0..1]; action s : Run :> run;", "size(c.run) <= 1", "run s", clean},
+		{"exact/counts_three", "action run : Run [2];" + three, "size(c.run) == 3", "run s u v", clean},
+		{"two_or_more/all", "action run : Run [2..*];" + two, "size(c.run) <= 2", "run s u", violated},
+		{"redefined/run", "action :>> run : Run [2];" + two, "size(c.run) == 2", "run", clean},
+		{"redefined/all", "action :>> run : Run [2];" + two, "size(c.run) == 2", "run s u", clean},
+		{"redefined/renamed", "action r :>> run : Run [2]; action s : Run :> r; action u : Run :> r;", "size(c.r) == 2", "r", clean},
+	} {
+		for order, body := range map[string]func([]string) string{
+			"sequential": func(names []string) string {
+				var b strings.Builder
+				b.WriteString("first start; ")
+				for _, name := range names {
+					fmt.Fprintf(&b, "then action p_%[1]s { perform %[1]s; } ", name)
+				}
+				return b.String() + "then done;"
+			},
+			"parallel": func(names []string) string {
+				var b strings.Builder
+				b.WriteString("first start; then fork f; ")
+				for _, name := range names {
+					fmt.Fprintf(&b, "action p_%[1]s { perform %[1]s; } first f then p_%[1]s; first p_%[1]s then j; ", name)
+				}
+				return b.String() + "join j; then done;"
+			},
+		} {
+			t.Run(tc.name+"/"+order, func(t *testing.T) {
+				general := ""
+				if strings.Contains(tc.features, ":>> run") {
+					general = ":> General"
+				}
+				m := parseLibraryModel(t, fmt.Sprintf(`package test {
+	private import ScalarValues::*;
+	private import SequenceFunctions::*;
+	action def Run { attribute x : Integer := 0; first start; then action raise { assign x := 5; } then done; }
+	part def General { action run : Run [0..*]; }
+	requirement def Limit { subject c : C; require constraint { %s } }
+	part def C %s { satisfy requirement sat : Limit; action go { %s } %s }
+}`, tc.condition, general, body(strings.Fields(tc.performed)), tc.features))
+				searchUnheldRun(t, m, "C", "C::go", false, tc.want)
+			})
+		}
+	}
+}
+
 // searchUnheldRun checks that check answers want of run performed by an object of part, and
 // that explore agrees; reasons are what each says where the satisfaction was not evaluated.
 func searchUnheldRun(t *testing.T, m *exploreModel, object, behavior string, state bool, want CheckVerdict, reasons ...string) {
@@ -261,7 +334,7 @@ func searchUnheldRun(t *testing.T, m *exploreModel, object, behavior string, sta
 	if err != nil {
 		t.Fatal(err)
 	}
-	if failed := x.FailedLinearizations() != 0; failed != (want == CheckViolation) || (!failed && x.Complete()) {
+	if failed := x.FailedLinearizations() != 0; failed != (want == CheckViolation) || (!failed && x.Complete() != (want == CheckExhaustive)) {
 		t.Errorf("explore: failed %v, complete %v, want what check answers: %s", failed, x.Complete(), want)
 	}
 	for _, reason := range reasons {

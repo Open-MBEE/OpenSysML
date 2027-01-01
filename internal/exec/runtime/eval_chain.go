@@ -525,16 +525,29 @@ func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast
 	if fv.Feature.Scalar() {
 		return ran[0], true, nil
 	}
-	var collected []Value
+	var collected, certain []Value
+	var counts []int
 	for _, elem := range held {
 		val, err := ec.chainMemberValue(elem, parts, name)
 		if err != nil {
 			return Value{}, true, err
 		}
+		counts = append(counts, len(elementsOf(val)))
 		collected = append(collected, elementsOf(val)...)
+		if ec.ctx.standsForRun(elem) {
+			certain = append(certain, elementsOf(val)...)
+		}
 	}
+	answers := len(collected)
 	for _, val := range ran {
 		collected = append(collected, elementsOf(val)...)
+		certain = append(certain, elementsOf(val)...)
+	}
+	if fillsFeature(fv, held) {
+		count := countPerformed(counts, len(ran), len(collected)-answers)
+		return Value{Kind: ValUndetermined, ref: &Undetermined{
+			reason: name + " holds a run no object stands for", count: count, known: certain,
+		}}, true, nil
 	}
 	val, _, err := ec.ctx.answerSequence(collected)
 	return val, true, err

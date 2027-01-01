@@ -176,9 +176,8 @@ func (ec *EvalContext) unheldRunsRead(self *Instance, fv *FeatureValue, open *op
 	ec.ctx.noteRead(self, fv)
 	count := fv.Feature.Multiplicity
 	fewest := int64(len(held) + len(runs))
-	if most := count.Upper; most.Known && !most.Infinite && fewest > most.Value {
-		// The feature holds no more than it declares, so a run past that adds no value.
-		fewest = max(most.Value, int64(len(runs)))
+	if fillsFeature(fv, held) {
+		fewest = int64(max(len(held), len(runs)))
 	}
 	switch {
 	case (open == nil || !open.Stopped) && !slices.ContainsFunc(runs, func(run ownedRun) bool { return run.replaced }):
@@ -189,6 +188,40 @@ func (ec *EvalContext) unheldRunsRead(self *Instance, fv *FeatureValue, open *op
 	return Value{Kind: ValUndetermined, ref: &Undetermined{
 		reason: spelled + " holds a run no object stands for", count: count, known: held, feature: fv.Feature.Symbol,
 	}}, true
+}
+
+// fillsFeature reports whether held are as many values as fv declares at most: a run beside them
+// is then a performance of one of them (KerML 1.0 §7.3.4.4), not a further value.
+func fillsFeature(fv *FeatureValue, held []Value) bool {
+	most := fv.Feature.Multiplicity.Upper
+	return most.Known && !most.Infinite && int64(len(held)) >= most.Value
+}
+
+// countPerformed is how many values the objects held answer, each as many as counts says, once
+// ran of them, whichever they are, answer the ranAnswers values of the runs they perform instead.
+func countPerformed(counts []int, ran, ranAnswers int) semantics.Range {
+	counts = slices.Sorted(slices.Values(counts))
+	kept := max(len(counts)-ran, 0)
+	fewest, most := ranAnswers, ranAnswers
+	for i := range kept {
+		fewest += counts[i]
+		most += counts[len(counts)-1-i]
+	}
+	return semantics.Range{
+		Lower: semantics.Bound{Value: int64(fewest), Known: true},
+		Upper: semantics.Bound{Value: int64(most), Known: true},
+	}
+}
+
+// standsForRun reports whether the object val denotes stands for a run its owner keeps, or is one.
+func (ctx *Context) standsForRun(val Value) bool {
+	id, _ := val.Object()
+	inst, ok := ctx.Instance(id)
+	if !ok || inst.performed {
+		return ok
+	}
+	_, ran := ctx.runStoodFor(inst, nil)
+	return ran
 }
 
 // keepsRuns reports whether self keeps a run under fv.
