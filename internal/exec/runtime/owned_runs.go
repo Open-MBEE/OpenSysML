@@ -129,9 +129,8 @@ func (r ownedRun) dataFrame(name string) (frame, string) {
 	return performanceFrame(r.action.root), r.action.root.key(name)
 }
 
-// unheldRuns are the runs self keeps under fv, holding held, where no object in held is of fv's
-// own making and so stands for them: a feature requiring no value makes none, and holds at most
-// its subsetters'. A feature of at most one value holds the one run that answers for it.
+// unheldRuns are the runs self keeps under fv that no object of fv's own making in held stands for;
+// of a feature of at most one value, the one run that answers for it.
 func (ec *EvalContext) unheldRuns(self *Instance, fv *FeatureValue, held []Value) []ownedRun {
 	if len(self.runs) == 0 || slices.ContainsFunc(held, func(val Value) bool {
 		id, _ := val.Object()
@@ -163,9 +162,8 @@ func heldBesideRuns(fv *FeatureValue, open *openPopulation) []Value {
 	return elementsOf(fv.HeldValue())
 }
 
-// unheldRunsRead is the read of fv where self keeps unheldRuns under it: undetermined, as no
-// object is the value a run is, of as many values as those runs and the objects held, or of no
-// fewer where fv may hold more: what open stops short of, or an ended run another replaced.
+// unheldRunsRead is the read of fv where self keeps unheldRuns under it: undetermined, counting those
+// runs and the objects held, or no fewer where open stops short or an ended run was replaced.
 func (ec *EvalContext) unheldRunsRead(self *Instance, fv *FeatureValue, open *openPopulation, spelled string) (Value, bool) {
 	if !ec.ctx.keepsRuns(self, fv) {
 		return Value{}, false

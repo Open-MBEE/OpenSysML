@@ -9,9 +9,8 @@ import (
 	"testing"
 )
 
-// unheldRunsModel: each object's behavior runs with no object of its feature's own making to
-// stand for the run, or has its first value written through that object; each requirement is
-// false once the behavior has run.
+// unheldRunsModel: each behavior runs with no object standing for the run, or gets its first value
+// through that object; each requirement is false once the behavior has run.
 const unheldRunsModel = `package test {
 	private import ScalarValues::*;
 	private import SequenceFunctions::*;
