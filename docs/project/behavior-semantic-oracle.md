@@ -755,7 +755,10 @@ Fixtures: `action_unordered_subactions_write_conflict` (golden, explored),
 `analysis_explore_step_order_beside_step`, `analysis_explore_performed_flow`,
 `analysis_explore_performed_flow_beside`, `analysis_explore_usage_read`,
 `analysis_explore_usage_read_in_part`, `analysis_explore_usage_read_beside_step`,
-`analysis_explore_usage_read_guard` and `analysis_explore_usage_read_guard_beside_step` (explored: the
+`analysis_explore_usage_read_guard`, `analysis_explore_usage_read_guard_beside_step`,
+`analysis_explore_usage_read_while`, `analysis_explore_usage_read_for`,
+`analysis_explore_usage_read_assert`, `calc_explore_usage_read` and
+`verification_explore_usage_read` (explored: the
 order is open inside a step that is the only one of its own flow able to act, inside an invocation
 another step stands beside, and inside a case usage whose result an expression reads), with
 `action_unordered_subactions`, `action_unordered_beside_first`, `action_unordered_nested_subactions`,

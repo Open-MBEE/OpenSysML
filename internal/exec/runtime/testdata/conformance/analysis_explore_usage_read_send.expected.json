@@ -1,0 +1,12 @@
+{
+  "libraries": true,
+  "type": "action",
+  "evaluate": "test::Use",
+  "trace": true,
+  "outputs": {
+    "r": {
+      "type": "Integer",
+      "value": 0
+    }
+  }
+}

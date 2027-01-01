@@ -386,9 +386,8 @@ func (ctx *Context) syncBoundary() func() {
 	return func() { ctx.body = outer }
 }
 
-// readBoundary runs what follows, an expression's read of a case, in one piece: the
-// body on the stack, if any, is paused by a wait under it and by nothing else, so no
-// move around the read is made inside the case's steps. It returns the restorer.
+// readBoundary runs what follows, an expression's read of a case, in one piece: only a
+// wait under it pauses the body on the stack, no move between the case's steps.
 func (ctx *Context) readBoundary() func() {
 	outer := ctx.body
 	if outer == nil {

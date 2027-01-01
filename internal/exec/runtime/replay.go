@@ -1157,9 +1157,8 @@ func (r *replayRun) beginStep(tokens stepTokens) *replayMove {
 	return m
 }
 
-// hoistOrder moves the step's token order, which a witness may spell after the
-// choices the token's move made, ahead of them: it is resolved first when replaying.
-// Those choices are of this step, or the token orders of a flow the move performed.
+// hoistOrder moves the step's token order ahead of the choices the token's move made,
+// its own or the token orders of a flow it performed, which a witness may spell first.
 func (r *replayRun) hoistOrder(tokens stepTokens) {
 	for j := r.next; j < len(r.choices); j++ {
 		c := r.choices[j]
