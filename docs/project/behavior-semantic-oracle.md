@@ -507,9 +507,11 @@ refused. UML, fUML and PSSM were not used to settle any of these.
 ### Concurrent branches writing one feature: the value is open, the writes are not
 
 Fixtures: `action_fork_branches_write_one_feature` (golden),
-`analysis_explore_usage_read_fork` (explored: the fork is in a case usage an expression reads),
-`calc_explore_invoked_fork`, `calc_explore_invoked_fork_guard`, `analysis_explore_invoked_fork`
-and `analysis_explore_invoked_fork_guard` (explored: it is in a definition an expression invokes).
+`analysis_explore_usage_read_fork` and `analysis_explore_usage_read_fork_beside_step` (explored:
+the fork is in a case usage an expression reads), `calc_explore_invoked_fork`,
+`calc_explore_invoked_fork_guard`, `calc_explore_invoked_fork_beside_step`,
+`analysis_explore_invoked_fork` and `analysis_explore_invoked_fork_guard` (explored: it is in a
+definition an expression invokes).
 
 ```
 start → split ⇉ left  { x := 1; leftRan := true  } ─┐
