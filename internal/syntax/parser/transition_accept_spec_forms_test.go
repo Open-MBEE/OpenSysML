@@ -169,3 +169,36 @@ func TestTerminateNodeStillNeedsATerminator(t *testing.T) {
 		t.Fatalf("diagnostics = %v, want one missing-terminator report", p.Diagnostics)
 	}
 }
+
+// A payload identified by its short name alone keeps its trigger: the `when` after `<e>` is
+// the TriggerValuePart, not the payload's name.
+func TestTransitionAcceptsShortNamedPayloadWithTrigger(t *testing.T) {
+	file, p := parseSpecForm(t, "state def S { state a; state b; transition first a accept <e> when key then b; }")
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", p.Diagnostics)
+	}
+	tm := findNode[*ast.TransitionMember](t, file)
+	payload, ok := tm.Trigger.(*ast.Usage)
+	if !ok {
+		t.Fatalf("trigger = %T, want the payload parameter", tm.Trigger)
+	}
+	if payload.Ident.ShortName != "e" || payload.Ident.Name != "" || payload.Value == nil {
+		t.Fatalf("payload = <%s> %q value %v, want <e> with its trigger", payload.Ident.ShortName, payload.Ident.Name, payload.Value)
+	}
+}
+
+// A MultiplicityPart may be `ordered` or `nonunique` with no bounds (SysML v2 8.2.2.6).
+func TestMultiplicityPartOfFlagsAlone(t *testing.T) {
+	file, p := parseSpecForm(t, "state def S { state a; state b; transition t ordered first a accept msg : M nonunique then b; }")
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", p.Diagnostics)
+	}
+	tm := findNode[*ast.TransitionMember](t, file)
+	if !tm.IsOrdered || tm.Multiplicity != nil {
+		t.Errorf("transition ordered = %t multiplicity = %v, want ordered with no bounds", tm.IsOrdered, tm.Multiplicity)
+	}
+	payload, ok := tm.Trigger.(*ast.Usage)
+	if !ok || !payload.IsNonunique || payload.Multiplicity != nil {
+		t.Errorf("payload = %#v, want nonunique with no bounds", tm.Trigger)
+	}
+}

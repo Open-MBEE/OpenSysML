@@ -3036,12 +3036,18 @@ func (p *Parser) atPayloadSpecialization() bool {
 // atNamedTriggerPayload reports whether a payload parameter names itself and takes its value
 // from a trigger, `Engage when key` (SysML v2 8.2.2.17.4 PayloadParameter): the name types nothing.
 func (p *Parser) atNamedTriggerPayload() bool {
-	end := p.pastIdentification(0)
-	if end == 0 {
-		return false
+	trigger := func(i int) bool {
+		tok := p.peekN(i)
+		return tok.Kind == lexer.Keyword && isTriggerKeyword(tok.KeywordID)
 	}
-	tok := p.peekN(end)
-	return tok.Kind == lexer.Keyword && isTriggerKeyword(tok.KeywordID)
+	end := 0
+	if p.at(lexer.Lt) && p.isName(p.peekN(1)) && p.peekN(2).Kind == lexer.Gt {
+		// A short name alone identifies it: `<e> when key`.
+		if end = 3; trigger(end) {
+			return true
+		}
+	}
+	return p.isName(p.peekN(end)) && trigger(end+1)
 }
 
 // parsePayloadParameter parses the payload parameter of an accept — the feature
@@ -3070,15 +3076,17 @@ func (p *Parser) parsePayloadParameter() *ast.Usage {
 		return p.typedPayload(start, p.parseQualifiedName())
 	default:
 		if p.atName() || p.at(lexer.Lt) {
-			param.Ident = p.parseIdentification()
+			param.Ident = p.parseIdentificationStopping("at", "after", "when")
 		}
 		if p.atPayloadOperator() {
 			rels := p.parseRelationships(declFeature)
 			param.Relationships = append(param.Relationships, rels...)
 			// The multiplicity part stands once among the specializations, its flags after it:
 			// `accept msg : M[1]` (SysML v2 8.2.2.16 PayloadFeatureSpecializationPart).
-			if len(rels) > 0 && p.at(lexer.LBracket) {
-				param.Multiplicity = p.parseMultiplicity()
+			if len(rels) > 0 && (p.at(lexer.LBracket) || p.atKeyword("ordered") || p.atKeyword("nonunique")) {
+				if p.at(lexer.LBracket) {
+					param.Multiplicity = p.parseMultiplicity()
+				}
 				p.parsePayloadFlags(param)
 				if p.atPayloadOperator() {
 					param.Relationships = append(param.Relationships, p.parseRelationships(declFeature)...)

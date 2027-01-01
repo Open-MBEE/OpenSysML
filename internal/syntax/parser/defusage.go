@@ -5552,7 +5552,9 @@ func (p *Parser) pastTransitionDeclaration(i int) int {
 	switch p.peekN(end).Kind {
 	case lexer.Colon, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt, lexer.LBracket:
 	default:
-		if !p.relationshipKeywordAt(end) {
+		tok := p.peekN(end)
+		flag := tok.Kind == lexer.Keyword && (tok.KeywordID == "ordered" || tok.KeywordID == "nonunique")
+		if !flag && !p.relationshipKeywordAt(end) {
 			return end
 		}
 	}
