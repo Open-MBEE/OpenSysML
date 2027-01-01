@@ -22,83 +22,105 @@ func matchFrom(glob, name string, budget *int) bool {
 		}
 		switch glob[0] {
 		case '*':
-			any := strings.HasPrefix(glob, "**")
-			rest := strings.TrimLeft(glob, "*")
-			// `**/` also matches no directory at all.
-			if any && strings.HasPrefix(rest, "/") && matchFrom(rest[1:], name, budget) {
-				return true
-			}
-			for i := 0; ; i++ {
-				if matchFrom(rest, name[i:], budget) {
-					return true
-				}
-				if i == len(name) || (!any && name[i] == '/') {
-					return false
-				}
-			}
-		case '?':
-			if name == "" || name[0] == '/' {
-				return false
-			}
-			_, size := utf8.DecodeRuneInString(name)
-			glob, name = glob[1:], name[size:]
-		case '[':
-			end := strings.IndexByte(glob, ']')
-			if end < 0 || name == "" {
-				return name != "" && name[0] == '[' && matchFrom(glob[1:], name[1:], budget)
-			}
-			set, negate := glob[1:end], false
-			if strings.HasPrefix(set, "!") {
-				set, negate = set[1:], true
-			}
-			c, size := utf8.DecodeRuneInString(name)
-			if c == '/' || inSet(set, c) == negate {
-				return false
-			}
-			glob, name = glob[end+1:], name[size:]
+			return matchStar(glob, name, budget)
 		case '{':
-			end := closingBrace(glob)
-			if end < 0 {
-				if name == "" || name[0] != '{' {
-					return false
-				}
-				glob, name = glob[1:], name[1:]
-				continue
+			if end := closingBrace(glob); end >= 0 {
+				return matchBrace(glob[1:end], glob[end+1:], name, budget)
 			}
-			body, rest := glob[1:end], glob[end+1:]
-			if lo, hi, ok := numberRange(body); ok {
-				for i := 1; i <= len(name); i++ {
-					if n, err := strconv.Atoi(name[:i]); err == nil && n >= lo && n <= hi &&
-						strconv.Itoa(n) == name[:i] && matchFrom(rest, name[i:], budget) {
-						return true
-					}
-				}
-				return false
-			}
-			alternatives := splitAlternatives(body)
-			if len(alternatives) < 2 {
-				// `{single}` is literal braces around the text.
-				alternatives = []string{"\\{" + body + "\\}"}
-			}
-			for _, alt := range alternatives {
-				if matchFrom(alt+rest, name, budget) {
-					return true
-				}
-			}
+		}
+		var ok bool
+		if glob, name, ok = matchOne(glob, name); !ok {
 			return false
-		case '\\':
-			if len(glob) > 1 {
-				glob = glob[1:]
-			}
-			fallthrough
-		default:
-			if name == "" || name[0] != glob[0] {
-				return false
-			}
-			glob, name = glob[1:], name[1:]
 		}
 	}
 	return name == ""
+}
+
+// matchStar matches a glob that opens with `*` or `**` against name.
+func matchStar(glob, name string, budget *int) bool {
+	any := strings.HasPrefix(glob, "**")
+	rest := strings.TrimLeft(glob, "*")
+	// `**/` also matches no directory at all.
+	if any && strings.HasPrefix(rest, "/") && matchFrom(rest[1:], name, budget) {
+		return true
+	}
+	for i := 0; ; i++ {
+		if matchFrom(rest, name[i:], budget) {
+			return true
+		}
+		if i == len(name) || (!any && name[i] == '/') {
+			return false
+		}
+	}
+}
+
+// matchBrace matches a closed brace group's body, a number range or
+// alternatives, followed by the rest of the glob, against name.
+func matchBrace(body, rest, name string, budget *int) bool {
+	if lo, hi, ok := numberRange(body); ok {
+		for i := 1; i <= len(name); i++ {
+			if n, err := strconv.Atoi(name[:i]); err == nil && n >= lo && n <= hi &&
+				strconv.Itoa(n) == name[:i] && matchFrom(rest, name[i:], budget) {
+				return true
+			}
+		}
+		return false
+	}
+	alternatives := splitAlternatives(body)
+	if len(alternatives) < 2 {
+		// `{single}` is literal braces around the text.
+		alternatives = []string{"\\{" + body + "\\}"}
+	}
+	for _, alt := range alternatives {
+		if matchFrom(alt+rest, name, budget) {
+			return true
+		}
+	}
+	return false
+}
+
+// matchOne matches the `?`, `[seq]` or literal character glob opens with against
+// the start of name, and returns what is left of both; an unclosed `{` is literal.
+func matchOne(glob, name string) (string, string, bool) {
+	switch glob[0] {
+	case '?':
+		if name == "" || name[0] == '/' {
+			return glob, name, false
+		}
+		_, size := utf8.DecodeRuneInString(name)
+		return glob[1:], name[size:], true
+	case '[':
+		return matchSet(glob, name)
+	case '\\':
+		if len(glob) > 1 {
+			glob = glob[1:]
+		}
+	}
+	if name == "" || name[0] != glob[0] {
+		return glob, name, false
+	}
+	return glob[1:], name[1:], true
+}
+
+// matchSet matches the `[seq]` or `[!seq]` glob opens with against the first
+// character of name; an unclosed `[` is literal.
+func matchSet(glob, name string) (string, string, bool) {
+	end := strings.IndexByte(glob, ']')
+	if end < 0 || name == "" {
+		if name == "" || name[0] != '[' {
+			return glob, name, false
+		}
+		return glob[1:], name[1:], true
+	}
+	set, negate := glob[1:end], false
+	if strings.HasPrefix(set, "!") {
+		set, negate = set[1:], true
+	}
+	c, size := utf8.DecodeRuneInString(name)
+	if c == '/' || inSet(set, c) == negate {
+		return glob, name, false
+	}
+	return glob[end+1:], name[size:], true
 }
 
 func inSet(set string, c rune) bool {
