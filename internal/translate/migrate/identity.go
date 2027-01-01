@@ -476,6 +476,8 @@ type alsoDeclared struct {
 	within string
 	// yields marks one whose id gives way to any other declaration the id is written for.
 	yields bool
+	// source is the element whose own xmi:id the declaration takes in place of a made one.
+	source *sysmlv1.Element
 	// gives marks one made beside e's own whose id gives way to a yielding one as well.
 	gives bool
 	// withOwn marks one made beside the declaration of role "" that takes the xmi:id itself.
@@ -489,7 +491,13 @@ func (m *migration) alsoIdentified(e *sysmlv1.Element, standing bool, write func
 	for _, d := range m.alsoDeclared[e] {
 		// The element's xmi:id is written for one of these declarations, of role "".
 		own := standing || ((d.yields || d.withOwn) && stood[""])
-		if (d.besideOwn && !own) || (d.within != "" && !stood[d.within]) {
+		if d.besideOwn && !own {
+			continue
+		}
+		if d.within != "" && !stood[d.within] {
+			if d.source != nil {
+				m.note(e, noIdentityWritten+m.qualifiedRef(d.under, nil)+"::"+d.name+": none is written for the declaration it is a member of")
+			}
 			continue
 		}
 		name, id, ok := m.identifiedAlso(e, d)
@@ -541,6 +549,14 @@ func (m *migration) declaresGiving(e, under *sysmlv1.Element, name, role string,
 func (m *migration) declaresWithin(e, under *sysmlv1.Element, name, role, within string) {
 	if m.projectID != "" {
 		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: role, besideOwn: true, within: within})
+	}
+}
+
+// declaresAs records, as declaresWithin does, a member that takes the xmi:id of source, an
+// element of e's with no declaration of its own.
+func (m *migration) declaresAs(e, under *sysmlv1.Element, name string, source *sysmlv1.Element, within string) {
+	if m.projectID != "" && source.ID != "" {
+		m.alsoDeclared[e] = append(m.alsoDeclared[e], alsoDeclared{under: under, name: name, role: source.ID, besideOwn: true, within: within, source: source})
 	}
 }
 
@@ -695,12 +711,24 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 	}
 	name = m.qualifiedRef(d.under, nil) + "::" + d.name
 	id = e.ID
-	if d.role != "" {
+	switch {
+	case d.source != nil:
+		id = d.source.ID
+		if !elementIDShape.MatchString(id) {
+			m.note(e, noIdentityWritten+name+": an element id holds only letters, digits, _ and -")
+			return "", "", false
+		}
+		// The documents of an archive may each write the id: the other element keeps it.
+		if m.inSource(id); m.sourceCount[id] > 1 {
+			m.note(e, noIdentityWritten+name+": "+id+" is the xmi:id of another element as well")
+			return "", "", false
+		}
+	case d.role != "":
 		id += "-" + d.role
 	}
 	// A made id gives way to the xmi:ids the document writes: one that is the made id,
 	// and one that would be an id derived under it.
-	if m.inSource(id) && d.role != "" {
+	if m.inSource(id) && d.role != "" && d.source == nil {
 		m.note(e, noIdentityWritten+name+": "+id+" is the xmi:id of another element")
 		return "", "", false
 	}
@@ -723,8 +751,9 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 // stereotype application, a diagram or a diagram's symbol.
 func (m *migration) inSource(id string) bool {
 	if m.sourceIDs == nil {
-		m.sourceIDs, m.sourceSpaces = map[string]bool{}, map[string]string{}
+		m.sourceIDs, m.sourceSpaces, m.sourceCount = map[string]bool{}, map[string]string{}, map[string]int{}
 		add := func(id string) {
+			m.sourceCount[id]++
 			if id == "" || m.sourceIDs[id] {
 				return
 			}
