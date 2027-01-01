@@ -241,8 +241,19 @@ var closedFields = map[string]fieldDisposition{
 	"Subflow.Graph":                     fieldClosed,
 	"Subflow.Err":                       fieldClosed,
 	"Subflow.Deferred":                  fieldClosed,
-	"PerformedType.Target":              fieldTree,
-	"PerformedType.Referrer":            fieldTree,
+	"PerformedType.Target":              fieldClosed,
+	"PerformedType.Referrer":            fieldClosed,
+	"PerformedType.Name":                fieldDerived, // the last segment of target or of referrer's reference
+	"PerformedType.Path":                fieldDerived, // the chain of referrer as written
+	"PerformedType.Segments":            fieldDerived, // the segments of target
+	"PerformedType.Global":              fieldDerived, // the leading `::` of target
+	"PerformedType.Callee":              fieldDerived, // what the name denotes in Scope
+	"PerformedType.Referenced":          fieldDerived, // whether referrer names the action
+	"PerformedType.Named":               fieldDerived, // whether a name was written
+	"PerformedType.Simple":              fieldDerived, // whether the name is one segment
+	"PerformedType.Chained":             fieldDerived, // whether referrer names a chain
+	"PerformedType.Self":                fieldDerived, // whether Callee is referrer
+	"PerformedType.Performer":           fieldDerived, // the operand of referrer's chain
 	"PerformedType.Scope":               fieldClosed,
 	"Origin.Doc":                        fieldOrigin,
 	"Origin.Span":                       fieldOrigin,
@@ -508,18 +519,16 @@ var closedStatements = []reflect.Type{
 // treeHandlesRead are the syntax handles code outside lowering still reads; a handle
 // leaves the list, which only shrinks, when its last reader asks the closed fields.
 var treeHandlesRead = map[string]bool{
-	"Attribute.Node":         true,
-	"Feature.Node":           true,
-	"Assert.Node":            true,
-	"Assign.Node":            true,
-	"Block.Node":             true,
-	"Effect.Node":            true,
-	"Effect.Target":          true,
-	"Loop.Node":              true,
-	"PerformedType.Target":   true,
-	"PerformedType.Referrer": true,
-	"Hop.Anonymous":          true,
-	"ExprEntry.Tree":         true,
+	"Attribute.Node": true,
+	"Feature.Node":   true,
+	"Assert.Node":    true,
+	"Assign.Node":    true,
+	"Block.Node":     true,
+	"Effect.Node":    true,
+	"Effect.Target":  true,
+	"Loop.Node":      true,
+	"Hop.Anonymous":  true,
+	"ExprEntry.Tree": true,
 }
 
 // A syntax handle is lowering's own: nothing outside the package may read one that
