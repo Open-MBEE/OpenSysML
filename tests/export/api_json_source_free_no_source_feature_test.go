@@ -35,6 +35,22 @@ func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 	readsBackWithout(t, models, "Succession", drops)
 }
 
+// A qualified end beside a `first` of its name still reads back where the document leaves derived
+// collections of the succession out: the ones it keeps show the end was written with the qualified name.
+func TestQualifiedEndBesideStartReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
+	t.Parallel()
+	models := []string{
+		`package T { action b; action s { first b; first T::b then done; } }`,
+		`package T { action a; action b; action s { first a; first T::a then b; } }`,
+		`package T { action a; action s { first a; first T::a then T::a; } }`,
+	}
+	drops := []string{
+		"relatedFeature", "source", "target", "source target", "source target relatedElement", "relatedFeature relatedElement",
+	}
+	readsBackWithout(t, models, "Succession", drops)
+	readsBackWithout(t, models[2:], "Succession", []string{"multiplicity"})
+}
+
 // A document that leaves the derived names out names no link parameter of a transition, which is how a
 // decision's branch owns its own: only a transition leaving the decision before it is then written as a branch.
 func TestTransitionReadsBackFromInterchangeWithoutDerivedNames(t *testing.T) {

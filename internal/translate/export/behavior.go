@@ -946,10 +946,8 @@ func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
 	return stated
 }
 
-// branchLinkParameter reports a transition whose link parameter takes no name: the one a decision's branch
-// owns, where a transition written with `first` names it after the library feature it redefines. A document
-// that leaves derived names out tells the two apart by nothing, so there a branch is only a transition that
-// leaves the decision before it and states what a branch can write.
+// branchLinkParameter reports a transition written as a decision's branch: its link parameter takes no name,
+// and where the document leaves derived names out, it leaves the decision before it as a branch can.
 func (d *decoder) branchLinkParameter(el *element) bool {
 	parameters := d.parameterChildren(el)
 	if len(parameters) == 0 {
@@ -1877,6 +1875,23 @@ func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
 	subject := rdf.IRI(el.iri)
 	stated := slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end) &&
 		(slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pSource), end) || slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pTarget), end))
+	if omitted, external := d.documentEnds[el.iri]; external && !stated {
+		// A document that leaves a derived collection out shows the same by the ones it keeps, and
+		// nothing where it keeps none, which reads back with a name that reaches the element.
+		source, _ := d.successionEnd(el, 0)
+		left := omitted.noElement[1]
+		if source == end {
+			left = omitted.noElement[0]
+		}
+		switch {
+		case !omitted.noRelatedFeature:
+			stated = left && slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end)
+		case !omitted.noRelatedElement:
+			stated = slices.Contains(omitted.relatedElement, end)
+		default:
+			stated = true
+		}
+	}
 	if stated {
 		source, _ := d.successionEnd(el, 0)
 		target, _ := d.successionEnd(el, 1)

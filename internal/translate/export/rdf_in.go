@@ -1,6 +1,7 @@
 package export
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
@@ -378,7 +379,17 @@ func (d *decoder) wantReferenceNames() {
 			// The reference is spelled by the feature's declared name, which names the usage unless the
 			// usage took the feature's short name.
 			referenced, _ := d.graph.Object(relationship, rdf.SysML+pReferencedFeature)
-			if spelled, ok := d.graph.Lexical(referenced, rdf.SysML+pDeclaredName); ok && spelled != name {
+			spelled, ok := d.graph.Lexical(referenced, rdf.SysML+pDeclaredName)
+			if target, err := d.referencedElement(referenced.Value); !ok && err == nil {
+				// A feature that declares no name is spelled by the name the reader gives it.
+				segments := naming.Segments(d.spelledName(target))
+				last := segments[len(segments)-1]
+				spelled, ok = name, !naming.PositionalSegment(last)
+				if ok && last != naming.Segment(name) {
+					spelled = last
+				}
+			}
+			if ok && spelled != name {
 				d.wanted.named[owner+"::"+naming.Segment(name)] = true
 			}
 			break
@@ -394,6 +405,12 @@ type documentEnds struct {
 	// unrelated holds, for the source and the target, a derived feature stated with no element related
 	// by that end: the writer states one so where the name written for the end reaches more than one element.
 	unrelated [2]bool
+	// noRelatedFeature, noRelatedElement and noElement hold the derived collections the document leaves out:
+	// relatedFeature, relatedElement, and the source and the target.
+	noRelatedFeature, noRelatedElement bool
+	noElement                          [2]bool
+	// relatedElement holds the elements the document's relatedElement lists.
+	relatedElement []rdf.Term
 }
 
 // documentEndsOf returns what an element-form graph states of the ends of its successions, before it is normalized.
@@ -421,9 +438,11 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		for i := range feature {
 			ends.unrelated[i] = feature[i] && !element[i] && !feature[1-i] && !element[1-i]
 		}
-		if ends != (documentEnds{}) {
-			stated[subject.Value] = ends
-		}
+		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
+		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
+		ends.noElement = [2]bool{!element[0], !element[1]}
+		ends.relatedElement = slices.Clone(graph.ObjectsView(subject, rdf.SysML+pRelatedElement))
+		stated[subject.Value] = ends
 	}
 	return stated
 }
@@ -441,12 +460,21 @@ func omitsDerivedNames(graph *rdf.Graph) bool {
 // wantSuccessions records what the graph states of the ends of the successions each body owns, in the
 // order it owns them, for chooseNames to check against the successions its notation reads back as.
 func (d *decoder) wantSuccessions() {
+	at := make(map[*element]int, len(d.written))
+	for _, w := range d.written {
+		at[w.el] = w.where.start
+	}
 	for _, owner := range d.byIRI {
 		var owned []wantedSuccession
-		for _, el := range owner.children {
-			if el.metaclass != mSuccession {
-				continue
-			}
+		successions := slices.DeleteFunc(slices.Clone(owner.children), func(el *element) bool { return el.metaclass != mSuccession })
+		// The notation read back owns them in the order they are written, where each is written as a member.
+		placed := !slices.ContainsFunc(successions, func(el *element) bool { _, ok := at[el]; return !ok })
+		if placed {
+			slices.SortStableFunc(successions, func(a, b *element) int { return cmp.Compare(at[a], at[b]) })
+		} else if positionalName(d.writtenQName(owner)) {
+			continue
+		}
+		for _, el := range successions {
 			subject := rdf.IRI(el.iri)
 			want := wantedSuccession{related: -1}
 			for i, property := range []string{pSourceFeature, pTargetFeature} {
@@ -458,13 +486,14 @@ func (d *decoder) wantSuccessions() {
 					*[]*string{&want.source, &want.target}[i] = target.qname
 				}
 			}
-			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) {
+			// A body owned through a member named by its place has only its successions' ends compared.
+			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !positionalName(d.writtenQName(owner)) {
 				want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
 			}
 			want.twice, want.unresolved = d.documentEnds[el.iri].twice, d.documentEnds[el.iri].unrelated
 			owned = append(owned, want)
 		}
-		if name := d.writtenQName(owner); len(owned) > 0 && !positionalName(name) {
+		if name := d.writtenQName(owner); len(owned) > 0 {
 			d.wanted.successions[name] = owned
 		}
 	}

@@ -25,8 +25,7 @@ func TestDecisionBranchAheadOfThenDoneReadsBackFromInterchange(t *testing.T) {
 }
 
 // otherGraphOnReadBack are models whose notation, written from the graph alone, would state another model:
-// a usage named after a feature it references by that feature's short name, a succession end whose
-// qualified name reaches two elements, and ends that name their feature as a `first` of the body does.
+// members and ends whose names the notation reads back as other elements.
 var otherGraphOnReadBack = []struct{ name, model string }{
 	{"perform by a short name", `package T { action <b> bb; action s { perform b; then done; action c; } }`},
 	{"perform by a short name, first after", `package T { action <b> bb; action s { perform b; then done; first c; } }`},
@@ -34,6 +33,11 @@ var otherGraphOnReadBack = []struct{ name, model string }{
 	{"a source naming two elements", `package T { action b; part b; action s { perform c; first T::b then c; then done; action a; } }`},
 	{"ends named as a first names its member", `package T { action <b> bb; action s { done; first b then b; first b; } }`},
 	{"first done then an undeclared name", `package T { action s { done; first done then b; then done; then a; action a; } }`},
+	{"a target of two performs of one name", `package T { action c; action s { perform c; then perform c; if true then done; } }`},
+	{"a target of two performs of one name, in an entry action", `package T { action a; state t { entry action e { then perform a; then perform a; if true then done; } } }`},
+	{"a target of two performs of one name, first after", `package T { action c; action b; action s { then perform c; then perform c; first b; } }`},
+	{"perform of a member redefining by a short name", `package T { action <c> cc; action s { perform c; then done; action :>> c; } }`},
+	{"perform of a member redefining by a short name, beside an alias", `package T { action <b> bb; action s { alias k1 for b; perform b; action :>> b; } }`},
 	{"a guarded then done after first done", `package T { action def S { first done; then done; if true then done; } }`},
 }
 

@@ -397,13 +397,17 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 			}
 		}
 	}
-	if !changed {
-		// The spellings are settled, so the successions read back are the ones the notation states.
-		if err := e.checkSuccessions(root, want.successions, declared); err != nil {
-			return nil, false, err
+	if !changed && len(want.successions)+len(want.named) > 0 {
+		// The spellings are settled, so what the writer states of the notation read back is what it
+		// states; a notation the writer refuses states nothing to compare, and reading it back reports that.
+		encoded := e.encodeDocument(root) == nil
+		if encoded {
+			if err := e.checkSuccessions(want.successions, declared); err != nil {
+				return nil, false, err
+			}
 		}
 		for _, fqn := range slices.Sorted(maps.Keys(want.named)) {
-			if _, ok := declared[fqn]; !ok {
+			if _, ok := declared[fqn]; !ok || encoded && !e.namedByReference(fqn) {
 				return nil, false, &UnsupportedError{
 					What: fmt.Sprintf("the usage %s", fqn),
 					Note: "it takes its name from the feature it references, and the notation written for it reads back under another name",
@@ -903,27 +907,29 @@ func (e *encoder) checkStarts(starts map[string]string, declared map[string]ast.
 	return nil
 }
 
-// checkSuccessions refuses a body with a succession whose notation reads back relating other features than
-// the graph states: a source or target of another name, or another number of related features. It compares
-// what the writer states of the notation read back, which root is the tree of, pairing the successions of a
-// body in the order it owns them: one that declares no name is named by its place, which the two sides
-// count apart.
-func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[string][]wantedSuccession, declared map[string]ast.Node) error {
-	if len(successions) == 0 {
-		return nil
-	}
-	// A notation the writer refuses states nothing to compare; reading it back reports that itself.
-	if err := e.encodeDocument(root); err != nil {
-		return nil
-	}
+// checkSuccessions refuses a body with a succession whose notation, as the writer states it read back,
+// relates other features than the graph states; a body's successions are paired in the order it owns them.
+func (e *encoder) checkSuccessions(successions map[string][]wantedSuccession, declared map[string]ast.Node) error {
 	written := map[string][]ast.Node{}
 	for fqn, node := range declared {
 		at := strings.LastIndex(fqn, "::")
 		if at < 0 {
 			continue
 		}
-		if _, wanted := successions[fqn[:at]]; wanted && e.graph.Type(e.ids.subjectForNode(node, fqn)) == e.sysml(mSuccession).Value {
-			written[fqn[:at]] = append(written[fqn[:at]], node)
+		if e.graph.Type(e.ids.subjectForNode(node, fqn)) != e.sysml(mSuccession).Value {
+			continue
+		}
+		// A body owned through a member that declares no name is keyed by that member's place.
+		owners := []string{fqn[:at]}
+		if place, placed := e.names.Positional[node]; placed {
+			if at := strings.LastIndex(place, "::"); at >= 0 && place[:at] != owners[0] {
+				owners = append(owners, place[:at])
+			}
+		}
+		for _, owner := range owners {
+			if _, wanted := successions[owner]; wanted {
+				written[owner] = append(written[owner], node)
+			}
 		}
 	}
 	for _, owner := range slices.Sorted(maps.Keys(successions)) {
@@ -948,8 +954,14 @@ func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[stri
 					continue
 				}
 				reached, ok := addressOf(e.graph, stated)
-				if !ok || positionalName(end.wanted) || positionalName(reached) || reached == end.wanted {
+				if !ok || placeNamed(reached) || reached == end.wanted {
 					continue
+				}
+				if placeNamed(end.wanted) {
+					// A member named by its place is the one read back there, whatever name it takes.
+					if place, placed := e.names.Positional[declared[reached]]; !placed || place == end.wanted {
+						continue
+					}
 				}
 				return &UnsupportedError{
 					What: fmt.Sprintf("the succession %s", fqn),
@@ -971,6 +983,27 @@ func (e *encoder) checkSuccessions(root *ast.RootNamespace, successions map[stri
 		}
 	}
 	return nil
+}
+
+// namedByReference reports whether a usage read back under fqn references a feature by a stated subsetting.
+func (e *encoder) namedByReference(fqn string) bool {
+	for node, name := range e.names.FQN {
+		if name != fqn {
+			continue
+		}
+		for _, relationship := range e.graph.ObjectsView(e.ids.subjectForNode(node, fqn), e.sysml(pOwnedRelationship).Value) {
+			if e.graph.Type(relationship) == e.sysml(mReferenceSubsetting).Value && !e.graph.BoolValue(relationship, e.sysml(pIsImplied).Value) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// placeNamed reports a qualified name whose last segment names a member by its place.
+func placeNamed(qname string) bool {
+	segments := naming.Segments(qname)
+	return len(segments) > 0 && naming.PositionalSegment(segments[len(segments)-1])
 }
 
 // positionalName reports a qualified name with a segment naming a member by its place.

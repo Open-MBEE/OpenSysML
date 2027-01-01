@@ -897,9 +897,8 @@ func (n *normalizer) deriveSuccessionEnds() {
 		// which `then action b;` states too where a succession is written right before it.
 		leavesTarget := source.Value == "" && firstIRI(graph, subject, pSourceFeature) == target && !n.followsSuccession(owner, members, at-1)
 		if target.Value != "" && target == previous && !leavesTarget {
-			// `then action b;` is listed after the member it introduces, so it sequences from the
-			// member before that one (SysML v2 1.0 § 7.17.4).
-			// The member is the entry right before the succession, wherever a `first` names it too.
+			// `then action b;` is listed after the member it introduces, so it sequences from the member before
+			// that one (SysML v2 1.0 § 7.17.4): the entry right before it, wherever a `first` names it too.
 			previous, _ = n.sequencedNeighbours(owner, members, lastIndex(members[:at], previous))
 		}
 		if sourceImplied && n.sequencesFrom(source, previous) {
