@@ -48,7 +48,7 @@ func TestQualifiedEndBesideStartReadsBackFromInterchangeWithoutDerivedEnds(t *te
 		"relatedFeature", "source", "target", "source target", "source target relatedElement", "relatedFeature relatedElement",
 	}
 	readsBackWithout(t, models, "Succession", drops)
-	readsBackWithout(t, models[2:], "Succession", []string{"multiplicity"})
+	readsBackWithout(t, models, "", []string{"multiplicity"})
 }
 
 // A document that leaves the derived names out names no link parameter of a transition, which is how a

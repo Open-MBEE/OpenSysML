@@ -2106,11 +2106,18 @@ func (d *decoder) successionHead(el *element) (string, error) {
 	return strings.Join(words, " "), nil
 }
 
-// endsOwnMultiplicity reports whether a connector end of el owns a multiplicity.
+// endsOwnMultiplicity reports whether a connector end of el owns a multiplicity, stated as its derived
+// `multiplicity` or, where the document leaves that out, as a member the end owns.
 func (d *decoder) endsOwnMultiplicity(el *element) bool {
 	ends, _ := d.standardEndFeatures(el)
 	return slices.ContainsFunc(ends, func(end rdf.Term) bool {
-		return d.graph.HasProperty(end, rdf.SysML+pMultiplicity)
+		if d.graph.HasProperty(end, rdf.SysML+pMultiplicity) {
+			return true
+		}
+		return slices.ContainsFunc(d.graph.ObjectsView(end, rdf.SysML+pOwnedRelationship), func(relationship rdf.Term) bool {
+			member := firstIRI(d.graph, relationship, pMemberElement, pOwnedMemberElement, pOwnedRelatedElement)
+			return d.metaclass(member) == mMultiplicityClass || d.metaclass(member) == mMultiplicityRange
+		})
 	})
 }
 
