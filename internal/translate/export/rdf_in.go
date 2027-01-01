@@ -435,8 +435,14 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			feature[i] = firstIRI(graph, subject, pair[0]).Value != ""
 			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
 		}
+		// A document that keeps relatedElement shows it by the elements listed there: fewer than two
+		// where an end relates none, whichever derived feature the document leaves out.
+		related, listed := relatedElementCount(graph, subject)
 		for i := range feature {
-			ends.unrelated[i] = feature[i] && !element[i] && !feature[1-i] && !element[1-i]
+			ends.unrelated[i] = !element[i] && !element[1-i] && !feature[1-i] && (feature[i] || listed && related < 2)
+			if listed && related >= 2 {
+				ends.unrelated[i] = false
+			}
 		}
 		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
 		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
@@ -445,6 +451,17 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		stated[subject.Value] = ends
 	}
 	return stated
+}
+
+// relatedElementCount is how many elements a succession's document lists as relatedElement, and whether it lists any.
+func relatedElementCount(graph *rdf.Graph, subject rdf.Term) (int, bool) {
+	if listed, ok := graph.Object(subject, rdf.AnnotationJSON+pRelatedElement); ok && listed.IsLiteral() {
+		if members, err := rdf.ParseCollectionJSON(listed.Value); err == nil {
+			return len(members), true
+		}
+	}
+	count := len(graph.ObjectsView(subject, rdf.SysML+pRelatedElement))
+	return count, count > 0
 }
 
 // omitsDerivedNames reports an element-form graph none of whose elements states a name it does not declare.

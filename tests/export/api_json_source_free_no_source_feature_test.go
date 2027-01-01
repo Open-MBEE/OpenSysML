@@ -128,3 +128,60 @@ func readsBackWithout(t *testing.T, models []string, prefix string, drops []stri
 		}
 	}
 }
+
+// A succession end whose qualified name reaches two elements relates no element, which its document shows
+// by the one element relatedElement lists; leaving a derived feature out does not make it read back as relating one.
+func TestEndNamingTwoElementsIsNotRelatedFromInterchangeWithoutDerivedEnds(t *testing.T) {
+	t.Parallel()
+	models := []string{
+		`package T { action b; part b; action s { perform c; first T::b then c; then done; action a; } }`,
+		`package T { action <b>; part b; action s { merge a; then done; first c then T::b; } }`,
+	}
+	drops := []string{"sourceFeature", "targetFeature", "relatedFeature sourceFeature", "relatedFeature targetFeature"}
+	for _, model := range models {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			options := convert.Options{Interchange: true, ID: id}
+			document, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var whole []map[string]any
+			if err := json.Unmarshal(document, &whole); err != nil {
+				t.Fatal(err)
+			}
+			for _, drop := range drops {
+				var elements []map[string]any
+				if err := json.Unmarshal(document, &elements); err != nil {
+					t.Fatal(err)
+				}
+				for _, element := range elements {
+					if metaclass, _ := element["@type"].(string); strings.HasPrefix(metaclass, "Succession") {
+						for _, property := range strings.Fields(drop) {
+							delete(element, property)
+						}
+					}
+				}
+				without, err := json.Marshal(elements)
+				if err != nil {
+					t.Fatal(err)
+				}
+				notation, _, err := convert.ModelNotation("m.json", without, convert.FormatAPIJSON, nil)
+				if err != nil {
+					continue
+				}
+				again, err := convert.ConvertWith("m.sysml", notation, convert.FormatSysML, convert.FormatAPIJSON, options)
+				if err != nil {
+					t.Errorf("%s (%v) without %s: read back as %s, which does not convert: %v", model, id, drop, notation, err)
+					continue
+				}
+				var back []map[string]any
+				if err := json.Unmarshal(again, &back); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(whole, back) {
+					t.Errorf("%s (%v) without %s: written as another graph:\n%s", model, id, drop, notation)
+				}
+			}
+		}
+	}
+}
