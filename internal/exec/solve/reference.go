@@ -70,9 +70,8 @@ func (t *translator) resolvePath(node *lower.ExprEntry, scope *symbols.Scope, se
 	return t.memberPath(node, segments, append(chain, sym), segments[1:])
 }
 
-// resolveHead resolves the first name of a reference and the chain it is read
-// through: a member of the objective being translated, then of its stage, then
-// a feature of the stating element, then a name in scope.
+// resolveHead resolves a reference's first name and the chain it is read through:
+// the objective's member, its stage's, the stating element's feature, then scope.
 func (t *translator) resolveHead(scope *symbols.Scope, name string) (*symbols.Symbol, []*symbols.Symbol, bool) {
 	// A member the objective being translated owns or inherits shadows the case's
 	// and is read through it, so two objectives' `best` are two values.
