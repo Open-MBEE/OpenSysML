@@ -30,7 +30,15 @@ func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 	drops := []string{
 		"sourceFeature", "targetFeature", "relatedFeature", "sourceFeature targetFeature", "sourceFeature source",
 		"sourceFeature targetFeature relatedFeature source target relatedElement",
+		"source", "target", "source target", "source target relatedElement",
 	}
+	readsBackWithout(t, models, "Succession", drops)
+}
+
+// readsBackWithout removes each set of properties from every element of a metaclass with the prefix, in
+// the interchange document of each model under both id forms, and requires the graph of the whole document back.
+func readsBackWithout(t *testing.T, models []string, prefix string, drops []string) {
+	t.Helper()
 	for _, model := range models {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 			options := convert.Options{Interchange: true, ID: id}
@@ -49,7 +57,7 @@ func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 				}
 				removed := 0
 				for _, element := range elements {
-					if metaclass, _ := element["@type"].(string); !strings.HasPrefix(metaclass, "Succession") {
+					if metaclass, _ := element["@type"].(string); !strings.HasPrefix(metaclass, prefix) {
 						continue
 					}
 					for _, property := range strings.Fields(drop) {
@@ -60,7 +68,7 @@ func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 					}
 				}
 				if removed == 0 {
-					t.Fatalf("%s (%v): no succession states %s", model, id, drop)
+					t.Fatalf("%s (%v): no element states %s", model, id, drop)
 				}
 				without, err := json.Marshal(elements)
 				if err != nil {

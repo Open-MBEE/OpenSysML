@@ -410,8 +410,15 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			members, err := rdf.ParseCollectionJSON(listed.Value)
 			ends.twice = err == nil && len(members) == 2 && members[0].ID != "" && members[0].ID == members[1].ID
 		}
+		// A document that leaves the derived `source` and `target` out states a feature for both ends; the
+		// writer relates no element by an end only where the other end names nothing at all.
+		var feature, element [2]bool
 		for i, pair := range [][2]string{{pSourceFeature, pSource}, {pTargetFeature, pTarget}} {
-			ends.unrelated[i] = firstIRI(graph, subject, pair[0]).Value != "" && !graph.HasProperty(subject, rdf.SysML+pair[1])
+			feature[i] = firstIRI(graph, subject, pair[0]).Value != ""
+			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
+		}
+		for i := range feature {
+			ends.unrelated[i] = feature[i] && !element[i] && !feature[1-i] && !element[1-i]
 		}
 		if ends != (documentEnds{}) {
 			stated[subject.Value] = ends
