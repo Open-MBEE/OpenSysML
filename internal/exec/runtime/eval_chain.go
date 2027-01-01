@@ -452,7 +452,7 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 		if fv := inst.FeatureValues[name]; fv != nil {
 			ec.ctx.noteRead(inst, fv)
 		}
-		if val, ok, err := ec.runMember(run, name, parts); ok {
+		if val, ok, err := ec.runMember(run, inst, name, parts); ok {
 			return val, err
 		}
 	}
@@ -475,9 +475,9 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 	return ec.chainFeatureValue(inst, name, rest, from)
 }
 
-// runMember reads the chain parts, whose first member run holds under name, from run; false
-// where the run holds no such feature, which its object then answers as declared.
-func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegment) (Value, bool, error) {
+// runMember reads the chain parts, whose first member run holds under name, from run, reached through
+// inst; false where the run holds no such feature, which its object then answers as declared.
+func (ec *EvalContext) runMember(run ownedRun, inst *Instance, name string, parts []ast.NameSegment) (Value, bool, error) {
 	if run.action != nil {
 		if _, node, err := run.action.root.subaction(name, nil); node {
 			if errors.Is(err, errNodeNotPerformed) {
@@ -489,10 +489,9 @@ func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegm
 	}
 	data, key := run.dataFrame(name)
 	val, held, err := data.read(ec.ctx, key)
-	// A member the run gives no value is unset, as an object's unvalued feature is.
 	if unvalued, ok := errors.AsType[*NoValueError](err); ok && unvalued.Feature == key {
-		if member, ok := ec.ctx.declaredMember(run.feature.Feature.Symbol, name); ok {
-			val, held, err = unsetFeatureValue(run.feature.Feature.Name+"."+name, ec.ctx.featureMultiplicity(member, nil), member), true, nil
+		if unset, ok := ec.unsetRunMember(run, inst, name); ok {
+			val, held, err = unset, true, nil
 		}
 	}
 	if err != nil || !held {
@@ -500,6 +499,28 @@ func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegm
 	}
 	val, err = ec.chainMemberValue(val, parts[1:], name)
 	return val, true, err
+}
+
+// unsetRunMember is what run, reached through inst, holds under name while nothing gives it a value, as
+// an object reads: as many values as declared through the model, else the fewest it is made with.
+func (ec *EvalContext) unsetRunMember(run ownedRun, inst *Instance, name string) (Value, bool) {
+	member, ok := ec.ctx.declaredMember(run.feature.Feature.Symbol, name)
+	if !ok || !semantics.IsDataKind(member) || lower.StatesValue(member) {
+		return Value{}, false
+	}
+	count := ec.ctx.featureMultiplicity(member, nil)
+	switch fewest := fewestOf(count); {
+	case fewest > 0:
+		if !ec.modelReads(inst) {
+			count = semantics.CountRange(fewest)
+		}
+	case !semantics.IsBehaviorParameter(member): // A parameter nothing bound is unbound, not empty.
+		if typed, ok := ec.ctx.emptyOfSymbol(member); ok {
+			return typed, true
+		}
+		return sequenceOf(nil), true
+	}
+	return unsetFeatureValue(run.feature.Feature.Name+"."+name, count, member), true
 }
 
 // unheldRunsMember reads the chain parts from what self holds under name: its objects, then each
@@ -516,9 +537,12 @@ func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast
 	var ran []Value
 	answered := false
 	for _, run := range ec.unheldRuns(self, fv, held) {
-		val, ok, err := ec.runMember(run, parts[0].Text, parts)
+		val, ok, err := ec.runMember(run, self, parts[0].Text, parts)
 		if err != nil {
 			return Value{}, true, err
+		}
+		if !ok {
+			val, ok = ec.unsetRunMember(run, self, parts[0].Text)
 		}
 		if ok {
 			answered = true

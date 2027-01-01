@@ -1,6 +1,9 @@
 package repl
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // TestEvalCountsARunBesideItsSubsetters checks that the prompt reads, of an action's feature, both
 // the run performed and what an action subsetting it holds.
@@ -72,5 +75,47 @@ func TestEvalCountsUnsetOutputsBesideARun(t *testing.T) {
 			wants(t, evalOK(t, s, "SequenceFunctions::size(Demo::holder.run.y)"), tc.size)
 			wants(t, evalOK(t, s, "SequenceFunctions::includes(Demo::holder.run.y, 2)"), "= true")
 		})
+	}
+}
+
+// TestEvalCountsOutputsNoRunWrites checks that an output no run writes counts as many values as it declares:
+// undetermined through the model where that is open, and on an instantiated object the fewest.
+func TestEvalCountsOutputsNoRunWrites(t *testing.T) {
+	for _, features := range []struct {
+		name, declared string
+		values         int
+	}{
+		{"alone", "action run : Run;", 1},
+		{"filled", "action run : Run [2]; action s : Run :> run; action u : Run :> run;", 2},
+		{"room", "action run : Run [0..*]; action s : Run :> run;", 2},
+	} {
+		for output, fewest := range map[string]int{"[1..3]": 1, "[0..1]": 0, "[*]": 0, "[2..*]": 2} {
+			for _, direction := range []string{"", "out "} {
+				for _, instantiated := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s/%s%s/instantiated=%v", features.name, direction, output, instantiated), func(t *testing.T) {
+						s := NewSession()
+						submitModel(t, s, `package Demo {
+	private import ScalarValues::*;
+	action def Run { `+direction+`attribute y : Integer `+output+`; first start; then done; }
+	part def Holder { `+features.declared+` }
+	part holder : Holder;
+	action go { first start; then perform holder.run; then done; }
+}`)
+						if instantiated {
+							metaOK(t, s, "%instantiate Demo::holder")
+						}
+						metaOK(t, s, "%action Demo::go")
+						metaOK(t, s, "%continue")
+						for _, size := range []int{0, 1, 2, 4} {
+							want := fmt.Sprintf("= %v", size == fewest*features.values)
+							if fewest == 0 && direction != "" || fewest > 0 && !instantiated {
+								want = "= <undetermined>"
+							}
+							wants(t, evalOK(t, s, fmt.Sprintf("SequenceFunctions::size(Demo::holder.run.y) == %d", size)), want)
+						}
+					})
+				}
+			}
+		}
 	}
 }

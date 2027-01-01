@@ -304,7 +304,6 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 		{"alone/one", "[1]", "run : Run;", "notEmpty(c.run.y) and size(c.run.y) == 1", CheckExhaustive},
 		{"alone/wrong", "[2]", "run : Run;", "size(c.run.y) == 1", CheckViolation},
 		{"alone/value", "[2]", "run : Run;", "includes(c.run.y, 2)", CheckUnevaluated},
-		{"alone/open", "[1..3]", "run : Run;", "size(c.run.y) == 2", CheckUnevaluated},
 		{"filled", "[2]", two, "size(c.run.y) == 4", CheckExhaustive},
 		{"filled/wrong", "[2]", two, "size(c.run.y) == 3", CheckViolation},
 		{"room", "[2]", "run : Run [0..*]; BEHAVIOR s : Run :> run;", "size(c.run.y) == 2 or size(c.run.y) == 4", CheckExhaustive},
@@ -330,6 +329,44 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 }`, behavior, tc.output, body, tc.condition, strings.ReplaceAll(tc.features, "BEHAVIOR", behavior)))
 				searchUnheldRun(t, m, "C", "C::run", behavior == "state", tc.want)
 			})
+		}
+	}
+}
+
+// TestRuntimeRobustnessOpenOutputsOfRuns checks that an output of an open multiplicity no run writes counts
+// the fewest values it declares, as on an object, and that an optional parameter's count is not evaluated.
+func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
+	for _, features := range []struct {
+		name, declared string
+		before, after  int // the values of run
+		sizes          []int
+	}{
+		{"alone", "action run : Run;", 1, 1, []int{0, 1, 2, 4}},
+		{"filled", "action run : Run [2]; action s : Run :> run; action u : Run :> run;", 2, 2, []int{0, 2, 4}},
+		{"room", "action run : Run [0..*]; action s : Run :> run;", 1, 2, []int{0, 2, 4}},
+	} {
+		for output, fewest := range map[string]int{"[1..3]": 1, "[0..1]": 0, "[*]": 0, "[2..*]": 2} {
+			for _, direction := range []string{"", "out "} {
+				for _, size := range features.sizes {
+					t.Run(fmt.Sprintf("%s/%s%s/%d", features.name, direction, output, size), func(t *testing.T) {
+						m := parseLibraryModel(t, fmt.Sprintf(`package test {
+	private import ScalarValues::*;
+	private import SequenceFunctions::*;
+	action def Run { %sattribute y : Integer %s; first start; then done; }
+	requirement def Limit { subject c : C; require constraint { size(c.run.y) == %d } }
+	part def C { satisfy requirement sat : Limit; action go { first start; then action p { perform run; } then done; } %s }
+}`, direction, output, size, features.declared))
+						switch {
+						case direction != "" && fewest == 0:
+							searchUnheldRun(t, m, "C", "C::go", false, CheckUnevaluated, "run.y has no value in the model")
+						case size == fewest*features.before && size == fewest*features.after:
+							searchUnheldRun(t, m, "C", "C::go", false, CheckExhaustive)
+						default:
+							searchUnheldRun(t, m, "C", "C::go", false, CheckViolation)
+						}
+					})
+				}
+			}
 		}
 	}
 }
