@@ -333,8 +333,8 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
 			return "", false
 		}
-		if e.Type == "Message" && m.sourceCount[e.ID] > 1 {
-			// A message named after what it does took no id before; the other element keeps its own, a diagram none.
+		if e.Type == "Message" && slices.ContainsFunc(m.sourceElements[e.ID], func(o *sysmlv1.Element) bool { return o != e && m.mayBeIdentified(o) }) {
+			// A message named after what it does took no id before; another element that writes the id keeps it.
 			m.note(e, "its xmi:id is not written as its identity: "+e.ID+" is the xmi:id of another element as well")
 			return "", false
 		}
@@ -346,6 +346,18 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 	}
 	m.identities[name] = e
 	return name, true
+}
+
+// mayBeIdentified reports whether a declaration written for e may take its xmi:id, a message
+// written without a name among them; it notes nothing.
+func (m *migration) mayBeIdentified(e *sysmlv1.Element) bool {
+	if m.surviving(e) != e || !(m.written(e) || m.privateLocals[e] || m.inlineWritten(e)) {
+		return false
+	}
+	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated) {
+		return false
+	}
+	return m.methodOf[e] == nil && !m.pins[e].inherited && (e.Name != "" || m.synthesized[e] || e.Type == "Message")
 }
 
 // identityLine writes e's xmi:id as the identity of the declaration name refers to.
@@ -724,7 +736,7 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 			return "", "", false
 		}
 		// The documents of an archive may each write the id: the other element keeps it, a diagram none.
-		if m.inSource(id); m.sourceCount[id] > 1 {
+		if m.inSource(id); len(m.sourceElements[id]) > 1 {
 			m.note(e, noIdentityWritten+name+": "+id+" is the xmi:id of another element as well")
 			return "", "", false
 		}
@@ -756,7 +768,7 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 // stereotype application, a diagram or a diagram's symbol.
 func (m *migration) inSource(id string) bool {
 	if m.sourceIDs == nil {
-		m.sourceIDs, m.sourceSpaces, m.sourceCount = map[string]bool{}, map[string]string{}, map[string]int{}
+		m.sourceIDs, m.sourceSpaces, m.sourceElements = map[string]bool{}, map[string]string{}, map[string][]*sysmlv1.Element{}
 		add := func(id string) {
 			if id == "" || m.sourceIDs[id] {
 				return
@@ -770,7 +782,7 @@ func (m *migration) inSource(id string) bool {
 		}
 		var visit func(e *sysmlv1.Element)
 		visit = func(e *sysmlv1.Element) {
-			m.sourceCount[e.ID]++
+			m.sourceElements[e.ID] = append(m.sourceElements[e.ID], e)
 			add(e.ID)
 			for _, c := range e.Children {
 				visit(c)
