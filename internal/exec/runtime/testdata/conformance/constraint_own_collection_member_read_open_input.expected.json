@@ -9,6 +9,9 @@
     "twoSize": {"type": "Undetermined", "value": "[1]"},
     "twoValue": {"type": "Undetermined", "value": "[1..2]"},
     "upToNSize": {"type": "Undetermined", "value": "[1]"},
-    "belowSize": {"type": "Integer", "value": 1}
+    "belowSize": {"type": "Integer", "value": 1},
+    "computedSize": {"type": "Integer", "value": 1},
+    "unreadSize": {"type": "Undetermined", "value": "[1]"},
+    "unreadValue": {"type": "Undetermined", "value": "[0..*]"}
   }
 }

@@ -39,6 +39,21 @@ func TestRuntimeRobustnessGatheredFeature(t *testing.T) {
 	}
 }
 
+// TestRuntimeRobustnessGatheredFeatureDefaultWithoutEnd reads a collection whose `default`, which may
+// not apply, never ends: spending the budget ends the run rather than leaving the read undetermined.
+func TestRuntimeRobustnessGatheredFeatureDefaultWithoutEnd(t *testing.T) {
+	src := `package test { private import ScalarValues::Integer; private import SequenceFunctions::size;
+		calc def Loop { in n : Integer; return : Integer = Loop(n + 1); }
+		part def P { constraint c { ref xs : Integer[0..*] default = Loop(0); in a : Integer[0..1] subsets xs; true } }
+		part p : P;
+		constraint def Check { size(p.c.xs) == 1 } }`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "endless.sysml", parseAndBuild(t, src))
+	check := oneSymbol(t, idx, "test::Check")
+	if held, err := ctx.EvaluateConstraint(check, check.OwnerScope); !errors.Is(err, ErrStepLimitExceeded) {
+		t.Fatalf("satisfied = %v, error = %v, want %v", held, err, ErrStepLimitExceeded)
+	}
+}
+
 // TestGatheredSharedPathsHoldOneValue reads a subsetter reached along paths that split and merge
 // repeatedly: neither what is kept of it nor the time grows with the number of paths.
 func TestGatheredSharedPathsHoldOneValue(t *testing.T) {
