@@ -435,14 +435,14 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			feature[i] = firstIRI(graph, subject, pair[0]).Value != ""
 			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
 		}
-		// A document that keeps relatedElement shows it by the elements listed there: fewer than two
-		// where an end relates none, whichever derived feature the document leaves out.
-		related, listed := relatedElementCount(graph, subject)
+		// The document shows such an end by listing fewer than two related elements, or related features
+		// where it leaves those out; a document that lists neither reads back as relating both ends.
+		related, listed := listedCount(graph, subject, pRelatedElement)
+		if !listed {
+			related, listed = listedCount(graph, subject, pRelatedFeature)
+		}
 		for i := range feature {
-			ends.unrelated[i] = !element[i] && !element[1-i] && !feature[1-i] && (feature[i] || listed && related < 2)
-			if listed && related >= 2 {
-				ends.unrelated[i] = false
-			}
+			ends.unrelated[i] = listed && related < 2 && !element[i] && !element[1-i] && !feature[1-i]
 		}
 		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
 		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
@@ -453,14 +453,14 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 	return stated
 }
 
-// relatedElementCount is how many elements a succession's document lists as relatedElement, and whether it lists any.
-func relatedElementCount(graph *rdf.Graph, subject rdf.Term) (int, bool) {
-	if listed, ok := graph.Object(subject, rdf.AnnotationJSON+pRelatedElement); ok && listed.IsLiteral() {
+// listedCount is how many members a succession's document lists for a collection, and whether it lists any.
+func listedCount(graph *rdf.Graph, subject rdf.Term, property string) (int, bool) {
+	if listed, ok := graph.Object(subject, rdf.AnnotationJSON+property); ok && listed.IsLiteral() {
 		if members, err := rdf.ParseCollectionJSON(listed.Value); err == nil {
 			return len(members), true
 		}
 	}
-	count := len(graph.ObjectsView(subject, rdf.SysML+pRelatedElement))
+	count := len(graph.ObjectsView(subject, rdf.SysML+property))
 	return count, count > 0
 }
 

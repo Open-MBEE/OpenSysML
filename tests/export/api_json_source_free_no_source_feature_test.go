@@ -31,6 +31,10 @@ func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 		"sourceFeature", "targetFeature", "relatedFeature", "sourceFeature targetFeature", "sourceFeature source",
 		"sourceFeature targetFeature relatedFeature source target relatedElement",
 		"source", "target", "source target", "source target relatedElement",
+		"source target sourceFeature", "source target targetFeature",
+		"source target sourceFeature relatedElement", "source target targetFeature relatedElement",
+		"source target sourceFeature relatedFeature", "source target targetFeature relatedFeature",
+		"source target sourceFeature relatedFeature relatedElement", "source target targetFeature relatedFeature relatedElement",
 	}
 	readsBackWithout(t, models, "Succession", drops)
 }
