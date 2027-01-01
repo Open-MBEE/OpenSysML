@@ -536,7 +536,7 @@ base.edges = [0..*] be` as a whole binding, so `be [2]` was bound to the one edg
 through it was `ErrMultiplicityViolation`; a connector's own multiplicity is the number of links
 it declares, so that binding is partial — it relates the disc's edge to some value of `be` — and
 `runtime/binding.go` `partialBinding` now decides so from the declared bounds (`lower/binding.go`
-`Binding.Multiplicity`). What stays a typed error is what the library leaves open, not a runtime
+`Binding.Links`). What stays a typed error is what the library leaves open, not a runtime
 gap: the `[0..1]`-bound edge and vertex groups (`tfe`, `tflv`, and so `Box::vertices`), which no
 binding pins to a member, are `errBindingEnd` naming the binding; `be`/`ae` and `Cylinder::edges`
 reach `cf.edges` through `binding [1] bind [0..*] cf.edges = [0..*] be`, one link that pins no
