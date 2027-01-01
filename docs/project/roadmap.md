@@ -536,7 +536,7 @@ base.edges = [0..*] be` as a whole binding, so `be [2]` was bound to the one edg
 through it was `ErrMultiplicityViolation`; a connector's own multiplicity is the number of links
 it declares, so that binding is partial — it relates the disc's edge to some value of `be` — and
 `runtime/binding.go` `partialBinding` now decides so from the declared bounds (`lower/binding.go`
-`Binding.Multiplicity`). What stays a typed error is what the library leaves open, not a runtime
+`Binding.Links`). What stays a typed error is what the library leaves open, not a runtime
 gap: the `[0..1]`-bound edge and vertex groups (`tfe`, `tflv`, and so `Box::vertices`), which no
 binding pins to a member, are `errBindingEnd` naming the binding; `be`/`ae` and `Cylinder::edges`
 reach `cf.edges` through `binding [1] bind [0..*] cf.edges = [0..*] be`, one link that pins no
@@ -2946,7 +2946,7 @@ Go — the Lean decoder of M1L is the first such consumer — so byte-stability 
 criterion: every fixture's IR and trace validate against the schema. This item gates everything
 else in the track.
 
-**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 1 with its
+**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 2 with its
 encoder, decoder and digest, the lowering of an action or state machine graph to it,
 byte-stable over the execution conformance corpus, the form's machine-readable schema, which
 every form of that corpus validates against, and the per-model document, which holds a model's

@@ -96,7 +96,7 @@ func (ctx *Context) namespaceModelIndex() *namespaceModelIndex {
 	ctx.eachNamespaceUsage(func(member *symbols.Symbol) {
 		ctx.indexNamespaceReaching(out, member, nil)
 	}, func(scope *symbols.Scope) {
-		for _, binding := range lower.NamespaceBindings(scope) {
+		for _, binding := range lower.NamespaceBindings(scope, ctx.model.semantics) {
 			binding.Intern(ctx.model.exprs)
 			var class *namespaceClass
 			for end := range binding.Ends {
@@ -815,7 +815,7 @@ func (ctx *Context) namespaceBoundValue(sym *symbols.Symbol) (Value, bool, error
 // link a binding connector declares, as a binding between object features is refused.
 func (ctx *Context) namespaceBindingCounts(binding lower.Binding) error {
 	for end := range binding.Ends {
-		if r, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Ends[end].Multiplicity); ok {
+		if r := binding.Ends[end].Links; r != nil {
 			if n, exact := r.Exactly(); !exact || n != 1 {
 				return &undeterminedBindingError{
 					Target:   ctx.bindingText(binding),
@@ -826,7 +826,7 @@ func (ctx *Context) namespaceBindingCounts(binding lower.Binding) error {
 			}
 		}
 	}
-	if r, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok {
+	if r := binding.Links; r != nil {
 		if n, exact := r.Exactly(); !exact || n != 1 {
 			return fmt.Errorf("%w: `%s` declares %s link(s) but joins namespace usages, each of which denotes one value",
 				errBindingEnd, ctx.bindingText(binding), r.Text())

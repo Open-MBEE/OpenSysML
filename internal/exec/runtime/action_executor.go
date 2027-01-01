@@ -3854,12 +3854,20 @@ type Held struct {
 	data      map[string]Value
 	aliases   map[string]string
 	performer map[*symbols.Symbol]performerValue
+	// members are the features the performing object holds, by name.
+	members map[string]*symbols.Symbol
+	// stated are the satisfactions the performing object's types state of it.
+	stated map[*symbols.Symbol]bool
+	// subsetting names, for a feature of the performing object, one it subsets or is subset by.
+	subsetting map[string]string
 }
 
 // performerValue is what the performing object holds for one of its attributes.
 type performerValue struct {
 	value Value
 	held  bool
+	// feature is the feature of the object the value belongs to.
+	feature *symbols.Symbol
 	// binding is the expression a `=` binding values the attribute by, in scope.
 	binding *lower.ExprEntry
 	scope   *symbols.Scope
@@ -3872,11 +3880,28 @@ type performerValue struct {
 // Held copies what the action's own performance holds now.
 func (e *ActionExecutor) Held() Held {
 	return Held{
-		features:  slices.Clone(e.features),
-		data:      maps.Clone(e.root.data),
-		aliases:   maps.Clone(e.root.aliases),
-		performer: e.performerHeld(),
+		features:   slices.Clone(e.features),
+		data:       maps.Clone(e.root.data),
+		aliases:    maps.Clone(e.root.aliases),
+		performer:  e.performerHeld(),
+		members:    e.performerMembers(),
+		stated:     e.performerStated(),
+		subsetting: e.performerSubsetting(),
 	}
+}
+
+// performerMembers names each feature the performing object holds; nil without one.
+func (e *ActionExecutor) performerMembers() map[string]*symbols.Symbol {
+	if e.self == nil {
+		return nil
+	}
+	members := make(map[string]*symbols.Symbol, len(e.self.FeatureValues))
+	for name, fv := range e.self.FeatureValues {
+		if of := fv.Feature; of != nil && of.Symbol != nil {
+			members[name] = of.Symbol
+		}
+	}
+	return members
 }
 
 // performerHeld reads each attribute of the performing object as an outcome reports
@@ -3895,6 +3920,7 @@ func (e *ActionExecutor) performerHeld() map[*symbols.Symbol]performerValue {
 			if of.DefaultValueID != 0 && of.Binds() {
 				pv.binding, pv.scope = e.ctx.ExprEntry(of.DefaultValueID), of.DefaultScope()
 			}
+			pv.feature = of.Symbol
 			held[of.Symbol] = pv
 			// A behavior of a general type names the feature this one redefines.
 			for _, redefined := range e.ctx.model.semantics.AllRedefinedFeatures(of.Symbol) {
@@ -3912,6 +3938,70 @@ func (e *ActionExecutor) performerHeld() map[*symbols.Symbol]performerValue {
 func (h Held) PerformerValue(sym *symbols.Symbol) (value Value, held, owned bool) {
 	v, owned := h.performer[sym]
 	return v.value, v.held, owned
+}
+
+// performerStated marks each satisfaction the performing object's types state of it.
+func (e *ActionExecutor) performerStated() map[*symbols.Symbol]bool {
+	stated := make(map[*symbols.Symbol]bool)
+	for _, a := range e.ctx.assertedOf(e.self) {
+		stated[a.Symbol] = true
+	}
+	return stated
+}
+
+// performerSubsetting pairs each feature of the performing object that declares a subsetting
+// of another it holds with that feature, in both directions (KerML 1.1 §7.3.4.4).
+func (e *ActionExecutor) performerSubsetting() map[string]string {
+	if e.self == nil {
+		return nil
+	}
+	names := slices.Sorted(maps.Keys(e.self.FeatureValues))
+	subsetting := make(map[string]string)
+	for _, typ := range e.self.types() {
+		for _, name := range names {
+			of := e.self.FeatureValues[name].Feature
+			if of == nil || of.Symbol == nil {
+				continue
+			}
+			for _, subsetted := range e.ctx.declaredSubsettedNames(of.Symbol, typ) {
+				if _, held := e.self.FeatureValues[subsetted]; !held || subsetted == name {
+					continue
+				}
+				if _, known := subsetting[name]; !known {
+					subsetting[name] = subsetted
+				}
+				if _, known := subsetting[subsetted]; !known {
+					subsetting[subsetted] = name
+				}
+			}
+		}
+	}
+	return subsetting
+}
+
+// PerformerSubsetting is the feature of the performing object that the one named name
+// subsets or is subset by, "" for none.
+func (h Held) PerformerSubsetting(name string) string {
+	return h.subsetting[name]
+}
+
+// PerformerStates reports whether a type of the performing object states the satisfaction sym.
+func (h Held) PerformerStates(sym *symbols.Symbol) bool {
+	return h.stated[sym]
+}
+
+// PerformerFeature is the feature the performing object holds for sym, which is that
+// feature or one it redefines; sym itself when the object holds none for it.
+func (h Held) PerformerFeature(sym *symbols.Symbol) *symbols.Symbol {
+	if v, ok := h.performer[sym]; ok {
+		return v.feature
+	}
+	return sym
+}
+
+// PerformerMember is the feature the performing object holds under name, nil for none.
+func (h Held) PerformerMember(name string) *symbols.Symbol {
+	return h.members[name]
 }
 
 // PerformerBinding is the expression binding the performing object's attribute sym

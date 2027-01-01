@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 const (
@@ -22,12 +24,14 @@ const (
 
 // StepMultiplicityError describes a step multiplicity the executor cannot honor.
 type StepMultiplicityError struct {
-	Node          ast.Node
-	Step          string
-	Multiplicity  string
-	Code          string
-	Reason        string
-	Declaration   ast.Node
+	Node         ast.Node
+	Step         string
+	Multiplicity string
+	Code         string
+	Reason       string
+	Declaration  ast.Node
+	// Site is where a binding the error is reported at was written; Declaration is then nil.
+	Site          program.Origin
 	InheritedFrom string
 	Err           error
 }
@@ -632,8 +636,8 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 				continue
 			}
 			if !g.supportedRepeatedBinding(node, binding) {
-				return g.stepError(node, model, StepMultiplicityUnsupportedCode,
-					"bindings at pins of a repeated action step are unsupported", binding.Decl)
+				return g.BindingStepError(node, model, StepMultiplicityUnsupportedCode,
+					"bindings at pins of a repeated action step are unsupported", binding)
 			}
 			if err := g.checkRepeatedBindingEnd(node, binding, model); err != nil {
 				return err
@@ -710,8 +714,8 @@ func (g *ActionGraph) checkRepeatedBindingEnd(node ast.Node, binding PinBinding,
 	if !ok || !r.Lower.Known || r.Lower.Infinite || r.Lower.Value <= 1 {
 		return nil
 	}
-	return g.stepError(node, model, StepMultiplicityUnsupportedCode,
-		"a binding distributes a multi-valued end over the performances in an assignment the model leaves open", binding.Decl)
+	return g.BindingStepError(node, model, StepMultiplicityUnsupportedCode,
+		"a binding distributes a multi-valued end over the performances in an assignment the model leaves open", binding)
 }
 
 func connectionEndStartsAt(end string, path []string) bool {
@@ -799,6 +803,30 @@ func (g *ActionGraph) stepError(node ast.Node, model *semantics.Model, code, rea
 // repeated step for a reason outside the built-in succession checks.
 func (g *ActionGraph) StepError(node ast.Node, model *semantics.Model, code, reason string, declaration ast.Node) *StepMultiplicityError {
 	return g.stepError(node, model, code, reason, declaration)
+}
+
+// BindingStepError is StepError reported where binding was written: the error names
+// that place as its Site and no declaration.
+func (g *ActionGraph) BindingStepError(node ast.Node, model *semantics.Model, code, reason string, binding PinBinding) *StepMultiplicityError {
+	err := g.stepError(node, model, code, reason, nil)
+	err.Declaration = nil
+	err.Site = binding.Origin
+	return err
+}
+
+// StepErrorSpan is where a step error is reported: where the binding it names was
+// written, else the extent of its StepErrorSite.
+func (g *ActionGraph) StepErrorSpan(err *StepMultiplicityError, model *semantics.Model) source.Span {
+	if err == nil {
+		return source.Span{}
+	}
+	if err.Declaration == nil && err.Site != (program.Origin{}) {
+		return err.Site.Span
+	}
+	if site := g.StepErrorSite(err, model); site != nil {
+		return site.Span()
+	}
+	return source.Span{}
 }
 
 // StepErrorSite is the declaration a step error is reported at: the one it names, else
