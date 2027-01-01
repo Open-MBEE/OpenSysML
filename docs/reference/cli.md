@@ -2811,10 +2811,11 @@ the same way once it is run on the object: `subject.run.x` is what the run under
 after it, what the latest run left, for a plain run, `check`, `explore` and `smt` alike, and an
 attribute of the object valued over it follows. One run
 of `action run [0..1]` or `action run [0..*]` is read so too, and is a value of the feature:
-`isEmpty(subject.run)` is false once it ran. While such a feature holds several values at once
-(several runs under way, or another action subsetting it) a condition comparing it as one value
-cannot be evaluated, nor can one fixing the size of an open count, which is known only to be at
-least the runs kept; both are reported as above. `smt` leaves a feature of an open count, one
+`isEmpty(subject.run)` is false once it ran, and `size(subject.run)` is 1. While such a feature
+holds several values at once (several runs under way, or another action subsetting it) a
+condition comparing it as one value cannot be evaluated, whatever else it reads first. Nor can
+one on the size of a `[0..*]` action run again after it ended: only the latest run is kept, so
+the size is known to be at least that. Both are reported as above. `smt` leaves a feature of an open count, one
 another subsets, and `isEmpty` or `size` of any, *not covered*. A
 requirement the object only carries, a satisfaction naming another object with `by`, and an
 `assert constraint` of the object's type are asserted of no state of the run: `-validate`

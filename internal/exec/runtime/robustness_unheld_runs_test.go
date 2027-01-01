@@ -2,6 +2,10 @@ package runtime
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -30,13 +34,17 @@ const unheldRunsModel = `package test {
 	requirement def DerivedCounted { subject c : Deriving; require constraint { c.idle } }
 	part def Deriving { satisfy requirement sat : DerivedCounted; action run : Run [0..*]; attribute idle : Boolean = isEmpty(run); }
 
-	requirement def Beside { subject c : Subsetted; require constraint { c.s.x >= 0 and (size(c.run) >= 0 and c.run.x <= 3) } }
-	part def Subsetted { satisfy requirement sat : Beside; action run : Run [0..*]; action s : Run :> run; }
+	requirement def RunTwice { subject c : Again; require constraint { size(c.run) <= 1 } }
+	part def Again {
+		satisfy requirement sat : RunTwice;
+		action run : Run [0..*];
+		action twice { first start; then action one { perform run; } then action two { perform run; } then done; }
+	}
 
 	requirement def OptionalMachine { subject c : Stating; require constraint { isEmpty(c.run.x) or c.run.x <= 3 } }
 	part def Stating { satisfy requirement sat : OptionalMachine; state run : Machine [0..1]; }
 
-	requirement def MachineCounted { subject c : StatesCounted; require constraint { isEmpty(c.run) } }
+	requirement def MachineCounted { subject c : StatesCounted; require constraint { size(c.run) == 0 } }
 	part def StatesCounted { satisfy requirement sat : MachineCounted; state run : Machine [0..*]; }
 
 	requirement def FirstWrite { subject c : Writing; require constraint { c.clear } }
@@ -84,11 +92,11 @@ func TestRuntimeRobustnessUnheldRuns(t *testing.T) {
 	}{
 		{"Optional", "Optional::run", false, CheckViolation},
 		{"Counted", "Counted::run", false, CheckViolation},
-		// More runs may have ended than are kept, so an open count is only bounded below.
-		{"ManyRuns", "ManyRuns::run", false, CheckUnevaluated},
+		{"ManyRuns", "ManyRuns::run", false, CheckViolation},
 		{"Emptied", "Emptied::run", false, CheckViolation},
 		{"Deriving", "Deriving::run", false, CheckViolation},
-		{"Subsetted", "Subsetted::run", false, CheckUnevaluated},
+		// The second run replaces the ended first, which is then not counted: one or more have run.
+		{"Again", "Again::twice", false, CheckUnevaluated},
 		{"Stating", "Stating::run", true, CheckViolation},
 		{"StatesCounted", "StatesCounted::run", true, CheckViolation},
 		{"Writing", "Writing::run", false, CheckViolation},
@@ -96,47 +104,125 @@ func TestRuntimeRobustnessUnheldRuns(t *testing.T) {
 		{"Holder", "Holder::run", false, CheckViolation},
 	} {
 		t.Run(tc.object, func(t *testing.T) {
-			part, run := lookupOne(t, m.idx, "test::"+tc.object), lookupOne(t, m.idx, "test::"+tc.run)
-			start := performedBy(part, run)
-			if tc.state {
-				start = func(ctx *Context) (*Invocation, error) {
-					self, err := ctx.Instantiate(part)
-					if err != nil {
-						return nil, err
-					}
-					exec, err := ctx.CreateStateExecutorFor(run, self)
-					if err != nil {
-						return nil, err
-					}
-					return &Invocation{States: []*StateExecutor{exec}}, nil
-				}
-			}
-			report, err := Check(context.Background(), m.fresh, start, CheckBudget{}, unreduced(), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if report.Verdict != tc.want {
-				t.Errorf("check: %s, want %s", report.Status(), tc.want)
-			}
-			// A machine explored with no advance is only started.
-			x, err := Explore(context.Background(), mustPolicy(t, "explore"), m.fresh, func(ctx *Context) (Outcome, error) {
-				inv, err := start(ctx)
-				if err != nil {
-					return Outcome{}, err
-				}
-				for _, exec := range inv.Actions {
-					if err := exec.RunToCompletion(); err != nil {
-						return Outcome{}, err
-					}
-				}
-				return inv.Outcome(), nil
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if failed := x.FailedLinearizations() != 0; failed != (tc.want == CheckViolation) || (!failed && x.Complete()) {
-				t.Errorf("explore: failed %v, complete %v, want what check answers: %s", failed, x.Complete(), tc.want)
-			}
+			searchUnheldRun(t, m, tc.object, tc.run, tc.state, tc.want)
 		})
+	}
+}
+
+// TestRuntimeRobustnessSubsettedRuns checks that a condition on what both a run and a feature
+// subsetting its feature hold is not evaluated, for that reason, in whatever order it reads them.
+func TestRuntimeRobustnessSubsettedRuns(t *testing.T) {
+	behaviors := map[string]string{
+		"action": "def Run { attribute x : Integer := 0; first start; then action raise { assign x := 5; } then done; }",
+		"state":  "def Run { attribute x : Integer := 0; entry; then busy; state busy { entry action { assign x := 5; } } }",
+	}
+	for _, kind := range slices.Sorted(maps.Keys(behaviors)) {
+		for name, condition := range map[string]string{
+			"alone":                  "c.run.x <= 3",
+			"before_the_subsetter":   "c.run.x <= 3 and c.s.x >= 0",
+			"after_the_subsetter":    "c.s.x >= 0 and c.run.x <= 3",
+			"count_then_value":       "c.s.x >= 0 and (size(c.run) >= 0 and c.run.x <= 3)",
+			"count_before_subsetter": "(size(c.run) >= 0 and c.run.x <= 3) and c.s.x >= 0",
+			"value_then_count":       "c.s.x >= 0 and (c.run.x <= 3 and size(c.run) >= 0)",
+		} {
+			t.Run(kind+"/"+name, func(t *testing.T) {
+				m := parseLibraryModel(t, fmt.Sprintf(`package test {
+	private import ScalarValues::*;
+	private import SequenceFunctions::*;
+	%[1]s %[2]s
+	requirement def Limit { subject c : Subsetted; require constraint { %[3]s } }
+	part def Subsetted { satisfy requirement sat : Limit; %[1]s run : Run [0..*]; %[1]s s : Run :> run; }
+}`, kind, behaviors[kind], condition))
+				searchUnheldRun(t, m, "Subsetted", "Subsetted::run", kind == "state", CheckUnevaluated, "operator '<=' is not defined for a sequence")
+			})
+		}
+	}
+}
+
+// TestRuntimeRobustnessCountedRuns checks what size answers as runs follow one another, on the
+// object and on the one its image makes: exact until a run replaces an ended one.
+func TestRuntimeRobustnessCountedRuns(t *testing.T) {
+	m := parseLibraryModel(t, unheldRunsModel)
+	ctx, err := m.fresh()
+	if err != nil {
+		t.Fatal(err)
+	}
+	self, err := ctx.Instantiate(lookupOne(t, m.idx, "test::ManyRuns"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"1", UndeterminedText} {
+		// The requirement the run makes false is not what is judged here.
+		_, _ = ctx.ExecuteActionPerformedBy(lookupOne(t, m.idx, "test::ManyRuns::run"), self, nil)
+		image, err := ctx.Image(self)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dst, err := m.fresh()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := image.Materialize(dst); err != nil {
+			t.Fatal(err)
+		}
+		made, _ := dst.Instance(self.ID)
+		const size = "SequenceFunctions::size(run)"
+		if here, got := FormatValue(mustEvalOn(t, ctx, self, size)), FormatValue(mustEvalOn(t, dst, made, size)); here != want || got != want {
+			t.Errorf("size(run) = %s, in the image's object %s, want %s", here, got, want)
+		}
+	}
+}
+
+// searchUnheldRun checks that check answers want of run performed by an object of part, and
+// that explore agrees; reasons are what each says where the satisfaction was not evaluated.
+func searchUnheldRun(t *testing.T, m *exploreModel, object, behavior string, state bool, want CheckVerdict, reasons ...string) {
+	t.Helper()
+	part, run := lookupOne(t, m.idx, "test::"+object), lookupOne(t, m.idx, "test::"+behavior)
+	start := performedBy(part, run)
+	if state {
+		start = func(ctx *Context) (*Invocation, error) {
+			self, err := ctx.Instantiate(part)
+			if err != nil {
+				return nil, err
+			}
+			exec, err := ctx.CreateStateExecutorFor(run, self)
+			if err != nil {
+				return nil, err
+			}
+			return &Invocation{States: []*StateExecutor{exec}}, nil
+		}
+	}
+	report, err := Check(context.Background(), m.fresh, start, CheckBudget{}, unreduced(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Verdict != want {
+		t.Errorf("check: %s, want %s", report.Status(), want)
+	}
+	// A machine explored with no advance is only started.
+	x, err := Explore(context.Background(), mustPolicy(t, "explore"), m.fresh, func(ctx *Context) (Outcome, error) {
+		inv, err := start(ctx)
+		if err != nil {
+			return Outcome{}, err
+		}
+		for _, exec := range inv.Actions {
+			if err := exec.RunToCompletion(); err != nil {
+				return Outcome{}, err
+			}
+		}
+		return inv.Outcome(), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failed := x.FailedLinearizations() != 0; failed != (want == CheckViolation) || (!failed && x.Complete()) {
+		t.Errorf("explore: failed %v, complete %v, want what check answers: %s", failed, x.Complete(), want)
+	}
+	for _, reason := range reasons {
+		for engine, unevaluated := range map[string][]string{"check": report.Unevaluated, "explore": x.Unevaluated} {
+			if !strings.Contains(strings.Join(unevaluated, "; "), reason) {
+				t.Errorf("%s: not evaluated for %q, want %q", engine, unevaluated, reason)
+			}
+		}
 	}
 }

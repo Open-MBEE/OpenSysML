@@ -13,6 +13,7 @@ type imagedOwnedRun struct {
 	// behavior is the position, among the object's behaviors, of the one whose execution the
 	// run is; negative for an execution of its own, by value.
 	behavior int
+	replaced bool
 
 	// action and declared are the body performed and the usage it was reached through, or
 	// action is the machine.
@@ -25,7 +26,7 @@ type imagedOwnedRun struct {
 func (t *imaging) ownedRuns(inst *Instance) ([]imagedOwnedRun, error) {
 	var out []imagedOwnedRun
 	for _, run := range inst.runs {
-		img := imagedOwnedRun{feature: run.feature.Feature.Name, behavior: slices.IndexFunc(inst.behaviors, func(b *ObjectBehavior) bool {
+		img := imagedOwnedRun{feature: run.feature.Feature.Name, replaced: run.replaced, behavior: slices.IndexFunc(inst.behaviors, func(b *ObjectBehavior) bool {
 			return run.action != nil && b.Action == run.action || run.state != nil && b.State == run.state
 		})}
 		var err error
@@ -51,7 +52,7 @@ func (t *imaging) ownedRuns(inst *Instance) ([]imagedOwnedRun, error) {
 func (m *materializing) ownedRuns(obj imagedObject) error {
 	inst := m.made[obj.id]
 	for _, img := range obj.runs {
-		run := ownedRun{feature: inst.FeatureValues[img.feature]}
+		run := ownedRun{feature: inst.FeatureValues[img.feature], replaced: img.replaced}
 		switch {
 		case img.behavior >= 0:
 			run.action, run.state = inst.behaviors[img.behavior].Action, inst.behaviors[img.behavior].State

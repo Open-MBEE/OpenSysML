@@ -17,6 +17,9 @@ type ownedRun struct {
 	feature *FeatureValue
 	action  *ActionExecutor
 	state   *StateExecutor
+	// replaced is that an ended run was let go for this one, so more have run than are kept; told
+	// only under a feature of an open count, where nothing else fixes how many there are.
+	replaced bool
 }
 
 // ownedRunFeature is the feature value self holds its runs of behavior under: of the behavior's
@@ -52,6 +55,8 @@ func (ctx *Context) noteOwnedRun(self *Instance, behavior *symbols.Symbol, run o
 	for _, other := range prior {
 		if other.feature != run.feature || ctx.runUnderWay(other) {
 			runs = append(runs, other)
+		} else {
+			run.replaced = !run.feature.Feature.Scalar() && fewestOf(run.feature.Feature.Multiplicity) == 0
 		}
 	}
 	self.runs = append(runs, run)
@@ -159,8 +164,8 @@ func heldBesideRuns(fv *FeatureValue, open *openPopulation) []Value {
 }
 
 // unheldRunsRead is the read of fv where self keeps unheldRuns under it: undetermined, as no
-// object is the value a run is, of a count no fewer than those runs and the objects held; an
-// ended run another replaced is not kept, so more may have run.
+// object is the value a run is, of as many values as those runs and the objects held, or of no
+// fewer where fv may hold more: what open stops short of, or an ended run another replaced.
 func (ec *EvalContext) unheldRunsRead(self *Instance, fv *FeatureValue, open *openPopulation, spelled string) (Value, bool) {
 	if !ec.ctx.keepsRuns(self, fv) {
 		return Value{}, false
@@ -172,7 +177,14 @@ func (ec *EvalContext) unheldRunsRead(self *Instance, fv *FeatureValue, open *op
 	}
 	ec.ctx.noteRead(self, fv)
 	count := fv.Feature.Multiplicity
-	if fewest := int64(len(held) + len(runs)); fewest > fewestOf(count) {
+	fewest := int64(len(held) + len(runs))
+	if fv.Feature.Scalar() {
+		fewest = 1
+	}
+	switch {
+	case (open == nil || !open.Stopped) && !slices.ContainsFunc(runs, func(run ownedRun) bool { return run.replaced }):
+		count = semantics.CountRange(fewest)
+	case fewest > fewestOf(count):
 		count.Lower = semantics.Bound{Value: fewest, Known: true}
 	}
 	return Value{Kind: ValUndetermined, ref: &Undetermined{

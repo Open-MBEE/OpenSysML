@@ -279,6 +279,17 @@ const startedMachineModel = `package P {
 	part def High { satisfy requirement sat : HighLimit; state run : Raising; }
 	part def Low { satisfy requirement sat : LowLimit; state run : Resting; }
 	part def Unset { satisfy requirement sat : UnsetLimit; state run : Blank; }
+	requirement def OwnLimit { subject c : Own; require constraint { c.n <= 3 } }
+	part def Own {
+		attribute n : Integer := 0;
+		satisfy requirement sat : OwnLimit;
+		state run { entry; then busy; state busy { entry action { assign n := 5; } } }
+	}
+	part def Asserting {
+		state run { attribute x : Integer := 0; assert constraint small { x <= 3 } entry; then busy; state busy { entry action { assign x := 5; } } }
+	}
+	part own : Own;
+	part asserting : Asserting;
 	part high : High;
 	part low : Low;
 	part unset : Unset;
@@ -346,6 +357,10 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		const violated = "satisfaction satisfy sat: require condition evaluated to false: c.run.x <= 3"
 		run(t, 1, "violation: satisfy sat is false after 0 moves", "-engine", "check", "-state", "P::High::run P::high", model)
 		run(t, 1, violated, "-engine", "explore", "-state", "P::High::run P::high", model)
+		run(t, 1, "violation: satisfy sat is false after 0 moves", "-engine", "check", "-state", "P::Own::run P::own", model)
+		run(t, 1, "satisfaction satisfy sat: require condition evaluated to false: c.n <= 3", "-engine", "explore", "-state", "P::Own::run P::own", model)
+		run(t, 1, "is false after 0 moves", "-engine", "check", "-state", "P::Asserting::run P::asserting", model)
+		run(t, 1, "constraint small", "-engine", "explore", "-state", "P::Asserting::run P::asserting", model)
 		run(t, 2, "not every satisfaction evaluated", "-engine", "check", "-state", "P::Unset::run P::unset", model)
 		run(t, 2, "not evaluated: satisfaction satisfy sat", "-engine", "explore", "-state", "P::Unset::run P::unset", model)
 		run(t, 0, "no violation, exhaustive", "-engine", "check", "-state", "P::Low::run P::low", model)

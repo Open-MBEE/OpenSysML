@@ -567,6 +567,9 @@ func (s *stateSpeller) ownedRuns(inst *Instance) string {
 			leave()
 		}
 		b.WriteString("}")
+		if run.replaced {
+			b.WriteString(" after others")
+		}
 	}
 	return b.String()
 }
