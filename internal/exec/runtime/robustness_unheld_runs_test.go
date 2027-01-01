@@ -301,6 +301,7 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 		want                              CheckVerdict
 	}{
 		{"alone", "[2]", "run : Run;", "size(c.run.y) == 2", CheckExhaustive},
+		{"alone/one", "[1]", "run : Run;", "notEmpty(c.run.y) and size(c.run.y) == 1", CheckExhaustive},
 		{"alone/wrong", "[2]", "run : Run;", "size(c.run.y) == 1", CheckViolation},
 		{"alone/value", "[2]", "run : Run;", "includes(c.run.y, 2)", CheckUnevaluated},
 		{"alone/open", "[1..3]", "run : Run;", "size(c.run.y) == 2", CheckUnevaluated},
@@ -317,6 +318,9 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 				continue
 			}
 			t.Run(tc.name+"/"+behavior, func(t *testing.T) {
+				if tc.output == "[1]" {
+					body = strings.Replace(body, "(1, 2)", "2", 1)
+				}
 				m := parseLibraryModel(t, fmt.Sprintf(`package test {
 	private import ScalarValues::*;
 	private import SequenceFunctions::*;

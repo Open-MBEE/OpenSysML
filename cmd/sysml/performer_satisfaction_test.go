@@ -410,7 +410,7 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		}{
 			{"ASubsettingActionHeldToo", "operator '<=' is not defined for a sequence and an Integer",
 				[]string{"satisfy requirement", "action s :> run { first start; then done; } satisfy requirement", "constraint bound { run.x <= 3 }", ""}},
-			{"NoValueYet", "no value for feature x", []string{"attribute x : Integer := 0;", "attribute x : Integer;", "x := 5", "x := 2"}},
+			{"NoValueYet", "run.x has no value in the model", []string{"attribute x : Integer := 0;", "attribute x : Integer;", "x := 5", "x := 2"}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				model := write(t, strings.NewReplacer(tc.replace...).Replace(unperformedActionModel))

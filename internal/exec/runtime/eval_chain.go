@@ -492,7 +492,7 @@ func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegm
 	// A member the run gives no value is unset, as an object's unvalued feature is.
 	if unvalued, ok := errors.AsType[*NoValueError](err); ok && unvalued.Feature == key {
 		if member, ok := ec.ctx.declaredMember(run.feature.Feature.Symbol, name); ok {
-			val, held, err = unsetFeatureValue(name, ec.ctx.featureMultiplicity(member, nil), member), true, nil
+			val, held, err = unsetFeatureValue(run.feature.Feature.Name+"."+name, ec.ctx.featureMultiplicity(member, nil), member), true, nil
 		}
 	}
 	if err != nil || !held {
