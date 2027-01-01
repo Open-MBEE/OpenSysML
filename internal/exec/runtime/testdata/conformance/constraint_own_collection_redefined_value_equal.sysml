@@ -1,7 +1,5 @@
-// A collection the constraint itself declares holds what the check binds, so
-// it is read on the check and never on an exemplar of the constraint.
-// Known limit: the bound subsetter is not gathered into `samples`, so this is
-// violated where the specification has it hold.
+// A collection the constraint itself declares holds what its subsetters hold
+// (KerML 1.1 7.3.4.4): the value the check binds, not the default it replaces.
 package test {
     private import ScalarValues::Integer;
     private import SequenceFunctions::size;
