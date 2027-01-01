@@ -138,8 +138,8 @@ func TestAcceptTriggerReferences(t *testing.T) {
 		},
 		{
 			name:           "typed payload with a time trigger is not yet visible to the guard",
-			decls:          "item def Start; attribute t;",
-			transition:     "accept tick : Start at t if tick != null",
+			decls:          "item def Start; package Time { calc def TimeOf { in o; } }",
+			transition:     "accept tick : Start at Time::TimeOf(a) if tick != null",
 			wantTransition: "unresolved reference: tick",
 		},
 		{

@@ -18,6 +18,7 @@ package test {
 		transition t1 : T first off then engaged;
 		transition <t> t2 : T [1] :> t1 first engaged if key then off;
 		transition t3 ordered first off then engaged;
+		transition t4 nonunique first off then engaged;
 	}
 
 	action def Receive {
@@ -25,6 +26,7 @@ package test {
 		accept msg : M[1];
 		accept batch : M[0..*] ordered;
 		accept sorted : M ordered;
+		accept repeated : M nonunique;
 	}
 
 	action def Stop {
