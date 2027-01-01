@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -100,6 +101,48 @@ func TestSyncAnnotatesHiddenMembersWhereAMemberHidesTheIdentityPackage(t *testin
 			}
 			if out, code := exitCode(t, stacks.command(buildCLI(t), annotated, "-sync-diff", stack.server.URL)); code != 0 || !strings.Contains(out, "nothing to change") {
 				t.Errorf("the annotated model against the branch: exit %d:\n%s\n%s", code, out, text)
+			}
+		})
+	}
+}
+
+// A top-level declaration or a root import hides the library package from the clauses written at the
+// end of the file too: they name their type from the global namespace, and the model read back declares
+// every id an annotation can carry.
+func TestSyncAnnotatesAtTheEndOfTheFileWhereTheRootHidesTheIdentityPackage(t *testing.T) {
+	needs(t, syncFeature)
+	t.Parallel()
+	const project = "\npackage P { @$::IdentityMetadata::ProjectRef { projectId = \"p\"; branch = \"main\"; } part def A; private part def Hidden; }\n"
+	for name, test := range map[string]struct {
+		root    string
+		about   []string
+		unnamed int
+	}{
+		"package":         {`package IdentityMetadata { part def X; }`, []string{"IdentityMetadata", "IdentityMetadata::X", "P", "P::A"}, 0},
+		"definition":      {`part def IdentityMetadata;`, []string{"IdentityMetadata", "P", "P::A"}, 0},
+		"imported member": {`package Q { part def IdentityMetadata; } import Q::*;`, []string{"Q", "Q::IdentityMetadata", "P", "P::A"}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			empty, annotated := writeModel(t, dir, "empty.ttl", ""), filepath.Join(dir, "annotated.sysml")
+			out, code := exitCode(t, exec.Command(buildCLI(t), "-sync-diff", empty, "-sync-mint-ids", "-sync-annotate", annotated,
+				writeModel(t, dir, "model.sysml", test.root+project)))
+			if code != 0 {
+				t.Fatalf("exit %d:\n%s", code, out)
+			}
+			text, err := os.ReadFile(annotated)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, about := range append(test.about, "Hidden") {
+				if clause := "metadata : $::IdentityMetadata::ElementId about " + about + " { id = "; !strings.Contains(string(text), clause) {
+					t.Errorf("the annotated model does not hold %q:\n%s", clause, text)
+				}
+			}
+			again, code := exitCode(t, exec.Command(buildCLI(t), "-sync-diff", empty, "-sync-mint-ids", annotated))
+			if minted := strings.Count(again, "(minted id "); code != 0 || minted != test.unnamed {
+				t.Errorf("the annotated model mints %d id(s) again, want %d, exit %d:\n%s\n%s", minted, test.unnamed, code, again, text)
 			}
 		})
 	}

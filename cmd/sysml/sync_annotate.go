@@ -35,7 +35,7 @@ type annotation struct {
 }
 
 // mintedClause is the annotation declaring one minted id. It names its type from the global
-// namespace once the plain name, read in the body it is written in, proved not to reach the library's.
+// namespace once the plain name, read where the clause is written, proved not to reach the library's.
 type mintedClause struct {
 	change reposync.Change
 	place  aboutPlace
@@ -127,8 +127,8 @@ func prepareAnnotation(local *rdf.Graph, model string, minted []reposync.Change,
 			was := sourceSpan(local, lines, clause.change.Subject)
 			switch {
 			case ok && (was.Len == 0 || sourceSpan(graph, annotatedLines, element).Offset == moved.at(was.Offset)):
-			case clause.place.within != "" && !clause.rooted:
-				// A member visible in the body may hide the library package: name the type past it.
+			case !clause.rooted:
+				// A member visible where the clause is written may hide the library package: name the type past it.
 				clause.rooted, settled = true, false
 			default:
 				a.unreached = append(a.unreached, clause.change)
