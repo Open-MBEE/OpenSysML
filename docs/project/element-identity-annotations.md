@@ -189,7 +189,7 @@ OpenSysML mints ids in exactly two places, never during parsing or analysis:
   member, or one below an unnamed owner). It is not offered on the second of two such
   members of one name, which no annotation can address. Where a member of the model named
   `IdentityMetadata` hides the library package, the annotation names its type
-  `$::IdentityMetadata::…`. Under
+  `$::IdentityMetadata::…`, in the CLI's rewritten file as in the editor's edit. Under
   no `ProjectRef`, the same edit also binds the root with a placeholder `projectId` for
   the user to fill in; a bare "Bind … to a project" action does that alone.
 - **On import from a repository**, elements arrive with ids; the writer emits
